@@ -14,9 +14,11 @@
 // graph keeps its kernel-checked comparison.
 //   node wasm_cfg_variants.mjs SITE_DIR [SHOTS_DIR]      (as for wasm_cfg.mjs)
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { copyPageAssets } from "./site-assets.mjs";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.resolve(process.argv[3]);
@@ -67,15 +69,15 @@ cfg.variants["fx-instr"] = { model: "all-effects (synthetic test fixture)", gran
 }
 cfg.default = "fx-all-effects";
 fs.writeFileSync(path.join(fx, "wasm/m", slug + ".json"), JSON.stringify(mod));
-const port = 8797;
 const srv = spawn("python3", ["-I", path.join(path.dirname(new URL(import.meta.url).pathname), "pages_server.py"),
-  "--root", fx, "--port", String(port), "--log", path.join(fx, "requests.jsonl")], { stdio: "ignore" });
+  "--root", fx, "--port", "0", "--log", path.join(fx, "requests.jsonl")], { stdio: ["ignore", "pipe", "inherit"] });
 const fails = [];
 const check = (ok, what) => { console.log((ok ? "ok   " : "FAIL ") + what); if (!ok) fails.push(what); };
-const b = await pw.chromium.launch({ executablePath: process.env.CHROME ||
-  (fs.existsSync("/opt/ms-playwright/chromium-1248/chrome-linux64/chrome") ? "/opt/ms-playwright/chromium-1248/chrome-linux64/chrome" : undefined) });
+let b;
 try {
-  await new Promise((r) => setTimeout(r, 800));
+  const [port] = await once(createInterface({ input: srv.stdout }), "line", { signal: AbortSignal.timeout(10000) });
+  b = await pw.chromium.launch({ executablePath: process.env.CHROME ||
+    (fs.existsSync("/opt/ms-playwright/chromium-1248/chrome-linux64/chrome") ? "/opt/ms-playwright/chromium-1248/chrome-linux64/chrome" : undefined) });
   const p = await b.newPage({ viewport: { width: 1400, height: 1000 } });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
@@ -154,7 +156,7 @@ try {
   check(await p.evaluate(() => $("#wvariant").value) === "fx-all-effects", "an unknown variant falls back to the default");
   check(errors.length === 0, `no page errors ${errors.join("; ")}`);
 } finally {
-  await b.close(); srv.kill(); fs.rmSync(fx, { recursive: true, force: true });
+  await b?.close(); srv.kill(); fs.rmSync(fx, { recursive: true, force: true });
 }
 console.log(fails.length ? `${fails.length} FAILED` : "all ok");
 process.exit(fails.length ? 1 : 0);

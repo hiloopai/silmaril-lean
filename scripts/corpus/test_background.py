@@ -12,9 +12,11 @@ class DetachedCommand(unittest.TestCase):
         launcher = Path(__file__).with_name('background.py')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            # Publish the completion marker only after both outputs are readable.
             child = ('import json,os,time; from pathlib import Path; time.sleep(0.2); '
-                     'Path("done.json").write_text(json.dumps({"pid":os.getpid(),"sid":os.getsid(0),'
-                     '"ppid":os.getppid(),"cpus":list(os.sched_getaffinity(0))})); print("done",flush=True)')
+                     'Path("done.tmp").write_text(json.dumps({"pid":os.getpid(),"sid":os.getsid(0),'
+                     '"ppid":os.getppid(),"cpus":list(os.sched_getaffinity(0))})); '
+                     'print("done",flush=True); os.replace("done.tmp","done.json")')
             result = subprocess.run([sys.executable, str(launcher), '--record', 'job.json',
                                      '--log', 'job.log', '--', sys.executable, '-c', child],
                                     cwd=root, capture_output=True, text=True, check=True)

@@ -5,8 +5,12 @@
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current decisions](current.md) cover public main through
-[`08b254770b`](https://github.com/hiloopai/silmaril-lean/commit/08b254770b643a4e97ecd688a75cad88cfbdb597)
-on 16 December 2026, plus the new [rewrite validation client](current.md#validate-a-sequential-rewrite-across-signatures).
+[`6da08fa53a`](https://github.com/hiloopai/silmaril-lean/commit/6da08fa53a527a4d2b9923b696c8b3192136ebdc)
+on 16 December 2026, plus the [record corollaries](#from-weakening-to-record-equations)
+and [T5 singleton theorem](comparisons/revisions-dec16.md#one-outcome-for-a-deterministic-unit).
+For the later **42-note revision** see
+[97309f8 · safety, separation and erasure](comparisons/revisions-dec16.md).
+Its primitive concurrent record rules leave the base claims below unchanged.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 
@@ -431,6 +435,7 @@ axioms fixed during each test.
 | [Parameterized base judgment](comparisons/base-insertion.md), theory §§1.3, 1.6 | **S2 and S4 false in general.** Use the standard machine and grades, a valid weaker allocation postcondition and no region axioms. Both receiver and insertion can type totally. Only the insertion needs *both* replacement and read-only invariance. Even partial typing of the substituted region or label fails at every grade at the specified assertions. Reflexive premises suffice to defeat equation substitution too. Semantic substitution remains valid. |
 | [Exact five contracts, standard effects, empty axiom table](comparisons/base-footprints.md) | **Restricted S2.** `WithFootprints.weaken` and `.substitute` cover all four judgments, allowing nested replacement. Check the producer’s input and bounds on names observed or inhaled, or use an earlier certificate. This permits active invariance and effect transfer. |
 | [The same table, arbitrary derivations](comparisons/base-call-domain.md) | **S2 open.** `weakening_iff` reduces it to actual calls with compatible frames, newly visible names and a surviving private name on every run. [One bare location](comparisons/base-address-test.md) fresh for the old environment suffices to test all sorts. It can occur in the frame. Failure to finish by replacement alone is insufficient. [S4 holds](comparisons/base-insertion.md#sufficient-additional-conditions) for restricted receivers and insertions certified by `WithProducers`. |
+| [One producer, no caller](comparisons/base-isolated-cell.md) | `residual_iff` reduces standard S2 to a total nonblocking trial implying the fresh-input **equation**. Distinguish an isolated private cell from a name visible in the return or through an old key. [Sufficient cases and limits](comparisons/revisions-dec16.md#choosing-a-base-proof) include code with ghost steps. |
 | Two equivalent tests for standard S2 | Open an equation of [constant labels](comparisons/base-abstraction.md) or [regions with an unused generator](comparisons/base-discard-name.md) on a fresh location. Each converse implies weakening of all four judgments and follows from it. The closed equations already hold at candidate replacement sites. Negative reflection examples weaken the allocation contract. |
 | [Exact built-ins with one extra action](comparisons/base-extra-action.md), Base §1.1 | **S2 and S4 fail even with a total restricted receiver and a total insertion.** Keep all built-ins. Add a second allocator `reserve` with a weaker postcondition. In #12714 the insertion is partial. In #12718 it is total. `Total.no_weakened` refutes weakening. `Total.no_region` and `Total.no_label` exclude even partial typing at any grade after insertion. Substitution of two reflexive equations also fails, despite `Total.region_valid` and `Total.label_valid`. The [standard read counterexample](../ssa-base-structure.md#why-the-local-restriction-matters) instead drops the receiver condition. |
 | Limits of the refutation | `WithActions` adds both general havoc rules to the 14 typed schemas of `WithHeap`. It permits all base rules, arbitrary nesting and continuations, three effect predicates and one-name replacement. Both endpoint typings must be derivable. Semantic premises as in `baseSpecs`, extra equations identifying the allocators or extra effect predicates would need a separate check. |
@@ -465,12 +470,20 @@ already requires both cannot decide that question.
   gives the root equation and preserves the exact typing. In nested
   parallel nodes `ThroughPar.iff` transfers typing in both directions.
   It supplies no equation congruence for the parallel head.
+- **Embedded λ_lab.** [Value expansion](comparisons/base-value-expansion.md)
+  recovers all five reverse steps from any typing under the five
+  original contracts. [Disjoint β passes](comparisons/base-fold-loop.md)
+  work both ways at the same mode and grade, including active invariance.
+  Under parallel composition [check thread admissibility](comparisons/base-change-exits.md)
+  to transfer typing. Composite equality remains a separate judgment.
 - **Fix β.** [#12684](comparisons/base-fix-beta.md) refutes both
   unrestricted directions with active read-only invariance, even
   under `Std.specs`. A total typing on one side can coexist with
   no partial typing at any grade on the other. The failures persist
   inside either thread of a base parallel head. The [restricted
   forward proof](comparisons/base-contextual-beta.md) still applies.
+  [Folding](comparisons/base-fold-loop.md) also works without read-only
+  invariance, for standard effects and arbitrary action and equation tables.
 - **Fix naturality.** Base §6.1 suggests forward preservation.
   [#12727](comparisons/base-loop-naturality.md) refutes both
   directions with the five original contracts, standard effects and
@@ -599,6 +612,10 @@ applies a label **equation** under a fresh argument binder.
 | [Test a proposed refutation](../../../../Silmaril/SSA/RecordObstruction/README.md) | With effect substitution, failure of meet is equivalent to failure of hiding a **binary** witness for the same labels. A failure requires some path between exclusive inputs, joining parts that fit inside a common whole at fixed environment and argument. Labels can still be equal when such a path exists. Arbitrary witnesses have not been reduced to binary ones. |
 | [Reduce to one entry](../../../../Silmaril/SSA/RecordSaturation/README.md) | In any model, close the domains under framing and change exits with typed endpoints. Under the standard table, `base_failure_iff` reduces hiding to one arrow, an unrestricted exit and one of four base sorts. `residual_iff` discards environment–argument pairs covered by witnesses exposing the argument names. `heap_meet` and `heap_ex` prove both equations for loop-free real labels over the four heap actions. |
 | [Rule out an allocator test](../../../../Silmaril/SSA/BaseInsertion/Signature/RecordTests/README.md) | Keep the five contracts and add `reserve` with a weaker postcondition. With no region axioms, a sound pointwise redirect must target a name in the old environment. In sequential data contexts this is sufficient and every such test passes at both conclusions. This does not decide derivability or rule out term-dependent tests. |
+| [Returning recursive labels](../../../../Silmaril/SSA/ReturningRecords/README.md) | Both programs use only real heap code without scheduler choice. One must admit a return at each enabled input. Arbitrary premise derivations suffice. With choice, equal outcomes can fail to give a derivable equation even for total programs. |
+| [Induction on label proofs](../../../../Silmaril/SSA/RecordDerivations/README.md) | Use `meet` without outer cuts, uniqueness or simulation, or `meet_record` with unrelated cuts through structural and record rules. For hiding, `Scoped` allows every loop rule with a check at cuts. |
+| [Witness-dependent cuts](../../../../Silmaril/SSA/WitnessCuts/README.md) and [independent loop proofs](../../../../Silmaril/SSA/WitnessCuts/Binary/README.md) | For outer congruence paths, check nonallocating second operands of exposed lets and fixes on both endpoints for hiding, either endpoint for meet. Separate meet rules match uniqueness candidates or simulation squares. |
+| [Recover hidden argument names](../../../../Silmaril/SSA/WitnessPackets/README.md) | For each environment and argument, either all minimal heaps have a witness supplying the missing names, or each admits witnesses covering every required set of spare keys. Use `ex_of_basis` for arbitrary derivations. |
 | [Use certified weakening](../../../../Silmaril/SSA/BaseRuleRepair/Footprints/Thms.lean) | For `Std.specs` and standard effects, the following corollaries use #12695 at the binders of #12690. Entry arguments and witnesses can carry names. No disjointness of entry domains or uniform bound on their size is required. |
 
 The following client combines different certificates for the two
@@ -636,6 +653,47 @@ m=Silmaril.SSA.BaseRuleRepair.Footprints.Thms
 lake build --wfail +$m
 lake env lean -DautoImplicit=false -DwarningAsError=true Record.lean
 lake env leanchecker --fresh $m
+```
+
+### From weakening to record equations
+
+The [protected-name corollaries](../../../../Silmaril/SSA/BaseRuleRepair/Protected/Thms.lean)
+use the five standard contracts, empty equation table and standard effects.
+Use `meet_supported` and `ex_supported` with [certificates for the
+individual proofs](comparisons/base-protected-names.md). For arbitrary
+proofs, `meet_of_fresh` and `ex_of_fresh` take the **open** comparison in
+[`IsolatedCell.residual_iff`](comparisons/base-isolated-cell.md).
+The implication goes from S2 to both record rules. No converse follows here.
+
+Save as `ProofRoute.lean` and run the preceding commands with
+`m=Silmaril.SSA.BaseRuleRepair.Protected.Thms` and this filename.
+
+```lean
+module
+import Silmaril.SSA.BaseRuleRepair.Protected.Thms
+
+open SSA SSA.Ref SSA.Std SSA.BasePreservation SSA.BaseRuleRepair
+open Escape (Proven)
+open ProtectedNames (Supported trial)
+
+variable {Γ : Ctx sig} {l k : sig.LTy} {L : LTyR (model ℕ) Γ l}
+  {t u : RTm (model ℕ) Γ l (.lab k)} {Y : sig.Ty} {B C : LTyR (model ℕ) (Y :: Γ) k}
+
+-- Hide a witness locally, with no assumption about other producers.
+example (d : Supported (.eqLab L.wk t.wk u.wk B)) :
+    Proven (.eqLab L t u B.ex) :=
+  ex_supported d
+
+-- Conditionally meet the two records in the witness context, then hide the witness.
+example (compare : ∀ Δ (p : Parameters.Code ℕ Δ), ProducerTest.Escaping p →
+    IsolatedCell.Remaining p → Proven (trial p) → Proven (ProducerTest.fresh p))
+    (d : Proven (.eqLab L.wk t.wk u.wk B)) (e : Proven (.eqLab L.wk t.wk u.wk C)) :
+    Proven (.eqLab L t u (B.meet C).ex) :=
+  ex_of_fresh compare (meet_of_fresh compare d e)
+
+#print axioms SSA.BaseRuleRepair.ex_supported
+#print axioms SSA.BaseRuleRepair.meet_of_fresh
+#print axioms SSA.BaseRuleRepair.ex_of_fresh
 ```
 
 ### Base §1.9 simulation with a decreasing variant
@@ -781,7 +839,10 @@ from arbitrary premises or a counterexample excluding every derivation.
 The [single-entry tests](../../../../Silmaril/SSA/RecordSaturation/README.md#an-exact-test-under-the-five-standard-contracts)
 use `Std.specs` (read, write, allocate, free and scheduler choice),
 `HeapTypicality.effects` and the empty region axiom table. They
-allow all 123 inference rules. A failed intermediate weakening or
+allow all 123 inference rules. [Minimal heaps](../../../../Silmaril/SSA/RecordBasis/README.md)
+suffice for both tests. For meet use disjoint predicates on the remaining
+heaps. For hiding keep one orbit of witnesses per minimal input.
+A failed intermediate weakening or
 a failed proof strategy alone cannot refute either conclusion.
 
 ### Decisions since the previous checklist
@@ -841,7 +902,7 @@ observes escaping names. Neither test decides these moving-frame claims.
 - **Standard-only S2 and S4.** The [extra-action counterexample](comparisons/base-extra-action.md)
   refutes the uniform claim for typed heap equations. It does not use
   just the five primitives of `Std.specs`. To test S2 there, keep the
-  empty equation table and [restrict to callable inputs](comparisons/base-call-domain.md).
+  empty equation table and use the [single producer test](comparisons/base-isolated-cell.md).
   For S4 retain the receiver restriction and allow an arbitrary insertion.
   [Changing the replacement rule](comparisons/base-parameters.md)
   gives a different calculus.

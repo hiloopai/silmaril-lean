@@ -39,7 +39,7 @@ import urllib.parse
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
-    ap.add_argument("--port", type=int, default=8766)
+    ap.add_argument("--port", type=int, default=8766, help="0 selects a free port and prints it once listening")
     ap.add_argument("--log", required=True)
     ap.add_argument("--validators", choices=["strong", "weak", "lastmod", "none"], default="strong")
     ap.add_argument("--latency-ms", type=float, default=0, help="delay before each HTTP response")
@@ -164,7 +164,10 @@ def main():
         def do_HEAD(self):
             self.serve(True)
 
-    http.server.ThreadingHTTPServer(("127.0.0.1", args.port), H).serve_forever()
+    with http.server.ThreadingHTTPServer(("127.0.0.1", args.port), H) as server:
+        if args.port == 0:
+            print(server.server_port, flush=True)
+        server.serve_forever()
 
 
 if __name__ == "__main__":

@@ -1020,7 +1020,8 @@ if "SILMARIL_REPLAY_TARGETS" in os.environ:
 module = os.environ["SILMARIL_REPLAY_MODULE"]
 fd = os.open(os.environ["REPLAY_LOG"], os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
 os.write(fd, ("start " + module + "\\n").encode())
-time.sleep(0.05)
+# Only the concurrency measurement needs a window for workers to overlap.
+if os.environ.get("REPLAY_OVERLAP"): time.sleep(0.05)
 if module == os.environ.get("REPLAY_SLOW"):
     # Finish only after every other worker has: a batch barrier never gets there.
     deadline = time.monotonic() + 10
@@ -1043,7 +1044,7 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
 
     def test_replay_bound_and_serial_mode(self):
         for jobs in ("1", "4"):
-            result, lines = self.run_replay(jobs)
+            result, lines = self.run_replay(jobs, REPLAY_OVERLAP="1")
             self.assertEqual(result.returncode, 0, result.stderr)
             active = peak = 0
             starts, stops = [], []
@@ -1098,12 +1099,14 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
                                   *self.expected_targets[1:], "Unlisted.Module"])
 
     def test_failure_of_first_or_last_launch_is_not_lost(self):
-        for failed in (self.expected_targets[0], self.expected_targets[-1]):
-            result, lines = self.run_replay(fail=failed, REPLAY_ORDER="reverse")
-            self.assertNotEqual(result.returncode, 0)
-            self.assertNotIn(f"kernel replay {failed}:", result.stdout)
-            self.assertCountEqual(lines, [f"{event} {module}" for event in ("start", "stop")
-                                          for module in self.expected_targets])
+        for jobs in ("1", "4"):
+            for failed in (self.expected_targets[0], self.expected_targets[-1]):
+                with self.subTest(jobs=jobs, failed=failed):
+                    result, lines = self.run_replay(jobs, fail=failed, REPLAY_ORDER="reverse")
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn(f"kernel replay {failed}:", result.stdout)
+                    self.assertCountEqual(lines, [f"{event} {module}" for event in ("start", "stop")
+                                                  for module in self.expected_targets])
 
     def test_replay_failure_is_not_hidden(self):
         failed = "Silmaril.Proofs.Compiler.Explorer.Basic"

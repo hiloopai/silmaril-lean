@@ -4,8 +4,12 @@
 wrote *ssa-v2*. The reference stays at
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For the earlier λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
-This page tracks new Silmaril comparisons against that fixed text.
-It takes precedence over the [dated questions](README.md#outstanding-comparisons)
+This page tracks Silmaril comparisons against that fixed text.
+For Krishnaswami’s later proofs see the separate
+[revision guide at 97309f8](comparisons/revisions-dec16.md).
+It covers marked terms, erasure, generic safety and separation
+at a view, including the limits of the shared atomic rules.
+This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.
 
@@ -25,12 +29,13 @@ the corresponding open questions in the earlier tables.
 
 ## Changes since the historical matrix
 
-Public main through [`08b254770b`](https://github.com/hiloopai/silmaril-lean/commit/08b254770b643a4e97ecd688a75cad88cfbdb597),
-16 December 2026, plus the two validation corollaries below.
+Public main through [`6da08fa53a`](https://github.com/hiloopai/silmaril-lean/commit/6da08fa53a527a4d2b9923b696c8b3192136ebdc),
+16 December 2026, plus the [record corollaries](release.md#from-weakening-to-record-equations)
+and [deterministic unit theorem](comparisons/revisions-dec16.md#one-outcome-for-a-deterministic-unit).
 The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 The cutoff precedes the merge of that guide. The numbered
-[import tests](current-api.tsv) cover 107 merged proof PRs.
+[import tests](current-api.tsv) cover 125 merged proof PRs.
 The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md),
 [400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md),
 [512 names](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md)
@@ -43,13 +48,19 @@ are reproducible at their own revisions.
 §4.11 and theory §1.9 say that label equations extend to a meet of
 entry records and allow hiding an existential witness. Both conclusions
 are semantically valid. The [remaining test](release.md#outstanding-statement-checks)
-concerns syntactic derivability.
+concerns syntactic derivability. The later concurrent calculus
+takes both as rules. For the base calculus with the five standard
+contracts, [one fresh-address comparison](release.md#from-weakening-to-record-equations)
+would imply both. Individual proofs can use protected names today.
 
 | Test | Result at this revision |
 | --- | --- |
 | [Base S4 and S13](release.md#base-weakening-insertion-and-sequencing) · #12692, #12698, #12714, #12718 | **S4 refuted even with two total premises.** The first test weakens allocation. The second retains the exact built-ins, adds one allocator and admits the 14 typed heap and two havoc rules. Even with a restricted receiver, no partial typing or equation survives at the specified assertions. Weakening (S2) also fails there. S13 uses sequencing laws and, for arbitrary label grades, representability. |
 | [Base S2](comparisons/base-address-test.md) · #12695, #12705, #12713, #12733, #12737 | **Open for the five standard contracts**, standard effects and empty region axiom table. Weakening all four judgments is equivalent to opening an equation of [constant labels](comparisons/base-abstraction.md) or [unused generators](comparisons/base-discard-name.md) at one fresh location. The negative reflection test changes allocation. |
 | [Base §1.9](release.md#base-19-record-equations) · #12716, #12731, #12736 | [Loop-free real heap labels](../../../../Silmaril/SSA/RecordSaturation/README.md) satisfy both rules. Under the standard table, one entry, one unrestricted exit and four possible witness sorts suffice to test general hiding. A sound [allocator redirection](../../../../Silmaril/SSA/BaseInsertion/Signature/RecordTests/README.md) cannot separate the final equations in sequential data contexts. |
+| [S2 producer test](comparisons/base-isolated-cell.md) · #12741, #12744, #12746–51 | Remove the caller and frame. From one total nonblocking typing, test the equation at one fresh address. [Staged observations](comparisons/stage-isolated-observations.md) and [ghost key checks](comparisons/ghost-key-transfer.md) settle further cases, even when stronger retyping of the producer is impossible. |
+| [§1.9 proof routes](comparisons/revisions-dec16.md#choosing-a-base-proof) · #12740, #12743, #12745, #12752–55 | Returning recursive heap labels satisfy both rules. Other proofs check the intermediate inferences or recover an argument from a witness and temporary cells. The minimal-heap reductions and failure of outcome-only reasoning with choice leave both unrestricted conclusions open. |
+| [Later concurrent proofs](comparisons/revisions-dec16.md) · #12756, #12758 | The [port at 9ba67f0](../../ssa-krishnaswami-9ba.md) covers the atomic machine, four observations beside changing RA frames, erasure and unit predicates. These source files agree at 97309f8. **T5 singleton proved** for the new determinism predicate. Try the [heap split](comparisons/revisions-dec16.md#split-a-current-history-heap) or [scheduler client](comparisons/revisions-dec16.md#one-outcome-for-a-deterministic-unit). |
 | [Sequential H1–H4](comparisons/data-implementation.md) · #12725, #12735 | **Proved with changes of data and logical sorts.** Carry `Der` forward with exact axiom images. Pull back outcomes and equations for sequential code safe in the reduct. [Validate one rewrite](#validate-a-sequential-rewrite-across-signatures) without assuming a source axiom. |
 | [Dead store](../ssa-dead-store-premise.md) · #12723 | **Single-value criterion refuted.** Havoc adds no exit at zero. Writing one loses an exit despite the same final heap. The corrected rule tests every value. |
 | [Threaded S7 and S11](../ssa-thread-s7.md) · #12689 | **All constructors indexed, directions have different answers.** Detach delay holds with inversion. Fork–join can lose typing in both directions. Inner effect transfer needs an already typed target. The outer whole-lock equation refutes unrestricted transfer of each promise. |
@@ -73,6 +84,7 @@ For the printed hypotheses and remaining conclusions see the
 | Base §1.9 · #12677, #12681, #12686 | [Branch selection, arrow extensionality and reset weakening](release.md#base-19-branch-arrow-and-reset) account for the intermediate terms. For reset weakening, two unit-grade laws suffice (#12694). [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) avoids both inlined typings, which can fail simultaneously (#12690). On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `variant_iff` or `variant_ungraded_iff` to check the right endpoint. |
 | Base S7 · #12669, #12670, #12676, #12684, #12719 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. [Introducing value binders](comparisons/base-bind-beta.md) works by substitution with a left inverse. [Fix β](comparisons/base-fix-beta.md) can lose all typings in either direction with active read-only invariance. |
 | Base S7 · #12727, #12737 | [Fix naturality](comparisons/base-loop-naturality.md) can lose all typings in either direction. [Deleting an unused generator](comparisons/base-discard-name.md) preserves the exact typing. Swapping two generators can lose totality in either direction. Neither result gives parallel equation congruence. |
+| Base S7 · #12739, #12741, #12742 | [Embedded value expansion](comparisons/base-value-expansion.md) and [contextual β](comparisons/base-fold-loop.md) work with active invariance. Refined fix β folds without that rule. [Disjoint parallel edits](comparisons/base-change-exits.md) give typing only. |
 | Base S7 independence · #12679, #12685, #12687 | **Decided for general contracts.** Both [exchange typings](comparisons/base-s7.md#independence-of-the-two-commute-typings) are independent. For [replacement](comparisons/replace-failure.md), the specification typing is independent. The printed caller premise and producer typing imply the implementation typing. |
 | Concurrent L1 · #12672, #12673, #12678, #12683 | [All five primitives](release.md#l1-and-the-two-havoc-rules) satisfy absorption. Exactly free can fail exchange. [Independence](release.md#independence-over-the-smaller-lean-table) tests a smaller signature and does not retract validity. |
 | A5 · #12680 | [All three ownership tests](release.md#ownership-tests-in-the-standard-heap) refute nominal process refinement without the relevant owned part. Whole-heap equality can miss this failure. |
@@ -240,6 +252,10 @@ succeeded on the corresponding PR head. The earlier
 In particular [#12595](https://github.com/hiloopai/silmaril-lean/pull/12595)
 has a [later check on 17 unchanged files](https://github.com/hiloopai/silmaril-lean/actions/runs/49723108562/job/153171224249).
 It has no successful ready-state proof job of its own.
+The `embedded-fix` row is also unnumbered.
+[#12742](https://github.com/hiloopai/silmaril-lean/pull/12742) skipped Lean on the PR.
+The identical squash tree passed [Lean](https://github.com/hiloopai/silmaril-lean/actions/runs/49774917791/job/153343124307)
+and [CI](https://github.com/hiloopai/silmaril-lean/actions/runs/49774917791/job/153347896004) after merge.
 
 Run the [status checker](../../../../tests/ssa/krishnaswami/check_current.py)
 from the repository root with Python 3 and the pinned Lean toolchain.
@@ -248,7 +264,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **964 names, 176 individual imports, 72 worked examples**. Set `JOBS` to run
+Expect **1037 names, 206 individual imports, 75 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
@@ -293,8 +309,10 @@ make check CHECK_TARGETS=+$m
 lake env leanchecker --fresh $m
 ```
 
-For the record equations, use the same commands with
-`m=Silmaril.SSA.BaseRuleRepair.Footprints.Thms`.
+For the [new record corollaries](release.md#from-weakening-to-record-equations)
+use the same commands with `m=Silmaril.SSA.BaseRuleRepair.Protected.Thms`.
+For concurrent T5 use `m=Silmaril.SSA.EffectResults.Unit.Thms`.
+The earlier record certificate uses `m=Silmaril.SSA.BaseRuleRepair.Footprints.Thms`.
 [Previous replay commands](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md#check-the-public-imports)
 cover purity, recursive MLIR, havoc and the variant test. For the
 recursive capture example with `#guard` in a `module` file, also

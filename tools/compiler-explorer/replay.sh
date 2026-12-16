@@ -80,7 +80,8 @@ reap_finished() {
   local pid
   local running=()
   for pid in "${pids[@]}"; do
-    if kill -0 "$pid" 2>/dev/null; then
+    # In serial mode only this worker can free a slot. Wait for it directly.
+    if (( jobs > 1 )) && kill -0 "$pid" 2>/dev/null; then
       running+=("$pid")
     elif ! wait "$pid"; then
       failed=1
