@@ -13,7 +13,10 @@ Silmaril examples. They use public imports and the original judgments.
 3. [Initialize a futex word](#initialize-a-futex-word) using a monitor, checked allocation and a bulk fill.
 
 [Run all three](#run-the-clients) from a checkout or copy one Lean
-block into its own file. For other compiler passes, start with the
+block into its own file. If your pass produces **native LetIter**
+code, [check a nested MLIR capture](acceptance.md#validate-a-nested-capture)
+or [transport a total threaded typing](acceptance.md#keep-a-threaded-heap-contract).
+For other compiler passes, start with the
 [language and validation index](#choose-the-language-and-test)
 or the [Sail model index](#choose-a-sail-model).
 
@@ -252,7 +255,7 @@ lifetime of the word or fair schedule follows from the snapshot.
 | Higher-order continuations | The [closure compiler](../ssa-closure.md) takes typed CPS with a finite code table. Check captures when constructing the closure. | Use `ordinary_results` for finite returns and [`ordinary_history_iff`](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-closure-paths.md) for the entire effect log along an infinite path on the emitted register graph. |
 | LetSeq, LetCase, LetIter, LambdaSSA | [Ordered arities](../ssa-indexed-products.md) fix a field enumeration. [Native tiers](../../../../Silmaril/SSA/IndexedLambdaSSA/Tiers/README.md) expand products and alternatives. Keep the typing witness if the interpretation depends on it. | [Compiler images](../ssa-compiled-institution.md) identify the recovered syntax. For two different outputs choose the [native equation theory](../ssa-native-equations.md) or test executions. Historical abort and entry rules can distinguish categorically equal terms. For [flat tables](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/indexed-lambda-ssa-flat-faults.md), supply a `Padding` witness and a typing of the enlarged table to decode an infinite dispatcher path with `packed_path_unique`. |
 | LetPar, LetParCase, LetParIter | [Parallel binders](../ssa-indexed-parallel-lower.md) record the grouping and order. [Assertion-bearing compilation](../../ssa-krishnaswami-bridge.md#assertion-bearing-regions) supplies a native typing for every refined term. | [Ordered forks](../ssa-indexed-parallel.md) need symmetric pairing for arbitrary permutations. [Dynamic children](../../ssa-indexed-concurrent.md) carry handles and obligations. Use pool comparisons when other threads can interfere. |
-| MLIR | [Ordered calls and switches](../mlir-ssa-ordered-effects.md) and [feedback loops](../mlir-ssa-ordered-loops.md) carry state and an explicit fault result, even with zero value results. | Use `Exits.candidate_iff` for finite exits of an independent region. For an independent λ_iter term use [`Traces.candidate_iff`](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/mlir-ssa-ordered-traces.md) to include blocking, tagged faults, silent tails and infinite event streams. Use `Traces.validate` when you can prove the two lowered terms equal. `productive_iff` alone misses a divergent inner body. |
+| MLIR | [Ordered calls and switches](../mlir-ssa-ordered-effects.md) and [feedback loops](../mlir-ssa-ordered-loops.md) carry state and an explicit fault result, even with zero value results. Use [recursive SCF](../mlir-ssa-recursive-captures.md) for lexical captures. | Use `Exits.candidate_iff` for finite exits of an independent region. For an independent λ_iter term use [`Traces.candidate_iff`](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/mlir-ssa-ordered-traces.md) to include blocking, tagged faults, silent tails and infinite event streams. Use `Traces.validate` when you can prove the two lowered terms equal. `productive_iff` alone misses a divergent inner body. |
 | SQLite | [Typed calls](../../databases/sqlite-ssa-calls.md) retain ABI profiles. [LLVM](../../databases/sqlite-llvm-lifting.md) and [MLIR](../../databases/sqlite-mlir.md) use selected fixtures. | [Entry comparisons](integration.md#sqlite-shared-library) distinguish a typed call, a defined execution, a transfer to foreign code and a return from fetched instructions. |
 
 For a change of signature or presentation, state the equation at a
@@ -265,7 +268,9 @@ compiler image or all representable models has that specific scope.
 In particular, [monadic consequence can fail categorically](README.md#results-published-after-the-replay)
 even on Set with a finite signature. One example needs all
 its countably many closed premises. A [different rewrite](sequential.md#categories)
-needs only one open equation.
+needs only one open equation. [Deleting a redundant scan](../ssa-unconditional-consequence.md)
+separates the two classes even with **zero premises**. See
+[current coverage](current.md) for the model and observation limits.
 
 ## Choose a Sail model
 
@@ -285,6 +290,7 @@ In the table, module suffixes follow
 | Model lock contention | [`Mutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md) tracks nonrecursive ownership and successful handoff. [`SQLiteMutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/SQLiteMutex/README.md) handles recursive depth and dynamic keys. |
 | Model a physical wait | [`AtomicWord.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/AtomicWord/README.md), [`Futex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md) and [`FutexABI.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexABI/README.md) separate word updates, wait/wake/resume and the supported syscall encoding. A wake selects waiters. [`FutexDRF.Thms`](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/README.md) proves DRF–SC for payloads protected by the three-state lock protocol. |
 | Allocate, resize or free | [`Alloc.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Alloc/README.md) distinguishes NULL, errors and stale generations. [`ResourceMix`](../../../../Silmaril/Machine/MemInterface/V2/Sail/ResourceMix/README.md) combines allocation, mutexes and guarded bulk calls. |
+| Transfer a live byte to a child | [`LifetimeOwnership.Workers.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md#public-client) replays a framed fork, join and free. Use `program_drf` on certified finite offers and `post` at a completed pool. Use a distinct address for each allocation within the word. |
 | Fill, copy or move | [`Bulk.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Bulk/README.md) selects a mask. Use move for overlap. [`RangeCSL`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeCSL/README.md) checks byte shares. [`BulkWeak`](../../../../Silmaril/Machine/MemInterface/V2/Sail/BulkWeak/README.md) compares loop endpoints under restrictions on interference, pending stores and views. |
 
 ## Run the clients

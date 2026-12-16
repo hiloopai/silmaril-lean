@@ -1,5 +1,8 @@
 # Assertions, heaps and parallel execution
 
+For later proofs and changes to the open items below, see
+[**current coverage**](current.md).
+
 Neel Krishnaswami's base calculus (`lab-assertions.md`), theory (`lab-assertions-theory.md`) and proofs (`lab-assertions-proof.md`)
 use the same theorem labels. The Lean guide (`lab-assertions-lean.md`) §5 records differences
 between the paper judgements and the source implementation. The earlier

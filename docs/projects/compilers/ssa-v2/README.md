@@ -25,6 +25,7 @@ on the original judgments and [new Silmaril results](checks.md#additional-result
 
 ## Find a result
 
+See [**current coverage**](current.md) for the latest decisions on the pinned claims.
 Start with [three runnable clients](clients.md) to generate typed terms,
 validate a native translation, use either separation logic API, or
 connect a guarded allocation to a futex word.
@@ -245,7 +246,10 @@ questions. They contribute no entries to the audit totals.
 
 ## Outstanding comparisons
 
-These questions remain at [`bb9e1c6`](https://github.com/hiloopai/silmaril-lean/commit/bb9e1c693751c924790f89768d8a12bc13b8d6c5) (16 December 2026).
+This is a historical matrix. See [**current coverage**](current.md)
+for the decisions on these questions since the replay.
+
+These questions remained at [`bb9e1c6`](https://github.com/hiloopai/silmaril-lean/commit/bb9e1c693751c924790f89768d8a12bc13b8d6c5) (16 December 2026).
 The first table concerns the pinned notes. The second concerns the
 scope of the new language and model comparisons. The [worked
 clients](clients.md) show how to validate specific programs today.

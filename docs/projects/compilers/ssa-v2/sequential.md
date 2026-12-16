@@ -1,5 +1,8 @@
 # Sequential calculi and SSA
 
+For later proofs and changes to the open items below, see
+[**current coverage**](current.md).
+
 Neel Krishnaswami's λ_iter, EEC† and λ_lab (`lambda-iter-and-eec.md`), proofs (`proofs.md`)
 and SSA (`ssa.md`) are the sources. Numbers in the first five sections refer
 to *proofs* unless marked otherwise. The last two sections use *ssa*.

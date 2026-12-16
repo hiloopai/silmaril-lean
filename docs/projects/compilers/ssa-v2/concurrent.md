@@ -1,5 +1,8 @@
 # Concurrent λ_lab
 
+For later proofs and changes to the open items below, see
+[**current coverage**](current.md).
+
 Neel Krishnaswami designates the concurrent notes (`concurrent/README.md`) as the current
 specification. Use the numbered statements in §6 (`concurrent/theorems.md`) and the actual
 hypotheses in Lean when the overview tables in the notes disagree.
@@ -229,6 +232,13 @@ including (M6′), and (A1–A6) see [executions](assertions.md#executions),
   Under equivariance, `exitsTo_run_iff`, `faults_run_iff`,
   `blocked_run_iff` and `diverges_run_iff` match the four
   possibilities separately. Exit comparison uses nominal restriction.
+  In the [unused-lock example and standard-heap client](../ssa-pool-names.md),
+  the scheduler can return a bound name already in the lock table.
+  The pool returns a different name with the same restricted outcome
+  and final state. For this one-allocation thread, literal agreement
+  holds exactly when the state's support contains the lock domain.
+  Two allocations can separate literal exits even from an empty
+  table. The nominal comparison needs no I8.
 - [x] (K3a–e,g) Safety under return, bind, frame, consequence and
   invariant/variant loops. Total implies partial. Partial safety
   uses the greatest relation, total safety the least. Erasure
@@ -493,14 +503,26 @@ but does not compare their observations.
   suffix typed at the separated post. `free_past`
   derives absorption when the reset predicate entails one
   named cell. Both flags and arbitrary remainders work.
-- [ ] **Conjecture** Decide guarded derivability for allocation,
-  changing writes, choice and absorption at free for general
-  precise predicates, using just `CLaw` and `Std.ax`.
+- [x] **Additional pinned derivations.** See the
+  [table by action and flag](#havoc-in-the-original-concurrent-table)
+  for later proofs and the remaining cases.
 - [x] (L3a,b,c,e) `PiSafe` checks generators, segments and
   continuations. Read-only preserves the part and obligation.
   Duplication and commutation need unit exit effect. Discard
   also needs totality. `exit_names` recovers the nonblocking
   clause on names from support, persistence, W1 and no invention.
+  For L3(a), [`SSA.NonblockingPaths.nbAt_iff`](comparisons/nonblocking-paths.md#public-clients)
+  tests completion on the same covered finite observer path, even
+  with repeated states. Thread steps can differ. Completion permits
+  stationary divergence and makes no claim about infinite observer
+  paths or fairness.
+  For [one action followed by return](comparisons/nonblocking-paths.md#one-action-and-the-additive-reset),
+  `SSA.NonblockingPaths.Op.psiNb_iff` requires some legal step
+  preserving the frame for every fitting frame and finite set of
+  names to avoid. Reset to zero has a unique successor everywhere
+  but cannot preserve frame 1 at part 0. Allowing an unchanged
+  state restores nonblocking without persistence. The bind and
+  loop hypotheses remain unchanged.
 - [x] (L3d) **Negative** `DetCounter.det_false` and
   `DetCounter.det_nb_false` refute weaker forms. Keep nonblocking
   on both sides, determinism and totality on the right and the
@@ -535,6 +557,51 @@ but does not compare their observations.
   `dead_up_to` replaces the receiver on **both** sides.
   The original receiver need not ignore the cell. These
   syntactic rules use substitution-closed laws.
+
+### Havoc in the original concurrent table
+
+This L1 addendum includes the [derivations](comparisons/havoc-derivations.md)
+through [#12655](https://github.com/hiloopai/silmaril-lean/pull/12655).
+Import `Silmaril.SSA.HavocDerivations.Thms`. Names below are in
+`SSA.HavocDerivations`. Use `CDer` with `Std.specs`, `Std.eff`
+and `Std.ax`, a precise reset predicate `Q` separate from the primitive's
+input and any concurrent remainder. The suffix needs a partial typing at
+the split postcondition. It may use the response or perform thread operations.
+
+Write `H` for havoc of `Q`, `A` for the action and `r` for the suffix.
+**Exchange** compares `H A r` with `A H r`. **Absorption** compares
+`H A H r` with `A H r`. Weaken `Q` under the action result.
+Both flags work unless indicated. The outer flag (`true`) admits
+the thread and lock laws. The inner flag (`false`) excludes them.
+
+| Input and action | Exchange | Absorption |
+| --- | --- | --- |
+| Any precise part, read | `read_commute`. Unknown contents by `read_any`. | `read_past` or `read_any`. |
+| Write the value already present | `write_same` | `write_same` |
+| Reset part entails emp, any primitive including free | `empty_placement` | `empty_placement` |
+| Reset part entails one named cell, any primitive | `cell_commute_of_ignores` with a suffix equation. Unrestricted free exchange is false. | `cell_past`, including a changing write, choice and free. `repeated` covers the two-cell free counterexample. |
+| Allocate, incoming reset part of size at most one | `alloc_small` | `alloc_small` |
+| Allocate, any uniform finite bound on the incoming part | `alloc_bounded` at the outer flag | `alloc_bounded` at the outer flag |
+
+The allocation bounds leave **refills unrestricted in size**.
+For either placement, `response_iff` reduces derivability for all
+frames and typed suffixes to returning the response in the empty frame.
+
+**Unbounded allocation.** `cover_iff` characterizes covers by one
+existential witness over a standard value type and predicates
+represented by thread formulas. Exactly the uniformly bounded inputs
+admit such a cover. `chains_no_cover` excludes that proof method for
+precise chains of arbitrary length. `alloc_cover` gives one outer
+derivation per size bound. `covers_input` and `pools_of_cover`
+yield validity of both endpoints and open-pool equality on the full
+input. They give neither a single unrestricted proof nor a refutation
+of derivability.
+
+- [ ] **Conjecture** Single allocation derivations for larger inner
+  inputs or unbounded outer inputs. For general precise predicates,
+  decide both placements across changing writes and choice and
+  absorption across free. For a named cell the changing-write and
+  choice exchange tests still need a result for arbitrary suffixes.
 
 ### Thread laws
 
