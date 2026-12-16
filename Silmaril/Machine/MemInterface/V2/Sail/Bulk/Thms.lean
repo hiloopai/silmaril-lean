@@ -61,7 +61,7 @@ theorem walk_eq (q : Input α) (d k n : Nat) (h : Heap α) :
 /-- Lift any local implementation of a byte iteration to the full span. -/
 theorem replay (q : Input α) (d k n : Nat) (h : Heap α) (embed : Heap α → S)
     (step : Nat → S → S → Prop)
-    (one : ∀ i, k ≤ i → i < k+n → ∀ u, q.get u i = q.get h i →
+    (one : ∀ i, k ≤ i → i < k+n → ∀ u, u (d+i) = h (d+i) → q.get u i = q.get h i →
       step i (embed u) (embed (put u (d+i) (q.get u i)))) :
     Chain step (q.backward d) k n (embed h) (embed (paint q d k n h)) :=
   Proofs.replay q d k n h embed step one
@@ -89,7 +89,8 @@ theorem paint_self (d n : Nat) (h : Heap α) : paint (.bytes d) d 0 n h = h :=
 /-- The policy must authorize the smaller accesses throughout the loop. -/
 theorem move_via_copies (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
     (ok : p.spec t ⟨d, .memmove x, n⟩ s = some (.ok d, u))
-    (permit : ∀ i < n, ∀ h, let a := p.policy t (p.replace s h)
+    (permit : ∀ i < n, ∀ h : Heap α, h (d+i) = p.view s (d+i) → h (x+i) = p.view s (x+i) →
+      let a := p.policy t (p.replace s h)
       a.valid a.writable (d+i) 1 = true ∧ a.valid a.readable (x+i) 1 = true ∧
       a.access (d+i) (some (x+i)) 1 = .isolated) :
     Pieces p t d x n s u :=
@@ -104,5 +105,21 @@ theorem loop_eq_spec (p : Port T S α) : p.loop = p.spec := by
 theorem zero_unchanged (p : Port T S α) (t : T) (d : Nat) (op : Op) (s u : S)
     (ok : p.spec t ⟨d, op, 0⟩ s = some (.ok d, u)) : u = s := by
   rw [((spec_ok ..).mp ok).2.2, paint_empty, p.unchanged]
+
+variable {β : Type} {M N : Extension.Model I T E} {f : M ⟶ N}
+  {p : Port T M.State α} {q : Port T N.State β} {g : α → β}
+
+theorem Compatible.spec_map (h : Compatible f p q g) (t : T) (c : Call) (s : M.State) :
+    q.spec t c (f.fn s) = (p.spec t c s).map (fun (r, u) => (r, f.fn u)) :=
+  Proofs.natural h t c s
+
+/-- The same state map simulates the added handler, with unchanged events. -/
+@[expose] def Compatible.lift (h : Compatible f p q g) (m : Mask) : attach m M p ⟶ attach m N q :=
+  ⟨f, by
+    rintro t c r e s u ⟨obs, ok⟩
+    exact ⟨obs, by rw [h.spec_map, ok]; rfl⟩⟩
+
+theorem Compatible.forget_lift (h : Compatible f p q g) (m : Mask) :
+    (forget I T E m).map (h.lift m) = f := rfl
 
 end Silmaril.Machine.MemInterface.V2.Sail.Bulk

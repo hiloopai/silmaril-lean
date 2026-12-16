@@ -41,10 +41,10 @@ theorem walk_eq (q : Input α) (d k n : Nat) (h : Heap α) :
     rw [lastRead, lastWrite]
 
 /-- The step obligation is local. It sees the actual current heap, with
-only the next input cell known to be intact. -/
+the next source and destination cells known to be intact. -/
 theorem replay (q : Input α) (d k n : Nat) (h : Heap α) (embed : Heap α → S)
     (step : Nat → S → S → Prop)
-    (one : ∀ i, k ≤ i → i < k+n → ∀ u, q.get u i = q.get h i →
+    (one : ∀ i, k ≤ i → i < k+n → ∀ u, u (d+i) = h (d+i) → q.get u i = q.get h i →
       step i (embed u) (embed (put u (d+i) (q.get u i)))) :
     Chain step (q.backward d) k n (embed h) (embed (paint q d k n h)) := by
   induction n generalizing k with
@@ -61,7 +61,11 @@ theorem replay (q : Input α) (d k n : Nat) (h : Heap α) (embed : Heap α → S
       have hw : put u (d+i) (q.get u i) = paint q d k (n+1) h := by
         rw [hr]
         exact lastWrite q (q.backward d) d k n h
+      have hd : u (d+i) = h (d+i) := by
+        unfold u paint i j
+        cases q.backward d <;> simp only [Bool.false_eq_true, ↓reduceIte]
+        all_goals rw [ite_eq_right (by omega)]
       rw [← hw]
-      exact one i (by unfold i; split <;> omega) (by unfold i; split <;> omega) u hr
+      exact one i (by unfold i; split <;> omega) (by unfold i; split <;> omega) u hd hr
 
 end Silmaril.Machine.MemInterface.V2.Sail.Bulk.Proofs

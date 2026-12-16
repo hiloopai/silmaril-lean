@@ -13,6 +13,15 @@ open Silmaril.X86.MemoryModel.Tso V2.X86
 
 variable {T : Type}
 
+/-- A single private object. Even an empty span must start in [lo, hi].
+The supplied predicate excludes atomic, volatile or reserved bytes. -/
+def privateRegion (lo hi : Nat) (ordinary : Nat → Bool) : Policy :=
+  let span := fun x n => decide (lo ≤ x ∧ x+n ≤ hi)
+  let plain := fun x n => (List.range n).all fun i => ordinary (x+i)
+  { limit := 2^64, readable := span, writable := span,
+    access := fun d src n =>
+      if plain d n && src.all (fun x => plain x n) then .isolated else .unsupported }
+
 def mapped (h : Mem) (a n : Nat) : Bool :=
   (List.range n).all fun i => (h (a+i)).isSome
 

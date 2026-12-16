@@ -57,7 +57,7 @@ theorem realizes (t : T) (c : Call) (p : Policy) (h : Mem)
     execution t c h (paint (c.op.input some) c.dst 0 c.count h) := by
   rcases c with ⟨d, op, n⟩
   apply replay (op.input some) d 0 n h id
-  intro i _ hi u intact
+  intro i _ hi u _ intact
   have db : d+i < 2^64 := by
     have b := ((valid_iff ..).mp guard.dst).2.1
     simp only [checked] at b
@@ -120,5 +120,28 @@ theorem locked_replay [DecidableEq T] (key : Nat) (policy : T → Joint T → Po
   split at owner
   · exact ⟨by assumption, rfl, realizes t c _ s.1 guard⟩
   · contradiction
+
+private theorem narrow (lo hi x n i : Nat) (ordinary : Nat → Bool)
+    (h u : Mem) (intact : u (x+i) = h (x+i)) (lt : i < n)
+    (valid : let a := checked (privateRegion lo hi ordinary) h
+      a.valid a.readable x n = true) :
+    let a := checked (privateRegion lo hi ordinary) u
+    a.valid a.readable (x+i) 1 = true := by
+  simp [valid_iff, checked, privateRegion, mapped, List.all_eq_true] at valid ⊢
+  grind
+
+theorem region_pieces (lo hi : Nat) (ordinary : Nat → Bool)
+    (t : T) (d x n : Nat) (h u : Mem) :
+    let p := port (fun (_ : T) _ => privateRegion lo hi ordinary)
+    p.spec t ⟨d, .memmove x, n⟩ h = some (.ok d, u) → Pieces p t d x n h u := by
+  intro p ok
+  obtain ⟨g, _, _⟩ := (spec_ok ..).mp ok
+  apply move_via_copies _ _ _ _ _ _ _ ok
+  intro i lt v di xi
+  refine ⟨narrow lo hi d n i ordinary h v di lt g.dst,
+    narrow lo hi x n i ordinary h v xi lt (g.src x rfl), ?_⟩
+  have both := g.access
+  simp [p, port, checked, privateRegion, Op.source, List.all_eq_true] at both ⊢
+  grind
 
 end Silmaril.Machine.MemInterface.V2.Sail.Bulk.SC.Proofs

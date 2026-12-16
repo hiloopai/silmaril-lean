@@ -212,7 +212,7 @@ def Port.spec (p : Port T S α) := p.run fun q d n => paint q d 0 n
 def Port.loop (p : Port T S α) := p.run fun q d n => walk (q.backward d) q d 0 n
 
 /-- UB and errors remain visible. A blocked call has no transition. -/
-def attach (m : Mask) (M : Extension.Model I T E) (p : Port T M.State α) : Model I T E m :=
+abbrev attach (m : Mask) (M : Extension.Model I T E) (p : Port T M.State α) : Model I T E m :=
   ⟨M, fun t c r e s u => e = (t, c.val, r) ∧ p.spec t c.val s = some (r, u)⟩
 
 /-- Fully expanded preconditions for a normal return. -/
@@ -228,5 +228,14 @@ def Pieces (p : Port T S α) (t : T) (d x n : Nat) (s u : S) : Prop :=
   if d = x then s = u else
     Chain (fun i a b => p.spec t ⟨d+i, .memcpy (x+i), 1⟩ a = some (.ok (d+i), b))
       (decide (x < d)) 0 n s u
+
+/-- Sufficient structural conditions to lift a base simulation. The cell
+map may forget metadata if the two guard policies still agree. -/
+structure Compatible {β : Type} {M N : Extension.Model I T E}
+    (f : M ⟶ N) (p : Port T M.State α) (q : Port T N.State β) (g : α → β) : Prop where
+  view : ∀ s, q.view (f.fn s) = g ∘ p.view s
+  replace : ∀ s h, f.fn (p.replace s h) = q.replace (f.fn s) (g ∘ h)
+  fresh : ∀ b, g (p.fresh b) = q.fresh b
+  policy : ∀ t s, q.policy t (f.fn s) = p.policy t s
 
 end Silmaril.Machine.MemInterface.V2.Sail.Bulk

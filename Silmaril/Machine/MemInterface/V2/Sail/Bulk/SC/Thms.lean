@@ -27,4 +27,11 @@ theorem locked_replay [DecidableEq T] (key : Nat) (policy : T → Joint T → Po
     s.2.owner key = some t ∧ u.2 = s.2 ∧ execution t c s.1 u.1 :=
   Proofs.locked_replay key policy t c s u ok
 
+/-- For a private region the full-span check suffices to admit every smaller copy. -/
+theorem region_pieces (lo hi : Nat) (ordinary : Nat → Bool)
+    (t : T) (d x n : Nat) (h u : Mem) :
+    let p := port (fun (_ : T) _ => privateRegion lo hi ordinary)
+    p.spec t ⟨d, .memmove x, n⟩ h = some (.ok d, u) → Pieces p t d x n h u :=
+  Proofs.region_pieces lo hi ordinary t d x n h u
+
 end Silmaril.Machine.MemInterface.V2.Sail.Bulk.SC

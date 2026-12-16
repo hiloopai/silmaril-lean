@@ -48,7 +48,8 @@ theorem self (d n : Nat) (h : Heap α) : paint (.bytes d) d 0 n h = h := by
 
 theorem pieces (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
     (ok : p.spec t ⟨d, .memmove x, n⟩ s = some (.ok d, u))
-    (permit : ∀ i < n, ∀ h, let a := p.policy t (p.replace s h)
+    (permit : ∀ i < n, ∀ h : Heap α, h (d+i) = p.view s (d+i) → h (x+i) = p.view s (x+i) →
+      let a := p.policy t (p.replace s h)
       a.valid a.writable (d+i) 1 = true ∧ a.valid a.readable (x+i) 1 = true ∧
       a.access (d+i) (some (x+i)) 1 = .isolated) :
     Pieces p t d x n s u := by
@@ -58,8 +59,8 @@ theorem pieces (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
   · subst x; rw [self, p.unchanged]
   · let step := fun i a b => p.spec t ⟨d+i, .memcpy (x+i), 1⟩ a = some (.ok (d+i), b)
     have chain := replay (.bytes x) d 0 n (p.view s) (p.replace s) step (by
-      intro i _ hi h _
-      obtain ⟨w, r, gate⟩ := permit i (by omega) h
+      intro i _ hi h hd hx
+      obtain ⟨w, r, gate⟩ := permit i (by omega) h hd hx
       apply (spec_ok ..).mpr
       refine ⟨⟨w, ?_, ?_, gate⟩, rfl, ?_⟩
       · intro j e
@@ -72,5 +73,25 @@ theorem pieces (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
         simp only [Op.input, singleton, Input.get])
     rw [p.unchanged] at chain
     exact chain
+
+open CategoryTheory
+
+theorem natural {β E : Type} {I : Interface.{0, 0}} {M N : Extension.Model I T E}
+    {f : M ⟶ N} {p : Port T M.State α} {q : Port T N.State β} {g : α → β}
+    (h : Compatible f p q g) (t : T) (c : Call) (s : M.State) :
+    q.spec t c (f.fn s) = (p.spec t c s).map (fun (r, u) => (r, f.fn u)) := by
+  have eq : g ∘ paint (c.op.input p.fresh) c.dst 0 c.count (p.view s) =
+      paint (c.op.input q.fresh) c.dst 0 c.count (q.view (f.fn s)) := by
+    rw [h.view]
+    funext x
+    simp only [paint, Function.comp_apply]
+    split
+    · cases c.op <;> simp [Input.get, Op.input, h.fresh]
+    · rfl
+  unfold Port.spec Port.run
+  rw [h.policy]
+  cases (p.policy t s).check c with
+  | none => rfl
+  | some r => cases r <;> simp [h.replace, eq]
 
 end Silmaril.Machine.MemInterface.V2.Sail.Bulk.Proofs
