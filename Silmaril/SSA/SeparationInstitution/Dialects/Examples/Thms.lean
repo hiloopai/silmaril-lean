@@ -4,6 +4,7 @@ public import Silmaril.SSA.SeparationInstitution.Dialects.Examples.Defs
 public import Silmaril.SSA.SeparationInstitution.Dialects.Programs
 public import Silmaril.SSA.MemoryDialects.Typed.Examples.Thms
 import Silmaril.Proofs.SSA.SeparationInstitution.Dialects.Examples
+import Silmaril.Proofs.SSA.SeparationInstitution.Dialects.Detached
 
 /-! # Finite observations in each base and each UB policy -/
 
@@ -49,6 +50,13 @@ theorem protected_program :
     Program b p regionPool Std.prog2 (fun γ => entry ((obsA T [] ⊤ ∅).sat γ))
       (fun _ => Machine.plus (exitPostT Std.post2)) :=
   (protected_contract b p).all_words (fun _ _ _ _ w _ => Typed.Examples.locking_drf w)
+
+/-- A detached child creates two simultaneously live locks with empty
+invariants. No transfer of ordinary cells is required. -/
+theorem detached_program :
+    Program b p regionPool (Dynamic.program Nat) (fun γ => entry ((obsA T [] ⊤ ∅).sat γ))
+      (fun _ => Machine.plus (exitPostT (Assn.emp : CAssn T [.unit]))) :=
+  Proofs.SSA.SeparationInstitution.Dialects.Examples.detached_program b p
 
 /-- Every observed, completed, ownership-certified execution of
 Krishnaswami's allocate/fork/write/join/read/free program returns one. -/
