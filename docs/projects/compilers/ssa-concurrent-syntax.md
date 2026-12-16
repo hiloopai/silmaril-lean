@@ -121,3 +121,119 @@ The source pin has measured uniqueness and no unmeasured uniformity
 rule. These theorems leave open lifting at unrelated arbitrary
 refinements from endpoint typings alone and admissibility of
 unmeasured uniformity in the pinned system.
+
+## S9. Reflection and its limit
+
+`structural` removes five pinned rules from a derivation:
+`eqEx`, `eqBot`, `rewrite`, `fixUnique` and `law`.
+`reflect_region` and `reflect_label` then recover `LEqv` from
+an equation between embedded terms. Intermediate terms may contain
+ghost code or thread nodes. A total projection sends those nodes to
+a closed loop and preserves the substitutions. This proof technique
+makes no behavioral claim about the discarded code.
+
+For the unrestricted converse, consider two closed jumps whose
+arguments are the pure numeral operations 0 and 1. Interpret every
+pure operation of the standard signature as returning zero, retaining
+the heap machine and valid action specifications. Semantic value
+replacement derives the equation at top with no custom laws
+(`numeral_rewrite`). A second interpretation counts the numerals
+using Krishnaswami’s relational model and λ_lab soundness. Hence
+`numeral_injective` and `nonconservative`. The effect algebra of the
+first interpretation adapts his `lean/SSA/Std/Eff.lean`. This
+counterexample refutes a model-independent claim and uses a different
+interpretation of the pure symbols from `Std.model`.
+
+## S12. Erasure at a refinement
+
+`Cancel` permits an unused fresh name, a justified functional
+observation, or an available inhale followed by a determinate exhale,
+optionally under a fresh binder. `subst_id` helps eliminate the
+weakened continuation. For a chain of such prefixes, `cancel_chain`
+and `erase_prefix` preserve the exact mode and effect, assuming
+`LeEnv` and a `NoRoInv` typing. `cancel_erasure` relates the
+computed erasures. `erase_contexts` transports cancellations through
+typed one-hole contexts using substitution-closed laws. Its conclusion
+is syntactic erasure and a refined equation. It does not assert
+preservation of the outer effect.
+
+`direct_jump` proves a necessary exit entailment even through
+eq-effect. In `exhale_separates`, a totally typed program exhales
+a single owned heap cell before jumping to an exit that requires
+the empty resource. Its ghost result is unused. The erasure still
+owns the cell and cannot type at that exit in either mode or at
+any effect. The pinned calculus cannot derive the refined equation
+with either setting of the thread-law flag. This is an inhabited
+counterexample in the standard model. The positive conditions are
+sufficient, with no completeness or operational erasure claim.
+
+## Corrections after the pin
+
+The comparison extends through `5728aa744fb48b4b2819c589ea9debe88ba550fe`.
+These changes and design decisions are Krishnaswami’s. The local
+admissibility proofs and counterexamples are new.
+
+* **Lock release** (`3381576ee093b3032ea1ecb28d65afeb59e5b145`,
+  `4cd36aac394a00255e50850a3839608ee328e003`, §3.11). The corrected
+  lock and held assertions require precision of their formula, and
+  the safety clauses require it at release. Here `precision R`
+  supplies that pure fact at the current environment.
+  `acquire_precise` and `release_precise` derive the corrected
+  ownership transitions by carrying the fact in the frame.
+  `release_unique` identifies exactly one subresource of the current
+  resource satisfying the formula. No assumption about other locks
+  is needed. The total-mode level and no-held conditions still apply.
+  These lemmas leave the pinned safety predicates and theorems using
+  `LocksPrecise` unchanged.
+* **Effects and bottom** (`c3aee883906208c4a3ae3e856dbb2da5fdaf817f`,
+  §§1.5 and 3.4). The interim (F9) order made any comparison valid
+  at bottom and guarded predicate monotonicity. `inhale_not_le_one`
+  proves why the pinned unconditional (F5) prevents adding (F9)
+  alone. `guarded_inhale` and `guarded_effect` analyze that interim
+  order. **Decision 42 drops (F9)** and retains bottom-domain
+  subtyping. `LiveSub` and `live_label` implement the latter
+  comparison without changing the pinned algebra.
+* **Rules and assumptions** (`afa21454685c8a83d48bf0e5279d93bd6fc13f98`,
+  `01ae10446e7ce4beb16ff3182a25ecf19f572822`). `Der.unif` covers
+  the pure embedded maps needed for λ_lab and carries an extra
+  composite typing. It leaves the other new rules, including
+  determinism and label equation meet/existential, out of this
+  extension. Thread congruence, environment dependence and
+  weakening bounds became algebra fields. For the pin, use the
+  individual hypotheses and Krishnaswami’s `Std.eff_threadCongr`,
+  `Std.eff_leEnv` and `Std.eff_wkBound`.
+* **Ghost code and local checks** (`2b00f6677a6ba520683bc5420da388edf402de4a`,
+  `d624248a5142e21987e03fb44a89210b6b9cb60c`). Decision 39 defers
+  erasure for a redesigned ghost calculus. Decision 41 restricts
+  functionality, determinacy and precision checks to environments
+  admitted by the precondition. At the comparison revision the notes
+  still list that rule change as pending in Lean. The value
+  counterexamples here rely on global checks and the negative
+  exhale example relies on giving up a real resource. Neither
+  settles the corresponding questions for redesigned rules.
+
+## Reproduce the checks
+
+The [consumer examples](../../../Silmaril/Proofs/SSA/ConcurrentSyntax/Examples.lean)
+exercise hidden and visible variables, a rejected thread operation,
+two let contractions inside a scheduler choice and a derivation
+through an unselected allocation.
+
+```sh
+lake build --wfail +Silmaril.SSA.ConcurrentSyntax.Thms +Silmaril.Proofs.SSA.ConcurrentSyntax.Examples
+lake env leanchecker --fresh Silmaril.Proofs.SSA.ConcurrentSyntax.Examples
+scripts/check-layout.sh
+```
+
+To list transitive axiom dependencies for every public theorem,
+run the following from the project root.
+
+```sh
+dir=$(mktemp -d)
+{
+  echo 'import Silmaril.SSA.ConcurrentSyntax.Thms'
+  sed -nE 's/^theorem ([^ ]+).*/#print axioms SSA.ConcurrentSyntax.\1/p' \
+    Silmaril/SSA/ConcurrentSyntax/Thms.lean
+} > "$dir/Audit.lean"
+lake env lean -DwarningAsError=true --root="$dir" "$dir/Audit.lean"
+```
