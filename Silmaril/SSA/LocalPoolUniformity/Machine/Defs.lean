@@ -97,4 +97,20 @@ noncomputable abbrev model : Ref.Model ℤ lang World where
   ofName := id
   ofName_smul _ _ := rfl
 
+abbrev sig := ghostSig ℤ realSig (Ref.TyDen base) World
+
+/-- In the restricted machine all ghost instructions fault. -/
+def realOp (a : sig.Act) : Prop := ∃ f : Op, a.kind = .inl f
+
+inductive Mode where
+  | real | typed
+
+/-- Compare both on exactly the same trees. The typed machine is the
+one used in the original pool interpretation of label equality. -/
+noncomputable def engine : Mode → Machine ℤ sig World
+  | .real => model.M.only realOp
+  | .typed => model.Mt
+
+abbrev liftOp (a : realSig.Act) : sig.Act := ⟨.inl a.kind, a.arg⟩
+
 end SSA.LocalPoolUniformity
