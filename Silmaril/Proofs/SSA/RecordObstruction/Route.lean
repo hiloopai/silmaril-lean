@@ -13,7 +13,6 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
   {I : Model 𝔸 S W} {Sg : Specs I} {E : EffAlg I} {Γ : Ctx S} {l k : S.LTy}
   {L : LTyR I Γ l} {A : S.Ty} {P Q : Assn I Γ} {r s : RTm I Γ l .reg}
 
-abbrev Bit : S.Ty := .sum .unit .unit
 abbrev yes : Tm S .pure Γ Bit := .inl .unit
 abbrev no : Tm S .pure Γ Bit := .inr .unit
 
