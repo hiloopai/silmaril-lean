@@ -28,6 +28,9 @@ def spawn (l : A) (r : A → Code A) : Code A :=
 
 def once (l : A) : Code A := spawn l fun _ => Tree.ret .unit
 
+/-- The erased main reaches bottom after consuming the handle. -/
+def spin (l : A) : Code A := spawn l fun _ => ⊥
+
 /-- The second join requests an already consumed handle on the scheduler. -/
 def twice (l : A) : Code A := spawn l fun t => joinN t ⊥
 
