@@ -452,6 +452,12 @@ followed by remapping its back edges with the second body at
   `liveBoundary_of_failure` requires any remaining failure
   to reach a live feedback boundary at every depth, retaining
   possible divergence there. The witnesses can vary with depth.
+- [x] **Later** [First disclosure](../../ssa-local-divergence.md#names-on-the-interface-between-rounds).
+  With the forward projected round order, reserve known
+  names outside the initial target pool support.
+  `loop_disclosure` prevents a first mention by output
+  at any finite time. This is a support argument and
+  does not select one infinite target run.
 - [ ] **Conjecture** Under locality and the round equation,
   does the forward inclusion for divergence at a position hold?
   The first model violates locality. The second separates only
@@ -592,15 +598,19 @@ that root. Dates and times are UTC.
 | --- | ---: | ---: | --- |
 | 01:23 · `eedafd05162a627670eb52b5d80b53421d38898a` | 531 | 531 | [Source replay](checks.md#source-results) |
 | 03:28 · `418a92e2115fbe42c3517ba368f32d789c8cb00f` | 576 | 575 | Path and import comparison. `lean/SSA/RA/SafeTotLaws.lean` needs a separate root. See the [public adaptation](../../ssa-krishnaswami-dec16.md). |
-| 03:33 · `8acdeb8127e2aba39c2a4347d762f849bf763fbc` | 580 | 580 | Path and import comparison. No source replay here. |
+| 03:33 · `8acdeb8127e2aba39c2a4347d762f849bf763fbc` | 580 | 580 | Path and import comparison. |
+| 03:47 · `b38772309c535fd1b8fd0c80639f50b3617641aa` | 583 | 583 | Path and import comparison. No source replay after `eedafd0` here. |
 
-At the last revision, relative to the pin, 172 commits give a net
-difference of 267 paths. Of the Lean files 93 are added, 138 changed
+At the last revision, relative to the pin, 178 commits give a net
+difference of 270 paths. Of the Lean files 96 are added, 138 changed
 and eight removed. There are eight added and thirteen changed
 Markdown files, six additional papers and one other changed file.
-The four additional topics after `418a92e` are
+The four additional topics from `418a92e` to `8acdeb8` are
 `lean/SSA/RA/{LawsTree,ViewUp,ViewUpStd}.lean` and
-`lean/SSA/Thread/PoolLawForkPast.lean`. These counts describe files.
+`lean/SSA/Thread/PoolLawForkPast.lean`. The next six commits add
+`lean/SSA/Conc/Local.lean`, `lean/SSA/Std/EqPoolThr.lean` and
+`lean/SSA/RA/ViewUpTot.lean`. Compare the supported thread motion
+premises and the view condition in total mode. These counts describe files.
 For proof coverage use the separate public imports.
 
 | Source paths added or revised after `eedafd0` | Concrete comparison |
@@ -614,5 +624,26 @@ For proof coverage use the separate public imports.
 The selected [public replays](checks.md#additional-results) at
 `d490c20` include the four history and slot topics of
 [PR #12520](https://github.com/hiloopai/silmaril-lean/pull/12520).
-Keep later ports and their hypotheses separate from the original
-`Silmaril.SSA.Krishnaswami.Thms` import.
+At the [later public cutoff](checks.md#comparisons-after-the-replay),
+[the history machine](../../ssa-krishnaswami-dec16.md#safety-the-scheduler-and-total-correctness)
+has 24 of the 28 RA topic headers from `418a92e`, including
+`SafeTotLaws`. Four more paths at that source revision require
+separate correspondence checks, namely
+`lean/SSA/RA/{Adequacy,Ghost,GhostBase,Typed}.lean`.
+
+- `RAV.step_read_race` faults on a stale ordinary read.
+  A successful write replaces the history at a later time.
+  The pinned raw store instead permits a choice of readable
+  messages. Neither comparison supplies an atomic-location
+  protocol for this newer machine.
+- `RAV.over` constructs the comparison with the choice
+  signature and revised release rule. `Over.rSafeDTot_iff`
+  uses currency, support and growing posts. `Over.ctxEq_iff`
+  compares typed holes by **erased** outcomes. Total triples
+  separately exclude blocking and divergence.
+- **Negative** `not_rSafeD_view_mono_write` rules out arbitrary
+  view increase for history-sensitive safety. Check view
+  monotonicity before framing a predicate.
+
+Use the later imports under `Silmaril.SSA.KrishnaswamiDec16`.
+The original `Silmaril.SSA.Krishnaswami.Thms` remains pinned.

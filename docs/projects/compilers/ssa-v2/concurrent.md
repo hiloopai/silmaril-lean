@@ -446,6 +446,13 @@ but does not compare their observations.
   entries. `extensional` constructs a derivation with both
   η typings.
 
+- [x] (L4) **Later** [Derived store equations](comparisons/contexts.md#laws).
+  `Stores.forward` needs two partial suffix typings.
+  `dead_read` hides the value witness. `dead_store`
+  needs the suffix equation with havoc at **every**
+  cell value. `dead_before_havoc` uses idempotence.
+  These are derivations in the pinned thread calculus.
+
 ### Thread laws
 
 For (L2), §4.12, the authoritative list is the **15 fields** of

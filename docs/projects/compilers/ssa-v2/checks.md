@@ -373,6 +373,56 @@ sed 's/^/import /' "$tmp/roots" | lake env lean --stdin -o "$tmp/SSACheckBatch.o
 lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh SSACheckBatch' sh "$tmp"
 ```
 
+### Comparisons after the replay
+
+The cutoff for the **later** entries is
+[`a4489a66ac174443ec8fbebb048054921de668e5`](https://github.com/hiloopai/silmaril-lean/commit/a4489a66ac174443ec8fbebb048054921de668e5)
+(16 December 2026). The [indexed replays](roots.tsv) still end at
+`d490c20`. At the cutoff, strict builds passed for the following
+changes, as did the standalone Lean examples in the comparison
+guides. The client below checked the transitive axiom sets of eight
+selected declarations. All used only the three permitted axioms.
+These checks do not constitute a fresh replay of the later revision.
+
+| Change | Scope |
+| --- | --- |
+| [#12506](https://github.com/hiloopai/silmaril-lean/pull/12506) | Original C2 rules on reads, writes and frees at arbitrary heap sizes. Exact failure criterion for typed C2. |
+| [#12521](https://github.com/hiloopai/silmaril-lean/pull/12521) | A label first mentioning a reserved name cannot output that name under the target support test. |
+| [#12522](https://github.com/hiloopai/silmaril-lean/pull/12522) | Isolated MLIR to native and indexed extrinsic LetIter and λSSA. |
+| [#12523](https://github.com/hiloopai/silmaril-lean/pull/12523) | Read forwarding and guarded dead stores in the pinned threaded rules. |
+| [#12524](https://github.com/hiloopai/silmaril-lean/pull/12524) | Krishnaswami’s later RA scheduler, revised safety, total laws and pool adequacy. |
+
+```sh
+set -eu
+lake --wfail build \
+  +Silmaril.Calculi.IndexedKrishnaswami.Regions.Relational.Thms \
+  +Silmaril.SSA.ContextsComparison.Stores.Thms \
+  +Silmaril.SSA.LocalDivergence.Thms \
+  +Silmaril.SSA.TypedCompleteness.Existing.Thms \
+  +Silmaril.SSA.KrishnaswamiDec16.RA.ConsTotLaws.Thms \
+  +Silmaril.SSA.KrishnaswamiDec16.RA.PoolAdequacy.Thms \
+  +Silmaril.SSA.KrishnaswamiDec16.RA.ViewMono.Thms
+lake env lean -DwarningAsError=true --stdin <<'LEAN'
+module
+import Silmaril.Calculi.IndexedKrishnaswami.Regions.Relational.Thms
+import Silmaril.SSA.ContextsComparison.Stores.Thms
+import Silmaril.SSA.LocalDivergence.Thms
+import Silmaril.SSA.TypedCompleteness.Existing.Thms
+import Silmaril.SSA.KrishnaswamiDec16.RA.ConsTotLaws.Thms
+import Silmaril.SSA.KrishnaswamiDec16.RA.PoolAdequacy.Thms
+import Silmaril.SSA.KrishnaswamiDec16.RA.ViewMono.Thms
+
+#print axioms SSA.Indexed.MLIR.Regions.Relational.Form.toNative
+#print axioms SSA.ContextsComparison.Stores.dead_store
+#print axioms SSA.LocalDivergence.loop_disclosure
+#print axioms SSA.TypedCompleteness.Existing.equation_iff
+#print axioms SSA.TypedCompleteness.Existing.failure_iff
+#print axioms SSA.RAV.Over.rSafeDTot_iff
+#print axioms SSA.RAV.Over.ctxEq_iff
+#print axioms SSA.RAV.not_rSafeD_view_mono_write
+LEAN
+```
+
 ### Testing exchange
 
 This [M8 example](comparisons/actions.md#m8-and-the-boundary-of-the-refutation)

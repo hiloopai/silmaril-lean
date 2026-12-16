@@ -126,8 +126,9 @@ and the separately checked additions at
 [`f305511`](https://github.com/hiloopai/silmaril-lean/commit/f305511e4870f721cdef301df85d2f4093376bba),
 [`75f1bf1`](https://github.com/hiloopai/silmaril-lean/commit/75f1bf101953f45ca48c0a5700bc0108986a0070)
 and [`d490c20`](https://github.com/hiloopai/silmaril-lean/commit/d490c2024973cc59f4a0d483b8f3f92fe7385cf0).
-The last snapshot checks 1,374 selected public names. Explicitly marked
-later results link to their own evidence outside the replay index.
+The last snapshot checks 1,374 selected public names. The
+[later comparisons through `a4489a6`](checks.md#comparisons-after-the-replay)
+have separate checks outside the replay index.
 
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
   cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
@@ -191,7 +192,9 @@ later results link to their own evidence outside the replay index.
   C2 is false even for one allocation. Two derivable
   endpoint typings give a distinct conjecture, equivalent
   to its single-exit version. The one-name and vector results
-  have different hypotheses and rule tables.
+  have different hypotheses and rule tables. For loop-free
+  reads, writes and frees the [later theorem](../../../../Silmaril/SSA/TypedCompleteness/Existing/README.md)
+  needs no typing premise or bound on input size.
 
 ## Outstanding comparisons
 

@@ -107,6 +107,9 @@ also records the intermediate types chosen by that derivation.
   interpreted signature reduct. `labelTreeIso` concerns
   computation regions at list exits. These results leave the
   arbitrary target reduct obstruction above intact.
+  **Later**, `Form.toNative` also covers indexed extrinsic
+  λSSA and LetIter on the compiled fragment, with each
+  ordered input and result profile retained.
 - [ ] **Obligation** For the flat expansion and padding above, prove
   two directions for infinite paths including an operand that
   diverges before a jump. Specify faults and prefix traces

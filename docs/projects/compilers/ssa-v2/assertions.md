@@ -548,6 +548,16 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   by packing the exit tag with its payload. In the pinned
   table `typedC2_iff_singleExit` reduces the question to a
   single outer arrow, with internal labels and stoup lets.
+- [x] (C2) **Later** [All existing-cell programs](../../../../Silmaril/SSA/TypedCompleteness/Existing/README.md).
+  `Existing.equation_iff` proves the original criterion for
+  loop-free reads, writes and frees including stoup lets.
+  Common successful returns on owned heaps with the
+  specified post suffice. The proof derives both typings
+  and uses a bound on visited cells, without bounding
+  input size. `failure_iff` reduces failure of typed C2
+  to a pair at one identity-effect exit, two derivable
+  partial typings and common nominal outcomes on owned
+  inputs. The left term contains allocation syntactically.
 - [ ] **Conjecture** (typed C2) Prove or separate single-exit
   completeness with allocation. Require one derivation on
   the original typed terms for arbitrary admitted input sizes.
@@ -738,6 +748,10 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   children, to the later calculus with locks.
 
 ## RA
+
+This section concerns the pinned models and comparisons on their
+terms. See the [dated source comparison](corrections.md#source-changes-of-16-december-2026)
+for the later machine with faulting stale reads.
 
 - [x] §§9.1–9.3. [Raw memory actions](comparisons/ra.md#what-a-memory-action-guarantees).
   Write may insert at a vacant later time. Matching CAS
