@@ -277,7 +277,7 @@ The comparison requires a GNU readelf that prints form names under
 `--wide` and at least one compiler that emits implicit constants.
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Info.Framing.Tests +Silmaril.Dwarf.Info.Traversal.Tests +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
+lake build --wfail +Silmaril.Dwarf.Info.Packed.Tests +Silmaril.Dwarf.Info.Framing.Tests +Silmaril.Dwarf.Info.Traversal.Tests +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
 lake env lean -DwarningAsError=true tests/dwarf/InfoAxioms.lean
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Traversal.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Payload.Tests

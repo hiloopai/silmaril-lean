@@ -1,5 +1,6 @@
 """Check restartable DWARF framing against compiler output and GNU readelf."""
 
+import argparse
 import os
 from pathlib import Path
 import re
@@ -34,9 +35,9 @@ def extract(d):
         "--dump-section", f".debug_abbrev={d / 'abbrev'}", d / "exe", d / "copy")
 
 
-def actual(d, mode):
+def actual(d, mode, client="Framing"):
     return run("lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-               "--run", "examples/dwarf/Framing.lean", d, mode).splitlines()
+               "--run", f"examples/dwarf/{client}.lean", d, mode).splitlines()
 
 
 def expected(d):
@@ -52,7 +53,7 @@ def expected(d):
     return rows
 
 
-def small(d):
+def small(d, packed=False):
     (d / "impl.c").write_text(SOURCE)
     (d / "main.c").write_text("int calc(int); int main(void) { return calc(4); }\n")
     # Avoid GNU call-site tags at the call from main in DWARF 4.
@@ -72,10 +73,12 @@ def small(d):
                 target = expected(d)
                 if actual(d, mode) != target:
                     raise ValueError(f"record mismatch in {cc} v{version} DWARF{width}")
+                if packed and actual(d, "stream", "Packed") != target:
+                    raise ValueError(f"packed mismatch in {cc} v{version} DWARF{width}")
                 print(f"{cc} v{version} DWARF{width} {mode}, {len(target)} records", flush=True)
 
 
-def large(d):
+def large(d, packed=False):
     # A single wide structure exercises restarts within one child list.
     count = 100_000
     with (d / "large.c").open("w") as f:
@@ -106,10 +109,15 @@ def large(d):
     pos, code = chosen
     if actual(d, str(pos)) != [f"0 {pos} {end} {code}"]:
         raise ValueError("late DIE mismatch")
+    if packed and actual(d, str(pos), "Packed") != [f"0 {pos} {end} {code}"]:
+        raise ValueError("late packed DIE mismatch")
     print(f"gcc v5 single CU, {count} members, last span [{pos}, {end}), code {code}")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--packed", action="store_true", help="compare packed pages as well")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
-        small(Path(tmp))
-        large(Path(tmp))
+        small(Path(tmp), args.packed)
+        large(Path(tmp), args.packed)

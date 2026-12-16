@@ -7,6 +7,9 @@ original logical section and an optional abbreviation code. A missing code
 denotes a header. Code zero denotes a null DIE. Only a positive code
 denotes a debugging information entry that can be a reference target.
 
+For kernel certificates on megabyte sections, see
+[packed pages and fixed-width leaf runs](packed.md).
+
 ## Start once and keep the checkpoint
 
 Supply the same relocated sections, object number, section domain, profile
