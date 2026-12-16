@@ -5,6 +5,7 @@
 Section numbers below refer to his files in `notes/`. Links under
 `Krishnaswami` lead to the public port. The other links give new Silmaril
 proofs or counterexamples. The two models have different observations.
+See [transformers](transformers.md) for the earlier powerset calculus.
 
 ## A commutative state monad over heaps
 
@@ -36,6 +37,28 @@ the calculus. Import [ResourceLaws.Thms][api] for the new
 | Base §§4.7–8, theory §5.4. Standard heap and general I5. | [Specs][specs] validates the contracts. [HeapAlong][along] covers the six heap rewrites, read/observe, allocation/new, free/exhale, write/havoc and havoc/free. `write_refill` and `havoc_write` cover every payload in fixed frames. [Rules][rules] proves `past_op` for any precise part and separate valid action with I9. It retains the **second** havoc. `exchange_op` needs `ReflectsFit` to omit it. `standard_exchange` discharges this for read, write, allocation and choice. Both general laws use equivariance, no invention and W1. `past_op` also uses W2. The port treats I5 as signature equations. |
 | Theory §0.2 item 4. Freeing unrelated space can change a precise refill. | [`LocalOutcomes.havoc_free`][free] compares one exit with two. [SpawnLaws.Havoc](../../../../../Silmaril/SSA/SpawnLaws/Havoc/Thms.lean) checks precision and the typed example. This differs from absorbing a havoc by freeing the **same** cell. [Heap interference](../../ssa-heap-interference.md) refutes exhale/inhale, write/refill and havoc/write at the concurrent pool observation, since another thread can take the released cell. |
 
+The threaded [motion laws][motion] allow frames to change. Their
+`standard_commute` (excluding free) and `standard_past` require
+determinate removal, an independent action precondition and both
+threaded validities. They give typed and pool equality with an arbitrary
+suffix. The abstract laws require locality and nonempty responses on
+defined steps. Exchange also uses `NoFree`, absorption uses W2.
+
+### Which hypotheses matter?
+
+Import [GhostWitnesses.Thms][witnesses]. The following new theorems
+in `SSA.GhostWitnesses` test the changes in theory §0.2, items 1 and 5.
+
+| Claim | Test |
+|---|---|
+| §3.5. Unrestricted inhale breaks congruence for sequencing. | [Old][old] isolates two actions on heaps over ℕ. The machine is equivariant but can invent a free name. `discard_eq` holds on every framed input. `bind_fails` separates the prefixes at the empty heap after a location-valued inhale of emp. It can return the discarded private name. `new_ne_inhale` and `exchange_fails` also distinguish the two orders or operations. This is a variant using new in place of allocation and free. |
+| §5.3. Congruence for exhale or observe and elimination of observe need witness control. | [Choice][choice] has two witnesses of emp. `premise` equates the two tails at the selected witness, with arbitrary additional preconditions. `endpoints` gives the framed triples. `not_congr` and `not_observe` detect the other witness. |
+| §5.3. Two exhalations cannot in general exchange. | [Order][order] removes a cell storing a pointer and asks emp for a location. `endpoints` has the exact empty post in either order. `not_exchange` detects a free pointer only in the witness-first order. Together with the balance example these tests cover all six failures listed in §5.3. |
+| §§5.2, 8.4. Which paths block? | [`blocked_iff`][blocking] checks every possible remainder after unit exhale. `room_nonblocking` characterizes absence of blocking by room under equivariance and W2. Thus `havoc_never_blocked` needs no precision. A missing part faults. Neither this test nor the coarse effect certifies safety or progress of a subsequent continuation. |
+
+The current-machine counterexamples refute **preservation of validity**
+if a premise is dropped. The typings in these tests are semantic triples.
+
 ## M9 and the rule for loops
 
 In base §4.9 and theory/proofs §5.5 the premise resets the **recursive
@@ -54,17 +77,25 @@ conclusion removes an entry reset from the **original loop**.
   pure well-founded variant on the original round, and `fix_prefix`
   unfolds a body that starts with the reset. The latter two state
   the required cut typings explicitly.
+* [Related base rules][reset]. `derive_label_use` applies an equation
+  modulo a reset when the supplied continuation absorbs the reset.
+  `ignores_weaken` needs argument-context typings of the label and its
+  reset. `jump_ignores` uses a precise part fixed before the jump.
+  See the [rule comparison](rules.md) for the separate heap schemas.
 * [Two-round heap client][cell]. `cell_premise` and `cell_loop`
   derive both equations with the original rules for **any** signature
   equation table. Resetting the cell makes the body nondeterministic.
   The unrestricted derivability question remains open. No converse
   from outcome agreement to derivability is used.
 
-[Typed client](../../../../../Silmaril/SSA/ResourceLaws/Tests.lean)
+[Typed client](../../../../../Silmaril/SSA/ResourceLaws/Tests.lean) ·
+[Witness tests](../../../../../Silmaril/SSA/GhostWitnesses/Tests.lean)
 
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.ResourceLaws.Thms +Silmaril.SSA.ResourceLaws.Tests"
 lake env leanchecker --fresh Silmaril.SSA.ResourceLaws.Thms
+make check CHECK_TARGETS="+Silmaril.SSA.GhostWitnesses.Thms +Silmaril.SSA.GhostWitnesses.Tests"
+lake env leanchecker --fresh Silmaril.SSA.GhostWitnesses.Thms
 ```
 
 [api]: ../../../../../Silmaril/SSA/ResourceLaws/Thms.lean
@@ -85,3 +116,10 @@ lake env leanchecker --fresh Silmaril.SSA.ResourceLaws.Thms
 [specs]: ../../../../../Silmaril/SSA/Krishnaswami/Std/Specs/Thms.lean
 [along]: ../../../../../Silmaril/SSA/Krishnaswami/Std/HeapAlong/Thms.lean
 [free]: ../../../../../Silmaril/SSA/LocalOutcomes/Examples/Thms.lean
+[witnesses]: ../../../../../Silmaril/SSA/GhostWitnesses/Thms.lean
+[old]: ../../../../../Silmaril/SSA/GhostWitnesses/Old/Thms.lean
+[choice]: ../../../../../Silmaril/SSA/GhostWitnesses/Choice/Thms.lean
+[order]: ../../../../../Silmaril/SSA/GhostWitnesses/Order/Thms.lean
+[blocking]: ../../../../../Silmaril/SSA/GhostWitnesses/Blocking/Thms.lean
+[motion]: ../../../../../Silmaril/SSA/ContextsComparison/Motion/Thms.lean
+[reset]: ../../../../../Silmaril/SSA/RuleCorrespondence/Reset.lean
