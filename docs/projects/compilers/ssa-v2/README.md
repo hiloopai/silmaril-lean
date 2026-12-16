@@ -106,10 +106,13 @@ and precision of newly created locks. Include all four in a release.
 - [Krishnaswami’s later proofs](concurrent.md#thread-laws) give eight
   more thread laws, a converse for embedded trees and uniformity
   for typed thread equality. The adaptations preserve the pinned
-  safety rules.
+  safety rules. There is also a [revised safety and subtyping
+  interface](../../ssa-krishnaswami-revised.md). A new counterexample
+  rules out the original unrestricted `forkJoin` field.
 - [Certified RA pools](assertions.md#ra) agree with the standard
-  scheduler on exits, faults and divergence. The comparison uses
-  abstract locks.
+  scheduler on exits, faults and divergence. Replacing the abstract
+  locks with private CAS words preserves exits and faults. Repeated
+  failed probes can introduce divergence.
 
 ## Outstanding comparisons
 
@@ -121,9 +124,8 @@ and precision of newly created locks. Include all four in a release.
 - [Theory morphisms and completeness](assertions.md#morphisms)
   for the one-frame and concurrent calculi, the [heap monad](assertions.md#heaps)
   and earlier [transformer designs](assertions.md#transformers).
-- [Weak-memory refinements](assertions.md#ra), [fairness](concurrent.md#fairness)
-  and implementation of locks. A finite simulation does not determine
-  the behavior of all infinite schedules.
+- [Weak-memory refinements](assertions.md#ra) and
+  [fairness](concurrent.md#fairness) of scheduling and message selection.
 - [General models](sequential.md#models) and the precise relation
   between [lexical SSA](sequential.md#lexical) and the paper calculus.
 

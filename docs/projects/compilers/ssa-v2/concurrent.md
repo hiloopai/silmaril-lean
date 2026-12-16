@@ -42,7 +42,8 @@ a separate interpretation of that relation.
 - [ ] (S7) η by direction. Zero needs no typing premise, top goes
   forward, conjunction backward, arrow forward off bottom and backward
   with a representing effect. **Gap** Decision 33 proposes (F9) at
-  bottom. Check the revised subtyping and [later arrow proof](corrections.md#after-the-pin).
+  bottom. Check the [later arrow proof](corrections.md#after-the-pin)
+  under [decision 42](corrections.md#preconditions-and-typing).
 - [ ] (S7) `CTm.Sim`, `CDerOn.sim`, `CDerOn.newlock_precise`,
   `Std.rewrite_typing` and `Std.prod_eta`. The pin adds product η
   forward using equality in **every** environment, generator congruence
@@ -326,11 +327,21 @@ before composing them.
 The fork plan §§4, 7, stage 9 is a proposal. (K8) concerns **all**
 schedules of totally safe programs. It does not implement fairness.
 
+- [x] Stage 8 [spin locks](assertions.md#ra).
+  `Spin.diverges_iff` characterizes implementation divergence
+  by table divergence **or a reachable retry**. `Spin.poll_diverges`
+  separates the models even with one thread. A stale held bit may
+  be selected repeatedly after the lock is free.
+- [x] `Spin.completion` gives a possible exit after **each** finite
+  prefix under abstract totality. `Spin.no_fair_path` excludes an
+  infinite path if every suffix with continuously available advancing
+  turns eventually takes one. The latter condition constrains
+  message selection as well as scheduling.
 - [ ] **Sketch** Define weak and strong scheduling fairness for growing
   pools. Check finite-prefix extendibility, equal faults and exits,
   inclusion of divergence, and correspondence of the proposed
   `run_fair` handler to fair infinite runs.
 - [ ] **Open** Obligations for waiting loops, starvation under lock
   contention, and propagation fairness in a memory without silent
-  propagation steps. Test which hypotheses suffice to reflect divergence
-  of the CAS lock implementation back to the abstract lock.
+  propagation steps. Derive the stage 8 progress condition from
+  independent hypotheses on scheduling and memory.

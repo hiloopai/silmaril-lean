@@ -136,6 +136,26 @@ converse, the eight subsequent (L2) proofs and uniformity for typed
 thread equality. In this interpretation the generic detach–release law
 and the general uniformity theorem require an extra precision premise.
 
+### Using the revised judgments
+
+Import [KrishnaswamiRevised](../../ssa-krishnaswami-revised.md)
+to use Krishnaswami’s changed safety and subtyping rules through
+`dc29232`. These rules coexist with the pin. Silmaril added the
+following comparisons in `Compatibility`.
+
+- [x] `SafeDRev.toPinned`, `SafeDTORev.toPinned` and
+  `TEqRev.toPinned` transfer partial safety, ordinal-indexed safety
+  and thread equality. Precise formulas suffice for the converse.
+  `releaseThenStop_separates_safety` and
+  `releaseThenStop_separates_tEq` refute unrestricted converses.
+  The revised `TEqRev.unif` needs no global lock precision.
+- [x] `SubDRev.iff_subRev` characterizes the revised label rules
+  given semantic entailment. `SubD.incomplete_zero` refutes
+  completeness of the original rules at an empty argument type.
+  `Der.toRevised` and `DerS.toRevised` retain the base and
+  spawning judgments. These results leave the interpretation of
+  the revised concurrent rules as a separate comparison.
+
 ## Beyond dc29232
 
 The [second path list](delta-later.tsv) compares `dc29232` to

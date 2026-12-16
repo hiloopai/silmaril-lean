@@ -14,6 +14,7 @@ is required to build Silmaril.
 | `d1494333cdbf1412c581fc17c0801ef1df2bce21` | `SSA`, `SSA.Thread.PoolUnbridgeOrder` | 503 | 25,993 | 15,811 |
 | `dc2923236a7349a66e9b3a9670d6590f23c112b5` | `SSA`, `SSA.Thread.PoolUnbridgeOrder` | 508 | 26,152 | 15,873 |
 | `f28b28f2346deebf0906de388dd946181c52a194` | Combined import of `SSA`, `SSA.Std.EqPoolNoEff`, `SSA.Thread.PoolUnif` | 512 | 26,214 | 15,932 |
+| `5728aa744fb48b4b2819c589ea9debe88ba550fe` | Combined import of `SSA`, `SSA.Thread.PoolSloppy` | 513 | 26,314 | 15,972 |
 
 All built under the source lockfile with Lean 4.34.0, with warnings.
 Fresh kernel replay passed. For every constant entry in the indicated
@@ -104,6 +105,66 @@ This audit compares **selected types**. For the wider comparison of
 declarations and definition bodies, see the [port](https://github.com/hiloopai/silmaril-lean/pull/12193).
 The [independent comparisons](integration.md) and claims in the
 notes outside the formal statements need their own checks.
+
+## Additional results
+
+[Selected declarations](extensions.tsv) identify a public import and
+kernel kind for each additional result. `adapted` credits Krishnaswami’s
+later Lean proofs. `new` identifies a Silmaril declaration, including
+new proofs of Krishnaswami’s statements and counterexamples to proposed
+extensions. Rule numbers by themselves refer to the concurrent notes.
+`powerset`, `par` and `fork` refer to the corresponding
+`lab-assertions-*.md` notes. Other entries refer to the
+[Silmaril comparisons](integration.md).
+
+### Using the pool bridge
+
+This client combines Krishnaswami’s pinned standard context theorem
+and pool adequacy with the new unbounded (P7). In particular the
+conclusion of `SSA.Std.CEq.out_ctx_std_inner_of_depth` holds
+without either truncation hypothesis. The flag `false` on the
+**equation** excludes the laws for threads and locks. The typing
+rules of the **context** and the use of effect transfer are
+unrestricted. No premise about pool equality preserving effects
+is needed. The example introduces no public declaration.
+
+```lean
+module
+import Silmaril.SSA.PoolBisim.Thms
+import Silmaril.SSA.Krishnaswami.Std.EqTEqCtx.Thms
+
+namespace SSA
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+namespace Std
+open Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
+
+variable {Γ' : Ctx sig} {l' : sig.LTy} {L' : LTyR (thr 𝔸).parts Γ' l'}
+  {r r' : CTm (thr 𝔸) Γ' l' .reg} {P' : CAssn (thr 𝔸) Γ'}
+
+example {R R' : CRule → Prop}
+    (h : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) R (.eqReg false L' r r' P'))
+    {Γ : Ctx sig} {l : sig.LTy} {L : LTyR (thr 𝔸).parts Γ l}
+    {C : CCtx (thr 𝔸) Γ' l' Γ l .reg} {P : CAssn (thr 𝔸) Γ}
+    (hC : CCtxDer (specs 𝔸) (eff 𝔸) (ax 𝔸) R' L' P' (.reg L C P))
+    (γ : (model 𝔸).env Γ) {h₀ g w : Heap 𝔸} {o : Obs}
+    (hp : (((h₀, emp), o) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
+    (model 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r).den γ)))) w =
+        (model 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
+      ¬ (model 𝔸).Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w := by
+  have e := CEq.teqAt_ctx_std_inner h hC
+  have pe : PoolEqAt (C.plug r) (C.plug r') P := by
+    intro x q hq D hx hqD
+    have b := poolBridgeT (thr 𝔸) localAct equivariant noInvent Heap.w1 (e.teq_univ hq hx hqD)
+    exact ⟨b.1.shows, b.2.shows⟩
+  exact pe.out_eq equivariant noInvent Heap.w1 e.valid_left e.valid_right γ hp hj
+
+end Std
+end SSA
+```
 
 ## Checking a Silmaril checkout
 

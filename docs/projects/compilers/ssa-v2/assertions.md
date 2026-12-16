@@ -243,8 +243,14 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   the scope. See the [contract adapters](integration.md#separation-logic)
   for multiple exits and reflection. Arbitrary raw `raW` tree
   translations and named `raLocks` families above have different types.
-- [ ] Stage 8. Compare a CAS-loop lock with the abstract lock for
-  exits and faults. The standard scheduler signature has no CAS. Treat
-  divergence under [fairness](concurrent.md#fairness) separately.
+- [x] Stage 8. [CAS lock implementation](../../ssa-ra-model-bridge.md#memory-resident-spin-locks).
+  `RAModelBridge.Spin.probe_machine` and `put_machine` compare
+  CAS and checked release on a private Boolean history with a
+  scratch view. Erasing retries gives `run_iff`, `exits_iff`
+  and `faults_iff` against the RA lock table even for untyped
+  pools. Release timestamps increase. An unsuccessful probe
+  discards its scratch view. This leaves aliased lock and data
+  words and ISA lowering outside the comparison.
+  See [fairness](concurrent.md#fairness) for divergence.
   See the [memory bridges](integration.md#memory-and-races) for
   non-atomic races, fences and comparisons to SC and TSO.
