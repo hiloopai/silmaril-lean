@@ -177,7 +177,7 @@ to connect the [Info catalog](info.md) to the machine check.
 `projectLocal_sound` gives unit well-formedness and
 `Projection.Describes`. Its `OwnedBy` derivation follows the concrete
 ancestry to the physical subprogram without referring to a recursion
-budget. `Projection.parent_sound` and `Projection.source_sound`
+budget. `Projection.parent_sound` and `Projection.origin_sound`
 connect individual steps to Info's unique lookup and reference relations.
 `Projection.target_identity` pins the object and offset.
 `Projection.defining_sound` excludes nonzero declaration flags.
@@ -191,8 +191,8 @@ and correctness of supplemental lookups remain separate obligations.
 ### Projection profile
 
 * DWARF 4/5 §§2.13, 3.3.8 and 4.1. Require a local definition with a
-  concrete parent and at most one origin or specification link. Reject
-  self-links, chains, both links together and mismatched tags.
+  concrete parent. Follow a linear chain of origin or specification
+  links. Reject cycles, competing edges and mismatched tags.
   There is no check that the abstract parameter belongs to the claimed
   abstract subprogram. Check both source identities against the IR map. An inline
   instance links to a subprogram. Concrete names take precedence over
@@ -218,6 +218,27 @@ and the Location expression reader for the register description.
 lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
 ```
+
+### Multi-hop inheritance
+
+The [inheritance API](../../../Silmaril/Dwarf/Bindings/Inheritance/Thms.lean)
+is also exported by Projection. `Projection.chain cat t` returns targets
+from the nearest reference to the last declaration, excluding `t`.
+`chain_sound` gives a `Follows` derivation through unique Info resolutions
+and distinct object/offset identities for the entire path, including
+`t`. An inline root requires an abstract origin. A repeated identity
+gives `invalid`, competing origin/specification edges or duplicate
+destinations give `ambiguous`, and an exhausted traversal gives
+`incomplete`. A name on the first DIE cannot mask a bad later edge.
+
+The terminal DIE supplies the source identity in the local and its
+logical frames. `provider_iff` identifies the first DIE carrying a
+name, type reference or declaration coordinate component. Resolve the
+attribute in **that** unit. Local projection uses this rule for names,
+including an explicit empty name. Code ranges, sibling and parent links,
+storage, start scope and declaration flags are concrete. The strict
+single-hop `source` query remains available. Nothing here proves the
+compiler's identity map or adds implicit children.
 
 ## Calls and coordinates from Info
 
