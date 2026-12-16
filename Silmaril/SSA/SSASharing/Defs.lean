@@ -72,4 +72,36 @@ def normalize : {Γ L : Ctx S} → Rgn S Γ L → ARgn S Γ L
       bindId e (.case (.var .z) ((normalize r).ren Ren.wk.lift) ((normalize s).ren Ren.wk.lift))
   | _, _, .wh N r W => .wh N (normalize r) fun _ x => normalize (W x)
 
+/-- Krishnaswami's `LTm.D` (`lean/SSA/Trans/Defs.lean`) with a let at each
+projection and application. A fix still has one loop body taking the erased
+sum of all its entries. The lets prevent copying a tag or argument. -/
+def lower : {Γ : Ctx S} → {L : S.LTy} → {P : S.CTy} → LTm S Γ L P → Tm S .imp (P.ext Γ) L.erase
+  | _, _, _, .stoup => .var .z
+  | _, _, _, .fst t => .let_ (.inl (.var .z)) (lower t).wk₁
+  | _, _, _, .snd t => .let_ (.inr (.var .z)) (lower t).wk₁
+  | _, _, _, .pair t s => .case (.var .z) (lower t).wk₁ (lower s).wk₁
+  | _, _, _, .top => .abort (.var .z)
+  | Γ, _, _, .lam (A := A) r => lower (Γ := A :: Γ) (P := .reg) r
+  | _, _, _, .fix s t => .let_ (.iter (.var .z) (lower t).wk₁) (lower s).wk₁
+  | _, _, _, .app t v => .let_ v.up (lower t)
+  | _, _, _, .let_ v r => .let_ v.up (lower r)
+  | _, _, _, .op f v r => .let_ (.eop f v.up) (lower r)
+  | _, _, _, .letpair v r => .letpair v.up (lower r)
+  | _, _, _, .case v r₁ r₂ => .case v.up (lower r₁) (lower r₂)
+  | _, _, _, .abort v => .abort v.up
+  | _, _, P, .slet t u => LTm.sletD P (lower u) (lower t)
+
+/-- Send an erased exit to its lexical label. Even the empty interface is
+handled in ANF, using the impossible jump of `Rgn.abort`. -/
+def route : {Γ : Ctx S} → (L : S.LTy) → Ren (leaves L) K → ARgn S (L.erase :: Γ) K
+  | _, .arr _, κ => .br (κ .z) (.var .z)
+  | _, .prod L M, κ =>
+      .case (.var .z) (route L ((Ren.appR (leaves M)).comp κ)) (route M (Ren.appL.comp κ))
+  | _, .top, _ => .wh [.zero] (.br .z (.var .z)) fun _ x => .br x.appL (.var .z)
+
+/-- A region compiles to a region. A label term compiles to **one** region
+with a tag parameter, independent of which leaf will be entered. -/
+def back {L : S.LTy} {P : S.CTy} (u : LTm S Γ L P) : ARgn S (P.ext Γ) (leaves L) :=
+  bindId (lower u) (route L (Ren.id _))
+
 end SSA.Sharing
