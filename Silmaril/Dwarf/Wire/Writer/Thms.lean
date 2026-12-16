@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Wire.Writer.Defs
 public import Silmaril.Dwarf.Wire.Thms
 import Silmaril.Proofs.Dwarf.Wire.Writer
+import Silmaril.Proofs.Dwarf.Wire.Shortest
 
 /-! # Exact admission conditions and prefix roundtrips -/
 
@@ -79,6 +80,34 @@ theorem contribution_back (e : Endian) (f : Format) (v bs tail : List UInt8) (c 
     ∃ body rest, Wire.contribution e c = .ok ((f, body), rest) ∧ body.bytes = v ∧
       Advanced c rest bs.length ∧ rest.bytes = tail :=
   Silmaril.Proofs.Dwarf.Wire.Writer.contribution_back e f v bs tail c h hc
+
+theorem unsigned_shortest (v : Nat) (hv : v < 2 ^ 64) :
+    Shortest Leb.unsigned (unsignedDigits 9 v) :=
+  Silmaril.Proofs.Dwarf.Wire.Writer.unsigned_shortest v hv
+
+theorem signed_shortest (v : Int) (hv : -(2 ^ 63) ≤ v ∧ v < 2 ^ 63) :
+    Shortest Leb.signed (signedDigits 9 v) :=
+  Silmaril.Proofs.Dwarf.Wire.Writer.signed_shortest v hv
+
+theorem checkUleb_iff (c : Cursor) (v : Nat) (rest : Cursor) :
+    checkUleb.run c = .ok (v, rest) ↔ v < 2 ^ 64 ∧
+      ∃ ds, LebField 10 c ds rest ∧ ds.unsigned = v ∧ Shortest Leb.unsigned ds :=
+  Silmaril.Proofs.Dwarf.Wire.Writer.checkUleb_iff c v rest
+
+theorem checkSleb_iff (c : Cursor) (v : Int) (rest : Cursor) :
+    checkSleb.run c = .ok (v, rest) ↔ -(2 ^ 63) ≤ v ∧ v < 2 ^ 63 ∧
+      ∃ ds, LebField 10 c ds rest ∧ ds.signed = v ∧ Shortest Leb.signed ds :=
+  Silmaril.Proofs.Dwarf.Wire.Writer.checkSleb_iff c v rest
+
+theorem checkUleb_back (v : Nat) (bs tail : List UInt8) (c : Cursor)
+    (h : uleb v = .ok bs) (hc : c.bytes = bs ++ tail) :
+    ∃ rest, checkUleb.run c = .ok (v, rest) ∧ Advanced c rest bs.length ∧ rest.bytes = tail :=
+  Silmaril.Proofs.Dwarf.Wire.Writer.checkUleb_back v bs tail c h hc
+
+theorem checkSleb_back (v : Int) (bs tail : List UInt8) (c : Cursor)
+    (h : sleb v = .ok bs) (hc : c.bytes = bs ++ tail) :
+    ∃ rest, checkSleb.run c = .ok (v, rest) ∧ Advanced c rest bs.length ∧ rest.bytes = tail :=
+  Silmaril.Proofs.Dwarf.Wire.Writer.checkSleb_back v bs tail c h hc
 
 end Silmaril.Dwarf.Wire.Writer
 end

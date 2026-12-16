@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Wire.Defs
-public import Silmaril.Dwarf.Frame.Program.Defs
+public import Silmaril.Dwarf.Frame.Expression.Defs
 
 /-! # Read a relocated, uncompressed DWARF 4/5 `.debug_frame` section -/
 
@@ -21,6 +20,7 @@ inductive DecodeError where
   | badCiePointer (entryOffset target : Nat)
   | program (entryOffset : Nat) (cause : ProgramError)
   | exhausted (atByte : Nat)
+  | expression (instructionOffset : Nat) (cause : Expression.Fault)
   deriving DecidableEq, Repr
 
 /-- Resolved FDE with its section-relative offsets and compiled interval table. -/
@@ -73,42 +73,33 @@ def block : Read (List UInt8) := do
   let size ← read Wire.uleb
   return (← read (Wire.take size)).bytes
 
-/-- DWARF 5 Table 7.29 and DWARF 4 Figure 40. Factoring is performed exactly
-once for data operands. The interpreter factors code advances. -/
-def instruction (e : Wire.Endian) (w : Width) (factor : Int) : Read Instr := do
-  let pos := (← get).pos
-  let op ← read (Wire.uint e 1)
-  let u := read Wire.uleb
-  let unsigned : Read Int := do return Int.ofNat (← u) * factor
-  let signed : Read Int := do return (← read Wire.sleb) * factor
-  if 0xc0 ≤ op then return .restore (op - 0xc0)
-  if 0x80 ≤ op then return .edit (.column (op - 0x80) (.offset (← unsigned)))
-  if 0x40 ≤ op then return .advance (op - 0x40)
-  match op with
-  | 0x00 => return .edit .nop
-  | 0x01 => return .setLoc (← read (Wire.address e w.bytes))
-  | 0x02 => return .advance (← read (Wire.uint e 1))
-  | 0x03 => return .advance (← read (Wire.uint e 2))
-  | 0x04 => return .advance (← read (Wire.uint e 4))
-  | 0x05 => return .edit (.column (← u) (.offset (← unsigned)))
-  | 0x06 => return .restore (← u)
-  | 0x07 => return .edit (.column (← u) .undefined)
-  | 0x08 => return .edit (.column (← u) .sameValue)
-  | 0x09 => return .edit (.column (← u) (.register (← u)))
-  | 0x0a => return .rememberState
-  | 0x0b => return .restoreState
-  | 0x0c => return .edit (.cfa (.base (← u) (Int.ofNat (← u))))
-  | 0x0d => return .edit (.cfaRegister (← u))
-  | 0x0e => return .edit (.cfaOffset (Int.ofNat (← u)))
-  | 0x0f => return .edit (.cfa (.expression (← block)))
-  | 0x10 => return .edit (.column (← u) (.expression (← block)))
-  | 0x11 => return .edit (.column (← u) (.offset (← signed)))
-  | 0x12 => return .edit (.cfa (.base (← u) (← signed)))
-  | 0x13 => return .edit (.cfaOffset (← signed))
-  | 0x14 => return .edit (.column (← u) (.valOffset (← unsigned)))
-  | 0x15 => return .edit (.column (← u) (.valOffset (← signed)))
-  | 0x16 => return .edit (.column (← u) (.valExpression (← block)))
-  | _ => throw (.unsupportedOpcode pos op)
+/-- Decode one complete instruction, including the length of any expression.
+The raw grammar treats block contents as opaque. -/
+def rawInstruction (e : Wire.Endian) (w : Width) (factor : Int) : Read Instr := fun c =>
+  Grammar.field DecodeError.wire (Wire.uint e 1) (fun code mid =>
+    match Grammar.opcode w factor code with
+    | none => .error (.unsupportedOpcode c.pos code)
+    | some pattern => pattern.read DecodeError.wire e mid) c
+
+/-- Check expressions before returning the instruction, even when its rule
+will be overwritten or its column will never be requested. -/
+def instruction (e : Wire.Endian) (w : Width) (factor : Int) : Read Instr := fun c =>
+  (rawInstruction e w factor c).bind fun (op, rest) =>
+    match Expression.operand op with
+    | none => .ok (op, rest)
+    | some (depth, bs) =>
+      match Expression.check e w depth bs with
+      | .error why => .error (.expression c.pos why)
+      | .ok () => .ok (op, rest)
+
+/-- Exact instruction grammar from a cursor to the end of its contribution. -/
+inductive ProgramBytes (e : Wire.Endian) (w : Width) (factor : Int) :
+    Wire.Cursor → List Instr → Prop where
+  | done {c : Wire.Cursor} (atEnd : c.pos = c.limit) : ProgramBytes e w factor c []
+  | next {c rest : Wire.Cursor} {op : Instr} {ops : List Instr}
+      (head : Grammar.Encodes e w factor c op rest)
+      (allowed : Expression.Allowed e w op)
+      (tail : ProgramBytes e w factor rest ops) : ProgramBytes e w factor c (op :: ops)
 
 /-- Every item must consume bytes. Exhaustion before the end of the bounded
 cursor is an error even if the already decoded prefix would suffice. -/
@@ -162,8 +153,8 @@ def aligned (item : Entry) (w : Width) : Except DecodeError Unit :=
 
 /-- The width in a version-4 CIE is always authoritative. A caller must opt
 in and provide the missing width for legacy version-1 and version-3 headers. -/
-def common (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
-    Except DecodeError Cie := do
+def commonHeader (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
+    Except DecodeError ((Width × Nat × Int × Nat) × Wire.Cursor) := do
   let byte := read (Wire.uint e 1)
   let (version, c) ← byte item.body
   let legacy ← match version, legacyWidth with
@@ -187,23 +178,29 @@ def common (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
   let (code, c) ← read Wire.uleb c
   let (data, c) ← read Wire.sleb c
   let (ret, c) ← if version = 1 then byte c else read Wire.uleb c
-  let ops ← stream (instruction e width data) c
-  let initial ← ops.mapM fun op =>
-    match op with
-    | .edit edit => pure edit
-    | _ => throw (.unsupportedInitialInstruction item.start)
-  let cie : Cie := ⟨width, code, data, ret, initial⟩
-  let _ ← cie.initialize.mapError (.program item.start ·)
-  return cie
+  return ((width, code, data, ret), c)
+
+def initialEdit (pos : Nat) : Instr → Except DecodeError Edit
+  | .edit edit => .ok edit
+  | _ => .error (.unsupportedInitialInstruction pos)
+
+/-- Interpret the complete instruction stream after the versioned CIE header. -/
+def common (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
+    Except DecodeError Cie :=
+  (commonHeader e legacyWidth item).bind fun ((width, code, data, ret), c) =>
+    (stream (instruction e width data) c).bind fun ops =>
+      (ops.mapM (initialEdit item.start)).bind fun initial =>
+        let cie : Cie := ⟨width, code, data, ret, initial⟩
+        (cie.initialize.mapError (.program item.start ·)).map fun _ => cie
 
 def fields (e : Wire.Endian) (item : Entry) (cie : Cie) :
-    Except DecodeError (Nat × Nat × List Instr) := do
-  aligned item cie.width
-  let address := read (Wire.address e cie.width.bytes)
-  let (start, c) ← address item.body
-  let (size, c) ← address c
-  let ops ← stream (instruction e cie.width cie.dataAlignment) c
-  return (start, size, ops)
+    Except DecodeError (Nat × Nat × List Instr) :=
+  (aligned item cie.width).bind fun _ =>
+    let address := Wire.address e cie.width.bytes
+    Grammar.field DecodeError.wire address (fun start mid =>
+      Grammar.field DecodeError.wire address (fun size c =>
+        (stream (instruction e cie.width cie.dataAlignment) c).map fun ops =>
+          (start, size, ops)) mid) item.body
 
 def link (e : Wire.Endian) (cies : List (Nat × Cie)) (item : Entry) (ptr : Nat) :
     Except DecodeError Description :=
@@ -229,7 +226,30 @@ def catalog (e : Wire.Endian) (legacyWidth : Option Width) (items : List Entry) 
   (items.filter (·.ciePointer.isNone)).mapM fun item =>
     (common e legacyWidth item).map fun cie => (item.start, cie)
 
+/-- The exact CIE instruction grammar after the versioned header. -/
+def CommonBytes (e : Wire.Endian) (legacy : Option Width) (item : Entry) (cie : Cie) : Prop :=
+  ∃ c, commonHeader e legacy item =
+      .ok ((cie.width, cie.codeAlignment, cie.dataAlignment, cie.returnReg), c) ∧
+    ProgramBytes e cie.width cie.dataAlignment c (cie.initial.map Instr.edit) ∧
+    ∃ init, cie.initialize = .ok init
+
+/-- Two target-sized fields followed by the FDE program. The CIE supplies
+the target size and data alignment factor. -/
+def FrameBytes (e : Wire.Endian) (item : Entry) (f : Fde) : Prop :=
+  item.start % f.cie.width.bytes = 0 ∧ item.body.limit % f.cie.width.bytes = 0 ∧
+  ∃ mid c, Wire.Field e f.cie.width.bytes item.body f.start mid ∧
+    Wire.Field e f.cie.width.bytes mid f.size c ∧
+    ProgramBytes e f.cie.width f.cie.dataAlignment c f.program
+
 end Decode
+
+/-- Entry witnesses for both sets of programs, including unreferenced CIEs. -/
+def DebugFrame.ProgramOrigins (s : DebugFrame) (e : Wire.Endian) (legacy : Option Width)
+    (items : List Decode.Entry) : Prop :=
+  (∀ p ∈ s.cies, ∃ i ∈ items, i.start = p.1 ∧ i.ciePointer = none ∧
+    Decode.CommonBytes e legacy i p.2) ∧
+  (∀ d ∈ s.descriptions, ∃ i ∈ items, i.start = d.offset ∧ i.ciePointer = some d.cieOffset ∧
+    Decode.FrameBytes e i d.fde)
 
 /-- Read all entries before resolving any CIE pointers. Input must be the
 contents of `.debug_frame`, with relocations already applied. -/

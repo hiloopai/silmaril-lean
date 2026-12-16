@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Bindings.Projection.Defs
 import Silmaril.Dwarf.Bindings.Local.Thms
+import Silmaril.Dwarf.Bindings.Inheritance.Thms
 import Silmaril.Dwarf.Info.Thms
 
 public section
@@ -116,14 +117,15 @@ theorem projectLocal_sound {profile : Info.Profile} {id : DieId} {b : Binding}
   next checked =>
     refine ⟨fun u hu => Info.check_iff.mp (List.all_eq_true.mp checked u hu), ?_⟩
     simp only [binding, bind_ok] at ok
-    obtain ⟨t, ht, k, hk, _, defined, s, hs, h⟩ := ok
+    obtain ⟨t, ht, k, hk, _, defined, ps, hs, h⟩ := ok
     split at h
     · contradiction
     · simp only [bind_ok] at h
       obtain ⟨n, hn, scope, ho, st, he, h⟩ := h
       split at h
       · cases h
-        exact ⟨t, s, target_sound ht, target_identity ht, defined, hk, hs, rfl, hn, he,
+        obtain ⟨links, unique⟩ := chain_sound hs
+        exact ⟨t, ps, target_sound ht, target_identity ht, defined, hk, links, unique, rfl, hn, he,
           owner_sound ho, by assumption⟩
       · contradiction
   next => contradiction
@@ -160,9 +162,10 @@ theorem validateDie_sound {profile : Info.Profile}
     exact ⟨well, t, b, target_sound ht, Classical.byContradiction eq, desc,
       (validateLocal_iff ..).mp valid⟩
 
-theorem direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.direct id)) :
+private theorem origin_ref {o : CallOrigin} (present : o ≠ .missing)
+    (ok : callOrigin cat t = .ok o) :
     ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
-      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag = 0x2e ∧ identity s = id := by
+      Info.Resolved cat t.owner.header.id r s ∧ originKind s = .ok o := by
   unfold callOrigin at ok
   split at ok
   · contradiction
@@ -174,11 +177,28 @@ theorem direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.direct id)) :
       obtain ⟨u, hu, ok⟩ := ok
       split at ok
       · contradiction
-      refine ⟨a, r, u, ha, hr, Info.resolve_iff.mp hu, ?_⟩
-      unfold originKind at ok
-      split at ok <;> simp_all
+      split at ok
+      · contradiction
+      obtain ⟨_, _, kind⟩ := (bind_ok ..).mp ok
+      exact ⟨a, r, u, ha, hr, Info.resolve_iff.mp hu, kind⟩
     next => contradiction
-  next => cases ok
+  next => cases ok; contradiction
+
+theorem direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.direct id)) :
+    ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
+      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag = 0x2e ∧ identity s = id := by
+  obtain ⟨a, r, u, ha, hr, hu, kind⟩ := origin_ref (by simp) ok
+  refine ⟨a, r, u, ha, hr, hu, ?_⟩
+  unfold originKind at kind
+  split at kind <;> simp_all
+
+theorem indirect_origin {id : DieId} (ok : callOrigin cat t = .ok (.indirect id)) :
+    ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
+      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag ∈ [0x34, 0x05, 0x0d] ∧ identity s = id := by
+  obtain ⟨a, r, u, ha, hr, hu, kind⟩ := origin_ref (by simp) ok
+  refine ⟨a, r, u, ha, hr, hu, ?_⟩
+  unfold originKind at kind
+  split at kind <;> simp_all
 
 theorem callAddress_sound {n pc : Nat} (ok : callAddress tables t n = .ok (some pc)) :
     ∃ a, t.die.attribute n = some a ∧ address tables t a = .ok pc ∧

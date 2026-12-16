@@ -1,0 +1,47 @@
+module
+
+public import Silmaril.SSA.RunTyping.Transfer.Defs
+import Silmaril.Proofs.SSA.RunTyping.Transfer
+
+/-!
+# Effect transfer in direct SC typing
+
+Neel Krishnaswami's `ssa-v2`, `SC/Conc/Sound.lean` and `SoundRuns.lean`.
+The typing cases below adapt his proof of `CDerOn.soundIn`. The separation
+of effect transfer and the characterization are new. See the
+[guide](../../../../docs/ssa/ssa-v2/run-typing.md).
+-/
+
+public section
+
+namespace SSA.RunTyping
+
+open Nom SepAlg Guarded.Ref Guarded.SC
+open scoped Pointwise ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : Model 𝔸 S W} {T : ThrModel I.toInterpretation} {Es : EffSem I}
+  {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
+  {R : Bool → Ref.CRuleD16 → Prop}
+
+/-- In any moded safety relation with the read-only clause, soundness of
+all derivable typings (safety and effect) is equivalent to inner effect
+transfer at the two equality rules. No transfer to SC is required. -/
+theorem typing_iff (𝒮 : Safety.Moded T Sg)
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+    (hL : ∀ a, I.mach.LocalAct a) (hS : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+    (hG : EffGens Es Sg 𝓔) (hRo : ∀ b, R b .roInv → ∀ μ, (𝒮.rel μ).RoInv Es) :
+    (∀ j : CJudg T 𝓔, j.IsTy → CDerOn Sg 𝓔 Ax R j → j.SafeIn 𝒮 ∧ j.Eff Es) ↔
+      Transfer Sg 𝓔 Ax R Es :=
+  Proofs.typing_iff 𝒮 hE hI hW hL hS hG hRo
+
+/-- K3 for any rule set. The typing induction uses runs at the partial
+mode, SC total safety at the total mode, and read-only invariance at both flags. -/
+theorem runs_iff (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+    (hL : ∀ a, I.mach.LocalAct a) (hS : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+    (hG : EffGens Es Sg 𝓔) :
+    (∀ j : CJudg T 𝓔, j.IsTy → CDerOn Sg 𝓔 Ax R j →
+      j.SafeIn (scRunsSafety hE hI hW hL hS) ∧ j.Eff Es) ↔ Transfer Sg 𝓔 Ax R Es :=
+  Proofs.runs_iff hE hI hW hL hS hG
+
+end SSA.RunTyping

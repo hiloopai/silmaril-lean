@@ -131,7 +131,7 @@ abbrev Binding.Matches (pc : Nat) (key : Key) (b : Binding) : Prop :=
 
 /-- Missing entries, missing state and incomplete values have different meanings. -/
 inductive Problem where
-  | invalid | unsupported | absent | ambiguous | unavailable | incomplete | mismatch
+  | invalid | unsupported | absent | ambiguous | unavailable | incomplete | mismatch | conflict
   deriving DecidableEq, Repr
 
 abbrev Result := Except Problem

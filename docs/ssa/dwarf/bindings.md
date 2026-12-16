@@ -7,6 +7,12 @@ The [client](../../../Silmaril/Dwarf/Bindings/Examples.lean) checks a
 register against an IR assignment, including two locals named `x`, an
 inline expansion and a call whose return address is outside its block.
 
+For decoded units, start with [local projection](#projecting-a-local-from-a-checked-unit)
+and [inheritance](#multi-hop-inheritance). Then choose
+[section locations](#from-section-bytes-to-a-machine-check),
+[constants](#concrete-constants), [calls and coordinates](#calls-and-coordinates-from-info)
+or [call-time evidence](#call-time-targets-and-arguments).
+
 ## Checking a snapshot
 
 1. Supply a complete slice of concrete local definitions from the address
@@ -74,6 +80,7 @@ unreadable ranges, or send a partial observation as `.ok`.
 | `ambiguous` | More than one matching row or unresolved alternatives. |
 | `unavailable` | Required evidence is missing. |
 | `incomplete` | Only part of a value or description is known. |
+| `conflict` | Competing concrete storage or target attributes, or incompatible representations. |
 | `mismatch` | Two complete observations disagree. |
 
 For a valid slice, `lookup_ambiguous` and `lookupCall_ambiguous` prove
@@ -85,7 +92,7 @@ errors as evidence. A successfully recovered zero is an ordinary value.
 ## Version and feature boundary
 
 Sources are [DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf), its
-[errata](https://dwarfstd.org/errata-dwarf5.html), and
+[pinned errata](errata.md), and
 [DWARF 4](https://dwarfstd.org/doc/DWARF4.pdf). This is a semantic profile
 over resolved input. Structural checks on these records do not certify
 the encoding or applicability of attributes in an object file.
@@ -171,13 +178,13 @@ to connect the [Info catalog](info.md) to the machine check.
    concrete `DW_AT_location` or `DW_AT_const_value` attribute. The
    interpreter receives the unit and DIE as well as the actual form
    and value. If both are missing, the result is `unavailable`.
-   If both are present, it is `invalid`.
+   If both are present, it is `conflict`.
    Never infer a location from the expected source value.
 
 `projectLocal_sound` gives unit well-formedness and
 `Projection.Describes`. Its `OwnedBy` derivation follows the concrete
 ancestry to the physical subprogram without referring to a recursion
-budget. `Projection.parent_sound` and `Projection.source_sound`
+budget. `Projection.parent_sound` and `Projection.origin_sound`
 connect individual steps to Info's unique lookup and reference relations.
 `Projection.target_identity` pins the object and offset.
 `Projection.defining_sound` excludes nonzero declaration flags.
@@ -191,8 +198,8 @@ and correctness of supplemental lookups remain separate obligations.
 ### Projection profile
 
 * DWARF 4/5 §§2.13, 3.3.8 and 4.1. Require a local definition with a
-  concrete parent and at most one origin or specification link. Reject
-  self-links, chains, both links together and mismatched tags.
+  concrete parent. Follow a linear chain of origin or specification
+  links. Reject cycles, competing edges and mismatched tags.
   There is no check that the abstract parameter belongs to the claimed
   abstract subprogram. Check both source identities against the IR map. An inline
   instance links to a subprogram. Concrete names take precedence over
@@ -219,6 +226,27 @@ lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
 ```
 
+### Multi-hop inheritance
+
+The [inheritance API](../../../Silmaril/Dwarf/Bindings/Inheritance/Thms.lean)
+is also exported by Projection. `Projection.chain cat t` returns targets
+from the nearest reference to the last declaration, excluding `t`.
+`chain_sound` gives a `Follows` derivation through unique Info resolutions
+and distinct object/offset identities for the entire path, including
+`t`. An inline root requires an abstract origin. A repeated identity
+gives `invalid`, competing origin/specification edges or duplicate
+destinations give `ambiguous`, and an exhausted traversal gives
+`incomplete`. A name on the first DIE cannot mask a bad later edge.
+
+The terminal DIE supplies the source identity in the local and its
+logical frames. `provider_iff` identifies the first DIE carrying a
+name, type reference or declaration coordinate component. Resolve the
+attribute in **that** unit. Local projection uses this rule for names,
+including an explicit empty name. Code ranges, sibling and parent links,
+storage, start scope and declaration flags are concrete. The strict
+single-hop `source` query remains available. Nothing here proves the
+compiler's identity map or adds implicit children.
+
 ## Calls and coordinates from Info
 
 For DWARF 5 §3.4.1, supply every candidate concrete site by ID to
@@ -234,8 +262,10 @@ cannot establish that the candidate list exhausts the program.
 `Projection.direct_origin` gives the actual reference, a unique catalog
 resolution and a subprogram tag. This uses the correction to Table 7.5
 ([171103.1](https://dwarfstd.org/issues/171103.1.html)). Variables,
-parameters and members denote indirect targets. Target expressions and
-clobbered targets fail as unsupported. `Projection.callAddress_sound`
+parameters and members denote indirect targets. A missing origin
+reference can coexist with a target expression. Competing target
+attributes conflict. Use [Transfer](#call-time-targets-and-arguments)
+to evaluate the target at the instruction. `Projection.callAddress_sound`
 requires a present attribute and representable address. Either PC may be
 missing. This profile does not project DWARF 4 GNU call-site extensions,
 check argument passing or infer a dynamic callee from a declaration.
@@ -286,7 +316,7 @@ is replaced by zero.
   and `SectionInputs.sameScope_iff` to compare a binding's reduced scope
   with independent compiler intervals at every PC, even if subdivided
   differently.
-* The section adapter rejects constant-value storage. Use a custom
+* The section adapter rejects constant-value storage. See [concrete constants](#concrete-constants), or use a custom
   interpreter with `validateDie` for a separately justified constant
   representation. Error categories are shared with Bindings. For
   detailed byte-level diagnostics run the individual readers directly.
@@ -304,4 +334,112 @@ is used as a proof.
 lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
 lake env lean -DautoImplicit=false -DwarningAsError=true --run examples/dwarf/Bindings.lean
+```
+
+## Concrete constants
+
+Use [Constants.Defs](../../../Silmaril/Dwarf/Bindings/Constants/Defs.lean)
+or [Constants.Thms](../../../Silmaril/Dwarf/Bindings/Constants/Thms.lean)
+for DWARF 4/5 §§4.1 and 7.5. The little-endian profile requires a
+concrete `DW_AT_const_value` without `DW_AT_location`. Supply
+`validateConstant cat profile tables id pc spec machine truth` with
+the PC and complete observation from the same IR event and the object
+width and interpretation from an independent type or ABI map.
+
+* Fixed data1/2/4/8 and v5 data16 use the supplied signed, unsigned
+  or raw mode. Signed mode interprets the form's high bit as the sign
+  bit. Raw mode requires equal widths. Sdata, udata and v5
+  implicit_const carry mathematical integers, accepted only in numeric
+  modes. Numeric fit is checked before conversion to two's complement.
+* Block, block1/2/4 preserve every byte. Short blocks are incomplete.
+  Excess bytes, out-of-range numbers and incompatible widths conflict.
+  Strings, zero-width objects and objects exceeding Location's bit
+  limit are unsupported. The profile does not infer types, check
+  endianity overrides or support alternate byte orders.
+* `Constant.encode_sound` proves width and byte or numeric preservation.
+  `validateConstant_sound` ties that representation to the actual
+  attribute, absence of physical storage, matching PC, active ancestry,
+  full expected width, identity and value. An optional expected layout
+  must describe an implicit value. A known constant needs no machine
+  memory or register reads.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Constants/Examples.lean)
+checks a signed parameter from DWARF 4 section bytes and the form
+boundaries by kernel reduction.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Constants.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Constants.Examples
+```
+
+## Call-time targets and arguments
+
+Use [Transfer.Defs](../../../Silmaril/Dwarf/Bindings/Transfer/Defs.lean)
+and [Transfer.Thms](../../../Silmaril/Dwarf/Bindings/Transfer/Thms.lean)
+for DWARF 5 §§2.5–6, 3.4.1–2 and 7.5. In namespace
+`Silmaril.Dwarf.Bindings`, call
+
+```lean
+Transfer.validate snapshot profile candidateIds key truth
+```
+
+* Supply a machine snapshot **immediately before** the transfer.
+  Justify its entry registers, memory, CFA and optional frame base
+  independently. Supply every candidate site for the address query.
+  Obtain `truth : Result Transfer.Event` from a separate execution or
+  compiler model. Unknown evidence is an error.
+* Search by instruction or return address. All recorded PCs must
+  agree. The event PC must equal the machine PC and belong to every
+  enclosing scope, even for a return-only site. A missing return PC
+  in the DIE imposes no condition on the event's return address.
+  The event also identifies the site, caller frames and tail flag.
+* Direct transfers require the subprogram identity. An indirect
+  transfer requires an independently observed destination address and
+  agreement on the optional pointer-object identity.
+  `DW_AT_call_target` and `DW_AT_call_target_clobbered` are exclusive.
+  Neither may accompany a direct origin in this profile. A pointer
+  reference alone supplies no address.
+* Supply one `Transfer.Argument` for each immediate child in producer
+  order. The tag must be `DW_TAG_call_site_parameter`. Check agreement
+  on the concrete DIE and optional `DW_AT_call_parameter` reference.
+  Supply complete bits and a physical register or memory layout from
+  the calling convention. Check every active `DW_AT_location` copy.
+  When present, `DW_AT_call_value` must also equal the independent
+  unsigned bit pattern exactly. There is no implicit truncation.
+* Values and targets use Location's generic expression term. There is
+  no implicit final dereference. Empty descriptions are incomplete.
+  Other description kinds are unsupported by default. Set
+  `Snapshot.registerTargets := true` to interpret a bare register
+  location as the current register contents for **targets only**.
+  This opt-in convention is useful for Clang 19. It does not assert
+  that a register location is a standard scalar expression.
+
+`Transfer.validate_sound` gives `Transfer.Correct`, including unique
+selection in the supplied slice, active ancestry, agreement with
+every recorded address and the event, and the actual target and
+argument descriptions. `argument_ids` proves that the ordered
+comparison cannot skip or invent a child. `formal_sound` and
+`Projection.indirect_origin` give the reference, resolved DIE and
+allowed tag. A reference does not establish that a formal belongs
+to the dynamic callee or that a pointer object's stored value equals
+the target. Those associations require independent evidence.
+
+This checks one transfer. It gives no instruction attribution for
+a return-only record beyond the supplied event and scope check,
+no guarantee about values after a call or across unwinding, and
+no proof of producer completeness or preservation across clobbers.
+Parameter types, names, pointee descriptions (`DW_AT_call_data_*`),
+implicit arguments and GNU DWARF 4 call-site extensions are outside
+the profile. Pointee descriptions and unrecognized children are
+rejected. A missing layout, argument or required return observation
+is incomplete. Contradictory target attributes conflict. Missing
+registers and memory retain their specific machine faults.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Transfer/Examples.lean)
+starts from v5 section bytes and includes a clobbered target, a
+pointer reference, a physical argument and a formal reference.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Transfer.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Transfer.Examples
 ```

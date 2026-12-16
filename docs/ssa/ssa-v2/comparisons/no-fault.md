@@ -176,8 +176,8 @@ Two details explain why these proofs work.
 These results cover specific parts of O1–O3. They leave the frame,
 resumption, sequencing, loop and adequacy migrations, other individual
 law proofs, and an O4 typing interface to separate work. They impose
-no fairness and give no rigidity theorem for always-ending
-deterministic comparators.
+no fairness. The [deterministic pool theorem](deterministic-pools.md)
+extends rigidity to terminating base programs, including fresh allocation.
 
 ## Reproduce
 

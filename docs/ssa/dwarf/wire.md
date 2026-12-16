@@ -88,6 +88,22 @@ object or payload. The writer cannot check references, rules for
 individual tables, text encoding or the truth of debug information.
 Rewriting a padded LEB may change its bytes.
 
+### Validate compact LEB128 output
+
+For the producer convention of §7.6 use `Writer.checkUleb.run cursor`
+or `Writer.checkSleb.run cursor`. These parsers preserve field errors
+and reject redundant high digits. For example, `c0 00` is minimal
+for signed 64. An unsigned 64 needs only `40`. A padded value that
+the ordinary reader accepts can therefore fail the producer check.
+
+`unsigned_shortest` and `signed_shortest` minimize the digit count
+over **all** nonempty spellings of the same representable value.
+`checkUleb_iff` and `checkSleb_iff` characterize success by the exact
+byte relation, value range and this independent minimum. Both
+`*_back` theorems also prove that the corresponding checked writer's
+output passes this stricter parser, preserving any suffix. The
+64-bit limit and ten-byte scan bound remain library choices.
+
 ## Wasm
 
 [The adapter](../../../Silmaril/Wasm/Tools/Dwarf/Wire/Thms.lean) checks

@@ -5,6 +5,17 @@ wrote *ssa-v2*. The reference stays at
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For the earlier λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 This page tracks Silmaril comparisons against that fixed text.
+
+**Working with concurrent programs?** Start with
+[safety and refinement on runs at `1df3cb17`](krishnaswami-run-safety.md).
+For [K3 with read-only invariant strengthening](run-invariance.md),
+import `Silmaril.SSA.RunInvariance.Thms`. The segment effect
+retains the original obligation token, including its lockset.
+For independent frame and name laws on `SSA.Pool.LeRet`, use
+[`Silmaril.SSA.Refinement.RunOrder.Pool.Thms`](comparisons/run-order-da1f1f58.md).
+The guide also compares Krishnaswami’s later loop, fork, read-only
+and atomic-stage proofs through `da1f1f58`.
+
 For Krishnaswami’s later proofs use the guides to
 [marked terms and ownership at a view](comparisons/revisions-dec16.md),
 [shared CAS and erased equations](comparisons/dec16-latest.md),
