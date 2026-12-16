@@ -90,3 +90,36 @@ The first-layer theorem does not give an equation for open regions
 that transfer live threads. Immediate return and the child’s resource
 must remain observable there. The example uses a ghost read on the
 original heap algebra and a scheduler-only base signature.
+
+## Iteration and open regions
+
+Import [Iteration.Thms](Iteration/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.Iteration.Thms`.
+This extends `lean/SSA/Tree/Dagger.lean`, `Par/{ChSim,ChSpawn,SafeSpawn,Joined}.lean`
+and `Ref/Spawn.lean`. The shared rules adapt Krishnaswami’s proofs for
+the empty invariant.
+
+* §10.10. `le_dagger` proves monotonicity of least iteration in
+  scheduler simulation. Back edges and final results can have different
+  relations. Immediate returns must match in both directions. This
+  aligns finite strings of silent rounds, and an infinite string on
+  both sides denotes bottom. Coinduction then matches finite heads.
+  `rle_iterS`, `req_iterS` and `rle_joinP` specialize to regions.
+* §§1.5, 10.10–11. `Below` is pointwise scheduler refinement of
+  open terms. The six `below_*` constructor rules give congruence
+  of its symmetric part `Equivalent`. These semantic equations
+  preserve `Shared` judgments by `equivalent_safe`. They impose
+  **no termination guarantee**. In `choice_divergence`, both trees
+  have exactly the return head, but only `chooseAgain` can repeatedly
+  choose the right branch forever.
+* §§10.8–11. `Shared` uses Krishnaswami’s safety judgment with a
+  common invariant. `share` permits any existing valid region to
+  preserve it as a frame. The rules `shared_spawn`, `shared_seq`,
+  `shared_par`, `shared_case` and `shared_iter` also compose
+  regions that use the shared part. `shared_emp` recovers the original
+  validity. Precision is needed for `safe_and` and `shared_roInv`.
+  Two executions of the same step give the same total successor
+  and frame, so cancellation and precision determine the private
+  successor. Singleton invariants are precise. A semantic promise
+  to keep the part still requires a joined region to give that
+  whole part to the main result.

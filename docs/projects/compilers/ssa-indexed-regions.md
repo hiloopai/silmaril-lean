@@ -62,6 +62,13 @@ external graphs.
   through a case with an impossible right arm. `Ord.cases_rgn` proves
   agreement with the lexical switch at every arity. `Ord.cases_occ`
   characterizes **syntactic** jump-label occurrence exactly.
+- [Coproduct reconstruction](../../../Silmaril/SSA/IndexedKrishnaswami/RegionElimination.lean)
+  uses the source translation in `lean/SSA/Lex/{Syntax,Subst}.lean`.
+  `Lex.cases_eta` specializes a region on each injected payload and
+  recovers the strict let of the input. `Exit.arm` builds each restricted
+  flat continuation using only ordinary values. `Exit.cases_eta` proves
+  the resulting equality in the lexical interpretation. The input
+  and jump interfaces are unchanged.
 - `bindings`, `slot` and `field` support simultaneous product
   patterns. `Block.unpack` and `Region.unpack` elaborate into native
   lets. A three-field pattern binds the first field, the residual pair,
