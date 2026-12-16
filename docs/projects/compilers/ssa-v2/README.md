@@ -116,6 +116,16 @@ and precision of newly created locks. Include all four in a release.
   scheduler on exits, faults and divergence. Replacing the abstract
   locks with private CAS words preserves exits and faults. Repeated
   failed probes can introduce divergence.
+- [Local spawning regions](assertions.md#parallel) now have a
+  sequential image after closing, even when a loop spawns children.
+  [Historical assertion models](assertions.md#transformers)
+  distinguish validity on the precondition from validity under
+  all frames. See the [flowchart results](assertions.md#morphisms)
+  for the boundary between pure transitions and specified actions.
+- [Native equations](integration.md#let-family) separate historical
+  LetIter and LambdaSSA rules from inherited λ_lab equality.
+  [Pure uniformity](concurrent.md#judgements) can yield an equation
+  underivable in the pinned inner concurrent calculus.
 
 ## Outstanding comparisons
 
@@ -150,5 +160,7 @@ The [changes through 98dd29c](delta-uniformity.tsv) cover
 relational reasoning and keeps observation and choice.
 The [statement comparison through 28edfc9](delta-fork.tsv) includes
 [the new fork rules and decision 45](corrections.md#fork-preconditions-and-choice).
+See [decision 46 and the repaired aggregate](corrections.md#decision-46)
+for the last seven modified paths through `dd05345`.
 The three indices `files.tsv`, `sections.tsv` and `declarations.tsv`
 stay tied to the reference revision.

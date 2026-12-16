@@ -246,6 +246,9 @@ beside an environment.
   `not_C3At` separates an effect-free exit from one preceded by
   an action specified to preserve the empty resource. Control rules
   preserve immediate return, although the framed outcomes coincide.
+  `tick_discard` derives the equation by adding the pinned
+  discard rule. More generally, the repair requires total,
+  read-only typing and a known pure result at the single exit.
 - [x] (C3) [Pure transitions](../../../../Silmaril/SSA/AssertionFlowcharts/README.md#completeness-for-pure-transitions).
   For a single fix with a pure state transition and one exit,
   `PureLoop.control_iff` characterizes framed validity by
