@@ -2,12 +2,19 @@ module
 
 public import Silmaril.SSA.PoolBisim.Defs
 public import Silmaril.SSA.Krishnaswami.Conc.EqPoolBridgeFin.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.DetCounterDiv.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolHolesAdequacy.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.TEqRefl.Thms
 import Silmaril.Proofs.SSA.PoolBisim.All
+import Silmaril.Proofs.SSA.PoolBisim.Inversion
+import Silmaril.Proofs.SSA.PoolBisim.Refine
+import Silmaril.Proofs.SSA.PoolBisim.Strict
+import Silmaril.Proofs.SSA.PoolBisim.Trans
 
 /-!
-# The unbounded typed pool bridge and the interpretation of resumptions
+# Unbounded pool refinement, programs with holes and the interpretation of resumptions
 
-New results for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7 and G4.
+New results for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8, G6 and G4.
 See `docs/projects/ssa-pool-bisim.md` for hypotheses, attribution and source correspondences.
 -/
 
@@ -41,12 +48,139 @@ theorem PoolBisim.observations_subset_iff : observations M sem E D σ q ⊆ obse
     PoolLe M sem E D σ τ q :=
   PoolBisim.Proofs.observations_subset
 
+/-! ## Typed refinement (P8) -/
+
+namespace Machine
+
+variable {Q' : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} {Sp' : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+  {c' : Tree (thrSigF 𝔸 Fml S).R X}
+
+/-- Reflexivity on safe trees with precise locks and monotone postconditions. -/
+theorem TRef.refl (hI : M.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+    (hsemL : ∀ φ p, p ∈ sem φ → LocksPrecise sem p) (hQ : Monotone Q) (hSp : Monotone Sp)
+    (hp : supp p ⊆ D) (hL : LocksPrecise sem p) (hs : M.SafeD sem Q Sp D c p) :
+    M.TRef sem Q Sp D c c p :=
+  (TEq.refl hI hW hsemL hQ hSp hp hL hs).tRef
+
+/-- Preserve refinement when more names are known and the postconditions are weakened. -/
+theorem TRef.weaken {Q' : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
+    {Sp' : Finset 𝔸 → Set (Part 𝔸 W Fml)} {D' : Finset 𝔸} (h : M.TRef sem Q Sp D c c' p)
+    (hD : D ⊆ D') (hQ : ∀ D₁ D₂, D₁ ⊆ D₂ → Q D₁ ⊆ Q' D₂)
+    (hSp : ∀ D₁ D₂, D₁ ⊆ D₂ → Sp D₁ ⊆ Sp' D₂) : M.TRef sem Q' Sp' D' c c' p :=
+  PoolBisim.Proofs.ref_weaken h hD hQ hSp
+
+/-- Transport a refinement along a finite permutation, including its postconditions. -/
+theorem TRef.smul (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (π : FinPerm 𝔸)
+    (hQ : ∀ D₁ y, y ∈ Q D₁ → π • y ∈ Q' (D₁.map π.toEmbedding))
+    (hSp : ∀ D₁ y, y ∈ Sp D₁ → π • y ∈ Sp' (D₁.map π.toEmbedding))
+    (h : M.TRef sem Q Sp D c c' p) :
+    M.TRef sem Q' Sp' (D.map π.toEmbedding) (π • c) (π • c') (π • p) :=
+  PoolBisim.Proofs.ref_smul hE hsem π hQ hSp h
+
+/-- A common thread action preserves refinement at every result and split,
+including fresh names and both continuations of a fork. -/
+theorem TRef.thr {k : ThrKind.{u}} {v : ThrKind.ArgF 𝔸 Fml k}
+    {κ κ' : ThrKind.Ret 𝔸 k → Tree (thrSigF 𝔸 Fml S).R X} (hp : supp p ⊆ D)
+    (hs : M.SafeD sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ) p)
+    (hs' : M.SafeD sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ') p)
+    (hκ : ∀ G, D ⊆ G → NodeRel sem (M.TRef sem) Q Sp G k v κ κ' p) :
+    M.TRef sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ)
+      (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ') p :=
+  PoolBisim.Proofs.ref_thr hp hs hs' hκ
+
+/-- Related continuations remain related with more names known. -/
+theorem TRef.nodeRel_weaken (hQ : Monotone Q) (hSp : Monotone Sp) {G G₂ : Finset 𝔸}
+    {k : ThrKind.{u}} {v : ThrKind.ArgF 𝔸 Fml k}
+    {κ κ' : ThrKind.Ret 𝔸 k → Tree (thrSigF 𝔸 Fml S).R X} (hG : G ⊆ G₂)
+    (h : NodeRel sem (M.TRef sem) Q Sp G k v κ κ' p) :
+    NodeRel sem (M.TRef sem) Q Sp G₂ k v κ κ' p := fun r m G₂' p' hg => by
+  obtain ⟨G', hG', hg'⟩ := hg.anti hG
+  exact (h r m G' p' hg').weaken hG' (m.post_sub fun _ _ h => hQ h)
+    (m.stop_sub sem fun _ _ h => hSp h)
+
+/-- For monotone postconditions it suffices to check continuations at the initial names. -/
+theorem TRef.thr' (hQ : Monotone Q) (hSp : Monotone Sp) {k : ThrKind.{u}}
+    {v : ThrKind.ArgF 𝔸 Fml k} {κ κ' : ThrKind.Ret 𝔸 k → Tree (thrSigF 𝔸 Fml S).R X}
+    (hp : supp p ⊆ D)
+    (hs : M.SafeD sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ) p)
+    (hs' : M.SafeD sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ') p)
+    (hκ : NodeRel sem (M.TRef sem) Q Sp D k v κ κ' p) :
+    M.TRef sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ)
+      (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ') p :=
+  TRef.thr hp hs hs' fun _ hG => TRef.nodeRel_weaken hQ hSp hG hκ
+
+/-- On safe machine trees, nominal first-segment refinement gives typed refinement. -/
+theorem TRef.thrF (hE : M.Equivariant) (hI : M.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+    {c c' : Tree S.R X} (hp : supp p ⊆ D) (hc : Supports (↑D : Set 𝔸) c)
+    (hc' : Supports (↑D : Set 𝔸) c')
+    (hs : M.SafeD sem Q Sp D (Tree.thrF c) p) (hs' : M.SafeD sem Q Sp D (Tree.thrF c') p)
+    (href : M.RefNom D c c' p.1) : M.TRef sem Q Sp D (Tree.thrF c) (Tree.thrF c') p :=
+  PoolBisim.Proofs.ref_thrF hE hI hW hp hc hc' hs hs' href
+
+/-- On two safe machine trees with known names the order is exactly
+Krishnaswami's original refinement along frames. -/
+theorem TRef.thrF_iff (hE : M.Equivariant) (hI : M.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+    {c c' : Tree S.R X} (hp : supp p ⊆ D) (hc : Supports (↑D : Set 𝔸) c)
+    (hc' : Supports (↑D : Set 𝔸) c')
+    (hs : M.SafeD sem Q Sp D (Tree.thrF c) p) (hs' : M.SafeD sem Q Sp D (Tree.thrF c') p) :
+    M.TRef sem Q Sp D (Tree.thrF c) (Tree.thrF c') p ↔ M.RefNom D c c' p.1 :=
+  ⟨PoolBisim.Proofs.ref_nom hE hI hW, TRef.thrF hE hI hW hp hc hc' hs hs'⟩
+
+/-- At a common thread action the sufficient continuation test of `thr`
+is also necessary. Test the immediate exit in an idle environment. -/
+theorem TRef.thr_iff {k : ThrKind.{u}} {v : ThrKind.ArgF 𝔸 Fml k}
+    {κ κ' : ThrKind.Ret 𝔸 k → Tree (thrSigF 𝔸 Fml S).R X} (hp : supp p ⊆ D)
+    (hs : M.SafeD sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ) p)
+    (hs' : M.SafeD sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ') p) :
+    M.TRef sem Q Sp D (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ)
+      (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ') p ↔
+      ∀ G, D ⊆ G → NodeRel sem (M.TRef sem) Q Sp G k v κ κ' p :=
+  ⟨fun hr _ hG => PoolBisim.Proofs.ref_node_inv hr hG, TRef.thr hp hs hs'⟩
+
+variable {Q₁ Q₂ : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} {Sp₁ Sp₂ : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+  {D₁ D₂ : Finset 𝔸} {c'' : Tree (thrSigF 𝔸 Fml S).R X}
+
+/-- Compose simulations at different postconditions and known names.
+The outer trees must be safe at the common target type. -/
+theorem TRef.trans' (hE : M.Equivariant) (hI : M.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hsemL : ∀ φ p, p ∈ sem φ → LocksPrecise sem p) (hQ : Monotone Q) (hSp : Monotone Sp)
+    (hD : D ⊆ D₁ ∪ D₂) (hp : supp p ⊆ D) (hL : LocksPrecise sem p)
+    (h₁ : M.TRef sem Q₁ Sp₁ D₁ c c' p) (h₂ : M.TRef sem Q₂ Sp₂ D₂ c' c'' p)
+    (hs : M.SafeD sem Q Sp D c p) (hs'' : M.SafeD sem Q Sp D c'' p) :
+    M.TRef sem Q Sp D c c'' p :=
+  PoolBisim.Proofs.ref_trans hE hI hW hsem hsemL hQ hSp hD hp hL h₁ h₂ hs hs''
+
+/-- Transitivity at a fixed type under the hypotheses of Krishnaswami's `TEq.trans`. -/
+theorem TRef.trans (hE : M.Equivariant) (hI : M.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hsemL : ∀ φ p, p ∈ sem φ → LocksPrecise sem p) (hQ : Monotone Q) (hSp : Monotone Sp)
+    (hL : LocksPrecise sem p) (h₁ : M.TRef sem Q Sp D c c' p) (h₂ : M.TRef sem Q Sp D c' c'' p) :
+    M.TRef sem Q Sp D c c'' p :=
+  TRef.trans' hE hI hW hsem hsemL hQ hSp Finset.subset_union_left h₁.unfold.part hL h₁ h₂
+    h₁.unfold.safe h₂.unfold.safe'
+
+end Machine
+
+/-! ## Open pools -/
+
 include hW hM hE hI hsem
+
+/-- Ordered P7 (P8). Every open-pool observation on the left is possible
+on the right, even with unbounded thread depth. -/
+theorem Machine.TRef.leS (h : M.TRef sem Q Sp D c d p) : Pool.LeS M sem Sp D c d p :=
+  PoolBisim.Proofs.ref_le hW hM hE hI hsem h
+
+/-- Both silent divergence and infinitely many marked moves are preserved. -/
+theorem Machine.TRef.showsInf (h : M.TRef sem Q Sp D c d p) : ShowsInfS M sem Sp D c d p :=
+  (h.leS hW hM hE hI hsem).shows.inf
 
 /-- P7. Typed equality implies pool equivalence on arbitrary thread trees,
 including infinite runs. Neither postcondition has to be monotone. -/
 theorem Machine.TEq.equivS (h : M.TEq sem Q Sp D c d p) : Pool.EquivS M sem Sp D c d p :=
-  ⟨PoolBisim.Proofs.teq_le hW hM hE hI hsem h, PoolBisim.Proofs.teq_le hW hM hE hI hsem h.symm⟩
+  ⟨h.tRef.leS hW hM hE hI hsem, h.symm.tRef.leS hW hM hE hI hsem⟩
 
 /-- The two infinite-run clauses left open in P7. -/
 theorem Machine.TEq.showsInf (h : M.TEq sem Q Sp D c d p) : ShowsInfS M sem Sp D c d p :=
@@ -80,6 +214,16 @@ theorem observations_all_safe (hσ : Known E D σ q) (hτ : Known E D τ q)
     (hg : Good M sem D σ (E.part q)) (hg' : Good M sem D τ (E.part q)) (hr : PRel M.Bisim Eq σ τ) :
     observations M sem E D σ q = observations M sem E D τ q :=
   Proofs.observations_all hW hM hE hI hsem (Or.inr ⟨hg, hg'⟩) hσ hτ hg.fits hr
+
+/-- Simultaneous forward refinement of the changed threads of a good pool.
+All four observations are included, with the same table, outbox, tokens and parts. -/
+theorem observations_all_tRef
+    (hσ : Known E D σ q) (hτ : Known E D τ q) (hg : Good M sem D σ (E.part q))
+    (hr : PRel (fun _ _ => True) Eq σ τ)
+    (ht : ∀ t c d p, σ.pool.val t = some (c, p) → τ.pool.val t = some (d, p) →
+      c = d ∨ M.TRef sem (fun _ => Set.univ) (σ.stopPost sem t) D c d p) :
+    observations M sem E D σ q ⊆ observations M sem E D τ q :=
+  observations_subset_iff.2 (Proofs.poolLe_all_tRef hW hM hE hI hsem hσ hτ hg hr ht)
 
 /-- Simultaneous typed replacement in any good, known pool. Only changed
 threads need an equality proof, at their own part and stop postcondition. -/
@@ -244,7 +388,115 @@ theorem resObservations_dagger (f : Y → FsTree 𝔸 (thrSigF 𝔸 Fml S) (X �
   exact resObservations_toRes hW hM hE hI hsem hl _ hb hs hf
 
 end PoolBisim
+
+/-! ## Krishnaswami's semantic programs with holes (G6, P4, P6) -/
+
+namespace Pool
+
+variable {H : ActSig.{u}} [∀ k, Nominal 𝔸 (H.Arg k)] [∀ k, Nominal 𝔸 (H.Ret k)]
+  {ty : HoleTy 𝔸 W Fml H} {sr : Finset 𝔸} {r r' : Fill 𝔸 S Fml H}
+  {Φ : Fill 𝔸 S Fml H → Tree (thrSigF 𝔸 Fml S).R X} {h g w : W}
+
+omit hW hM hE hI hsem in
+/-- The pointwise simulations already give both typing derivations. -/
+theorem Fill.TRef.has (hr : Fill.TRef M sem ty sr r r') :
+    Fill.Has M sem ty sr r ∧ Fill.Has M sem ty sr r' :=
+  ⟨⟨hr.1, fun k γ D p a b c d => (hr.2.2 k γ D p a b c d).unfold.safe⟩,
+    ⟨hr.2.1, fun k γ D p a b c d => (hr.2.2 k γ D p a b c d).unfold.safe'⟩⟩
+
+omit hW hM hE hI hsem in
+theorem Fill.TEq.tRef (hr : Fill.TEq M sem ty sr r r') : Fill.TRef M sem ty sr r r' :=
+  ⟨hr.1, hr.2.1, fun k γ D p a b c d => (hr.2.2 k γ D p a b c d).tRef⟩
+
+theorem Fill.TRef.le (hr : Fill.TRef M sem ty sr r r') : Fill.Le M sem ty sr r r' :=
+  fun k γ D p a b c d => (hr.2.2 k γ D p a b c d).leS hW hM hE hI hsem
+
+theorem Fill.TEq.equiv (hr : Fill.TEq M sem ty sr r r') : Fill.Equiv M sem ty sr r r' :=
+  fun k γ D p a b c d => (hr.2.2 k γ D p a b c d).equivS hW hM hE hI hsem
+
+/-- Substitution into a semantic program preserves all four open-pool
+observations, including at a nonempty stop postcondition. -/
+theorem Holed.le_of_tRef (hr : Fill.TRef M sem ty sr r r')
+    (hΦ : Holed M sem ty Φ Q Sp D p) (hs : sr ⊆ D) : LeS M sem Sp D (Φ r) (Φ r') p :=
+  hΦ.le hW hM hE hI hsem hr.has.1 hr.has.2 (hr.le hW hM hE hI hsem) hs
+
+theorem Holed.equiv_of_tEq (hr : Fill.TEq M sem ty sr r r')
+    (hΦ : Holed M sem ty Φ Q Sp D p) (hs : sr ⊆ D) : EquivS M sem Sp D (Φ r) (Φ r') p :=
+  hΦ.equiv hW hM hE hI hsem hr.tRef.has.1 hr.tRef.has.2 (hr.equiv hW hM hE hI hsem) hs
+
+/-- Ordered G6. In every closed semantic hole program both schedulers
+avoid faults and every left outcome occurs on the right. -/
+theorem Fill.TRef.ctxLe [Nonempty Fml] (hr : Fill.TRef M sem ty sr r r') :
+    Fill.CtxLe M sem ty sr r r' :=
+  Fill.ctxLe hW hM hE hI hsem hr.has.1 hr.has.2 (hr.le hW hM hE hI hsem)
+
+/-- G6. Full scheduler outcomes agree in every closed semantic hole program. -/
+theorem Fill.TEq.ctxEq [Nonempty Fml] (hr : Fill.TEq M sem ty sr r r') :
+    Fill.CtxEq M sem ty sr r r' :=
+  Fill.ctxEq hW hM hE hI hsem hr.tRef.has.1 hr.tRef.has.2 (hr.equiv hW hM hE hI hsem)
+
+omit hW hM hE hI hsem in
+/-- Once the outer option rules out faults, the inner `none` witnesses divergence. -/
+theorem none_mem_out_iff {b : Tree S.R X} {O : Set (Option (Nom.Res 𝔸 (X × W)))}
+    (ho : M.out b w = some O) : none ∈ O ↔ M.Diverges b w := by
+  unfold Machine.out at ho
+  split at ho <;> cases ho
+  simp
+
+omit hW hM hE hI hsem in
+/-- An inclusion of nonfaulting outcomes transports actual may-divergence. -/
+theorem OutLe.diverges {b b' : Tree S.R X} (ho : OutLe (M.out b w) (M.out b' w)) :
+    M.Diverges b w → M.Diverges b' w := by
+  obtain ⟨O, O', h₁, h₂, hi⟩ := ho
+  exact fun hd => (none_mem_out_iff h₂).1 (hi ((none_mem_out_iff h₁).2 hd))
+
+omit hW hM hE hI hsem in
+/-- No bound on the number of thread actions or scheduler steps. -/
+theorem Fill.CtxLe.diverges (hr : Fill.CtxLe M sem ty sr r r')
+    (hΦ : Holed M sem ty Φ Q (fun _ => ∅) D (h, emp))
+    (hs : sr ⊆ D) (hh : supp h ⊆ D) (hg : supp g ⊆ D) (hj : Join h g w) :
+    M.withSched.Diverges (run (St.init (Tree.forget (Φ r)))) w →
+      M.withSched.Diverges (run (St.init (Tree.forget (Φ r')))) w :=
+  (hr.2.2 X Φ Q D h g w hΦ hs hh hg hj).diverges
+
+omit hM hI hsem in
+/-- Typing rules out faults on both sides, so contextual equality also
+preserves and reflects may-divergence. -/
+theorem Fill.CtxEq.diverges_iff [Nonempty Fml] (hr : Fill.CtxEq M sem ty sr r r')
+    (hΦ : Holed M sem ty Φ Q (fun _ => ∅) D (h, emp))
+    (hs : sr ⊆ D) (hh : supp h ⊆ D) (hg : supp g ⊆ D) (hj : Join h g w) :
+    M.withSched.Diverges (run (St.init (Tree.forget (Φ r)))) w ↔
+      M.withSched.Diverges (run (St.init (Tree.forget (Φ r')))) w := by
+  obtain ⟨O, _, h₁, _⟩ := (hr.ctxLe hW hE).2.2 X Φ Q D h g w hΦ hs hh hg hj
+  have h₂ := (hr.2.2 X Φ Q D h g w hΦ hs hh hg hj).symm.trans h₁
+  exact (none_mem_out_iff h₁).symm.trans (none_mem_out_iff h₂)
+
+end Pool
+
 end SSA
+
+namespace SSA.PoolBisim
+open Machine.DetCounter SepAlg
+open scoped ProdAlg
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸]
+
+/-- Strict typed refinement under a fresh fork on Krishnaswami's token
+machine. One child holds the token and diverges, the other first releases
+it. Their parents return. The example separates the two directions of
+`TRef` and gives forward inclusion of all pool observations. -/
+theorem strict_fork (D : Finset 𝔸) :
+    let p : Part 𝔸 Machine.DetCounter.Tok PUnit := (.held, emp)
+    let sem := fun _ : PUnit => ({p} : Set (Part 𝔸 Machine.DetCounter.Tok PUnit))
+    let fork := fun b : Tree sig.R PUnit =>
+      Tree.node (⟨.inr .fork, (PUnit.unit, PUnit.unit)⟩ : (thrSigF 𝔸 PUnit sig).Act)
+        (Sum.elim (fun _ => Tree.ret PUnit.unit) (fun _ => Tree.thrF b))
+    (mach 𝔸).TRef sem (fun _ => Set.univ) (fun _ => ∅) D (fork ⊥) (fork freeBot) p ∧
+      Pool.Le (mach 𝔸) sem D (fork ⊥) (fork freeBot) p ∧
+      ¬ (mach 𝔸).TRef sem (fun _ => Set.univ) (fun _ => ∅) D (fork freeBot) (fork ⊥) p :=
+  Proofs.strict_fork D
+
+end SSA.PoolBisim
 
 namespace SSA.Ref
 

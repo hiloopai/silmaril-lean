@@ -6,7 +6,7 @@ import Silmaril.SSA.Krishnaswami.Thread.PoolForget.Thms
 /-!
 # Single-thread comparison and independence of the resumption representative
 
-New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7 and G4.
+New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8 and G4.
 -/
 
 @[expose] public section
@@ -42,12 +42,12 @@ theorem observations_subset : observations M sem E D σ q ⊆ observations M sem
     · exact h.divAt _
     · exact h.infs
 
-private theorem one_swap (h : Twin M sem p c d) :
+private theorem one_swap (h : Replaces M sem p c d) :
     Swap M sem (Cfg.one T t c p o) (Cfg.one T t d p o) :=
   ⟨t, c, d, p, FMap.val_single_self _ _, h, by simp [Cfg.one, Cfg.setThr, fmap_single_insert]⟩
 
-theorem twin_of_safe (hb : M.Bisim c d)
-    (hc : M.SafeD sem Q Sp D c p) (hd : M.SafeD sem Q Sp D d p) : Twin M sem p c d :=
+theorem replaces_of_safe (hb : M.Bisim c d)
+    (hc : M.SafeD sem Q Sp D c p) (hd : M.SafeD sem Q Sp D d p) : Replaces M sem p d c :=
   Or.inr ⟨Or.inr ⟨D, hc.conseq (fun _ _ _ => trivial) (fun _ _ _ => trivial),
     hd.conseq (fun _ _ _ => trivial) (fun _ _ _ => trivial)⟩, hb⟩
 
@@ -55,7 +55,7 @@ include hW hM hE hI hsem
 
 /-- A full typed comparison, using auxiliary runs without a length bound. -/
 private theorem safe_le (hc : M.SafeD sem Q Sp D c p) (hd : M.SafeD sem Q Sp D d p)
-    (h : Twin M sem p c d) : LeS M sem Sp D c d p := by
+    (h : Replaces M sem p d c) : LeS M sem Sp D c d p := by
   have hs : M.SafeD sem (fun _ => Set.univ) Sp D c p :=
     hc.conseq (fun _ _ _ => trivial) fun _ => subset_rfl
   have hs' : M.SafeD sem (fun _ => Set.univ) Sp D d p :=
@@ -65,15 +65,15 @@ private theorem safe_le (hc : M.SafeD sem Q Sp D c p) (hd : M.SafeD sem Q Sp D d
   exact poolLe_swap hW hM hE hI hsem
     (hS.known (hs.supports.mono (Finset.coe_subset.2 hD)))
     (hS.known (hs'.supports.mono (Finset.coe_subset.2 hD)))
-    (fits_one_iff.1 hf) (Or.inl (good_one_of_safeD hs hD ho hf)) (one_swap h.symm)
+    (fits_one_iff.1 hf) (Or.inl (good_one_of_safeD hs hD ho hf)) (one_swap h)
 
-theorem teq_le (h : M.TEq sem Q Sp D c d p) : LeS M sem Sp D c d p :=
-  safe_le hW hM hE hI hsem h.unfold.safe h.unfold.safe' (twin_of_teq h)
+theorem ref_le (h : M.TRef sem Q Sp D c d p) : LeS M sem Sp D c d p :=
+  safe_le hW hM hE hI hsem h.unfold.safe h.unfold.safe' (replaces_of_ref h)
 
 theorem bisim_safe (hb : M.Bisim c d) (hc : M.SafeD sem Q Sp D c p) (hd : M.SafeD sem Q Sp D d p) :
     Pool.EquivS M sem Sp D c d p :=
-  let tw := twin_of_safe hb hc hd
-  ⟨safe_le hW hM hE hI hsem hc hd tw, safe_le hW hM hE hI hsem hd hc tw.symm⟩
+  ⟨safe_le hW hM hE hI hsem hc hd (replaces_of_safe hb hc hd),
+    safe_le hW hM hE hI hsem hd hc (replaces_of_safe hb.symm hd hc)⟩
 
 theorem bisim_shows (hl : LocalEnabled M) (hc : Supports (↑D : Set 𝔸) c)
     (hd : Supports (↑D : Set 𝔸) d) (h : M.Bisim c d) : ShowsLeS M sem Sp D c d p := by
@@ -81,7 +81,7 @@ theorem bisim_shows (hl : LocalEnabled M) (hc : Supports (↑D : Set 𝔸) c)
   intro E _ D' q t T o hD hS _ hf
   exact poolLe_swap hW hM hE hI hsem
     (hS.known (hc.mono (Finset.coe_subset.2 hD))) (hS.known (hd.mono (Finset.coe_subset.2 hD)))
-    (fits_one_iff.1 hf) (Or.inr hl) (one_swap (Or.inr ⟨Or.inl hl, h.symm⟩))
+    (fits_one_iff.1 hf) (Or.inr hl) (one_swap (Or.inr ⟨Or.inl hl, h⟩))
 
 variable {m m' : FsTree 𝔸 (thrSigF 𝔸 Fml S) X}
 

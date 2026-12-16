@@ -1,11 +1,12 @@
 module
 
 public import Silmaril.Proofs.SSA.PoolBisim.Core
+import Silmaril.Proofs.SSA.PoolBisim.Refine
 
 /-!
 # Changing reserved names by finite permutations
 
-New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7 and G4.
+New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8 and G4.
 -/
 
 @[expose] public section
@@ -62,10 +63,10 @@ private theorem baseOK_smul (hE : M.Equivariant) (π : FinPerm 𝔸) (h : BaseOK
   rw [hn] at hs
   exact hs
 
-private theorem twin_smul (law : Laws M sem E F K) (π : FinPerm 𝔸) (h : Twin M sem p c d) :
-    Twin M sem (π • p) (π • c) (π • d) := by
+private theorem replaces_smul (law : Laws M sem E F K) (π : FinPerm 𝔸) (h : Replaces M sem p c d) :
+    Replaces M sem (π • p) (π • c) (π • d) := by
   rcases h with ⟨G, hG⟩ | ⟨hall, hb⟩
-  · exact Or.inl ⟨_, hG.smul law.equiv law.formula π (fun _ _ _ => trivial) (fun _ _ _ => trivial)⟩
+  · exact Or.inl ⟨_, ref_smul law.equiv law.formula π (fun _ _ _ => trivial) (fun _ _ _ => trivial) hG⟩
   · refine Or.inr ⟨?_, hb.smul law.equiv π⟩
     rcases hall with hl | ⟨G, hc, hd⟩
     · exact Or.inl hl
@@ -87,7 +88,7 @@ private theorem edit_smul (law : Laws M sem E F K) (π : FinPerm 𝔸) (h : Edit
     rwa [LCell.smul_fml, inv_smul_smul] at h
   have hg' := hg.smul law.formula π⁻¹
   rw [FinPerm.map_map_inv, inv_smul_smul, inv_smul_smul] at hg'
-  have := twin_smul law π (hr hL _ _ _ _ hg')
+  have := replaces_smul law π (hr hL _ _ _ _ hg')
   rwa [smul_inv_smul] at this
 
 private theorem bound_smul (π : FinPerm 𝔸) (h : Bound G B c d p) :

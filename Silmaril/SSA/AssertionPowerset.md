@@ -141,3 +141,50 @@ precondition of the substituted blocks as its intermediate type.
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Erasure.Thms"
 ```
+
+## Equation derivations
+
+[`Spec.Plain` and `Step`](AssertionPowerset/Specialization/Defs.lean)
+record single unconditional λ_lab rules and specialization at immutable
+values. `Plain` uses the original schemas of Neel Krishnaswami,
+`lean/SSA/Lab/Eqv.lean`, at the revision above.
+[`EqDer`](AssertionPowerset/Equations/Defs.lean) retains the actual
+syntax at each input. It has structural rules, congruence for operations,
+stoup sequencing and loops, and effectful simulation with a derivable
+square. Equality of pure values uses the fixed interpretation. In
+particular, pure control can be specialized and reassembled on either
+side. Signature equations use a footprint and require both typings.
+This explicitly allows the framed instance of a signature axiom at a
+leaf. The `ext` switch separately enables the rule proposed in §5.4.
+
+| Source | API |
+|---|---|
+| S2–5 | [`proves_ren`, `proves_subst`, `proves_ssubst`](AssertionPowerset/Equations/Thms.lean), [`eq_union`, `eq_frame_free`, `eq_remove_frame`](AssertionPowerset/Structural/Thms.lean) |
+| §4.5, S7–8 | [`proves_rewrite`, `lift_lab`, `proves_lab`](AssertionPowerset/Lifting/Thms.lean) |
+| S9 | [`Limits.sim_not_conservative`, `rewrite_not_conservative`](AssertionPowerset/Limits/Thms.lean) |
+| T2–3 | `eqder_typed`, `eqder_sound`, `fix_sim`, `proves_sound`, together with `equal_seq`, `equal_frame` and `equal_dagger` |
+| C4 | `proves_test_iff`, `complete_iff_typing`, `Limits.missing_contract` |
+
+The lifting proof inducts on the original derivation, constructs the
+required intermediate typings, and derives conditional uniformity by
+simulation. It needs neither extra schemas nor extensionality. Conversely,
+with trivial specifications, simulation equates a self-loop to an
+effect followed by the self-loop. An erased interpretation in which the
+effect faults separates the terms. Even without simulation, a fixed
+data oracle can equate two constants that another interpretation separates.
+This latter example uses only pure specialization. It does not address
+conservativity for a restricted logic that cannot distinguish the fixed
+data interpretation.
+
+**Correction to C4.** The extensional tests use every heap in
+`P ∗ ⊤` and both endpoints need derivable typings. Completeness for
+all valid equations is then equivalent to completeness of typing.
+Validity of the declared contracts alone does not suffice. The checked
+counterexample implements a heap-preserving return with empty specified
+precondition. Its reflexive equation is valid everywhere but no derivation
+can use the operation at the empty heap. This remains true with the
+entire predicate language available.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Limits.Thms"
+```

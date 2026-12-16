@@ -140,8 +140,18 @@ nine base/policy pairs, with empty decoded heap and a source exit.
 * `locking_drf`, `locking_post` and `locking_runs` cover
   `SSA.Std.prog2`. The source proof splits a lock share. Main first
   returns 0, child first returns 1. Both orders have witnesses. The
-  universally transferred post is the source's `emp` post. The
-  witnesses do not by themselves characterize the entire result set.
+  universally transferred post is the source's `emp` post.
+* `locking_read` and `prog2_returns` prove the stronger claim in the
+  prose of `Std/ExampleLock.lean` for the **source** pool and scheduler.
+  The [new proof][bit-proof] maintains the domain of the initial frame.
+  Outside that domain every mapped cell contains a bit. Each step
+  preserves these facts and a corresponding property of every live
+  continuation. A pending read targets an address outside the frame
+  and source fault freedom ensures it is mapped. Nominal renaming
+  preserves numbers. `locking_returns` bounds every observed exit for
+  any initial heap. `locking_values` combines that bound with both
+  witnesses to give exactly `{0, 1}` on complete executions from the
+  empty heap, for every base and policy.
 
 ## Source correspondence and boundaries
 
@@ -182,3 +192,4 @@ Import the examples header to inspect transitive axioms, for example
 [owns]: ../../Silmaril/SSA/MemoryDialects/Typed/Ownership/Thms.lean
 [examples]: ../../Silmaril/SSA/MemoryDialects/Typed/Examples/Thms.lean
 [dialects]: ssa-memory-dialects.md
+[bit-proof]: ../../Silmaril/Proofs/SSA/MemoryDialects/Typed/Examples.lean

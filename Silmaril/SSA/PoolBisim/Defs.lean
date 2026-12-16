@@ -2,11 +2,13 @@ module
 
 public import Silmaril.SSA.Krishnaswami.Seg.Res.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.PoolEnv.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolHoles.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.TEq.Thms
 
 /-!
-# Open-pool observations of Neel Krishnaswami’s resumptions
+# Typed refinement and open-pool observations of Neel Krishnaswami’s resumptions
 
-New results for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7 and G4.
+New results for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8, G6 and G4.
 See `docs/projects/ssa-pool-bisim.md` for hypotheses, attribution and source correspondences.
 -/
 
@@ -126,3 +128,98 @@ noncomputable def safeResToPool (r : SafeRes M sem Q Sp D p hE hI hW) :
   Quotient.mk _ r.2.choose
 
 end SSA.PoolBisim
+
+namespace SSA.Machine
+open Nom SepAlg
+open scoped ProdAlg
+
+/-! ## Typed first-segment refinement (P8)
+
+Adapted from Neel Krishnaswami's `lean/SSA/Thread/TEq.lean`. The safety,
+part and end clauses are unchanged. Only forward matching is required.
+-/
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {X : Type u}
+  [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
+  (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+
+/-- One unfolding of typed refinement, using Krishnaswami's `RelHalf`. -/
+structure TRefF (R : TEqRel 𝔸 S W Fml X) (Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml))
+    (Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)) (D : Finset 𝔸) (c c' : Tree (thrSigF 𝔸 Fml S).R X)
+    (p : Part 𝔸 W Fml) : Prop where
+  /-- the names of the part are known -/
+  part : supp p ⊆ D
+  /-- the first tree is safe -/
+  safe : M.SafeD sem Q Sp D c p
+  /-- the second tree is safe -/
+  safe' : M.SafeD sem Q Sp D c' p
+  /-- the second segment matches the first along frames, with related ends -/
+  seg : M.RelHalf (fun G e e' h' => EndRel sem R Q Sp G e e' (h', p.2)) D (Tree.cut c)
+    (Tree.cut c') p.1
+
+/-- The greatest typed simulation. Every observation of the left tree is
+to be matched on the right, recursively after each thread action. -/
+def TRef : TEqRel 𝔸 S W Fml X := fun Q Sp D c c' p =>
+  ∃ R : TEqRel 𝔸 S W Fml X, R Q Sp D c c' p ∧
+    ∀ Q Sp D c c' p, R Q Sp D c c' p → M.TRefF sem R Q Sp D c c' p
+
+variable {M sem}
+
+variable {Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+  {D : Finset 𝔸} {c c' : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+theorem TRefF.mono {R R' : TEqRel 𝔸 S W Fml X}
+    (hR : ∀ Q Sp D c c' p, R Q Sp D c c' p → R' Q Sp D c c' p)
+    (h : M.TRefF sem R Q Sp D c c' p) : M.TRefF sem R' Q Sp D c c' p :=
+  ⟨h.part, h.safe, h.safe', h.seg.mono subset_rfl fun _ _ _ _ he => he.mono hR⟩
+
+theorem TRef.unfold (h : M.TRef sem Q Sp D c c' p) :
+    M.TRefF sem (M.TRef sem) Q Sp D c c' p := by
+  obtain ⟨R, hR, hstep⟩ := h
+  exact (hstep _ _ _ _ _ _ hR).mono fun Q Sp D c c' p h => ⟨R, h, hstep⟩
+
+theorem TRef.fold (h : M.TRefF sem (M.TRef sem) Q Sp D c c' p) : M.TRef sem Q Sp D c c' p :=
+  ⟨fun Q Sp D c c' p => M.TRefF sem (M.TRef sem) Q Sp D c c' p, h,
+    fun _ _ _ _ _ _ h => h.mono fun _ _ _ _ _ _ h => h.unfold⟩
+
+/-- Coinduction. -/
+theorem TRef.coind (R : TEqRel 𝔸 S W Fml X)
+    (hstep : ∀ Q Sp D c c' p, R Q Sp D c c' p →
+      M.TRefF sem (fun Q Sp D c c' p => R Q Sp D c c' p ∨ M.TRef sem Q Sp D c c' p) Q Sp D c c' p)
+    (h : R Q Sp D c c' p) : M.TRef sem Q Sp D c c' p :=
+  ⟨fun Q Sp D c c' p => R Q Sp D c c' p ∨ M.TRef sem Q Sp D c c' p, Or.inl h,
+    fun Q Sp D c c' p h => h.elim (hstep Q Sp D c c' p) fun h =>
+      h.unfold.mono fun _ _ _ _ _ _ h => Or.inr h⟩
+
+/-- Typed equality supplies a simulation in the forward direction. -/
+theorem TEq.tRef (h : M.TEq sem Q Sp D c c' p) : M.TRef sem Q Sp D c c' p :=
+  ⟨M.TEq sem, h, fun _ _ _ _ _ _ hh =>
+    ⟨hh.unfold.part, hh.unfold.safe, hh.unfold.safe', hh.unfold.seg.left⟩⟩
+
+end SSA.Machine
+
+namespace SSA.Pool
+open Nom
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml]
+  [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]
+  {H : ActSig.{u}} [∀ k, Nominal 𝔸 (H.Arg k)] [∀ k, Nominal 𝔸 (H.Ret k)]
+
+/-- Pointwise first-segment refinement at the types of the holes.
+The argument and part are known, and a filling cannot stop its thread. -/
+def Fill.TRef (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (ty : HoleTy 𝔸 W Fml H)
+    (s : Finset 𝔸) (r r' : Fill 𝔸 S Fml H) : Prop :=
+  Fill.Supports s r ∧ Fill.Supports s r' ∧
+    ∀ k (γ : H.Arg k) D p, s ⊆ D → supp γ ⊆ D → supp p ⊆ D → p ∈ ty.pre k γ →
+      M.TRef sem (ty.post k γ) (fun _ => ∅) D (r k γ) (r' k γ) p
+
+/-- Krishnaswami's first method (G6) at the types of a family of holes. -/
+def Fill.TEq (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (ty : HoleTy 𝔸 W Fml H)
+    (s : Finset 𝔸) (r r' : Fill 𝔸 S Fml H) : Prop :=
+  Fill.Supports s r ∧ Fill.Supports s r' ∧
+    ∀ k (γ : H.Arg k) D p, s ⊆ D → supp γ ⊆ D → supp p ⊆ D → p ∈ ty.pre k γ →
+      M.TEq sem (ty.post k γ) (fun _ => ∅) D (r k γ) (r' k γ) p
+
+end SSA.Pool

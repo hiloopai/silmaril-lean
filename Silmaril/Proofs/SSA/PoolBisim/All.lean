@@ -5,7 +5,7 @@ public import Silmaril.Proofs.SSA.PoolBisim.Bridge
 /-!
 # Simultaneous replacement in a pool by induction on its initial thread domain
 
-New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7 and G4.
+New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8 and G4.
 -/
 
 @[expose] public section
@@ -37,7 +37,7 @@ private theorem poolLe_many
     (hg : Good M sem D σ (E.part q) ∨ LocalEnabled M)
     (hr : PRel (fun _ _ => True) Eq σ τ)
     (ht : ∀ t c d p, σ.pool.val t = some (c, p) → τ.pool.val t = some (d, p) →
-      c = d ∨ (Twin M sem p c d ∧
+      c = d ∨ (Replaces M sem p d c ∧
         (M.SafeD sem (fun _ => Set.univ) (σ.stopPost sem t) D d p ∨ LocalEnabled M))) :
     PoolLe M sem E D σ τ q := by
   have heq : ∀ a ∉ σ.pool.dom, σ.pool.val a = τ.pool.val a := by
@@ -75,7 +75,7 @@ private theorem poolLe_many
       rcases ht a c d p hc hd with rfl | ⟨hcd, hs⟩
       · rw [show ρ = σ from Cfg.setThr_self hc]
         exact ⟨PoolLe.refl _ _ _, hg⟩
-      · have hswap : Swap M sem ρ σ := ⟨a, d, c, p, FMap.val_insert_self _ _ _, hcd.symm,
+      · have hswap : Swap M sem ρ σ := ⟨a, d, c, p, FMap.val_insert_self _ _ _, hcd,
           (Cfg.setThr_self hc).symm.trans (Cfg.setThr_setThr ..).symm⟩
         refine ⟨poolLe_swap hW hM hE hI hsem hσ hρ hf' hg hswap, ?_⟩
         rcases hg with hg | hl
@@ -115,21 +115,21 @@ theorem poolLe_all
   · have hsafe := hg'.safe t _ p hd
     have he : τ.stopPost sem t = σ.stopPost sem t := by unfold Cfg.stopPost; rw [hr.tok]
     rw [he] at hsafe
-    exact Or.inr ⟨twin_of_safe hb (hg.safe t c p hc) hsafe, Or.inl hsafe⟩
+    exact Or.inr ⟨replaces_of_safe hb (hg.safe t c p hc) hsafe, Or.inl hsafe⟩
 
-/-- In a good pool, replace any collection of thread trees by trees equal at
+/-- In a good pool, replace any collection of thread trees by matching trees at
 their respective parts and stop postconditions. -/
-theorem poolLe_all_tEq
+theorem poolLe_all_tRef
     (hσ : Known E D σ q) (hτ : Known E D τ q) (hg : Good M sem D σ (E.part q))
     (hr : PRel (fun _ _ => True) Eq σ τ)
     (ht : ∀ t c d p, σ.pool.val t = some (c, p) → τ.pool.val t = some (d, p) →
-      c = d ∨ M.TEq sem (fun _ => Set.univ) (σ.stopPost sem t) D c d p) :
+      c = d ∨ M.TRef sem (fun _ => Set.univ) (σ.stopPost sem t) D c d p) :
     PoolLe M sem E D σ τ q := by
   refine poolLe_many hW hM hE hI hsem hσ hτ hg.fits (Or.inl hg) hr ?_
   intro t c d p hc hd
   rcases ht t c d p hc hd with h | h
   · exact Or.inl h
-  · exact Or.inr ⟨twin_of_teq h, Or.inl h.unfold.safe'⟩
+  · exact Or.inr ⟨replaces_of_ref h, Or.inl h.unfold.safe'⟩
 
 theorem observations_all
     (hok : LocalEnabled M ∨ (Good M sem D σ (E.part q) ∧ Good M sem D τ (E.part q)))
@@ -157,11 +157,12 @@ theorem observations_all_tEq
     · exact hg.safe _ _ _ hc
     · exact h.unfold.safe'
   apply Set.Subset.antisymm
-  · exact observations_subset.2 (poolLe_all_tEq hW hM hE hI hsem hσ hτ hg hr ht)
-  · refine observations_subset.2 (poolLe_all_tEq hW hM hE hI hsem hτ hσ hg'
+  · exact observations_subset.2 (poolLe_all_tRef hW hM hE hI hsem hσ hτ hg hr
+      (fun t c d p hc hd => (ht t c d p hc hd).imp_right Machine.TEq.tRef))
+  · refine observations_subset.2 (poolLe_all_tRef hW hM hE hI hsem hτ hσ hg'
       (hr.flip.mono (fun _ _ h => h) fun _ _ h => h.symm) ?_)
     intro t d c p hd hc
     rw [he]
-    exact (ht t c d p hc hd).imp Eq.symm Machine.TEq.symm
+    exact (ht t c d p hc hd).imp Eq.symm (fun h => h.symm.tRef)
 
 end SSA.PoolBisim.Proofs

@@ -449,4 +449,267 @@ theorem locking_post (log : Schedule (fun _ => false) (St.init locking) h es σ 
   exact sound.program (SepAlg.join_comm (SepAlg.join_emp h)) (decode_start h) (locking_drf h) log obs
 
 end
+
+/-! ## Bounding the result of the original lock example
+
+Frame addresses remain mapped. Every mapped address outside the frame carries
+a bit. The continuations of all pool threads preserve this invariant. -/
+
+noncomputable section
+
+private def Bit (v : Value) : Prop := v = .num 0 ∨ v = .num 1
+
+private structure Bounded (frame : Finset Nat) (h : Store) : Prop where
+  keep : frame ⊆ h.dom
+  bits : ∀ a v, a ∉ frame → h.val a = some v → Bit v
+
+variable {frame : Finset Nat} {h h' : Store}
+
+private theorem Bounded.set (b : Bounded frame h) (a : Nat) {v : Value} (hv : Bit v) :
+    Bounded frame (h.set a v) := by
+  refine ⟨b.keep.trans (Finset.subset_insert _ _), fun x w hx hw => ?_⟩
+  by_cases e : x = a
+  · simp [SSA.Heap.set_val, e] at hw
+    exact hw ▸ hv
+  · exact b.bits x w hx (by simpa [SSA.Heap.set_val, e] using hw)
+
+private theorem Bounded.erase (b : Bounded frame h) {a : Nat} (ha : a ∉ frame) :
+    Bounded frame (h.erase a) := by
+  refine ⟨fun x hx => Finset.mem_erase.mpr ⟨fun eq => ha (eq ▸ hx), b.keep hx⟩, fun x w hx hw => ?_⟩
+  by_cases e : x = a
+  · simp [SSA.Heap.erase, e] at hw
+  · exact b.bits x w hx (by simpa [SSA.Heap.erase, e] using hw)
+
+/-- Only steps of the actual standard machine can supply ordinary replies.
+Scheduler nodes preserve the heap, and both fork continuations must be checked. -/
+private def Supplies (a : Actions.Act) (b : Actions.R a) (h h' : Store) : Prop :=
+  match a with
+  | ⟨.inl k, arg⟩ => ∃ B, I.M.ActStep ⟨k, arg⟩ h B b h'
+  | ⟨.inr _, _⟩ => h' = h
+
+private def Outside (frame : Finset Nat) : Actions.Act → Prop
+  | ⟨.inl (.inl .read), a⟩ => (show Nat from a) ∉ frame
+  | _ => True
+
+private inductive BitCode (frame : Finset Nat) : Code Value → Prop
+  | ret {v} : Bit v → BitCode frame (SSA.Tree.ret v)
+  | node {a : Actions.Act} {κ : Actions.R a → Code Value} :
+      Outside frame a →
+      (∀ b h h', Bounded frame h → Supplies a b h h' → Bounded frame h') →
+      (∀ b h h', Bounded frame h → Supplies a b h h' → BitCode frame (κ b)) →
+      BitCode frame (SSA.Tree.node a κ)
+
+private theorem BitCode.step {a : Actions.Act} {κ : Actions.R a → Code Value} {b : Actions.R a}
+    {c} (ok : BitCode frame c) (eq : c = SSA.Tree.node a κ) (inv : Bounded frame h)
+    (reply : Supplies a b h h') : Bounded frame h' ∧ BitCode frame (κ b) := by
+  cases ok with
+  | ret _ => exact (SSA.Tree.ret_ne_node _ _ _ eq).elim
+  | node _ keep cont =>
+    cases SSA.Tree.node_act_inj eq
+    cases SSA.Tree.node_inj eq
+    exact ⟨keep _ _ _ inv reply, cont _ _ _ inv reply⟩
+
+private theorem BitCode.control {k : ThrKind} {v : ThrKind.Arg Nat k}
+    {κ : ThrKind.Ret Nat k → Code Value} (cont : ∀ b, BitCode frame (κ b)) :
+    BitCode frame (SSA.Tree.node ⟨.inr k, v⟩ κ) :=
+  .node trivial (fun _ _ _ ok eq => eq.symm ▸ ok) (fun b _ _ _ _ => cont b)
+
+private theorem BitCode.alloc {κ : Nat → Code Value}
+    (cont : ∀ a, a ∉ frame → BitCode frame (κ a)) :
+    BitCode frame (SSA.Tree.node ⟨.inl (.inl .alloc), Val.num 0⟩ κ) := by
+  have both : ∀ (a : Nat) h h', Bounded frame h →
+      Supplies ⟨.inl (.inl .alloc), Val.num 0⟩ a h h' → Bounded frame h' ∧ BitCode frame (κ a) := by
+    rintro a h h' bh ⟨B, _, st, mem, sub, disj⟩
+    obtain ⟨_, fresh, _, rfl⟩ := SSA.Std.alloc_mem (v := Val.num 0) st mem sub
+      (by simp [Val.supp_num]) disj
+    exact ⟨bh.set _ (.inl rfl), cont a (fun ha => fresh (h.dom_subset_supp (bh.keep ha)))⟩
+  exact .node trivial (fun b _ _ bh hr => (both b _ _ bh hr).1) (fun b _ _ bh hr => (both b _ _ bh hr).2)
+
+private theorem BitCode.read {a : Nat} (ha : a ∉ frame) {κ : Value → Code Value}
+    (cont : ∀ b, Bit b → BitCode frame (κ b)) :
+    BitCode frame (SSA.Tree.node ⟨.inl (.inl .read), a⟩ κ) := by
+  have both : ∀ (b : Value) h h', Bounded frame h →
+      Supplies ⟨.inl (.inl .read), a⟩ b h h' → Bounded frame h' ∧ BitCode frame (κ b) := by
+    rintro b h h' bh ⟨B, _, st, mem, sub, _⟩
+    cases eq : h.val a with
+    | none =>
+      change (h.val a).map _ = _ at st
+      simp [eq] at st
+    | some v =>
+      obtain ⟨_, rfl, rfl⟩ := SSA.Std.read_mem eq st mem sub
+      exact ⟨bh, cont _ (bh.bits _ _ ha eq)⟩
+  exact .node ha (fun b _ _ bh hr => (both b _ _ bh hr).1) (fun b _ _ bh hr => (both b _ _ bh hr).2)
+
+private theorem BitCode.write {a : Nat} {κ : PUnit → Code Value}
+    (cont : BitCode frame (κ .unit)) :
+    BitCode frame (SSA.Tree.node ⟨.inl (.inl .write), (a, Val.num 1)⟩ κ) := by
+  refine .node trivial ?_ (fun _ _ _ _ _ => cont)
+  rintro b h h' bh ⟨B, _, st, mem, sub, _⟩
+  have ha : a ∈ h.dom := by
+    by_contra hn
+    change (if a ∈ h.dom then _ else none) = _ at st
+    simp [hn] at st
+  obtain ⟨_, rfl⟩ := SSA.Std.write_mem ha st mem sub
+  exact bh.set _ (.inr rfl)
+
+private theorem BitCode.free {a : Nat} (ha : a ∉ frame) {κ : PUnit → Code Value}
+    (cont : BitCode frame (κ .unit)) :
+    BitCode frame (SSA.Tree.node ⟨.inl (.inl .free), a⟩ κ) := by
+  refine .node trivial ?_ (fun _ _ _ _ _ => cont)
+  rintro b h h' bh ⟨B, _, st, mem, sub, _⟩
+  have hd : a ∈ h.dom := by
+    by_contra hn
+    change (if a ∈ h.dom then _ else none) = _ at st
+    simp [hn] at st
+  obtain ⟨_, rfl⟩ := SSA.Std.free_mem hd st mem sub
+  exact bh.erase ha
+
+private theorem bit_locking : BitCode frame locking := by
+  rw [locking_shape]
+  refine BitCode.alloc fun a ha => ?_
+  refine BitCode.control fun l => ?_
+  refine BitCode.control fun branch => ?_
+  cases branch with
+  | inl j =>
+    refine BitCode.control fun _ => BitCode.read ha fun v hv => ?_
+    refine BitCode.control fun _ => BitCode.control fun _ => BitCode.control fun _ => ?_
+    exact BitCode.free ha (.ret hv)
+  | inr _ =>
+    refine BitCode.control fun _ => BitCode.write (BitCode.control fun _ => ?_)
+    exact BitCode.control fun e => PEmpty.elim e
+
+variable {σ σ' : State Value} {i : Thr Nat} {B : Finset Nat}
+
+private def AllBits (frame : Finset Nat) (σ : State Value) : Prop :=
+  ∀ i c, σ.tree i = some c → BitCode frame c
+
+private theorem AllBits.update {k : Actions.Act} {κ : Actions.R k → Code Value}
+    (bits : AllBits frame σ) (ht : σ.tree i = some (SSA.Tree.node k κ)) {b : Actions.R k}
+    (ok : BitCode frame (κ b)) : AllBits frame (σ.setTree i (κ b)) := by
+  intro j c hc
+  by_cases eq : j = i
+  · subst j
+    rw [resume ht b] at hc
+    exact Option.some.inj hc ▸ ok
+  · rw [St.tree_setTree_of_ne eq] at hc
+    exact bits j c hc
+
+private theorem AllBits.sync {k : ThrKind} {v : ThrKind.Arg Nat k}
+    {κ : ThrKind.Ret Nat k → Code Value}
+    (bits : AllBits frame σ) (bh : Bounded frame h) (ht : σ.tree i = some (SSA.Tree.node ⟨.inr k, v⟩ κ))
+    (b : ThrKind.Ret Nat k) : AllBits frame (σ.setTree i (κ b)) :=
+  bits.update ht ((bits i _ ht).step (a := ⟨.inr k, v⟩) (h' := h) (b := b) rfl bh rfl).2
+
+private theorem AllBits.preserve (bits : AllBits frame σ) (bh : Bounded frame h)
+    (step : I.M.PoolStep σ h B σ' h') : AllBits frame σ' ∧ Bounded frame h' := by
+  cases step with
+  | base ht act _ =>
+    obtain ⟨bh', ok⟩ := (bits _ _ ht).step rfl bh ⟨_, act⟩
+    exact ⟨bits.update ht ok, bh'⟩
+  | @fork i κ _ a ht _ _ =>
+    refine ⟨fun j c hc => ?_, bh⟩
+    by_cases eq : j = .inl a
+    · subst j
+      rw [St.tree_addThr_self _ _ (continuation ht (.inr .unit))] at hc
+      cases hc
+      exact ((bits _ _ ht).step (a := ⟨.inr .fork, PUnit.unit⟩) (b := .inr .unit)
+        (h' := h) rfl bh rfl).2
+    · rw [St.tree_addThr_of_ne eq] at hc
+      exact bits.sync bh ht (.inl a) _ _ hc
+  | @join i a _ _ ht _ =>
+    refine ⟨fun j c hc => ?_, bh⟩
+    by_cases eq : j = .inl a
+    · subst j
+      rw [St.tree_dropThr_self] at hc
+      contradiction
+    · rw [St.tree_dropThr_of_ne eq] at hc
+      exact bits.sync bh ht .unit _ _ hc
+  | detach ht _ =>
+    refine ⟨fun j c hc => ?_, bh⟩
+    rw [St.tree_detach] at hc
+    exact bits.sync bh ht .unit _ _ hc
+  | newlock ht _ _ => exact ⟨bits.sync bh ht _, bh⟩
+  | acquire ht _ | release ht _ | destroy ht _ => exact ⟨bits.sync bh ht .unit, bh⟩
+
+private theorem bit_init (g : Store) : AllBits g.dom (St.init locking) ∧ Bounded g.dom g := by
+  refine ⟨fun i c hc => ?_, subset_rfl, fun a v ha hv => ?_⟩
+  · have hi := St.mem_threads.mpr ⟨_, hc⟩
+    rw [St.threads_init, Finset.mem_singleton] at hi
+    subst i
+    have hs : HasSupp locking :=
+      ⟨_, SSA.Tree.forget_supports ((SSA.Std.prog2 (𝔸 := Nat)).supports_den PUnit.unit)⟩
+    rw [St.tree_init_main hs] at hc
+    cases hc
+    exact bit_locking
+  · exact (ha ((g.hdom a).mpr (by simp [hv]))).elim
+
+private theorem bit_reaches (run : I.M.PoolReaches σ h σ' h')
+    (init : AllBits frame σ ∧ Bounded frame h) : AllBits frame σ' ∧ Bounded frame h' := by
+  induction run with
+  | refl => exact init
+  | step st _ ih => exact ih (init.1.preserve init.2 st)
+
+private theorem BitCode.outside {c} (ok : BitCode frame c) {a : Actions.Act} {κ : Actions.R a → Code Value}
+    (eq : c = SSA.Tree.node a κ) : Outside frame a := by
+  cases ok with
+  | ret _ => exact (SSA.Tree.ret_ne_node _ _ _ eq).elim
+  | node outside _ _ => exact SSA.Tree.node_act_inj eq ▸ outside
+
+theorem locking_read {a : Nat} {κ : Value → Code Value}
+    (run : I.M.PoolReaches (St.init locking) h σ h')
+    (read : σ.tree i = some (SSA.Tree.node ⟨.inl (.inl .read), a⟩ κ)) :
+    h'.val a = some (.num 0) ∨ h'.val a = some (.num 1) := by
+  obtain ⟨bits, bh⟩ := bit_reaches run (bit_init h)
+  have ha : a ∉ h.dom := (bits i _ read).outside rfl
+  cases eq : h'.val a with
+  | none =>
+    have bad : I.M.PoolFault σ h' := .base read (by
+      change (h'.val a).map _ = none
+      rw [eq]
+      rfl)
+    exact ((SSA.Std.prog2_runs h).1 (Machine.faults_of_poolFaults
+      (Machine.withGhost_equivariant SSA.Std.equivariant) ⟨_, _, run, bad⟩)).elim
+  | some v =>
+    rcases bh.bits a v ha eq with rfl | rfl
+    · exact .inl rfl
+    · exact .inr rfl
+
+private theorem BitCode.returns {c} {v : Value} (ok : BitCode frame c) (eq : c = SSA.Tree.ret v) :
+    Bit v := by
+  cases ok with
+  | ret hv => exact SSA.Tree.ret_inj eq ▸ hv
+  | node _ _ _ => exact (SSA.Tree.ret_ne_node _ _ _ eq.symm).elim
+
+private theorem bit_exit {v : Value} (ex : I.M.PoolExits σ h B v h')
+    (init : AllBits frame σ ∧ Bounded frame h) : Bit v := by
+  induction ex with
+  | done hd => exact (init.1 _ _ (St.done_iff.mp hd).1).returns rfl
+  | step st _ ih => exact ih (init.1.preserve init.2 st)
+
+theorem prog2_returns {v : Value} (ex : I.M.withSched.Exits (SSA.Std.run2 (𝔸 := Nat)) h B v h') :
+    v = .num 0 ∨ v = .num 1 := by
+  obtain ⟨_, v', _, run, eq⟩ := Machine.poolExits_of_exits
+    (Machine.withGhost_equivariant SSA.Std.equivariant) ex
+  have hv := bit_exit run (bit_init h)
+  obtain ⟨π, perm, _⟩ := Res.mk_eq_mk.mp eq
+  have val : π • v = v' := congrArg Prod.fst perm
+  rcases hv with rfl | rfl <;> cases v <;> simp_all [Val.smul_num, Val.smul_name]
+
+theorem locking_values (b : Base) (p : Option RacePolicy) (v : Value) :
+    (∃ es σ h' s, Schedule (fun _ => false) (St.init locking) SSA.Heap.empty es σ h' ∧
+      b.observe p (start SSA.Heap.empty) es s ∧ s.control.done ∧ σ.Done v) ↔
+        v = .num 0 ∨ v = .num 1 := by
+  constructor
+  · rintro ⟨_, _, _, _, log, obs, _, done⟩
+    exact prog2_returns ((locking_post log obs).exits v done)
+  · have get (first : Bool) :
+        ∃ es σ h' s, Schedule (fun _ => false) (St.init locking) SSA.Heap.empty es σ h' ∧
+          b.observe p (start SSA.Heap.empty) es s ∧ s.control.done ∧ σ.Done (.num first.toNat) := by
+      obtain ⟨_, _, _, _, _, log, done, ended, all, _⟩ := locking_runs first
+      exact ⟨_, _, _, _, log, all b p, ended, done⟩
+    rintro (rfl | rfl)
+    · exact get false
+    · exact get true
+
+end
 end Silmaril.Proofs.SSA.MemoryDialects.Typed.Examples

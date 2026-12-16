@@ -5,7 +5,9 @@ Lean development and notes in *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [attribution and permission notice](../../NOTICES/KrishnaswamiSSA/README.md)
 and [guide to the pinned library and its sources](ssa-krishnaswami.md).
-This extension proves **P7 on unbounded trees**. It also gives two maps
+This extension proves **P7 and its ordered form (P8) on unbounded trees**.
+It derives **G6** for Krishnaswami’s semantic programs with holes,
+including scheduler divergence. It also gives two maps
 from Krishnaswami’s **G4** resumptions to open-pool behavior, one at a
 fixed type and one on all trees of a locally enabled machine.
 
@@ -17,14 +19,15 @@ the observations, types and equivalences. All names below start with `SSA.`.
 
 | Premise | Theorem | Conclusion |
 | --- | --- | --- |
+| Typed first-segment refinement `TRef` | `Machine.TRef.leS`, `Machine.TRef.showsInf` | Full `Pool.LeS`, including both infinite-run clauses |
 | Typed first-segment equality `TEq` | `Machine.TEq.equivS`, `Machine.TEq.showsInf` | Full `Pool.EquivS`, including both infinite-run clauses |
 | `Bisim` and both trees safe at the given type | `Machine.Bisim.equivS` | Full `Pool.EquivS` |
 | `Bisim`, common support and `PoolBisim.LocalEnabled M` | `Machine.Bisim.showsLeS` | Inclusion of all observations, also in reverse by symmetry |
 | Concurrent model with local actions and name laws | `Ref.poolBridgeT` | The original `Ref.PoolBridgeT` predicate, with `Ref.PoolBridgeT.inf` for infinite runs |
 
-The first three results use `NomSepAlg.W1` (support of a join is the union),
+The first four rows use `NomSepAlg.W1` (support of a join is the union),
 `Machine.PersAct` for each action, machine equivariance, `Machine.NoInvent`
-and equivariance of formula interpretation. Neither typed result requires
+and equivariance of formula interpretation. The typed pool bridges work without
 monotone postconditions, a bound on thread depth, finite branching or
 a global precision hypothesis on formulas. In particular,
 `Machine.Bisim.equivS` goes directly to pools. It does not strengthen
@@ -42,7 +45,9 @@ The observations are the pinned predicates in
 
 `PoolBisim.observations_subset_iff` identifies set inclusion with `Pool.PoolLe`.
 For two known configurations with the same table, parts, tokens, outbox
-and rest, the following theorems give **equality** of observation sets.
+and rest, `PoolBisim.observations_all_tRef` gives **inclusion** of observation
+sets. It takes a good source pool and a forward simulation at each changed
+thread’s part and stop postcondition. The following theorems give **equality**.
 
 - `PoolBisim.observations_all_tEq` takes a good source pool and typed
   equality at each changed thread’s part and stop postcondition.
@@ -52,6 +57,67 @@ and rest, the following theorems give **equality** of observation sets.
 
 The initial thread domain is finite by the definition of a pool. There is
 no bound on how many children a run can create.
+
+## Ordered P7 at a thread node
+
+Krishnaswami leaves the order on trees with thread nodes open in P8.
+The new relation `M.TRef sem Q Sp D c d p` takes the direction
+**every observation of `c` is possible for `d`**. Its unfolding
+`Machine.TRefF` keeps the known part, both safety premises and the
+original `EndRel` and `NodeRel`. It uses the forward half of segment
+agreement, [`Machine.RelHalf`](../../Silmaril/SSA/Krishnaswami/Par/RelNom/Defs.lean).
+For a matched exit the environment ends in the same state and allocates
+the same names. The thread ends with the same world part. Names made
+only on the right can avoid any prescribed finite set. At a thread
+action, matching continues at every result and resource split in
+`Gives`, with the child’s own postconditions at a fork.
+
+| Task | API in `SSA.Machine` |
+| --- | --- |
+| Build or use the greatest simulation | `TRef.unfold`, `TRef.fold`, `TRef.coind`, `TEq.tRef` |
+| Change known names or postconditions | `TRef.weaken`, `TRef.smul` |
+| Compare safe machine trees | `TRef.thrF_iff` identifies the order with `RefNom` on supported inputs |
+| Compare a common thread action | `TRef.thr_iff` tests continuations at every larger set of known names. `TRef.thr'` needs only the initial set for monotone postconditions. |
+| Compose comparisons | `TRef.refl`, `TRef.trans` at a fixed type. `TRef.trans'` also permits different intermediate names and postconditions. |
+
+The **preorder laws** use the same precision and monotonicity hypotheses
+as Krishnaswami’s `TEq.refl` and `TEq.trans`. A safe release needs only
+one split, whereas `NodeRel` quantifies over all splits. In composition,
+freshly renaming names private to the middle tree allows both simulations
+to use the split of the outer trees. The **pool bridge** itself uses
+neither global lock precision nor postcondition monotonicity.
+
+`PoolBisim.strict_fork` lifts Krishnaswami’s token example through a
+fresh fork. Both parents return. One child keeps the token and diverges.
+The other gives it up before diverging, so the environment can take it.
+The theorem proves forward `TRef` and `Pool.Le`, and refutes reverse
+`TRef`. It makes no claim about reverse `Pool.Le`. In general the
+bridge gives a sufficient condition for pool inclusion. It does not
+identify mutual simulations with `TEq`.
+
+## Contexts and divergence
+
+In `SSA.Pool`, `Fill.TRef` and `Fill.TEq` compare supported fillings at
+each hole argument and each part of its precondition. The return
+postcondition is the hole’s declared one. The empty stop postcondition
+prevents a filling from stopping its thread. `Fill.TRef.has` derives the
+typing of both fillings from their pointwise simulations.
+
+- `Holed.le_of_tRef` and `Holed.equiv_of_tEq` give the full open-pool
+  comparison after substitution, for any stop postcondition of the context.
+- `Fill.TRef.ctxLe` and `Fill.TEq.ctxEq` give the closed scheduler
+  comparison in every `Holed` program with empty stop postcondition.
+  The initial part has no tokens, the frame fits and its names are
+  known. Krishnaswami’s adequacy theorem requires a nonempty formula type.
+- `Fill.CtxLe.diverges` and `Fill.CtxEq.diverges_iff` transport
+  `M.withSched.Diverges` itself. A fault would mask all outcomes.
+  Once typing rules out faults, `none_mem_out_iff` identifies the
+  **inner** `none` in the outcome set with a possible divergent run.
+
+This covers unbounded iteration in the pinned `Holed` grammar. The
+result concerns possible divergence and has no fairness premise.
+Showing which syntactic contexts admit a `Holed` derivation is a separate
+obligation. No claim about arbitrary functions of fillings is needed.
 
 ## Two interpretations of a resumption
 
@@ -118,7 +184,10 @@ The [new proof](../../Silmaril/Proofs/SSA/PoolBisim/) uses runs that may
 temporarily edit continuations just before a thread action.
 
 1. `Pair`, `Project` and `Embed` treat the remaining pool as a named
-   environment for the focused first segment. `Stay` handles runs where
+   environment for the focused first segment. An edit of a replacement
+   back to the original continuation lets the auxiliary run reuse its
+   old suffix. Removing the edit uses only a forward match from the
+   original to the replacement. `Stay` handles runs where
    the focus never takes its next thread action. `Match` reconnects the
    other runs to their original suffix. `Local`, `Perm` and `Match`
    separate names made by the focus from those of the passive pool,
@@ -146,9 +215,12 @@ The [original Lean headers](../../Silmaril/SSA/Krishnaswami/) remain separate.
 
 | Source | Role |
 | --- | --- |
-| `notes/concurrent/model.md` §§5.9–5.10, `theorems.md` G4 and P7 | The two equalities, pool observations and statement of the unbounded gap |
-| `notes/concurrent/proofs-pools.md` P7, `proofs-monad.md` G4 | Segment replacement argument and quotient interpretation |
+| `notes/concurrent/model.md` §§5.9–5.12, `theorems.md` G4, G6, P6–P8 | The equalities, pool observations and the unbounded and ordered claims |
+| `notes/concurrent/proofs-pools.md` P7–P8, `proofs-monad.md` G4 and G6 | Segment replacement, quotient interpretation and equality by programs with holes |
 | `lean/SSA/Thread/{PoolBridgeFin,PoolForget,TEqRefl}.lean` | Earlier bridge, forgetting names and the precision argument |
+| `lean/SSA/Thread/{TEq,TEqLaws,TEqSmul,TEqTrans}.lean` | Krishnaswami’s coinduction, node, permutation and composition proofs adapted to forward matching in `Defs`, `Refine` and `Trans` |
+| `lean/SSA/Par/{RelNom,RelNomSmul}.lean`, `lean/SSA/Thread/DetCounterDiv.lean` | Original segment simulation and token example. `Inversion` and the strict fork comparison are new. |
+| `lean/SSA/Thread/{PoolHoles,PoolHolesAdequacy,PoolAdequacy}.lean` | Original typed substitution and scheduler adequacy used for G6 |
 | `lean/SSA/Seg/Res.lean`, `lean/SSA/Conc/EqPoolBridgeFin.lean` | Original resumption monad and concurrent bridge predicate |
 
 The Git tree of `notes/concurrent/` is `453f92403bc3f1de55df6dc5fac2be2c390e7d80`.
@@ -174,6 +246,13 @@ import Silmaril.SSA.PoolBisim.Thms
 
 #check @SSA.Machine.TEq.equivS
 #check @SSA.Machine.Bisim.equivS
+#check @SSA.Machine.TRef.thr_iff
+#print axioms SSA.Machine.TRef.leS
+#print axioms SSA.PoolBisim.observations_all_tRef
+#print axioms SSA.PoolBisim.strict_fork
+#print axioms SSA.Pool.Fill.TRef.ctxLe
+#print axioms SSA.Pool.Fill.TEq.ctxEq
+#print axioms SSA.Pool.Fill.CtxEq.diverges_iff
 #print axioms SSA.Ref.poolBridgeT
 #print axioms SSA.PoolBisim.safeResToPool_eq_iff
 #print axioms SSA.PoolBisim.observations_all
