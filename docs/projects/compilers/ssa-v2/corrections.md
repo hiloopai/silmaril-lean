@@ -439,11 +439,15 @@ terms and the equation for the loop bodies. It uses a restricted
   Its laws are obligations on instances. `observe` is the only
   ghost former. `exec` excludes specification code. `real`
   excludes ghost operations. These predicates need not coincide.
-- [ ] **Open** Can a nondeterministic `flip` count as
-  read-only? Test duplication against two independent choices.
-  Compare adding determinism to the duplication premise with
-  excluding choice from read-only and justifying discard separately.
-  Use the resulting effect rules for (S12).
+- [x] **Negative** [Binary choice](../../ssa-exec-ghost.md).
+  In Silmaril’s `SSA.ExecGhost.Choice`, `duplicate_counterexample`
+  distinguishes two independent calls from duplicating a result.
+  `flip_not_ro` uses a nonempty precondition. `flip_not_psiRo`
+  excludes the concurrent read-only predicate on an equivariant
+  machine. `flip_discard` holds for sequential may-observations
+  with finitely supported branches.
+- [ ] Check the corresponding open-pool equations and operational
+  erasure (S12) for the proposed executable calculus.
 
 ### Decision 46
 

@@ -100,6 +100,10 @@ and precision of newly created locks. Include all four in a release.
 
 ## Results beyond the pin
 
+The checklists cover additional Silmaril results through `0ade77f`.
+For each replayed declaration, [the index](extensions.tsv)
+gives the revision of that check.
+
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
   cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
   distinguishes safe representatives from arbitrary supported trees.
@@ -112,6 +116,18 @@ and precision of newly created locks. Include all four in a release.
   safety rules. There is also a [revised safety and subtyping
   interface](../../ssa-krishnaswami-revised.md). A new counterexample
   rules out the original unrestricted `forkJoin` field.
+  Silmaril proves the four fork equations on typed inputs.
+  [Standard soundness](concurrent.md#adequacy) covers **every**
+  pinned concurrent derivation, including the 15 typed laws.
+  Pool equality alone cannot preserve all three effect predicates.
+- The [heap slice](assertions.md#heaps) supports commutative strong
+  monads in both total and partial modes. [Local outcomes and
+  independence](assertions.md#executions) (M12, M8) hold under
+  the additional locality hypothesis on specified actions.
+- [Fair scheduling](concurrent.md#fairness) preserves finite exits
+  and faults. Divergence can arise inside one turn or along a
+  fair infinite path. Thread fairness alone cannot rule out
+  repeatedly reading a stale message.
 - [Certified RA pools](assertions.md#ra) agree with the standard
   scheduler on exits, faults and divergence. Replacing the abstract
   locks with private CAS words preserves exits and faults. Repeated
@@ -129,16 +145,18 @@ and precision of newly created locks. Include all four in a release.
 
 ## Outstanding comparisons
 
-- [Full concurrent soundness](concurrent.md#adequacy), especially
-  equations that use thread laws and the operational consequences
-  of each effect. The [inner equations](checks.md#using-the-pool-bridge)
-  can use (P7). Later source counterexamples rule out using unrestricted
-  effect preservation for standard pool equality.
+- [Concurrent effects](concurrent.md#adequacy) and
+  [deadlock observations](concurrent.md#pools). A law on the
+  four pool observations may identify programs with different
+  possibilities of blocking.
 - [Theory morphisms and completeness](assertions.md#morphisms)
-  for the one-frame and concurrent calculi, the [heap monad](assertions.md#heaps)
-  and earlier [transformer designs](assertions.md#transformers).
-- [Weak-memory refinements](assertions.md#ra) and
-  [fairness](concurrent.md#fairness) of scheduling and message selection.
+  beyond exact implementation maps, fixed heap models and
+  single-exit blocks. For earlier [assertion semantics](assertions.md#transformers),
+  distinguish equation validity on the precondition from validity
+  under every frame.
+- [Weak-memory refinements](assertions.md#ra) beyond a specified
+  history comparison and [fairness](concurrent.md#fairness)
+  of memory and lock acquisition.
 - [General models](sequential.md#models) and the precise relation
   between [lexical SSA](sequential.md#lexical) and the paper calculus.
 
