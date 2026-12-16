@@ -53,6 +53,10 @@ parallel	Silmaril.SSA.IndexedParallel.Lower.Institution	Silmaril.SSA.IndexedPara
 dynamic	Silmaril.SSA.IndexedConcurrent.Institution	SSA.Indexed.CControl	equationIso
 SQLite-program	Silmaril.Machine.MachineIR.Rewrite.Thms	Silmaril.Machine.MachineIR	Iter.program_readback SSA.program_typed Rewrite.check_sound
 global	Silmaril.SSA.HeapLocal.State.Thms	Silmaril.SSA.HeapLocal	globalMonad
+L1	Silmaril.SSA.HavocDerivations.Thms	SSA.HavocDerivations	read_commute read_past free_past repeated of_response past_of_exchange formula_exhale cell_exhale
+pure-EEC	Silmaril.SSA.ModelPurity.Thms	Silmaril.SSA.ModelPurity.PureInterp	fundamental
+resource-EEC	Silmaril.SSA.HigherEEC.Resource	Silmaril.SSA.HigherEEC.Structural	resourceModel
+bounded-resumption	Silmaril.SSA.QuotientIteration.Bounded.Thms	Silmaril.SSA.QuotientIteration.Bounded	model
 byte-memory	Silmaril.Machine.MemInterface.V2.Sail.BlockModels.Thms	Silmaril.Machine.MemInterface.V2.Sail.BlockModels	sc_to_tso tso_to_ra ra_to_sc_conflict
 tagged	Silmaril.Machine.MemInterface.V2.Sail.Extension.Thms	Silmaril.Machine.MemInterface.V2.Sail.Extension	run_translate
 races	Silmaril.Machine.MemInterface.V2.Sail.ExtensionRace.Thms	Silmaril.Machine.MemInterface.V2.Sail.ExtensionRace	checked_iff_of_no_fault fault_writesOnly_to_conflict
@@ -99,6 +103,8 @@ UB	Silmaril.Machine.MemInterface.V2.Sail.RaceLadder.Thms	Silmaril.Machine.MemInt
 12648	Silmaril.SSA.NonblockingPaths.Typed.Thms	SSA.NonblockingPaths	nbAt_iff psiNb_eq framed_exit_names typed_region typed_label
 12649	Silmaril.SSA.BasePreservation.Live.Thms	SSA.BasePreservation.Live	fiber_iff exits_iff count Tracked.weaken obstruction
 12650	Silmaril.SSA.HavocDerivations.Thms	SSA.HavocDerivations	alloc_bounded bounded_cover bounded_exhale
+12651	Silmaril.SSA.RALockTranslation.Thms	SSA.RALockTranslation	named_read_iff named_read_message named_read_completes stale_lock named_allocation_iff
 12652	Silmaril.SSA.RestrictiveExits.Terminating.Thms	Silmaril.SSA.RestrictiveExits.Terminating	heap_reg heap_lab same_reg same_lab
 12653	Silmaril.SSA.RARelease.Overwrite.Thms	SSA.RARelease.Overwrite	absorb necessary separation framed_iff
 12654	Silmaril.SSA.PoolNames.Thms	SSA.PoolNames	scheduler_iff pool_iff literal_iff collision renamed initial_collision
+12655	Silmaril.SSA.HavocDerivations.Thms	SSA.HavocDerivations	cover_iff keys_in_support chains_no_cover alloc_cover covers_input pools_of_cover

@@ -12,14 +12,14 @@ and [kernel replay totals](checks.md) retain their original cutoffs.
 **Start here**
 
 - [Decisions since the replay](#changes-since-the-historical-matrix)
-- [Where each pinned claim is tested](release.md#claims-in-the-28-notes) and
+- [Evidence by note and claim](release.md#claims-in-the-28-notes) and
   [the finite release checklist](release.md#release-checklist)
 - [Model and syntax APIs](release.md#public-interfaces),
   [three worked clients](clients.md) and [independent import tests](#check-the-public-imports)
 
 ## Changes since the historical matrix
 
-Public main through [`7efdd25`](https://github.com/hiloopai/silmaril-lean/commit/7efdd25482bd3d2c66c13843e86466bd1491f80b),
+Public main through [`ab842b5`](https://github.com/hiloopai/silmaril-lean/commit/ab842b557dd3cd64007ef6d04c57603d1c12a849),
 16 December 2026. The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 Some results below merged before that guide itself.
@@ -35,13 +35,14 @@ Some results below merged before that guide itself.
 | [Base M8 · #12638](../ssa-finite-exchange.md) | **Restricted validity.** With separate preserved ownership and primitive exchange at every exposed pair, both prefixes total or both finitely branching in every frame suffice. | Mixing the two restrictions fails. Grades alone can hide a ghost action. [Semantic exchange with I9 and nonblocking](comparisons/actions.md) holds. General derivability under I9 fails. |
 | [Base §4.9, M9 · #12632](comparisons/resources.md#m9-and-the-rule-for-loops) | **Negative for uniform derivability.** Even the local removal equation, valid in the token model, is underivable with either the bare table or the extra valid round premise. Registering refill derives removal and the loop conclusion. | [#12623](comparisons/reset-separation.md) needs the added premise for the loop separation. Semantic M9 [holds](comparisons/reset-reflection.md) with precision, the round premise and either endpoint typing. |
 | [Historical powerset C1 · #12641](../ssa-powerset-c1.md) | **Reflection fails.** One call with two ghost arguments gives a finite guarded proof at two independently typable endpoints but no finite §4 proof, even pointwise. The equation holds in every §6 implementation. | Also excludes abstract classes with the framed guard law. Intersection of semantic exit guarantees obstructs unconditional completeness even at reflexivity. §7.4 leaves the class unspecified. Optional extensionality changes the rules. |
-| [Concurrent §4.8, L1 · #12628, #12634, #12643, #12650](comparisons/havoc-derivations.md) | **Restricted derivations at both flags.** `response_iff` reduces all frames and typed suffixes to one unframed return. Unknown reads, unchanged writes and empty resets are covered. A reset owning one named cell absorbs across any independent primitive. For allocation both laws need only an incoming part of size at most one. At the outer flag any uniform finite bound suffices. Refills can be larger. | Absorption retains a second reset. Free can fail exchange even on two cells. `cell_commute_of_ignores` needs an equation on the suffix. Semantic validity and adding a schema each differ from derivability in the pinned table. |
+| [Concurrent L1, §§4.8, 4.11–12 · #12628, #12634, #12643, #12650, #12655](concurrent.md#havoc-in-the-original-concurrent-table) | **Partial derivability.** The table separates exchange from absorption by action, size and equation flag. Use `response_iff` to reduce all frames and typed suffixes to one unframed return. | A single existential formula cover requires a uniform size bound. The family of bounded allocation proofs gives unrestricted semantic pool equality. It supplies no single unrestricted derivation. Free can fail exchange. |
 | [Concurrent model §5.8, L3a · #12648](comparisons/nonblocking-paths.md) | **Proved.** Nonblocking tests completion on the same covered finite path, even with repeated observer states. Recording history is allowed in the universal test. | Completion can change the thread run and may diverge. It does not promise a return or extension of every execution. |
 | [K2 · #12654](../ssa-pool-names.md) | **Nominal agreement. Literal converse false.** The pool avoids unused lock names that the scheduler tree may allocate. The differing exits agree under name restriction. | For one allocating thread, literal equality at all exits holds exactly when the machine state supports the entire lock domain. Two allocations can separate literal exits even from an empty table. |
 | [Pool uniformity · #12642](../../ssa-local-divergence.md#directly-typed-standard-labels) | **Restricted on the standard heap.** An inner derivation of the projected round square gives full loop equality. A semantic pool square plus finite ghost alternatives in both rounds and the exit gives both directions of `DivAt`. | The latter preserves divergence at the specified observer state. It says nothing about infinitely many marked moves. A typed inhale can have infinitely many alternatives. The [general negative result](corrections.md#pool-uniformity) uses another machine. |
 | [P4/T3, uniform representation · #12637](comparisons/contexts.md#uniform-representation-fails-in-the-parametric-calculus) | **False even for closed outcomes.** In a parametric model, one frame and three syntactic substitutions suffice. No single safe non-stopping program with holes preserves even the possibility of a return across all three. | This leaves the standard heap by itself separate. The soundness implication for derivable equations stands. The [P6 converse](concurrent.md#adequacy) has its own refutation. |
 | [Parallel §§8.7–8, 9.4 · #12629, #12636](../../../../Silmaril/SSA/RALockTranslation/README.md#agreement-for-whole-threads) | **Restricted agreement.** `plain_implies_tracked` transfers an admissible triple forward for all initial known sets. `covered_iff` also reflects it with determinate gives and either no allocation or bounded hidden names at takes. `covered_plan` transports a registered plan. | Postconditions forget the final known set. [Completed handoff](../../../../Silmaril/SSA/RALockTranslation/README.md#what-crosses-a-release) transfers the same guarded heap and latest value. It requires the reserved view and a valid split. A triple alone supplies neither delivery nor progress. |
 | [All initial known sets · #12647](../../../../Silmaril/SSA/RALockTranslation/README.md#allocation-before-acquisition) | **Unconditional transfer fails.** Allocate before taking a one-cell lock. The §8.8 post holds for all initial known sets but fails under §8.7 and local RA, even with a balanced plan. | The loan can contain a pointer to the new private cell. In a named execution an existing history protects its names from later binders. The uninterrupted read result uses that history. |
+| [Named critical read · #12651](../../../../Silmaril/SSA/RALockTranslation/README.md#exact-outcomes-of-a-named-critical-read) | **Exact exits without interference.** With a free lock, any message at or beyond both input timestamps can supply the reply. Release leaves both views at their join with the message view. | Requires well-formed history and distinct keys. Either current view forces the latest message. `stale_lock` shows why the free bit alone is insufficient. |
 
 ### Comparisons of models and languages
 
@@ -155,7 +156,7 @@ PY
 ```
 
 To use multiple processes set `JOBS` in the environment. The expected
-result for this version is **304 names, 94 individual imports, 15 worked
+result for this version is **326 names, 97 individual imports, 15 worked
 examples**. The check establishes visibility, elaboration and axiom
 dependencies. For kernel replay of the new theorem run
 
