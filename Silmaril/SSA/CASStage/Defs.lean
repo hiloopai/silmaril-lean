@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiStageClauses.RA.Atomic.StageOps.Thms
+public import Silmaril.SSA.KrishnaswamiStageClauses.RA.Atomic.StageAlloc.Thms
 
 /-! Result-dependent frames for Neel Krishnaswami's *ssa-v2* atomic
 stage, `notes/concurrent/ra/cas.md` §8.2 (8). -/
@@ -32,7 +32,25 @@ noncomputable def hit (P : CAssn T (trg .cas :: Γ)) : CAssn T Γ where
 
 variable {app : Fam → Val A → T.Fml}
     {ha : ∀ (π : FinPerm A) (Q : Fam) (y : Val A), app (π • Q) (π • y) = π • app Q y}
-    (a : (casSpec T app ha).AnnIn Γ) (v : Tm sig .pure Γ (src .cas))
+
+/-- The protocol resource for the value to be allocated. This assertion
+is over the input context, before a fresh location has been chosen. -/
+noncomputable def allocReserve (a : (allocAtSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .allocAt)) : CAssn T Γ where
+  sat γ := famE T app (a.at γ) ((interp A Fam).val v γ)
+  smul_mem π γ p hp := by
+    rw [a.at_smul, (interp A Fam).val_smul]
+    exact famE_smul ha π hp
+
+/-- The protocol resource for the desired value of an exchange. -/
+noncomputable def xchgReserve (a : (xchgSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .xchg)) : CAssn T Γ where
+  sat γ := famE T app (a.at γ).fam ((interp A Fam).val v γ).2
+  smul_mem π γ p hp := by
+    rw [a.at_smul, (interp A Fam).val_smul]
+    exact famE_smul ha π hp
+
+variable (a : (casSpec T app ha).AnnIn Γ) (v : Tm sig .pure Γ (src .cas))
     (e : Tm sig .pure Γ .unit) (F G : CAssn T Γ)
 
 /-- An untagged entailment in the incoming context: F with Q(expected)

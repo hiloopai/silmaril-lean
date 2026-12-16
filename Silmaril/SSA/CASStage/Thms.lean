@@ -4,6 +4,7 @@ public import Silmaril.SSA.CASStage.Defs
 public import Silmaril.SSA.KrishnaswamiStageClauses.RA.Atomic.StageSafety.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Conc.MetaRules.Thms
 import Silmaril.Proofs.SSA.CASStage.Exchange
+import Silmaril.Proofs.SSA.CASStage.Funding
 
 /-! Caller rules for Neel Krishnaswami's *ssa-v2* atomic stage. See
 `docs/ssa/ssa-v2/comparisons/cas-stage.md` for the scope of the results. -/
@@ -21,7 +22,65 @@ variable {A Fam : Type} [DecidableEq A] [Infinite A] [Nominal A Fam]
 
 variable {app : Fam → Val A → T.Fml}
     {ha : ∀ (π : FinPerm A) (Q : Fam) (y : Val A), app (π • Q) (π • y) = π • app Q y}
-    (a : (casSpec T app ha).AnnIn Γ) (v : Tm sig .pure Γ (src .cas))
+
+/-! ## Funding the exchange -/
+
+/-- Allocation takes nothing. Its exchange must fund the initial value for every result name. -/
+theorem alloc_exchange_iff (a : (allocAtSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .allocAt)) (e : Tm sig .pure Γ .unit)
+    (F : CAssn T Γ) (B : CAssn T (trg .allocAt :: Γ)) :
+    OpSpec.Exch a v e F B ↔ F.wk.Entails ((allocReserve a v).wk.star B) :=
+  Proofs.alloc_exchange_iff a v e F B
+
+/-- Unshare puts nothing. Its full withdrawal is available to the continuation. -/
+theorem unshare_exchange_iff (a : (unshareSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .unshare)) (e : Tm sig .pure Γ .unit)
+    (F : CAssn T Γ) (B : CAssn T (trg .unshare :: Γ)) :
+    OpSpec.Exch a v e F B ↔ (F.wk.star (OpSpec.takeAt a v e)).Entails B :=
+  Proofs.unshare_exchange_iff a v e F B
+
+/-- Reserve the initial resource and retain an arbitrary frame. -/
+theorem alloc_reserved (a : (allocAtSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .allocAt)) (e : Tm sig .pure Γ .unit) (F : CAssn T Γ) :
+    OpSpec.Exch a v e ((allocReserve a v).star F) F.wk :=
+  Proofs.alloc_reserved a v e F
+
+/-- Recover the resource of the returned value beside any frame. -/
+theorem unshare_recover (a : (unshareSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .unshare)) (e : Tm sig .pure Γ .unit) (F : CAssn T Γ) :
+    OpSpec.Exch a v e F ((OpSpec.takeAt a v e).star F.wk) :=
+  Proofs.unshare_recover a v e F
+
+/-- Exchange the desired resource for the old one without changing the frame. -/
+theorem xchg_reserved (a : (xchgSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .xchg)) (e : Tm sig .pure Γ .unit) (F : CAssn T Γ) :
+    OpSpec.Exch a v e ((xchgReserve a v).star F) ((OpSpec.takeAt a v e).star F.wk) :=
+  Proofs.xchg_reserved a v e F
+
+/-- Fund a writing CAS by reserving the desired resource. On success recover the expected one. -/
+theorem cas_reserved (a : (casSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .cas)) (e : Tm sig .pure Γ .unit) (F : CAssn T Γ) :
+    Transfer a v e ((hit (OpSpec.putAt a v e)).star F) ((hit (OpSpec.takeAt a v e)).star F) :=
+  Proofs.cas_reserved a v e F
+
+/-- A protocol entailment leaves every frame unchanged, including on a writing CAS. -/
+theorem cas_preserve (a : (casSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .cas)) (e : Tm sig .pure Γ .unit) (F : CAssn T Γ)
+    (h : ∀ γ, T.sem (app (a.at γ).fam ((interp A Fam).val v γ).2.1) ⊆
+      T.sem (app (a.at γ).fam ((interp A Fam).val v γ).2.2)) :
+    Transfer a v e F F :=
+  Proofs.cas_preserve a v e F h
+
+/-- With empty frames, the same protocol entailment is also necessary. -/
+theorem cas_empty_iff (a : (casSpec T app ha).AnnIn Γ)
+    (v : Tm sig .pure Γ (src .cas)) (e : Tm sig .pure Γ .unit) :
+    Transfer a v e .emp .emp ↔ ∀ γ, T.sem (app (a.at γ).fam ((interp A Fam).val v γ).2.1) ⊆
+      T.sem (app (a.at γ).fam ((interp A Fam).val v γ).2.2) :=
+  Proofs.cas_empty_iff a v e
+
+/-! ## Reasoning by CAS outcome -/
+
+variable (a : (casSpec T app ha).AnnIn Γ) (v : Tm sig .pure Γ (src .cas))
     (e : Tm sig .pure Γ .unit) (F G : CAssn T Γ)
 
 /-- Only the writing branch requires a resource entailment. -/
