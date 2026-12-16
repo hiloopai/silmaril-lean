@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.BasePreservation.IsolatedCell.Defs
+import Silmaril.Proofs.SSA.BasePreservation.IsolatedCell.Allocation
 import Silmaril.Proofs.SSA.BasePreservation.IsolatedCell.Reduction
 
 /-! # Incoming pointers and isolated cells in base weakening
@@ -91,5 +92,25 @@ theorem residual_iff :
     (∀ (j : Site.J N) A, Proven j → Proven (wk A j)) ↔
       ∀ Γ (p : Code N Γ), ProducerTest.Escaping p → Remaining p → Proven (trial p) → Proven (ProducerTest.fresh p) :=
   Proofs.residual_iff (N := N)
+
+/-! ## Failure of the exit test alone does not refute S2 -/
+
+variable (N) (k : ℕ)
+
+/-- The private name escapes in the heap even though the producer returns unit. -/
+theorem allocation_live : ProducerTest.Escaping (allocateOnly N k) :=
+  Proofs.allocation_live N k
+
+theorem allocation_trial : Proven (trial (allocateOnly N k)) :=
+  Proofs.allocation_trial N k
+
+/-- The exit guard fails at every additional location. -/
+theorem allocation_blind (y : N) :
+    ¬ Detects (allocateOnly N k).Q (Subst.ofRen (Ren.wk (A := Addr))) ((), y) :=
+  Proofs.allocation_blind N k y
+
+/-- The original rules nevertheless derive the comparison. -/
+theorem allocation_comparison : Proven (ProducerTest.fresh (allocateOnly N k)) :=
+  ProtectedNames.trial_edited (allocation_trial N k) (.same _) (.inl trivial)
 
 end SSA.BasePreservation.IsolatedCell
