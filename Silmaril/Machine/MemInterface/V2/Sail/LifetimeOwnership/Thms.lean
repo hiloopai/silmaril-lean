@@ -1,0 +1,64 @@
+module
+
+public import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Comparison
+public import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Trace
+import Silmaril.Proofs.Machine.MemInterface.V2.Sail.LifetimeOwnership.Source
+
+/-! # Lifetime words at Neel Krishnaswami's pinned SSA scheduler -/
+
+public section
+namespace Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership
+
+open _root_.SSA Nom SepAlg RAModelBridge
+open scoped Pointwise
+open Silmaril.X86.MemoryModel.Tso RaceUB
+open MixedScheduler (site Source)
+open SchedulerRA (agrees)
+variable {X : Type} [Nominal Nat X] {root : Nat} {q z : Cut X} {c d : Source X}
+  {es : List Event} {B : Finset Nat} {m n : Mem} {h k : Alloc.Heap}
+
+/-- Every initial standard heap has zero clocks, including in the frame. -/
+theorem fresh_start (tree : (Std.thr Nat).Tr X) (w : Heap Nat) :
+    FreshClock (start root tree w) := fun _ _ => rfl
+
+/-- This bound is inductive even across source turns outside the word fragment. -/
+theorem clock_step (cert : Certified root c) (hf : FreshClock c) (go : Step root c B d) : FreshClock d :=
+  Proofs.clock_step cert hf go
+
+/-- Forget the labels to obtain a bridge run and the actual allocator calls. -/
+theorem erase (go : Path root c h es B d k) :
+    Run root c B d ∧ agrees k.bytes d.mem.heap ∧ Execution Calls h es k :=
+  Proofs.erase go
+
+/-- Produce a labelled path with agreement at every cut and a certified residual. -/
+theorem source (offers : Execution (Offer root) q es z)
+    (sc : Execution Protocol.step m (es.map Event.action) n)
+    (cert : Certified root c) (hf : FreshClock c)
+    (ctrl : site c = q.site) (eq : agrees (q.ledger.heap m).bytes c.mem.heap) :
+    ∃ B d, Path root c (q.ledger.heap m) es B d (z.ledger.heap n) ∧ site d = z.site ∧
+      Certified root d ∧ FreshClock d :=
+  Proofs.source offers sc cert hf ctrl eq
+
+/-- Replay any one synchronized Sail history without a DRF or source-simulation premise. -/
+theorem ra_source {s : Protocol.RAState Nat} (offers : Execution (Offer root) q es z)
+    (ra : Execution Protocol.RAStep (Protocol.RAState.embed (RA.initial m)) (es.map Event.action) s)
+    (cert : Certified root c) (hf : FreshClock c)
+    (ctrl : site c = q.site) (eq : agrees (q.ledger.heap m).bytes c.mem.heap) :
+    ∃ B d, Path root c (q.ledger.heap m) es B d (z.ledger.heap (RA.finalMem s.bytes)) ∧ site d = z.site ∧
+      Certified root d ∧ FreshClock d := by
+  obtain ⟨_, inv⟩ := RangeOwnership.of_certified cert eq
+  exact source offers (ra_prefix (ctrl ▸ inv) offers ra).1 cert hf ctrl eq
+
+/-- An exit is an actual scheduler exit with the same binder, result and heap. -/
+theorem exits {x : X} (cert : Certified root c) (go : Path root c h es B d k) (done : d.pool.Done x) :
+    Exits root c B x d ∧ (Std.model Nat).Mt.withSched.Exits (SSA.run c.pool) c.mem.heap B x d.mem.heap :=
+  ⟨⟨(erase go).1, done⟩, exits_project cert ⟨(erase go).1, done⟩⟩
+
+/-- Recover the original framed postcondition, with its nominal quantifiers. -/
+theorem post {g : Heap Nat} {Q : Set (X × Heap Nat)} {x : X}
+    (spec : Correct root c g Q) (go : Path root c h es B d k) (done : d.pool.Done x) :
+    ∃ B₁ x₁ h' w₁, Res.mk B (x, d.mem.heap) = Res.mk B₁ (x₁, w₁) ∧ Disjoint B₁ (supp g) ∧
+      Avoids B₁ Q ∧ Join h' g w₁ ∧ (x₁, h') ∈ Q :=
+  spec.post B x d (exits spec.certified go done).1
+
+end Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership
