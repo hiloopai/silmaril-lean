@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Dwarf.Types.Thms
+meta import Silmaril.Dwarf.Types.Defs
 
 /-! # Recursive LP64 node and visitor prototype -/
 
@@ -132,3 +133,15 @@ example : layout 5 [
   { name := none, typeId := 1, dataMemberLocation := some 0,
     dataBitOffset := some 0 }] = none := by decide +kernel
 example : layout 4 [{ name := none, typeId := 1, bitOffset := some 0 }] = none := by decide +kernel
+
+/-- Run the same checks as an ordinary consumer of the API. -/
+public def main : IO Unit := do
+  match batch.validate 5 key batchIR 45 with
+  | .error e => throw (IO.userError (reprStr e))
+  | .ok () =>
+    let some selected := project? batch.lookup 5 [.unmodify, .element 1, .field 1]
+      | throw (IO.userError "missing flags")
+    IO.println s!"nodes[1].flags starts at bit {selected.start} and occupies {selected.width} bits"
+  match (debugNode 4).validate 0 key compiler 40 with
+  | .error .mismatch => IO.println "Rejected the in-bounds pointer at byte 4"
+  | _ => throw (IO.userError "expected a layout mismatch")

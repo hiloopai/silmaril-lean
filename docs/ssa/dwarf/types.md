@@ -135,7 +135,7 @@ No vendor extensions are assumed.
 
 ```sh
 lake build --wfail +Silmaril.Dwarf.Types.Thms
-lake env lean -DautoImplicit=false -DwarningAsError=true examples/dwarf/Types.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true --run examples/dwarf/Types.lean
 lake env leanchecker --fresh Silmaril.Dwarf.Types.Thms
 ```
 
