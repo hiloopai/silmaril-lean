@@ -129,6 +129,32 @@ The inhale is outside the two local prefixes. For allocation,
 `inhale_alloc` moves it separately. This argument does not
 classify an inhale as local or assume that it always succeeds.
 
+### Unbounded precise parts
+
+[`cover_iff`](../../../../../Silmaril/SSA/HavocDerivations/Boundary/Thms.lean)
+characterizes the use of **one existential over a standard value
+type** to cover the input by heap predicates represented by thread
+formulas. Such a cover exists exactly when the input parts have a
+uniform size bound. Every key owned by a formula belongs to the
+support of the environment producing it (`keys_in_support`).
+Every standard value context, including the witness, has a uniform
+bound on the size of that support (`context_bound`).
+
+[A chain of pointers](../../../../../Silmaril/SSA/HavocDerivations/Boundary/Defs.lean)
+ending in the number zero determines the split by following its
+root in the whole heap (`chains_determinate`). Even at a fixed
+root it can have every positive length (`chains_size`). Thus
+`chains_no_cover` rules out this particular formula argument.
+
+An **increasing family of original derivations** still suffices
+for a semantic conclusion. `alloc_cover` restricts only the input
+to `upToSize Q n`. Every split input occurs for some `n`
+(`covers_input`). Apply [standard soundness](../../../../../Silmaril/SSA/OuterSoundness/Sound.lean)
+at that bound. `pools_of_cover` gives both validities and open
+pool equality on the unrestricted input. The client performs this
+construction for the chain. It uses no extended signature and
+does not infer a single derivation by an infinitary rule.
+
 ## Limits
 
 For a named cell, exchange across changing writes and choice with
@@ -162,6 +188,10 @@ import Silmaril.SSA.HavocDerivations.Thms
 #check SSA.HavocDerivations.formula_exhale
 #check SSA.HavocDerivations.bounded_exhale
 #check SSA.HavocDerivations.alloc_bounded
+#check SSA.HavocDerivations.cover_iff
+#check SSA.HavocDerivations.chains_no_cover
+#check SSA.HavocDerivations.alloc_cover
+#check SSA.HavocDerivations.pools_of_cover
 #check SSA.HavocDerivations.cell_exhale
 #check SSA.HavocDerivations.cell_past
 #check SSA.HavocDerivations.cell_commute_of_ignores

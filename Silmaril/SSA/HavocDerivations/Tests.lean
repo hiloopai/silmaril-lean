@@ -151,4 +151,23 @@ example (p : Placement) (w' : Tm sig .pure context (.base .val)) :
   exact alloc_bounded p 2 determinate (entails_refl _) size
     (SSA.Std.CDer.exit (ε := Fx.one) .part (.var .z) (Fx.le_refl _) (fun _ _ _ => trivial))
 
+-- No single value type can list the required keys for every chain.
+example :
+    ¬ ∃ (A : sig.Ty) (φ : FmlIn (thr ℕ) [A, .base .loc]) (U : Assn (model ℕ) [A, .base .loc]),
+      φ.assn = liftA T U ∧ (chains (𝔸 := ℕ)).Entails U.ex :=
+  chains_no_cover
+
+-- Use the increasing cover of derivations on the unbounded predicate.
+-- The judgement on the whole input is semantic and includes both validities.
+example (p : Placement) (v : Tm sig .pure [.base .loc] (.base .val)) :
+    let Q' := chains (𝔸 := ℕ)
+    let r := response (𝔸 := ℕ) (Γ := [.base .loc]) (.base .loc)
+    let L : LTyR (thr ℕ).parts [.base .loc] (.arr (.base .loc)) := .arr _ .top Fx.one
+    let s := p.region Q' SEOp.alloc v r
+    let t := CTm.op SEOp.alloc v (CTm.havoc Q'.wk r)
+    let entry := (liftA T Q').star .top
+    CValidReg L s entry ∧ CValidReg L t entry ∧ PoolEqAt s t entry :=
+  pools_of_cover (fun n => alloc_cover p n chains_determinate
+    (SSA.Std.CDer.exit (ε := Fx.one) .part (.var .z) (Fx.le_refl _) (fun _ _ _ => trivial)))
+
 end SSA.HavocDerivations.Client

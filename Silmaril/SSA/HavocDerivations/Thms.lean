@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.HavocDerivations.Allocation.Thms
+public import Silmaril.SSA.HavocDerivations.Boundary.Thms
 public import Silmaril.SSA.HavocDerivations.Empty.Thms
 public import Silmaril.SSA.HavocDerivations.Free.Thms
 public import Silmaril.SSA.HavocDerivations.Read.Thms
