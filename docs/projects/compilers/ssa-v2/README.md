@@ -208,8 +208,8 @@ these selections. “Open” below is relative to this revision.
 - [Lexical SSA](sequential.md#lexical) has exactly the inherited
   λ_lab equations on paper regions. Standalone expressions
   also have exactly the inherited λ_iter equations.
-  The restriction excludes
-  expression loops and permits arbitrary recursive blocks.
+  Paper syntax excludes expression loops and permits arbitrary
+  recursive blocks.
   [Flat graph padding](integration.md#finite-arities-and-mlir-regions)
   preserves infinite paths, invocation histories and divergence.
 - [Implementation maps](assertions.md#morphisms) transport
@@ -292,7 +292,8 @@ explicitly before using the corresponding client for a release claim.
 ### Results published after the replay
 
 At [`689ff41`](https://github.com/hiloopai/silmaril-lean/commit/689ff412069031d7b823d786fa40dd14c2949f1d) the following public comparisons
-narrow the questions above. They are outside the replay and
+narrow the questions above. [Individual imports and checks](checks.md#additional-clients-outside-the-replay-batches)
+are available. These results are outside the replay and
 single-import totals for [`fbf1808`](https://github.com/hiloopai/silmaril-lean/commit/fbf18084172a6ad8a9012aed3a30f98d1f733cc9).
 
 - [Same-base consequence](https://github.com/hiloopai/silmaril-lean/blob/689ff412069031d7b823d786fa40dd14c2949f1d/docs/projects/compilers/ssa-same-base-consequence.md). With one sort, two pure

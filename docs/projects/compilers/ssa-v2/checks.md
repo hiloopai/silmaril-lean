@@ -274,6 +274,33 @@ affected selections. The union with N–Z13 is **7,629**
 modules. All 16 comparison clients passed again, as did
 the standalone examples for the first three additions above.
 
+**Clients and comparisons of 16 December.** At [`fbf1808`](https://github.com/hiloopai/silmaril-lean/commit/fbf18084172a6ad8a9012aed3a30f98d1f733cc9)
+**1,791 names resolved through 751 individual imports**. The last
+115 selections are new Silmaril theorems. Batches Z15–Z22 cover all
+281 new or changed SSA, MLIRSSA and Sail modules since `07f231d`,
+including proofs. The 14 changed dependencies affect 64 earlier
+selections. Their headers are all in these batches. The combined
+coverage of N–Z22 is **7,896 distinct Silmaril modules**.
+
+- All eight batches passed strict builds, fresh kernel replay
+  and the transitive axiom audit. Only `propext`,
+  `Classical.choice` and `Quot.sound` occurred. For batches
+  Z15, Z17 and Z19 the replay preceded this revision. Every
+  dependency blob and the Lake and toolchain pins match it.
+- Scoped `make check` passed for the 24 replay roots and six
+  additional headers or clients from the typed translation,
+  contracts, resource, mutex and futex APIs. The
+  [infinite scheduler client](../../../../tests/ssa/sail-infinite-scheduler/Client.lean)
+  also passed. The three [guide clients](clients.md#run-the-clients)
+  passed independently and together through a fourth importing
+  module. Fresh replay and axiom checks covered all 25 of their
+  declarations. They are outside the index counts.
+- All 22 standalone Lean blocks importing Silmaril in the
+  comparison guides passed with warnings as errors. So did
+  12 further blocks from topic guides changed since `07f231d`.
+  The [later results](README.md#results-published-after-the-replay)
+  have a separate revision and narrower checks.
+
 | Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `610948c` | A · Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
@@ -323,6 +350,14 @@ the standalone examples for the first three additions above.
 | `654d69e` | Z12 · Contextual β and vector refill | 3 | 1,078 | 33,018 | 23,383 |
 | `654d69e` | Z13 · Later RA frames and all thread laws, M9 and allocation exchange | 3 | 2,654 | 66,410 | 47,877 |
 | `07f231d` | Z14 · Total S8, lock translation, expressions and threaded receiver rules | 4 | 1,235 | 31,411 | 22,677 |
+| `fbf1808` | Z15 · Typicality, exact heap inputs, grades and local divergence | 6 | 1,175 | 33,809 | 24,652 |
+| `fbf1808` | Z16 · Initialized stores, bracketed locks, whole owners and havoc rules | 4 | 1,376 | 29,113 | 20,875 |
+| `fbf1808` | Z17 · Standalone expression reflection and ordered MLIR feedback | 2 | 535 | 24,927 | 14,698 |
+| `fbf1808` | Z18 · Stoup expansion, M9 reset and measured threaded uniformity | 5 | 1,051 | 30,797 | 22,396 |
+| `fbf1808` | Z19 · Free and havoc, finite non-atomic histories | 2 | 1,143 | 26,958 | 19,278 |
+| `fbf1808` | Z20 · Limits of direct simulation and public open-pool reports | 2 | 1,019 | 29,304 | 21,432 |
+| `fbf1808` | Z21 · Infinite Sail schedules and program race freedom | 1 | 1,049 | 39,661 | 25,702 |
+| `fbf1808` | Z22 · Affected dialect and race comparisons | 2 | 229 | 17,066 | 9,190 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
@@ -357,17 +392,17 @@ results outside these replay batches.
 
 To reproduce an earlier result, keep a copy of this ledger **outside**
 the checkout. The archived library commits predate the updated indices.
-In a clean checkout at one of the six linked commits, set `LEDGER`
+In a clean checkout at one of the seven linked commits, set `LEDGER`
 to the absolute path of that copy and `SNAPSHOT` to the first seven
 characters of the commit. In a current checkout the defaults test
-all six sets together. The client builds the selected headers
+all seven sets together. The client builds the selected headers
 and inspects each name through its listed import alone. Set
 `JOBS` to run that many clients in parallel.
 
 ```sh
 set -eu
 ledger=${LEDGER:-docs/projects/compilers/ssa-v2}
-snapshot=${SNAPSHOT:-07f231d}
+snapshot=${SNAPSHOT:-fbf1808}
 lake env python3 - "$ledger" "$snapshot" <<'PY'
 import csv
 from collections import defaultdict
@@ -378,7 +413,7 @@ import subprocess
 import sys
 
 ledger, snapshot = Path(sys.argv[1]), sys.argv[2]
-counts = {"85f8ee1": 1100, "f305511": 1184, "75f1bf1": 1194, "d490c20": 1374, "654d69e": 1644, "07f231d": 1676}
+counts = {"85f8ee1": 1100, "f305511": 1184, "75f1bf1": 1194, "d490c20": 1374, "654d69e": 1644, "07f231d": 1676, "fbf1808": 1791}
 earlier = {"610948c", "45584be", "ff56aab", "26f95f6", "dc94879",
            "524346a", "0ade77f"}
 versions = earlier | set(list(counts)[:list(counts).index(snapshot) + 1])
@@ -433,6 +468,27 @@ lake --wfail build $(sed 's/^/+/' "$tmp/roots")
 sed 's/^/import /' "$tmp/roots" | lake env lean --stdin -o "$tmp/SSACheckBatch.olean"
 lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh SSACheckBatch' sh "$tmp"
 ```
+
+### Additional clients outside the replay batches
+
+At [`689ff41`](https://github.com/hiloopai/silmaril-lean/commit/689ff412069031d7b823d786fa40dd14c2949f1d)
+strict builds and the five standalone examples in the
+[linked guides](README.md#results-published-after-the-replay)
+passed. The 14 declarations below passed `#check` and the
+transitive axiom test with just the indicated header imported.
+They are outside the 1,791 selections. To repeat the test,
+prefix the header with `Silmaril.SSA.` and append `.Thms`.
+For each name append it to the given namespace and use
+`#check @` and `#print axioms` on the result.
+
+| Header | Namespace | Names |
+| --- | --- | --- |
+| `SameBaseConsequence` | `Silmaril.SSA.SameBaseConsequence` | `Orbit.separation`, `Orbit.monadic_subset_iff`, `Orbit.premises_countable`, `Orbit.premises_infinite`, `Orbit.program_separation`, `pure_entails_iff`, `grade_entails_iff` |
+| `BasePreservation.Invariant` | `SSA.BasePreservation.Invariant` | `no_region`, `no_label` |
+| `TypedCompleteness.Reserve` | `SSA.TypedCompleteness.Reserve` | `normalize` |
+| `RAOrder` | `SSA.RAOrder` | `greatest`, `shared_history` |
+| `RALockTranslation.Read` | `SSA.RALockTranslation` | `guarded_read_all` |
+| `RAVPool` | `SSA.RAV.OpenPool` | `raw_publication_distinguishes` |
 
 ### Comparisons after the replay
 
@@ -522,6 +578,7 @@ axioms of `program_reaches`, `six_reachable`, `program_values`,
 `program_safe`, `program_not_refAt`, `backed_reaches`,
 `reachable_read` and `peer_iff` stayed in the permitted set.
 This was a targeted import and axiom check outside Z1–Z14.
+Batch Z16 includes these proofs.
 
 Positive view coordinates refer to histories in the initialized
 whole. For a globally current reader, `reachable_read` gives

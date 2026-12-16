@@ -1458,3 +1458,118 @@ ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Consistency.Thms	theorem	SSA.Expre
 ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Focus.Thms	theorem	SSA.ExpressionReflection.focus	07f231d
 ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Inhabitation.Thms	theorem	SSA.ExpressionReflection.exists_support	07f231d
 ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Model.Thms	theorem	SSA.ExpressionReflection.realize	07f231d
+C1	new	Silmaril.SSA.MorphismCompleteness.Typicality	theorem	Silmaril.SSA.MorphismCompleteness.Entailments.probe_iff	fbf1808
+C1	new	Silmaril.SSA.MorphismCompleteness.Universality	theorem	Silmaril.SSA.MorphismCompleteness.Allocation.not_C1	fbf1808
+C2	new	Silmaril.SSA.TypedCompleteness.ChainEquations.Thms	theorem	SSA.TypedCompleteness.ChainEquations.typed_iff	fbf1808
+C2	new	Silmaril.SSA.TypedCompleteness.Core.Thms	theorem	SSA.TypedCompleteness.Core.one_iff	fbf1808
+C2	new	Silmaril.SSA.TypedCompleteness.Core.Thms	theorem	SSA.TypedCompleteness.Core.total	fbf1808
+C2	new	Silmaril.SSA.TypedCompleteness.Core.Thms	theorem	SSA.TypedCompleteness.Core.typedC2_iff_exact	fbf1808
+C3	new	Silmaril.SSA.MorphismCompleteness.BackEdge	theorem	Silmaril.SSA.MorphismCompleteness.Grades.loop_control	fbf1808
+C3	new	Silmaril.SSA.MorphismCompleteness.Rebase	theorem	Silmaril.SSA.MorphismCompleteness.Grades.C3_iff	fbf1808
+C3	new	Silmaril.SSA.MorphismCompleteness.Rebase	theorem	Silmaril.SSA.MorphismCompleteness.Grades.partial_C3	fbf1808
+C3	new	Silmaril.SSA.MorphismCompleteness.RigidLabels	theorem	Silmaril.SSA.MorphismCompleteness.Counter.no_direct_simulation	fbf1808
+C3	new	Silmaril.SSA.MorphismCompleteness.RigidLabels	theorem	Silmaril.SSA.MorphismCompleteness.Counter.size_preserved	fbf1808
+C3	new	Silmaril.SSA.MorphismCompleteness.SilentUpdates	theorem	Silmaril.SSA.MorphismCompleteness.Grades.fixed_control	fbf1808
+C3	new	Silmaril.SSA.MorphismCompleteness.SilentUpdates	theorem	Silmaril.SSA.MorphismCompleteness.Grades.stable_control	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.ActionRules.Thms	theorem	SSA.ContextsComparison.ActionRules.absorb	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.ActionRules.Thms	theorem	SSA.ContextsComparison.ActionRules.ctxEq	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.ActionRules.Thms	theorem	SSA.ContextsComparison.ActionRules.exchange	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.ActionRules.Thms	theorem	SSA.ContextsComparison.ActionRules.ignores_op	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.ActionRules.Thms	theorem	SSA.ContextsComparison.ActionRules.mixed	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.ActionRules.Thms	theorem	SSA.ContextsComparison.ActionRules.of_pinned	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.ActionRules.Thms	theorem	SSA.ContextsComparison.ActionRules.sound	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.FreeGuard.Thms	theorem	SSA.ContextsComparison.FreeGuard.not_derivable	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.FreeGuard.Thms	theorem	SSA.ContextsComparison.FreeGuard.not_pinned	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.FreeGuard.Thms	theorem	SSA.ContextsComparison.FreeGuard.repeated	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.FreeGuard.Thms	theorem	SSA.ContextsComparison.FreeGuard.separated	fbf1808
+L1	new	Silmaril.SSA.ContextsComparison.FreeGuard.Thms	theorem	SSA.ContextsComparison.FreeGuard.sequential	fbf1808
+M9	new	Silmaril.SSA.AddressSimulation.Endpoints.Thms	theorem	SSA.AddressSimulation.address_endpoints	fbf1808
+M9	new	Silmaril.SSA.AddressSimulation.Endpoints.Thms	theorem	SSA.AddressSimulation.fix_endpoints	fbf1808
+M9	new	Silmaril.SSA.AddressSimulation.Endpoints.Thms	theorem	SSA.AddressSimulation.fix_nameFree	fbf1808
+M9	new	Silmaril.SSA.AddressSimulation.Loop.Thms	theorem	SSA.AddressSimulation.fix_remove	fbf1808
+M9	new	Silmaril.SSA.AddressSimulation.Transport.Thms	theorem	SSA.AddressSimulation.fix_address	fbf1808
+M9	new	Silmaril.SSA.AddressSimulation.Transport.Thms	theorem	SSA.AddressSimulation.fix_address_free	fbf1808
+M9	new	Silmaril.SSA.AddressSimulation.Transport.Thms	theorem	SSA.AddressSimulation.fix_transport	fbf1808
+M9	new	Silmaril.SSA.AddressSimulation.Validity.Thms	theorem	SSA.AddressSimulation.absorption_valid	fbf1808
+M9	new	Silmaril.SSA.ResetReflection.Exit.Thms	theorem	SSA.ResetReflection.Exit.direct_impossible	fbf1808
+M9	new	Silmaril.SSA.ResetReflection.Exit.Thms	theorem	SSA.ResetReflection.Exit.neither_endpoint	fbf1808
+M9	new	Silmaril.SSA.ResetReflection.Exit.Thms	theorem	SSA.ResetReflection.Exit.premise_alone	fbf1808
+M9	new	Silmaril.SSA.ResetReflection.Silent.Thms	theorem	SSA.ResetReflection.silent_stoup	fbf1808
+M9	new	Silmaril.SSA.ResetReflection.Thms	theorem	SSA.ResetReflection.agreement	fbf1808
+M9	new	Silmaril.SSA.ResetReflection.Thms	theorem	SSA.ResetReflection.endpoint_iff	fbf1808
+M9	new	Silmaril.SSA.ResetReflection.Thms	theorem	SSA.ResetReflection.of_der	fbf1808
+RA b387723	new	Silmaril.SSA.RAHistoryCompression.Thms	theorem	SSA.RAF.fork_before_init	fbf1808
+RA b387723	new	Silmaril.SSA.RAHistoryCompression.Thms	theorem	SSA.RAF.from_empty	fbf1808
+RA b387723	new	Silmaril.SSA.RAHistoryCompression.Thms	theorem	SSA.RAF.reachesFault_iff	fbf1808
+RA b387723	new	Silmaril.SSA.RAHistoryCompression.Thms	theorem	SSA.RAF.stale_after_fork	fbf1808
+RA b387723	new	Silmaril.SSA.RAHistoryCompression.Thms	theorem	SSA.RAF.trace_iff	fbf1808
+RA b387723	new	Silmaril.SSA.RAVLock.Thms	theorem	SSA.RAV.Lock.Backed.acquire_view	fbf1808
+RA b387723	new	Silmaril.SSA.RAVLock.Thms	theorem	SSA.RAV.Lock.Tracked.reaches	fbf1808
+RA b387723	new	Silmaril.SSA.RAVLock.Thms	theorem	SSA.RAV.Lock.Tracked.whole	fbf1808
+RA b387723	new	Silmaril.SSA.RAVLock.Thms	theorem	SSA.RAV.Lock.rinv_insufficient	fbf1808
+RA b387723	new	Silmaril.SSA.RAVPool.Thms	theorem	SSA.RAV.OpenPool.Calibrated.lift_step	fbf1808
+RA b387723	new	Silmaril.SSA.RAVPool.Thms	theorem	SSA.RAV.OpenPool.Calibrated.shows_iff	fbf1808
+RA b387723	new	Silmaril.SSA.RAVPool.Thms	theorem	SSA.RAV.OpenPool.Related.acquire_release	fbf1808
+RA b387723	new	Silmaril.SSA.RAVPool.Thms	theorem	SSA.RAV.OpenPool.refines_iff	fbf1808
+RA b387723	new	Silmaril.SSA.RAVPool.Thms	theorem	SSA.RAV.OpenPool.related_iff	fbf1808
+RA b387723	new	Silmaril.SSA.RAVPool.Thms	theorem	SSA.RAV.OpenPool.step_erase	fbf1808
+S8	new	Silmaril.SSA.RestrictiveExits.Uniform.Thms	theorem	Silmaril.SSA.RestrictiveExits.Uniform.Scheduler.no_variant	fbf1808
+S8	new	Silmaril.SSA.RestrictiveExits.Uniform.Thms	theorem	Silmaril.SSA.RestrictiveExits.Uniform.Stages.joined	fbf1808
+S8	new	Silmaril.SSA.RestrictiveExits.Uniform.Thms	theorem	Silmaril.SSA.RestrictiveExits.Uniform.heap_common_grade	fbf1808
+S8	new	Silmaril.SSA.RestrictiveExits.Uniform.Thms	theorem	Silmaril.SSA.RestrictiveExits.Uniform.heap_context	fbf1808
+S8	new	Silmaril.SSA.RestrictiveExits.Uniform.Thms	theorem	Silmaril.SSA.RestrictiveExits.Uniform.heap_iff	fbf1808
+S8	new	Silmaril.SSA.RestrictiveExits.Uniform.Thms	theorem	Silmaril.SSA.RestrictiveExits.Uniform.heap_lab	fbf1808
+S8	new	Silmaril.SSA.RestrictiveExits.Uniform.Thms	theorem	Silmaril.SSA.RestrictiveExits.Uniform.heap_measured	fbf1808
+S8	new	Silmaril.SSA.RestrictiveExits.Uniform.Thms	theorem	Silmaril.SSA.RestrictiveExits.Uniform.heap_reg	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.Alternating	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.workers_run	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.Bottom	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.bottom_obstruction	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.Contracts	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.total_excludes	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.Divergence	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.diverges	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.Entry	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.prog2_drf	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.History	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.workers_stamps	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.Memories	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.cuts_iff	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.RawGraph	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.program_drf	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.RawRuns	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.prog2_no_infinite	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.RawRuns	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.raw_iff	fbf1808
+Sail	new	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.Replay	theorem	Silmaril.Machine.MemInterface.V2.Sail.InfiniteScheduler.replay	fbf1808
+base S7	new	Silmaril.SSA.BasePreservation.Expansion.Embedded.Thms	theorem	SSA.BasePreservation.Expansion.Extract.real_lab	fbf1808
+base S7	new	Silmaril.SSA.BasePreservation.Expansion.Embedded.Thms	theorem	SSA.BasePreservation.Expansion.Extract.real_reg	fbf1808
+base S7	new	Silmaril.SSA.BasePreservation.Expansion.Thms	theorem	SSA.BasePreservation.Expansion.Extract.lab	fbf1808
+base S7	new	Silmaril.SSA.BasePreservation.Expansion.Thms	theorem	SSA.BasePreservation.Expansion.Extract.reg	fbf1808
+base S7	new	Silmaril.SSA.BasePreservation.Expansion.Thms	theorem	SSA.BasePreservation.Expansion.expand_lab	fbf1808
+base S7	new	Silmaril.SSA.BasePreservation.Expansion.Thms	theorem	SSA.BasePreservation.Expansion.expand_reg	fbf1808
+base S7	new	Silmaril.SSA.BasePreservation.Expansion.Value.Thms	theorem	SSA.BasePreservation.Expansion.Value.no_typing	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Boundary.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Boundary.blocked	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Boundary.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Boundary.finite_eq	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Boundary.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Boundary.productive	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Control.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.productive_iff	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Execution	theorem	Silmaril.MLIRSSA.Ordered.Loops.candidate_iff	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Exits.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Exits.candidate_iff	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Fill.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Fill.run_fill	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.returns_iff	fbf1808
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Validation	theorem	Silmaril.MLIRSSA.Ordered.Loops.replace_body	fbf1808
+par 9.3/9.6	new	Silmaril.SSA.SeparationComparison.Reachable.Thms	theorem	SSA.SeparationComparison.Reachable.peer_iff	fbf1808
+par 9.3/9.6	new	Silmaril.SSA.SeparationComparison.Reachable.Thms	theorem	SSA.SeparationComparison.Reachable.program_not_refAt	fbf1808
+par 9.3/9.6	new	Silmaril.SSA.SeparationComparison.Reachable.Thms	theorem	SSA.SeparationComparison.Reachable.program_reaches	fbf1808
+par 9.3/9.6	new	Silmaril.SSA.SeparationComparison.Reachable.Thms	theorem	SSA.SeparationComparison.Reachable.program_safe	fbf1808
+par 9.3/9.6	new	Silmaril.SSA.SeparationComparison.Reachable.Thms	theorem	SSA.SeparationComparison.Reachable.program_values	fbf1808
+par 9.3/9.6	new	Silmaril.SSA.SeparationComparison.Reachable.Thms	theorem	SSA.SeparationComparison.Reachable.reachable_read	fbf1808
+par 9.3/9.6	new	Silmaril.SSA.SeparationComparison.Reachable.Thms	theorem	SSA.SeparationComparison.Reachable.six_reachable	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Alias.Thms	theorem	SSA.RALockTranslation.empty_known_insufficient	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Alias.Thms	theorem	SSA.RALockTranslation.pointer_known	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Handoff.Thms	theorem	SSA.RALockTranslation.handoff_store	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Known.Thms	theorem	SSA.RALockTranslation.readings_iff	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Known.Thms	theorem	SSA.RALockTranslation.tracked_at_iff	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Known.Thms	theorem	SSA.RALockTranslation.tracked_one_iff	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Reacquire.Thms	theorem	SSA.RALockTranslation.parallel_initial	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Reacquire.Thms	theorem	SSA.RALockTranslation.parallel_reacquire	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Retired.Thms	theorem	SSA.RALockTranslation.registered_retired	fbf1808
+par 9.4	new	Silmaril.SSA.RALockTranslation.Retired.Thms	theorem	SSA.RALockTranslation.translate_retired	fbf1808
+pool uniformity	new	Silmaril.SSA.LocalDivergence.Critical.Thms	theorem	SSA.LocalDivergence.critical_choices	fbf1808
+pool uniformity	new	Silmaril.SSA.LocalDivergence.Outcomes.Thms	theorem	SSA.LocalDivergence.choices_at	fbf1808
+ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Separation.Thms	theorem	SSA.ExpressionReflection.separate	fbf1808
+ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflection.fragment_iff	fbf1808
+ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflection.lab_iff	fbf1808
+ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflection.models_iff	fbf1808
+ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflection.paper_iff	fbf1808
+ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflection.value_iff	fbf1808

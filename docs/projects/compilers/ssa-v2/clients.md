@@ -100,6 +100,23 @@ input suffices to reject universal validity. Agreement in one model
 only certifies that interpretation. Two empty result sets agree even
 when one program faults and the other diverges.
 
+### Choose another interpretation
+
+- To keep calls and their possible replies, use the
+  [action trees and resumptions](../ssa-resumption-model.md).
+  On Set, supply a complete Elgot monad and an effect returning
+  the specified reply type for each action. This determines a
+  unique interpretation of the trees preserving iteration.
+- To combine computations on disjoint footprints, use the
+  [local heap monads](../ssa-heap-local.md). The partial model
+  supports iteration. Its single bottom forgets the reason for
+  failure. To distinguish faults, divergence and exits under
+  frames, use the [machine observations](comparisons/actions.md).
+- For EEC†, use [the induced monads](../../../../Silmaril/SSA/StrongIndexed/README.md)
+  for the direct and label fragments. To impose a bound on a
+  handler's effects, keep both its argument and exit shapes when
+  [grading the open computation](../ssa-graded-iteration.md).
+
 ## Prove a join contract
 
 Suppose the caller owns an obligation token, a join handle promising
