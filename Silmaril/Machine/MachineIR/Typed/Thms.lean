@@ -4,6 +4,7 @@ public import Silmaril.Machine.MachineIR.Typed.Defs
 public import Silmaril.Machine.MachineIR.Profiles.Validate
 public import Silmaril.SSA.SQLite.LLVMLifting.Examples.Thms
 public import Silmaril.SSA.MLIR.SQLite.Thms
+public import Silmaril.SSA.SimpleProfiles.Nominal.Thms
 
 import Silmaril.Proofs.Machine.MachineIR.Typed
 
@@ -17,6 +18,8 @@ open Silmaril.SSA
 open Silmaril.SSA.SQLite
 open Silmaril.SSA.SQLite.CallsABI
 open Silmaril.X86 (Word Reg)
+
+open Silmaril.SSA.SimpleProfiles.Nominal (Origin)
 
 theorem canonical (f : Leaf) : Fits f f.required f.layouts := by
   cases f <;> decide +kernel
@@ -35,11 +38,11 @@ theorem call_iff {b : Nominal.Body} (site : Nominal.Site b)
       External.Lift resolve (hidden before.2) handle before.1 before.2 after.2 sym who ev after.1 :=
   Profiles.site_iff site.erase _ _ resolve hidden handle before after sym who ev
 
-/-- Identification uses the supplied live block, address space, dynamic view and offset. -/
-theorem object_spec {s o r tag ext x block} (h : object? s o r tag ext = some (x, block)) :
-    o.origin r = some x ∧ o.space r = 0 ∧ o.view x tag = true ∧ ext.valid ∧
-    x.within o.live block ext ∧ x.address block = (s.cpu.core.read r).toNat :=
-  Proofs.Machine.MachineIR.Typed.object_spec h
+/-- Bind a shared origin to the supplied register identity, space, offset and access checks. -/
+theorem bound_spec {s o r tag allow x} (ok : bound s o r tag allow = true)
+    (seen : o.os.origin tag (s.cpu.core.read r) = some x) :
+    o.space r = 0 ∧ o.origin r = some (x.loc.allocation, x.loc.offset) ∧ allow x = true :=
+  Proofs.Machine.MachineIR.Typed.bound_spec ok seen
 
 /-- Reconstruction at an admitted prototype recovers the erased SysV argument tuple. -/
 theorem args_abi {b ls s o} (f : Leaf) (e : Entry f b ls s o) :
@@ -60,18 +63,19 @@ theorem size_ready {b ls s o} (e : Entry .size b ls s o) :
 
 /-- The nested field keeps the identity of the explicitly authorized journal. -/
 theorem journal_member {b ls s o} (e : Entry .size b ls s o) :
-    ∃ x block, o.origin .rdi = some x ∧ o.asJournal x = true ∧
-      (x.member 24).within o.live block ⟨8, 8⟩ ∧
-      (x.member 24).allocation = x.allocation ∧
-      ((x.member 24).pointer block "sqlite3_int64").bits.toNat = (s.cpu.core.read .rdi).toNat + 24 :=
+    ∃ x : Origin, o.origin .rdi = some (x.loc.allocation, x.loc.offset) ∧
+      header o (s.cpu.core.read .rdi) x = true ∧ o.asJournal x.loc = true ∧
+      (x.loc.member 24).within o.os.live x.block ⟨8, 8⟩ ∧
+      (x.loc.member 24).allocation = x.loc.allocation ∧
+      ((x.loc.member 24).pointer x.block "sqlite3_int64").bits.toNat = (s.cpu.core.read .rdi).toNat + 24 :=
   Proofs.Machine.MachineIR.Typed.journal_member e
 
 /-- The projected first member keeps its identity and its address in RDI. -/
 theorem mutex_member {b ls s o} (e : Entry .enter b ls s o) :
-    ∃ x block, o.origin .rdi = some x ∧
-      (x.member 0).within o.live block Nominal.Examples.mutexLayout.extent ∧
-      (x.member 0).allocation = x.allocation ∧
-      ((x.member 0).pointer block "pthread_mutex_t").bits = s.cpu.core.read .rdi :=
+    ∃ x : Origin, o.origin .rdi = some (x.loc.allocation, x.loc.offset) ∧
+      (x.loc.member 0).within o.os.live x.block Nominal.Examples.mutexLayout.extent ∧
+      (x.loc.member 0).allocation = x.loc.allocation ∧
+      ((x.loc.member 0).pointer x.block "pthread_mutex_t").bits = s.cpu.core.read .rdi :=
   Proofs.Machine.MachineIR.Typed.mutex_member e
 
 /-- Pure x86, LLVM and MLIR return the same value. -/
@@ -79,6 +83,7 @@ theorem version_views (s : State) (g : SimpleProfiles.Grants) {W E} (m : CallsAB
     (code : X86.Ext.Loaded s.memory s.cpu.core.rip (Leaves.bytes Leaves.versionTable))
     (slot : Leaves.saved s = some pc) :
     ∃ t, Leaves.Returns s t 2 pc 3054001 ∧ t.memory = s.memory ∧
+      (SimpleProfiles.Nominal.versionProgram.pureResult ()).bits = (t.cpu.core.read .rax).setWidth 32 ∧
       LLVMLifting.Examples.sqlite3_libversion_number.body.eval ⟨0, 0⟩ ⟨0, 0⟩ g
         (Profiles.heap s.memory) m () = some ((t.cpu.core.read .rax).setWidth 32) ∧
       MLIR.SQLite.Pure.version.run .nil = .ok (.ok ((t.cpu.core.read .rax).setWidth 32)) :=
@@ -93,6 +98,8 @@ theorem length_views {b ls s o} (e : Entry .length b ls s o) (g : SimpleProfiles
     let p := s.cpu.core.read .rdi
     let h := Profiles.heap s.memory
     ∃ t, Leaves.Returns s t (Leaves.lengthSteps s) pc v ∧ t.memory = s.memory ∧
+      SimpleProfiles.Nominal.lengthProgram.memoryResult o.os g (e.args .length) h =
+        some (⟨(t.cpu.core.read .rax).setWidth 32⟩, Profiles.heap t.memory) ∧
       LLVMLifting.Examples.sqlite3_str_length.body.eval ⟨p.toNat, 32⟩ ⟨0, 0⟩ g h m (p, ()) =
         some ((t.cpu.core.read .rax).setWidth 32, Profiles.heap t.memory) ∧
       (MLIR.SQLite.run MLIR.SQLite.strLength 3 (.cons p .nil)).runMem g h =
@@ -114,6 +121,8 @@ theorem size_views {b ls s o} (e : Entry .size b ls s o) (g : SimpleProfiles.Gra
     let out := s.cpu.core.read .rsi
     let h := Profiles.heap s.memory
     ∃ t, Leaves.Returns s t 4 pc 0 ∧ X86.Ext.Stored s.memory t.memory out.toNat (X86.Ext.leBytes v 8) ∧
+      SimpleProfiles.Nominal.fileProgram.memoryResult o.os g e.journalArgs h =
+        some (⟨(t.cpu.core.read .rax).setWidth 32⟩, Profiles.heap t.memory) ∧
       LLVMLifting.Examples.memjrnlFileSize.body.eval ⟨p.toNat, 80⟩ ⟨out.toNat, 8⟩ g h m (p, out, ()) =
         some ((t.cpu.core.read .rax).setWidth 32, Profiles.heap t.memory) ∧
       (MLIR.SQLite.run MLIR.SQLite.fileSize 1 (.cons p (.cons out .nil))).runMem g h =
@@ -132,9 +141,12 @@ theorem enter_views {b ls s o} (e : Entry .enter b ls s o) (bias : Word)
     let p := s.cpu.core.read .rdi
     let lift := External.Lift resolve (hidden target) handle w target after.2 .lock who ev after.1
     X86.Str9FsXN.step s.legacy = some target.legacy ∧
-    (∃ x block, o.origin .rdi = some x ∧ (x.member 0).within o.live block Nominal.Examples.mutexLayout.extent ∧
-      ((e.lock.call m ((x.member 0).pointer block "pthread_mutex_t", ())).bind
+    (∃ x : Origin, o.origin .rdi = some (x.loc.allocation, x.loc.offset) ∧
+      (x.loc.member 0).within o.os.live x.block Nominal.Examples.mutexLayout.extent ∧
+      ((e.lock.call m ((x.loc.member 0).pointer x.block "pthread_mutex_t", ())).bind
         (fun _ => .ret ()) (w, target) tr () after ↔ lift)) ∧
+    (SimpleProfiles.Nominal.enterProgram.helperResult (fun _ => o.os) m (e.args .enter)
+      (w, target) tr () after ↔ lift) ∧
     (LLVMLifting.Examples.pthreadMutexEnter.body.eval ⟨p.toNat, 40⟩ ⟨0, 0⟩ ⟨[], []⟩
       (Profiles.heap s.memory) m (p, ()) (w, target) tr () after ↔ lift) ∧
     ((MLIR.SQLite.run MLIR.SQLite.mutexEnter 1 (.cons p .nil)).runCalls

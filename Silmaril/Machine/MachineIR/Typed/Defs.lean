@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Machine.MachineIR.Profiles.Imports
-public import Silmaril.SSA.SQLite.CallsABI.Nominal.Examples
+public import Silmaril.SSA.SimpleProfiles.Nominal.SQLite
 
 /-! Reconstruct nominal arguments only at four checked SQLite boundaries.
 Layouts describe the inspected fields. Other members can remain opaque. -/
@@ -10,6 +10,7 @@ Layouts describe the inspected fields. Other members can remain opaque. -/
 namespace Silmaril.Machine.MachineIR.Typed
 open Silmaril.SSA.SQLite.CallsABI
 open Silmaril.X86 (Word Reg)
+open Silmaril.SSA.SimpleProfiles.Nominal (Origin nChar endpoint sizeOut mutex fileSize)
 
 inductive Leaf where
   | version | length | size | enter
@@ -18,28 +19,22 @@ inductive Leaf where
 /-- Minimal sort and call requirements of the four lifted bodies. A
 caller can supply additional well-formed types and allowed declarations. -/
 def Leaf.required : Leaf → Nominal.Body
-  | .version => ⟨[.i32], ⟨.local "sqlite3_libversion_number", .sysv64, ⟨[], some .i32⟩⟩, []⟩
-  | .length => ⟨[.ptr "sqlite3_str", .i32],
-      ⟨.local "sqlite3_str_length", .sysv64, ⟨[.ptr "sqlite3_str"], some .i32⟩⟩, []⟩
-  | .size => ⟨[.ptr "sqlite3_file", .ptr "sqlite3_int64", .ptr "MemJournal", .ptr "FilePoint", .i64, .i32],
-      ⟨.local "memjrnlFileSize", .sysv64, ⟨[.ptr "sqlite3_file", .ptr "sqlite3_int64"], some .i32⟩⟩, []⟩
+  | .version => Silmaril.SSA.SimpleProfiles.Nominal.version.spec
+  | .length => Silmaril.SSA.SimpleProfiles.Nominal.length.spec
+  | .size =>
+    -- The shared SSA program begins after the source's downcast.
+    { fileSize.spec with
+      types := .ptr "sqlite3_file" :: .ptr "FilePoint" :: fileSize.spec.types
+      self := { fileSize.spec.self with sig := ⟨[.ptr "sqlite3_file", .ptr "sqlite_int64"], some .i32⟩ } }
   | .enter => Nominal.Examples.enter
-
-def str : Nominal.Record :=
-  ⟨"sqlite3_str", ⟨32, 8⟩, [⟨"nChar", 24, .scalar .i32⟩]⟩
 
 def file : Nominal.Record := ⟨"sqlite3_file", ⟨8, 8⟩, []⟩
 
-def journal : Nominal.Record :=
-  { Nominal.Examples.journal with fields := [⟨"endpoint", 24, .embedded "FilePoint"⟩] }
-
-def point : Nominal.Record := ⟨"FilePoint", ⟨16, 8⟩, [⟨"iOffset", 0, .scalar .i64⟩]⟩
-
 def Leaf.layouts : Leaf → Nominal.LayoutEnv
   | .version => []
-  | .length => [str]
-  | .size => [file, journal, point]
-  | .enter => [Nominal.Examples.sqliteMutexLayout, Nominal.Examples.mutexLayout]
+  | .length => Silmaril.SSA.SimpleProfiles.Nominal.length.records
+  | .size => file :: fileSize.records
+  | .enter => Silmaril.SSA.SimpleProfiles.Nominal.enter.records
 
 /-- Compare before erasure, including local-only sorts, target kind, ABI,
 nominal prototypes, field identities, alignment and byte offsets. -/
@@ -47,7 +42,7 @@ def Fits (f : Leaf) (b : Nominal.Body) (ls : Nominal.LayoutEnv) : Prop :=
   b.WF ∧ b.self = f.required.self ∧
   (∀ t ∈ f.required.types, t ∈ b.types) ∧ (∀ d ∈ f.required.calls, d ∈ b.calls) ∧
   Nominal.layoutsOK b.types ls = true ∧
-  (f = .size → "sqlite3_int64" ∉ ls.map Nominal.Record.name) ∧
+  (f = .size → "sqlite_int64" ∉ ls.map Nominal.Record.name) ∧
   ∀ r ∈ f.layouts, ∃ actual ∈ ls, actual.name = r.name ∧ actual.extent = r.extent ∧
     ∀ field ∈ r.fields, field ∈ actual.fields
   deriving Decidable
@@ -56,41 +51,45 @@ def Fits (f : Leaf) (b : Nominal.Body) (ls : Nominal.LayoutEnv) : Prop :=
 type. The caller supplies these facts for this invocation. Identities
 must distinguish successive allocations at the same machine address. -/
 structure Objects where
+  os : Silmaril.SSA.SimpleProfiles.Nominal.Objects
   space : Reg → Nat
-  origin : Reg → Option (Nominal.Location Nat)
-  live : Nat → Option Nominal.Block
-  view : Nominal.Location Nat → String → Bool
+  origin : Reg → Option (Nat × Nat)
   asJournal : Nominal.Location Nat → Bool
   read : Nominal.Location Nat → Nat → Bool
   write : Nominal.Location Nat → Nat → Bool
 
-/-- Recover a non-null pointer in the ordinary process address space.
-The supplied identity, offset, extent and register value must agree. -/
-def object? (s : State) (o : Objects) (reg : Reg) (tag : String) (extent : Nominal.Extent) :
-    Option (Nominal.Location Nat × Nominal.Block) := do
-  let x ← o.origin reg
-  let block ← o.live x.allocation
-  letI : Decidable (x.within o.live block extent) := by unfold Nominal.Location.within; infer_instance
-  guard (o.space reg == 0 && o.view x tag && decide extent.valid &&
-    decide (x.within o.live block extent) && x.address block == (s.cpu.core.read reg).toNat)
-  return (x, block)
+/-- Bind the reconstructed object to independent identity and offset
+evidence for the register. Never choose an allocation just by address. -/
+def bound (s : State) (o : Objects) (r : Reg) (tag : String) (allow : Origin → Bool) : Bool :=
+  (o.os.origin tag (s.cpu.core.read r)).any fun x =>
+    o.space r == 0 && o.origin r == some (x.loc.allocation, x.loc.offset) && allow x
+
+/-- The public header and dynamic journal must refer to the same block
+at the same offset. Permission for the dynamic cast is a separate check. -/
+def header (o : Objects) (p : Word) (x : Origin) : Bool :=
+  (o.os.origin file.name p).any fun f =>
+    f.tag == file.name && f.space == 0 && f.block == x.block &&
+      f.loc.allocation == x.loc.allocation && f.loc.offset == x.loc.offset
 
 /-- Source-level view and access obligations, in addition to the raw
-machine mapping and the shared profile's grants. A null pointer needs
-no live object. Coincident addresses alone cannot authorize the cast. -/
+machine mapping and shared byte grants. All non-null objects use the
+nominal profile's checked origins, bounds and alignments. -/
 def access (f : Leaf) (s : State) (o : Objects) : Bool :=
+  let p := s.cpu.core.read .rdi
+  let q := s.cpu.core.read .rsi
   match f with
   | .version => true
   | .length =>
-    if s.cpu.core.read .rdi = 0 then o.space .rdi == 0 && (o.origin .rdi).isNone else
-      (object? s o .rdi str.name str.extent).any fun (x, _) => o.read (x.member 24) 4
+    if p = 0 then o.space .rdi == 0 && (o.origin .rdi).isNone else
+      nChar.live o.os p && bound s o .rdi nChar.ptr.tag (fun x => o.read (x.loc.member 24) 4)
   | .size =>
-    (object? s o .rdi journal.name journal.extent).any fun (x, _) =>
-      o.view x file.name && o.asJournal x && o.read (x.member 24) 8 &&
-        (object? s o .rsi "sqlite3_int64" ⟨8, 8⟩).any fun (y, _) => o.write y 8
+    (endpoint.live o.os p && sizeOut.live o.os q) &&
+      (bound s o .rdi endpoint.ptr.tag (fun x =>
+        header o p x && o.asJournal x.loc && o.read (x.loc.member 24) 8) &&
+        bound s o .rsi sizeOut.ptr.tag (fun y => o.write y.loc 8))
   | .enter =>
-    (object? s o .rdi "sqlite3_mutex" Nominal.Examples.sqliteMutexLayout.extent).any fun (x, _) =>
-      o.view (x.member 0) "pthread_mutex_t" && o.read (x.member 0) 40 && o.write (x.member 0) 40
+    mutex.live o.os p && bound s o .rdi mutex.parent.tag (fun x =>
+      o.read (x.loc.member 0) 40 && o.write (x.loc.member 0) 40)
 
 /-- Only an admitted invocation gets nominal values. The object map is
 an index and survives erasure unchanged. -/
@@ -107,6 +106,10 @@ def Entry.args {b ls s o} : (f : Leaf) → Entry f b ls s o → f.required.self.
   | .length, _ => (⟨s.cpu.core.read .rdi⟩, ())
   | .size, _ => (⟨s.cpu.core.read .rdi⟩, ⟨s.cpu.core.read .rsi⟩, ())
   | .enter, _ => (⟨s.cpu.core.read .rdi⟩, ())
+
+/-- Supply the argument of the SSA body only after the checked downcast. -/
+def Entry.journalArgs {b ls s o} (_ : Entry .size b ls s o) : fileSize.spec.self.sig.Args :=
+  (⟨s.cpu.core.read .rdi⟩, ⟨s.cpu.core.read .rsi⟩, ())
 
 def Entry.lock {b ls s o} (e : Entry .enter b ls s o) : Nominal.Site b :=
   ⟨Nominal.Examples.lock, e.fits.1, e.fits.2.2.2.1 _ (List.Mem.head _)⟩
