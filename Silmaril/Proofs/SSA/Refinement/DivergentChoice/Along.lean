@@ -139,7 +139,7 @@ omit [Infinite A] in
 private theorem demand_start (w g : Heap A) : (demand g).Fits w false :=
   ⟨w, join_emp w⟩
 
-private theorem claim (r : (model A).Mt.ARuns (demand g) D c w false ∅ ∅ d h false)
+private theorem claim (r : (model A).Mt.ARuns (demand g) D c w false B ∅ d h false)
     (hd : Disjoint h.dom g.dom) : (model A).Mt.ACovers (demand g) D c w false true := by
   apply r.covers_of
   apply ARuns.covers
@@ -207,5 +207,61 @@ theorem not_reverse (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
   rcases (covers_either ha hb).mp cover with hd | hd
   · exact Finset.disjoint_left.mp hd (Finset.mem_erase.mpr ⟨hne.symm, hb⟩) (by simp [hg])
   · exact Finset.disjoint_left.mp hd (Finset.mem_erase.mpr ⟨hne, ha⟩) (by simp [hg])
+
+/-! ## What the observer distinguishes about *any* base representative -/
+
+private theorem before_claim {x y : (demand g).Q}
+    (r : (model A).Mt.ARuns (demand g) D c w x B N d h y) (hx : x = false) (hy : y = true) :
+    ∃ v, Visits D c w v ∧ Disjoint v.dom g.dom := by
+  induction r with
+  | refl => cases hx.symm.trans hy
+  | step hj st hj' hd _ ih =>
+    obtain ⟨v, ⟨_, _, run⟩, fit⟩ := ih hx hy
+    rw [hx] at hj hj'
+    exact ⟨v, ⟨_, _, ARuns.step (E := Env.triv A (Heap A)) hj st hj' hd run⟩, fit⟩
+  | move mv hj _ _ _ _ =>
+    obtain ⟨_, _, _, rfl⟩ := mv
+    exact ⟨_, ⟨_, _, ARuns.refl _ _ _ _⟩, hj.1⟩
+
+private theorem before_move {x y : (Env.triv A (Heap A)).Q}
+    (r : (model A).Mt.ARuns (Env.triv A (Heap A)) D c w x B N d h y) :
+    (model A).Mt.ARuns (demand g) D c w false B N d h false := by
+  induction r with
+  | refl => exact .refl _ _ _ _
+  | step hj st hj' hd _ ih => exact .step hj st hj' hd ih
+  | move mv => exact mv.elim
+
+theorem demand_iff :
+    (model A).Mt.ACovers (demand g) D c w false true ↔ ∃ v, Visits D c w v ∧ Disjoint v.dom g.dom := by
+  constructor
+  · intro cover
+    obtain ⟨_, _, _, _, r⟩ := aCovers_iff.mp cover
+    exact before_claim r rfl rfl
+  · rintro ⟨_, ⟨_, _, r⟩, hd⟩
+    exact claim (before_move r) hd
+
+theorem vacancies (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) (da : a ∈ D) (db : b ∈ D)
+    (eq : (model A).Mt.AgreeNom D (eitherCell a b) c w) :
+    (∃ v, Visits D c w v ∧ a ∉ v.dom) ∧ (∃ v, Visits D c w v ∧ b ∉ v.dom) ∧
+      ∀ v, Visits D c w v → a ∈ v.dom ∨ b ∈ v.dom := by
+  have test (g : Heap A) (hg : supp g ⊆ D) :
+      (∃ v, Visits D c w v ∧ Disjoint v.dom g.dom) ↔
+        Disjoint (w.dom.erase a) g.dom ∨ Disjoint (w.dom.erase b) g.dom := by
+    rw [← demand_iff, ← eq.covers (demand g) D false subset_rfl (named hg)
+      (fun _ _ => rfl) (demand_start w g) true, covers_either ha hb]
+  have single (i : A) (di : i ∈ D) : supp (Heap.single i (.name i)) ⊆ D := by
+    simpa [Heap.supp_single, Val.supp_name] using di
+  constructor
+  · simpa [Finset.disjoint_singleton_right] using test _ (single a da)
+  constructor
+  · simpa [Finset.disjoint_singleton_right] using test _ (single b db)
+  · intro v r
+    by_contra! h
+    let g := (Heap.single a (.name a)).set b (.name b)
+    have hg : supp g ⊆ D := (Heap.supp_set_subset _ _ _).trans (by
+      simpa [Heap.supp_single, Val.supp_name, Finset.insert_subset_iff] using And.intro da db)
+    have bad := (test g hg).mp ⟨v, r, by simp [g, Finset.disjoint_insert_right,
+      Finset.disjoint_singleton_right, h.1, h.2]⟩
+    simp [g, Finset.disjoint_insert_right, Finset.disjoint_singleton_right, ha, hb, hne, hne.symm] at bad
 
 end SSA.Refinement.DivergentChoice.Proofs

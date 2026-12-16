@@ -39,4 +39,9 @@ def demand (g : Heap A) : Env A (Heap A) where
   frame b := if b then g else SepAlg.emp
   move b N acc b' := b = false ∧ N = ∅ ∧ acc = true ∧ b' = true
 
+/-- An autonomous prefix from `w` visits `h`. The reservation grows by the private names
+of each step. This includes the prefix of length zero. -/
+def Visits (D : Finset A) (c : (model A).T PUnit) (w h : Heap A) : Prop :=
+  ∃ B d, (model A).Mt.ARuns (Env.triv A (Heap A)) D c w PUnit.unit B ∅ d h PUnit.unit
+
 end SSA.Refinement.DivergentChoice

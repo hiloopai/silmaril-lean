@@ -111,6 +111,20 @@ theorem not_reverse (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
     ¬ (model A).Mt.RefNom D (bothCells a b) (eitherCell a b) w :=
   Proofs.not_reverse ha hb hne
 
+variable {c : (model A).T PUnit}
+
+/-- Any base tree permits the demand precisely when an autonomous prefix makes room. -/
+theorem demand_iff :
+    (model A).Mt.ACovers (demand g) D c w false true ↔ ∃ v, Visits D c w v ∧ Disjoint v.dom g.dom :=
+  Proofs.demand_iff
+
+/-- Every agreeing base tree has prefixes making room for each key. No prefix makes room for both. -/
+theorem vacancies (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) (da : a ∈ D) (db : b ∈ D)
+    (eq : (model A).Mt.AgreeNom D (eitherCell a b) c w) :
+    (∃ v, Visits D c w v ∧ a ∉ v.dom) ∧ (∃ v, Visits D c w v ∧ b ∉ v.dom) ∧
+      ∀ v, Visits D c w v → a ∈ v.dom ∨ b ∈ v.dom :=
+  Proofs.vacancies ha hb hne da db eq
+
 /-! ## Open pools -/
 
 open SepAlg
