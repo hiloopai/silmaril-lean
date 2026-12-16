@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.SeparationInstitution.Dialects.Thms
 public import Silmaril.SSA.MemoryDialects.Typed.Ownership.Thms
 import Silmaril.Proofs.SSA.SeparationInstitution.Dialects.Frame
+import Silmaril.Proofs.SSA.SeparationInstitution.Dialects.Observation
 
 /-!
 # Whole programs without a conflict filter
@@ -81,5 +82,16 @@ theorem program_iff_sc (hd : RaceFreeOn (lower t) P) :
     Program b p lower t P Q ↔ Program .sc none lower t P Q :=
   ⟨Program.sc, fun ht => program_iff.mpr fun i h hh g w hj es σ' w' s' log obs =>
     program_iff.mp ht i h hh g w hj es σ' w' s' log ((hd i h hh g w hj).collapse ⟨_, _, log⟩ obs).1⟩
+
+/-- A conflict at a feasible prefix would permit arbitrary final heaps,
+contradicting the decoding guarantee even if the postcondition is universal. -/
+theorem Program.raceFree (ht : Program b (some .conflicts) lower t P Q) : RaceFreeOn (lower t) P :=
+  fun i h hh g w hj => Proofs.SSA.SeparationInstitution.Dialects.drf_of_heap b (lower t i) w
+    fun es σ' w' s' log obs => (program_iff.mp ht i h hh g w hj es σ' w' s' log obs).heap
+
+/-- Exact criterion for whole-program validity under full conflict UB. -/
+theorem full_iff :
+    Program b (some .conflicts) lower t P Q ↔ Program .sc none lower t P Q ∧ RaceFreeOn (lower t) P :=
+  ⟨fun ht => ⟨ht.sc, ht.raceFree⟩, fun ⟨ht, hd⟩ => (program_iff_sc hd).mpr ht⟩
 
 end Silmaril.SSA.SeparationInstitution.Dialects
