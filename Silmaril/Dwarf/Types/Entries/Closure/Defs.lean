@@ -1,3 +1,3 @@
 module
 
-public import Silmaril.Dwarf.Types.Entries.Closure.Reach
+public import Silmaril.Dwarf.Types.Entries.Closure.Model

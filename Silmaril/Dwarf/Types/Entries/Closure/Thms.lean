@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Types.Entries.Closure.Defs
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Reach
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Order
+import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Plan
 
 /-! # Exact transitive storage closure -/
 
@@ -32,5 +33,12 @@ supplies neither the rank nor an order to the algorithm. -/
 theorem schedule_complete {ds : List Target} {rank : Target → Nat}
     (hr : Ranked cat ds rank) : ∃ out, schedule cat ds.length ds = some out :=
   Proofs.Dwarf.Types.Entries.Closure.complete _ (Nat.le_refl _) hr
+
+/-- Exact closure and eventual scheduling together. Pointer targets may form
+cycles, and declarations need no invented sizes. -/
+theorem plan_complete {rank : Target → Nat} (hr : ∀ z ∈ roots, z ∈ catalogEntries cat)
+    (h : ∀ z, Reach cat roots z → ∀ y ∈ needs cat z, rank y < rank z) :
+    ∃ ds, plan cat roots = some ds ∧ ∀ y, y ∈ ds ↔ Reach cat roots y :=
+  Proofs.Dwarf.Types.Entries.Closure.complete_plan hr h
 
 end Silmaril.Dwarf.Types.Entries.Closure
