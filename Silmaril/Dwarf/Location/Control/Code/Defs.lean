@@ -119,6 +119,14 @@ def readAction (ctx : Context) : DecodeM Action := do
     | .stackValue => return .stackValue
     | _ => throw (.unsupportedOp op)
 
+/-- Successive single-instruction reads including the offset of each consumed
+span. This relation has no scan accumulator or execution fuel. -/
+inductive Disassembles (ctx : Context) (origin : Nat) : Wire.Cursor → List Instruction → Prop
+  | done (c : Wire.Cursor) (endPos : c.remaining = 0) : Disassembles ctx origin c []
+  | more {c rest : Wire.Cursor} {op : Action} {is : List Instruction}
+      (read : readAction ctx c = .ok (op, rest)) (tail : Disassembles ctx origin rest is) :
+      Disassembles ctx origin c (⟨c.pos - origin, rest.pos - origin, op⟩ :: is)
+
 /-- Decode the whole expression before execution. Use the cursor consumed by
 each reader to determine the next instruction's offset. -/
 def readProgram (ctx : Context) (block : Wire.Cursor) : Except Error Checked := do

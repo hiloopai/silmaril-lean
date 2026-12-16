@@ -74,4 +74,19 @@ theorem check_iff (p : Checked) (m : Machine) (fb : Option Nat) (fuel : Nat) (e 
   · rintro ⟨n, hn, r, eval, obs⟩
     exact ⟨r, ⟨n, hn, eval⟩, obs⟩
 
+private theorem effect_size (m : Machine) (fb : Option Nat) (next : Nat)
+    (t : State) (op : Action) (xs : List Nat) (h : Effect m fb next t op xs) :
+    t.stack.length ≤ xs.length + 1 := by
+  unfold Effect at h
+  split at h <;> grind [Jump]
+
+theorem stack_bound (p : Program) (m : Machine) (fb : Option Nat) (n : Nat) (s t : State)
+    (h : Execution p m fb n s t) : t.stack.length ≤ s.stack.length + n := by
+  induction h with
+  | done => simp
+  | more step _ ih =>
+    obtain ⟨_, _, _, h⟩ := step
+    have := effect_size _ _ _ _ _ _ h
+    omega
+
 end Silmaril.Proofs.Dwarf.Location.Control

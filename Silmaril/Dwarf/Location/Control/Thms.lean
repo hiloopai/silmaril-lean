@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Location.Control.Defs
 import Silmaril.Proofs.Dwarf.Location.Control.Code
+import Silmaril.Proofs.Dwarf.Location.Control.Decoder
 import Silmaril.Proofs.Dwarf.Location.Control.Step
 import Silmaril.Proofs.Dwarf.Location.Control.Execution
 
@@ -22,6 +23,19 @@ theorem target_spec (p : Checked) (i : Instruction) (d : Int)
     let target := (i.next : Int) + d
     0 ≤ target ∧ (target = p.val.stop ∨ ∃ j, p.val.fetch target.toNat = some j) :=
   Proofs.Dwarf.Location.Control.target_spec p i d mem branch
+
+/-- No relative branch can land strictly inside any decoded instruction. -/
+theorem no_operand_target (p : Checked) (i j : Instruction) (d : Int)
+    (hi : i ∈ p.val.code) (hj : j ∈ p.val.code) (branch : i.op.displacement = some d) :
+    (i.next : Int) + d ≤ j.pos ∨ (j.next : Int) ≤ (i.next : Int) + d :=
+  Proofs.Dwarf.Location.Control.no_operand_target p i j d hi hj branch
+
+/-- The checked program records the width and all successive reads of the input block. -/
+theorem readProgram_spec (ctx : Context) (block : Wire.Cursor) (p : Checked)
+    (h : readProgram ctx block = .ok p) :
+    p.val.size = ctx.size ∧ p.val.stop = block.remaining ∧
+      Disassembles ctx block.pos block p.val.code :=
+  Proofs.Dwarf.Location.Control.readProgram_spec ctx block p h
 
 /-- Successful binary evaluation obeys the arithmetic guards and operand order. -/
 theorem arithmetic_iff (op : Arithmetic) (s : Size) (x y z : Nat) :
@@ -47,6 +61,11 @@ theorem eval_iff (p : Checked) (m : Machine) (fb : Option Nat) (fuel : Nat) (r :
 theorem check_iff (p : Checked) (m : Machine) (fb : Option Nat) (fuel : Nat) (e : Expected) :
     check p m fb fuel e = .ok true ↔ TrueWithin p.val m fb fuel e :=
   Proofs.Dwarf.Location.Control.check_iff p m fb fuel e
+
+/-- The final stack grows by at most the number of executed instructions. -/
+theorem stack_bound (p : Program) (m : Machine) (fb : Option Nat) (n : Nat) (s t : State)
+    (h : Execution p m fb n s t) : t.stack.length ≤ s.stack.length + n :=
+  Proofs.Dwarf.Location.Control.stack_bound p m fb n s t h
 
 /-- Increasing the budget preserves a recovered result. -/
 theorem eval_more_fuel (p : Checked) (m : Machine) (fb : Option Nat) (r : Result)

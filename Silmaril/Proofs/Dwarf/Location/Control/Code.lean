@@ -56,4 +56,29 @@ theorem target_spec (p : Checked) (i : Instruction) (d : Int)
   · exact ⟨by omega, Or.inl endPos⟩
   · exact ⟨by omega, Or.inr ⟨j, (fetch_iff ..).mpr ⟨jm, by omega⟩⟩⟩
 
+private theorem outside {a b : Nat} {is : List Instruction} (h : Tiles a b is)
+    {i j : Instruction} (hi : i ∈ is) (hj : j ∈ is) : j.pos ≤ i.pos ∨ i.next ≤ j.pos := by
+  induction is generalizing a with
+  | nil => simp at hi
+  | cons k ks ih =>
+    rcases h with ⟨start, adv, rest⟩
+    rcases List.mem_cons.mp hi with rfl | tailI
+    · rcases List.mem_cons.mp hj with rfl | hj
+      · exact .inl (Nat.le_refl _)
+      · exact .inr (bounds rest hj).1
+    · rcases List.mem_cons.mp hj with rfl | hj
+      · have := bounds rest tailI
+        omega
+      · exact ih rest tailI hj
+
+theorem no_operand_target (p : Checked) (i j : Instruction) (d : Int)
+    (hi : i ∈ p.val.code) (hj : j ∈ p.val.code) (branch : i.op.displacement = some d) :
+    (i.next : Int) + d ≤ j.pos ∨ (j.next : Int) ≤ (i.next : Int) + d := by
+  obtain ⟨pos, endPos | ⟨k, hk⟩⟩ := target_spec p i d hi branch
+  · have := bounds p.property.2.2.1 hj
+    omega
+  · obtain ⟨mem, eq⟩ := (fetch_iff ..).mp hk
+    have := outside p.property.2.2.1 hj mem
+    omega
+
 end Silmaril.Proofs.Dwarf.Location.Control
