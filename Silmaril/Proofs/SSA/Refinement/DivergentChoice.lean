@@ -94,4 +94,71 @@ theorem outcomes (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
     · exact (free_never ha).2 _ ⟨_, _, _, h ▸ exit, rfl⟩
     · exact (free_never hb).2 _ ⟨_, _, _, h ▸ exit, rfl⟩
 
+theorem deterministic (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
+    (model A).Mt.psiDet PUnit D (eitherCell a b) w := by
+  rintro _ rfl _ _ hj
+  obtain ⟨safe, bot⟩ := outcomes (mem_dom_left hj ha) (mem_dom_left hj hb)
+  exact ⟨safe, Or.inl bot⟩
+
+theorem branches (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
+    (model A).Mt.Step (eitherCell a b) w ∅ (freeBot a) w ∧
+    (model A).Mt.Step (eitherCell a b) w ∅ (freeBot b) w ∧
+    (model A).Mt.Step (freeBot a) w ∅ ⊥ (w.erase a) ∧
+    (model A).Mt.Step (freeBot b) w ∅ ⊥ (w.erase b) ∧
+    w.erase a ≠ w.erase b := by
+  obtain ⟨left, right⟩ := choose_step ha hb
+  refine ⟨left, right, free_step ha, free_step hb, ?_⟩
+  intro e
+  have h : a ∈ (w.erase b).dom := by simpa using And.intro hne ha
+  rw [← e, Heap.erase_dom] at h
+  exact (Finset.mem_erase.mp h).1 rfl
+
+variable {F : Type} [Nominal A F] {sem : F → Set (Part A (Heap A) F)}
+  {Q : Finset A → Set (PUnit × Part A (Heap A) F)}
+  {Sp : Finset A → Set (Part A (Heap A) F)} {p : Part A (Heap A) F}
+
+private theorem safe_free {c : (model A).T PUnit} (ha : a ∈ p.1.dom)
+    (hs : Supports (↑D : Set A) (Tree.node (freeA a) fun _ => c))
+    (hc : ∀ D', D ⊆ D' → (model A).Mt.SafeDRev sem Q Sp D'
+      (Tree.thrF c) (p.1.erase a, p.2)) :
+    (model A).Mt.SafeDRev sem Q Sp D
+      (Tree.thrF (Tree.node (freeA a) fun _ => c)) p := by
+  have ht := Tree.thrF_supports (Fml := F) hs
+  rw [Tree.thrF_node] at ht ⊢
+  apply Machine.safeD_baseRev ht
+  intro g v hj
+  have hv := mem_dom_left hj ha
+  refine ⟨(free_enabled hv).trans_ne (Option.some_ne_none _), ?_⟩
+  rintro B x v' ⟨O, he, hx, hB, _⟩ _
+  obtain ⟨_, rfl⟩ := Std.free_memD16 hv ((mt_step .free a v).symm.trans he) hx hB
+  exact ⟨_, Heap.join_erase hj ha, hc _ (Finset.subset_union_left.trans Finset.subset_union_left)⟩
+
+private theorem safe_freeBot (ha : a ∈ p.1.dom) (hd : a ∈ D) :
+    (model A).Mt.SafeDRev sem Q Sp D (Tree.thrF (freeBot a)) p :=
+  safe_free ha (free_support hd) fun _ _ => by
+    rw [Tree.thrF_bot]
+    exact Machine.safeD_botRev _ _ _ _
+
+omit [Nominal A F] in
+private theorem either_lift (a b : A) : Tree.thrF (𝔸 := A) (Fml := F) (eitherCell a b) =
+    Tree.bind (Tree.thrF (Tree.op (model A).flipS.ch))
+      ((model A).flipS.pick (Tree.thrF (freeBot a)) (Tree.thrF (freeBot b))) := by
+  rw [eitherCell, Machine.Sched.oplus, Tree.thrF_bind]
+  congr 1
+  funext x
+  exact (model A).flipS.pick_map (fun c => Tree.thrF c) (freeBot a) (freeBot b) x
+
+theorem safe (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (da : a ∈ D) (db : b ∈ D) :
+    (model A).Mt.SafeDRev sem Q Sp D (Tree.thrF (eitherCell a b)) p := by
+  rw [either_lift]
+  have h := (model A).flipS.safeD_choice (sem := sem) (Q := fun _ => ∅) (Sp := fun _ => ∅)
+    (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl) (safe_freeBot ha da) (safe_freeBot hb db)
+  exact h.conseq (fun _ => Set.empty_subset _) (fun _ => Set.empty_subset _)
+
+theorem valid (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (da : a ∈ D) (db : b ∈ D) :
+    Pool.ValidRuns (model A).Mt sem Q Sp D (Tree.thrF (eitherCell a b)) p := by
+  have h := safe (sem := sem) (Q := fun _ => ∅) (Sp := fun _ => ∅) ha hb da db
+  exact (h.validRuns (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl)).conseq
+    (fun _ => Set.empty_subset _) (fun _ => Set.empty_subset _)
+
 end SSA.Refinement.DivergentChoice.Proofs

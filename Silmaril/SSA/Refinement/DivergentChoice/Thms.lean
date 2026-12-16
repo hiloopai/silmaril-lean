@@ -28,4 +28,45 @@ theorem outcomes (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
       ∀ o, ¬ (model A).Mt.ExitsTo (eitherCell a b) w o :=
   Proofs.outcomes ha hb
 
+/-- Distinct addresses give two paths of two steps to different heaps. -/
+theorem branches (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
+    (model A).Mt.Step (eitherCell a b) w ∅ (freeBot a) w ∧
+    (model A).Mt.Step (eitherCell a b) w ∅ (freeBot b) w ∧
+    (model A).Mt.Step (freeBot a) w ∅ ⊥ (w.erase a) ∧
+    (model A).Mt.Step (freeBot b) w ∅ ⊥ (w.erase b) ∧
+    w.erase a ≠ w.erase b :=
+  Proofs.branches ha hb hne
+
+/-- The divergent outcome is unique even in the presence of any compatible frame. -/
+theorem deterministic (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
+    (model A).Mt.psiDet PUnit D (eitherCell a b) w :=
+  Proofs.deterministic ha hb
+
+variable {F : Type} [Nominal A F] {sem : F → Set (Part A (Heap A) F)}
+  {Q : Finset A → Set (PUnit × Part A (Heap A) F)}
+  {Sp : Finset A → Set (Part A (Heap A) F)} {p : Part A (Heap A) F}
+
+/-- The single thread is safe even with empty return and stop posts. -/
+theorem safe (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (da : a ∈ D) (db : b ∈ D) :
+    (model A).Mt.SafeDRev sem Q Sp D (Tree.thrF (eitherCell a b)) p :=
+  Proofs.safe ha hb da db
+
+/-- Run validity for arbitrary postconditions. -/
+theorem valid (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (da : a ∈ D) (db : b ∈ D) :
+    Pool.ValidRuns (model A).Mt sem Q Sp D (Tree.thrF (eitherCell a b)) p :=
+  Proofs.valid ha hb da db
+
+/-- The choice itself witnesses Krishnaswami's equality-based unit predicate. -/
+theorem detU (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (da : a ∈ D) (db : b ∈ D) :
+    Pool.DetU (model A).Mt sem Sp D (Tree.thrF (eitherCell a b)) p :=
+  ⟨eitherCell a b, supports da db, deterministic ha hb,
+    Pool.LeSRev.refl (safe ha hb da db), Pool.LeSRev.refl (safe ha hb da db)⟩
+
+/-- The same representative works even with joint deadlock as a fifth observation. -/
+theorem representative (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (da : a ∈ D) (db : b ∈ D) :
+    ∃ c : (model A).T PUnit, Supports (↑D : Set A) c ∧ (model A).Mt.psiDet PUnit D c p.1 ∧
+      Pool.EquivR (model A).Mt sem Sp D (Tree.thrF (eitherCell a b)) (Tree.thrF c) p :=
+  ⟨eitherCell a b, supports da db, deterministic ha hb,
+    Pool.EquivR.refl (valid ha hb da db)⟩
+
 end SSA.Refinement.DivergentChoice
