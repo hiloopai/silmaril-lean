@@ -132,7 +132,7 @@ run_cmd do
       ``Institution.square, ``Institution.masks, ``Institution.valid_widen, ``Dialect.compile_iff,
       ``Dialect.valid_left, ``Dialect.valid_right, ``path_safe, ``no_free, ``bulk_owned,
       ``Calloc.past_of_backed, ``Calloc.lower_eq, ``Calloc.success_path, ``CSL.triple,
-      ``CSL.realized, ``CSL.ssa_iff, ``CSL.install, ``CSL.release, ``CSL.calloc_frame] do
+      ``CSL.realized, ``CSL.sc_replay, ``CSL.ssa_iff, ``CSL.install, ``CSL.release, ``CSL.calloc_frame] do
     for ax in ← Lean.collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{name} depends on {ax}"

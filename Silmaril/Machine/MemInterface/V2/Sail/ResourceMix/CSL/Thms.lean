@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.CSL.Defs
+public import Silmaril.Machine.MemInterface.V2.Sail.RangeCSL.Execution.Thms
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.ResourceMix.CSL
 
 /-! # Framed safety and concrete execution of a ticketed bulk call -/
@@ -41,5 +42,13 @@ theorem ssa_iff {B : Interface.{0, 0}} {G : Type} (p : Alloc.Policy)
       (Dialect.compile (Γ := []) [letter t c]) PUnit.unit s u ↔
       (process g t c).step false s w true u (post c w) :=
   Proofs.ssa_iff p locks hv o
+
+/-- On mapped ordinary bytes there is also an isolated SC load/store replay.
+An unwritten allocation (payload `none`) need not meet this stronger domain. -/
+theorem sc_replay
+    (mapped : Bulk.Allowed (Bulk.SC.checked ((port g c.1).policy t s) s.1.bytes) c.2.val)
+    (o : RangeCSL.OwnsCall h c.2.val) (j : Join h f w) (hv : Agrees w s.1.bytes) :
+    Bulk.SC.execution t c.2.val s.1.bytes (RangeCSL.endpoint (port g c.1) c.2.val s).1.bytes :=
+  ((RangeCSL.sc_rule (fun _ _ => (port g c.1).policy t s) t s.1.bytes mapped o j hv).1 _).mpr rfl
 
 end Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.CSL
