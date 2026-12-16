@@ -35,5 +35,171 @@ def publicBody (e : Endian) (f : Format) : Rule PublicSet := do
 /-- Both .debug_pubnames and .debug_pubtypes use version 2 headers. -/
 def readPublic (e : Endian) : Parser PublicSet := (framed e (publicBody e)).parser
 
+/-- A foreign TU has a signature and may have a CU giving the object's location. -/
+inductive UnitRef where
+  | cu (start : Nat)
+  | tu (start : Nat)
+  | foreign (signature : Nat) (hint : Option Nat)
+  deriving DecidableEq, Repr
+
+inductive Parent where
+  | absent
+  | unindexed
+  | entry (poolOffset : Nat)
+  deriving DecidableEq, Repr
+
+structure Entry where
+  pos : Nat
+  stop : Nat
+  tag : Nat
+  owner : UnitRef
+  die : Nat
+  parent : Parent
+  typeHash : Option Nat
+  deriving DecidableEq, Repr
+
+structure Units where
+  cu : List Nat
+  tu : List Nat
+  foreign : List Nat
+  deriving DecidableEq, Repr
+
+/-- TU indexes continue across the local and foreign arrays. CU indexes
+start at zero. Only a single CU may be implicit. -/
+def Units.owner (u : Units) (cu tu : Option Nat) : Option UnitRef := do
+  let hint ← match cu with
+    | some i => some <$> u.cu[i]?
+    | none => pure (if u.cu.length == 1 then u.cu.head? else none)
+  match tu with
+  | none => return .cu (← hint)
+  | some i =>
+    if i < u.tu.length then
+      guard cu.isNone
+      return .tu (← u.tu[i]?)
+    return .foreign (← u.foreign[i - u.tu.length]?) hint
+
+structure Group where
+  name : List UInt8
+  stringOffset : Nat
+  start : Nat
+  stop : Nat
+  entries : List Entry
+  deriving DecidableEq, Repr
+
+structure Table where
+  format : Format
+  units : Units
+  augmentation : List UInt8
+  buckets : List Nat
+  hashes : List Nat
+  poolOrigin : Nat
+  groups : List Group
+  deriving DecidableEq, Repr
+
+/-- All matches, including ambiguous names. The original spelling is significant. -/
+def Table.lookup (t : Table) (name : List UInt8) : List Entry :=
+  (t.groups.filter (·.name == name)).flatMap Group.entries
+
+inductive Profile where
+  | standard | llvm
+  deriving DecidableEq, Repr
+
+structure Spec where
+  attr : Nat
+  form : Nat
+  deriving DecidableEq, Repr
+
+structure Abbrev where
+  code : Nat
+  tag : Nat
+  specs : List Spec
+  deriving DecidableEq, Repr
+
+/-- DWARF 5 §7.19. References here denote *unit-relative* offsets.
+LLVM0700 additionally emits ref4/ref8 and flag_present for parents. -/
+def allowed (llvm : Bool) (s : Spec) : Bool :=
+  let constant := [0x05, 0x06, 0x07, 0x0b, 0x0d, 0x0f, 0x1e].contains s.form
+  match s.attr with
+  | 1 | 2 => constant
+  | 3 => [0x11, 0x12, 0x13, 0x14, 0x15].contains s.form
+  | 4 => constant || (llvm && [0x13, 0x14, 0x19].contains s.form)
+  | 5 => s.form == 0x07
+  | _ => false
+
+def specification (llvm : Bool) : Rule (Option Spec) := do
+  let attr ← .unsigned
+  let form ← .unsigned
+  if attr == 0 && form == 0 then return none
+  requireThat (attr != 0 && form != 0) (.malformed "half abbreviation terminator")
+  let s := Spec.mk attr form
+  requireThat (allowed llvm s) (.unsupported "index attribute or form")
+  return some s
+
+/-- Codes are ULEBs. Both the abbreviation and entry-list end markers
+occupy a single zero byte. -/
+def code : Rule Nat := do
+  let begin ← .here
+  let v ← .unsigned
+  let stop ← .here
+  requireThat (v != 0 || stop.pos == begin.pos + 1) (.malformed "padded terminator")
+  return v
+
+def abbreviation (llvm : Bool) : Rule (Option Abbrev) := do
+  let id ← code
+  if id == 0 then return none
+  let tag ← .unsigned
+  requireThat (Info.knownTag .v5 tag) (.unsupported "index tag")
+  let specs ← .series (specification llvm)
+  let attrs := specs.map Spec.attr
+  requireThat (decide attrs.Nodup) (.malformed "duplicate index attribute")
+  requireThat (attrs.contains 3) (.unsupported "missing DIE offset")
+  return some ⟨id, tag, specs⟩
+
+def value (e : Endian) : Nat → Rule Nat
+  | 0x0b | 0x11 => .fixed e 1
+  | 0x05 | 0x12 => .fixed e 2
+  | 0x06 | 0x13 => .fixed e 4
+  | 0x07 | 0x14 => .fixed e 8
+  | 0x1e => .fixed e 16
+  | 0x0f | 0x15 => .unsigned
+  | 0x0d => do
+    let x ← .signed
+    requireThat (0 ≤ x) (.malformed "negative index or offset")
+    return x.toNat
+  | 0x19 => pure 1
+  | _ => .fail (.unsupported "index form")
+
+structure Values where
+  cu : Option Nat := none
+  tu : Option Nat := none
+  die : Option Nat := none
+  parent : Parent := .absent
+  typeHash : Option Nat := none
+
+def values (e : Endian) (v : Values) : List Spec → Rule Values
+  | [] => pure v
+  | s :: ss => do
+    let x ← value e s.form
+    let next ← match s.attr with
+      | 1 => pure { v with cu := some x }
+      | 2 => pure { v with tu := some x }
+      | 3 => pure { v with die := some x }
+      | 4 => pure { v with parent := if s.form == 0x19 then .unindexed else .entry x }
+      | 5 => pure { v with typeHash := some x }
+      | _ => Rule.fail (.unsupported "index attribute")
+    values e next ss
+
+def entry (e : Endian) (u : Units) (table : List Abbrev) (origin : Nat) : Rule (Option Entry) := do
+  let c ← .here
+  let id ← code
+  if id == 0 then return none
+  let some a := table.find? (·.code == id) | .fail (.malformed "unknown index abbreviation")
+  let v ← values e {} a.specs
+  let some ref := u.owner v.cu v.tu | .fail (.malformed "invalid unit index")
+  let some die := v.die | .fail (.unsupported "missing DIE offset")
+  requireThat (die != 0) (.malformed "null DIE offset")
+  let d ← .here
+  return some ⟨c.pos - origin, d.pos - origin, a.tag, ref, die, v.parent, v.typeHash⟩
+
 end Silmaril.Dwarf.Names.Index
 end
