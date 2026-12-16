@@ -30,7 +30,15 @@ theorem val_eq : {Γ : Ctx sig} → {A : sig.Ty} → (v : Tm sig .pure Γ A) →
     | inr b => exact val_eq w (γ, b)
   | _, _, .abort v, γ => (I.val v γ).elim
 termination_by _ _ v _ => sizeOf v
-decreasing_by all_goals (first | erw [Tm.let_.sizeOf_spec] | erw [Tm.pair.sizeOf_spec] | erw [Tm.letpair.sizeOf_spec] | erw [Tm.inl.sizeOf_spec] | erw [Tm.inr.sizeOf_spec] | erw [Tm.case.sizeOf_spec]); omega
+decreasing_by
+  all_goals first
+    | erw [Tm.let_.sizeOf_spec]
+    | erw [Tm.pair.sizeOf_spec]
+    | erw [Tm.letpair.sizeOf_spec]
+    | erw [Tm.inl.sizeOf_spec]
+    | erw [Tm.inr.sizeOf_spec]
+    | erw [Tm.case.sizeOf_spec]
+  all_goals omega
 
 theorem ren_eq (ρ : Ren Γ Δ) : I.renEnv ρ = model.renEnv ρ := by
   funext δ
@@ -64,16 +72,6 @@ theorem pred_inrTop {B : sig.Ty} (v : Tm sig .pure Γ (.sum A B)) :
 theorem pred_pairTop {B : sig.Ty} (v : Tm sig .pure Γ (.prod A B)) :
     pred (Assn.pairTop v) = Assn.pairTop v := by
   simp only [pred, Assn.pairTop, Assn.pure, val_eq]
-
-theorem pred_preAt {f : Op} (v : Tm sig .pure Γ (sig.esrc f)) (e : Tm sig .pure Γ (spec f).G) :
-    pred ((shared.sp f).preAt v e) = (target.sp f).preAt v e := by
-  simp only [pred, Spec.preAt, val_eq]
-  rfl
-
-theorem pred_postAt {f : Op} (v : Tm sig .pure Γ (sig.esrc f)) (e : Tm sig .pure Γ (spec f).G) :
-    pred ((shared.sp f).postAt v e) = (target.sp f).postAt v e := by
-  simp only [pred, Spec.postAt, val_eq]
-  rfl
 
 theorem pred_apply (P : Assn I (A :: Γ)) (v : Tm sig .pure Γ A) :
     pred (P.subst v) = (pred P).subst v := by

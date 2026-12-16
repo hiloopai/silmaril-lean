@@ -77,8 +77,7 @@ def target : Specs model := { specs with ax := EqReg }
 
 theorem det (k : Op) (h : model.Deterministic k) : I.Deterministic k := by
   cases k <;> try exact h
-  intro _ _ _ e _ hx _ hy
-  rw [← Option.some.inj e] at hx hy
+  rintro _ _ _ ⟨⟩ _ hx _ hy
   exact hx.trans hy.symm
 
 /-- Keep the conservative generator attributes even when a new interpretation
@@ -97,6 +96,28 @@ def judge : Judg I grades → Judg model effects
   | .lab m L t K => .lab m (labels L) (term t) (labels K)
   | .eqReg L r s P => .eqReg (labels L) (term r) (term s) (pred P)
   | .eqLab L t u K => .eqLab (labels L) (term t) (term u) (labels K)
+
+/-- Reindex the test from PrimitiveExchange in the local model. -/
+abbrev Prefix := RTm I [] U .reg
+
+/-- The left branch exits. The right branch jumps back to the loop header. -/
+def round : RTm I [] (.prod U U) (.lab U) :=
+  .lam (.op (Op.cmd .tick) .unit (.case (.var .z)
+    (.app (.fst .stoup) .unit) (.app (.snd .stoup) .unit)))
+
+def loop : Prefix := .app (.fix .stoup round) .unit
+
+/-- Run the second primitive once, ignoring the result. -/
+def commit : Prefix := .op (Op.cmd .seal) .unit (.exit .unit)
+
+/-- The common continuation ignores the two unit arguments. -/
+def done : RTm I [.unit, .unit] U .reg := .exit .unit
+
+def before : Prefix := .slet (.lam (.slet (.lam done) commit.wk)) loop
+def after : Prefix := .slet (.lam (.slet (.lam (done.ren Ren.swap)) loop.wk)) commit
+
+def exits : LTyR I [] U := .arr .unit .top Fx.one
+def inputs : Assn I [] := (Assn.top.star .top).star .emp
 
 end
 end SSA.ExecutionComparison.Exchange
