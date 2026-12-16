@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.BaseInsertion.Signature.Take
+public import Silmaril.SSA.BaseInsertion.Signature.Redirect
 
 /-!
 # Redirect only the user action
@@ -19,32 +20,7 @@ open Nom Ref SepAlg BaseStructure
 
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig}
 
-def input (x : Var Γ loc) :
-    (f : Op) → Tm sig .pure Γ (sig.esrc f) → Tm sig .pure Γ (sig.esrc f)
-  | .reserve, _ => ptr x
-  | .builtin _, v => v
-
-def redirect : {Γ : Ctx sig} → {l : sig.LTy} → {P : sig.CTy} →
-    Var Γ (.base .loc) → RTm (model N) Γ l P → RTm (model N) Γ l P
-  | _, _, _, _, .stoup => .stoup
-  | _, _, _, x, .fst t => .fst (redirect x t)
-  | _, _, _, x, .snd t => .snd (redirect x t)
-  | _, _, _, x, .pair t s => .pair (redirect x t) (redirect x s)
-  | _, _, _, _, .top => .top
-  | _, _, _, x, .lam r => .lam (redirect (.s x) r)
-  | _, _, _, x, .fix s t => .fix (redirect x s) (redirect x t)
-  | _, _, _, x, .app t v => .app (redirect x t) v
-  | _, _, _, x, .let_ v r => .let_ v (redirect (.s x) r)
-  | _, _, _, x, .op f v r => .op f (input x f v) (redirect (.s x) r)
-  | _, _, _, x, .letpair v r => .letpair v (redirect (.s (.s x)) r)
-  | _, _, _, x, .case v r s => .case v (redirect (.s x) r) (redirect (.s x) s)
-  | _, _, _, _, .abort v => .abort v
-  | _, _, _, x, .slet t u => .slet (redirect x t) (redirect x u)
-  | _, _, _, x, .inhale A P r => .inhale A P (redirect (.s x) r)
-  | _, _, _, x, .exhale A P r => .exhale A P (redirect (.s x) r)
-  | _, _, _, x, .observe A P r => .observe A P (redirect (.s x) r)
-  | _, _, _, x, .new r => .new (redirect (.s x) r)
-  | _, _, _, x, .par r s t => .par r s (redirect (.s (.s x)) t)
+export Signature (input redirect)
 
 def redirected (j : Judg (model N) (effects N)) :
     Var (ctx j) (.base .loc) → Judg (model N) (effects N) :=
