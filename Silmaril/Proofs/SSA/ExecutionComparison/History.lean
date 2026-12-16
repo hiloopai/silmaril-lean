@@ -53,14 +53,18 @@ private noncomputable def cover (t : Tree S.R X × W × Finset 𝔸) : Finset �
   (if h : ∃ F : Finset 𝔸, Supports (↑F : Set 𝔸) t.1 then h.choose else ∅) ∪
     supp t.2.1 ∪ t.2.2
 
-theorem history (he : M.Equivariant) (hi : M.NoInvent)
+private theorem build (A : ℕ → Res 𝔸 (X × W) → Prop)
+    (nextStep : ∀ i, r.step M i → ∀ (p : FinPerm 𝔸) (F : Finset 𝔸),
+      ∃ (q : FinPerm 𝔸) (C : Finset 𝔸),
+        M.Step (p • r.tree i) (p • r.state i) C (q • r.tree (i+1)) (q • r.state (i+1)) ∧
+        Disjoint C F ∧ ∀ o, A i o → Res.nu C (q • o) = p • Res.nu (r.bound i) o)
     (D : List (Tree S.R X × W × Finset 𝔸) → Tree S.R X → W → Finset 𝔸) :
     ∃ (s : Run 𝔸 S X W) (π : ℕ → FinPerm 𝔸), π 0 = 1 ∧
       (∀ i, s.tree i = π i • r.tree i ∧ s.state i = π i • r.state i) ∧
       ∀ i, r.step M i → s.step M i ∧ Disjoint (s.bound i) (D (s.history i) (s.tree i) (s.state i)) ∧
         (∀ j, j < i → r.step M j → Avoids (s.bound i) (s.tree j) ∧
           Disjoint (s.bound i) (supp (s.state j) ∪ s.bound j)) ∧
-        ∀ o, M.ExitsTo (r.tree (i+1)) (r.state (i+1)) o →
+        ∀ o, A i o →
           Res.nu (s.bound i) (π (i+1) • o) = π i • Res.nu (r.bound i) o := by
   classical
   let Record := Tree S.R X × W × Finset 𝔸
@@ -69,10 +73,10 @@ theorem history (he : M.Equivariant) (hi : M.NoInvent)
   have next (i : ℕ) (p : FinPerm 𝔸) (l : List Record) :
       ∃ (q : FinPerm 𝔸) (C : Finset 𝔸), r.step M i →
         M.Step (p • r.tree i) (p • r.state i) C (q • r.tree (i+1)) (q • r.state (i+1)) ∧
-        Disjoint C (banned i p l) ∧ ∀ o, M.ExitsTo (r.tree (i+1)) (r.state (i+1)) o →
+        Disjoint C (banned i p l) ∧ ∀ o, A i o →
           Res.nu C (q • o) = p • Res.nu (r.bound i) o := by
     by_cases h : r.step M i
-    · obtain ⟨q,B,hq⟩ := fresh he hi h p (banned i p l)
+    · obtain ⟨q,B,hq⟩ := nextStep i h p (banned i p l)
       exact ⟨q,B,fun _ => hq⟩
     · exact ⟨p,∅,fun e => (h e).elim⟩
   choose q C hq using next
@@ -104,6 +108,69 @@ theorem history (he : M.Equivariant) (hi : M.NoInvent)
     hpast.mono_right (Finset.subset_biUnion_of_mem cover (List.mem_toFinset.mpr (hl i ▸ mem j i hj)))
   simp only [cover, dite_eq_left ex, Finset.union_assoc, Finset.disjoint_union_right] at h
   exact ⟨⟨_,ex.choose_spec,h.1⟩,Finset.disjoint_union_right.mpr h.2⟩
+
+theorem history (he : M.Equivariant) (hi : M.NoInvent)
+    (D : List (Tree S.R X × W × Finset 𝔸) → Tree S.R X → W → Finset 𝔸) :
+    ∃ (s : Run 𝔸 S X W) (π : ℕ → FinPerm 𝔸), π 0 = 1 ∧
+      (∀ i, s.tree i = π i • r.tree i ∧ s.state i = π i • r.state i) ∧
+      ∀ i, r.step M i → s.step M i ∧ Disjoint (s.bound i) (D (s.history i) (s.tree i) (s.state i)) ∧
+        (∀ j, j < i → r.step M j → Avoids (s.bound i) (s.tree j) ∧
+          Disjoint (s.bound i) (supp (s.state j) ∪ s.bound j)) ∧
+        ∀ o, M.ExitsTo (r.tree (i+1)) (r.state (i+1)) o →
+          Res.nu (s.bound i) (π (i+1) • o) = π i • Res.nu (r.bound i) o :=
+  build r _ (fun _ h p F => fresh he hi h p F) D
+
+/-- For one prescribed outcome, protect its free names during the swap.
+This argument does not need a uniform support bound on all outcomes. -/
+private theorem one (he : M.Equivariant) {c d : Tree S.R X} {w v : W} {B : Finset 𝔸}
+    (hs : M.Step c w B d v) (π : FinPerm 𝔸) (D : Finset 𝔸) (o : Res 𝔸 (X × W)) :
+    ∃ (ρ : FinPerm 𝔸) (C : Finset 𝔸), M.Step (π • c) (π • w) C (ρ • d) (ρ • v) ∧
+      Disjoint C D ∧ Res.nu C (ρ • o) = π • Res.nu B o := by
+  have h := hs.smul he π
+  obtain ⟨F,hF,hB⟩ := h.avoids
+  have ho : Disjoint (B.map π.toEmbedding) (supp (π • Res.nu B o)) := by
+    rw [smulNu]
+    generalize π • o = z
+    induction z using Res.ind with
+    | h C x =>
+      rw [Res.nu_mk, Res.supp_mk]
+      exact Finset.disjoint_left.mpr fun _ ha hb =>
+        (Finset.mem_sdiff.mp hb).2 (Finset.mem_union_left _ ha)
+  obtain ⟨τ,fixT,avoid⟩ := exists_fresh_perm _ ((F ∪ supp (π • w)) ∪ supp (π • Res.nu B o)) D
+    (Finset.disjoint_union_right.mpr ⟨Finset.disjoint_union_right.mpr ⟨hB,h.disjoint⟩,ho⟩)
+  have fc := hF τ (fun a ha => fixT a (Finset.mem_union_left _ (Finset.mem_union_left _ ha)))
+  have fw : τ • (π • w) = π • w :=
+    smul_eq_of_fixes_supp fun a ha => fixT a (Finset.mem_union_left _ (Finset.mem_union_right _ ha))
+  refine ⟨τ * π, _, ?_, avoid, ?_⟩
+  · simpa only [fc, fw, mul_smul] using h.smul he τ
+  rw [mul_smul, ← smulNu, ← smulNu]
+  exact smul_eq_of_fixes_supp fun a ha => fixT a (Finset.mem_union_right _ ha)
+
+theorem finiteHistory (he : M.Equivariant) (n : ℕ) (o : Res 𝔸 (X × W))
+    (hs : ∀ i, i < n → r.step M i)
+    (D : List (Tree S.R X × W × Finset 𝔸) → Tree S.R X → W → Finset 𝔸) :
+    ∃ (s : Run 𝔸 S X W) (π : ℕ → FinPerm 𝔸), π 0 = 1 ∧
+      (∀ i, s.tree i = π i • r.tree i ∧ s.state i = π i • r.state i) ∧
+      (∀ i, r.step M i → s.step M i ∧ Disjoint (s.bound i) (D (s.history i) (s.tree i) (s.state i)) ∧
+        (∀ j, j < i → r.step M j → Avoids (s.bound i) (s.tree j) ∧
+          Disjoint (s.bound i) (supp (s.state j) ∪ s.bound j))) ∧
+      s.close 0 n (π n • o) = r.close 0 n o := by
+  let f i := r.close i (n-i) o
+  obtain ⟨s,π,init,states,rename⟩ := build r (M := M) (fun i z => z = f (i+1)) (by
+    intro i h p F
+    obtain ⟨q,C,st,hd,e⟩ := one he h p F (f (i+1))
+    exact ⟨q,C,st,hd,fun _ h => h ▸ e⟩) D
+  refine ⟨s,π,init,states,fun i h => ⟨(rename i h).1,(rename i h).2.1,(rename i h).2.2.1⟩,?_⟩
+  have eq (m i : ℕ) (e : i+m = n) : s.close i m (π n • o) = π i • r.close i m o := by
+    induction m generalizing i with
+    | zero => simpa only [Run.close, Nat.add_zero] using congrArg (fun j => π j • o) e.symm
+    | succ m ih =>
+      rw [Run.close, Run.close, ih (i+1) (by omega)]
+      apply (rename i (hs i (by omega))).2.2.2
+      unfold f
+      congr 1
+      omega
+  simpa only [init, one_smul] using eq n 0 (Nat.zero_add n)
 
 theorem close (s : Run 𝔸 S X W) (π : ℕ → FinPerm 𝔸)
     (hr : ∀ i, r.step M i → ∀ o, M.ExitsTo (r.tree (i+1)) (r.state (i+1)) o →

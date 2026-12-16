@@ -66,4 +66,16 @@ theorem close (s : Run 𝔸 S X W) (π : ℕ → FinPerm 𝔸)
       s.close i n (π (i+n) • o) = π i • r.close i n o :=
   Proofs.close r s π hr i n hs ho
 
+/-- Theory §3.6. For a prescribed finite run and suffix result no (I8) is required. -/
+theorem finiteHistory (he : M.Equivariant) (n : ℕ) (o : Res 𝔸 (X × W))
+    (hs : ∀ i, i < n → r.step M i)
+    (D : List (Tree S.R X × W × Finset 𝔸) → Tree S.R X → W → Finset 𝔸) :
+    ∃ (s : Run 𝔸 S X W) (π : ℕ → FinPerm 𝔸), π 0 = 1 ∧
+      (∀ i, s.tree i = π i • r.tree i ∧ s.state i = π i • r.state i) ∧
+      (∀ i, r.step M i → s.step M i ∧ Disjoint (s.bound i) (D (s.history i) (s.tree i) (s.state i)) ∧
+        (∀ j, j < i → r.step M j → Avoids (s.bound i) (s.tree j) ∧
+          Disjoint (s.bound i) (supp (s.state j) ∪ s.bound j))) ∧
+      s.close 0 n (π n • o) = r.close 0 n o :=
+  Proofs.finiteHistory r he n o hs D
+
 end SSA.ExecutionComparison.Names

@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.ExecutionComparison.Defs
 import Silmaril.Proofs.SSA.ExecutionComparison.Composition
 import Silmaril.Proofs.SSA.ExecutionComparison.Rounds
+import Silmaril.Proofs.SSA.ExecutionComparison.Simulation
 
 /-! New execution lemmas for Neel Krishnaswami’s λ_lab. See NOTICES/KrishnaswamiSSA. -/
 
@@ -78,5 +79,23 @@ theorem halts_rounds (he : M.Equivariant) (hs : FunSupports (↑D : Set 𝔸) c)
     {P : S.Act → W → Prop} (hp : ∀ (π : FinPerm 𝔸) a w, P a w → P (π • a) (π • w)) (x : X) (w : W) :
     M.Halts P (Tree.dagger c x) w ↔ ∃ n, M.Halts P (rounds c n x) w :=
   Proofs.halts_rounds he hs hp x w
+
+/-- Theory §3.11. The choice between the two repairs may depend on the frame.
+Only a common finite support for the problem data is needed. -/
+theorem simulate {Z : Type u} [Nominal 𝔸 Z] (he : M.Equivariant) (hi : M.NoInvent)
+    {c : X → Tree S.R (Y ⊕ X)} {d : Z → Tree S.R (Y ⊕ Z)} {m : X → Tree S.R Z}
+    {Q : Set (Y × W)} {I : Set (X × W)} {J : Set (Z × W)} {F : Finset 𝔸}
+    (cs : FunSupports (↑F : Set 𝔸) c) (ds : FunSupports (↑F : Set 𝔸) d)
+    (ms : FunSupports (↑F : Set 𝔸) m) (qs : Supports (↑F : Set 𝔸) Q)
+    (isup : Supports (↑F : Set 𝔸) I) (js : Supports (↑F : Set 𝔸) J)
+    (hc : ∀ x, M.Triple (c x) {h | (x,h) ∈ I} (sumPost Q I))
+    (hd : ∀ z, M.Triple (d z) {h | (z,h) ∈ J} (sumPost Q J))
+    (hm : ∀ x, M.TripleTotal (m x) {h | (x,h) ∈ I} J)
+    (square : ∀ x, M.Agree ((c x).bind (hat m)) ((m x).bind d) {h | (x,h) ∈ I})
+    (repair : ∀ g, (∀ x w, M.SimGood I g x w → M.OneOut (m x) w) ∨
+      ((∀ x w, M.SimGood I g x w → M.OneOut (c x) w) ∧
+       (∀ z w, M.SimGood J g z w → M.Diverges (d z) w ∨ ∃ o, M.ExitsTo (d z) w o)))
+    (x : X) : M.Agree (Tree.dagger c x) ((m x).bind (Tree.dagger d)) {h | (x,h) ∈ I} :=
+  Proofs.simulate he hi cs ds ms qs isup js hc hd hm square repair x
 
 end SSA.ExecutionComparison
