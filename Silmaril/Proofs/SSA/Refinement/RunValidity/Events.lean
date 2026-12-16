@@ -55,7 +55,7 @@ theorem fires (hf : Fits sem σ (E.part q)) (hn : ¬ LocalOutcomes.LocalFault M 
     ∃ v, StopStep M sem E t r (D, σ, q) v := by
   obtain ⟨z, hz⟩ := hf
   have he := LocalOutcomes.canStep_iff hz ht (fun h => hn ⟨t, _, r, ht, h⟩) (D ∪ supp z.1)
-  obtain ⟨B, N, σ', hd, hs⟩ := he.mpr ⟨(Tree.bot_ne_node _ _).symm,
+  obtain ⟨B, N, σ', hs, hd⟩ := he.mpr ⟨(Tree.bot_ne_node _ _).symm,
     fun hw => LocalOutcomes.waits_node.mp hw⟩
   exact ⟨_, .mk ht hz hs hd⟩
 
@@ -67,7 +67,7 @@ theorem of_outbox (h : Outbox.Valid M sem Post Sp s c p) : ValidRuns M sem Post 
   rintro r y ⟨L, τ, q''⟩ step tail
   cases step with
   | mk ht hz hs hd =>
-    exact Outbox.stop_after hb ⟨_, hz⟩ ht ((Sys.Reach.step (.mk hz hs hd)).trans tail)
+    exact Outbox.stop_after hb ⟨_, hz⟩ ht ((Sys.Reach.step (S := sys M sem E) (EStep.mk hz hs hd)).trans tail)
 
 theorem fixed_stop {Q : Set (Part A W F)} (h : ValidRuns M sem Post (fun _ => Q) s c p) :
     Outbox.Valid M sem Post (fun _ => Q) s c p := by

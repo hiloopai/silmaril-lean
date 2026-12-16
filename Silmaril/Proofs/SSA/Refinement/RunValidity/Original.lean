@@ -80,7 +80,7 @@ theorem original {P : Set (X × Part A W F)}
         cases hi
     exact (Kept.reach (fun _ _ _ => Set.Subset.rfl) hr hk).out
   intro E inst D q t T o hd he _ hf v hr
-  refine ⟨LocalOutcomes.reach_not_localFault (any.good_one hd hf) hr, ?_⟩
+  refine ⟨LocalOutcomes.reach_not_localFault ((any.mono hd).good_one hf) hr, ?_⟩
   have h₀ : Returning (E := E) M sem t (D, Cfg.one T t c p o, q) := by
     refine ⟨he.id, fun _ _ hi => ?_⟩
     rw [show (Cfg.one T t c p o).pool.val t = some (c, p) from FMap.val_single_self ..] at hi
