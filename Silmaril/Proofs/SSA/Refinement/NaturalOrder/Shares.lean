@@ -101,20 +101,12 @@ theorem after_acquire {a : A} {R : Std.Fml A} {h : Heap A}
   rw [eq] at cont
   exact ⟨_, cont _ hm _ _ (flip hj (.inr rfl) true) (join_comm (combine h _))⟩
 
-theorem child_nonempty {a : A} {R : Std.Fml A}
-    (hs : (M).SafeDRev sem P Sp D (increment l a) (share a R)) : emp ∉ sem R := by
-  intro he
-  obtain ⟨K, hr⟩ := after_acquire (h := emp) (hs.frame (halves a R)) he
-  have hn := (hr.unfold.base (.inl Std.SEOpD16.read) l _ rfl _ _ (join_emp _)).1
-  obtain ⟨v, h⟩ := Std.read_ne_noneD16 (fun h => hn ((Std.mt_stepD16 ..).trans h))
-  cases h
-
-/-- Frame the half share up to a full share. Flipping the full cell back
-and cancelling the framed stop leaves exactly the written singleton. -/
-theorem closed {a : A} {R : Std.Fml A} {v : Val A}
-    (hs : (M).SafeDRev sem (fun _ => ∅) (fun _ => sem (half a R)) D (increment l a) (share a R))
-    (hv : part l v ∈ sem R) : part l (next v) ∈ sem R := by
-  obtain ⟨_, hr⟩ := after_acquire (hs.frame (halves a R)) hv
+/-- What one increment must deposit and retain when checked at full
+ownership, for an arbitrary indexed stop post. -/
+theorem child_release {a : A} {R : Std.Fml A} {v : Val A}
+    (hs : (M).SafeDRev sem P Sp D (increment l a) (full a R)) (hv : part l v ∈ sem R) :
+    ∃ z w K, z ∈ sem R ∧ Join z w (Heap.single l (next v), (full a R).2) ∧ w ∈ Sp K := by
+  obtain ⟨_, hr⟩ := after_acquire hs hv
   obtain ⟨_, hw⟩ := after_read hr
   have st : (M).ActStep (Std.writeAD16 l (next v)) (Heap.single l v) ∅ .unit (Heap.single l (next v)) :=
     actStep (Std.step_write_iffD16.mpr ⟨Std.mem_dom_single .., rfl, (Std.set_single ..).symm⟩)
@@ -123,7 +115,14 @@ theorem closed {a : A} {R : Std.Fml A} {v : Val A}
   have eq := (cell_sub_full ⟨_, hj⟩ (FMap.val_single_self ..)).1
   rw [eq] at hz
   obtain ⟨w, hw, hzw⟩ := join_assoc hf (flip hj (.inl held) false)
-  obtain ⟨p, hp, hval⟩ := (rest w hw).unfold.stop _ rfl
+  exact ⟨z, w, _, hz, hzw, (rest w hw).unfold.stop _ rfl⟩
+
+/-- Frame the half share up to a full share. Flipping the full cell back
+and cancelling the framed stop leaves exactly the written singleton. -/
+theorem closed {a : A} {R : Std.Fml A} {v : Val A}
+    (hs : (M).SafeDRev sem (fun _ => ∅) (fun _ => sem (half a R)) D (increment l a) (share a R))
+    (hv : part l v ∈ sem R) : part l (next v) ∈ sem R := by
+  obtain ⟨z, w, _, hz, hzw, p, hp, hval⟩ := child_release (hs.frame (halves a R)) hv
   change p = share a R at hval
   subst p
   have eqw := join_func hp (halves a R)
