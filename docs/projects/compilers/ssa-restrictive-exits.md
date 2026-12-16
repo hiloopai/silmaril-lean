@@ -13,9 +13,9 @@ unchanged.
 
 **Two endpoint typings alone do not suffice in the pinned threaded calculus,
 even without uniformity.** See the [counterexample](#counterexample-to-two-sided-lifting).
-**On the standard heap, one full typing suffices if that endpoint
-avoids allocation**, even with both equality-based effects and the
-read-only invariant rule. See [S8 for standard heap code](#s8-for-standard-heap-code).
+**On the standard heap, one full partial typing suffices, even if
+both endpoints allocate.** See the [full standard result](ssa-allocating-exits.md)
+and the [simpler criterion for unbound steps](#s8-for-standard-heap-code).
 
 One endpoint suffices in the cases below, even when the input and different
 exits require different resources. The conclusion is a derivation in
@@ -152,7 +152,7 @@ example (b : Bool) :
   exact rewrite_heap fold_block no_alloc store_typed
 ```
 
-### Remaining standard case
+### Allocation and the limit of the unbound-step criterion
 
 `heap_realizes` proves the local criterion holds **exactly** for the
 four nonallocating symbols. By `Std.alloc_mem`, every allocation outcome
@@ -163,13 +163,11 @@ and the support of the framed heap. Compatibility with a new cell
 only excludes allocated addresses. A name may still occur as a stored
 value. The proof provides no uniform exclusion for all those names.
 
-This is a limit of the criterion. No failure of S8 with standard
-allocation is proved. For the two-sided question, the remaining case
-here has allocation in both endpoints and no typing or admission
-covered by the earlier sufficient conditions. In particular, `lift_std`
-still handles allocation if either typing omits equality-based effects.
-Neither the rewrites nor the admission equivalence assert preservation
-of totality.
+The [allocating extension](ssa-allocating-exits.md) resolves this
+obstruction by matching different names. Its theorem
+`Allocating.lift_heap` allows allocation in both endpoints, with all
+typing rules. Neither the rewrites nor the admission equivalence
+assert preservation of totality.
 
 ## How to obtain and use the precondition
 
@@ -324,9 +322,9 @@ undecided.
 The example uses a valid but imprecise specification, a singleton
 location sort and a potentially divergent branch. It does not settle
 lifting with the standard heap specifications and axioms, two total
-typings, or a larger set of region laws. The [standard result](#s8-for-standard-heap-code)
-above covers state-changing code without allocation, using both `roInv`
-and equality-based effect transfer. The source asks a
+typings, or a larger set of region laws. The [standard result](ssa-allocating-exits.md)
+covers all five heap actions using both `roInv` and equality-based
+effect transfer. The source asks a
 separate sequential question. Its `Ref.Der` in `lean/SSA/Ref/Sound.lean`
 has additional rules including `fixSim` and `exhaleInhale`. This induction
 over `CDer` gives no negative result for `Ref.Der`.
