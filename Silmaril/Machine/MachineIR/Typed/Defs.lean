@@ -16,7 +16,7 @@ inductive Leaf where
   | version | length | size | enter
   deriving DecidableEq, Repr
 
-/-- Minimal sort and call requirements of the four lifted bodies. A
+/-- Sort and call requirements of the four lifted bodies. A
 caller can supply additional well-formed types and allowed declarations. -/
 def Leaf.required : Leaf → Nominal.Body
   | .version => Silmaril.SSA.SimpleProfiles.Nominal.version.spec
@@ -24,7 +24,7 @@ def Leaf.required : Leaf → Nominal.Body
   | .size =>
     -- The shared SSA program begins after the source's downcast.
     { fileSize.spec with
-      types := .ptr "sqlite3_file" :: .ptr "FilePoint" :: fileSize.spec.types
+      types := .ptr "sqlite3_file" :: .ptr "FilePoint" :: .ptr "sqlite3_int64" :: fileSize.spec.types
       self := { fileSize.spec.self with sig := ⟨[.ptr "sqlite3_file", .ptr "sqlite_int64"], some .i32⟩ } }
   | .enter => Nominal.Examples.enter
 
@@ -42,7 +42,8 @@ def Fits (f : Leaf) (b : Nominal.Body) (ls : Nominal.LayoutEnv) : Prop :=
   b.WF ∧ b.self = f.required.self ∧
   (∀ t ∈ f.required.types, t ∈ b.types) ∧ (∀ d ∈ f.required.calls, d ∈ b.calls) ∧
   Nominal.layoutsOK b.types ls = true ∧
-  (f = .size → "sqlite_int64" ∉ ls.map Nominal.Record.name) ∧
+  (f = .size → "sqlite_int64" ∉ ls.map Nominal.Record.name ∧
+    "sqlite3_int64" ∉ ls.map Nominal.Record.name) ∧
   ∀ r ∈ f.layouts, ∃ actual ∈ ls, actual.name = r.name ∧ actual.extent = r.extent ∧
     ∀ field ∈ r.fields, field ∈ actual.fields
   deriving Decidable
@@ -71,6 +72,13 @@ def header (o : Objects) (p : Word) (x : Origin) : Bool :=
     f.tag == file.name && f.space == 0 && f.block == x.block &&
       f.loc.allocation == x.loc.allocation && f.loc.offset == x.loc.offset
 
+/-- Aliases in one live allocation are allowed. Distinct allocations
+in the same address space must have disjoint byte ranges. -/
+def Compatible (x y : Origin) : Prop :=
+  if x.loc.allocation = y.loc.allocation then x.block = y.block else
+    x.block.base + x.block.size ≤ y.block.base ∨ y.block.base + y.block.size ≤ x.block.base
+  deriving Decidable
+
 /-- Source-level view and access obligations, in addition to the raw
 machine mapping and shared byte grants. All non-null objects use the
 nominal profile's checked origins, bounds and alignments. -/
@@ -84,9 +92,9 @@ def access (f : Leaf) (s : State) (o : Objects) : Bool :=
       nChar.live o.os p && bound s o .rdi nChar.ptr.tag (fun x => o.read (x.loc.member 24) 4)
   | .size =>
     (endpoint.live o.os p && sizeOut.live o.os q) &&
-      (bound s o .rdi endpoint.ptr.tag (fun x =>
-        header o p x && o.asJournal x.loc && o.read (x.loc.member 24) 8) &&
-        bound s o .rsi sizeOut.ptr.tag (fun y => o.write y.loc 8))
+      bound s o .rdi endpoint.ptr.tag (fun x =>
+        (header o p x && o.asJournal x.loc && o.read (x.loc.member 24) 8) &&
+        bound s o .rsi sizeOut.ptr.tag (fun y => o.write y.loc 8 && decide (Compatible x y)))
   | .enter =>
     mutex.live o.os p && bound s o .rdi mutex.parent.tag (fun x =>
       o.read (x.loc.member 0) 40 && o.write (x.loc.member 0) 40)

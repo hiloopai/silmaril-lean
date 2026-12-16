@@ -67,6 +67,24 @@ theorem size_ready {b ls s o} (e : Entry .size b ls s o) :
   obtain ⟨_, _, hw, _⟩ := cell_member sizeOut o.os _ (size_live e).2
   exact ⟨ready hr (.inr rfl) (by decide), ready hw (.inl rfl) (by decide)⟩
 
+theorem size_origins {b ls s o} (e : Entry .size b ls s o) :
+    ∃ x y : Origin,
+      o.os.origin "MemJournal" (s.cpu.core.read .rdi) = some x ∧
+      o.os.origin "sqlite_int64" (s.cpu.core.read .rsi) = some y ∧
+      o.origin .rdi = some (x.loc.allocation, x.loc.offset) ∧
+      o.origin .rsi = some (y.loc.allocation, y.loc.offset) ∧
+      header o (s.cpu.core.read .rdi) x = true ∧ o.asJournal x.loc = true ∧
+      o.read (x.loc.member 24) 8 = true ∧ o.write y.loc 8 = true ∧ Compatible x y := by
+  obtain ⟨x, hx, _⟩ := cell_member endpoint o.os _ (size_live e).1
+  obtain ⟨y, hy, _⟩ := cell_member sizeOut o.os _ (size_live e).2
+  have h := e.allowed
+  simp only [access, Bool.and_eq_true] at h
+  obtain ⟨_, xp, pair⟩ := bound_spec h.2 hx
+  simp only [Bool.and_eq_true] at pair
+  obtain ⟨_, yp, ok⟩ := bound_spec pair.2 hy
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at ok
+  exact ⟨x, y, hx, hy, xp, yp, pair.1.1.1, pair.1.1.2, pair.1.2, ok⟩
+
 theorem journal_member {b ls s o} (e : Entry .size b ls s o) :
     ∃ x : Origin, o.origin .rdi = some (x.loc.allocation, x.loc.offset) ∧
       header o (s.cpu.core.read .rdi) x = true ∧ o.asJournal x.loc = true ∧
@@ -74,11 +92,9 @@ theorem journal_member {b ls s o} (e : Entry .size b ls s o) :
       (x.loc.member 24).allocation = x.loc.allocation ∧
       ((x.loc.member 24).pointer x.block "sqlite3_int64").bits.toNat = (s.cpu.core.read .rdi).toNat + 24 := by
   obtain ⟨x, seen, _, member, ident, bits⟩ := cell_member endpoint o.os _ (size_live e).1
-  have h := e.allowed
-  simp only [access, Bool.and_eq_true] at h
-  obtain ⟨_, orig, castOK⟩ := bound_spec h.2.1 seen
-  simp only [Bool.and_eq_true] at castOK
-  exact ⟨x, orig, castOK.1.1, castOK.1.2, member, ident, bits⟩
+  obtain ⟨y, _, hy, _, orig, _, view, castOK, _⟩ := size_origins e
+  cases Option.some.inj (seen.symm.trans hy)
+  exact ⟨x, orig, view, castOK, member, ident, bits⟩
 
 theorem mutex_member {b ls s o} (e : Entry .enter b ls s o) :
     ∃ x : Origin, o.origin .rdi = some (x.loc.allocation, x.loc.offset) ∧

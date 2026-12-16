@@ -24,6 +24,12 @@ open Silmaril.SSA.SimpleProfiles.Nominal (Origin)
 theorem canonical (f : Leaf) : Fits f f.required f.layouts := by
   cases f <;> decide +kernel
 
+/-- Missing metadata or a mismatch with the nominal body cannot yield an entry. -/
+theorem recover_iff (f : Leaf) (b : Nominal.Body) (ls : Nominal.LayoutEnv) (s : State) (o : Objects) :
+    (recover? f b ls s o).isSome = true ↔ Fits f b ls ∧ access f s o = true := by
+  unfold recover?
+  split <;> simp_all
+
 /-- A supplied nominal site retains the exact completed import check,
 significant bits, actor, trace and frame after erasure. -/
 theorem call_iff {b : Nominal.Body} (site : Nominal.Site b)
@@ -60,6 +66,17 @@ theorem size_ready {b ls s o} (e : Entry .size b ls s o) :
     LLVMLifting.Ready ⟨(s.cpu.core.read .rdi).toNat, 80⟩ .i64 (s.cpu.core.read .rdi) 24 .eight ∧
     LLVMLifting.Ready ⟨(s.cpu.core.read .rsi).toNat, 8⟩ .i64 (s.cpu.core.read .rsi) 0 .eight :=
   Proofs.Machine.MachineIR.Typed.size_ready e
+
+/-- The two live views retain their register bindings, cast and access rights. -/
+theorem size_origins {b ls s o} (e : Entry .size b ls s o) :
+    ∃ x y : Origin,
+      o.os.origin "MemJournal" (s.cpu.core.read .rdi) = some x ∧
+      o.os.origin "sqlite_int64" (s.cpu.core.read .rsi) = some y ∧
+      o.origin .rdi = some (x.loc.allocation, x.loc.offset) ∧
+      o.origin .rsi = some (y.loc.allocation, y.loc.offset) ∧
+      header o (s.cpu.core.read .rdi) x = true ∧ o.asJournal x.loc = true ∧
+      o.read (x.loc.member 24) 8 = true ∧ o.write y.loc 8 = true ∧ Compatible x y :=
+  Proofs.Machine.MachineIR.Typed.size_origins e
 
 /-- The nested field keeps the identity of the explicitly authorized journal. -/
 theorem journal_member {b ls s o} (e : Entry .size b ls s o) :
