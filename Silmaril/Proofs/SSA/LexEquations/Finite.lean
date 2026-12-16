@@ -157,4 +157,95 @@ theorem finite_tree_iff [IsEmpty S.POp] (hc : FiniteCtx Γ) {r s : Rgn S Γ L}
   refine ⟨fun h => region_ext hc hr.paper hs.paper fun σ => ?_, RegionEq.sound⟩
   exact (PureTree.closed_iff (tree_subst hr σ) (tree_subst hs σ)).mp (h.subst σ)
 
+variable {F : Fragment}
+
+private theorem from_value {v w : Tm S .pure Γ A} (h : ValueEq v w) :
+    ExprEq F v.up w.up := by
+  cases F with
+  | value => exact h
+  | paper => exact h.weaken
+  | iter => exact .of_iter h.sound
+
+private theorem expr_beta (v : Tm S .pure Γ A) {a : Tm S .imp (A :: Γ) B} (ha : F.fits a) :
+    ExprEq F (let_ v.up a) (a.subst₁ v) :=
+  .step (.let_beta _ _) ⟨Fragment.fits_up _ v, ha⟩ ((Fragment.fits_subst _ _ _).2 ha)
+
+private theorem expr_expand {a : Tm S .imp (A :: Γ) B} (ha : F.fits a)
+    (v : Tm S .pure (A :: Γ) A) (hv : ValueEq (.var .z) v) :
+    ExprEq F a (let_ v.up a.wk₁) := by
+  have hw : F.fits (a.wk₁ (C := A)) := (Fragment.fits_ren F _ _).2 ha
+  have e := expr_beta (.var .z) hw
+  rw [wk₁_subst₁_var] at e
+  exact e.symm.trans (.let_congr (from_value hv) (.refl _ hw))
+
+theorem expr_unit {a : Tm S .imp (.unit :: Γ) C} (ha : F.fits a) :
+    ExprEq F a (a.subst₁ .unit).wk := by
+  have h := (expr_expand ha _ variable_unit).trans (expr_beta _ ((Fragment.fits_ren F _ _).2 ha))
+  simpa only [wk, wk₁, subst₁, ← Tm.subst_ofRen, Tm.subst_subst, unit_substitution] using h
+
+theorem expr_pair {a : Tm S .imp (.prod A B :: Γ) C} (ha : F.fits a) :
+    ExprEq F a (letpair (var .z) ((a.subst Subst.pair).ren Ren.wk.lift.lift)) := by
+  have h := expr_expand ha _ variable_pair
+  simp only [Tm.up] at h
+  have e := ExprEq.step (.let_pair_assoc _ _ _) h.endpoints.2
+    ⟨trivial, ⟨trivial, trivial⟩, (Fragment.fits_ren F _ _).2 h.endpoints.2.2⟩
+  refine h.trans (e.trans (.letpair_congr (.refl _ trivial) ?_))
+  have k := expr_beta (pair (var (.s .z)) (var .z)) e.endpoints.2.2.2
+  simpa only [up, wk₁, wk₁₂, subst₁, ← Tm.subst_ofRen, Tm.subst_subst, pair_substitution] using k
+
+private theorem expr_tag {a : Tm S .imp (B :: Γ) C} (ha : F.fits a) (v : Tm S .pure (A :: Γ) B) :
+    ExprEq F (let_ (v.wk₁ (C := B)).up a.wk₁.wk₁) (a.substTop v).wk₁ := by
+  have k := expr_beta (v.wk₁ (C := B)) (a := a.wk₁.wk₁)
+    ((Fragment.fits_ren F _ _).2 ((Fragment.fits_ren F _ _).2 ha))
+  rw [show (a.wk₁.wk₁).subst₁ (v.wk₁ (C := B)) = (a.substTop v).wk₁ by
+    simp only [subst₁, substTop, wk₁, ← Tm.subst_ofRen, Tm.subst_subst]
+    rw [Tm.subst_ofRen, tag_substitution]] at k
+  exact k
+
+theorem expr_sum {a : Tm S .imp (.sum A B :: Γ) C} (ha : F.fits a) :
+    ExprEq F a (case (var .z) (a.substTop (inl (var .z))).wk₁
+      (a.substTop (inr (var .z))).wk₁) := by
+  have h := expr_expand ha _ variable_sum
+  simp only [Tm.up] at h
+  have e := ExprEq.step (.let_case _ _ _ _) h.endpoints.2
+    ⟨trivial, ⟨trivial, (Fragment.fits_ren F _ _).2 h.endpoints.2.2⟩,
+      trivial, (Fragment.fits_ren F _ _).2 h.endpoints.2.2⟩
+  refine h.trans (e.trans (.case_congr (.refl _ trivial) ?_ ?_))
+  · simpa only [wk₁, Tm.ren, Ren.lift, Tm.up] using expr_tag ha (inl (var .z))
+  · simpa only [wk₁, Tm.ren, Ren.lift, Tm.up] using expr_tag ha (inr (var .z))
+
+private theorem expr_test {a b : Tm S .imp Γ A}
+    (test : ∀ σ : Subst Γ [], ExprEq F (a.subst σ) (b.subst σ)) (τ : Subst Γ Δ) (σ : Subst Δ []) :
+    ExprEq F ((a.subst τ).subst σ) ((b.subst τ).subst σ) := by
+  simpa only [Tm.subst_subst] using test (τ.comp σ)
+
+theorem expr_ext (hc : FiniteCtx Γ) {a b : Tm S .imp Γ A} (ha : F.fits a) (hb : F.fits b)
+    (test : ∀ σ : Subst Γ [], ExprEq F (a.subst σ) (b.subst σ)) : ExprEq F a b := by
+  induction hc with
+  | nil => simpa only [Tm.subst_id] using test (Subst.id [])
+  | zero => exact .step (.initial .z _ _) ha hb
+  | unit _ ih =>
+    have eq := ih ((Fragment.fits_subst _ _ _).2 ha) ((Fragment.fits_subst _ _ _).2 hb)
+      (expr_test test ((Subst.id _).cons .unit))
+    exact (expr_unit ha).trans ((eq.ren _).trans (expr_unit hb).symm)
+  | prod _ ih =>
+    have eq := ih ((Fragment.fits_subst _ _ _).2 ha) ((Fragment.fits_subst _ _ _).2 hb)
+      (expr_test test Subst.pair)
+    refine (expr_pair ha).trans (ExprEq.trans ?_ (expr_pair hb).symm)
+    exact .letpair_congr (.refl _ trivial) (eq.ren _)
+  | sum _ _ il ir =>
+    have l := il ((Fragment.fits_subst _ _ _).2 ha) ((Fragment.fits_subst _ _ _).2 hb)
+      (expr_test test (Subst.wk.cons (.inl (.var .z))))
+    have r := ir ((Fragment.fits_subst _ _ _).2 ha) ((Fragment.fits_subst _ _ _).2 hb)
+      (expr_test test (Subst.wk.cons (.inr (.var .z))))
+    refine (expr_sum ha).trans (ExprEq.trans ?_ (expr_sum hb).symm)
+    exact .case_congr (.refl _ trivial) (l.ren _) (r.ren _)
+
+theorem finite_value_iff [IsEmpty S.POp] (hc : FiniteCtx Γ) {v w : Tm S .pure Γ A} :
+    Eqv v.up w.up ↔ ValueEq v w := by
+  refine ⟨fun h => expr_ext hc (Fragment.fits_up _ v) (Fragment.fits_up _ w) fun σ => ?_, ExprEq.sound⟩
+  have hs := h.subst σ
+  rw [← Tm.up_subst, ← Tm.up_subst] at hs ⊢
+  exact closed_reflection.mp hs
+
 end SSA.LexEquations.Proofs
