@@ -116,3 +116,40 @@ example : stringAt tables ⟨.str, 2⟩ = .ok [] := by decide +kernel
 example : stringAt tables ⟨.str, 3⟩ = .error (.wire .truncated) := by decide +kernel
 example : stringAt tables ⟨.str, 4⟩ = .error (.wire .badOffset) := by decide +kernel
 example : stringAt tables ⟨.lineStr, 0⟩ = .error (.wire .missingSection) := by decide +kernel
+
+/-- A directly named subprogram with one formal parameter. -/
+private def functionBytes (typePos : UInt8) : Sections
+  | .info => some ⟨#[21, 0, 0, 0, 5, 0, 1, 1, 0, 0, 0, 0,
+                     1, 2, 102, 0, 32, typePos, 3, 21, 0, 4, 4, 5, 0]⟩
+  | .abbrev => some ⟨#[1, 0x11, 1, 0, 0, 2, 0x2e, 1, 3, 8, 0x11, 1, 0x49, 0x11, 0, 0,
+                       3, 5, 0, 0x49, 0x11, 0, 0, 4, 0x24, 0, 0x0b, 0x0b, 0x3e, 0x0b, 0, 0, 0]⟩
+  | _ => none
+
+private def compareFunction (typePos : UInt8) (params : List Scalar) : Except Error Unit := do
+  let sections := functionBytes typePos
+  let us ← decode .standard .little sections 0 .info
+  let ctx : Context := ⟨{ units := us }, (fun _ => sections), .little⟩
+  ctx.validateSignature ⟨0, .info, 0⟩ 13 ⟨[102], ⟨4, 5⟩, params⟩
+
+example : compareFunction 21 [⟨4, 5⟩] = .ok () := by decide +kernel
+example : compareFunction 21 [] = .error (.mismatch "subprogram signature") := by decide +kernel
+example : compareFunction 22 [] = .error (.missing "DIE start") := by decide +kernel
+
+/-- A concrete instance at 24 uses the abstract function at 13. Its
+parameter must refer to the parameter at 18. The type at 21 is a valid
+DIE boundary but fails the correspondence check. -/
+private def inherited (origin : UInt8) : Except Error Unit := do
+  let input : Sections
+    | .info => some ⟨#[27, 0, 0, 0, 5, 0, 1, 1, 0, 0, 0, 0,
+                       1, 2, 102, 0, 1, 21, 3, 21, 0, 4, 4, 5, 5, 13, 32, 6, origin, 0, 0]⟩
+    | .abbrev => some ⟨#[1, 0x11, 1, 0, 0, 2, 0x2e, 1, 3, 8, 0x20, 0x0b, 0x49, 0x11, 0, 0,
+                         3, 5, 0, 0x49, 0x11, 0, 0, 4, 0x24, 0, 0x0b, 0x0b, 0x3e, 0x0b, 0, 0,
+                         5, 0x2e, 1, 0x31, 0x11, 0x11, 1, 0, 0, 6, 5, 0, 0x31, 0x11, 0, 0, 0]⟩
+    | _ => none
+  let us ← decode .standard .little input 0 .info
+  let ctx : Context := ⟨{ units := us }, (fun _ => input), .little⟩
+  ctx.catalog.checkLinks
+  ctx.validateSignature ⟨0, .info, 0⟩ 24 ⟨[102], ⟨4, 5⟩, [⟨4, 5⟩]⟩
+
+example : inherited 18 = .ok () := by decide +kernel
+example : inherited 21 = .error (.unsupported "abstract signature" 24) := by decide +kernel
