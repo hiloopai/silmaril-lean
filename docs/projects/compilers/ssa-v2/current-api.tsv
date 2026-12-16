@@ -135,4 +135,10 @@ ownership	Silmaril.SSA.Krishnaswami.Par.GhostAlongHavoc.Thms	SSA.Machine	agreeNo
 12680	Silmaril.SSA.HeapOwnership.Thms	SSA.HeapOwnership	write_not_refNom exhales_not_refNom havoc_not_refNom write_agreeNom_iff exhales_agreeNom_iff havoc_agreeNom_iff
 12681	Silmaril.SSA.BaseRuleRepair.Thms	SSA.BaseRuleRepair	unfold_let unique_let variant_let project_lab project_reg erase variant variant_ungraded
 12683	Silmaril.SSA.HavocValidity.Thms	SSA.HavocValidity	ValidPlacement exchange absorption free_fails exchange_iff inner_iff
+12684	Silmaril.SSA.BasePreservation.FixBeta.Thms	SSA.BasePreservation.FixBeta	Read.folded Read.no_unfold Read.no_equation Read.thread Release.unfolded Release.no_fold Release.no_equation Release.thread
+12685	Silmaril.SSA.BaseS7.Commute.Thms	SSA.BaseS7.Commute	valid orientations independent any_equations equal original
+12686	Silmaril.SSA.BaseRuleRepair.Thms	SSA.BaseRuleRepair	change_case branch_left branch_right select_left select_right eta arrow_ext arrow_iff absorb_entry ignores_weaken ignores_iff variant_iff
+12687	Silmaril.SSA.ReplaceFailure.Thms	SSA.ReplaceFailure	producer caller implementation no_statement no_caller agree
+12688	Silmaril.SSA.HeapDiscard.Thms	Silmaril.SSA.HeapLocal	pure_discard_iff eq_discard totalUnitIso partial_unit_cases relinquish_ne_bottom partial_discard_ne
+F5-F9	Silmaril.SSA.ConcurrentSyntax.Thms	SSA.ConcurrentSyntax	inhale_not_le_one
 variant	Silmaril.SSA.BaseRuleRepair.Ungraded.Thms	SSA.BaseRuleRepair	endpoints_ungraded variant_ungraded_iff

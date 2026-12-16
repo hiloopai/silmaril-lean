@@ -24,12 +24,12 @@ the corresponding open questions in the earlier tables.
 
 ## Changes since the historical matrix
 
-Public main through [`a74a59c119`](https://github.com/hiloopai/silmaril-lean/commit/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1),
-16 December 2026, plus this guide's standard-heap variant test.
+Public main through [`e3b45b3ae7`](https://github.com/hiloopai/silmaril-lean/commit/e3b45b3ae73218faef77c3d477aaabeff5241367),
+16 December 2026, plus this guide's test for independently graded loop components.
 The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 Some results below merged before that guide itself. The numbered
-[import tests](current-api.tsv) cover 54 merged proof PRs.
+[import tests](current-api.tsv) cover 59 merged proof PRs.
 The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md)
 and [400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md)
 are reproducible at their own revisions.
@@ -38,11 +38,13 @@ are reproducible at their own revisions.
 
 | Claim | Decision and public clients |
 | --- | --- |
-| Base §1.9 · #12677, #12681 | [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) follows from the decreasing first body, second body, common exits, change of entry, square and endpoint typings. No typing of the substituted unfolding or competitor is needed. On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `variant_ungraded_iff` to check the right endpoint. |
-| Base S7 · #12669, #12670, #12676, #12679 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. With the printed caller premise the implementation typing for replacement is redundant. |
+| Base §1.9 · #12677, #12681, #12686 | [Branch selection, arrow extensionality and reset weakening](release.md#base-19-branch-arrow-and-reset) account for the intermediate terms. Reset weakening uses effect substitution. [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) avoids typing either substituted intermediate. On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `variant_iff` or `variant_ungraded_iff` to check the right endpoint. |
+| Base S7 · #12669, #12670, #12676, #12684 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. [Fix β](comparisons/base-fix-beta.md) can lose all typings in either direction with active read-only invariance. |
+| Base S7 independence · #12679, #12685, #12687 | **Decided for general contracts.** Both [exchange typings](comparisons/base-s7.md#independence-of-the-two-commute-typings) are independent. For [replacement](comparisons/replace-failure.md), the specification typing is independent. The printed caller premise and producer typing imply the implementation typing. |
 | Concurrent L1 · #12672, #12673, #12678, #12683 | [All five primitives](release.md#l1-and-the-two-havoc-rules) satisfy absorption. Exactly free can fail exchange. [Independence](release.md#independence-over-the-smaller-lean-table) tests a smaller signature and does not retract validity. |
 | A5 · #12680 | [All three ownership tests](release.md#ownership-tests-in-the-standard-heap) refute nominal process refinement without the relevant owned part. Whole-heap equality can miss this failure. |
 | RA locks · #12666, #12671 | [Dynamic standard exits](release.md#lock-claims-in-the-two-schedulers) satisfy supported framed contracts under the safety, initial reservation and current-view hypotheses. The parallel registry with discrete free flags has a different public-name requirement. |
+| Heap monad §4.3 · #12688 | [Discard to the separating unit](#discard-in-the-local-heap-monad) is unique for total local computations. Pure discard needs empty footprints. Partiality adds one distinct bottom per footprint. |
 | Sequential proofs §9.5 · #12674 | [Kleisli image at the syntactic base](sequential-acceptance.md#which-model-and-which-image) depends on the signature. A pure unit-to-zero signature is inside, a single effectful tick is outside. This says nothing by itself about equality of consequence. |
 
 ### Additions to the comparison in #12664
@@ -94,6 +96,34 @@ are reproducible at their own revisions.
 | [Scheduled copy · #12646](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeOwnership/Copy/README.md) | **Proved for any unrolled length.** A child copies the bound replies from a source range while its parent writes a separate byte. Every completed raw run preserves the frame and has the specified final bytes. | Exact encoding, visible owned bytes, disjoint ranges and an admissible start. `runs` constructs a witness at positive length with fitting addresses and a fresh child ID. |
 | [Sail mixed accesses · #12627](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/Limits/README.md) | **Negative outside the protection premises.** Aliasing a lock word can separate weak and SC results. An initially absent byte needs an earlier plain store before a successful access. | Actual prefixes can agree while an infeasible success offer causes full conflict UB. Raw handler errors, issue-time faults and failed comparisons have different tests. |
 
+## Discard in the local heap monad
+
+The last remark of `heap-monad.md` §4.3 concerns arrows **to the
+separating unit**. In the pure slice, arrows preserve footprints and
+the unit has empty footprint. The total local monad can relinquish
+the owned cells. [`totalUnitIso`](../../../../Silmaril/SSA/HeapDiscard/Thms.lean)
+identifies its computation object at the unit with the terminal family.
+In the partial monad (§4.5) each footprint permits either relinquishing
+the cells or bottom. An inhabitant of the source family witnesses that
+the two arrows below differ.
+
+```lean
+module
+import Silmaril.SSA.HeapDiscard.Thms
+
+open Silmaril.SSA Silmaril.SSA.HeapSlice Silmaril.SSA.HeapLocal
+
+example (X : HeapSlice.Obj ℕ) (x : X) (hx : X.fp x ≠ SSA.SepAlg.emp) :
+    ¬ Nonempty (Hom X (HeapSlice.unit ℕ (SSA.Heap ℕ))) :=
+  fun h => hx ((pure_discard_iff X).mp h x)
+
+example (X : HeapSlice.Obj ℕ) (f : Hom X (T false (HeapSlice.unit ℕ (SSA.Heap ℕ)))) :
+    f = discard false X := eq_discard f
+
+example (X : HeapSlice.Obj ℕ) (x : X) :
+    discard true X ≠ undefinedDiscard X := partial_discard_ne X x
+```
+
 ## EEC† duality and purity
 
 Krishnaswami's [purity remark](../../../../Silmaril/SSA/Krishnaswami/EEC/DualEqv/Defs.lean)
@@ -140,7 +170,11 @@ examples in the [syntax](../ssa-label-syntax.md), [region](../ssa-region-syntax.
 and [recursive capture](../mlir-ssa-recursive-captures.md) guides,
 as well as the [native and scheduler clients](#additions-to-the-comparison-in-12664)
 and [rule and term-model clients](#rule-premises-and-counterexamples).
-It uses the examples' own import lines. When moving the recursive
+Four additional Lean files exercise [composition](../../../../tests/ssa/base-s7/Composition.lean),
+[exchange](../../../../tests/ssa/base-s7/Commute.lean) and
+the [implementation](../../../../Silmaril/SSA/ReplaceEndpoints/Examples.lean)
+and [specification](../../../../Silmaril/SSA/ReplaceFailure/Examples.lean) of replacement.
+The test uses the examples' own import lines. When moving the recursive
 capture example with `#guard` into a `module` file, also add
 `meta import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Chunks.Thms`
 to make the trace lists available at elaboration time.
@@ -178,7 +212,7 @@ for mod, ns in names.items():
     assert ns and len(ns) == len(set(ns))
     blocks[mod] = "module\npublic import " + mod + "\n" + "".join(
         f"#check @{n}\n#print axioms {n}\n" for n in ns)
-for page, count in [("clients", 3), ("current", 1), ("../ssa-label-syntax", 1),
+for page, count in [("clients", 3), ("current", 2), ("../ssa-label-syntax", 1),
                     ("../ssa-region-syntax", 2), ("../ssa-institution-atlas", 8),
                     ("../ssa-freyd-action", 1), ("../mlir-ssa-recursive-captures", 3),
                     ("acceptance", 2), ("comparisons/base-coarse-observe", 1),
@@ -187,7 +221,7 @@ for page, count in [("clients", 3), ("current", 1), ("../ssa-label-syntax", 1),
                     ("../../../../Silmaril/SSA/RALockRegistry/README", 1),
                     ("release", 2), ("sequential-acceptance", 1),
                     ("comparisons/base-root-beta", 1), ("comparisons/base-endpoints", 1),
-                    ("comparisons/heap-ownership", 1),
+                    ("comparisons/heap-ownership", 1), ("comparisons/base-fix-beta", 1),
                     ("../ssa-havoc-independence", 1), ("../ssa-havoc-outer", 1),
                     ("../../../../Silmaril/SSA/BaseRuleRepair/README", 1)]:
     examples = re.findall(r"^```lean\n(.*?)^```$", (d / (page + ".md")).read_text(), re.M | re.S)
@@ -199,6 +233,9 @@ for page, count in [("clients", 3), ("current", 1), ("../ssa-label-syntax", 1),
             for name in re.findall(r"^theorem (\w+)", s, re.M):
                 s += f"\n#print axioms {ns}.{name}\n"
         blocks[f"{page}/{i}"] = s
+for path in ["tests/ssa/base-s7/Composition.lean", "tests/ssa/base-s7/Commute.lean",
+             "Silmaril/SSA/ReplaceEndpoints/Examples.lean", "Silmaril/SSA/ReplaceFailure/Examples.lean"]:
+    blocks[path] = Path(path).read_text()
 roots = sorted(set(re.findall(r"^(?:public )?import (Silmaril\.\S+)", "\n".join(blocks.values()), re.M)))
 subprocess.run(["lake", "build", "--wfail", *["+" + m for m in roots]], check=True)
 allowed = {"propext", "Classical.choice", "Quot.sound"}
@@ -216,7 +253,7 @@ def check(item):
         assert {a.strip() for a in entry.split(",")} <= allowed, (key, entry)
     return key
 
-assert (sum(map(len, names.values())), len(names), len(blocks) - len(names)) == (473, 123, 34)
+assert (sum(map(len, names.values())), len(names), len(blocks) - len(names)) == (512, 128, 40)
 with ThreadPoolExecutor(max_workers=int(os.getenv("JOBS", "1"))) as pool:
     for key in pool.map(check, blocks.items()):
         print(key, "OK")
@@ -226,7 +263,7 @@ PY
 ```
 
 To use multiple processes set `JOBS` in the environment. The expected
-result for this version is **473 names, 123 individual imports, 34 worked
+result for this version is **512 names, 128 individual imports, 40 worked
 examples**. The check establishes visibility, elaboration and axiom
 dependencies. For fresh kernel replay of the added theorems run
 
