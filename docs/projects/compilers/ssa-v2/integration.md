@@ -93,6 +93,20 @@ also records the intermediate types chosen by that derivation.
 | [LetPar and LetParCase](../ssa-indexed-parallel-lower.md) | `letParIso` and `letParCaseIso` preserve the chosen order and grouping for arbitrary binary parallel operations. `sat_permute` and `sat_regroup` transport whole computations with coherent symmetric parallel pairing. | **False without pairing laws.** The [Lean regression](../../../../Silmaril/Proofs/SSA/IndexedParallel/Lower/Regression.lean) distinguishes bracketing by logging forks and permutation by logging reads. This file tests the public API. |
 | [Isolated MLIR regions](../ssa-indexed-mlir-regions.md) | `exits_iff` gives the packed answer at label zero for pure total single-block callbacks. `valid_emit` and `valid_target` compare **universal** validity. | **False pointwise.** `Boundary.no_reduct` rules out even choosing a suitable source reduct for every first-order target model. A call acting as identity can be distinguished inside a callback. Use the packed interpretations for pointwise comparison. |
 
+- [x] [Written arity](../../../../Silmaril/SSA/IndexedLambdaSSA/Tiers/Surface/README.md).
+  **Negative** The first projection of a purported triple
+  can pass binary typing on a pair of units. `Seq.Checked`
+  and `Case.Checked` require a separate surface typing.
+  Forgetting that extra proof is bijective on equation classes.
+  It cannot cover every raw spelling.
+- [x] [Isolated MLIR to λ_lab, lexical and ordinary SSA](../ssa-indexed-mlir-regions-relational.md).
+  `graph_agree` tests the compiled graphs in one model.
+  `graph_eq_iff` characterizes provable equality of those
+  graphs by **literal source block equality**. A double toggle
+  separates the tests. `Linked.satisfaction` uses the
+  interpreted signature reduct. `labelTreeIso` concerns
+  computation regions at list exits. These results leave the
+  arbitrary target reduct obstruction above intact.
 - [ ] **Obligation** For the flat expansion and padding above, prove
   two directions for infinite paths including an operand that
   diverges before a jump. Specify faults and prefix traces

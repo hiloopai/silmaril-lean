@@ -540,6 +540,11 @@ apply even when the child blocks, diverges or forks.
   test in `forkFirst` or `forkPast`. Equality of two resource
   tests in fixed frames misses a competitor's intervening moves.
   The premise of `congFork` entails open-pool equality.
+  `free_havoc` refutes refinement from free first to havoc
+  first with a stationary peer. `tests` refutes refinement
+  by changing the frame. Both embed safe `GhostHeap.HM`
+  trees with distinct locations and empty tokens. These
+  semantic comparisons use the earlier machine.
 - [ ] **Research** §4.14. Fix simulation preserving available resources,
   fix ignoring a stoup, commutation under independence, determinism
   across thread formers, nonlocal fork motion and general signature

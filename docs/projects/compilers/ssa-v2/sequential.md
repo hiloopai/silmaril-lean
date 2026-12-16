@@ -232,6 +232,11 @@ the effect on a term from the effect at which an equation is derived.
   `RegionEq.sound` maps region rules to inherited equality.
   Paper codiagonal is singleton, port codiagonal group-sized.
   Uniformity needs a pure map and an equation in the same theory.
+- [x] §5.3. **Reduction** At fixed signature and context
+  [`unary_reflection_iff`](../ssa-lexical-reflection.md)
+  reduces the converse to one exit and one label per recursive
+  group. Packing has a left inverse in the paper rules.
+  Effectful instructions, divergence and arbitrary nesting remain.
 - [ ] **Conjecture** §5.3. Does inherited equality reflect into
   the paper theory for general lexical regions?
 - [x] §5.3. `reflection_iff` reduces that converse to two
