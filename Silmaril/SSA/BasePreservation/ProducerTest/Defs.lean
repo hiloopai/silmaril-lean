@@ -23,6 +23,21 @@ def code (s : Site N) : Code N s.Γ :=
 def equation (p : Code N Γ) : Site.J N :=
   .eqReg (.arr p.A .top .one) p.c (RTm.specTm p.P p.Q) p.P
 
+/-- Test just the extra location inputs fresh for the original parameters. -/
+def fresh (p : Code N Γ) : Site.J N :=
+  .eqReg (.arr p.A .top .one) p.c.wk (RTm.specTm p.P p.Q).wk
+    ((p.P.wk (A := Addr)).and Assn.fresh)
+
+open Nom
+open scoped ProdAlg
+
+/-- On enabled parameters each permitted fresh witness occurs in the output
+value or the owned heap. This test uses just the two assertions. -/
+def Escaping (p : Code N Γ) : Prop :=
+  (∃ γ, (p.P.sat γ).Nonempty) ∧ ∀ (γ : (model N).env Γ), (p.P.sat γ).Nonempty →
+    ∀ (y : N) (a : (model N).ty p.A) (w : Heap N), y ∉ supp γ →
+      w ∈ p.Q.sat ((γ, y), a) → y ∈ supp (a, w)
+
 /-- A common interface at which the implementation and its continuation are separately typable.
 Keep the input, forget effect promises and allow any final result. -/
 def Split (t : RTm (model N) Γ l (.lab (.arr A))) (c : RTm (model N) Γ (.arr A) .reg)
