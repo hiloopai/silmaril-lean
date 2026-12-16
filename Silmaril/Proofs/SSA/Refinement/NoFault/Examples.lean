@@ -136,5 +136,16 @@ theorem blocked :
     exact (h idle {0, 1} .unit 0 Tbl.nil none rfl (Finset.empty_subset _) hk (stopOk_empty _)
       hf .unit).2 dead
 
+theorem blocked_original :
+    Pool.LeS (mach ℕ) sem (fun _ => ∅) ∅ (wait (Tree.ret PUnit.unit)) (Tree.ret PUnit.unit) owned := by
+  have h := blocked.1
+  refine ⟨?_, Machine.safeD_ret h.safe'.supports (Set.mem_univ _), h.shows⟩
+  apply Machine.safeD_base h.safe.supports
+  intro g w hj
+  obtain ⟨ok, frame⟩ := h.safe.unfold.base .take PUnit.unit _ rfl g w hj
+  refine ⟨ok, fun B b w' act fresh => ?_⟩
+  obtain ⟨r, kept, safe⟩ := frame B b w' act fresh
+  exact ⟨r, kept, Machine.safeD_ret safe.supports (Set.mem_univ _)⟩
+
 end Proofs
 end SSA.Refinement.NoFault.Examples

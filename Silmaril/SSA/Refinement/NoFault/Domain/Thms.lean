@@ -55,6 +55,13 @@ theorem On.trans (h : On M sem tests L Sp s c d p) (k : On M sem tests L Sp s d 
     On M sem tests L Sp s c e p :=
   Proofs.trans h k
 
+/-- Being below some comparator in a fixed class is downward closed.
+This applies to the read-only and deterministic comparator classes of §4.5(ii). -/
+theorem On.below (h : On M sem tests L Sp s c d p)
+    (hk : ∃ a ∈ K, On M sem tests L Sp s d a p) : ∃ a ∈ K, On M sem tests L Sp s c a p :=
+  let ⟨a, ha, cmp⟩ := hk
+  ⟨a, ha, h.trans cmp⟩
+
 /-- Enlarge the domain, drop tests and restrict the quantified starts. -/
 theorem On.weaken {tests' : Set (Test A S W F X)} {Sp' : Finset A → Set (Part A W F)}
     (h : On M sem tests L Sp s c d p) (hL : L ⊆ K) (hP : tests' ⊆ tests) (hs : s ⊆ D)

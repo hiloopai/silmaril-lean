@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.NoFault.Rigidity.Defs
+public import Silmaril.SSA.Krishnaswami9BA.Thread.UnitPred.Thms
 import Silmaril.Proofs.SSA.Refinement.NoFault.Return
 
 /-!
@@ -40,6 +41,15 @@ theorem On.avoids {ps : Set (Test A S W F X)} (sub : ps ⊆ tests)
   Proofs.avoids sub h ha
 
 omit [∀ k, Nominal A (S.Arg k)] in
+/-- When the lower tree cannot show any of the tests, four observations
+and membership of both trees in the chosen domain suffice. -/
+theorem on_iff_of_avoids (ha : Avoids M sem tests Sp s c p) :
+    On M sem tests L Sp s c c' p ↔ c ∈ L ∧ c' ∈ L ∧ ShowsLeS M sem Sp s c c' p :=
+  ⟨fun h => ⟨h.left, h.right, h.shows⟩, fun ⟨l, r, h⟩ => ⟨l, r, fun E _ B q t T o hd hk ho hf =>
+    ⟨showsLeS_iff.mp h E B q t T o hd hk ho hf,
+      fun P hP q' a => (ha E B q t T o hd hk ho hf P hP q' a).elim⟩⟩⟩
+
+omit [∀ k, Nominal A (S.Arg k)] in
 /-- Each reached, live, non-bottom pool has an internal step, even if the observer can move. -/
 theorem Avoids.enabled (sep : Separates tests) (h : Avoids M sem tests Sp s c p)
     (hd : s ⊆ D) (hk : Start E D T t p o q) (ho : StopOk sem Sp o)
@@ -47,6 +57,22 @@ theorem Avoids.enabled (sep : Separates tests) (h : Avoids M sem tests Sp s c p)
     (hr : (sys M sem E).Reach (D, Cfg.one T t c p o, q) v)
     (hl : v.2.1.pool.dom ≠ ∅) (nb : ¬ v.2.1.AtBot) : ∃ w, (sys M sem E).step v w :=
   Proofs.enabled sep h hd hk ho hf hr hl nb
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- With all named observers, excluding joint dead states is equivalent to
+internal progress off bottom whenever threads remain. -/
+theorem avoids_dead_iff :
+    Avoids M sem {dead} Sp s c p ↔
+      ∀ (E : Pool.Env A W F X) [MulAction (FinPerm A) E.Q] D q t T o,
+        s ⊆ D → Start E D T t p o q → StopOk sem Sp o → Fits sem (Cfg.one T t c p o) (E.part q) →
+        ∀ v, (sys M sem E).Reach (D, Cfg.one T t c p o, q) v →
+          v.2.1.pool.dom ≠ ∅ → ¬ v.2.1.AtBot → ∃ w, (sys M sem E).step v w :=
+  Proofs.avoids_dead_iff
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- The proposed nonblocking predicate implies the frozen unit predicate. -/
+theorem Avoids.nbU (h : Avoids M sem {dead} Sp s c p) : NbU M sem Sp s c p :=
+  Proofs.nbU h
 
 omit [∀ k, Nominal A (S.Arg k)] in
 /-- Bottom cannot witness any of the live, non-bottom tests. -/
@@ -115,6 +141,13 @@ theorem readOnly_iff :
   ⟨Or.imp (fun ⟨x, h⟩ => ⟨x, h, Order.return_rigid hW hE hsem dead_laws.2 h⟩)
     (fun h => ⟨h, On.bot_rigid dead_laws.2 h⟩),
     Or.imp (fun ⟨x, h⟩ => ⟨x, h.1⟩) And.left⟩
+
+include hW hE hsem in
+/-- The frozen `RoU` follows on a revised-safe lower tree. -/
+theorem roU_of_safe (hc : M.SafeDRev sem (fun _ => Set.univ) Sp s c p)
+    (h : (∃ x : X, NoFault.LeS M sem Sp s c (Tree.ret x) p) ∨ NoFault.LeS M sem Sp s c ⊥ p) :
+    Pool.RoU M sem Sp s c p :=
+  Proofs.roU_of_safe hW hE hsem hc h
 
 /-- Bottom rigidity on the earlier domain with the same extra tests. -/
 theorem observations_bot_rigid (sep : Separates tests)

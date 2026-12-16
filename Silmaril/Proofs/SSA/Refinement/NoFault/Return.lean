@@ -3,6 +3,7 @@ module
 public import Silmaril.Proofs.SSA.Refinement.NoFault.Bottom
 public import Silmaril.SSA.Krishnaswami.Thread.PoolLoopCong4.Thms
 public import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridgeRun.Thms
+public import Silmaril.SSA.Krishnaswami9BA.Thread.UnitPred.Thms
 
 /-!
 # Nonblocking runs and the two rigid bounds
@@ -127,6 +128,34 @@ private theorem terminal {U : Type*} {L : Sys U} {u : U} (nd : ¬ L.Div u) :
     exact hn ⟨v, hv, stop⟩
   obtain ⟨w, step⟩ := this
   exact ⟨w, step, hv.tail step⟩
+
+omit [∀ k, Nominal A (S.Arg k)] in
+theorem avoids_dead_iff :
+    Avoids M sem {dead} Sp s c p ↔
+      ∀ (E : Pool.Env A W F X) [MulAction (FinPerm A) E.Q] D q t T o,
+        s ⊆ D → Start E D T t p o q → StopOk sem Sp o → Fits sem (Cfg.one T t c p o) (E.part q) →
+        ∀ v, (sys M sem E).Reach (D, Cfg.one T t c p o, q) v →
+          v.2.1.pool.dom ≠ ∅ → ¬ v.2.1.AtBot → ∃ w, (sys M sem E).step v w := by
+  constructor
+  · exact fun h _ _ _ _ _ _ _ hd hk ho hf _ hr live nb => enabled dead_laws.2 h hd hk ho hf hr live nb
+  · rintro h E _ B q t T o hd hk ho hf _ rfl q' ⟨_, _, run, live, nb, no⟩
+    obtain ⟨_, st⟩ := h E B q t T o hd hk ho hf _ run live nb
+    exact no _ (.inl st)
+
+omit [∀ k, Nominal A (S.Arg k)] in
+theorem nbU (h : Avoids M sem {dead} Sp s c p) : NbU M sem Sp s c p := by
+  rintro E _ B q t T o hd hk ho hf q' ⟨K, τ, run⟩
+  by_cases dv : DivAt M sem E B (Cfg.one T t c p o) q q'
+  · exact .inr dv
+  obtain ⟨⟨K', τ', r⟩, tail, stop⟩ := terminal (u := (K, τ, q')) (fun e => dv ⟨_, _, run, e⟩)
+  have e : r = q' := sreach_env tail
+  subst r
+  have hr := run.trans tail.reach
+  have nb : ¬ τ'.AtBot := fun hb => dv ⟨_, _, hr, .of_bot hb⟩
+  have he : τ'.pool.dom = ∅ := by
+    by_contra live
+    exact stop (enabled dead_laws.2 h hd hk ho hf hr live nb)
+  exact .inl ⟨_, he, _, hr⟩
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
 private theorem freeze (hr : (sys M sem E).SReach (D, σ, q) v) :
@@ -279,5 +308,18 @@ theorem return_rigid (sep : Separates tests) (h : On M sem tests L Sp s c (Tree.
   intro E _ D q t T o hd hk ho hf
   exact ⟨reverse_pool hW hE hsem hc sep h hx hd hk ho hf,
     fun _ hp _ obs => (return_no_test hf sep hp obs).elim⟩
+
+include hW hE hsem in
+theorem roU_of_safe (hc : M.SafeDRev sem (fun _ => Set.univ) Sp s c p)
+    (h : (∃ x : X, NoFault.LeS M sem Sp s c (Tree.ret x) p) ∨ NoFault.LeS M sem Sp s c ⊥ p) :
+    Pool.RoU M sem Sp s c p := by
+  rcases h with ⟨x, h⟩ | h
+  · have hx : M.SafeDRev sem (fun _ => Set.univ) Sp s (Tree.ret x) p :=
+      Machine.safeD_retRev h.right.supports (Set.mem_univ _)
+    have k := return_rigid hW hE hsem dead_laws.2 h h.left.supports h.right.supports
+    exact .inl ⟨x, ⟨hc, hx, h.shows⟩, ⟨hx, hc, k.shows⟩⟩
+  · have hb : M.SafeDRev sem (fun _ => Set.univ) Sp s (⊥ : Tree (thrSigF A F S).R X) p :=
+      Machine.safeD_botRev _ _ _ _
+    exact .inr ⟨⟨hc, hb, h.shows⟩, ⟨hb, hc, (bot_rigid dead_laws.2 h).shows⟩⟩
 
 end SSA.Refinement.NoFault.Proofs

@@ -50,6 +50,11 @@ theorem blocked :
     ¬ RunTotal (mach ℕ) sem {idle} (fun _ => ∅) ∅ (wait (Tree.ret PUnit.unit)) owned :=
   Proofs.blocked
 
+/-- The removed comparison also holds on the original safety domain. -/
+theorem blocked_original :
+    Pool.LeS (mach ℕ) sem (fun _ => ∅) ∅ (wait (Tree.ret PUnit.unit)) (Tree.ret PUnit.unit) owned :=
+  Proofs.blocked_original
+
 /-- The proposed order admits a self-comparison rejected by both frozen orders. -/
 theorem added :
     NoFault.LeS (mach ℕ) sem Sp D twoReturns twoReturns owned ∧

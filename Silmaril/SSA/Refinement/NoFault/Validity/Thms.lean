@@ -96,6 +96,12 @@ theorem of_four (h : LeSRev M sem Sp s c d p) : Order M sem ∅ Sp s c d p :=
 theorem of_original_four (h : Pool.LeS M sem Sp s c d p) : Order M sem ∅ Sp s c d p :=
   on_empty_iff.mpr ⟨Domain.of_original h.safe, Domain.of_original h.safe', h.shows⟩
 
+/-- With the original safety premises the old and new four-clause orders coincide. -/
+theorem on_original (hc : M.SafeD sem (fun _ => Set.univ) Sp s c p)
+    (hd : M.SafeD sem (fun _ => Set.univ) Sp s d p) :
+    Order M sem ∅ Sp s c d p ↔ Pool.LeS M sem Sp s c d p :=
+  ⟨fun h => ⟨hc, hd, h.shows⟩, of_original_four⟩
+
 theorem equiv_refl_iff : EquivS M sem Sp s c c p ↔ Domain M sem Sp s c p :=
   ⟨fun h => h.1.left, fun hc => ⟨On.refl hc, On.refl hc⟩⟩
 
