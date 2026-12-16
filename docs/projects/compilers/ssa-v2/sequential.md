@@ -193,16 +193,16 @@ of a hypothesis. Checked items refer to the stated scope only.
 - [ ] §2.7. (E3) expression and region rules separately. `Lex.Rules`,
   `Lex.RulesFix`, `Lex.RulesUni` give region equations including CFG β/η,
   codiagonal, uniformity and dinaturality. See the [rule and
-  substitution comparison](../ssa-lex-equations.md). **Open**
-  Reflection of inherited equality into the paper theory (§5.3)
-  in general.
+  substitution comparison](../ssa-lex-equations.md).
+- [ ] **Conjecture** §5.3. Does inherited equality reflect into
+  the paper theory for general lexical regions?
 - [x] §5.3. `reflection_iff` reduces that converse to two
   properties of readback in the paper theory. `finite_value_iff`
   and `PureTree.inherited_iff` prove reflection on pure terms
   and regions with no pure instruction symbols and inputs built
   from zero, one, products and sums. Exits need no such restriction.
   For an effectful fragment allowing a cyclic tail, see
-  [the word criterion](integration.md#let-family).
+  [words and marked decision trees](integration.md#let-family).
 - [x] §2.8. [Shared back-translation](../ssa-sharing.md).
   `SSA.Sharing.tr_back` uses the flattened exit environment.
   `tab_back` and `tr_enter` recover the record and each projected

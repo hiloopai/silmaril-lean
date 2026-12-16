@@ -91,7 +91,7 @@ a separate interpretation of that relation.
   `not_inhale_jump_fresh` refutes forward typing for new-inhale.
   `new_new`, `new_action`, `new_observe`, `fix_natural`
   and `fix_diagonal` give both typings from a common body or
-  compatible invariants. **Open** Invert arbitrary typings,
+  compatible invariants. **Obligation** Invert arbitrary typings,
   compare exact effects with preservation of their predicates
   and check the remaining thread laws. `fork_join_expansion_fails`
   separates one direction for a transfer of a cell.
@@ -176,13 +176,31 @@ including (M6′), and (A1–A6) see [executions](assertions.md#executions),
   a sufficient test on formula choices at fork and newlock.
   `forget_total_false` refutes unrestricted forgetting even
   with a name-free formula available.
-- [ ] (K4–K5) All seven node clauses, world preservation,
-  `GoodPool.run_safe` and the postcondition with frame and residual
-  resources. Retain (W1), support and registry hypotheses.
-- [ ] (K6–K8) Waiting under a level discipline, `GoodAt.enabled_nonempty`,
-  `GoodPool.run_total` and `run_tripleTotal`. Distinguish absence of
-  deadlock and absence of infinite runs. Check the measures and
-  obligations under dynamic fork.
+- [x] (K4) Pinned [partial](../../../../Silmaril/SSA/Krishnaswami/Thread/SafeDLaws/Thms.lean)
+  and [total](../../../../Silmaril/SSA/Krishnaswami/Thread/SafeDTotLaws/Thms.lean)
+  rules for supported, annotated trees. In `SSA.Machine` append
+  `fork`, `join`, `detach`, `newlock`, `acquire`, `release` or
+  `destroy` to `safeD_` or `safeDTot_`. Fork and newlock take precise
+  inputs. Detach requires only empty parts in the child's post.
+  Destroy needs the full unheld cell. In total mode the transferred
+  parts at fork, newlock and release have no held cell. Join and
+  acquire check the level before waiting.
+- [x] (K5) [World preservation](../../../../Silmaril/SSA/Krishnaswami/Thread/World/Thms.lean).
+  `GoodAt.step_safe` and `GoodPool.run_safe` use the staged safety
+  clauses and (W1). With equivariance, inhabited formulas, a
+  supported post and initial safety, `Machine.run_triple` gives
+  a framed triple. `Machine.plus` allows resources outside the
+  main postcondition to remain at exit.
+- [x] (K6–K7) [Progress](../../../../Silmaril/SSA/Krishnaswami/Thread/Total/Thms.lean).
+  In a good total state `GoodAt.waits` gives an awaited level
+  strictly below the disabled live thread's level and every obligation
+  it holds. `GoodAt.enabled_nonempty` applies until the pool is done.
+- [x] (K8) `GoodPool.run_total` uses well-founded stages,
+  equivariance and (W1) to exclude both divergence and blocking
+  in every compatible frame. A continuing turn decreases the
+  multiset of ranks, even when a fork increases the thread count.
+  `Machine.run_tripleTotal` starts with empty tokens and obligations
+  and the total return post. It needs no fairness premise.
 
 ## Segments
 
@@ -217,8 +235,8 @@ Combining the three non-exit observations can invalidate nonblocking.
   admissible tree lifts. See also the later
   [operations on safe classes](https://github.com/hiloopai/silmaril-lean/pull/12362).
   They admit uniformity for injections and for lifts factoring
-  through the state map. General quotient squares need a
-  separate argument.
+  through the state map. See [the bounded model and the
+  counterexample for arbitrary maps](#pools).
 - [x] (G4) **Negative** The [Silmaril counterexample](../ssa-pool-bisim.md)
   `no_divAt_on_res` excludes even a divergence test on the
   unrestricted quotient in general. Its two trees are unsafe.
@@ -258,9 +276,11 @@ the former table-only semantics does not settle a law in this model.
 - [x] (P2) `split_run`, `local_runs` and `merge_run` split
   and reassemble synchronized runs of the two pools, preserving
   the schedule and marks. Splitting uses goodness and (W1).
-- [ ] (P4) Bind, node, fork and loop congruence, `Holed.le` and
-  `Holed.equiv`. Compare the scope of the pinned grammar to
-  [semantic region fillings](#adequacy).
+- [x] (P4) [Pinned contexts](../../../../Silmaril/SSA/Krishnaswami/Thread/PoolHoles/Thms.lean).
+  `Pool.Holed.le` and `Pool.Holed.equiv` transport comparison
+  of two typed fillings with known common support. They use
+  persistence, (W1), equivariance and no invention.
+  [Representation of a context](#adequacy) is a separate question.
 - [x] (P4) [Recursive contexts](../../ssa-pool-contexts.md).
   `plug_safe`, `plug_le` and `plug_equiv` allow infinitely
   many addresses, with common finite support, known addresses,
@@ -303,8 +323,13 @@ the former table-only semantics does not settle a law in this model.
   of `TRef` without asserting strict inclusion for the pools.
 - [ ] (P8) Identify exactly which frame, replacement, congruence
   and segment rules hold for the chosen order.
-- [ ] (P9a) `Pool.EquivS.of_cut`, `Pool.Equiv.of_agreeNom`, refinement
-  and equality of first segments with identical ends.
+- [x] (P9a) [First segments](../../../../Silmaril/SSA/Krishnaswami/Thread/PoolBridgeCut/Thms.lean).
+  `Pool.LeS.of_cut` and `Pool.EquivS.of_cut` lift nominal
+  refinement and agreement on cuts of supported safe trees.
+  These tests compare the actual ends, including continuations.
+  Require equivariance of actions and formulas, no invention
+  and (W1). `Pool.Equiv.of_agreeNom` specializes the result to
+  safe embeddings of base trees when the names of the part are known.
 - [x] (P9b) [Later proof](../../ssa-krishnaswami-extensions.md).
   `Pool.Le.refNom`, `Pool.Equiv.agreeNom` and
   `Pool.equiv_thrF_iff` recover comparison along frames from
@@ -362,7 +387,8 @@ but does not compare their observations.
   inner derivations by `Der.std_eq` at both typed and pool
   equality. `sequential_det` accepts a pool-only premise for
   embedded trees with a token-free witness for every input heap.
-  **Open** Pool-only premises at general thread nodes.
+  **Conjecture** Does a pool-only refinement premise suffice
+  at general thread nodes?
 - [ ] (L4) §§4.1–4.6, 4.11. Structural rules including disjunction and
   existence, all congruences, β, η, fix and uniqueness. Distinguish
   tree identities, derived rules and equality via `EqSem` instances.
@@ -493,7 +519,7 @@ before composing them.
   `image_toFill` characterizes them by equivariance and independence
   of the obligation token. `le_iff_contextLe` reflects refinement
   by testing open pools, including the identity context.
-- [ ] (P4/T3) `Program.of_holed` restricts the pinned `Pool.Holed`
+- [ ] **Obligation** (P4/T3) `Program.of_holed` restricts the pinned `Pool.Holed`
   to these fillings. **Gap** Representation in the pinned grammar
   on arbitrary token-dependent fillings. `not_holed_wrong_token`
   excludes fixing an arbitrary token when making a call.
@@ -505,7 +531,7 @@ before composing them.
   unrestricted pool transfer for each of read-only, determinism
   and nonblocking. `roundTrip_not_inner` separates the equation
   flags by a typed lock program in an inhabited environment.
-- [ ] (T4) Identify replacement predicates for general thread nodes.
+- [ ] **Research** (T4) Identify replacement predicates for general thread nodes.
   Compare [Krishnaswami’s later counterexamples](corrections.md#beyond-dc29232)
   and the earlier proposal of a deterministic fork effect.
 - [x] (T5) [Closed-program effects](../../ssa-effect-results.md).

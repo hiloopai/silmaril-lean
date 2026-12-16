@@ -60,7 +60,8 @@ decision against the actual derivation family and its model instances.
 
 - [ ] Decision 34. Keep nonblocking on the right of the determinism
   rule explicitly. The revised rule drops a thread-former premise.
-  Transfer of effects and equality beside an environment still need proofs.
+  See the [determinism proofs and their restrictions](concurrent.md#laws)
+  and [the failure of unrestricted effect transfer](concurrent.md#adequacy).
 - [ ] Decisions 35–36. Check equality rules for meet and existential
   label types and the pure fix-uniformity rule. Distinguish (S8)
   for single axioms from conservativity for chains of equations.
@@ -74,9 +75,10 @@ decision against the actual derivation family and its model instances.
   The proposed general law representing every set of predicates by an
   effect is rejected. Reverse arrow η needs representation of the
   predicates of the particular label.
-- [ ] Decision 39 at `2b00f6677a6ba520683bc5420da388edf402de4a`
+- [x] Decision 39 at `2b00f6677a6ba520683bc5420da388edf402de4a`
   defers (S12) until ghost operations are atomic and noninterfering.
-  Partial erasure of syntax alone gives no semantic erasure theorem.
+  For the restricted executable language see the [closed erasure
+  theorems](#fork-preconditions-and-choice).
 
 ### Uniformity and the converse at a token-free part
 
@@ -355,8 +357,9 @@ are at `a71b579`.
 
 At `98dd29c` Krishnaswami defers havoc and atomic replacement.
 The earlier update obligations remain questions for a future
-relational calculus. The reduced proposal in
-`notes/concurrent/ghost.md` still needs the following proofs.
+relational calculus. For the reduced proposal in
+`notes/concurrent/ghost.md`, compare these historical requirements
+with the [retained design](#fork-preconditions-and-choice).
 
 - [ ] Lines 31–118. Give computations and assertions the correct
   access to each variable class. Prove functionality of
@@ -366,7 +369,7 @@ relational calculus. The reduced proposal in
 - [ ] Lines 119–159. Check the proposed choice laws, derived
   order and determinism rule. Retain real allocation and free.
   Decision 45 supersedes the choice of a term former.
-- [ ] Lines 160–171. **Open** (S12) Relate runs after erasing
+- [ ] Lines 160–171. **Comparison** (S12) Relate runs after erasing
   observations, annotations and tokens for a term with the
   `exec` effect. Account for retained forks, locks and infinite
   executions. Define the observation relation explicitly.
@@ -416,7 +419,8 @@ followed by remapping its back edges with the second body at
   although the round square commutes. The projection drops a
   private key. The source can keep extending a chain, while
   the target would have to descend forever in a well-founded
-  rank. `notLocal` matters: the example has persistent actions.
+  rank. The actions are persistent. `notLocal` shows that
+  they fail locality.
 - [x] [Safe pool classes](../../../../Silmaril/SSA/QuotientIteration/README.md).
   `no_uniformity` refutes arbitrary maps even with a square
   commuting at every input and part. `Arrow.dagger_compare`

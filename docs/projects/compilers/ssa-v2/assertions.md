@@ -63,7 +63,7 @@ including the partial case.
 - [x] §6. `Algebra.tensorAdjunction`, `Algebra.symmetric` and
   `Algebra.closed` give a symmetric monoidal closed category of
   algebras. `freeBraided` proves compatibility of the free functor.
-  For the partial monad, `heapModel` supplies the iterator:
+  For the partial monad, `heapModel` supplies the iterator.
   `heap_itD` and `heap_itL` recover the same local heap loop.
   `Cell.double_twice` executes a stored procedure on an owned cell.
   **Negative** `no_total_iter` rules out such general iteration
@@ -252,9 +252,10 @@ tree calculus changes the semantics.
   for a cell of unspecified contents. Compare the reverse order
   in [concurrent (S12)](concurrent.md#judgements).
 - [ ] **Conjecture** Issues (`lab-assertions-issues.md`) §§1–2.
-  Effectful substitution through read-only invariance, lifting
-  at restrictive exits from endpoint typings alone and criteria
-  for erasure with general continuations.
+  Lifting at restrictive exits from endpoint typings alone and
+  criteria for erasure with general continuations. See also the
+  [post-snapshot base S4 counterexample](https://github.com/hiloopai/silmaril-lean/pull/12468)
+  to effectful substitution through active read-only invariance.
 - [ ] **Research** Issues §§3–4. Compare one- and two-argument fix and
   alternative policies on names available to inhale. Keep the
   unadopted designs distinct.
@@ -298,8 +299,9 @@ beside an environment.
   before a common continuation. `block_diverge` separates the
   orders when a local prefix has no outcome.
 - [ ] **Conjecture** Syntactic derivability of (M8), sufficiency of
-  (I3) alone, a locality criterion for inhale and other models
-  satisfying (W2), which excludes the proposed fractional heap.
+  (I3) alone for (M12) and (M8).
+- [ ] **Research** Find a locality criterion for inhale and other
+  models satisfying (W2), which excludes the proposed fractional heap.
 
 ## Ghosts
 
@@ -357,9 +359,11 @@ beside an environment.
   inhale in implementation bodies. `typed_attributes` discharges
   the read-only and determinism requirements under coverage.
 - [ ] **Conjecture** Extend (H2) to arbitrary syntactic derivations
-  using axioms valid only after havoc. Compare different sorts.
-  Concurrent implementations must also account for interference
-  between the steps of a single expanded action.
+  using axioms valid only after havoc.
+- [ ] **Obligation** For a concurrent analogue of (H1–H4),
+  account for interference between steps of one expanded action,
+  including a comparison of both equation flags.
+- [ ] **Research** Allow translations between different sorts.
 - [x] (C0) [Non-enumerability](../../../../Silmaril/SSA/AssertionCompleteness/README.md)
   for a schematic theory with three uninterpreted symbols
   (`Schema.effective_gap`), with fixed arithmetic (`never_not_re`)
@@ -420,7 +424,10 @@ beside an environment.
   derivability with control rules, given `PureJoin` and the
   soundness hypotheses. The exit postcondition is arbitrary.
   There is no bound on the number of silent transitions.
-  Normalization of nested fixes to this grammar remains open.
+- [ ] **Obligation** (C3) Prove normalization of nested pure
+  control into the single-fix grammar in the specified rule system,
+  or separate the two. This would address the remaining case of
+  `Partial.C3_iff_pure`.
 - [ ] **Conjecture** (C4) Relative completeness with extensionality and
   an expressive assertion oracle. For threads even the model class and
   observation matter. See the [refutation for closed contexts](concurrent.md#adequacy).

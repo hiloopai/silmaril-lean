@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`0ade77f823c483c30c2014e41e98a2142d9a6606`. Its links identify
+the [public snapshot](checks.md#additional-results). Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
@@ -136,9 +136,10 @@ extends the standard relation.
   pairing. `preserves_fork_iff` reduces preservation of finite
   forks to the binary operation. These semantic identities give
   no new generators of native derivational equality.
-  `sat_switch_eta` handles tagged alternatives.
+  `sat_switch_tag` eliminates a known tag while retaining the
+  payload computation. `sat_switch_eta` reconstructs a tagged value.
   `sat_par_tuple` requires every expanded field pure at bottom
-  to justify serialization. `wrong_tag` detects a branch change.
+  to justify serialization.
 - [x] [Indexed separation judgments](../../ssa-indexed-concurrent.md).
   `RControl.institutionIso`, `CControl.institutionIso` and
   `CControl.equationIso` compare presentations of each judgment
