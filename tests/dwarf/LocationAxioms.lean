@@ -3,6 +3,10 @@ module
 import all Silmaril.Dwarf.Location.Tests
 import all Silmaril.Dwarf.Location.SectionTests
 import all Silmaril.Dwarf.Location.Thms
+import all Silmaril.Dwarf.Location.ByteLists.Thms
+import all Silmaril.Dwarf.Location.Control.Thms
+import all Silmaril.Dwarf.Location.Pieces.Thms
+import all Silmaril.Dwarf.Location.Pieces.Tests
 import all Silmaril.Wasm.Tools.Dwarf.Location.Thms
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms

@@ -109,6 +109,11 @@ Krishnaswami's `CDerOn.soundIn` to this distinct judgement type.
   safety, and both give the effect. The client uses both equality
   rules with the full calculus.
 
+The [extension to lifted operation specifications](specified-runs.md)
+uses `DesignatedRuns.typing_step`. It takes semantic premises at a
+single rule, so an exchanged continuation frame can be handled without
+adding a syntactic rule of consequence.
+
 No converse from arbitrary run validity to tree safety is needed.
 Krishnaswami's L2 transports safety along pool equality. It supplies
 no effect transfer. The results here make no claim of unrestricted

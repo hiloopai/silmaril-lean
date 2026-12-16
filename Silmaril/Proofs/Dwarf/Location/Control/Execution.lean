@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Location.Control.Defs
-import Silmaril.Dwarf.Location.Thms
+import Silmaril.Proofs.Dwarf.Location.Correspondence
 import Silmaril.Proofs.Dwarf.Location.Control.Code
 import Silmaril.Proofs.Dwarf.Location.Control.Step
 
@@ -67,7 +67,7 @@ theorem eval_iff (p : Checked) (m : Machine) (fb : Option Nat) (fuel : Nat) (r :
 
 theorem check_iff (p : Checked) (m : Machine) (fb : Option Nat) (fuel : Nat) (e : Expected) :
     check p m fb fuel e = .ok true ↔ TrueWithin p.val m fb fuel e := by
-  simp only [check, bind_ok, fault_ok, Silmaril.Dwarf.Location.verify_iff, eval_iff, TrueWithin]
+  simp only [check, bind_ok, fault_ok, Silmaril.Proofs.Dwarf.Location.verify_iff, eval_iff, TrueWithin]
   constructor
   · rintro ⟨r, ⟨n, hn, eval⟩, obs⟩
     exact ⟨n, hn, r, eval, obs⟩

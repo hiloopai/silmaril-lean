@@ -15,7 +15,7 @@ theorem mem_select_iff (ls : Locations) (pc : Nat) (d : Description) :
   dsimp only
   split <;> simp_all [List.isEmpty_iff, List.filter_eq_nil_iff, List.mem_map] <;> grind
 
-private theorem copies_iff (check : Description → Except Fault Bool)
+theorem copies_iff (check : Description → Except Fault Bool)
     (ds : List Description) :
     verifyCopies check ds = .ok true ↔ ∀ d ∈ ds, check d = .ok true := by
   induction ds with
@@ -40,7 +40,7 @@ theorem verifyAtPC_iff (scope : List Span) (ls : Locations) (m : Machine)
     cases ls.select m.pc <;> simp [copies_iff, verify_iff]
   · simp [List.any_eq_true, hs]
 
-private theorem frame_iff (r : Except Fault Nat) (base : Nat) :
+theorem frame_iff (r : Except Fault Nat) (base : Nat) :
     r.map (· == base) = .ok true ↔ r = .ok base := by
   cases r <;> simp [Except.map]
 

@@ -5,7 +5,8 @@ In [Neel Krishnaswami’s][notice] *ssa-v2*, a successful compare-and-swap
 return **an older value and a newer view** even when the last value matches.
 These are possible outcomes of the same action in the same state.
 
-See [what changes when a program ignores the reply](cas-discard.md)
+See the [atomic stage and its Sail word comparison](cas-stage.md),
+[what changes when a program ignores the reply](cas-discard.md)
 and the [guide to shared ownership and program equality at bed92cca](dec16-latest.md).
 
 The [machine][act] faults at a missing location or when the caller's view

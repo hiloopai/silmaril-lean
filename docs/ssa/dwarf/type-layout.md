@@ -7,6 +7,9 @@ for the rooted correspondence theorem and the
 [layout contracts](../../../Silmaril/Dwarf/Types/Entries/Layout/Thms.lean).
 The namespace is `Silmaril.Dwarf.Types.Entries.Layout`.
 The [original graph](types.md) and its IDs and selectors are unchanged.
+For unordered roots, use [automatic type closure](type-closure.md).
+It discovers and schedules dependencies, preserves qualified recursive
+referents and checks nominal identities and incomplete declarations.
 
 ## Check a root
 
