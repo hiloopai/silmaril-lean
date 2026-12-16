@@ -50,4 +50,24 @@ theorem pointer {b : Nat} (h : t.Describes c) (hc : t.Agrees key ir)
   obtain ⟨_, f, _, _, hf, hl, he, _⟩ := entry h hc hx
   exact ⟨hp, hci, _, f, hx, hl, he, hf⟩
 
+theorem present {t : Table} {c : Entries.Context} {i : Nat} {d src : Info.Target}
+    (h : t.Describes c) (hd : t.targets[i]? = some d) (hs : src ∈ sources d)
+    (has : (src.die.attribute 0x49).isSome) : ∃ j, c.type? src = some (some j) := by
+  obtain ⟨hi, rfl⟩ := Array.getElem?_eq_some_iff.mp hd
+  have linked := (h.2.2.2.2.2 ⟨i, hi⟩).2.2.1 src hs
+  cases he : c.type? src with
+  | none => simp [he] at linked
+  | some t =>
+    cases t with
+    | some j => exact ⟨j, rfl⟩
+    | none =>
+      obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp has
+      simp [Entries.Context.type?, ha, bind, Option.bind_eq_some_iff] at he
+
+theorem monotone {cat : Info.Catalog} {rs ts : List Info.Target} {x : Info.Target}
+    (roots : ∀ d ∈ rs, d ∈ ts) (h : Reach cat rs x) : Reach cat ts x := by
+  induction h with
+  | root h => exact .root (roots _ h)
+  | step _ e ih => exact .step ih e
+
 end Silmaril.Proofs.Dwarf.Types.Entries.Closure

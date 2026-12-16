@@ -114,4 +114,23 @@ theorem Table.Describes.pointer {b : Nat} (h : t.Describes c) (hc : t.Agrees key
       t.fact? j = some f ∧ ir.facts (key j) = some f :=
   Proofs.Dwarf.Types.Entries.Closure.pointer h hc hd hs
 
+/-- No present storage link can disappear as an absent or void referent. -/
+theorem Table.Describes.present {src : Target}
+    (h : t.Describes c) (hd : t.targets[i]? = some d) (hs : src ∈ sources d)
+    (has : (src.die.attribute 0x49).isSome) : ∃ j, c.type? src = some (some j) :=
+  Proofs.Dwarf.Types.Entries.Closure.present h hd hs has
+
+/-- Enlarging the root set preserves every reachable type. -/
+theorem Reach.monotone {ts : List Target} (hr : ∀ z ∈ roots, z ∈ ts)
+    (h : Reach cat roots x) : Reach cat ts x :=
+  Proofs.Dwarf.Types.Entries.Closure.monotone hr h
+
+/-- Reordering or repeating requests cannot change which types are extracted.
+Dense numbering may change. -/
+theorem Table.Complies.same_targets {ts : List Target} {u : Table}
+    (a : t.Complies info roots o p) (b : u.Complies info ts o p)
+    (hr : ∀ x, x ∈ roots ↔ x ∈ ts) : d ∈ t.targets.toList ↔ d ∈ u.targets.toList := by
+  rw [a.2.2.2.1, b.2.2.2.1]
+  exact ⟨Reach.monotone (fun x => (hr x).mp), Reach.monotone (fun x => (hr x).mpr)⟩
+
 end Silmaril.Dwarf.Types.Entries.Closure

@@ -110,6 +110,11 @@ private def check (info : Info.Context) (v : Nat) (ir : Compiler) : Except Strin
   let missing := fun j => if j == 8 then none else ir.facts j
   let .error .missingCompiler := compare { ir with facts := missing }
     | throw "accepted missing declaration facts"
+  for changed in [5, 9] do
+    let invent := fun j => (ir.facts j).map fun f =>
+      if j == changed then { f with requirements := some (1, []) } else f
+    let .error .wrongFact := compare { ir with facts := invent }
+      | throw "accepted a weakened alias or fabricated declaration alignment"
   let collapse := fun j => if key tab j == 4 then 3 else key tab j
   let .error .collapsedIdentity := tab.compare requests collapse ir
     | throw "collapsed same-layout types"

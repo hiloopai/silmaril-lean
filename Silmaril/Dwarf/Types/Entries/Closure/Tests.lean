@@ -40,3 +40,4 @@ example : probe 18 20 [13] = some (.inr ([18, 13, 20], [some 8, some 8, none])) 
   decide +kernel
 example : probe 18 13 [20, 13] = some (.inr ([18, 13, 20], [some 8, some 8, none])) := by
   decide +kernel
+example : probe 18 13 [15] = some (.inl (.unsupported ⟨src, 15, 0x0d⟩)) := by decide +kernel
