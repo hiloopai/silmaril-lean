@@ -5,6 +5,7 @@ public import Silmaril.SSA.SSAClosurePaths.Source.Thms
 public import Silmaril.SSA.SSAClosurePaths.Infinite.Thms
 public import Silmaril.SSA.SSAClosurePaths.Finite.Thms
 public import Silmaril.SSA.SSAClosurePaths.Progress.Thms
+public import Silmaril.SSA.SSAClosurePaths.Effects.Thms
 
 /-!
 # Infinite paths of the ordinary closure compiler
@@ -33,6 +34,20 @@ completed effects. A source step may span several ordinary graph edges. -/
 theorem ordinary_path_iff (t : Tape I) :
     (Graph.compiled I P).Path (Graph.entry I P γ) t ↔ (Source.machine I P γ).Path none t := by
   rw [Machine.path_iff, Machine.path_iff, P.ordinary_schedule]
+
+/-- Every infinite graph path splits into bounded segments ending at
+genuine calls. Removing silent jumps in each gives the direct CPS log. -/
+theorem ordinary_segments_iff (t : Tape I) :
+    (Graph.compiled I P).Path (Graph.entry I P γ) t ↔
+      ∃ x es, Source.Calls I P γ x es ∧ Source.Segments I P γ t x es :=
+  (P.ordinary_path_iff I γ t).trans (Source.path_segments I P γ t)
+
+/-- Every particular sequence of CPS calls and ordered replies has
+an ordinary path with those very calls and replies at segment boundaries. -/
+theorem ordinary_lift_calls {x es} (h : Source.Calls I P γ x es) :
+    ∃ t, (Graph.compiled I P).Path (Graph.entry I P γ) t ∧ Source.Segments I P γ t x es := by
+  obtain ⟨t, ht⟩ := Source.lift_calls I P γ h
+  exact ⟨t, (P.ordinary_segments_iff I γ t).mpr ⟨x, es, h, ht⟩, ht⟩
 
 /-- Quantify over every finite prefix of the effect history. No infinite
 list of effects is required when a tail of the path is silent. -/

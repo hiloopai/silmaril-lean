@@ -37,6 +37,10 @@ private theorem emit_eq (ws : Nat → Word I) (i : Nat) (w : Word I) :
     funext n
     cases n <;> rfl
 
+theorem stitch (ws : Nat → Word I) :
+    ∃ s : Nat → Tape I, ∀ n, s n = Stream'.appendStream' (ws n) (Stream'.cons none (s (n+1))) :=
+  ⟨fun i => emit ws i (ws i), fun n => emit_eq ws n _⟩
+
 theorem forever_path : g.Forever a ↔ ∃ t, g.Path a t := by
   constructor
   · rintro ⟨x, h0, hs⟩
