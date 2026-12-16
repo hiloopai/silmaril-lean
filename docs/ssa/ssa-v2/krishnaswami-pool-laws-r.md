@@ -104,6 +104,10 @@ adds seven SC files and extends SC contexts, N1 and RA adequacy.
 The earlier N1 theorem keeps its name and proof. The stronger one-part
 statement drives the new counterexample.
 
+For RA alone, import [`Silmaril.SSA.KrishnaswamiPoolLawsR.RA.Thms`](../../../Silmaril/SSA/KrishnaswamiPoolLawsR/RA/Thms.lean).
+It exports 35 existing SC names now needed by this layer, including
+`SSA.SC.Pool.ShowsStuckS`, without importing the SC umbrella.
+
 Use the [record entries](erasure-records.tsv), then the longest component
 prefix in the [new name table](pool-laws-r-names.tsv), then the preceding
 release’s mappings. The Lean tree is `32a3dc5f020d880d7877349d0983d1034889f428`
