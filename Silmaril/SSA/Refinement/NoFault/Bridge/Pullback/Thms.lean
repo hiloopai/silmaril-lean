@@ -46,6 +46,16 @@ variable (hE : M.Equivariant) (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
 include hW hM hE hI hsem in
+/-- Assemble a nonempty pool with empty outbox from individually fault-free
+threads using the union argument. New children stay with their unit. -/
+theorem Free.of_domains (hk : Known E D σ q) (hfit : Fits sem σ (E.part q))
+    (live : σ.pool.dom.Nonempty) (empty : σ.out.dom = ∅)
+    (threads : ∀ t c p, σ.pool.val t = some (c, p) →
+      ∃ Sp, StopOk sem Sp (σ.tok.val t) ∧ Domain M sem Sp D c p) :
+    Free M sem E (D, σ, q) :=
+  BridgeProofs.of_domains hW hM hE hI hsem hk hfit live empty threads
+
+include hW hM hE hI hsem in
 /-- For a single replacement, membership of the lower tree and the old
 observations suffice. The lower pool need not be assumed fault-free. -/
 theorem free_down (dom : Domain M sem Sp s c p) (h : ShowsLeS M sem Sp s c c' p)

@@ -67,11 +67,13 @@ variable (hE : M.Equivariant) (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
 include hW hM hE hI hsem in
-theorem free_down (dom : Domain M sem Sp s c p) (h : ShowsLeS M sem Sp s c c' p)
-    (hd : s ⊆ D) (ht : σ.pool.val t = some (c, p))
-    (hk : Known E D σ q) (hfit : Fits sem σ (E.part q))
-    (upper : Free M sem E (D, σ.setThr t c' p, q)) (ho : StopOk sem Sp (σ.tok.val t)) :
-    Free M sem E (D, σ, q) := by
+private theorem selected (ht : σ.pool.val t = some (c, p))
+    (hk : Known E D σ q) (hfit : Fits sem σ (E.part q)) :
+    ∃ g, let y := (((σ.dropThr t).dropTok t).withTbl Tbl.nil, g, q)
+      let one := fun d : Tree (thrSigF A F S).R X => Cfg.one σ.toTbl t d p (σ.tok.val t)
+      Start (E.beside M sem (fun _ => True)) D σ.toTbl t p (σ.tok.val t) y ∧
+        Fits sem (one c) g ∧ JRel sem E (D, σ, q) (D, one c, y) ∧
+        JRel sem E (D, σ.setThr t c' p, q) (D, one c', y) := by
   obtain ⟨g, side, fit, rest⟩ := replace_start ht hfit
   let β := (((σ.dropThr t).dropTok t).withTbl Tbl.nil)
   let B := E.beside M sem (fun _ => True)
@@ -91,6 +93,39 @@ theorem free_down (dom : Domain M sem Sp s c p) (h : ShowsLeS M sem Sp s c c' p)
     .mk (Split.start ht hto) side hfit (Finset.Subset.refl _) (Cfg.ids_subset hβ)
   have hj' : JRel sem E (D, σ.setThr t c' p, q) (D, one c', y) :=
     .mk (rest c').1 side (rest c').2 (Finset.Subset.refl _) (Cfg.ids_subset hβ)
+  exact ⟨g, hs, fit, hj, hj'⟩
+
+include hW hM hE hI hsem in
+theorem of_domains (hk : Known E D σ q) (hfit : Fits sem σ (E.part q))
+    (live : σ.pool.dom.Nonempty) (empty : σ.out.dom = ∅)
+    (threads : ∀ t c p, σ.pool.val t = some (c, p) →
+      ∃ Sp, StopOk sem Sp (σ.tok.val t) ∧ Domain M sem Sp D c p) :
+    Free M sem E (D, σ, q) := by
+  apply freeQ_univ.mp
+  apply FreeQ.of_cover (f := fun _ => True) hW hk
+  intro i
+  -- For ids outside the pool any live thread will do.
+  obtain ⟨t, mem, keep⟩ : ∃ t ∈ σ.pool.dom, i ∉ σ.pool.dom.erase t := by
+    by_cases hi : i ∈ σ.pool.dom
+    · exact ⟨i, hi, Finset.notMem_erase _ _⟩
+    · obtain ⟨t, ht⟩ := live
+      exact ⟨t, ht, fun h => hi (Finset.mem_of_mem_erase h)⟩
+  obtain ⟨⟨c, p⟩, ht⟩ := FMap.mem_dom_iff.mp mem
+  obtain ⟨Sp, tok, dom⟩ := threads t c p ht
+  obtain ⟨g, start, fit, j, _⟩ := selected hW hM hE hI hsem (c' := c) ht hk hfit
+  refine ⟨_, j, rfl, ?_, freeQ_univ.mpr (dom.free _ D _ t _ _ (Finset.Subset.refl D) start tok fit)⟩
+  change i ∉ σ.pool.dom.erase t ∪ σ.out.dom
+  simpa only [empty, Finset.union_empty] using keep
+
+include hW hM hE hI hsem in
+theorem free_down (dom : Domain M sem Sp s c p) (h : ShowsLeS M sem Sp s c c' p)
+    (hd : s ⊆ D) (ht : σ.pool.val t = some (c, p))
+    (hk : Known E D σ q) (hfit : Fits sem σ (E.part q))
+    (upper : Free M sem E (D, σ.setThr t c' p, q)) (ho : StopOk sem Sp (σ.tok.val t)) :
+    Free M sem E (D, σ, q) := by
+  obtain ⟨g, hs, fit, hj, hj'⟩ := selected hW hM hE hI hsem (c' := c') ht hk hfit
+  let B := E.beside M sem (fun _ => True)
+  let y : B.Q := (((σ.dropThr t).dropTok t).withTbl Tbl.nil, g, q)
   exact of_covers hW hM hk hj hj' (h.covers B D y t _ _ hd hs ho fit)
     (dom.free B D y t _ _ hd hs ho fit) upper
 

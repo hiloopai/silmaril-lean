@@ -47,6 +47,20 @@ variable {Sp : Finset A → Set (Part A W F)} {D₀ : Finset A} {P Qf : F}
   {κ κ' : (thrSigF A F S).R ⟨.inr .fork, (P, Qf)⟩ → Tree (thrSigF A F S).R X}
   {t : A} {p : Part A W F}
 
+/-- A supported fork belongs to the domain if its annotation admits a
+precise split and both continuations belong to their respective domains. -/
+theorem Domain.fork (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+    (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm A) (φ : F) (p : Part A W F), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (support : Supports (↑D₀ : Set A) (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ : Tree (thrSigF A F S).R X))
+    (precise : Precise sem P) (split : ∃ pc pp, pc ∈ sem P ∧ Join pc pp p)
+    (child : ∀ a ∉ D₀, ∀ pc pp, pc ∈ sem P → Join pc pp p →
+      Domain M sem (fun _ => sem Qf) (insert a D₀) (κ (.inr PUnit.unit)) pc)
+    (parent : ∀ a ∉ D₀, ∀ pc pp pp', pc ∈ sem P → Join pc pp p → Join pp (hdl W a Qf) pp' →
+      Domain M sem Sp (insert a D₀) (κ (.inl a)) pp') :
+    Domain M sem Sp D₀ (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ) p :=
+  BridgeProofs.domain_fork hW hM hE hI hsem support precise split child parent
+
 /-- P4 for any family of factoring tests that require a disabled system.
 Both composites belong to the fault-only domain. -/
 theorem Order.fork (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)

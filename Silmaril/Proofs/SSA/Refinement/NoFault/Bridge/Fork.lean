@@ -193,4 +193,89 @@ theorem fork (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivaria
       (hs'.free E D q t T o sub start tok (fits_one_iff.mp fit))
       (by rw [tokOne_val_self]; exact tok)
 
+theorem domain_fork (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+    (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm A) (φ : F) (p : Part A W F), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (support : Supports (↑D₀ : Set A) (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ : Tree (thrSigF A F S).R X))
+    (precise : Precise sem P) (split : ∃ pc pp, pc ∈ sem P ∧ Join pc pp p)
+    (child : ∀ a ∉ D₀, ∀ pc pp, pc ∈ sem P → Join pc pp p →
+      Domain M sem (fun _ => sem Qf) (insert a D₀) (κ (.inr PUnit.unit)) pc)
+    (parent : ∀ a ∉ D₀, ∀ pc pp pp', pc ∈ sem P → Join pc pp p → Join pp (hdl W a Qf) pp' →
+      Domain M sem Sp (insert a D₀) (κ (.inl a)) pp') :
+    Domain M sem Sp D₀ (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ) p := by
+  refine ⟨support, ?_⟩
+  intro E _ B q t T o sub start tok fit
+  let c : Tree (thrSigF A F S).R X := Tree.node ⟨.inr .fork, (P, Qf)⟩ κ
+  -- Stay at the fork through arbitrary environment moves. Switch to the
+  -- unit cover invariant once the unique live thread steps.
+  let I := fun u : Finset A × Cfg A S W F X × E.Q => Free M sem E u ∨
+    D₀ ⊆ u.1 ∧ Known E u.1 u.2.1 u.2.2 ∧ u.2.1.pool = FMap.single t (c, p) ∧
+      u.2.1.out.dom = ∅ ∧ StopOk sem Sp (u.2.1.tok.val t)
+  apply Free.coind (I := I)
+  · refine .inr ⟨sub, start.known (support.mono sub), rfl, rfl, ?_⟩
+    change StopOk sem Sp ((tokOne t o).val t)
+    rwa [tokOne_val_self]
+  · rintro u (free | ⟨_, _, pool, _⟩)
+    · exact free.now
+    · rintro ⟨s, d, r, ht, bad⟩
+      rw [pool] at ht
+      have eq : s = t := Finset.mem_singleton.mp (FMap.mem_dom_of_eq_some ht)
+      rw [eq, FMap.val_single_self] at ht
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj ht)
+      exact LocalOutcomes.threadFault_node.mp bad ⟨precise, split⟩
+  · rintro u w (free | ⟨hD, hk, pool, out, ho⟩) tr
+    · exact .inl (free.reach (.single tr))
+    have hk' := Known.reach hW (.single tr) hk
+    rcases tr with st | ⟨acc, mv⟩
+    · cases st with
+      | @mk D σ τ q s B N z hF hs hd =>
+        have hm := hs.mem_pool
+        rw [pool] at hm
+        have eq : s = t := Finset.mem_singleton.mp hm
+        subst s
+        have ht : σ.pool.val t = some (c, p) := by rw [pool, FMap.val_single_self]
+        obtain ⟨pc, pp, pp', _, a, T', rfl, rfl, _, hpc, hj, hap, _, hact, _, _, rfl⟩ :=
+          hs.fork_inv ht
+        have ne : a ≠ t := fun e => hap (e ▸ FMap.mem_dom_of_eq_some ht)
+        have fresh : a ∉ D₀ := fun h => Finset.disjoint_left.mp hd (Finset.mem_singleton_self a)
+          (Finset.mem_union_left _ (hD h))
+        have incl : insert a D₀ ⊆ D ∪ {a} ∪ supp z.1 :=
+          Finset.insert_subset (Finset.mem_union_left _ (Finset.mem_union_right _
+            (Finset.mem_singleton_self a))) (hD.trans (Finset.subset_union_left.trans Finset.subset_union_left))
+        obtain ⟨_, handle, _⟩ := hact.fork_inv
+        refine .inl (Free.of_domains hW hM hE hI hsem hk' (hs.fits ⟨z, hF⟩)
+          ⟨t, Finset.mem_insert_self _ _⟩ out ?_)
+        intro i d r hi
+        change ((σ.pool.insert a _).insert t _).val i = _ at hi
+        change ∃ Sp', StopOk sem Sp' ((σ.tok.insert a Qf).val i) ∧ _
+        by_cases e : i = t
+        · subst i
+          rw [FMap.val_insert_self] at hi
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hi)
+          rw [FMap.val_insert_of_ne _ ne.symm]
+          exact ⟨Sp, ho, (parent a fresh pc pp pp' hpc hj handle).weaken incl (fun _ => subset_rfl)⟩
+        · rw [FMap.val_insert_of_ne _ e] at hi
+          by_cases k : i = a
+          · subst i
+            rw [FMap.val_insert_self] at hi
+            obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hi)
+            rw [FMap.val_insert_self]
+            exact ⟨fun _ => sem Qf, fun _ => subset_rfl,
+              (child a fresh pc pp hpc hj).weaken incl (fun _ => subset_rfl)⟩
+          · rw [FMap.val_insert_of_ne _ k, pool, FMap.val_single_of_ne e] at hi
+            cases hi
+    · cases mv with
+      | @mk D σ τ q q' B N l z hF _ move _ _ =>
+        have ht : t ∈ σ.pool.dom := by rw [pool]; exact Finset.mem_singleton_self _
+        refine .inr ⟨hD.trans (Finset.subset_union_left.trans Finset.subset_union_left),
+          hk', move.pool_eq.trans pool, ?_, ?_⟩
+        · apply Finset.eq_empty_iff_forall_notMem.mpr
+          intro i hi
+          obtain ⟨⟨x, r⟩, h⟩ := FMap.mem_dom_iff.mp hi
+          have old := FMap.mem_dom_of_eq_some (move.out_sub h)
+          rw [out] at old
+          exact Finset.notMem_empty _ old
+        · rw [move.tok_of hF.out ht]
+          exact ho
+
 end SSA.Refinement.NoFault.BridgeProofs
