@@ -59,3 +59,82 @@ bytes. The rule does not cover volatile or atomic accesses or weak memory.
 lake build --wfail +Silmaril.Machine.MemInterface.V2.Sail.RangeCSL.Execution.Thms
 lake env leanchecker --fresh Silmaril.Machine.MemInterface.V2.Sail.RangeCSL.Execution.Thms
 ```
+
+## Native concurrent rules
+
+[Concurrent.Thms](Concurrent/Thms.lean) connects this algebra directly
+to Neel Krishnaswami's `lean/SSA/Ref/RulesStep.lean` and
+`lean/SSA/Conc/{Model,Step,StepTot}.lean`. Use the `Concurrent` namespace.
+The resource machine has two actions, bulk and scheduler choice. The
+bulk argument is the resolved call and the ghost is the initial local
+resource. The postcondition specifies the destination reply and the
+updated local resource. Thread and lock names are nominal. Byte
+addresses, payloads, call arguments and replies are discrete.
+
+* `domain` characterizes enabled bulk steps by the fixed policy and
+  ownership. `success` gives the singleton nominal result. `localAct`
+  proves safety under extension, framing and movement to a different
+  frame. `equivariant`, `noInvent`, `w1` and `spec_valid` discharge
+  the model premises of `op` and `op_total`. These are the source
+  `CValidReg` and `CValidRegT` continuation rules. The total rule requires
+  a total continuation. `threads` gives a concrete interpretation with
+  level-zero exact-resource formulas. The rules permit arbitrary thread
+  interpretations of this model.
+* [Typing.Thms](Typing/Thms.lean) provides `specs` for `CDer.op`,
+  `specs_valid` for both actions, `w2` and `deterministic` for bulk.
+  `valid` instantiates `lean/SSA/Conc/EffStd.lean` for derivations
+  excluding both effect-equality rules. The client supplies the effect
+  algebra and derivation. There are no new signature equations.
+* `loop_domain` relates enabledness to normal loop completion on an
+  owned resource. `realizes` gives simultaneous nominal, handler and
+  loop outcomes. `framed_ssa` starts at the actual lifted concurrent
+  precondition beside an arbitrary concurrent frame. When the decoded
+  instruction agrees with the argument, every normal evaluation is
+  characterized, the lifted postcondition holds at that reply and the
+  frame, tokens and obligations survive. The physical port must admit
+  the modeled guard **at this state and issuer**. A frozen policy by
+  itself cannot justify a later call after a free or lock transfer.
+* [Shift.shift](Shift/Thms.lean) supplies an inhabited precondition,
+  register file and private SC guard. For every 64-bit count and
+  arbitrary initial bytes, it moves a prefix one byte to the right.
+  The result includes both executions and the exact snapshot everywhere.
+* [Process.Thms](Process/Thms.lean) offers an alternative client API
+  through `Silmaril.SSA.SeparationInstitution.Native.resource`.
+  `Process.triple` preserves an arbitrary shared bank and frame.
+  `Process.step_iff` links its enabled step to the actual port on
+  agreeing states. This is a single completed call, with the shared
+  process state unchanged. Applications such as SQLite must justify
+  the policy and relate that state to any concrete mutex table.
+
+The abstract machine faults outside the ownership and normal-return
+domain. It does not simulate physical UB, diagnostic errors or blocking
+there. These are action and continuation results. No identification of
+whole Sail schedules with the source thread pool is assumed.
+
+## Interference inside an SC loop
+
+[Interleaving.Thms](Interleaving/Thms.lean) additionally allows gaps
+before each load, before each store, and after the loop. Each gap
+preserves the values at every address owned by the caller, including
+shared reads. Its other endpoints are unrestricted. The issuer retains
+its loaded byte across a gap. Reads and writes are the original
+`Control.sc` requests with the same event labels as `Bulk.SC.iteration`.
+
+Given initial agreement, ownership and the checked SC guard,
+`Interleaving.execution_iff` characterizes **all endpoints** of this
+relation by agreement with the updated local resource. The reverse
+direction uses an isolated run followed by a permitted final gap.
+`other_call` proves the gap condition for a successful bulk call
+owned by a compatible frame. `trans` composes such gaps.
+This is a value-preservation assumption. It alone cannot rule out
+same-value racing writes, prove a lock protocol, or constrain
+observations of intermediate stores. The theorem is about terminating
+endpoint observations and carries no scheduling or liveness guarantee.
+
+```sh
+for topic in Typing Shift Interleaving Process; do
+  mod=Silmaril.Machine.MemInterface.V2.Sail.RangeCSL.$topic.Thms
+  lake build --wfail "+$mod"
+  lake env leanchecker --fresh "$mod"
+done
+```
