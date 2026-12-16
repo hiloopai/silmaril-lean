@@ -23,6 +23,48 @@ theorem success_excludes_fault (step : FullStep J U e K W) : ¬FullFault J U e :
     · exact Nat.not_lt_of_ge hw.2.1 hr
   | alloc => exact id
 
+theorem read_fault_iff (hj : Justified J U) (hb : (J x).bounded) (v : Val A) :
+    FullFault J U (.read x v) ↔ ¬∃ b K W, FullStep J U (.read x b) K W := by
+  constructor
+  · rintro fault ⟨_, _, _, st⟩
+    exact success_excludes_fault st fault
+  · intro hn
+    by_cases hl : (J x).live
+    · by_cases hr : U.ts x < (J x).na
+      · exact .inr (.inl hr)
+      · have he : U.ts x = (J x).na := le_antisymm (view_bound hj hb) (le_of_not_gt hr)
+        obtain ⟨b, W, hv⟩ := hl
+        exact (hn ⟨b, _, _, .read ⟨b, W, hv⟩ ⟨_, hv, he.le, fun s hs => (hb s hs).trans he.ge⟩⟩).elim
+    · exact .inl hl
+
+theorem write_fault_iff (hb : (J x).bounded) (v : Val A) :
+    FullFault J U (.write x v) ↔ ¬∃ K W, FullStep J U (.write x v) K W := by
+  constructor
+  · rintro fault ⟨_, _, st⟩
+    exact success_excludes_fault st fault
+  · intro hn
+    by_cases hl : (J x).live
+    · by_cases hr : U.ts x < (J x).na
+      · exact .inr hr
+      · have hw : (J x).writes (U.ts x) (U.ts x + 1) :=
+          (writes_iff hb (tip_ne hl)).mpr ⟨by omega, by omega⟩
+        exact (hn ⟨_, _, .write hl hw⟩).elim
+    · exact .inl hl
+
+theorem free_fault_iff (hb : (J x).bounded) :
+    FullFault J U (.free x) ↔ ¬∃ K W, FullStep J U (.free x) K W := by
+  constructor
+  · rintro fault ⟨_, _, st⟩
+    exact success_excludes_fault st fault
+  · intro hn
+    by_cases hl : (J x).live
+    · by_cases hr : U.ts x < (J x).na
+      · exact .inr hr
+      · have hw : (J x).writes (U.ts x) (U.ts x + 1) :=
+          (writes_iff hb (tip_ne hl)).mpr ⟨by omega, by omega⟩
+        exact (hn ⟨_, _, .free hl hw⟩).elim
+    · exact .inl hl
+
 theorem free_advances (hj : Justified J U) (hb : (J x).bounded)
     (step : FullStep J U (.free x) K W) : (K x).dead ∧ U.ts x < W.ts x := by
   cases step with
