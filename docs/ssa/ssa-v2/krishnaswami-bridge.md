@@ -122,6 +122,12 @@ component prefix in [bridge-names.tsv](bridge-names.tsv). If neither applies,
 use the [earlier name tables](krishnaswami-message.md#revision-tables-and-checks).
 The SC layer adds 69 aliases for the historical pool and standard-model namespaces.
 
+Of the 320 source entries implemented in this release, 214 have new
+source names and 106 change public targets. Twelve old source names
+moved with the fields for base types, pure operations and names to
+`Ref.Interpretation` and `Ref.ThrNames`. Clients of the flat records
+can continue to use the original projections and instance.
+
 ## Recheck the release
 
 ```sh
@@ -136,11 +142,23 @@ lake env lean -DwarningAsError=true -DautoImplicit=false --run tests/ssa/krishna
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
 
-All 702 imports were located, including 697 leaves. The public layers
-expose every required leaf. They also expose historical dependencies.
-For Generic, Models, SC and RA respectively, the required counts are
-357, 25, 462 and 460, with 61, 47, 15 and 4 additional current leaves.
-For example, reusing `Sig.Flip` imports its earlier model header.
+All 702 imports were located, including 697 leaves. Each layer exposes
+every required leaf, along with some historical dependencies. For example,
+reusing `Sig.Flip` imports its earlier model header.
+
+| Layer import | Required leaves | Additional current leaves visible |
+| --- | ---: | ---: |
+| [Generic](../../../Silmaril/SSA/KrishnaswamiBridge/Generic/Thms.lean) | 357 | 61 |
+| [Models](../../../Silmaril/SSA/KrishnaswamiBridge/Models/Thms.lean) | 25 | 47 |
+| [SC](../../../Silmaril/SSA/KrishnaswamiBridge/SC/Thms.lean) | 462 | 15 |
+| [RA](../../../Silmaril/SSA/KrishnaswamiBridge/RA/Thms.lean) | 460 | 4 |
+
+Following actual constant references through types and private proofs
+found just one current declaration used outside the permitted source
+layers, the shared [codiagonal](krishnaswami-message.md#choose-a-layer-import)
+`TypeModel.Rel.codiag`. The isolated SC and RA imports resolved all
+3,158 and 2,810 SC spellings required by their respective closures.
+
 The [axiom audit](../../../tests/ssa/krishnaswami/ClosureAudit.lean) also
 covers ten historical topics and private proofs. Only `propext`,
 `Classical.choice` and `Quot.sound` occur.
