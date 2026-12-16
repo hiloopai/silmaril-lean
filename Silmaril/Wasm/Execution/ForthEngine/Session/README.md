@@ -143,3 +143,38 @@ open Silmaril.Wasm.Execution.ForthEngine.Session
 #eval trace? Silmaril.Wasm.SingleThreaded.neverFail 16 256 Engine.Examples.input
   (Engine.Examples.commands.map Engine.Cmd.encode)
 ```
+
+## Emission, entry and registration
+
+[Engine.Startup](Engine/Startup.lean) connects a successful `Module.emit`
+and named word resolution in a well-typed store to exact binary read-back,
+a loaded instance, and the [prepared state](Engine/Prepared.lean).
+`prepared` also applies to any successful load of the built module.
+There is no start function. In registered mode, word slots start null.
+`Prepared.initialize_iff` identifies the full post-store of the first
+named call. `repeated_init_iff` proves that every positive number of
+consecutive calls to that export has the same effect as one. Direct mode
+rejects initialization without changing the store.
+
+[Engine.Requests](Engine/Requests.lean) proves that the command grammar
+and mode describe all admitted requests. A wrong name, arity or value
+type produces a rejection before entry. `Interface.after` preserves the
+bindings through any completed call. `engine_exact` lifts a basic-command
+simulation and an invariant preserved by installation. `client_exact`
+extends the result to arbitrary [raw requests](Engine/Client.lean).
+
+The [executable check](Engine/Smoke.lean) decodes the emitted bytes and
+uses one instance per mode. It tests bad requests, repeated initialization,
+an underflow, retry at the same PC, pause, halt and reset. The guards
+compare all replies, including the i64 result of `peek`.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Wasm.Execution.ForthEngine.Session.Engine.Startup +Silmaril.Wasm.Execution.ForthEngine.Session.Engine.Smoke"
+```
+
+```lean
+import Silmaril.Wasm.Execution.ForthEngine.Session.Engine.Smoke
+
+open Silmaril.Wasm.Execution.ForthEngine.Session.Engine
+#eval Smoke.exercise true
+```
