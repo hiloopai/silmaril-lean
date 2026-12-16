@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.ConcurrentCompleteness.Defs
+public import Silmaril.SSA.ConcurrentCompleteness.Holed.Thms
 public import Silmaril.SSA.Krishnaswami.Conc.Ctx.Thms
 import Silmaril.Proofs.SSA.ConcurrentCompleteness.Regions
 import Silmaril.Proofs.SSA.ConcurrentCompleteness.Ends
@@ -66,6 +66,13 @@ theorem forget_context (h : ∀ γ, Tree.forget (r.den γ) = Tree.forget (r'.den
     Tree.forget ((C.plug r).den γ) = Tree.forget ((C.plug r').den γ) :=
   Proofs.forget_context h C γ
 
+/-- For valid regions the open observer on the singleton hole type compares exactly
+the environments and parts of the original region judgement. -/
+theorem fill_equiv_iff_poolEqAt {L : LTyR T.parts Γ₀ l₀} {P : CAssn T Γ₀}
+    (hr : CValidReg L r P) (hr' : CValidReg L r' P) :
+    Fill.Equiv I.Mt T.sem (regTy L P) ∅ (regFill r) (regFill r') ↔ PoolEqAt r r' P :=
+  Proofs.fill_equiv_iff_poolEqAt hr hr'
+
 end
 
 /-! ## A stationary open test -/
@@ -88,6 +95,14 @@ theorem allocation_ends (hP : Precise sem R) (hr : emp ∈ sem R) (ℓ : 𝔸) (
       Ends M sem (Pool.Env.still 𝔸 emp) D (Cfg.closed t (allocate R) emp) .unit σ .unit ∧
       σ.lk.val ℓ = some (R, .free emp) :=
   Proofs.allocation_ends hP hr ℓ hℓ
+
+/-- The corresponding closed scheduler has a fresh exit with the initial empty heap. -/
+theorem allocation_exits [∀ k, Nominal 𝔸 (S.Arg k)] (hE : M.Equivariant) (hI : M.NoInvent)
+    (hs : SafeRet M sem D (allocate R) emp) (hP : Precise sem R) (hr : emp ∈ sem R)
+    (ht : t ∈ D) (ℓ : 𝔸) (hℓ : ℓ ∉ D) :
+    M.withSched.ExitsTo (run (St.init (Tree.forget (allocate R)))) emp
+      (Res.mk (supp (𝔸 := 𝔸) (ℓ, (emp : W)) \ D) (ℓ, emp)) :=
+  Proofs.allocation_exits hE hI hs hP hr ht ℓ hℓ
 
 /-- Every way to reach such a table in the stationary test used that very formula. -/
 theorem end_formula {σ : Cfg 𝔸 S W Fml 𝔸} {ℓ : 𝔸}
@@ -127,6 +142,13 @@ theorem valid {n m k : ℕ} (hk : k = n ∨ k = m) :
     CValidReg (label 𝔸 n m) (region 𝔸 k) (pre 𝔸) :=
   Proofs.valid 𝔸 hk
 
+/-- The scheduler has an actual exit with a bound fresh name and an empty heap. -/
+theorem region_returns (n : ℕ) (ℓ : 𝔸) :
+    ∃ O, (Std.model 𝔸).Mt.withSched.out
+      (run (St.init (Tree.forget ((region 𝔸 n).den PUnit.unit)))) emp = some O ∧
+      some (Res.mk {ℓ} (ℓ, (emp : Heap 𝔸))) ∈ O :=
+  Proofs.region_returns 𝔸 n ℓ
+
 /-- Open-pool equivalence recovers the exact level. -/
 theorem poolEqAt_iff (n m : ℕ) :
     PoolEqAt (region 𝔸 n) (region 𝔸 m) (pre 𝔸) ↔ n = m :=
@@ -162,5 +184,24 @@ theorem tree_counterexample :
     ¬ PoolEqAt (region 𝔸 0) (region 𝔸 1) (pre 𝔸) :=
   ⟨valid 𝔸 (.inl rfl), valid 𝔸 (.inr rfl), treeCtxEq 𝔸 0 1,
     fun h => Nat.zero_ne_one ((poolEqAt_iff 𝔸 0 1).mp h)⟩
+
+/-- Counterexample to the converse of `SSA.Ref.PoolEqAt.ctxEq` using the original
+inductive tests, in the standard model with both validity premises. -/
+theorem counterexample :
+    CValidReg (label 𝔸 0 1) (region 𝔸 0) (pre 𝔸) ∧
+    CValidReg (label 𝔸 0 1) (region 𝔸 1) (pre 𝔸) ∧
+    Fill.CtxEq (Std.model 𝔸).Mt (Std.thr 𝔸).sem (regTy (label 𝔸 0 1) (pre 𝔸)) ∅
+      (regFill (region 𝔸 0)) (regFill (region 𝔸 1)) ∧
+    ¬ PoolEqAt (region 𝔸 0) (region 𝔸 1) (pre 𝔸) :=
+  ⟨valid 𝔸 (.inl rfl), valid 𝔸 (.inr rfl), ctxEq 𝔸 0 1, (tree_counterexample 𝔸).2.2.2⟩
+
+/-- Even restricted to closed standard-model regions, the reverse of P6 is false. -/
+theorem not_complete :
+    ¬ (∀ (l : Std.sig.LTy) (L : LTyR (Std.thr 𝔸).parts [] l) (P : CAssn (Std.thr 𝔸) [])
+      (r r' : CTm (Std.thr 𝔸) [] l .reg), CValidReg L r P → CValidReg L r' P →
+      Fill.CtxEq (Std.model 𝔸).Mt (Std.thr 𝔸).sem (regTy L P) ∅ (regFill r) (regFill r') →
+      PoolEqAt r r' P) := by
+  obtain ⟨hr, hr', he, hn⟩ := counterexample 𝔸
+  exact fun h => hn (h _ _ _ _ _ hr hr' he)
 
 end SSA.ConcurrentCompleteness

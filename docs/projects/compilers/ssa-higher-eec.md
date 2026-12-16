@@ -377,6 +377,55 @@ times and no fresh names. `Cell.double_twice` computes 3 → 6 → 12.
 The command is supplied through a semantic input. This example makes
 no claim that a closed term without instructions can synthesize a write.
 
+### How the structural interpretation uses separating closure
+
+Import [HeapConnectivesThms](../../../Silmaril/SSA/HigherEEC/HeapConnectivesThms.lean)
+separately. This answers the comparison question in the heap note §6
+for **discrete external contexts**. For arbitrary small `B` and stoup
+algebras `P, Q`, write `D B` for the discrete heap family at the empty
+footprint, `F` for the free algebra functor and `U` for the forgetful
+functor. Write `[P,Q]` for the separating linear internal hom. Then
+`contextSections` gives the bijection
+
+```text
+(B → Alg(P,Q)) ≃ HeapSlice(D B, U [P,Q]).
+```
+
+* `section_pick` evaluates a parameter and `section_reidx` substitutes
+  a pure context map. `section_apply` evaluates the linear map on the
+  stoup. Equivalently, `linearRight_iff` proves that a slice map
+  `D B ⊗ U P → U Q` is linear in its second argument exactly when
+  it comes from a **unique** family of algebra homomorphisms.
+* `heapSections` identifies every contextual hom of the partial
+  doubled model with a pair of sections, from `P₁` to `Q₁` and from
+  `Q₂` to `P₂`. `heapSections_reidx` identifies context substitution
+  with precomposition on both sections. This applies to higher-order
+  judgments, including those whose stoup is not a free algebra.
+* `heapLimits` and `heapColimits` give all small limits and colimits
+  of heap algebras. In any braided monoidal closed category,
+  [Linear.tensorColimit and Linear.homLimit](../../../Silmaril/SSA/HigherEEC/LinearConnectives.lean)
+  show that a coproduct of tensor units acts by copowers when tensored
+  and by powers as the domain of the internal hom. `literalColimit`,
+  `branches_literal` and `evaluate_literal` identify these universal
+  properties with HeapLocal’s maps at `F (D B)`.
+
+[HeapLocal.Algebra](../../../Silmaril/SSA/HeapLocal/Algebra/Thms.lean)
+supplies the separating tensor, closure and braided free functor.
+Its [structural comparison](../../../Silmaril/SSA/HeapLocal/Structural/Thms.lean)
+supplies `structuralCopower`, `structuralPower`, `feedbackCopower` and
+`feedbackPower`. On the free stoup `F X`, `freeCopies_eq` proves that
+the following composite equals the **same isomorphism** used by
+`pointArrow` and `heapEquiv`.
+
+```text
+∐ (i : B), F X  ≅  F (D B) ⊗ F X  ≅  F (D B ⊗ X)  ≅  F (bundle X B)
+```
+
+`feedback_return` and `feedback_label` check the direct and opposite
+components. None of these identifications turns a general heap family
+into a duplicable value, or an arbitrary internal-hom element with
+nonempty footprint into a closed procedure. The base remains Set.
+
 ## References and checks
 
 Krishnaswami’s notes draw on Egger, Møgelberg and Simpson,
@@ -387,8 +436,8 @@ The source models and soundness theorems are in
 `lean/SSA/Model/{RelEEC,ConsistentEEC}.lean` and `EEC/Purity.lean`.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.SSA.HigherEEC.Thms +Silmaril.SSA.HigherEEC.Examples +Silmaril.SSA.HigherEEC.Realization +Silmaril.SSA.HigherEEC.ObstructionsThms +Silmaril.SSA.HigherEEC.HeapExample"
-for entry in Thms Examples Realization ObstructionsThms HeapExample; do
+make check CHECK_TARGETS="+Silmaril.SSA.HigherEEC.Thms +Silmaril.SSA.HigherEEC.Examples +Silmaril.SSA.HigherEEC.Realization +Silmaril.SSA.HigherEEC.ObstructionsThms +Silmaril.SSA.HigherEEC.HeapExample +Silmaril.SSA.HigherEEC.HeapConnectivesThms"
+for entry in Thms Examples Realization ObstructionsThms HeapExample HeapConnectivesThms; do
   lake env leanchecker --fresh "Silmaril.SSA.HigherEEC.$entry" || exit 1
 done
 ```

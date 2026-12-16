@@ -250,11 +250,39 @@ computation’s footprint. `no_cartesian_strength` and
 `no_cartesian_projection` explain why one cannot extend this
 interpretation to sharing arbitrary heap footprints via the slice product.
 
-[HigherEEC](../../../Silmaril/SSA/HigherEEC/Resource.lean)
-supplies a separate structural interpretation with ordinary sets as
-values. It uses `HasCoequalizers` of the computation algebras to
-obtain their coproducts. Accessibility of the local monads remains
-unproved and is unnecessary for the construction above.
+[HigherEEC](ssa-higher-eec.md#structural-values-and-separate-resources)
+supplies the structural interpretation with ordinary sets as values.
+Its construction uses `HasCoequalizers` to obtain all coproducts of
+computation algebras. For the comparison, separately import
+[`Silmaril.SSA.HeapLocal.Structural.Thms`](../../../Silmaril/SSA/HeapLocal/Structural/Thms.lean).
+The names remain in `Silmaril.SSA.HeapLocal.Algebra`.
+
+* [`values A H b B`](../../../Silmaril/SSA/HeapLocal/Copower/Defs.lean)
+  is the free algebra on the discrete set `B` at the empty footprint.
+  `valuesIso` identifies it with the coproduct of `B` copies of
+  `one A H b`. The left adjoint `tensorWith P` preserves this coproduct.
+  `copowerIso` and `powerIso` identify the corresponding Set-indexed
+  coproduct and product of copies of **any** algebra with a tensor
+  and a linear function space respectively. The domain `B` may be
+  infinite or empty.
+* For a fixed interface `X`, write `M = HigherEEC.Structural.heapBase X b`
+  and `V = values A H b B`. `structuralCopower` gives
+  `M.cop B P ≅ tensorAlg V P`. `structuralPower` gives
+  `M.pow B P ≅ homAlg V P`. `structural_inn`, `structural_ev`,
+  `structural_cocur` and `structural_cur` compute the four EEC
+  operations under these isomorphisms.
+* In the [partial EEC† model](../../../Silmaril/SSA/HigherEEC/HeapModel.lean)
+  the second component is opposite. `feedbackCopower` and
+  `feedbackPower` identify both components, exchanging tensor and
+  internal hom on the second one. HigherEEC supplies the feedback
+  operators and the total-mode obstruction `no_total_iter` for
+  inhabited interfaces.
+
+This comparison addresses Krishnaswami’s question in §6 about
+*λ_iter, EEC with iteration, and the label calculus*,
+`notes/lambda-iter-and-eec.md` at the same revision.
+It restricts duplication to external values. Accessibility of the
+local monads remains unproved and is unnecessary for the tensor.
 
 ## Background and checks
 
@@ -267,5 +295,6 @@ The partial case and the formal proofs here are new.
 ```sh
 lake build --wfail +Silmaril.SSA.HeapLocal.Thms +Silmaril.SSA.HeapLocal.Tests
 lake env leanchecker --fresh Silmaril.SSA.HeapLocal.Thms
+lake env leanchecker --fresh Silmaril.SSA.HeapLocal.Structural.Thms
 make check-source
 ```

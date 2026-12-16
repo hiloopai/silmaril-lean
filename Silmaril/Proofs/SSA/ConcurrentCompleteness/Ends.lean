@@ -19,10 +19,12 @@ variable {𝔸 W Fml : Type u} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg �
   {M : Machine 𝔸 S W} {sem : Fml → Set (Part 𝔸 W Fml)} {R R' : Fml}
   {t : 𝔸} {D : Finset 𝔸}
 
-theorem allocation_ends (hP : Precise sem R) (hr : emp ∈ sem R) (ℓ : 𝔸) (hℓ : ℓ ∉ D) :
+private theorem allocation_run (hP : Precise sem R) (hr : emp ∈ sem R) (ℓ : 𝔸) (hℓ : ℓ ∉ D) :
     ∃ σ : Cfg 𝔸 S W Fml 𝔸,
       Ends M sem (Pool.Env.still 𝔸 emp) D (Cfg.closed t (allocate R) emp) .unit σ .unit ∧
-      σ.lk.val ℓ = some (R, .free emp) := by
+      σ.lk.val ℓ = some (R, .free emp) ∧
+      σ.out.val t = some (ℓ, cell W ℓ (LCell.full false R)) ∧
+      ∃ tk : Tok 𝔸 Fml, FitsAt sem σ emp (emp, tk) := by
   let σ : Cfg 𝔸 S W Fml 𝔸 := Cfg.closed t (allocate R) emp
   let T := σ.toTbl.lkIns ℓ (R, .free emp)
   let p := cell W ℓ (LCell.full false R)
@@ -33,15 +35,42 @@ theorem allocation_ends (hP : Precise sem R) (hr : emp ∈ sem R) (ℓ : 𝔸) (
     .newlock ℓ R emp hP rfl hr (join_emp emp) (join_comm (join_emp p))
   have h₁ : Step M sem σ emp t {ℓ} {ℓ} τ := .newlock (FMap.val_single_self ..) ha
   have h₂ : Step M sem τ emp t ∅ ∅ ρ := .ret (FMap.val_insert_self ..)
-  obtain ⟨z, hz⟩ := h₁.fits ⟨emp, hf⟩
+  obtain ⟨z, hz, he⟩ := h₁.fitsAt_fst hf (by
+    intro k v κ p' h
+    have e := congrArg Prod.fst (Option.some.inj ((FMap.val_single_self ..).symm.trans h))
+    exact Sum.inr_ne_inl (congrArg ActSig.Act.kind (Tree.node_act_inj e)))
+  obtain ⟨⟨w, tk⟩, ht, he'⟩ := h₂.fitsAt_fst hz (by
+    intro k v κ p' h
+    have e := congrArg Prod.fst (Option.some.inj ((FMap.val_insert_self ..).symm.trans h))
+    exact Tree.ret_ne_node _ _ _ e)
+  have hw : w = emp := he'.trans he
+  subst w
   have hd : Disjoint {ℓ} (D ∪ supp (𝔸 := 𝔸) (emp : W)) := by
     rw [NomSepAlg.supp_emp, Finset.union_empty]
     exact Finset.disjoint_singleton_left.mpr hℓ
   have run := RunG.step (GStep.mk (D := D) hf h₁ hd)
     (RunG.single (GStep.mk hz h₂ (Finset.disjoint_empty_left _)))
-  refine ⟨ρ, ends_still_iff.mpr ⟨?_, _, _, run⟩, FMap.val_insert_self ..⟩
+  refine ⟨ρ, ends_still_iff.mpr ⟨?_, _, _, run⟩, FMap.val_insert_self ..,
+    FMap.val_insert_self .., tk, ht⟩
   change (((FMap.single t _).insert t _).erase t).dom = ∅
   simp
+
+theorem allocation_ends (hP : Precise sem R) (hr : emp ∈ sem R) (ℓ : 𝔸) (hℓ : ℓ ∉ D) :
+    ∃ σ : Cfg 𝔸 S W Fml 𝔸,
+      Ends M sem (Pool.Env.still 𝔸 emp) D (Cfg.closed t (allocate R) emp) .unit σ .unit ∧
+      σ.lk.val ℓ = some (R, .free emp) := by
+  obtain ⟨σ, he, hl, _⟩ := allocation_run (M := M) (t := t) hP hr ℓ hℓ
+  exact ⟨σ, he, hl⟩
+
+theorem allocation_exits [∀ k, Nominal 𝔸 (S.Arg k)] (hE : M.Equivariant) (hI : M.NoInvent)
+    (hs : SafeRet M sem D (allocate R) emp) (hP : Precise sem R) (hr : emp ∈ sem R)
+    (ht : t ∈ D) (ℓ : 𝔸) (hℓ : ℓ ∉ D) :
+    M.withSched.ExitsTo (run (St.init (Tree.forget (allocate R)))) emp
+      (Res.mk (supp (𝔸 := 𝔸) (ℓ, (emp : W)) \ D) (ℓ, emp)) := by
+  obtain ⟨σ, he, _, ho, tk, hf⟩ := allocation_run (M := M) (t := t) hP hr ℓ hℓ
+  have hw : supp (𝔸 := 𝔸) (emp : W) ⊆ D := by rw [NomSepAlg.supp_emp]; exact Finset.empty_subset _
+  exact (exitsTo_closed_iff_ends hE hI hs (fitsAt_closed (join_emp emp))
+    (Finset.empty_subset D) ht hw).mpr ⟨σ, ℓ, _, emp, tk, he, ho, hf, rfl⟩
 
 private theorem first {σ τ : Cfg 𝔸 S W Fml 𝔸} {D' B : Finset 𝔸}
     (hr : RunG M sem emp D σ B D' τ) (hσ : σ.pool.dom = {t}) (hτ : τ.pool.dom = ∅) :

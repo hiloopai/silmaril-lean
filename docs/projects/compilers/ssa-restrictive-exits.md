@@ -5,12 +5,14 @@ calculus and the one-step lifting proofs. This extension uses revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [notices and third-party attribution](../../../NOTICES/KrishnaswamiSSA)
 and [pinned development](../../../Silmaril/SSA/Krishnaswami).
-The precondition construction, lifting proofs and examples here are new.
+The precondition construction, lifting proofs and counterexample here are new.
 They leave the pinned rules and the [coverage ledger](ssa-v2/concurrent.md)
 unchanged.
 
 ## Result for S8
 
+**Two endpoint typings alone do not suffice in the pinned threaded calculus,
+even without uniformity.** See the [counterexample](#counterexample-to-two-sided-lifting).
 One endpoint suffices in the cases below, even when the input and different
 exits require different resources. The conclusion is a derivation in
 `SSA.Ref.CDer`, for either value of the thread-law flag. Exits can depend on
@@ -106,17 +108,136 @@ names. `live` supplies a cell containing zero in every environment.
 
 Thus valid specifications and full endpoint typing do **not** imply
 admission in general. This counterexample concerns the precondition method.
-It does not refute unrestricted S8 without uniformity. Lifting from two
-arbitrary full typings remains unresolved when neither endpoint meets any
-criterion above. This includes the general standard-heap case combining
-`roInv` with equality-based effects and state-changing actions. No
-sequential-calculus lifting, transfer of totality, new uniformity rule or
-operational completeness theorem is asserted.
+A different pair gives the negative result below.
+
+## Counterexample to two-sided lifting
+
+Import [`Silmaril.SSA.RestrictiveExits.Counterexample`](../../../Silmaril/SSA/RestrictiveExits/Counterexample.lean).
+The names below are in `Silmaril.SSA.RestrictiveExits.Witness`.
+`not_lifting b` negates the universal implication even for closed real
+regions with one unit exit at a fixed input assertion. It holds for **both**
+values of the flag in the pinned threaded calculus.
+
+| Fact | Theorems |
+| --- | --- |
+| The input has a witness, the machine obeys equivariance, no-invention, action locality, W1 and W2, and both framed specifications are valid. The lock predicates are precise. | `inhabited`, `machine`, `valid`, `read_only`, `read_det`, `locks_precise` |
+| The two regions are equal without uniformity, equal in the pin's `LEqv`, and have identical threaded denotations. | `calculation`, `unrefined`, `same_tree` |
+| At the restrictive exit, both have full partial typings with the **same** unit effect. Both typings already exist without equality-based effects. | `both`, `both_on` |
+| Neither passes the admission test at any ghost sort. Every rule set typing either one must include `roInv`. | `neither_admitted`, `requires_inv` |
+| Widening just the exit assertion makes the refined equation derivable. | `wide_eq` |
+| At the restrictive exit, the inner equation fails for **every** thread model over this machine. Both flags fail in the particular `outer` model. These exclusions quantify over every effect algebra and use empty region axioms. | `separate_inner`, `separate` |
+| The same exclusions hold with the [determinism rule](ssa-deterministic-rule.md) enabled at every premise. | `separate_inner_det`, `separate_det` |
+
+### What changes at the exit
+
+The [witness](../../../Silmaril/SSA/RestrictiveExits/Witness.lean) owns one
+exclusive resource. States are empty or full. A deterministic read returns
+right and preserves the state. Its specification requires the full state
+and permits *either* result and *either* post-state. The only other action
+is the scheduler. There are no pure instructions or region axioms.
+
+Here is the entire unrefined calculation, in pseudocode. The stoup is
+the current exit label.
+
+```text
+branch(b) = case b of left => loop forever | right => jump to stoup ()
+direct    = b := read (); branch(b)
+bound     = b := read (); let stoup' = stoup in branch(b) with stoup'
+```
+
+One reverse stoup β under action congruence suffices. At `wide`, the
+continuation can jump from any post-state. At `tight`, it must return
+the full state with no tokens or obligations. Each *whole region* can
+retain that fact by the read-only invariant rule. The action congruence
+must also cover a right return from the empty post-state. The resource
+has already been consumed by the precondition, so it cannot be in the
+residual frame. The typing rule `roInv` has no corresponding rule that
+strengthens the exit of an equation. This explains the failure of the
+direct proof. Excluding **all** alternate derivations takes more work.
+
+### Why no detour works
+
+The proof interprets the pinned syntax in an auxiliary test. Its bit is
+a proof device. It is absent from the machine and the two identical
+denotation trees.
+
+1. Follow the right result of an action. At a read, also inspect the
+   continuation at left. Set a bit if a stoup binding there has a body
+   that loops before reaching its bound label. This test survives
+   substitution for the outer stoup. The two regions return the same
+   unit with bits false and true respectively.
+2. Typed returns satisfy the exit at the original part. Total returns
+   have a clear bit. Equated returns may disagree on the bit only
+   when that very exit also admits a part obtained by removing a
+   **nonempty base resource**. Action congruence can hide a difference
+   because the specification permits the empty post-state. At `tight`
+   there is no such smaller part.
+3. Prove the typing and equality properties together for every rule.
+   Substitution composes tests, bits combine by disjunction, and loops
+   use least iteration. The comparison is preserved by transitivity,
+   framing, label composition and iteration. The typing invariant
+   handles total loop variants, read-only laws and both effect transfer
+   rules. Choosing left for the unconstrained binary ghost choice also
+   validates the extra determinism inference.
+
+The [proof files](../../../Silmaril/Proofs/SSA/RestrictiveExits) follow
+Krishnaswami's `lean/SSA/Conc/{Term,Subst,Rules,MetaRules,Embed,SameTree}.lean`.
+`Interpretation`, `Invariant`, `Comparison` and `Rulings` prove the
+structural facts. `Iteration` adapts the ordinary least iteration from
+Silmaril's Conservativity proofs. `Selection`, `InnerLaws` and
+`TestRules` check `CLaw` and `CStep` and induct over actual derivations.
+`Machine` and `Effects` check the instance, reusing the three predicates
+of `lean/SSA/Std/Eff.lean`. `Endpoints` builds the positive derivations.
+`Separation` and `Formula` exclude the restrictive equations.
+
+### Scope of the negative result
+
+For the inner flag, `inner` even has a constant formula denoting the empty
+part. For the outer flag, [`outer`](../../../Silmaril/SSA/RestrictiveExits/Formula.lean)
+uses formulas indexed by two distinct names. `formulas_inhabited` supplies
+a pair. Every inhabited value context has an environment supported by
+at most one name. An equivariant family evaluated there cannot pick two
+distinct names (`no_family`). Thus the outer laws requiring such a family
+have no applicable instance there. The remaining outer laws preserve the
+test directly. This proves failure in the general class of `ThrModel`
+instances. It leaves outer lifting in models with richer formula families
+undecided.
+
+The example uses a valid but imprecise specification, a singleton
+location sort and a potentially divergent branch. It does not settle
+lifting with the standard heap specifications and axioms, two total
+typings, or a larger set of region laws. In particular, the standard
+heap case with state-changing instructions and both `roInv` and
+equality-based effect transfer remains open here. The source asks a
+separate sequential question. Its `Ref.Der` in `lean/SSA/Ref/Sound.lean`
+has additional rules including `fixSim` and `exhaleInhale`. This induction
+over `CDer` gives no negative result for `Ref.Der`.
+
+## Public import example
+
+The [example module](../../../Silmaril/SSA/RestrictiveExits/Examples.lean)
+checks the following comparison as well as the shared typings.
+
+```lean
+module
+import Silmaril.SSA.RestrictiveExits.Counterexample
+
+open SSA SSA.Ref Silmaril.SSA.RestrictiveExits.Witness
+open scoped ProdAlg
+
+example (b : Bool) :
+    CDer specs (effects outer) (noAx outer)
+      (.eqReg b (wide outer) (direct.emb outer) (bound.emb outer) (input outer)) ∧
+    ¬ CDer specs (effects outer) (noAx outer)
+      (.eqReg b (tight outer) (direct.emb outer) (bound.emb outer) (input outer)) :=
+  ⟨wide_eq outer b, separate b _⟩
+```
 
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.SSA.RestrictiveExits.Clients
-make check CHECK_TARGETS='+Silmaril.SSA.RestrictiveExits.Thms +Silmaril.SSA.RestrictiveExits.Clients'
+lake build --wfail +Silmaril.SSA.RestrictiveExits.Clients +Silmaril.SSA.RestrictiveExits.Examples
+make check CHECK_TARGETS='+Silmaril.SSA.RestrictiveExits.Clients +Silmaril.SSA.RestrictiveExits.Examples'
 lake env leanchecker --fresh Silmaril.SSA.RestrictiveExits.Clients
+lake env leanchecker --fresh Silmaril.SSA.RestrictiveExits.Examples
 ```

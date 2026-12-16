@@ -99,8 +99,38 @@ typings. They pass through stoup-let congruence and two stoup β steps.
 The inserted label's typing must omit `replace` to move under arbitrary
 binders. `typing_noReplace` discharges this restriction for typings
 without equality-based effect changes. The inserted label may use
-`roInv`. We make no claim about cutting through `roInv` on the active
-stoup.
+`roInv`.
+
+### Why the local restriction matters
+
+Import [`Silmaril.SSA.BaseStructure.Read.Thms`](../../../Silmaril/SSA/BaseStructure/Read/Thms.lean)
+for the base counterexample, adapted from Silmaril’s
+[concurrent StoupRead proof](../../../Silmaril/SSA/StoupRead/README.md).
+It uses the same unit observation `someZero`, Krishnaswami’s unchanged
+`Std.specs` (including the empty region axiom set) and
+`HeapTypicality.effects`. The terms here are `Ref.RTm`.
+
+The receiving region reads the owned zero cell, observes a zero cell at
+an unspecified address, and jumps. Read-only invariance lets the jump
+require the original cell. The inserted label reads that address again.
+Both have total typings and the inserted derivation omits `replace`.
+
+`Read.necessary` proves a necessary condition on heap domains by
+induction over the full `Ref.Der`, including both sides of each
+equation. With a singleton input the observation consumes the entire
+domain in the typing rule. Its continuation must work for a singleton
+at **every** address. A read at one fixed address fails this test.
+
+`Read.region_failure` and `Read.label_failure` rule out both modes,
+all effects and equations with the substituted left side at the
+stated assertions. `Read.active_invariant_needed` uses the positive
+S4 theorem to exclude any alternative derivation avoiding `roInv`
+on the active stoup. This is syntactic nonderivability. It makes no
+claim of a runtime fault or of failure for every read-only program.
+
+Build with `lake build --wfail +Silmaril.SSA.BaseStructure.Read.Thms`.
+The companion imports the structural header, so fresh kernel replay
+on this target also checks the positive results.
 
 ## Generation (§1.7, S6)
 

@@ -54,4 +54,43 @@ theorem poolEqAt_iff (n m : ℕ) :
   · rintro rfl γ q hq D hγ hp
     exact ⟨ShowsLeS.refl .., ShowsLeS.refl ..⟩
 
+theorem region_returns (n : ℕ) (ℓ : 𝔸) :
+    ∃ O, (Std.model 𝔸).Mt.withSched.out
+      (run (St.init (Tree.forget ((region 𝔸 n).den PUnit.unit)))) emp = some O ∧
+      some (Res.mk {ℓ} (ℓ, (emp : Heap 𝔸))) ∈ O := by
+  obtain ⟨t, ht⟩ := Infinite.exists_notMem_finset ({ℓ} : Finset 𝔸)
+  have hℓ : ℓ ∉ ({t} : Finset 𝔸) := by simpa only [Finset.mem_singleton, eq_comm] using ht
+  have hγ : supp (𝔸 := 𝔸) (PUnit.unit : (Std.model 𝔸).env []) ⊆ {t} :=
+    supp_subset (fun _ _ => rfl)
+  have hp : supp (𝔸 := 𝔸) (emp : Part 𝔸 (Heap 𝔸) (Std.Fml 𝔸)) ⊆ {t} := by
+    rw [NomSepAlg.supp_emp]
+    exact Finset.empty_subset _
+  have hw : supp (𝔸 := 𝔸) (emp : Heap 𝔸) ⊆ {t} := by
+    rw [NomSepAlg.supp_emp]
+    exact Finset.empty_subset _
+  have hs := safeD_univ (valid 𝔸 (n := n) (m := n) (.inl rfl) PUnit.unit
+    (emp, Obs.obs ⊤ ∅) ⟨rfl, rfl⟩ {t} hγ hp)
+  have hE : (Std.model 𝔸).Mt.Equivariant := Model.mt_equivariant (Std.equivariant (𝔸 := 𝔸))
+  have hf := safeD_not_faults hE Heap.w1 hs hw (join_emp emp)
+  refine ⟨_, out_eq_some hf, Or.inl ⟨_, ?_, rfl⟩⟩
+  rw [den_region] at hs ⊢
+  have he := allocation_exits hE (Model.mt_noInvent Std.noInvent Heap.w1) hs
+    (Std.precise (⟨.emp, n⟩ : Std.Fml 𝔸)) rfl (Finset.mem_singleton_self t) ℓ hℓ
+  have hd : ({ℓ} : Finset 𝔸) \ {t} = {ℓ} :=
+    Finset.sdiff_eq_self_of_disjoint (Finset.disjoint_singleton_left.mpr hℓ)
+  rwa [supp_prod, supp_name, NomSepAlg.supp_emp, Finset.union_empty, hd] at he
+
+variable {𝔸} {S : Sig} {W : Type} [NomSepAlg 𝔸 W] {I : Model 𝔸 S W} {T : ThrModel I}
+  {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l} {P : CAssn T Γ} {r r' : CTm T Γ l .reg}
+
+theorem fill_equiv_iff_poolEqAt (hr : CValidReg L r P) (hr' : CValidReg L r' P) :
+    Fill.Equiv I.Mt T.sem (regTy L P) ∅ (regFill r) (regFill r') ↔ PoolEqAt r r' P := by
+  refine ⟨?_, PoolEqAt.equiv hr hr'⟩
+  intro he γ q hq D hγ hp
+  have ho : supp (𝔸 := 𝔸) q.2 ⊆ D := supp_subset (fun _ _ => rfl)
+  have ha : supp (𝔸 := 𝔸) (γ, q.2) ⊆ D := by rw [supp_prod]; exact Finset.union_subset hγ ho
+  have h : Pool.Equiv I.Mt T.sem D (r.den γ) (r'.den γ) q.1 :=
+    he PUnit.unit (γ, q.2) D q.1 (Finset.empty_subset D) ha hp hq
+  exact ⟨h.1.shows, h.2.shows⟩
+
 end SSA.ConcurrentCompleteness.Proofs

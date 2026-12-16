@@ -1,6 +1,7 @@
 module
 
 import Silmaril.SSA.HeapLocal.Thms
+import Silmaril.SSA.HeapLocal.Structural.Thms
 
 /-! Public clients of both heap representations. -/
 
@@ -96,5 +97,24 @@ example : Algebra.restrict (joinFree b X Y) = parallel b X Y := joinFree_paralle
 noncomputable example (P Q : Alg A (SSA.Heap A) b) :
     (tensorAlg (Free b X) P ⟶ Q) ≃ {f : Hom (tensor X P.A) Q.A // LinearRight X P Q f} :=
   paramEquiv X P Q
+
+end
+
+section
+open Silmaril.SSA.HeapLocal.Algebra Silmaril.SSA.HigherEEC.Structural CategoryTheory
+
+noncomputable example (P : Alg A (SSA.Heap A) b) (B : Type) :
+    Iso (C := Alg A (SSA.Heap A) b) ((heapBase X b).cop B P) (tensorAlg (values A _ b B) P) :=
+  structuralCopower X b B P
+
+noncomputable example {V : Type} [SSA.Nom.Nominal A V] (D : Family A (ValueHeap A V))
+    (P Q : Alg A (ValueHeap A V) true) :
+    Iso (C := Alg A (ValueHeap A V) true) (homAlg (values A _ true Empty) Q)
+      ((heapModel D).toModel.cop Empty (P, Q)).2 :=
+  (feedbackCopower D Empty P Q).2
+
+example (P : Alg A (SSA.Heap A) b) (i : ℕ) :
+    (structuralPower X b ℕ P).hom ≫ project P i = (heapBase X b).ev ℕ P i :=
+  structural_ev X b ℕ P i
 
 end
