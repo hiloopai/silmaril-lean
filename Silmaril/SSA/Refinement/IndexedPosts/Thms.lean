@@ -5,7 +5,7 @@ import Silmaril.Proofs.SSA.Refinement.IndexedPosts
 
 /-! Knowledge-indexed posts in Neel Krishnaswami's *ssa-v2*,
 concurrent/invariant-safety.md §4, (H2) and (H3).
-These tests use the four observations of the published pool order. -/
+The last test also includes the joint stuck observation. -/
 
 public section
 namespace SSA.Refinement.IndexedPosts
@@ -42,6 +42,24 @@ start, so the stop post need not itself be monotone for this conclusion. -/
 theorem returns_of_safe (hs : M.SafeDRev sem Q Sp D c p) (hQ : Monotone Q) :
     Returns M sem Q Sp D c p :=
   Proofs.returns_of_safe hs hQ
+
+/-- A fresh lock also contributes a name, independent of its lifetime. -/
+theorem lock_count {R : F}
+    {κ : (thrSigF A F S).R ⟨.inr .newlock, R⟩ → Tree (thrSigF A F S).R X}
+    (hs : M.SafeDRev sem Q Sp D (Tree.node ⟨.inr .newlock, R⟩ κ) p) :
+    M.SafeDRev sem (atLeast (D.card + 1)) Sp D (Tree.node ⟨.inr .newlock, R⟩ κ) p :=
+  Proofs.lock_count hs
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- If an admissible start already knows the whole heap's names,
+the immediate return puts a result in the outbox at exactly that index. -/
+theorem ret_at {x : X} (h : Returns M sem Q Sp D (Tree.ret x) p)
+    {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q] {D₀ : Finset A}
+    {q : E.Q} {t : A} {T : Tbl A W F} {o : Option F} {z : Part A W F}
+    (hd : D ⊆ D₀) (start : Start E D₀ T t p o q) (stop : StopOk sem Sp o)
+    (hf : FitsAt sem (Cfg.one T t (Tree.ret x : Tree (thrSigF A F S).R X) p o) (E.part q) z)
+    (hw : supp (𝔸 := A) z.1 ⊆ D₀) : (x, p) ∈ Q D₀ :=
+  Proofs.ret_at h hd start stop hf hw
 
 end General
 
@@ -102,5 +120,23 @@ theorem incompatible (hl : l ∈ D) (R : Code A → Prop)
   Proofs.incompatible hl R out includeSafe
 
 end Heap
+
+section Temporary
+open Observations Observations.Examples Machine.DetCounter
+
+/-- Even adding the joint stuck observation cannot recover hidden names.
+Creating and destroying a private lock agrees with return in both
+directions, yet the known set at its return has at least three names. -/
+theorem stuck_count :
+    let D : Finset ℕ := {0, 1}
+    let r : Program := Tree.ret PUnit.unit
+    Order (mach ℕ) sem {dead} (fun _ => ∅) D r temporary owned ∧
+      Order (mach ℕ) sem {dead} (fun _ => ∅) D temporary r owned ∧
+      (mach ℕ).SafeDRev sem (atLeast 3) (fun _ => ∅) D temporary owned ∧
+      Returns (mach ℕ) sem (atLeast 3) (fun _ => ∅) D temporary owned ∧
+      ¬ Returns (mach ℕ) sem (atLeast 3) (fun _ => ∅) D r owned :=
+  Proofs.stuck_count
+
+end Temporary
 
 end SSA.Refinement.IndexedPosts

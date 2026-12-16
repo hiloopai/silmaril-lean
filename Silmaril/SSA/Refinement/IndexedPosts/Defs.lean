@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.JoinInvariant.Thms
+public import Silmaril.SSA.Refinement.Observations.Examples.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLoopCong3.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
 
