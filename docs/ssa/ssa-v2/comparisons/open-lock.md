@@ -1,11 +1,27 @@
 # G4 · When an open pool can refuse a lock acquisition
 
-**Neel Krishnaswami**, *ssa-v2*, revision `a2ebf544f396e3308a97fe978015623e04822480`,
+**Neel Krishnaswami** proved both G4 refutations in *ssa-v2* at
+`e62cbca451533ba53a47f62ce5b214cf3ce59a7f`. See
 `notes/concurrent/refinement.md` §§4.1, 4.3, 4.9 and 4.11,
-`lean/SSA/SC/Std/UnitPred.lean` (N1). Krishnaswami designed the tests and the
-[pool and region semantics][notice]. The proofs here are independent additions
-to the public library. Both tests separate the programs at the **same
-initial environment endpoint**.
+the [public release][bridge] and the [attribution notice][notice].
+Both tests separate the programs at the **same initial environment endpoint**.
+
+## Krishnaswami’s proofs and their scope
+
+| File under `lean/SSA/SC/` | Public declaration and premises |
+|---|---|
+| [`Thread/PoolStuck.lean`][upobs] | `Pool.ShowsStuckS` quantifies inclusion of `Pool.StuckAt` over the named, fitting singleton starts, with compatible stop posts. |
+| [`Thread/PoolStuckLaw.lean`][uplaw] | `Pool.not_showsStuckS_acquire_acquire` allows **different** precise formulas on distinct locks. Only the first must contain `emp`. `Pool.not_showsStuckS_acquire_release` needs precision alone. Both use an empty stop post. |
+| [`Std/Stuck.lean`][upstd] | `Std.not_showsStuckS_acquire_acquire_std` fixes the first formula to `emp`. `Std.n1_not_showsStuckS` finds a part of the precondition for the waiting arm versus return, for every valuation and initial set of known names. |
+
+These three Lean files and `notes/concurrent/refinement.md` have identical
+Git blobs at `6e048a653d77c3682827cb4f9676d39c2986063a`.
+
+## Independent results in Silmaril
+
+The following proofs were developed from Krishnaswami’s notes at
+`a2ebf544f396e3308a97fe978015623e04822480`. They use the public
+`lean/SSA/SC/Std/UnitPred.lean` regions for N1.
 
 | Source claim | Result in [`SSA.Refinement.OpenLock.Standard`][standard] |
 |---|---|
@@ -53,6 +69,28 @@ in the standard SC model. They do not assert a closed-program deadlock,
 total-mode admissibility of the environments, or a typing derivation for
 returning while holding both locks.
 
+## Correspondence
+
+In [`OpenLock.Correspondence`][corr], `stuckAt_iff` holds by reduction.
+`order_iff` identifies the extra test with `Pool.ShowsStuckS` on the safety
+domain. `on_iff` allows *any* domain, including [`NoFault.Domain`][nf].
+`asymmetric_not_le` applies Krishnaswami’s theorem directly to the new order.
+
+`shares_one`, `table_one`, `shares_two` and `table_two` identify the
+resources and tables when the formulas match. `move_iff` isolates a difference
+between the two rivals. Krishnaswami’s `Pool.Env.acq` permits either mark,
+while `contender` permits only an unmarked move. `tr_eq` identifies the joint
+transitions after forgetting that bit. `no_inf` proves neither environment
+can make infinitely many marked moves. Thus `observations` identifies all five
+observations, and `pair_at_acq` transfers the three endpoint facts above to
+Krishnaswami’s environment and cells.
+
+The [N1 extension][corrstd] covers the choice itself. `n1_choice_not_shows`
+refutes the fifth clause for every valuation and initial knowledge set.
+`n1_choice_domain` shows that both programs belong to the no-fault domain
+when the names of the valuation and local part are known. The negative
+comparison there comes from deadlock.
+
 ## Reproduce
 
 Save the following as `Client.lean` and run from the repository root.
@@ -97,6 +135,33 @@ example (γ : Inputs ℕ) :
 #print axioms n1_choice_orders
 ```
 
+For the correspondence, set `mod=Silmaril.SSA.Refinement.OpenLock.Correspondence.Standard.Thms`
+and use this client with the same commands.
+
+```lean
+import Silmaril.SSA.Refinement.OpenLock.Correspondence.Standard.Thms
+
+open SSA SSA.Std SSA.Pool SSA.Ref
+open SSA.Refinement.OpenLock.Standard SSA.Refinement.OpenLock.Correspondence
+open scoped ProdAlg
+
+example (γ : Inputs ℕ) (D : Finset ℕ) :
+    ¬ ShowsStuckS (modelD16 ℕ).Mt (thrD16 ℕ).sem (fun _ => ∅) D
+      ((CTm9BA.choice n1L n1R).den γ) (n1R.den γ) (resource γ).1 :=
+  n1_choice_not_shows γ
+
+#print axioms observations
+#print axioms pair_at_acq
+#print axioms n1_choice_domain
+```
+
+[bridge]: ../krishnaswami-bridge.md
+[upobs]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolStuck/Defs.lean
+[uplaw]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolStuckLaw/Thms.lean
+[upstd]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Std/Stuck/Thms.lean
+[corr]: ../../../../Silmaril/SSA/Refinement/OpenLock/Correspondence/Thms.lean
+[corrstd]: ../../../../Silmaril/SSA/Refinement/OpenLock/Correspondence/Standard/Thms.lean
+[nf]: ../../../../Silmaril/SSA/Refinement/NoFault/Defs.lean
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [standard]: ../../../../Silmaril/SSA/Refinement/OpenLock/Standard/Thms.lean
 [defs]: ../../../../Silmaril/SSA/Refinement/OpenLock/Defs.lean
