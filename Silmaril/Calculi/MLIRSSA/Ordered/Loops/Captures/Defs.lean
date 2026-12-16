@@ -40,9 +40,12 @@ def pack : {Γ : List Width} → Arith.Env Γ → Data M (row Γ)
   | [], .nil => .nil
   | _ :: _, .cons x xs => .cons ⟨x.toFin⟩ (pack xs)
 
-def unpack : (Γ : List Width) → Data M (row Γ) → Arith.Env Γ
+def decodeWords (value : Empty → Type) : (Γ : List Width) →
+    Silmaril.SSA.RVSDG.Tuple (Silmaril.SSA.RVSDG.OrderedRuntime.Structured.Values value) (row Γ) → Arith.Env Γ
   | [], .nil => .nil
-  | _ :: Γ, .cons x xs => .cons (BitVec.ofFin x.down) (unpack Γ xs)
+  | _ :: Γ, .cons x xs => .cons (BitVec.ofFin x.down) (decodeWords value Γ xs)
+
+def unpack (Γ : List Width) (xs : Data M (row Γ)) : Arith.Env Γ := decodeWords M.value Γ xs
 
 def input (xs : Arith.Env Γ) : Env M [row Γ] := (pack M xs, .unit)
 
