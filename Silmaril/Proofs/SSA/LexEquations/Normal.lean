@@ -196,14 +196,10 @@ theorem normal_exit_unique [IsEmpty S.POp] (x : Var L A) (y : Var L B)
 theorem pure_tree_paper {r : Rgn S Γ L} (h : PureTree r) : IsPaper r := by
   induction h <;> simp_all [IsPaper, widen, Fragment.fits_up]
 
-private theorem rbeta (v : Tm S .pure Γ A) {r : Rgn S (A :: Γ) L} (h : IsPaper r) :
-    RegionEq (.let_ v r) (r.subst₁ v) :=
-  .step (.let_beta _ _) ⟨Fragment.fits_up _ v, h⟩ (h.subst _)
-
 private theorem rbeta_cons (v : Tm S .pure Δ A) {r : Rgn S (A :: Γ) L} (h : IsPaper r)
     (σ : Subst Γ Δ) : RegionEq (.let_ v (r.subst σ.lift)) (r.subst (σ.cons v)) := by
   simpa only [Rgn.subst₁, region_subst_comp, Subst.lift_comp_cons, Subst.comp_id] using
-    rbeta v (h.subst σ.lift)
+    RegionEq.beta v (h.subst σ.lift)
 
 private theorem rbeta_pair (v : Tm S .pure Δ A) (w : Tm S .pure Δ B)
     {r : Rgn S (B :: A :: Γ) L} (h : IsPaper r) (σ : Subst Γ Δ) :
@@ -211,7 +207,7 @@ private theorem rbeta_pair (v : Tm S .pure Δ A) (w : Tm S .pure Δ B)
   have h' := h.subst σ.lift.lift
   have eq := RegionEq.step (.letpair_pair v w (r.subst σ.lift.lift))
     ⟨Fragment.fits_up _ _, h'⟩ ⟨Fragment.fits_up _ _, Fragment.fits_up _ _, h'⟩
-  have mid := rbeta v (r := .let_ w.wk (r.subst σ.lift.lift)) ⟨Fragment.fits_up _ _, h'⟩
+  have mid := RegionEq.beta v (r := .let_ w.wk (r.subst σ.lift.lift)) ⟨Fragment.fits_up _ _, h'⟩
   simp only [Rgn.subst₁, Rgn.subst, wk_subst_cons, Tm.subst_id, region_subst_comp, ← Subst.lift_comp,
     Subst.lift_comp_cons, Subst.comp_id] at mid
   exact eq.trans (mid.trans (rbeta_cons w h (σ.cons v)))

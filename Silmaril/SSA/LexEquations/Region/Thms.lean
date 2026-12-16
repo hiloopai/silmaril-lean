@@ -90,4 +90,9 @@ theorem RegionRule.sound (h : RegionRule r s) : Rgn.Eqv r s :=
 theorem RegionEq.sound (h : RegionEq r s) : Rgn.Eqv r s :=
   Proofs.region_sound h
 
+/-- Pure let β stays in the unextended theory. -/
+theorem RegionEq.beta (v : Tm S .pure Γ A) {r : Rgn S (A :: Γ) L} (h : IsPaper r) :
+    RegionEq (.let_ v r) (r.subst₁ v) :=
+  .step (.let_beta _ _) ⟨Fragment.fits_up _ v, h⟩ (h.subst _)
+
 end SSA.LexEquations

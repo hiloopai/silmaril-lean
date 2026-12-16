@@ -86,13 +86,9 @@ private theorem variable_sum :
   simp only [Tm.up]
   exact .case_eta _
 
-private theorem beta_region (v : Tm S .pure Γ A) {r : Rgn S (A :: Γ) L} (h : IsPaper r) :
-    RegionEq (.let_ v r) (r.subst₁ v) :=
-  .step (.let_beta _ _) ⟨Fragment.fits_up _ v, h⟩ (h.subst _)
-
 theorem region_unit {r : Rgn S (.unit :: Γ) L} (hr : IsPaper r) :
     RegionEq r ((r.subst₁ .unit).ren Ren.wk) := by
-  have h := (region_expand hr _ variable_unit).trans (beta_region _ (hr.ren _))
+  have h := (region_expand hr _ variable_unit).trans (RegionEq.beta _ (hr.ren _))
   simpa only [Rgn.subst₁, ← region_subst_ofRen, region_subst_comp, unit_substitution] using h
 
 theorem region_pair {r : Rgn S (.prod A B :: Γ) L} (hr : IsPaper r) :
@@ -101,14 +97,14 @@ theorem region_pair {r : Rgn S (.prod A B :: Γ) L} (hr : IsPaper r) :
   have e := RegionEq.step (.let_letpair _ _ _) h.endpoints.2
     ⟨Fragment.fits_up _ _, Fragment.fits_up _ _, (hr.ren _).ren _⟩
   refine h.trans (e.trans (.letpair_congr (.refl _ (Fragment.fits_up _ _)) ?_))
-  have k := beta_region (pair (var (.s .z)) (var .z))
+  have k := RegionEq.beta (pair (var (.s .z)) (var .z))
     ((hr.ren (Ren.wk (A := .prod A B)).lift).ren ((Ren.wk (A := A)).comp (Ren.wk (A := B))).lift)
   simpa only [Rgn.subst₁, ← region_subst_ofRen, region_subst_comp, pair_substitution] using k
 
 private theorem region_tag {r : Rgn S (B :: Γ) L} (hr : IsPaper r) (v : Tm S .pure (A :: Γ) B) :
     RegionEq (.let_ v.wk₁ ((r.ren (Ren.wk (A := B)).lift).ren Ren.wk.lift))
       ((r.subst (Subst.wk.cons v)).ren Ren.wk.lift) := by
-  have k := beta_region v.wk₁ ((hr.ren (Ren.wk (A := B)).lift).ren (Ren.wk (A := A)).lift)
+  have k := RegionEq.beta v.wk₁ ((hr.ren (Ren.wk (A := B)).lift).ren (Ren.wk (A := A)).lift)
   simpa only [Rgn.subst₁, ← region_subst_ofRen, region_subst_comp, tag_substitution] using k
 
 theorem region_sum {r : Rgn S (.sum A B :: Γ) L} (hr : IsPaper r) :
@@ -166,21 +162,17 @@ private theorem from_value {v w : Tm S .pure Γ A} (h : ValueEq v w) :
   | paper => exact h.weaken
   | iter => exact .of_iter h.sound
 
-private theorem expr_beta (v : Tm S .pure Γ A) {a : Tm S .imp (A :: Γ) B} (ha : F.fits a) :
-    ExprEq F (let_ v.up a) (a.subst₁ v) :=
-  .step (.let_beta _ _) ⟨Fragment.fits_up _ v, ha⟩ ((Fragment.fits_subst _ _ _).2 ha)
-
 private theorem expr_expand {a : Tm S .imp (A :: Γ) B} (ha : F.fits a)
     (v : Tm S .pure (A :: Γ) A) (hv : ValueEq (.var .z) v) :
     ExprEq F a (let_ v.up a.wk₁) := by
   have hw : F.fits (a.wk₁ (C := A)) := (Fragment.fits_ren F _ _).2 ha
-  have e := expr_beta (.var .z) hw
+  have e := ExprEq.beta (.var .z) hw
   rw [wk₁_subst₁_var] at e
   exact e.symm.trans (.let_congr (from_value hv) (.refl _ hw))
 
 theorem expr_unit {a : Tm S .imp (.unit :: Γ) C} (ha : F.fits a) :
     ExprEq F a (a.subst₁ .unit).wk := by
-  have h := (expr_expand ha _ variable_unit).trans (expr_beta _ ((Fragment.fits_ren F _ _).2 ha))
+  have h := (expr_expand ha _ variable_unit).trans (ExprEq.beta _ ((Fragment.fits_ren F _ _).2 ha))
   simpa only [wk, wk₁, subst₁, ← Tm.subst_ofRen, Tm.subst_subst, unit_substitution] using h
 
 theorem expr_pair {a : Tm S .imp (.prod A B :: Γ) C} (ha : F.fits a) :
@@ -190,12 +182,12 @@ theorem expr_pair {a : Tm S .imp (.prod A B :: Γ) C} (ha : F.fits a) :
   have e := ExprEq.step (.let_pair_assoc _ _ _) h.endpoints.2
     ⟨trivial, ⟨trivial, trivial⟩, (Fragment.fits_ren F _ _).2 h.endpoints.2.2⟩
   refine h.trans (e.trans (.letpair_congr (.refl _ trivial) ?_))
-  have k := expr_beta (pair (var (.s .z)) (var .z)) e.endpoints.2.2.2
+  have k := ExprEq.beta (pair (var (.s .z)) (var .z)) e.endpoints.2.2.2
   simpa only [up, wk₁, wk₁₂, subst₁, ← Tm.subst_ofRen, Tm.subst_subst, pair_substitution] using k
 
 private theorem expr_tag {a : Tm S .imp (B :: Γ) C} (ha : F.fits a) (v : Tm S .pure (A :: Γ) B) :
     ExprEq F (let_ (v.wk₁ (C := B)).up a.wk₁.wk₁) (a.substTop v).wk₁ := by
-  have k := expr_beta (v.wk₁ (C := B)) (a := a.wk₁.wk₁)
+  have k := ExprEq.beta (v.wk₁ (C := B)) (a := a.wk₁.wk₁)
     ((Fragment.fits_ren F _ _).2 ((Fragment.fits_ren F _ _).2 ha))
   rw [show (a.wk₁.wk₁).subst₁ (v.wk₁ (C := B)) = (a.substTop v).wk₁ by
     simp only [subst₁, substTop, wk₁, ← Tm.subst_ofRen, Tm.subst_subst]

@@ -121,4 +121,9 @@ theorem ExprEq.ren (h : ExprEq F a b) (ρ : Ren Γ Δ) :
 theorem ExprEq.iter_iff : ExprEq .iter a b ↔ Eqv a b :=
   ⟨ExprEq.sound, ExprEq.of_iter⟩
 
+/-- Pure let β preserves the chosen bound on intermediate terms. -/
+theorem ExprEq.beta (v : Tm S .pure Γ A) {a : Tm S .imp (A :: Γ) B} (ha : F.fits a) :
+    ExprEq F (let_ v.up a) (a.subst₁ v) :=
+  .step (.let_beta _ _) ⟨Fragment.fits_up _ v, ha⟩ ((Fragment.fits_subst _ _ _).2 ha)
+
 end SSA.LexEquations
