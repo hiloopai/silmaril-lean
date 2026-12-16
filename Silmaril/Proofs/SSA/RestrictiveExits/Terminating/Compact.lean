@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.RestrictiveExits.Terminating.Naturality
-public import Silmaril.SSA.RestrictiveExits.Allocating
+public import Silmaril.SSA.Krishnaswami.Std.MetaAx.Thms
 
 /-! # The standard postconditions are finitely branching up to fresh renaming -/
 

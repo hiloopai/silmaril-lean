@@ -56,4 +56,11 @@ The judgment ranges over real λ_lab code. -/
 def Admitted (L : LTyR T.parts Γ l) (u : LTm S Γ l p) (M : Refinement T Γ p) : Prop :=
   ∀ γ, entries (p := p) M γ ≤ twp Sg B (u.emb T) γ (L.at γ)
 
+/-- Inputs sufficient for at most n visits to this recursive body.
+Nested loops inside one visit use their own inductive domains. -/
+def stage (t : Lbl S Γ (.prod k m) m) (γ : I.env Γ) (K : LTyR T.parts Γ k) :
+    ℕ → Family T (I.lab m)
+  | 0 => fun _ => ∅
+  | n + 1 => twp Sg B (t.emb T) γ (Sum.elim (K.at γ) (stage t γ K n))
+
 end Silmaril.SSA.RestrictiveExits.Terminating
