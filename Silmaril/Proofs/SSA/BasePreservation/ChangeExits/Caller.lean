@@ -56,4 +56,13 @@ theorem call {p : Parameters.Code N Γ} (u : Parameters.Call p Δ) {v : RTm (mod
   obtain ⟨_, hn, hb⟩ := producer_exit u.args p.exactPre h
   exact compare (u.site d e) (edit_subst g u.args) hl hr hb hn
 
+open Conservativity.Sequential
+
+theorem embedded (s : Site N) (w : Reg sig s.Γ (.arr s.A)) (g : Edit s.c (embed (model N) w))
+    (hc : Proven s.produce) (σ : Subst s.Γ Δ)
+    (hl : Proven (subst (heapSubst N) s.left σ)) (hr : Proven (subst (heapSubst N) s.right σ)) :
+    Proven (subst (heapSubst N) s.equation σ) := by
+  obtain ⟨_, hn, hb⟩ := producer_exit σ s.exactPre (Tightening.producer (apply_edit g hc).1)
+  exact substitute s σ g hl hr hb hn
+
 end SSA.BasePreservation.ChangeExits.Proofs

@@ -57,4 +57,16 @@ theorem observed_call (u : Parameters.Call (Coarse.code N) Δ) {d e : Fx}
     Proven (u.site d e).equation :=
   call u observed Coarse.certificate hl hr
 
+theorem observed_iff (u : Parameters.Call (Coarse.code N) Δ) :
+    Proven (u.site .none .none).equation ↔
+      Proven (u.site .none .none).left ∧ Proven (u.site .none .none).right := by
+  exact ⟨fun e => Endpoints.region (S := specs N) (fun _ _ _ _ h => h) e,
+    fun h => observed_call u h.1 h.2⟩
+
+theorem generated_iff (u : Parameters.Call (Generation.Test.code N) Δ) :
+    Proven (u.site .none .none).equation ↔
+      Proven (u.site .none .none).left ∧ Proven (u.site .none .none).right := by
+  exact ⟨fun e => Endpoints.region (S := specs N) (fun _ _ _ _ h => h) e,
+    fun h => call u (.pick (.same _)) Generation.Test.certificate h.1 h.2⟩
+
 end SSA.BasePreservation.ChangeExits.Proofs
