@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Conc.MetaEtaVal.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Std.MetaBeta.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Std/MetaRewrite.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 public section
 

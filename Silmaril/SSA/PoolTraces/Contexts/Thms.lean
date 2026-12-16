@@ -4,7 +4,7 @@ public import Silmaril.SSA.PoolTraces.Contexts.Defs
 import Silmaril.Proofs.SSA.PoolTraces.Contexts
 
 /-! Substitution into concurrent trees with holes in Neel Krishnaswami’s
-*ssa-v2*, P4. See [the guide](../../../../docs/projects/ssa-pool-contexts.md). -/
+*ssa-v2*, P4. See [the guide](../../../../docs/ssa/guides/ssa-pool-contexts.md). -/
 
 public section
 

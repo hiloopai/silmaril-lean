@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.AddressTest.Reduction
 # Testing unrestricted base weakening with one location
 
 New proofs for Neel Krishnaswami's *ssa-v2*, base S2. See
-`docs/projects/compilers/ssa-v2/comparisons/base-address-test.md`.
+`docs/ssa/ssa-v2/comparisons/base-address-test.md`.
 -/
 
 public section

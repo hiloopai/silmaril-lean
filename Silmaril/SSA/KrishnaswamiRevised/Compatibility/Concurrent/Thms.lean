@@ -10,7 +10,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Std.Eff.Thms
 
 New Silmaril proofs comparing Neel Krishnaswami's *ssa-v2* at `80df7ea` and
 `dc29232`. The judgments are from `lean/SSA/Conc/` and the standard effect
-model from `lean/SSA/Std/Eff.lean`. See `docs/projects/ssa-krishnaswami-revised.md`.
+model from `lean/SSA/Std/Eff.lean`. See `docs/ssa/guides/ssa-krishnaswami-revised.md`.
 
 The machine and pool observations are shared. A pool equation is tested
 on parts where **both** trees are safe. Strengthening safety narrows this

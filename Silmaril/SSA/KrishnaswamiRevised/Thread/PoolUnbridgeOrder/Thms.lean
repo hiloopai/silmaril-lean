@@ -6,7 +6,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolBridgeCut.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolFrameRun.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolUnbridgeOrder.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 /-!
 # The converse of the bridge, (P9) (b)

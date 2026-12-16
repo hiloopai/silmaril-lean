@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.IsolatedCell.Reduction
 /-! # Incoming pointers and isolated cells in base weakening
 
 New proofs for Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/comparisons/base-isolated-cell.md`.
+`docs/ssa/ssa-v2/comparisons/base-isolated-cell.md`.
 -/
 
 public section

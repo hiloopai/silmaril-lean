@@ -5,7 +5,7 @@ public import Silmaril.SSA.PoolTraces.Comparison.Thms
 
 /-! New local counterexample for the pool order of **Neel Krishnaswami**,
 *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See `docs/projects/ssa-local-pool-uniformity.md`. -/
+See `docs/ssa/guides/ssa-local-pool-uniformity.md`. -/
 
 @[expose] public section
 

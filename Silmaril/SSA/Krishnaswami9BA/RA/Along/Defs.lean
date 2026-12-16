@@ -6,7 +6,7 @@ public import Silmaril.SSA.Krishnaswami.Par.Acts.Thms
 public import Silmaril.SSA.Krishnaswami.Par.Safe.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Along.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # Code along frames, in an RA machine (notes/concurrent/ra/proofs.md (RA-G))

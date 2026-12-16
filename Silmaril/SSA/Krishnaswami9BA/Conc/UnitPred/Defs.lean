@@ -8,7 +8,7 @@ public import Silmaril.SSA.Krishnaswami9BA.Conc.LePool.Thms
 public import Silmaril.SSA.Krishnaswami9BA.Conc.EqPoolRoCutLaw.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/UnitPred.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # The predicates of the unit of a region (notes/concurrent/hiding.md 1.5, (c1), (d), (e), (N1))

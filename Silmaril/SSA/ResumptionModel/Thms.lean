@@ -9,5 +9,5 @@ public import Silmaril.SSA.ResumptionModel.Realizable.Thms
 
 New proofs of freeness (M1), the quotient comparison, bounded finality,
 and the obstruction for unrestricted named segments (G4).
-See `docs/projects/compilers/ssa-resumption-model.md`.
+See `docs/ssa/guides/ssa-resumption-model.md`.
 -/

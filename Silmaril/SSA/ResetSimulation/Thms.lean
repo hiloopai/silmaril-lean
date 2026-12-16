@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.ResetSimulation.Simulation
 # Neel Krishnaswami's fix-ignores rule by a change of loop header
 
 New derivations in the unmodified base calculus. See the
-[comparison](../../../docs/projects/compilers/ssa-v2/comparisons/reset-simulation.md).
+[comparison](../../../docs/ssa/ssa-v2/comparisons/reset-simulation.md).
 -/
 
 public section

@@ -16,5 +16,5 @@ public import Silmaril.SSA.RuleCorrespondence.Tokens
 
 New derivations and semantic results for Neel Krishnaswami's *ssa-v2*.
 See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/comparisons/rules.md`.
+`docs/ssa/ssa-v2/comparisons/rules.md`.
 -/

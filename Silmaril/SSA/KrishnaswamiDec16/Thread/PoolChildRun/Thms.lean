@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLocalFirst.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.PoolChildRun
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolChildRun.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The steps of the child alone, and the steps of the thread of the other pool (theorems.md (L2))

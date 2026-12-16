@@ -6,7 +6,7 @@ public import Silmaril.SSA.BaseStructure.Standard.Thms
 # Inserting a label under a location binder
 
 New examples for Neel Krishnaswami's *ssa-v2*, `notes/lab-assertions-theory.md` §1.6.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-v2/comparisons/base-insertion.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/comparisons/base-insertion.md`.
 -/
 
 @[expose] public section

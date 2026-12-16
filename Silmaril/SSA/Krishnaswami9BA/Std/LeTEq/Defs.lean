@@ -7,7 +7,7 @@ public import Silmaril.SSA.Krishnaswami9BA.Std.EqTEq.Thms
 public import Silmaril.SSA.Krishnaswami9BA.Std.Fml.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Std/LeTEq.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # Refinement at the standard model: equality at a type, and a refinement that it does not have

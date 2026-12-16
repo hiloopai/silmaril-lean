@@ -7,7 +7,7 @@ public import Silmaril.Semantics.Relational.UB.WP.Defs
 # The point tests in Neel Krishnaswami's C4
 
 New definitions for the nominal machine of *ssa-v2*. See
-`NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-morphism-oracle.md`.
+`NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-morphism-oracle.md`.
 -/
 
 @[expose] public section

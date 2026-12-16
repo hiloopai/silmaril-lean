@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.BasePreservation.DiscardName.Distinct
 # Deleting and introducing a discarded location
 
 New results for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-discard-name.md`.
+`docs/ssa/ssa-v2/comparisons/base-discard-name.md`.
 -/
 
 public section

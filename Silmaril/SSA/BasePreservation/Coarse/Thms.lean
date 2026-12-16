@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Coarse.Classification
 # Observation, weakening and the precision of an exit type
 
 New results for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-coarse-observe.md`.
+`docs/ssa/ssa-v2/comparisons/base-coarse-observe.md`.
 -/
 
 public section

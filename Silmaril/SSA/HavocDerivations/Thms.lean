@@ -12,7 +12,7 @@ import Silmaril.Proofs.SSA.HavocDerivations.Witness
 
 /-! # Deriving guarded action and havoc laws in Neel Krishnaswami's concurrent SSA
 
-See the [comparison](../../../docs/projects/compilers/ssa-v2/comparisons/havoc-derivations.md)
+See the [comparison](../../../docs/ssa/ssa-v2/comparisons/havoc-derivations.md)
 for the rule table, proof scope and open cases. -/
 
 public section

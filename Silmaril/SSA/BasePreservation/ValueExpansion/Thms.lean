@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.ValueExpansion.Root
 # Rewriting and reverse value β in the pinned base calculus
 
 New proofs for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-value-expansion.md`.
+`docs/ssa/ssa-v2/comparisons/base-value-expansion.md`.
 -/
 
 public section

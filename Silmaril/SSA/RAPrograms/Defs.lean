@@ -11,7 +11,7 @@ public import Silmaril.SSA.KrishnaswamiB387.RA.SchedNom.Thms
 
 The control states and compact runs are those of the SSA scheduler.
 Only the reference memory interface is new. See
-`docs/projects/compilers/ssa-v2/comparisons/ra-programs.md`.
+`docs/ssa/ssa-v2/comparisons/ra-programs.md`.
 -/
 
 @[expose] public section

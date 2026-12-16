@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.RA.Safe.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.RA.Cur.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/ViewMono.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # RA-safety is not monotone in the view, at the RA machine (notes/concurrent/ra/proofs.md (RA-D))

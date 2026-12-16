@@ -8,7 +8,7 @@ public import Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Thms
 
 New Silmaril proofs for **Neel Krishnaswami**'s *λ_SSA, ordinary SSA,
 and the label calculus* and the λSSA semantics of **Jad Ghalayini and
-Neel Krishnaswami**. See `docs/projects/compilers/indexed-lambda-ssa-flat-faults.md`.
+Neel Krishnaswami**. See `docs/ssa/guides/indexed-lambda-ssa-flat-faults.md`.
 -/
 
 public section

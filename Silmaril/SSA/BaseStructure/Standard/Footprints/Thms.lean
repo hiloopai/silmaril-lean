@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.BaseStructure.Standard.Footprints.Contexts
 
 New base proofs for Neel Krishnaswami's *ssa-v2*.
 See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/comparisons/base-footprints.md`.
+`docs/ssa/ssa-v2/comparisons/base-footprints.md`.
 -/
 
 public section

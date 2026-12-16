@@ -10,6 +10,6 @@ public import Silmaril.SSA.NativeEquations.Regions.Thms
 /-!
 # Neel Krishnaswami's inherited equations and native SSA theories
 
-See `docs/projects/compilers/ssa-native-equations.md` for the hypotheses,
+See `docs/ssa/guides/ssa-native-equations.md` for the hypotheses,
 countermodels and scope of the comparison.
 -/

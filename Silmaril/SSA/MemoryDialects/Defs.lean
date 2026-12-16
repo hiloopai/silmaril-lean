@@ -10,7 +10,7 @@ public import Mathlib.Logic.Function.Basic
 These finite labelled machines are new Silmaril work. See the
 [attribution notice](../../../NOTICES/KrishnaswamiSSA/README.md) for Neel Krishnaswami's
 *SSA v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`, and the
-[guide](../../../docs/projects/ssa-memory-dialects.md) for the source interfaces
+[guide](../../../docs/ssa/guides/ssa-memory-dialects.md) for the source interfaces
 and differences from the scheduler and RA machine.
 -/
 

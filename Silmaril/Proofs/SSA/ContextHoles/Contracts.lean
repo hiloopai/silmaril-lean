@@ -7,7 +7,7 @@ public import Silmaril.SSA.ContextHoles.Defs
 
 Adapts the congruence arguments of Neel Krishnaswami’s *ssa-v2*,
 `Conc/EqSem.lean` and `Conc/EqCong.lean` to the inductive program judgment.
-See `docs/projects/ssa-context-holes.md` for the source pin and scope.
+See `docs/ssa/guides/ssa-context-holes.md` for the source pin and scope.
 -/
 
 public section

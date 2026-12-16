@@ -8,7 +8,7 @@ public import Silmaril.SSA.Krishnaswami.Std.Fml.Thms
 
 New counterexample for Neel Krishnaswami's *ssa-v2*, (P4)/(T3).
 See `NOTICES/KrishnaswamiSSA` and the concurrent comparison in
-`docs/projects/compilers/ssa-v2/comparisons/contexts.md`.
+`docs/ssa/ssa-v2/comparisons/contexts.md`.
 -/
 
 @[expose] public section

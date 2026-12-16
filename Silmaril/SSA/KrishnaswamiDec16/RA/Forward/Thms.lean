@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.RA.CurStep.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.RA.Forward
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Forward.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # A step of the RA pool keeps the invariant (notes/concurrent/ra/plan.md R5c)

@@ -18,7 +18,7 @@ arithmetic:
   (`none` for partial division/remainder and for ill-shaped operands, aborts and eliminations).
 
 Scope: operators only. Memory, calls, stack slots, floating point, and the lowering of flat
-CFGs to `Lir.Func` blocks are not covered here (see `docs/projects/ssa.md`).
+CFGs to `Lir.Func` blocks are not covered here (see `docs/ssa/guides/ssa.md`).
 -/
 
 @[expose] public section

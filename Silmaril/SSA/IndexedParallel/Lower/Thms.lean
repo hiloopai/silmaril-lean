@@ -8,5 +8,5 @@ public import Silmaril.SSA.IndexedParallel.Lower.Coherence
 
 See `letParIso` and `letParCaseIso` for the two native comparisons,
 `Profiles.between` for differing signature presentations, and
-`docs/projects/compilers/ssa-indexed-parallel-lower.md` for the guide.
+`docs/ssa/guides/ssa-indexed-parallel-lower.md` for the guide.
 -/

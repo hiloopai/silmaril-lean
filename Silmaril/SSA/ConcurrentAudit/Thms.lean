@@ -13,4 +13,4 @@ public import Silmaril.SSA.ConcurrentAudit.Ends.Thms
 
 /-! Proof supplement to Neel Krishnaswami's *ssa-v2*, concurrent notes.
 See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/coverage/concurrency.md`. -/
+`docs/ssa/ssa-v2/coverage/concurrency.md`. -/

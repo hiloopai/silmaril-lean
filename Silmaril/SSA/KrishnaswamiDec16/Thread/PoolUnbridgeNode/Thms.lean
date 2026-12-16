@@ -10,7 +10,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.Gen.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.PoolUnbridgeNode
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolUnbridgeNode.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The converse of the bridge fails for trees with thread nodes

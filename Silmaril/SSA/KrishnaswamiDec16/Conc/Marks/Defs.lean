@@ -5,7 +5,7 @@ public import Silmaril.SSA.Krishnaswami.Iter.SubstLemmas.Thms
 public import Mathlib.Util.CompileInductive
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/Marks.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # Computational and ghost variables (notes/concurrent/ghost.md, "Variables"; decision 40)

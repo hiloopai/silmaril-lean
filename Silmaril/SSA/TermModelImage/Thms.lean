@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.TermModelImage.Cardinality
 Neel Krishnaswami, *ssa-v2*, `notes/proofs.md` §9.5.
 These new Silmaril results separate two signatures at the original
 syntactic base. See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/sequential-acceptance.md`.
+`docs/ssa/ssa-v2/sequential-acceptance.md`.
 -/
 
 public section

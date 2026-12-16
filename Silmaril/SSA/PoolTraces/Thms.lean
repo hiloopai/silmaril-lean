@@ -6,7 +6,7 @@ import Silmaril.Proofs.SSA.PoolTraces.Words
 import Silmaril.Proofs.SSA.PoolTraces.Pairs
 
 /-! Named traces and in-step runs for Neel Krishnaswami's *ssa-v2*.
-See [the guide](../../../docs/projects/ssa-pool-traces.md) for the observation model. -/
+See [the guide](../../../docs/ssa/guides/ssa-pool-traces.md) for the observation model. -/
 
 public section
 

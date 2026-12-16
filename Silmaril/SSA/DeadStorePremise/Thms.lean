@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.DeadStorePremise.Counterexample
 # Why the sequential dead-store rule needs more than one initial value
 
 New proofs of Neel Krishnaswami's example in *ssa-v2*, proof §1.9 and base §9 item 12.
-See the [guide](../../../docs/projects/compilers/ssa-dead-store-premise.md) and
+See the [guide](../../../docs/ssa/guides/ssa-dead-store-premise.md) and
 [notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 -/
 

@@ -6,7 +6,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Conc.ValidTot.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.Ends.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/EffRo.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 public section
 

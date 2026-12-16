@@ -6,7 +6,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolParts.Thms
 import Silmaril.Proofs.SSA.Krishnaswami599.RA.Atomic.WorldStep
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Atomic/WorldStep.lean
-   Revision 59941fd89ed929b22063cc40433ed7d1e2c1b3ea. See docs/projects/ssa-krishnaswami-599.md. -/
+   Revision 59941fd89ed929b22063cc40433ed7d1e2c1b3ea. See docs/ssa/guides/ssa-krishnaswami-599.md. -/
 
 /-!
 # (RA-K), natively (notes/concurrent/ra/cas.md 4.2, 4.3)

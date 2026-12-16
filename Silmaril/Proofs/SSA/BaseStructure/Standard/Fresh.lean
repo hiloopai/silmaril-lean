@@ -6,7 +6,7 @@ public import Silmaril.SSA.BaseStructure.Standard.Defs
 # Fresh exits for substituted allocation blocks
 
 Extends Neel Krishnaswami's *ssa-v2*, §§1.3–1.8 of `notes/lab-assertions-theory.md`.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-base-structure.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-base-structure.md`.
 -/
 
 public section

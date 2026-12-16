@@ -11,7 +11,7 @@ import Silmaril.Proofs.SSA.DeterministicRule.Pools
 # Neel Krishnaswami's *ssa-v2* — concurrent determinism (L3d)
 
 New proofs on the unchanged pinned model. See
-`docs/projects/compilers/ssa-deterministic-rule.md` for the source statements,
+`docs/ssa/guides/ssa-deterministic-rule.md` for the source statements,
 the correction to §4.10, and the scope of the two pool results.
 -/
 

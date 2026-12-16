@@ -80,5 +80,5 @@ Public entry point for the let-family institutions. Checked results, by name:
   `Observational.iterSSAIso` between let-iter and *single-exit* λSSA observational institutions
   modulo observational equivalence (round trips proved on sentences).
 
-Relation to the thesis port (`Silmaril.SSA.Thesis.Thms`): see `docs/projects/ssa.md`.
+Relation to the thesis port (`Silmaril.SSA.Thesis.Thms`): see `docs/ssa/guides/ssa.md`.
 -/

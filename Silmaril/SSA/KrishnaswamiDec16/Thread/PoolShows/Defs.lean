@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolForget.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolUntil.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolShows.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # What a state of a pool shows, another shows, up to the names that are not known (theorems.md (L2))

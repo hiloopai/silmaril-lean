@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Generation.Last
 # Base S2 and S7 · Explicit name generation
 
 New results for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-inhale-new.md`.
+`docs/ssa/ssa-v2/comparisons/base-inhale-new.md`.
 -/
 
 public section

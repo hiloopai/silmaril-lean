@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiDec16.RA.Over.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Atomic/Restrict.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # Maps of signatures of actions, and the restriction of a machine

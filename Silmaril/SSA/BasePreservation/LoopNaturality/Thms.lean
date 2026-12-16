@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.LoopNaturality.Release
 # Neither side of base fix naturality supplies the other typing
 
 New S7 results for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-loop-naturality.md`.
+`docs/ssa/ssa-v2/comparisons/base-loop-naturality.md`.
 -/
 
 public section

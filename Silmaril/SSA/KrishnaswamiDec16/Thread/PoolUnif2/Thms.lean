@@ -5,7 +5,7 @@ public import Silmaril.SSA.PoolTraces.Comparison.Revised.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.PoolUnif2
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolUnif2.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The rule of uniformity for the order of pools ((P4), loops; equations.md 4.6, `fix-unif`)

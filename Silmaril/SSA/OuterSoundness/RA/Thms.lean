@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.OuterSoundness.RA.Value
 /-!
 # Neel Krishnaswami's typed concurrent equations under release/acquire
 
-See `docs/projects/compilers/ssa-outer-soundness-ra.md` for the
+See `docs/ssa/guides/ssa-outer-soundness-ra.md` for the
 observation boundary and `NOTICES/KrishnaswamiSSA` for provenance.
 -/
 

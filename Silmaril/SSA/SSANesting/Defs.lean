@@ -7,7 +7,7 @@ public import Silmaril.SSA.Krishnaswami.Ord.Graph.Thms
 
 Neel Krishnaswami, *λ_SSA, ordinary SSA, and the label calculus*, §3.6,
 after Leißa and Griebler. These are new definitions on Krishnaswami's
-`SSA.Ord.Flow`. See `docs/projects/compilers/ssa-nesting.md`.
+`SSA.Ord.Flow`. See `docs/ssa/guides/ssa-nesting.md`.
 -/
 
 @[expose] public section

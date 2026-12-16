@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiB387.RA.PoolAdequacy.Defs
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/PoolAdequacy.lean
-   Revision b38772309c535fd1b8fd0c80639f50b3617641aa. See docs/projects/ssa-krishnaswami-b387.md. -/
+   Revision b38772309c535fd1b8fd0c80639f50b3617641aa. See docs/ssa/guides/ssa-krishnaswami-b387.md. -/
 
 public section
 

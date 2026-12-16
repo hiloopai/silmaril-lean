@@ -8,7 +8,7 @@ public import Mathlib.Logic.Relation
 # The read-only fragment of Dvir, Kammar and Lahav's RA trace model
 
 New formalization for Neel Krishnaswami's comparison in *ssa-v2* §9.5.
-See [the guide](../../../docs/projects/compilers/ssa-v2/comparisons/ra-dkl.md)
+See [the guide](../../../docs/ssa/ssa-v2/comparisons/ra-dkl.md)
 for the correspondence with ESOP 2024 (full version), §§5–7.
 -/
 

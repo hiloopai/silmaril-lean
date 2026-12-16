@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Terminating.Rebuild
 
 These are new results about the unmodified rules of *ssa-v2* at
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See
-`NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-heap-total.md`.
+`NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-heap-total.md`.
 The equality input is full λ_lab equality, including pure uniformity.
  -/
 

@@ -13,7 +13,7 @@ import Silmaril.Proofs.SSA.FairPools.Waiting
 # Fair growing pools in Neel Krishnaswami's concurrent SSA
 
 Stage 9 of *ssa-v2*, `notes/lab-assertions-fork.md` §§4, 7.
-See `docs/projects/ssa-fair-pools.md` for hypotheses and attribution.
+See `docs/ssa/guides/ssa-fair-pools.md` for hypotheses and attribution.
 -/
 
 public section

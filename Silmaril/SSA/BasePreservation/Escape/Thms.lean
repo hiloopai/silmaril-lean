@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Escape.Reduction
 # Base S2 under Krishnaswami's original heap contracts
 
 New results for *ssa-v2*. See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/comparisons/base-escape.md`.
+`docs/ssa/ssa-v2/comparisons/base-escape.md`.
 -/
 
 public section

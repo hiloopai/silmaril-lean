@@ -6,7 +6,7 @@ public import Silmaril.SSA.ThreadLaws.ChildStops.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.ChildStops
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/ChildStops.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # Trees in which no child of a `fork` returns (equations.md 4.12, `fork-join`)

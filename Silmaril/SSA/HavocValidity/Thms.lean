@@ -9,7 +9,7 @@ public import Silmaril.SSA.DeterministicRule.Thms
 
 These corollaries of Neel Krishnaswami's inner law theorem and the
 Silmaril havoc comparisons use the original observations. See the
-[release guide](../../../docs/projects/compilers/ssa-v2/release.md).
+[release guide](../../../docs/ssa/ssa-v2/release.md).
 -/
 
 public section

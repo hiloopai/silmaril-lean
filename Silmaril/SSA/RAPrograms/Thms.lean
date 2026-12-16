@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.RAPrograms.Observation
 
 Start with `region_agrees` for typed programs and `outR_observations` for the
 scheduler's actual outcomes. The archive hides the marker and first write
-inside one allocation. See `docs/projects/compilers/ssa-v2/comparisons/ra-programs.md`.
+inside one allocation. See `docs/ssa/ssa-v2/comparisons/ra-programs.md`.
 -/
 
 public section

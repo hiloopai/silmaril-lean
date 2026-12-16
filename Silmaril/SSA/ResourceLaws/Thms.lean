@@ -8,4 +8,4 @@ public import Silmaril.SSA.ResourceLaws.Logic.Thms
 
 /-! Sequential ghost resources for Neel Krishnaswami's λ_lab (M7 and M9).
 See NOTICES/KrishnaswamiSSA and the
-[comparison](../../../docs/projects/compilers/ssa-v2/comparisons/resources.md). -/
+[comparison](../../../docs/ssa/ssa-v2/comparisons/resources.md). -/

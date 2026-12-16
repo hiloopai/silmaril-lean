@@ -19,7 +19,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Writes
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
 New Silmaril proofs about the pinned *ssa-v2* rules. See
-`docs/projects/compilers/ssa-thread-s7.md` for the constructor index
+`docs/ssa/guides/ssa-thread-s7.md` for the constructor index
 and `NOTICES/KrishnaswamiSSA` for source attribution.
 -/
 

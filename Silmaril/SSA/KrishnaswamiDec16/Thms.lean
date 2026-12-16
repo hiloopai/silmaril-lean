@@ -227,5 +227,5 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnstop.Thms
 
 This import covers the 576 source topics at `418a92e2115fbe42c3517ba368f32d789c8cb00f`,
 including `RA.SafeTotLaws`. It retains the earlier calculi. See
-`docs/projects/ssa-krishnaswami-dec16.md` for the public names and their hypotheses.
+`docs/ssa/guides/ssa-krishnaswami-dec16.md` for the public names and their hypotheses.
 -/

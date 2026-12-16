@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Conc.EqPoolNoEff.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Std.EqPool.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Std/EqPoolNoEff.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # At the standard model the equality of pools does not keep the predicates of effects

@@ -13,6 +13,6 @@ public import Silmaril.SSA.Krishnaswami599.Thread.UnitSeq.Thms
 # Neel Krishnaswami’s SSA calculus at 59941fd
 
 All 637 topics at `59941fd89ed929b22063cc40433ed7d1e2c1b3ea` and
-the earlier calculi. See `docs/projects/ssa-krishnaswami-599.md`
+the earlier calculi. See `docs/ssa/guides/ssa-krishnaswami-599.md`
 for the public imports, theorem names and their hypotheses.
 -/

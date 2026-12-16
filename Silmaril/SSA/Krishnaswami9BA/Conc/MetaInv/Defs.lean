@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Conc.MetaInv.Thms
 public import Silmaril.SSA.Krishnaswami9BA.Conc.MetaGen.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/MetaInv.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 @[expose] public section
 

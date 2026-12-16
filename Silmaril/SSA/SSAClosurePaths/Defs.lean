@@ -6,7 +6,7 @@ public import Silmaril.SSA.SSAClosure.Semantics.Thms
 # Execution paths for Neel Krishnaswami's typed ordinary SSA
 
 New operational semantics for the closure compiler. See
-`NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-closure-paths.md`.
+`NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-closure-paths.md`.
 -/
 
 @[expose] public section

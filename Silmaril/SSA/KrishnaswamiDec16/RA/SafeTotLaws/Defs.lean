@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.RA.SafeTot.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.RA.SafeLaws.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/SafeTotLaws.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The laws of RA-safety with levels, for all postconditions (notes/concurrent/ra/proofs.md (RA-D))

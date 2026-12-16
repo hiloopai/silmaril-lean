@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.PartsTot.Thms
 public import Silmaril.SSA.Krishnaswami.Par.Acts.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolLocalFirst.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # A local thread that always ends runs first: (A6) for a pool of any size (theorems.md (A6))

@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.RADKL.Boundary.Thms
 
 /-! Public clients of the read-only comparison. See the
-[guide](../../../docs/projects/compilers/ssa-v2/comparisons/ra-dkl.md). -/
+[guide](../../../docs/ssa/ssa-v2/comparisons/ra-dkl.md). -/
 
 @[expose] public section
 

@@ -4,7 +4,7 @@ public import Silmaril.SSA.Krishnaswami599.RA.Atomic.WorldStep.Thms
 public import Silmaril.SSA.Krishnaswami599.RA.Atomic.Clauses.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Atomic/WorldAt.lean
-   Revision 59941fd89ed929b22063cc40433ed7d1e2c1b3ea. See docs/projects/ssa-krishnaswami-599.md. -/
+   Revision 59941fd89ed929b22063cc40433ed7d1e2c1b3ea. See docs/ssa/guides/ssa-krishnaswami-599.md. -/
 
 /-!
 # The world of the atomic locations (notes/concurrent/ra/cas.md 4.1, G6; 4.3)

@@ -5,7 +5,7 @@ public import Silmaril.Machine.MachineIR.Defs
 /-!
 # Floating-point summaries for MachineIR
 
-This is new Silmaril work using **Neel Krishnaswami’s** [SSA calculi](../../../docs/projects/compilers/ssa-v2/README.md)
+This is new Silmaril work using **Neel Krishnaswami’s** [SSA calculi](../../../docs/ssa/ssa-v2/README.md)
 from *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 
 A summary is first-order data. Its right-hand sides read the entry snapshot.

@@ -12,7 +12,7 @@ import Silmaril.SSA.Krishnaswami.Tree.DaggerLaws.Thms
 
 The invariant construction adapts Neel Krishnaswami's
 `lean/SSA/Thread/PoolUnifEq.lean`, as in `PoolTraces.Comparison.Labels`.
-See NOTICES/KrishnaswamiSSA and docs/projects/ssa-pool-comparison.md.
+See NOTICES/KrishnaswamiSSA and docs/ssa/guides/ssa-pool-comparison.md.
 The proof with finite choices and no retention hypothesis is new.
 -/
 

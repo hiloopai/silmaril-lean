@@ -8,7 +8,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.TEqUnif.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiRevised.Conc.EqTEqUnif
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/EqTEqUnif.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 /-!
 # Equality at a type has uniformity (notes/concurrent/equations.md 4.6; theorems.md (T2))

@@ -32,6 +32,6 @@ public import Silmaril.SSA.KrishnaswamiB387.Thread.PoolShows.Thms
 # Neel Krishnaswami’s SSA calculus at b387723
 
 Import all 583 source topics at `b38772309c535fd1b8fd0c80639f50b3617641aa`
-and the earlier calculi. See `docs/projects/ssa-krishnaswami-b387.md` for
+and the earlier calculi. See `docs/ssa/guides/ssa-krishnaswami-b387.md` for
 the versioned names and separate Silmaril consequences.
 -/

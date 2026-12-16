@@ -9,7 +9,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.Pool.Thms
 
 This is a new client of the pinned port of *SSA v2*. See
 [the notice](../../../../NOTICES/KrishnaswamiSSA/README.md) and
-[the guide](../../../../docs/projects/ssa-typed-memory.md).
+[the guide](../../../../docs/ssa/guides/ssa-typed-memory.md).
 -/
 
 @[expose] public section

@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Precise
 
 New lifting theorems for Neel Krishnaswami's pinned calculus. Only one
 endpoint is inspected. All typing rules and both equation flags are available.
-See `docs/projects/compilers/ssa-restrictive-exits.md`.
+See `docs/ssa/guides/ssa-restrictive-exits.md`.
 -/
 
 @[expose] public section

@@ -6,7 +6,7 @@ import Silmaril.Proofs.SSA.FiniteExchange.Primitive
 import Silmaril.Proofs.SSA.FiniteExchange.Regions
 
 /-! New results on Neel Krishnaswami's sequential M8 (ssa-v2, theory §8.2).
-See [the guide](../../../docs/projects/compilers/ssa-finite-exchange.md). -/
+See [the guide](../../../docs/ssa/guides/ssa-finite-exchange.md). -/
 
 @[expose] public section
 namespace SSA.FiniteExchange

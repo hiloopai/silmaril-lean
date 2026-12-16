@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Live.Test
 # Base S2 for one-name producers with no surviving private name
 
 New results for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-live-names.md`.
+`docs/ssa/ssa-v2/comparisons/base-live-names.md`.
 -/
 
 public section

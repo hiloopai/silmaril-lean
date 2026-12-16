@@ -15,7 +15,7 @@ import Silmaril.Proofs.SSA.PoolBisim.Trans
 # Unbounded pool refinement, programs with holes and the interpretation of resumptions
 
 New results for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8, G6 and G4.
-See `docs/projects/ssa-pool-bisim.md` for hypotheses, attribution and source correspondences.
+See `docs/ssa/guides/ssa-pool-bisim.md` for hypotheses, attribution and source correspondences.
 -/
 
 public section

@@ -6,7 +6,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.ChildStops.Thms
 public import Silmaril.SSA.ThreadLaws.ForkJoin.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolForkJoin.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The pool that has forked a thread, and the pool that runs its body (equations.md 4.12, `fork-join`)

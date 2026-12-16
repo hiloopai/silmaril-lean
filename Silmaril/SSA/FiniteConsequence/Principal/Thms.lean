@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.FiniteConsequence.Principal.Reflection
 
 The construction retains the signature, sorts and pure primitives of the
 given countermodel. It need not retain premises. See
-`docs/projects/compilers/ssa-principal-consequence.md`.
+`docs/ssa/guides/ssa-principal-consequence.md`.
 -/
 
 public section

@@ -139,7 +139,7 @@ globs = [
   "Silmaril.Wasm.JcoTool.+", "Silmaril.Wasm.LimeCompile.+", "Silmaril.Wasm.Perf.+",
   "Silmaril.Wasm.Resource.+", "Silmaril.Wasm.Versions.+", "Silmaril.Wasm.Wit.+",
   "Silmaril.Wasm.Wax.Full.+",
-  # SSA calculi, λRTL and the machine RTL (docs/projects/ssa.md).
+  # SSA calculi, λRTL and the machine RTL (docs/ssa/guides/ssa.md).
   "Silmaril.Proofs.Machine.+", "Silmaril.Proofs.Semantics.+", "Silmaril.Raw.Calculi.+",
   "Silmaril.Raw.Machine.+", "Silmaril.Raw.SSA.+",
   # SpecTec meta-theory and Lean 4 backend model, WASI over the process models, more Wasm

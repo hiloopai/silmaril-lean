@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.BasePreservation.FixBeta.Beside
 # Neither direction of unrestricted base fix β preserves typing
 
 New counterexamples for Neel Krishnaswami's *ssa-v2*. See
-`NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-v2/comparisons/base-fix-beta.md`.
+`NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/comparisons/base-fix-beta.md`.
 -/
 
 public section

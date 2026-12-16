@@ -4,7 +4,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolBridgeTrunc.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolBridgeUnfold.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolBridgeTrunc.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 @[expose] public section
 

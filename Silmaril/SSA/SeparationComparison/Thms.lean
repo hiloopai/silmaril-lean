@@ -7,6 +7,6 @@ public import Silmaril.SSA.SeparationComparison.Footprint.Thms
 public import Silmaril.SSA.SeparationComparison.LockedProgram.Thms
 
 /-! New Silmaril companion theorems for Neel Krishnaswami's *ssa-v2*.
-See the [parallel](../../../docs/projects/compilers/ssa-v2/comparisons/parallel.md) and
-[release/acquire](../../../docs/projects/compilers/ssa-v2/comparisons/ra.md) comparisons
+See the [parallel](../../../docs/ssa/ssa-v2/comparisons/parallel.md) and
+[release/acquire](../../../docs/ssa/ssa-v2/comparisons/ra.md) comparisons
 and `NOTICES/KrishnaswamiSSA`. -/

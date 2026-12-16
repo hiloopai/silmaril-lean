@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.ContextHoles.Contracts
 
 New representation proof following Neel Krishnaswami’s *ssa-v2*,
 `Conc/CtxSound.lean`, `Conc/EqSem.lean` and `Conc/EqCong.lean`.
-See `docs/projects/ssa-context-holes.md` for the source pin and scope.
+See `docs/ssa/guides/ssa-context-holes.md` for the source pin and scope.
 -/
 
 public section

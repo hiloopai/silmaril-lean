@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Ref.Subst.Thms
 public import Silmaril.SSA.Krishnaswami.Iter.SubstLemmas.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Ref/Flip.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The terms of the designated action `flip` (notes/concurrent/ghost.md, "The operations")

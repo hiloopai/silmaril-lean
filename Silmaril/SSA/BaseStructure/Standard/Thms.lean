@@ -18,7 +18,7 @@ import Silmaril.Proofs.SSA.BaseStructure.Standard.Ghost
 # Structural rules for the standard heap
 
 Extends Neel Krishnaswami's *ssa-v2*, §§1.3–1.8 of `notes/lab-assertions-theory.md`.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-base-structure.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-base-structure.md`.
 -/
 
 public section

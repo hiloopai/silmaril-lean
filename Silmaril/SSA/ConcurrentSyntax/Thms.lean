@@ -17,7 +17,7 @@ import Silmaril.Proofs.SSA.ConcurrentSyntax.Exhale
 # Syntactic metatheory of the concurrent calculus
 
 Extends Neel Krishnaswami's *ssa-v2*, `notes/concurrent/theorems.md` §6.1.
-See `docs/projects/compilers/ssa-concurrent-syntax.md` for scope and attribution.
+See `docs/ssa/guides/ssa-concurrent-syntax.md` for scope and attribution.
 -/
 
 public section

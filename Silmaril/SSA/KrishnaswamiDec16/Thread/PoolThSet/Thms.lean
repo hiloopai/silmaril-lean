@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolThSet.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.PoolThSet
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolThSet.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # A step of a pool, on a table with another entry of a thread (theorems.md (L2))

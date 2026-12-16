@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.PoolTraces.Comparison.Finite
 
 Adapted from **Neel Krishnaswami**, *ssa-v2*,
 `lean/SSA/Thread/PoolUnif.lean` at
-`80af2fe13a635dcfe2aaed09ec869b06abf3b19f`. See `docs/projects/ssa-pool-comparison.md`. -/
+`80af2fe13a635dcfe2aaed09ec869b06abf3b19f`. See `docs/ssa/guides/ssa-pool-comparison.md`. -/
 
 public section
 

@@ -8,7 +8,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Std.ExampleLock.Thms
 
 These are new Silmaril instantiations of the typed totality theorem for
 `lean/SSA/Std/ExampleLock.lean` at `418a92e`. See
-`docs/projects/ssa-krishnaswami-dec16.md`.
+`docs/ssa/guides/ssa-krishnaswami-dec16.md`.
 -/
 
 @[expose] public section

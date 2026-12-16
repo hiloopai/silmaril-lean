@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiDec16.RA.SafeLaws.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Atomic/Safe.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # RA-safety with clauses for extra kinds (notes/concurrent/ra/cas.md 3.4, 5.1)

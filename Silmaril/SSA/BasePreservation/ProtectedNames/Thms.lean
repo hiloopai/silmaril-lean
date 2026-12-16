@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.BasePreservation.ProtectedNames.ReadOnly
 /-! # Base weakening with active invariance and both effect-transfer rules
 
 New syntactic proofs for Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA`
-and `docs/projects/compilers/ssa-v2/comparisons/base-protected-names.md`.
+and `docs/ssa/ssa-v2/comparisons/base-protected-names.md`.
 -/
 
 public section

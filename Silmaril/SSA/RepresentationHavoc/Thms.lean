@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.RepresentationHavoc.Sequence
 import Silmaril.Proofs.SSA.RepresentationHavoc.Laws
 
 /-! New semantic H2 results for Neel Krishnaswami’s λ_lab. See
-[the guide](../../../docs/projects/compilers/ssa-representation-havoc.md). -/
+[the guide](../../../docs/ssa/guides/ssa-representation-havoc.md). -/
 
 public section
 

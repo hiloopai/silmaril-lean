@@ -10,7 +10,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLoopCong6.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolSync.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/UnitNb.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # `nb` of a unit, from `nb`-safety (notes/concurrent/hiding.md (c1), `nb`)

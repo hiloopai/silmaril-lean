@@ -8,4 +8,4 @@ public import Silmaril.SSA.PowersetComparison.UnitAction.Thms
 
 /-! New results for Neel Krishnaswami's earlier powerset calculus.
 See NOTICES/KrishnaswamiSSA and the
-[comparison](../../../docs/projects/compilers/ssa-v2/comparisons/transformers.md). -/
+[comparison](../../../docs/ssa/ssa-v2/comparisons/transformers.md). -/

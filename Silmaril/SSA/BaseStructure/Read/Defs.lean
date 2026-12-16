@@ -8,7 +8,7 @@ public import Silmaril.SSA.StoupRead.Thms
 
 Neel Krishnaswami, *ssa-v2*, `notes/lab-assertions-theory.md` §1.6.
 This base proof adapts Silmaril's concurrent `StoupRead` argument.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-base-structure.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-base-structure.md`.
 -/
 
 @[expose] public section

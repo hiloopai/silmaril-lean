@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.FairPools.CSL.Rules
 # Wait rules for Neel Krishnaswami's resource-annotated pools
 
 New results for *ssa-v2*, fork plan §§4.2, 7 (stage 9).
-See `docs/projects/ssa-fair-pools.md` for the extent of the rules.
+See `docs/ssa/guides/ssa-fair-pools.md` for the extent of the rules.
 -/
 
 public section

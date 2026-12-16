@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.MorphismCompleteness.BackEdge
 # Effect assumptions for loops with one transition
 
 A new C3 example over Neel Krishnaswami's *ssa-v2*.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-morphism-grades.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-morphism-grades.md`.
 -/
 
 public section

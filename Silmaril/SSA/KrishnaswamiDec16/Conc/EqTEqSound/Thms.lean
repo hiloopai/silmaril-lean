@@ -9,7 +9,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnifEq.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Conc.EqTEqSound
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/EqTEqSound.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # (T2) for pools, through equality at a type

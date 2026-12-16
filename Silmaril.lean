@@ -73,7 +73,7 @@ public import Silmaril.Languages.Starlark.Functions.Lowering.Thms
 public import Silmaril.Languages.Starlark.Modules.Thms
 public import Silmaril.Languages.Starlark.Modules.Loader.Thms
 
--- SSA calculi, λRTL and the SSA-form machine RTL (docs/projects/ssa.md).
+-- SSA calculi, λRTL and the SSA-form machine RTL (docs/ssa/guides/ssa.md).
 public import Silmaril.Calculi.Dataflow.Thms
 public import Silmaril.Machine.LambdaRTLLir.Thms
 public import Silmaril.Machine.OfLambdaSSA.Thms

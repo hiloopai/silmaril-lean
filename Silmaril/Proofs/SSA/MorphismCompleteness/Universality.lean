@@ -8,7 +8,7 @@ public import Silmaril.SSA.Krishnaswami.Std.HeapAlongSteps.Part1.Thms
 # A failure of C1 for every class containing the standard heap
 
 New proofs for Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA`
-and `docs/projects/compilers/ssa-morphism-models.md` for the exact hypotheses.
+and `docs/ssa/guides/ssa-morphism-models.md` for the exact hypotheses.
 -/
 
 public section

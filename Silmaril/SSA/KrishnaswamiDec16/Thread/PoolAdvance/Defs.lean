@@ -6,7 +6,7 @@ public import Silmaril.SSA.Krishnaswami.Par.Acts.Thms
 public import Silmaril.SSA.Krishnaswami.Run.Frame.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolAdvance.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The step of a local thread, taken first (theorems.md (A6), for a pool)

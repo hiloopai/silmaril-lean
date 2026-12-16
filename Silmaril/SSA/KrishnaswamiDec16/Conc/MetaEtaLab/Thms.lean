@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiDec16.Conc.MetaLawLeft.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/MetaEtaLab.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # (S7) η for `∧`, `⊤` and `0` (notes/concurrent/theorems.md 6.1)

@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiDec16.RA.Over.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Laws.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The heap rules and the examples, in the RA machine

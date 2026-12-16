@@ -21,7 +21,7 @@ Every built-in action keeps its exact contract. A user action, implemented
 by allocation, has a weaker specification. The conclusion fails even
 with all the heap equations whose sides have the presupposed typings.
 See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/comparisons/base-extra-action.md`.
+`docs/ssa/ssa-v2/comparisons/base-extra-action.md`.
 -/
 
 public section

@@ -8,7 +8,7 @@ public import Silmaril.SSA.Krishnaswami.Trans.Defs.Thms
 
 New extension of *λ_iter, EEC with iteration, and the label calculus*,
 §7, open point 3. See `NOTICES/KrishnaswamiSSA` for the source and
-`docs/projects/compilers/ssa-graded-iteration.md` for the model assumptions.
+`docs/ssa/guides/ssa-graded-iteration.md` for the model assumptions.
 -/
 
 @[expose] public section

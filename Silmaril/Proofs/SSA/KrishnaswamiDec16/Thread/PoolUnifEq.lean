@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnif2.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Conc.EqUnif.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolUnifEq.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 public section
 

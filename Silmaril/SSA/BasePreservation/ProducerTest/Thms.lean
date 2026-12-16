@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.BasePreservation.ProducerTest.Alternative
 # Unframed producer equations and unrestricted S2
 
 New results on Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/comparisons/base-producer-test.md`.
+`docs/ssa/ssa-v2/comparisons/base-producer-test.md`.
 -/
 
 public section

@@ -9,7 +9,7 @@ public section
 /-!
 # Memory-resident CAS loops and Neel Krishnaswami's lock table
 
-See the [bridge guide](../../../../docs/projects/ssa-ra-model-bridge.md)
+See the [bridge guide](../../../../docs/ssa/guides/ssa-ra-model-bridge.md)
 for the private word layout, failure ordering and fairness assumptions.
 -/
 

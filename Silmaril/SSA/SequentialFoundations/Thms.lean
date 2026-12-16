@@ -11,7 +11,7 @@ public import Silmaril.SSA.Krishnaswami.Cat.FreydEquiv.Thms
 
 Use the native iteration operator on a loop from either indexed calculus
 or from the syntactic model. For the statement index and boundaries see
-docs/projects/compilers/ssa-v2/comparisons/foundations.md.
+docs/ssa/ssa-v2/comparisons/foundations.md.
 -/
 
 @[expose] public section

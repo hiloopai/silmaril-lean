@@ -7,7 +7,7 @@ public import Mathlib.Order.Setoid.Basic
 # Institutions with native equations as sentences
 
 Eliminate explicit signature maps when substitution is functorial on raw
-equations and agrees with reduct. See `docs/projects/compilers/ssa-equations.md`.
+equations and agrees with reduct. See `docs/ssa/guides/ssa-equations.md`.
 -/
 
 @[expose] public section

@@ -30,7 +30,7 @@ versioning, which is not part of this stage).
 Semantics are monadic and untyped: a `Model F M α` interprets values in `α` and instructions as
 Kleisli arrows of a monad `M`; ill-typed eliminations are delegated to the model's
 `unpair`/`split`. Typing and categorical (Freyd/Elgot) models are later stages,
-see `docs/projects/ssa.md`.
+see `docs/ssa/guides/ssa.md`.
 -/
 
 @[expose] public section

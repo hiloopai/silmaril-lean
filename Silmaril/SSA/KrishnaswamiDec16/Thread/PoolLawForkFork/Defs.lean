@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLawForkJoin.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolFreshSim.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolLawForkFork.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The laws of threads for pools: `fork-fork` (equations.md 4.12; theorems.md (L2))

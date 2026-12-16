@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Conc.EqPoolHoles.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Conc.EqTEqSound.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/EqPoolHolesT3.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 @[expose] public section
 

@@ -9,7 +9,7 @@ public meta import Lean.Elab.Term
 
 This is new Silmaril syntax for the intrinsically typed families in *ssa-v2*,
 revision 80df7eaef18731316a51ccf036a32b6eb662b033. See
-`docs/projects/compilers/ssa-label-syntax.md` for the grammar and source sections.
+`docs/ssa/guides/ssa-label-syntax.md` for the grammar and source sections.
 -/
 
 public meta section

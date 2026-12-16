@@ -15,7 +15,7 @@ public import Silmaril.SSA.Krishnaswami.Cat.ElgotMonad.Thms
 
 New proofs for Neel Krishnaswami, *A commutative state monad over heaps*,
 `notes/heap-monad.md` §§4–6, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-heap-local.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-heap-local.md`.
 -/
 
 @[expose] public section

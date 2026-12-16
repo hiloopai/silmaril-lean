@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.MorphismCompleteness.Separation
 
 New results on Neel Krishnaswami's control rules in *ssa-v2* §6.4.
 See `NOTICES/KrishnaswamiSSA` and the guide
-`docs/projects/compilers/ssa-morphism-grades.md`.
+`docs/ssa/guides/ssa-morphism-grades.md`.
 -/
 
 public section

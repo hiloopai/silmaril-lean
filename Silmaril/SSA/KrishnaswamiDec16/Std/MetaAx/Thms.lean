@@ -7,7 +7,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Std.AxAgree.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Std.MetaAx
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Std/MetaAx.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 @[expose] public section
 

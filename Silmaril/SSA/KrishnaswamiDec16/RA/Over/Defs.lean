@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiDec16.RA.Cur.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Over.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # An RA machine over an SC machine: the interface (notes/concurrent/ra/plan.md R3½)

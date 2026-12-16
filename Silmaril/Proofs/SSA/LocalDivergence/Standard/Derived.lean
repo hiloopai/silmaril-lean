@@ -12,7 +12,7 @@ import Silmaril.SSA.PoolBisim.Thms
 
 Apply Neel Krishnaswami's uniformity theorem for typed thread equality
 and the public comparison with pinned safety. P7 gives the pool result.
-See NOTICES/KrishnaswamiSSA and docs/projects/ssa-krishnaswami-revised.md.
+See NOTICES/KrishnaswamiSSA and docs/ssa/guides/ssa-krishnaswami-revised.md.
 -/
 
 namespace SSA.LocalDivergence.Standard.Proofs

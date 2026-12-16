@@ -9,5 +9,5 @@ public import Silmaril.SSA.UnconditionalConsequence.Transfer
 `Silmaril.SSA.UnconditionalConsequence.Rescan.separation` gives a
 native equation in the unmodified factorial signature from Neel
 Krishnaswami's `ssa-v2`. The cost model, equation and proofs are new.
-See `docs/projects/compilers/ssa-unconditional-consequence.md`.
+See `docs/ssa/guides/ssa-unconditional-consequence.md`.
 -/

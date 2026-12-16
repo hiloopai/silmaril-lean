@@ -7,7 +7,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Std.Specs.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Std.Thr.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Typed.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The typings in the RA model (notes/concurrent/ra/proofs.md (RA-T1))

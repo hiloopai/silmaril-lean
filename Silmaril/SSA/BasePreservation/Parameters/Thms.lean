@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Parameters.Last
 # Unrestricted weakening with parameterized replacement
 
 New proofs and a proposed change to one rule of Neel Krishnaswami's *ssa-v2*.
-See `docs/projects/compilers/ssa-v2/comparisons/base-parameters.md`.
+See `docs/ssa/ssa-v2/comparisons/base-parameters.md`.
 -/
 
 public section

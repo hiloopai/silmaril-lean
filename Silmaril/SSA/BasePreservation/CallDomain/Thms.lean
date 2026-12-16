@@ -5,7 +5,7 @@ import Silmaril.Proofs.SSA.BasePreservation.CallDomain.Reduction
 
 /-! Exact caller-domain reduction for the pinned base rules in Neel Krishnaswami's
 *ssa-v2*. See `NOTICES/KrishnaswamiSSA` and the proof index in
-`docs/projects/compilers/ssa-v2/comparisons/base-call-domain.md`. -/
+`docs/ssa/ssa-v2/comparisons/base-call-domain.md`. -/
 
 public section
 

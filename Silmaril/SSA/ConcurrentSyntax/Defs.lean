@@ -10,7 +10,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.SafeDNames.Thms
 # Concurrent syntax and its λ_lab fragment
 
 Extends Neel Krishnaswami's *ssa-v2*, `notes/concurrent/theorems.md` §6.1.
-See `docs/projects/compilers/ssa-concurrent-syntax.md` for scope and attribution.
+See `docs/ssa/guides/ssa-concurrent-syntax.md` for scope and attribution.
 -/
 
 @[expose] public section

@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Standard
 # S8 at arbitrary exit assertions
 
 New results for Neel Krishnaswami's λ_lab and the pinned threaded calculus.
-See `docs/projects/compilers/ssa-restrictive-exits.md` for hypotheses and limitations.
+See `docs/ssa/guides/ssa-restrictive-exits.md` for hypotheses and limitations.
 -/
 
 @[expose] public section
