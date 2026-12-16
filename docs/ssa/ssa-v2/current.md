@@ -8,6 +8,9 @@ This page tracks Silmaril comparisons against that fixed text.
 
 **Working with concurrent programs?** Start with
 [safety and refinement on runs at `1df3cb17`](krishnaswami-run-safety.md).
+For [K3 with read-only invariant strengthening](run-invariance.md),
+import `Silmaril.SSA.RunInvariance.Thms`. The segment effect
+retains the original obligation token, including its lockset.
 For independent frame and name laws on `SSA.Pool.LeRet`, use
 [`Silmaril.SSA.Refinement.RunOrder.Pool.Thms`](comparisons/run-order-da1f1f58.md).
 The guide also compares Krishnaswami’s later loop, fork, read-only

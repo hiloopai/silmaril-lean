@@ -101,7 +101,7 @@ names**. The links identify independent public proofs.
 | R5, equations and choice | `EqSem.poolR` uses `EquivR` **and** threadwise safety for the requested post on both sides. Under I0, `ceqReg_poolR_le_iff` identifies `r ⊕ r' = r'` with validity of both regions at the common type and pointwise refinement. The instance itself assumes local actions, W1, equivariance and no invention. It needs no I0. |
 | Refinement R6 | `Machine.TEq.equivR` uses typed equality with growing posts. `LeR.of_cut` needs only run validity on both sides and framed first-segment refinement. Both use I0, which excludes defined actions with empty outcome sets. See [the independent endpoint proof, standard-machine I0 and necessity test](typed-endpoints.md). |
 | R7, first two lock laws | `EquivR.newlock_destroy` and `acquire_release` use threadwise safety on both sides and a growing stop post. The round trip needs a full unheld lock. See [the independent region laws](thread-axioms.md) on the two-sided fault-free domain. |
-| Invariant safety §4, L1 | `scRuns_roInv_leRet` uses W1, a run triple and comparison with a return or bottom at each input. Either the added assertion or every exit assertion must ignore the obligation lockset. `not_validP_ret_lockset` exhibits incompatible existential locksets even at an immediate return. This tests the whole-pool premise. [K3’s segment premise][k3] is different. |
+| Invariant safety §4, L1 | `scRuns_roInv_leRet` uses W1, a run triple and comparison with a return or bottom at each input. Either the added assertion or every exit assertion must ignore the obligation lockset. `not_validP_ret_lockset` exhibits incompatible existential locksets even at an immediate return. With [K3’s segment premise][k3], Silmaril’s `scRuns_roInv` recovers the original token under W1. Both assertions may inspect the lockset. |
 | Invariant safety §4, L2 | `CEqReg.validRuns_ofPool` and its symmetric form transport region validity along the existing annotated pool equality at the same precondition, possibly at a different exit type. They give no transfer of segment effects. |
 | CAS §8.2 item 10 at `38a3f6c3` | `Ref.xPart` uses a generic `RAV.Erasure`. Ordinary `raPart` is its empty-clause instance. The atomic `aPart` has seven structural laws, seven thread clauses and a guarded observation clause. Only forgetting asks for equivariance of protocol application. [Cell erasure](mixed-safety.md) explains `NoCell`. [Guarded typing and physical pool safety](mixed-derivations.md) use separate instruction and read-only tests. |
 
@@ -124,4 +124,4 @@ rule remains a proposal at this cutoff.
 [release]: ../krishnaswami-run-safety.md
 [api]: ../../../../Silmaril/SSA/Refinement/RunOrder/Pool/Thms.lean
 [hashes]: ../delta-run-safety.tsv
-[k3]: ../krishnaswami-run-safety.md#can-a-typing-be-interpreted-directly-on-runs
+[k3]: ../run-invariance.md#the-k3-safety-clause-holds
