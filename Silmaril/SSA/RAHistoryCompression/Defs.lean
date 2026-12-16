@@ -54,6 +54,21 @@ abbrev Archive (A : Type) := A → Log A
 def Justified (J : Archive A) (U : RA.View A) : Prop :=
   ∀ x, U.ts x ≠ 0 → ∃ p W, (J x).msgs.msg (U.ts x) = some (p, W) ∧ W ≤ U
 
+/-- A used address has one initial allocation marker. A deletion, if
+present, is the last message. This excludes reuse within a history. -/
+def Log.lifetime (j : Log A) : Prop :=
+  j = .empty ∨ ∃ a W, j.msgs.msg a = some (.allocated, W) ∧
+    ∀ t p V, j.msgs.msg t = some (p, V) →
+      a ≤ t ∧ (p = .allocated → t = a) ∧ (p = .deleted → t = j.na)
+
+/-- Invariants of the reference fragment, including publications of
+messages which have already disappeared from the compact memory. -/
+structure WellFormed (J : Archive A) : Prop where
+  bound : ∀ x, (J x).bounded
+  life : ∀ x, (J x).lifetime
+  publication : ∀ x t p W, (J x).msgs.msg t = some (p, W) →
+    0 < t ∧ W.ts x = t ∧ Justified J W
+
 /-- Keep bottom fixed and leave room below the first data message for allocation. -/
 def stamp (t : ℕ) : ℕ := if t = 0 then 0 else t + 1
 
