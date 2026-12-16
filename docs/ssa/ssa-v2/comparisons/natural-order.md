@@ -3,7 +3,7 @@
 **Neel Krishnaswami**, *ssa-v2*, revision
 `a2ebf544f396e3308a97fe978015623e04822480`,
 `notes/concurrent/invariant-safety.md` §§1.3–1.4, 2(f) and
-`notes/concurrent/refinement.md` §§4.5, 4.11.
+`notes/concurrent/refinement.md` §§4.1, 4.5, 4.11.
 See the [attribution notice](../../../../NOTICES/KrishnaswamiSSA/README.md).
 The examples are Krishnaswami’s. The proofs below are independent Silmaril
 extensions to the standard heap model. [N5 and outbox refinement](outbox.md)
@@ -13,8 +13,8 @@ explain the run predicate and the restrictions on knowledge-dependent posts.
 
 Use the [public header](../../../../Silmaril/SSA/Refinement/NaturalOrder/Thms.lean)
 and namespace `SSA.Refinement.NaturalOrder`. The names form an infinite type
-with decidable equality. A cell address must be in the initial knowledge set
-for the positive cell results. The model is `(Std.modelD16 A).Mt` with
+with decidable equality. For open equality and the positive safety
+results at a singleton, the initial knowledge set contains the address. The model is `(Std.modelD16 A).Mt` with
 `Std.Fml.sem`, partial safety and the released SC pool.
 
 * `Outbox.Valid` tests every reachable prefix at every named, fitting start
@@ -42,10 +42,17 @@ allowed result and larger knowledge set. It makes no general congruence
 claim for an enlarged domain. [`JointPosts.n6`](../../../../Silmaril/SSA/Refinement/JointPosts/Thms.lean)
 gives the five-observation comparison on the no-fault domain.
 
-In N7 the child is bottom. A live parent return would take one step to a
-reachable outbox entry (`live_return`). The empty run post excludes it.
-This establishes that the join is never passed without identifying two
-different syntactic pools or equating their step traces.
+In [N7](../../../../Silmaril/SSA/Refinement/NaturalOrder/WaitJoint.lean)
+the child is bottom. A live return would take one step to a reachable
+outbox entry. The empty run post excludes it (`never_returns`).
+More generally, `fork_bottom` shows that after any fitting open run
+from a singleton fork with a bottom child and a precise, available
+transfer, a bottom thread is present or one pool step produces it.
+Consequently `N7.diverges` holds at every prefix. The joint-deadlock
+test excludes states at bottom and requires that no step be possible.
+Thus `joint_bot` and `noFault_wait` preserve the comparison with the
+fifth test. `not_total` witnesses failure of run totality even with a
+still, empty environment.
 
 ## Two increments under a lock
 
@@ -135,6 +142,7 @@ open SSA.Refinement.NaturalOrder
 #check N6.outside
 #check N6.observations
 #check N7.separation
+#check N7.noFault_wait
 #check N8.separation
 #check N8.safe_iff
 #check N8.erased_safe_iff
