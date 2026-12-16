@@ -170,16 +170,25 @@ try {
   await p.fill("#lg-cons-q", "zfc");
   await p.waitForTimeout(200);
   check(/q=zfc/.test(await p.evaluate(() => location.hash)) && (await rows("#lg-cons")).length >= 2, "the search is kept in the URL");
-  // The original features have evidence for every family. The Lean NDJSON column covers extensional MLTT.
+  // coverageRows in Silmaril.LogicGraph.Consequence.Matrix.Defs has a dense
+  // original block, one NDJSON cell, and three sparse families.
   const ndjsonFeature = "Lean NDJSON syntactic consequence";
   const ndjsonNamespace = "Silmaril.ProofFormats.LeanNDJSON.MLTT";
   const ndjsonTheorem = `${ndjsonNamespace}.derives_iff_mltt`;
-  const features = ["abstract syntax", "institution", "derivability", "semantic consequence", "soundness",
+  const coreFeatures = ["abstract syntax", "institution", "derivability", "semantic consequence", "soundness",
     "identity, weakening, cut", "substitution", "completeness", "concrete syntax", "concrete institution",
-    "concrete consequence systems", "explorer: abstract", "explorer: concrete", ndjsonFeature];
-  const ndjsonBlankFamilies = ["HOL", "intensional MLTT", "λΠ modulo rewriting", "Metamath",
+    "concrete consequence systems", "explorer: abstract", "explorer: concrete"];
+  const coreFamilies = ["extensional MLTT", "HOL", "intensional MLTT", "λΠ modulo rewriting", "Metamath",
     "PA (peano.mm)", "ZF (set.mm)", "ZFC (set.mm)"];
-  const families = ["extensional MLTT", ...ndjsonBlankFamilies];
+  const sparse = {
+    "Lem core": { "HOL specialization": "proved", "HOL representations": "proved",
+      "recursive equations": "proved", "Isabelle/HOL specialization": "proved",
+      soundness: "proved", "explorer: abstract": "registered" },
+    "Lem developments": { institution: "proved", "semantic consequence": "proved", "explorer: abstract": "registered" },
+    "Isabelle/HOL": { "explorer: abstract": "registered" },
+  };
+  const families = [...coreFamilies, ...Object.keys(sparse)];
+  const features = [...new Set([...coreFeatures, ndjsonFeature, ...Object.values(sparse).flatMap(Object.keys)])];
   const mx = await p.evaluate(() => {
     const t = document.getElementById("lg-matrix"); if (!t) return null;
     const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent);
@@ -194,24 +203,37 @@ try {
   const columnsMatch = mx?.heads[0] === "family" && columns.length === features.length && features.every((f) => columns.includes(f));
   const rowsMatch = renderedFamilies.length === families.length && families.every((f) => renderedFamilies.includes(f)) &&
     mx.rows.every((r) => r.cells.length === features.length);
-  check(columnsMatch, `the coverage matrix has the 14 expected feature columns (${columns.join(" | ")})`);
-  check(rowsMatch, `the coverage matrix has the 8 expected families with one cell per feature (${renderedFamilies.join(" | ")})`);
+  check(columnsMatch, `the coverage matrix has the ${features.length} expected feature columns (${columns.join(" | ")})`);
+  check(rowsMatch, `the coverage matrix has the ${families.length} expected families with one cell per feature (${renderedFamilies.join(" | ")})`);
   if (columnsMatch && rowsMatch) {
     const ni = columns.indexOf(ndjsonFeature);
     const ci = columns.indexOf("completeness");
-    check(mx.rows.every((r) => r.cells.every((c, i) => i === ni || (c.s && c.links.length > 0))),
-      "every cell in the original 13 features has a status and names its declarations");
+    const records = await p.evaluate(() => window.ExploreLegacy.backend().query(
+      "SELECT variant, evidence, strength, reading, theorems FROM consequence_matrix_cells WHERE matrix = 'logic.consequence.coverage'"));
+    const key = (family, feature) => JSON.stringify([family, feature]);
+    const registered = new Map(records.map((r) => [key(r.variant, r.evidence), r]));
+    check(records.length === 115 && registered.size === records.length, "115 distinct registered family/feature pairs");
+    for (const row of mx.rows) {
+      const errors = columns.filter((feature, i) => {
+        const c = row.cells[i], record = registered.get(key(row.fam, feature));
+        const dense = coreFamilies.includes(row.fam) && coreFeatures.includes(feature);
+        const status = row.fam === "extensional MLTT" && i === ni ? "proved" : sparse[row.fam]?.[feature];
+        if (!dense && !status) return record || c.s || !c.empty;
+        if (!record || !c.s || c.s !== record.strength || (status && c.s !== status)) return true;
+        const links = [record.reading, ...JSON.parse(record.theorems).map((t) => t.name)]
+          .map((decl) => `#/source/${encodeURIComponent(decl)}`);
+        return JSON.stringify(c.links) !== JSON.stringify(links);
+      });
+      check(!errors.length, `${row.fam} has the expected statuses, declaration links and blanks${errors.length ? " (mismatch: " + errors.join(", ") + ")" : ""}`);
+    }
     const ndjson = mx.rows.find((r) => r.fam === "extensional MLTT").cells[ni];
     const ndjsonLinks = [`${ndjsonNamespace}.pi`, ndjsonTheorem, `${ndjsonNamespace}.derives_weaken_iff`]
       .map((decl) => `#/source/${encodeURIComponent(decl)}`);
     check(ndjson.s === "proved" && ndjson.label === "✓ proved" &&
       ndjson.links.length === ndjsonLinks.length && ndjsonLinks.every((href) => ndjson.links.includes(href)),
       "extensional MLTT's Lean NDJSON consequence is labelled proved and links its declarations");
-    for (const family of ndjsonBlankFamilies) {
-      const cell = mx.rows.find((r) => r.fam === family).cells[ni];
-      check(!cell.s && cell.empty, `the Lean NDJSON consequence cell is blank for ${family}`);
-    }
-    check(ci >= 0 && mx.rows.every((r) => r.cells[ci].s === "not claimed"), "completeness is not claimed for any family");
+    check(ci >= 0 && mx.rows.every((r) => coreFamilies.includes(r.fam)
+      ? r.cells[ci].s === "not claimed" : r.cells[ci].empty), "completeness is not claimed for any family");
     check(mx.rows.every((r) => r.cells.every((c) => c.s !== "absent" || c.note)), "every absent cell says why");
     const hol = mx.rows.find((r) => r.fam === "HOL"), si = columns.indexOf("concrete syntax");
     check(hol && hol.cells[si].s === "proved", "HOL's concrete syntax is proved to round-trip");
