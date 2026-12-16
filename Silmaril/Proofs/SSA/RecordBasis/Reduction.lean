@@ -57,6 +57,29 @@ theorem core_reduced (P Q : Assn (model N) (A :: Γ)) :
     have q' : q ∈ R.sat (γ, y) := ⟨hq, q, ⟨hq, x, ne.symm, p, hp, reverse c⟩, .refl⟩
     exact ⟨hw, p, ⟨p', y, ne, q, q', c⟩, path'⟩
 
+private theorem spread_eq {S T : Assn (model N) Γ} (h : S.Entails (spread S T)) : spread S T = S :=
+  Assn.ext fun δ => Set.Subset.antisymm (fun _ hw => hw.1) (h δ)
+
+theorem core_eq {P Q : Assn (model N) (A :: Γ)} (r : Reduced P Q) : core P Q = P.or Q := by
+  let U := P.or Q
+  have hu : unknown P Q = U := by
+    apply Assn.ext
+    intro δ
+    ext w
+    refine ⟨fun hw => hw.1.1, fun hw => ⟨⟨hw, ?_⟩, r.missing δ ⟨w, hw⟩⟩⟩
+    rintro ⟨p, f, hp, ⟨_, he⟩, j⟩
+    exact he (r.antichain δ p f w hp hw j)
+  have hl : U.and P = P :=
+    Assn.ext fun _ => Set.ext fun _ => ⟨fun a => a.2, fun a => ⟨.inl a, a⟩⟩
+  have hr : diff U P = Q :=
+    Assn.ext fun δ => Set.ext fun _ => ⟨fun a => a.1.resolve_left a.2,
+      fun a => ⟨.inr a, fun b => Set.disjoint_left.mp (r.disjoint δ) b a⟩⟩
+  have hm : mixed P Q = U := by
+    simp only [mixed, hu, hl, hr]
+    exact spread_eq r.conflict
+  simp only [core, hm]
+  exact spread_eq r.ambiguity
+
 theorem meet_failure_iff : MeetFailure N Γ ↔ ReducedFailure N Γ := by
   constructor
   · intro h

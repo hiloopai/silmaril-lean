@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RecordBasis.Example.Defs
+public import Silmaril.SSA.RecordBasis.Witness.Thms
 import Silmaril.Proofs.SSA.RecordBasis.Example
 
 /-! # A branch conflict on two cells in Krishnaswami's standard heap -/
@@ -30,5 +31,14 @@ union a projection from a duplicated stoup is equal to the stoup. -/
 example : EqAt (.arr Loc ((cell 0).or (cell 1)) .none)
     (.fst (.pair .stoup .stoup)) .stoup ((cell 0).or (cell 1)) :=
   .andBeta1 (.fst (.pair .stoup .stoup)) .stoup
+
+example : core (cell 0) (cell 1) = (cell 0).or (cell 1) :=
+  core_eq (cells_reduced Nat.zero_ne_one)
+
+/-- A single orbit per minimal input suffices even when the witness
+ranges over all addresses and need not be given by a pure value. -/
+example (P : Assn (model ℕ) [Loc, Loc]) :
+    ∃ R, R.Entails P ∧ RecordSaturation.hidden R = basis (RecordSaturation.hidden P) ∧ OneOrbit R :=
+  witness_basis P
 
 end SSA.RecordBasis.Example

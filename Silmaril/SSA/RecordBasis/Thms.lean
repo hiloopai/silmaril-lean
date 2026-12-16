@@ -4,7 +4,7 @@ public import Silmaril.SSA.RecordBasis.Defs
 import Silmaril.Proofs.SSA.RecordBasis.NoDispatch
 import Silmaril.Proofs.SSA.RecordBasis.Dispatch
 
-/-! # What a branch selector must preserve on simultaneous frames
+/-! # The binary meet test on minimal footprints
 
 New proofs for Neel Krishnaswami’s refined SSA. See `NOTICES/KrishnaswamiSSA`.
 -/
@@ -53,6 +53,10 @@ theorem meet_core_iff (d : EqAt L t u P) (e : EqAt L t u Q) :
 theorem core_reduced (P Q : Assn (model N) (A :: Δ)) :
     Reduced ((core P Q).and P) (diff (core P Q) P) :=
   Proofs.core_reduced P Q
+
+/-- The test stops after one pass. No further footprint is removed. -/
+theorem core_eq (r : Reduced P Q) : core P Q = P.or Q :=
+  Proofs.core_eq r
 
 /-- The original binary meet test over all records is equivalent, at
 the same context, to testing disjoint antichains at one arrow. -/
