@@ -110,4 +110,7 @@ def tight (T : ThrModel model) : LTyR T.parts [] ret := .arr _ (input T).wk .one
 
 def wide (T : ThrModel model) : LTyR T.parts [] ret := .arr _ .top .one
 
+/-- Grade of the single closed read, before executing the continuation. -/
+abbrev readGrade {T : ThrModel model} (E : CEffAlg T) : E.E [] := E.act .read .unit
+
 end Silmaril.SSA.RestrictiveExits.Total
