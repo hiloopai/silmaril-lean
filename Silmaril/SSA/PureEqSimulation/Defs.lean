@@ -57,4 +57,15 @@ def model (m : PureEq.Model s) : Model (signature s) W E where
   ordered op := Empty.elim op
   lawful _ h := by rcases h with rfl | rfl <;> exact fun _ _ => rfl
 
+/-- Rewrite the right arm while changing the packet layout and
+speculating both pure arms in a single block. -/
+def diamond {Z : Type} (goal : PureEq.Equation s) (other : PureEq.Term s)
+    (join : Term (signature s).pure (Word s) Z) (guard : Bool × Inputs s → W → Prop) :
+    Sentence (signature s) (Bool × Inputs s) W (Z × W) where
+  guard := guard
+  source := AlgebraicExamples.Diamond.branched
+    (fun b => translate (if b then goal.lhs else other)) join
+  target := AlgebraicExamples.Diamond.eager
+    (fun b => translate (if b then goal.rhs else other)) join
+
 end Silmaril.SSA.PureEqSimulation

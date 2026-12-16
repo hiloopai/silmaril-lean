@@ -31,4 +31,14 @@ theorem checked_return (ok : PureEq.check ps goal c = true)
     Holds M ⟨guard, .returnTerm (translate goal.lhs), .returnTerm (translate goal.rhs)⟩ :=
   Holds.of_pointwise fun x w h => checked_eq ok M x (hp x w h)
 
+/-- A premise is required only when the rewritten arm is selected.
+Both arms are pure and total, so eager evaluation is safe here. -/
+theorem checked_diamond {Z : Type} (ok : PureEq.check ps goal c = true)
+    (M : Model (signature s) W E) (other : PureEq.Term s)
+    (join : Term (signature s).pure (Word s) Z) (guard : Bool × Inputs s → W → Prop)
+    (hp : ∀ x w, guard (true, x) w → PureEq.Satisfies (atInput M x) ps) :
+    Holds M (diamond goal other join guard) :=
+  Proofs.SSA.PureEqSimulation.diamond_eq M goal other join guard
+    (fun x w h => checked_eq ok M x (hp x w h))
+
 end Silmaril.SSA.PureEqSimulation
