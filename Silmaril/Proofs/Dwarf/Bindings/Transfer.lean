@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Bindings.Transfer.Defs
-import Silmaril.Dwarf.Bindings.Sections.Thms
+import Silmaril.Dwarf.Bindings.Projection.Thms
 import Silmaril.Dwarf.Location.Thms
 import Silmaril.Dwarf.Info.Thms
 
@@ -91,11 +91,11 @@ private theorem checkValue_sound {v : Nat} (ok : checkValue s t v = .ok ()) :
   simp [checkValue, ha, bind_ok, ite_ok, throw, pure_ok] at ok
   exact scalar_sound ok
 
-theorem checkArgument_sound {arg : Argument} (ok : checkArgument s site t arg = .ok ()) :
+theorem checkPassed_sound {arg : Argument} (ok : checkPassed s site t arg = .ok ()) :
     ArgumentTrue s site t arg := by
-  simp only [checkArgument, bind_ok, mapError_ok, ite_ok, throw, reduceCtorEq,
-    false_and, exists_false, and_false, false_or, or_false] at ok
-  obtain ⟨tag, _, _, _, f, hf, ⟨id, form⟩, ok⟩ := ok
+  simp only [checkPassed, bind_ok, mapError_ok, ite_ok, throw, reduceCtorEq,
+    false_and, exists_false, and_false, or_false] at ok
+  obtain ⟨tag, _, _, f, hf, ⟨id, form⟩, ok⟩ := ok
   split at ok
   next layout hl =>
     simp only [ite_ok, bind_ok, reduceCtorEq, false_and, exists_false, and_false,
@@ -111,6 +111,13 @@ theorem checkArgument_sound {arg : Argument} (ok : checkArgument s site t arg = 
         (Location.verifyAtPC_iff ..).mp verified⟩
     next => contradiction
   next => contradiction
+
+theorem checkArgument_sound {arg : Argument} (ok : checkArgument s site t arg = .ok ()) :
+    ArgumentTrue s site t arg := by
+  unfold checkArgument at ok
+  split at ok
+  · contradiction
+  · exact checkPassed_sound ok
 
 theorem checkArguments_sound {ts : List Info.Target} {args : List Argument}
     (ok : checkArguments s site ts args = .ok ()) : ArgumentsTrue s site ts args := by
@@ -132,7 +139,7 @@ theorem argument_ids {ts : List Info.Target} {args : List Argument}
 theorem validate_sound {profile : Info.Profile} {ids : List DieId} {key : CallKey}
     {truth : Result Event} (ok : Transfer.validate s profile ids key truth = .ok ()) :
     Transfer.Correct s profile ids key truth := by
-  simp only [Transfer.validate, bind_ok, mapError_ok, ite_ok, throw, reduceCtorEq, false_and,
+  simp only [Transfer.validate, validateUsing, bind_ok, mapError_ok, ite_ok, throw, reduceCtorEq, false_and,
     exists_false, and_false, false_or, or_false] at ok
   obtain ⟨event, he, site, found, _, agrees, t, ht, size, callee, hc, eq, args⟩ := ok
   obtain ⟨rows, hp, valid, unique⟩ := (lookupCall_iff ..).mp found

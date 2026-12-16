@@ -126,11 +126,9 @@ def checkValue (s : Snapshot) (t : Info.Target) (v : Nat) : Checked Unit := do
   if actual = v then return () else throw (.binding .mismatch)
 
 /-- Compare an argument's actual storage and any computed value at the same instant. -/
-def checkArgument (s : Snapshot) (site : CallSite) (t : Info.Target)
+def checkPassed (s : Snapshot) (site : CallSite) (t : Info.Target)
     (arg : Argument) : Checked Unit := do
   unless t.die.tag = 0x49 do throw (.binding .unsupported)
-  if (t.die.attribute 0x85).isSome ∨ (t.die.attribute 0x86).isSome then
-    throw (.binding .unsupported)
   let _ ← (Projection.target s.cat (Projection.identity t)).mapError CheckError.binding
   let f ← (formal s.cat t).mapError CheckError.binding
   unless arg.die = Projection.identity t ∧ arg.formal = f do throw (.binding .mismatch)
@@ -142,6 +140,13 @@ def checkArgument (s : Snapshot) (site : CallSite) (t : Info.Target)
     CheckError.machine
   unless ok do throw (.binding (comparisonProblem ls s.machine.pc))
   checkValue s t arg.expected.value
+
+/-- Strict by-value profile. The CallData profile also checks pointee claims. -/
+def checkArgument (s : Snapshot) (site : CallSite) (t : Info.Target)
+    (arg : Argument) : Checked Unit :=
+  if (t.die.attribute 0x85).isSome ∨ (t.die.attribute 0x86).isSome then
+    .error (.binding .unsupported)
+  else checkPassed s site t arg
 
 def ArgumentTrue (s : Snapshot) (site : CallSite) (t : Info.Target) (arg : Argument) : Prop :=
   t.die.tag = 0x49 ∧ arg.die = Projection.identity t ∧ formal s.cat t = .ok arg.formal ∧
@@ -174,12 +179,12 @@ abbrev Matches (s : Snapshot) (site : CallSite) (event : Event) : Prop :=
   (site.returnPc = none ∨ site.returnPc = event.returnPc) ∧
   site.die = event.site ∧ site.owner.frames = event.frames ∧ site.tailCall = event.tailCall
 
-/-- Validate one observed transfer, including every supplied argument, against a unique
-concrete site. Supply every candidate for the instruction or return-address query. -/
-def validate (s : Snapshot) (profile : Info.Profile) (ids : List DieId) (key : CallKey)
+/-- Dispatch to the selected argument checker only after the unique site, recorded
+addresses, pre-transfer snapshot and destination agree. -/
+def validateUsing (check : CallSite → List Info.Target → List Argument → Checked Unit)
+    (s : Snapshot) (rows : Result (List CallSite)) (key : CallKey)
     (truth : Result Event) : Checked Unit := do
   let event ← truth.mapError CheckError.binding
-  let rows := projectCalls s.cat profile s.sections.tables ids
   let site ← (lookupCall rows key).mapError CheckError.binding
   if site.returnPc.isSome ∧ event.returnPc.isNone then throw (.binding .incomplete)
   unless Matches s site event do throw (.binding .mismatch)
@@ -187,7 +192,12 @@ def validate (s : Snapshot) (profile : Info.Profile) (ids : List DieId) (key : C
   unless t.owner.header.addressSize = s.machine.size.bytes do throw (.binding .conflict)
   let callee ← recoverCallee s t site.origin
   unless callee = event.callee do throw (.binding .mismatch)
-  checkArguments s site (children t) event.args
+  check site (children t) event.args
+
+/-- Check the transfer and all ordered arguments in the strict by-value profile. -/
+def validate (s : Snapshot) (profile : Info.Profile) (ids : List DieId) (key : CallKey)
+    (truth : Result Event) : Checked Unit :=
+  validateUsing (checkArguments s) s (projectCalls s.cat profile s.sections.tables ids) key truth
 
 /-- Per-event agreement, independent of argument traversal and candidate selection code. -/
 def Correct (s : Snapshot) (profile : Info.Profile) (ids : List DieId) (key : CallKey)
