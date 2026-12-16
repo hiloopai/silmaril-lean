@@ -81,6 +81,12 @@ theorem frame_witness (keep : Bool) (l : N) :
       emp ∉ framedPre keep (frameChoice l) Q ∅ :=
   Proofs.frame_witness keep l
 
+omit [Infinite N] in
+/-- A supported set of names contains either none or all of the names outside the support. -/
+theorem finite_or_cofinite (U : Set N) (D : Finset N) (h : Supports (↑D : Set N) U) :
+    U ⊆ (↑D : Set N) ∨ (↑D : Set N)ᶜ ⊆ U :=
+  Proofs.finite_or_cofinite U D h
+
 /-- An unguarded inhale can return the address stored in the new cell. -/
 theorem pointer_exception (a : N) :
     (heapMachine N).step ⟨HKind.alloc, .name a⟩ Heap.empty ≠

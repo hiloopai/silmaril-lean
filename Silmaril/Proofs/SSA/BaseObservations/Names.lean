@@ -223,4 +223,19 @@ theorem frame_witness (keep : Bool) (l : N) :
       (join_comm (join_emp g)) rfl disjoint_bot_right
     cases h
 
+omit [Infinite N] in
+theorem finite_or_cofinite (U : Set N) (D : Finset N) (h : Supports (↑D : Set N) U) :
+    U ⊆ (↑D : Set N) ∨ (↑D : Set N)ᶜ ⊆ U := by
+  by_cases k : U ⊆ (↑D : Set N)
+  · exact Or.inl k
+  right
+  obtain ⟨a, ha, hd⟩ := Set.not_subset.mp k
+  intro b hb
+  let π := FinPerm.swap a b
+  have e (x : N) (hx : x ∈ D) : π x = x :=
+    FinPerm.swap_apply_of_ne_of_ne (fun h => hd (h ▸ hx)) (fun h => hb (h ▸ hx))
+  have m := h.smul_mem e ha
+  change π a ∈ U at m
+  rwa [show π a = b from FinPerm.swap_apply_left _ _] at m
+
 end SSA.BaseObservations.Names.Proofs
