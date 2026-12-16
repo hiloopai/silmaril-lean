@@ -22,8 +22,8 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig}
 abbrev anyExit : LTyR (model N) Γ finish := .arr .unit .top .one
 abbrev stop : RTm (model N) Γ finish .reg := .app .stoup .unit
 
-private theorem stop_type (P : Assn (model N) Γ) :
-    Der (Weakening.specs N) (HeapTypicality.effects N) (.reg .part anyExit stop P Fx.one) :=
+theorem stop_type {m : Mode} (P : Assn (model N) Γ) :
+    Der (Weakening.specs N) (HeapTypicality.effects N) (.reg m anyExit stop P Fx.one) :=
   .conseq (.app .stoup .unit (Fx.one_le _)) (fun _ _ _ => trivial)
 
 private theorem determinate (v : Tm sig .pure Γ value) :
@@ -42,7 +42,7 @@ private theorem borrow_type (v : Tm sig .pure Γ value) (P : Assn (model N) Γ) 
   exact .exhale (𝓔 := HeapTypicality.effects N) (ε := Fx.one) .unit (determinate v) (stop_type _)
 
 private abbrev useCell : RTm (model N) Γ finish (.lab (.arr value)) := .lam (borrow N (.var .z))
-private abbrev accepts : LTyR (model N) Γ (.arr value) := .arr value .top .none
+abbrev accepts : LTyR (model N) Γ (.arr value) := .arr value .top .none
 
 private theorem use_type :
     Der (Weakening.specs N) (HeapTypicality.effects N) (.lab .part (anyExit (Γ := Γ)) useCell accepts) :=
@@ -78,11 +78,11 @@ private theorem avail :
   rw [val_ptr]
   rfl
 
-private theorem relax {r : RTm (model N) Γ (.arr value) .reg} {ε : Fx}
-    (d : Der (Weakening.specs N) (HeapTypicality.effects N) (.reg .part anyValue r .emp ε)) :
-    Der (Weakening.specs N) (HeapTypicality.effects N) (.reg .part accepts r .emp Fx.none) := by
+theorem relax {m : Mode} {r : RTm (model N) Γ (.arr value) .reg} {ε : Fx}
+    (d : Der (Weakening.specs N) (HeapTypicality.effects N) (.reg m (.arr value .top .one) r .emp ε)) :
+    Der (Weakening.specs N) (HeapTypicality.effects N) (.reg m accepts r .emp Fx.none) := by
   have h := Der.thenReg d Fx.none
-  change Der (Weakening.specs N) (HeapTypicality.effects N) (.reg .part (anyValue.seq .none) r .emp (ε.both .none)) at h
+  change Der (Weakening.specs N) (HeapTypicality.effects N) (.reg m (anyValue.seq .none) r .emp (ε.both .none)) at h
   rw [Standard.seq_none] at h
   exact .subEffectReg h (Fx.le_none _)
 
@@ -108,33 +108,41 @@ theorem trip_eq :
     Der (Weakening.specs N) (HeapTypicality.effects N) (.eqReg anyExit (trip N) stop .emp) :=
   .transReg (.congSletReg (.reflLab use_type) (.effEq pointer_eq rfl)) direct_cancel
 
-private theorem trip_type :
-    Der (Weakening.specs N) (HeapTypicality.effects N) (.reg .part anyExit (trip N) .top Fx.one) := by
-  have d := Der.eqEffectReg (.sletReg use_type (relax forward_type)) (trip_eq (N := N)) (stop_type _)
-  refine .narrowReg (.conseq (.frameReg d .top) (fun _ w _ => ⟨emp, w, rfl, trivial, join_comm (join_emp w)⟩))
+/-- Frame the empty input at an exit accepting any heap. -/
+theorem any_frame {m : Mode} {q : RTm (model N) Γ finish .reg} {ε : Fx}
+    (d : Der (Weakening.specs N) (HeapTypicality.effects N) (.reg m anyExit q .emp ε)) :
+    Der (Weakening.specs N) (HeapTypicality.effects N) (.reg m anyExit q .top ε) :=
+  .narrowReg (.conseq (.frameReg d .top) (fun _ w _ => ⟨emp, w, rfl, trivial, join_comm (join_emp w)⟩))
     (.arr (fun _ _ _ => trivial) (Fx.le_refl _))
 
 private theorem unit_support (u : (model N).ty .unit) : supp (𝔸 := N) u = ∅ :=
   Finset.subset_empty.mp (supp_subset (fun _ _ => Subsingleton.elim _ _))
 
-private theorem watched :
+variable {m : Mode} {q : RTm (model N) [] finish .reg}
+
+private theorem watched (hq : Der (Weakening.specs N) (HeapTypicality.effects N) (.reg m anyExit q .emp Fx.one)) :
     Der (Weakening.specs N) (HeapTypicality.effects N)
-      (.reg .part (anyExit (Γ := [.unit])) (.observe .unit .top (trip N).wk.wk) .top Fx.one) := by
-  have d := weaken_nameFree (heapSubst N) (weaken_nameFree (heapSubst N) trip_type .unit unit_support)
+      (.reg m (anyExit (Γ := [.unit])) (.observe .unit .top q.wk.wk) .top Fx.one) := by
+  have d := weaken_nameFree (heapSubst N) (weaken_nameFree (heapSubst N) (any_frame hq) .unit unit_support)
     .unit unit_support
   refine .subEffectReg (.conseq (.observe (𝓔 := HeapTypicality.effects N) (ε := Fx.one)
     (F := .emp) .unit (fun _ _ _ _ _ _ _ _ _ _ _ _ => rfl)
     (.conseq d (fun _ _ _ => trivial))) (fun _ w _ => ⟨w, emp, trivial, rfl, join_emp w⟩)) ?_
   exact Fx.le_both (Fx.le_refl _) (Fx.le_refl _)
 
-theorem inserted_type :
+theorem watch_type (hq : Der (Weakening.specs N) (HeapTypicality.effects N) (.reg m anyExit q .emp Fx.one)) :
     Der (Weakening.specs N) (HeapTypicality.effects N)
-      (.lab .part (boundary N) (inserted N) (boundary N)) := by
-  have d := Der.roInv (watched (N := N)) trivial (small N) .emp Fx.one
+      (.lab m (boundary N) (watch N q) (boundary N)) := by
+  have d := Der.roInv (watched hq) trivial (small N) .emp Fx.one
   refine .lam (𝓔 := HeapTypicality.effects N) (ε := Fx.one) (.subEffectReg
     (.narrowReg (.conseq d (fun _ w hw => ⟨w, emp, ⟨trivial, hw⟩, rfl, join_emp w⟩)) (.arr ?_ (Fx.one_le _)))
     (Fx.le_both (Fx.le_refl _) (Fx.le_refl _)))
   rintro γ w ⟨p, _, ⟨_, hp⟩, rfl, hj⟩
   rwa [join_func hj (join_emp p)]
+
+theorem inserted_type :
+    Der (Weakening.specs N) (HeapTypicality.effects N)
+      (.lab .part (boundary N) (inserted N) (boundary N)) :=
+  watch_type (.eqEffectReg (.sletReg use_type (relax (.forgetReg forward_total))) trip_eq (stop_type _))
 
 end SSA.BaseInsertion.Proofs
