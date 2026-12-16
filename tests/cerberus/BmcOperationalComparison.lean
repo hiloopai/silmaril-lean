@@ -1,5 +1,7 @@
 module
 
+meta import Lean.Elab.Command
+meta import Lean.Util.CollectAxioms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.PnviSeven.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.BindTail.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.SharedAlgebra.CommonRest.Thms
@@ -56,6 +58,19 @@ meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.WritePay
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.ExactRf.Semantics.Reindex.Defs
 meta import Silmaril.Compiler.Core.Verified.GlobalBranch.Prefixed.Chain.Generic.Receipt.EventProjection.Thms
 meta import Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.CatSource.Semantics.Thms
+
+-- Audit the public receipt theorem transitively; a textual layout check is not this gate.
+open Lean Elab Command in
+run_cmd do
+  let root := `Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Race.Extraction.joint_of_build
+  unless ((← getEnv).setExporting false).contains root do
+    throwError "Missing receipt theorem {root}"
+  let allowed := [`propext, `Classical.choice, `Quot.sound]
+  for ax in ← collectAxioms root do
+    unless allowed.contains ax do throwError "{root} transitively uses {ax}"
+  logInfo m!"Checked transitive axiom allowlist for {root}"
+
+#print axioms Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Admission.OrdinaryVerdicts.Reverse.Race.Extraction.joint_of_build
 
 open Silmaril.Cerberus Bmc.GlobalScalarInit
 open TypedBranch.Skeleton
