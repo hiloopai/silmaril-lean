@@ -81,8 +81,9 @@ def formClasses (v : Version) (form : Nat) : List Class :=
   | 0x08 | 0x0e | 0x1a | 0x1d | 0x1f | 0x25 | 0x26 | 0x27 | 0x28 => [.string]
   | 0x0c | 0x19 => [.flag]
   | 0x10 | 0x11 | 0x12 | 0x13 | 0x14 | 0x15 | 0x1c | 0x20 | 0x24 => [.reference]
-  | 0x17 => [.lineptr, .loclist, .rnglist, .macptr, .stroffsetsptr, .addrptr,
-             .rnglistsptr, .loclistsptr]
+  | 0x17 =>
+    let shared := [.lineptr, .loclist, .rnglist, .macptr]
+    if v == .v4 then shared else shared ++ [.stroffsetsptr, .addrptr, .rnglistsptr, .loclistsptr]
   | 0x18 => [.exprloc]
   | 0x22 => [.loclist]
   | 0x23 => [.rnglist]
