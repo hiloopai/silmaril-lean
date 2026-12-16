@@ -83,4 +83,25 @@ theorem iff_empty (P : CAssn T []) :
     rw [h]
     exact Set.empty_subset _
 
+theorem lock_iff (R : FmlIn T []) (F : CAssn T []) (h : ((R.assn.star F).sat ()).Nonempty)
+    (b : Bool) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.eqReg b .top (.newlock R (.destroy (.var .z) (Scheduler.two.emb T).wk))
+        (Scheduler.two.emb T) (R.assn.star F)) ↔ b = true := by
+  constructor
+  · intro d
+    cases b with
+    | true => rfl
+    | false =>
+      obtain ⟨z,s,a⟩ := init h
+      have e := (rules d rfl () z s a).2
+      exact (unmarked s (e ▸ (show (signal (X := (I).lab .top) s).mark from trivial))).elim
+  · rintro rfl
+    have d := (Scheduler.both (R.assn.star F)).2
+    have w := d.wk' ax_substClosed (.base .lck)
+    have v := CDer.destroy .part (R := R.wk) (F := F.wk) (v := .var .z) w
+    have u := CDer.newlock (𝓔 := eff 𝔸) .part (R := R) (F := F) (L := .top) (ε := Fx.nbOnly.both Fx.none)
+      (fun γ => thr_precise (R.at γ)) (by intro e; cases e) v
+    exact CDer.law (.newlockDestroy R _) (fun _ j => j) u d
+
 end SSA.HeapTest

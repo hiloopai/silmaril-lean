@@ -48,4 +48,13 @@ theorem not_regionS8 : ¬ RegionS8 (specs 𝔸) (eff 𝔸) (ax 𝔸) false := by
 theorem not_loopS8 : ¬ LoopS8 (specs 𝔸) (eff 𝔸) (ax 𝔸) false :=
   fun f => not_regionS8 (heap_iff.mpr f)
 
+/-- A typed outer law breaks the separating invariant on the very same padded
+loop. Cancelling a fresh lock and its immediate destruction needs the outer flag. -/
+theorem cancel_lock_iff (R : FmlIn (thr 𝔸) []) (F : CAssn (thr 𝔸) [])
+    (h : ((R.assn.star F).sat ()).Nonempty) (b : Bool) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.eqReg b .top (.newlock R (.destroy (.var .z) (Scheduler.two.emb (thr 𝔸)).wk))
+        (Scheduler.two.emb (thr 𝔸)) (R.assn.star F)) ↔ b = true :=
+  HeapTest.lock_iff R F h b
+
 end Silmaril.SSA.RestrictiveExits.Cycles
