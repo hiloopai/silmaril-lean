@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Names.Index.Defs
 import Silmaril.Proofs.Dwarf.Names.Grammar
+import Silmaril.Proofs.Dwarf.Names.Index
 
 /-! # Successful lookup-table decoding and exact byte consumption -/
 
@@ -25,6 +26,19 @@ theorem readPublic_iff (e : Endian) (c d : Cursor) (s : PublicSet) :
       ∃ f n mid body stop, LengthFields e f c n mid ∧ Partition mid body d n ∧
         (publicBody e f).encodes body s stop ∧ stop.pos = stop.limit :=
   framed_iff e (publicBody e) c s d
+
+theorem read_iff (e : Endian) (str : ByteArray) (profile : Profile) (c d : Cursor) (t : Table) :
+    (read e str profile).run c = .ok (t, d) ↔ Encodes e str profile c t d :=
+  Proofs.Dwarf.Names.read_iff e str profile c d t
+
+theorem Encodes.span {e : Endian} {str : ByteArray} {profile : Profile} {c d : Cursor} {t : Table}
+    (h : Encodes e str profile c t d) :
+    c.pos < d.pos ∧ d.pos ≤ c.limit ∧ d.limit = c.limit ∧ d.data = c.data :=
+  Proofs.Dwarf.Names.span h
+
+theorem Table.lookup_iff (t : Table) (name : List UInt8) (x : Entry) :
+    x ∈ t.lookup name ↔ ∃ g ∈ t.groups, g.name = name ∧ x ∈ g.entries := by
+  simp [Table.lookup, and_assoc]
 
 end Silmaril.Dwarf.Names.Index
 end
