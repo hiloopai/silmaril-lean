@@ -8,6 +8,15 @@ public section
 namespace Silmaril.SSA.ControlFlow
 open Silmaril.Semantics.Region
 
+/-- Missing addresses, ambiguous bindings and malformed argument packets
+have no accepted successor. This does not assert that the machine traps. -/
+theorem dispatch_iff {P L S : Type*} [DecidableEq P] {Args : L → Type*}
+    (bindings : List (P × L)) (read : (l : L) → S → Option (Args l))
+    (target : Option P) (store : S) (j : Jump Args) :
+    dispatch? bindings read target store = some j ↔
+      ∃ pc, target = some pc ∧ destinations bindings pc = [j.1] ∧ read j.1 store = some j.2 :=
+  Proofs.SSA.ControlFlow.Driver.dispatch_iff bindings read target store j
+
 /-- Accessibility and progress force at least one finite boundary
 observation from an internal state, even under nondeterminism. -/
 theorem terminal_of_finishes {S L E H : Type*} {T : TransitionSystem S L E H} {U : L → Prop}

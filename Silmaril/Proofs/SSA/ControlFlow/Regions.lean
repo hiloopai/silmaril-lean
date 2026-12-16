@@ -63,4 +63,21 @@ theorem first_exit_sound {g : G} {T : TransitionSystem S L E H} {I}
     exact ⟨stay, closed _ _ edge⟩
   exact local_sound localStep (fun _ h => h) (fun _ h => h)
 
+theorem parses_decorate (g : G) (ok : valid g) (closed : (flat g).SourceClosed)
+    (root : (flat g).entry ∈ (flat g).internal)
+    (parent : Vertex g → Option (Vertex g)) (payload : Vertex g → Seg) :
+    Parses g (parse g (decorate g root parent payload)) := by
+  let r := decorate g root parent payload
+  have hu : UniqueLabels r.body := by
+    intro v w _ hv hw
+    exact Subtype.ext (Option.some.inj (hv.trans hw.symm))
+  have hl : r.body.labels = (flat g).internal := by
+    apply Set.ext
+    intro l
+    constructor
+    · rintro ⟨v, h⟩
+      exact (Option.some.inj h) ▸ v.property
+    · exact fun h => ⟨⟨l, h⟩, rfl⟩
+  exact (parses_iff g _).mpr ⟨ok, hu, ⟨rfl, rfl, hl, closed⟩, rfl⟩
+
 end Silmaril.Proofs.SSA.ControlFlow.Regions

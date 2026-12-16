@@ -39,6 +39,16 @@ is certified separately on the proposed parent relation. -/
 def Parses (g : G) (t : SegCFG V Seg L) : Prop :=
   valid g ∧ Faithful t ∧ t.flatten = flat g
 
+/-- When only the active labels are vertices, the caller need supply
+only parent links and per-label payloads. This does not infer dominance. -/
+abbrev Vertex (g : G) := {l // l ∈ (flat g).internal}
+
+def decorate (g : G) (root : (flat g).entry ∈ (flat g).internal)
+    (parent : Vertex g → Option (Vertex g)) (payload : Vertex g → Seg) :
+    TreeRow (Vertex g) Seg L :=
+  ⟨(flat g).entry, (flat g).exits, ⟨⟨⟨_, root⟩, parent⟩,
+    fun v => .segment (payload v) (some v.val)⟩⟩
+
 /-- Coverage of *actual* steps on the invariant domain. This is
 independent of any tree and may overapproximate feasible edges. -/
 def Tracks {S E H} (g : G) (T : TransitionSystem S L E H) (I : S → Prop) : Prop :=
@@ -49,4 +59,27 @@ def ClosedExits (g : G) : Prop :=
   ∀ a b, b ∈ (flat g).successors a → b ∉ (flat g).internal → b ∈ (flat g).exits
 
 end RegionParser
+
+/-- Project any native transition system, without inventing structural
+edges for stops. Successive edges may need incompatible witness states. -/
+structure SemanticCFG (S L E H : Type*) where
+  system : TransitionSystem S L E H
+  entry : L
+  internal : Set L
+
+namespace SemanticCFG
+variable {G S L E H : Type*}
+
+def of [BlockSemantics G S L E H] (g : G) (entry : L) (internal : Set L) : SemanticCFG S L E H :=
+  ⟨BlockSemantics.system g, entry, internal⟩
+
+def edge (g : SemanticCFG S L E H) (a b : L) : Prop :=
+  a ∈ g.internal ∧ (Certified.labelGraph g.system).edge a b
+
+instance : RegionParser (SemanticCFG S L E H) L where
+  view := ⟨⟨fun g => ⟨g.edge⟩⟩, entry, internal,
+    fun g => {b | b ∉ g.internal ∧ ∃ a, g.edge a b}⟩
+  valid g := g.entry ∈ g.internal
+
+end SemanticCFG
 end Silmaril.SSA.ControlFlow

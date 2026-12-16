@@ -40,6 +40,6 @@ def rtl (g : LambdaRTL.CFG V K F) (m : LambdaRTL.Model F Option α) :
 Translation validation admits only tables with unambiguous labels. -/
 def rtl? (g : LambdaRTL.CFG V K F) (m : LambdaRTL.Model F Option α) :
     Option (Driver (Transfer V K α) (Transfer V K α) K K) :=
-  if g.labels.Nodup then some (rtl g m) else none
+  if (g.blocks.map Prod.fst).Nodup then some (rtl g m) else none
 
 end Silmaril.SSA.ControlFlow.Native

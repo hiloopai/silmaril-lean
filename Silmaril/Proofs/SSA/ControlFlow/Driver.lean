@@ -9,6 +9,31 @@ open Silmaril.SSA.ControlFlow
 open Silmaril.SSA.ControlFlow.Driver
 open Silmaril.Semantics.Region
 
+/-- Missing addresses, ambiguous bindings and malformed argument packets
+have no accepted successor. This does not assert that the machine traps. -/
+theorem dispatch_iff {P L S : Type*} [DecidableEq P] {Args : L → Type*}
+    (bindings : List (P × L)) (read : (l : L) → S → Option (Args l))
+    (target : Option P) (store : S) (j : Jump Args) :
+    dispatch? bindings read target store = some j ↔
+      ∃ pc, target = some pc ∧ destinations bindings pc = [j.1] ∧ read j.1 store = some j.2 := by
+  constructor
+  · intro ok
+    cases target with
+    | none => cases ok
+    | some pc =>
+      simp only [dispatch?] at ok
+      split at ok
+      · rename_i l labels
+        cases data : read l store with
+        | none => simp [data] at ok
+        | some value =>
+          simp only [data, Option.map_some, Option.some.injEq] at ok
+          subst j
+          exact ⟨pc, rfl, labels, data⟩
+      · cases ok
+  · rintro ⟨pc, rfl, labels, data⟩
+    simp [dispatch?, labels, data]
+
 theorem terminal_of_finishes {S L E H : Type*} {T : TransitionSystem S L E H} {U : L → Prop}
     {s : S} (fin : Finishes T U s) (here : U (T.pc s)) :
     (∃ es t, FirstExit T U s es t) ∨ (∃ es t k, Inside T U s es t ∧ T.halt t k) := by

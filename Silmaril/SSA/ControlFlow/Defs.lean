@@ -20,6 +20,21 @@ instance {S L E H} : BlockSemantics (TransitionSystem S L E H) S L E H := ⟨id�
 A constant family can carry a shared store instead. -/
 abbrev Jump {L : Type*} (Args : L → Type*) := Sigma Args
 
+/-- Resolve a computed address only when it has one declared binding.
+The reader decodes the destination's argument packet from the current
+store. Outward destinations can be included with their own signatures. -/
+def destinations {P L : Type*} [DecidableEq P] (bindings : List (P × L)) (pc : P) : List L :=
+  (bindings.filter (fun row => decide (row.1 = pc))).map Prod.snd
+
+def dispatch? {P L S : Type*} [DecidableEq P] {Args : L → Type*}
+    (bindings : List (P × L)) (read : (l : L) → S → Option (Args l))
+    (target : Option P) (store : S) : Option (Jump Args) :=
+  match target with
+  | none => none
+  | some pc => match destinations bindings pc with
+    | [label] => (read label store).map (fun args => ⟨label, args⟩)
+    | _ => none
+
 structure BasicBlock {L : Type*} (Args : L → Type*) (E H : Type*) (l : L) where
   jump : Args l → List E → Jump Args → Prop
   halt : Args l → H → Prop
