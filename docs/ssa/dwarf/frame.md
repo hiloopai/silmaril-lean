@@ -32,6 +32,44 @@ prologue, epilogue and saved body state. The body recovers a saved frame pointer
 from memory even though the current frame pointer differs. Changing just the
 expected return address makes the comparison fail without changing the program.
 
+## Check a recorded call
+
+Use [CallSite and validateCall](../../../Silmaril/Dwarf/Frame/Call/Defs.lean)
+when a call is expected to resume immediately after its instruction.
+Supply its address, positive byte length, target entry and the ABI's return
+column independently. Also supply the expected CFA and any preserved
+caller registers. The checker computes the expected return address as
+`address + size`, rejecting overflow. It requires the unique covering
+FDE to start at the recorded target and its CIE to name the expected
+return column. It compares the recovered values with the caller evidence.
+
+```lean
+import Silmaril.Dwarf.Frame.Defs
+open Silmaril.Dwarf.Frame
+
+def checkRecordedCall (bytes : ByteArray) (site : CallSite) (pc : Nat) (m : Machine) :
+    Except DecodeError (Except CallError Unit) :=
+  validateCall .little bytes site pc m
+```
+
+The outer result reports section errors. The inner result distinguishes
+invalid extents, target and column mismatches, and unwind failures. For
+multiple observations, decode once and use `sectionData.checkCall` with
+`scalarEvaluator endian` to enable supported expressions.
+
+[The call theorems](../../../Silmaril/Dwarf/Frame/Call/Thms.lean)
+characterize success by `DebugFrame.CorrectCall`. `validateCall_witness`
+connects the independent encodings of the linked records directly to
+`Fde.CorrectAt` for the expected caller. The [kernel-checked client](../../../Silmaril/Dwarf/Frame/Call/Tests.lean)
+also exercises ambiguity, overflow and a different call length.
+
+This optional profile assumes the supplied extent and target describe an
+executed call. It does not derive the call instruction from the return
+address, prove execution, or cover tail calls, delay slots, adjusted return
+addresses, split functions whose selected FDE starts elsewhere, or end of
+unwinding. See §6.4.4 of both editions. For other calling conventions,
+use `validateFrame` with an explicit return address.
+
 ## Read a standard frame section
 
 [Decoder.Defs](../../../Silmaril/Dwarf/Frame/Decoder/Defs.lean) consumes a
@@ -65,6 +103,27 @@ The empty section decodes to an empty catalog. No PC then has coverage.
 An unsupported opcode or truncated operand in any entry fails the entire
 decode. Nonempty augmentation strings and user-defined opcodes are rejected.
 
+### Independent header and instruction encodings
+
+The [Encoding specification](../../../Silmaril/Dwarf/Frame/Encoding/Defs.lean)
+is separate from the executable CIE reader, opcode table and operand
+patterns. It uses Wire's byte relations and the normalized Frame IR.
+[Encoding.Thms](../../../Silmaril/Dwarf/Frame/Encoding/Thms.lean) exports
+the following contracts.
+
+| Contract | What it checks |
+| --- | --- |
+| `header_iff` | Version byte, zero augmentation byte, embedded or external target width, zero segment size where present, alignment, ULEB code factor, SLEB data factor and version-specific return column. The resulting cursor marks the start of the initial program. |
+| `Form.table`, `table_exhaustive` | Every independently numbered form has exactly the specified operand and result relation. Every recognized code belongs to a named form. Primary arguments are bounded by 64, and the 23 extended forms cover codes 0x00–0x16. |
+| `rawInstruction_iff`, `instruction_iff`, `program_iff` | Numeric fields, order, signedness, data scaling, exact block lengths and resulting instructions. The latter two also require static expression admission. |
+| `common_iff`, `fields_iff` | The full CIE body with successful initial-rule evaluation, or the FDE body using its resolved CIE. A syntactically valid header can still have an unusable initial program. |
+| `origins` | Each returned CIE has a source witness. Each returned FDE has an `Encoding.PairAt` witness for itself and its linked CIE in the same scan. |
+
+The independent form numbers and field relations are the formal reading of
+DWARF 5 §§6.4 and 7.24 and DWARF 4 §§6.4 and 7.23. Review them against
+the editions cited below. The proofs do not independently verify the
+`DW_OP` table or the meaning of a machine instruction.
+
 ### Instruction grammar and static expression checks
 
 [Grammar.opcode](../../../Silmaril/Dwarf/Frame/Grammar/Defs.lean)
@@ -72,10 +131,8 @@ is the auditable table of productions and normalized results.
 `Pattern.Matches` describes the operands by Wire's radix digits, signed
 or unsigned LEB digits and exact byte slices. `Decode.rawInstruction_iff`
 characterizes decoding one instruction by this relation, with the original
-cursor and the first unused byte. The grammar and the executable share
-one opcode table. Its correspondence with the published tables requires
-review. The relational interpretation of its fields is independent of
-the executable readers.
+cursor and the first unused byte. The independent Encoding theorems above
+add verification of the table itself.
 
 `Decode.instruction_iff` adds `Expression.Allowed`.
 `Decode.program_iff` extends the equivalence to the entire bounded stream,
@@ -183,9 +240,8 @@ their spans do not overlap and their bodies stay within the supplied bytes.
 and FDE offset/pointer pairs from that split. `decodeFrame_source_links`
 gives both entry witnesses for every returned FDE. This excludes a pointer
 into the interior of an entry, even if those bytes look like a valid CIE.
-The CIE header is still specified by `Decode.commonHeader`. The opcode
-theorems do not independently prove its version or size selection.
-Nor do they prove full DWARF expression semantics or ABI conformance.
+The byte and linkage theorems do not establish full DWARF expression
+semantics, caller-state truth or ABI conformance.
 
 [Decoder tests](../../../Silmaril/Dwarf/Frame/Decoder/Tests.lean) use synthetic
 byte lists and executable guards. The guards supply no proof terms. They cover
@@ -246,11 +302,12 @@ They never rewind the PC. Restoring one column uses the final CIE initial rule.
 
 ```sh
 lake build --wfail +Silmaril.Dwarf.Frame.Tests +Silmaril.Dwarf.Frame.Decoder.Tests \
-  +Silmaril.Dwarf.Frame.Scalar.Tests +Silmaril.Dwarf.Frame.Expression.Tests
+  +Silmaril.Dwarf.Frame.Scalar.Tests +Silmaril.Dwarf.Frame.Expression.Tests +Silmaril.Dwarf.Frame.Call.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Decoder.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Scalar.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Expression.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Frame.Call.Tests
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/dwarf/FrameAxioms.lean
 ```
 
@@ -268,10 +325,14 @@ The harness builds and runs its own toy input in a temporary directory.
 Set `GCC` or `CLANG` to override the system compiler paths. DWARF 4 and 5
 at `-O0` and `-O2` exercise compiler-generated, linked `.debug_frame`
 with frame pointers and legacy header compatibility enabled. The caller
-records its stack pointer, frame pointer and return label before the call.
+records its stack pointer, frame pointer, callee entry, call label and
+return label before the call. The difference between the two labels
+must match the five-byte direct `CALL rel32` used by this fixture.
 The callee records a PC, current registers and two saved stack words
 without consulting any debug data. The [Lean client](../../../tests/dwarf/FrameCompiler.lean)
-compares the recovered caller, then changes the expected return address
-and removes the word observations to require distinct errors. This
+compares the recorded call and recovered caller. Separate controls change
+the call length, callee target, ABI return column and expected return address,
+or remove the word observations. Register numbers follow the
+[x86-64 SysV ABI](https://gitlab.com/x86-psABIs/x86-64-ABI). This
 opt-in test samples one body PC per program. It does not test every
 instruction, an operating system unwinder or `.eh_frame`.
