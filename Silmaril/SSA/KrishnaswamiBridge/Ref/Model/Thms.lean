@@ -89,6 +89,15 @@ theorem ModelD16.flat_structured (I : ModelD16 𝔸 S W) : I.structured.flat = I
 
 theorem Structured.Model.structured_flat (I : Structured.Model 𝔸 S W) : I.flat.structured = I := rfl
 
+/-- Supply the machine and its choice law once, then use the existing judgments. -/
+abbrev ModelD16.ofInterpretation (J : Interpretation 𝔸 S W)
+    (M : Machine 𝔸 (actSigOf S J.base) W) (f : S.Flip)
+    (h : ∀ (a : TyDen J.base (S.esrc f.op)) (w : W),
+      M.step ⟨f.op, a⟩ w =
+        some {o | o = Res.mk ∅ (f.inl J.base, w) ∨ o = Res.mk ∅ (f.inr J.base, w)}) :
+    ModelD16 𝔸 S W :=
+  (Structured.Model.mk J M f h).flat
+
 end Ref
 
 end SSA

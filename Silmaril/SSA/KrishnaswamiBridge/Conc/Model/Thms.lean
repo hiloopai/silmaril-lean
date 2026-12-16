@@ -115,4 +115,12 @@ theorem ThrModelD16.flat_structured (T : ThrModelD16 I) : T.structured.flat = T 
 theorem Structured.ThrModel.structured_flat {J : Structured.Model 𝔸 S W}
     (T : Structured.ThrModel J) : T.flat.structured = T := rfl
 
+/-- Interpret formulas for an existing model with the chosen thread and lock names. -/
+abbrev ThrModelD16.ofNames (N : ThrNames I.toInterpretation) (Fml : Type) [Nominal 𝔸 Fml]
+    (sem : Fml → Set (Part 𝔸 W Fml))
+    (hs : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (lvl : Fml → ℕ) (hl : ∀ (π : FinPerm 𝔸) (φ : Fml), lvl (π • φ) = lvl φ) :
+    ThrModelD16 I :=
+  (Structured.ThrModel.mk (I := I.structured) N Fml sem hs lvl hl).flat
+
 end SSA.Ref
