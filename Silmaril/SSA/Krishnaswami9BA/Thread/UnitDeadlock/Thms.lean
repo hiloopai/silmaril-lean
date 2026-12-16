@@ -81,7 +81,7 @@ steps no thread has a step, and no thread is at `⊥`. -/
 theorem Stage.not_div : ∀ (k n : ℕ), n + k = 4 →
     ∀ x : Finset 𝔸 × Cfg 𝔸 S W Fml X × (Env.still X g).Q, Stage t n x.2.1 →
       ¬ (sys M sem (Env.still X g)).Div x :=
-  Stage.proof_not_div k n
+  Stage.proof_not_div
 
 end Runs
 

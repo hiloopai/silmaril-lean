@@ -63,15 +63,9 @@ instance instCell : Cell (ACell Fam) where
     exact ⟨h1.symm, h2.symm, h3.trans h1, h4.trans h2, by rw [h5, add_comm]⟩
   cjoin_assoc := by
     rintro a b c ab abc ⟨h1, h2, h3, h4, h5⟩ ⟨k1, k2, k3, k4, k5⟩
-    have hq : b.q + c.q ≤ 1 := by
-      have := abc.le
-      have := a.pos
-      linarith
-    refine ⟨⟨b.q + c.q, b.fam, b.t0, add_pos b.pos c.pos, hq⟩, ⟨?_, ?_, rfl, rfl, rfl⟩,
-      ⟨h1, h2, k3.trans h3, k4.trans h4, ?_⟩⟩
-    · rw [← h1, ← h3, k1]
-    · rw [← h2, ← h4, k2]
-    · rw [k5, h5, add_assoc]
+    refine ⟨⟨_, b.fam, b.t0, add_pos b.pos c.pos, by linarith [abc.le, a.pos]⟩,
+      ⟨h1.symm.trans (h3.symm.trans k1), h2.symm.trans (h4.symm.trans k2), rfl, rfl, rfl⟩,
+      ⟨h1, h2, k3.trans h3, k4.trans h4, by dsimp; rw [k5, h5, add_assoc]⟩⟩
   cjoin_func := by
     rintro a b c c' ⟨-, -, h3, h4, h5⟩ ⟨-, -, k3, k4, k5⟩
     exact ACell.ext (h5.trans k5.symm) (h3.trans k3.symm) (h4.trans k4.symm)

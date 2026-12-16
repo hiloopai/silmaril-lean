@@ -26,3 +26,13 @@ Paths in this table are relative to `lean/SSA/`. Names are relative to
 | [RA/Atomic/Cell](../../Silmaril/SSA/Krishnaswami9BA/RA/Atomic/Cell/Thms.lean), [Clauses](../../Silmaril/SSA/Krishnaswami9BA/RA/Atomic/Clauses/Thms.lean) | `RAV.Atomic.machC`, `ASafe` | Cells record fractional ownership, a family and the first timestamp. Steps leave the cells unchanged. The safety relation supplies clauses for atomic allocation, CAS, exchange and unsharing. |
 | [Tree/Erases](../../Silmaril/SSA/Krishnaswami9BA/Tree/Erases/Thms.lean), [Thread/PoolErase](../../Silmaril/SSA/Krishnaswami9BA/Thread/PoolErase/Thms.lean) | `Tree.Erases.dagger`, `PErases.out_eq` | Erasure respects iteration. Pool outcomes agree under equivariance, stuttering of the erased steps and absence of faults on the original pool. |
 | [Thread/SafeDChoice](../../Silmaril/SSA/Krishnaswami9BA/Thread/SafeDChoice/Thms.lean) | `Machine.Sched.safeD_choice_iff` | With growing posts and the part’s names known, safety of a choice is equivalent to safety of both branches. |
+| [Thread/UnitNb](../../Silmaril/SSA/Krishnaswami9BA/Thread/UnitNb/Thms.lean), [UnitDeadlock](../../Silmaril/SSA/Krishnaswami9BA/Thread/UnitDeadlock/Thms.lean) | `Pool.NbU.of_piSafe`, `Pool.not_nbU_of_deadlock` | Given W1, equivariance, no invention, persistence, invariant formulas and both safety premises, some run completes or diverges at the reached environment state. The specified fork–join deadlock fails the unit test. |
+
+```lean
+module
+import Silmaril.SSA.Krishnaswami9BA.RA.Atomic.Chain.Thms
+import Silmaril.SSA.Krishnaswami9BA.Thread.PoolErase.Thms
+
+#check SSA.RAV.Atomic.no_lost_update
+#check SSA.PErases.out_eq
+```
