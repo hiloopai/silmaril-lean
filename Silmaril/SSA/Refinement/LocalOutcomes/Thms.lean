@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.LocalOutcomes.Defs
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolEnv.Thms
 import Silmaril.Proofs.SSA.Refinement.LocalOutcomes.Base
 import Silmaril.Proofs.SSA.Refinement.LocalOutcomes.Names
 import Silmaril.Proofs.SSA.Refinement.LocalOutcomes.Fault
@@ -151,6 +152,24 @@ theorem reach_not_localFault {E : Pool.Env 𝔸 W Fml X}
     (hg : Good M sem s.1 s.2.1 (E.part s.2.2)) (hr : (sys M sem E).Reach s s') :
     ¬ LocalFault M sem s'.1 s'.2.1 :=
   Proofs.reach_not_localFault hg hr
+
+/-- The safety clause at the refinement revision (including precision on release) excludes an action fault. -/
+theorem safeDFRev_not_actionFault {k : S.Kind} {v : S.Arg k}
+    {κ : (thrSigF 𝔸 Fml S).R ⟨.inl k, v⟩ → Tree (thrSigF 𝔸 Fml S).R X}
+    (hs : M.SafeDFRev sem R Q Sp D (Tree.node ⟨.inl k, v⟩ κ) p) : ¬ ActionFault M D ⟨k, v⟩ p.1 :=
+  Proofs.safeDFRev_not_actionFault hs
+
+/-- Revised indexed safety excludes all local pool faults. -/
+theorem goodQRev_not_localFault {Qr : 𝔸 → Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
+    (hg : GoodQRev M sem Qr D σ g) : ¬ LocalFault M sem D σ :=
+  Proofs.goodQRev_not_localFault hg
+
+/-- In the revised safety domain this exclusion holds at every reachable environment endpoint. -/
+theorem reachRev_not_localFault {E : Pool.Env 𝔸 W Fml X}
+    {s s' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q}
+    (hg : GoodRev M sem s.1 s.2.1 (E.part s.2.2)) (hr : (sys M sem E).Reach s s') :
+    ¬ LocalFault M sem s'.1 s'.2.1 :=
+  Proofs.reachRev_not_localFault hg hr
 
 end
 

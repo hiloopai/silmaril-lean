@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.LocalOutcomes.Defs
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolEnv.Thms
 import Silmaril.Proofs.SSA.Refinement.LocalOutcomes.Base
 
 /-! Fault comparison for **Neel Krishnaswami**, *ssa-v2*, refinement §4.11.
@@ -89,5 +90,26 @@ theorem reach_not_localFault {E : Pool.Env 𝔸 W Fml X}
     (hg : Good M sem s.1 s.2.1 (E.part s.2.2)) (hr : (sys M sem E).Reach s s') :
     ¬ LocalFault M sem s'.1 s'.2.1 :=
   goodQ_not_localFault (Good.reach hr hg)
+
+theorem safeDFRev_not_actionFault {k : S.Kind} {v : S.Arg k}
+    {κ : (thrSigF 𝔸 Fml S).R ⟨.inl k, v⟩ → Tree (thrSigF 𝔸 Fml S).R X}
+    (hs : M.SafeDFRev sem R Q Sp D (Tree.node ⟨.inl k, v⟩ κ) p) : ¬ ActionFault M D ⟨k, v⟩ p.1 := by
+  apply not_actionFault_iff.mpr
+  intro g w j
+  obtain ⟨nf, ok⟩ := hs.base k v κ rfl _ _ j
+  exact ⟨nf, fun B b v st dis => (ok B b v st dis).imp fun _ h => h.1⟩
+
+theorem goodQRev_not_localFault {Qr : 𝔸 → Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
+    (hg : GoodQRev M sem Qr D σ g) : ¬ LocalFault M sem D σ := by
+  rw [localFault_iff hg.fits]
+  rintro (bad | ⟨t, k, v, κ, p, ht, bad⟩)
+  · exact hg.not_fault bad
+  · exact safeDFRev_not_actionFault (hg.safe _ _ _ ht).unfold bad
+
+theorem reachRev_not_localFault {E : Pool.Env 𝔸 W Fml X}
+    {s s' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q}
+    (hg : GoodRev M sem s.1 s.2.1 (E.part s.2.2)) (hr : (sys M sem E).Reach s s') :
+    ¬ LocalFault M sem s'.1 s'.2.1 :=
+  goodQRev_not_localFault (GoodRev.reach hr hg)
 
 end SSA.Pool.LocalOutcomes.Proofs
