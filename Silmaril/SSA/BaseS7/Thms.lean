@@ -85,6 +85,13 @@ section Move
 variable (a : Tm sig .pure Γ (.base .loc)) (v : Tm sig .pure Γ (.base .val))
   {u t : RTm (model N) Γ l .reg}
 
+/-- All four action-to-ghost representations allow every base rule, including
+active read-only invariance. The mode, stoup, input assertion and grade are unchanged. -/
+theorem action {f : sig.EOp} {w : Tm sig .pure Γ (sig.esrc f)} {r : RTm (model N) (sig.etrg f :: Γ) l .reg}
+    (z : Move m (.op f w r) t) (h : Der G E (.reg m L (.op f w r) P ε)) :
+    Der G E (.reg m L t P ε) ∧ Der G E (.eqReg L (.op f w r) t P) :=
+  Proofs.action z h
+
 /-- Transfer any directed §4.8 representation in Move at the original mode and effect. -/
 theorem move (z : Move m u t) (h : On G E NoInv (.reg m L u P ε)) :
     Der G E (.reg m L t P ε) ∧ Der G E (.eqReg L u t P) :=

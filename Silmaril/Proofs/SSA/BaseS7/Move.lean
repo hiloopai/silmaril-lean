@@ -156,16 +156,29 @@ private theorem new_intro (s : Structural E) (r : RTm (model N) (.base .loc :: �
     refine loose (.new (𝓔 := E) (ε := Fx.none.both ε) (.inhale (𝓔 := E) (ε := ε) (.conseq d ?_)))
     exact fun _ _ ⟨p, f, hp, ⟨hf, ha⟩, hj⟩ => ⟨⟨p, f, hp, hf, hj⟩, ha⟩
 
-private theorem move_step (s : Structural E) (hr : Regular c) (hc : c.isStr = false)
-    (h : Step G E (On G E Regular) c (.reg m L u P ε)) (z : Move μ u t) (hm : Mode.Below μ m) :
-    Der G E (.reg μ L t P Fx.none) := by
+private def Action : RTm (model N) Γ l .reg → Prop
+  | .op .. => True
+  | _ => False
+
+/-- The forward constructions only inspect the final action rule.
+Its continuation may use every rule, including active invariance. -/
+private theorem action_step (s : Structural E) (hc : c.isStr = false)
+    (h : Step G E (Der G E) c (.reg m L u P ε)) (z : Move μ u t) (hu : Action u) :
+    Der G E (.reg m L t P Fx.none) := by
   cases z with
-  | readObserve a b => exact loose (toMode_reg (toDer ((read_observe a b).mp (stepOn hr h))) hm)
-  | observeRead a b => exact loose (toMode_reg (toDer ((read_observe a b).mpr (stepOn hr h))) hm)
-  | exhaleFree a r guard => exact free_rev a r guard hm hc h
+  | observeRead | exhaleFree | refillWrite | newAlloc => exact hu.elim
+  | readObserve a b =>
+    obtain ⟨v, F, δ, rfl, _, hd | ⟨hf, _⟩⟩ := op_inv hc h
+    · change Tm sig .pure Γ (.base .val) at v
+      rw [read_post a v F] at hd
+      have d := Der.observe (Sg := G) (L := L) (r := b) (m := m) (𝓔 := E) (P := pt a.wk (.var .z))
+        (F := F) (ε := δ) v (functional a) (by rwa [content])
+      rw [content] at d
+      exact loose d
+    · cases hf
   | freeExhale a r =>
     obtain ⟨e, F, δ, rfl, _, hd | ⟨hf, _⟩⟩ := op_inv hc h
-    · refine loose (.exhale (𝓔 := E) (ε := δ) .unit (det a) (.conseq (toMode_reg (toDer hd) hm) ?_))
+    · refine loose (.exhale (𝓔 := E) (ε := δ) .unit (det a) (.conseq hd ?_))
       exact fun _ w x => ⟨emp, w, rfl, x.1, join_comm (join_emp w)⟩
     · cases hf
   | writeRefill a v r =>
@@ -173,8 +186,29 @@ private theorem move_step (s : Structural E) (hr : Regular c) (hc : c.isStr = fa
     · change Tm sig .pure Γ .unit at e
       rw [write_post a v e] at hd
       rw [write_pre a v e]
-      exact refill a v s (unbind (toMode_reg (toDer hd) hm))
+      exact refill a v s (unbind hd)
     · cases hf
+  | allocNew v r =>
+    obtain ⟨e, F, δ, rfl, _, hd⟩ := op_inv hc h
+    change Tm sig .pure Γ .unit at e
+    rw [alloc_post v e] at hd
+    have body : Der G E (.reg m L.wk r (((pt (.var .z) v.wk).star F.wk).and .fresh) δ) := by
+      rcases hd with h | ⟨_, h⟩
+      · exact .conseq h (fun _ _ x => x.1)
+      · exact h
+    refine .conseq (new_intro v s r body) ?_
+    rintro γ w ⟨_, f, rfl, hf, hj⟩
+    rwa [join_func (join_comm hj) (join_emp f)]
+
+private theorem move_step (s : Structural E) (hr : Regular c) (hc : c.isStr = false)
+    (h : Step G E (On G E Regular) c (.reg m L u P ε)) (z : Move μ u t) (hm : Mode.Below μ m) :
+    Der G E (.reg μ L t P Fx.none) := by
+  by_cases hu : Action u
+  · exact toMode_reg (action_step s hc (step_mono (fun _ d => toDer d) h) z hu) hm
+  cases z with
+  | readObserve | freeExhale | writeRefill | allocNew => exact (hu trivial).elim
+  | observeRead a b => exact loose (toMode_reg (toDer ((read_observe a b).mpr (stepOn hr h))) hm)
+  | exhaleFree a r guard => exact free_rev a r guard hm hc h
   | refillWrite a v r =>
     obtain ⟨F, rfl, hd⟩ := exchange_inv s (ptAny a) (pt a v) hc h
     rw [← write_pre a v .unit]
@@ -182,17 +216,6 @@ private theorem move_step (s : Structural E) (hr : Regular c) (hc : c.isStr = fa
     rw [write_post a v .unit]
     exact unit_wk s (toMode_reg hd hm)
   | newAlloc v r => exact toMode_reg (alloc_rev v s r hc h) hm
-  | allocNew v r =>
-    obtain ⟨e, F, δ, rfl, _, hd⟩ := op_inv hc h
-    change Tm sig .pure Γ .unit at e
-    rw [alloc_post v e] at hd
-    have body : Der G E (.reg μ L.wk r (((pt (.var .z) v.wk).star F.wk).and .fresh) δ) := by
-      rcases hd with h | ⟨_, h⟩
-      · exact .conseq (toMode_reg (toDer h) hm) (fun _ _ x => x.1)
-      · exact toMode_reg (toDer h) hm
-    refine .conseq (new_intro v s r body) ?_
-    rintro γ w ⟨_, f, rfl, hf, hj⟩
-    rwa [join_func (join_comm hj) (join_emp f)]
 
 private theorem move_gen {ε : (HeapTypicality.effects N).E Γ} (s : Structural E)
     (h : GenReg G Regular (On G E Regular) m L u P ε) (z : Move m u t) :
@@ -203,22 +226,70 @@ private theorem move_gen {ε : (HeapTypicality.effects N).E Γ} (s : Structural 
   | ex _ hp ih => exact .conseq (.exReg (𝓔 := E) (ε := Fx.none) (ih (move_wk z _))) hp
   | bot hp => exact .conseq (loose .bot) hp
 
+private theorem move_eq (z : Move μ u t) {δ : Fx}
+    (a : Der G E (.reg m L u P ε)) (b : Der G E (.reg m L t P δ)) :
+    Der G E (.eqReg L u t P) := by
+  cases z with
+  | readObserve => exact derive (.readObserve _ _) a b
+  | observeRead => exact .symmReg (derive (.readObserve _ _) b a)
+  | freeExhale => exact derive (.freeExhale _ _) a b
+  | exhaleFree => exact .symmReg (derive (.freeExhale _ _) b a)
+  | writeRefill => exact derive (.writeRefill _ _ _) a b
+  | refillWrite => exact .symmReg (derive (.writeRefill _ _ _) b a)
+  | allocNew => exact derive (.allocNew _ _) a b
+  | newAlloc => exact .symmReg (derive (.allocNew _ _) b a)
+
+private def Forward : Judg (model N) E → Prop
+  | .reg m L u P ε => ∀ {ν t}, Move ν u t → Action u → Der G E (.reg m L t P ε)
+  | _ => True
+
+private theorem recover (z : Move μ u t) (d : Der G E (.reg m L u P ε))
+    (b : Der G E (.reg m L t P Fx.none)) : Der G E (.reg m L t P ε) :=
+  .eqEffectReg b (.symmReg (move_eq z d b)) (toMode_reg d (Mode.Below.part _))
+
+/-- Restore the grade at the instruction, before traversing roInv.
+At eqEffectReg retain the old witness via transitivity. -/
+private theorem forward (s : Structural E) {j : Judg (model N) E} (d : Der G E j) : Forward j := by
+  induction d with
+  | op v e d _ =>
+    intro ν t z hu
+    exact recover z (.op v e d) (action_step s rfl (.op v e d) z hu)
+  | opFresh v e hf d _ =>
+    intro ν t z hu
+    exact recover z (.opFresh v e hf d) (action_step s rfl (.opFresh v e hf d) z hu)
+  | eqEffectReg d e w ih _ _ =>
+    intro ν t z hu
+    have b := ih z hu
+    exact .eqEffectReg b (.transReg (.symmReg (move_eq z d b)) e) w
+  | conseq _ hp ih => exact fun z hu => .conseq (ih z hu) hp
+  | narrowReg _ hl ih => exact fun z hu => .narrowReg (ih z hu) hl
+  | or _ _ ih ik => exact fun z hu => .or (ih z hu) (ik z hu)
+  | exReg _ ih =>
+    intro ν t z hu
+    refine .exReg (ih (move_wk z _) ?_)
+    cases z <;> exact hu
+  | bot => exact fun _ _ => .bot
+  | frameReg _ F ih => exact fun z hu => .frameReg (ih z hu) F
+  | subEffectReg _ he ih => exact fun z hu => .subEffectReg (ih z hu) he
+  | thenReg _ δ ih => exact fun z hu => .thenReg (ih z hu) δ
+  | roInv _ hr U F δ ih => exact fun z hu => .roInv (ih z hu) hr U F δ
+  | forgetReg _ ih => exact fun z hu => .forgetReg (ih z hu)
+  | _ => first | exact trivial | exact fun _ hu => hu.elim
+
+theorem action {f : sig.EOp} {w : Tm sig .pure Γ (sig.esrc f)} {r : RTm (model N) (sig.etrg f :: Γ) l .reg}
+    (z : Move m (.op f w r) t) (h : Der G E (.reg m L (.op f w r) P ε)) :
+    Der G E (.reg m L t P ε) ∧ Der G E (.eqReg L (.op f w r) t P) := by
+  obtain ⟨s⟩ := heap_structural N
+  have b := forward s h z trivial
+  exact ⟨b, move_eq z h b⟩
+
 theorem move (z : Move m u t) (h : On G E NoInv (.reg m L u P ε)) :
     Der G E (.reg m L t P ε) ∧ Der G E (.eqReg L u t P) := by
   obtain ⟨s⟩ := heap_structural N
   have d := On.narrowReg (rules := Regular) ok (erase_reg h) (SubD.seq L .none)
   have b := move_gen s (regular_gen s d) z
   have a := toDer h
-  have eq : Der G E (.eqReg L u t P) := by
-    cases z with
-    | readObserve => exact derive (.readObserve _ _) a b
-    | observeRead => exact .symmReg (derive (.readObserve _ _) b a)
-    | freeExhale => exact derive (.freeExhale _ _) a b
-    | exhaleFree => exact .symmReg (derive (.freeExhale _ _) b a)
-    | writeRefill => exact derive (.writeRefill _ _ _) a b
-    | refillWrite => exact .symmReg (derive (.writeRefill _ _ _) b a)
-    | allocNew => exact derive (.allocNew _ _) a b
-    | newAlloc => exact .symmReg (derive (.allocNew _ _) b a)
+  have eq := move_eq z a b
   exact ⟨.eqEffectReg b (.symmReg eq) (toMode_reg a (Mode.Below.part _)), eq⟩
 
 private theorem same_gen {ε : (HeapTypicality.effects N).E Γ}

@@ -19,6 +19,13 @@ example (a : Tm sig .pure Γ (.base .loc)) (v : Tm sig .pure Γ (.base .val))
     Der G E (.reg .tot L (.exhale .unit (ptAny a).wk (.inhale .unit (pt a v).wk.wk r.wk.wk)) P ε) :=
   (move (.writeRefill a v r) h).1
 
+/-- Apply the new theorem *after* introducing read-only invariance at the active stoup. -/
+example (a : Tm sig .pure Γ (.base .loc)) (r : RTm (model N) (.base .val :: Γ) i .reg)
+    (h : Der G E (.reg m L (.op SEOp.read a r) P ε)) (hr : ε.ro) (U F : Assn (model N) Γ) (δ : Fx) :
+    Der G E (.reg m (((L.and U).star F).seq δ)
+      (.observe (.base .val) (pt a.wk (.var .z)) r) ((P.and U).star F) (ε.both δ)) :=
+  (BaseS7.action (.readObserve a r) (Der.roInv h hr U F δ)).1
+
 /-- The same free program admits an exact partial bound but no total bound. -/
 example :
     let a : Tm sig .pure [.base .loc] (.base .loc) := .var .z
