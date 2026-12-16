@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.DivergentChoice.Defs
 import Silmaril.Proofs.SSA.Refinement.DivergentChoice
+import Silmaril.Proofs.SSA.Refinement.DivergentChoice.Along
 
 /-!
 # Choice before divergence on Neel Krishnaswami's standard SC heap
@@ -82,5 +83,31 @@ theorem safe_both (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (hne : a ≠ b) (da 
 theorem deterministic_both (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
     (model A).Mt.psiDet PUnit D (bothCells a b) w :=
   Proofs.deterministic_both ha hb hne
+
+/-! ## Along frames -/
+
+variable {g : Heap A}
+
+/-- An observer can claim exactly the frames fitting after one of the two releases. -/
+theorem covers_either (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
+    (model A).Mt.ACovers (demand g) D (eitherCell a b) w false true ↔
+      Disjoint (w.dom.erase a) g.dom ∨ Disjoint (w.dom.erase b) g.dom :=
+  Proofs.covers_either ha hb
+
+/-- The sequential observer test permits taking the place of both cells. -/
+theorem covers_both (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b)
+    (hd : Disjoint ((w.dom.erase a).erase b) g.dom) :
+    (model A).Mt.ACovers (demand g) D (bothCells a b) w false true :=
+  Proofs.covers_both ha hb hne hd
+
+/-- All four comparisons along named frames, including infinite marked interaction. -/
+theorem refines (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
+    (model A).Mt.RefNom D (eitherCell a b) (bothCells a b) w :=
+  Proofs.refines ha hb hne
+
+/-- An observer claiming both places refutes reverse refinement. -/
+theorem not_reverse (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
+    ¬ (model A).Mt.RefNom D (bothCells a b) (eitherCell a b) w :=
+  Proofs.not_reverse ha hb hne
 
 end SSA.Refinement.DivergentChoice
