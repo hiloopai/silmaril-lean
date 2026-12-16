@@ -33,7 +33,7 @@ theorem path_iff (q : Config M b) (es : Trace M) (t : Behavior M b) :
   obtain ⟨_, ht, rfl⟩ := h.bisim_trace (s₁ := q) rfl es r path
   exact ht
 
-private theorem end_iff (q : Config M b) (o : Ending M b) :
+theorem end_iff (q : Config M b) (o : Ending M b) :
     treeEnd (denote q) o ↔ machineEnd q o := by
   cases o with
   | returned r => exact ret_iff q r

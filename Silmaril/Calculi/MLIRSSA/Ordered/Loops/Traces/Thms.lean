@@ -1,9 +1,10 @@
 module
 
-public import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Correspondence
+public import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Divergence
 public import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Outcomes
 import Silmaril.Proofs.Calculi.MLIRSSA.Ordered.Loops.Traces.Outcomes
 import Silmaril.Proofs.Calculi.MLIRSSA.Ordered.Loops.Traces.Projection
+import Silmaril.Proofs.Calculi.MLIRSSA.Ordered.Loops.Traces.Terminal
 
 /-!
 # Trace validation for ordered MLIR and Neel Krishnaswami's λ_iter
@@ -64,5 +65,24 @@ theorem run_iff (c : Code D g b) (env : Env M g) (s : M.State) (r : Result M b) 
     r ∈ run M c env s ↔ ∃ es, observes (start M c env s) (.after es (.returned r)) := by
   erw [← lower_correct, ← target_outputs, mem_outputs]
   simp only [lower_iff]
+
+/-- Equality of maximal observations implies the earlier finite equation. -/
+theorem finite_of_traces (u v : Program D g b) (env : Env M g) (s : M.State)
+    (h : ∀ o, treeObserves (target M u env s) o ↔ treeObserves (target M v env s) o) :
+    (interpretation M).interp u (.unit, (env, s)) = (interpretation M).interp v (.unit, (env, s)) := by
+  erw [← target_outputs, ← target_outputs]
+  exact Set.ext fun r => by simp only [mem_outputs, h]
+
+variable {M}
+
+/-- A return, disabled request or bottom at the root has exactly one
+observation. In particular, a blocked root admits no infinite execution. -/
+theorem terminal_iff {t : Behavior M b} {u : Ending M b} (h : treeEnd t u) (o : Observation M b) :
+    treeObserves t o ↔ o = .after [] u :=
+  Proofs.terminal_iff h o
+
+theorem machine_terminal_iff {q : Config M b} {u : Ending M b} (h : machineEnd q u) (o : Observation M b) :
+    observes q o ↔ o = .after [] u :=
+  (observes_iff q o).symm.trans (terminal_iff ((end_iff q u).2 h) o)
 
 end Silmaril.MLIRSSA.Ordered.Loops.Traces

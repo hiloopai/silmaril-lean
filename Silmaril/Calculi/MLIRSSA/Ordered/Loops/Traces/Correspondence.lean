@@ -28,6 +28,10 @@ theorem path_iff (q : Config M b) (es : Trace M) (t : Behavior M b) :
       ∃ r, (machineLTS M b).MTr q es r ∧ denote r = t :=
   Proofs.path_iff q es t
 
+theorem end_iff (q : Config M b) (o : Ending M b) :
+    treeEnd (denote q) o ↔ machineEnd q o :=
+  Proofs.end_iff q o
+
 theorem observes_iff (q : Config M b) (o : Observation M b) :
     treeObserves (denote q) o ↔ observes q o :=
   Proofs.observes_iff q o
