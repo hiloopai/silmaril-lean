@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Info.Legality.Defs
 import Silmaril.Proofs.Dwarf.Info.Legality.Sibling
+import Silmaril.Proofs.Dwarf.Info.Legality.Targets
 
 /-! # Target and sibling contracts for DWARF entries -/
 
@@ -24,5 +25,21 @@ theorem sibling_start (bytes : Traversal.Complete p e sections obj sp idx) (hu :
     (rel : Sibling u d r x) :
     ∃ i, Points u.header.id r i ∧ idx.atStart i = some (.event u.header.id x) :=
   Proofs.Dwarf.Info.Legality.sibling_start bytes hu rel
+
+variable {cat : Catalog} {a : Attribute}
+
+theorem check_sound (ok : check cat = .ok ()) : Legal cat :=
+  Proofs.Dwarf.Info.Legality.check_sound ok
+
+theorem reference_target (ok : AttributeOK cat u d a) (need : NeedsReference u a)
+    (other : a.name ≠ 0x01) :
+    ∃ r t, a.reference? = some r ∧ Resolved cat u.header.id r t ∧ Role u d a t :=
+  Proofs.Dwarf.Info.Legality.reference_target ok need other
+
+theorem imported_unit (ok : EntryOK cat u d) (tag : d.tag = 0x3d) :
+    ∃ a ∈ d.attrs, ∃ r t, a.name = 0x18 ∧ a.reference? = some r ∧
+      Resolved cat u.header.id r t ∧ t.owner.header.id ≠ u.header.id ∧
+      t.owner.header.kind ∈ [.compile, .partialUnit] ∧ t.die = t.owner.root :=
+  Proofs.Dwarf.Info.Legality.imported_unit ok tag
 
 end Silmaril.Dwarf.Info.Legality
