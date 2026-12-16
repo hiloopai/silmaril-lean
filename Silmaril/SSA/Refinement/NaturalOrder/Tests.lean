@@ -32,3 +32,20 @@ example (n : ℕ) (E : Pool.Env A (Heap A) (Std.Fml A) (Val A)) [MulAction (FinP
   have h := N7.equiv_bot (A := A) (D := D) n
   have hg := GoodRev.reach hr (good_one_of_safeDRev h.1.safe (Finset.Subset.refl D) (stopOk_empty _) hf)
   exact (live_return (N7.no_return n).returns (Finset.Subset.refl D) he (stopOk_empty _) hf hr hg.fits hi).2
+
+-- This is an open run post on both the reply and the remaining resource.
+example : Outbox.Valid M sem (fun _ => {(.num 2, Outbox.N5.part l (.num 2))})
+    (fun _ => ∅) {l} (N8.wide l) p₀ :=
+  N8.runs (Finset.mem_singleton_self _)
+
+-- A numeric upper bound, even without any constraint on the heap or name replies.
+example (R : Std.Fml A) :
+    ¬ (M).SafeDRev sem (fun _ => {z | ∀ n, z.1 = .num n → n ≤ 2})
+      (fun _ => ∅) {l} (N8.program l R) p₀ := by
+  intro hs
+  obtain ⟨_, h⟩ := N8.all_exits hs (.num 3)
+  exact (by decide : ¬ 3 ≤ 2) (h 3 rfl)
+
+example (R : Std.Fml A) (hs : (M).SafeDRev sem (fun _ => Set.univ) (fun _ => ∅)
+    {l} (N8.program l R) p₀) : sem R = sem (Outbox.N5.occupied l) :=
+  N8.invariant_eq hs
