@@ -81,6 +81,89 @@ theorem observe_selects (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant) (hI : M.
     (by rw [Tree.thrF_ret]; exact safeD_ret (supports_ret_of_supp sa) trivial)
     (agreeNom_observe hW hf ha D)
 
+section Exists
+
+variable {H : ActSig.{u}} [∀ k, Nominal 𝔸 (H.Arg k)] [∀ k, Nominal 𝔸 (H.Ret k)]
+  {ty : HoleTy 𝔸 W Fml H} {r r' : Fill 𝔸 (ghostSig 𝔸 S El W) Fml H} {s : Finset 𝔸}
+  (P : El t → (k : H.Kind) → H.Arg k → Set (Part 𝔸 W Fml))
+  (G : (k : H.Kind) → H.Arg k → Fam 𝔸 (El t) W)
+
+theorem ctxEq_functional_exists [Nonempty Fml] [Nonempty (El t)]
+    (hs : ∀ k, FunSupports (↑(∅ : Finset 𝔸) : Set 𝔸) (G k))
+    (hf : ∀ k z, (G k z).Functional)
+    (hP : ∀ a k z p, p ∈ P a k z → p.1 ∈ star ((G k z).sat a) Set.univ)
+    (hW : NomSepAlg.W1 𝔸 W) (hL : ∀ a, M.LocalAct a) (hE : M.Equivariant) (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (he : Fill.CtxEq (M.withGhostT El) sem (ty.withWitness P) s r.ignoreWitness r'.ignoreWitness) :
+    Fill.CtxEq (M.withGhostT El) sem (ty.unionPre P) s r r' := by
+  refine Fill.ctxEq_observed_exists P (fun k z => Tree.thrF (observeT S t (G k z))) ?_ ?_
+    hW (withGhostT_persAct hL hW) (withGhostT_equivariant hE) (withGhostT_noInvent hI hW) hsem he
+  · intro k π fix z
+    rw [Tree.smul_thrF, smul_observe, hs k π fix z]
+  · rintro k z D p hz hp ⟨a, ha⟩
+    have hG := (supp_subset ((hs k).apply z)).trans (Finset.union_subset (Finset.empty_subset _) hz)
+    obtain ⟨sa, safe, eq⟩ := observe_selects hW hE hI hsem (hf k z) hG hp (hP a k z p ha)
+    exact ⟨a, sa, ha, safe, eq⟩
+
+end Exists
+
+section Binary
+
+variable {𝔸 W Fml : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]
+  {S H : ActSig} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]
+  [∀ k, Nominal 𝔸 (H.Arg k)] [∀ k, Nominal 𝔸 (H.Ret k)]
+  {M : Machine 𝔸 S W} {sem : Fml → Set (Part 𝔸 W Fml)}
+  {Srt : Type} {El : Srt → Type} [∀ t, Nominal 𝔸 (El t)] {t : Srt}
+  {ty : HoleTy 𝔸 W Fml H} {r r' : Fill 𝔸 (ghostSig 𝔸 S El W) Fml H}
+  (P : Bool → (k : H.Kind) → H.Arg k → Set (Part 𝔸 W Fml))
+  (G : (k : H.Kind) → H.Arg k → Fam 𝔸 (El t) W) (bit : El t → Bool)
+
+theorem ctxEq_functional_union [Nonempty Fml]
+    (hs : ∀ k, FunSupports (↑(∅ : Finset 𝔸) : Set 𝔸) (G k))
+    (hf : ∀ k z, (G k z).Functional) (hb : ∀ (π : FinPerm 𝔸) a, bit (π • a) = bit a)
+    (hP : ∀ i k z p, p ∈ P i k z → ∃ a, bit a = i ∧ p.1 ∈ star ((G k z).sat a) Set.univ)
+    (hW : NomSepAlg.W1 𝔸 W) (hL : ∀ a, M.LocalAct a) (hE : M.Equivariant) (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (he : ∀ i, Fill.CtxEq (M.withGhostT El) sem {ty with pre := P i} ∅ r r') :
+    Fill.CtxEq (M.withGhostT El) sem (ty.unionPre P) ∅ r r' := by
+  let d : El t → Tree (thrSigF 𝔸 Fml (ghostSig 𝔸 S El W)).R Bool := fun a => Tree.ret (bit a)
+  have hd : FunSupports (↑(∅ : Finset 𝔸) : Set 𝔸) d := by
+    intro π _ a
+    unfold d
+    rw [Tree.smul_ret, hb]
+    rfl
+  refine Fill.ctxEq_observed_union P (fun k z => (Tree.thrF (observeT S t (G k z))).bind d) ?_ ?_
+    hW (withGhostT_persAct hL hW) (withGhostT_equivariant hE) (withGhostT_noInvent hI hW) hsem he
+  · intro k π fix z
+    rw [Tree.smul_bind, Tree.smul_thrF, smul_observe, hs k π fix z]
+    congr 1
+    funext a
+    rw [hd π fix, smul_inv_smul]
+  · rintro k z D p hz hp ⟨i, hi⟩
+    obtain ⟨a, rfl, ha⟩ := hP i k z p hi
+    have hG := (supp_subset ((hs k).apply z)).trans (Finset.union_subset (Finset.empty_subset _) hz)
+    obtain ⟨sa, safe, eq⟩ := observe_selects hW hE hI hsem (hf k z) hG hp ha
+    have ret : ∀ E : Finset 𝔸, D ⊆ E →
+        (M.withGhostT El).SafeD sem (fun _ => {(bit a, p)}) (fun _ => ∅) E (d a) p :=
+      fun E h => safeD_ret (supports_mono (Finset.union_subset (Finset.empty_subset _) (sa.trans h))
+        (hd.apply a)) rfl
+    have safe' : (M.withGhostT El).SafeD sem (fun _ => {(bit a, p)}) (fun _ => ∅) D
+        ((Tree.thrF (observeT S t (G k z))).bind d) p := by
+      apply SafeD.bind hd (Finset.empty_subset _) safe
+      intro E b q h _ hbp
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj hbp
+      exact ret E h
+    refine ⟨bit a, hi, safe', ?_⟩
+    change Equiv (M.withGhostT El) sem D _ (d a) p
+    rw [← Tree.ret_bind a d]
+    apply Equiv.bind_left hW (withGhostT_persAct hL hW) (withGhostT_equivariant hE)
+      (withGhostT_noInvent hI hW) hsem hd (Finset.empty_subset _) eq
+      (safe'.conseq (fun _ => Set.subset_univ _) (fun _ => subset_rfl))
+    rw [Tree.ret_bind]
+    exact (ret D (Finset.Subset.refl _)).conseq (fun _ => Set.subset_univ _) (fun _ => subset_rfl)
+
+end Binary
+
 end Pool.ParallelProofs
 
 end SSA
