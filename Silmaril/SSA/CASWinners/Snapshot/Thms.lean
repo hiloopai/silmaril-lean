@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.CASWinners.Ownership.Thms
-
 import Silmaril.Proofs.SSA.CASWinners.Snapshot
 
 public section

@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.CASWinners.Ownership.Defs
-
 import Silmaril.Proofs.SSA.CASWinners.Triple
 
 public section

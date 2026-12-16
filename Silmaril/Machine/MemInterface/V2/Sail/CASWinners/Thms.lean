@@ -2,16 +2,17 @@ module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.CASStage.Thms
 public import Silmaril.SSA.CASWinners.Ownership.Thms
-import Silmaril.Proofs.Machine.MemInterface.V2.Sail.CASStage.Winners.Updates
+import Silmaril.Proofs.Machine.MemInterface.V2.Sail.CASWinners.Updates
 
 /-! Sail word comparison for §§6 and 7.1 of Neel Krishnaswami’s
 `notes/concurrent/ra/cas.md` in *ssa-v2*. -/
 
 public section
-namespace Silmaril.Machine.MemInterface.V2.Sail.CASStage
+namespace Silmaril.Machine.MemInterface.V2.Sail.CASWinners
 
 open Silmaril.X86.MemoryModel.Tso
 open AtomicWord
+open CASStage
 open Futex (Addr Word readWord)
 variable {a : Addr} {m n p : Mem} {w d c old prev : Word}
 
@@ -46,4 +47,4 @@ theorem owner_comparison (L : LockFam sem app Q J) (mono : sem.Mono) (ex : Exclu
   subst old
   exact ⟨rfl, step.after⟩
 
-end Silmaril.Machine.MemInterface.V2.Sail.CASStage
+end Silmaril.Machine.MemInterface.V2.Sail.CASWinners

@@ -7,7 +7,6 @@ import Silmaril.Proofs.SSA.CASWinners.Interval.Tenure
 to a surviving thread of the atomic machine, using `Atomic.viewGrows`
 without an erasure to SC. -/
 
-
 public section
 namespace SSA.CASWinners
 

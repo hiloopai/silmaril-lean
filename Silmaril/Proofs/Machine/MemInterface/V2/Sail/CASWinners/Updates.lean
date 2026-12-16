@@ -4,10 +4,11 @@ public import Silmaril.Machine.MemInterface.V2.Sail.CASStage.Thms
 public import Silmaril.SSA.CASWinners.Ownership.Thms
 
 public section
-namespace Silmaril.Machine.MemInterface.V2.Sail.CASStage.Proofs
+namespace Silmaril.Machine.MemInterface.V2.Sail.CASWinners.Proofs
 
 open Silmaril.X86.MemoryModel.Tso
 open AtomicWord
+open CASStage
 open Futex (Addr Word readWord)
 variable {a : Addr} {m n p : Mem} {w d c old prev : Word}
 
@@ -36,4 +37,4 @@ theorem owner_word (L : LockFam sem app Q J) (mono : sem.Mono) (ex : Exclusive J
   have bits : encode (A := A) v = encode 1 := by rw [← enc, same, held]; rfl
   rwa [encode_injective bits] at data
 
-end Silmaril.Machine.MemInterface.V2.Sail.CASStage.Proofs
+end Silmaril.Machine.MemInterface.V2.Sail.CASWinners.Proofs
