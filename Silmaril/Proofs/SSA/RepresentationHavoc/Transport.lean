@@ -112,4 +112,116 @@ theorem strip_out {D : LTyR I Γ l} (prec : Precise D) {γ : I.env Γ}
     · intro h
       exact (m.diverges.mpr h).bind_left hm hd
 
+omit hE hI hW in
+private theorem at_supported (L : LTyR I Γ l) (γ : I.env Γ) (x : I.lab l) :
+    Supports (↑(supp (𝔸 := 𝔸) γ ∪ supp x) : Set 𝔸) (L.at γ x) := by
+  apply supports_set
+  intro π hπ w hw
+  have h := LTyR.at_smul_mem π L γ x w hw
+  rwa [smul_eq_of_fixes_supp (x := γ) (fun a ha => hπ a (Finset.mem_union_left _ ha)),
+    smul_eq_of_fixes_supp (x := x) (fun a ha => hπ a (Finset.mem_union_right _ ha))] at h
+
+omit hE hI hW in
+private theorem inhale_supported (D : LTyR I Γ l) (γ : I.env Γ) (x : I.lab l) :
+    ∃ K : Finset 𝔸, Supports (↑K : Set 𝔸) (I.inhale .unit (family D γ x)) := by
+  induction D with
+  | arr _ Q _ => exact ⟨_, supports_inhale Q.wk (γ, x)⟩
+  | prod _ _ ih ik => cases x <;> [apply ih; apply ik]
+  | top => exact x.elim
+
+omit hI in
+theorem fill_typ (L D : LTyR I Γ l) : TypLab (represented L D) (gate true D .stoup) L := by
+  intro γ x
+  rw [gate_den]
+  have hm := Machine.withGhost_equivariant (El := TyDen I.base) hE
+  have hs := at_supported L γ x
+  obtain ⟨K, hk⟩ := inhale_supported D γ x
+  have hp := (represented L D).supports_post γ
+  apply Machine.Triple.bind hm hk (supports_inhalePost (family D γ x) hs) hp
+    (triple_inhale hW (family D γ x) hs)
+  intro a
+  apply Machine.Triple.ret hp
+  rintro w ⟨b, u, hb, hu, hj⟩
+  change w ∈ (represented L D).at γ x
+  rw [represented_at]
+  exact ⟨u, b, hu, (family_sat D γ x a) ▸ hb, join_comm hj⟩
+
+omit hE hI hW [DecidableEq 𝔸] [Infinite 𝔸] in
+private theorem split {P Q : Set W} {a f v : W} (ha : a ∈ star P Q) (hj : Join a f v) :
+    ∃ h ∈ P, ∃ b ∈ Q, ∃ u, Join h f u ∧ Join u b v := by
+  obtain ⟨h, b, hh, hb, j⟩ := ha
+  obtain ⟨u, ju, jv⟩ := join_assoc (join_comm j) hj
+  exact ⟨h, hh, b, hb, u, ju, join_comm jv⟩
+
+theorem strip_typ {P Q : Set W} {L D : LTyR I Γ l} (prec : Precise D) {γ : I.env Γ}
+    {s t : I.T (I.lab l)} {K : Finset 𝔸} (ht : Supports (↑K : Set 𝔸) t)
+    (hs : I.M.Triple s P (L.post γ)) (m : Simulates P Q D γ s t) :
+    I.M.Triple (Tree.bind t ((gate false D .stoup).den γ)) (star P Q) (L.post γ) := by
+  intro a ha f v hj
+  obtain ⟨h, hh, b, hb, u, ju, jv⟩ := split ha hj
+  obtain ⟨nf, post⟩ := hs h hh f u ju
+  have eq := Machine.out_eq_iff'.1 (strip_out hE hI hW prec ht nf (m h hh b hb f u v ju jv))
+  have safe := mt eq.1.mp nf
+  refine ⟨safe, fun B x w he => ?_⟩
+  obtain ⟨B', y, w', he', e⟩ := ((eq.2 safe).1 _).mp ⟨B, x, w, he, rfl⟩
+  obtain ⟨C, z, h', v', ez, rest⟩ := post B' y w' he'
+  exact ⟨C, z, h', v', e.trans ez, rest⟩
+
+private theorem images {P Q : Set W} {L D : LTyR I Γ l} (prec : Precise D) {γ : I.env Γ}
+    {s s' t t' : I.T (I.lab l)} {K : Finset 𝔸}
+    (ht : Supports (↑K : Set 𝔸) t) (ht' : Supports (↑K : Set 𝔸) t')
+    (hs : I.M.Triple s P (L.post γ)) (hs' : I.M.Triple s' P (L.post γ)) (e : I.M.Agree s s' P)
+    (m : Simulates P Q D γ s t) (m' : Simulates P Q D γ s' t') :
+    I.M.Triple (Tree.bind t ((eta D).den γ)) (star P Q) ((represented L D).post γ) ∧
+    I.M.Triple (Tree.bind t' ((eta D).den γ)) (star P Q) ((represented L D).post γ) ∧
+    I.M.Agree (Tree.bind t ((eta D).den γ)) (Tree.bind t' ((eta D).den γ)) (star P Q) := by
+  have hm := Machine.withGhost_equivariant (El := TyDen I.base) hE
+  have hn := Machine.withGhost_noInvent (El := TyDen I.base) hI hW
+  let d := (gate false D .stoup).den γ
+  let c := (gate true D .stoup).den γ
+  have assoc (r : I.T (I.lab l)) : Tree.bind r ((eta D).den γ) = Tree.bind (Tree.bind r d) c :=
+    (Tree.bind_assoc r d c).symm
+  have supported (r : I.T (I.lab l)) (hr : Supports (↑K : Set 𝔸) r) :
+      Supports (↑(K ∪ supp γ) : Set 𝔸) (Tree.bind r d) := by
+    rw [Finset.coe_union]
+    exact Tree.supports_bind hr ((gate false D .stoup).funSupports_den γ)
+  have typed (r : I.T (I.lab l)) (hr : Supports (↑K : Set 𝔸) r)
+      (h : I.M.Triple (Tree.bind r d) (star P Q) (L.post γ)) :
+      I.M.Triple (Tree.bind (Tree.bind r d) c) (star P Q) ((represented L D).post γ) :=
+    Machine.Triple.bind hm (supported r hr) (L.supports_post γ) ((represented L D).supports_post γ)
+      h (fill_typ hE hW L D γ)
+  rw [assoc t, assoc t']
+  refine ⟨typed t ht (strip_typ hE hI hW prec ht hs m),
+    typed t' ht' (strip_typ hE hI hW prec ht' hs' m'), ?_⟩
+  apply Machine.Agree.prefix hm hn (supported t ht) (supported t' ht')
+    ((gate true D .stoup).funSupports_den γ)
+  intro a ha f v j
+  obtain ⟨h, hh, b, hb, u, ju, jv⟩ := split ha j
+  exact (strip_out hE hI hW prec ht (hs h hh f u ju).1 (m h hh b hb f u v ju jv)).trans
+    ((e h hh f u ju).trans
+      (strip_out hE hI hW prec ht' (hs' h hh f u ju).1 (m' h hh b hb f u v ju jv)).symm)
+
+theorem regionEq {P Q : Assn I Γ} {L D : LTyR I Γ l} {r s t u : RTm I Γ l .reg}
+    (prec : Precise D) (eq : EqReg L r s P) (rt : Implements P Q D r t) (su : Implements P Q D s u) :
+    EqReg (represented L D) (t.ssubst (eta D)) (u.ssubst (eta D)) (P.star Q) := by
+  have h γ := images hE hI hW prec (t.supports_den γ) (u.supports_den γ)
+    (eq.1.typ γ) (eq.2.1.typ γ) (eq.2.2 γ) (rt γ) (su γ)
+  refine ⟨validReg_none_iff.2 ?_, validReg_none_iff.2 ?_, ?_⟩ <;>
+    intro γ <;> simp only [RTm.den_ssubst]
+  · exact (h γ).1
+  · exact (h γ).2.1
+  · exact (h γ).2.2
+
+theorem labelEq {M N : LTyR I Γ k} {L D : LTyR I Γ l} {r s t u : RTm I Γ l (.lab k)}
+    (prec : Precise D) (eq : EqLab L r s M) (rt : ImplementsLab M N D r t)
+    (su : ImplementsLab M N D s u) :
+    EqLab (represented L D) (t.ssubst (eta D)) (u.ssubst (eta D)) (represented M N) := by
+  have h γ x := images hE hI hW prec ((t.funSupports_den γ).apply x) ((u.funSupports_den γ).apply x)
+    (validLab_none_iff.mp eq.1 γ x) (validLab_none_iff.mp eq.2.1 γ x) (eq.2.2 γ x) (rt γ x) (su γ x)
+  refine ⟨validLab_none_iff.2 ?_, validLab_none_iff.2 ?_, ?_⟩ <;>
+    intro γ x <;> simp only [RTm.den_ssubst, represented_at]
+  · exact (h γ x).1
+  · exact (h γ x).2.1
+  · exact (h γ x).2.2
+
 end SSA.Ref.RepresentationHavoc.Proofs

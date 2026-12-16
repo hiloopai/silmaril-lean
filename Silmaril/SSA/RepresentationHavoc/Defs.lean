@@ -66,9 +66,18 @@ structure Matches (D : LTyR I Γ l) (γ : I.env Γ) (src tgt : I.T (I.lab l)) (u
       b' ∈ D.at γ x ∧ I.M.ExitsTo tgt v (Res.mk B (x, v'))
 
 /-- Simulation for one program on every split into public ownership, frame and private heap. -/
+def Simulates (P Q : Set W) (D : LTyR I Γ l) (γ : I.env Γ)
+    (src tgt : I.T (I.lab l)) : Prop :=
+  ∀ h ∈ P, ∀ b ∈ Q, ∀ f u v, Join h f u → Join u b v → Matches D γ src tgt u v
+
+/-- The region obligation, pointwise in environments. -/
 def Implements (P Q : Assn I Γ) (D : LTyR I Γ l) (src tgt : RTm I Γ l .reg) : Prop :=
-  ∀ γ h, h ∈ P.sat γ → ∀ b, b ∈ Q.sat γ → ∀ f u v, Join h f u → Join u b v →
-    Matches D γ (src.den γ) (tgt.den γ) u v
+  ∀ γ, Simulates (P.sat γ) (Q.sat γ) D γ (src.den γ) (tgt.den γ)
+
+/-- The label obligation, pointwise in environments and incoming exits. -/
+def ImplementsLab (M N : LTyR I Γ k) (D : LTyR I Γ l)
+    (src tgt : RTm I Γ l (.lab k)) : Prop :=
+  ∀ γ x, Simulates (M.at γ x) (N.at γ x) D γ (src.den γ x) (tgt.den γ x)
 
 /-- A fault-free, nondivergent prefix with one nominal outcome, representable
 without private names. This does not assert absence of blocked branches. -/
