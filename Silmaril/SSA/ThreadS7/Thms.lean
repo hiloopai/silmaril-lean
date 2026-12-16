@@ -622,6 +622,14 @@ theorem alloc_free_expand (v : Tm sig .pure Γ (.base .val)) {r : CTm (thr 𝔸)
     CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.op SEOp.alloc v (.op SEOp.free (.var .z) r.wk.wk)) P ε) :=
   Arguments.alloc_free_expand v d
 
+/-- Contract allocation followed by free, keeping both mode and the inversion rules.
+A name fresh for the input heap witnesses the residual frame. -/
+theorem alloc_free_contract {v : Tm sig .pure Γ (.base .val)} {r : CTm (thr 𝔸) Γ l .reg}
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.alloc v (.op SEOp.free (.var .z) r.wk.wk)) P ε)) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L r P ε) :=
+  Arguments.alloc_free_contract d
+
 end Allocation
 
 end SSA.ThreadS7

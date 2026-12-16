@@ -3,6 +3,8 @@ module
 public import Silmaril.SSA.ThreadS7.Defs
 public import Silmaril.SSA.Krishnaswami.Std.MetaAx.Thms
 import Silmaril.Proofs.SSA.ThreadS7.Availability
+import Silmaril.Proofs.SSA.ThreadS7.Actions
+import Silmaril.SSA.ResourceLaws.Write.Thms
 import Silmaril.SSA.ResetSimulation.Cell.Thms
 
 /-! # Allocation and cell refill in the two typing modes
@@ -156,5 +158,59 @@ theorem alloc_free_expand (v : Tm sig .pure Γ (.base .val)) {r : CTm (thr 𝔸)
   erw [alloc_preAt v .unit, liftA_emp, emp_star] at op
   have src := d.toMode_reg (.part μ)
   exact .eqEffectReg _ op (.law (.ax (.allocFree v r)) (fun _ x => x) (op.toMode_reg (.part μ)) src) src
+
+private theorem genRound {s : CTm (thr 𝔸) Γ l .reg} {δ : (eff 𝔸).E Γ}
+    (d : GenReg (specs 𝔸) (ax 𝔸) CRule.NoRoInv
+      (CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv) μ L s P δ) :
+    ∀ v (r : CTm (thr 𝔸) Γ l .reg), s = .op SEOp.alloc v (.op SEOp.free (.var .z) r.wk.wk) →
+      CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L r P δ) := by
+  have adm := CRule.noRoInv_of_isGen
+  induction d with
+  | @rule Γ l μ μ₀ L L₀ s P P₀ δ δ₀ c _ hc d hm hl hp he =>
+    rintro v r rfl
+    obtain ⟨e, F, a, rfl, rfl, k⟩ := d.op_inv hc
+    erw [alloc_preAt v e, liftA_emp, emp_star] at hp
+    erw [alloc_post v e] at k
+    let X := ((liftA (thr 𝔸) (pt (.var .z) v.wk)).star F.wk).and Assn.fresh
+    have fr : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+        (.reg μ₀ L₀.wk (.op SEOp.free (.var .z) r.wk.wk) X ((eff 𝔸).wk a)) := by
+      rcases k with h | ⟨_, h⟩
+      · exact .conseq (adm _ rfl) _ h (fun _ _ e => e.1)
+      · exact h
+    have g := (free_exhale_on _ _).mp fr
+    have h := g.gen_reg adm CRule.not_noRoInv (fun e => e.2.1 rfl) (fun e => e.2.2 rfl)
+    have body := h.exhale_frame_aux (fun h _ => h) adm _ r.wk X rfl (.refl _)
+    have residual := CDerOn.exReg (adm _ rfl) μ₀ body
+    refine .subEffectReg (adm _ rfl) _ (.narrowReg (adm _ rfl) _
+      (.conseq (adm _ rfl) _ (residual.toMode_reg (adm _ rfl) hm) ?_) hl)
+      ((Fx.both_le_right ..).trans he)
+    intro γ w hw
+    obtain ⟨x, hx⟩ := Infinite.exists_notMem_finset (supp (𝔸 := 𝔸) γ ∪ supp (𝔸 := 𝔸) w.1.1)
+    rw [Finset.mem_union, not_or] at hx
+    obtain ⟨_, p, hcell, y, hj⟩ := ResourceLaws.fresh_room v γ w.1.1 x hx.1 hx.2
+    let q : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml := ((p, emp), .none)
+    let z : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml := ((y, w.1.2), w.2)
+    have j : Join q w z := ⟨⟨join_comm hj, join_comm (join_emp _)⟩, join_comm (join_emp _)⟩
+    have fresh := Finset.disjoint_of_subset_left (supp_ofName_subset (I := model 𝔸) x)
+      (Finset.disjoint_singleton_left.mpr hx.1)
+    exact ⟨(model 𝔸).ofName x, PUnit.unit, q, z, ⟨⟨_, hcell⟩, rfl, rfl⟩,
+      ⟨⟨q, w, ⟨hcell, rfl, rfl⟩, hp γ hw, j⟩, fresh⟩, j⟩
+  | or _ _ hp a g =>
+    exact fun v r e => .conseq (adm _ rfl) _ (.or (adm _ rfl) _ (a v r e) (g v r e)) hp
+  | ex _ hp ih =>
+    rintro v r rfl
+    refine .conseq (adm _ rfl) _ (.exReg (adm _ rfl) _ (ih (v.subst (.ofRen Ren.wk)) r.wk ?_)) hp
+    rw [CTm.wk_eq_subst]
+    simp only [CTm.subst, CTm.subst_wk, Tm.subst_lift_z, ← CTm.wk_eq_subst]
+  | bot hp => exact fun _ _ _ =>
+      .subEffectReg (adm _ rfl) _ (.conseq (adm _ rfl) _ (.bot (adm _ rfl) _) hp) (Fx.one_le _)
+
+/-- Contract allocation followed by free, keeping both mode and the inversion rules.
+A name fresh for the input heap witnesses the residual frame. -/
+theorem alloc_free_contract {v : Tm sig .pure Γ (.base .val)} {r : CTm (thr 𝔸) Γ l .reg}
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv
+      (.reg μ L (.op SEOp.alloc v (.op SEOp.free (.var .z) r.wk.wk)) P ε)) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L r P ε) :=
+  genRound (d.gen_reg CRule.noRoInv_of_isGen CRule.not_noRoInv (fun e => e.2.1 rfl) (fun e => e.2.2 rfl)) v r rfl
 
 end SSA.ThreadS7.Arguments
