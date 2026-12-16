@@ -177,4 +177,152 @@ theorem diagonal (h : On T E NoInv (.lab m L (.fix x (.fix .stoup t)) M)) :
   have e := Der.effEqLab eq rfl hs
   exact ⟨.eqEffectLab d hs (.symmLab e) b, e⟩
 
+private inductive Select : {l k : sig.LTy} → RTm (model N) Γ l (.lab k) →
+    LTyR (model N) Γ l → LTyR (model N) Γ k → Prop
+  | fst {j k} (X : LTyR (model N) Γ j) (Y : LTyR (model N) Γ k) : Select (.fst .stoup) (.prod X Y) X
+  | snd {j k} (X : LTyR (model N) Γ j) (Y : LTyR (model N) Γ k) : Select (.snd .stoup) (.prod X Y) Y
+
+private theorem select_gen (s : Structural E) {b : RTm (model N) Γ l (.lab k)} {U : LTyR (model N) Γ k}
+    (h : GenLab T Regular (On T E Regular) m L b M) (z : Select b L U) : SubD U M := by
+  induction h with
+  | rule _ _ hc hs _ hl hM =>
+    cases z with
+    | fst =>
+      obtain ⟨_, d⟩ := fst_inv hc hs
+      cases hl.trans (stoup_gen (regular_gen s d)) with
+      | prod hx _ => exact hx.trans hM
+    | snd =>
+      obtain ⟨_, d⟩ := snd_inv hc hs
+      cases hl.trans (stoup_gen (regular_gen s d)) with
+      | prod _ hy => exact hy.trans hM
+  | meet _ _ hM ih ik => exact ((both _).trans (meet_sub (ih z) (ik z))).trans hM
+  | ex _ hM ih =>
+    refine ((hide _).trans (ex_sub (ih ?_))).trans hM
+    cases z with
+    | fst => exact .fst _ _
+    | snd => exact .snd _ _
+
+private theorem separate (s : Structural E) {j : sig.LTy}
+    {a : RTm (model N) Γ (.prod i k) (.lab j)} {b : RTm (model N) Γ (.prod j k) (.lab k)}
+    {K : LTyR (model N) Γ i} {V : LTyR (model N) Γ k}
+    (h : On T E Regular (.lab m (.prod K V) (b.ssubst (.pair a (.snd .stoup))) M)) :
+    ∃ J, On T E Regular (.lab m (.prod K V) a J) ∧
+      On T E Regular (.lab m (.prod J V) b (M.seq .none)) := by
+  obtain ⟨H, hp, hb⟩ := BasePreservation.Expansion.factor_lab (mono h (fun _ c => c.1))
+  cases H with
+  | prod J R =>
+    obtain ⟨ha, hv⟩ := pair_typing s hp
+    rw [← seq_none] at hb
+    exact ⟨J, ha, .narrowLab ok hb (.prod (SubD.refl _) (select_gen s (regular_gen s hv) (.snd K V)))⟩
+
+private theorem expand_diag_gen (s : Structural E) {b : RTm (model N) Γ l (.lab k)}
+    (h : GenLab T Regular (On T E Regular) m L b M)
+    (hb : b = .fix x (t.ssubst (.pair .stoup (.snd .stoup)))) :
+    Der T E (.lab .part L (.fix x (.fix .stoup t)) (M.seq .none)) := by
+  induction h with
+  | rule _ _ hc hs _ hl hM =>
+    subst_vars
+    obtain ⟨K, hx, ht⟩ := part_fix hc hs
+    obtain ⟨J, hj, d⟩ := separate s ht
+    have d' := erased d
+    simp only [LTyR.seq_prod, seq_none, LTyR.set_set] at d'
+    simp only [← seq_none] at d'
+    exact .subLab (.narrowLab (.fix (.subLab (toDer hx) (SubD.seq K .none))
+      (.fix (toDer (erased hj)) (toDer d'))) hl) (hM.seq_mono .none)
+  | meet _ _ hM ih ik =>
+    have d := Der.meet (ih x t hb) (ik x t hb)
+    rw [← LTyR.meet_seq] at d
+    exact .subLab d (hM.seq_mono .none)
+  | ex _ hM ih =>
+    subst_vars
+    have d := ih x.wk t.wk (congrArg (RTm.fix x.wk) (ssubst_wk t _))
+    have sub := hM.seq_mono .none
+    rw [LTyR.ex_seq] at sub
+    exact .subLab (.exLab d) sub
+
+theorem expand_diagonal (h : On T E NoInv (.lab m L (.fix x (t.ssubst (.pair .stoup (.snd .stoup)))) M)) :
+    Der T E (.lab .part L (.fix x (.fix .stoup t)) M) ∧
+    Der T E (.eqLab L (.fix x (.fix .stoup t)) (.fix x (t.ssubst (.pair .stoup (.snd .stoup)))) M) := by
+  obtain ⟨s⟩ := heap_structural N
+  have a := On.narrowLab (rules := Regular) ok (erase_lab h) (SubD.seq L .none)
+  have d := expand_diag_gen x t s (regular_gen s a) rfl
+  have b := toMode_lab (toDer h) (Mode.Below.part _)
+  have eq := Der.fixDiag d (.subLab (.subLab b (SubD.seq M .none)) (SubD.seq _ .none))
+  have hs : ((M.seq .none).seq .none).set .none = M.set .none := by simp only [seq_none, LTyR.set_set]
+  have e := Der.effEqLab eq rfl hs
+  exact ⟨.eqEffectLab d hs e b, e⟩
+
+variable {j : sig.LTy} (u : RTm (model N) Γ i (.lab j)) (b : RTm (model N) Γ (.prod j k) (.lab k))
+
+/-- Factor the first projection independently of the current recursive entry. -/
+private theorem parameter (s : Structural E) {K : LTyR (model N) Γ i} {V : LTyR (model N) Γ k}
+    (h : On T E Regular (.lab m (.prod K V) (b.ssubst (.pair (u.ssubst (.fst .stoup)) (.snd .stoup))) M)) :
+    ∃ J, On T E Regular (.lab m K u J) ∧
+      On T E Regular (.lab m (.prod J (V.seq .none)) b (M.seq .none)) := by
+  obtain ⟨J, ha, hb⟩ := separate s h
+  obtain ⟨H, hf, hu⟩ := BasePreservation.Expansion.factor_lab (mono ha (fun _ c => c.1))
+  have d := erased hb
+  simp only [LTyR.seq_prod, seq_none, LTyR.set_set] at d
+  simp only [← seq_none] at d
+  rw [← seq_none] at hu
+  exact ⟨_, .narrowLab ok hu (select_gen s (regular_gen s hf) (.fst K V)), d⟩
+
+private theorem wrap_wk (A : sig.Ty) :
+    (b.ssubst (.pair (u.ssubst (.fst .stoup)) (.snd .stoup))).wk (A := A) =
+      b.wk.ssubst (.pair (u.wk.ssubst (.fst .stoup)) (.snd .stoup)) := by
+  rw [ssubst_wk]
+  change b.wk.ssubst (.pair (u.ssubst _).wk (.snd .stoup)) = _
+  rw [ssubst_wk]
+  rfl
+
+private theorem expand_nat_step (s : Structural E) {c : Rule} (hc : c.isStr = false)
+    (h : Step T E (On T E Regular) c
+      (.lab m L (.fix x (b.ssubst (.pair (u.ssubst (.fst .stoup)) (.snd .stoup)))) M)) :
+    Der T E (.lab m L (.fix (u.ssubst x) b) (M.seq .none)) := by
+  rcases fix_inv hc h with ⟨rfl, K, hx, hb⟩ | ⟨rfl, O, K, R, ρ, hρ, hwf, rfl, hx, hb⟩
+  · obtain ⟨J, hu, ht⟩ := parameter u b s hb
+    exact .fix (BaseStructure.ssubst_lab s.values s.frame s.sequencing s.represents
+      (regular_scoped hu) (Mode.Below.refl _) (regular_insert hx trivial)) (toDer ht)
+  · rw [wrap_wk] at hb
+    obtain ⟨J, hu, ht⟩ := parameter u.wk b.wk s hb
+    have hJ : On T E Regular (.lab .tot K u J.ex) := .exLab ok hu
+    have d := BaseStructure.ssubst_lab s.values s.frame s.sequencing s.represents
+      (regular_scoped hJ) (Mode.Below.refl _) (regular_insert hx trivial)
+    rw [LTyR.lower_seq] at ht
+    rw [LTyR.ex_seq]
+    exact .fixTotal ρ hρ hwf d (.narrowLab (toDer ht) (.prod (reopen J) (SubD.refl _)))
+
+private theorem expand_nat_gen (s : Structural E) {z : RTm (model N) Γ l (.lab k)}
+    (h : GenLab T Regular (On T E Regular) m L z M)
+    (hz : z = .fix x (b.ssubst (.pair (u.ssubst (.fst .stoup)) (.snd .stoup)))) :
+    Der T E (.lab m L (.fix (u.ssubst x) b) (M.seq .none)) := by
+  induction h with
+  | rule _ _ hc hs hm hl hM =>
+    subst_vars
+    exact .subLab (.narrowLab (toMode_lab (expand_nat_step x u b s hc hs) hm) hl) (hM.seq_mono .none)
+  | meet _ _ hM ih ik =>
+    have d := Der.meet (ih x u b hz) (ik x u b hz)
+    rw [← LTyR.meet_seq] at d
+    exact .subLab d (hM.seq_mono .none)
+  | ex _ hM ih =>
+    subst_vars
+    have d := ih x.wk u.wk b.wk (congrArg (RTm.fix x.wk) (wrap_wk u b _))
+    have sub := hM.seq_mono .none
+    rw [LTyR.ex_seq] at sub
+    rw [← ssubst_wk] at d
+    exact .subLab (.exLab d) sub
+
+theorem expand_naturality
+    (h : On T E NoInv (.lab m L (.fix x (b.ssubst (.pair (u.ssubst (.fst .stoup)) (.snd .stoup)))) M)) :
+    Der T E (.lab m L (.fix (u.ssubst x) b) M) ∧
+    Der T E (.eqLab L (.fix (u.ssubst x) b) (.fix x (b.ssubst (.pair (u.ssubst (.fst .stoup)) (.snd .stoup)))) M) := by
+  obtain ⟨s⟩ := heap_structural N
+  have a := On.narrowLab (rules := Regular) ok (erase_lab h) (SubD.seq L .none)
+  have d := expand_nat_gen x u b s (regular_gen s a) rfl
+  have y := toMode_lab (toDer h) (Mode.Below.part _)
+  have eq := Der.fixNat (toMode_lab d (Mode.Below.part _)) (.subLab (.subLab y (SubD.seq M .none)) (SubD.seq _ .none))
+  have hs : ((M.seq .none).seq .none).set .none = M.set .none := by simp only [seq_none, LTyR.set_set]
+  have e := Der.effEqLab eq rfl hs
+  exact ⟨.eqEffectLab d hs e y, e⟩
+
 end SSA.BaseS7.Proofs
