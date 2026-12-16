@@ -1,5 +1,8 @@
 module
 
+public import Silmaril.SSA.SignatureRestriction.Runs.Thms
+public import Silmaril.SSA.SignatureRestriction.Total.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
 public import Silmaril.SSA.SignatureRestriction.Den.Thms
 public import Silmaril.SSA.SignatureRestriction.Safety.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LePool.Thms
@@ -135,7 +138,7 @@ private theorem all_lab (H : LTyR (T₀).parts Γ K)
     erw [supp_elem, supp_elem] at hg
     exact (he g x q D hg).mpr (hr g x q (label_at h I hf hl T H g x ▸ hq) D hg hp)
 
-private theorem lab_support (r : CTm T₀ Γ ξ L (.lab K)) (γ : (I₀).env Γ) (a : (I₀).lab K)
+theorem lab_support (r : CTm T₀ Γ ξ L (.lab K)) (γ : (I₀).env Γ) (a : (I₀).lab K)
     {D : Finset 𝔸} (hg : supp γ ∪ supp a ⊆ D) : Supports (↑D : Set 𝔸) (r.den γ a) := by
   intro π hπ
   have ha : π • a = a :=
@@ -192,6 +195,113 @@ theorem eqLab_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K))
   intro γ a q D hg
   erw [← den h I hf hl T r γ a, ← den h I hf hl T u γ a]
   refine poolRel_tree h I hf hl T (exitEq L) D _ _ q.1 _ _
+    (lab_support h I hf hl T r γ a hg) (lab_support h I hf hl T u γ a hg) ?_
+  intro A x p
+  exact and_congr (exists_congr fun _ => by erw [label_at h I hf hl T]) Iff.rfl
+
+private theorem total_tree (e : X = Y) (D : Finset 𝔸) (c : (T₀).Tr X) (p : Part 𝔸 W T.Fml)
+    (Q : SSA.PostT 𝔸 W T.Fml X) (Q' : SSA.PostT 𝔸 W T.Fml Y)
+    (hc : Supports (↑D : Set 𝔸) c) (m : WithTop ℕ) (O : Finset ℕ)
+    (he : ∀ O' A x r, (elem e x, r) ∈ Q' O' A ↔ (x, r) ∈ Q O' A) :
+    I.Mt.SafeDTotRev True T.sem T.lvl Q' (fun _ _ => ∅) D (tree hb e c) p m O ↔
+      (I₀).Mt.SafeDTotRev True (T₀).sem (T₀).lvl Q (fun _ _ => ∅) D c p m O := by
+  cases e
+  have eq : Q' = Q := funext fun O' => funext fun A => Set.ext fun y => he O' A y.1 y.2
+  subst Q'
+  rw [threadMachine h I hf hl]
+  exact ⟨fun h' => (total_iff hb).mpr ⟨hc, h'⟩, fun h' => ((total_iff hb).mp h').2⟩
+
+theorem safeAtT_iff (R : LTyR (T₀).parts Γ L) (γ : (I₀).env Γ) (D : Finset 𝔸)
+    (c : (T₀).Tr ((I₀).lab L)) (q : LPart 𝔸 W T.Fml) (m : WithTop ℕ) (O : Finset ℕ)
+    (hc : Supports (↑D : Set 𝔸) c) :
+    SafeAtT (mapL R) (elem (env Γ) γ) D (tree hb (exitEq L) c) q m O ↔
+      SafeAtT R γ D c q m O := by
+  refine total_tree h I hf hl T (exitEq L) D c q.1 _ _ hc m O ?_
+  intro O' _ a p
+  exact and_congr (by erw [label_at h I hf hl T]) Iff.rfl
+
+theorem validRegT_iff (R : LTyR (T₀).parts Γ L) (r : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    CValidRegT (mapL R) (mapR r) (mapP H) ↔ CValidRegT R r H := by
+  refine all_reg h I hf hl T H ?_
+  intro γ q D hg
+  erw [← den h I hf hl T r γ]
+  exact forall_congr' fun m => forall_congr' fun O =>
+    imp_congr_right fun _ => safeAtT_iff h I hf hl T R γ D _ q m O (supports_mono hg (r.supports_den γ))
+
+theorem validLabT_iff (R : LTyR (T₀).parts Γ L) (r : CTm T₀ Γ ξ L (.lab K))
+    (H : LTyR (T₀).parts Γ K) :
+    CValidLabT (mapL R) (mapR r) (mapL H) ↔ CValidLabT R r H := by
+  refine all_lab h I hf hl T H ?_
+  intro γ a q D hg
+  erw [← den h I hf hl T r γ a]
+  exact forall_congr' fun m => forall_congr' fun O =>
+    imp_congr_right fun _ => safeAtT_iff h I hf hl T R γ D _ q m O (lab_support h I hf hl T r γ a hg)
+
+/-- The SC safety clause of X1's image. No law on grades is needed for this clause. -/
+theorem judgment_safe_iff {E : CEffAlg T₀} {G : CEffAlg T}
+    (u : ∀ {Δ : Ctx s}, E.E Δ → G.E (h.ctx Δ)) (j : CJudg T₀ E) :
+    ((annotations h I hf hl T).image u j).Safe ↔ j.Safe := by
+  cases j with
+  | reg μ R r H _ =>
+    cases μ
+    · exact validReg_iff h I hf hl T R r H
+    · exact validRegT_iff h I hf hl T R r H
+  | lab μ R r H =>
+    cases μ
+    · exact validLab_iff h I hf hl T R r H
+    · exact validLabT_iff h I hf hl T R r H
+  | eqReg _ R r s H => exact and_congr (validReg_iff h I hf hl T R r H) (validReg_iff h I hf hl T R s H)
+  | eqLab _ R r s H => exact and_congr (validLab_iff h I hf hl T R r H) (validLab_iff h I hf hl T R s H)
+
+private theorem stuck_tree (e : X = Y) (D : Finset 𝔸) (c d : (T₀).Tr X) (p : Part 𝔸 W T.Fml) :
+    Pool.ShowsStuckS I.Mt T.sem (fun _ => ∅) D (tree hb e c) (tree hb e d) p ↔
+      Pool.ShowsStuckS (I₀).Mt (T₀).sem (fun _ => ∅) D c d p := by
+  cases e
+  rw [threadMachine h I hf hl]
+  exact showsStuck_iff hb
+
+theorem poolEqAtR_iff (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    PoolEqAtR (mapR r) (mapR u) (mapP H) ↔ PoolEqAtR r u H := by
+  refine all_reg h I hf hl T H ?_
+  intro γ q D _
+  erw [← den h I hf hl T r γ, ← den h I hf hl T u γ]
+  exact and_congr
+    (and_congr (shows_tree h I hf hl T (exitEq L) D _ _ _) (stuck_tree h I hf hl T (exitEq L) D _ _ _))
+    (and_congr (shows_tree h I hf hl T (exitEq L) D _ _ _) (stuck_tree h I hf hl T (exitEq L) D _ _ _))
+
+local notation "targetR" => EqSem.poolR T hE hI hW hL
+local notation "sourceR" => EqSem.poolR T₀ (equivariant h I hf hl hE)
+  (noInvent h I hf hl hI) hW (localActions h I hf hl hL)
+
+theorem eqRegR_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    CEqReg targetR (mapL R) (mapR r) (mapR u) (mapP H) ↔ CEqReg sourceR R r u H := by
+  rw [ceqReg_poolR_iff, ceqReg_poolR_iff, validReg_iff, validReg_iff, poolEqAtR_iff]
+
+private theorem poolRelR_tree (e : X = Y) (D : Finset 𝔸) (c d : (T₀).Tr X) (p : Part 𝔸 W T.Fml)
+    (Q : Finset 𝔸 → Set (X × Part 𝔸 W T.Fml)) (Q' : Finset 𝔸 → Set (Y × Part 𝔸 W T.Fml))
+    (hc : Supports (↑D : Set 𝔸) c) (hd : Supports (↑D : Set 𝔸) d)
+    (he : ∀ A x r, (elem e x, r) ∈ Q' A ↔ (x, r) ∈ Q A) :
+    PoolRelR T Q' (fun _ => ∅) D (tree hb e c) (tree hb e d) p ↔
+      PoolRelR T₀ Q (fun _ => ∅) D c d p := by
+  unfold PoolRelR
+  refine and_congr (safe_tree h I hf hl T e D c p Q Q' hc he)
+    (and_congr (safe_tree h I hf hl T e D d p Q Q' hd he) ?_)
+  cases e
+  rw [threadMachine h I hf hl]
+  change Pool.EquivR _ _ _ D (Tree.relabel _ hb c) (Tree.relabel _ hb d) p ↔
+    Pool.EquivR (I.Mt.restrict _) T.sem _ D c d p
+  unfold Pool.EquivR
+  erw [leR_iff hb, leR_iff hb]
+  exact ⟨fun z => ⟨⟨hc, hd, z.1⟩, ⟨hd, hc, z.2⟩⟩, fun z => ⟨z.1.2.2, z.2.2.2⟩⟩
+
+
+theorem eqLabR_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K))
+    (H : LTyR (T₀).parts Γ K) :
+    CEqLab targetR (mapL R) (mapR r) (mapR u) (mapL H) ↔ CEqLab sourceR R r u H := by
+  refine all_lab h I hf hl T H ?_
+  intro γ a q D hg
+  erw [← den h I hf hl T r γ a, ← den h I hf hl T u γ a]
+  refine poolRelR_tree h I hf hl T (exitEq L) D _ _ q.1 _ _
     (lab_support h I hf hl T r γ a hg) (lab_support h I hf hl T u γ a hg) ?_
   intro A x p
   exact and_congr (exists_congr fun _ => by erw [label_at h I hf hl T]) Iff.rfl

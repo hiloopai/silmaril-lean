@@ -1,5 +1,8 @@
 module
 
+public import Silmaril.SSA.SignatureRestriction.Runs.Thms
+public import Silmaril.SSA.SignatureRestriction.Total.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
 public import Silmaril.SSA.SignatureRestriction.Den.Thms
 public import Silmaril.SSA.SignatureRestriction.Safety.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LePool.Thms
@@ -63,6 +66,10 @@ theorem validReg_iff (R : LTyR (T₀).parts Γ L) (r : CTm T₀ Γ ξ L .reg) (H
 
 variable {K : s.LTy}
 
+theorem lab_support (r : CTm T₀ Γ ξ L (.lab K)) (γ : (I₀).env Γ) (a : (I₀).lab K)
+    {D : Finset 𝔸} (hg : supp γ ∪ supp a ⊆ D) : Supports (↑D : Set 𝔸) (r.den γ a) :=
+  Proofs.lab_support h I hf hl T r γ a hg
+
 theorem validLab_iff (R : LTyR (T₀).parts Γ L) (r : CTm T₀ Γ ξ L (.lab K))
     (H : LTyR (T₀).parts Γ K) :
     CValidLab (mapL R) (mapR r) (mapL H) ↔ CValidLab R r H :=
@@ -89,5 +96,44 @@ theorem eqLab_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K))
     (H : LTyR (T₀).parts Γ K) :
     CEqLab target (mapL R) (mapR r) (mapR u) (mapL H) ↔ CEqLab source R r u H :=
   Proofs.eqLab_iff h I hf hl T hE hI hW hL R r u H
+
+theorem safeAtT_iff (R : LTyR (T₀).parts Γ L) (γ : (I₀).env Γ) (D : Finset 𝔸)
+    (c : (T₀).Tr ((I₀).lab L)) (q : LPart 𝔸 W T.Fml) (m : WithTop ℕ) (O : Finset ℕ)
+    (hc : Supports (↑D : Set 𝔸) c) :
+    SafeAtT (mapL R) (elem (env Γ) γ) D (tree hb (exitEq L) c) q m O ↔
+      SafeAtT R γ D c q m O :=
+  Proofs.safeAtT_iff h I hf hl T R γ D c q m O hc
+
+theorem validRegT_iff (R : LTyR (T₀).parts Γ L) (r : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    CValidRegT (mapL R) (mapR r) (mapP H) ↔ CValidRegT R r H :=
+  Proofs.validRegT_iff h I hf hl T R r H
+
+theorem validLabT_iff (R : LTyR (T₀).parts Γ L) (r : CTm T₀ Γ ξ L (.lab K))
+    (H : LTyR (T₀).parts Γ K) :
+    CValidLabT (mapL R) (mapR r) (mapL H) ↔ CValidLabT R r H :=
+  Proofs.validLabT_iff h I hf hl T R r H
+
+/-- The SC safety clause of X1's image. No law on grades is needed for this clause. -/
+theorem judgment_safe_iff {E : CEffAlg T₀} {G : CEffAlg T}
+    (u : ∀ {Δ : Ctx s}, E.E Δ → G.E (h.ctx Δ)) (j : CJudg T₀ E) :
+    ((annotations h I hf hl T).image u j).Safe ↔ j.Safe :=
+  Proofs.judgment_safe_iff h I hf hl T u j
+
+theorem poolEqAtR_iff (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    PoolEqAtR (mapR r) (mapR u) (mapP H) ↔ PoolEqAtR r u H :=
+  Proofs.poolEqAtR_iff h I hf hl T r u H
+
+local notation "targetR" => EqSem.poolR T hE hI hW hL
+local notation "sourceR" => EqSem.poolR T₀ (equivariant h I hf hl hE)
+  (noInvent h I hf hl hI) hW (localActions h I hf hl hL)
+
+theorem eqRegR_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    CEqReg targetR (mapL R) (mapR r) (mapR u) (mapP H) ↔ CEqReg sourceR R r u H :=
+  Proofs.eqRegR_iff h I hf hl T hE hI hW hL R r u H
+
+theorem eqLabR_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K))
+    (H : LTyR (T₀).parts Γ K) :
+    CEqLab targetR (mapL R) (mapR r) (mapR u) (mapL H) ↔ CEqLab sourceR R r u H :=
+  Proofs.eqLabR_iff h I hf hl T hE hI hW hL R r u H
 
 end SSA.SignatureRestriction
