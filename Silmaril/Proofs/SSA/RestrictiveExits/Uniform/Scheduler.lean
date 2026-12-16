@@ -8,11 +8,7 @@ namespace Silmaril.SSA.RestrictiveExits.Uniform.Arguments
 
 open _root_.SSA _root_.SSA.Ref _root_.SSA.Nom _root_.SSA.Conservativity
 open scoped ProdAlg
-open ConcurrentSyntax (BasicEq)
-
-variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
-  {I : Ref.Model 𝔸 S W} {T : ThrModel I} {Γ : Ctx S} {l k m n : S.LTy} {p : S.CTy}
-  {Sg : Specs I} {B : S.Ty} {E : CEffAlg T} {Ax : CAx T} {b : Bool}
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
 open _root_.SSA.Std _root_.SSA.SepAlg
 open Uniform.Scheduler

@@ -13,11 +13,9 @@ namespace Silmaril.SSA.RestrictiveExits.Uniform
 
 open _root_.SSA _root_.SSA.Ref _root_.SSA.Nom _root_.SSA.Conservativity
 open scoped ProdAlg
-open ConcurrentSyntax (BasicEq)
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
   {I : Ref.Model 𝔸 S W} {T : ThrModel I} {Γ : Ctx S} {l k m n : S.LTy} {p : S.CTy}
-  {Sg : Specs I} {B : S.Ty} {E : CEffAlg T} {Ax : CAx T} {b : Bool}
 
 /-- Threaded S8 as a question about regions. Both endpoints have the same
 refinements. The partial grades need not be equal. -/
@@ -42,6 +40,28 @@ def LoopS8 (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) (b : Bool) : Prop :=
       ((t.ssubst (.pair .stoup (h.ssubst (.fix .stoup u)))).emb T) M) →
     CDer Sg E Ax (.eqLab b K ((LTm.fix .stoup t).emb T)
       ((h.ssubst (.fix .stoup u)).emb T) M)
+
+namespace Stages
+
+open _root_.SSA.Std
+
+variable {Γ : Ctx sig}
+
+abbrev ret : sig.LTy := .arr .unit
+abbrev live : sig.LTy := .prod ret ret
+
+/-- The second block recurs to the first, which passes its input to the exit. -/
+def body : Lbl sig Γ (.prod ret live) live :=
+  .pair (.fst .stoup) (.fst (.snd .stoup))
+
+/-- Enter the second block. -/
+def short : Reg sig Γ ret := .app (.snd (.fix .stoup body)) .unit
+
+/-- An extra recursive component always calls itself. It is unreachable. -/
+def padded : Reg sig Γ ret :=
+  .app (.snd (.fst (.fix .stoup (.pair (LTm.dropR (N := ret) body) (.snd (.snd .stoup)))))) .unit
+
+end Stages
 
 namespace Scheduler
 

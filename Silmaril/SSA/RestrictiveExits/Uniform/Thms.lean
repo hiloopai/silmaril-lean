@@ -4,6 +4,7 @@ public import Silmaril.SSA.RestrictiveExits.Uniform.Defs
 import Silmaril.Proofs.SSA.RestrictiveExits.Uniform.Reduction
 import Silmaril.Proofs.SSA.RestrictiveExits.Uniform.Measured
 import Silmaril.Proofs.SSA.RestrictiveExits.Uniform.Scheduler
+import Silmaril.Proofs.SSA.RestrictiveExits.Uniform.Stages
 
 /-!
 # Pure uniformity and threaded S8 on Neel Krishnaswami's standard heap
@@ -56,6 +57,21 @@ theorem in_context {r s : Reg S Γ l} {P : CAssn T Γ} {J : CCtxJ T Γ l} {R : C
     CEq Sg E Ax b (J.eq (r.emb T) (s.emb T)) :=
   CCtxDer.cong_cDer closed (lift a d) ctx
 
+/-- In the precise fragment, obtain admission from the machine and one
+typing. Only the actions of the original hole need to realize their posts. -/
+theorem realized_context {r s : Reg S Γ l} {P : CAssn T Γ} {J : CCtxJ T Γ l} {R : CRule → Prop}
+    {μ : Mode} {ε : E.E Γ}
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW1 : NomSepAlg.W1 𝔸 W) (hW2 : NomSepAlg.W2 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+    (hLP : ∀ p : Part 𝔸 W T.Fml, LocksPrecise T.sem p)
+    (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+    (hAx : ∀ {Γ l} {K : LTyR T.parts Γ l} {r s P},
+      Ax K r s P → CValidReg K r P → CValidReg K s P → TEqAt K r s P)
+    (closed : CLaw.SubstClosed E Ax) (ctx : CCtxDer Sg E Ax R L P J) (a : BasicEq r s)
+    (ok : ConcurrentSyntax.Within (Realizes Sg) r) (d : CDer Sg E Ax (.reg μ L (r.emb T) P ε)) :
+    CEq Sg E Ax b (J.eq (r.emb T) (s.emb T)) :=
+  in_context closed ctx a (realized_on hE hI hW1 hW2 hL hLP hSg hAx ok ⟨ε, d.toOn⟩).choose_spec
+
 end Generic
 
 section Variant
@@ -91,6 +107,19 @@ theorem heap_iff :
     RegionS8 (specs 𝔸) (eff 𝔸) (ax 𝔸) b ↔ LoopS8 (specs 𝔸) (eff 𝔸) (ax 𝔸) b :=
   ⟨loop_of_region, fun hyp _ _ _ _ _ _ a d _ =>
     lift_of_loop hyp a (Allocating.heap_admits d).choose_spec⟩
+
+/-- Requiring the *same* partial grade on both sides gives the same
+question. It is enough to test the common unconstrained grade. -/
+theorem heap_common_grade :
+    (∀ {Δ j} {r r' : Reg sig Δ j} {N : LTyR (thr 𝔸).parts Δ j} {P : CAssn (thr 𝔸) Δ},
+      LEqv r r' →
+      CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part N (r.emb (thr 𝔸)) P Fx.none) →
+      CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .part N (r'.emb (thr 𝔸)) P Fx.none) →
+      CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqReg b N (r.emb (thr 𝔸)) (r'.emb (thr 𝔸)) P)) ↔
+    LoopS8 (specs 𝔸) (eff 𝔸) (ax 𝔸) b :=
+  ⟨fun a => heap_iff.mp fun {_ _ _ _ _ _} e d d' =>
+    a e (.subEffectReg _ d.choose_spec (Fx.le_none _)) (.subEffectReg _ d'.choose_spec (Fx.le_none _)),
+    fun a _ _ _ _ _ _ e d d' => heap_iff.mpr a e ⟨_, d⟩ ⟨_, d'⟩⟩
 
 /-- Derive the typing of every intermediate region, with an existential
 partial grade. The initial typing may be total or partial. -/
@@ -163,4 +192,24 @@ theorem no_variant {O : sig.Ty} {M : LTyR (thr 𝔸).parts [O] (.arr .unit)}
   Arguments.no_variant a wf d
 
 end Scheduler
+
+namespace Stages
+
+/-- A two-entry measured loop with any exit that accepts the input resource. -/
+theorem remove_dead (P : CAssn (thr 𝔸) Γ) (Q : CAssn (thr 𝔸) (.unit :: Γ)) (φ : Fx)
+    (exit : ∀ γ, P.sat γ ⊆ Q.sat (γ, ())) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqReg b (.arr .unit Q φ)
+      (short.emb (thr 𝔸)) (padded.emb (thr 𝔸)) P) :=
+  Arguments.stages P Q φ exit
+
+/-- Rewrite after joining a thread. Keep its transferred resource and the
+entire frame at the exit. This uses thread congruence at either flag. -/
+theorem joined (v : Tm sig .pure Γ (.base .tid)) (Q : FmlIn (thr 𝔸) Γ)
+    (F : CAssn (thr 𝔸) Γ) (φ : Fx) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqReg b (.arr .unit (Q.assn.star F).wk φ)
+      (.join v (short.emb (thr 𝔸))) (.join v (padded.emb (thr 𝔸))) ((handle v Q).star F)) :=
+  .congJoin (remove_dead _ _ φ (fun _ => Set.Subset.rfl))
+
+end Stages
+
 end Silmaril.SSA.RestrictiveExits.Uniform
