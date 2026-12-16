@@ -495,6 +495,10 @@ See the [public imports](extensions.tsv).
 [`SSA.OuterSoundness.sat_standard`](../ssa-outer-soundness.md)
 instantiates **all 15 typed laws** in the standard model.
 
+The [later law record](corrections.md#fork-motion-and-contextual-equality-at-b387723)
+also has all 15 fields proved, for Krishnaswami’s **changed**
+premises and terms. The table below concerns the original pin.
+
 The raw `forkJoin` field is **false**.
 `Silmaril.SSA.ThreadLaws.Nested.not_poolThreadLaws` rules out the
 entire pinned record on the standard heap over integer names for

@@ -319,14 +319,28 @@ their observations matter even for loop-free programs.
   states and CAS to a typed byte layout. Prove preservation of reads,
   updates and released views beyond the one-byte simulation. Address
   overlap, fresh allocation and the converse direction explicitly. Test two readers, publication, fences and RMW.
-- [ ] **Obligation** Extend `SchedulerRA.runs` to a source
-  fork, join and lock protocol. Include waiting, faults and
-  infinite spins. Prove completion within that fragment and
-  discharge the Sail race test in `checked_iff` from the
-  corresponding translated invariant. Equal values on finite
-  certified source turns do not identify the two fault tests.
-  [Private CAS](../../ssa-ra-model-bridge.md) and the separate
-  Sail mixed clients above use different control states.
+- [x] [Mixed Sail scheduler](../../../../Silmaril/Machine/MemInterface/V2/Sail/MixedScheduler/README.md).
+  `checked_iff` retains a finite word, control endpoints
+  and final bytes across SC, synchronized RA and a TSO profile
+  draining at synchronization and at the end. `runs` gives
+  a pinned and a bridge pool path. Require reserved names,
+  matching numeric bytes and live accesses or source fault
+  freedom. The word admits one-shot spawn, finish, join
+  and owner-checked mutex operations.
+- [x] **Race freedom** `no_fault` uses exclusive permission
+  for every byte of every offer and transfers along successful
+  synchronization edges. `mutex_no_fault` uses a proved
+  protecting-mutex discipline. Both conflict policies pass.
+  `locking_runs` exhibits both orders of the standard reader
+  and writer. Allocation and free surround the word.
+  `bad_lock` distinguishes blocking from fault.
+- [ ] **Obligation** Compare infinite executions, waiting and
+  spins. `completion` under source totality may leave the
+  Sail fragment. Show how to generate a permitted Sail
+  completion there. Source safety alone does not certify
+  control offers, and replay through SC can change timestamps.
+  The [private CAS implementation](../../ssa-ra-model-bridge.md)
+  and the later history machine have different state spaces.
 - [x] For standalone requests,
   [`RaceUB.of_ra`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB/RA/Thms.lean)
   completes **SC ⊆ drained TSO ⊆ RA ⊆ conflict-UB**.
@@ -339,8 +353,8 @@ their observations matter even for loop-free programs.
   and [futex](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md)
   protocols. A fault in one
   candidate and a reachable program fault have different quantifiers.
-- [ ] Transfer the CSL invariant to the issued requests and prove
-  race freedom for the chosen conflict policy. For split byte ranges,
+- [ ] For arbitrary source programs, derive byte permissions
+  from their CSL invariant or provide a weaker race-free discipline. For split byte ranges,
   [`nonalias` and `patch_frame`](../../../../Silmaril/SSA/RangeCSL/README.md)
   provide local disjointness and update lemmas. Supply progress, liveness
   or [fairness](concurrent.md#fairness) hypotheses separately.

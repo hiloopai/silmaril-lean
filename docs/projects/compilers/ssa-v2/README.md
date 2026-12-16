@@ -198,7 +198,7 @@ have separate checks outside the replay index.
 - [Heap completeness](assertions.md#morphisms). Unrestricted
   C2 is false even for one allocation. Two derivable
   endpoint typings give a distinct conjecture, equivalent
-  to its single-exit version. The one-name and vector results
+  to one identity-effect exit with the universal post. The one-name and vector results
   have different hypotheses and rule tables. For loop-free
   reads, writes and frees the [later theorem](../../../../Silmaril/SSA/TypedCompleteness/Existing/README.md)
   needs no typing premise or bound on input size.
@@ -217,7 +217,7 @@ checklists also include reviews of already exported rules.
 | Conjecture · [C1–C4](assertions.md#morphisms) | For typed C2 with allocation require one derivation on the original syntax over all input sizes. For all-partial C3 test effect algebras without identity laws. Specify the model class for C1 and the assertion oracle for C4. |
 | Conjecture · [lexical expressions](sequential.md#lexical) | Does λ_iter prove extra equations on standalone paper expressions? Region reflection is proved. |
 | Conjecture · [pool uniformity](corrections.md#pool-uniformity) | Transfer at a specified position holds with finite branching up to renaming. Test local actions with infinitely many successor classes. The full order already fails on infinite marked interaction. |
-| Comparison · [native languages and memory](integration.md) | Test faults under CFG padding, mixed turns in Sail and race freedom of the translated program. The SQLite comparisons specify separate symbol, ABI and environment premises. |
+| Comparison · [native languages and memory](integration.md) | Test faults under CFG padding, infinite behavior and generation of permitted byte requests. Finite mixed Sail replay works with the ownership or mutex discipline. The SQLite comparisons specify separate symbol, ABI and environment premises. |
 | Research · [concurrent semantics](concurrent.md#adequacy) | Choose observations for escaping children, open deadlock and private spins. Treat a changed observer as a new question. |
 
 ## Later revisions
@@ -246,5 +246,7 @@ The [16 December 2026 comparison](corrections.md#source-changes-of-16-december-2
 identifies later changes to concurrency and the separate RA history
 model. The [public version at `418a92e`](../../ssa-krishnaswami-dec16.md)
 covers all 576 topics, including the one omitted from its source root.
+[The extension at `b387723`](corrections.md#fork-motion-and-contextual-equality-at-b387723)
+proves all 15 laws in the changed thread and lock calculus.
 The three indices `files.tsv`, `sections.tsv` and `declarations.tsv`
 stay tied to the reference revision.

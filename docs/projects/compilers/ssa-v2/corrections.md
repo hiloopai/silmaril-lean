@@ -617,7 +617,7 @@ that root. Dates and times are UTC.
 | 01:23 · `eedafd05162a627670eb52b5d80b53421d38898a` | 531 | 531 | [Source replay](checks.md#source-results) |
 | 03:28 · `418a92e2115fbe42c3517ba368f32d789c8cb00f` | 576 | 575 | [All topics in the public adaptation](../../ssa-krishnaswami-dec16.md), including `lean/SSA/RA/SafeTotLaws.lean` omitted by the source root. |
 | 03:33 · `8acdeb8127e2aba39c2a4347d762f849bf763fbc` | 580 | 580 | Path and import comparison. |
-| 03:47 · `b38772309c535fd1b8fd0c80639f50b3617641aa` | 583 | 583 | Path and import comparison. No source replay after `eedafd0` here. |
+| 03:47 · `b38772309c535fd1b8fd0c80639f50b3617641aa` | 583 | 583 | [Public extension](../../ssa-krishnaswami-b387.md) of the later calculus. See below for the checked scope. |
 
 At the last revision, relative to the pin, 178 commits give a net
 difference of 270 paths. Of the Lean files 96 are added, 138 changed
@@ -674,4 +674,36 @@ kernel and import tests.
   under view increase. `RSafeDTot.frame_sem` requires an
   appropriate monotone predicate.
 
+### Fork motion and contextual equality at b387723
+
+At `8acdeb8` Krishnaswami proves the pool equation for fork-past.
+At `7887549` he proves both term-level fields. The
+[public extension at `b387723`](../../ssa-krishnaswami-b387.md)
+uses the **same** December terms and record. Import
+`Silmaril.SSA.KrishnaswamiB387.Compatibility.Contexts.Thms`.
+
+- `Pool.EquivSRev.fork_past` moves a fork across a local
+  parent prefix total on its part of every admissible split.
+  Both trees must be return-safe. `Ref.poolLaw_forkFirst`
+  instead uses totality of a local child with pure facts from
+  the precondition. `Ref.poolLaw_forkPast` uses totality
+  of the local parent prefix. Keep both endpoint validities.
+- `Std.poolThreadLaws_std` supplies **all 15** fields,
+  using W1, equivariance, no invention and local actions.
+  `Std.CEqD16.out_ctx_std` compares outcomes in typed
+  contexts and excludes faults. **New Silmaril proof**
+  `RAV.ctxEq_std_of_noDet_noFixUnif` compares erased RA
+  observations for **either** flag with outer determinism
+  and outer uniformity disabled. If enabled,
+  `RAV.ctxEq_thr_std` requires proofs of those rules.
+- The [raw pinned record](concurrent.md#thread-laws)
+  still has a counterexample. Even the revised record
+  alone cannot prove arbitrary pool uniformity.
+
+The four further RA paths `lean/SSA/RA/{LawsTree,ViewUp,ViewUpStd,ViewUpTot}.lean`
+require a separate check of raw outcomes, erased outcomes and
+total safety under view increase. The fork proofs alone do not
+cover this delta.
+
 The pinned import stays `Silmaril.SSA.Krishnaswami.Thms`.
+The original source replays in this guide end at `eedafd0`.

@@ -619,6 +619,16 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   change at each step. Every other address compatible with
   the heap must pass. The test also yields total typing.
   This criterion alone does not equate distinct programs.
+- [x] (C2) [Universal exit post](../../../../Silmaril/SSA/TypedCompleteness/Permissive/README.md).
+  For real terms at the same input and exit tree,
+  `Permissive.change_exits` takes an equation at any
+  refinement to one where both endpoints have partial
+  typings. No subtyping or loop-freedom is needed for
+  this step. `typedC2_iff_freePost` reduces typed C2 to
+  one identity-effect exit with the universal post.
+  `based` handles blocks if every admitted heap contains
+  a bounded admitted subheap and the left block has at
+  most one surviving fresh name there.
 - [ ] **Conjecture** (typed C2) Prove or separate single-exit
   completeness with allocation. Require one derivation on
   the original typed terms for arbitrary admitted input sizes.
@@ -844,6 +854,20 @@ for the later machine with faulting stale reads.
   must be outside the heap domain. Parallel rules require supported
   trees and posts. With free, `heap_triple` and `heap_par` allow
   retired zero histories. `free_not_exact` demonstrates why.
+- [x] §§9.3 (I4), 9.6. **Negative** [Exact store equations](comparisons/ra.md#the-six-heap-equations-at-exact-stores).
+  `HeapLaws.six_fail` refutes all six after `RARawTriples.lower`
+  on **one admissible current part** representing a single cell.
+  Reading can change a view. Writing the same value, overwriting,
+  writing before free, initializing by a second write, and freeing
+  after allocation can change histories. Free here writes zero.
+  Reachability of the witness from initialization is unproved.
+- [x] **Exact read repair** `read_iff`, `read_nom_iff` and
+  `read_along_iff` require **every** readable message to
+  match the payload and publish a view dominated by the
+  reader’s. `read_current_iff` tests the last message.
+  `read_initial` applies at an initialized cell outside
+  the view keys. The one-way test for an unused read below
+  needs only one quiet message.
 - [x] §9.4(d–e). [Lock comparisons](comparisons/ra.md#three-lock-interfaces).
   `raLock_triple_withLock` restores fixed-domain ownership
   but changes the thread’s view key. `raLock_safe_par` gives
