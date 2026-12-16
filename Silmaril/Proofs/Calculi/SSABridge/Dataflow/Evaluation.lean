@@ -25,33 +25,35 @@ private theorem share_join (f : P) (x : SetM (Value P E)) :
       (x >>= fun a => pure (.node f a a)) := by
   simp only [pair_join, pure_bind]
 
-theorem iterRun_eq (a : Plan P E) : iterRun a = a.outcomes := by
+variable (right : Bool)
+
+theorem iterRun_eq (a : Plan P E) : iterRun right a = a.outcomes := by
   induction a with
   | input i => cases i <;> rfl
   | request e a ih => exact congrArg (fun s => s >>= answers e) ih
   | node f a b ia ib | fork f a b ia ib =>
-    change (Elgot.ParallelPairing.bindPair (iterRun a) (iterRun b) >>= join f) = _
+    change (Elgot.ParallelPairing.bindPair (iterRun right a) (iterRun right b) >>= join f) = _
     rw [ia, ib, pair_join]
     rfl
   | share f a ia =>
-    change (iterRun a >>= fun x => Elgot.ParallelPairing.bindPair (pure x) (pure x) >>= join f) = _
+    change (iterRun right a >>= fun x => Elgot.ParallelPairing.bindPair (pure x) (pure x) >>= join f) = _
     rw [ia, share_join]
     rfl
 
-theorem parRun_eq (a : Plan P E) : parRun a = a.outcomes := by
+theorem parRun_eq (a : Plan P E) : parRun right a = a.outcomes := by
   induction a with
   | input i => cases i <;> rfl
   | request e a ih => exact congrArg (fun s => s >>= answers e) ih
   | node f a b ia ib =>
-    change (Elgot.ParallelPairing.bindPair (parRun a) (parRun b) >>= join f) = _
+    change (Elgot.ParallelPairing.bindPair (parRun right a) (parRun right b) >>= join f) = _
     rw [ia, ib, pair_join]
     rfl
   | fork f a b ia ib =>
-    change ((id <$> Elgot.ParallelPairing.bindPair (parRun a) (parRun b)) >>= join f) = _
+    change ((id <$> Elgot.ParallelPairing.bindPair (parRun right a) (parRun right b)) >>= join f) = _
     rw [id_map, ia, ib, pair_join]
     rfl
   | share f a ia =>
-    change (parRun a >>= fun x => Elgot.ParallelPairing.bindPair (pure x) (pure x) >>= join f) = _
+    change (parRun right a >>= fun x => Elgot.ParallelPairing.bindPair (pure x) (pure x) >>= join f) = _
     rw [ia, share_join]
     rfl
 
@@ -60,15 +62,15 @@ variable {a b : Plan P E}
 theorem iter_outcomes
     (h : LetIter.LocallyNameless.AbortEquiv false .nil β (toIter a.source) (toIter b.source) B) :
     a.outcomes = b.outcomes := by
-  rw [← iterRun_eq, ← iterRun_eq]
+  rw [← iterRun_eq false, ← iterRun_eq false]
   exact LetIter.Semantics.Categorical.denote_eq_of_abortEquiv_nil (atom P E)
-    (instructions P E) (respectsPure P E) h _ _ (inputs P E)
+    (instructions P E false) (respectsPure P E false) h _ _ (inputs P E)
 
 theorem par_outcomes (h : LetParIter.Equiv false .nil a.typing b.typing) :
     a.outcomes = b.outcomes := by
-  rw [← parRun_eq, ← parRun_eq]
+  rw [← parRun_eq false, ← parRun_eq false]
   let _ := types P E
-  let _ := nativeInstructions P E
+  let _ := nativeInstructions P E false
   exact LetParIter.sound (ε := Bool) Elgot.Nondet.parallelPairing h _ _
 
 end Silmaril.Calculi.SSABridge.Proofs.Dataflow

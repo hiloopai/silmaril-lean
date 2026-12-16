@@ -25,7 +25,7 @@ theorem embed_case : embed a.caseCode = toIter a.source := by
   | input b => cases b <;> rfl
   | node f _ _ ia ib | fork f _ _ ia ib =>
     exact congrArg (LetIter.LocallyNameless.Tm.op (.pure f)) (congrArg₂ LetIter.LocallyNameless.Tm.pair ia ib)
-  | request e _ ia => exact congrArg (LetIter.LocallyNameless.Tm.op (.imp e)) ia
+  | request e _ ia => exact congrArg (LetIter.LocallyNameless.Tm.op (.imp (Action.read e))) ia
   | share f _ ia => exact congrArg (fun t => t.let₁ (.op (.pure f) (.pair (.bv 0) (.bv 0)))) ia
 
 theorem source_pure (h : a.pure) : ∃ v : SSA.Tm (sig P E) .pure Γ A, v.up = a.source := by

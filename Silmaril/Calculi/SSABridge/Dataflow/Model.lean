@@ -45,12 +45,15 @@ variable (P E)
 
 abbrev atom (_ : Unit) := Value P E
 
-def instructions : Semantics.InstructionModel (Ty.denote (atom P E)) (Op (sig P E)) SetM where
+def instructions (right : Bool) : Semantics.InstructionModel (Ty.denote (atom P E)) (Op (sig P E)) SetM where
   eval
     | .pure f, p => pure (.node f p.1 p.2)
-    | .imp e, x => answers e x
+    | .imp (.read e), x => answers e x
+    | .imp .start, _ => pure (.input true)
+    | .imp .select, _ => pure (if right then .inr (.input false) else .inl (.input false))
+    | .imp .step, x => pure (.inl x)
 
-theorem respectsPure : (instructions P E).RespectsPure (ε := Bool) := by
+theorem respectsPure (right : Bool) : (instructions P E right).RespectsPure (ε := Bool) := by
   rintro (f | e) h
   · exact ⟨fun p => .node f p.1 p.2, fun _ => rfl⟩
   · cases h
@@ -64,12 +67,12 @@ open LetIter.ProofRelevant.Semantics
 @[reducible] def types : TypeModel (Ty Unit) :=
   @LambdaSSA.Semantics.Interaction.Typed.typeModel Unit ⟨atom P E⟩
 
-@[reducible] def nativeInstructions :
+@[reducible] def nativeInstructions (right : Bool) :
     letI := types P E
     InstructionModel (Op (sig P E)) (Ty Unit) Bool SetM := by
   letI := types P E
   exact {
-    denote := (instructions P E).eval
+    denote := (instructions P E right).eval
     denotePure
       | .pure f, _ => fun p => .node f p.1 p.2
       | .imp _, h => nomatch h
@@ -80,13 +83,13 @@ open LetIter.ProofRelevant.Semantics
 
 variable {P E}
 
-def iterRun (a : Plan P E) : SetM (Value P E) :=
-  (derivation a.source).denote (Ty.denote (atom P E)) (instructions P E)
+def iterRun (right : Bool) (a : Plan P E) : SetM (Value P E) :=
+  (derivation a.source).denote (Ty.denote (atom P E)) (instructions P E right)
     (fun x => x.elim) (inputs P E)
 
-def parRun (a : Plan P E) : SetM (Value P E) :=
+def parRun (right : Bool) (a : Plan P E) : SetM (Value P E) :=
   letI := types P E
-  letI := nativeInstructions P E
+  letI := nativeInstructions P E right
   LetParIter.denote (ε := Bool) Elgot.Nondet.parallelPairing a.typing
     PUnit.unit ((PUnit.unit, .input true), .input false)
 

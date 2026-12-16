@@ -8,8 +8,8 @@ public import Silmaril.SSA.Isotope.LetCase.AbortSequence.Thms
 # Sharing and parallel evaluation of open λ_iter expressions
 
 New Silmaril comparisons for Neel Krishnaswami's intrinsic calculus.
-Inputs and all primitive results inhabit a base type. A binary operation
-is pure. A unary request can have effects and depends on its argument.
+A binary operation is pure. A unary request can have effects and depends
+on its argument. Three additional instructions control branching and feedback.
 -/
 
 @[expose] public section
@@ -18,15 +18,27 @@ namespace Silmaril.Calculi.SSABridge.Dataflow
 
 open Isotope
 
-/-- The two families of symbols are arbitrary, and remain disjoint in the bridge. -/
+/-- Effectful data and control instructions. The branch selector and loop
+decision are independent and both can supply new payloads. -/
+inductive Action (E : Type)
+  | read (e : E)
+  | start
+  | select
+  | step
+
+/-- Both data alphabets are arbitrary, and disjoint from the control instructions. -/
 abbrev sig (P E : Type) : SSA.Sig where
   Base := Unit
   POp := P
-  EOp := E
+  EOp := Action E
   psrc _ := .prod (.base ()) (.base ())
   ptrg _ := .base ()
-  esrc _ := .base ()
-  etrg _ := .base ()
+  esrc
+    | .start => .unit
+    | .read _ | .select | .step => .base ()
+  etrg
+    | .start | .read _ => .base ()
+    | .select | .step => .sum (.base ()) (.base ())
 
 scoped instance (P E : Type) : HasTy (Op (sig P E)) (Ty Unit) := instHasTyOpTyBase (S := sig P E)
 
@@ -82,21 +94,21 @@ def source : Plan P E → SSA.Tm (sig P E) .imp Γ A
   | .input false => .var .z
   | .input true => .var (.s .z)
   | .node f a b | .fork f a b => .pop f (.pair a.source b.source)
-  | .request e a => .eop e a.source
+  | .request e a => .eop (S := sig P E) (.read e) a.source
   | .share f a => .let_ a.source (.pop f (.pair (.var .z) (.var .z)))
 
 def caseCode : Plan P E → LetCase.LocallyNameless.Tm Empty (Op (sig P E)) 2
   | .input false => .bv 0
   | .input true => .bv 1
   | .node f a b | .fork f a b => .op (.pure f) (.pair a.caseCode b.caseCode)
-  | .request e a => .op (.imp e) a.caseCode
+  | .request e a => .op (.imp (Action.read e)) a.caseCode
   | .share f a => .let₁ a.caseCode (.op (.pure f) (.pair (.bv 0) (.bv 0)))
 
 def parCode : Plan P E → LetParIter.Tm Empty (Op (sig P E)) 2
   | .input false => .bv 0
   | .input true => .bv 1
   | .node f a b => .op (.pure f) (.pair a.parCode b.parCode)
-  | .request e a => .op (.imp e) a.parCode
+  | .request e a => .op (.imp (Action.read e)) a.parCode
   | .share f a => .let₁ a.parCode (.op (.pure f) (.pair (.bv 0) (.bv 0)))
   | .fork f a b => .op (.pure f) (.par a.parCode b.parCode)
 

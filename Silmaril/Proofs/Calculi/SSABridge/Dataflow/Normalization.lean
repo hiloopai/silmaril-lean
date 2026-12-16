@@ -26,7 +26,7 @@ theorem reduced_normal (a : Plan P E) : a.normal.Reduced := by
 theorem source_normal (a : Plan P E) : SSA.Eqv a.source a.normal.source := by
   induction a with
   | input => exact .refl _
-  | request e _ ia => exact .eop_congr e ia
+  | request e _ ia => exact .eop_congr (S := sig P E) (.read e) ia
   | node f _ _ ia ib | fork f _ _ ia ib => exact .pop_congr f (.pair_congr ia ib)
   | share f a ia =>
     rw [Plan.normal]
