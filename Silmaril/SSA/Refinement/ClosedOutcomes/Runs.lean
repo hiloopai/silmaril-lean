@@ -75,4 +75,22 @@ theorem divergence (hE : M.Equivariant) (hR : Related M sem Post t₀ g D σs w 
   Proofs.divergence hE hR
 
 end Related
+
+variable {s : Finset 𝔸} {c d : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml}
+  {h f : W} {τ : Tok 𝔸 Fml}
+
+/-- Choose enough known names for an arbitrary token-free frame. -/
+theorem Related.joined (hW : NomSepAlg.W1 𝔸 W) (hv : ValidRuns M sem Post (fun _ => ∅) s c (h, emp))
+    (hj : Join h f w) (t : 𝔸) :
+    ∃ D, s ⊆ D ∧ supp w ⊆ D ∧ Start (Pool.Env.still X ((f, emp) : Part 𝔸 W Fml)) D Tbl.nil t (h, emp) none .unit ∧
+      Related M sem Post t (f, emp) D (St.init (Tree.forget c)) w (Cfg.closed t c (h, emp)) :=
+  Proofs.joined hW hv hj t
+
+/-- Run validity suffices to exclude scheduler faults in every frame. -/
+theorem not_faults (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
+    (hv : ValidRuns M sem Post (fun _ => ∅) s c (h, emp)) (hj : Join h f w) :
+    ¬ M.withSched.Faults (run (St.init (Tree.forget c))) w := by
+  obtain ⟨_, _, _, _, hr⟩ := Related.joined hW hv hj (Classical.arbitrary 𝔸)
+  exact Related.excludes_faults hE hr
+
 end SSA.Refinement.ClosedOutcomes

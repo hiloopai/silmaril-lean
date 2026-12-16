@@ -259,5 +259,23 @@ theorem ends (hE : M.Equivariant) (hI : M.NoInvent) (hR : Related M sem Post t�
     exact ⟨B, D', σ', x, p, w', τ', hrun, h0, hout, hF',
       (res_eq hI hR hw hrun h0 hout hF').symm⟩
 
+variable {s : Finset 𝔸} {c d : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml}
+  {h f : W} {τ : Tok 𝔸 Fml}
+
+theorem joined (hW : NomSepAlg.W1 𝔸 W) (hv : ValidRuns M sem Post (fun _ => ∅) s c (h, emp))
+    (hj : Join h f w) (t : 𝔸) :
+    ∃ D, s ⊆ D ∧ supp w ⊆ D ∧ Start (Pool.Env.still X ((f, emp) : Part 𝔸 W Fml)) D Tbl.nil t (h, emp) none .unit ∧
+      Related M sem Post t (f, emp) D (St.init (Tree.forget c)) w (Cfg.closed t c (h, emp)) := by
+  let g : Part 𝔸 W Fml := (f, emp)
+  let k : Part 𝔸 W Fml := (h, emp)
+  let D := insert t (s ∪ supp w ∪ supp g ∪ supp k)
+  have hd : s ⊆ D := by intro a ha; simp [D, ha]
+  have hw : supp w ⊆ D := by intro a ha; simp [D, ha]
+  have hg : supp g ⊆ D := by intro a ha; simp [D, ha]
+  have hk : supp k ⊆ D := by intro a ha; simp [D, ha]
+  have he := start_still (X := X) hg (Finset.mem_insert_self t _) hk
+  have hf : FitsAt sem (Cfg.closed t c k) g (w, emp) := fitsAt_closed ⟨hj, join_emp _⟩
+  exact ⟨D, hd, hw, he, Related.init hW hv hd he hf⟩
+
 end Proofs
 end SSA.Refinement.ClosedOutcomes
