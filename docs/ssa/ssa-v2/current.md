@@ -13,6 +13,8 @@ For Krishnaswami’s later proofs use the guides to
 [message passing and pool refinement at a2ebf544](comparisons/refinement-a2ebf544.md).
 The last comparison explains which return posts survive refinement
 and why even observing deadlock leaves private names hidden.
+For decision 67, the G and H tests and the scope of atomic relabelling,
+use [partial triples and deadlock at e62cbca4](comparisons/refinement-e62cbca4.md).
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.

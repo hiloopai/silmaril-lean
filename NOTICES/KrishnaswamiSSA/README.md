@@ -31,6 +31,15 @@ separates his proofs and proposals from Silmaril's independent results.
 The Git trees are `5ddba1f8f5d16ee89735dae92fca13df364cf225` for
 `lean/` and `de93dcd0dd526b963280bcb4705b66de868f44db` for `notes/`.
 
+## Partial triples and deadlock
+
+At `e62cbca451533ba53a47f62ce5b214cf3ce59a7f`, Krishnaswami
+proves the local fault and stuck-pool results and develops the
+atomic relabelling and counter. The [decision 67 comparison](../../docs/ssa/ssa-v2/comparisons/refinement-e62cbca4.md)
+identifies his results and Silmaril's independent tests.
+The Git trees are `6cfcc5f1568ca74968d48025a48e051115ff4b04`
+for `lean/` and `6210aceb35ecb174903efe93e8195f5bc4e43b6a` for `notes/`.
+
 ## Original import
 
 The original source revision is
