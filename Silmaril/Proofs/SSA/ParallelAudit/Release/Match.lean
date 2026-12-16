@@ -17,8 +17,7 @@ namespace SSA.Pool.ReleaseProofs
 open Nom SepAlg Machine
 open scoped Pointwise ProdAlg
 
-variable {𝔸 Fml X Y : Type u} {S : ActSig.{u}}
-local notation "U" => thrSigF 𝔸 Fml S
+variable {𝔸 Fml X : Type u} {S : ActSig.{u}}
 local notation "Tr" => Tree (ActSig.R (thrSigF 𝔸 Fml S))
 
 variable [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 Fml] [Nominal 𝔸 X]
@@ -43,7 +42,7 @@ private theorem Pending.no_exit (st : RunG M sem g D σ B D' σ') (hp : Pending 
   induction st with
   | refl =>
     obtain ⟨t, p, ht | ⟨_, ht, _⟩⟩ := hp <;>
-      exact Finset.Nonempty.ne_empty ⟨t, (FMap.hdom _ _).mpr (ht.trans_ne (Option.some_ne_none _))⟩
+      exact Finset.Nonempty.ne_empty ⟨t, FMap.mem_dom_of_eq_some ht⟩
   | step hs _ ih =>
     apply ih
     obtain ⟨t, p, ht⟩ := hp
@@ -56,15 +55,15 @@ private theorem Pending.no_exit (st : RunG M sem g D σ B D' σ') (hp : Pending 
         obtain ⟨_, _, _, _, h', _, _, _, _, _, rfl⟩ := h.base_inv ht
         exact ⟨t, (h', p.2), .inl (FMap.val_insert_self ..)⟩
       · rcases ht with ht | ⟨a, ht, ha⟩
-        · exact ⟨t, p, .inl ((untouched h eq ((FMap.hdom _ _).mpr (ht.trans_ne (Option.some_ne_none _)))).trans ht)⟩
-        · exact ⟨t, p, .inr ⟨a, (untouched h eq ((FMap.hdom _ _).mpr (ht.trans_ne (Option.some_ne_none _)))).trans ht, ha⟩⟩
+        · exact ⟨t, p, .inl ((untouched h eq (FMap.mem_dom_of_eq_some ht)).trans ht)⟩
+        · exact ⟨t, p, .inr ⟨a, (untouched h eq (FMap.mem_dom_of_eq_some ht)).trans ht, ha⟩⟩
 
 private theorem Pending.div (hp : Pending M σ) (hs : Good M sem D σ g) : DivG M sem g D σ := by
   refine ⟨fun D σ => Pending M σ ∧ Good M sem D σ g, ⟨hp, hs⟩, ?_⟩
   rintro D σ ⟨⟨i, p, ht | ⟨⟨k, v⟩, ht, enabled⟩⟩, safe⟩
   · exact .inl ⟨i, p, ht⟩
   obtain ⟨z, hz⟩ := safe.fits
-  obtain ⟨e, prod, j⟩ := hz.prod.take (Cfg.thr_mem_slots.mpr ((FMap.hdom _ _).mpr (ht.trans_ne (Option.some_ne_none _))))
+  obtain ⟨e, prod, j⟩ := hz.prod.take (Cfg.thr_mem_slots.mpr (FMap.mem_dom_of_eq_some ht))
   rw [Cfg.part_thr_of ht] at j
   obtain ⟨nf, ok⟩ := (safe.safe _ _ _ ht).unfold.base k v _ rfl _ _ j.1
   obtain ⟨b, w, act⟩ := enabled z.1 nf
@@ -105,17 +104,17 @@ private theorem matched (hr : PRel (Pair f l r) Eq σ τ) :
     exact .node fun z => ⟨κ z, rfl, rfl⟩
   | some x =>
     rw [tagAt, Option.elim_some] at hc hd
-    have act : ∃ φ, f φ = some x := by
+    have act : ∃ marker, f marker = some x := by
       rcases a with ⟨k | k, v⟩
       · exact ⟨⟨k, v⟩, tagAt⟩
       · cases tagAt
-    obtain ⟨φ, he⟩ := act
+    obtain ⟨marker, he⟩ := act
     have hp : ∀ (bit : Bool) (ξ : Cfg 𝔸 S W Fml X),
         ξ.pool.val t = some (last bit x, p) → Pending M ξ := by
       intro bit ξ e
       cases bit
       · exact ⟨t, p, .inl e⟩
-      · exact ⟨t, p, .inr ⟨x, e, ready φ x he⟩⟩
+      · exact ⟨t, p, .inr ⟨x, e, ready marker x he⟩⟩
     exact (h ⟨hp l σ hc, hp r τ hd⟩).elim
 
 omit ready [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in

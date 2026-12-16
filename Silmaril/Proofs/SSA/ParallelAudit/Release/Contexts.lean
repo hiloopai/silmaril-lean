@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Proofs.SSA.ParallelAudit.Release.Map
-public import Silmaril.SSA.ConcurrentCompleteness.Holed.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolLaw.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolBridgeFin.Thms
 
@@ -174,7 +173,8 @@ variable (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivarian
 
 include hW hM hE hI hsem
 
-/-- Evaluate the program at a common marker filling, then restore the desired terminal action. The marker needs a support but need not have the type of the hole. -/
+/-- First apply the context to a common filling and then interpret its markers.
+The common filling needs a support but need not have the type of the hole. -/
 theorem holed_map (hf : ∀ (π : FinPerm 𝔸) a, f (π • a) = (f a).map (π • ·))
     (hi : ∀ a w, M.step a w ≠ none → f a = none)
     (hr : Fill.Has M sem ty s r) (hm : Fill.Supports s m)

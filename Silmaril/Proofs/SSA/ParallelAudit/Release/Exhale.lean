@@ -19,13 +19,9 @@ namespace SSA.Pool.ReleaseProofs
 open Nom SepAlg Machine
 open scoped Pointwise ProdAlg
 
-variable {𝔸 Fml X Y : Type u} {S : ActSig.{u}}
-local notation "U" => thrSigF 𝔸 Fml S
-local notation "Tr" => Tree (ActSig.R (thrSigF 𝔸 Fml S))
-
 section
 
-variable [DecidableEq 𝔸] [Infinite 𝔸] {W : Type u} [NomSepAlg 𝔸 W]
+variable {𝔸 Fml W : Type u} {S : ActSig.{u}} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W]
   [Nominal 𝔸 Fml] [Nonempty Fml] {H : ActSig.{u}}
   [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]
   [∀ j, Nominal 𝔸 (H.Arg j)] [∀ j, Nominal 𝔸 (H.Ret j)]

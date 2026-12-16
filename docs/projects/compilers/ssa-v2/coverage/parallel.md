@@ -59,11 +59,30 @@ for a supported prefix under equivariance. It must be fault-free
 and able to exit or diverge. Some paths may block. In a fault-free
 pool under I8, `out_run_then_bot` gives just divergence as soon as
 such a thread is active. Detachment cannot remove an unfinished
-child. [`out_run_exhale_bot` and `out_run_bot`][div] apply to
-the example because a nonfaulting exhale has a reply. Open tests can
-[detect the release](../comparisons/contexts.md). The argument covers
-active threads in arbitrary pools. Lifting this particular comparison to
-all enclosing `Holed` programs remains a gap here.
+child. [`out_run_exhale_bot` and `out_run_bot`][div] apply because
+a nonfaulting exhale has a reply.
+
+**Even before the thread is active.** [`Pool.Fill.ctxEq_exhale_bot`][release]
+proves the §10.5 example for *every* pinned safe, non-stopping
+`Holed` program under the hypotheses of region adequacy. Each hole
+exhales and then diverges. Its predicate may depend on the argument.
+The holes share a witness type and the exhaling filling must have the
+contract. Replacing each call by bottom keeps the whole outcome set.
+A program that bypasses the holes can still return.
+
+* [Mark each call][mark] by adjoining two indistinguishable witnesses
+  to its exhale. This operation always faults, so it cannot head a
+  safe subtree. It serves only to construct a common tree.
+* [Interpret each marker][restore] as either filling. The interpretation
+  commutes with bind and least iteration. [Induction over the certificate][holed]
+  compares each reading with actual substitution, even if an uncertified
+  branch inspects the filling. [Match closed runs][match] up to an active
+  marker. Then each side can diverge and neither can exit.
+* For the [typed fix-sim witness](../comparisons/contexts.md#scope-of-414),
+  [`simulation_ctxEq` and `simulation_not_equiv`][release] use the
+  **same** fillings and contract. Only the releasing side lets an open
+  observer acquire the cell. Finite coverage suffices to distinguish them.
+  This settles the example. General closed fix-sim stays open.
 
 ## Where the other claims are checked
 
@@ -123,6 +142,17 @@ example (l : ℕ) (v v' : Val ℕ) (ne : v ≠ v') :
 #check Pool.Fill.ctxEq_functional_union
 #print axioms Pool.Fill.ctxEq_functional_exists
 #check Machine.out_run_exhale_bot
+
+#print axioms Pool.Fill.ctxEq_exhale_bot
+
+open SSA.Ref SSA.Std SSA.ContextsComparison.Feedback in
+example :
+    let ty := regTy empty (liftA (thr ℕ) Q)
+    let l := regFill (CTm.app loop .unit)
+    let r := regFill (CTm.app (give.ssubst loop) .unit)
+    Pool.Fill.CtxEq (model ℕ).Mt (thr ℕ).sem ty ∅ l r ∧
+      ¬ Pool.Fill.Equiv (model ℕ).Mt (thr ℕ).sem ty ∅ l r :=
+  ⟨simulation_ctxEq, simulation_not_equiv⟩
 ```
 
 [notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
@@ -139,6 +169,11 @@ example (l : ℕ) (v v' : Val ℕ) (ne : v ≠ v') :
 [witness]: ../../../../../Silmaril/SSA/ParallelAudit/Witness/Thms.lean
 [observe]: ../../../../../Silmaril/SSA/ParallelAudit/Observe/Thms.lean
 [div]: ../../../../../Silmaril/SSA/ParallelAudit/Divergence/Thms.lean
+[release]: ../../../../../Silmaril/SSA/ParallelAudit/Release/Thms.lean
+[mark]: ../../../../../Silmaril/Proofs/SSA/ParallelAudit/Release/Exhale.lean
+[restore]: ../../../../../Silmaril/Proofs/SSA/ParallelAudit/Release/Map.lean
+[holed]: ../../../../../Silmaril/Proofs/SSA/ParallelAudit/Release/Contexts.lean
+[match]: ../../../../../Silmaril/Proofs/SSA/ParallelAudit/Release/Match.lean
 [joined]: ../../../../../Silmaril/SSA/Krishnaswami/Par/Joined/Thms.lean
 [retained]: ../../../../../Silmaril/SSA/RetainedNames/README.md
 [plain]: ../../../../../Silmaril/SSA/RALockTranslation/README.md#agreement-for-whole-threads

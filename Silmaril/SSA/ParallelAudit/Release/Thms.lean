@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.SSA.Krishnaswami.Conc.EqPoolHoles.Thms
+public import Silmaril.SSA.ContextsComparison.Feedback.Thms
 import Silmaril.Proofs.SSA.ParallelAudit.Release.Exhale
+import Silmaril.Proofs.SSA.ParallelAudit.Release.Feedback
 
 /-! # What a closed program sees of a release before divergence
 
@@ -33,3 +35,23 @@ theorem ctxEq_exhale_bot (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
   ReleaseProofs.ctxEq_exhale_bot A hE hI hW hL hr hl F he
 
 end SSA.Pool.Fill
+
+namespace SSA.ContextsComparison.Feedback
+
+open Ref SSA.Std
+
+/-- The typed fix-sim example applied to unit. Every safe enclosing program
+has the same closed outcomes with or without giving up the owned zero cell. -/
+theorem simulation_ctxEq :
+    Pool.Fill.CtxEq (model ℕ).Mt (thr ℕ).sem (regTy empty (liftA (thr ℕ) Q)) ∅
+      (regFill (CTm.app loop .unit)) (regFill (CTm.app (give.ssubst loop) .unit)) :=
+  Pool.ReleaseProofs.simulation_ctxEq
+
+/-- Open pool equivalence fails for the very same fillings at that contract.
+The proof reuses the finite-coverage separation in `simulation_fails`. -/
+theorem simulation_not_equiv :
+    ¬ Pool.Fill.Equiv (model ℕ).Mt (thr ℕ).sem (regTy empty (liftA (thr ℕ) Q)) ∅
+      (regFill (CTm.app loop .unit)) (regFill (CTm.app (give.ssubst loop) .unit)) :=
+  Pool.ReleaseProofs.simulation_not_equiv
+
+end SSA.ContextsComparison.Feedback
