@@ -109,13 +109,38 @@ extends the standard relation.
   compare after erasing unused pure calls. `request_counterexample`
   refutes uniformity for an effectful change of state using one
   request before a silent loop.
-- [ ] Include the later [Freyd institution isomorphisms](https://github.com/hiloopai/silmaril-lean/pull/12377)
-  and [compiled institution isomorphisms](https://github.com/hiloopai/silmaril-lean/pull/12379)
-  in the replay. The first retains the λ_lab judgment index
-  to invert decoding on general exits. The second quotients
-  source equations by equal compiler outputs. Its LambdaSSA
-  target uses compiler images. An arbitrary typed region can
-  lie outside that image.
+- [x] [Marked decisions](../ssa-native-equations.md).
+  `Decisions.lexical_reflection` and `inherited_iff_complete`
+  compare the lexical and native equations for one exit, binary
+  tests and a marker at each restart. `run_injective` recovers
+  the ordered decision tree even without a terminating path.
+- [x] [Freyd institutions](../ssa-freyd-institution.md).
+  `Models.equivalence` retains the λ_lab judgment index.
+  Dropping it gives a retraction. `C_D_iff` characterizes the
+  fixed points. `Models.dispatchEquivalence` covers a single exit.
+  The [institution guide](../ssa-institution-atlas.md) distinguishes
+  premise-free validity, semantic consequence and derivability.
+- [x] [Compiled institutions](../ssa-compiled-institution.md).
+  For bare code, quotient source syntax by equality of compiler
+  outputs. Native LetIter typing derivations retain the erased
+  annotations and recover the original term. Numbered LambdaSSA
+  equations range over compiler images. `graph_image` identifies
+  the graph and strict-tree images. `graph_proper` separates
+  them from general trees even though `graph_represents` recovers
+  every tree’s finite returns. `Inlined.institutions` uses direct
+  relabelling for either presentation.
+- [x] [Ordered parallel binders](../ssa-indexed-parallel.md).
+  `coInsIso` compares expansion classes with native LetParIter.
+  `eval_letPar_reindex` and `eval_letPar_group` transport
+  computations and continuation bindings in models with symmetric
+  pairing. `preserves_fork_iff` reduces preservation of finite
+  forks to the binary operation. These semantic identities give
+  no new generators of native derivational equality.
+- [x] [Indexed separation judgments](../../ssa-indexed-concurrent.md).
+  `RControl.institutionIso`, `CControl.institutionIso` and
+  `CControl.equationIso` compare presentations of each judgment
+  by expansion. Machine, thread effects and obligation tokens
+  stay fixed. Fork still creates one child.
 - [ ] Check the entire path from each sequential fragment through λ_iter,
   λ_lab and the chosen LambdaSSA relation, including inverse/composition
   laws on the admitted image and a separating example outside it.
