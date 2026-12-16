@@ -13,6 +13,7 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | If you want to… | Read |
 | --- | --- |
 | Check compiler debug information | [DWARF coverage and validation](dwarf/README.md) · [call frames](dwarf/frame.md) |
+| Trace handle reordering in Neel Krishnaswami’s SSA | [Joins and detaches in an open SC pool](ssa-v2/comparisons/handle-order.md) |
 | Write a typed block or test a translation | [Block syntax (`ssa%`)](guides/ssa-block-syntax.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) · [runnable clients](ssa-v2/clients.md) |
 | Quote a Clang getter and run its SSA translation | [Textual LLVM IR (`llvm%`)](llvm-text.md) · [checked clients](../../Silmaril/SSA/LLVMText/Examples.lean) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
