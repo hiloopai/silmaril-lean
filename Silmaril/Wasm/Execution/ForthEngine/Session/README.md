@@ -66,3 +66,80 @@ open ForthEngine.Session
 
 See the [Forth project](../../../../../docs/projects/forth/README.md) and
 [Wasm-backed Forth primitives](../../ForthFunctions/README.md).
+
+## Application to the packed Forth interpreter
+
+[Linked.Defs](Linked/Defs.lean) uses the
+[packed instruction semantics](../../ForthLinked/Spec.lean) as its source.
+The [session theorems](Linked/Thms.lean) compare it with calls to the real
+`eval` export. `sound` allows any profile and a host that keeps existing
+functions. At a fixed oracle without host transitions, `witnessed_iff`
+needs only the calls reached by the source trace. `sessions_iff` and
+`completes` cover every list of inputs when the supplied word always has
+a finite result and restores its invariant even on a trap or throw.
+
+The contract is proved for the increment, double and
+[counter](Linked/Counter.lean) providers. The [counter theorems](Linked/Examples.lean)
+include both module instantiations and all packed input lists. The concrete
+trace traps after incrementing the global, returns −2 for an underflow
+without invoking the provider, then returns 12 after two more increments.
+The final counter is three. This application retains the original limit of
+eight program digits and two stack cells per evaluation.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Wasm.Execution.ForthEngine.Session.Linked.Examples"
+lake env lean -DwarningAsError=true Silmaril/Wasm/Execution/ForthEngine/Session/Linked/Examples.lean
+```
+
+The second command re-reads the [counter binary](../../../../../examples/wasm-demos/forth-linked/counter.wasm).
+Lake does not track changes to files read by `include_bytes`.
+
+```lean
+import Silmaril.Wasm.Execution.ForthEngine.Session.Linked.Examples
+
+open Silmaril.Wasm.SingleThreaded Silmaril.Wasm.Execution
+open ForthEngine.Session Linked
+#eval (run? neverFail 500 (ForthLinked.modInst 0 1) (Counter.store 0)
+  (Counter.queries.map encode)).map Prod.snd
+```
+
+## Resident Forth commands and control flow
+
+[Engine.Defs](Engine/Defs.lean) exposes the ten regular commands and the
+optional initializer. `Cmd.basic` accepts a `Step.Basic` command.
+`Cmd.encode` supplies the export name and arguments in declaration order.
+`run` takes an unsigned i32 budget. `drive` has no budget. The module's
+function indices start after its imports. Its fresh function addresses start
+after the existing functions in the store.
+
+* [Invocation](Invocation.lean) restores the empty caller frame in the
+  exact store-bearing outcome of a named activation.
+* [Engine.Loops](Engine/Loops.lean) derives the required step signature
+  and result classification from Core typing. `run_iff` and `drive_iff`
+  compare the actual loop exports with the call-counted
+  [loop semantics](../Run/Spec.lean). `slice_iff` permits an arbitrary
+  bounded slice followed by a fresh drive activation if the slice pauses.
+* [Engine.Thms](Engine/Thms.lean) lifts an independent semantics of basic
+  commands through both loops and client calls. `direct_iff` needs no
+  contract on the installed step function. Its basic commands are Core
+  invocations. `lift_exact` also transports an independent state relation
+  given correctness of the basic commands and the optional initializer.
+* [Engine.Examples](Engine/Examples.lean) runs the
+  [stateful loop fixture](../Run/Examples/Defs.lean) through a pause, halt,
+  negative status, trap and a later call.
+
+These loop theorems apply to any Core profile with host transitions disabled
+or a type-preserving, progressing host satisfying `HostOk`. They identify
+finite outcomes without requiring a finite answer to every request.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.Wasm.Execution.ForthEngine.Session.Engine.Examples"
+```
+
+```lean
+import Silmaril.Wasm.Execution.ForthEngine.Session.Engine.Examples
+
+open Silmaril.Wasm.Execution.ForthEngine.Session
+#eval trace? Silmaril.Wasm.SingleThreaded.neverFail 16 256 Engine.Examples.input
+  (Engine.Examples.commands.map Engine.Cmd.encode)
+```

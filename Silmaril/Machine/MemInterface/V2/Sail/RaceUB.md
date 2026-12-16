@@ -5,7 +5,8 @@ This is an original operational model and Lean development for Silmaril's
 credit goes to **Neel Krishnaswami** for *ssa-v2*
 (`80df7eaef18731316a51ccf036a32b6eb662b033`). The race rules, synchronization
 commands and proofs here are new. They make no claim about the semantics of
-his calculi. The [existing Sail block lowering](Thms.lean) targets LambdaSSA.
+his calculi. The [SSA bridge](../../../../Calculi/SSABridge/Thms.lean)
+translates his syntax to native calculi. The [existing Sail block lowering](Thms.lean) targets LambdaSSA.
 A client with an instruction scheduler can use these results by supplying a
 `Control.Program` and a control endpoint criterion.
 
@@ -93,10 +94,95 @@ edge. Control supplies the child code and the completion criterion.
 Synchronization is visible and separate from byte memory. Check protocol
 legality via the schedule, since the HB detector alone only processes edges.
 
+## Why RA observations survive
+
+The [RA handler](RA.md) gives each store a fresh modification stamp and
+each read a view acquired from its sources. The inclusion compares **two
+interpretations** of the same standalone requests. A release/acquire
+transfer in the source memory model does not turn a plain load or store
+into a synchronization operation for the target race detector.
+
+[RaceUB.RA.Thms](RaceUB/RA/Thms.lean) exposes the following results.
+
+| Theorem | Scope |
+| --- | --- |
+| `ra_replay` | A clean RA word over the original interface replays on SC with exactly the same final partial byte heap. |
+| `of_ra` | Every finite `RA.Runs` observation lies in `Runs .conflict`. |
+| `ra_iff_sc_of_no_fault` | If no SC prefix can reach a first conflict then RA and SC agree, including all returned bytes and the final heap. |
+| `Protocol.ra_replay`, `Protocol.of_ra` | Replay and inclusion for the typed extension, preserving even the synchronization events and the protocol endpoints. |
+| `Protocol.of_sc`, `Protocol.ra_iff_sc_of_no_fault` | Synchronized SC embeds in synchronized RA, with equality when no SC conflict is reachable. |
+
+[The proof](../../../../Proofs/Machine/MemInterface/V2/Sail/RaceUB/RA/Replay.lean)
+tracks a witness for each byte whose latest stamp is nonzero. Some previous
+covering write has brought every channel it reaches up to that stamp.
+A clean access must have received that write. The RA read bounds therefore
+force the latest byte, and a clean store advances every byte in its span.
+The other bytes keep their witnesses. At synchronization the receiving
+channel joins the publishing view by pointwise maximum. This preserves
+the invariant even through multiple transfers. No assumption requires
+arbitrary RA stores to arrive in modification order.
+
+For an unclean word, only the prefix before its first racing offer
+replays. The target then has a reachable fault. This argument does not
+assume that the racing reply could have been returned by SC.
+
+The [synchronized RA machine](RaceUB/RA/Defs.lean) keeps the original RA
+state plus a view per mutex. It delegates all memory instructions to
+`RA.Step` and transfers views along the same edges as the detector.
+Finish preserves the terminating thread's view for join. The common
+control projection validates all protocol transitions before either
+memory semantics uses them. For the [SC embedding](../../../../Proofs/Machine/MemInterface/V2/Sail/RaceUB/RA/Embedding.lean),
+assign stores increasing timestamps and read each byte at its latest stamp.
+All thread, lock, fence and message views stay below the bytewise maxima.
+This ensures that every acquire can choose those bytes. The two directions
+give DRF–SC with mutexes and thread handoffs. There is no TSO
+synchronization protocol in these results.
+
+For the original interface, compose `Visible.of_sc`, `RA.of_tso` and
+`of_ra` to obtain SC ⊆ drained TSO ⊆ RA ⊆ plain conflict-UB. The TSO
+endpoint must have empty buffers when its heap is observed. For an
+undrained finite prefix, `RA.of_tso_prefix` preserves the instruction
+word and control state using a heap reached by subsequent flushes.
+
+### Replaying accesses to a subset of memory
+
+`Protocol.Tracks h s x` is the per-byte invariant used above.
+`Protocol.mem_step tracks data hs ok` accepts a predicate `Data : Nat → Prop`.
+Prove the invariant for bytes satisfying `Data`, and prove that **all** bytes
+covered by this ordinary request satisfy `Data`. Given the RA step and a
+negative conflict check, the theorem returns the SC step on the whole heap
+and the invariant on `Data` with the updated history.
+`Protocol.sync_step` preserves the invariant one byte at a time.
+
+An extension can reserve atomic words outside `Data`. It must separately
+implement those operations and prove that they preserve the plain-data
+invariant. A request that straddles a reserved word fails the containment
+hypothesis. The [region test](../../../../Proofs/Machine/MemInterface/V2/Sail/RaceUB/RA/Checks.lean)
+replays a two-byte store even though an excluded byte provably violates
+`Tracks`.
+
+## Why write/write UB alone is insufficient over SC
+
+[StoreBuffering](RaceUB/StoreBuffering/Thms.lean) uses the existing
+[shared WHILE litmus](StoreBuffering/Defs.lean). Each thread stores one to
+its own byte and then reads the other. `Footprint.Within` checks a bound on
+every possible offer in the lowered trees. [Footprint.no_fault](RaceUB/Footprint/Thms.lean)
+proves absence of reachable faults whenever potentially conflicting accesses
+have the same issuer. It applies to all finite control prefixes, including
+ones where replies might block completion.
+
+`StoreBuffering.no_ww_fault` proves the two bytes have separate writers
+for any baseline. `StoreBuffering.ra_not_subset_sc_ww` separates the
+models even when only the replies of completing executions are observed.
+RA can return two zero bytes, whereas SC with just WW faults cannot.
+`StoreBuffering.conflict_fault` proves an SC-reachable conflict.
+
 ## Build
 
 ```sh
-lake build --wfail +Silmaril.Machine.MemInterface.V2.Sail.RaceUB.Checks
+lake build --wfail +Silmaril.Machine.MemInterface.V2.Sail.RaceUB.Checks \
+  +Silmaril.Machine.MemInterface.V2.Sail.RaceUB.StoreBuffering.Thms \
+  +Silmaril.Proofs.Machine.MemInterface.V2.Sail.RaceUB.RA.Checks
 ```
 
 Import [RaceUB.Thms](RaceUB/Thms.lean) for the public statements.
@@ -106,3 +192,6 @@ another baseline. `accepts_of_execution` proves baseline inclusion by that
 cut, independently of termination. [Checks](RaceUB/Checks.lean) exercise
 both policies, mixed-size overlap, identical occurrences, lock handoff,
 blocked operations and thread lifetime.
+[The typed spawn test](../../../../Proofs/Machine/MemInterface/V2/Sail/RaceUB/RA/Checks.lean)
+executes a two-byte parent store and a one-byte child read. Synchronized
+RA admits the new byte and rules out the stale byte.

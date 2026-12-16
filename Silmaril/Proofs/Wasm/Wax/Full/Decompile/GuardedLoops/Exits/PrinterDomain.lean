@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Wasm.Wax.Full.Decompile.GuardedLoops.Exits.Syntax
 public import Silmaril.Wasm.Wax.Full.Render.Guarded
+import Silmaril.Wasm.Wax.Full.Render.Thms
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.GuardedLoops.Exits.Targets
 
 @[expose] public section
@@ -70,10 +71,10 @@ theorem atomOK {ns ds i b} (h : atom? ns ds i = some b) :
 
 theorem bodyOK (ns : List String) (ds : Nat → Nat) (bs : List (Instr Loc)) {b}
     (h : body? ns ds bs = some b) : ∃ p, Arm ns p bs := by
-  fun_induction body? ns ds bs generalizing b
+  induction ns, ds, bs using body?.induct generalizing b
   · exact ⟨.step, .step⟩
-  · rename_i ns ds i is jp e ih
-    simp only [jp, bind, Option.bind_eq_some_iff] at h
+  · rename_i ns ds i is e ih
+    simp only [body_cons, e, bind, Option.bind_eq_some_iff] at h
     obtain ⟨_, atom, _, ok, _⟩ := h
     obtain ⟨p, hs⟩ := ih ok
     rcases atomOK atom with ⟨x, j, z, vis, rfl⟩ | ⟨a, z, rfl, _⟩
@@ -81,8 +82,8 @@ theorem bodyOK (ns : List String) (ds : Nat → Nat) (bs : List (Instr Loc)) {b}
       · subst p; cases hs; exact ⟨_, .exit z vis⟩
       · exact ⟨_, .before z vis eq hs⟩
     · exact ⟨_, .op a z hs⟩
-  · rename_i ns ds i is jp name bs e ih2 ih1
-    simp only [jp, bind, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
+  · rename_i ns ds i is name bs e ih2 ih1
+    simp only [body_cons, e, bind, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
     obtain ⟨_, ⟨_, sub, _⟩, _, rest, _⟩ := h
     obtain ⟨p, hs⟩ := ih2 rest
     obtain ⟨q, hi⟩ := ih1 sub

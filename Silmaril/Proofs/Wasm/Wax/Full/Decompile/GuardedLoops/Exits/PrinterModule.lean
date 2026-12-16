@@ -3,6 +3,7 @@ module
 public import Silmaril.Proofs.Wasm.Wax.Full.Decompile.GuardedLoops.Exits.Printer
 import Silmaril.Proofs.Wasm.Wax.Full.Decompile.GuardedLoops.Exits.PrinterDomain
 import Silmaril.Wasm.Wax.Full.Decompile.GuardedLoops.CoreThms
+import Silmaril.Wasm.Wax.Full.Render.Thms
 
 @[expose] public section
 
@@ -28,9 +29,9 @@ theorem onMember {w p m} (a : Member p m w) :
   all_goals
     by_cases fits : Limits p <;> simp only [GuardedLoops.Exits.Limits, largest, Nat.reducePow] at fits
   all_goals
-    simp [-List.flatMap_cons, -List.flatMap_append, fits, module?, located, sourceRoot, Source.funcSign,
+    simp [-List.flatMap_cons, -List.flatMap_append, fits, module?, buildRoot_eq, located, sourceRoot, Source.funcSign,
       atom?, assignment, Source.rhs, Source.dest, Parse.mkI, Instr.ofDesc, readsHere, namedFrame, bareFrame, hb, expected, countEq,
-      GuardedLoops.Exits.Limits, largest, Render.Guarded.enclose, render, spelling, program, openWords, bodyWords,
+      GuardedLoops.Exits.Limits, largest, Render.Guarded.enclose, delimiters, render, spelling, program, openWords, bodyWords,
       intro, Source.head, Source.closeWords, Source.piece, copyK, label, canonicalName, PTok.text]
 
 private theorem tailOK {post b} (a : atom? [] (fun _ => 0) post = some b) (h : b.words = copyK) :
@@ -43,7 +44,7 @@ private theorem tailOK {post b} (a : atom? [] (fun _ => 0) post = some b) (h : b
 
 theorem hasMember {m text} (h : module? m = some text) : ∃ w p, Member p m w := by
   unfold module? at h
-  split at h <;> simp [-List.flatMap_cons, -List.flatMap_append, Option.bind_eq_some_iff] at h
+  split at h <;> simp [-List.flatMap_cons, -List.flatMap_append, buildRoot_eq, Option.bind_eq_some_iff] at h
   rename_i f n nl k kl root post field
   rcases f with ⟨_, fl⟩; rcases n with ⟨_, nloc⟩; rcases k with ⟨_, kloc⟩
   obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, _, tail, copy, name, bs, hf, _, hb, _⟩ := h

@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.Calculi.SSABridge.Fragments.Thms
-public import Silmaril.Calculi.SSABridge.Regions.Thms
+public import Silmaril.Calculi.SSABridge.LabelModel.Thms
+public import Silmaril.Calculi.SSABridge.Parallel.Thms
 
 /-! # Neel Krishnaswami's calculi and the native Isotope languages
 

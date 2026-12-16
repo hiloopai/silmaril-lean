@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.MemInterface.V2.Sail.RA.Defs
+public import Silmaril.Machine.MemInterface.V2.Sail.RA.Simulation.Defs
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.RA.Control
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.RA.Simulation
 
@@ -8,7 +8,7 @@ public section
 
 namespace Silmaril.Machine.MemInterface.V2.Sail.RA.Proofs
 
-open V2.X86 Silmaril.X86.MemoryModel.Tso
+open V2.X86 Silmaril.X86.MemoryModel.Tso Simulation
 
 variable {T Q : Type} {P : Control.Program x86Interface T Q}
     {q q' : Q} {es : List (XEvent T)} {m u : Mem}
@@ -110,5 +110,20 @@ theorem of_tso_prefix (h : Visible.Runs (P.run Control.tso XFlush) (q, xembed m)
   obtain ⟨ts, hs⟩ := supported_run hm ⟨[], fun _ _ => rfl⟩
   obtain ⟨w, steps, empty⟩ := drain_all hs
   exact ⟨w, steps, empty, of_tso ((Visible.tso_iff ..).mpr ⟨hc, v, hm, steps⟩) empty⟩
+
+theorem finite_flush {s : XState T} (h : XFlush s v) (hs : FiniteBuffers s) : FiniteBuffers v := by
+  obtain ⟨ts, ht⟩ := hs
+  exact ⟨ts, supported_flushes (.single h) ht⟩
+
+theorem finite_step {s : XState T} {e : XEvent T} (h : XWeakStep s e v)
+    (hs : FiniteBuffers s) : FiniteBuffers v :=
+  supported_run (.cons h (.nil _)) hs
+
+theorem fit_exists (h : FiniteBuffers v) (k : Nat) : ∃ b, Fits k b v := by
+  obtain ⟨_, hs⟩ := h
+  obtain ⟨_, steps, empty⟩ := drain_all hs
+  obtain ⟨l, back⟩ := Simulation.Proofs.flushes steps k
+  obtain ⟨b, fit, _⟩ := back _ (Simulation.Proofs.empty_fit empty l)
+  exact ⟨b, fit⟩
 
 end Silmaril.Machine.MemInterface.V2.Sail.RA.Proofs

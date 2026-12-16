@@ -266,6 +266,18 @@ async function providers(c) {
     assert.deepEqual(vm.stack(), [20001, 7]);
     ok(vm.load(await build.compile('20000 @')));
     halt(vm, [42]);
+
+    ok(vm.load(await build.compile(read('device/sieve.fth'))));
+    halt(vm, [2262]);
+    ok(vm.enter('sieve'));
+    ok(vm.run(20000));
+    halt(vm, [2262, 2262]);
+    // Check the entire two-page heap independently by trial division.
+    for (let n = 0; n <= 20000; n++) {
+      let prime = n >= 2;
+      for (let d = 2; prime && d * d <= n; d++) prime = n % d !== 0;
+      assert.equal(imports.device.exports.fetch(n), prime ? 0 : 1);
+    }
   }
 
   const imports = { dict: new WebAssembly.Instance(signed.module) };
@@ -298,6 +310,7 @@ async function providers(c) {
     assert.equal(clocks[w.moduleName].exports.calls.value, i === 9 ? 2 : i === 0 || i === 18 ? 1 : 0);
   }
   console.log('Real providers passed in both linking modes, including mixed arities, traps and retry');
+  console.log('Repeated sieve counted 2,262 primes and matched all 20,001 device cells in both modes');
 }
 
 // Link the run export of one emitted Core interpreter as a word of another.

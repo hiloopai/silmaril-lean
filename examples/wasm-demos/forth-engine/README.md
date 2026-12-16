@@ -23,9 +23,12 @@ node "$run" "$demo/gcd.fth"
 node "$run" --entry gcd --push 27 --push 18 "$demo/gcd.fth"
 node "$run" --registered --dict signed --text '17 3 /mod'
 node "$run" --config "$demo/counter.json" --text '5 tick tick'
+node "$run" --registered --device 20001 --drive "$demo/device/sieve.fth"
 ```
 
-The signed stacks, **top first**, are `[21]`, `[9]`, `[5,2]` and `[8]`.
+The signed stacks, **top first**, are `[21]`, `[9]`, `[5,2]`, `[8]`
+and `[2262]`. The [sieve](device/sieve.fth) counts primes through 20,000
+using a [separate Wasm heap](../../../Silmaril/Wasm/Execution/ForthEngine/Device/README.md).
 The JSON report includes status, numeric code, PC, full depth and up to 32
 stack cells. Use `-` for standard input. For option values starting with
 a minus sign use `--push=-19` or `--text='-19 3 /'`.

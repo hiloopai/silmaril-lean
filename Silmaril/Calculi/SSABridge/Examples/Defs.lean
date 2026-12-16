@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.Calculi.SSABridge.Labels.Defs
+public import Silmaril.Calculi.SSABridge.Parallel.Defs
 public import Silmaril.Calculi.SSABridge.Defs
 
 /-! # Examples in Neel Krishnaswami's intrinsic syntax -/
@@ -23,5 +25,22 @@ def capture (A B C : S.Ty) : SSA.Tm S .pure [A, .prod B C] (.prod A B) :=
 /-- The unused summand annotates an intermediate type only. -/
 def discardTag (A : S.Ty) : SSA.Tm S .imp [] .unit :=
   .let_ (.inl (B := A) .unit) .unit
+
+/-- Jump to the older of two labels, carrying the input. -/
+def older (A B : S.Ty) : SSA.Reg S [B] (SSA.lty [A, B]) :=
+  .app (SSA.LTm.proj (.s .z) .stoup) (.var .z)
+
+variable {N W : Type} [DecidableEq N] [Infinite N] [SSA.NomSepAlg N W]
+  (I : SSA.Ref.Model N S W) (f g : S.EOp)
+
+/-- Run two actions in parallel and return their results in branch order. -/
+def joinActions : SSA.Ref.RTm I [S.esrc f, S.esrc g] (.arr (.prod (S.etrg f) (S.etrg g))) .reg :=
+  .par (.op f (.var .z) (.app .stoup (.var .z)))
+    (.op g (.var (.s .z)) (.app .stoup (.var .z)))
+    (.app .stoup (.pair (.var (.s .z)) (.var .z)))
+
+def joinCode : Parallel.Code S 2 :=
+  .let₂ (.par (.let₁ (.op (.imp f) (.bv 0)) (.bv 0)) (.let₁ (.op (.imp g) (.bv 1)) (.bv 0)))
+    (.pair (.bv 1) (.bv 0))
 
 end Silmaril.Calculi.SSABridge.Examples
