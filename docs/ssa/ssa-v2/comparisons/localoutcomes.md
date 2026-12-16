@@ -129,8 +129,9 @@ the waiting criterion of §4.12 (O0).
 - `stuckAt_iff` characterizes [`StuckAt`][stuck] by a reachable
   **nonempty** pool satisfying that criterion. It suffices that the
   start fits and every reachable state at the queried environment
-  endpoint is free of `LFault`. This leaves the scheduler adequacy
-  question (§4.12, P5) separate.
+  endpoint is free of `LFault`. [`SSA.Refinement.NoFault.Free`](no-fault.md)
+  supplies this premise via `lfault_iff` at every endpoint.
+  Scheduler adequacy (§4.12, P5) is a separate question.
 
 For example, the zero-outcome machine is stuck beside an inert environment.
 Build and replay `Silmaril.SSA.Refinement.LocalOutcomes.Compatibility.Thms`
