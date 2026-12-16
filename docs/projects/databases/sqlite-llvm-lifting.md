@@ -15,9 +15,10 @@ Clang 19 emitted **1,592 function definitions** from the SQLite authors’
 [3.54.1 amalgamation](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip)
 ([copyright](https://sqlite.org/copyright.html)). For **19 selected complete
 definitions** Lean checks the LLVM spelling and proves a rewrite to a simple
-profile under explicit guards. **18** compile to typed λ_iter bodies. The
-remaining body uses bitwise AND, absent from the shared scalar signature.
-`Examples.catalog_coverage` computes the exact list of compilation failures.
+profile under explicit guards. **All 19** have typed λ_iter translations.
+`Views.catalog_translated` checks this in both pointer views.
+**18** use the unextended shared profiles. `Examples.catalog_coverage`
+identifies the one body requiring the local i32 bitwise AND operation.
 
 All 19 names occur among the 1,620 sized text symbols of the pinned GCC
 library. **Two** have first-return comparisons with the mapped GCC image here.
@@ -30,7 +31,7 @@ it. No conclusion about the other functions follows from a symbol match.
 | [sqlite3_str_length](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L34112) | `0x10060` | Null gives zero. Otherwise load `nChar` at byte 24 with `align 8`. The join selects the value by predecessor, `lengthBody` |
 | [memjrnlFileSize](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L110099) | `0x120b0` | Load i64 at byte 24, store it through the second argument, return i32 zero, `fileSizeBody` |
 | [pthreadMutexEnter](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L31244) | `0x15590` | Tail call to `pthread_mutex_lock`, discard i32, return void, `enterBody` |
-| [sqlite3MemRoundup](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L28499) | `0xff10` | Signed no-wrap add of 7, mask with −8, range check, scalar tree only |
+| [sqlite3MemRoundup](../../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L28499) | `0xff10` | Signed no-wrap add of 7, mask with −8, range check, `Views.roundupBody` |
 
 The [catalog](../../../Silmaril/SSA/SQLite/LLVMLifting/Examples/Defs.lean)
 also gives addresses, sizes and full Clang definitions for seven more
@@ -66,9 +67,79 @@ is `Body.lower_correct`. Theorems `Examples.version_tree`, `length_tree`,
 `fileSize_tree` and `enter_tree` identify the four shared λ_iter terms
 before assigning meanings to their effects. Corresponding `*_eval` rules
 expose their observations. This gives C and MLIR translations a common
-comparison target. No correctness claim about a C compiler follows.
+comparison target. The [C2 comparisons](../../../Silmaril/Compiler/C/CLifting/LLVM.lean)
+cover eight constant queries, length, file size and the open mutex wrapper.
+No correctness claim about a C compiler follows.
 
-## Checking pointee types before erasure
+## Body types and checked void pointers
+
+For a new client, import [`LLVMLifting.Views.Translation`](../../../Silmaril/SSA/SQLite/LLVMLifting/Views/Translation.lean).
+The following names are relative to `LLVMLifting.Views`.
+
+1. Start from [`required f`](../../../Silmaril/SSA/SQLite/LLVMLifting/Views/Defs.lean)
+   or supply a [CallsABI dialect](sqlite-ssa-call-views.md) with additional
+   sorts, fields or callees. `check? f text dialect` returns a `Binding`
+   only for an exact catalog match with the original prototype, required
+   field layouts and every sort in `locals f`. `registers f` lists the
+   numbered instruction results. `Binding.register_projection` identifies
+   their sort projection with the one used by `Dialect.voidTerm`.
+2. Select `.typed` or `.voidPtr`. `Binding.translate?` gives a typed
+   target once per body and view. `interface` preserves the ordered
+   machine prototype, ABI and call table. `projectArgs` maps the arguments
+   forward without merging parameters. The void view still needs the
+   original dialect. Distinct legal prototypes can become identical.
+3. [`Binding.validate?`](../../../Silmaril/SSA/SQLite/LLVMLifting/Views/Access.lean)
+   takes the view, arguments, live `PtrContext` and source and destination
+   packets. The packets carry the original `PtrSpec` and allocation
+   identity separately from the ABI bits. The checker binds each used
+   argument to its packet, calls `reconstruct?`, checks all required
+   member views and recovers the LLVM spans from the same live blocks.
+   It also checks `Body.Safe`. Ignored arguments need no object evidence.
+4. [`Binding.validate_project` and `Invocation.same`](../../../Silmaril/SSA/SQLite/LLVMLifting/Views/Thms.lean)
+   preserve acceptance and observations under projection for the same
+   snapshot. `Invocation.translated` proves the rewrite to the chosen
+   λ_iter translation. Byte grants and the handler domain still apply.
+
+For example, in `sqlite3_str_length`, `%2` is a local `i1`, `%4`
+is the `u32*` view of `nChar`, and `%5` and `%7` are `i32`.
+The GEP also mentions `i8` and `i64`. The void view changes `%4`
+to `void*` and retains the null branch and the original read obligation.
+`space_zero` covers every access. `Access.original` and
+`Access.member_fits` preserve the packet and identify the common live
+allocation of the root and projected member. A file handle requires
+evidence for the `MemJournal` view, its embedded `FilePoint` and the
+`sqlite3_int64` field. The output prototype spells its type
+`sqlite_int64*`. The two addresses may alias. An opaque `sqlite3_pcache`
+handle needs a live `PCache1`. The hidden index data follows the
+96-byte public header. Both mutex wrappers require a readable and
+writable `pthread_mutex_t` at member zero before invoking the handler.
+
+[`Views.Profiles`](../../../Silmaril/SSA/SQLite/LLVMLifting/Views/Profiles.lean)
+compares LLVM directly to four [nominal SSA programs](../../../Silmaril/SSA/SimpleProfiles/Nominal/SQLite.lean).
+`version_profile`, `length_profile`, `file_profile` and `enter_profile`
+use the shared scalar result, checked memory interpreter or open helper
+relation. `SharedObjects` requires the same live blocks and consistent
+origins with sufficient capacities for the listed tag/address pairs.
+From that agreement and validated packets the proofs derive LLVM
+alignment and SSA liveness. `SimpleProfiles.Nominal.viaVoid_eq` proves
+identical target syntax after either lowering of these nominal terms.
+For the other 15 the target uses scalar ABI sorts after admission.
+
+The common scalar operations omit AND. `roundupBody` binds an integer
+sum and uses one typed request for the mask. Its syntactic effect index
+is `.imp`. `and32Impl` is fixed and `roundup_tree` shows that expansion
+always produces the pure result, with no calls or memory effects.
+`Binding.compile?` reports the coverage of the shared compiler alone.
+
+The [view regressions](../../../Silmaril/SSA/SQLite/LLVMLifting/Views/Checks.lean)
+check a sample invocation of every fixture in both views. Restrictive
+snapshots exercise missing locals, legal but incorrect layouts, a
+mistyped helper with identical void projection, stale or mismatched
+pointer metadata, denied permissions, aliasing and signed overflow.
+These snapshots are synthetic. LLVM and machine addresses alone cannot
+establish effective types, freshness or permissions.
+
+## Prototype checks and MLIR comparisons
 
 Import [`Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms`](../../../Silmaril/SSA/SQLite/LLVMLifting/Tagged/Thms.lean).
 LLVM 19 represents each pointer here with the same opaque `ptr` spelling.
@@ -89,7 +160,9 @@ nominal callees. Extra well-formed sorts and distinct callees are allowed.
 the scalar prototype and permissions. `Binding.rewrite?` takes nominal
 arguments and checks the per-input guards. `Binding.compile?` yields the
 existing typed scalar-ABI target. `catalog_checked` and `catalog_compilation`
-check all 19 interfaces and identify the sole compilation failure.
+check all 19 interfaces and identify the sole gap in the common compiler.
+This earlier interface checks prototypes and selected views. Use
+`Views.check?` above to check the instruction-local sorts and layouts too.
 
 - `length_of_live` derives the offset-24 guard from a live 32-byte
   `sqlite3_str` with eight-byte alignment. `ready_of_within` generalizes the argument
@@ -195,6 +268,8 @@ python3 scripts/sqlite-llvm-lifting/replay.py
 lake build --wfail +Silmaril.SSA.SQLite.LLVMLifting.Examples.Checks \
   +Silmaril.SSA.SQLite.LLVMLifting.Tagged.Checks \
   +Silmaril.SSA.SQLite.LLVMLifting.Tagged.MLIR \
+  +Silmaril.SSA.SQLite.LLVMLifting.Views.Checks \
+  +Silmaril.SSA.SQLite.LLVMLifting.Views.Profiles \
   +Silmaril.Elf.Corpus.SqliteNativeCompilers.LLVMLifting.Thms
 lake env lean -DwarningAsError=true scripts/sqlite-llvm-lifting/Audit.lean
 ```

@@ -15,6 +15,12 @@ variable {H : Type u} [SSA.SepAlg H] {S : SSA.Sig} {C : Spec H S}
     {γ : C.Env Γ} {x : C.Arg P} {t : SSA.LTm S Γ L P} {U : Set H}
     {Q : Post H (C.Exit L)} {b : Bool}
 
+theorem star_assoc (U F G : Set H) : star (star U F) G = star U (star F G) :=
+  Proofs.star_assoc U F G
+
+theorem star_mono_left {U U' : Set H} (p : U ⊆ U') (F : Set H) : star U F ⊆ star U' F :=
+  Proofs.star_mono_left p F
+
 theorem eval_case (v : SSA.Tm S .pure Γ (.sum A B)) (t : SSA.Reg S (A :: Γ) L)
     (s : SSA.Reg S (B :: Γ) L) :
     C.eval (.case v t s) γ .unit =

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Conservativity.Choice
+public import Silmaril.SSA.Conservativity.Elimination
 public import Silmaril.SSA.Conservativity.Ghosts
 public import Silmaril.SSA.Krishnaswami.Conc.EqTEqAt.Thms
 import Silmaril.Proofs.SSA.Conservativity.Annotated
@@ -10,6 +11,11 @@ import Silmaril.Proofs.SSA.Conservativity.Conway
 import Silmaril.Proofs.SSA.Conservativity.Erase
 import Silmaril.Proofs.SSA.Conservativity.Reflection
 import Silmaril.Proofs.SSA.Conservativity.Typing
+import Silmaril.Proofs.SSA.Conservativity.Elimination
+import Silmaril.Proofs.SSA.Conservativity.Frames
+import Silmaril.Proofs.SSA.Conservativity.Havoc
+import Silmaril.Proofs.SSA.Conservativity.Sequential
+import Silmaril.Proofs.SSA.Conservativity.Simulation
 
 /-!
 # Comparison with λ_lab and removal of ghost code
@@ -211,5 +217,201 @@ theorem blocked_not_equal :
 theorem bot_determinate {A : S.Ty} (δ : I.env (A :: Γ)) :
     (((Assn.bot : Assn I (A :: Γ)).wk (A := .unit)).fam δ).Determinate :=
   fun _ _ _ _ _ _ _ _ _ h _ => h.elim
+
+/-- Carry a common resource through the threaded proof, then change the exit refinement. -/
+theorem Conway.framed_reg (fp : FreePre Sg) {r s : Reg S Γ l} (he : Conway r s)
+    {L : LTyR T.parts Γ l} {P : CAssn T Γ} (F : CAssn T Γ) (hin : P.Entails (Assn.top.star F))
+    (hout : ∀ γ e, (Assn.top.star F).sat γ ⊆ L.at γ e) :
+    CDer Sg 𝓔 Ax (.eqReg b L (r.emb T) (s.emb T) P) :=
+  Sequential.Proofs.conway_framed_reg fp he F hin hout
+
+/-- Carry a common resource through the threaded proof, then change the exit refinement. -/
+theorem Conway.framed_lab (fp : FreePre Sg) {t u : Lbl S Γ l k} (he : Conway t u)
+    {L : LTyR T.parts Γ l} {M : LTyR T.parts Γ k} (F : CAssn T Γ)
+    (hin : ∀ γ e, M.at γ e ⊆ (Assn.top.star F).sat γ)
+    (hout : ∀ γ e, (Assn.top.star F).sat γ ⊆ L.at γ e) :
+    CDer Sg 𝓔 Ax (.eqLab b L (t.emb T) (u.emb T) M) :=
+  Sequential.Proofs.conway_framed_lab fp he F hin hout
+
+/-! ## The sequential calculus with fix-simulation -/
+
+namespace Sequential
+
+variable {E : EffAlg I}
+
+/-- Real code embeds naturally under renaming. -/
+theorem embed_ren {Δ : Ctx S} (u : LTm S Γ l p) (ρ : Ren Γ Δ) :
+    embed I (u.ren ρ) = (embed I u).ren ρ :=
+  Proofs.embed_ren u ρ
+
+/-- The sequential embedding respects simultaneous value substitution. -/
+theorem embed_subst {Δ : Ctx S} (u : LTm S Γ l p) (σ : Subst Γ Δ) :
+    embed I (u.subst σ) = (embed I u).subst σ :=
+  Proofs.embed_subst u σ
+
+/-- The sequential embedding respects substitution for the stoup. -/
+theorem embed_ssubst (u : LTm S Γ l p) (t : Lbl S Γ k l) :
+    embed I (u.ssubst t) = (embed I u).ssubst (embed I t) :=
+  Proofs.embed_ssubst u t
+
+/-- Erasure retracts the inclusion of real code. -/
+theorem erase_embed (u : LTm S Γ l p) : erase (embed I u) = some u :=
+  Proofs.erase_embed u
+
+/-- The sufficient effect conditions have an instance on every model. -/
+theorem coarse_grades (I : Model 𝔸 S W) : Grades (coarse I) :=
+  Proofs.coarse_grades I
+
+/-- Derive a partial typing for arbitrary real regions. -/
+theorem type_reg (fp : FreePre Sg) (g : Grades E) (r : Reg S Γ l) :
+    Der Sg E (.reg .part (exits I Γ Fx.none l) (embed I r) .top E.inhale) :=
+  Proofs.type_reg fp g r
+
+/-- Derive a partial typing for arbitrary real labels. -/
+theorem type_lab (fp : FreePre Sg) (g : Grades E) (t : Lbl S Γ l k) :
+    Der Sg E (.lab .part (exits I Γ Fx.none l) (embed I t) (exits I Γ Fx.none k)) :=
+  Proofs.type_lab fp g t
+
+/-- Pure comparison maps are total and deterministic even with nontrivial specifications. -/
+theorem pure_lab (g : Grades E) {t : Lbl S Γ l k} (h : t.Pure) :
+    Der Sg E (.lab .tot (exits I Γ Fx.one l) (embed I t) (exits I Γ Fx.one k)) :=
+  Proofs.pure_lab g h
+
+/-- One axiom at any common partial region type. -/
+theorem ax_reg {L : LTyR I Γ l} {P : Assn I Γ} {r s : Reg S Γ l} {ε ε' : E.E Γ}
+    (a : LAx r s) (hr : Der Sg E (.reg .part L (embed I r) P ε))
+    (hs : Der Sg E (.reg .part L (embed I s) P ε')) :
+    Der Sg E (.eqReg L (embed I r) (embed I s) P) :=
+  Proofs.ax_reg a hr hs
+
+/-- One axiom at any common partial label type. -/
+theorem ax_lab {L : LTyR I Γ l} {M : LTyR I Γ k} {t u : Lbl S Γ l k}
+    (a : LAx t u) (ht : Der Sg E (.lab .part L (embed I t) M))
+    (hu : Der Sg E (.lab .part L (embed I u) M)) :
+    Der Sg E (.eqLab L (embed I t) (embed I u) M) :=
+  Proofs.ax_lab a ht hu
+
+/-- All λ_lab equations, including conditional pure uniformity, lift to trivial refinements. -/
+theorem lift (fp : FreePre Sg) (g : Grades E) {u v : LTm S Γ l p} (a : LEqv u v) :
+    Der Sg E (judgement E u v) :=
+  Proofs.lift fp g a
+
+/-- Value equality in the fixed model already enters through application congruence. -/
+theorem choice_equal (E : EffAlg Choice.model) :
+    Der Choice.specs E (judgement E Choice.computed Choice.literal) :=
+  Proofs.choice_equal E
+
+/-- Nonconservativity in the sequential calculus, without invoking simulation or any axiom. -/
+theorem nonconservative :
+    Der Choice.specs (coarse Choice.model) (judgement (coarse Choice.model) Choice.computed Choice.literal) ∧
+      ¬ LEqv Choice.computed Choice.literal :=
+  ⟨choice_equal _, Choice.separate⟩
+
+/-- Lift the full λ_lab theory when the input guarantees a frame accepted at all exits. -/
+theorem framed_reg (fp : FreePre Sg) (g : Grades E) {r s : Reg S Γ l} (he : LEqv r s)
+    {L : LTyR I Γ l} {P : Assn I Γ} (F : Assn I Γ) (hin : P.Entails (Assn.top.star F))
+    (hout : ∀ γ e, (Assn.top.star F).sat γ ⊆ L.at γ e) :
+    Der Sg E (.eqReg L (embed I r) (embed I s) P) :=
+  Proofs.framed_reg fp g he F hin hout
+
+/-- Lift the full λ_lab theory when the input guarantees a frame accepted at all exits. -/
+theorem framed_lab (fp : FreePre Sg) (g : Grades E) {t u : Lbl S Γ l k} (he : LEqv t u)
+    {L : LTyR I Γ l} {M : LTyR I Γ k} (F : Assn I Γ)
+    (hin : ∀ γ e, M.at γ e ⊆ (Assn.top.star F).sat γ)
+    (hout : ∀ γ e, (Assn.top.star F).sat γ ⊆ L.at γ e) :
+    Der Sg E (.eqLab L (embed I t) (embed I u) M) :=
+  Proofs.framed_lab fp g he F hin hout
+
+section Deletions
+
+variable {L : LTyR I Γ l} {P : Assn I Γ} {r s : RTm I Γ l .reg}
+
+/-- Successful sequential erasure respects simultaneous substitution. -/
+theorem erase_subst {Δ : Ctx S} {r : RTm I Γ l p} {u : LTm S Γ l p}
+    (h : erase r = some u) (σ : Subst Γ Δ) : erase (r.subst σ) = some (u.subst σ) :=
+  Proofs.erase_subst h σ
+
+/-- Successful sequential erasure respects renaming. -/
+theorem erase_ren {Δ : Ctx S} {r : RTm I Γ l p} {u : LTm S Γ l p}
+    (h : erase r = some u) (ρ : Ren Γ Δ) : erase (r.ren ρ) = some (u.ren ρ) :=
+  Proofs.erase_ren h ρ
+
+/-- A deletion preserves successful erasure of its right side. -/
+theorem Delete.erases {u : Reg S Γ l} (h : Delete Sg E L r s P) (he : erase s = some u) :
+    erase r = some u :=
+  Proofs.delete_erase h he
+
+/-- Each local deletion is a derivable equation when both sides type. -/
+theorem Delete.der {ε ε' : E.E Γ} (h : Delete Sg E L r s P) (hr : Der Sg E (.reg .part L r P ε))
+    (hs : Der Sg E (.reg .part L s P ε')) : Der Sg E (.eqReg L r s P) :=
+  Proofs.delete_der h hr hs
+
+/-- A recursive certificate computes the erasure and proves equality to its embedding. -/
+theorem Eliminates.sound {t : RTm I Γ l p} {u : LTm S Γ l p} {M : Result I Γ p}
+    (h : Eliminates Sg E L t u M) : erase t = some u ∧ Der Sg E (comparison E L t u M) :=
+  Proofs.eliminates h
+
+end Deletions
+
+/-- Agreement with immediate return forces determinately exhaled resources to be unique. -/
+theorem exact_of_agree (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+    {Q : Assn I Γ} (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (h : AgreeReg (RTm.havoc Q (embed I done)) (embed I done) (Q.star .emp)) :
+    ∀ γ, (Q.sat γ).Subsingleton :=
+  Proofs.exact_of_agree hE hI hW hd h
+
+/-- With the soundness hypotheses and two typings, strict exactness characterizes deletion. -/
+theorem havoc_iff (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW : NomSepAlg.W1 𝔸 W) (hW' : NomSepAlg.W2 𝔸 W)
+    (sp : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+    (ax : ∀ {Δ k} (L : LTyR I Δ k) r s P, Sg.ax L r s P → EqReg L r s P)
+    {Q : Assn I Γ} (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    {L : LTyR I Γ (.arr .unit)} {ε δ : E.E Γ}
+    (hr : Der Sg E (.reg .part L (RTm.havoc Q (embed I done)) (Q.star .emp) ε))
+    (hs : Der Sg E (.reg .part L (embed I done) (Q.star .emp) δ)) :
+    Der Sg E (.eqReg L (RTm.havoc Q (embed I done)) (embed I done) (Q.star .emp)) ↔
+      ∀ γ, (Q.sat γ).Subsingleton :=
+  Proofs.havoc_iff hE hI hW hW' sp ax hd hr hs
+
+/-- Syntactic erasure of a havoc succeeds independently of exactness. -/
+theorem havoc_erase (Q : Assn I Γ) (r : Reg S Γ l) :
+    erase (RTm.havoc Q (embed I r)) = some r :=
+  Proofs.havoc_erase Q r
+
+/-- A trivial exit admits the immediate return. -/
+theorem done_typed (P : Assn I Γ) :
+    Der Sg (coarse I) (.reg .part (exits I Γ Fx.none (.arr .unit)) (embed I done) P Fx.none) :=
+  Proofs.done_typed P
+
+/-- Determinate exhale suffices for typing the probe. -/
+theorem havoc_typed {Q : Assn I Γ} (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate) :
+    Der Sg (coarse I) (.reg .part (exits I Γ Fx.none (.arr .unit))
+      (RTm.havoc Q (embed I done)) (Q.star .emp) Fx.none) :=
+  Proofs.havoc_typed hd
+
+/-- For the standard heap, the two typings and soundness hypotheses are automatic. -/
+theorem std_havoc_iff {Γ : Ctx Std.sig} {Q : Assn (Std.model 𝔸) Γ}
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate) :
+    Der (Std.specs 𝔸) (coarse (Std.model 𝔸))
+      (.eqReg (exits (Std.model 𝔸) Γ Fx.none (.arr .unit))
+        (RTm.havoc Q (embed _ done)) (embed _ done) (Q.star .emp)) ↔
+      ∀ γ, (Q.sat γ).Subsingleton :=
+  Proofs.std_havoc_iff hd
+
+/-- One cell with unspecified contents gives a determinate exhale. -/
+theorem cell_determinate {Γ : Ctx Std.sig} (v : Tm Std.sig .pure Γ (.base .loc))
+    (γ : (Std.model 𝔸).env Γ) :
+    (((Std.ptAny v).wk (A := .unit)).fam γ).Determinate :=
+  Proofs.cell_determinate v γ
+
+/-- An unspecified cell can be refilled differently. Its havoc is not erasable. -/
+theorem cell_not_equal :
+    let I := Std.model ℕ
+    let Q : Assn I [.base .loc] := Std.ptAny (.var .z)
+    ¬ Der (Std.specs ℕ) (coarse I) (.eqReg (exits I _ Fx.none (.arr .unit))
+      (RTm.havoc Q (embed I done)) (embed I done) (Q.star .emp)) :=
+  Proofs.cell_not_equal
+
+end Sequential
 
 end SSA.Conservativity

@@ -3,6 +3,7 @@ module
 import Silmaril.Machine.MachineIR.Profiles.Validate
 import Silmaril.Machine.MachineIR.External.Thms
 import Silmaril.Machine.MachineIR.Dispatch.Thms
+import Silmaril.Machine.MachineIR.Typed.Thms
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms
 
@@ -26,6 +27,13 @@ run_cmd do
       ``Profiles.store_word, ``Profiles.version_profile, ``Profiles.length_profile,
       ``Profiles.size_profile, ``Profiles.enter_profile, ``Profiles.site_iff,
       ``Profiles.version?, ``Profiles.length?, ``Profiles.size?,
+      ``Typed.canonical, ``Typed.recover?, ``Typed.recover_iff, ``Typed.fromVoid?,
+      ``Typed.bindings_abi, ``Typed.packet_spec, ``Typed.call_iff, ``Typed.bound_spec,
+      ``Typed.args_abi, ``Typed.length_ready, ``Typed.size_ready, ``Typed.size_origins,
+      ``Typed.journal_member, ``Typed.mutex_member, ``Typed.length_erase, ``Typed.size_erase,
+      ``Typed.version_views, ``Typed.length_views, ``Typed.size_views, ``Typed.enter_views,
+      ``Silmaril.SSA.SimpleProfiles.Nominal.viaVoid_eq,
+      ``Silmaril.SSA.SQLite.CallsABI.Nominal.void_call,
       ``External.malloc, ``External.free, ``External.realloc, ``External.admit_spec,
       ``External.take_exclusive, ``External.join_completed, ``External.grant_frame,
       ``External.failed_resize_preserves, ``External.segments_sound] do

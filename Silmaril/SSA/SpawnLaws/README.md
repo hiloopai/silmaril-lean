@@ -156,3 +156,25 @@ This connects §§1.5 and 10.6 to Krishnaswami’s later operations in
   inside the two closed branches retain the scheduler encoding.
   This is a safety translation at one boundary. It does not equate
   schedules or fresh handle traces of the two machines.
+
+## Multiple spawns
+
+Import [Multiple.Thms](Multiple/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.Multiple.Thms`.
+This extends §10.12(c) to nested spawns on either side of a spawn.
+The loop postcondition calculation follows Krishnaswami’s
+`ValidS.iter` in `lean/SSA/Ref/Spawn.lean`.
+
+* `serial_structured` takes a `DerS` derivation and the syntactic
+  condition `Structured`. Under the same model, specification and
+  progress hypotheses as `serial_reg`, closing the region agrees
+  with `serialS`. This includes divergence. The induction composes
+  at arbitrary depth via `image_spawn`, `agree_pair_image` and
+  `agree_pair_bind`. In particular a chain of spawns needs no bound
+  on the number of concurrent threads. See `image_twice` for two children.
+* `Structured` requires inhale-free thread leaves. Sequence prefixes,
+  both inputs of a parallel join and each loop body must have negative
+  `maySpawn`. Both branches of a spawn, the suffix of a sequence,
+  the join continuation and both case alternatives may spawn.
+  `close_seq_lift`, `close_par_lift` and `close_iter_lift` justify
+  the boundary conditions as tree equalities.

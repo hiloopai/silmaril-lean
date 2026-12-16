@@ -6,9 +6,10 @@
   _Static_assert(__builtin_types_compatible_p(__typeof__(&(fn)), type), #fn)
 #define EXTENT(type, size, align) \
   _Static_assert(sizeof(type) == (size) && _Alignof(type) == (align), #type)
-#define FIELD(type, field, offset, size) \
+#define FIELD(type, field, offset, member_type) \
   _Static_assert(__builtin_offsetof(type, field) == (offset) && \
-                 sizeof(((type *)0)->field) == (size), #type "." #field)
+                 __builtin_types_compatible_p(__typeof__(((type *)0)->field), member_type), \
+                 #type "." #field)
 
 PROTO(sqlite3_libversion_number, int (*)(void));
 PROTO(sqlite3_threadsafe, int (*)(void));
@@ -33,17 +34,31 @@ PROTO(pthread_mutex_lock, int (*)(pthread_mutex_t *));
 PROTO(pthread_mutex_unlock, int (*)(pthread_mutex_t *));
 
 EXTENT(int, 4, 4);
+EXTENT(unsigned int, 4, 4);
+EXTENT(u32, 4, 4);
+EXTENT(Pgno, 4, 4);
 EXTENT(sqlite_int64, 8, 8);
+EXTENT(sqlite3_int64, 8, 8);
+EXTENT(FileChunk *, 8, 8);
 EXTENT(sqlite3_str, 32, 8);
-FIELD(sqlite3_str, nChar, 24, 4);
-FIELD(sqlite3_backup, nRemaining, 60, 4);
-FIELD(sqlite3_backup, nPagecount, 64, 4);
-FIELD(PCache1, nPage, 56, 4);
-FIELD(HiddenIndexInfo, eDistinct, 112 - sizeof(sqlite3_index_info), 4);
+FIELD(sqlite3_str, nChar, 24, u32);
+EXTENT(sqlite3_backup, 80, 8);
+FIELD(sqlite3_backup, nRemaining, 60, Pgno);
+FIELD(sqlite3_backup, nPagecount, 64, Pgno);
+EXTENT(PCache1, 88, 8);
+FIELD(PCache1, nPage, 56, unsigned int);
+EXTENT(sqlite3_index_info, 96, 8);
+EXTENT(HiddenIndexInfo, 32, 8);
+FIELD(HiddenIndexInfo, eDistinct, 112 - sizeof(sqlite3_index_info), int);
+EXTENT(sqlite3_file, 8, 8);
 EXTENT(MemJournal, 80, 8);
-FIELD(MemJournal, endpoint.iOffset, 24, 8);
+EXTENT(FilePoint, 16, 8);
+EXTENT(FileChunk, 16, 8);
+FIELD(MemJournal, pFirst, 16, FileChunk *);
+FIELD(MemJournal, endpoint, 24, FilePoint);
+FIELD(FilePoint, iOffset, 0, sqlite3_int64);
+FIELD(FilePoint, pChunk, 8, FileChunk *);
+FIELD(FileChunk, pNext, 0, FileChunk *);
 EXTENT(sqlite3_mutex, 40, 8);
 EXTENT(pthread_mutex_t, 40, 8);
-FIELD(sqlite3_mutex, mutex, 0, 40);
-_Static_assert(__builtin_types_compatible_p(__typeof__(((sqlite3_mutex *)0)->mutex),
-                                            pthread_mutex_t), "sqlite3_mutex.mutex");
+FIELD(sqlite3_mutex, mutex, 0, pthread_mutex_t);

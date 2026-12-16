@@ -7,6 +7,11 @@ and [machine profile, pin and reproduction steps](README.md). The proofs
 specialize the [simple SSA profiles](../../docs/projects/databases/sqlite-ssa-simple-profiles.md)
 and [call contracts](../../docs/projects/databases/sqlite-ssa-calls.md).
 They do not change the upstream calculus or the interpretations of the shared terms.
+The [C2](../../docs/projects/databases/sqlite-c-lifting.md),
+[LLVM](../../docs/projects/databases/sqlite-llvm-lifting.md) and
+[MLIR](../../docs/projects/databases/sqlite-mlir.md) guides describe
+their respective inputs. GCC produced the library. Clang emitted LLVM
+IR separately from the same amalgamation.
 
 ## Four complete symbol extents
 
@@ -55,6 +60,78 @@ step count and any admitted legacy table with the witness, including flags.
 installed octets and the frame outside them. A default byte at an
 unbacked address supplies no permission. `SimpleProfiles.Allowed` ensures
 that the effective address agrees with nonwrapping offset arithmetic.
+
+## Typed and void-pointer entries
+
+Import [Typed.Thms](../../Silmaril/Machine/MachineIR/Typed/Thms.lean).
+The following names are relative to `Silmaril.Machine.MachineIR.Typed`.
+These checks cover the **same four** symbol extents. They connect the
+register arguments to Krishnaswami's typed terms, the selected Clang
+forms and the executable MLIR bodies.
+
+| Leaf | Theorem | Observation under the machine premises |
+|---|---|---|
+| `.version` | `version_views` | EAX is 3054001. No objects or permissions are needed. |
+| `.length` | `length_views` | EAX is zero on null or the 32 bits of `nChar`. The heap is unchanged. |
+| `.size` | `size_views` | EAX is zero. The output receives the entry value of `endpoint.iOffset`. The entire final byte heap agrees. |
+| `.enter` | `enter_views` | The tail jump reaches the lock PLT. A completed call in each view is equivalent to the same lock lift, including actor, event and final state. |
+
+### Choosing a body and supplying evidence
+
+1. Choose a `Leaf`. [`Leaf.required` and `Leaf.layouts`](../../Silmaril/Machine/MachineIR/Typed/Defs.lean)
+   give its canonical nominal body and partial record descriptions.
+   `canonical` proves they pass `Fits`. The caller can extend the
+   declarations, fields and body sorts. Admission requires matching the
+   original entry, field names, offsets, storage types and extents.
+   For example, the journal needs a local `i64` even though its arguments
+   are pointers and its result is `i32`. The type of `FileChunk.pNext`
+   refers back to `FileChunk` without expanding the record.
+2. For typed inputs, `recover? f body layouts state objects` checks both
+   `Fits` and `access`. The latter checks liveness, capacity, native address
+   space, register provenance and access to the selected fields.
+   `recover_iff` characterizes admission. `args_abi` identifies the erased
+   arguments with the SysV register tuple.
+3. For erased inputs, use [`fromVoid? f dialect state snapshot`](../../Silmaril/Machine/MachineIR/Typed/Packets.lean)
+   with the **original** dialect and the [shared pointer descriptors and context](../../docs/projects/databases/sqlite-ssa-call-views.md).
+   `bindings_abi` checks the order and pointee names of all parameters.
+   `packet_spec` recovers a valid typed packet with exactly the given
+   bits, metadata and provenance. Only the string argument permits null.
+   Its comparison requires the local `i1` permission in the dialect.
+   For a non-null string the shared descriptor additionally requires
+   whole-object readability. A null packet must have no allocation.
+4. Use the returned `Entry` with the theorems above. Admission does not
+   check loaded code, the saved PC, mapped field bytes or the simple
+   heap grants. Those remain separate machine premises.
+   `length_ready` and `size_ready` derive the LLVM span, no-wrap and
+   eight-byte alignment checks. `length_erase` and `size_erase` rewrite
+   nominal memory evaluation to the shared scalar SSA observation for
+   any heap or grants, including refused accesses.
+
+The [profile erasure theorem](../../Silmaril/SSA/SimpleProfiles/Nominal/Thms.lean)
+`viaVoid_eq` preserves the executable term through the void-pointer
+projection, including its access metadata. `CallsABI.Nominal.void_call`
+preserves a checked site's machine handler. `call_iff` identifies its
+observation with the completed import monitor. A matching erased prototype
+alone cannot establish the original pointee or the effects of a callee.
+
+### Projections and aliasing
+
+The journal's public signature takes `sqlite3_file *` and
+`sqlite_int64 *`. The SSA memory body starts with a `MemJournal *`.
+`Entry.journalArgs` supplies this view only after admission. `size_origins`
+requires matching register provenance, compatible allocations and explicit
+downcast authority. `journal_member` locates the `sqlite3_int64` field
+at offset 24 in that allocation. `mutex_member` locates the embedded
+`pthread_mutex_t` at offset zero. In each case, the two views of RDI
+must describe one live block at the same offset.
+
+Evidence for a dynamic type, allocation generation and permissions
+must come from a trustworthy snapshot valid throughout the relevant
+accesses. The checker cannot infer them from an address or certify
+an arbitrary cast. Output may alias the input within one allocation.
+Distinct live allocations must have disjoint ranges. The typed check
+rejects the one-byte shifted output that the raw x86 profile accepts.
+Source effective-type and alias rules still apply.
 
 ## Foreign effects
 

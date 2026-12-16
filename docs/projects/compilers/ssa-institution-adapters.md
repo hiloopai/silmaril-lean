@@ -164,6 +164,93 @@ program for every well-formed initial history. `unfair_poll` uses the
 bridge’s free/held/free word to exhibit unrestricted divergence without
 advancing divergence.
 
+## Whole-cell memory dialects
+
+The [typed memory transfer](../ssa-typed-memory.md) connects the standard
+model on natural-number names to the
+[whole-cell dialects](../ssa-memory-dialects.md). The whole-cell history
+model and the release/acquire scheduler above have different state spaces
+and different transfer theorems. The following interpretation is relative
+to the direct `Silmaril.SSA.MemoryDialects.Typed` interface. It keeps
+the source heap as the resource and checks the dialect heap via the decoder.
+
+[Dialects.Thms](../../../Silmaril/SSA/SeparationInstitution/Dialects/Thms.lean)
+selects sequential consistency (SC), total store order (TSO) or
+release/acquire (RA). Each has three settings for undefined behavior
+(UB). They add no outcomes, add arbitrary outcomes after a write/write
+race, or do so after any ordinary conflict.
+`Contract b p lower t P Q` names the program `t`, with the source pool
+`lower t i` and heap predicates at each input `i`. It tests every
+compatible frame and every **conflict-free** scheduled word with an
+observed endpoint.
+
+- `execution_iff` and `contract_iff` recover `Typed.Sound`, which
+  quantifies over all bases and policies. Any such endpoint on a
+  conflict-free word has an SC realization. Every selected base and
+  policy admits that realization. Hence `institution_eq` gives equality
+  on all linked signatures and sentences for these guarded readings.
+- `Contract.program` needs freedom from races on the SC-feasible
+  scheduled prefixes. `Contract.owned` instead needs an ownership
+  certificate just for the observed word. Both require an actual
+  `Schedule`, a compatible frame, a decoded initial heap and a
+  `Base.observe` endpoint. The resulting `Guarantee` checks the final
+  decoding, genuine replies, source reachability and fault freedom at
+  the endpoint. If the pool is done it also gives a source exit and the
+  framed nominal postcondition.
+- `Contract.frame` frames a dialect contract directly. It uses finite
+  support of the additional frame at each input. The adaptation of
+  Krishnaswami’s `Run/Frame` proof takes the support of the postcondition
+  from the particular exit’s avoidance witness. The word and the whole
+  state stay fixed when reassociating the frame.
+- [Dialects.Languages](../../../Silmaril/SSA/SeparationInstitution/Dialects/Languages.lean)
+  gives `standard_valid` for all standard typing rules, then `region`,
+  `label`, `compiled_region`, `compiled_label` and `ordinary`.
+  `total` preserves the precise exit predicate and excludes divergence
+  and deadlock **in the source pool**. These results do not establish
+  progress of dialect executions or derive race freedom from typing.
+
+[Dialects.Programs](../../../Silmaril/SSA/SeparationInstitution/Dialects/Programs.lean)
+removes the conflict filter on canonical starts with no auxiliary cells.
+`Program` tests every observed word, including endpoints added by the
+selected UB policy. It also has a direct frame rule. `Program.of_full`
+and `Program.sc` compare contracts in the reverse direction to
+observation inclusion, with no race-freedom premise. `program_iff_sc`
+and `Contract.all_words` require `RaceFreeOn` at the program’s
+admissible starts. `guarded` obtains it from the direct structural check
+on the erased tree.
+
+`full_iff` gives an exact criterion for **any** base under the full
+conflict policy. The program must satisfy its SC contract with no UB
+and `RaceFreeOn`. For necessity, a race on a feasible SC prefix would
+allow the very same scheduled word to end with two different decoded
+heaps. Both would have to equal the one scheduled store. This argument
+even works for a universal postcondition. `full_institution_eq` lets
+the base vary in arbitrary sentences and premises under this policy.
+
+[Dialects.Examples](../../../Silmaril/SSA/SeparationInstitution/Dialects/Examples/Thms.lean)
+exhibits a nonempty finish schedule and a framed guarantee at either SSA
+exit for every base and policy. It also gives contracts for Krishnaswami’s
+fractional-lock and fork/join programs. `protected_program` and
+`joined_program` apply the direct race-freedom results to cover all
+words and outside heaps on canonical starts. The
+[direct witnesses](../../../Silmaril/SSA/MemoryDialects/Typed/Examples/Thms.lean)
+include both orders of the critical sections. `joined_value` also
+handles an arbitrary decoded world with an ownership certificate.
+A completed execution of the fork/join program then returns one.
+
+`detached_program` covers the two-lock example. Every scheduled tree
+action is a synchronization. Even with two free locks, all cells can
+keep their original owners. `detached_runs` constructs a complete
+schedule with distinct lock names on **any** outside heap. Main forks,
+detaches and retires. The child creates both locks, destroys them in
+reverse order and finishes. All nine interpretations admit the same
+endpoint and the heap is unchanged.
+
+These comparisons concern finite words and observable endpoints. They
+do not identify intermediate buffers or views. The direct model reserves
+freed addresses as tombstones, disallows reuse of thread and lock
+identifiers and treats auxiliary CAS as a separate action.
+
 ## Examples and references
 
 [Dynamic.Thms](../../../Silmaril/SSA/SeparationInstitution/Dynamic/Thms.lean)
@@ -191,7 +278,8 @@ From the repository root in Bash, with the pinned dependencies, run
 
 ```sh
 p=Silmaril.SSA.SeparationInstitution
-roots=("$p".{Native.Refined,Native.Threads,Concurrent.Equations,ReleaseAcquire.Views,ReleaseAcquire.Spin.Examples})
+roots=("$p".{Native.Refined,Native.Threads,Concurrent.Equations}
+       "$p".{ReleaseAcquire.Views,ReleaseAcquire.Spin.Examples,Dialects.Examples.Thms})
 lake --wfail build "${roots[@]/#/+}"
 for m in "${roots[@]}"; do lake env leanchecker --fresh "$m"; done
 bash scripts/check-layout.sh

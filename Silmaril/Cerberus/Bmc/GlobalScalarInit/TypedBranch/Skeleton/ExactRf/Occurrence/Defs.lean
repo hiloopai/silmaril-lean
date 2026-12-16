@@ -18,8 +18,11 @@ abbrev GuardRval.slot : Nat := 246
 
 def GuardRval.event (p : GuardRval) : Tree := ctor ExactRf.event (PointerSupport.eventName p.aid)
 def GuardRval.value (p : GuardRval) : Tree := ua vint p.ssa
-def GuardRval.root (p : GuardRval) : Tree :=
-  eq (rval p.event) (ctor loaded "loaded_ty_base" [ctor base "base_loaded_int" [p.value]])
+/-- Integer `Loaded.mk_expr` applied to the already allocated load operand. -/
+def scalarRvalRoot (eventOperand valueOperand : Tree) : Tree :=
+  eq (rval eventOperand) (ctor loaded "loaded_ty_base" [ctor base "base_loaded_int" [valueOperand]])
+
+def GuardRval.root (p : GuardRval) : Tree := scalarRvalRoot p.event p.value
 
 variable {tc : TypedBranch.Capture} {o : Observations} {first : Nat} {u : Upstream}
   {es : List Emission} {k : Certificate tc o first u es} {g : GuardBinding.Capture}

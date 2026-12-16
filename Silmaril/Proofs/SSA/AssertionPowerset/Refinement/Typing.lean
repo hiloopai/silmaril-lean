@@ -14,7 +14,7 @@ variable {H : Type u} [SSA.SepAlg H] {S : SSA.Sig} {C : Spec H S}
     {γ : C.Env Γ} {x : C.Arg P} {t : SSA.LTm S Γ L P} {U : Set H}
     {Q : Post H (C.Exit L)} {b : Bool}
 
-private theorem assoc (U F G : Set H) : star (star U F) G = star U (star F G) := by
+theorem star_assoc (U F G : Set H) : star (star U F) G = star U (star F G) := by
   ext h
   constructor
   · rintro ⟨w, g, ⟨u, f, hu, hf, j⟩, hg, k⟩
@@ -24,7 +24,7 @@ private theorem assoc (U F G : Set H) : star (star U F) G = star U (star F G) :=
     obtain ⟨w, j, k⟩ := join_assoc' m l
     exact ⟨w, g, ⟨u, f, hu, hf, j⟩, hg, k⟩
 
-private theorem mono {U U' : Set H} (p : U ⊆ U') (F : Set H) : star U F ⊆ star U' F :=
+theorem star_mono_left {U U' : Set H} (p : U ⊆ U') (F : Set H) : star U F ⊆ star U' F :=
   fun _ ⟨a, g, ha, hg, j⟩ => ⟨a, g, p ha, hg, j⟩
 
 theorem frame_free (d : C.Der false t γ x U Q) (F : Set H) :
@@ -49,10 +49,10 @@ theorem frame_free (d : C.Der false t γ x U Q) (F : Set H) :
     cases v <;> rfl
   | slet K _ _ t s => exact .slet (fun a => star (K a) F) t s
   | op e G _ i =>
-    rw [assoc]
-    exact .op e (star G F) fun y => by rw [← assoc]; exact i y
+    rw [star_assoc]
+    exact .op e (star G F) fun y => by rw [← star_assoc]; exact i y
   | frame _ h => cases h
-  | conseq _ h q i => exact .conseq i (mono h F) (fun y => mono (q y) F)
+  | conseq _ h q i => exact .conseq i (star_mono_left h F) (fun y => star_mono_left (q y) F)
   | cover _ i =>
     apply Der.cover
     rintro w ⟨a, g, ha, hg, j⟩

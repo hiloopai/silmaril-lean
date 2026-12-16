@@ -172,11 +172,12 @@ import `Thms`, `Rewrite.Thms`, `External.Thms` or `SQLite`.
 
 ## Worked examples
 
-[Agreement with the shared SSA bodies](profiles.md) covers these two symbols,
-`sqlite3_libversion_number` and `memjrnlFileSize`. The four extents contain
-12 instruction sites. Three have complete return proofs and the lock wrapper
-has a transfer proof with a conditional external interpretation.
-
+[Agreement with the shared SSA bodies](profiles.md) covers
+`sqlite3_str_length`, `pthreadMutexEnter`, `sqlite3_libversion_number` and
+`memjrnlFileSize`. The four extents contain 12 instruction sites. Three
+have complete return proofs and the lock wrapper has a transfer proof
+with a conditional external interpretation. The [typed entry checks](profiles.md#typed-and-void-pointer-entries)
+connect these observations to nominal SSA, Clang LLVM and MLIR.
 
 [Certificates](../../Silmaril/Machine/MachineIR/SQLite.lean) use kernel
 computation on independently written summaries. The [tests](../../Silmaril/Machine/MachineIR/Checks.lean)
