@@ -16,6 +16,9 @@ Source paths below are relative to `lean/SSA/`. Use `open SSA`.
 - [Release/acquire soundness](#releaseacquire-soundness)
 - [Revision and name tables](#revision-and-name-tables) and [verification](#checking-this-import)
 
+See the [comparison of shared memory and program equality](comparisons/dec16-latest.md)
+for Silmaril’s independent checks of the notes at this revision.
+
 ## Compare-and-swap
 
 The six atomic topics follow `notes/concurrent/ra/cas.md`.
@@ -42,9 +45,15 @@ on mismatch, prove it whenever `Q(x)` is satisfiable.
 The [independent machine examples](comparisons/cas-outcomes.md)
 explain why a mismatch may observe an older value. `ATriple.readAt`
 uses CAS with equal expected and desired values. Its success can still
-extend the history. Exchange requires the resource transfer for
-**every** observed value. Unsharing requires the full token and
-returns ordinary points-to ownership together with the invariant.
+extend the history. Even a mismatch can advance the view. In
+[Krishnaswami’s two-message example (§8.1)](comparisons/cas-discard.md),
+the program ignores the first reply. Silmaril’s `SSA.CASDiscard.exits_differ`
+shows that deleting this CAS lets the next CAS return an older value
+with the same final memory.
+
+Exchange requires the resource transfer for **every** observed value.
+Unsharing requires the full token and returns ordinary points-to
+ownership together with the invariant.
 
 ## A test-and-set lock
 
@@ -80,6 +89,11 @@ also combine creation with the earlier
 [`aSafe_not_faults`](../../../Silmaril/SSA/Krishnaswami599/RA/Atomic/WorldAt/Thms.lean).
 These are model triples. No fairness or termination of the spin loop
 follows from them.
+
+The [later allocation rule at `1e57f9a6`](krishnaswami-protocols.md#atomic-allocation-and-proof-reuse)
+allows the family to depend on the fresh location and timestamp.
+`SSA.RAV.Atomic.Protocols.ATriple.of_fixed` carries a triple from this
+revision into that model.
 
 | Source | Related results |
 | --- | --- |
@@ -125,6 +139,11 @@ equation-to-effect rules are disabled, `Marked.Ref.CCtxDer.out_eq_of_er_eeqv`
 dispenses with refined axiom agreement. The premise on erased axioms
 remains. Equality of annotated pools (R1) fails even for identical
 erasures in the [checked lock example](comparisons/lock-annotations.md).
+
+The [read-only fork and join example](comparisons/join-invariant.md)
+shows a separate limit of whole-pool observations. The run returns
+the original cell, but a safety proof at the join must admit every
+part allowed by the handle formula.
 
 ## Release/acquire soundness
 

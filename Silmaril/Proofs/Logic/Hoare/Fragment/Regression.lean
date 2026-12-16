@@ -135,4 +135,73 @@ example :
         (fun l => Kernel.link dest (handlers l) fallback handlers) :=
   Kernel.link_assoc _ _ _ _ _ _ _
 
+open Silmaril.Logic.Hoare.Transport CategoryTheory
+
+abbrev Raw := System.of M.logic
+abbrev Classes := System.of (quotientLogic M.logic)
+
+def classify : Raw ⟶ Classes := quotientRefinement M.logic
+
+example (s : Sentence Raw) : (s.map classify).Valid ↔ s.Valid :=
+  (exact_iff_base classify).1 (quotientRefinement_exact M.logic) s
+
+example (N : Under Classes) (s : Sentence Raw) :
+    (room Classes).Sat N (s.map classify) ↔
+      (room Raw).Sat ((Under.map classify).obj N) s :=
+  satisfaction classify N s
+
+example : Rules (quotientLogic M.logic) := inferInstance
+example : IdentityRules (quotientLogic M.logic) := inferInstance
+example : PostMono (quotientLogic M.logic) := inferInstance
+
+example : wp (quotientLogic M.logic) (comp (ofCode checkZero) (ofCode jump)) post =
+    wp M.logic checkZero (M.before jump False False post) :=
+  M.wp_seq checkZero jump post
+
+example : wlp (quotientLogic M.logic) (ofCode ret) mid = wlp M.logic ret mid :=
+  wlp_ofCode M.logic ret mid
+
+namespace Annotated
+
+/-- Entries can share a fallthrough interface. Here `.block` is
+available only as a final output. Evaluation forgets source positions. -/
+structure Code (_ : Bool) (o : Port) where
+  body : Kernel State E .entry o
+  marks : List Nat
+
+abbrev Syntax := Program.of Code
+
+local instance : Algebra Syntax where
+  out _ := .entry
+  skip _ := ⟨Algebra.skip (P := P) .entry, []⟩
+  seq a b := ⟨Algebra.seq (P := P) a.body b.body, a.marks ++ b.marks⟩
+
+@[implicit_reducible] def meaning : Interpretation Syntax where
+  State := State
+  Escape := E
+  eval a := a.body.run
+
+local instance : Compositional meaning := ⟨fun _ => rfl, fun _ _ _ => rfl⟩
+local instance : Lawful Syntax := meaning.lawful
+local instance : Respects meaning.logic := meaning.respects
+
+theorem agrees {i o} {a b : Syntax.Code i o} (e : Lawful.equiv.r a b) :
+    meaning.eval a = meaning.eval b := e
+
+def marked (n : Nat) : Syntax.Code true .block := ⟨ret, [n]⟩
+
+example : marked 0 ≠ marked 1 ∧ ofCode (marked 0) = ofCode (marked 1) :=
+  ⟨fun e => Nat.noConfusion (List.cons.inj (congrArg Code.marks e)).1, Quotient.sound rfl⟩
+
+example : meaning.denoteClass agrees (ofCode (marked 0)) = ret := rfl
+
+example : (meaning.functor agrees).Faithful := meaning.faithful agrees fun e => e
+
+example : Exact (meaning.classRefinement agrees) := meaning.classRefinement_exact agrees
+
+example : (quotientRefinement meaning.logic).comp (meaning.classRefinement agrees) =
+    meaning.refinement := meaning.refinement_factor agrees
+
+end Annotated
+
 end Example

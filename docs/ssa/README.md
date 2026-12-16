@@ -15,11 +15,51 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | Write a typed block or test a translation | [Block syntax (`ssa%`)](guides/ssa-block-syntax.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) · [runnable clients](ssa-v2/clients.md) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
-| Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [sequencing open fragments](hoare-fragment.md) · [transport across implementations](hoare-transport.md) |
-| Reason about shared memory | [Program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
+| Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [sequencing open fragments](hoare-fragment.md) · [transport across implementations](hoare-transport.md) · [function contracts and calling conventions](functions.md) |
+| Reason about shared memory | [Lock programs at `1e57f9a6`](ssa-v2/krishnaswami-protocols.md#two-checked-lock-programs) · [program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
 
 ## Choose a source revision
+
+The [original claim ledger](ssa-v2/README.md) uses
+`80df7eaef18731316a51ccf036a32b6eb662b033`. Later revisions can change
+a judgement or a hypothesis. Choose a row below for the corresponding
+imports, name translations and checks. Earlier headers remain available.
+
+| Source revision | Guide | Public import under `Silmaril.SSA` |
+| --- | --- | --- |
+| `1e57f9a6` | [Atomic protocols, lock programs and nominal models](ssa-v2/krishnaswami-protocols.md) | `KrishnaswamiProtocols.Thms` |
+| `bed92cca` | [Atomic triples, erased equations and release/acquire soundness](ssa-v2/krishnaswami-cas.md) | `KrishnaswamiCAS.Thms` |
+| `d0f1526` | [Named atomic safety and erasure results](guides/ssa-krishnaswami-atomic.md) | `KrishnaswamiAtomic.Thms` |
+| `59941fd` | [Atomic fault freedom, erasure and signature maps](guides/ssa-krishnaswami-599.md) | `Krishnaswami599.Thms` |
+| `97309f8` | [Marked terms, judgements and names](guides/ssa-krishnaswami-marked.md) | `KrishnaswamiMarked.Thms` |
+| `9ba67f0` | [Atomic histories and observations](guides/ssa-krishnaswami-9ba.md) | `Krishnaswami9BA.Thms` |
+| `b387723` | [Thread and lock laws, history frames](guides/ssa-krishnaswami-b387.md) | `KrishnaswamiB387.Thms` |
+| `418a92e` | [Release/acquire histories and marked terms](guides/ssa-krishnaswami-dec16.md) | `KrishnaswamiDec16.Thms` |
+| `dc29232` | [Revised judgements](guides/ssa-krishnaswami-revised.md) · [proofs for the original judgements](guides/ssa-krishnaswami-extensions.md) | `KrishnaswamiRevised.Thms` · `KrishnaswamiExtensions.Thms` |
+| `80df7ea` | [Original development](guides/ssa-krishnaswami.md) | `Krishnaswami.Thms` |
+
+### Atomic protocols and nominal models at `1e57f9a6`
+
+For `1e57f9a6d08ccf249e943f48566cb0243248574f`, import
+[`Silmaril.SSA.KrishnaswamiProtocols.Thms`](../../Silmaril/SSA/KrishnaswamiProtocols/Thms.lean).
+Apply the [file and name tables](ssa-v2/krishnaswami-protocols.md#revision-and-name-tables)
+after those for `bed92cca`.
+
+- [Atomic allocation](ssa-v2/krishnaswami-protocols.md#atomic-allocation-and-proof-reuse)
+  allows the invariant family and resource split to depend on the fresh
+  location and timestamp. Silmaril’s [`Protocols.ATriple.of_fixed`](../../Silmaril/SSA/KrishnaswamiProtocols/Compatibility/Allocation/Thms.lean)
+  proves a one-way implication from the `bed92cca` triple to the
+  revised triple for the same assertions and tree. An [allocation with
+  no initially known names](ssa-v2/comparisons/protocols-1e57f9a6.md#why-the-converse-fails)
+  shows why the converse fails.
+- [Two lock programs](ssa-v2/krishnaswami-protocols.md#two-checked-lock-programs)
+  are fault-free. Every returned value is 0 or 1. These guarantees
+  imply neither termination nor that both values occur.
+- [Nominal models](ssa-v2/krishnaswami-protocols.md#models-and-interpretation)
+  transport interpretation along morphisms of nominal Elgot monads.
+
+### Compare-and-swap and erasure at `bed92cca`
 
 For `bed92cca65c5cd18f093585f182c6932944f0ddc`, import
 [`Silmaril.SSA.KrishnaswamiCAS.Thms`](../../Silmaril/SSA/KrishnaswamiCAS/Thms.lean).
@@ -41,27 +81,6 @@ identify changed files and public names.
 - **Safety.** Compare [release/acquire soundness for refined terms](ssa-v2/krishnaswami-cas.md#releaseacquire-soundness)
   with the [conditions for fault freedom of atomic pools](guides/ssa-krishnaswami-599.md#fault-freedom-of-releaseacquire-pools).
 
-The [original claim ledger](ssa-v2/README.md) uses
-`80df7eaef18731316a51ccf036a32b6eb662b033`. Later revisions can change
-a judgement or a hypothesis. Choose a row below for the corresponding
-imports, name translations and checks. Earlier headers remain available.
-
-| Source revision | Guide | Public import under `Silmaril.SSA` |
-| --- | --- | --- |
-| `bed92cca` | [Atomic triples, erased equations and release/acquire soundness](ssa-v2/krishnaswami-cas.md) | `KrishnaswamiCAS.Thms` |
-| `d0f1526` | [Named atomic safety and erasure results](guides/ssa-krishnaswami-atomic.md) | `KrishnaswamiAtomic.Thms` |
-| `59941fd` | [Atomic fault freedom, erasure and signature maps](guides/ssa-krishnaswami-599.md) | `Krishnaswami599.Thms` |
-| `97309f8` | [Marked terms, judgements and names](guides/ssa-krishnaswami-marked.md) | `KrishnaswamiMarked.Thms` |
-| `9ba67f0` | [Atomic histories and observations](guides/ssa-krishnaswami-9ba.md) | `Krishnaswami9BA.Thms` |
-| `b387723` | [Thread and lock laws, history frames](guides/ssa-krishnaswami-b387.md) | `KrishnaswamiB387.Thms` |
-| `418a92e` | [Release/acquire histories and marked terms](guides/ssa-krishnaswami-dec16.md) | `KrishnaswamiDec16.Thms` |
-| `dc29232` | [Revised judgements](guides/ssa-krishnaswami-revised.md) · [proofs for the original judgements](guides/ssa-krishnaswami-extensions.md) | `KrishnaswamiRevised.Thms` · `KrishnaswamiExtensions.Thms` |
-| `80df7ea` | [Original development](guides/ssa-krishnaswami.md) | `Krishnaswami.Thms` |
-
-For Krishnaswami’s subsequent [nominal models and interpretation along
-monad morphisms](ssa-v2/krishnaswami-protocols.md) at `1e57f9a6`, use
-the separate `Silmaril.SSA.KrishnaswamiProtocols.Thms` import.
-
 ## Check a result
 
 Start with the [source files](ssa-v2/files.tsv) and [note intervals](ssa-v2/sections.tsv)
@@ -77,6 +96,7 @@ node tests/ssa/krishnaswami/check_docs.cjs
 python3 tests/ssa/krishnaswami/check_current.py --indices
 ```
 
+For `1e57f9a6`, run the [protocol and model clients, replay and audit](ssa-v2/krishnaswami-protocols.md#checks).
 For `bed92cca`, run the [CAS clients, kernel replay and axiom audit](ssa-v2/krishnaswami-cas.md#checking-this-import).
 For the original pin, use the [public import test](ssa-v2/current.md#check-the-public-imports)
 and [kernel replay instructions](ssa-v2/checks.md).

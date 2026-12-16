@@ -48,6 +48,9 @@ abbrev logic := M.model.logic
 
 @[reducible] instance : HasHoareLogic P M := ⟨M.logic⟩
 
+instance (i : P.Input) : Std.Antisymm (α := M.logic.Pre i) (· ≤ ·) :=
+  ⟨fun _ _ => Set.Subset.antisymm⟩
+
 instance : PostMono M.logic where
   mono h e x hx := Behavior.all_mono _ _ _ (fun _ hz => e x hz) (h x hx)
 
