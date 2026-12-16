@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.UniformReserve.Fresh.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.MetaLawLeft.Thms
+public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnbridgeNode.Thms
 
 /-!
 # A fresh hidden name on every backedge
@@ -94,6 +95,118 @@ theorem square : Fixed ℕ (.eqLab true (.prod K K) left right M) :=
 theorem poolLoop : CEqLab (poolEq ℕ) K loopL loopR M :=
   feedback_via (s := exit) (t := source) (t' := target) (u := middle) onto (.lam (.app .unit .stoup))
     (.stoup (.inr rfl) .part) step middleTy mapTy inner square
+
+local instance : Nominal ℕ (thr ℕ).Fml := (thr ℕ).nomF
+local instance : NomSepAlg ℕ (Tok ℕ (thr ℕ).Fml) := inferInstance
+
+local instance : SepAlg (Part ℕ (Heap ℕ) (thr ℕ).Fml) :=
+  (inferInstance : NomSepAlg ℕ (Part ℕ (Heap ℕ) (thr ℕ).Fml)).toSepAlg
+
+private noncomputable abbrev formula := (nothing (A := ℕ) (Γ := [tid])).at ((), (0 : ℕ))
+private noncomputable abbrev go (a : ℕ) : (thr ℕ).Tr ((model ℕ).lab (.prod void key)) :=
+  joinN a (Tree.ret (.inr a))
+
+private theorem freshJump (x : ℕ) :
+    source.den () x = Tree.node (⟨.inr .fork, (formula, formula)⟩ : (thrSigF ℕ (thr ℕ).Fml (model ℕ).sig).Act)
+      (Sum.elim go (fun _ => Tree.stopT)) := by
+  let back : CTm (thr ℕ) [tid, tid] (Comp.all9BA [tid, tid]) (.prod void key) .reg :=
+    .app (.snd .stoup) (.var .z)
+  change (forkThen back).den ((), x) = _
+  unfold forkThen
+  erw [Ref.CTm.den_fork]
+  refine congrArg _ (funext ?_)
+  rintro (a | b)
+  · change (CTm.join (.var .z) back).den (((), x), (thr ℕ).tidN.of a) = go a
+    erw [Ref.CTm.den_join]
+    have ha : (model ℕ).val (Tm.lg (c := Comp.all9BA [tid, tid]) (.var .z))
+        (((), x), (thr ℕ).tidN.of a) = (thr ℕ).tidN.of a := by
+      simp only [Tm.lg, Tm.ren, Ref.Interpretation.val]
+      rfl
+    have hb : back.den (((), x), (thr ℕ).tidN.of a) = Tree.ret (.inr a) := by
+      simp only [back, Ref.CTm.den, Tm.lg, Tm.ren, Ref.Interpretation.val]
+      rfl
+    erw [ha, hb]
+  · exact Tree.ret_bind _ _
+
+theorem freshPost {D : Finset ℕ} {P} {x a : ℕ} (ha : a ∉ D)
+    (h : (model ℕ).Mt.SafeDRev (thr ℕ).sem (fun _ => P) (fun _ => ∅) D (source.den () x) emp) :
+    (Sum.inr a, emp) ∈ P := by
+  obtain ⟨_, pc, pp, hc, hp, hij⟩ := h.unfold.fork formula formula _ (freshJump x)
+  have c : pc = emp := Body.mem_sem_emp.mp hc
+  subst pc
+  have e : pp = emp := join_cancel (join_comm hp) (join_emp _)
+  subst pp
+  have j := (hij a ha).2 _ (join_comm (join_emp (hdl (Heap ℕ) a formula)))
+  obtain ⟨Q, p, hj, hk⟩ := j.unfold.join a _ rfl
+  have eq : Q = formula := by
+    have h₁ := hdl_sub (Sub.of_join_left (join_comm hj))
+    have h₂ := hdl_sub (Sub.of_join_left (join_emp (hdl (Heap ℕ) a formula)))
+    exact congrArg (fun c => c.val) (Option.some.inj (h₁.symm.trans h₂))
+  subst Q
+  have e : p = emp := join_cancel hj (join_comm (join_emp _))
+  subst p
+  exact (hk emp (Body.mem_sem_emp.mpr rfl) emp (join_emp _)).unfold.ret _ rfl
+
+theorem noIndex {O : sigD16.Ty} (V : LTyR (thr ℕ).parts [O] key) (idx : Indexed M erase V) :
+    ¬ CValidLab (.prod K.wk V) source.wkG V := by
+  intro stable
+  let x : (model ℕ).lab key := (0 : ℕ)
+  let q : LPart ℕ (Heap ℕ) (thr ℕ).Fml := (emp, Obs.none)
+  have init : q ∈ V.ex.at () x := idx.cover.sound.1 () x (show q ∈ M.at () x from trivial)
+  rw [Ref.LTyR.at_ex] at init
+  obtain ⟨o, ho⟩ := init
+  let γ : (model ℕ).env [O] := ((), o)
+  let D := supp (𝔸 := ℕ) γ ∪ supp x ∪ supp q.1
+  obtain ⟨a, ha⟩ := Infinite.exists_notMem_finset D
+  have h := stable γ x q ho D Finset.subset_union_left Finset.subset_union_right
+  rw [show source.wkG.den γ = source.den () from Ref.CTm.den_wkG source () o] at h
+  obtain ⟨b, hb⟩ := freshPost ha h
+  have ret : erase.wkG.den γ a = Tree.ret () := by
+    rw [show erase.wkG.den γ = erase.den () from Ref.CTm.den_wkG erase () o]
+    rfl
+  have k := idx.keeps γ a () (q.1, q.2.set b) hb ret
+  change supp (𝔸 := ℕ) a ⊆ supp γ ∪ supp () ∪ supp q.1 at k
+  have hu : supp (𝔸 := ℕ) () = ∅ := Finset.subset_empty.1 (supp_subset fun _ _ => rfl)
+  rw [supp_name, hu, Finset.union_empty] at k
+  exact ha (Finset.union_subset_union Finset.subset_union_left subset_rfl (k (Finset.mem_singleton_self a)))
+
+theorem notTyped : ¬ CEqLab (teqEq ℕ) (.prod K K) left right M := by
+  intro h
+  let γ : (model ℕ).env [] := ()
+  let x : (model ℕ).lab key := (0 : ℕ)
+  let q : LPart ℕ (Heap ℕ) (thr ℕ).Fml := (emp, Obs.none)
+  let D := supp (𝔸 := ℕ) γ ∪ supp x ∪ supp q.1
+  have seg := (h γ x q trivial D Finset.subset_union_left Finset.subset_union_right).2.2.unfold.seg.left
+  have ret : right.den γ x = Tree.ret (.inr ()) := rfl
+  erw [ret, left, Ref.CTm.den_ssubst_lab, freshJump, Tree.bind_node] at seg
+  refine Machine.not_relHalf_cut_thr_ret ?_ .fork _ _ _ D _ seg
+  exact fun _ _ _ _ => EndRel.not_inr_inl
+
+theorem noVariant {O : sigD16.Ty} (V : LTyR (thr ℕ).parts [O] key)
+    (ρ : (thr ℕ).parts.ty O → (thr ℕ).parts.ty O → Prop)
+    (hρ : ∀ (π : FinPerm ℕ) a b, ρ a b → ρ (π • a) (π • b)) (wf : WellFounded ρ)
+    {x : (model ℕ).lab key} {b : Obs} (init : (emp, b) ∈ V.ex.at () x) :
+    ¬ CValidLab (.prod K.wk (V.lower ρ hρ)) source.wkG V := by
+  intro lower
+  have impossible (o : (thr ℕ).parts.ty O) :
+      ∀ (y : (model ℕ).lab key) (b : Obs), (emp, b) ∉ V.at ((), o) y := by
+    induction o using wf.induction with
+    | h o ih =>
+      intro y b hy
+      let γ : (model ℕ).env [O] := ((), o)
+      let q : LPart ℕ (Heap ℕ) (thr ℕ).Fml := (emp, b)
+      let D := supp (𝔸 := ℕ) γ ∪ supp y ∪ supp q.1
+      obtain ⟨a, ha⟩ := Infinite.exists_notMem_finset D
+      have h := lower γ y q hy D Finset.subset_union_left Finset.subset_union_right
+      rw [show source.wkG.den γ = source.den () from Ref.CTm.den_wkG source () o] at h
+      obtain ⟨c, hc⟩ := freshPost ha h
+      change (emp, b.set c) ∈ (V.lower ρ hρ).at ((), o) a at hc
+      erw [Ref.LTyR.at_lower] at hc
+      obtain ⟨o', ho', hz⟩ := hc
+      exact ih o' ho' a _ hz
+  rw [Ref.LTyR.at_ex] at init
+  obtain ⟨o, ho⟩ := init
+  exact impossible o x b ho
 
 end Proofs
 
