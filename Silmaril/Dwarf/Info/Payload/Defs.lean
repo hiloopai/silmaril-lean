@@ -123,4 +123,13 @@ def UnitTableBytes (sections : Sections) (e : Endian) (data : ByteArray) (u : De
     start.data = data ∧ start.pos = u.root.pos ∧ start.limit = u.header.stop ∧
     Events e u.header table start (.entry u.root :: u.body) stop
 
+/-- Replay the header reader at a decoded unit start without rereading
+its DIEs. In v4 the root tag may refine the header kind. -/
+def HeaderOrigin (e : Endian) (data : ByteArray) (u : DebugUnit) : Prop :=
+  ∃ c fmt body rest raw first,
+    c.data = data ∧ c.pos = u.header.id.start ∧ c.limit = data.size ∧
+    Read.field (Wire.contribution e) c = .ok ((fmt, body), rest) ∧
+    Read.header e fmt u.header.id body = .ok (raw, first) ∧
+    first.pos = u.root.pos ∧ raw.infer u.root.tag = u.header
+
 end Silmaril.Dwarf.Info.Payload

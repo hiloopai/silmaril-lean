@@ -242,8 +242,7 @@ def unit (p : Profile) (e : Wire.Endian) (sections : Sections) (fmt : Wire.Forma
   let c ← (Wire.resolve sections ⟨.abbrev, h.abbrevOffset⟩).mapError Error.wire
   let (table, _) ← abbreviations p h.version c
   let .entry root ← event e h table none | throw (.invalid "null root")
-  let h := if h.version == .v4 && h.kind == .compile && root.tag == 0x3c then
-      { h with kind := .partialUnit } else h
+  let h := h.infer root.tag
   let body ← scan (step e h table) (root.opens [], [])
   return ⟨h, root, body⟩
 where

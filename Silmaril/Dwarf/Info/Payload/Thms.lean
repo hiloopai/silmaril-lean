@@ -108,4 +108,21 @@ theorem table_with {vendor : Bool} {p : Profile} {ver : Version} {xs : List Abbr
     TableBytes c xs rest ∧ (xs.map Abbreviation.code).Nodup :=
   ⟨Proofs.Dwarf.Info.Payload.table_with ok, Proofs.Dwarf.Info.Payload.codes_with ok⟩
 
+theorem decode_origins {p : Profile} {sections : Sections} {obj : Nat} {s : Space}
+    {us : List DebugUnit} (ok : decode p e sections obj s = .ok us) :
+    ∃ data, sections s.sectionId = some data ∧
+      ∀ u ∈ us, UnitTableBytes sections e data u ∧ HeaderOrigin e data u :=
+  Proofs.Dwarf.Info.Payload.decode_origins ok
+
+/-- Reread one entry from its independent payload witness with any parent.
+Changing the supplied parent has no effect on byte consumption. -/
+theorem event_read {table : List Abbreviation} {parent : Option Nat} {ev : Event}
+    (nd : (table.map Abbreviation.code).Nodup) (bytes : EventBytes e h table c ev rest) :
+    Read.event e h table parent c = .ok (ev.withParent parent, rest) :=
+  Proofs.Dwarf.Info.Payload.event_read nd bytes
+
+theorem event_source {table : List Abbreviation} {ev : Event} (b : EventBytes e h table c ev rest) :
+    rest.data = c.data ∧ rest.limit = c.limit :=
+  Proofs.Dwarf.Info.Payload.event_source b
+
 end Silmaril.Dwarf.Info.Payload

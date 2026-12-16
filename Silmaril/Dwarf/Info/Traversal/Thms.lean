@@ -24,6 +24,10 @@ theorem scan_with {vendor : Bool} (ok : scanWith vendor p data = .ok ts) :
     Run (.ofBytes data) ts :=
   Proofs.Dwarf.Info.Traversal.scan_with ok
 
+theorem table_codes (a : Run (.ofBytes data) ts) {t : Table} (mem : t ∈ ts) :
+    (t.declarations.map Abbreviation.code).Nodup :=
+  (Proofs.Dwarf.Info.Traversal.source a mem).1
+
 theorem run_tiling (a : Run (.ofBytes data) ts) :
     Tables.Tiling 0 data.size (ts.map Table.extent) :=
   Proofs.Dwarf.Info.Traversal.run_tiling a

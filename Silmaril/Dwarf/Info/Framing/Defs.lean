@@ -68,10 +68,6 @@ def Session.cursor (s : Session) (pos limit : Nat) : Except Error Cursor :=
   if h : pos ≤ limit ∧ limit ≤ s.data.size then .ok ⟨s.data, pos, limit, h⟩
   else .error (.wire .badOffset)
 
-def infer (h : Header) (tag : Nat) : Header :=
-  if h.version == .v4 && h.kind == .compile && tag == 0x3c then
-    { h with kind := .partialUnit } else h
-
 /-- A unit with no remaining child lists ends exactly at its declared limit. -/
 def after (h : Header) (t : Table) (depth pos : Nat) : State :=
   ⟨pos, if depth = 0 then none else some ⟨h, t, depth⟩⟩
@@ -83,7 +79,7 @@ def transition (a : Active) (ev : Event) : Except Error (Mark × State) :=
     if a.depth = 0 then .error (.invalid "null root")
     else finish h (a.depth - 1) stop
   | .entry d =>
-    let h := if a.depth = 0 then infer h d.tag else h
+    let h := if a.depth = 0 then h.infer d.tag else h
     let ok := if a.depth = 0 then d.tag == h.kind.rootTag
       else decide (d.tag ∉ [0x11, 0x3c, 0x41, 0x4a])
     if ok && knownTag h.version d.tag then
