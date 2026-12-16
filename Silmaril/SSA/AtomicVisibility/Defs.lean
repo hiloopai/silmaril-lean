@@ -96,4 +96,40 @@ inductive Transport (σ : St A S X) (vs : Views A)
       Transport σ vs d r (σ.setTree i (Tree.forget c)) (vs.setView i V')
         ((d.setThr i c p').setX x') r'
 
+/-- A state of the original pool with the witnesses used by its world proof. -/
+structure World (A Fam Fml X : Type) [DecidableEq A] [Infinite A] [Nominal A Fam]
+    [Nominal A Fml] [Nominal A X] where
+  cfg : St A (Atomic.asig A) X × Views A
+  mem : Mem A
+  known : Finset A
+  data : WData A (Atomic.asig A) (CMem A Fam) Fml X
+  whole : APart A Fam Fml
+  reserve : Reserve A Fam Fml
+
+/-- Initial annotation, with no live atomic locations. -/
+noncomputable def initial (qf lf : A → Fml) (D : Finset A) (V : RA.View A)
+    (c : Tree (thrSigF A Fml (Atomic.asig A)).R X) (p z : APart A Fam Fml) : World A Fam Fml X :=
+  ⟨(St.init (Tree.forget c), Views.init V), z.1.1, D,
+    ⟨fun _ => c, fun _ => p, qf, lf, fun _ => emp, emp⟩, z, ⟨∅, fun _ => emp⟩⟩
+
+variable (semR : RSem A (CMem A Fam) Fml) (app : Fam → Val A → Fml)
+  (Qm : RPostQ A (CMem A Fam) Fml X) (Spm : RPostS A (CMem A Fam) Fml)
+  (g : APart A Fam Fml)
+
+/-- The original good world, with an explicit decomposition witnessing its invariant. -/
+def Fits (w : World A Fam Fml X) : Prop :=
+  Protocols.AGood semR app Qm Spm g w.known w.cfg.1 w.cfg.2 w.mem w.data w.whole ∧
+    w.reserve.Valid semR app w.data.x w.whole.1
+
+/-- An actual fresh pool step together with compatible ownership choices.
+Visibility is a consequence of chaining these steps from initialization. -/
+def Edge (w : World A Fam Fml X) (B : Finset A) (w' : World A Fam Fml X) : Prop :=
+  RPoolStep (Atomic.mach A) w.cfg w.mem B w'.cfg w'.mem ∧ Disjoint B w.known ∧
+    w.known ⊆ w'.known ∧ Fits semR app Qm Spm g w' ∧
+    Transport w.cfg.1 w.cfg.2 w.data w.reserve w'.cfg.1 w'.cfg.2 w'.data w'.reserve
+
+/-- Prior visibility of the entire live history, before any further acquire. -/
+def Visible (l : A) (h : Hist A) (V : RA.View A) : Prop :=
+  ∀ t e, h.msg t = some e → t ≤ V.ts l ∧ e.2 ≤ V
+
 end SSA.AtomicVisibility
