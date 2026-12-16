@@ -31,26 +31,27 @@ private theorem at_main :
   erw [Interpretation.val.eq_1]
   rfl
 
-/-- From any memory whose last values include the specified
-entry, the typed program has actual exits on both schedulers.
+/-- When the projected heap has an entry at the specified
+address, both pools can return the computational argument v
+even if the ghost reply u differs.
 The observation changes neither the input nor the view. -/
-theorem exits {m : Mem 𝔸} (V : RA.View 𝔸) (h : SSA.Sub (Heap.single d v) (erase m)) :
+theorem exits {m : Mem 𝔸} {u : Val 𝔸} (V : RA.View 𝔸) (h : SSA.Sub (Heap.single d u) (erase m)) :
     let s := St.init (Tree.forget ((program T).den (((), d), v)))
     RPoolExitsV (machW 𝔸 Fam) (s, Views.init V) m ∅ v V m ∧
       (sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).PoolExits s (erase m) ∅ v (erase m) := by
   intro s
   let P := liftW Fam (ptsFam d)
-  have hr : read P (erase m, emp) = some v := by
+  have hr : read P (erase m, emp) = some u := by
     obtain ⟨g, hj⟩ := h
     exact read_some.mpr ⟨liftW_functional (ptsFam_functional d), (g, emp),
-      (Heap.single d v, emp), ⟨hj, join_emp _⟩, rfl⟩
+      (Heap.single d u, emp), ⟨hj, join_emp _⟩, rfl⟩
   let t := St.init (S := gsigW 𝔸 Fam) (𝔸 := 𝔸) (SSA.Tree.ret v)
   have hd : t.Done v :=
     ⟨Option.some.inj (St.tree_init_main (Tree.finSupp_ret v)), fun _ _ hn => by cases hn⟩
-  have ha : (machW 𝔸 Fam).ActStep ⟨.inr (.observe value), (P, V)⟩ m ∅ (v, V) m :=
+  have ha : (machW 𝔸 Fam).ActStep ⟨.inr (.observe value), (P, V)⟩ m ∅ (u, V) m :=
     (ghost_step (SSA.Ref.TyDen (Std.base 𝔸)) (Atomic.mach 𝔸) (physical Fam) (auxiliary 𝔸 Fam) state_w1).mpr
       ⟨rfl, rfl, rfl, hr⟩
-  have hb : (sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).ActStep ⟨.inr (.observe value), P⟩ (erase m) ∅ v (erase m) :=
+  have hb : (sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).ActStep ⟨.inr (.observe value), P⟩ (erase m) ∅ u (erase m) :=
     (observing_step Fam (SSA.Ref.TyDen (Std.base 𝔸)) (strong 𝔸) id).mpr ⟨rfl, rfl, hr⟩
   have ra : RPoolStep (machW 𝔸 Fam) (s, Views.init V) m ∅ (t, Views.init V) m :=
     .base (at_main T d v) ha (Finset.disjoint_empty_left _) (Finset.disjoint_empty_left _)
@@ -60,6 +61,29 @@ theorem exits {m : Mem 𝔸} (V : RA.View 𝔸) (h : SSA.Sub (Heap.single d v) (
   have hy := Machine.PoolExits.step ss (.done hd)
   rw [Finset.union_empty] at hx hy
   exact ⟨hx, hy⟩
+
+/-- Without the entry there is a physical fault on both pools,
+despite functionality and the NoCell guard. -/
+theorem faults_missing {m : Mem 𝔸} (V : RA.View 𝔸) (h : d ∉ (erase m).dom) :
+    let s := St.init (Tree.forget ((program T).den (((), d), v)))
+    RPoolFaults (machW 𝔸 Fam) (s, Views.init V) m ∧
+      (sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).PoolFaults s (erase m) := by
+  intro s
+  let P := liftW Fam (ptsFam d)
+  have hr : read P (erase m, emp) = none := by
+    cases he : read P (erase m, emp) with
+    | none => rfl
+    | some u =>
+      obtain ⟨_, g, p, hj, hp⟩ := read_some.mp he
+      have ep : p.1 = Heap.single d u := hp
+      exact (h (mem_dom_left (join_comm hj.1) (by simp [ep, Heap.single]))).elim
+  have hs : (sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).PoolFault s (erase m) := by
+    refine .base (at_main T d v) ?_
+    change Silmaril.SSA.MixedSCBounds.emit ((read P (erase m, emp)).map _) = none
+    rw [hr]
+    rfl
+  exact ⟨⟨_, _, .refl .., (Silmaril.SSA.MixedSCBounds.sc_below Fam _).poolFault hs⟩,
+    ⟨_, _, .refl .., hs⟩⟩
 
 end Read
 

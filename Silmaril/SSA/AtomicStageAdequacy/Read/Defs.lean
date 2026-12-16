@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiStageClauses.RA.Atomic.StageSafety.Thms
 public import Silmaril.SSA.KrishnaswamiRunSafety.RA.Atomic.ObserveInst.Thms
 
 /-! A typed client of Neel Krishnaswami's guarded atomic stage.
-The ghost value checks a heap entry. Only the computational
+The ghost action reads a heap entry. Only the computational
 argument is returned. -/
 
 noncomputable section
