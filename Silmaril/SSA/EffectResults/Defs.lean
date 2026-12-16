@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.ClosedPoolSafety.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed2.Thms
 public import Silmaril.SSA.Krishnaswami.Std.EqTEqEff.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.PoolBridgeCut.Thms
 

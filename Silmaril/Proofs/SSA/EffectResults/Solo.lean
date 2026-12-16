@@ -112,7 +112,79 @@ theorem backward {N : Finset A} {r} (h : Match M D t s w)
     exact ⟨_, κ' b, .base hn ha (hd.mono_right h.state_support), h.next ha hd, rfl⟩
   · exact h.ends.not_thr.elim
 
+private theorem not_fault (h : Match M D t s w) (hf : ¬ M.Faults (Tree.cut t) w) :
+    ¬ M.PoolFault s w := by
+  intro he
+  cases he with
+  | base ht he =>
+    rw [h.only_main ht, h.main] at ht
+    obtain ⟨_, _, rfl, rfl, _⟩ := Tree.forget_eq_node (Option.some.inj ht)
+    exact hf ⟨_, _, _, _, .refl _ _, Tree.cut_node _ _ _, he⟩
+  | join ht _ | detach ht _ | acquire ht _ | release ht _ | destroy ht _ =>
+    exact h.solo.2.2 _ _ _ _ ht
+
+/-- Lift any raw run up to a change of fresh names at each step. -/
+private theorem reaches (hE : M.Equivariant) (hr : M.PoolReaches s w s' w')
+    (π : FinPerm A) (h : Match M D t (π • s) (π • w)) (hf : ¬ M.Faults (Tree.cut t) (π • w)) :
+    ∃ ρ : FinPerm A, Solo (ρ • s') ∧ ¬ M.PoolFault (ρ • s') (ρ • w') := by
+  induction hr generalizing π D t with
+  | refl => exact ⟨π, h.solo, h.not_fault hf⟩
+  | @step s s₁ s' w w₁ w' B hs _ ih =>
+    have he := withSched_equivariant hE
+    have hx := (hs.smul hE π).exits_body
+    obtain ⟨_, y, v, hav, heq⟩ := hx.avoiding he D
+    obtain ⟨ρ, eh, _⟩ := Res.mk_eq_mk.1 heq
+    have ey : Sum.inr (ρ • π • s₁) = y := congrArg Prod.fst eh
+    have ev : ρ • π • w₁ = v := congrArg Prod.snd eh
+    rw [← ey, ← ev, ← mul_smul, ← mul_smul] at hav
+    have hu := body_exits_inr hav.exits (hav.disjoint.mono_right h.state_support)
+    obtain ⟨_, _, ht, hh⟩ := h.forward hu hav.disjoint
+    refine ih (ρ * π) hh ?_
+    rintro ⟨_, _, _, _, hrest, hnode, e⟩
+    exact hf ⟨_, _, _, _, .step ht hrest, hnode, e⟩
+
+theorem safe_solo (h : Match M D t s w) (hE : M.Equivariant) (hf : ¬ M.Faults (Tree.cut t) w) :
+    NoThreads M s w ∧ ¬ M.withSched.Faults (run s) w := by
+  have all : ∀ s' w', M.PoolReaches s w s' w' → Solo s' ∧ ¬ M.PoolFault s' w' := by
+    intro s' w' hr
+    obtain ⟨π, ⟨hc, hl, hn⟩, hs⟩ := reaches hE hr 1 (by simpa only [one_smul] using h)
+      (by simpa only [one_smul] using hf)
+    refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
+    · change π • s'.thr = _ at hc
+      simpa only [inv_smul_smul, FMap.smul_empty] using congrArg (π⁻¹ • ·) hc
+    · change π • s'.lk = _ at hl
+      simpa only [inv_smul_smul, FMap.smul_empty] using congrArg (π⁻¹ • ·) hl
+    · intro i k v κ e
+      have he := St.smul_tree π s' i
+      rw [e, Option.map_some, Tree.smul_node_mk (S := thrSig A S) π (.inr k) v κ] at he
+      exact hn _ _ _ _ he
+    · intro e
+      have he := (body_faults_iff.mpr e).smul (withSched_equivariant hE) π
+      rw [smul_body] at he
+      exact hs (body_faults_iff.mp he)
+  refine ⟨fun _ _ hr => (all _ _ hr).1, fun he => ?_⟩
+  obtain ⟨_, _, hr, e⟩ := poolFaults_of_faults hE he
+  exact (all _ _ hr).2 e
+
 end Match
+
+theorem solo_sub {N : Machine A S W} (hs : M.Sub N) (hn : NoThreads M s w) (hf : ¬ M.PoolFaults s w) :
+    NoThreads N s w := by
+  intro s' w' hr
+  induction hr with
+  | refl => exact hn _ _ (.refl _ _)
+  | @step s q _ w v _ B hu _ ih =>
+    have ht : M.PoolStep s w B q v := by
+      cases hu with
+      | base h ha hd =>
+        obtain ⟨O, he, ho, hb, hw⟩ := ha
+        refine .base h ⟨O, ?_, ho, hb, hw⟩ hd
+        exact (hs.step_eq (fun e => hf ⟨_, _, .refl _ _, .base h e⟩)).trans he
+      | fork h _ _ | join h _ | detach h _ | newlock h _ _ | acquire h _ | release h _ | destroy h _ =>
+        exact ((hn _ _ (.refl _ _)).2.2 _ _ _ _ h).elim
+    refine ih (fun _ _ hr => hn _ _ (.step ht hr)) ?_
+    rintro ⟨_, _, hr, he⟩
+    exact hf ⟨_, _, .step ht hr, he⟩
 
 end
 end SSA.EffectResults.Proofs
