@@ -76,4 +76,14 @@ theorem decode_payloads {p : Profile} {sections : Sections} {obj : Nat} {s : Spa
     ∃ data, sections s.sectionId = some data ∧ ∀ u ∈ us, UnitBytes sections e data u :=
   Proofs.Dwarf.Info.Payload.decode_payloads ok
 
+/-- In addition to the exact bytes, ordinary specifications exclude both zeros. -/
+theorem table_sound {p : Profile} {ver : Version} {xs : List Abbreviation}
+    (ok : Read.abbreviations p ver c = .ok (xs, rest)) : TableBytes c xs rest :=
+  Proofs.Dwarf.Info.Payload.table_sound ok
+
+theorem decode_tables {p : Profile} {sections : Sections} {obj : Nat} {s : Space}
+    {us : List DebugUnit} (ok : decode p e sections obj s = .ok us) :
+    ∃ data, sections s.sectionId = some data ∧ ∀ u ∈ us, UnitTableBytes sections e data u :=
+  Proofs.Dwarf.Info.Payload.decode_tables ok
+
 end Silmaril.Dwarf.Info.Payload
