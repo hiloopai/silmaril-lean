@@ -116,6 +116,6 @@ and precision of newly created locks. Include all four in a release.
 [The comparison](corrections.md#after-the-pin) records later work by
 Krishnaswami on effects, lock precision and thread laws. See the
 [changed paths through dc29232](delta.tsv) and
-[further changes through 169a50f](delta-later.tsv). The source
+[further changes through 6f25f34](delta-later.tsv). The source
 indices and line numbers stay tied to the reference revision. New
 Silmaril results and changes in hypotheses need their own evidence.

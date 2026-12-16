@@ -133,8 +133,8 @@ has yet to implement that design.
 ## Beyond dc29232
 
 The [second path list](delta-later.tsv) compares `dc29232` to
-`169a50f2d36041aa5de88233a89cf52c9e12ed0c`. This is a further
-nine commits. Four Lean topics were added, eleven Lean files and
+`6f25f340b3c1d0be3af24c1bc85b0decbb29d8c0`. This is a further
+ten commits. Four Lean topics were added, eleven Lean files and
 five notes modified. Some modifications affect the same paths as
 the first list. The net difference **from the original pin** is
 16 new topics, 87 modified Lean files and six modified notes, with
@@ -149,6 +149,11 @@ no deletions. These later changes are independent of the reference inventory.
 | (S12), decisions 39–40 | `notes/lab-assertions-fork.md` §9. | The later design drops `new` with inhale, distinguishes real, ghost and specification code, and proposes distinct computational and ghost variables. Both may occur in assertions. Only computational variables may occur in computations. Erasure remains a design and proof obligation. |
 
 The Lean topics are identical to revision
-`f28b28f2346deebf0906de388dd946181c52a194`. The later root
-imports the converse and its counterexamples. Add
-`SSA.Thread.PoolUnif` explicitly to reach the finite uniformity proof.
+`f28b28f2346deebf0906de388dd946181c52a194`. At
+`169a50f2d36041aa5de88233a89cf52c9e12ed0c` the root imports
+the converse and its counterexamples. At `6f25f34` it also
+imports `SSA.Thread.PoolUnif`. For infinite pool observations,
+the note singles out the direction from the original loop to the
+loop on the mapped states when the map can drop a name. A restarted
+environment may lack that name. Keep this problem separate from
+both the finite theorem and the unrestricted comparison for (P7).

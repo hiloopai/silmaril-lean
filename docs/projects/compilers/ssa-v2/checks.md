@@ -24,7 +24,9 @@ At `dc29232` the second replay used the identical topic tree and
 lockfile at `eecd29c`. The `f28b28f` topics and lockfile equal
 those at `169a50f`. Building `SSA` and `SSA.Thread.PoolUnif` at
 `169a50f` and repeating the axiom audit gave exactly the same
-modules, names, kinds and dependencies on axioms.
+modules, names, kinds and dependencies on axioms. At `6f25f34`
+the single `SSA` import gave the same result with the same topic
+tree and lockfile.
 A projection such as `SSA.Ref.PoolThreadLaws.forkJoin` is classified
 as a theorem by Lean and **takes the law package as a premise**.
 Counting such projections would substantially overstate coverage.
