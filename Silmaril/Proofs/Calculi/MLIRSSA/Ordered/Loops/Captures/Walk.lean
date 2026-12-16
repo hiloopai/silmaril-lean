@@ -21,7 +21,7 @@ theorem visits :
   iterate 6 refine call rfl ?_
   exact ⟨_, .refl, (first_iff_poll _ _).2 ⟨12, rfl⟩⟩
 
-private theorem stops_early :
+theorem stops_early :
     observes (start counted (close wrong) (input counted (args 10 3 2 true)) (0 : Nat)) premature := by
   iterate 2 refine call rfl ?_
   exact ⟨_, .refl, (first_iff_poll _ _).2 ⟨12, rfl⟩⟩

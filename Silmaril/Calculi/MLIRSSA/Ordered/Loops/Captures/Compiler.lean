@@ -37,6 +37,14 @@ theorem round_eq (l : SCF.IfWhile.LoopArm O I J) (x : Arith.Env I) (z : Arith.En
         (fun r => Tree.ret (r.map (frameExit M l x z) (framePoint M l x z))) :=
   Proofs.round_eq M l x z v
 
+/-- The same change of representation commutes with least iteration,
+including a computation that never reaches an exit. -/
+theorem feedback_eq (l : SCF.IfWhile.LoopArm O I J) (x : Arith.Env I) (z : Arith.Env l.Captures)
+    (v : Point M l.Payload) :
+    Tree.dagger (Traces.round M (source M (cycle l))) (framePoint M l x z v) =
+      Tree.bind (Tree.dagger (repeatStep M l x z) v) (fun r => Tree.ret (frameExit M l x z r)) :=
+  Proofs.feedback_eq M l x z v
+
 theorem arm_eq (a : SCF.IfWhile.Arm O I J) (env : Arith.Env I) (s : M.State) :
     source M (arm a) (input M env) s = armTree M a env s :=
   Proofs.arm_eq M a env s
@@ -59,6 +67,15 @@ theorem lower_iff (o : Observation M (row R)) :
 theorem machine_iff (o : Observation M (row R)) :
     observes (start M (close p) (input M x) s) o ↔ treeObserves (native M p x s) o :=
   (Traces.lower_iff M (close p) (input M x) s o).symm.trans (lower_iff M p x s o)
+
+/-- After any feasible prefix, the machine can resume with the same
+remaining behavior as the native tree. -/
+theorem path_iff (es : Traces.Trace M) (t : Traces.Behavior M (row R)) :
+    (Traces.treeLTS M (Result M (row R))).MTr (native M p x s) es t ↔
+      ∃ q, (Traces.machineLTS M (row R)).MTr (start M (close p) (input M x) s) es q ∧
+        Traces.denote q = t := by
+  rw [← lower_tree, lower, Traces.lower_start]
+  exact Traces.path_iff _ _ _
 
 theorem infinite_iff :
     InfiniteTrace Traces.Moves (start M (close p) (input M x) s) ↔

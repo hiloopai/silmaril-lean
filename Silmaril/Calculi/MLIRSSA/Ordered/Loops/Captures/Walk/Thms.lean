@@ -22,6 +22,11 @@ theorem trace_iff (o : Observation counted (row Outputs)) :
       o = expected :=
   Traces.deterministic_iff visits o
 
+theorem wrong_trace_iff (o : Observation counted (row Outputs)) :
+    treeObserves (target counted (lower wrong) (input counted (args 10 3 2 true)) (0 : Nat)) o ↔
+      o = premature :=
+  Traces.deterministic_iff Proofs.stops_early o
+
 /-- A same-width substitution survives the type checker but fails
 ordered validation at a concrete input. -/
 theorem rejected : ¬ SSA.Eqv (lower wrong) (lower program) :=
