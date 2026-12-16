@@ -102,3 +102,5 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 770 \
   Krishnaswami599 Krishnaswami9BA KrishnaswamiB387 KrishnaswamiDec16 \
   KrishnaswamiRevised KrishnaswamiExtensions Krishnaswami
 ```
+
+For the next release see [partial read-only invariance, atomic exchange and fork laws](krishnaswami-stage-ops.md).

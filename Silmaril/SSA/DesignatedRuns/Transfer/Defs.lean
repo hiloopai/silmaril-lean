@@ -25,6 +25,12 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
   {R : Bool → Ref.CRuleD16 → Prop}
 
+/-- The typing induction needs no induction hypothesis for equations. -/
+def TyMeaning (𝒮 : Safety.Moded T Sg) (Es : EffSem I) : CJudg T 𝓔 → Prop
+  | j@(.reg ..) => j.SafeIn 𝒮 ∧ j.Eff Es
+  | j@(.lab ..) => j.SafeIn 𝒮 ∧ j.Eff Es
+  | .eqReg .. | .eqLab .. => True
+
 /-- Transfer of the semantic effect from right to left at applications of
 the two typing-side equality rules. Only derivable premises are considered. -/
 structure Transfer (Sg : Specs I.toInterpretation) (𝓔 : CEffAlg T) (Ax : CAx T)

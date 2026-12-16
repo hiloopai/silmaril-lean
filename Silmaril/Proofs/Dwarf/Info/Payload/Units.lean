@@ -51,7 +51,7 @@ private theorem lifted {α : Type} {r : Except Error α} {a : α}
   | ok x => cases ok; exact ⟨rfl, rfl⟩
 
 private theorem unit_sound {fmt : Wire.Format} {id : UnitId} {u : DebugUnit}
-    (ok : Read.unit p e sections fmt id c = .ok (u, rest)) : UnitBytes sections e c.data u := by
+    (ok : Read.unit p e sections fmt id c = .ok (u, rest)) : UnitTableBytes sections e c.data u := by
   unfold Read.unit at ok
   obtain ⟨h, first, hh, tail⟩ := bind_iff.mp ok
   obtain ⟨hd, _, lim⟩ := header_cursor hh
@@ -78,16 +78,16 @@ private theorem unit_sound {fmt : Wire.Format} {id : UnitId} {u : DebugUnit}
     cases result
     have bytes := event_sound event
     exact ⟨abbr, endAbbr, first, _, table, data, pos.trans abbrEq.symm, bound,
-      abbreviations_sound ht, hd, bytes.1.symm, lim.trans stopEq.symm,
+      table_sound ht, hd, bytes.1.symm, lim.trans stopEq.symm,
       .cons bytes (body_sound hb)⟩
 
 private theorem units_sound {obj : Nat} {s : Space} {us : List DebugUnit}
     (ok : Read.units p e sections obj s c = .ok (us, rest)) :
-    ∀ u ∈ us, UnitBytes sections e c.data u := by
+    ∀ u ∈ us, UnitTableBytes sections e c.data u := by
   have aux (k : Nat) (out : List DebugUnit) (cur : Cursor)
-      (data : cur.data = c.data) (prior : ∀ u ∈ out, UnitBytes sections e c.data u)
+      (data : cur.data = c.data) (prior : ∀ u ∈ out, UnitTableBytes sections e c.data u)
       (run : Read.scan.go (Read.units.step p e sections obj s) k out cur = .ok (us, rest)) :
-      ∀ u ∈ us, UnitBytes sections e c.data u := by
+      ∀ u ∈ us, UnitTableBytes sections e c.data u := by
     induction k generalizing out cur with
     | zero => contradiction
     | succ n ih =>
@@ -119,9 +119,9 @@ private theorem units_sound {obj : Nat} {s : Space} {us : List DebugUnit}
         · exact prior x mem
   exact aux (c.remaining + 1) [] c rfl (by simp) ok
 
-theorem decode_payloads {obj : Nat} {s : Space} {us : List DebugUnit}
+theorem decode_tables {obj : Nat} {s : Space} {us : List DebugUnit}
     (ok : decode p e sections obj s = .ok us) :
-    ∃ data, sections s.sectionId = some data ∧ ∀ u ∈ us, UnitBytes sections e data u := by
+    ∃ data, sections s.sectionId = some data ∧ ∀ u ∈ us, UnitTableBytes sections e data u := by
   unfold decode at ok
   split at ok
   · contradiction
@@ -132,5 +132,13 @@ theorem decode_payloads {obj : Nat} {s : Space} {us : List DebugUnit}
       · cases ok
         exact ⟨_, by assumption, units_sound parsed⟩
       · contradiction
+
+theorem decode_payloads {obj : Nat} {s : Space} {us : List DebugUnit}
+    (ok : decode p e sections obj s = .ok us) :
+    ∃ data, sections s.sectionId = some data ∧ ∀ u ∈ us, UnitBytes sections e data u := by
+  obtain ⟨data, src, all⟩ := decode_tables ok
+  refine ⟨data, src, fun u mem => ?_⟩
+  obtain ⟨a, b, i, j, xs, sectionEq, pos, lim, table, tail⟩ := all u mem
+  exact ⟨a, b, i, j, xs, sectionEq, pos, lim, table.1, tail⟩
 
 end Silmaril.Proofs.Dwarf.Info.Payload

@@ -24,18 +24,17 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
   {R : Bool → Ref.CRuleD16 → Prop}
 
-/-- The typing induction needs no induction hypothesis for equations. -/
-private def TyMeaning (𝒮 : Safety.Moded T Sg) (Es : EffSem I) : CJudg T 𝓔 → Prop
-  | j@(.reg ..) => j.SafeIn 𝒮 ∧ j.Eff Es
-  | j@(.lab ..) => j.SafeIn 𝒮 ∧ j.Eff Es
-  | .eqReg .. | .eqLab .. => True
-
-private theorem typing_aux (𝒮 : Safety.Moded T Sg)
+/-- A single designated rule preserves safety and segment effects on typings
+given the semantic premises. The two effect-equality rules require a separate
+transfer argument. Only the read-only rule requires invariance. -/
+theorem typing_step (𝒮 : Safety.Moded T Sg)
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hL : ∀ a, I.mach.LocalAct a)
     (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f)) (hG : EffGens Es Sg 𝓔)
-    (hRo : ∀ b, R b .roInv → ∀ μ, (𝒮.rel μ).RoInv Es) (hk : Transfer Sg 𝓔 Ax R Es)
-    {j : CJudg T 𝓔} (h : CDerOn Sg 𝓔 Ax R j) : TyMeaning 𝒮 Es j := by
+    {c : Ref.CRuleD16} {j : CJudg T 𝓔}
+    (hRo : c = .roInv → ∀ μ, (𝒮.rel μ).RoInv Es)
+    (hReg : c ≠ .eqEffectReg) (hLab : c ≠ .eqEffectLab)
+    (h : CStep Sg 𝓔 Ax (TyMeaning 𝒮 Es) c j) : TyMeaning 𝒮 Es j := by
   -- the effect of a generator `g` before a continuation
   have gen : ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg}
       {P : CAssn T Γ} {φ : Fx} (g ε : 𝓔.E Γ), (∀ π, 𝓔.pred π g → φ.has π) →
@@ -47,163 +46,181 @@ private theorem typing_aux (𝒮 : Safety.Moded T Sg)
     refine ⟨O, h1, h2, fun o ho => ?_⟩
     obtain ⟨B, x, h', w', e1, e2, e3, e4, e5, e6⟩ := h3 o ho
     exact ⟨B, x, h', w', e1, e2, e3, e4, e5, fun _ => e6 hf⟩
-  induction h with
-  | stoup _ μ =>
+  cases h with
+  | stoup μ =>
     refine ⟨?_, CEffLab.stoup _⟩
     exact SafeRel.ValidLab.stoup (𝒮.rel μ).ret _
-  | fst _ μ _ ih =>
+  | fst μ ih =>
     refine ⟨?_, CEffLab.fst ih.2⟩
     exact SafeRel.ValidLab.fst ih.1
-  | snd _ μ _ ih =>
+  | snd μ ih =>
     refine ⟨?_, CEffLab.snd ih.2⟩
     exact SafeRel.ValidLab.snd ih.1
-  | pair _ μ _ _ ih ih' =>
+  | pair μ ih ih' =>
     refine ⟨?_, CEffLab.pair ih.2 ih'.2⟩
     exact SafeRel.ValidLab.pair ih.1 ih'.1
-  | top _ μ =>
+  | top μ =>
     refine ⟨?_, CEffLab.top⟩
     exact SafeRel.ValidLab.top
-  | lam _ μ _ ih =>
+  | lam μ ih =>
     refine ⟨?_, CEffLab.lam ih.2⟩
     exact SafeRel.ValidLab.lam _ ih.1
-  | fix _ _ _ ih ih' =>
+  | fix ih ih' =>
     exact ⟨SafeRel.ValidLab.fix ((𝒮.rel .part).loop rfl) (𝒮.rel .part).seq ih.1 ih'.1,
       CEffLab.fix hW1 ih.2 ih'.2⟩
-  | sletLab _ μ _ _ ih ih' =>
+  | sletLab μ ih ih' =>
     refine ⟨?_, CEffLab.slet hW1 ih.2 ih'.2⟩
     exact SafeRel.ValidLab.slet (𝒮.rel μ).seq ih.1 ih'.1
-  | subLab _ μ _ hM ih =>
+  | subLab μ ih hM =>
     refine ⟨?_, CEffLab.sub ih.2 hM.sound.1 hM.sound.2⟩
     exact SafeRel.ValidLab.sub ih.1 hM.sound.1
-  | narrowLab _ μ _ hL' ih =>
+  | narrowLab μ ih hL' =>
     refine ⟨?_, CEffLab.narrow ih.2 hL'.sound.1 hL'.sound.2⟩
     exact SafeRel.ValidLab.narrow (𝒮.rel μ).cons ih.1 hL'.sound.1
-  | meet _ μ _ _ ih ih' =>
+  | meet μ ih ih' =>
     refine ⟨?_, CEffLab.meet ih.2 ih'.2⟩
     exact SafeRel.ValidLab.meet ih.1 ih'.1
-  | frameLab _ μ _ F ih =>
+  | frameLab μ ih F =>
     refine ⟨?_, CEffLab.frame hW1 hL ih.2 F⟩
     exact SafeRel.ValidLab.frame (𝒮.rel μ).frame ih.1 F
-  | exLab _ μ _ ih =>
+  | exLab μ ih =>
     refine ⟨?_, CEffLab.ex hE hW1 ih.2⟩
     exact SafeRel.ValidLab.ex (𝒮.rel μ).forget (𝒮.rel μ).knMono ih.1
-  | app _ μ _ v hφ ih =>
+  | app μ ih v hφ =>
     refine ⟨?_, (CEffReg.app ih.2 v).subEff hφ⟩
     exact SafeRel.ValidReg.app ih.1 v
-  | let_ _ μ _ ih =>
+  | let_ μ ih =>
     refine ⟨?_, CEffReg.let_ (ih.2.subEff (𝓔.fx_wk _))⟩
     exact SafeRel.ValidReg.let_ ih.1
-  | letpair _ μ _ ih =>
+  | letpair μ ih =>
     refine ⟨?_, CEffReg.letpair (ih.2.subEff ((𝓔.fx_wk _).trans (𝓔.fx_wk _)))⟩
     exact SafeRel.ValidReg.letpair ih.1
-  | case _ μ _ _ ih ih' =>
+  | case μ ih ih' =>
     refine ⟨?_, (CEffReg.case
       (ih.2.subEff ((𝓔.fx_wk _).trans (Fx.both_le_left _ _)))
       (ih'.2.subEff ((𝓔.fx_wk _).trans (Fx.both_le_right _ _)))).subEff (𝓔.fx_join _ _)⟩
     exact SafeRel.ValidReg.case ih.1 ih'.1
-  | abort _ μ v =>
+  | abort μ v =>
     refine ⟨?_, CEffReg.abort v⟩
     exact SafeRel.ValidReg.abort v
-  | sletReg _ μ _ _ ih ih' =>
+  | sletReg μ ih ih' =>
     refine ⟨?_, CEffReg.slet hW1 ih.2 ih'.2⟩
     exact SafeRel.ValidReg.slet (𝒮.rel μ).seq ih.1 ih'.1
-  | conseq _ μ _ hP ih =>
+  | conseq μ ih hP =>
     refine ⟨?_, ih.2.conseq hP⟩
     exact SafeRel.ValidReg.conseq ih.1 hP
-  | narrowReg _ μ _ hL' ih =>
+  | narrowReg μ ih hL' =>
     refine ⟨?_, ih.2.narrow hL'.sound.1 hL'.sound.2⟩
     exact SafeRel.ValidReg.narrow (𝒮.rel μ).cons ih.1 hL'.sound.1
-  | or _ μ _ _ ih ih' =>
+  | or μ ih ih' =>
     refine ⟨?_, ih.2.or ih'.2⟩
     exact SafeRel.ValidReg.or ih.1 ih'.1
-  | bot _ μ =>
+  | bot μ =>
     refine ⟨?_, CEffReg.bot⟩
     exact SafeRel.ValidReg.bot
-  | frameReg _ μ _ F ih =>
+  | frameReg μ ih F =>
     refine ⟨?_, ih.2.frame hW1 hL F⟩
     exact SafeRel.ValidReg.frame (𝒮.rel μ).frame ih.1 F
-  | exReg _ μ _ ih =>
+  | exReg μ ih =>
     refine ⟨?_, CEffReg.ex hE hW1 (ih.2.subEff (𝓔.fx_wk _))⟩
     exact SafeRel.ValidReg.ex (𝒮.rel μ).forget (𝒮.rel μ).knMono ih.1
-  | op _ μ v e _ ih =>
+  | op μ v e ih =>
     refine ⟨?_, (CEffReg.op hW1 hL hI _ (hSg _) v e (g := 𝓔.fx (𝓔.act _ v.lg))
       (fun π hπ γ h hh D hD hhD => hG.act _ v.lg π (𝓔.has_fx.1 hπ) _ _ h hh D
         (supports_mono hD (supports_act v.lg γ)) hhD)
       (ih.2.subEff (𝓔.fx_wk _))).subEff (𝓔.fx_seq _ _)⟩
     exact SafeRel.ValidReg.op ((𝒮.rel μ).op _) v e ih.1
-  | opFresh _ μ v e hf _ ih =>
+  | opFresh μ v e hf ih =>
     refine ⟨?_, (CEffReg.opFresh hW1 hL hI _ (hfr _ hf) v e (g := 𝓔.fx (𝓔.act _ v.lg))
       (fun π hπ γ h hh D hD hhD => hG.act _ v.lg π (𝓔.has_fx.1 hπ) _ _ h hh D
         (supports_mono hD (supports_act v.lg γ)) hhD)
       (ih.2.subEff (𝓔.fx_wk _))).subEff (𝓔.fx_seq _ _)⟩
     exact SafeRel.ValidReg.opFresh ((𝒮.rel μ).op _) hf v e ih.1
-  | observe _ μ e hf ho _ ih =>
+  | observe μ e hf ho ih =>
     refine ⟨?_, (CEffReg.observe hW1 hL e hf (g := 𝓔.fx 𝓔.observe)
       (fun π hπ γ hne h hh D hD hhD => hG.observe π (𝓔.has_fx.1 hπ) _ (hf γ hne) _ h hh D
         (supports_mono hD (supports_observe _ γ)) hhD)
       (ih.2.subEff (𝓔.fx_wk _))).subEff (𝓔.fx_seq _ _)⟩
     exact SafeRel.ValidReg.observe (𝒮.rel μ).observe e hf ho ih.1
-  | fork _ hΦ hent hP _ _ ih ih' =>
+  | fork hΦ hent hP ih ih' =>
     exact ⟨SafeRel.ValidReg.fork ((𝒮.rel .part).fork rfl) hP
         (ih.1.conseq (hΦ.and_ceil_entails hent)) ih'.1,
       (CEffReg.fork hW1 hP (ih.2.conseq (hΦ.and_ceil_entails hent))
         (ih'.2.subEff (𝓔.fx_wk _))).subEff
         (𝓔.fx_gen _ _ (𝓔.pred_fork) fun π hπ =>
           Fx.has_both.2 ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hπ).1, 𝓔.has_fx.2 (𝓔.pred_par _ _ _ hπ).2⟩)⟩
-  | join _ _ ih =>
+  | join ih =>
     exact ⟨SafeRel.ValidReg.join ((𝒮.rel .part).join rfl) ih.1,
       gen _ _ (fun π hπ => (𝓔.not_joinT π _ hπ).elim) CEffReg.none⟩
-  | detach _ μ he _ ih =>
+  | detach μ he ih =>
     refine ⟨?_, gen _ _ (fun π => 𝓔.pred_detach π _) (CEffReg.detach hW1 he ih.2)⟩
     exact SafeRel.ValidReg.detach (𝒮.rel μ).detach he ih.1
-  | newlock _ μ hR hH _ ih =>
+  | newlock μ hR hH ih =>
     refine ⟨?_, gen _ _ 𝓔.pred_newlock (CEffReg.newlock hW1 hR (ih.2.subEff (𝓔.fx_wk _)))⟩
     exact SafeRel.ValidReg.newlock (𝒮.rel μ).newlock hR hH ih.1
-  | acquire _ μ hb _ ih =>
+  | acquire μ hb ih =>
     refine ⟨?_, gen _ _ (fun π hπ => (𝓔.not_acquire π _ hπ).elim) CEffReg.none⟩
     exact SafeRel.ValidReg.acquire (𝒮.rel μ).acquire hb ih.1
-  | acquire1 _ μ hb _ ih =>
+  | acquire1 μ hb ih =>
     refine ⟨?_, gen _ _ (fun π hπ => (𝓔.not_acquire1 π _ hπ).elim) CEffReg.none⟩
     exact SafeRel.ValidReg.acquire (𝒮.rel μ).acquire hb ih.1
-  | release _ μ hH _ ih =>
+  | release μ hH ih =>
     refine ⟨?_, gen _ _ (fun π => 𝓔.pred_release π _) (CEffReg.release hW1 ih.2)⟩
     exact SafeRel.ValidReg.release (𝒮.rel μ).release hH ih.1
-  | destroy _ μ _ ih =>
+  | destroy μ ih =>
     refine ⟨?_, gen _ _ (fun π => 𝓔.pred_destroy π _) (CEffReg.destroy hW1 ih.2)⟩
     exact SafeRel.ValidReg.destroy (𝒮.rel μ).destroy ih.1
-  | subEffectReg _ μ _ hle ih =>
+  | subEffectReg μ ih hle =>
     refine ⟨?_, ih.2.subEff (𝓔.fx_le hle)⟩
     exact ih.1
-  | thenReg _ μ _ δ ih =>
+  | thenReg μ ih δ =>
     refine ⟨?_, (ih.2.then_ (𝓔.fx δ)).subEff (𝓔.fx_seq _ _)⟩
     exact SafeRel.ValidReg.then_ (𝒮.rel μ).cons ih.1 _
-  | thenLab _ μ _ δ ih =>
+  | thenLab μ ih δ =>
     refine ⟨?_, ih.2.then_ (𝓔.fx δ)⟩
     exact SafeRel.ValidLab.then_ (𝒮.rel μ).cons ih.1 (𝓔.fx δ)
-  | roInv hc μ _ hro F' F δ ih =>
+  | roInv μ ih hro F' F δ =>
     refine ⟨?_, (ih.2.roInv hW1 hL hro (𝓔.fx δ)).subEff (𝓔.fx_seq _ _)⟩
-    exact hRo _ hc μ ih.1 ih.2 hro (𝓔.fx δ)
-  | fixTotal _ ρ hρ hwf _ _ ih ih' =>
+    exact hRo rfl μ ih.1 ih.2 hro (𝓔.fx δ)
+  | fixTotal ρ hρ hwf ih ih' =>
     exact ⟨SafeRel.ValidLab.fixT ((𝒮.rel .tot).loopT rfl) (𝒮.rel .tot).seq
       (𝒮.rel .tot).knMono ρ hρ hwf ih.1 ih'.1, CEffLab.fixTotal hE hW1 ρ hρ ih.2 ih'.2⟩
-  | forgetLab _ _ ih => exact ⟨𝒮.forgetLab ih.1, ih.2⟩
-  | forgetReg _ _ ih => exact ⟨𝒮.forgetReg ih.1, ih.2⟩
-  | forkTotal _ hΦ hent hP hH _ _ ih ih' =>
+  | forgetLab ih => exact ⟨𝒮.forgetLab ih.1, ih.2⟩
+  | forgetReg ih => exact ⟨𝒮.forgetReg ih.1, ih.2⟩
+  | forkTotal hΦ hent hP hH ih ih' =>
     exact ⟨SafeRel.ValidReg.forkT ((𝒮.rel .tot).forkT rfl) hP hH
         (ih.1.conseq (hΦ.and_ceil_entails hent)) ih'.1,
       (CEffReg.forkObs hW1 hP (ih.2.conseq (hΦ.and_ceil_entails hent))
         (ih'.2.subEff (𝓔.fx_wk _))).subEff
         (𝓔.fx_gen _ _ (𝓔.pred_fork) fun π hπ =>
           Fx.has_both.2 ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hπ).1, 𝓔.has_fx.2 (𝓔.pred_par _ _ _ hπ).2⟩)⟩
-  | joinTotal _ hb _ ih =>
+  | joinTotal hb ih =>
     exact ⟨SafeRel.ValidReg.joinT ((𝒮.rel .tot).joinT rfl) hb ih.1,
       gen _ _ (fun π hπ => (𝓔.not_joinT π _ hπ).elim) CEffReg.none⟩
-  | eqEffectReg hc μ h₀ he h₁ ih _ ih' =>
-    exact ⟨ih.1, hk.reg hc h₀ he h₁ ih'.2⟩
-  | eqEffectLab hc μ h₀ hM he h₁ ih _ ih' =>
-    refine ⟨?_, hk.lab hc h₀ hM he h₁ ih'.2⟩
-    exact SafeRel.ValidLab.sub ih.1 fun γ e => (LTyR.at_eq_of_set_eq hM γ e).superset
+  | eqEffectReg => exact (hReg rfl).elim
+  | eqEffectLab => exact (hLab rfl).elim
   | _ => exact True.intro
+
+private theorem typing_aux (𝒮 : Safety.Moded T Sg)
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f)) (hG : EffGens Es Sg 𝓔)
+    (hRo : ∀ b, R b .roInv → ∀ μ, (𝒮.rel μ).RoInv Es) (hk : Transfer Sg 𝓔 Ax R Es)
+    {j : CJudg T 𝓔} (h : CDerOn Sg 𝓔 Ax R j) : TyMeaning 𝒮 Es j := by
+  refine CDerOn.induction_step (motive := TyMeaning 𝒮 Es) ?_ h
+  intro c j hc hstep
+  by_cases hr : c = .eqEffectReg
+  · subst c
+    cases hstep with
+    | eqEffectReg μ h₀ he h₁ => exact ⟨h₀.2.1, hk.reg hc h₀.1 he.1 h₁.1 h₁.2.2⟩
+  by_cases hl : c = .eqEffectLab
+  · subst c
+    cases hstep with
+    | eqEffectLab μ h₀ hM he h₁ =>
+      refine ⟨?_, hk.lab hc h₀.1 hM he.1 h₁.1 h₁.2.2⟩
+      exact SafeRel.ValidLab.sub h₀.2.1 fun γ e => (LTyR.at_eq_of_set_eq hM γ e).superset
+  exact typing_step 𝒮 hE hI hW1 hL hSg hG (fun he => hRo _ (he ▸ hc)) hr hl
+    (CStep.mono (fun _ h => h.2) hstep)
 
 /-- In any moded safety relation with the read-only clause, soundness of
 all derivable typings (safety and effect) is equivalent to inner effect
