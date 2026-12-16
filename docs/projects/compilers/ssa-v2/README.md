@@ -144,5 +144,9 @@ preconditions, unreachable exits and facts passed to fork children, the
 [restricted fork–join proof](corrections.md#restricted-fork-and-join)
 and the
 [proposed ghost calculus](corrections.md#proposed-ghost-calculus).
+The [changes through 98dd29c](delta-uniformity.tsv) cover
+[pool uniformity](corrections.md#pool-uniformity) and
+[decision 44](corrections.md#decision-44), which defers
+relational reasoning and keeps observation and choice.
 The three indices `files.tsv`, `sections.tsv` and `declarations.tsv`
 stay tied to the reference revision.

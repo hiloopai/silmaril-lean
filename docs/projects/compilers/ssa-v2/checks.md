@@ -18,6 +18,7 @@ is required to build Silmaril.
 | `7c2ae0a87f4fb7670f38801690d18cbb088e7fb1` | Combined import of `SSA`, `SSA.Thread.PoolSloppyBeside` | 514 | 26,319 | 15,967 |
 | `7c4f71df7d2d37d87299cfa0ef091612b0c9bbfd` | Combined import of `SSA`, `SSA.Thread.PoolSloppySplit` | 515 | 26,346 | 15,985 |
 | `d2467f273b78838ad496e8458f8c073733d0d560` | Combined import of `SSA`, `SSA.Thread.PoolSloppyMerge` | 521 | 26,537 | 16,112 |
+| `2a270df09a4198d494481f6c0ecb2a50b605ac03` | `SSA` | 522 | 26,545 | 16,119 |
 
 All built under the source lockfile with Lean 4.34.0, with warnings.
 Fresh kernel replay passed. For every constant entry in the indicated
@@ -36,6 +37,20 @@ Two intermediate builds passed a full transitive axiom audit and
 **scoped** fresh replay. At `daadfb9` the replay root was
 `SSA.Thread.PoolSloppySplit`. At `d313f96` it was
 `SSA.Thread.PoolLawGoals`, including the restricted fork–join proof.
+
+At `a71b579` use separate environments for
+`SSA.Thread.PoolFreshSim` and the combined imports of `SSA`,
+`SSA.Thread.PoolSloppyAbsorb` and `SSA.Thread.PoolUnif2`.
+Together they cover all 527 local modules with 26,676 entries
+and 16,205 theorem entries, counting each module once.
+
+At `98dd29c` the full source import `SSA` fails.
+`Thread/PoolBridge.lean` and `Thread/PoolFreshSim.lean`
+both define `SSA.Pool.Known.supp_whole` with **different types**.
+The former bounds the support of the memory component. The
+latter gives support of the whole part. Keep the two statements
+distinct. Separate builds and transitive axiom audits succeed on
+`SSA.Thread.PoolLawGoals` and `SSA.Thread.PoolSloppyEnd`.
 
 A projection such as `SSA.Ref.PoolThreadLaws.forkJoin` is classified
 as a theorem by Lean and **takes the law package as a premise**.
@@ -126,11 +141,11 @@ extensions. Rule numbers by themselves refer to the concurrent notes.
 `lab-assertions-*.md` notes. Other entries refer to the
 [Silmaril comparisons](integration.md).
 
-Separate clients resolved all **397 names** through **118 public
-imports** across the revisions below. The index
-contains 392 theorems and five definitions. The last column identifies
+Separate clients resolved all **445 names** through **138 public
+imports** at `dc94879baa0a97a87789a483cbee55c0d7862d97`. The
+index contains 440 theorems and five definitions. The last column identifies
 the version of the proofs and dependencies checked by fresh kernel
-replay and transitive axiom collection. All seven batches passed
+replay and transitive axiom collection. All nine batches passed
 warning-as-error builds and used only the three permitted axioms.
 
 | Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
@@ -142,6 +157,8 @@ warning-as-error builds and used only the three permitted axioms.
 | `ff56aab` | E · Ordered pools, context representation, powerset equations, spawn translation, contracts and lock outcomes | 12 | 1,244 | 35,401 | 24,868 |
 | `ff56aab` | F · Sequential equations, multiple spawns, Sail ranges and SQLite mutex | 4 | 970 | 39,715 | 24,886 |
 | `26f95f6` | G · Fork motion, protected allocation and Sail bulk calls | 6 | 760 | 33,626 | 19,999 |
+| `26f95f6` | H · SQLite LLVM views and typed machine entries | 4 | 615 | 55,116 | 29,055 |
+| `dc94879` | I · Strong monads, powerset completeness, pthreads and weak-memory bulk loops | 15 | 819 | 32,712 | 20,038 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
@@ -153,13 +170,18 @@ including a replay at
 `04b153a944d842220f1edf3869586273d6bcd4e8`. Within each pair
 the earlier batch’s modules, toolchain and manifest were unchanged
 at the later revision. Scoped `make check` passed for these sets.
-The next 14 were checked at
-`26f95f6c51878de1c73cc21412a0af9310ee38e0`.
+The next 28 belong to `26f95f6c51878de1c73cc21412a0af9310ee38e0`
+and the last 34 to `dc94879`. Batch H’s modules and lockfile
+were identical at both revisions. The final scoped `make check`
+used the 138 public imports.
 The batches overlap and include proof modules and worked examples.
 For native indexed LambdaSSA the replay roots were `SCF.Validation`
 and `Institution.Exact`. The comparisons of instruction sites and
 mapped ELF files in the [SQLite inventory](integration.md#sqlite-shared-library)
 have independent checks in the linked guides.
+The subsequent results linked by PR on [CSL](integration.md#separation-logic),
+[flowcharts](assertions.md#morphisms) and [residual threads](assertions.md#parallel)
+are outside these replay batches.
 
 Run this from the repository root to build the indexed headers and
 inspect each type through the specified import alone. For fresh replay

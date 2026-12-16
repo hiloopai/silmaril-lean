@@ -80,6 +80,15 @@ tree calculus changes the semantics.
   completeness to completeness of typing. **Negative** In
   `missing_contract` an empty specified precondition prevents
   typing a valid reflexive equation, even with all predicates.
+- [x] Powerset (S7/C4). [Heap rules](../../../../Silmaril/SSA/AssertionPowerset.md#relative-completeness-with-the-actual-four-heap-rules)
+  `HeapTheory.complete_with_heap_rules` discharges the typing
+  condition for the four heap operations over infinite locations.
+  It uses full predicates and extensionality. `derive_law`
+  needs neither the extensionality rule nor structural framing
+  for the six heap laws and permitted exchanges. **Negative**
+  `exchange_typing_fails` refutes typing transfer even between
+  commuting abstract operations with empty footprints. The ghost
+  chosen in a contract can depend on a previous result.
 - [ ] Powerset §§6–8. Match the ghost operations to the syntax
   and check (C0–C3) in this setting.
   Pointwise derivability need not produce a finitary derivation
@@ -209,12 +218,18 @@ beside an environment.
 - [ ] **Open** (C2) Loop-free normal forms and the exhale/inhale
   proposal. `split_eq` handles alias cases and `jumps_complete`
   pure exits. Normalization through heap updates remains.
-- [ ] **Open** (C3) Completeness for data-free loops.
+- [ ] **Open** (C3) Completeness for data-free loops with freely
+  varying operations and tests.
   `flow_complete` handles three forms of control and
   `unguarded_nonunique` limits uniqueness by unfolding.
   Fix the pure language as well as the action arities. The
   [targets](../../../../Silmaril/SSA/AssertionCompleteness/Targets/Defs.lean)
   express the general C1–C3 questions as propositions.
+  A [later counterexample](https://github.com/hiloopai/silmaril-lean/pull/12337)
+  settles the reading with **fixed framed specifications** negatively.
+  `not_C3At` separates an effect-free exit from one preceded by
+  an action specified to preserve the empty resource. Control rules
+  preserve immediate return, although the framed outcomes coincide.
 - [ ] **Open** (C4) Relative completeness with extensionality and
   an expressive assertion oracle. For threads even the model class and
   reflection from contextual equivalence into pool equality are unsettled.
@@ -283,6 +298,11 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   the tree after erasure. Nested threads retain scheduler encoding.
 - [ ] Compare the observations of escaping children, repeated spawns
   inside loops, lock interference and the later fork calculus.
+  [Later work on residual threads](https://github.com/hiloopai/silmaril-lean/pull/12336)
+  extends the serialization result to sequence prefixes and
+  both inputs of a join. `serial_residual` still requires
+  spawn-free loop bodies. `all_local` allows spawning loops
+  for the locality conclusion.
 
 ## RA
 

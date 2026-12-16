@@ -191,6 +191,7 @@ the note singles out the direction from the original loop to the
 loop on the mapped states when the map can drop a name. A restarted
 environment may lack that name. Keep this problem separate from
 both the finite theorem and [Silmaril’s unbounded proof of (P7)](../../ssa-pool-bisim.md).
+See [the later proof with a name condition](#pool-uniformity).
 
 ## Preconditions and typing
 
@@ -291,7 +292,9 @@ for an arbitrary triple of trees.
 ## Proposed ghost calculus
 
 `notes/concurrent/ghost.md` first appears at `7c2ae0a`. These
-line numbers apply there only. Krishnaswami proposes replacing
+line numbers apply there only. See [decision 44](#decision-44)
+for the most recent design in this comparison.
+Krishnaswami proposes replacing
 several rules. At `2a270df` he records a provisional choice of
 havoc without a binder. Keep the original judgments and
 counterexamples available when evaluating the proposal.
@@ -320,3 +323,91 @@ counterexamples available when evaluating the proposal.
   replacement, choice as a generator, admissible havoc names
   and the use of decision 41. The note ends with implementation
   order and references.
+
+### Atomic update
+
+In `notes/concurrent/ghost.md`, `129ed82` provisionally treats
+`flip` as a term former. At `98de6b6` Krishnaswami generalizes
+havoc to atomic `update` with a ghost result. The earlier choice
+of binder-free havoc is now a special case. Line references below
+are at `a71b579`.
+
+- [ ] Lines 73–138. Type replacement of a precise part by a
+  nonempty family of parts with the same footprint. Show
+  compatibility with all frames in both directions, preservation
+  of scheduler tokens, equivariance and nonblocking. Check
+  information flow from the result binder.
+- [ ] Lines 139–175. Validate the update laws and associativity
+  of choice. Compare the original inhale/exhale, including its
+  observable intermediate gap, to the single atomic action.
+- [ ] Lines 176–213. **Open** State and prove the precise
+  invisibility claim beside an arbitrary environment. Contents
+  can become visible when handed off. Check deterministic
+  same-footprint fix simulation and operational erasure separately.
+  Changing which frames fit falls outside the proposed condition.
+- [ ] Lines 214 onward. Track the remaining choices and distinguish
+  them from judgments already defined in Lean.
+
+### Decision 44
+
+At `98dd29c` Krishnaswami defers havoc and atomic replacement.
+The earlier update obligations remain questions for a future
+relational calculus. The reduced proposal in
+`notes/concurrent/ghost.md` still needs the following proofs.
+
+- [ ] Lines 31–118. Give computations and assertions the correct
+  access to each variable class. Prove functionality of
+  `observe` at the precondition and check all five predicates
+  on `observe` and `flip`. Both operations must be nonblocking.
+  Choice can change outcomes and is specification code.
+- [ ] Lines 119–159. Implement `flip` as a term former with
+  congruence and choice laws. Check the derived order and
+  determinism rule. Retain real heap allocation and free.
+- [ ] Lines 160–171. **Open** (S12) Relate runs after erasing
+  observations, annotations and tokens for a term with the
+  `exec` effect. Account for retained forks, locks and infinite
+  executions. Define the observation relation explicitly.
+- [ ] Lines 172 onward. **Deferred** Relational replacement,
+  fix simulation and equality up to an assertion beside threads.
+
+## Pool uniformity
+
+The [fourth path list](delta-uniformity.tsv) runs from `2a270df` to
+`98dd29c346f437db05ab9000fb7c28055bf69a54` on 2026-12-16. The latter is
+65 commits beyond the pin. The net change is 33 new Lean topics,
+one new note, 110 modified Lean files and seven modified notes.
+These are Krishnaswami’s new Lean proofs through
+`a71b579832bf8f7b353cd4e1b8583e1b9f59672a`.
+
+| Topic under `lean/SSA/Thread/` | Result |
+| --- | --- |
+| `PoolFreshSim.lean` | Rename runs away from a finite set with `fresh_sim`. |
+| `PoolSloppyNames.lean`, `PoolSloppyAbsorb.lean` | Rename pools with exchanges and absorb a link into an exchange chain. |
+| `PoolGuess.lean`, `PoolUnif2.lean` | Compare pool iteration with iteration on mapped loop states, including both infinite observations. |
+
+For the latter comparison, let `τ` map the original state to the
+second loop’s state. Both bodies are safe. Compare the first body
+followed by remapping its back edges with the second body at
+`τ a`, on the first invariant. Under `UnifHyp`:
+
+- [x] `SSA.Pool.Le.unif'` lifts inclusion from the mapped loop
+  to the original one. It needs no name retention hypothesis.
+- [x] `SSA.Pool.Le.unif` and `SSA.Pool.Equiv.unif` use a
+  first invariant of the form `namesPost J₀`, stable under
+  permutations fixing the parameters, and `KeepsNames`. Every
+  name supported by the original state occurs in the parameters,
+  the mapped state or the owned part. A supported left inverse
+  suffices by `keepsNames_of_leftInverse`.
+- [ ] **Open** Remove or refute the name condition in the forward
+  direction. These source statements use revised safety. Check
+  transport to the pinned model and the corresponding inference
+  rule for terms.
+
+Subsequently `3da96ed` imports the uniformity topics.
+`0d57e4e` gives Krishnaswami’s proof of
+`SSA.Ref.poolLaw_forkFork` with the revised safety rules via
+`Thread/PoolLawForkFork.lean`. See the
+[independent proof on the pin](concurrent.md#thread-laws).
+At `cbe5c35`, `SSA.Machine.TEq.pool_end_link` in
+`Thread/PoolSloppyEnd.lean` covers continuing after a first
+segment in the revised (P7) argument.

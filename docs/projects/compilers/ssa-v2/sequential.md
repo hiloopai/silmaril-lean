@@ -72,8 +72,15 @@ of a hypothesis. Checked items refer to the stated scope only.
 
 - [ ] §§8.1–8.3. Enriched hom in context, powers, copowers, products,
   coproducts, two indexed calculi `Model.Kd` and `Model.Kl`, Elgot structure
-  and its dual. **Gap** §10.2 identifies the unproved strong-monad
-  characterization of the direct indexed structure.
+  and its dual. Compare the chosen tensors and indexing functors
+  with the corresponding [native presentations](integration.md#let-family).
+- [x] §8.2, §10(2). [Strong indexed monads](../../../../Silmaril/SSA/StrongIndexed/README.md).
+  The adjunction uses copowers of the unit and hom from the unit.
+  `directElgot_eq` and `labelElgot_eq` recover the entire
+  indexed structures, each from its own monad with iteration.
+  `monadIso_strength` and `monadIso_dagger` give the
+  compatibility of the induced isomorphism, the latter assuming
+  preservation of the indexed iterators.
 - [ ] §§8.4–8.9. Typed interpretation, both substitutions, Kleisli forms,
   soundness (`EEC.Interp.sound_val`, `EEC.Interp.sound_cmp`) with the
   uniformity hypothesis, dual interpretation and agreement of
@@ -84,7 +91,15 @@ of a hypothesis. Checked items refer to the stated scope only.
   algebras, product with the dual, strength uniqueness and fragment
   interpretation (`KleisliModel.interp_direct`, `KleisliModel.interp_label_reg`,
   `KleisliModel.interp_label_lbl`). The identifications of powers and copowers are
-  isomorphisms. **Gap** General bases beyond Set and cocompleteness.
+  isomorphisms.
+- [x] §10(1, 3). `StrongIndexed.Closed.exists_elgotModel`
+  supplies a model for a strong Elgot monad over a cartesian
+  distributive closed base with equalizers and algebra coequalizers.
+  On more general bases `exists_elgotModel_iff` characterizes
+  realization in terms of one-sided model data with linear
+  evaluation, fullness and free algebras. Distributivity alone
+  does not supply these data in this theorem. `SetAlgebras.em_cocomplete`
+  gives all small colimits for Set monads without a rank hypothesis.
 - [x] §§0.4, 10(3). For [Moggi’s first-order do-notation with sums](../../../../Silmaril/SSA/ModelPurity/Metalanguage/README.md),
   `Interp.sound_of_validates` covers any derivation over a strong
   monad on a cartesian distributive base, given validity of the

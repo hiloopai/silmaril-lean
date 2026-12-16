@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`26f95f6c51878de1c73cc21412a0af9310ee38e0`. Its links identify
+`dc94879baa0a97a87789a483cbee55c0d7862d97`. Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
@@ -148,6 +148,15 @@ with a shared invariant. Fork/join is structured and waits for two exits.
   with the SC contract without UB and `RaceFreeOn` on SC-feasible
   prefixes. `detached_runs` supplies a completed example. Total
   validity in the source leaves dialect progress to be proved.
+- [x] [Pthread contracts](../../../../Silmaril/SSA/PthreadCSL/README.md).
+  In SSA `joinDestroy` merges complementary shares on join,
+  checking the order on obligations. `scheduled_total` and
+  `exits` apply to a writer and joiner. In Machine,
+  `critical_triple` is a framed rule for the Sail handler.
+  The direct process and byte handoff comparisons have separate
+  imports. See the [later CSL guide](https://github.com/hiloopai/silmaril-lean/pull/12322)
+  for the distinction between validity of both sides of an
+  equation and equality of their executions.
 - [ ] The native contracts name whole source terms.
   [Implementation morphisms](assertions.md#morphisms) require
   substitution through their binders and proofs about effects and
@@ -209,6 +218,13 @@ their observations matter even for loop-free programs.
   `Calloc.lower_eq` matches allocation followed by guarded zero
   fill at the endpoint with the monitor, mask and generation
   conditions. Individual call events remain visible.
+- [x] [Weak-memory bulk loops](../../../../Silmaril/Machine/MemInterface/V2/Sail/BulkWeak/README.md).
+  Peer reads and writes must avoid both spans throughout the loop.
+  `tso_returns` compares the issuer’s overlay and excludes
+  pending peer writes on protected bytes. `tso_drained`
+  compares shared memory with an empty issuer buffer at both
+  endpoints. `ra_returns` compares latest writes when the
+  issuer has seen them on entry. These are endpoint comparisons.
 - [ ] Interpret UB and refinement at the level of terms and contexts.
   Check prefix composition after a race, unselected branches, loops
   without returns, and maps of signatures. Preserve the differences
@@ -253,7 +269,8 @@ with the required memory and ABI hypotheses.
 | Evidence | Scope of the indicated comparison |
 | --- | --- |
 | [Nominal call sites](../../databases/sqlite-ssa-calls.md) | `check_erased`, `erase_bind` and `member_within` keep call identities and checked LP64 layouts until erasure. The caller supplies live objects, type and permissions. |
-| [Clang LLVM fixtures](../../databases/sqlite-llvm-lifting.md) | `Examples.catalog_coverage` identifies the one failure among 19 selected definitions when compiling to λ_iter. `sqlite3MemRoundup` needs bitwise AND. The LLVM and GCC compilations are independent. |
+| [Clang LLVM fixtures](../../databases/sqlite-llvm-lifting.md) | The shared scalar compiler handles 18 of 19 definitions. `Views.catalog_translated` covers all 19 in typed and void-pointer views by adding the AND request for `sqlite3MemRoundup`. `roundup_tree` verifies its pure expansion. Four nominal profiles have comparisons under shared live-object assumptions. The LLVM and GCC compilations are independent. |
+| [Typed machine entries](../../../../Silmaril/Machine/MachineIR/Typed/Thms.lean) | `version_views`, `length_views` and `size_views` compare x86, nominal SSA, LLVM and MLIR returns at the indicated code, layout, ABI and memory assumptions. `enter_views` compares an open foreign call at the PLT, preserving the lock event. |
 | [Ordered MLIR](../../databases/sqlite-mlir.md) | `ImportLLVM.catalog_coverage` checks all 19 permission tests. `translate_correct` needs defined execution at the input. `roundup_needs_guard` exhibits a spurious return after signed overflow if that guard is dropped. |
 | [MLIR machine proofs](../../../../Silmaril/Machine/MachineIR/MLIRSQLite/Thms.lean) | `version_return`, `length_return` and `size_return` reach return on the stated code and memory assumptions. `mutex_at_plt` ends at a foreign transfer. Keep separate the two mapped-image comparisons in the LLVM guide. |
 | [C2, LLVM and fetched x86](../../databases/sqlite-c-lifting.md) | 11 C definitions have LLVM comparisons. Three returning leaves and one call boundary have fetched x86 comparisons. These overlap the preceding rows. |
