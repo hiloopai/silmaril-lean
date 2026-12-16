@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.CASChoice.Context.Defs
 import Silmaril.Proofs.SSA.CASChoice.Context
+import Silmaril.Proofs.SSA.CASChoice.Over
 
 /-! A source context that distinguishes physical history memories.
 This observation is finer than the heap erasure of RA adequacy. -/
@@ -31,5 +32,14 @@ theorem publish_ne :
     outR (machine A) (plugged (flipCas (A := A)), Views.init RA.View.zero) emp ≠
       outR (machine A) (plugged (primitive (tested A)), Views.init RA.View.zero) emp :=
   Proofs.publish_ne
+
+/-- The RA contextual adequacy theorem via `Over` cannot use the
+atomic logical states and the physical history memory as its two
+algebras. Half tokens compose with themselves, while nonempty
+histories are exclusive. This holds for every choice of erasure. -/
+theorem no_over {Fam : Type} [Nominal A Fam] {S : ActSig.{0}}
+    [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+    (Q : Fam) (M : Machine A S (Atomic.StW A Fam)) : ¬ Nonempty (Over M (Mem A)) :=
+  Proofs.no_over Q M
 
 end SSA.CASChoice
