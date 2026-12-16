@@ -24,14 +24,14 @@ variable {k : sig.LTy} {L : LTyR (thr 𝔸).parts Γ k} {b : Bool}
 private theorem closed : CLaw.SubstClosed (eff 𝔸) (ax 𝔸) :=
   CLaw.substClosed ax_substClosed
 
-private theorem precise (γ : (model 𝔸).env Γ) :
+theorem emp_precise (γ : (model 𝔸).env Γ) :
     ((Assn.emp : Assn (model 𝔸) (.unit :: Γ)).fam γ).Determinate := by
   rintro _ _ _ _ _ ⟨⟩ ⟨⟩ j j' rfl rfl
   exact ⟨rfl, SepAlg.join_cancel j j'⟩
 
 private theorem ex_type (h : D (.reg .part L s F ε)) :
     D (.reg .part L (.exhale .unit .emp s.wk) F Fx.none) := by
-  have o := CDer.exhale (𝓔 := eff 𝔸) (L := L) (F := F) (ε := ε) .part .unit precise
+  have o := CDer.exhale (𝓔 := eff 𝔸) (L := L) (F := F) (ε := ε) .part .unit emp_precise
     (.conseq .part (h.wk_reg closed .unit) fun _ _ ha => ha.1)
   change D (.reg .part L _ ((liftA T .emp).star F) _) at o
   rw [liftA_emp, emp_star] at o
@@ -53,11 +53,11 @@ private theorem pair_eq {A : sig.Ty} (v : (model 𝔸).ty A) (h : D (.reg .part 
     D (.eqReg b L (.inhale A .emp (CTm.exhale .unit .emp s.wk).wk) s F) := by
   have t := in_type (A := A) (ex_type h)
   rw [ex_wk] at t ⊢
-  exact .law' (.inhaleExhale s (fun _ w => ⟨v, SepAlg.emp, rfl, w, SepAlg.join_emp w⟩) precise) t h
+  exact .law' (.inhaleExhale s (fun _ w => ⟨v, SepAlg.emp, rfl, w, SepAlg.join_emp w⟩) emp_precise) t h
 
 -- Generalize the fresh-name argument of DeterministicRule.exhale_choice
 -- from a unit exit to an arbitrary stoup and typed region.
-private theorem erase_ex (h : D (.reg .part L s F ε)) :
+theorem erase_ex (h : D (.reg .part L s F ε)) :
     D (.eqReg b L (.exhale .unit .emp s.wk) s F) := by
   let x := CTm.exhale .unit .emp s.wk
   have ht := ex_type h
@@ -88,7 +88,7 @@ theorem erase_empty (empty : Q.Entails .emp) (h : D (.reg .part L s ((liftA T Q)
   have hp : D (.reg .part L s ((liftA T .emp).star P) ε) := by
     rw [liftA_emp, emp_star]
     exact h
-  have ig := UpTo.ignores_weaken closed precise empty hp (emp_havoc (b := b) hp).symmReg
+  have ig := UpTo.ignores_weaken closed emp_precise empty hp (emp_havoc (b := b) hp).symmReg
   apply CDer.eqConseq ig.symmReg
   intro γ w hw
   obtain ⟨a, _, ⟨ha, _, _⟩, _, _⟩ := show w ∈ P.sat γ from hw
@@ -130,7 +130,7 @@ theorem empty_placement {f : SEOp} {v : Tm sig .pure Γ (sig.esrc f)} {e : Tm si
     (h : D (.reg .part L.wk r (input Q.wk ((spec f).postAt v e) F.wk) ε)) :
     D (.eqReg b L (p.region Q f v r) (t.region Q f v r) (input Q ((spec f).preAt v e) F)) := by
   have hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate :=
-    fun γ _ _ _ _ _ _ _ j j' hq hq' => precise γ j j' (empty γ hq) (empty γ hq')
+    fun γ _ _ _ _ _ _ _ j j' hq hq' => emp_precise γ j j' (empty γ hq) (empty γ hq')
   have post := erase_empty (b := b) (Q := Q.wk (A := sig.etrg f)) (fun γ => empty γ.1) h
   rw [star_left_comm] at post
   have eq := CDer.congOp (Sg := specs 𝔸) (L := L) (F := (liftA T Q).star F) v e post

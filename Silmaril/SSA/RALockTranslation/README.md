@@ -184,6 +184,47 @@ the exit reservation predicate has uniform finite support.
 For two clients apply `covered_all` to each and use `plan_parallel`.
 The balance requirements of the RA plan still apply.
 
+### Allocation before acquisition
+
+Can the all-K premise replace the §8.7 premise for *every* balanced
+RA plan? **No, even for a single lock with a fixed one-cell domain.**
+This is a new counterexample to extending `readings_iff` past its
+section boundary. It uses Krishnaswami's original `RA.cellInv x`.
+
+The [program](Collision/Defs.lean) allocates a private cell b with
+value 1, takes the lock, reads x and releases the lock. The post
+`privateFresh` says the final private heap has just that cell and
+the returned value differs from the pointer b. The code is supported
+by {x}, and the post by the empty set. `allocation_plan` checks
+the two blocks, with no lock held between them or on exit.
+
+| Machine | What the client can conclude |
+| --- | --- |
+| [§8.8 heap](Collision/Thms.lean) | `allocation_known` proves the post from the empty heap for every initial K. Allocation avoids K and **leaves K unchanged**. If x stores b, the take would have to bind b, which already belongs to the private heap's support. |
+| [§8.7 heap](Collision/Thms.lean) | `allocation_plain` refutes the post. A fitting loan can be x ↦ b. `cell_hidden` shows why no finite D covers the hidden names of this invariant. |
+| [Local RA](PrivateAlias/Thms.lean) | For distinct τ, l and x, `allocation_alias_exit` constructs an exit returning b from the private zero view at τ. The allocated b and both temporary view keys are distinct and can avoid any finite set. `allocation_ra` refutes the translated triple both with and without retirement. |
+| [Named RA](GlobalAlias/Thms.lean) | If x already has a history when the **same tree** starts, `named_allocation_read` proves that every uninterrupted exit returns a message payload from that history. Its names avoid **all** the binders. Visibility at the lock view forces the latest value. |
+
+The local witness selects the loan **after** allocating. Its payload
+may refer to the new key because the history domains are disjoint.
+Renaming the private cell and reply together preserves their equality.
+The named machine allocates in the whole store. Every old message,
+including its published view, contributes names to that store's
+support. More generally, `binders_avoid_message` protects those
+names through any completed registered run, including interleavings.
+A peer could add a message, so the conclusion about which payload
+is read needs the separate execution premise.
+
+For other clients, [`borrow_local`, `return_local` and
+`reserved_read_exit`](ReservedRead/Thms.lean) work with any registered
+guard, its designated reply and any **given** compatible owners.
+The read can address either heap. The chosen return restores the
+private heap at τ and the two temporary binders can avoid any
+finite set. In the named machine, `allocation_borrow_read` gives
+the exact set of possible read replies after an allocation and
+successful adjacent borrow, for a cell initially visible at the
+lock key. It needs no currency at other cells.
+
 ## Recovering heap triples for guarded reads
 
 [Read](Read/Thms.lean) proves a converse for the critical section
@@ -650,6 +691,33 @@ example (Q : Set (Val ℕ × Heap ℕ)) (t : Finset ℕ) (ht : Nom.Supports (↑
   have hd := Tree.supports_bind (d := fun _ => c) hs (fun π h _ => hs π h)
   rw [Set.union_self] at hd
   exact covered_iff (hc.bind (fun _ => hc)) hd ht
+
+#print axioms allocation_alias_exit
+#print axioms named_allocation_read
+
+-- The post ignores knowledge. It compares the pointer read from cell 2
+-- with the address of the sole private cell. Both blocks relinquish all locks.
+example (r : Bool) :
+    let g := cellRegistry (0 : ℕ) 2
+    let c := allocateThenTake (2 : ℕ)
+    let d := reservedAllocateThenTake 0 1 (2 : ℕ)
+    Plan g 1 r ∅ (fun _ => ∅) (plain c) d ∧
+      (tracked ℕ).Triple c (Machine.kn {Heap.empty}) (Machine.knPost (privateFresh ℕ)) ∧
+      ¬ (heapThreads ℕ).Triple (plain c) {Heap.empty} (privateFresh ℕ) ∧
+      ¬ (raLockM ℕ (Val ℕ) One).Triple d (carry g 1 r {Heap.empty} ∅)
+        (carried g 1 r (privateFresh ℕ) (fun _ => ∅)) :=
+  ⟨allocation_plan 0 1 2 r, allocation_known 2, allocation_plain 2,
+    allocation_ra (by decide) (by decide) (by decide) r⟩
+
+-- Every bound name, including the allocation result, is excluded
+-- if the initial global store already has a history at 2.
+example {w : RA.WStore ℕ (Val ℕ)} {y : RA.WStore ℕ (Val ℕ) × Free Unit}
+    {H : RA.Hist ℕ (Val ℕ)} {B : Finset ℕ} {a : ℕ}
+    (hx : w.val.val 2 = some (.hist H))
+    (e : (Machine.lockMachine (cellRegistry (0 : ℕ) 2).locks).Exits
+      (reservedAllocateThenTake 0 1 2) (w, Free.some {()}) B (.name a) y) : a ∉ B := by
+  have h := (named_allocation_read hx e).2.1
+  simpa [Val.supp_name] using h
 
 #print axioms guarded_read_exit
 #print axioms guarded_read_fault

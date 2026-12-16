@@ -1,10 +1,10 @@
 module
 
 public import Silmaril.SSA.HavocDerivations.Response.Thms
-public import Silmaril.SSA.HavocDerivations.Removal.Thms
+public import Silmaril.SSA.HavocDerivations.Entry.Thms
 import Silmaril.Proofs.SSA.HavocDerivations.Free
 
-/-! # Exchange allocation with inhale, then with a single-cell reset -/
+/-! # Exchange allocation with inhale, then with a reset at a small entry -/
 
 public section
 
@@ -126,6 +126,54 @@ theorem exhale_alloc (cell : Q.Entails (ptAny l))
   have a := cell_exhale (b := b) (f := SEOp.alloc) (v := w) (e := .unit) cell h
   rwa [input, alloc_preAt, liftA_emp, emp_star] at a
 
+private theorem small_before {P : Assn (model 𝔸) Γ}
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (sub : P.Entails Q) (size : ∀ γ u, u ∈ P.sat γ → u.dom.card ≤ 1)
+    (h : D (.reg .part L.wk r (input Q.wk ((spec SEOp.alloc).postAt w .unit) F.wk) ε)) :
+    D (.eqReg b L (CTm.havoc Q (.op SEOp.alloc w r))
+      (.op SEOp.alloc w (CTm.havoc Q.wk r)) ((liftA T P).star F)) := by
+  have t := small_exhale (b := b) (L := L) (f := SEOp.alloc) (v := w) (e := .unit)
+    (F := F) hd sub size (put_type h)
+  rw [input, alloc_preAt, liftA_emp, emp_star] at t
+  rw [post] at h
+  have m := (inhale_alloc (b := b) h).wk_eqReg closed .unit
+  have e := CDer.congExhale (L := L) (F := F) (P := Q.wk) .unit hd (m.eqConseq fun _ _ hx => hx.1)
+  rw [reset, reset]
+  exact (e.eqConseq (star_mono (liftA_mono sub) (entails_refl F))).transReg t
+
+/-- Both allocation laws for a precise reset when the *incoming*
+part has at most one cell. The assertion used to refill can also
+allow larger heaps. The suffix is typed for all restored parts. -/
+theorem alloc_small (p : Placement) {P : Assn (model 𝔸) Γ}
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (sub : P.Entails Q) (size : ∀ γ u, u ∈ P.sat γ → u.dom.card ≤ 1)
+    (h : D (.reg .part L.wk r (input Q.wk ((spec SEOp.alloc).postAt w .unit) F.wk) ε)) :
+    D (.eqReg b L (p.region Q SEOp.alloc w r)
+      (.op SEOp.alloc w (CTm.havoc Q.wk r)) ((liftA T P).star F)) := by
+  cases p with
+  | before => exact small_before hd sub size h
+  | after =>
+    have a := typed (f := SEOp.alloc) (v := w) (e := .unit) .after hd h
+    rw [input, alloc_preAt, liftA_emp, emp_star] at a
+    exact .reflReg (.conseq .part a (star_mono (liftA_mono sub) (entails_refl F)))
+  | both =>
+    -- Exchange at the doubled suffix first. Congruence below the
+    -- first reset would incorrectly require the size bound after refill.
+    have dw : ∀ γ, (((Q.wk (A := Loc)).wk (A := .unit)).fam γ).Determinate := fun γ => hd γ.1
+    have a := small_before (b := b) (L := L) (w := w) (F := F) hd sub size (UpTo.typing closed dw h)
+    have c := UpTo.idem (b := b) closed dw h
+    rw [star_left_comm] at c
+    have d := CDer.congOp (Sg := specs 𝔸) (L := L) (F := (liftA T Q).star F)
+      (f := SEOp.alloc) w .unit c
+    rw [alloc_preAt, liftA_emp, emp_star] at d
+    exact a.transReg (d.eqConseq (star_mono (liftA_mono sub) (entails_refl F)))
+
+private theorem cell_small (cell : Q.Entails (ptAny l)) :
+    ∀ γ u, u ∈ Q.sat γ → u.dom.card ≤ 1 := by
+  intro γ u hu
+  obtain ⟨_, rfl⟩ := cell γ hu
+  simp
+
 /-- Commute-havoc for allocation when Q restricts a named cell.
 The suffix can use the fresh address, its contents and the restored
 cell. The concurrent frame may contain tokens or obligations. -/
@@ -133,22 +181,13 @@ theorem alloc_commute (cell : Q.Entails (ptAny l))
     (h : D (.reg .part L.wk r (input Q.wk ((spec SEOp.alloc).postAt w .unit) F.wk) ε)) :
     D (.eqReg b L (CTm.havoc Q (.op SEOp.alloc w r))
       (.op SEOp.alloc w (CTm.havoc Q.wk r)) ((liftA T Q).star F)) := by
-  rw [post] at h
-  have m := (inhale_alloc (b := b) h).wk_eqReg closed .unit
-  have e := CDer.congExhale (L := L) (F := F) (P := Q.wk) .unit (restrict_cell cell)
-    (m.eqConseq fun _ _ hx => hx.1)
-  have t := exhale_alloc (b := b) (L := L) (w := w) (F := F) cell (put_type h)
-  rw [reset, reset]
-  exact e.transReg t
+  exact alloc_small .before (restrict_cell cell) (entails_refl _) (cell_small cell) h
 
 /-- Havoc-past for allocation, with the same hypotheses as exchange. -/
 theorem alloc_past (cell : Q.Entails (ptAny l))
     (h : D (.reg .part L.wk r (input Q.wk ((spec SEOp.alloc).postAt w .unit) F.wk) ε)) :
     D (.eqReg b L (CTm.havoc Q (.op SEOp.alloc w (CTm.havoc Q.wk r)))
       (.op SEOp.alloc w (CTm.havoc Q.wk r)) ((liftA T Q).star F)) := by
-  have e := alloc_commute (b := b) cell h
-  rw [post, input_swap] at h
-  have o := alloc_type (L := L) (F := (liftA T Q).star F) (w := w) h
-  exact past_of_exchange (restrict_cell cell) o e
+  exact alloc_small .both (restrict_cell cell) (entails_refl _) (cell_small cell) h
 
 end SSA.HavocDerivations.Proofs

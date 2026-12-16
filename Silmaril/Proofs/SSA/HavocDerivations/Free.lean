@@ -35,7 +35,7 @@ theorem restrict_cell (h : Q.Entails (ptAny x)) :
     ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate :=
   fun γ _ _ _ _ _ _ _ j j' hq hq' => precise x γ j j' (h γ hq) (h γ hq')
 
-private theorem exhale_type (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+theorem exhale_type (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
     (h : D (.reg .part L.wk r F.wk ε)) :
     D (.reg .part L (.exhale .unit Q.wk r) ((liftA T Q).star F) Fx.none) := by
   have e := CDer.exhale (𝓔 := eff 𝔸) (L := L) (F := F) (ε := ε) .part .unit hd

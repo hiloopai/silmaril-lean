@@ -1,6 +1,7 @@
 module
 
 import Silmaril.SSA.HavocDerivations.Thms
+import Silmaril.SSA.SpawnLaws.Havoc.Thms
 
 /-! Public client of the pinned §4.8 derivations in Neel Krishnaswami's SSA. -/
 
@@ -118,5 +119,20 @@ example (b : Bool) :
     D (.eqReg b L (CTm.havoc part s) s (input part (((specs ℕ).sp SEOp.ch).preAt .unit .unit) .top)) :=
   cell_past (entails_refl _) (SSA.Std.CDer.exit (ε := Fx.one) .part (.var .z)
     (Fx.le_refl _) (fun _ _ _ => trivial))
+
+-- The same predicate used in the standard free/havoc example can
+-- grow on refill. Only the smaller incoming part is bounded here.
+open Silmaril.SSA.SpawnLaws.Havoc in
+example (b : Bool) (p : Placement) (w' : Tm sig .pure context (.base .val)) :
+    let Q' := alternatives ℕ
+    let r := response (𝔸 := ℕ) (Γ := context) (.base .loc)
+    let L : LTyR (thr ℕ).parts context (.arr (.base .loc)) := .arr _ .top Fx.one
+    D (.eqReg b L (p.region Q' SEOp.alloc w' r)
+      (.op SEOp.alloc w' (CTm.havoc Q'.wk r)) ((liftA T (first ℕ)).star .top)) := by
+  have size : ∀ γ u, u ∈ (first ℕ).sat γ → u.dom.card ≤ 1 := by
+    rintro γ u rfl
+    simp
+  exact alloc_small p determinate (fun _ _ h => Or.inl h) size
+    (SSA.Std.CDer.exit (ε := Fx.one) .part (.var .z) (Fx.le_refl _) (fun _ _ _ => trivial))
 
 end SSA.HavocDerivations.Client

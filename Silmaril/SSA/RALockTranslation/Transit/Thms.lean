@@ -18,6 +18,23 @@ variable {A Srt L : Type} [DecidableEq A] [Infinite A]
   {g : Registry A L El} {i : L} {τ l n : A} {U T : View A} {F : Finset L} {B : Finset A}
   {w : WStore A (Val A)} {z : WStore A (Val A) × Free L}
 
+/-- Split an exit after its first atomic operation, retaining both binder sets. -/
+theorem named_op_first {X : Type} [Nominal A X] {a : (raLockSig A (Val A) El).Act}
+    {k : (raLockSig A (Val A) El).R a → Tree (raLockSig A (Val A) El).R X} {x : X}
+    {u : WStore A (Val A) × Free L}
+    (e : (lockMachine g.locks).Exits ((Tree.op a).bind k) u B x z) :
+    ∃ b y C D, (lockMachine g.locks).Step (Tree.op a) u C (Tree.ret b) y ∧
+      (lockMachine g.locks).Exits (k b) y D x z ∧ B = C ∪ D :=
+  Proofs.named_op_first e
+
+/-- A fork followed by join of its reply yields a copy between two existing views. -/
+theorem copyJoin_steps {C : Finset A} {p q : WStore A (Val A)}
+    (h : (raW A (Val A)).Step (Tree.op ⟨RKind.fork, τ⟩) w B (Tree.ret n) p)
+    (k : (raW A (Val A)).Step (Tree.op ⟨RKind.join, (l, n)⟩) p C (Tree.ret ()) q) :
+    ∃ U T, w.val.val τ = some (.view U) ∧ w.val.val l = some (.view T) ∧
+      B = {n} ∧ C = ∅ ∧ CopyJoin τ l w n q :=
+  Proofs.copyJoin_steps h k
+
 /-- Every exit of an actual acquisition removes the free bit and
 merges the lock view into the caller. Both views were present. -/
 theorem borrow_exit (e : (lockMachine g.locks).Exits (borrow (g.family i) (g.key i) τ)

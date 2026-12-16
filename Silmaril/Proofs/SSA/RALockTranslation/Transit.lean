@@ -17,7 +17,8 @@ variable {A Srt L : Type} [DecidableEq A] [Infinite A]
   {g : Registry A L El} {i : L} {τ l n : A} {U T : View A} {F : Finset L} {B : Finset A}
   {w : WStore A (Val A)} {z : WStore A (Val A) × Free L}
 
-private theorem uncons {X : Type} [Nominal A X] {a : (raLockSig A (Val A) El).Act}
+/-- Split an exit after its first atomic operation, retaining both binder sets. -/
+theorem named_op_first {X : Type} [Nominal A X] {a : (raLockSig A (Val A) El).Act}
     {k : (raLockSig A (Val A) El).R a → Tree (raLockSig A (Val A) El).R X} {x : X}
     {u : WStore A (Val A) × Free L}
     (e : (lockMachine g.locks).Exits ((Tree.op a).bind k) u B x z) :
@@ -37,7 +38,8 @@ private theorem one_step {a : (raLockSig A (Val A) El).Act} {b : (raLockSig A (V
   obtain ⟨O, ho, hm, hb, ha, hw⟩ := exits_op_iff.mp e
   exact step_op_iff.mpr ⟨O, b, ho, hm, hb, ha, hw, rfl⟩
 
-private theorem copy_steps {C : Finset A} {p q : WStore A (Val A)}
+/-- A fork followed by join of its reply yields a copy between two existing views. -/
+theorem copyJoin_steps {C : Finset A} {p q : WStore A (Val A)}
     (h : (raW A (Val A)).Step (Tree.op ⟨RKind.fork, τ⟩) w B (Tree.ret n) p)
     (k : (raW A (Val A)).Step (Tree.op ⟨RKind.join, (l, n)⟩) p C (Tree.ret ()) q) :
     ∃ U T, w.val.val τ = some (.view U) ∧ w.val.val l = some (.view T) ∧
@@ -57,12 +59,12 @@ theorem borrow_exit (e : (lockMachine g.locks).Exits (borrow (g.family i) (g.key
     (w, Free.some F) B () z) :
     i ∈ F ∧ z.2 = Free.some (F.erase i) ∧ ∃ U T n, w.val.val (g.key i) = some (.view U) ∧
       w.val.val τ = some (.view T) ∧ B = {n} ∧ CopyJoin (g.key i) τ w n z.1 := by
-  obtain ⟨b, y, _, _, take, rest, rfl⟩ := uncons e
+  obtain ⟨b, y, _, _, take, rest, rfl⟩ := named_op_first e
   obtain ⟨hi, _, rfl, rfl⟩ := (take_step g i b y).mp take
-  obtain ⟨n, ⟨p, D⟩, _, _, fork, join, rfl⟩ := uncons rest
+  obtain ⟨n, ⟨p, D⟩, _, _, fork, join, rfl⟩ := named_op_first rest
   obtain ⟨rfl, hf⟩ := (memory_step g _ _ _).mp fork
   obtain ⟨he, hj⟩ := (memory_step g _ _ _).mp (one_step join)
-  obtain ⟨U, T, hu, ht, rfl, rfl, h⟩ := copy_steps hf hj
+  obtain ⟨U, T, hu, ht, rfl, rfl, h⟩ := copyJoin_steps hf hj
   exact ⟨hi, he, U, T, n, hu, ht, by simp, h⟩
 
 /-- Every release merges into the reserved view and sets the bit.
@@ -73,12 +75,12 @@ theorem return_exit {b : El (g.sort i)}
       w.val.val (g.key i) = some (.view T) ∧ B = {n} ∧ CopyJoin τ (g.key i) w n z.1 := by
   unfold returnLock transfer at e
   erw [Tree.bind_assoc] at e
-  obtain ⟨n, ⟨p, D⟩, _, _, fork, rest, rfl⟩ := uncons e
+  obtain ⟨n, ⟨p, D⟩, _, _, fork, rest, rfl⟩ := named_op_first e
   obtain ⟨rfl, hf⟩ := (memory_step g _ _ _).mp fork
-  obtain ⟨_, ⟨q, G⟩, _, _, join, give, rfl⟩ := uncons rest
+  obtain ⟨_, ⟨q, G⟩, _, _, join, give, rfl⟩ := named_op_first rest
   obtain ⟨rfl, hj⟩ := (memory_step g _ _ _).mp join
   obtain ⟨hb, rfl, rfl⟩ := (give_step g i _ _).mp (one_step give)
-  obtain ⟨U, T, hu, ht, rfl, rfl, h⟩ := copy_steps hf hj
+  obtain ⟨U, T, hu, ht, rfl, rfl, h⟩ := copyJoin_steps hf hj
   exact ⟨hb, rfl, U, T, n, hu, ht, by simp, h⟩
 
 private theorem step_one {X : Type} [Nominal A X] {a : Tree (raLockSig A (Val A) El).R X}

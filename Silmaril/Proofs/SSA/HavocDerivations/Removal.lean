@@ -27,7 +27,7 @@ variable {Γ : Ctx sig} {k : sig.LTy} {L : LTyR (thr 𝔸).parts Γ k} {b : Bool
 private theorem closed : CLaw.SubstClosed (eff 𝔸) (ax 𝔸) :=
   CLaw.substClosed ax_substClosed
 
-private theorem op_type
+theorem op_type
     (h : D (.reg .part L.wk r ((liftA T ((spec f).postAt v e)).star F.wk) ε)) :
     D (.reg .part L (.op f v r) ((liftA T ((spec f).preAt v e)).star F) Fx.none) := by
   have o := CDer.op (𝓔 := eff 𝔸) (Sg := specs 𝔸) (L := L) (F := F) (ε := ε) .part v e h

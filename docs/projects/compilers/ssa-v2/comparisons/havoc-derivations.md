@@ -78,7 +78,7 @@ two original-signature results.
 | §4.8 `cell_past` | Move just the removal of the second reset to the left of the primitive. The first reset is now immediately followed by removal. Cancel it by `havocFree` and move removal back. The suffix can use the primitive response and the restored cell. |
 | §4.11 `cell_commute_of_ignores` | If the suffix satisfies the ignores equation at the split postcondition, insert the second reset by congruence and use `cell_past`. This includes free. The suffix premise matters on the separating example above. |
 
-### Allocation
+## Allocation and changes of footprint
 
 [`alloc_commute` and `alloc_past`](../../../../../Silmaril/SSA/HavocDerivations/Allocation/Thms.lean)
 work when `Q` entails `ptAny l`. The suffix can use the returned
@@ -94,13 +94,33 @@ separately.
 3. Idempotence yields absorption. No step erases the fresh address
    from the result or requires the release window to be invisible.
 
+There is a stronger result. Suppose the input is `liftA P ∗ F`,
+`P` entails a precise `Q`, and each heap in `P` has domain of
+size at most one. **`alloc_small` derives both laws for havoc of
+`Q`**, even when a refill can have many cells. There is no bound
+on `F` and no requirement to give a location term.
+
+* [`small_exhale`](../../../../../Silmaril/SSA/HavocDerivations/Entry/Thms.lean)
+  moves the removal past any separate primitive. Split off the
+  empty case, open an existential for the address in the one-cell
+  case, then use exhale weakening on each side. Neither program
+  mentions the auxiliary witness.
+* For allocation, combine this with `inhale_alloc`. To derive
+  absorption, exchange at the suffix **including the second
+  reset**, then collapse the adjacent resets after allocation.
+  This applies the size bound only to the incoming part.
+* The client uses [the one-cell and two-cell alternatives](../../../../../Silmaril/SSA/SpawnLaws/Havoc/Defs.lean)
+  from the free example. It starts in the one-cell alternative,
+  allows either on refill and returns the allocated address.
+
 ## Limits
 
 For a named cell, exchange across changing writes and choice with
 an arbitrary suffix remains open here. For general precise
 predicates these proofs do not settle either placement across
-allocation, changing writes or choice, or absorption across free.
-The semantic results above need no single-cell restriction.
+changing writes or choice, absorption across free, or allocation
+with more than one cell in the incoming part. The semantic results
+above need no bound on the size of the part.
 
 ## Check the API
 
@@ -118,6 +138,8 @@ import Silmaril.SSA.HavocDerivations.Thms
 #check SSA.HavocDerivations.empty_placement
 #check SSA.HavocDerivations.alloc_commute
 #check SSA.HavocDerivations.alloc_past
+#check SSA.HavocDerivations.alloc_small
+#check SSA.HavocDerivations.small_exhale
 #check SSA.HavocDerivations.cell_exhale
 #check SSA.HavocDerivations.cell_past
 #check SSA.HavocDerivations.cell_commute_of_ignores

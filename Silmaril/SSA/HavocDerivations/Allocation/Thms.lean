@@ -1,10 +1,10 @@
 module
 
 public import Silmaril.SSA.HavocDerivations.Response.Thms
-public import Silmaril.SSA.HavocDerivations.Removal.Thms
+public import Silmaril.SSA.HavocDerivations.Entry.Thms
 import Silmaril.Proofs.SSA.HavocDerivations.Allocation
 
-/-! # Exchange allocation with inhale, then with a single-cell reset -/
+/-! # Exchange allocation with inhale, then with a reset at a small entry -/
 
 public section
 
@@ -40,6 +40,17 @@ theorem exhale_alloc (cell : Q.Entails (ptAny l))
     D (.eqReg b L (.exhale .unit Q.wk (CTm.op SEOp.alloc w r).wk)
       (.op SEOp.alloc w (.exhale .unit Q.wk.wk r.wk)) ((liftA T Q).star F)) :=
   Proofs.exhale_alloc cell h
+
+/-- Both allocation laws for a precise reset when the *incoming*
+part has at most one cell. The assertion used to refill can also
+allow larger heaps. The suffix is typed for all restored parts. -/
+theorem alloc_small (p : Placement) {P : Assn (model 𝔸) Γ}
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (sub : P.Entails Q) (size : ∀ γ u, u ∈ P.sat γ → u.dom.card ≤ 1)
+    (h : D (.reg .part L.wk r (input Q.wk ((spec SEOp.alloc).postAt w .unit) F.wk) ε)) :
+    D (.eqReg b L (p.region Q SEOp.alloc w r)
+      (.op SEOp.alloc w (CTm.havoc Q.wk r)) ((liftA T P).star F)) :=
+  Proofs.alloc_small p hd sub size h
 
 /-- Commute-havoc for allocation when Q restricts a named cell.
 The suffix can use the fresh address, its contents and the restored
