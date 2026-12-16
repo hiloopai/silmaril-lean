@@ -19,7 +19,7 @@ and [kernel replay totals](checks.md) retain their original cutoffs.
 
 ## Changes since the historical matrix
 
-Public main through [`bd574e1`](https://github.com/hiloopai/silmaril-lean/commit/bd574e120a3a4dc0042702760b9831ec64602f46),
+Public main through [`7efdd25`](https://github.com/hiloopai/silmaril-lean/commit/7efdd25482bd3d2c66c13843e86466bd1491f80b),
 16 December 2026. The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 Some results below merged before that guide itself.
@@ -29,11 +29,15 @@ Some results below merged before that guide itself.
 | Claim and public proof | Decision | Boundary |
 | --- | --- | --- |
 | [Base S2, S7 · #12626](comparisons/base-total-exits.md) | **Proved on embedded λ_lab.** `producer` recovers a stronger fresh exit even when the private name escapes. Contextual stoup β in either direction preserves mode, contract, grade and the equation, even with total loops and active read-only invariance. | The producer certificate uses a total typing at the one-name exit. Ghost terms have [counterexamples](comparisons/base-invariant.md). |
+| [Base S2, live names · #12649](comparisons/base-live-names.md) | **Restricted weakening.** At a one-name replacement site, a private name may survive in the result or the heap. For each inhabited input either preserve visible names under substitution or exhibit one unbound exit. Together with producer certificates this covers nested replacements. | Unrestricted weakening in the fixed standard table is open. A failure would need a non-read-only ghost producer with one bound name live on every run at a newly exposed input. Failure to reapply replacement need not preclude another derivation. |
 | [Base S7 at a parallel head · #12635](comparisons/base-par-beta.md) | **Typing holds for embedded rewrites.** Either thread can change by any λ_lab equation. **Congruence fails.** Four typable spellings of one tree have four distinct equation classes. | Standard contracts, empty base table. On inhabited inputs the head forces partial mode and no effect promises. Ghost stoup β can lose all typings in either direction on either side. |
+| [Threaded S8 · #12652](../ssa-heap-total.md) | **Proved with one total typing on the standard heap.** Full λ_lab equality, either flag, region or label. Retains the contract and effects. | [Two partial typings fail for the inner flag](../ssa-heap-cycles.md). The partial outer case is open. [Two total typings can fail with other contracts](../ssa-total-exits.md). |
 | [Base M8 · #12638](../ssa-finite-exchange.md) | **Restricted validity.** With separate preserved ownership and primitive exchange at every exposed pair, both prefixes total or both finitely branching in every frame suffice. | Mixing the two restrictions fails. Grades alone can hide a ghost action. [Semantic exchange with I9 and nonblocking](comparisons/actions.md) holds. General derivability under I9 fails. |
 | [Base §4.9, M9 · #12632](comparisons/resources.md#m9-and-the-rule-for-loops) | **Negative for uniform derivability.** Even the local removal equation, valid in the token model, is underivable with either the bare table or the extra valid round premise. Registering refill derives removal and the loop conclusion. | [#12623](comparisons/reset-separation.md) needs the added premise for the loop separation. Semantic M9 [holds](comparisons/reset-reflection.md) with precision, the round premise and either endpoint typing. |
 | [Historical powerset C1 · #12641](../ssa-powerset-c1.md) | **Reflection fails.** One call with two ghost arguments gives a finite guarded proof at two independently typable endpoints but no finite §4 proof, even pointwise. The equation holds in every §6 implementation. | Also excludes abstract classes with the framed guard law. Intersection of semantic exit guarantees obstructs unconditional completeness even at reflexivity. §7.4 leaves the class unspecified. Optional extensionality changes the rules. |
-| [Concurrent §4.8, L1 · #12628, #12634, #12643](comparisons/havoc-derivations.md) | **Restricted derivations at both flags.** `response_iff` reduces all frames and typed suffixes to one unframed return. Unknown reads, unchanged writes and empty resets are covered. A reset owning one named cell absorbs across any independent primitive. For allocation both laws need only an incoming part of size at most one. Refills can be larger. | Absorption retains a second reset. Free can fail exchange even on two cells. `cell_commute_of_ignores` needs an equation on the suffix. Semantic validity and adding a schema each differ from derivability in the pinned table. |
+| [Concurrent §4.8, L1 · #12628, #12634, #12643, #12650](comparisons/havoc-derivations.md) | **Restricted derivations at both flags.** `response_iff` reduces all frames and typed suffixes to one unframed return. Unknown reads, unchanged writes and empty resets are covered. A reset owning one named cell absorbs across any independent primitive. For allocation both laws need only an incoming part of size at most one. At the outer flag any uniform finite bound suffices. Refills can be larger. | Absorption retains a second reset. Free can fail exchange even on two cells. `cell_commute_of_ignores` needs an equation on the suffix. Semantic validity and adding a schema each differ from derivability in the pinned table. |
+| [Concurrent model §5.8, L3a · #12648](comparisons/nonblocking-paths.md) | **Proved.** Nonblocking tests completion on the same covered finite path, even with repeated observer states. Recording history is allowed in the universal test. | Completion can change the thread run and may diverge. It does not promise a return or extension of every execution. |
+| [K2 · #12654](../ssa-pool-names.md) | **Nominal agreement. Literal converse false.** The pool avoids unused lock names that the scheduler tree may allocate. The differing exits agree under name restriction. | For one allocating thread, literal equality at all exits holds exactly when the machine state supports the entire lock domain. Two allocations can separate literal exits even from an empty table. |
 | [Pool uniformity · #12642](../../ssa-local-divergence.md#directly-typed-standard-labels) | **Restricted on the standard heap.** An inner derivation of the projected round square gives full loop equality. A semantic pool square plus finite ghost alternatives in both rounds and the exit gives both directions of `DivAt`. | The latter preserves divergence at the specified observer state. It says nothing about infinitely many marked moves. A typed inhale can have infinitely many alternatives. The [general negative result](corrections.md#pool-uniformity) uses another machine. |
 | [P4/T3, uniform representation · #12637](comparisons/contexts.md#uniform-representation-fails-in-the-parametric-calculus) | **False even for closed outcomes.** In a parametric model, one frame and three syntactic substitutions suffice. No single safe non-stopping program with holes preserves even the possibility of a return across all three. | This leaves the standard heap by itself separate. The soundness implication for derivable equations stands. The [P6 converse](concurrent.md#adequacy) has its own refutation. |
 | [Parallel §§8.7–8, 9.4 · #12629, #12636](../../../../Silmaril/SSA/RALockTranslation/README.md#agreement-for-whole-threads) | **Restricted agreement.** `plain_implies_tracked` transfers an admissible triple forward for all initial known sets. `covered_iff` also reflects it with determinate gives and either no allocation or bounded hidden names at takes. `covered_plan` transports a registered plan. | Postconditions forget the final known set. [Completed handoff](../../../../Silmaril/SSA/RALockTranslation/README.md#what-crosses-a-release) transfers the same guarded heap and latest value. It requires the reserved view and a valid split. A triple alone supplies neither delivery nor progress. |
@@ -46,6 +50,7 @@ Some results below merged before that guide itself.
 | [Model classes · #12633](../ssa-unconditional-consequence.md) | **Premise-free validity differs over Set.** Removing a repeated scan is valid in every strong Elgot monad on Set. An indexed Elgot Freyd model on Set separates the open terms. Their only impure construct is iteration. | Finite input restores this rewrite. The [ideal model transfer · #12624](../ssa-principal-consequence.md) concerns a different background. Neither result identifies all model classes. |
 | [RA and Dvir–Kammar–Lahav traces · #12631](comparisons/ra-release.md) | **Strict implication.** Exact framed refinement implies concrete and abstract trace inclusion for branching acquire reads followed by a reply-dependent finite list of release writes. Both converses fail, even hiding the final reader. | `one_packing_iff` quantifies over all admissible snapshots and starting views. A single compact clock packing at one state can miss a write. |
 | [Alternating reads and writes · #12645](comparisons/ra-sequence.md) | **Exact characterization.** On all compatible finite histories, framed refinement is inclusion of uninterrupted evaluations preserving the complete final memory, view and result. Write-read elimination also holds under interruptions. | Arbitrary packing per snapshot no longer suffices. Pad by the implementation’s write budget. General interrupted trace inclusion is a stronger test. |
+| [Write-write elimination · #12653](comparisons/ra-overwrite.md) | **Valid in DKL abstract traces with Absorb.** The other nine rules together are insufficient. Concrete trace sets are disjoint. Pinned exact refinement fails even for identical payloads. | With at least one compatible part in the precondition, framed refinement of release lists forces the same ordered writes and result. The abstract law cannot justify deleting a history entry in that model. |
 | [Let equations · #12640](../../../../Silmaril/Calculi/SSABridge/Dataflow/README.md) | **Preservation and reflection.** One normal form tests λ_iter, λ_lab and the specified native equations for open expressions, two-arm dispatch and seeded feedback. | LetCase covers the open interfaces. LetParIter requires pure operands at every fork for reflection. Effectful sharing matters. `Counter.separation` distinguishes parallel and serial execution. |
 | [Nested indexed λSSA · #12644](../indexed-lambda-ssa-nested.md) | **Both directions at every depth.** Binary expansion preserves and reflects possible returns, faults, divergence, exact resumption traces and weak interaction trees. The candidate tests allow independent targets. | Literal inversion on canonical quotations. Arbitrary spellings invert modulo equal expansion. The operational theorems need no typing. Historical equation rules are a different test. |
 | [Capturing MLIR · #12639](../mlir-ssa-ordered-captures.md) | **Proved for typed `SCF.IfWhile.Program`.** Pass captures explicitly. Compare the full ordered observations of the resulting λ_iter term. | This grammar fixes where captures can occur. [Arbitrarily nested grouped loops](../mlir-ssa-ordered-traces.md) use explicit inputs. Neither grammar includes arbitrary dialect invocation. |
@@ -75,3 +80,96 @@ example (S : SSA.Sig) (P : CTy S.Base) :
     ∃ t : Cmp S [.zero] (some P) P, t.isPure = false ∧ t.dc.isPure = true :=
   SSA.CalculiTranslations.dual_does_not_reflect_purity S P
 ```
+
+## Check the public imports
+
+Each row of [current-api.tsv](current-api.tsv) gives a test or a merged
+proof PR number, the **one** import to use, a namespace and names relative
+to it. For the numbered rows the two jobs `CI` and `lean / check on prove`
+succeeded on the corresponding PR head. The earlier
+[fixed revisions and kernel replay](checks.md) are separate.
+In particular [#12595](https://github.com/hiloopai/silmaril-lean/pull/12595)
+has a [later check on 17 unchanged files](https://github.com/hiloopai/silmaril-lean/actions/jobs/153171224249).
+It has no successful ready-state proof job of its own.
+
+Run the following from the repository root with the pinned toolchain and
+Python 3. The first build includes the SQLite C and machine libraries.
+Each test then starts a fresh Lean process. This catches missing exports
+that an umbrella import or a previous example could mask. The script
+checks transitive axioms of the selected declarations and named theorems
+in the [three worked clients](clients.md). It also runs the standalone
+examples in the [syntax](../ssa-label-syntax.md), [region](../ssa-region-syntax.md)
+and [institution](../ssa-institution-atlas.md) guides.
+
+```sh
+lake env python3 - <<'PY'
+from pathlib import Path
+import csv, os, re, subprocess
+from concurrent.futures import ThreadPoolExecutor
+from collections import defaultdict
+
+d = Path("docs/projects/compilers/ssa-v2")
+names = defaultdict(list)
+with (d / "current-api.tsv").open() as f:
+    for row in csv.DictReader(f, delimiter="\t"):
+        names[row["import"]].extend(row["namespace"] + "." + n for n in row["names"].split())
+blocks = {}
+for mod, ns in names.items():
+    assert ns and len(ns) == len(set(ns))
+    blocks[mod] = "module\npublic import " + mod + "\n" + "".join(
+        f"#check @{n}\n#print axioms {n}\n" for n in ns)
+for page, count in [("clients", 3), ("current", 1), ("../ssa-label-syntax", 1),
+                    ("../ssa-region-syntax", 2), ("../ssa-institution-atlas", 8)]:
+    examples = re.findall(r"^```lean\n(.*?)^```$", (d / (page + ".md")).read_text(), re.M | re.S)
+    examples = [s for s in examples if re.search(r"^(?:public )?import ", s, re.M)]
+    assert len(examples) == count, page
+    for i, s in enumerate(examples):
+        if page == "clients":
+            ns = re.search(r"^namespace (\w+)", s, re.M)[1]
+            for name in re.findall(r"^theorem (\w+)", s, re.M):
+                s += f"\n#print axioms {ns}.{name}\n"
+        blocks[f"{page}/{i}"] = s if s.startswith("module") else "module\n" + s
+roots = sorted(set(re.findall(r"^(?:public )?import (Silmaril\.\S+)", "\n".join(blocks.values()), re.M)))
+subprocess.run(["lake", "build", "--wfail", *["+" + m for m in roots]], check=True)
+allowed = {"propext", "Classical.choice", "Quot.sound"}
+def check(item):
+    key, src = item
+    result = subprocess.run(["lean", "-DautoImplicit=false", "-DwarningAsError=true", "--stdin"],
+                            input=src, text=True, stdout=subprocess.PIPE)
+    if result.returncode:
+        raise RuntimeError(key + "\n" + result.stdout)
+    deps = re.findall(r"depends on axioms: \[([^\]]*)\]", result.stdout)
+    if key in names or key.startswith("clients/"):
+        total = len(deps) + result.stdout.count("does not depend on any axioms")
+        assert total == src.count("#print axioms") > 0, key
+    for entry in deps:
+        assert {a.strip() for a in entry.split(",")} <= allowed, (key, entry)
+    return key
+
+with ThreadPoolExecutor(max_workers=int(os.getenv("JOBS", "1"))) as pool:
+    for key in pool.map(check, blocks.items()):
+        print(key, "OK")
+print(sum(map(len, names.values())), "names,", len(names), "individual imports,",
+      len(blocks) - len(names), "worked examples")
+PY
+```
+
+To use multiple processes set `JOBS` in the environment. The expected
+result for this version is **304 names, 94 individual imports, 15 worked
+examples**. The check establishes visibility, elaboration and axiom
+dependencies. For kernel replay of the new theorem run
+
+```sh
+lake build --wfail +Silmaril.SSA.CalculiTranslations.Thms
+lake env leanchecker --fresh Silmaril.SSA.CalculiTranslations.Purity
+```
+
+### Maintaining this guide
+
+After a batch of proofs merges, pick a public main commit. Compare
+quantifiers, judgments and observations with the cited note. Add the
+decision here and a single-import row, then revise the
+[release checklist](release.md#release-checklist) and run the examples.
+Date the comparison separately from any larger kernel replay. A missing
+premise or counterexample changes the decision even if the import still
+works. Keep the three source indices and the notice fixed.
