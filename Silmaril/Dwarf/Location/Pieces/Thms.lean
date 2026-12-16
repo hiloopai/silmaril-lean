@@ -1,0 +1,60 @@
+module
+
+public import Silmaril.Dwarf.Location.Pieces.Defs
+public import Silmaril.Dwarf.Location.Control.Thms
+import Silmaril.Proofs.Dwarf.Location.Pieces.Values
+import Silmaril.Proofs.Dwarf.Location.Pieces.Model
+import Silmaril.Proofs.Dwarf.Location.Pieces.Decode
+import Silmaril.Proofs.Dwarf.Location.Pieces.Selection
+
+/-! # DWARF composite locations and independent allocation checks -/
+
+public section
+
+namespace Silmaril.Dwarf.Location.Pieces
+
+open Wire (Cursor)
+
+/-- For width-bounded pieces, reconstruction agrees exactly with digit projection. -/
+theorem assemble_iff (ps : List Part) (x : Nat) (h : ∀ p ∈ ps, Fits p) :
+    assemble ps = some x ↔ Digits ps x :=
+  Proofs.Dwarf.Location.Pieces.assemble_iff ps x h
+
+/-- An observed value fits the declared fragment width. -/
+theorem piece_fits (piece : Piece) (m : Machine) (fb : Option Nat) (p : Part)
+    (h : piece.read m fb = .ok p) : Fits p :=
+  Proofs.Dwarf.Location.Pieces.piece_fits piece m fb p h
+
+/-- Every successful ordinary read admits the independent bit-field specification. -/
+theorem matches_iff (d : Description) (m : Machine) (fb : Option Nat)
+    (e : Expected) (ps : List Part) (h : d.read m fb e.bits = .ok ps) :
+    e.Matches ps ↔ Agrees e ps :=
+  Proofs.Dwarf.Location.Pieces.matches_iff d m fb e ps h
+
+/-- A computed simple location requires a terminating execution in the given snapshot. -/
+theorem recover_iff (m : Machine) (fb : Option Nat) (fuel : Nat) (src : Source) (s : Simple) :
+    recover m fb fuel src = .ok s ↔ Denotes m fb fuel src s :=
+  Proofs.Dwarf.Location.Pieces.recover_iff m fb fuel src s
+
+/-- Materialization preserves the order, widths and offsets of all fragments. -/
+theorem describe_iff (l : Local) (m : Machine) (fb : Option Nat) (fuel : Nat) (d : Description) :
+    describe l m fb fuel = .ok d ↔ Describes l m fb fuel d :=
+  Proofs.Dwarf.Location.Pieces.describe_iff l m fb fuel d
+
+/-- Piece delimiters follow whole instructions and each program tiles its subblock. -/
+theorem readLocal_spec (ctx : Context) (c : Cursor) (l : Local) (h : readLocal ctx c = .ok l) :
+    Parsed ctx c l :=
+  Proofs.Dwarf.Location.Pieces.readLocal_spec ctx c l h
+
+/-- Select all bounded copies or use the default only when no copy applies. -/
+theorem select_iff (ls : Locals) (pc : Nat) (c : Cursor) :
+    c ∈ ls.select pc ↔ ls.Applies pc c :=
+  Proofs.Dwarf.Location.Pieces.select_iff ls pc c
+
+/-- Every active frame and local agrees with independent state at this PC. -/
+theorem checkAtPC_sound (ls : Locals) (frames : Locations) (scope : List Span) (m : Machine)
+    (base fuel : Nat) (e : Expected) (h : checkAtPC ls frames scope m base fuel e = .ok true) :
+    AtPC ls frames scope m base fuel e :=
+  Proofs.Dwarf.Location.Pieces.checkAtPC_sound ls frames scope m base fuel e h
+
+end Silmaril.Dwarf.Location.Pieces

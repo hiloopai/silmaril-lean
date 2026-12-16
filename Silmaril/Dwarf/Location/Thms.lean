@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Dwarf.Location.Pieces.Thms
 public import Silmaril.Dwarf.Location.Defs
 import Silmaril.Proofs.Dwarf.Location.Evaluation
 import Silmaril.Proofs.Dwarf.Location.Correspondence

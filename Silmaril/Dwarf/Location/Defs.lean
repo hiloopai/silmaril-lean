@@ -2,5 +2,6 @@ module
 
 public import Silmaril.Dwarf.Location.Sections.Defs
 public import Silmaril.Dwarf.Location.Scalar.Defs
+public import Silmaril.Dwarf.Location.Pieces.Defs
 
 /-! # DWARF location descriptions, evaluation and semantic correspondence -/
