@@ -99,3 +99,7 @@ example : project? batch.lookup 5 [.unmodify, .element 1, .field 1] =
 example : project? batch.lookup 5 [.unmodify, .element 2] = none := by decide +kernel
 example : project? batch.lookup 0 [.field 2, .field 0] = none := by decide +kernel
 example : project? batch.lookup 3 [] = none := by decide +kernel
+
+-- Even a bare query refuses to return a span for a dangling member type.
+example : project? (Graph.ofTypes #[.record .structureType 4 [
+    ⟨none, 5, 0, 32, false⟩]]).lookup 0 [.field 0] = none := by decide +kernel

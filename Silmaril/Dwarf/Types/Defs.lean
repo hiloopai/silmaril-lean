@@ -250,11 +250,12 @@ def Shape.select? : Shape → Selector → Option Span
 
 /-- Descend only within object storage. This operation never follows a pointer. -/
 def Span.descend? (table : ABI) (outer : Span) : List Selector → Option Span
-  | [] => some outer
+  | [] => ((table outer.typeId).bind Shape.bytes).map fun _ => outer
   | sel :: rest => do
     let shape ← table outer.typeId
     let child ← shape.select? sel
-    if outer.bitField = true ∨ child.width = 0 ∨ child.start + child.width > outer.width then none
+    if outer.bitField = true ∨ child.width = 0 ∨ child.start + child.width > outer.width then
+      none
     else Span.descend? table (child.shift outer.start) rest
 
 /-- Query a validated table. An empty path selects the complete root object. -/

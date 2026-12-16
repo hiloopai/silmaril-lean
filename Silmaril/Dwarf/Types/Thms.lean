@@ -61,6 +61,7 @@ theorem Graph.Correct.follow_eq (h : g.Correct root key abi expected) (path : Li
 theorem project?_bounds {table : ABI} {path : List Selector} {result : Span}
     (hp : project? table root path = some result) :
     ∃ n, (table root).bind Shape.bytes = some n ∧
+      ((table result.typeId).bind Shape.bytes).isSome ∧
       0 < result.width ∧ result.start + result.width ≤ 8 * n :=
   Proofs.Dwarf.Types.Selection.bounds hp
 

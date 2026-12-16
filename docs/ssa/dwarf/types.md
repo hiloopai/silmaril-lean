@@ -55,11 +55,12 @@ of node or exceeding an index bound fails. In the client,
 `[.unmodify, .element 1, .field 1]` selects the five flag bits starting
 at bit 131 of a pair of nodes.
 
-`project?_bounds` proves containment even without graph validity.
+`project?_bounds` proves that the selected type has a size and that the
+span is in bounds, even without graph validity.
 `Graph.Correct.project_eq` proves the same selection in compiler IR
 returns the same bit start, width and bit-field marker with the mapped
 type ID, or fails on both sides. A range check alone cannot establish
-target resolution, element stride or layout consistency. Run validation
+the closure of references, element stride or layout consistency. Run validation
 before relying on the result. These are bit coordinates, with no memory
 read, address arithmetic or register allocation.
 

@@ -38,15 +38,19 @@ theorem descend_eq (hv : g.Valid) (ha : g.Agrees key abi) (outer : Span)
     Span.descend? abi (outer.rename key) path =
       (Span.descend? g.lookup outer path).map (Span.rename key) := by
   induction path generalizing outer with
-  | nil => rfl
+  | nil =>
+    have hs : g.lookup outer.typeId = some g.types[outer.typeId] := Array.getElem?_eq_getElem hi
+    simp [Span.descend?, Span.rename, hs, agreesAt ha hs, bytes_rename, Function.comp_def]
   | cons sel path ih =>
     have hs : g.lookup outer.typeId = some g.types[outer.typeId] := Array.getElem?_eq_getElem hi
-    simp only [Span.descend?, Span.rename, hs, agreesAt ha hs, bind, Option.bind_some, select_rename]
+    simp only [Span.descend?, Span.rename, hs, agreesAt ha hs, bind, Option.bind_some,
+      select_rename]
     cases hc : g.types[outer.typeId].select? sel with
     | none => rfl
     | some child =>
       simp only [Option.map_some, Option.bind_some, Span.rename]
-      let bad := outer.bitField = true ∨ child.width = 0 ∨ child.start + child.width > outer.width
+      let bad :=
+        outer.bitField = true ∨ child.width = 0 ∨ child.start + child.width > outer.width
       change (if bad then none else _) = Option.map _ (if bad then none else _)
       split
       · rfl
@@ -69,32 +73,36 @@ theorem project_eq {root expected : Nat} (h : g.Correct root key abi expected)
 
 theorem descend_bounds {table : ABI} {outer result : Span} {path : List Selector}
     (hp : Span.descend? table outer path = some result) (hw : 0 < outer.width) :
+    ((table result.typeId).bind Shape.bytes).isSome ∧
     0 < result.width ∧ outer.start ≤ result.start ∧
       result.start + result.width ≤ outer.start + outer.width := by
   induction path generalizing outer with
   | nil =>
-    cases Option.some.inj hp
-    exact ⟨hw, Nat.le_refl _, Nat.le_refl _⟩
+    simp only [Span.descend?, Option.map_eq_some_iff] at hp
+    obtain ⟨_, hsize, rfl⟩ := hp
+    exact ⟨by simp [hsize], hw, Nat.le_refl _, Nat.le_refl _⟩
   | cons sel path ih =>
     simp only [Span.descend?, bind, Option.bind_eq_some_iff] at hp
     obtain ⟨shape, _, child, _, hp⟩ := hp
     split at hp
     · contradiction
     · have hpos : 0 < (child.shift outer.start).width := by simp [Span.shift]; omega
-      have h := ih hp hpos
+      obtain ⟨hsize, h⟩ := ih hp hpos
+      refine ⟨hsize, ?_⟩
       simp only [Span.shift] at h
       omega
 
 theorem bounds {table : ABI} {root : Nat} {path : List Selector} {result : Span}
     (hp : project? table root path = some result) :
     ∃ n, (table root).bind Shape.bytes = some n ∧
+      ((table result.typeId).bind Shape.bytes).isSome ∧
       0 < result.width ∧ result.start + result.width ≤ 8 * n := by
   simp only [project?, bind, Option.bind_eq_some_iff] at hp
   obtain ⟨shape, hs, n, hn, hp⟩ := hp
   split at hp
   · contradiction
   · have hpos : 0 < 8 * n := by simp_all; omega
-    obtain ⟨hwidth, _, hend⟩ := descend_bounds hp hpos
-    exact ⟨n, by simp [hs, hn], hwidth, by simpa using hend⟩
+    obtain ⟨hsize, hwidth, _, hend⟩ := descend_bounds hp hpos
+    exact ⟨n, by simp [hs, hn], hsize, hwidth, by simpa using hend⟩
 
 end Silmaril.Proofs.Dwarf.Types.Selection
