@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Names.Defs
+public import Silmaril.Dwarf.Names.Aranges.Thms
 public import Silmaril.Dwarf.Names.Index.Thms
 public import Silmaril.Dwarf.Names.Links.Thms
 public import Silmaril.Dwarf.Names.Inventory.Thms

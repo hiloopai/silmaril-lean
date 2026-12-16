@@ -3,6 +3,8 @@
 Import [Location.Defs](../../../Silmaril/Dwarf/Location/Defs.lean) for executable
 operations or [Location.Thms](../../../Silmaril/Dwarf/Location/Thms.lean) for
 verification. Names below are in `Silmaril.Dwarf.Location`.
+For independent range bytes, v5 headers and nonpacked starts, use
+[checked range and location lookup](location-ranges.md).
 For direct and indexed references that must reach a complete list boundary,
 use the [packed location list reader](location-lists.md).
 For typed or conditional fragments of an optimized object, use the

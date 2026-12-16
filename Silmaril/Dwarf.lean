@@ -6,6 +6,9 @@ public import Silmaril.Dwarf.Bindings.Projection.Thms
 public import Silmaril.Dwarf.Bindings.Sections.Thms
 public import Silmaril.Dwarf.Bindings.Transfer.Thms
 public import Silmaril.Dwarf.Frame.Thms
+public import Silmaril.Dwarf.Info.Framing.Thms
+public import Silmaril.Dwarf.Info.Legality.Thms
+public import Silmaril.Dwarf.Info.Packed.Thms
 public import Silmaril.Dwarf.Info.Thms
 public import Silmaril.Dwarf.Line.Thms
 public import Silmaril.Dwarf.Location.Control.Thms

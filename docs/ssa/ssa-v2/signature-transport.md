@@ -13,7 +13,9 @@ proves a qualified X1 for the actual `SSA.Lockset.Ref.CDerOn`. It preserves
 the rule selection, typing mode and equation flag. Both region and label
 typings and both equations transfer. The induction includes the typing
 premises of concurrent laws and equations used inside typings. No
-hypothesis assumes that any derivation transfers.
+hypothesis assumes that any derivation transfers. For the literal
+restriction of a target logic, [strict X1](signature-restriction.md)
+constructs the certificate and works for every rule selection.
 
 ## Which model and annotations?
 
@@ -77,6 +79,24 @@ using `p.post` to align the result binder. The directions are
 The last two entailments suffice to construct the target exchange with
 the translated frame and remainder. They require no consequence rule.
 The more general call test can change the frame, remainder and witnesses.
+
+## When is reflection necessary?
+
+[`Jump.transport_iff`](../../../Silmaril/SSA/SignatureTransport/Jump/Thms.lean)
+answers this for a selection containing just `stoup` and `app`. For
+any grade function, preserving all judgments of these two rules is
+equivalent to `(E.fx ε).le (H.fx (u ε))` at every context and grade.
+Here `Fx.le` means that **target predicates imply source predicates**.
+To test any `ε`, jump to a unit exit with summary `E.fx ε`. The source
+checks the jump by reflexivity. In the target the only label rule
+returns exactly the given stoup, so the application must pass the
+comparison with its unchanged summary.
+
+With the forward predicate implication in `Grades`, `Jump.fx_iff`
+therefore gives equality of summaries as a necessary and sufficient
+condition for transport under this rule selection. This does not
+establish necessity for larger rule sets where other derivations may
+be available.
 
 ## Limits
 

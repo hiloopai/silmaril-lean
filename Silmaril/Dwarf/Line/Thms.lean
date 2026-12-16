@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Line.Defs
+public import Silmaril.Dwarf.Line.Attribution.Thms
 import Silmaril.Proofs.Dwarf.Line.Matrix
 import Silmaril.Proofs.Dwarf.Line.Order
 import Silmaril.Proofs.Dwarf.Line.Paths

@@ -31,21 +31,21 @@ profiles, without certifying each correction or any later edits.
 | 2.6.1.2 | 181205.1 | Modeled. A piece without a description is unavailable. See `hole_unavailable`. |
 | 2.17 | 211022.1 | Modeled. Equal endpoints cover no PC. See the [list tests](../../../Silmaril/Dwarf/Location/SectionTests.lean). |
 | 3.1.1, 6.2.4 | 210628.1 | Partial. [Line](line.md) retains path components. Resolving them against the linked image remains external. |
-| 3.1.2–3, 7.5.5 | 200709.1, 250311.1, 221203.1 | Partial. Split units use local indexed strings. General selection must distinguish the skeleton's address base from local string and list bases, and account for contribution-relative offsets. |
+| 3.1.2–3, 7.5.5 | 200709.1, 250311.1, 221203.1 | Partial. [Package](package.md#physical-identity-and-inheritance) preserves the owner of inherited attributes, distinguishes address and local string/list bases and translates supported offsets. Indexed ranges still need interpretation in the selected partition. |
 | 3.2.5 | 181019.1 | Open. A resolved link alone does not check the root kind of an imported unit. |
 | 3.4 | 211103.1 | Partial. [Bindings](bindings.md) allows a missing return PC. This alone cannot identify recursion or an optimized-out call. |
 | 3.9 | 200505.7, 241231.2 | Modeled for supported reduced scopes. See the [bindings examples](../../../Silmaril/Dwarf/Bindings/Examples.lean) for the first bounded interval and explicit ranges. |
 | 5.7.10 | 180517.1 | Open. [Types](types.md) excludes variants without a discriminant. |
 | 6.1.1, 6.1.1.4.1 | 200505.2, 200505.4 | Partial. [Names](names.md) uses an explicit object and augmentation bytes, with only the empty and opt-in LLVM0700 cases. |
-| 6.1.1.4.5, 6.1.1.4.7 | 210218.1, 250131.1 | Modeled since the review. The [bounded index](name-index.md) uses Unicode 9 simple folding, pool-relative numeric parents and nearest ancestry. The older projection retains its ASCII restriction. |
+| 6.1.1.4.5, 6.1.1.4.7 | 210218.1, 250131.1 | Modeled. The [bounded index](name-index.md) checks Unicode 9 simple folding, pool-relative parent offsets and nearest ancestry. The older projection retains its ASCII restriction. |
 | 6.2, 6.2.2, 6.2.4 | 240320.2, 200505.6, 180914.1 | Modeled in the reader. Matrix events retain flags and discriminators. The v5 directory table has a count. See the [line tests](../../../Silmaril/Dwarf/Line/Checks.lean). Producer compression is open. |
-| 6.3.1, 6.3.3.1, 7.3.2.2 | 200602.1 | Open. [Macros](macros.md) excludes split file tables. |
+| 6.3.1, 6.3.3.1, 7.3.2.2 | 200602.1 | Partial. [Macros](macros.md#string-and-file-domains) uses the root macro header to select a line-table boundary in a standalone DWO. Package and supplementary file tables need further integration. |
 | 6.4.2.4 | 230103.1 | Modeled. [Frame](frame.md) saves and restores the CFA with the register rules. See the [state-stack test](../../../Silmaril/Dwarf/Frame/Tests.lean). |
-| 7.3.1–3, B.2, F.1 | 211102.1 | Partial. Info restricts direct split string pointers. General relocation and split macro references are open. |
-| 7.3.2.2, B.2 | 181003.1, 220708.1 | Partial. Info rejects split `ref_addr`. Full split-file restrictions and expression references remain open. |
+| 7.3.1–3, B.2, F.1 | 211102.1 | Partial. Info and the split [macro profile](macros.md) reject direct split string offsets. Package translates partition offsets. General relocation and cross-section semantics remain open. |
+| 7.3.2.2, B.2 | 181003.1, 220708.1 | Partial. Info rejects split ref_addr. [Package](package.md) requires one split unit per info cell. This does not impose the standalone file limit on every supplied catalog. Expression references remain open. |
 | 7.4 | 210622.1, 180326.1 | Partial. [Wire](wire.md) uses the format's offset width. [Tables](tables.md) checks format agreement on selected contributions. No global discovery of all references of a unit. |
-| 7.5.3–4 | 180613.1 | Open for general vendor tags and attributes. Unknown values fail in Info's standard profile. |
+| 7.5.3–4 | 180613.1 | Partial. [Framing](framing.md#opaque-names-and-scope) can skip vendor attributes with known forms. It assigns no attribute class. General vendor tags and forms are unsupported. |
 | 7.5.3–4 | 221114.1, 171103.1 | Modeled. Payload proves exact indirect selectors and both placements of implicit constants. The reference class of call origins has [Info tests](../../../Silmaril/Dwarf/Info/Tests.lean). |
-| 7.34 | 230329.1 | Partial. [Tables](tables.md) proves adjacency of scanned length-prefixed contributions or supplied extents. Framing alone cannot exclude padding that resembles a valid record. |
+| 7.34 | 230329.1 | Partial. [Traversal](info.md) checks the complete abbreviation and unit sections. [Tables](tables.md) checks framing, [Package](package.md) dense cells and [Macros](macros.md) the full terminated section. Since the baseline, [Aranges](aranges.md) checks consecutive sets including their internal padding. A prefix lookup cannot certify the unread suffix. Other sections need their own grammar. |
 | A | 211108.1 | Informative. A general applicability check for the artificial attribute is open. |
 | D.2.1, E.3.2 | 241231.1, 171130.1 | Editorial corrections to examples. |

@@ -35,7 +35,21 @@ public def main (args : List String) : IO Unit := do
     ctx := updated
   let ranges ← reference (ListKind.ranges.sectionId version) rb ri
   let localRef ← reference (ListKind.locations.sectionId version) lb li
-  let scope ← decoded (decodeRanges ctx (← readSection dir "ranges") ranges (some 0))
+  let rangeBytes ← readSection dir "ranges"
+  let scope ← decoded (decodeRanges ctx rangeBytes ranges (some 0))
+  let sections := fun id =>
+    if id == ListKind.ranges.sectionId version then some rangeBytes.data else none
+  let .ok rangeCursor := RangeLists.sectionCursor sections .ranges version .dwarf32 ranges
+    | throw (IO.userError "missing range contribution")
+  let input : RangeLists.Input := ⟨ctx, .dwarf32, rangeCursor, some 0, none⟩
+  let checked ← decoded (RangeLists.ranges input ranges)
+  unless checked == scope do throw (IO.userError "range readers disagree")
+  let directory ← decoded (RangeLists.lookup input .ranges ranges)
+  let afterList ← decoded (RangeLists.endAt input .ranges directory.target)
+  for pos in [directory.target.pos + 1:afterList.pos] do
+    let off : Wire.Offset := ⟨ListKind.ranges.sectionId version, pos⟩
+    unless (RangeLists.lookup input .ranges (.direct off)).toOption.isNone do
+      throw (IO.userError "accepted an interior range-list offset")
   let src ← readSection dir "locations"
   let locs ← decoded ((if packed then ByteLists.decode else decodeLocations)
     ctx src localRef (some 0))
@@ -62,3 +76,17 @@ public def main (args : List String) : IO Unit := do
     throw (IO.userError "location differs from the live register observation")
   unless (verifyAtPC actual locs m none { e with value := 41 }).toOption == some false do
     throw (IO.userError "wrong value accepted")
+  if packed then
+    let claims : RangeLists.Claims := ⟨input, ranges, src, none, localRef⟩
+    let linked ← decoded claims.link
+    let frames := Locations.single (← decoded (decodeExpression ctx (← readSection dir "frame").bytes))
+    let cc ← IO.FS.readFile (System.FilePath.mk dir / "compiler")
+    let sp := regs[7]!
+    let base := if cc == "gcc" then sp + 8 else sp
+    let live := { m with cfa := some (sp + 8) }
+    unless (linked.check actual frames live base 64 e).toOption == some true do
+      throw (IO.userError "range, frame and local checks disagree")
+    unless (linked.check (actual.take 1) frames live base 64 e).toOption == some false do
+      throw (IO.userError "incomplete scope accepted")
+    unless (linked.check actual frames live (base + 1) 64 e).toOption == some false do
+      throw (IO.userError "changed frame accepted")

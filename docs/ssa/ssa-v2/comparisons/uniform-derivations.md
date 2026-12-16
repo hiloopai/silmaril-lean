@@ -13,6 +13,10 @@ infinite loop. In general, exactly two forward tests remain open
 on this heap. The [counterexample on a different SC machine][negative]
 has no inner proof of its premise.
 
+[Hidden names and infinite paths](uniform-reserve.md) extends these
+results to two threaded fragments without a variant. It includes a
+loop that forgets a freshly joined thread ID at every backedge.
+
 ## The question and its quantifiers
 
 Let `t` and `t'` be the source and target bodies, `s` the common exit,

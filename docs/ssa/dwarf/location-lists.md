@@ -27,6 +27,10 @@ For active locations containing branches or stack copies, use
 [Pieces.readList and checkAtPC](location-pieces.md). They use the same
 checked boundaries and address equations.
 
+For v5 offset arrays or an independent inventory of starts with gaps,
+see [checked range and location lookup](location-ranges.md). It also
+proves the shared v5 header grammar.
+
 ## Guarantees
 
 The [entry grammar](../../../Silmaril/Dwarf/Location/ByteLists/Entries/Defs.lean)

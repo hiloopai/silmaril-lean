@@ -7,7 +7,7 @@ For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current ledger](current.md#remaining-proof-questions) tracks later
 revisions, distinguishes claims in the notes from released proofs and
 lists the precise unresolved statements. Start there for
-[SC typing and runs](current.md#sc-typing-and-runs) or
+[which SC pool equality to use](current.md#which-pool-equality) and
 [release–acquire and CAS](current.md#releaseacquire-and-cas).
 
 This checklist concerns the **28-note reference**. The

@@ -11,7 +11,8 @@ compatibility profile and a [checked reader adapter](wire.md#wasm).
 ## Coverage and work order
 
 The [feature review](features.md) cross-references v4 and v5 sections,
-released profiles, tests and outstanding obligations. A link below
+released profiles, [pinned evidence](features.md#pinned-release-evidence)
+and outstanding obligations. A link below
 points to an independently released topic. Its public headers can be
 imported directly, even before the aggregate includes them.
 Each topic guide separates the executable profile, the proved contract,
@@ -27,10 +28,10 @@ No claim of full chapter or version conformance follows from recognizing a secti
 | 3 Program scope entries | [Bindings](bindings.md) | Unit kinds, modules, namespaces, imports, subprograms, lexical and inlined scopes, calls, exceptions and entry points. |
 | 4 Data object and object list entries | [Bindings](bindings.md) | Variables, constants, parameters, common blocks, namelists and object lifetime. |
 | 5 Type entries | [Types](types.md) · [Type signatures](type-signatures.md) | Base, derived and aggregate types, dimensions, members, variants, generics, signatures and ABI layout. |
-| 6.1 Lookup | [Names](names.md) | Name tables and address ranges, hash and index validation against independently selected units and DIEs. |
+| 6.1 Lookup | [Names](names.md) · [Coverage](name-coverage.md) | Name tables and address ranges, hash and index validation against independently selected units and DIEs. |
 | 6.2 Line numbers | [Line](line.md) | Versioned prologues, file tables, opcode machine, sequences and lookup. |
 | 6.3 Macros | [Macros](macros.md) | Definitions, removal, inclusion stack, imported units and string references. |
-| 6.4 Call frames | [Frame](frame.md) | CIE/FDE linkage, rule machine, CFA computation and caller recovery. |
+| 6.4 Call frames | [Frame](frame.md) · [ELF profile](frame-elf.md) | CIE/FDE linkage, rule machine, CFA computation and caller recovery. |
 | 7 Data representation | [Wire](wire.md) · [Tables](tables.md) · [Package](package.md) · [Info](info.md) · [Framing](framing.md) · [Packed framing](packed.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
 | Appendices | — | Check attribute applicability, code tables and examples against the relevant topic. Track producer conventions and examples separately. |
 
@@ -73,7 +74,10 @@ At integration time run the [catalog check](catalog.py)
 to find headers missing from the public aggregate. It follows the repository's
 one-module-per-line import convention. Pass `--errata FILE` to also
 verify the uncompressed HTML digest and compare the listed issue IDs.
-This optional offline check does not assess the content of a correction.
+With a checkout containing the reviewed history, `--evidence` checks
+that the pinned release files exist at ancestors of the baseline
+and lists topic files changed since then. Neither option assesses
+the meaning of a theorem or correction.
 
 ```sh
 lake build --wfail +Silmaril.Dwarf +Silmaril.Wasm.Tools.Dwarf.Wire.Thms

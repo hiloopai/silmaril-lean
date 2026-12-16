@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Dwarf.Location.Thms
+import Silmaril.Dwarf.Location.RangeLists.Tests
 meta import Silmaril.Dwarf.Location.Defs
 
 /-! # Executable regressions for bounded tables, opcode lowering and CFA expressions -/

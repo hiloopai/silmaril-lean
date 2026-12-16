@@ -250,3 +250,15 @@ typed-square	Silmaril.SSA.Refinement.UniformDer.Standard.Thms	SSA.Designated.SC.
 logic-map	Silmaril.SSA.AnnotatedTransport.Logic.Thms	SSA.AnnotatedTransport	LogicMap.transport
 closed-atomic	Silmaril.SSA.KrishnaswamiRunTriples.RA.Atomic.StageSound.Thms	SSA.Designated.RAV.Atomic	aPart_run_triple CDerOn.run_triple_atomic CDerOn.run_triple_inst
 inner-equations	Silmaril.SSA.KrishnaswamiRunTriples.Conc.EqTEqPoolR.Thms	SSA.Lockset.Ref.CDerOn	eq_sound_poolR_inner
+context-runs	Silmaril.SSA.KrishnaswamiPoolContexts.Thread.PoolAdequacyR.Thms	SSA.Pool	LeRet.outPlus_closed Fill.ctxLeR Fill.ctxEqR
+context-rule	Silmaril.SSA.KrishnaswamiPoolContexts.Conc.EqPoolHolesR.Thms	SSA.Lockset.Ref.CDerOn	sem_poolR eq_sound_poolR_thr ctxEqR_inner ctxEqR_thr
+context-heap	Silmaril.SSA.KrishnaswamiPoolContexts.Std.EqPoolHolesR.Thms	SSA.Designated.SC.Std	CEq.ctxEqR_std_inner prog3_ctxEqR
+round-maps	Silmaril.SSA.KrishnaswamiPoolContexts.Thread.PoolUnifR.Thms	SSA.Pool	LeRet.unif' LeRet.unif EquivRet.unif
+single-cas	Silmaril.SSA.KrishnaswamiPoolContexts.RA.Atomic.StageExample.Thms	SSA.Designated.RAV.Atomic	aEff casOnce_der casOnce_run casOnce_returns
+physical-triples	Silmaril.SSA.AtomicStageAdequacy.Typing.Thms	Silmaril.SSA.AtomicStageAdequacy	region label closed valid_matched
+map-back	Silmaril.SSA.LoopRetraction.Thms	SSA.LoopRetraction	Steps.all cancel Composites.of_noRoInv derive onRuns
+cas-competition	Silmaril.SSA.CASWinners.Thms	SSA.CASWinners	Flip.counted_iff Flip.exactly_one Flip.exits_iff Flip.total Flip.length
+exclusive-unlock	Silmaril.SSA.CASWinners.Thms	SSA.CASWinners	owner_unlock tenure_after_take tenure_after_exchange triple_admits_miss
+initialized-ownership	Silmaril.SSA.AtomicVisibility.Thms	SSA.AtomicVisibility	reaches_visible reachable_visible exits_visible mismatch_iff Example.all_exits
+signature-map	Silmaril.SSA.SignatureTransport.Logic.Thms	SSA.SignatureTransport	Restriction.keepsNames LogicMap.transport
+strict-restriction	Silmaril.SSA.SignatureTransport.Strict.Thms	SSA.SignatureTransport.Restriction	transport transport_of_axioms transport_via
