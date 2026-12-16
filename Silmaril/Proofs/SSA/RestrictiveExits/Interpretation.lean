@@ -128,4 +128,3 @@ theorem stuck_loop (t : CTm T Γ l p) (γ : I.env Γ) (a) (h : stuck o t γ a = 
   case new r ih => exact ih _ _ h
 
 end SSA.RestrictiveTest
-

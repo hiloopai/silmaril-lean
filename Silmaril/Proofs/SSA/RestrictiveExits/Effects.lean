@@ -148,5 +148,4 @@ def effects (T : ThrModel model) : CEffAlg T where
   subst_releaseAny _ := rfl
   subst_destroyAny _ := rfl
 
-
 end Silmaril.SSA.RestrictiveExits.Witness.Proofs

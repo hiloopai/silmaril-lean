@@ -2,7 +2,6 @@ module
 
 public import Silmaril.SSA.RestrictiveExits.Witness
 
-
 @[expose] public section
 noncomputable section
 namespace Silmaril.SSA.RestrictiveExits.Witness.Proofs
