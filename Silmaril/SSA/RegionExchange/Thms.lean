@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RegionExchange.Defs
 import Silmaril.Proofs.SSA.RegionExchange.Laws
+import Silmaril.Proofs.SSA.RegionExchange.Schema
 
 /-! # Neel Krishnaswami's commute-regions rule (§4.8)
 
@@ -18,6 +19,14 @@ universe u
 variable {H : Type u} [SepAlg H] {S : Sig} {C : Spec H S} {G : C.Schemas}
     {Γ : Ctx S} {L : S.LTy} {A B : S.Ty}
     {r : Reg S Γ (.arr A)} {s : Reg S Γ (.arr B)} {k : Reg S (B :: A :: Γ) L}
+
+/-- Only the ordered-pair instance of §4.7 is needed. Both orders are
+derivably typed from the instruction contracts. -/
+theorem primitive_of_schema {f g : S.EOp}
+    (law : ∀ a b (e : (C.contract f a).Ghost) (d : (C.contract g b).Ghost),
+      G ⟨calls f g, ((.unit, a), b), .unit⟩ ⟨reversed f g, ((.unit, a), b), .unit⟩
+        (star ((C.contract f a).pre e) ((C.contract g b).pre d))) : Primitive C G f g :=
+  Proofs.primitive_of_schema law
 
 /-- Exchange at a fixed input. Structural frames can also be eliminated
 from the resulting equation with `Spec.eq_remove_frame`. -/
