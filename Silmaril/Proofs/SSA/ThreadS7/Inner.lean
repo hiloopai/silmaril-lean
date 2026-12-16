@@ -175,4 +175,82 @@ theorem fresh_cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: .base 
   rw [CEffAlg.wk_seq_exhale, CEffAlg.wk_seq_inhale] at g
   exact exactLeft (.newInhaleExhale r ha hd) d.toCDer (.new μ (.conseq μ g (fun _ _ h => h.1)))
 
+/-- Factor a havoc typing through a residual frame. The body accepts
+*every* compatible refill, which includes the original removed part. -/
+theorem havoc_body {Q : Assn I Γ} {r : CTm T Γ l .reg} (env : E.LeEnv)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    ∃ F, P.Entails ((liftA T Q).star F) ∧
+      CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r ((liftA T Q).star F) ε) := by
+  unfold CTm.havoc at d
+  obtain ⟨ok, g⟩ := d.exhale_inv' env CRule.noRoInv_of_isGen CRule.not_noRoInv noReg noLab
+  have body := g.inhale_inv' CRule.noRoInv_of_isGen CRule.not_noRoInv noReg noLab
+  let X := Assn.exhaled (Q.wk (A := .unit)) P
+  refine ⟨X.ex, ?_, ?_⟩
+  · intro γ w hw
+    obtain ⟨b, q, f, hq, hj⟩ := ok γ w hw
+    exact ⟨q, f, hq, ⟨b, q, w, hq, hw, hj⟩, hj⟩
+  · have k := CDerOn.exReg (CRule.noRoInv_of_isGen _ rfl) μ
+      (CDerOn.exReg (CRule.noRoInv_of_isGen _ rfl) μ body)
+    refine .conseq (CRule.noRoInv_of_isGen _ rfl) _ k ?_
+    rintro γ w ⟨q, f, hq, ⟨b, hf⟩, hj⟩
+    exact ⟨b, PUnit.unit, q, f, hq, hf, hj⟩
+
+/-- Remove the leading havoc, for S7 typing only. In particular this
+contracts both havocIdem and havocAbsorb. -/
+theorem havoc_contract {Q : Assn I Γ} {r : CTm T Γ l .reg} (env : E.LeEnv)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε) := by
+  obtain ⟨_, h, g⟩ := havoc_body env d
+  exact .conseq (CRule.noRoInv_of_isGen _ rfl) μ g h
+
+private theorem wrap {r : CTm T Γ l .reg} {Q : Assn I Γ} {F : CAssn T Γ}
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (ha : μ = .tot → (Q.wk (A := .unit)).Avail)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r ((liftA T Q).star F) ε)) :
+    CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) ((liftA T Q).star F)
+      (E.seq E.exhale (E.seq E.inhale ε))) := by
+  have wk := d.wk_typing (CRule.noRoInv_of_isGen _ rfl) noReg noLab trivial .unit
+  have body := wk.wk_typing (CRule.noRoInv_of_isGen _ rfl) noReg noLab trivial .unit
+  refine .exhale (by simp [CRule.NoRoInv]) μ .unit hd ?_
+  rw [← CEffAlg.wk_seq_inhale]
+  refine .conseq (CRule.noRoInv_of_isGen _ rfl) _ (P := F.wk) ?_ (fun _ _ h => h.1)
+  exact CDerOn.inhale_mode (by simp [CRule.NoRoInv]) (by simp [CRule.NoRoInv])
+    (fun h δ w => ha h δ.1 w) body
+
+/-- Repeat a reset at the same effect. Total mode requires an available refill. -/
+theorem havoc_repeat {r : CTm T Γ l .reg} {Q : Assn I Γ} (env : E.LeEnv)
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (ha : μ = .tot → (Q.wk (A := .unit)).Avail)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    CDer Sg E Ax (.reg μ L (CTm.havoc Q (CTm.havoc Q r)) P ε) := by
+  obtain ⟨_, h, g⟩ := havoc_body env d
+  exact exactLeft (.havocIdem r hd) d.toCDer
+    (.conseq μ (wrap hd ha (wrap hd ha g)).toCDer h)
+
+/-- Prepend a stronger reset if it can be removed at the input.
+Determinacy identifies its frame with the residual frame for Q. -/
+theorem havoc_prepend {r : CTm T Γ l .reg} {Q Q' : Assn I Γ} (env : E.LeEnv)
+    (ent : Q'.Entails Q) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (ha : μ = .tot → (Q'.wk (A := .unit)).Avail)
+    (owns : P.Entails ((liftA T Q').star .top))
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    CDer Sg E Ax (.reg μ L (CTm.havoc Q' (CTm.havoc Q r)) P ε) := by
+  obtain ⟨F, h, g⟩ := havoc_body env d
+  have lift : (liftA T Q').Entails (liftA T Q) := fun γ _ hp => ⟨ent γ hp.1, hp.2⟩
+  have avail : μ = .tot → (Q.wk (A := .unit)).Avail := by
+    intro tot γ w
+    obtain ⟨a, p, hp, j⟩ := ha tot γ w
+    exact ⟨a, p, ent γ hp, j⟩
+  have pre : P.Entails ((liftA T Q').star F) := by
+    intro γ w hw
+    obtain ⟨p, f, hp, hf, j⟩ := h γ hw
+    obtain ⟨p', f', hp', _, j'⟩ := owns γ hw
+    have e := frame_eq_of_determinate (b := PUnit.unit) (b' := PUnit.unit)
+      (hd γ) hp (lift γ hp') j j'
+    exact ⟨p', f', hp', e ▸ hf, j'⟩
+  have k := CDerOn.conseq (CRule.noRoInv_of_isGen _ rfl) μ
+    (wrap hd avail g) (Std.star_mono lift (.refl _))
+  exact exactLeft (.havocAbsorb r ent hd) d.toCDer
+    (.conseq μ (wrap (Assn.determinate_of_entails ent.wk hd) ha k).toCDer pre)
+
 end SSA.ThreadS7.Arguments

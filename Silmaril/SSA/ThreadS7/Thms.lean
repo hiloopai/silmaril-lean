@@ -112,6 +112,39 @@ theorem fresh_cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: .base 
     CDer Sg E Ax (.reg μ L (.new (.inhale A Q (.exhale .unit Q.wk r.wk.wk.wk))) P ε) :=
   Arguments.fresh_cancellation_expand ha total hd d
 
+/-- Factor a havoc typing through a residual frame. The body accepts
+*every* compatible refill, which includes the original removed part. -/
+theorem havoc_body {Q : Assn I Γ} {r : CTm T Γ l .reg} (env : E.LeEnv)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    ∃ F, P.Entails ((liftA T Q).star F) ∧
+      CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r ((liftA T Q).star F) ε) :=
+  Arguments.havoc_body env d
+
+/-- Remove the leading havoc, for S7 typing only. In particular this
+contracts both havocIdem and havocAbsorb. -/
+theorem havoc_contract {Q : Assn I Γ} {r : CTm T Γ l .reg} (env : E.LeEnv)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε) :=
+  Arguments.havoc_contract env d
+
+/-- Repeat a reset at the same effect. Total mode requires an available refill. -/
+theorem havoc_repeat {r : CTm T Γ l .reg} {Q : Assn I Γ} (env : E.LeEnv)
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (ha : μ = .tot → (Q.wk (A := .unit)).Avail)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    CDer Sg E Ax (.reg μ L (CTm.havoc Q (CTm.havoc Q r)) P ε) :=
+  Arguments.havoc_repeat env hd ha d
+
+/-- Prepend a stronger reset if it can be removed at the input.
+Determinacy identifies its frame with the residual frame for Q. -/
+theorem havoc_prepend {r : CTm T Γ l .reg} {Q Q' : Assn I Γ} (env : E.LeEnv)
+    (ent : Q'.Entails Q) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (ha : μ = .tot → (Q'.wk (A := .unit)).Avail)
+    (owns : P.Entails ((liftA T Q').star .top))
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    CDer Sg E Ax (.reg μ L (CTm.havoc Q' (CTm.havoc Q r)) P ε) :=
+  Arguments.havoc_prepend env ent hd ha owns d
+
 end Inner
 
 section Labels
