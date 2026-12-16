@@ -46,25 +46,25 @@ def View (σ τ : Config A) (i : A) : Prop :=
 def Running (σ : Config A) (l a i : A) : Prop :=
   σ.th.val i = some (half a (occupied l), .running) ∧ σ.tok.val i = some (half a (occupied l))
 
-/-- The last index is this worker's contribution to the release count. -/
-inductive Worker (σ : Config A) (l a i : A) (k : Count A) : ℕ → Prop
+/-- The indices count completed releases and remaining worker steps. -/
+inductive Worker (σ : Config A) (l a i : A) (k : Count A) : ℕ → ℕ → Prop
   | waiting : Running σ l a i → σ.pool.val i = some (increment l a, share a (occupied l)) →
-      Worker σ l a i k 0
+      Worker σ l a i k 0 5
   | reading : Running σ l a i → k.2 = some i →
-      σ.pool.val i = some (readInc l a, owned l a k.1) → Worker σ l a i k 0
+      σ.pool.val i = some (readInc l a, owned l a k.1) → Worker σ l a i k 0 4
   | writing : Running σ l a i → k.2 = some i →
-      σ.pool.val i = some (write l (.num (k.1+1)) (deposit a), owned l a k.1) → Worker σ l a i k 0
+      σ.pool.val i = some (write l (.num (k.1+1)) (deposit a), owned l a k.1) → Worker σ l a i k 0 3
   | leaving : Running σ l a i → k.2 = some i →
-      σ.pool.val i = some (deposit a, owned l a (k.1+1)) → Worker σ l a i k 0
+      σ.pool.val i = some (deposit a, owned l a (k.1+1)) → Worker σ l a i k 0 2
   | stopping : Running σ l a i → σ.pool.val i = some (stop A, share a (occupied l)) →
-      Worker σ l a i k 1
+      Worker σ l a i k 1 1
   | stopped : σ.th.val i = some (half a (occupied l), .stopped (share a (occupied l))) →
-      σ.pool.val i = none → Worker σ l a i k 1
+      σ.pool.val i = none → σ.tok.val i = none → Worker σ l a i k 1 0
 
-variable {σ τ : Config A} {a i j : A} {k k' : Count A} {u : ℕ}
+variable {σ τ : Config A} {a i j : A} {k k' : Count A} {u f : ℕ}
 
-theorem Worker.transport (w : Worker σ l a i k u) (h : View σ τ i) (hk : k.2 = some i → k' = k) :
-    Worker τ l a i k' u := by
+theorem Worker.transport (w : Worker σ l a i k u f) (h : View σ τ i) (hk : k.2 = some i → k' = k) :
+    Worker τ l a i k' u f := by
   have run : Running σ l a i → Running τ l a i := fun r => ⟨h.2.2.trans r.1, h.2.1.trans r.2⟩
   cases w with
   | waiting r ht => exact .waiting (run r) (h.1.trans ht)
@@ -72,15 +72,15 @@ theorem Worker.transport (w : Worker σ l a i k u) (h : View σ τ i) (hk : k.2 
   | writing r ho ht => rw [hk ho]; exact .writing (run r) ho (h.1.trans ht)
   | leaving r ho ht => rw [hk ho]; exact .leaving (run r) ho (h.1.trans ht)
   | stopping r ht => exact .stopping (run r) (h.1.trans ht)
-  | stopped hs ht => exact .stopped (h.2.2.trans hs) (h.1.trans ht)
+  | stopped hs ht tk => exact .stopped (h.2.2.trans hs) (h.1.trans ht) (h.2.1.trans tk)
 
-theorem Worker.table (w : Worker σ l a i k u) :
+theorem Worker.table (w : Worker σ l a i k u f) :
     Running σ l a i ∨
       (σ.th.val i = some (half a (occupied l), .stopped (share a (occupied l))) ∧
-        σ.pool.val i = none ∧ u = 1) := by
+        σ.pool.val i = none ∧ σ.tok.val i = none ∧ u = 1 ∧ f = 0) := by
   cases w with
   | waiting h _ | reading h _ _ | writing h _ _ | leaving h _ _ | stopping h _ => exact .inl h
-  | stopped h ht => exact .inr ⟨h, ht, rfl⟩
+  | stopped h ht tk => exact .inr ⟨h, ht, tk, rfl, rfl⟩
 
 /-- Flip even a proper subshare selected by a table action. The combined
 fraction is unchanged and the other component must be unheld. -/

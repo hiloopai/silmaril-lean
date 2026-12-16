@@ -23,7 +23,7 @@ local notation "M" => Ref.ModelD16.Mt (Std.modelD16 A)
 local notation "sem" => Std.Fml.sem
 local notation "Tsig" => thrSigF A (Std.Fml A) (Ref.ModelD16.sig (Std.modelD16 A))
 
-variable {σ τ : Config A} {a i j t : A} {k k' : Count A} {u v : ℕ}
+variable {σ τ : Config A} {a i j t : A} {k k' : Count A} {u v fuel : ℕ}
   {g z : Resources A} {B N : Finset A}
 
 variable {p q r : Resources A} {I : Finset A}
@@ -79,7 +79,7 @@ private theorem at_parent {c : Code A} (ht : σ.pool.val t = some (c, p))
 
 /-- Whether live or stopped, the worker owns a half share in a
 non-environment slot indexed by its id. -/
-private theorem worker_slot (w : Worker σ l a i k u) :
+private theorem worker_slot (w : Worker σ l a i k u fuel) :
     ∃ s ∈ σ.slots, (s = .thr i ∨ s = .ent i) ∧ amount a (σ.part g s) = 1/2 := by
   cases w with
   | waiting _ ht | stopping _ ht =>
@@ -90,7 +90,7 @@ private theorem worker_slot (w : Worker σ l a i k u) :
     refine ⟨.thr i, Cfg.thr_mem_slots.mpr (FMap.mem_dom_of_eq_some ht), .inl rfl, ?_⟩
     rw [Cfg.part_thr_of ht]
     exact at_owned _
-  | stopped ht _ =>
+  | stopped ht _ _ =>
     refine ⟨.ent i, Cfg.ent_mem_slots.mpr (FMap.mem_dom_of_eq_some ht), .inr rfl, ?_⟩
     rw [Cfg.part_ent_of ht]
     exact at_share
@@ -107,7 +107,7 @@ private theorem two_slots (hz : FitsAt sem σ g z) {s s' : Slot A}
   change amount a g + (1/2 + (1/2 + amount a y)) ≤ 1 at tot
   exact absent (by linarith only [tot, (bounds a y).1])
 
-theorem Phase.no_share (h : Phase σ l a t k I) (hz : FitsAt sem σ g z) :
+theorem Phase.no_share (h : Phase σ l a t k I fuel) (hz : FitsAt sem σ g z) :
     g.2.2.1.val a = none := by
   have ht := Cfg.thr_mem_slots.mpr h.live
   cases h with

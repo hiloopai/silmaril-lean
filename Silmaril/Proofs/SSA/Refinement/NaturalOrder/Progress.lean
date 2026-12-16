@@ -24,7 +24,7 @@ local notation "M" => Ref.ModelD16.Mt (Std.modelD16 A)
 local notation "sem" => Std.Fml.sem
 local notation "Tsig" => thrSigF A (Std.Fml A) (Ref.ModelD16.sig (Std.modelD16 A))
 
-variable {σ τ : Config A} {a i j t : A} {k k' : Count A} {u v : ℕ}
+variable {σ τ : Config A} {a i j t : A} {k k' : Count A} {u v fuel : ℕ}
   {g z : Resources A} {B N : Finset A}
 
 /-- One unmarked step preserving the names of the framed heap.
@@ -91,7 +91,7 @@ private theorem can_join {w : Resources A} (ht : σ.pool.val t = some (joinN i c
   can_sync ht hz (.join ht (.join i _ _ hj hd hw)) (Finset.disjoint_empty_left _)
 
 private theorem worker_rest (hz : FitsAt sem σ g z) (hl : Lock σ l a k)
-    (w : Worker σ l a i k u) (hn : ¬ Can D σ g z) :
+    (w : Worker σ l a i k u fuel) (hn : ¬ Can D σ g z) :
     (∃ s ∈ σ.slots, (s = .thr i ∨ s = .ent i) ∧ σ.part g s = share a (occupied l)) ∧
     (k.2 = none → σ.th.val i = some (half a (occupied l), .stopped (share a (occupied l)))) := by
   cases w with
@@ -112,7 +112,7 @@ private theorem worker_rest (hz : FitsAt sem σ g z) (hl : Lock σ l a k)
       (combine (Heap.single l (.num (k.1+1))) (heldShare a _).2) hl ⟨_, rfl⟩
       (join_emp _) (join_comm (join_emp _)))) (Finset.disjoint_empty_left _))).elim
   | stopping run ht => exact (hn (can_sync ht hz (.stop ht run.2 run.1 rfl) (Finset.disjoint_empty_left _))).elim
-  | stopped h _ =>
+  | stopped h _ _ =>
     exact ⟨⟨_, Cfg.ent_mem_slots.mpr (FMap.mem_dom_of_eq_some h), .inr rfl, Cfg.part_ent_of h⟩, fun _ => h⟩
 
 private theorem free (hz : FitsAt sem σ g z) (hl : Lock σ l a k) (hf : Sub (full a (occupied l)) z) :
@@ -124,7 +124,7 @@ private theorem free (hz : FitsAt sem σ g z) (hl : Lock σ l a k) (hf : Sub (fu
     rw [hl, he, cell_full_sub hf] at eq
     cases congrArg LCell.held (Option.some.inj eq)
 
-theorem Phase.can {I : Finset A} (ph : Phase σ l a t k I) (hz : FitsAt sem σ g z) (hl : Lock σ l a k) :
+theorem Phase.can {I : Finset A} (ph : Phase σ l a t k I fuel) (hz : FitsAt sem σ g z) (hl : Lock σ l a k) :
     Can D σ g z := by
   cases ph with
   | first _ ht => exact can_spawn ht (halves a _) hz
