@@ -5,14 +5,12 @@ text in *ssa-v2*. This adaptation is published with his permission.
 
 ## Default import
 
-Use [`Silmaril.SSA.KrishnaswamiMarked.Thms`](../../Silmaril/SSA/KrishnaswamiMarked/Thms.lean)
-for revision `97309f8c929aee0ccab39a114e09bae142cdadc1`, with Git tree
-`80a6d4d053f55f5a340982478d80ca0caec90b90` for `lean/`. The
-[marked calculus guide](../../docs/projects/ssa-krishnaswami-marked.md)
-gives examples with names such as `SSA.Marked.Ref.CTm`, a source index
-and commands to check the proofs. See the
-[comparison at this revision](../../docs/projects/compilers/ssa-v2/comparisons/revisions-dec16.md)
-for the separation logic and differences from the original calculus.
+Use [`Silmaril.SSA.KrishnaswamiAtomic.Thms`](../../Silmaril/SSA/KrishnaswamiAtomic/Thms.lean)
+for revision `d0f15269497719d2a8091ced09a7ffb75c61d348`, with Git tree
+`1ba8b370686382b0b6b6dd7f6d757c5d9137a9db` for `lean/`. The
+[import guide](../../docs/projects/ssa-krishnaswami-atomic.md) explains
+atomic pool safety, contextual equality and the changes since `97309f8`.
+It includes a source index, examples and commands to check the proofs.
 
 ## Original import
 
@@ -34,7 +32,8 @@ results, their assumptions, Silmaril's changes and further references.
 | `418a92e` | [Release/acquire histories, scheduler and total laws](../../docs/projects/ssa-krishnaswami-dec16.md) |
 | `b387723` | [Thread and lock laws](../../docs/projects/ssa-krishnaswami-b387.md) |
 | `9ba67f0` | [Marked terms, safety and erasure](../../docs/projects/ssa-krishnaswami-9ba.md) |
-| `59941fd` | [Optional later extension with atomic fault freedom and erased equations](../../docs/projects/ssa-krishnaswami-599.md) |
+| `97309f8` | [Marked calculus and descriptive names](../../docs/projects/ssa-krishnaswami-marked.md) and [separation-logic comparison](../../docs/projects/compilers/ssa-v2/comparisons/revisions-dec16.md) |
+| `59941fd` | [Atomic fault freedom and erased equations](../../docs/projects/ssa-krishnaswami-599.md), with the same Lean sources as `d0f1526` |
 
 Silmaril contributors adapted the imports, names and proof layout for
 Silmaril's Lean and Mathlib versions. The

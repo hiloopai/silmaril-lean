@@ -35,6 +35,7 @@ imports, name translations and checks. Earlier headers remain available.
 
 | Source revision | Guide | Public import under `Silmaril.SSA` |
 | --- | --- | --- |
+| `d0f1526` | [Named atomic safety and erasure results](guides/ssa-krishnaswami-atomic.md) | `KrishnaswamiAtomic.Thms` |
 | `59941fd` | [Atomic fault freedom, erasure and signature maps](guides/ssa-krishnaswami-599.md) | `Krishnaswami599.Thms` |
 | `97309f8` | [Marked terms, judgements and names](guides/ssa-krishnaswami-marked.md) | `KrishnaswamiMarked.Thms` |
 | `9ba67f0` | [Atomic histories and observations](guides/ssa-krishnaswami-9ba.md) | `Krishnaswami9BA.Thms` |

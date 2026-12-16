@@ -91,5 +91,5 @@ for (const file of legacy) {
     sections += rest.length;
   }
 }
-assert(redirects >= 211 && tables >= 20, "Missing earlier SSA guide or table");
+assert(redirects >= 212 && tables >= 21, "Missing earlier SSA guide or table");
 console.log(`Checked ${reached.size} guides, ${redirects} old pages, ${sections} section links and ${tables} table aliases.`);
