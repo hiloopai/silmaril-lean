@@ -15,11 +15,16 @@ must qualify. The inserted labels may use every rule.
 under each value binder by S2. It treats this as derivable.
 
 **That version of S4 fails for general valid action contracts.**
-Both receivers below are total. The insertion is partial, so S4
-predicts a partial result. In the uniform notation of §1.6 the
-insertion has effect 1. In §6.6 and `Ref.Der` the receiver's grade
-already includes its exits. The counterexample excludes *every*
-result grade in either notation.
+Both receivers below are total. There are two insertions. One has a
+partial typing. The other has a **total** typing, so even two total
+premises fail to give a partial conclusion. In §1.6 both insertions
+have effect 1. In §6.6 and `Ref.Der` the receiver's grade already
+includes its exits. At the specified assertions **every** result
+grade is excluded.
+
+The two examples share `entry_type` and `receiver_type`. In the table
+use `SSA.BaseInsertion` for the partial example and
+`SSA.BaseInsertion.Total` for the total one.
 
 | Obligation | Evidence in [`SSA.BaseInsertion`][api] |
 | --- | --- |
@@ -28,7 +33,6 @@ result grade in either notation.
 | S4 in either syntactic category | `no_region`, `no_label` exclude **all** typings at the stated assertions in either mode. |
 | S4 for equations | `no_region_equation`, `no_label_equation` exclude any other endpoint. Choose reflexive input equations, with the same restricted receiver on each side. |
 | Semantic substitution | `region_valid`, `label_valid` follow from stoup-let, soundness and `RTm.den_ssubst`. |
-| Repair for the original heap contracts | `certified_reg`, `certified_lab`, `certified_eqReg`, `certified_eqLab` allow both rules under the producer condition below. |
 
 ## Why changing the final effect cannot help
 
@@ -39,18 +43,29 @@ value to be an arbitrary pointer. `Weakening.specs_valid` proves validity
 for all five actions. The entry and exit accept the empty heap or one
 zero cell.
 
-1. [Replacement][pointer] equates a closed store, load and free with
+1. **Partial insertion.** [Replacement][pointer] equates a closed store, load and free with
    a direct fresh pointer return. [Borrowing][trip] a zero cell at that
    private address and immediately releasing it cancels. Equality transfers
    the effect of returning unit. The inserted label first observes unit
    with the universal heap assertion. `roInv` carries the heap condition
    across the observation and the trip.
-2. Under a location binder, `Weakening.redirect_der` can redirect
+2. **Total insertion.** Read a second allocation initialized to zero.
+   [Exhale][compare] the cell if its value differs from the first
+   pointer and the empty heap otherwise. Replacement lets us use a
+   direct fresh return again. [Move][reorder] name generation past
+   the second allocation. We can now bind its contents, even though
+   the contract forgot them. Freshness implies a mismatch. This
+   reordered producer restores the empty heap. [Replacement][return]
+   compares it with the unit return. Effect transfer and the same
+   observation and invariant give `Total.inserted_type`.
+3. Under a location binder, `Weakening.redirect_der` can redirect
    sequential allocation arguments to the bound address in **any**
    competing proof. [On a frame owning that address][conflict] the
-   modified borrow can neither exit nor diverge. This excludes a
-   read-only premise at the call or observation.
-3. The [observation test][test] on empty input now forces the exit to
+   modified borrow can neither exit nor diverge. The modified total
+   program instead [exits with a live cell][retained] even on empty
+   input. Both allocations store the same pointer. Either witness
+   excludes a read-only premise at the call or observation.
+4. The [observation test][test] on empty input now forces the exit to
    accept even a cell containing one. The real continuation can return
    on that heap. The region receiver inhales a location with either an
    empty heap or a zero cell. The empty option reaches the test. The
@@ -65,7 +80,9 @@ zero cell.
   With standard heap effects, [`Standard.ssubst_*`][standard] instead
   allows replacement when the inserted typing omits `roInv`.
   Neither exclusion appears in §1.6.
-* With unchanged `Std.specs`, the [new repair][cert] asks for
+* With unchanged `Std.specs`, the [new repair][cert] uses
+  `certified_reg`, `certified_lab`, `certified_eqReg` and
+  `certified_eqLab` in `SSA.BaseInsertion`. They require
   `Standard.WithProducers` only on the inserted typings. Its
   `Producer` certificates cover deterministic heap blocks and a
   [class of heap programs with loops and choice](../../ssa-base-structure.md#loops-and-scheduler-choice).
@@ -75,8 +92,11 @@ zero cell.
   residual schema assumption. The region retains its effect, the
   label its type, and two total premises give a total result.
 
-The counterexample leaves unrestricted S4 for `Std.specs` and the
-claim restricted to **two total inputs** undecided. The separate
+**Scope.** Section 1.1 of `notes/lab-assertions.md` requires the
+four built-in heap contracts and heap equations. The examples above
+change allocation and use no equation schemas. They refute S4 for
+the parameterized base judgment, leaving S4 for the exact
+`Std.specs` and the [richer heap table][heap] undecided. The separate
 [active-stoup example](../../ssa-base-structure.md#why-the-local-restriction-matters)
 removes the receiver condition and uses `Std.specs`.
 
@@ -123,6 +143,19 @@ example :
   ⟨receiver_type ℕ, inserted_type ℕ, .reflReg (.forgetReg (scoped_der (receiver_type ℕ))),
     .reflLab (inserted_type ℕ), no_region_equation ℕ _⟩
 
+example (m : Mode) (ε : Fx) :
+    let S := Weakening.specs ℕ
+    let E := HeapTypicality.effects ℕ
+    let L := boundary ℕ
+    let r := receiver ℕ
+    let t := BaseInsertion.Total.inserted ℕ
+    Scoped S E True (.reg .tot L r .emp Fx.none) ∧
+      Der S E (.lab .tot L t L) ∧
+      ValidReg .tot L (r.ssubst t) .emp Fx.none ∧
+      ¬ Der S E (.reg m L (r.ssubst t) .emp ε) :=
+  ⟨receiver_type ℕ, BaseInsertion.Total.inserted_type ℕ,
+    BaseInsertion.Total.region_valid ℕ, BaseInsertion.Total.no_region ℕ m ε⟩
+
 example (m : Mode) (φ : Fx) :
     ¬ Der (Weakening.specs ℕ) (HeapTypicality.effects ℕ)
       (.lab m (boundary ℕ) ((entry ℕ).ssubst (inserted ℕ)) (.arr loc .emp φ)) :=
@@ -167,3 +200,8 @@ lake env leanchecker --fresh Silmaril.SSA.BaseInsertion.Thms
 [conflict]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Conflict.lean
 [failure]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Failure.lean
 [cert]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Certified.lean
+[compare]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/CompareCell.lean
+[reorder]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Reorder.lean
+[return]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Return.lean
+[retained]: ../../../../../Silmaril/Proofs/SSA/BaseInsertion/Retained.lean
+[heap]: ../../../../../Silmaril/SSA/RuleCorrespondence/HeapRules.lean

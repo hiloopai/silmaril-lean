@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.BaseInsertion.Defs
 import Silmaril.Proofs.SSA.BaseInsertion.Certified
 import Silmaril.Proofs.SSA.BaseInsertion.Trip
+import Silmaril.Proofs.SSA.BaseInsertion.Return
 import Silmaril.Proofs.SSA.BaseInsertion.Failure
 
 /-!
@@ -51,38 +52,38 @@ theorem receiver_type {Sg : Specs (model N)} :
 theorem no_label (m : Mode) (φ : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
       (.lab m (boundary N) ((entry N).ssubst (inserted N)) (.arr loc .emp φ)) :=
-  Proofs.no_label m φ
+  Proofs.blocking.no_label m φ
 
 /-- No effect works for the substituted region in either mode. -/
 theorem no_region (m : Mode) (ε : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
       (.reg m (boundary N) ((receiver N).ssubst (inserted N)) .emp ε) :=
-  Proofs.no_region m ε
+  Proofs.blocking.no_region m ε
 
 /-- Even the equation obtained by substituting in two reflexive equations fails. -/
 theorem no_label_equation (u : RTm (model N) [] finish (.lab (.arr loc))) (φ : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
       (.eqLab (boundary N) ((entry N).ssubst (inserted N)) u (.arr loc .emp φ)) :=
-  Proofs.no_label_equation u φ
+  Proofs.blocking.no_label_equation u φ
 
 /-- Any right-hand side is excluded at the stated heap contract. -/
 theorem no_region_equation (s : RTm (model N) [] finish .reg) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
       (.eqReg (boundary N) ((receiver N).ssubst (inserted N)) s .emp) :=
-  Proofs.no_region_equation s
+  Proofs.blocking.no_region_equation s
 
 /-- Weakening the inserted label fails even if its output effect is forgotten. -/
 theorem no_weakened (m : Mode) (φ : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
       (.lab m (boundary N).wk ((inserted N).wk (A := loc)) (.arr .unit (small N) φ)) :=
-  Proofs.no_weakened m φ
+  Proofs.blocking.no_weakened m φ
 
 /-- Every proof of the closed inserted typing uses both replacement and invariance. -/
 theorem needs_both :
     let j := Judg.lab (𝓔 := HeapTypicality.effects N) .part (boundary N) (inserted N) (boundary N)
     ¬ On (Weakening.specs N) (HeapTypicality.effects N) NoReplace j ∧
       ¬ On (Weakening.specs N) (HeapTypicality.effects N) Standard.NoInv j :=
-  Proofs.needs_both
+  Proofs.blocking.needs_both .part
 
 /-- The substituted label still has the claimed semantics on the actual machine. -/
 theorem label_valid :
@@ -95,6 +96,78 @@ theorem region_valid :
     ValidReg .part (boundary N) ((receiver N).ssubst (inserted N)) .emp .none := fun γ => by
   rw [RTm.den_ssubst]
   exact Weakening.sound (.sletReg (inserted_type N) (.forgetReg (scoped_der (receiver_type N)))) γ
+
+/-! ## Failure even with two total premises
+
+The same restricted receivers now call a total label. On the real machine
+the two values differ and the second cell is released. After redirection
+the values agree and the cell remains allocated.
+-/
+
+namespace Total
+
+/-- The closed two-allocation program is provably equal to an immediate return. -/
+theorem trip_eq :
+    Der (Weakening.specs N) (HeapTypicality.effects N)
+      (.eqReg (.arr .unit .top .one) (trip N) (.app .stoup .unit) .emp) :=
+  Proofs.trip_eq
+
+/-- Total typing of the insertion at the strongest effect. -/
+theorem inserted_type :
+    Der (Weakening.specs N) (HeapTypicality.effects N)
+      (.lab .tot (boundary N) (inserted N) (boundary N)) :=
+  Proofs.inserted_type
+
+/-- No effect works for the substituted label in either mode. -/
+theorem no_label (m : Mode) (φ : Fx) :
+    ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
+      (.lab m (boundary N) ((entry N).ssubst (inserted N)) (.arr loc .emp φ)) :=
+  BaseInsertion.Proofs.retaining.no_label m φ
+
+/-- No effect works for the substituted region in either mode. -/
+theorem no_region (m : Mode) (ε : Fx) :
+    ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
+      (.reg m (boundary N) ((receiver N).ssubst (inserted N)) .emp ε) :=
+  BaseInsertion.Proofs.retaining.no_region m ε
+
+/-- Even the equation obtained by substituting in two reflexive equations fails. -/
+theorem no_label_equation (u : RTm (model N) [] finish (.lab (.arr loc))) (φ : Fx) :
+    ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
+      (.eqLab (boundary N) ((entry N).ssubst (inserted N)) u (.arr loc .emp φ)) :=
+  BaseInsertion.Proofs.retaining.no_label_equation u φ
+
+/-- Any right-hand side is excluded at the stated heap contract. -/
+theorem no_region_equation (s : RTm (model N) [] finish .reg) :
+    ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
+      (.eqReg (boundary N) ((receiver N).ssubst (inserted N)) s .emp) :=
+  BaseInsertion.Proofs.retaining.no_region_equation s
+
+/-- Weakening the inserted label fails even if its output effect is forgotten. -/
+theorem no_weakened (m : Mode) (φ : Fx) :
+    ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
+      (.lab m (boundary N).wk ((inserted N).wk (A := loc)) (.arr .unit (small N) φ)) :=
+  BaseInsertion.Proofs.retaining.no_weakened m φ
+
+/-- Every proof of the closed inserted typing uses both replacement and invariance. -/
+theorem needs_both :
+    let j := Judg.lab (𝓔 := HeapTypicality.effects N) .tot (boundary N) (inserted N) (boundary N)
+    ¬ On (Weakening.specs N) (HeapTypicality.effects N) NoReplace j ∧
+      ¬ On (Weakening.specs N) (HeapTypicality.effects N) Standard.NoInv j :=
+  BaseInsertion.Proofs.retaining.needs_both .tot
+
+/-- The substituted label still has the claimed semantics on the actual machine. -/
+theorem label_valid :
+    ValidLab .tot (boundary N) ((entry N).ssubst (inserted N)) (.arr loc .emp .one) := fun γ a => by
+  rw [RTm.den_ssubst]
+  exact Weakening.sound (.sletLab (inserted_type N) (scoped_der (entry_type N))) γ a
+
+/-- The substituted region also has the claimed semantics. -/
+theorem region_valid :
+    ValidReg .tot (boundary N) ((receiver N).ssubst (inserted N)) .emp .none := fun γ => by
+  rw [RTm.den_ssubst]
+  exact Weakening.sound (.sletReg (inserted_type N) (scoped_der (receiver_type N))) γ
+
+end Total
 
 /-! ## A repair with the unchanged standard contracts
 

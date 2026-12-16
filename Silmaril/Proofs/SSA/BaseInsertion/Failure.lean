@@ -3,6 +3,8 @@ module
 public import Silmaril.SSA.BaseInsertion.Defs
 import Silmaril.SSA.BasePreservation.Endpoints.Thms
 import Silmaril.Proofs.SSA.BaseInsertion.Trip
+import Silmaril.Proofs.SSA.BaseInsertion.Return
+import Silmaril.Proofs.SSA.BaseInsertion.Retained
 import Silmaril.Proofs.SSA.BaseInsertion.Conflict
 import Silmaril.Proofs.SSA.BaseInsertion.Necessary
 
@@ -38,27 +40,6 @@ theorem receiver_type {Sg : Specs (model N)} :
   · rintro γ w ⟨p, _, hp, rfl, hj⟩
     rwa [join_func hj (join_emp p)]
 
-/-- The real closed trip can exit on every frame of the empty heap. -/
-private theorem trip_exit (w : Heap N) :
-    (model N).M.ExitsTo ((trip N).den PUnit.unit) w (Res.mk ∅ ((), w)) := by
-  have he := (Weakening.sound (trip_eq (N := N))).2.2 PUnit.unit emp rfl w w (join_comm (join_emp w))
-  have hout := (Machine.out_eq_iff.mp he.symm).2 (Machine.not_faults_ret _)
-  exact (hout.1 _).mp ⟨∅, (), w, .ret _ _, rfl⟩
-
-private abbrev call (N : Type) [DecidableEq N] [Infinite N] : RTm (model N) [loc] finish .reg :=
-  .app (inserted N).wk .unit
-
-private theorem call_test (a : N) (w : Heap N) :
-    Barrier (call N) (PUnit.unit, a) ∧ Probe w (call N) (PUnit.unit, a) () := by
-  refine ⟨.inr ⟨.z, _, watch_conflict a⟩, .inr ⟨.s .z, _, watch_conflict a⟩, ?_⟩
-  intro b
-  refine ⟨trivial, (), ?_⟩
-  change (model N).M.ExitsTo
-    (((((trip N).wk (A := .unit)).wk (A := .unit)).ren (Ren.wk (A := loc)).lift.lift).den (((PUnit.unit, a), ()), b))
-    w (Res.mk ∅ ((), w))
-  rw [RTm.den_ren, Model.renEnv_lift, Model.renEnv_lift, Model.renEnv_wk, RTm.den_wk, RTm.den_wk]
-  exact trip_exit w
-
 private theorem rejects (a : N) :
     ¬ Accepts (Heap.single a (.num 1)) (boundary N (Γ := [])) PUnit.unit := by
   rintro ⟨_, h | ⟨b, h⟩⟩
@@ -70,25 +51,66 @@ private theorem rejects (a : N) :
     have e := congrArg (fun w : Heap N => w.val a) h
     simp [Heap.single, Heap.set] at e
 
+/-- The closed body agrees with an immediate return. After a location
+binder and redirection, some heap witnesses failure of read-only behavior. -/
+structure Obstruction (q : RTm (model N) [] finish .reg) : Prop where
+  eqStop : Der (Weakening.specs N) (HeapTypicality.effects N)
+    (.eqReg (.arr .unit .top .one) q (.app .stoup .unit) .emp)
+  conflict : ∀ a : N, ∃ w, ¬ (model N).M.RoOut
+    ((redirect .z ((watch N q).wk (A := loc))).den (PUnit.unit, a) ()) w
+
+theorem blocking : Obstruction (trip N) :=
+  ⟨trip_eq, fun a => ⟨_, watch_conflict a⟩⟩
+
+theorem retaining : Obstruction (Total.trip N) :=
+  ⟨Total.Proofs.trip_eq, fun a => ⟨_, Total.Proofs.watch_conflict a⟩⟩
+
+namespace Obstruction
+
+private abbrev call (q : RTm (model N) [] finish .reg) : RTm (model N) [loc] finish .reg :=
+  .app (watch N q).wk .unit
+
+variable {q : RTm (model N) [] finish .reg} (o : Obstruction q)
+include o
+
+/-- The real closed trip can exit on every frame of the empty heap. -/
+private theorem trip_exit (w : Heap N) :
+    (model N).M.ExitsTo (q.den PUnit.unit) w (Res.mk ∅ ((), w)) := by
+  have he := (Weakening.sound o.eqStop).2.2 PUnit.unit emp rfl w w (join_comm (join_emp w))
+  have hout := (Machine.out_eq_iff.mp he.symm).2 (Machine.not_faults_ret _)
+  exact (hout.1 _).mp ⟨∅, (), w, .ret _ _, rfl⟩
+
+private theorem call_test (a : N) (w : Heap N) :
+    Barrier (call q) (PUnit.unit, a) ∧ Probe w (call q) (PUnit.unit, a) () := by
+  obtain ⟨f, hf⟩ := o.conflict a
+  refine ⟨.inr ⟨.z, f, hf⟩, .inr ⟨.s .z, f, hf⟩, ?_⟩
+  intro b
+  refine ⟨trivial, (), ?_⟩
+  change (model N).M.ExitsTo
+    ((((q.wk (A := .unit)).wk (A := .unit)).ren (Ren.wk (A := loc)).lift.lift).den (((PUnit.unit, a), ()), b))
+    w (Res.mk ∅ ((), w))
+  rw [RTm.den_ren, Model.renEnv_lift, Model.renEnv_lift, Model.renEnv_wk, RTm.den_wk, RTm.den_wk]
+  exact trip_exit o w
+
 private theorem reject_label (φ : Fx) (a : N) :
-    ¬ LabTest (Heap.single a (.num 1)) (boundary N) ((entry N).ssubst (inserted N)) (.arr loc .emp φ) :=
-  fun h => rejects a (h PUnit.unit a rfl (call_test a _))
+    ¬ LabTest (Heap.single a (.num 1)) (boundary N) ((entry N).ssubst (watch N q)) (.arr loc .emp φ) :=
+  fun h => rejects a (h PUnit.unit a rfl (call_test o a _))
 
 theorem no_label (m : Mode) (φ : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
-      (.lab m (boundary N) ((entry N).ssubst (inserted N)) (.arr loc .emp φ)) :=
-  fun d => (Infinite.nonempty N).elim fun a => reject_label φ a (necessary d)
+      (.lab m (boundary N) ((entry N).ssubst (watch N q)) (.arr loc .emp φ)) :=
+  fun d => (Infinite.nonempty N).elim fun a => reject_label o φ a (necessary d)
 
 theorem no_label_equation (u : RTm (model N) [] finish (.lab (.arr loc))) (φ : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
-      (.eqLab (boundary N) ((entry N).ssubst (inserted N)) u (.arr loc .emp φ)) :=
-  fun d => no_label .part .none (BasePreservation.Endpoints.label (S := Weakening.specs N) (fun _ _ _ _ h => h.elim) d).1
+      (.eqLab (boundary N) ((entry N).ssubst (watch N q)) u (.arr loc .emp φ)) :=
+  fun d => no_label o .part .none (BasePreservation.Endpoints.label (S := Weakening.specs N) (fun _ _ _ _ h => h.elim) d).1
 
 private theorem call_exit (a : N) (w : Heap N) :
-    (model N).M.ExitsTo ((call N).den (PUnit.unit, a)) w (Res.mk ∅ ((), w)) := by
+    (model N).M.ExitsTo ((call q).den (PUnit.unit, a)) w (Res.mk ∅ ((), w)) := by
   let γ : (model N).env [.unit] := (PUnit.unit, ())
-  let r : RTm (model N) [.unit, .unit] finish .reg := (trip N).wk.wk
-  change (model N).M.ExitsTo (((inserted N).wk (A := loc)).den (PUnit.unit, a) ()) w _
+  let r : RTm (model N) [.unit, .unit] finish .reg := q.wk.wk
+  change (model N).M.ExitsTo (((watch N q).wk (A := loc)).den (PUnit.unit, a) ()) w _
   rw [RTm.den_wk]
   change (model N).M.ExitsTo
     (Tree.bind ((model N).observe .unit (Assn.top.fam γ)) fun b => r.den (γ, b)) w _
@@ -97,7 +119,7 @@ private theorem call_exit (a : N) (w : Heap N) :
   have hy : (model N).M.ExitsTo (r.den (γ, ())) w (Res.mk ∅ ((), w)) := by
     unfold r γ
     rw [RTm.den_wk, RTm.den_wk]
-    exact trip_exit w
+    exact trip_exit o w
   have he := Machine.ExitsTo.bind (Machine.withGhost_equivariant Std.equivariant)
     (Machine.withGhost_noInvent Std.noInvent Heap.w1) (funSupports_cont r γ id (fun _ _ => rfl))
     hx (Finset.disjoint_empty_left _) hy
@@ -105,7 +127,7 @@ private theorem call_exit (a : N) (w : Heap N) :
 
 /-- Acquiring a real cell rules out an invariant around the entire substitution. -/
 private theorem region_barrier (a : N) :
-    Barrier ((receiver N).ssubst (inserted N)) PUnit.unit := by
+    Barrier ((receiver N).ssubst (watch N q)) PUnit.unit := by
   let w := Heap.single a (.num 0)
   let Q := (small N (Γ := [loc])).fam PUnit.unit
   let B := supp (𝔸 := N) (a, w) \ supp Q
@@ -118,8 +140,8 @@ private theorem region_barrier (a : N) :
     rw [empty_support]
     exact Finset.disjoint_empty_right _
   have he := Machine.ExitsTo.bind (Machine.withGhost_equivariant Std.equivariant)
-    (Machine.withGhost_noInvent Std.noInvent Heap.w1) (funSupports_cont (call N) PUnit.unit id (fun _ _ => rfl))
-    hx hb (call_exit a w)
+    (Machine.withGhost_noInvent Std.noInvent Heap.w1) (funSupports_cont (call q) PUnit.unit id (fun _ _ => rfl))
+    hx hb (call_exit o a w)
   rw [Res.nu_mk, Finset.union_empty] at he
   left
   rintro ⟨_, ⟨_, hn⟩ | ⟨_, _, _, hu⟩⟩
@@ -130,36 +152,41 @@ private theorem region_barrier (a : N) :
     exact Finset.notMem_empty a ha
 
 private theorem reject_region (a : N) :
-    ¬ RegTest (Heap.single a (.num 1)) (boundary N) ((receiver N).ssubst (inserted N)) .emp :=
-  fun h => rejects a (h PUnit.unit rfl (region_barrier a) ⟨a, .inl rfl, call_test a _⟩)
+    ¬ RegTest (Heap.single a (.num 1)) (boundary N) ((receiver N).ssubst (watch N q)) .emp :=
+  fun h => rejects a (h PUnit.unit rfl (region_barrier o a) ⟨a, .inl rfl, call_test o a _⟩)
 
 theorem no_region (m : Mode) (ε : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
-      (.reg m (boundary N) ((receiver N).ssubst (inserted N)) .emp ε) :=
-  fun d => (Infinite.nonempty N).elim fun a => reject_region a (necessary d)
+      (.reg m (boundary N) ((receiver N).ssubst (watch N q)) .emp ε) :=
+  fun d => (Infinite.nonempty N).elim fun a => reject_region o a (necessary d)
 
 theorem no_region_equation (s : RTm (model N) [] finish .reg) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
-      (.eqReg (boundary N) ((receiver N).ssubst (inserted N)) s .emp) :=
-  fun d => no_region .part .none (BasePreservation.Endpoints.region (S := Weakening.specs N) (fun _ _ _ _ h => h.elim) d).1
+      (.eqReg (boundary N) ((receiver N).ssubst (watch N q)) s .emp) :=
+  fun d => no_region o .part .none (BasePreservation.Endpoints.region (S := Weakening.specs N) (fun _ _ _ _ h => h.elim) d).1
 
 theorem no_weakened (m : Mode) (φ : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
-      (.lab m (boundary N).wk ((inserted N).wk (A := loc)) (.arr .unit (small N) φ)) := by
+      (.lab m (boundary N).wk ((watch N q).wk (A := loc)) (.arr .unit (small N) φ)) := by
   intro d
-  apply no_label (N := N) m .none
+  apply no_label o m .none
   exact .lam (𝓔 := HeapTypicality.effects N) (ε := Fx.none)
     (.conseq (.app d .unit (Fx.le_none _)) (fun _ _ h => .inl h))
 
-theorem needs_both :
-    let j := Judg.lab (𝓔 := HeapTypicality.effects N) .part (boundary N) (inserted N) (boundary N)
+theorem needs_both (m : Mode) :
+    let j := Judg.lab (𝓔 := HeapTypicality.effects N) m (boundary N) (watch N q) (boundary N)
     ¬ On (Weakening.specs N) (HeapTypicality.effects N) NoReplace j ∧
       ¬ On (Weakening.specs N) (HeapTypicality.effects N) Standard.NoInv j := by
+  have hm : Mode.Below m .tot := by
+    cases m
+    · exact Mode.Below.part _
+    · exact Mode.Below.refl _
   constructor
   · intro h
-    exact no_label .part .one (ssubst_lab (heapSubst N) (heap_frame N) (heap_then N)
-      (heap_represents N) entry_type (Mode.Below.part _) h)
+    exact no_label o m .one (ssubst_lab (heapSubst N) (heap_frame N) (heap_then N)
+      (heap_represents N) entry_type hm h)
   · intro h
-    exact no_label .part .one (Standard.ssubst_lab entry_type (Mode.Below.part _) h)
+    exact no_label o m .one (Standard.ssubst_lab entry_type hm h)
 
+end Obstruction
 end SSA.BaseInsertion.Proofs
