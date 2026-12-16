@@ -170,6 +170,7 @@ Rebuilding with its shared-library commands reproduced the pinned SHA-256.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.MLIR.SQLite.Tests +Silmaril.Compiler.C.MLIRSQLite.Thms +Silmaril.Elf.Corpus.SqliteMLIR.Lock.Thms'
+SOURCE_DATE_EPOCH=1762128000 python3 scripts/sqlite-c-lifting/replay.py --rebuild
 python3 scripts/sqlite-llvm-lifting/replay.py
 ```
 
@@ -188,6 +189,10 @@ sha256sum selected.mlir
 
 The selected MLIR hashed to
 `fe3bb300dedcf5c36eee3c4477d76afc33d40baa1f3460449d928ee5163d83ee`.
+Repeating the extraction with a `--func` for each of the 19
+[catalog definitions](../../../Silmaril/SSA/SQLite/LLVMLifting/Examples/Defs.lean)
+also passed `mlir-opt-19` and gave
+`5baa2a4906c9f0904a88b22336965488aa8b1c9c8e0f9581d286fc31c0c2c6f4`.
 The importer warned about layout tokens `m:e` and `n8:16:32:64`.
 Importing the complete module failed at `llvm.load.relative.i64`.
 This external inspection checks the printed forms. The Lean translation
