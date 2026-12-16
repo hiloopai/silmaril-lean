@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Names.Aranges.Defs
+import Silmaril.Proofs.Dwarf.Names.Aranges.Checks
 import Silmaril.Proofs.Dwarf.Names.Aranges.Grammar
 import Silmaril.Proofs.Dwarf.Names.Aranges.Size
 
@@ -33,5 +34,25 @@ theorem Encodes.items (ok : Encodes e c t d) (x : Item) (hx : x ∈ t.items) :
 theorem Encodes.unique {s : Table} {rest : Cursor} (ht : Encodes e c t d)
     (hs : Encodes e c s rest) : (t, d) = (s, rest) :=
   Except.ok.inj (((read_iff ..).mpr ht).symm.trans ((read_iff ..).mpr hs))
+
+theorem Encodes.aligned (ok : Encodes e c t d) :
+    t.header.padding < t.header.stride ∧ (t.header.size + t.header.padding) % t.header.stride = 0 := by
+  obtain ⟨_, _, _, _, _, _, _, fields, _⟩ := ok
+  exact Header.aligned fields.1
+
+variable {p : Info.Profile} {cat : Info.Catalog} {obj : Nat} {want : Inventory}
+
+theorem check_iff : check p cat obj t want = .ok () ↔ Correct p cat obj t want :=
+  Proofs.Dwarf.Names.Aranges.check_iff
+
+theorem readChecked_iff :
+    readChecked e c p cat obj want = .ok (t, d) ↔ Encodes e c t d ∧ Correct p cat obj t want :=
+  Proofs.Dwarf.Names.Aranges.readChecked_iff
+
+theorem Correct.lookup_iff (ok : Correct p cat obj t want) (seg : Option Nat) (pc : Nat)
+    (x : Item) :
+    x ∈ t.lookup seg pc ↔ x ∈ want.items ∧ x.Covers want.segmentSize seg pc := by
+  obtain ⟨⟨_, _, corr, _⟩, inv⟩ := ok
+  simp only [Table.lookup, List.mem_filter, decide_eq_true_eq, corr.2.1, inv x]
 
 end Silmaril.Dwarf.Names.Aranges

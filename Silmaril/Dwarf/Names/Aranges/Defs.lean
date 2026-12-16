@@ -103,4 +103,55 @@ def body (e : Endian) (f : Format) : Rule Table := do
 widths and all selector widths representable by the header octets. -/
 def read (e : Endian) : Parser Table := (Index.framed e (body e)).parser
 
+/-- Flat queries use none. A selector of zero on a segmented target
+is a distinct coordinate. Intervals exclude the upper endpoint. -/
+def Item.Covers (x : Item) (segWidth : Nat) (seg : Option Nat) (pc : Nat) : Prop :=
+  seg = (if segWidth = 0 then none else some x.segment) ∧ x.start ≤ pc ∧ pc < x.start + x.size
+  deriving Decidable
+
+/-- Keep all hits, including overlaps. This is an accelerator for
+finding candidate units, not a DIE or an instruction lookup. -/
+def Table.lookup (t : Table) (seg : Option Nat) (pc : Nat) : List Item :=
+  t.items.filter fun x => decide (x.Covers t.header.segmentSize seg pc)
+
+/-- Independently selected CU and expected ranges in that target address space. -/
+structure Inventory where
+  owner : Info.UnitId
+  segmentSize : Nat
+  items : List Item
+  deriving DecidableEq, Repr
+
+/-- A restricted ownership check for ordinary or skeleton units in .debug_info. -/
+def Corresponds (obj : Nat) (h : Header) (u : Info.DebugUnit) (want : Inventory) : Prop :=
+  want.owner = ⟨obj, .info, h.unit⟩ ∧ h.segmentSize = want.segmentSize ∧
+    u.header.id = want.owner ∧ u.header.addressSize = h.addressSize ∧
+    u.header.kind.number ∈ [1, 4]
+  deriving Decidable
+
+/-- Inventory equality compares descriptor values as a set. -/
+def Correct (p : Info.Profile) (cat : Info.Catalog) (obj : Nat) (t : Table)
+    (want : Inventory) : Prop :=
+  (∃ u, Info.Selected cat.units (·.header.id == want.owner) u ∧
+    Corresponds obj t.header u want ∧ u.WellFormed p) ∧ Agrees t.items want.items
+
+/-- Use after reading. This check alone has no byte grammar premise. -/
+def check (p : Info.Profile) (cat : Info.Catalog) (obj : Nat) (t : Table)
+    (want : Inventory) : Except Info.Error Unit :=
+  match Info.select "aranges unit" cat.units (·.header.id == want.owner) with
+  | .error err => .error err
+  | .ok u =>
+    if Corresponds obj t.header u want ∧ u.check p = true ∧ validate t.items want.items = true
+    then .ok () else .error (.mismatch "aranges ownership or inventory")
+
+/-- Parse one bounded set and check its owner and independent inventory.
+Grammar errors and linkage or inventory errors use distinct constructors. -/
+def readChecked (e : Endian) (c : Cursor) (p : Info.Profile) (cat : Info.Catalog)
+    (obj : Nat) (want : Inventory) : Except (Issue ⊕ Info.Error) (Table × Cursor) :=
+  match (read e).run c with
+  | .error err => .error (.inl err)
+  | .ok (t, d) =>
+    match check p cat obj t want with
+    | .error err => .error (.inr err)
+    | .ok () => .ok (t, d)
+
 end Silmaril.Dwarf.Names.Aranges
