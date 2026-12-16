@@ -125,6 +125,16 @@ theorem extend_exact (K D : Type) (d : D) : Exact (extend K D) where
 example : Exact ((extend Unit Bool).comp (extend (Unit × Bool) Nat)) :=
   (extend_exact Unit Bool false).comp (extend_exact (Unit × Bool) Nat 0)
 
+-- An empty metadata type gives no concrete entries above a source input.
+example : ¬ Exact (extend Unit Empty) := by
+  intro hf
+  let c : (programs Unit).Code 1 1 := id
+  let p : Set (Fin 1 × Unit) := Set.univ
+  let q : Set (Fin 1 × Unit) := ∅
+  have bad : PartialCorrectness (model Unit).logic p c q :=
+    hf.reflectPartial (fun s _ => s.2.2.elim)
+  exact bad (0, ()) (Set.mem_univ _)
+
 example {A B C : System} (f : A ⟶ B) (g : B ⟶ C) (s : Sentence A) :
     (room B).Sat (Under.mk g) (s.map f) ↔ (room A).Sat (Under.mk (f ≫ g)) s :=
   satisfaction f (Under.mk g) s
@@ -183,7 +193,7 @@ following guarantees.
 The open CSL consequences are one-way. These arrows do not identify
 arbitrary schedulers, memory models or revisions of the SSA calculus.
 
-### Two compositions to try
+### Lowering, deadlock and model reduction
 
 The first example changes code and scheduler. The second uses the
 [two-lock theorem](../../Silmaril/SSA/HoareTransport/Locks.lean).
@@ -191,8 +201,10 @@ Both acquisition orders preserve the owned resource on return, and both
 can return. Only matching orders guarantee termination without deadlock.
 The proof of `locks_contract` transports the positive judgments through
 `toFair` and `weakToStrong` and tests the negative one on the empty frame.
+The last example uses a fair implementation as an institutional model.
 
 ```lean
+import Silmaril.Logic.Hoare.Transport.Institution
 import Silmaril.SSA.HoareTransport.Thms
 
 open SSA SSA.Ref
@@ -221,6 +233,19 @@ example (he : I.mach.Equivariant) (h : W) :
     ¬ Plain.TotalCorrectness (scheduled I.Mt PUnit .strong) ({h} : Set W)
       (St.init (Locks.program true)) ({(PUnit.unit, h)} : Set (PUnit × W)) :=
   fun ht => Bool.noConfusion ((locks_contract (I.mt_equivariant he) h true).2.mp ht)
+
+-- A fair implementation of refined SSA is a model. Reduct along
+-- frontend lowering composes the two translations.
+open Silmaril.Logic.Hoare.Transport CategoryTheory in
+example (F : Frontend (Concurrent.Region T)) (he : I.mach.Equivariant) :
+    let B := System.of (Concurrent.logic F)
+    let L := System.of (Concurrent.logic (Concurrent.refined T))
+    let M := System.of (FairFrontend.logic (Concurrent.refined T) .strong)
+    let f : B ⟶ L := lowerConcurrent F
+    let h : L ⟶ M := FairFrontend.restrict (Concurrent.refined T) .strong he
+    ∀ s : Sentence B, (room L).Sat (Under.mk h) (s.map f) ↔
+      (room B).Sat (Under.mk (f ≫ h)) s :=
+  fun _ => satisfaction _ _ _
 ```
 
 ## Reproduce
