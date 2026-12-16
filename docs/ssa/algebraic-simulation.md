@@ -136,7 +136,9 @@ Neither library imports the client.
 1. Supply the ordered slot tables, premise equations `ps`, exact output
    pair `goal` and a certificate `c`. Prove `PureEq.check ps goal c = true`
    by kernel reduction. The [client definitions](../../Silmaril/SSA/PureEqSimulation/Defs.lean)
-   include a small hand-written certificate.
+   include a small hand-written certificate. The
+   [external egg request client](egg-requests.md) replays a generated
+   certificate through the same graph theorem.
 2. Choose a lawful model `M` of `signature s`. The only instruction
    equations fix modular addition and bitwise XOR. Named unary and
    binary functions are arbitrary. `model m` supplies one such

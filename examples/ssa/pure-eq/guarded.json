@@ -1,0 +1,336 @@
+{
+  "certificate": {
+    "lhs": 5,
+    "nodes": [
+      {
+        "input": {
+          "slot": 0
+        }
+      },
+      {
+        "input": {
+          "slot": 1
+        }
+      },
+      {
+        "xor": {
+          "left": 1,
+          "right": 1
+        }
+      },
+      {
+        "add": {
+          "left": 0,
+          "right": 2
+        }
+      },
+      {
+        "unary": {
+          "arg": 3,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 4,
+          "right": 0,
+          "slot": 0
+        }
+      },
+      {
+        "unary": {
+          "arg": 1,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 6,
+          "right": 1,
+          "slot": 0
+        }
+      },
+      {
+        "add": {
+          "left": 1,
+          "right": 2
+        }
+      },
+      {
+        "unary": {
+          "arg": 8,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 9,
+          "right": 0,
+          "slot": 0
+        }
+      },
+      "zero",
+      {
+        "add": {
+          "left": 1,
+          "right": 11
+        }
+      },
+      {
+        "unary": {
+          "arg": 12,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 13,
+          "right": 0,
+          "slot": 0
+        }
+      },
+      {
+        "binary": {
+          "left": 6,
+          "right": 0,
+          "slot": 0
+        }
+      }
+    ],
+    "premises": [
+      {
+        "lhs": 0,
+        "rhs": 1
+      }
+    ],
+    "rhs": 7,
+    "signature": {
+      "binary": [
+        "blend"
+      ],
+      "inputs": [
+        "a",
+        "b"
+      ],
+      "unary": [
+        "scale"
+      ],
+      "width": 8
+    },
+    "steps": [
+      {
+        "lhs": 0,
+        "reason": {
+          "premise": {
+            "id": 0
+          }
+        },
+        "reverse": false,
+        "rhs": 1
+      },
+      {
+        "lhs": 2,
+        "reason": "refl",
+        "reverse": false,
+        "rhs": 2
+      },
+      {
+        "lhs": 3,
+        "reason": {
+          "cong": {
+            "children": [
+              0,
+              1
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 8
+      },
+      {
+        "lhs": 4,
+        "reason": {
+          "cong": {
+            "children": [
+              2
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 9
+      },
+      {
+        "lhs": 0,
+        "reason": "refl",
+        "reverse": false,
+        "rhs": 0
+      },
+      {
+        "lhs": 5,
+        "reason": {
+          "cong": {
+            "children": [
+              3,
+              4
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 10
+      },
+      {
+        "lhs": 1,
+        "reason": "refl",
+        "reverse": false,
+        "rhs": 1
+      },
+      {
+        "lhs": 2,
+        "reason": {
+          "law": {
+            "lemma": "BitVec.xor_self",
+            "rule": "xor-self",
+            "x": 1
+          }
+        },
+        "reverse": false,
+        "rhs": 11
+      },
+      {
+        "lhs": 8,
+        "reason": {
+          "cong": {
+            "children": [
+              6,
+              7
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 12
+      },
+      {
+        "lhs": 9,
+        "reason": {
+          "cong": {
+            "children": [
+              8
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 13
+      },
+      {
+        "lhs": 10,
+        "reason": {
+          "cong": {
+            "children": [
+              9,
+              4
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 14
+      },
+      {
+        "lhs": 5,
+        "reason": {
+          "trans": {
+            "first": 5,
+            "second": 10
+          }
+        },
+        "reverse": false,
+        "rhs": 14
+      },
+      {
+        "lhs": 12,
+        "reason": {
+          "law": {
+            "lemma": "BitVec.add_zero",
+            "rule": "add-zero",
+            "x": 1
+          }
+        },
+        "reverse": false,
+        "rhs": 1
+      },
+      {
+        "lhs": 13,
+        "reason": {
+          "cong": {
+            "children": [
+              12
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 6
+      },
+      {
+        "lhs": 14,
+        "reason": {
+          "cong": {
+            "children": [
+              13,
+              4
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 15
+      },
+      {
+        "lhs": 5,
+        "reason": {
+          "trans": {
+            "first": 11,
+            "second": 14
+          }
+        },
+        "reverse": false,
+        "rhs": 15
+      },
+      {
+        "lhs": 6,
+        "reason": "refl",
+        "reverse": false,
+        "rhs": 6
+      },
+      {
+        "lhs": 15,
+        "reason": {
+          "cong": {
+            "children": [
+              16,
+              0
+            ]
+          }
+        },
+        "reverse": false,
+        "rhs": 7
+      },
+      {
+        "lhs": 5,
+        "reason": {
+          "trans": {
+            "first": 15,
+            "second": 17
+          }
+        },
+        "reverse": false,
+        "rhs": 7
+      }
+    ]
+  },
+  "format": "silmaril.ssa.pure-eq.v1",
+  "search": {
+    "applications": 3,
+    "attempts": 1,
+    "hits": 1,
+    "iterations": 3,
+    "ruleSearches": 9
+  }
+}
