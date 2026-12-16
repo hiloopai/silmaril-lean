@@ -32,16 +32,15 @@ def combine (x y z : State) : Prop :=
   (x = .empty ∧ y = z) ∨ (y = .empty ∧ x = z) ∨
     (∃ a, x = .atom a ∧ y = .atom a ∧ z = .peak)
 
+open Classical in
 scoped instance algebra : NomSepAlg ℕ State where
   Join := combine
   emp := .empty
   join_comm := by unfold combine; grind
   join_assoc := by
-    rintro a b c ab abc (⟨rfl, rfl⟩|⟨rfl, rfl⟩|⟨i, rfl, rfl, rfl⟩) h
-    · exact ⟨abc, h, .inl ⟨rfl, rfl⟩⟩
-    · exact ⟨c, .inl ⟨rfl, rfl⟩, h⟩
-    · obtain ⟨rfl, rfl⟩ : c = .empty ∧ abc = .peak := by unfold combine at h; grind
-      exact ⟨.atom i, .inr (.inl ⟨rfl, rfl⟩), .inr (.inr ⟨i, rfl, rfl, rfl⟩)⟩
+    intro a b c ab abc h k
+    refine ⟨if a = .empty then abc else if b = .empty then c else b, ?_⟩
+    grind [combine]
   join_emp _ := .inr (.inl ⟨rfl, rfl⟩)
   join_func := by unfold combine; grind
   join_cancel := by unfold combine; grind
@@ -112,5 +111,11 @@ def wide (T : ThrModel model) : LTyR T.parts [] ret := .arr _ .top .one
 
 /-- Grade of the single closed read, before executing the continuation. -/
 abbrev readGrade {T : ThrModel model} (E : CEffAlg T) : E.E [] := E.act .read .unit
+
+/-- Closed labels for the same example, with an unused unit argument. -/
+def block (r : Reg sig [] ret) : Lbl sig [] ret (.arr .unit) := .lam r.wk
+
+def entry (T : ThrModel model) (φ : Fx) : LTyR T.parts [] (.arr .unit) :=
+  .arr _ (input T).wk φ
 
 end Silmaril.SSA.RestrictiveExits.Total

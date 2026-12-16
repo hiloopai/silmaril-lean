@@ -83,4 +83,16 @@ theorem separate_det (b : Bool) (E : CEffAlg outer) :
   obtain ⟨i, h⟩ := (rules_det no_formula d).get
   exact reject i h
 
+theorem separate_lab (b : Bool) (E : CEffAlg outer) (φ : Fx) :
+    ¬ CDer specs E (noAx outer)
+      (.eqLab b (tight outer) ((block direct).emb outer) ((block bound).emb outer) (entry outer φ)) := by
+  intro d
+  obtain ⟨i, h⟩ := (rules no_formula d).get
+  refine reject (b := b) (E := E) i ?_
+  intro γ w z hw
+  have e := h γ w z () hw
+  change Equal (tight outer) γ w (test o (direct.emb outer).wk (γ, ()) ())
+    (test o (bound.emb outer).wk (γ, ()) ()) at e
+  rwa [test_wk, test_wk] at e
+
 end Silmaril.SSA.RestrictiveExits.Total.Proofs

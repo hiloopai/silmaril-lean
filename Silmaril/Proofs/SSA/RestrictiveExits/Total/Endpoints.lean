@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RestrictiveExits.Total.Defs
+public import Silmaril.SSA.Krishnaswami.Conc.MetaLaw.Thms
 
 @[expose] public section
 noncomputable section
@@ -70,5 +71,20 @@ theorem wide_eq {b : Bool} :
   exact .eqConseq (CDer.congOp (Sg := specs) (𝓔 := E) (L := wide T)
     (f := Action.read) (F := .emp) .unit .unit (.symmReg body))
     (fun _ w hw => ⟨w, emp, hw, rfl, join_emp w⟩)
+
+theorem block_eq : BasicEq (block direct) (block bound) := by
+  refine .lam_congr (by decide) (.op_congr (by decide) _ (.refl _) (.symm (by decide) ?_))
+  exact .slet_beta (by decide) .stoup _
+
+theorem blocks (ro : E.pred .ro (readGrade E)) :
+    CDer specs E (noAx T)
+      (.lab .tot (tight T) ((block direct).emb T) (entry T (E.fx (readGrade E)))) ∧
+    CDer specs E (noAx T)
+      (.lab .tot (tight T) ((block bound).emb T) (entry T (E.fx (readGrade E)))) := by
+  obtain ⟨d, b⟩ := both T E ro
+  have u := CDer.lam .tot (CDer.wk' (Ax := noAx T) (fun _ h => h) d.toCDer .unit)
+  have v := CDer.lam .tot (CDer.wk' (Ax := noAx T) (fun _ h => h) b.toCDer .unit)
+  rw [E.fx_wk_eq] at u v
+  exact ⟨u, v⟩
 
 end Silmaril.SSA.RestrictiveExits.Total.Proofs
