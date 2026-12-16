@@ -54,5 +54,95 @@ def probe (table : Array Slot) (sig : Nat) : Option Nat :=
   let step := (sig / 2 ^ 32 % m) ||| 1
   probeAux table sig step m (sig % m)
 
+/-- Invert and check the one-based row assignments. Re-probe every occupied slot. -/
+def rowSignatures (table : Array Slot) (n : Nat) : Except Issue (Array Nat) := do
+  if n > table.size then throw (.malformed "more rows than slots")
+  let mut rows : Array (Option Nat) := Array.replicate n none
+  for slot in table do
+    if slot.row == 0 then
+      unless slot.signature == 0 do throw (.malformed "nonempty unused slot")
+    else
+      unless probe table slot.signature == some slot.row do
+        throw (.malformed "unreachable or repeated signature")
+      let i := slot.row - 1
+      if h : i < rows.size then
+        unless rows[i].isNone do throw (.malformed "repeated row")
+        rows := rows.set i (some slot.signature)
+      else throw (.malformed "row outside matrix")
+  rows.mapM fun
+    | some sig => pure sig
+    | none => throw (.malformed "missing row")
+
+def words (e : Endian) (width count : Nat) : Parser (Array Nat) := do
+  let mut a := #[]
+  for _ in [0:count] do a := a.push (← field (uint e width))
+  return a
+
+/-- Read an entire version 5 .debug_cu_index or .debug_tu_index. Zero-size
+cells are absent. Validate matrix dimensions before allocating tables. -/
+def readIndex (e : Endian) : Parser (List Entry) := do
+  unless (← field (uint e 2)) == 5 do throw (.unsupported "package version")
+  unless (← field (uint e 2)) == 0 do throw (.malformed "nonzero padding")
+  let l ← field (uint e 4)
+  let n ← field (uint e 4)
+  let m ← field (uint e 4)
+  unless (← get).remaining == 12 * m + 4 * l + 8 * l * n do
+    throw (.malformed "incorrect index dimensions")
+  if n == 0 && m == 0 && l == 0 then return []
+  unless 3 * n < 2 * m && m &&& (m - 1) == 0 && l > 0 do throw (.malformed "invalid table size")
+  let signatures ← words e 8 m
+  let ids ← words e 4 m
+  let rows ← liftM (rowSignatures (signatures.zipWith Slot.mk ids) n)
+  let mut columns := #[]
+  for _ in [0:l] do
+    let id ← field (uint e 4)
+    let some s := sectionKind id | throw (.unsupported "package column")
+    if columns.contains s then throw (.malformed "duplicate column")
+    columns := columns.push s
+  let positions ← words e 4 (l * n)
+  let mut entries := []
+  let mut i := 0
+  for sig in rows do
+    for s in columns do
+      let some off := positions[i]? | throw (.malformed "missing offset")
+      let size ← field (uint e 4)
+      if size != 0 then entries := Entry.mk sig ⟨s, off⟩ size :: entries
+      else if off != 0 then throw (.malformed "offset without size")
+      i := i + 1
+  return entries.reverse
+
+def candidates (entries : List Entry) (sig : Nat) (s : Section) : List Entry :=
+  entries.filter fun x => x.signature == sig && x.start.sectionId == s
+
+/-- A byte slice for exactly one cell. Absence, ambiguity and a missing
+or truncated backing section are distinct outcomes. -/
+def select (sections : Section → Option ByteArray) (entries : List Entry)
+    (sig : Nat) (s : Section) : Except Issue (Option Cursor) :=
+  match candidates entries sig s with
+  | [] => .ok none
+  | [x] =>
+    if x.size = 0 then .error (.malformed "empty cell")
+    else
+      match resolve sections x.start with
+      | .error err => .error (.field err)
+      | .ok start =>
+        match take x.size start with
+        | .error err => .error (.field err)
+        | .ok (body, _) => .ok (some body)
+  | _ => .error (.malformed "ambiguous cell")
+
+/-- Exact extent in the supplied package, independent of the readers. -/
+def Cell (sections : Section → Option ByteArray) (x : Entry) (body : Cursor) : Prop :=
+  0 < x.size ∧ sections x.start.sectionId = some body.data ∧
+    body.pos = x.start.value ∧ body.limit = x.start.value + x.size
+
+/-- Compare the selected unit with independently supplied bytes for this section. -/
+def matchesBytes (sections : Section → Option ByteArray) (entries : List Entry)
+    (sig : Nat) (s : Section) (expected : List UInt8) : Except Issue Bool :=
+  (select sections entries sig s).map fun result =>
+    match result with
+    | none => false
+    | some c => c.bytes == expected
+
 end Silmaril.Dwarf.Package
 end
