@@ -73,4 +73,28 @@ theorem lexical_results (γ : I.ctx Γ) :
   change (∃ x ∈ I.model.interp P.term γ, z = Sum.inr x) ↔ _
   exact ⟨fun ⟨x, h, e⟩ => ⟨x, h, e.symm⟩, fun ⟨x, h, e⟩ => ⟨x, h, e.symm⟩⟩
 
+theorem infinite_iff (γ : I.ctx Γ) : P.InfiniteLoop I γ ↔ P.Infinite I γ := by
+  constructor
+  · rintro ⟨p, hm, h⟩
+    refine ⟨fun n => decode (p n), ?_, fun n => ?_⟩
+    · apply (step_iff I P.main γ (.inr _)).mp
+      change Sum.inr (decode (p 0)).encode ∈ I.model.interp P.main.step γ
+      rwa [encode_decode]
+    · let δ : I.ctx (M.packet M.sites :: Γ) := (γ, p 0)
+      apply (dispatch_iff I P δ _ (.inr _)).mp
+      change Sum.inr (decode (p (n + 1))).encode ∈
+        I.model.interp (dispatch M.sites P.block) (δ, (decode (p n)).encode)
+      rw [encode_decode, encode_decode]
+      exact h n
+  · rintro ⟨c, hm, h⟩
+    let δ : I.ctx (M.packet M.sites :: Γ) := (γ, (c 0).encode)
+    exact ⟨fun n => (c n).encode, (step_iff I P.main γ (.inr _)).mpr hm,
+      fun n => (dispatch_iff I P δ _ (.inr _)).mpr (h n)⟩
+
+theorem next_close {k : M.Kind} {E : Ctx M.sig} (i : M.Site k E)
+    (ρ : Ren E Δ) (δ : I.ctx Δ) (a : I.val (M.arg k)) :
+    P.next I (resume (I.close i ρ δ) a) = (P.block i).eval I (I.model.ren ρ δ, a) := by
+  unfold Runtime.close
+  rw [resume, Datum.load_store, Program.next, I.locals_pack]
+
 end SSA.Closure.Proofs

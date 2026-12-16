@@ -37,9 +37,28 @@ namespace Program
 
 variable (P : Program M Γ R)
 
+/-- The body sees precisely the creating environment and the new argument. -/
+theorem next_close {k : M.Kind} {E Δ : Ctx M.sig} (i : M.Site k E)
+    (ρ : Ren E Δ) (δ : I.ctx Δ) (a : I.val (M.arg k)) :
+    P.next I (resume (I.close i ρ δ) a) = (P.block i).eval I (I.model.ren ρ δ, a) :=
+  Proofs.next_close I P i ρ δ a
+
+/-- Invocation at any other context, even after the creator has returned. -/
+theorem dispatch_close {k : M.Kind} {E Δ Ξ : Ctx M.sig} (i : M.Site k E)
+    (ρ : Ren E Δ) (δ : I.ctx Δ) (caller : I.ctx Ξ) (a : I.val (M.arg k)) (z : Outcome I R) :
+    outcomes I R z ∈ I.model.interp (dispatch M.sites P.block)
+      (caller, (resume (I.close i ρ δ) a).encode) ↔
+      z ∈ (P.block i).eval I (I.model.ren ρ δ, a) := by
+  rw [P.dispatch_iff, P.next_close]
+
 theorem run_iff {Δ : Ctx M.sig} (δ : I.ctx Δ) (c : Call M I.ground) (v : I.val R) :
     TypeModel.Rel.Run (I.model.interp (dispatch M.sites P.block)) δ c.encode v ↔ P.Runs I c v :=
   Proofs.run_iff I P δ c v
+
+/-- Infinite paths correspond at the tail-loop boundary. The relational
+denotation itself records only finite returning runs. -/
+theorem infinite_iff (γ : I.ctx Γ) : P.InfiniteLoop I γ ↔ P.Infinite I γ :=
+  Proofs.infinite_iff I P γ
 
 theorem term_results (γ : I.ctx Γ) : I.model.interp P.term γ = P.results I γ :=
   Proofs.term_results I P γ
