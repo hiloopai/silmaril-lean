@@ -27,7 +27,7 @@ variable {M : Machine 𝔸 S W} {sem : Fml → Set (Part 𝔸 W Fml)} {t₀ : �
 
 namespace Proofs
 
-private theorem init_corr {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml}
+theorem init_corr {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml}
     (hc : Supports (↑D : Set 𝔸) c) (ht₀ : t₀ ∈ D) :
     Corr t₀ D (St.init (Tree.forget c)) (Cfg.closed t₀ c k) := by
   have hsup : Supports (↑D : Set 𝔸) (Tree.forget c) := Tree.forget_supports hc

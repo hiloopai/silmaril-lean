@@ -44,6 +44,7 @@ continuations in the fixed frame. Only scheduler names are permuted.
 [Local permission](localoutcomes.md) and Krishnaswami’s `PoolTrich`
 realize each supplied action outcome fresh for the known names.
 
+- [`Related.init_corr`][init] needs just support of the tree and membership of the main id in the known set. It does not use W1.
 - [`Related.init`, `.of_step`][init] start from validity and advance on a supplied pool step given the successor correspondence and whole.
 - [`Related.backward_step`][back] constructs the successor. A return or child stop can be silent and strictly decreases the live count.
 - [`Related.forward`][forward] allows a join to retire its child first. The blocking proof retires ended threads before checking waits. It tracks the root so an empty completed pool cannot count as a deadlock.
@@ -73,6 +74,7 @@ example : .deadlock ∈ observed (mach ℕ) (wait (Tree.ret PUnit.unit)) .held :
   exact (Related.blocked_iff mach_equivariant hr).mpr
     (.inl (OpenLock.Correspondence.stuckAt_iff.mp stuck))
 
+#check Related.init_corr
 #check Related.of_step
 #check Related.backward_step
 #print axioms not_faults

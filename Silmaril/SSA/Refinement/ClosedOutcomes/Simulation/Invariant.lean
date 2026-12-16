@@ -42,6 +42,12 @@ theorem ret_only (hR : Related M sem Post t₀ g D σs w σ) {t : 𝔸} {x : X}
     {p : Part 𝔸 W Fml} (ht : σ.pool.val t = some (Tree.ret x, p)) : t = t₀ :=
   Proofs.ret_only hR ht
 
+/-- Initial scheduler correspondence needs only tree support and the main id. -/
+theorem init_corr {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml}
+    (hc : Supports (↑D : Set 𝔸) c) (ht₀ : t₀ ∈ D) :
+    Corr t₀ D (St.init (Tree.forget c)) (Cfg.closed t₀ c k) :=
+  Proofs.init_corr hc ht₀
+
 /-- Start the simulation in a named fitting closed pool. -/
 theorem init (hW : NomSepAlg.W1 𝔸 W) {s : Finset 𝔸}
     {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml} {τ : Tok 𝔸 Fml}
