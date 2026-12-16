@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.Refinement.NaturalOrder.Runs
 public import Silmaril.SSA.Refinement.NaturalOrder.Transfer
 public import Silmaril.SSA.Refinement.NaturalOrder.Wait
 
