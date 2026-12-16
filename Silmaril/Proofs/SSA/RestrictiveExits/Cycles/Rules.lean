@@ -14,6 +14,8 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l k m 
 local notation "I" => model 𝔸
 local notation "T" => thr 𝔸
 
+/-- The structural beta and eta cases follow the joint induction in
+Silmaril’s Conservativity development. Heap agreement uses all the standard laws. -/
 theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) j) : Holds j := by
   induction d with
   | stoup => exact fun _ _ _ _ h => stoup h
@@ -24,7 +26,7 @@ theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax �
     rw [arrive_prod] at h
     cases x <;> first | exact ih _ _ _ _ h | exact ik _ _ _ _ h
   | top => exact fun _ _ x => x.elim
-  | lam _ _ ih => exact fun γ z x s h => (ih (γ,x) z s (h.2.push h.1)).drop
+  | lam _ _ ih => exact fun γ z x s h => (ih (γ, x) z s (h.2.push h.1)).drop
   | fix _ _ ih ik => exact fix_type ih ik
   | fixTotal _ _ wf _ _ ih ik => exact fix_total wf ih ik
   | sletLab _ _ _ ih ik => exact fun γ z x s h => Good.seq (ik γ z x s h) (ih γ z)
@@ -35,29 +37,29 @@ theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax �
   | narrowLab _ _ i ih => exact fun γ z x s h => (ih γ z x s h).narrow i
   | narrowReg _ _ i ih => exact fun γ z s h => (ih γ z s h).narrow i
   | meet _ _ _ ih ik =>
-    rintro γ z x s ⟨a,h⟩
+    rintro γ z x s ⟨a, h⟩
     rw [LTyR.at_meet] at h
-    rw [promise,LTyR.fx_meet]
-    exact h.or.elim (fun j => (ih γ z x s ⟨a,j⟩).down And.left) (fun j => (ik γ z x s ⟨a,j⟩).down And.right)
+    rw [promise, LTyR.fx_meet]
+    exact h.or.elim (fun j => (ih γ z x s ⟨a, j⟩).down And.left) (fun j => (ik γ z x s ⟨a, j⟩).down And.right)
   | frameLab _ _ _ ih =>
     intro γ z x s h
-    obtain ⟨u,i,a⟩ := h.unframe
-    rw [promise,LTyR.fx_star]
+    obtain ⟨u, i, a⟩ := h.unframe
+    rw [promise, LTyR.fx_star]
     exact (ih γ u x s a).frame i
   | frameReg _ _ _ ih =>
     intro γ z s h
-    obtain ⟨u,i,a⟩ := h.unframe
+    obtain ⟨u, i, a⟩ := h.unframe
     exact (ih γ u s a).frame i
   | exLab _ _ ih =>
     intro γ z x s h
-    obtain ⟨a,m⟩ := h.ex
-    rw [promise,LTyR.fx_ex,← test_wk _ γ a]
-    exact (ih (γ,a) z x s m).drop
+    obtain ⟨a, m⟩ := h.ex
+    rw [promise, LTyR.fx_ex, ← test_wk _ γ a]
+    exact (ih (γ, a) z x s m).drop
   | exReg _ _ ih =>
     intro γ z s h
-    obtain ⟨a,m⟩ := h.ex
+    obtain ⟨a, m⟩ := h.ex
     rw [← test_wk _ γ a]
-    exact (ih (γ,a) z s m).drop
+    exact (ih (γ, a) z s m).drop
   | app _ _ v i ih => exact fun γ z s h => (ih γ z _ s h.jump).down i.1
   | let_ _ _ ih => exact fun _ z s h => (ih _ z s (h.bindVal _)).drop
   | letpair _ _ ih => exact fun _ z s h => (ih _ z s (h.pair _)).drop.drop
@@ -84,12 +86,12 @@ theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax �
   | thenReg _ _ δ ih => exact fun γ z s h => (ih γ z s h).then_ δ
   | thenLab _ _ δ ih =>
     intro γ z x s h
-    rw [arrive,LTyR.at_seq] at h
-    rw [promise,LTyR.fx_seq_apply]
+    rw [arrive, LTyR.at_seq] at h
+    rw [promise, LTyR.fx_seq_apply]
     exact (ih γ z x s h).then_ δ
   | roInv _ _ ro _ _ δ ih =>
     intro γ z s h
-    obtain ⟨u,i,a⟩ := h.unframe
+    obtain ⟨u, i, a⟩ := h.unframe
     exact (((ih γ u s (a.map (fun _ => And.left))).inv ro (a.map (fun _ => And.right))).frame i).then_ δ
   | eqEffectReg _ _ _ _ ih he ik =>
     exact fun γ z s h => (ih γ z s h).transfer (fun t i => (he rfl γ z t (h.up i)).2) (ik γ z s h)
@@ -107,20 +109,20 @@ theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax �
   | eqOr _ _ ih ik => exact fun b γ z s h => h.or.elim (ih b γ z s) (ik b γ z s)
   | eqEx _ ih =>
     intro b γ z s h
-    obtain ⟨a,m⟩ := h.ex
-    have k := (ih b (γ,a) z s m).drop
-    rwa [test_wk,test_wk] at k
+    obtain ⟨a, m⟩ := h.ex
+    have k := (ih b (γ, a) z s m).drop
+    rwa [test_wk, test_wk] at k
   | eqBot => exact fun _ _ _ _ h => h.bot.elim
   | eqFrameReg _ _ ih =>
     intro b γ z s h
-    obtain ⟨u,i,m⟩ := h.unframe
+    obtain ⟨u, i, m⟩ := h.unframe
     exact (ih b γ u s m).map (fun _ _ => i.restore)
   | effReg _ e ih => exact fun b γ z s h => (ih b γ z s h).map (fun _ _ a => a.cast e)
   | eqSubLab _ i ih => exact fun b γ z x s h => ih b γ z x s (h.sub i)
   | eqNarrowLab _ i ih => exact fun b γ z x s h => (ih b γ z x s h).map (fun _ _ a => a.sub i)
   | eqFrameLab _ _ ih =>
     intro b γ z x s h
-    obtain ⟨u,i,m⟩ := h.unframe
+    obtain ⟨u, i, m⟩ := h.unframe
     exact (ih b γ u x s m).map (fun _ _ => i.restore)
   | effLab _ e f ih => exact fun b γ z x s h => (ih b γ z x s (h.cast f.symm)).map (fun _ _ a => a.cast e)
   | congFst _ ih => exact fun b γ z x s h => ih b γ z (.inl x) s (by rw [arrive_prod]; exact h)
@@ -129,7 +131,7 @@ theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax �
     intro b γ z x s h
     rw [arrive_prod] at h
     cases x <;> first | exact ih b _ _ _ _ h | exact ik b _ _ _ _ h
-  | congLam _ _ ih => exact fun b γ z x s h => (ih b (γ,x) z s (h.2.push h.1)).drop
+  | congLam _ _ ih => exact fun b γ z x s h => (ih b (γ, x) z s (h.2.push h.1)).drop
   | congFix _ _ ih ik => exact fix_equal ih ik
   | congSletLab _ _ ih ik => exact fun b γ z x s h => (ik b γ z x s h).bind (ih b γ z)
   | congSletReg _ _ ih ik => exact fun b γ z s h => (ik b γ z s h).bind (ih b γ z)
@@ -177,12 +179,12 @@ theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax �
   | zeroEta v => exact fun _ γ => ((I).val v γ).elim
   | rewrite _ e _ _ ih _ =>
     intro _ γ z s h
-    obtain ⟨w,m,_⟩ := h.2.2
-    exact (ih γ z s h).equal (by rw [test_one,test_one,e γ ⟨w,m⟩])
+    obtain ⟨w, m, _⟩ := h.2.2
+    exact (ih γ z s h).equal (by rw [test_one, test_one, e γ ⟨w, m⟩])
   | fixBeta _ _ ih _ =>
     intro _ γ z x s h
     refine (ih γ z x s h).equal ?_
-    simp only [test_ssubst,test]
+    simp only [test_ssubst, test]
     exact congrFun (unroll ..) s
   | fixNat _ _ ih _ => exact fun _ γ z x s h => (ih γ z x s h).equal (congrFun (test_nat ..) s)
   | fixDiag _ _ ih _ => exact fun _ γ z x s h => (ih γ z x s h).equal (congrFun (test_diag ..) s)
@@ -195,7 +197,7 @@ theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax �
     intro _ γ z s h
     exact (ih γ z s h).equal (by rw [Assn.ext e])
   | congFork | congJoin | congDetach | congNewlock | congAcquire | congRelease | congDestroy =>
-    exact fun _ _ _ _ _ => ⟨fun _ _ _ => False.elim,rfl⟩
+    exact fun _ _ _ _ _ => ⟨fun _ _ _ => False.elim, rfl⟩
   | law t _ dr _ ht hr _ =>
     have v := CDer.valid_std equivariant noInvent Heap.w1 w2 localAct specs_valid
       (teqEq 𝔸) sat_teqEq_inner keepsEff_teqEq dr

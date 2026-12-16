@@ -35,14 +35,14 @@ theorem assoc (a : Ans X) (f : X → Ans Y) (g : Y → Ans Z) :
     · rintro ⟨c, _, x, h, ⟨d, e, y, i, j, rfl⟩, rfl⟩
       exact ⟨c || d, e, y, ⟨c, d, x, h, i, rfl⟩, j, (Bool.or_assoc ..).symm⟩
   · constructor
-    · rintro ((h | ⟨c,x,h,i⟩) | ⟨_,y,⟨c,d,x,h,i,_⟩,j⟩)
+    · rintro ((h | ⟨c, x, h, i⟩) | ⟨_, y, ⟨c, d, x, h, i, _⟩, j⟩)
       · exact .inl h
-      · exact .inr ⟨c,x,h,.inl i⟩
-      · exact .inr ⟨c,x,h,.inr ⟨d,y,i,j⟩⟩
-    · rintro (h | ⟨c,x,h,i | ⟨d,y,i,j⟩⟩)
+      · exact .inr ⟨c, x, h, .inl i⟩
+      · exact .inr ⟨c, x, h, .inr ⟨d, y, i, j⟩⟩
+    · rintro (h | ⟨c, x, h, i | ⟨d, y, i, j⟩⟩)
       · exact .inl (.inl h)
-      · exact .inl (.inr ⟨c,x,h,i⟩)
-      · exact .inr ⟨_,y,⟨c,d,x,h,i,rfl⟩,j⟩
+      · exact .inl (.inr ⟨c, x, h, i⟩)
+      · exact .inr ⟨_, y, ⟨c, d, x, h, i, rfl⟩, j⟩
 
 theorem congrBind {a : Ans X} {f g : X → Ans Y} (h : ∀ b x, a.out b x → f x = g x) :
     a.bind f = a.bind g := by
@@ -87,29 +87,29 @@ def Recur (r : Edges X) (x : X) : Prop :=
   ∃ P : X → Prop, P x ∧ ∀ y, P y → ∃ z, Walk r y true z ∧ P z
 
 theorem Recur.step (h : Recur r x) : ∃ z, Walk r x true z ∧ Recur r z := by
-  obtain ⟨P,i,j⟩ := h
-  obtain ⟨z,k,l⟩ := j x i
-  exact ⟨z,k,P,l,j⟩
+  obtain ⟨P, i, j⟩ := h
+  obtain ⟨z, k, l⟩ := j x i
+  exact ⟨z, k, P, l, j⟩
 
 theorem Recur.pre (h : Recur r y) (p : Walk r x b y) : Recur r x := by
   refine ⟨fun z => z = x ∨ Recur r z, .inl rfl, ?_⟩
   rintro _ (rfl | i)
-  · obtain ⟨w,q,k⟩ := h.step
+  · obtain ⟨w, q, k⟩ := h.step
     exact ⟨w, by simpa using p.append q, .inr k⟩
-  · obtain ⟨w,q,k⟩ := i.step
-    exact ⟨w,q,.inr k⟩
+  · obtain ⟨w, q, k⟩ := i.step
+    exact ⟨w, q, .inr k⟩
 
 theorem Recur.next (h : Recur r x) : ∃ b y, r x b y ∧ Recur r y := by
-  obtain ⟨z,p,i⟩ := h.step
+  obtain ⟨z, p, i⟩ := h.step
   generalize e : true = c at p
   cases p with
   | nil => cases e
-  | cons a q => exact ⟨_,_,a,i.pre q⟩
+  | cons a q => exact ⟨_, _, a, i.pre q⟩
 
 theorem Recur.expand (h : Recur r x) (f : ∀ x b y, r x b y → Walk s x b y) : Recur s x := by
-  refine ⟨Recur r,h,?_⟩
+  refine ⟨Recur r, h, ?_⟩
   intro y i
-  obtain ⟨z,p,j⟩ := i.step
-  exact ⟨z,p.expand f,j⟩
+  obtain ⟨z, p, j⟩ := i.step
+  exact ⟨z, p.expand f, j⟩
 
 end SSA.HeapTest

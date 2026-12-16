@@ -20,11 +20,11 @@ variable {γ : (model 𝔸).env Γ} {z : Box 𝔸} {s : State 𝔸} {A : sig.Ty}
 private theorem cell {l : Tm sig .pure Γ (.base .loc)} {w : Tm sig .pure Γ (.base .val)}
     (h : Here γ z (((liftA T (pt l w)).star .top).sat γ) s) :
     s.2.val ((I).val l γ) = some ((I).val w γ) := by
-  obtain ⟨_,_,_,q,j⟩ := h
+  obtain ⟨_, _, _, q, j⟩ := h
   exact Heap.join_val j.1.1 (val_of_pt q)
 
 private theorem zval (γ : (I).env Γ) (a : (I).ty A) :
-    (I).val (Γ := A :: Γ) (.var .z) (γ,a) = a := by simp [Model.val]; rfl
+    (I).val (Γ := A :: Γ) (.var .z) (γ, a) = a := by simp [Model.val]; rfl
 
 theorem heapLaw {r r' : CTm T Γ l .reg}
     (d : ax 𝔸 L r r' P) (h : Here γ z (P.sat γ) s) : test r γ () s = test r' γ () s := by
@@ -36,47 +36,47 @@ theorem heapLaw {r r' : CTm T Γ l .reg}
       intro B x g
       change (B = ∅ ∧ s.2.val _ = some x ∧ _) ↔ _
       rw [c]
-      exact and_congr_right fun _ => and_congr ⟨fun p => (Option.some.inj p).symm,fun p => congrArg some p.symm⟩ Iff.rfl
+      exact and_congr_right fun _ => and_congr ⟨fun p => (Option.some.inj p).symm, fun p => congrArg some p.symm⟩ Iff.rfl
     rw [test_one]
-    exact i.use (g := fun x => test r (γ,x) ()) (test_wait ..) s .self
+    exact i.use (g := fun x => test r (γ, x) ()) (test_wait ..) s .self
   | writeSame l w r t =>
     have c := cell (h.map (t γ))
     have i : Same s (run false (wr ((I).val l γ) ((I).val w γ))) (pureC ()) := by
       apply sing
       intro B x g
-      simp only [wr,act,keep,Heap.mem_dom_of_eq_some c,set_eq_self c,true_and]
+      simp only [wr, act, keep, Heap.mem_dom_of_eq_some c, set_eq_self c, true_and]
     simp only [test, val_pair, test_wk (𝔸 := 𝔸)]
     exact i.use (g := fun _ => test r' γ ()) (test_wait ..) s .self
   | writeWrite | writeFree =>
-    simp only [test,val_pair,(I).val_wk',test_wk (𝔸 := 𝔸)]
-    rw [← seq_assoc,chain_run]
+    simp only [test, val_pair, (I).val_wk', test_wk (𝔸 := 𝔸)]
+    rw [← seq_assoc, chain_run]
     first | rw [writes] | rw [eraseWrite]
     rfl
   | allocWrite v w r =>
-    simp only [test,tick,val_pair,zval (𝔸 := 𝔸),(I).val_wk',test_wk (𝔸 := 𝔸)]
-    rw [combine (al _) (fun x => wr x _) (fun x _ => x) (fun x => test r (γ,x) ()) false false,setAlloc]
+    simp only [test, tick, val_pair, zval (𝔸 := 𝔸), (I).val_wk', test_wk (𝔸 := 𝔸)]
+    rw [combine (al _) (fun x => wr x _) (fun x _ => x) (fun x => test r (γ, x) ()) false false, setAlloc]
     rfl
   | allocFree =>
-    simp only [test,tick,zval (𝔸 := 𝔸),test_wk (𝔸 := 𝔸)]
-    rw [eraseAlloc _ _ h.heap,test_wait]
+    simp only [test, tick, zval (𝔸 := 𝔸), test_wk (𝔸 := 𝔸)]
+    rw [eraseAlloc _ _ h.heap, test_wait]
   | commute f g v u e e' r t =>
-    obtain ⟨_,⟨w,y,a,b,j⟩,_,i,_⟩ := (h.map (t γ)).split
-    simp only [test,(I).val_wk',test_swap]
+    obtain ⟨_, ⟨w, y, a, b, j⟩, _, i, _⟩ := (h.map (t γ)).split
+    simp only [test, (I).val_wk', test_swap]
     exact swapSteps (exchange h.heap a b j i) (exchange h.heap b a (join_comm j) i) _
   | allocNew =>
-    simp only [test,fam_pt_new (𝔸 := 𝔸),test_wk (𝔸 := 𝔸)]
+    simp only [test, fam_pt_new (𝔸 := 𝔸), test_wk (𝔸 := 𝔸)]
     exact (makeAlloc _ _ h.heap).symm
   | freeExhale =>
-    simp only [test,fam_ptAny_wk]
+    simp only [test, fam_ptAny_wk]
     rw [← free_eq]; rfl
   | readObserve =>
-    simp only [test,fam_pt_val]
+    simp only [test, fam_pt_val]
     rw [read_eq]; rfl
   | writeHavoc =>
-    simp only [test,test_havoc,fam_ptAny_wk,val_pair,(I).val_wk',test_wk (𝔸 := 𝔸),havoc,← free_eq (𝔸 := 𝔸)]
-    rw [← seq_assoc,chain_run,eraseWrite]; rfl
+    simp only [test, test_havoc, fam_ptAny_wk, val_pair, (I).val_wk', test_wk (𝔸 := 𝔸), havoc, ← free_eq (𝔸 := 𝔸)]
+    rw [← seq_assoc, chain_run, eraseWrite]; rfl
   | havocFree =>
-    simp only [test_havoc,test,fam_ptAny_wk,test_wk (𝔸 := 𝔸)]
+    simp only [test_havoc, test, fam_ptAny_wk, test_wk (𝔸 := 𝔸)]
     exact freeHavoc _ _ h.heap (test_wait ..)
 
 end SSA.HeapTest
