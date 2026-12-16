@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.HoareTransport.Thms
+public import Silmaril.SSA.HoareTransport.ReleaseAcquire
 public import Silmaril.SSA.TypedHoare.Examples
 
 /-!

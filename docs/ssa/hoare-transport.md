@@ -253,6 +253,24 @@ example (F : Frontend (Concurrent.Region T)) (he : I.mach.Equivariant) :
   fun _ => satisfaction _ _ _
 ```
 
+### Release/acquire memory
+
+The optional [`Silmaril.SSA.HoareTransport.ReleaseAcquire`](../../Silmaril/SSA/HoareTransport/ReleaseAcquire.lean)
+import connects the [per-triple visibility test](../../Silmaril/SSA/TypedHoare/ReleaseAcquire/Thms.lean)
+to transport of a whole frontend. For each program take its unrestricted
+WLP at postcondition true. `CertifiedFrontend.Compatible F` tests the
+existing pool certificate at each such input and every admissible initial
+memory, root and frame.
+
+`compatible_iff` proves this condition necessary and sufficient for
+preserving all partial judgments with code and assertions unchanged.
+`transfer` gives a composable refinement that also preserves total
+judgments. The proof can weaken to true because it has empty support.
+It needs no general postcondition weakening rule. `lower_exact` applies
+within release/acquire, and `lower_transfer` gives the commuting square
+when the native language passes the compatibility test. No universal
+visibility hypothesis is installed as an instance.
+
 ### Fork and join
 
 Import [`Silmaril.SSA.HoareTransport.Examples`](../../Silmaril/SSA/HoareTransport/Examples.lean)
