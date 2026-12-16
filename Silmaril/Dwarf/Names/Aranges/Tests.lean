@@ -80,3 +80,7 @@ private def twice (count : Nat) (ws : List Inventory) :=
 #guard !(twice 2 [want]).isOk
 #guard !(twice 1 [want, want]).isOk
 #guard !(twice 1 []).isOk
+
+private def second : Table := { overlaps with header := { overlaps.header with unit := 50 } }
+example : candidates 7 [overlaps, second] none 4 = [⟨7, .info, 0⟩, ⟨7, .info, 50⟩] := by
+  decide +kernel

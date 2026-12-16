@@ -67,4 +67,14 @@ theorem valid_items (ok : Run e h c xs d) :
       exact ⟨valid, hs, hn⟩
     · exact ih x hx
 
+theorem total {p : Silmaril.Dwarf.Info.Profile} {cat : Silmaril.Dwarf.Info.Catalog} {obj : Nat}
+    {ws : List Inventory} {ts : List Table} (ok : Complete e p cat obj c ws ts) :
+    ts.length = ws.length ∧ c.pos + (ts.map Table.size).sum = c.limit := by
+  induction ok with
+  | done eq => simp [eq]
+  | next enc _ _ ih =>
+    obtain ⟨⟨_, limit, pos⟩, _⟩ := extent enc
+    simp only [List.length_cons, List.map_cons, List.sum_cons]
+    omega
+
 end Silmaril.Proofs.Dwarf.Names.Aranges

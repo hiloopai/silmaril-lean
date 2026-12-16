@@ -59,4 +59,16 @@ theorem checkSection_iff {ws : List Inventory} {ts : List Table} :
     checkSection e p cat obj c ws = .ok ts ↔ Complete e p cat obj c ws ts :=
   Proofs.Dwarf.Names.Aranges.section_iff
 
+theorem Complete.extent {ws : List Inventory} {ts : List Table}
+    (ok : Complete e p cat obj c ws ts) :
+    ts.length = ws.length ∧ c.pos + (ts.map Table.size).sum = c.limit :=
+  Proofs.Dwarf.Names.Aranges.total ok
+
+/-- All candidate owners, with no uniqueness assumption on address coverage. -/
+theorem Complete.candidates_iff {ws : List Inventory} {ts : List Table}
+    (ok : Complete e p cat obj c ws ts) (id : Info.UnitId) (seg : Option Nat) (pc : Nat) :
+    id ∈ candidates obj ts seg pc ↔
+      ∃ w ∈ ws, id = w.owner ∧ ∃ x ∈ w.items, x.Covers w.segmentSize seg pc :=
+  Proofs.Dwarf.Names.Aranges.candidates_iff ok id seg pc
+
 end Silmaril.Dwarf.Names.Aranges

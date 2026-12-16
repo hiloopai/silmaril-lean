@@ -76,4 +76,20 @@ theorem section_iff {e : Wire.Endian} {c : Wire.Cursor} {ws : List Inventory} {t
     | done eq => simp [checkSection, eq]
     | next enc link _ ih => simp [checkSection, readChecked_iff.mpr ⟨enc, link⟩, ih, Except.map]
 
+theorem candidates_iff {e : Wire.Endian} {c : Wire.Cursor} {ws : List Inventory} {ts : List Table}
+    (ok : Complete e p cat obj c ws ts) (id : Info.UnitId) (seg : Option Nat) (pc : Nat) :
+    id ∈ candidates obj ts seg pc ↔
+      ∃ w ∈ ws, id = w.owner ∧ ∃ x ∈ w.items, x.Covers w.segmentSize seg pc := by
+  induction ok with
+  | done => simp [candidates]
+  | @next c d t want ws ts _ corr _ ih =>
+    obtain ⟨⟨_, _, owner, _⟩, inv⟩ := corr
+    unfold Silmaril.Dwarf.Names.Agrees at inv
+    have hits : (t.lookup seg pc).isEmpty = false ↔
+        ∃ x ∈ want.items, x.Covers want.segmentSize seg pc := by
+      simp [Table.lookup, owner.2.1, inv]
+    unfold candidates at *
+    cases he : (t.lookup seg pc).isEmpty <;>
+      simp [he, ← owner.1, ← hits, ih]
+
 end Silmaril.Proofs.Dwarf.Names.Aranges

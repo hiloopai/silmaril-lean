@@ -172,4 +172,9 @@ def checkSection (e : Endian) (p : Info.Profile) (cat : Info.Catalog) (obj : Nat
     | .error err => .error err
     | .ok (t, d) => (checkSection e p cat obj d ws).map (t :: ·)
 
+/-- Return each matching set's candidate CU. Several units can own
+ranges at the same address. Use on the result of checkSection. -/
+def candidates (obj : Nat) (ts : List Table) (seg : Option Nat) (pc : Nat) : List Info.UnitId :=
+  (ts.filter fun t => !((t.lookup seg pc).isEmpty)).map fun t => ⟨obj, .info, t.header.unit⟩
+
 end Silmaril.Dwarf.Names.Aranges
