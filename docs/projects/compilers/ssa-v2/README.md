@@ -58,7 +58,7 @@ from a checked example.
 | SSA and control flow | [Lexical rules](comparisons/lexical.md) · [ordinary blocks](comparisons/ordinary.md) · [finite arities and MLIR](integration.md#finite-arities-and-mlir-regions) |
 | Assertions and one thread | [Transformers and powersets](comparisons/transformers.md) · [owned resources](comparisons/resources.md) · [executions](comparisons/actions.md) · [implementation maps](comparisons/implementations.md) |
 | Two threads and shared memory | [Parallel execution](comparisons/parallel.md) · [release and acquire](comparisons/ra.md) |
-| Dynamic threads | [Base and threaded rules](comparisons/rules.md) · [weakening](comparisons/base-preservation.md) · [safety, segments and pools](comparisons/traces.md) · [equations, contexts and fairness](comparisons/contexts.md) |
+| Dynamic threads | [Base and threaded rules](comparisons/rules.md) · [weakening](comparisons/base-preservation.md) · [contextual β](comparisons/base-contextual-beta.md) · [safety, segments and pools](comparisons/traces.md) · [equations, contexts and fairness](comparisons/contexts.md) |
 
 ## Reading the checklists
 
@@ -219,7 +219,7 @@ checklists also include reviews of already exported rules.
 
 | Kind | Question and required evidence |
 | --- | --- |
-| Obligation · [base S2, S7](assertions.md#refinement) | Exact allocation with functional observation passes. Test active read-only invariance together with effect transfer. Classify non-root preservation and its direction. |
+| Obligation · [base S2, S7](assertions.md#refinement) | Exact allocation with functional observation passes. Test active read-only invariance together with effect transfer. Contextual β has restrictions and both negative tests. Test total expansion within embedded λ_lab. |
 | Conjecture · [S8](concurrent.md#judgements) | Test two **total** typings with arbitrary valid specifications. Standard base S8 is proved. |
 | Conjecture · [M9](assertions.md#ghosts) | Derive or separate the nondeterministic reset equation in the original loop rules beyond the decreasing and reset-prefix cases. |
 | Conjecture · [L1](concurrent.md#laws) | Semantic threaded and pool equality hold under the listed independence and ownership conditions. Can the original syntactic rules derive them? |

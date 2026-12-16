@@ -313,7 +313,8 @@ the effect on a term from the effect at which an equation is derived.
   validates finite tagged closures with first-order environments
   and targets visible at the receiver.
 - [x] §§3.6, 4, 5 item 8. [Typed closure conversion](../ssa-closure.md)
-  uses a finite code table and recursive environments.
+  starts from typed continuation-passing programs with
+  a finite code table and recursive environments.
   `Scope.layout_iff_dominates` tests availability at **creation**
   on a fully reachable parameter graph. With first-class
   continuations, a caller can lie outside the subtree.
@@ -323,7 +324,8 @@ the effect on a term from the effect at which an equation is derived.
   infinite calls at dispatcher boundaries. The signature has
   two additional pure operations, for saving and requesting
   a closure. These results leave observations inside an
-  individual primitive outside the comparison.
+  individual primitive outside the comparison. Parsing
+  and elaborating a general source language are separate.
 - [x] [§5 item 6](comparisons/ordinary.md#scope-of-the-comparison).
   Ordinary blocks allow nested values, bind payloads and end
   at abort. Exact labels and minimal scopes eliminate unused

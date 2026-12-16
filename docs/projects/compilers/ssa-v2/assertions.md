@@ -304,10 +304,27 @@ tree calculus changes the semantics.
   without `roInv`, `Standard.reg_beta`, `lab_beta` and
   `arr_beta` give the original mode and grade and a derived
   equation. The contract and axiom tables may vary.
-- [ ] **Obligation** (S7). Classify preservation outside root
-  contractions for `Ref.Der`, including expansion under a
-  context. The [concurrent rules](concurrent.md#judgements)
-  have different side conditions.
+- [x] (S7) [Contextual β](comparisons/base-contextual-beta.md).
+  `Contract` traverses binders, ghosts and loops. In `par`
+  it changes only the continuation. With structural and
+  arrow bounds and reflected effect order, `contract_reg`
+  and `contract_lab` contract regular typings at the
+  original mode and grade. The resulting derivation need
+  not be regular. On embedded λ_lab terms with standard
+  heap rules, `partial_reg` and `partial_lab` cover
+  contraction **and** expansion. `real_reg` and `real_lab`
+  contract in either mode without `roInv`.
+- [x] (S7) **Negative** `Limits.read_failure` uses a
+  read-only invariant under a lambda. The contractum
+  has no typing. In `Limits.no_total` an expansion
+  inserts a stoup binding between a fresh name and
+  an inhale. The separate inhale needs stronger room.
+  Even a regular total typing of the contractum cannot
+  restore totality. Partial typing and the equation survive.
+- [ ] **Conjecture** Does total expansion preserve typing
+  when the expanded term too is embedded λ_lab in the
+  original standard heap? The two failures use ghosts.
+  Test preservation by the other §6.1 schemas separately.
 - [x] Base §4, theory §1.9. [Equations and derived rules](comparisons/rules.md#base-equations-and-soundness).
   Equality uses both triples and fixed-frame agreement.
   `choice_iff` tests inclusion of returns and possible
@@ -471,6 +488,15 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   input and a functional post indexed by fresh names. The
   continuation can diverge. `derive` uses the extended rule table
   and requires the original typings. See (C2) below.
+- [x] (M7) [Vectors of fresh names](../../../../Silmaril/SSA/FreshRefill/Thms.lean).
+  `behavior` covers faults, blocking, divergence and
+  restricted exits at every tuple of distinct names
+  fresh for the input and whole state. With W2,
+  `available_iff` tests nonblocking. `total` also
+  needs the continuation under the freshness tests.
+  `cancel` uses precision per witness and immediate
+  removal. The suffix cannot use the witnesses or fresh
+  names. These are semantic results at all finite arities.
 - [x] (M7) `derive_new_inhale` needs a typing at **all**
   arguments. `cell_room` supplies the local room premise for
   total refill. Compare the [lost concurrent rules](concurrent.md#laws).
