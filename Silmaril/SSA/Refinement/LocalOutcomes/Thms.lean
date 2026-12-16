@@ -51,6 +51,12 @@ theorem actionFault_iff_empty (hw : NomSepAlg.W1 𝔸 W) :
     ActionFault M D a h ↔ ActionFault M ∅ a h :=
   Proofs.actionFault_iff_empty hw
 
+/-- With W1 and persistence, testing the part alone works for any known set. -/
+theorem actionFault_iff_of_w1_pers [∀ k, Nominal 𝔸 (S.Arg k)]
+    (hw : NomSepAlg.W1 𝔸 W) (hp : M.PersAct a) :
+    ActionFault M D a h ↔ M.step a h = none :=
+  Proofs.actionFault_iff_of_w1_pers hw hp
+
 /-- Every outcome has a representative fresh for the whole state and any specified finite set. -/
 theorem fresh_outcome {O : Set (Res 𝔸 (S.Ret a.kind × W))} (he : M.step a w = some O)
     (o : Res 𝔸 (S.Ret a.kind × W)) (E : Finset 𝔸) :
@@ -85,6 +91,15 @@ theorem base_outcomes (hf : FitsAt sem σ g z) (ht : σ.pool.val t = some (Tree.
       Step M sem σ g t B (supp z.1 ∪ supp (b, w')) (σ.setThr t (κ b) (h', p.2)) ∧
       FitsAt sem (σ.setThr t (κ b) (h', p.2)) g (w', z.2) :=
   Proofs.base_outcomes hf ht nf E
+
+/-- A specified fresh action outcome also steps beside the environment, with the exact new knowledge. -/
+theorem base_eStep {Q : Type u} {part : Q → Part 𝔸 W Fml} {q : Q}
+    (hf : FitsAt sem σ (part q) z) (ht : σ.pool.val t = some (Tree.node ⟨.inl k, v⟩ κ, p))
+    (nf : ¬ ActionFault M D ⟨k, v⟩ p.1) (st : M.ActStep ⟨k, v⟩ z.1 B b w') (hd : Disjoint B D) :
+    ∃ h', EStep M sem part (D, σ, q)
+      (D ∪ supp z.1 ∪ supp (b, w'), σ.setThr t (κ b) (h', p.2), q) ∧
+      FitsAt sem (σ.setThr t (κ b) (h', p.2)) (part q) (w', z.2) :=
+  Proofs.base_eStep hf ht nf st hd
 
 end
 
@@ -129,6 +144,13 @@ theorem run_not_localFault (hg : Good M sem D σ g)
     {E : Finset 𝔸} {τ : Cfg 𝔸 S W Fml X} {g' : Part 𝔸 W Fml}
     (h : Run M sem D σ g trace E τ g') : ¬ LocalFault M sem E τ :=
   Proofs.run_not_localFault hg h
+
+/-- Every state reachable from a good pool beside an environment is free of local faults. -/
+theorem reach_not_localFault {E : Pool.Env 𝔸 W Fml X}
+    {s s' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q}
+    (hg : Good M sem s.1 s.2.1 (E.part s.2.2)) (hr : (sys M sem E).Reach s s') :
+    ¬ LocalFault M sem s'.1 s'.2.1 :=
+  Proofs.reach_not_localFault hg hr
 
 end
 
@@ -216,6 +238,21 @@ theorem waits_iff_of_progress (hI0 : ∀ a w, M.step a w ≠ some ∅) (w : W) :
       (∃ ℓ : 𝔸, ∃ κ R, c = Tree.node ⟨.inr .acquire, ℓ⟩ κ ∧ σ.lk.val ℓ = some (R, .held)) ∨
       (∃ i : 𝔸, ∃ κ Q, c = Tree.node ⟨.inr .join, i⟩ κ ∧ σ.th.val i = some (Q, .running)) :=
   Proofs.waits_iff_of_progress hI0 w
+
+/-- Bottom accounts for divergence. It satisfies none of the three node alternatives. -/
+theorem at_bottom (ht : σ.pool.val t = some (⊥, p)) (w : W) :
+    ¬ ThreadFault M sem D (σ.tok.val t) (⊥ : Tree (thrSigF 𝔸 Fml S).R X) p ∧
+      ¬ Waits M σ w ⊥ ∧ ¬ CanStep M sem ∅ σ g t :=
+  Proofs.at_bottom ht w
+
+/-- Refinement §4.1. Off bottom and without local faults, the joint system has no transition
+exactly when every live thread waits and neither kind of environment move is possible. -/
+theorem disabled_iff {E : Pool.Env 𝔸 W Fml X} {q : E.Q}
+    (hf : FitsAt sem σ (E.part q) z) (nf : ¬ LocalFault M sem D σ) (nb : ¬ σ.AtBot) :
+    (∀ v, ¬ (sys M sem E).tr (D, σ, q) v) ↔
+      (∀ t c p, σ.pool.val t = some (c, p) → Waits M σ z.1 c) ∧
+        (∀ b v, ¬ (sys M sem E).move (D, σ, q) b v) :=
+  Proofs.disabled_iff hf nf nb
 
 end
 

@@ -84,4 +84,10 @@ theorem run_not_localFault (hg : Good M sem D σ g)
     (h : Run M sem D σ g trace E τ g') : ¬ LocalFault M sem E τ :=
   goodQ_not_localFault (hg.run h)
 
+theorem reach_not_localFault {E : Pool.Env 𝔸 W Fml X}
+    {s s' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q}
+    (hg : Good M sem s.1 s.2.1 (E.part s.2.2)) (hr : (sys M sem E).Reach s s') :
+    ¬ LocalFault M sem s'.1 s'.2.1 :=
+  goodQ_not_localFault (Good.reach hr hg)
+
 end SSA.Pool.LocalOutcomes.Proofs

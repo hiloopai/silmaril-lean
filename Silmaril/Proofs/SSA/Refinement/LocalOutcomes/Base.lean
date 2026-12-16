@@ -109,4 +109,17 @@ theorem base_outcomes (hf : FitsAt sem σ g z) (ht : σ.pool.val t = some (Tree.
   · rintro ⟨B, b, w', _, dis, eq, st, _⟩
     exact ⟨B, b, w', st, dis, eq⟩
 
+theorem base_eStep {Q : Type u} {part : Q → Part 𝔸 W Fml} {q : Q}
+    (hf : FitsAt sem σ (part q) z) (ht : σ.pool.val t = some (Tree.node ⟨.inl k, v⟩ κ, p))
+    (nf : ¬ ActionFault M D ⟨k, v⟩ p.1) (st : M.ActStep ⟨k, v⟩ z.1 B b w') (hd : Disjoint B D) :
+    ∃ h', EStep M sem part (D, σ, q)
+      (D ∪ supp z.1 ∪ supp (b, w'), σ.setThr t (κ b) (h', p.2), q) ∧
+      FitsAt sem (σ.setThr t (κ b) (h', p.2)) (part q) (w', z.2) := by
+  obtain ⟨h', step, fits⟩ := base_step hf ht nf st hd
+  obtain ⟨_, _, _, _, hw⟩ := st
+  refine ⟨h', ?_, fits⟩
+  have mv := EStep.mk hf step (Finset.disjoint_union_right.mpr ⟨hd, hw⟩)
+  rwa [Finset.union_eq_left.mpr (Finset.subset_union_left.trans Finset.subset_union_right),
+    ← Finset.union_assoc] at mv
+
 end SSA.Pool.LocalOutcomes.Proofs

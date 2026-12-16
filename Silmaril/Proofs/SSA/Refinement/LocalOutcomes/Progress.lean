@@ -138,4 +138,23 @@ theorem waits_iff_of_progress (hI0 : ∀ a w, M.step a w ≠ some ∅) (w : W) :
       exact .inl ⟨v, κ, R, rfl, h⟩
   · rintro (⟨_, _, _, rfl, h⟩ | ⟨_, _, _, rfl, h⟩) <;> exact ⟨_, _, rfl, _, h⟩
 
+theorem at_bottom (ht : σ.pool.val t = some (⊥, p)) (w : W) :
+    ¬ ThreadFault M sem D (σ.tok.val t) (⊥ : Tree (thrSigF 𝔸 Fml S).R X) p ∧
+      ¬ Waits M σ w ⊥ ∧ ¬ CanStep M sem ∅ σ g t :=
+  ⟨fun ⟨a, κ, eq, _⟩ => Tree.bot_ne_node a κ eq,
+    fun ⟨a, κ, eq, _⟩ => Tree.bot_ne_node a κ eq,
+    fun ⟨_, _, _, st, _⟩ => st.not_bot ht⟩
+
+theorem disabled_iff {E : Pool.Env 𝔸 W Fml X} {q : E.Q}
+    (hf : FitsAt sem σ (E.part q) z) (nf : ¬ LocalFault M sem D σ) (nb : ¬ σ.AtBot) :
+    (∀ v, ¬ (sys M sem E).tr (D, σ, q) v) ↔
+      (∀ t c p, σ.pool.val t = some (c, p) → Waits M σ z.1 c) ∧
+        (∀ b v, ¬ (sys M sem E).move (D, σ, q) b v) := by
+  rw [← no_eStep_iff hf nf (fun t p ht => nb ⟨t, p, ht⟩)]
+  constructor
+  · exact fun hn => ⟨fun ⟨v, st⟩ => hn v (.inl st), fun b v mv => hn v (.inr ⟨b, mv⟩)⟩
+  · rintro ⟨hn, hm⟩ v (st | ⟨b, mv⟩)
+    · exact hn ⟨v, st⟩
+    · exact hm b v mv
+
 end SSA.Pool.LocalOutcomes.Proofs

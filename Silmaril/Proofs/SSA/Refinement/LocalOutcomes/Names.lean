@@ -57,4 +57,10 @@ theorem actionFault_iff_empty (hw : NomSepAlg.W1 𝔸 W) :
   rw [inv, inv_smul_smul] at back
   exact hn ⟨_, back⟩
 
+theorem actionFault_iff_of_w1_pers [∀ k, Nominal 𝔸 (S.Arg k)]
+    (hw : NomSepAlg.W1 𝔸 W) (hp : M.PersAct a) :
+    ActionFault M D a h ↔ M.step a h = none := by
+  rw [actionFault_iff_empty hw, ← actionFault_iff_empty (D := supp a) hw]
+  exact actionFault_iff_of_pers hp (Finset.Subset.refl _)
+
 end SSA.Pool.LocalOutcomes.Proofs
