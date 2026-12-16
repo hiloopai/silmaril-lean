@@ -9,3 +9,8 @@ public import Silmaril.Dwarf.Frame.Thms
 public import Silmaril.Dwarf.Line.Thms
 public import Silmaril.Dwarf.Location.Thms
 public import Silmaril.Dwarf.Validation.Thms
+public import Silmaril.Dwarf.Macros.Thms
+public import Silmaril.Dwarf.Names.Thms
+public import Silmaril.Dwarf.Package.Thms
+public import Silmaril.Dwarf.Bindings.Projection.Thms
+public import Silmaril.Dwarf.Types.Entries.Thms

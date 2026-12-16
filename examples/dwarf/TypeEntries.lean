@@ -45,7 +45,7 @@ private def witness (nextByte : Nat) : Graph := Graph.ofTypes #[
   .base .unsigned 4,
   .pointer 8 (some 0)]
 
--- Target facts independently checked by tests/dwarf/types.c.
+-- Target facts independently checked by docs/ssa/dwarf/types.c.
 private def ir : ABI
   | 40 => some (.record .structureType 16 [
       ⟨some "kind", 41, 0, 3, true⟩, ⟨some "flags", 41, 3, 5, true⟩,

@@ -51,3 +51,7 @@ example : check debug .w64 { machine with mem := fun _ => none } key (expected 1
 
 example : check { debug with plan := fun _ => none } .w64 machine key (expected 10) =
     .error .missingPlan := by decide +kernel
+
+example : Bindings.validateLocal debug.bindings key debug.storage machine
+    (some (expected 10).frameBase) (.ok (expected 10).object) = .ok () :=
+  check_local debug .w64 machine key (expected 10) (by decide +kernel)

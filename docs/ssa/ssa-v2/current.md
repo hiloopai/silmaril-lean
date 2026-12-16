@@ -29,14 +29,22 @@ For [actions, ghost observations and loop invariants at `2920f0f3`](comparisons/
 start with the SC run rules and the decision 68 comparison. The
 [closed SC-to-RA theorem](comparisons/closed-over.md) applies to
 non-atomic programs with a current owned view.
-At [`899e2461`](comparisons/synchronization-899e2461.md), Krishnaswami
-proves sequencing and loop validity on runs. Try the independent
-SC rules for joining, detaching and using locks with a continuation
-proved valid on runs.
+For [guarded observation, sequencing and iteration at `899e2461`](krishnaswami-guarded.md),
+import `Silmaril.SSA.KrishnaswamiGuarded.Thms`. See the
+[worked typing](../../../tests/ssa/krishnaswami/GuardedObserve.lean)
+in `SSA.Guarded.Ref` and the [independent synchronization rules](comparisons/synchronization-899e2461.md)
+for continuations valid on runs.
 For [the order on valid runs at `d5ca7124`](comparisons/run-order-d5ca7124.md),
 learn when a fault-free comparison preserves a triple. The guide
 also covers Krishnaswami’s pool rules J7–J8 and observations after
 an atomic lock exchange.
+For [the eight handle laws](comparisons/handle-order.md), use
+`Reorder.join_join`, `detach_past` and `detach_fork`. Both orders
+must be fault-free. The children need no termination proof.
+For [moving equations across signatures](comparisons/designations-311db28d.md),
+use `Silmaril.SSA.Designations.Thms`. The guide compares the signature
+parameters at `311db28d` and [two ways to obtain a run triple](comparisons/designations-311db28d.md#what-changed-for-concurrent-programs)
+at `1df3cb17`.
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.

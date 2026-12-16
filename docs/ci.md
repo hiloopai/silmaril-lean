@@ -57,6 +57,12 @@ together with the workflow's additions. The Lem, HOL4 and Isabelle drivers and f
 `tests/lem`, `tests/hol4` and `tests/isabelle` are excluded: the logic guides run them by hand
 against pinned external provers, and no check recipe reads them.
 
+Keep a probe used only by a guide beside that guide under `docs/`, as with the
+[DWARF layout probe](ssa/dwarf/types.md#reproduce). An unrecognized C file under
+`tests/` selects every target on a Lean change even if no check runs it. If a
+check starts reading the probe, move it out of `docs/` and declare its inputs
+in the path filter and Lake or the check recipe's scope.
+
 ## SQLite strict replay
 
 [`sqlite-replay-ledger.yml`](../.github/workflows/sqlite-replay-ledger.yml) guards the frozen

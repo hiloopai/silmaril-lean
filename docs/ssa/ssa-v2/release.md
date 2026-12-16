@@ -33,12 +33,19 @@ the exchange clause for a lifted specification with the ordinary action
 clause, using empty transfers. The
 [comparison at 2920f0f3](comparisons/interpreted-actions-2920f0f3.md)
 covers the later observation guard, O1 and the run proofs.
-[Thread and lock rules at 899e2461](comparisons/synchronization-899e2461.md)
-cover the six unary SC clauses, Krishnaswami’s completion of J0–J6
-and O1, and the limits of atomic ghost observations.
+[Krishnaswami’s guarded rules at `899e2461`](krishnaswami-guarded.md)
+add the policy introduced at `2920f0f3` to both observation typing and
+congruence. At each inhabited framed input, check functionality and
+`Interpretation.Observable`. The default `True` discharges only the policy.
+See also the [six synchronization clauses, J0–J6 and O1](comparisons/synchronization-899e2461.md).
 [Comparing valid runs at d5ca7124](comparisons/run-order-d5ca7124.md)
 maps the new five-observation order to the library’s structural and
 thread laws. With fixed posts, one upper triple suffices.
+[Run validity and signature designations](comparisons/designations-311db28d.md)
+distinguishes J9, K1–K3 and R0–R2 at `1df3cb17` from the change of
+parameters in B3′. Through `311db28d`, B4b is still a proposal for
+operations with resource transfers. For the SC order see also
+[join exchange and all seven detach laws](comparisons/handle-order.md).
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Validation.Defs
-import Silmaril.Dwarf.Bindings.Thms
+import Silmaril.Dwarf.Bindings.Local.Thms
 import Silmaril.Dwarf.Frame.Program.Thms
 import Silmaril.Dwarf.Location.Thms
 
@@ -44,6 +44,14 @@ theorem check_iff (d : Debug) (w : Frame.Width) (m : Location.Machine) (key : Bi
     have hframe := (Frame.validateAt_iff ..).mpr hf
     have hb := (Bindings.lookup_iff ..).mpr ⟨rows, hr, hv, hu⟩
     simp [check, hw, hc, hframe, hb, (local_iff ..).mpr ⟨he, p, hp, ht⟩]
+
+theorem check_local (d : Debug) (w : Frame.Width) (m : Location.Machine) (key : Bindings.Key)
+    (e : Expected) (ok : check d w m key e = .ok ()) :
+    Bindings.validateLocal d.bindings key d.storage m (some e.frameBase) (.ok e.object) = .ok () := by
+  obtain ⟨_, _, _, rows, b, plan, hr, hv, hu, ha, hi, hp, ht⟩ := (check_iff ..).mp ok
+  apply (Bindings.validateLocal_iff ..).mpr
+  exact ⟨rows, b, e.object.value, plan.locals, hr, hv, hu, ha,
+    by rw [hi], by simp [Debug.storage, hp], ht.2.2.2⟩
 
 end Silmaril.Proofs.Dwarf.Validation
 end

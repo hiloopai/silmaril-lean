@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Bindings.Defs
+public import Silmaril.Dwarf.Bindings.Local.Defs
 public import Silmaril.Dwarf.Frame.Program.Defs
 public import Silmaril.Dwarf.Location.Lists.Defs
 
@@ -39,7 +39,13 @@ def asFrame (w : Frame.Width) (m : Location.Machine) : Frame.Machine where
   load a := (m.load a w.bytes).toOption
 
 def scope (b : Bindings.Binding) : List Location.Span :=
-  (b.start.extent b.owner.code).map fun r => ⟨r.lo, r.hi⟩
+  b.locationScope
+
+/-- Project the local storage portion of each plan for Bindings.validateLocal. -/
+def Debug.storage (d : Debug) (id : Bindings.DieId) : Bindings.Result Location.Locations :=
+  match d.plan id with
+  | none => .error .unsupported
+  | some p => .ok p.locals
 
 def checkBinding (d : Debug) (b : Bindings.Binding) (m : Location.Machine)
     (e : Expected) : Except Failure Unit :=
