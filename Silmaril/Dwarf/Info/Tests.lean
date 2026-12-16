@@ -65,6 +65,10 @@ example : attributeClass .standard .v5 0x7f 0x13 = some .reference := by decide 
 example : attributeClass .standard .v5 0x7f 0x18 = none := by decide +kernel
 example : attributeClass .standard .v4 0x2117 0x19 = none := by decide +kernel
 example : attributeClass .gnuFlags .v4 0x2117 0x19 = some .flag := by decide +kernel
+example : attributeClass .standard .v4 0x2134 0x19 = none := by decide +kernel
+example : attributeClass .gnuFlags .v4 0x2134 0x0c = some .flag := by decide +kernel
+example : attributeClass .gnuFlags .v4 0x2134 0x19 = some .flag := by decide +kernel
+example : attributeClass .gnuFlags .v4 0x2134 0x0b = none := by decide +kernel
 
 example : (cu [1, 0x11, 1, 0, 0, 0] [1]).isOk = false := by decide +kernel
 example : (cu [1, 0x11, 0, 0, 0, 0] [1, 0]).isOk = false := by decide +kernel
