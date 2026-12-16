@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.NonblockingPaths.Defs
-public import Silmaril.SSA.Krishnaswami.Thread.PsiDet.Thms
 import Silmaril.Proofs.SSA.NonblockingPaths.Nonblocking
 import Silmaril.Proofs.SSA.NonblockingPaths.Names
 
