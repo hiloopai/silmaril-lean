@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Macros.Grammar
+public import Silmaril.Dwarf.Macros.Encoding
 import Silmaril.Dwarf.Wire.Thms
 
 public section
@@ -75,5 +75,18 @@ theorem read_iff (g : Rule α) (c : Cursor) (x : α) (r : Cursor) :
       exact hs
     · intro h
       exact collect_complete ih h _ (Nat.lt_succ_self _) []
+
+theorem scanSection_iff (e : Endian) (p : Profile) (bs : ByteArray) (us : List Records) :
+    scanSection e p bs = .ok us ↔ Encodes e p bs us := by
+  simp only [scanSection, bind_ok, Encodes]
+  constructor
+  · rintro ⟨⟨xs, r⟩, read, ok⟩
+    dsimp at ok
+    split at ok
+    · cases Except.ok.inj ok
+      exact ⟨r, (read_iff ..).mp read, by assumption⟩
+    · contradiction
+  · rintro ⟨r, spec, endPos⟩
+    exact ⟨(us, r), (read_iff ..).mpr spec, by simp [endPos]⟩
 
 end Silmaril.Proofs.Dwarf.Macros
