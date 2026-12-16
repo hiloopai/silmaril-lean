@@ -277,6 +277,19 @@ theorem fork_expansions_fail (w : Tm sig .pure Γ (.base .tid)) (γ : (model �
       (.fork (relay w) (relay w) c s) .emp δ) :=
   Arguments.fork_expansions_fail w γ
 
+/-- Contracting a whole-lock trip can fail even with an inhabited
+input and an inhabited, precise invariant. The invariant and the
+frame demand the same cell. The post-acquire domain is impossible. -/
+theorem acquire_release_contract_fails (a : Tm sig .pure Γ (.base .lck))
+    (x : Tm sig .pure Γ (.base .loc)) (γ : (model 𝔸).env Γ) :
+    let R := (BodyIn.pt (𝔸 := 𝔸) x (numT 0)).fml 0
+    let P := ((Ref.obsA (thr 𝔸) Γ ⊤ ∅).star (lockA 1 one_pos (le_refl 1) a R)).star R.assn
+    let L := LTyR.arr (I := (thr 𝔸).parts) (Γ := Γ) .unit .bot Fx.one
+    (P.sat γ).Nonempty ∧ (R.assn.sat γ).Nonempty ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot L (roundTrip a) P Fx.none) ∧
+    ∀ μ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (CTm.retUnit (thr 𝔸) Γ) P ε) :=
+  Arguments.acquire_release_contract_fails a x γ
+
 end Handles
 
 section Delay

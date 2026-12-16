@@ -247,4 +247,38 @@ theorem fork_expansions_fail (w : Tm sig .pure Γ (.base .tid)) (γ : (model �
   ⟨prepend (returns _) _, prepend (prepend (returns _) _) _,
     fun _ _ _ d => absent w γ (ConcurrentSyntax.fork_requires d)⟩
 
+/-- Contracting a whole-lock trip can fail even with an inhabited
+input and an inhabited, precise invariant. The invariant and the
+frame demand the same cell. The post-acquire domain is impossible. -/
+theorem acquire_release_contract_fails (a : Tm sig .pure Γ (.base .lck))
+    (x : Tm sig .pure Γ (.base .loc)) (γ : (model 𝔸).env Γ) :
+    let R := (BodyIn.pt (𝔸 := 𝔸) x (numT 0)).fml 0
+    let P := ((Ref.obsA (thr 𝔸) Γ ⊤ ∅).star (lockA 1 one_pos (le_refl 1) a R)).star R.assn
+    let L := LTyR.arr (I := (thr 𝔸).parts) (Γ := Γ) .unit .bot Fx.one
+    (P.sat γ).Nonempty ∧ (R.assn.sat γ).Nonempty ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot L (roundTrip a) P Fx.none) ∧
+    ∀ μ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (CTm.retUnit (thr 𝔸) Γ) P ε) := by
+  intro R P L
+  have Rcell : R.assn = liftA (thr 𝔸) (pt x (numT 0)) := fml_pt_assn x _ _
+  let p := Heap.single ((model 𝔸).val x γ) ((model 𝔸).val (numT 0) γ)
+  let z := cellAt 1 one_pos (le_refl 1) false a R γ
+  let o := Obs.obs ⊤ ∅
+  have hc : ((p, emp), .none) ∈ R.assn.sat γ := by
+    rw [Rcell]
+    exact ⟨rfl, rfl, rfl⟩
+  have h : ((p, z.2), o) ∈ P.sat γ := by
+    have hl := whole_part a R γ
+    rw [whole, star_emp] at hl
+    exact ⟨(z, o), ((p, emp), .none), hl, hc, ⟨join_comm (join_emp p), join_emp _⟩, join_emp _⟩
+  refine ⟨⟨_, h⟩, ⟨_, hc⟩, ?_, fun _ _ d => ConcurrentSyntax.direct_jump d γ h⟩
+  refine .subEffectReg .tot (.acquire1 .tot (ε := Fx.one) (fun _ => below 0) (.conseq _ (.bot _) ?_))
+    (Fx.le_none _)
+  rw [star_assoc (Ref.obsA ..), star_comm R.assn (heldA ..), ← star_assoc, star_assoc, Rcell]
+  rintro δ _ ⟨_, _, _, ⟨q, f, ⟨hq, _⟩, ⟨hf, _⟩, j⟩, _⟩
+  have g := j.1.1
+  change q.1.1 = Heap.single _ _ at hq
+  change f.1.1 = Heap.single _ _ at hf
+  rw [hq, hf] at g
+  exact Finset.disjoint_left.mp (Heap.join_iff.mp g).1 (mem_dom_single ..) (mem_dom_single ..)
+
 end SSA.ThreadS7.Arguments
