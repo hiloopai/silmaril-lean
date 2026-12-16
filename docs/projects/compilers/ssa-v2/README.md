@@ -32,6 +32,7 @@ connect a guarded allocation to a futex word.
 
 | To look up | Start here |
 | --- | --- |
+| Claims in the prose | [Map of the 28 notes](release.md#claims-in-the-28-notes) · [remaining statement checks](release.md#outstanding-statement-checks) · [reproducible public API check](current.md#check-the-public-imports) |
 | File, dependency, section or theorem number | [All 545 source paths](files.tsv) · [all 28 notes by line range](sections.tsv) · [selected declarations by topic](declarations.tsv) |
 | A result outside the pinned import | [Selected declarations by claim and public import](extensions.tsv) · [follow-up imports](checks.md#follow-up-imports-and-replay) · [verification](checks.md#additional-results) |
 | λ_iter, λ_lab, EEC†, categories, models, duality, completeness, lexical and ordinary SSA | [Sequential calculi](sequential.md) |

@@ -164,3 +164,7 @@ S11-T4	Silmaril.SSA.OuterSoundness.Thms	SSA.OuterSoundness	effect_region effect_
 12704	Silmaril.SSA.PowersetObservation.Thms	Silmaril.SSA.PowersetObservation	agrees_iff equation_iff pi2_hard observable truth_only_iff
 12705	Silmaril.SSA.BasePreservation.CallDomain.Test.Thms	SSA.BasePreservation.CallDomain	localize changed_iff remaining_iff core_iff core_test reduce weakening_iff failure tighten loosen Test.recovers Test.no_last
 record-certificates	Silmaril.SSA.BaseRuleRepair.Footprints.Thms	SSA.BaseRuleRepair	meet_footprints ex_footprints
+12707	Silmaril.SSA.PowersetNormal.Lift	Silmaril.SSA.PowersetNormal	proof_iff_typing heap_lift_iff
+S13	Silmaril.SSA.BaseStructure.Thms	SSA.BaseStructure	thenOK der_iff_noThen heap_then heap_represents
+powerset-frame	Silmaril.SSA.AssertionPowerset.Structural.Thms	Silmaril.SSA.AssertionPowerset.Spec	eq_frame_free eq_remove_frame
+powerset-subst	Silmaril.SSA.AssertionPowerset.Equations.Thms	Silmaril.SSA.AssertionPowerset.Spec	proves_ren proves_subst proves_ssubst

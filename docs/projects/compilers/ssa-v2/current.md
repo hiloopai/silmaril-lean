@@ -9,7 +9,7 @@ It takes precedence over the [dated questions](README.md#outstanding-comparisons
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.
 
-The [latest decisions](#rule-premises-and-counterexamples) supersede
+The [latest decisions](#decisions-from-the-text-audit) supersede
 the corresponding open questions in the earlier tables.
 
 **Start here**
@@ -24,21 +24,39 @@ the corresponding open questions in the earlier tables.
 
 ## Changes since the historical matrix
 
-Public main through [`e3b45b3ae7`](https://github.com/hiloopai/silmaril-lean/commit/e3b45b3ae73218faef77c3d477aaabeff5241367),
-16 December 2026, plus this guide's test for independently graded loop components.
+Public main through [`839d2cf593`](https://github.com/hiloopai/silmaril-lean/commit/839d2cf593eb2da2d207f5fa60f3c4f57922e1e6),
+16 December 2026, plus the record corollaries and client below.
 The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 Some results below merged before that guide itself. The numbered
-[import tests](current-api.tsv) cover 59 merged proof PRs.
-The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md)
-and [400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md)
+[import tests](current-api.tsv) cover 77 merged proof PRs.
+The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md),
+[400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md)
+and the [512-name check](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md)
 are reproducible at their own revisions.
+
+### Decisions from the text audit
+
+| Test | Result at this revision |
+| --- | --- |
+| [Base S4 and S13](release.md#base-weakening-insertion-and-sequencing) · #12692, #12698 | **S4 refuted for general valid contracts**, even with total insertion and total restricted receiver. No partial typing or equation survives at the specified assertions. The allocation contract changes. S13 uses sequencing laws and, for arbitrary label grades, representability. |
+| [Base S2](comparisons/base-call-domain.md) · #12695, #12705 | **Restricted proof, exact contracts open.** Checked footprints permit nested replacements. Failure must occur on callable inputs with newly visible names and a private name surviving every execution. |
+| [Base §1.9](release.md#base-19-record-equations) · #12690, #12694, #12699, #12702 | **Final meet and existential equations open.** Entry transport suffices. A functional cover suffices for meet. With effect substitution a meet failure requires crossing between the two domains and is equivalent to a binary hiding failure. New [public corollaries and client](release.md#base-19-record-equations) compose the entry tests with footprint certificates. |
+| [Threaded S7 and S11](../ssa-thread-s7.md) · #12689 | **All constructors indexed, directions have different answers.** Detach delay holds with inversion. Fork–join can lose typing in both directions. Inner effect transfer needs an already typed target. The outer whole-lock equation refutes unrestricted transfer of each promise. |
+| [Sequential](coverage/sequential.md) · #12696 | Parameter reindexing suffices for the two denotation translations. Unit and abort refute the literal atomic round trip. Equational recovery stands. |
+| [Models](coverage/models.md) · #12693, #12697, #12700, #12704, #12707 | Early segment conditions fail left unit. Fractional inhale can block. The integer-loop Π⁰₂ lower bound survives one observable return. Finite inversion and lifting of simple equations use all predicates. |
+| [Parallel and fork](coverage/parallel.md) · #12701 | Rebracketing preserves specified observations, including divergence, under the machine hypotheses. Literal associativity fails. Greatest safety with total clauses excludes blocking but permits divergence. |
+| [Base semantics](coverage/base.md) · #12703 | Precise framed tests correct the informal ghost preconditions. Finite-vector replacement is valid. M12 identifies a unique total local result at one owned input. An unbounded countdown needs more than a natural rank. |
+
+For the printed hypotheses and remaining conclusions see the
+[28-note map](release.md#claims-in-the-28-notes) and
+[outstanding checks](release.md#outstanding-statement-checks).
 
 ### Rule premises and counterexamples
 
 | Claim | Decision and public clients |
 | --- | --- |
-| Base §1.9 · #12677, #12681, #12686 | [Branch selection, arrow extensionality and reset weakening](release.md#base-19-branch-arrow-and-reset) account for the intermediate terms. Reset weakening uses effect substitution. [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) avoids typing either substituted intermediate. On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `variant_iff` or `variant_ungraded_iff` to check the right endpoint. |
+| Base §1.9 · #12677, #12681, #12686 | [Branch selection, arrow extensionality and reset weakening](release.md#base-19-branch-arrow-and-reset) account for the intermediate terms. For reset weakening, two unit-grade laws suffice (#12694). [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) avoids both inlined typings, which can fail simultaneously (#12690). On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `variant_iff` or `variant_ungraded_iff` to check the right endpoint. |
 | Base S7 · #12669, #12670, #12676, #12684 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. [Fix β](comparisons/base-fix-beta.md) can lose all typings in either direction with active read-only invariance. |
 | Base S7 independence · #12679, #12685, #12687 | **Decided for general contracts.** Both [exchange typings](comparisons/base-s7.md#independence-of-the-two-commute-typings) are independent. For [replacement](comparisons/replace-failure.md), the specification typing is independent. The printed caller premise and producer typing imply the implementation typing. |
 | Concurrent L1 · #12672, #12673, #12678, #12683 | [All five primitives](release.md#l1-and-the-two-havoc-rules) satisfy absorption. Exactly free can fail exchange. [Independence](release.md#independence-over-the-smaller-lean-table) tests a smaller signature and does not retract validity. |
@@ -158,125 +176,53 @@ In particular [#12595](https://github.com/hiloopai/silmaril-lean/pull/12595)
 has a [later check on 17 unchanged files](https://github.com/hiloopai/silmaril-lean/actions/runs/49723108562/job/153171224249).
 It has no successful ready-state proof job of its own.
 
-Run the following from the repository root with the pinned toolchain and
-Python 3. The first build includes the SQLite C and machine libraries.
-Each test then starts a fresh Lean process. This catches missing exports
-that an umbrella import or a previous example could mask. The script
-checks transitive axioms of the selected declarations and named theorems
-in the [three worked clients](clients.md) and [two native clients](acceptance.md).
-It checks the partition of the 28 notes and runs the standalone
-examples in the [syntax](../ssa-label-syntax.md), [region](../ssa-region-syntax.md),
-[institution](../ssa-institution-atlas.md), [Freyd](../ssa-freyd-action.md)
-and [recursive capture](../mlir-ssa-recursive-captures.md) guides,
-as well as the [native and scheduler clients](#additions-to-the-comparison-in-12664)
-and [rule and term-model clients](#rule-premises-and-counterexamples).
-Four additional Lean files exercise [composition](../../../../tests/ssa/base-s7/Composition.lean),
-[exchange](../../../../tests/ssa/base-s7/Commute.lean) and
-the [implementation](../../../../Silmaril/SSA/ReplaceEndpoints/Examples.lean)
-and [specification](../../../../Silmaril/SSA/ReplaceFailure/Examples.lean) of replacement.
-The test uses the examples' own import lines. When moving the recursive
-capture example with `#guard` into a `module` file, also add
-`meta import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Chunks.Thms`
-to make the trace lists available at elaboration time.
+Run the [status checker](../../../../tests/ssa/krishnaswami/check_current.py)
+from the repository root with Python 3 and the pinned Lean toolchain.
 
 ```sh
-lake env python3 - <<'PY'
-from pathlib import Path
-import csv, os, re, subprocess
-from concurrent.futures import ThreadPoolExecutor
-from collections import defaultdict
-
-d = Path("docs/projects/compilers/ssa-v2")
-last = defaultdict(int)
-with (d / "sections.tsv").open() as f:
-    intervals = list(csv.DictReader(f, delimiter="\t"))
-for row in intervals:
-    note = row["note"]
-    assert last[note] + 1 == int(row["first"]) <= int(row["last"]), note
-    last[note] = int(row["last"])
-with (d / "files.tsv").open() as f:
-    paths = {r["path"] for r in csv.DictReader(f, delimiter="\t") if r["work"] == "Notes"}
-assert paths == {"notes/" + n + ".md" for n in last}
-assert (len(last), len(intervals), sum(last.values())) == (28, 1009, 29356)
-review = (d / "release.md").read_text().split("## Claims in the 28 notes")[1].split("### Checks")[0]
-keys = [n for row in review.splitlines() if row.startswith("| `")
-        for n in re.findall(r"`([^`]+)`", row.split("|")[1])]
-assert sorted(keys) == sorted(last)
-
-names = defaultdict(list)
-with (d / "current-api.tsv").open() as f:
-    for row in csv.DictReader(f, delimiter="\t"):
-        names[row["import"]].extend(row["namespace"] + "." + n for n in row["names"].split())
-blocks = {}
-for mod, ns in names.items():
-    assert ns and len(ns) == len(set(ns))
-    blocks[mod] = "module\npublic import " + mod + "\n" + "".join(
-        f"#check @{n}\n#print axioms {n}\n" for n in ns)
-for page, count in [("clients", 3), ("current", 2), ("../ssa-label-syntax", 1),
-                    ("../ssa-region-syntax", 2), ("../ssa-institution-atlas", 8),
-                    ("../ssa-freyd-action", 1), ("../mlir-ssa-recursive-captures", 3),
-                    ("acceptance", 2), ("comparisons/base-coarse-observe", 1),
-                    ("../../../../Silmaril/Calculi/SSABridge/Reflection/README", 1),
-                    ("../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README", 1),
-                    ("../../../../Silmaril/SSA/RALockRegistry/README", 1),
-                    ("release", 2), ("sequential-acceptance", 1),
-                    ("comparisons/base-root-beta", 1), ("comparisons/base-endpoints", 1),
-                    ("comparisons/heap-ownership", 1), ("comparisons/base-fix-beta", 1),
-                    ("../ssa-havoc-independence", 1), ("../ssa-havoc-outer", 1),
-                    ("../../../../Silmaril/SSA/BaseRuleRepair/README", 1)]:
-    examples = re.findall(r"^```lean\n(.*?)^```$", (d / (page + ".md")).read_text(), re.M | re.S)
-    examples = [s for s in examples if re.search(r"^(?:public )?import ", s, re.M)]
-    assert len(examples) == count, page
-    for i, s in enumerate(examples):
-        if page in ("clients", "acceptance"):
-            ns = re.search(r"^namespace (\w+)", s, re.M)[1]
-            for name in re.findall(r"^theorem (\w+)", s, re.M):
-                s += f"\n#print axioms {ns}.{name}\n"
-        blocks[f"{page}/{i}"] = s
-for path in ["tests/ssa/base-s7/Composition.lean", "tests/ssa/base-s7/Commute.lean",
-             "Silmaril/SSA/ReplaceEndpoints/Examples.lean", "Silmaril/SSA/ReplaceFailure/Examples.lean"]:
-    blocks[path] = Path(path).read_text()
-roots = sorted(set(re.findall(r"^(?:public )?import (Silmaril\.\S+)", "\n".join(blocks.values()), re.M)))
-subprocess.run(["lake", "build", "--wfail", *["+" + m for m in roots]], check=True)
-allowed = {"propext", "Classical.choice", "Quot.sound"}
-def check(item):
-    key, src = item
-    result = subprocess.run(["lean", "-DautoImplicit=false", "-DwarningAsError=true", "--stdin"],
-                            input=src, text=True, stdout=subprocess.PIPE)
-    if result.returncode:
-        raise RuntimeError(key + "\n" + result.stdout)
-    deps = re.findall(r"depends on axioms: \[([^\]]*)\]", result.stdout)
-    if key in names or key.startswith(("clients/", "acceptance/")) or "#print axioms" in src:
-        total = len(deps) + result.stdout.count("does not depend on any axioms")
-        assert total == src.count("#print axioms") > 0, key
-    for entry in deps:
-        assert {a.strip() for a in entry.split(",")} <= allowed, (key, entry)
-    return key
-
-assert (sum(map(len, names.values())), len(names), len(blocks) - len(names)) == (512, 128, 40)
-with ThreadPoolExecutor(max_workers=int(os.getenv("JOBS", "1"))) as pool:
-    for key in pool.map(check, blocks.items()):
-        print(key, "OK")
-print(sum(map(len, names.values())), "names,", len(names), "individual imports,",
-      len(blocks) - len(names), "worked examples")
-PY
+lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-To use multiple processes set `JOBS` in the environment. The expected
-result for this version is **512 names, 128 individual imports, 40 worked
-examples**. The check establishes visibility, elaboration and axiom
-dependencies. For fresh kernel replay of the added theorems run
+Expect **685 names, 149 individual imports, 51 worked examples**. Set `JOBS` to run
+several Lean processes concurrently. The checks run in three stages.
+
+1. Verifies the notice, index digests, source paths represented by
+   public headers, the 28 keys in the release guide and the 1,009
+   contiguous source intervals. No source checkout is required.
+2. Builds the selected imports, example dependencies and original
+   umbrella with warnings fatal. This includes SQLite and machine
+   libraries. It checks the [217 selected pinned names](declarations.tsv)
+   through the umbrella and each current list with **only its own
+   import**. Separate Lean processes prevent one import masking another.
+3. Runs the standalone examples listed in the script with their
+   own imports. It checks transitive axioms of the selected names,
+   the named theorems in [clients](clients.md) and [acceptance](acceptance.md)
+   and all explicit `#print axioms` queries. Only `propext`,
+   `Classical.choice` and `Quot.sound` are permitted.
+
+To check only the source inventory, run
+`python3 tests/ssa/krishnaswami/check_current.py --indices`.
+If you have a local source repository, add `--source PATH` to
+verify the pinned Lean tree, the 545 tracked paths and the length
+of every note directly from the Git objects. This reads the pinned
+commit regardless of the checked-out branch.
+
+For **fresh kernel replay** of the new record corollaries and their
+dependencies, run the following. It is a separate check from seeing
+the public names, compiling the examples or inspecting their axioms.
 
 ```sh
-set -eu
-m=Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.LetIter.Thms
-lake build --wfail +Silmaril.SSA.CalculiTranslations.Thms +$m
-lake env leanchecker --fresh Silmaril.SSA.CalculiTranslations.Purity
+m=Silmaril.SSA.BaseRuleRepair.Footprints.Thms
+lake build --wfail +$m
+make check CHECK_TARGETS=+$m
 lake env leanchecker --fresh $m
-lake build --wfail +Silmaril.SSA.HavocValidity.Thms +Silmaril.SSA.BaseRuleRepair.Ungraded.Thms
-lake env leanchecker --fresh Silmaril.SSA.HavocValidity.Thms
-lake env leanchecker --fresh Silmaril.SSA.BaseRuleRepair.Ungraded.Thms
 ```
+
+[Previous replay commands](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md#check-the-public-imports)
+cover purity, recursive MLIR, havoc and the variant test. For the
+recursive capture example with `#guard` in a `module` file, also
+add `meta import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Chunks.Thms`
+so elaboration can evaluate the trace lists.
 
 ### Maintaining this guide
 
