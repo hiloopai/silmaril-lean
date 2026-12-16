@@ -90,6 +90,13 @@ inductive Reduced : Plan P E → Prop
   | request {a} (e) : Reduced a → Reduced (.request e a)
   | share {a} (f) : Reduced a → a.pure = false → Reduced (.share f a)
 
+/-- Replace only parallel pairs, retaining even syntactic pure shares. -/
+def serial : Plan P E → Plan P E
+  | .input i => .input i
+  | .node f a b | .fork f a b => .node f a.serial b.serial
+  | .request e a => .request e a.serial
+  | .share f a => .share f a.serial
+
 def source : Plan P E → SSA.Tm (sig P E) .imp Γ A
   | .input false => .var .z
   | .input true => .var (.s .z)
@@ -118,6 +125,12 @@ def typing : (a : Plan P E) → Parallel.Derivation (Op (sig P E)) .nil β a.par
   | .request _ a => .op a.typing
   | .share _ a => .let₁ a.typing (.op (.pair .bv .bv))
   | .fork _ a b => .op (.par a.typing b.typing)
+
+@[simp] theorem admitted_serial (a : Plan P E) : a.serial.admitted := by
+  induction a <;> simp_all [serial, admitted]
+
+@[simp] theorem source_serial (a : Plan P E) : a.serial.source = a.source := by
+  induction a <;> simp_all [serial, source]
 
 theorem admitted_of_pure (a : Plan P E) : a.pure → a.admitted := by
   induction a <;> simp_all [pure, admitted]

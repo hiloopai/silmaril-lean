@@ -30,10 +30,11 @@ theorem share_normal_iff :
 theorem duplicate_iff : SSA.Eqv (share f a).source (node f a a).source ↔ a.pure :=
   ((expr (.share f a)).source_iff (expr (.node f a a))).trans (share_normal_iff f a)
 
-theorem par_duplicate_iff (ha : a.admitted) :
+theorem par_duplicate_iff :
     LetParIter.Equiv false .nil (share f a).typing (node f a a).typing ↔ a.pure :=
-  ((expr (.share f a)).par_iff (expr (.node f a a)) ha (Bool.and_eq_true_iff.mpr ⟨ha, ha⟩)).trans
-    (share_normal_iff f a)
+  ⟨fun h => (share_normal_iff f a).mp ((expr (.share f a)).normal_of_par (expr (.node f a a)) h),
+    fun h => .letBeta a.typing (.op (f := Op.pure (S := sig P E) f) (.pair (.bv (i := 0)) (.bv (i := 0))))
+      (a.par_pure h)⟩
 
 end Plan
 

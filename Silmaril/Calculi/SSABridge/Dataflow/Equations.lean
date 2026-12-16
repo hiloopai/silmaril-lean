@@ -100,12 +100,25 @@ theorem par_iff (hx : x.admitted) (hy : y.admitted) :
     LetParIter.Equiv false .nil x.typing y.typing ↔ x.normal = y.normal :=
   ⟨x.normal_of_par y, fun h => (x.par_normal hx).trans (h.symm ▸ (y.par_normal hy).symm)⟩
 
-theorem serial_iff (hx : x.admitted) (hy : y.admitted) :
+@[simp] theorem admitted_serial : x.serial.admitted := by
+  cases x <;> simp [serial, admitted]
+
+@[simp] theorem source_serial : x.serial.source = x.source := by
+  cases x <;> simp [serial, source, dispatch]
+
+private theorem serial_admitted_iff (hx : x.admitted) (hy : y.admitted) :
     LetParIter.Equiv false .nil (parDerivation x.source) (parDerivation y.source) ↔
       SSA.Eqv x.source y.source := by
   rw [source_iff, ← x.par_iff y hx hy]
   exact ⟨fun h => (x.par_serial hx).trans (h.trans (y.par_serial hy).symm),
     fun h => (x.par_serial hx).symm.trans (h.trans (y.par_serial hy))⟩
+
+/-- The standard inclusion uses sequential pairs, so it needs no fork guard. -/
+theorem serial_iff :
+    LetParIter.Equiv false .nil (parDerivation x.source) (parDerivation y.source) ↔
+      SSA.Eqv x.source y.source := by
+  have e := serial_admitted_iff x.serial y.serial x.admitted_serial y.admitted_serial
+  rwa [source_serial, source_serial] at e
 
 variable (a b : Program P E (A :: Δ))
 

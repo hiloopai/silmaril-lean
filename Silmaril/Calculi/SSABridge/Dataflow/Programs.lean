@@ -37,6 +37,11 @@ def admitted : Program P E Δ → Bool
   | .expr a => a.admitted
   | .branch l r | .loop l r => l.admitted && r.admitted
 
+def serial : Program P E Δ → Program P E Δ
+  | .expr a => .expr a.serial
+  | .branch l r => .branch l.serial r.serial
+  | .loop l r => .loop l.serial r.serial
+
 def dispatch (l r : Plan P E) : SSA.Tm (sig P E) .imp [A] A :=
   .case (.eop (S := sig P E) .select (.var .z)) l.source r.source
 
