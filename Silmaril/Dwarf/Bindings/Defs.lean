@@ -259,5 +259,50 @@ def CorrectCall (rows : Result (List CallSite)) (key : CallKey)
     Unique xs (fun s => key.matches s = true) site ∧ site.origin = .direct target ∧
     truth = .ok (site.observe target)
 
+/-- DWARF 4 and 5 §2.14 reserve zero. Some v5 producers use file zero
+as in their zero-based line table. Select that interpretation explicitly. -/
+inductive FilePolicy where
+  | section214 | dwarf5Primary
+  deriving DecidableEq, Repr
+
+/-- Declaration of an entity or call at a concrete inline instance / call-site DIE. -/
+inductive Anchor where
+  | declaration (id : DieId)
+  | call (id : DieId)
+  deriving DecidableEq, Repr
+
+/-- Missing line or column is represented by zero. Missing file is distinct from index zero. -/
+structure Coordinates where
+  anchor : Anchor
+  file : Option Nat
+  line : Nat
+  column : Nat
+  deriving DecidableEq, Repr
+
+/-- `file` is a source identity independent of CU-local numbering. -/
+structure SourcePoint (α : Type) where
+  anchor : Anchor
+  file : α
+  line : Nat
+  column : Option Nat
+  deriving DecidableEq, Repr
+
+/-- Use the file table of the unit that supplied the attributes, even after inheritance.
+Line-only queries explicitly project away the column. -/
+def Coordinates.resolve (c : Coordinates) (policy : FilePolicy) (files : Nat → Result α)
+    (withColumn : Bool) : Result (SourcePoint α) := do
+  let some n := c.file | throw .incomplete
+  if n = 0 ∧ policy = .section214 then throw .incomplete
+  if c.line = 0 ∨ (withColumn = true ∧ c.column = 0) then throw .incomplete
+  let file ← files n
+  return ⟨c.anchor, file, c.line, if withColumn then some c.column else none⟩
+
+/-- Exact attribution at the requested precision. -/
+def Coordinates.Denotes (c : Coordinates) (policy : FilePolicy) (files : Nat → Result α)
+    (withColumn : Bool) (p : SourcePoint α) : Prop :=
+  (∃ n, c.file = some n ∧ (n ≠ 0 ∨ policy = .dwarf5Primary) ∧ files n = .ok p.file) ∧
+  c.anchor = p.anchor ∧ c.line ≠ 0 ∧ c.line = p.line ∧
+  (if withColumn then c.column ≠ 0 ∧ p.column = some c.column else p.column = none)
+
 end Silmaril.Dwarf.Bindings
 end

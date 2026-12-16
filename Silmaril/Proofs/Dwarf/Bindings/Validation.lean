@@ -147,5 +147,16 @@ theorem validateCall_iff (rows : Result (List CallSite)) (key : CallKey)
   · rintro ⟨xs, site, target, hr, valid, unique, e, h⟩
     exact ⟨site, ⟨xs, hr, valid, unique⟩, by simp [e, compare_iff, h]⟩
 
+theorem resolve_iff (c : Coordinates) (policy : FilePolicy) (files : Nat → Result α)
+    (withColumn : Bool) (p : SourcePoint α) :
+    c.resolve policy files withColumn = .ok p ↔ c.Denotes policy files withColumn p := by
+  cases hf : c.file with
+  | none => simp [Coordinates.resolve, Coordinates.Denotes, hf, throw]
+  | some n =>
+    cases p
+    cases policy <;> cases withColumn <;> cases e : files n <;>
+      simp [Coordinates.resolve, Coordinates.Denotes, hf, e, bind, Except.bind, pure, Except.pure,
+        throw, throwThe, MonadExceptOf.throw] <;> grind
+
 end Silmaril.Proofs.Dwarf.Bindings
 end

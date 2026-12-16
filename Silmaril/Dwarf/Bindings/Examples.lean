@@ -79,3 +79,13 @@ example : validateCall (.ok [{ tail with origin := .indirect (idAt 2) }]) (.inst
     (.ok ⟨idAt 7, [mainFn], idAt 2, true⟩) = .error .unsupported := by decide +kernel
 example : validateCall (.ok [tail]) (.instruction 88)
     (.ok ⟨idAt 7, [mainFn], idAt 1, false⟩) = .error .mismatch := by decide +kernel
+
+private def callMark : Coordinates := ⟨.call plusOne.die, some 0, 12, 0⟩
+private def files (i : Nat) : Result String := if i = 0 then .ok "main.c" else .error .invalid
+
+example : callMark.resolve .section214 files false = .error .incomplete := by decide +kernel
+example : callMark.resolve .dwarf5Primary files true = .error .incomplete := by decide +kernel
+example : callMark.resolve .dwarf5Primary files false =
+    .ok ⟨.call plusOne.die, "main.c", 12, none⟩ := by decide +kernel
+example : compareWith (callMark.resolve .dwarf5Primary files false)
+    (.ok ⟨.declaration plusOne.die, "main.c", 12, none⟩) = .error .mismatch := by decide +kernel

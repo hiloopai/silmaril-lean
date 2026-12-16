@@ -38,6 +38,24 @@ agreement with an independent direct-call event on site identity, caller
 frames, callee and tail flag at the **queried** address. It says nothing
 about an unqueried address, omitted calls, or completeness flags.
 
+### Source attribution
+
+Use `Coordinates.resolve` for the attributes of a declaration or a
+concrete call (including an inline expansion). Resolve the file number
+in the unit **supplying** the attributes. Return an error if the file
+cannot be identified. Compare with an independent source map using
+`compareWith`. `Coordinates.compare_iff` requires agreement on identity,
+declaration versus call, file and positive line number. With
+`withColumn := true` it also requires a positive matching column.
+Line-only comparisons require `none` for the reference column.
+
+`FilePolicy.section214` follows §2.14 of both versions. File number
+zero is unspecified. DWARF 5 §6.2.4 also gives the primary source
+file number zero in the line table. Select `.dwarf5Primary` explicitly
+for producers using this convention in DIEs, e.g. Clang 19. Missing
+file attributes still fail. See [issue 210713.1](https://dwarfstd.org/issues/210713.1.html)
+for the discrepancy. This option does not change the line machine.
+
 ### Failure and partial information
 
 Results are `Except Problem`. Pass normalization failures through the
@@ -71,6 +89,7 @@ the encoding or applicability of attributes in an object file.
 
 | DWARF 5 | DWARF 4 | Checked profile |
 | --- | --- | --- |
+| §§2.14–15, 3.3.8, 3.4.1 | §§2.14–15, 3.3.8 | Declaration and call coordinates with explicit precision, file policy and unit-local resolution. Empty names do not identify an entity. |
 | §2.17.2–3 | §2.17.2–3 | Half-open absolute PC intervals. Reversed or overlapping ranges fail. Equal endpoints are empty, including zero (erratum [211022.1](https://dwarfstd.org/issues/211022.1.html)). No ordering assumption. |
 | §§3.3, 3.3.8, 3.5 | §§3.3, 3.3.8, 3.4 | One physical subprogram with nested concrete lexical blocks and inline instances. Lexical blocks constrain coverage without adding a logical frame. |
 | §3.9 | §4.1 item 11 | Whole scope, constant byte offset within the first bounded entry, or explicit reduced ranges. Preserve producer order after removing list control entries. See the §3.9 corrections for the first entry and the range-list class. |
@@ -88,7 +107,7 @@ slices. Binding and call slices are checked independently.
 The caller resolves version, tags, forms, references, inherited attributes,
 address sizes, base selections, relocations and ranges. This increment has
 no section reader or object-format dependency. It does not cover global
-lookup, declaration coordinates, imports, common blocks, namelists, call
+lookup, imports, common blocks, namelists, call
 arguments, target expressions, GNU DWARF 4 call-site extensions or split
 units. The client uses synthetic resolved entries. No compiler producer
 or end-to-end decoding claim follows from these checks.

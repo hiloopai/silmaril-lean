@@ -75,5 +75,16 @@ theorem validateCall_iff (rows : Result (List CallSite)) (key : CallKey)
     validateCall rows key truth = .ok () ↔ CorrectCall rows key truth :=
   Proofs.Dwarf.Bindings.validateCall_iff rows key truth
 
+theorem Coordinates.resolve_iff (c : Coordinates) (policy : FilePolicy) (files : Nat → Result α)
+    (withColumn : Bool) (p : SourcePoint α) :
+    c.resolve policy files withColumn = .ok p ↔ c.Denotes policy files withColumn p :=
+  Proofs.Dwarf.Bindings.resolve_iff c policy files withColumn p
+
+theorem Coordinates.compare_iff [DecidableEq α] (c : Coordinates) (policy : FilePolicy)
+    (files : Nat → Result α) (withColumn : Bool) (truth : Result (SourcePoint α)) :
+    compareWith (c.resolve policy files withColumn) truth = .ok () ↔
+      ∃ p, c.Denotes policy files withColumn p ∧ truth = .ok p := by
+  simp only [Bindings.compare_iff, Coordinates.resolve_iff]
+
 end Silmaril.Dwarf.Bindings
 end
