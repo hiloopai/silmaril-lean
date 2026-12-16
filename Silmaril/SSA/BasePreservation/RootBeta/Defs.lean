@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.BasePreservation.Expansion.Thms
 public import Silmaril.SSA.BasePreservation.Expansion.Value.Thms
+public import Silmaril.SSA.BasePreservation.Parallel.Thms
 
 /-!
 # Root β steps that do not substitute for the stoup
@@ -26,6 +27,22 @@ def valueHead : RTm (model N) Γ l .reg → Prop
 def projection {k : sig.LTy} : RTm (model N) Γ l (.lab k) → Prop
   | .fst .. | .snd .. => True
   | _ => False
+
+/-- The five head contraction rules for value substitutions. -/
+inductive ValueStep : RTm (model N) Γ l .reg → RTm (model N) Γ l .reg → Prop
+  | value {r s : RTm (model N) Γ l .reg} : RegBeta r s → valueHead r → ValueStep r s
+  | arrow {A : sig.Ty} (r : RTm (model N) (A :: Γ) l .reg) (v : Tm sig .pure Γ A) :
+      ValueStep (.app (.lam r) v) (r.subst₁ v)
+
+/-- Contract at the roots of disjoint subprograms, traversing only parallel nodes.
+Each of the two threads and the sequential continuation may change. -/
+inductive InParallel : {Γ : Ctx sig} → {l : sig.LTy} →
+    RTm (model N) Γ l .reg → RTm (model N) Γ l .reg → Prop
+  | same {Γ : Ctx sig} {l : sig.LTy} (r : RTm (model N) Γ l .reg) : InParallel r r
+  | step {Γ : Ctx sig} {l : sig.LTy} {r s : RTm (model N) Γ l .reg} : ValueStep r s → InParallel r s
+  | par {Γ : Ctx sig} {l : sig.LTy} {A B : sig.Ty} {x x' : RTm (model N) Γ (.arr A) .reg}
+      {y y' : RTm (model N) Γ (.arr B) .reg} {t t' : RTm (model N) (B :: A :: Γ) l .reg} :
+      InParallel x x' → InParallel y y' → InParallel t t' → InParallel (.par x y t) (.par x' y' t')
 
 namespace Test
 

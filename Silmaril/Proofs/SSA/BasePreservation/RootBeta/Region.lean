@@ -15,17 +15,12 @@ variable {N : Type} [DecidableEq N] [Infinite N] {S : Specs (model N)} {Γ : Ctx
 
 variable {P : Assn (model N) Γ} {r s : RTm (model N) Γ l .reg}
 
-private inductive Reduces : RTm (model N) Γ l .reg → RTm (model N) Γ l .reg → Prop
-  | value {r s : RTm (model N) Γ l .reg} : RegBeta r s → valueHead r → Reduces r s
-  | arrow {A : sig.Ty} (r : RTm (model N) (A :: Γ) l .reg) (v : Tm sig .pure Γ A) :
-      Reduces (.app (.lam r) v) (r.subst₁ v)
-
-private theorem lift (b : Reduces r s) (A : sig.Ty) : Reduces (r.wk (A := A)) s.wk := by
+private theorem lift (b : ValueStep r s) (A : sig.Ty) : ValueStep (r.wk (A := A)) s.wk := by
   cases b with
   | value b h => exact .value (regBeta_wk b A) (by cases b <;> exact h)
   | arrow => rw [← subst₁_wk]; exact .arrow _ _
 
-private theorem equation (b : Reduces r s) (d : D S (.reg μ L r P ε)) (h : D S (.reg μ L s P ε)) :
+private theorem equation (b : ValueStep r s) (d : D S (.reg μ L r P ε)) (h : D S (.reg μ L s P ε)) :
     D S (.eqReg L r s P) := by
   have f := toMode_reg d (Mode.Below.part _)
   have g := toMode_reg h (Mode.Below.part _)
@@ -40,7 +35,7 @@ private theorem equation (b : Reduces r s) (d : D S (.reg μ L r P ε)) (h : D S
     | slet => exact hx.elim
 
 private def Stable (S : Specs (model N)) : Judg (model N) (HeapTypicality.effects N) → Prop
-  | .reg μ L r P ε => ∀ s, Reduces r s → D S (.reg μ L s P ε)
+  | .reg μ L r P ε => ∀ s, ValueStep r s → D S (.reg μ L s P ε)
   | _ => True
 
 private theorem stable {j} (d : D S j) : Stable S j := by
@@ -78,15 +73,9 @@ private theorem stable {j} (d : D S j) : Stable S j := by
     intro γ _ _
     simp only [Assn.inrTop, Assn.subst, Assn.pure, Set.mem_ofPred_eq, Model.val]
 
-theorem value (b : RegBeta r s) (hv : valueHead r) (d : D S (.reg μ L r P ε)) :
+theorem contract (b : ValueStep r s) (d : D S (.reg μ L r P ε)) :
     D S (.reg μ L s P ε) ∧ D S (.eqReg L r s P) := by
-  have h := stable d s (.value b hv)
-  exact ⟨h, equation (.value b hv) d h⟩
-
-theorem arrow {r : RTm (model N) (A :: Γ) l .reg} {v : Tm sig .pure Γ A}
-    (d : D S (.reg μ L (.app (.lam r) v) P ε)) :
-    D S (.reg μ L (r.subst₁ v) P ε) ∧ D S (.eqReg L (.app (.lam r) v) (r.subst₁ v) P) := by
-  have h := stable d _ (.arrow r v)
-  exact ⟨h, equation (.arrow r v) d h⟩
+  have h := stable d s b
+  exact ⟨h, equation b d h⟩
 
 end SSA.BasePreservation.RootBeta.Proofs

@@ -129,16 +129,16 @@ private theorem second_bit :
     (probe N (.var (.z : Var [bit, .unit] bit))).subst₂ .unit (.inl .unit) = reduced N := by
   simp only [RTm.subst₂, reindex, Tm.subst, Subst.cons, Tm.up_pure, reduced]
 
-theorem step (i : Form) : Contract (redex N i) (reduced N) := by
+theorem step (i : Form) : ValueStep (redex N i) (reduced N) := by
   cases i with
-  | let_ => rw [← one_bit]; exact .reg (.let_ _ _)
-  | pair => rw [← second_bit]; exact .reg (.prod _ _ _)
-  | inl => rw [← one_bit]; exact .reg (.inl _ _ _)
-  | inr => rw [← one_bit]; exact .reg (.inr _ _ _)
+  | let_ => rw [← one_bit]; exact .value (.let_ _ _) trivial
+  | pair => rw [← second_bit]; exact .value (.prod _ _ _) trivial
+  | inl => rw [← one_bit]; exact .value (.inl _ _ _) trivial
+  | inr => rw [← one_bit]; exact .value (.inr _ _ _) trivial
   | arrow => rw [← one_bit]; exact .arrow _ _
 
 theorem total : D (specs N) (.reg .tot (.arr .unit .top .one) (reduced N) .emp Fx.one) := by
-  have h := (value (.let_ .unit (probe N (.inl .unit) (Γ := [.unit]))) trivial
+  have h := (contract (.value (.let_ .unit (probe N (.inl .unit) (Γ := [.unit]))) trivial)
     (toDer (Expansion.Value.reduced_total N))).1
   simpa only [RTm.subst₁, reindex, Tm.subst, reduced] using h
 
