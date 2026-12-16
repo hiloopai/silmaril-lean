@@ -32,9 +32,9 @@ def knownTag (v : Version) (tag : Nat) : Bool :=
     ![6, 7, 9, 0x0c, 0x0e, 0x14, 0x3e].contains tag
 
 /-- Classes allowed by attribute number. V4 list pointers share the v5 list classes here. -/
-def classes (p : Profile) (v : Version) (name : Nat) : List Class :=
+def baselineClasses (p : Profile) (v : Version) (name : Nat) : List Class :=
   if v == .v4 && name > 0x6e then
-    if p != .standard && (name == 0x2116 || name == 0x2117 || name == 0x2134) then [.flag] else []
+    if p == .gnuFlags && (name == 0x2116 || name == 0x2117 || name == 0x2134) then [.flag] else []
   else match name with
   | 0x01 | 0x15 | 0x18 | 0x1a | 0x1d | 0x31 | 0x35 | 0x41 | 0x44 | 0x45 | 0x47
   | 0x49 | 0x54 | 0x5d | 0x64 | 0x69 | 0x7f | 0x80 => [.reference]
@@ -69,10 +69,17 @@ def classes (p : Profile) (v : Version) (name : Nat) : List Class :=
   | 0x74 => [.rnglistsptr]
   | 0x79 => [.macptr]
   | 0x8c => [.loclistsptr]
-  | 0x2134 => if p != .standard then [.flag] else []
-  | 0x2137 => if p == .gnuViews then [.loclistsptr] else []
-  | 0x2138 => if p == .gnuViews then [.constant] else []
+  | 0x2134 => if p == .gnuFlags then [.flag] else []
   | _ => []
+
+/-- GNU view offsets point into the location-list section. This class
+carries no assertion about a list start or about the bytes there. -/
+def classes (p : Profile) (v : Version) (name : Nat) : List Class :=
+  if p = .gnuViews then
+    if v = .v5 ∧ name = 0x2137 then [.loclistsptr]
+    else if v = .v5 ∧ name = 0x2138 then [.constant]
+    else baselineClasses .gnuFlags v name
+  else baselineClasses p v name
 
 /-- Actual forms, after resolving any `DW_FORM_indirect` selectors. -/
 def formClasses (v : Version) (form : Nat) : List Class :=
@@ -94,7 +101,7 @@ def formClasses (v : Version) (form : Nat) : List Class :=
 
 /-- Disambiguate a section offset using the attribute name. -/
 def attributeClass (p : Profile) (v : Version) (name form : Nat) : Option Class :=
-  if p == .gnuViews && ((name == 0x2137 && form != 0x17) || (name == 0x2138 && form != 0x0b)) then
+  if p = .gnuViews ∧ ((name = 0x2137 ∧ form ≠ 0x17) ∨ (name = 0x2138 ∧ form ≠ 0x0b)) then
     none
   else (classes p v name).find? (formClasses v form).contains
 
