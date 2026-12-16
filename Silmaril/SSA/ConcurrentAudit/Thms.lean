@@ -6,6 +6,7 @@ public import Silmaril.SSA.ConcurrentAudit.Stationary.Thms
 public import Silmaril.SSA.ConcurrentAudit.Observations.Thms
 public import Silmaril.SSA.ConcurrentAudit.Guess.Thms
 public import Silmaril.SSA.ConcurrentAudit.Release.Thms
+public import Silmaril.SSA.ConcurrentAudit.Witness.Thms
 public import Silmaril.SSA.ConcurrentAudit.Fork.Thms
 public import Silmaril.SSA.ConcurrentAudit.Ends.Thms
 

@@ -76,4 +76,10 @@ example (b : Bool) :
 example : (∀ a, Ends.M.PersAct a) ∧ ¬ Ends.M.KeepsSeg Ends.sem Ends.M.psiDet Ends.gen :=
   ⟨fun a => (Ends.localAct a).persAct, Ends.not_keepsSeg⟩
 
+open Witness in
+example : envOnly ℕ (exit ℕ).wk (term ℕ).wk (pre ℕ) ∧
+    ¬ envOnly ℕ (exit ℕ) (term ℕ) (pre ℕ).ex ∧
+    Ref.CValidReg (exit ℕ) (term ℕ) (pre ℕ).ex :=
+  ⟨visible ℕ, hidden ℕ, restored ℕ⟩
+
 end SSA.ConcurrentAudit.Client
