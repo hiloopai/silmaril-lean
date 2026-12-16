@@ -5,7 +5,7 @@ public import Silmaril.SSA.ParallelAudit.Associate.Thms
 public import Silmaril.SSA.ParallelAudit.Choice.Thms
 public import Silmaril.SSA.ParallelAudit.Extend.Thms
 public import Silmaril.SSA.ParallelAudit.Shares.Thms
-public import Silmaril.SSA.ParallelAudit.Tests.Thms
+public import Silmaril.SSA.ParallelAudit.Select.Thms
 public import Silmaril.SSA.ParallelAudit.Transfer.Thms
 public import Silmaril.SSA.ParallelAudit.Untracked.Thms
 import Silmaril.Proofs.SSA.ParallelAudit.Progress
