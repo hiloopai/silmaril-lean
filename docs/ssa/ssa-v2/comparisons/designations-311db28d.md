@@ -95,6 +95,12 @@ flag enables `roInv`. For a typed partial region that uses `roInv`,
 apply `CDerOn.valid` followed by `scPart_validAt_runs` to the safety
 component. This keeps the effect and uses annotated SC safety.
 
+For the annotated step use the [Guarded release](../krishnaswami-guarded.md).
+Its `Conc.Rules.Thms`, `Conc.MetaRules.Thms` and `Conc.Sound.Thms`
+under `Silmaril.SSA.KrishnaswamiGuarded` expose `SSA.Guarded.Ref.CDer`,
+`CDerOn`, `CDerOn.soundIn`, `CDerOn.valid` and `CDer.valid`.
+The rule enumeration remains `SSA.Ref.CRuleD16`. That release precedes K3.
+
 A direct proof for an **arbitrary** run triple still needs
 `(scRuns T).RoInv Es` from the segment effect in `CEffReg`.
 [Whole-pool read-only behavior][ro] is a different premise.
