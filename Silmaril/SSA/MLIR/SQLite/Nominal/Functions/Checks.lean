@@ -1,6 +1,7 @@
 module
 
 import Silmaril.SSA.MLIR.SQLite.Nominal.Functions.Execution
+import Silmaril.SSA.MLIR.SQLite.Nominal.Functions.Forward
 
 /-! Kernel-checked regressions for whole-body admission and packet
 reconstruction. The object table here is a synthetic snapshot. -/
@@ -66,6 +67,18 @@ private def masked : Body (SSA.SimpleProfiles.Nominal.fileSize.opaque .mem) [i64
   .mask .here 0 (.yield (.cons .here .nil))
 
 example : ¬bodyOK false .voidPtr [.atom (.ptr "void")] [.atom .i64] masked :=
+  by decide +kernel
+
+-- A synthetic reload of the journal's output cell after the write.
+-- A write-only grant and a partial read grant both reject forwarding.
+open Silmaril.SSA.SimpleProfiles.Nominal (sizeOut) in
+example :
+    let addr : Arith.Var [i64, i64] i64 := .here
+    let val : Arith.Var [i64, i64] i64 := .there .here
+    let check := forwardCell? sizeOut addr val (.cons 64 (.cons 42 .nil))
+    bodyOK false .typed [.atom (.ptr "sqlite_int64"), .atom .i64] [.atom .i64] (reload sizeOut addr val) ∧
+      (check ⟨[⟨64, 8⟩], [⟨64, 8⟩]⟩).isSome ∧
+      (check ⟨[], [⟨64, 8⟩]⟩).isNone ∧ (check ⟨[⟨64, 7⟩], [⟨64, 8⟩]⟩).isNone :=
   by decide +kernel
 
 private def ctx : PtrContext Nat where
