@@ -174,7 +174,8 @@ private theorem pass_path (a j : Nat) :
 private theorem lock_path (a l j : Nat) (first : Bool) :
     ∃ s, (sc Slot).Path (start SSA.Heap.empty) (lockingLog a l j first) s ∧ s.control.done := by
   rw [show (start SSA.Heap.empty) = World.initial (fun _ => none) from rfl]
-  cases first <;> simp [← replay_iff, lockingLog, mainSection, childSection, World.replay?, World.issue?, World.initial, World.put,
+  cases first <;> simp [← replay_iff, lockingLog, mainSection, childSection,
+    World.replay?, World.issue?, World.initial, World.put,
     Control.initial, Control.step, Thread.live, Access.accepts, Access.effect, Control.done,
     Function.update_apply]
   all_goals intro t
@@ -197,9 +198,15 @@ private theorem done {σ : State Value} {v : Value}
   have hm := (σ.thr.hdom a).mpr (by rw [ha]; exact Option.some_ne_none _)
   simp [alone] at hm
 
+private theorem erased (a : Nat) :
+    (((SSA.Heap.empty : Store).set a (.num 0)).set a (.num 1)).erase a = SSA.Heap.empty := by
+  apply SSA.Heap.ext_val
+  funext x
+  by_cases e : x = a <;> simp [SSA.Heap.erase, SSA.Heap.set_val, SSA.Heap.empty, e]
+
 private theorem pass_schedule :
     ∃ a j σ h, Schedule (fun _ => false) (St.init passing) SSA.Heap.empty (passingLog a j) σ h ∧
-      σ.Done (Val.num 1) := by
+      σ.Done (Val.num 1) ∧ h = SSA.Heap.empty := by
   have hs : HasSupp passing :=
     ⟨_, SSA.Tree.forget_supports ((SSA.Std.prog1 (𝔸 := Nat)).supports_den PUnit.unit)⟩
   let σ₀ := St.init passing
@@ -240,7 +247,7 @@ private theorem pass_schedule :
   have t₅ : σ₅.tree Thr.main = some (cleanup a (.num 1)) := resume t₄ (.num 1)
   unfold cleanup at t₅
   have t₆ : σ₆.tree Thr.main = some (SSA.Tree.ret (.num 1)) := resume t₅ .unit
-  refine ⟨a, j, σ₆, (h₁.set a (.num 1)).erase a, ?_, done t₆ ?_⟩
+  refine ⟨a, j, σ₆, (h₁.set a (.num 1)).erase a, ?_, done t₆ ?_, erased a⟩
   · refine .cons (.alloc t₀ rfl ha.1 ha.2 (by simp [Val.supp_num])) ?_
     refine .cons (.fork t₁ hj.1 hj.2) ?_
     refine .cons (.write t₂) ?_
@@ -357,7 +364,7 @@ private theorem Both.finish (v : Nat) (ok : Both σ l j .free (joining a l j v) 
 
 private theorem lock_schedule (first : Bool) :
     ∃ a l j σ h, Schedule (fun _ => false) (St.init locking) SSA.Heap.empty
-      (lockingLog a l j first) σ h ∧ σ.Done (.num first.toNat) := by
+      (lockingLog a l j first) σ h ∧ σ.Done (.num first.toNat) ∧ h = SSA.Heap.empty := by
   have hs : HasSupp locking :=
     ⟨_, SSA.Tree.forget_supports ((SSA.Std.prog2 (𝔸 := Nat)).supports_den PUnit.unit)⟩
   let σ₀ := St.init locking
@@ -388,10 +395,58 @@ private theorem lock_schedule (first : Bool) :
     · simp only [σ₃, σ₂, St.lk_addThr, St.lk_setTree, St.lk_setLock, FMap.val_insert_self]
   obtain ⟨_, middle, joined⟩ := pair.sections first h₁
   obtain ⟨σ', last, hd⟩ := joined.finish first.toNat (h₁.set a (.num 1))
-  refine ⟨a, l, j, σ', (h₁.set a (.num 1)).erase a, ?_, hd⟩
+  refine ⟨a, l, j, σ', (h₁.set a (.num 1)).erase a, ?_, hd, erased a⟩
   refine .cons (.alloc t₀ rfl ha.1 ha.2 (by simp [Val.supp_num])) ?_
   refine .cons (.newLock t₁ hl.1 hl.2) ?_
   exact .cons (.fork t₂ hj.1 hj.2) (chain middle last)
+theorem passing_drf (h : Store) : DRF (fun _ => false) (St.init passing) h (start h) :=
+  passing_guarded.drf ⟨_, SSA.Tree.forget_supports
+    ((SSA.Std.prog1 (𝔸 := Nat)).supports_den PUnit.unit)⟩ h
+
+theorem locking_drf (h : Store) : DRF (fun _ => false) (St.init locking) h (start h) :=
+  locking_guarded.drf ⟨_, SSA.Tree.forget_supports
+    ((SSA.Std.prog2 (𝔸 := Nat)).supports_den PUnit.unit)⟩ h
+
+private theorem witness {code : Code Value} {Q : Set (Value × Store)}
+    {es : List (Event Slot)} {n : Nat} {s : World Slot}
+    (tr : I.M.withSched.Triple (SSA.run (St.init code)) {SSA.Heap.empty} Q)
+    (drf : DRF (fun _ => false) (St.init code) SSA.Heap.empty (start SSA.Heap.empty))
+    (log : Schedule (fun _ => false) (St.init code) SSA.Heap.empty es σ SSA.Heap.empty)
+    (exit : σ.Done (.num n)) (path : (sc Slot).Path (start SSA.Heap.empty) es s)
+    (done : s.control.done) : Witness code es n := by
+  have sound : Sound _ SSA.Heap.empty _ := Silmaril.SSA.MemoryDialects.Typed.transfer tr (h := SSA.Heap.empty) rfl
+  have proof := sound.program (SepAlg.join_emp SSA.Heap.empty) (decode_start _) drf log
+    (Base.of_sc .ra (some .conflicts) path)
+  exact ⟨σ, s, log, exit, done, fun b p => b.of_sc p path, proof.exits _ exit⟩
+
+theorem passing_runs : ∃ a j, Witness passing (passingLog a j) 1 := by
+  obtain ⟨a, j, _, _, log, exit, rfl⟩ := pass_schedule
+  obtain ⟨_, path, done⟩ := pass_path a j
+  exact ⟨a, j, witness SSA.Std.prog1_total.1 (passing_drf _) log exit path done⟩
+
+theorem locking_runs (first : Bool) : ∃ a l j, Witness locking (lockingLog a l j first) first.toNat := by
+  obtain ⟨a, l, j, _, _, log, exit, rfl⟩ := lock_schedule first
+  obtain ⟨_, path, done⟩ := lock_path a l j first
+  exact ⟨a, l, j, witness SSA.Std.prog2_total.1 (locking_drf _) log exit path done⟩
+
+variable {h h' : Store} {es : List (Event Slot)} {s : World Slot} {b : Base}
+  {p : Option RacePolicy} {v : Value}
+
+theorem passing_returns (log : Schedule (fun _ => false) (St.init passing) h es σ h')
+    (obs : b.observe p (start h) es s) (done : σ.Done v) : v = .num 1 := by
+  have sound : Sound _ SSA.Heap.empty _ := Silmaril.SSA.MemoryDialects.Typed.transfer (SSA.Std.prog1_total (𝔸 := Nat)).1
+    (h := SSA.Heap.empty) rfl
+  have proof := sound.program (SepAlg.join_comm (SepAlg.join_emp h)) (decode_start h)
+    (passing_drf h) log obs
+  exact (SSA.Std.prog1_returns h).2.2.2 _ _ _ (proof.exits v done)
+
+theorem locking_post (log : Schedule (fun _ => false) (St.init locking) h es σ h')
+    (obs : b.observe p (start h) es s) :
+    Guarantee (St.init locking) h h (Machine.plus (exitPostT SSA.Std.post2))
+      (fun _ => false) es σ h' s := by
+  have sound : Sound _ SSA.Heap.empty _ := Silmaril.SSA.MemoryDialects.Typed.transfer (SSA.Std.prog2_total (𝔸 := Nat)).1
+    (h := SSA.Heap.empty) rfl
+  exact sound.program (SepAlg.join_comm (SepAlg.join_emp h)) (decode_start h) (locking_drf h) log obs
 
 end
 end Silmaril.Proofs.SSA.MemoryDialects.Typed.Examples

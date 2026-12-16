@@ -46,4 +46,13 @@ def flagLog : List (Event Slot) :=
    .cell 0 1 (.cas (some (.num 0)) (some (.num 1)) true),
    .cell 1 1 (.cas (some (.num 1)) (some (.num 1)) true), .cell 1 0 (.read (some (.num 1)))]
 
+/-- A complete execution with empty initial and final source heaps. All nine
+observations share a physical endpoint, and the source scheduler really exits. -/
+def Witness (code : Code Value) (es : List (Event Slot)) (n : Nat) : Prop :=
+  ∃ σ s, Schedule (fun _ => false) (SSA.St.init code) SSA.Heap.empty es σ SSA.Heap.empty ∧
+    σ.Done (.num n) ∧ s.control.done ∧
+    (∀ (b : Base) (p : Option RacePolicy), b.observe p (start SSA.Heap.empty) es s) ∧
+    I.M.withSched.Exits (SSA.run (SSA.St.init code)) SSA.Heap.empty (privateNames es)
+      (.num n) SSA.Heap.empty
+
 end Silmaril.SSA.MemoryDialects.Typed.Examples
