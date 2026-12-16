@@ -33,6 +33,16 @@ example : (Native.rtl? { selectRTL with blocks := selectRTL.blocks ++ selectRTL.
   by decide +kernel
 example (σ : Store) (v : Word) : (Native.rtl selectRTL model).run 1 (2, v, σ) = some (2, v, σ) := rfl
 
+-- Even an extensional match cannot justify two sources for the same label.
+private def ambiguous : Tree.SegCFG Bool Unit Nat where
+  region := ⟨0, ∅, ⟨⟨false, fun b => if b then some false else none⟩, fun _ => .segment () (some 0)⟩⟩
+  successors _ := ∅
+
+example : ¬ RegionParser.Parses ambiguous.flatten ambiguous := by
+  intro parsed
+  have collision := parsed.2.1.1 false true 0 rfl rfl
+  cases collision
+
 -- A semantic step can loop or leave on the same input.
 private def choice : Blocks (fun _ : Bool => Unit) Empty Empty :=
   ⟨fun l => if l then some ⟨fun _ es _ => es = [], fun _ _ => False⟩ else none⟩

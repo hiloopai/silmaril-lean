@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.ControlFlow.Hoare.Defs
 public import Silmaril.SSA.ControlFlow.Thms
+public import Silmaril.SSA.ControlFlow.Regions.Thms
 import Silmaril.Proofs.SSA.ControlFlow.Hoare
 
 public section
@@ -10,6 +11,19 @@ open Silmaril.Logic.Hoare.Fragment
 open Silmaril.Semantics.Region
 
 variable {S L E H Y : Type*}
+
+/-- Use a sound CFG overapproximation for the normal boundary.
+Reachable halts must satisfy their own postcondition. -/
+theorem pre_of_tracks {G : Type*} [RegionParser G L] (g : G) (w : Window S L E H Y)
+    (same : w.support = (· ∈ (RegionParser.flat g).internal))
+    {inv : S → Prop} (tracks : RegionParser.Tracks g w.system inv) (closed : RegionParser.ClosedExits g)
+    {s : S} (admit : inv s) (q : Y → Prop)
+    (normal : ∀ es t, w.system.pc t ∈ (RegionParser.flat g).exits →
+      Behavior.accepts False True q (some (w.normal (w.system.pc t) es t)))
+    (halted : ∀ es t k, Inside w.system w.support s es t → w.system.halt t k →
+      Behavior.accepts False True q (some (w.halted k es t))) :
+    w.pre q s :=
+  Proofs.SSA.ControlFlow.Hoare.pre_of_tracks g w same tracks closed admit q normal halted
 
 theorem liberal_iff (w : Window S L E H Y) (s : w.Start) (q : Y → Prop) :
     (w.behavior s).liberal q ↔ w.pre q s.val :=

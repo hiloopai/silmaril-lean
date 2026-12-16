@@ -27,6 +27,11 @@ theorem mlir_diverges (g : CF.Cfg Op Label I O) (eval : Pure.Eval Op) (input : A
 
 variable {V K F α : Type} [DecidableEq V] [DecidableEq K]
 
+/-- Check definition keys only. Multiple branches may name the same target. -/
+theorem rtl_checked (g : LambdaRTL.CFG V K F) (m : LambdaRTL.Model F Option α) (d) :
+    rtl? g m = some d ↔ (g.blocks.map Prod.fst).Nodup ∧ rtl g m = d := by
+  simp [rtl?]
+
 /-- One unit includes the lookup classifying a missing label as an exit. -/
 theorem rtl_run (g : LambdaRTL.CFG V K F) (m : LambdaRTL.Model F Option α)
     (n : Nat) (p : Transfer V K α) :

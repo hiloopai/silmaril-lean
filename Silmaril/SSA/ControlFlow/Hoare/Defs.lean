@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.ControlFlow.Hoare.Observations
-public import Silmaril.Logic.Hoare.Fragment.Kernel
+public import Silmaril.Logic.Hoare.Fragment.Thms
 import Silmaril.Proofs.SSA.ControlFlow.Hoare.Observations
 
 /-! Feed the actual trace-bearing first exits and halts into the shared

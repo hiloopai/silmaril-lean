@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.ControlFlow.Defs
-public import Silmaril.Logic.Hoare.Fragment.Behavior
+public import Silmaril.Semantics.Operational.Policy.Defs
 
 /-! Observe first transfers, halts and possible nonprogress separately.
 The client classifies the two finite cases, retaining as much of the
