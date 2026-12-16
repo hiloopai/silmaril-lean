@@ -92,7 +92,7 @@ def queries(module, names):
 def examples():
     """Use complete clients as written. Check counts to catch disappearing examples."""
     pages = [
-        ("clients", 3), ("current", 2), ("acceptance", 2), ("release", 3), ("sequential-acceptance", 1),
+        ("clients", 3), ("current", 3), ("acceptance", 2), ("release", 3), ("sequential-acceptance", 1),
         ("../ssa-label-syntax", 1), ("../ssa-region-syntax", 2), ("../ssa-institution-atlas", 8),
         ("../ssa-freyd-action", 1), ("../mlir-ssa-recursive-captures", 3),
         ("comparisons/base-coarse-observe", 1), ("comparisons/base-root-beta", 1),
@@ -100,6 +100,10 @@ def examples():
         ("comparisons/base-insertion", 1), ("comparisons/base-footprints", 1), ("comparisons/base-call-domain", 1),
         ("comparisons/base-address-test", 1),
         ("comparisons/base-extra-action", 1), ("comparisons/base-bind-beta", 1),
+        ("comparisons/base-abstraction", 1), ("comparisons/base-discard-name", 1),
+        ("comparisons/base-loop-naturality", 1), ("comparisons/data-implementation", 2),
+        ("comparisons/powerset-flowcharts", 1), ("../ssa-powerset-structural", 1),
+        ("../ssa-nominal-resumptions", 1), ("../ssa-dead-store-premise", 1),
         ("coverage/sequential", 1), ("coverage/models", 1), ("coverage/parallel", 1), ("coverage/laws", 2),
         ("coverage/concurrency", 1),
         ("../ssa-havoc-independence", 1), ("../ssa-havoc-outer", 1),
@@ -108,6 +112,8 @@ def examples():
         ("../../../../Silmaril/SSA/RALockRegistry/README", 1),
         ("../../../../Silmaril/SSA/BaseRuleRepair/README", 1),
         ("../../../../Silmaril/SSA/BaseRecordEquality/README", 1),
+        ("../../../../Silmaril/SSA/RecordSaturation/README", 1),
+        ("../../../../Silmaril/SSA/BaseInsertion/Signature/RecordTests/README", 1),
     ]
     for page, count in pages:
         text = (GUIDE / (page + ".md")).read_text(encoding="utf-8")
@@ -127,6 +133,7 @@ def examples():
         "Silmaril/SSA/ReplaceEndpoints/Examples.lean", "Silmaril/SSA/ReplaceFailure/Examples.lean",
         "Silmaril/SSA/ThreadS7/Examples.lean", "Silmaril/SSA/BaseObservations/Examples.lean",
         "Silmaril/SSA/RecordObstruction/Examples.lean", "Silmaril/SSA/ConcurrentAudit/Tests.lean",
+        "Silmaril/SSA/RecordSaturation/Examples.lean", "Silmaril/SSA/DataImplementation/Rules/Checks.lean",
     ]:
         yield path, Path(path).read_text(encoding="utf-8")
 

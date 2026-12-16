@@ -19,41 +19,48 @@ the corresponding open questions in the earlier tables.
   [the finite release checklist](release.md#release-checklist)
 - [Model and syntax APIs](release.md#public-interfaces),
   [three worked clients](clients.md) and [independent import tests](#check-the-public-imports)
+- [Check a rewrite across signatures](#validate-a-sequential-rewrite-across-signatures) with a target derivation
 - [Validate a native rewrite](acceptance.md) for recursive MLIR or
   a total threaded heap program
 
 ## Changes since the historical matrix
 
-Public main through [`2a956e2d63`](https://github.com/hiloopai/silmaril-lean/commit/2a956e2d63e9152f2791a1e5f8a7ffed0a8ed5ab),
-16 December 2026, plus the record corollaries and client below.
+Public main through [`08b254770b`](https://github.com/hiloopai/silmaril-lean/commit/08b254770b643a4e97ecd688a75cad88cfbdb597),
+16 December 2026, plus the two validation corollaries below.
 The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 The cutoff precedes the merge of that guide. The numbered
-[import tests](current-api.tsv) cover 89 merged proof PRs.
+[import tests](current-api.tsv) cover 107 merged proof PRs.
 The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md),
-[400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md)
-and [512 names](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md)
+[400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md),
+[512 names](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md)
+and [841 names](https://github.com/hiloopai/silmaril-lean/blob/e420ddf5737a5484f6bb115f54d9f774badfbe9b/docs/projects/compilers/ssa-v2/current.md)
 are reproducible at their own revisions.
 
 ### Decisions from the text audit
 
+**Two final equations remain open in the release checklist.** Base
+§4.11 and theory §1.9 say that label equations extend to a meet of
+entry records and allow hiding an existential witness. Both conclusions
+are semantically valid. The [remaining test](release.md#outstanding-statement-checks)
+concerns syntactic derivability.
+
 | Test | Result at this revision |
 | --- | --- |
 | [Base S4 and S13](release.md#base-weakening-insertion-and-sequencing) · #12692, #12698, #12714, #12718 | **S4 refuted even with two total premises.** The first test weakens allocation. The second retains the exact built-ins, adds one allocator and admits the 14 typed heap and two havoc rules. Even with a restricted receiver, no partial typing or equation survives at the specified assertions. Weakening (S2) also fails there. S13 uses sequencing laws and, for arbitrary label grades, representability. |
-| [Base S2](comparisons/base-address-test.md) · #12695, #12705, #12713 | **Restricted proof, standard-only signature open.** Checked footprints permit nested replacements. One added location fresh for the old environment suffices to test all sorts and judgments. Restrict to callable inputs with a private name surviving every execution. |
-| [Base §1.9](release.md#base-19-record-equations) · #12690, #12694, #12699, #12702, #12708 | **Final meet and existential equations open.** Entry transport suffices. An observable choice of side suffices for meet. Recovering the argument at the final entry suffices for both with effect substitution and a read-only grade. With effect substitution a meet failure requires crossing between the two domains and is equivalent to a binary hiding failure. New [public corollaries and client](release.md#base-19-record-equations) compose the entry tests with footprint certificates. |
+| [Base S2](comparisons/base-address-test.md) · #12695, #12705, #12713, #12733, #12737 | **Open for the five standard contracts**, standard effects and empty region axiom table. Weakening all four judgments is equivalent to opening an equation of [constant labels](comparisons/base-abstraction.md) or [unused generators](comparisons/base-discard-name.md) at one fresh location. The negative reflection test changes allocation. |
+| [Base §1.9](release.md#base-19-record-equations) · #12716, #12731, #12736 | [Loop-free real heap labels](../../../../Silmaril/SSA/RecordSaturation/README.md) satisfy both rules. Under the standard table, one entry, one unrestricted exit and four possible witness sorts suffice to test general hiding. A sound [allocator redirection](../../../../Silmaril/SSA/BaseInsertion/Signature/RecordTests/README.md) cannot separate the final equations in sequential data contexts. |
+| [Sequential H1–H4](comparisons/data-implementation.md) · #12725, #12735 | **Proved with changes of data and logical sorts.** Carry `Der` forward with exact axiom images. Pull back outcomes and equations for sequential code safe in the reduct. [Validate one rewrite](#validate-a-sequential-rewrite-across-signatures) without assuming a source axiom. |
+| [Dead store](../ssa-dead-store-premise.md) · #12723 | **Old single-value premise refuted.** Havoc adds no exit at zero. Writing one loses an exit despite the same final heap. The corrected rule tests every value. |
 | [Threaded S7 and S11](../ssa-thread-s7.md) · #12689 | **All constructors indexed, directions have different answers.** Detach delay holds with inversion. Fork–join can lose typing in both directions. Inner effect transfer needs an already typed target. The outer whole-lock equation refutes unrestricted transfer of each promise. |
 | [Sequential](coverage/sequential.md) · #12696 | Parameter reindexing suffices for the two denotation translations. Unit and abort refute the literal atomic round trip. Recovery up to equations holds. |
-| [Models](coverage/models.md) · #12693, #12697, #12700, #12704, #12707, #12711 | Early segment conditions fail left unit. Fractional inhale can block. The integer-loop Π⁰₂ lower bound survives one observable return. Finite inversion and lifting of simple equations use all predicates. Frame elimination needs frame-stable leaves. Reflection fails even in finite proofs. |
+| [Heap models](coverage/models.md) · #12697, #12704, #12711 | Fractional inhale can block. One observable return suffices for the integer-loop Π⁰₂ lower bound. Reflection to simple equations fails even in finite proofs. |
+| [Powerset S2–S6](../ssa-powerset-structural.md) · #12724, #12728, #12730 | **Finite substitution proved** with the full predicate oracle. Under E1–E5 alone, typing inversion allows a separate existential prefix per disjunct. Requiring one shared prefix fails. [C3](comparisons/powerset-flowcharts.md) fails with varying guards even if every unit action is admitted somewhere (#12722). |
+| [Nominal resumptions](../ssa-nominal-resumptions.md) · #12721, #12726, #12729, #12732, #12734 | **Corrected coproduct proved** for a lawful complete Elgot base with final parameter coalgebras. Accessibility or a bounded display suffices. The early operations fail left unit. Individually invariant families obstruct cartesian strength. Without a bound, a neutral part precludes finality. |
 | [Parallel and fork](coverage/parallel.md) · #12701, #12710, #12715 | Rebracketing preserves specified observations, including divergence, under the machine hypotheses. Literal associativity fails. Greatest safety with total clauses excludes blocking but permits divergence. Functional ghost observation implements the closed case split. Even in an enclosing program, exhale before divergence preserves closed outcomes under the adequacy premises. An open observer sees the release. |
 | [Threaded laws](coverage/laws.md) · #12709, #12720 | Equal arrow grades characterize label meet as a greatest lower bound. Handle uniqueness allows a returned live handle. A refill can block under interference. Cancellation with a finite vector is valid under precision and availability. Measured simulation has a derivation. The one-round square suffices for equality of completed open-pool exits without a variant. It can still lose finite coverage. |
 | [Concurrent machine](coverage/concurrency.md) · #12712, #12717 | At empty tokens, open equivalence of embedded trees gives fixed-frame agreement under the stated model laws. Removing the support bound can invalidate witness hiding. D9 needs safety of the right composite. Literal fork–join defeats outer transfer of every effect promise. |
 | [Base semantics](coverage/base.md) · #12703 | Precise framed tests correct the informal ghost preconditions. Finite-vector replacement is valid. M12 identifies a unique total local result at one owned input. An unbounded countdown needs more than a natural rank. |
-
-Base §7 explicitly allows images of data and logical sorts. The
-[implementation proofs](../ssa-implementation-maps.md#scope) cover
-shared data and erased label shapes. This is a gap in the stated
-**sequential** morphism claim. The threaded extension fixes a scheduler.
 
 For the printed hypotheses and remaining conclusions see the
 [28-note map](release.md#claims-in-the-28-notes) and
@@ -65,6 +72,7 @@ For the printed hypotheses and remaining conclusions see the
 | --- | --- |
 | Base §1.9 · #12677, #12681, #12686 | [Branch selection, arrow extensionality and reset weakening](release.md#base-19-branch-arrow-and-reset) account for the intermediate terms. For reset weakening, two unit-grade laws suffice (#12694). [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) avoids both inlined typings, which can fail simultaneously (#12690). On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `variant_iff` or `variant_ungraded_iff` to check the right endpoint. |
 | Base S7 · #12669, #12670, #12676, #12684, #12719 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. [Introducing value binders](comparisons/base-bind-beta.md) works by substitution with a left inverse. [Fix β](comparisons/base-fix-beta.md) can lose all typings in either direction with active read-only invariance. |
+| Base S7 · #12727, #12737 | [Fix naturality](comparisons/base-loop-naturality.md) can lose all typings in either direction. [Deleting an unused generator](comparisons/base-discard-name.md) preserves the exact typing. Swapping two generators can lose totality in either direction. Neither result gives parallel equation congruence. |
 | Base S7 independence · #12679, #12685, #12687 | **Decided for general contracts.** Both [exchange typings](comparisons/base-s7.md#independence-of-the-two-commute-typings) are independent. For [replacement](comparisons/replace-failure.md), the specification typing is independent. The printed caller premise and producer typing imply the implementation typing. |
 | Concurrent L1 · #12672, #12673, #12678, #12683 | [All five primitives](release.md#l1-and-the-two-havoc-rules) satisfy absorption. Exactly free can fail exchange. [Independence](release.md#independence-over-the-smaller-lean-table) tests a smaller signature and does not retract validity. |
 | A5 · #12680 | [All three ownership tests](release.md#ownership-tests-in-the-standard-heap) refute nominal process refinement without the relevant owned part. Whole-heap equality can miss this failure. |
@@ -120,6 +128,56 @@ For the printed hypotheses and remaining conclusions see the
 | [Sail and source CSL · #12630](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeOwnership/README.md) | **Proved for split ranges.** An unlocked two-byte program has both source typings, exclusive claims and race freedom under both policies. Either write order reaches ordered readback after join when the addresses fit. | The source proof generates permissions for a certified fragment. A general mixed request handler need not have this certificate. |
 | [Scheduled copy · #12646](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeOwnership/Copy/README.md) | **Proved for any unrolled length.** A child copies the bound replies from a source range while its parent writes a separate byte. Every completed raw run preserves the frame and has the specified final bytes. | Exact encoding, visible owned bytes, disjoint ranges and an admissible start. `runs` constructs a witness at positive length with fitting addresses and a fresh child ID. |
 | [Sail mixed accesses · #12627](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/Limits/README.md) | **Negative outside the protection premises.** Aliasing a lock word can separate weak and SC results. An initially absent byte needs an earlier plain store before a successful access. | Actual prefixes can agree while an infeasible success offer causes full conflict UB. Raw handler errors, issue-time faults and failed comparisons have different tests. |
+
+## Validate a sequential rewrite across signatures
+
+Suppose a library call and its replacement have an exact equation
+proof after translation. To use it in the source model, supply the
+target model laws, the source machine's identification with the reduct
+and fault freedom of both source terms on every admitted framed input.
+[The validation corollaries](../../../../Silmaril/SSA/DataImplementation/Validation/Thms.lean)
+give semantic equality with both partial typings. They leave source
+derivability and totality separate.
+
+In this [heap example](comparisons/data-implementation.md#clients)
+a data sort and a logical sort both map to optional heap values.
+The call returns its argument. The target proof uses two β rules.
+The client never assumes the echo law in the source theory.
+Save it as `Validate.lean`.
+
+```lean
+module
+import Silmaril.SSA.DataImplementation.Validation.Thms
+import Silmaril.SSA.DataImplementation.HeapExample.Thms
+
+open SSA SSA.Ref SSA.Ref.DataImplementation HeapExample
+
+-- Check the target contracts. Its region axiom table is empty.
+private theorem checked : ImplementationMaps.ValidModel (Std.specs ℕ) :=
+  ⟨Std.equivariant, Std.noInvent, Heap.w1, Std.w2, Std.specs_valid, fun _ _ _ _ h => h.elim⟩
+
+private theorem safe_return : SafeReg returning .emp := by
+  intro γ _ _ _ _ _
+  simp only [returning, RTm.den]
+  exact Machine.not_faults_ret (M := model.M)
+
+-- Both programs are sequential. The installed call is safe even in a frame.
+example : EqReg (.arr data .emp Fx.one) calling returning .emp :=
+  values.validate_region calls rfl checked trivial trivial (safe_calling _) safe_return equation_image
+
+-- Use the same target proof under a binder.
+example : EqLab (.arr data .emp Fx.one) calling.lam returning.lam (.arr data .emp Fx.one) :=
+  values.validate_label calls rfl checked trivial trivial
+    (fun γ x => safe_calling .emp (γ, x)) (fun γ x => safe_return (γ, x)) (.congLam equation_image)
+
+#print axioms Values.validate_region
+#print axioms Values.validate_label
+```
+
+```sh
+lake build --wfail +Silmaril.SSA.DataImplementation.Validation.Thms +Silmaril.SSA.DataImplementation.HeapExample.Thms
+lake env lean -DwarningAsError=true Validate.lean
+```
 
 ## Discard in the local heap monad
 
@@ -190,7 +248,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **841 names, 158 individual imports, 58 worked examples**. Set `JOBS` to run
+Expect **964 names, 176 individual imports, 72 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
@@ -224,17 +282,19 @@ the umbrella, run
 lake env lean -DwarningAsError=true tests/ssa/krishnaswami/Audit.lean
 ```
 
-For **fresh kernel replay** of the new record corollaries and their
+For **fresh kernel replay** of the two validation corollaries and their
 dependencies, run the following. It is a separate check from seeing
 the public names, compiling the examples or inspecting their axioms.
 
 ```sh
-m=Silmaril.SSA.BaseRuleRepair.Footprints.Thms
+m=Silmaril.SSA.DataImplementation.Validation.Thms
 lake build --wfail +$m
 make check CHECK_TARGETS=+$m
 lake env leanchecker --fresh $m
 ```
 
+For the record equations, use the same commands with
+`m=Silmaril.SSA.BaseRuleRepair.Footprints.Thms`.
 [Previous replay commands](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md#check-the-public-imports)
 cover purity, recursive MLIR, havoc and the variant test. For the
 recursive capture example with `#guard` in a `module` file, also

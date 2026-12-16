@@ -171,14 +171,36 @@ F5-F9	Silmaril.SSA.ConcurrentSyntax.Thms	SSA.ConcurrentSyntax	inhale_not_le_one
 12713	Silmaril.SSA.BasePreservation.AddressTest.Thms	SSA.BasePreservation.AddressTest	point_reg point_eq point_lab point_eqLab carry_reg carry_lab slot_eq fresh_eq single_address core_iff weakening_iff failure
 12714	Silmaril.SSA.BaseInsertion.Signature.Thms	SSA.BaseInsertion.Signature	contract_builtin specs_valid HeapRule.valid WithHeap.sound no_weakened receiver_type inserted_type needs_both no_label no_region no_label_equation no_region_equation region_valid thenLaws represents
 12715	Silmaril.SSA.ParallelAudit.Thms	SSA	Pool.Fill.ctxEq_exhale_bot ContextsComparison.Feedback.simulation_ctxEq ContextsComparison.Feedback.simulation_not_equiv
+12716	Silmaril.SSA.BaseRuleRepair.Footprints.Thms	SSA.BaseRuleRepair	meet_footprints ex_footprints
 12717	Silmaril.SSA.ConcurrentAudit.Thms	SSA.ConcurrentAudit	bind_order_iff bind_order Ordered.prefixes Ordered.bind_fails
 12718	Silmaril.SSA.BaseInsertion.Signature.Thms	SSA.BaseInsertion.Signature	localActions HavocRule.inst HavocRule.agree WithHeap.toActions WithActions.sound WithActions.no_weakened WithActions.no_region Total.inserted_type Total.needs_both Total.no_weakened Total.no_region Total.no_label Total.no_region_equation Total.no_label_equation Total.region_valid Total.label_valid
 12719	Silmaril.SSA.BasePreservation.BindBeta.Thms	SSA.BasePreservation.BindBeta	alias_section pair_section Insert.step Insert.expand change_arg ThroughPar.reverse ThroughPar.iff
 12720	Silmaril.SSA.FiniteFeedback.Thms	SSA.FiniteFeedback	ExitsAt exits_let exits standard
+12721	Silmaril.SSA.NominalResumptions.Thms	Silmaril.SSA.NominalResumptions	Early.accessible Early.final Frames.rank_suffices no_bounded_base
+12722	Silmaril.SSA.PowersetFlowcharts.Guard.Thms	Silmaril.SSA.PowersetFlowcharts.Guard	counterexample equivalent finite_typings proves_iff finite_iff
+12722	Silmaril.SSA.PowersetFlowcharts.Contracts.Thms	Silmaril.SSA.PowersetFlowcharts	probe_valid_iff universal_iff_probe complete varying_proves
+12723	Silmaril.SSA.DeadStorePremise.Thms	SSA.DeadStorePremise	counterexample old_premise typings framed lost_exit havoc_iff store_iff not_derivable
+12724	Silmaril.SSA.PowersetSyntax.Heap	Silmaril.SSA.PowersetSyntax	typing_iff_normal Normal.frame op_inversion Heaps.read_correct Heaps.read_not_padded Heaps.read_of_zero_empty
+12725	Silmaril.SSA.DataImplementation.Rules.Grades	SSA.Ref.DataImplementation	Rules.preserve Rules.represent gradeMap Call.keep_exchange
+12725	Silmaril.SSA.DataImplementation.Rules.Heap	SSA.Ref.DataImplementation	withHeap withHeap_keeps
+12726	Silmaril.SSA.NominalResumptions.Thms	Silmaril.SSA.NominalResumptions	Display.resumptions freeOn coproduct desc_unique
+12727	Silmaril.SSA.BasePreservation.LoopNaturality.Thms	SSA.BasePreservation.LoopNaturality	direct_iff Release.left Release.no_right Release.needs_invariance Release.thread Read.right Read.no_left Read.needs_invariance Read.thread
+12728	Silmaril.SSA.PowersetStructural.Thms	Silmaril.SSA.PowersetStructural	typing_wk typing_subst typing_ssubst proof_wk proof_subst proof_ssubst free_ssubst_of_proof heap_closed
+12729	Silmaril.SSA.NominalResumptions.Thms	Silmaril.SSA.NominalResumptions	accessible_hasTerminal parameter_accessible accessibleResumptions accessible_hasBinaryCoproduct
+12730	Silmaril.SSA.PowersetSyntax.Prenex	Silmaril.SSA.PowersetSyntax	typing_of_prenex PrenexExample.normal PrenexExample.no_prenex
+12731	Silmaril.SSA.RecordSaturation.Names.Thms	SSA.RecordSaturation	change_exits saturated_iff meet_iff ex_iff meet_failure_iff ex_failure_iff base_failure_iff residual_iff ex_of_visible
+12731	Silmaril.SSA.RecordSaturation.Heap.Thms	SSA.RecordSaturation	bare_iff heap_meet heap_ex
+12731	Silmaril.SSA.RecordSaturation.Pure.Thms	SSA.RecordSaturation	pure_complete
+12732	Silmaril.SSA.NominalResumptions.Thms	Silmaril.SSA.NominalResumptions	Early.base_no_pairing Early.resumption_no_pairing
+12733	Silmaril.SSA.BasePreservation.Abstraction.Thms	SSA.BasePreservation.Abstraction	constant_eq visible visible_type at_site weakening_iff fresh_iff Imprecise.counterexample Imprecise.scheduler
+12734	Silmaril.SSA.NominalResumptions.Thms	Silmaril.SSA.NominalResumptions	Early.unrestricted_no_final Early.unrestricted_not_accessible Early.unrestricted_layer_not_accessible Early.no_uniform_bound
+12735	Silmaril.SSA.DataImplementation.HeapExample.Thms	SSA.Ref.DataImplementation	Image.reduct Image.values Values.spec_valid Values.tree_out Values.region_out Values.label_out Values.region_eq_iff Values.label_eq_iff Values.reduct_valid Values.model_iff_safe HeapExample.echo_step HeapExample.equation_image HeapExample.valid
+12736	Silmaril.SSA.BaseInsertion.Signature.RecordTests.Thms	SSA.BaseInsertion.Signature.RecordTests	SoundAt.visible soundAt_iff SoundAt.meet SoundAt.ex test_eq opaque_out direct_out
+12737	Silmaril.SSA.BasePreservation.DiscardName.Thms	SSA.BasePreservation.DiscardName	contract Peel.contract expand of_wk noInv close_eq weakening_iff parallel no_parallel_eq total acquire exchange no_total
+validate-reduct	Silmaril.SSA.DataImplementation.Validation.Thms	SSA.Ref.DataImplementation.Values	validate_region validate_label
 H1-H4	Silmaril.SSA.ImplementationMaps.Thms	SSA.Ref.ImplementationMaps	preserve Rules.region Rules.regionEq Rules.sound reduct_out reduct_i9 rules_model
 S11-T4	Silmaril.SSA.OuterSoundness.Thms	SSA.OuterSoundness	effect_region effect_label region_effects label_effects roundTrip_eq roundTrip_not_inner not_keepsEffAt
 S13	Silmaril.SSA.BaseStructure.Thms	SSA.BaseStructure	thenOK der_iff_noThen heap_then heap_represents
 base-derived	Silmaril.SSA.RuleCorrespondence.Thms	SSA.RuleCorrespondence	dead_read read_cell written_cell allocated_cell across dead_store dead_store_jump alloc_free_via_new read_from_post same_via_refill derive_label_use label_meet_iff label_ex_iff
 powerset-frame	Silmaril.SSA.AssertionPowerset.Structural.Thms	Silmaril.SSA.AssertionPowerset.Spec	eq_frame_free eq_remove_frame
 powerset-subst	Silmaril.SSA.AssertionPowerset.Equations.Thms	Silmaril.SSA.AssertionPowerset.Spec	proves_ren proves_subst proves_ssubst
-record-certificates	Silmaril.SSA.BaseRuleRepair.Footprints.Thms	SSA.BaseRuleRepair	meet_footprints ex_footprints
