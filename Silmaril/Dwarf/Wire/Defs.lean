@@ -34,6 +34,39 @@ inductive Section where
   | types | pubnames | pubtypes | macinfo | macroInfo | names | sup | cuIndex | tuIndex
   deriving DecidableEq, Repr, Inhabited
 
+/-- Ordinary ELF spelling. Split and compressed aliases require object-level handling. -/
+def Section.name : Section → String
+  | .info => ".debug_info"
+  | .abbrev => ".debug_abbrev"
+  | .line => ".debug_line"
+  | .str => ".debug_str"
+  | .lineStr => ".debug_line_str"
+  | .addr => ".debug_addr"
+  | .strOffsets => ".debug_str_offsets"
+  | .ranges => ".debug_ranges"
+  | .rnglists => ".debug_rnglists"
+  | .loc => ".debug_loc"
+  | .loclists => ".debug_loclists"
+  | .frame => ".debug_frame"
+  | .aranges => ".debug_aranges"
+  | .types => ".debug_types"
+  | .pubnames => ".debug_pubnames"
+  | .pubtypes => ".debug_pubtypes"
+  | .macinfo => ".debug_macinfo"
+  | .macroInfo => ".debug_macro"
+  | .names => ".debug_names"
+  | .sup => ".debug_sup"
+  | .cuIndex => ".debug_cu_index"
+  | .tuIndex => ".debug_tu_index"
+
+def Section.all : List Section :=
+  [.info, .abbrev, .line, .str, .lineStr, .addr, .strOffsets, .ranges, .rnglists,
+    .loc, .loclists, .frame, .aranges, .types, .pubnames, .pubtypes, .macinfo,
+    .macroInfo, .names, .sup, .cuIndex, .tuIndex]
+
+def Section.ofName? (s : String) : Option Section :=
+  Section.all.find? fun k => k.name == s
+
 structure Offset where
   sectionId : Section
   value : Nat
@@ -187,6 +220,86 @@ def Partition (c s rest : Cursor) (n : Nat) : Prop :=
 /-- Characterize an integer field by its radix digits and exact span. -/
 def Field (e : Endian) (n : Nat) (c : Cursor) (v : Nat) (rest : Cursor) : Prop :=
   ∃ s, Partition c s rest n ∧ v < 256 ^ n ∧ s.bytes = encode e n v
+
+/-- Independent grammar of the format discriminator and length fields. -/
+def LengthFields (e : Endian) (f : Format) (c : Cursor) (n : Nat) (rest : Cursor) : Prop :=
+  match f with
+  | .dwarf32 => n < 0xfffffff0 ∧ Field e 4 c n rest
+  | .dwarf64 => ∃ mid, Field e 4 c 0xffffffff mid ∧ Field e 8 mid n rest
+
+def Leb.size : Leb → Nat
+  | .last _ => 1
+  | .more _ ds => ds.size + 1
+
+/-- Independent wire spelling. The final byte has a clear high bit. -/
+def Leb.bytes : Leb → List UInt8
+  | .last d => [UInt8.ofNat d.val]
+  | .more d ds => UInt8.ofNat (128 + d.val) :: ds.bytes
+
+/-- The bytes occur in order starting at the given section offset. -/
+def AtBytes (data : ByteArray) (pos : Nat) : List UInt8 → Prop
+  | [] => True
+  | b :: bs => data.data[pos]? = some b ∧ AtBytes data (pos + 1) bs
+
+def LebField (k : Nat) (c : Cursor) (ds : Leb) (rest : Cursor) : Prop :=
+  ds.size ≤ k ∧ AtBytes c.data c.pos ds.bytes ∧ Advanced c rest ds.size
+
+/-- Emit at most k+1 digits. The final digit truncates if the value does not fit. -/
+def unsignedDigits : Nat → Nat → Leb
+  | 0, v => .last ⟨v % 128, by omega⟩
+  | k + 1, v =>
+    if h : v < 128 then .last ⟨v, h⟩
+    else .more ⟨v % 128, by omega⟩ (unsignedDigits k (v / 128))
+
+/-- Signed encoding uses Euclidean division so negative values sign-extend. -/
+def signedDigits (k : Nat) (v : Int) : Leb :=
+  let d : Fin 128 := ⟨(v % 128).toNat, by omega⟩
+  match k with
+  | 0 => .last d
+  | k + 1 =>
+    if -64 ≤ v ∧ v < 64 then .last d
+    else .more d (signedDigits k (v / 128))
+
+/-- Sign bit of the terminating digit. -/
+def Leb.negative : Leb → Bool
+  | .last d => decide (64 ≤ d.val)
+  | .more _ ds => ds.negative
+
+/-- Encode the length discriminator and fields. See length_roundtrip for valid lengths. -/
+def lengthBytes (e : Endian) (f : Format) (n : Nat) : List UInt8 :=
+  match f with
+  | .dwarf32 => encode e 4 n
+  | .dwarf64 => encode e 4 0xffffffff ++ encode e 8 n
+
+def Format.lengthBound : Format → Nat
+  | .dwarf32 => 0xfffffff0
+  | .dwarf64 => 2 ^ 64
+
+/-- Scan to the first zero byte. The digit and string readers operate on raw bytes. -/
+def zbytesAux : Nat → List UInt8 → Reader (List UInt8)
+  | 0, _, _ => .error .truncated
+  | k + 1, acc, c =>
+    if h : c.pos < c.limit then
+      let b := c.data[c.pos]'(Nat.lt_of_lt_of_le h c.bounded.2)
+      let next : Cursor := ⟨c.data, c.pos + 1, c.limit, h, c.bounded.2⟩
+      if b = 0 then .ok (acc.reverse, next) else zbytesAux k (b :: acc) next
+    else .error .truncated
+
+/-- Exclude the terminating zero from the result. No character encoding is assumed. -/
+def zbytes : Reader (List UInt8) := fun c => zbytesAux c.remaining [] c
+
+/-- Keep unsupported constructs distinct from malformed input and field errors. -/
+inductive Issue where
+  | field (err : Error)
+  | malformed (reason : String)
+  | unsupported (feature : String)
+  deriving DecidableEq, Repr
+
+abbrev Parser := StateT Cursor (Except Issue)
+
+/-- Use a primitive in a sequential section parser. -/
+def field {α : Type} (r : Reader α) : Parser α := fun c =>
+  (r c).mapError Issue.field
 
 end Silmaril.Dwarf.Wire
 end
