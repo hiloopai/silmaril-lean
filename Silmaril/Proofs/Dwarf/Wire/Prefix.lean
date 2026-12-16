@@ -87,5 +87,9 @@ theorem contribution_roundtrip (e : Endian) (f : Format) (c : Cursor) (payload t
     obtain ⟨hd', hl', hi'⟩ := hp.2.2.2
     exact ⟨hd'.trans hd, hl'.trans hl, by omega⟩
 
+theorem take_prefix (c : Cursor) (head tail : List UInt8) (hc : c.bytes = head ++ tail) :
+    ∃ s rest, Partition c s rest head.length ∧ s.bytes = head ∧ rest.bytes = tail := by
+  exact partition_prefix c head.length head tail rfl hc
+
 end Silmaril.Proofs.Dwarf.Wire
 end
