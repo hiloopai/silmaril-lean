@@ -93,4 +93,46 @@ theorem eval_iter (da : Derivation Φ .nil β a X)
 
 end Native
 
+variable {k : Nat} (γ : I.env Γ)
+
+private theorem frame_den :
+    eval I (model I k) (frame (signature I k) Γ).typing (environment I γ) =
+      Sched.lift N (Tree.ret (pack I (I.val (tuple Γ) γ))) := by
+  induction Γ with
+  | nil =>
+    simp only [frame, eval, Derivation.denote]
+    rfl
+  | cons A Γ ih =>
+    obtain ⟨γ, a⟩ := γ
+    simp only [frame, tuple, SSA.Ref.Model.val, SSA.Ref.Model.var, SSA.Tm.wk,
+      SSA.Ref.Model.val_ren, SSA.Ref.Model.renEnv_wk]
+    rw [eval_pair, eval_bv]
+    change I.sch.seqS (eval I (model I k) _ ((environment I γ).snoc (pack I a))) _ = _
+    rw [eval_lift, ih, Sched.seqS_lift_ret, Sched.seqS_lift_ret, pack_pair]
+    rfl
+
+private theorem capture_tuple : capture I Γ (pack I (I.val (tuple Γ) γ)) = γ := by
+  simp [capture, pack, Parallel.unpack_tuple]
+
+theorem region_den (a : Typed (Parallel.extended I) Γ A) :
+    eval I (model I k) (region I k a).typing (environment I γ) =
+      Sched.lift N (packTree I (Parallel.run I a γ)) := by
+  simp only [region, Expr.op]
+  rw [eval_op, frame_den, Sched.seqS_lift_ret]
+  cases k <;> simp only [model, calls, capture_tuple]
+
+theorem value_den (v : SSA.Tm S .pure Γ A) :
+    eval I (model I k) (region I k ((Parallel.enriched I).value v)).typing (environment I γ) =
+      Sched.lift N (Tree.ret (pack I (I.val v γ))) := by
+  rw [region_den]
+  simp only [Parallel.run, packTree, cast_cast, cast_eq, Parallel.Encoder.value, Parallel.enriched,
+    Parallel.inject_den, Parallel.evaluate_value]
+
+theorem start_den (a : Typed (signature I k) Γ .unit) :
+    eval I (model I (k + 1)) (start I k a).typing (environment I γ) =
+      Sched.spawnR N (Sched.close (eval I (model I k) a.typing (environment I γ))) := by
+  simp only [start, Expr.op]
+  rw [eval_op, frame_den, Sched.seqS_lift_ret]
+  simp only [model, calls, capture_tuple]
+
 end Silmaril.Calculi.SSABridge.Spawn.Proofs
