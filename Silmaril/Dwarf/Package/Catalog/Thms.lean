@@ -6,6 +6,8 @@ public import Silmaril.Dwarf.Types.Entries.Closure.Thms
 public import Silmaril.Dwarf.Types.Signatures.Thms
 import Silmaril.Proofs.Dwarf.Package.Catalog.Check
 import Silmaril.Proofs.Dwarf.Package.Catalog.Identity
+import Silmaril.Proofs.Dwarf.Package.Catalog.References
+import Silmaril.Dwarf.Info.Thms
 
 public section
 namespace Silmaril.Dwarf.Package
@@ -61,5 +63,25 @@ theorem Pair.owns (pair : Pair) {name : Nat} (h : name ∉ inherited) :
     pair.attribute? name = (pair.split.root.attribute name).map
       (fun a => (pair.split.header.id, a)) := by
   simp [Pair.attribute?, h]
+
+variable {r : UnitRow} {raw : Info.Die} {a : Info.Attribute} {ref : Info.Reference}
+
+/-- Every original reference attribute survives at its translated DIE and
+has a uniquely resolved package target. -/
+theorem Bundle.Valid.originalReference (valid : b.Valid) (hm : r ∈ b.rows)
+    (hd : raw ∈ r.raw.entries) (ha : a ∈ raw.attrs) (hr : a.reference? = some ref) :
+    ∃ view ∈ r.unit.entries, view.pos = r.unit.header.id.start + raw.pos ∧ a ∈ view.attrs ∧
+      ∃ target, Info.Resolved b.info.catalog r.unit.header.id ref target :=
+  Proofs.Dwarf.Package.Catalog.original_ref valid hm hd ha hr
+
+/-- A local reference cannot select a DIE at the same displacement in a
+different partition, or a byte in the middle of an entry. -/
+theorem Bundle.Valid.unitRelative {n : Nat} (valid : b.Valid) (hm : r ∈ b.rows)
+    (hd : raw ∈ r.raw.entries) (ha : a ∈ raw.attrs) (hr : a.reference? = some (.unitRelative n)) :
+    ∃ t, Info.Resolved b.info.catalog r.unit.header.id (.unitRelative n) t ∧
+      t.owner.header.id = r.unit.header.id ∧ t.die ∈ t.owner.entries ∧
+      t.die.pos = r.unit.header.id.start + n := by
+  obtain ⟨_, _, _, _, t, ht⟩ := valid.originalReference hm hd ha hr
+  exact ⟨t, ht, Info.unitRelative_sound ht⟩
 
 end Silmaril.Dwarf.Package
