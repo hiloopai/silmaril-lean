@@ -65,7 +65,7 @@ theorem rules (hr : Comparisons N k) (d : Proven j) : Works k j := by
     domain Δ σ U hg
     have h := ih σ U hg
     simp only [restrict, csubst] at h ⊢
-    exact .app h (v.subst σ) (hφ)
+    exact .app h (v.subst σ) hφ
   | let_ _ ih =>
     domain Δ σ U hg
     have h := ih σ.lift U.wk (lift hg)
@@ -256,47 +256,6 @@ theorem rules (hr : Comparisons N k) (d : Proven j) : Works k j := by
     rw [← LTyR.wk_star, ← Assn.pure_wk_eq (Assn.isPure_inlTop _)] at h
     rw [← LTyR.wk_star, ← Assn.pure_wk_eq (Assn.isPure_inrTop _)] at h'
     exact .congCase (subst_valEq hv σ) h h'
-  | arrEta _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    simp only [restrict, RTm.subst, subst_wk, Tm.subst_lift_z] at h ⊢
-    exact .arrEta h (ih' σ U hg)
-  | stoupBetaLab _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, ssubst_subst] at h' ⊢
-    exact .stoupBetaLab (ih σ U hg) h'
-  | arrBeta _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, subst_subst₁] at h' ⊢
-    exact .arrBeta (ih σ U hg) h'
-  | letBeta _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, subst_subst₁] at h' ⊢
-    exact .letBeta (ih σ U hg) h'
-  | prodBeta _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, subst_subst₂] at h' ⊢
-    exact .prodBeta (ih σ U hg) h'
-  | prodEta _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, subst_pair, subst_subst₁] at h h' ⊢
-    exact .prodEta h h'
-  | sumBetaL _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, subst_subst₁] at h' ⊢
-    exact .sumBetaL (ih σ U hg) h'
-  | sumBetaR _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, subst_subst₁] at h' ⊢
-    exact .sumBetaR (ih σ U hg) h'
   | sumEta _ _ ih ih' =>
     domain Δ σ U hg
     have h := ih σ U hg
@@ -309,11 +268,6 @@ theorem rules (hr : Comparisons N k) (d : Proven j) : Works k j := by
       fun {_ _} => congrArg Tm.inr (Tm.subst_lift_z σ)
     simp only [restrict, RTm.subst, subst_substTop, subst_subst₁, el, er] at h h' ⊢
     exact .sumEta h h'
-  | stoupBetaReg _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, ssubst_subst] at h' ⊢
-    exact .stoupBetaReg (ih σ U hg) h'
   | zeroEta u _ _ ih ih' => domain Δ σ U hg; exact .zeroEta (u.subst σ) (ih σ U hg) (ih' σ U hg)
   | rewrite r hvw _ _ ih ih' =>
     domain Δ σ U hg
@@ -325,22 +279,6 @@ theorem rules (hr : Comparisons N k) (d : Proven j) : Works k j := by
         rw [Model.val_subst, Model.val_subst]
         have hd := Assn.nonempty_of_star hne
         exact hvw _ hd) h h'
-  | fixBeta _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, ssubst_subst] at h' ⊢
-    exact .fixBeta (ih σ U hg) h'
-  | fixNat _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, ssubst_subst] at h h' ⊢
-    exact .fixNat h h'
-  | fixDiag _ _ ih ih' =>
-    domain Δ σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, ssubst_subst] at h' ⊢
-    exact .fixDiag (ih σ U hg) h'
   | fixUnique ρ hρ hwf _ _ _ iht ihs ih =>
     domain Δ σ U hg
     have ht := iht σ.lift U.wk (lift hg)
@@ -514,42 +452,6 @@ theorem rules (hr : Comparisons N k) (d : Proven j) : Works k j := by
     have h' := ih' σ U hg
     simp only [restrict, subst_havoc] at h h' ⊢
     exact .havocAbsorb (he.substS σ) (fun δ => by rw [← Assn.substS_wk, RTm.fam_substS]; exact hd _) h h'
-  | inhaleInhale _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, subst_ren_swap, Assn.substS_ren_wk_lift] at h h' ⊢
-    exact .inhaleInhale h h'
-  | newCommOp _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, subst_ren_swap, Tm.subst_wk] at h h' ⊢
-    exact .newCommOp h h'
-  | newCommInhale _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, subst_ren_swap, Assn.substS_ren_wk_lift] at h h' ⊢
-    exact .newCommInhale h h'
-  | newCommExhale _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, subst_ren_swap, Assn.substS_ren_wk_lift] at h h' ⊢
-    exact .newCommExhale h h'
-  | newCommObserve _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, subst_ren_swap, Assn.substS_ren_wk_lift] at h h' ⊢
-    exact .newCommObserve h h'
-  | newCommNew _ _ ih ih' =>
-    domain Δ σ U hg
-    have h := ih σ U hg
-    have h' := ih' σ U hg
-    simp only [restrict, RTm.subst, subst_ren_swap] at h h' ⊢
-    exact .newCommNew h h'
   | fst _ ih
   | snd _ ih
   | forgetLab _ ih
@@ -564,24 +466,13 @@ theorem rules (hr : Comparisons N k) (d : Proven j) : Works k j := by
     specialize ih σ U hg
     simp only [restrict, RTm.subst] at *
     rule_by_tag SSA.Ref.Der <;> assumption
-  | pair _ _ ih ih'
-  | fix _ _ ih ih'
-  | sletLab _ _ ih ih'
-  | sletReg _ _ ih ih'
-  | transReg _ _ ih ih'
-  | transLab _ _ ih ih'
-  | congPair _ _ ih ih'
-  | congFix _ _ ih ih'
-  | congSletLab _ _ ih ih'
-  | congSletReg _ _ ih ih'
-  | andBeta1 _ _ ih ih'
-  | andBeta2 _ _ ih ih'
-  | andEta _ _ ih ih'
-  | topEta _ _ ih ih' =>
+  | _ =>
+    rename_i ih ih'
     domain Δ σ U hg
     specialize ih σ U hg
     specialize ih' σ U hg
-    simp only [restrict, RTm.subst] at *
+    simp only [restrict, RTm.subst, subst_wk, Tm.subst_lift_z, subst_subst₁, subst_subst₂,
+      subst_pair, ssubst_subst, subst_ren_swap, Assn.substS_ren_wk_lift, Tm.subst_wk] at ih ih' ⊢
     rule_by_tag SSA.Ref.Der <;> assumption
 
 end SSA.BasePreservation.AddressTest.Proofs

@@ -71,4 +71,46 @@ theorem point_reg (h : Works 0 (.reg μ L r P ε)) (hp : D.Entails (P.substS σ)
   refine .conseq (.narrowReg (h σ (keep σ) inside) (remove inside.1 _)) ?_
   exact fun δ w hw => ⟨w, emp, hp δ hw, ⟨rfl, hs δ ⟨w, hw⟩⟩, join_emp w⟩
 
+variable {Y : LTyR (model N) Δ b} {v : RTm (model N) Γ l (.lab b)}
+
+private theorem entries (hs : ∀ δ x, (Y.at δ x).Nonempty → supp (𝔸 := N) δ ⊆ supp ((model N).substEnv σ δ)) :
+    SubD (Y.star (keep σ)) Y := by
+  induction Y with
+  | top => exact .top
+  | prod _ _ ih ik => exact .prod (ih (fun δ x => hs δ (.inl x))) (ik (fun δ x => hs δ (.inr x)))
+  | arr A P φ =>
+    refine .arr ?_ (Fx.le_refl _)
+    rintro ⟨δ, x⟩ w hw
+    exact ⟨w, emp, hw, ⟨rfl, hs δ x ⟨w, hw⟩⟩, join_emp w⟩
+
+theorem point_lab (h : Works 0 (.lab μ L u M)) (hp : SubD (M.substS σ) Y)
+    (hs : ∀ δ x, (Y.at δ x).Nonempty → supp (𝔸 := N) δ ⊆ supp ((model N).substEnv σ δ)) :
+    Proven (.lab μ (L.substS σ) (u.subst σ) Y) := by
+  have q := h σ (keep σ) inside
+  exact .subLab (.subLab (.narrowLab q (remove inside.1 _)) (hp.star _)) (entries hs)
+
+theorem point_eqLab (h : Works 0 (.eqLab L u v M)) (hp : SubD (M.substS σ) Y)
+    (hs : ∀ δ x, (Y.at δ x).Nonempty → supp (𝔸 := N) δ ⊆ supp ((model N).substEnv σ δ)) :
+    Proven (.eqLab (L.substS σ) (u.subst σ) (v.subst σ) Y) := by
+  have q := h σ (keep σ) inside
+  exact .subEq (.subEq (.narrowEqLab q (remove inside.1 _)) (hp.star _)) (entries hs)
+
+private theorem ex_entries (hs : ∀ δ x, (Y.at δ x).Nonempty → ∃ a : (model N).ty A, extra σ δ ⊆ supp a) :
+    SubD (Y.wk.star (keep (σ.lift (A := A)))).ex Y := by
+  induction Y with
+  | top => exact .top
+  | prod _ _ ih ik => exact .prod (ih (fun δ x => hs δ (.inl x))) (ik (fun δ x => hs δ (.inr x)))
+  | arr B P φ =>
+    refine .arr ?_ (Fx.le_refl _)
+    rintro ⟨δ, x⟩ w hw
+    obtain ⟨a, ha⟩ := hs δ x ⟨w, hw⟩
+    exact ⟨a, w, emp, hw, covers ha, join_emp w⟩
+
+theorem carry_lab (h : Works 0 (wk A (.lab μ L u M))) (hp : SubD (M.substS σ) Y)
+    (hs : ∀ δ x, (Y.at δ x).Nonempty → ∃ a : (model N).ty A, extra σ δ ⊆ supp a) :
+    Proven (.lab μ (L.substS σ) (u.subst σ) Y) := by
+  have q := h σ.lift (keep σ.lift) inside
+  simp only [wk, restrict, csubst, subst_wk] at q
+  exact .subLab (.exLab (.subLab (.narrowLab q (remove inside.1 _)) (hp.wk.star _))) (ex_entries hs)
+
 end SSA.BasePreservation.AddressTest.Proofs

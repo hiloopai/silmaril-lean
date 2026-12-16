@@ -34,4 +34,16 @@ def restrict (j : Site.J N) : Subst (ctx j) Δ → Assn (model N) Δ → Site.J 
   | .eqReg L r t P => fun σ U => .eqReg ((L.substS σ).star U) (r.subst σ) (t.subst σ) ((P.substS σ).star U)
   | .eqLab L t u M => fun σ U => .eqLab ((L.substS σ).star U) (t.subst σ) (u.subst σ) ((M.substS σ).star U)
 
+/-- The transported comparison only at a location fresh for the original environment. -/
+def freshComparison (s : Site N) : Site.J N :=
+  .eqReg (s.L.wk (A := Addr)) (RTm.slet (.lam s.r) s.c).wk
+    (Standard.statement s.P s.Q s.r).wk ((s.P.star s.F).wk.and Assn.fresh)
+
+/-- A syntactic test involving one location, three ordinary typings, and only
+sites callable and live on every owned input. It asks for an equation by any rules. -/
+def AddressComparisons (N : Type) [DecidableEq N] [Infinite N] : Prop :=
+  ∀ s : Site N, CallDomain.AlwaysLive s → (∃ γ, (s.P.sat γ).Nonempty) →
+    Proven (wk Addr s.produce) → Proven (wk Addr s.left) → Proven (wk Addr s.right) →
+    Proven (freshComparison s)
+
 end SSA.BasePreservation.AddressTest
