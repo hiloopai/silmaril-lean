@@ -37,7 +37,6 @@ theorem strict_out (he : M.Equivariant) (hi : M.NoInvent) {s : Finset 𝔸}
     (strict M).out c w = M.out c w :=
   Proofs.strict_out he hi hs hf
 
-
 variable {T : ActSig} [∀ k, Nominal 𝔸 (T.Arg k)] [∀ k, Nominal 𝔸 (T.Ret k)]
   {N : Machine 𝔸 T W} {t : Tree T.R X} {P : Set W} {Q : Set (X × W)}
   {m : Mode} {D : Finset 𝔸} {ε : Fx} {φ : X → Fx}
