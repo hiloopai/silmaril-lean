@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.EntryExchange.Defs
 import Silmaril.Proofs.SSA.EntryExchange.Records
+import Silmaril.Proofs.SSA.EntryExchange.Room
 
 /-!
 # Deriving record equations using the caller's own cells
@@ -36,6 +37,12 @@ theorem Exchange.deterministic (e : Exchange N Γ A B) {γ x p y q z r}
 theorem Staged.mono (h : Staged Q) (s : P.Entails Q) : Staged P :=
   Proofs.smaller h s
 
+/-- For any argument sort, two passes over the given variables suffice.
+A name stored in several fields needs only one cell. -/
+theorem Capacity.stage {slots : List (Var Γ (.base .loc))} (h : Capacity slots P) :
+    Staged P :=
+  Proofs.stage h
+
 /-- The original existential label equation, including all projections.
 Only the minimal admitted heaps need a sequence. -/
 theorem ex (h : ExEntries V) (d : Der (specs N) (effects N) (.eqLab L.wk v.wk w.wk V)) :
@@ -58,5 +65,16 @@ theorem meet_core (h : Staged (core P Q)) (d : EqAt L t u P) (g : EqAt L t u Q) 
 theorem ex_basis (h : Staged (basis (hidden R))) (d : EqAt L.wk t.wk u.wk R) :
     EqAt L t u (hidden R) :=
   Proofs.ex_basis h d
+
+/-- With room on the entire union there is no need to compute the core. -/
+theorem meet_of_capacity {slots : List (Var Γ (.base .loc))} (h : Capacity slots (P.or Q))
+    (d : EqAt L t u P) (g : EqAt L t u Q) : EqAt L t u (P.or Q) :=
+  meet_core (h.stage.mono fun _ _ a => a.1.1.1.1) d g
+
+/-- The old cells may be restored to different contents at different inputs.
+The witness need not supply any name. -/
+theorem ex_of_capacity {slots : List (Var Γ (.base .loc))} (h : Capacity slots (hidden R))
+    (d : EqAt L.wk t.wk u.wk R) : EqAt L t u (hidden R) :=
+  ex_basis (h.stage.mono fun _ _ a => a.1) d
 
 end SSA.EntryExchange
