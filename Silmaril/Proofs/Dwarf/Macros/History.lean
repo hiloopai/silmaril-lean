@@ -127,11 +127,14 @@ theorem checkHistory_sound {run : Compilation} {script : List Directives.Action}
     (actions : run.actions script) (ok : checkHistory c obs k script mode = .ok s) :
     Correct run image start split other c obs.invocation mode script s := by
   cases hp : Line.checkPrimary c.home.source obs <;> simp [checkHistory, hp, bind_ok] at ok
-  obtain ⟨evs, raw, ok⟩ := ok
   split at ok
-  · contradiction
-  · cases Except.ok.inj ok
-    exact ⟨openObjects_sound objects, files.emitted, primary_sound files hp, actions,
-      evs, history_sound files raw, (check_iff ..).mp (by assumption)⟩
+  next primary =>
+    obtain ⟨evs, raw, ok⟩ := (bind_ok ..).mp ok
+    split at ok
+    · contradiction
+    · cases Except.ok.inj ok
+      exact ⟨openObjects_sound objects, files.emitted, primary_sound files hp,
+        fileId_sound files primary, actions, evs, history_sound files raw, (check_iff ..).mp (by assumption)⟩
+  next => contradiction
 
 end Silmaril.Proofs.Dwarf.Macros

@@ -102,6 +102,9 @@ def checkHistory (c : Context) (obs : Line.Inputs) (budget : Nat)
     (script : List Directives.Action) (mode := Directives.Spelling.standard) :
     Except Error Directives.State := do
   if !Line.checkPrimary c.home.source obs then throw (.invalid "primary compiler input")
+  let first := c.home.source.table.header.version.number 0
+  if fileId c.home.source obs first ≠ some obs.invocation.primary then
+    throw (.invalid "primary file metadata")
   let evs ← history c obs budget
   match Directives.check mode obs.invocation.primary evs script with
   | none => .error (.invalid "preprocessor history")
@@ -118,7 +121,9 @@ def Correct (run : Compilation) (image : Line.Image) (start : Nat) (split : Bool
     (other : Option Line.Image) (c : Context) (inv : Line.Invocation)
     (mode : Directives.Spelling) (script : List Directives.Action) (s : Directives.State) : Prop :=
   FromObjects image start split other c ∧ run.files.emitted image c.home.source.cu.header.id inv ∧
-    PrimaryInput c.home.source run.files inv ∧ run.actions script ∧
+    PrimaryInput c.home.source run.files inv ∧
+    FileOrigin c.home.source run.files inv (c.home.source.table.header.version.number 0) inv.primary ∧
+    run.actions script ∧
     ∃ evs, Derives c run.files inv (c.home.macros.root.located false) evs ∧
       Directives.Models mode inv.primary evs script s
 
