@@ -10,6 +10,7 @@ namespace Silmaril.SSA.AtomicStageAdequacy
 open _root_.SSA SSA.Nom SSA.RAV SSA.RAV.Atomic SSA.SepAlg
 open SSA.Designated.RAV.Atomic (interp erasure aPart curC_mem)
 open SSA.Designated.Ref (ThrModel PostL PostSupp poolPost supports_poolPost)
+open Silmaril.SSA.MixedSCBounds (sc)
 open scoped Pointwise ProdAlg
 
 variable {𝔸 Fam Fml X : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 Fam]
@@ -65,6 +66,19 @@ theorem valid_ra (hv : (aPart T app).ValidAt Post s c A)
     RPoolTripleV (machW 𝔸 Fam) (St.init (Tree.forget c)) ((over 𝔸).upPre Pre)
       (postView (poolPost Post o)) :=
   Proofs.SSA.AtomicStageAdequacy.valid_ra hv hp
+
+/-- The strong SC result of a valid tree has a fresh representative
+realized on both schedulers. The post holds outside the history frame. -/
+theorem valid_matched (hv : (aPart T app).ValidAt Post s c A) {V : RA.View 𝔸} {p g m : Mem 𝔸}
+    (hp : (((erase p, emp), emp), o) ∈ A) (hc : Cur V p) (hj : Join p g m)
+    {B : Finset 𝔸} {x : (interp 𝔸 Fam).lab l} {w : Heap 𝔸}
+    (hx : (sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).PoolExits (St.init (Tree.forget c)) (erase m) B x w)
+    (F : Finset 𝔸) :
+    ∃ C y U p' n, Res.mk B (x, w) = Res.mk C (y, erase n) ∧
+      (sc 𝔸 Fam (SSA.Ref.TyDen (Std.base 𝔸))).PoolExits (St.init (Tree.forget c)) (erase m) C y (erase n) ∧
+      RPoolExitsV (machW 𝔸 Fam) (St.init (Tree.forget c), Views.init V) m C y U n ∧
+      Disjoint C F ∧ V ≤ U ∧ Join p' g n ∧ (y, U, p') ∈ postView (poolPost Post o) :=
+  Proofs.SSA.AtomicStageAdequacy.valid_matched hv hp hc hj hx F
 
 /-- Support of the logical return family suffices to give the
 strong SC triple as well. Typed stoups have this support. -/
