@@ -48,7 +48,7 @@ inductive Ready (l : A) : Code A → Resources A → Prop
       Join (part l (.num 0)) (hdl (Heap A) a (zero l)) p → Ready l (joinN a k) p
   | child (p : Resources A) : Ready l (Tree.ret .unit) p
 
-def Shape (l : A) (σ : cfg) :=
+abbrev Shape (l : A) (σ : cfg) :=
   ∀ t c p, σ.pool.val t = some (c, p) → Ready l c p
 
 theorem shape_start {T : Tbl A (Heap A) (Std.Fml A)} {o : Option (Std.Fml A)} :
