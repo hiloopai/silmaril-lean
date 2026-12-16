@@ -31,6 +31,14 @@ could itself depend on the reserve. The cut can change continuations
 below the final roots. This argument alone does not compare successive
 bodies or infinite runs.
 
+Krishnaswami also proves a reserve bound in
+`lean/SSA/SC/Thread/PoolLoopSpare.lean` at
+`7917882dd74ef27dce1245bbce0411d6222aa344`.
+His `cut_reach_spare` takes the fallback as an input.
+Here the shadow and bound work simultaneously for all fallbacks.
+His `PoolValidLoop` proves run validity of one loop. The order laws
+below compare observations of two loops.
+
 ## Replacing the prefix of a sequence
 
 [`bind_left`][resume] compares `c.bind d` with `c'.bind d` when
@@ -90,6 +98,39 @@ four clauses, including infinite executions, follow from the
 [released typed loop theorem][oldloop]. The proof does not establish
 loop congruence for bodies given only run-valid triples, or unrestricted
 loop uniformity.
+
+## Changing the loop state
+
+[The uniformity theorems][uni] apply to two different types of restart
+state. Let `τ` take the source invariant into the target invariant.
+Compare running a source round and mapping its restart by `τ` with
+running a target round at `τ a`. Final results are left alone.
+Krishnaswami’s [`UnifHypRev`][hyp] requires supported functions and
+partial typings from the two monotone invariants, with the same machine
+assumptions and empty stop post as above.
+
+| Direction and observation | Extra hypotheses beyond the round comparison and `UnifHypRev` |
+| --- | --- |
+| Either direction, all five observations at finite round counts (`rounds_map`, `rounds_back`) | None |
+| Either direction, joint deadlock of the full loop (`stuck_map`, `stuck_back`) | None |
+| Target to source, all five (`uniform_back`) | None |
+| Source to target (`uniform_map`) or both ways (`uniform_equiv`), all five | Source invariant of the form `Machine.namesPost J₀`, stability of `J₀` under permutations fixing the parameters, and `KeepsNames sd J₀ τ` |
+
+**The loop gets stuck at a given observer state exactly when some
+finite cut ending at bottom does** (`stuck_iff_botCut`). To reflect a
+cut observation, use Krishnaswami’s [`botCut_reach` and
+`head_botCut`][botcut]. Every live cut thread has a non-bottom root at
+the endpoint. Its corresponding uncut thread therefore has the same
+root. The proof works without typing. A different fallback can itself
+wait and give a spurious deadlock, as the example below shows.
+
+The finite induction adapts Krishnaswami’s [rounds proof][botcut].
+The middle tree runs a source round and then the remaining target
+rounds. Cut both loops at bottom so no inverse of `τ` is needed.
+Only the [four-clause theorem][olduni] used for full forward refinement
+requires name retention. The earlier [name-loss examples][neguni]
+compare rounds in the four-observation order. They do not by that
+fact alone refute a premise that also compares deadlocks.
 
 ## Reproduce
 
@@ -192,6 +233,47 @@ example (c d : Body) (s : Finset ℕ) (I : Set (PUnit × Part ℕ World PUnit))
 #print axioms Context.dagger
 ```
 
+Save this example as `Uniform.lean`. A zero-round cut can wait even
+if the loop body is always bottom.
+
+```sh
+make check CHECK_TARGETS=+Silmaril.SSA.Refinement.Context.Uniform.Thms
+lake env lean -DwarningAsError=true Uniform.lean
+lake env leanchecker --fresh Silmaril.SSA.Refinement.Context.Uniform.Thms
+```
+
+```lean
+module
+import Silmaril.SSA.Refinement.Context.Uniform.Thms
+
+open SSA SSA.Refinement.Context SSA.Refinement.Observations.Examples
+
+example (n : ℕ) : ∃ k, Countdown.stuck (Tree.cutOff Countdown.body (fun _ => ⊥) k n) :=
+  stuck_iff_botCut.mp (Countdown.loop_waits n)
+
+example :
+    let c := fun _ : ℕ => (⊥ : Tree (thrSigF ℕ PUnit Machine.DetCounter.sig).R (PUnit ⊕ ℕ))
+    Countdown.stuck (Tree.cutOff c (Tree.dagger Countdown.body) 0 0) ∧
+      ¬ Countdown.stuck (Tree.dagger c 0) := by
+  intro c
+  constructor
+  · rw [Tree.cutOff, Tree.rounds, Tree.ret_bind]
+    exact Countdown.loop_waits 0
+  · have h := Countdown.cut_iff 0 0
+    rw [Tree.cutOff, Tree.rounds, Tree.ret_bind] at h
+    rw [Tree.dagger_fix, show c 0 = ⊥ from rfl, Tree.bot_bind]
+    exact fun hit => Nat.lt_irrefl 0 (h.mp hit)
+
+#print axioms stuck_iff_botCut
+#print axioms stuck_map
+#print axioms uniform_equiv
+```
+
+[uni]: ../../../../Silmaril/SSA/Refinement/Context/Uniform/Thms.lean
+[hyp]: ../../../../Silmaril/SSA/PoolTraces/Comparison/Revised/Defs.lean
+[olduni]: ../../../../Silmaril/SSA/PoolTraces/Comparison/Revised/Thms.lean
+[botcut]: ../../../../Silmaril/SSA/PoolTraces/Comparison/Finite/Thms.lean
+[neguni]: ../../guides/ssa-local-pool-uniformity.md
 [sync]: ../../../../Silmaril/SSA/Refinement/Context/Sync/Thms.lean
 [loop]: ../../../../Silmaril/SSA/Refinement/Context/Loop/Thms.lean
 [oldsync]: ../../../../Silmaril/SSA/KrishnaswamiPoolLaws/Thread/PoolSync/Thms.lean
