@@ -153,8 +153,8 @@ def aligned (item : Entry) (w : Width) : Except DecodeError Unit :=
 
 /-- The width in a version-4 CIE is always authoritative. A caller must opt
 in and provide the missing width for legacy version-1 and version-3 headers. -/
-def common (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
-    Except DecodeError Cie := do
+def commonHeader (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
+    Except DecodeError ((Width × Nat × Int × Nat) × Wire.Cursor) := do
   let byte := read (Wire.uint e 1)
   let (version, c) ← byte item.body
   let legacy ← match version, legacyWidth with
@@ -178,23 +178,29 @@ def common (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
   let (code, c) ← read Wire.uleb c
   let (data, c) ← read Wire.sleb c
   let (ret, c) ← if version = 1 then byte c else read Wire.uleb c
-  let ops ← stream (instruction e width data) c
-  let initial ← ops.mapM fun op =>
-    match op with
-    | .edit edit => pure edit
-    | _ => throw (.unsupportedInitialInstruction item.start)
-  let cie : Cie := ⟨width, code, data, ret, initial⟩
-  let _ ← cie.initialize.mapError (.program item.start ·)
-  return cie
+  return ((width, code, data, ret), c)
+
+def initialEdit (pos : Nat) : Instr → Except DecodeError Edit
+  | .edit edit => .ok edit
+  | _ => .error (.unsupportedInitialInstruction pos)
+
+/-- Interpret the complete instruction stream after the versioned CIE header. -/
+def common (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
+    Except DecodeError Cie :=
+  (commonHeader e legacyWidth item).bind fun ((width, code, data, ret), c) =>
+    (stream (instruction e width data) c).bind fun ops =>
+      (ops.mapM (initialEdit item.start)).bind fun initial =>
+        let cie : Cie := ⟨width, code, data, ret, initial⟩
+        (cie.initialize.mapError (.program item.start ·)).map fun _ => cie
 
 def fields (e : Wire.Endian) (item : Entry) (cie : Cie) :
-    Except DecodeError (Nat × Nat × List Instr) := do
-  aligned item cie.width
-  let address := read (Wire.address e cie.width.bytes)
-  let (start, c) ← address item.body
-  let (size, c) ← address c
-  let ops ← stream (instruction e cie.width cie.dataAlignment) c
-  return (start, size, ops)
+    Except DecodeError (Nat × Nat × List Instr) :=
+  (aligned item cie.width).bind fun _ =>
+    let address := Wire.address e cie.width.bytes
+    Grammar.field DecodeError.wire address (fun start mid =>
+      Grammar.field DecodeError.wire address (fun size c =>
+        (stream (instruction e cie.width cie.dataAlignment) c).map fun ops =>
+          (start, size, ops)) mid) item.body
 
 def link (e : Wire.Endian) (cies : List (Nat × Cie)) (item : Entry) (ptr : Nat) :
     Except DecodeError Description :=
@@ -220,7 +226,30 @@ def catalog (e : Wire.Endian) (legacyWidth : Option Width) (items : List Entry) 
   (items.filter (·.ciePointer.isNone)).mapM fun item =>
     (common e legacyWidth item).map fun cie => (item.start, cie)
 
+/-- The exact CIE instruction grammar after the versioned header. -/
+def CommonBytes (e : Wire.Endian) (legacy : Option Width) (item : Entry) (cie : Cie) : Prop :=
+  ∃ c, commonHeader e legacy item =
+      .ok ((cie.width, cie.codeAlignment, cie.dataAlignment, cie.returnReg), c) ∧
+    ProgramBytes e cie.width cie.dataAlignment c (cie.initial.map Instr.edit) ∧
+    ∃ init, cie.initialize = .ok init
+
+/-- Two target-sized fields followed by the FDE program. The CIE supplies
+the target size and data alignment factor. -/
+def FrameBytes (e : Wire.Endian) (item : Entry) (f : Fde) : Prop :=
+  item.start % f.cie.width.bytes = 0 ∧ item.body.limit % f.cie.width.bytes = 0 ∧
+  ∃ mid c, Wire.Field e f.cie.width.bytes item.body f.start mid ∧
+    Wire.Field e f.cie.width.bytes mid f.size c ∧
+    ProgramBytes e f.cie.width f.cie.dataAlignment c f.program
+
 end Decode
+
+/-- Entry witnesses for both sets of programs, including unreferenced CIEs. -/
+def DebugFrame.ProgramOrigins (s : DebugFrame) (e : Wire.Endian) (legacy : Option Width)
+    (items : List Decode.Entry) : Prop :=
+  (∀ p ∈ s.cies, ∃ i ∈ items, i.start = p.1 ∧ i.ciePointer = none ∧
+    Decode.CommonBytes e legacy i p.2) ∧
+  (∀ d ∈ s.descriptions, ∃ i ∈ items, i.start = d.offset ∧ i.ciePointer = some d.cieOffset ∧
+    Decode.FrameBytes e i d.fde)
 
 /-- Read all entries before resolving any CIE pointers. Input must be the
 contents of `.debug_frame`, with relocations already applied. -/
