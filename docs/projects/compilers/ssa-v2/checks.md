@@ -529,6 +529,18 @@ and contributes no rows to the replay indices.
 | `Silmaril.SSA.RAPrograms.Initialization.Thms` | `SSA.RAF.Program` | `region_agrees`, `program_agrees`, `outR_observations`, `Initialization.exposure_distinguishes` |
 | `Silmaril.SSA.RestrictiveExits.Cycles.Thms` | `Silmaril.SSA.RestrictiveExits.Cycles` | `equation_iff_empty`, `not_regionS8`, `not_loopS8`, `padded_no_total`, `cancel_lock_iff` |
 
+At [`bb9e1c6`](https://github.com/hiloopai/silmaril-lean/commit/bb9e1c693751c924790f89768d8a12bc13b8d6c5) the same strict build, import and axiom checks
+passed for **17 additional names** and five guide examples.
+These imports are also outside the fresh replay totals.
+
+| Import | Namespace | Suffixes |
+| --- | --- | --- |
+| `Silmaril.Machine.MemInterface.V2.Sail.FutexDRF.Projection.Thms` | `Silmaril.Machine.MemInterface.V2.Sail.FutexDRF.Projection` | `refines`, `publication` |
+| `Silmaril.Machine.MemInterface.V2.Sail.RangeOwnership.Thms` | `Silmaril.Machine.MemInterface.V2.Sail.RangeOwnership` | `program_drf`, `typed_region`, `typed_label` |
+| `Silmaril.SSA.MorphismCompleteness.CellTypicality` | `Silmaril.SSA.MorphismCompleteness.CellRules` | `reserved_lawful`, `tag_separation`, `not_typical` |
+| `Silmaril.SSA.RALockTranslation.Flow.Thms` | `SSA.RALockTranslation` | `plan_thread`, `plan_parallel`, `plan_map` |
+| `Silmaril.SSA.ResetSeparation.Thms` | `SSA.ResetSeparation` | `counterexample`, `respects`, `schema_valid`, `premise`, `conclusion_valid`, `not_derivable` |
+
 ### Comparisons after the replay
 
 The intermediate comparison following batch Y9 used

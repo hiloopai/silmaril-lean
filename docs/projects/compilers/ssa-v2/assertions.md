@@ -559,11 +559,24 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   in `extend Sg` with the other `fix_endpoints` premises still
   in `Sg`. The new table is sound under the original soundness
   assumptions. A smaller heap table derives six optimizations.
-- [ ] **Conjecture** Can `Ref.Der` prove (M9) for a precise
-  part without additional cancellation or availability?
-  **Negative** `Boundary.lost_divergence` refutes replacing
-  resource reset by an arbitrary total idempotent map. It
-  leaves this syntactic question for precise parts open.
+- [x] (M9) **Negative for uniform derivability**
+  [The defined reset rule](https://github.com/hiloopai/silmaril-lean/blob/bb9e1c693751c924790f89768d8a12bc13b8d6c5/docs/projects/compilers/ssa-v2/comparisons/reset-separation.md) fails across sound
+  signatures. In `ResetSeparation.counterexample`, a precise
+  part is one exclusive token of unspecified color. The
+  raw round, both premise terms and both loop endpoints
+  have partial typings even with the empty equation table.
+  To derive the premise, the signature registers **one**
+  independently valid loop-free §4.7 region equation for
+  the round with reset on its back edge. The loop conclusion
+  is nominally valid but underivable in that signature.
+  `respects` tests every original `Ref.Der` rule against
+  an auxiliary clock interpretation. Changed ghost steps in
+  that test distinguish divergence even through detours.
+- [ ] **Conjecture** Decide admissibility for the fixed heap
+  table `Std.specs`. The token example uses ghosts. It leaves open whether
+  its premise can be derived with an empty equation table. The
+  older `Boundary.lost_divergence` refutes generalization
+  to arbitrary total idempotent maps.
 - [x] §§3.10, 4.10. [Vector replacement](../../../../Silmaril/SSA/VectorTypicality/README.md).
   `replace_then` uses a total nonblocking prefix, strictly exact
   input and a functional post indexed by fresh names. The
@@ -658,16 +671,21 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   the pinned typing obstruction prevents a derivation.
   `Entailments.probe_iff` tests an entailment using two
   totally typable pure jumps.
-- [ ] **Conjecture** Typicality asks whether validity at
-  the standard heap transfers to every model satisfying
-  the full §5.1 theory. Fix the data laws. With different
-  pointer laws, `Pointers.not_typical` separates models.
+- [x] (C1) **Negative for typicality** [Fixed data and variable points-to](https://github.com/hiloopai/silmaril-lean/blob/bb9e1c693751c924790f89768d8a12bc13b8d6c5/docs/projects/compilers/ssa-morphism-cells.md).
+  Both local interpretations share the pure data, scheduler
+  and finite heaps on natural names. They validate the
+  thirteen typed heap schemas and primitive exchange.
+  In the alternative, physical zero represents no logical
+  cell. An assertion can therefore admit a Boolean input
+  excluded by the standard heap. `tag_separation` compares
+  two totally typable pure jumps at this common contract.
+  `CellRules.not_typical` refutes transfer from the standard
+  member. `Pointers.not_typical` uses different data laws.
 - [x] (C1) [Fixed heap class](../../ssa-heap-typicality.md).
   `typical` transfers validity of real regions including recursion
   with fixed finite-map heaps, data laws and singleton points-to.
   The four specified heap actions may vary. **Negative**
   `Reserved.not_typical` varies points-to even with fixed data.
-  Requiring all the extra §5.1 equations remains a separate case.
   `criterion` reduces completeness to representation and
   faithfulness of the term quotient.
 - [x] (C2) `HeapTypicality.complete` compares direct single-exit
@@ -1096,10 +1114,21 @@ for the later machine with faulting stale reads.
   views. Incoming reservations plus takes must equal outgoing
   reservations plus releases, both sums disjoint. Locks can
   arrive held, remain held or be released out of stack order.
-- [ ] **Obligation** General compositional lock translation
-  still needs arbitrary dynamic transfers
-  and knowledge-dependent posts (§8.8). Exact deletion, deadlock
-  freedom and equality of outcomes require separate tests.
+- [x] [Whole threads with branches and feedback](https://github.com/hiloopai/silmaril-lean/blob/bb9e1c693751c924790f89768d8a12bc13b8d6c5/Silmaril/SSA/RALockTranslation/README.md#branches-and-loops-across-transfers).
+  `plan_thread` uses one framed §8.7 source triple.
+  A plan tracks an owned reservation for each held lock at
+  each boundary. Transfer order may depend on a reply and
+  locks may stay held across loop edges. The registry is
+  fixed. Require support of the post and heap blocks and
+  uniform finite support of continuations, loop families
+  and reservation predicates. Allow free with retirement.
+  `plan_parallel` restores the shared lock invariant under
+  the registry, support and reply premises.
+- [ ] **Obligation** Extend the transfer comparison to newly
+  created lock families, arbitrary ghost actions in a block
+  and knowledge-dependent posts (§8.8). An unreserved
+  return can fault (`release_without_view`). Exact deletion,
+  deadlock freedom and equality of outcomes are separate tests.
 - [x] §§9.4(e), 11.5. [One unlocked shared history](comparisons/ra.md#sharing-an-unlocked-history).
   Each thread owns a private view. The messages at the
   shared location carry permitted values and are stamped

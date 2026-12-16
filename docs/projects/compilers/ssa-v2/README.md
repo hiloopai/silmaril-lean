@@ -60,7 +60,7 @@ from a checked example.
 | --- | --- |
 | Categories, models and syntax | [Foundations](comparisons/foundations.md) · [translations](comparisons/translations.md) |
 | SSA and control flow | [Lexical rules](comparisons/lexical.md) · [ordinary blocks](comparisons/ordinary.md) · [finite arities and MLIR](integration.md#finite-arities-and-mlir-regions) |
-| Assertions and one thread | [Transformers and powersets](comparisons/transformers.md) · [owned resources](comparisons/resources.md) · [reset simulation](comparisons/reset-simulation.md) · [reset reflection](comparisons/reset-reflection.md) · [executions](comparisons/actions.md) · [implementation maps](comparisons/implementations.md) |
+| Assertions and one thread | [Transformers and powersets](comparisons/transformers.md) · [owned resources](comparisons/resources.md) · [reset simulation](comparisons/reset-simulation.md) · [reset reflection](comparisons/reset-reflection.md) · [M9 separation](https://github.com/hiloopai/silmaril-lean/blob/bb9e1c693751c924790f89768d8a12bc13b8d6c5/docs/projects/compilers/ssa-v2/comparisons/reset-separation.md) · [C1 typicality](https://github.com/hiloopai/silmaril-lean/blob/bb9e1c693751c924790f89768d8a12bc13b8d6c5/docs/projects/compilers/ssa-morphism-cells.md) · [executions](comparisons/actions.md) · [implementation maps](comparisons/implementations.md) |
 | Two threads and shared memory | [Parallel execution](comparisons/parallel.md) · [release and acquire](comparisons/ra.md) · [maximality](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/ra-order.md) · [read-only traces](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/ra-dkl.md) · [history schedules](comparisons/ra-f.md) · [closed history programs](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-v2/comparisons/ra-programs.md) |
 | Dynamic threads | [Base and threaded rules](comparisons/rules.md) · [weakening](comparisons/base-preservation.md) · [escaping names](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/base-escape.md) · [parameterized replacement](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-v2/comparisons/base-parameters.md) · [contextual β](comparisons/base-contextual-beta.md) · [expansion](comparisons/base-stoup-expansion.md) · [active invariants](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/base-invariant.md) · [safety, segments and pools](comparisons/traces.md) · [equations, contexts and fairness](comparisons/contexts.md) · [guarded havoc](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-v2/comparisons/havoc-derivations.md) |
 
@@ -139,8 +139,9 @@ and derived receiver laws. At [`fbf1808`](https://github.com/hiloopai/silmaril-l
 **1,791 selected names resolve through 751 individual public imports**.
 The [checklists](#reading-the-checklists) cover questions beyond
 these selections. The [follow-up at `0951e17`](#results-published-after-the-replay)
-adds 62 selected theorems. The [last comparison](checks.md#later-individual-imports)
-checks 37 more at [`a5729ba`](https://github.com/hiloopai/silmaril-lean/commit/a5729ba7b7bf7594369861f6b41c05b30d21d247). “Open” is relative to that revision.
+adds 62 selected theorems. The [later import checks](checks.md#later-individual-imports)
+cover 37 more at [`a5729ba`](https://github.com/hiloopai/silmaril-lean/commit/a5729ba7b7bf7594369861f6b41c05b30d21d247) and 17 at [`bb9e1c6`](https://github.com/hiloopai/silmaril-lean/commit/bb9e1c693751c924790f89768d8a12bc13b8d6c5).
+“Open” is relative to the last revision.
 
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
   cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
@@ -241,7 +242,7 @@ checks 37 more at [`a5729ba`](https://github.com/hiloopai/silmaril-lean/commit/a
 
 ## Outstanding comparisons
 
-These questions remain at [`a5729ba`](https://github.com/hiloopai/silmaril-lean/commit/a5729ba7b7bf7594369861f6b41c05b30d21d247) (16 December 2026).
+These questions remain at [`bb9e1c6`](https://github.com/hiloopai/silmaril-lean/commit/bb9e1c693751c924790f89768d8a12bc13b8d6c5) (16 December 2026).
 The first table concerns the pinned notes. The second concerns the
 scope of the new language and model comparisons. The [worked
 clients](clients.md) show how to validate specific programs today.
@@ -252,11 +253,10 @@ clients](clients.md) show how to validate specific programs today.
 | --- | --- |
 | [S2 and S7](assertions.md#refinement) | At the exact standard contracts decide whether a colliding private witness can make the weakened replacement equation underivable. `weakening_iff` reduces S2 to one such inference. For β, test total stoup expansion of embedded λ_lab with an active read-only invariant and rewriting inside parallel threads. [Threaded preservation](concurrent.md#judgements) also needs tests by schema and direction. Unrestricted preservation already has counterexamples. |
 | [Threaded S8](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-heap-cycles.md) | Inner lifting is false at the pinned standard heap even with two common-grade partial typings. Decide the outer flag and two total standard typings. The earlier two-total-typing refutation changes the specification. |
-| [M8](assertions.md#executions), [M9](assertions.md#ghosts) and [L1](concurrent.md#laws) | Test I3 exchange with total or finitely branching prefixes. For base M9 derive removal absorbing a precise reset without new schemas, or find another syntactic proof or separation. Semantic M9 is proved with either endpoint typing. For threaded L1 decide allocation, changing writes, choice and absorption at free beyond a single cell **in the pinned table**. |
-| [Nominal C1](assertions.md#morphisms) | Test typicality for the full §5.1 theory with fixed data laws and variable points-to. The positive transfer fixes the interpretation of points-to. The failed validity-to-derivability criterion is a separate claim. |
+| [M8](assertions.md#executions), [M9](assertions.md#ghosts) and [L1](concurrent.md#laws) | Test I3 exchange with total or finitely branching prefixes. For base M9 decide admissibility in the fixed `Std.specs` table. Semantic validity holds with either endpoint typing. Uniform derivability fails. For threaded L1 decide allocation, changing writes, choice and absorption at free beyond a single cell **in the pinned table**. |
 | [Historical powerset C1](assertions.md#transformers) | Compare the original §4 rules with the guarded presentation. Completeness with arbitrary semantic covers need not yield a finitary proof system. |
 | [Pool uniformity](corrections.md#pool-uniformity) and [context holes](concurrent.md#adequacy) | Test autonomous divergence for directly typed standard labels. For context representation, the exact-tree counterexample has an observational representative. Test contexts lacking an owned selector for the token. |
-| [Two-thread RA](assertions.md#ra) | Extend the translation beyond static transfer lists with reserved views to arbitrary dynamic transfers and knowledge-dependent posts. Retirement can prevent address reuse. The greatest order preserving supported contracts with separate safe peers is known. Find an intrinsic order for overlapping peers. |
+| [Two-thread RA](assertions.md#ra) | Extend the translation beyond reply-dependent plans over a fixed registry to fresh lock families and knowledge-dependent posts. Retirement can prevent address reuse. The greatest order preserving supported contracts with separate safe peers is known. Find an intrinsic order for overlapping peers. |
 
 ### Limits of translation validation
 
@@ -359,7 +359,7 @@ single-import totals for `fbf1808`.
   raises the final lock view from 0 to 1 at one name.
   Immediate return preserves 0. No environment move is needed.
 
-At [`a5729ba`](https://github.com/hiloopai/silmaril-lean/commit/a5729ba7b7bf7594369861f6b41c05b30d21d247), the [last individual-import checks](checks.md#later-individual-imports)
+At [`a5729ba`](https://github.com/hiloopai/silmaril-lean/commit/a5729ba7b7bf7594369861f6b41c05b30d21d247), the [individual-import checks](checks.md#later-individual-imports)
 include additional comparisons outside the replay batches.
 
 - [Threaded S8](concurrent.md#judgements) fails for inner equations
@@ -378,6 +378,21 @@ include additional comparisons outside the replay batches.
   observations under private initialization. Moving the first
   write across a fork can introduce a fault. [Sail](integration.md#memory-and-races)
   has a guarded RAV comparison and a separate futex DRF–SC theorem.
+
+At [`bb9e1c6`](https://github.com/hiloopai/silmaril-lean/commit/bb9e1c693751c924790f89768d8a12bc13b8d6c5), [two further refutations](assertions.md)
+narrow the original questions.
+
+- [M9](https://github.com/hiloopai/silmaril-lean/blob/bb9e1c693751c924790f89768d8a12bc13b8d6c5/docs/projects/compilers/ssa-v2/comparisons/reset-separation.md) fails as a uniform derivation rule for sound
+  signatures. Both loop typings and the premise are derivable.
+  A valid region equation supplies the premise. This leaves
+  admissibility for `Std.specs` open.
+- [C1](https://github.com/hiloopai/silmaril-lean/blob/bb9e1c693751c924790f89768d8a12bc13b8d6c5/docs/projects/compilers/ssa-morphism-cells.md) fails as **semantic typicality** even with
+  fixed data and all thirteen typed heap schemas. Points-to
+  varies. Fixing singleton points-to gives a positive transfer.
+- [Lock plans](assertions.md#ra) use a whole source triple for
+  branches and loops over a fixed registry. See [Sail](integration.md#memory-and-races)
+  for transferable byte ownership and the one-way projection
+  of a protected futex protocol to an abstract mutex.
 
 See the [previous addendum](https://github.com/hiloopai/silmaril-lean/blob/d726f61aa1a9a4e4c54372a43261e5ed9ddf2020/docs/projects/compilers/ssa-v2/README.md#results-published-after-the-replay)
 for the comparison at `07f231d`.
