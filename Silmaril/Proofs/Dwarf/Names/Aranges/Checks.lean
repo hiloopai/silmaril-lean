@@ -49,4 +49,31 @@ theorem readChecked_iff {e : Wire.Endian} {c d : Wire.Cursor} :
     dsimp only
     rw [hc]
 
+theorem section_iff {e : Wire.Endian} {c : Wire.Cursor} {ws : List Inventory} {ts : List Table} :
+    checkSection e p cat obj c ws = .ok ts ↔ Complete e p cat obj c ws ts := by
+  constructor
+  · intro ok
+    induction ws generalizing ts c with
+    | nil =>
+      unfold checkSection at ok
+      split at ok
+      next eq => cases Except.ok.inj ok; exact .done eq
+      next => cases ok
+    | cons want ws ih =>
+      unfold checkSection at ok
+      split at ok
+      next => cases ok
+      next t d hr =>
+        cases rest : checkSection e p cat obj d ws with
+        | error => rw [rest] at ok; cases ok
+        | ok xs =>
+          rw [rest] at ok
+          cases Except.ok.inj ok
+          obtain ⟨enc, link⟩ := readChecked_iff.mp hr
+          exact .next enc link (ih rest)
+  · intro h
+    induction h with
+    | done eq => simp [checkSection, eq]
+    | next enc link _ ih => simp [checkSection, readChecked_iff.mpr ⟨enc, link⟩, ih, Except.map]
+
 end Silmaril.Proofs.Dwarf.Names.Aranges

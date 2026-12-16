@@ -154,4 +154,22 @@ def readChecked (e : Endian) (c : Cursor) (p : Info.Profile) (cat : Info.Catalog
     | .error err => .error (.inr err)
     | .ok () => .ok (t, d)
 
+/-- Consecutive address sets, one per selected inventory in section
+order. Completion requires the exact end of the supplied slice. -/
+inductive Complete (e : Endian) (p : Info.Profile) (cat : Info.Catalog) (obj : Nat) :
+    Cursor → List Inventory → List Table → Prop
+  | done {c} : c.pos = c.limit → Complete e p cat obj c [] []
+  | next {c d t want ws ts} : Encodes e c t d → Correct p cat obj t want →
+      Complete e p cat obj d ws ts → Complete e p cat obj c (want :: ws) (t :: ts)
+
+/-- Start with Cursor.ofBytes for a whole .debug_aranges section.
+A missing or extra set fails, including for an empty inventory. -/
+def checkSection (e : Endian) (p : Info.Profile) (cat : Info.Catalog) (obj : Nat)
+    (c : Cursor) : List Inventory → Except (Issue ⊕ Info.Error) (List Table)
+  | [] => if c.pos = c.limit then .ok [] else .error (.inr (.mismatch "extra aranges bytes"))
+  | want :: ws =>
+    match readChecked e c p cat obj want with
+    | .error err => .error err
+    | .ok (t, d) => (checkSection e p cat obj d ws).map (t :: ·)
+
 end Silmaril.Dwarf.Names.Aranges

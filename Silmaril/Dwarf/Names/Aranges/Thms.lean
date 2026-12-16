@@ -55,4 +55,8 @@ theorem Correct.lookup_iff (ok : Correct p cat obj t want) (seg : Option Nat) (p
   obtain ⟨⟨_, _, corr, _⟩, inv⟩ := ok
   simp only [Table.lookup, List.mem_filter, decide_eq_true_eq, corr.2.1, inv x]
 
+theorem checkSection_iff {ws : List Inventory} {ts : List Table} :
+    checkSection e p cat obj c ws = .ok ts ↔ Complete e p cat obj c ws ts :=
+  Proofs.Dwarf.Names.Aranges.section_iff
+
 end Silmaril.Dwarf.Names.Aranges
