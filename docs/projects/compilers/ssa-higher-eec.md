@@ -222,6 +222,42 @@ through `Eqn` with no extra constants. This refutes the proposed relaxation of t
 purity **criterion**. It does not refute every individual uniformity
 equation involving an impure map.
 
+## Limits of function encodings
+
+Import [ObstructionsThms](../../../Silmaril/SSA/HigherEEC/ObstructionsThms.lean)
+separately. These are new counterexamples about extending the type
+grammar in `notes/lambda-iter-and-eec.md` §7. They explain two different
+limits of the native procedure construction. Names belong to
+`Obstructions`.
+
+**The base may lack exponentials.** In `setsInterp`, value objects are
+finite subsets of ℕ and the whole space. A map is an inclusion,
+product is intersection and sum is union. Base sort `n` denotes
+`{n}`. The computation category `pointModel` has one object with a
+terminal hom object. It has all the native connectives and both
+iterators. An exponential for `base 0 → zero` would have to be
+disjoint from `{0}` and contain every other singleton. There is no
+such value object. `no_context_arrow` proves failure using only the
+empty and single-variable native contexts. `no_exponential` and
+`model_without_closure` state the categorical consequences. To work
+with this example, open the scopes `CategoryTheory.SemilatticeInf`
+and `Silmaril.SSA.HigherEEC.Obstructions`.
+
+**The native grammar may lack a type for an existing exponential.**
+Use Set with one base sort interpreted as ℕ. By `data_countable` and
+Cantor’s diagonal argument, `no_data_encoding` excludes an injection
+from the full interpretation of `base () → base ()` into any
+first-order data type. This holds for any EEC† computation category
+over this base. `no_data_retraction` specializes to Krishnaswami’s
+relational model. With `pointModel`, every native linear hom is a
+singleton. `native_countable` and `no_native_encoding` then extend
+the obstruction to **every** native value type.
+
+The second argument concerns all mathematical functions. It leaves open
+encodings of the functions denoted by terms, including translations that
+use a finite collection of function bodies. Neither example excludes
+the procedure encoding for arrows returning linear maps.
+
 ## References and checks
 
 Krishnaswami’s notes draw on Egger, Møgelberg and Simpson,
@@ -232,8 +268,8 @@ The source models and soundness theorems are in
 `lean/SSA/Model/{RelEEC,ConsistentEEC}.lean` and `EEC/Purity.lean`.
 
 ```sh
-lake build --wfail +Silmaril.SSA.HigherEEC.Thms +Silmaril.SSA.HigherEEC.Examples +Silmaril.SSA.HigherEEC.Realization
-lake env leanchecker --fresh Silmaril.SSA.HigherEEC.Thms
-lake env leanchecker --fresh Silmaril.SSA.HigherEEC.Examples
-lake env leanchecker --fresh Silmaril.SSA.HigherEEC.Realization
+make check CHECK_TARGETS="+Silmaril.SSA.HigherEEC.Thms +Silmaril.SSA.HigherEEC.Examples +Silmaril.SSA.HigherEEC.Realization +Silmaril.SSA.HigherEEC.ObstructionsThms"
+for entry in Thms Examples Realization ObstructionsThms; do
+  lake env leanchecker --fresh "Silmaril.SSA.HigherEEC.$entry" || exit 1
+done
 ```

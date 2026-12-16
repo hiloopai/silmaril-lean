@@ -14,7 +14,7 @@ when the compiled programs have the same finite returns on all typed inputs.
 This works for open terms, arbitrary instructions and nested iteration.
 
 Compilation preserves and reflects satisfaction, but loses syntax.
-**The inverse returns a class of source equations.** Two equations
+**With bare code the inverse returns a class of source equations.** Two equations
 belong to the same class exactly when they have the same judgment and
 the same ordered pair of compiled programs. Equality of denotations
 alone does not identify equations.
@@ -23,6 +23,7 @@ alone does not identify equations.
 |---|---|
 | [`Silmaril.SSA.CompiledInstitution.Thms`][source] | The source institution and the exact quotient construction |
 | [`Silmaril.Calculi.CompiledInstitution.Thms`][api] | Both native targets, their admissibility conditions, three natural isomorphisms and the compiler factorization |
+| [`Silmaril.Calculi.CompiledInstitution.Annotated`][annotated] | Full source syntax and native typing derivations, without a quotient |
 | [`Silmaril.Calculi.CompiledInstitution.Examples`][examples] | Syntax collisions, a typed non-image and separating interpretations |
 
 All names below are relative to `Silmaril.SSA.CompiledInstitution`.
@@ -58,6 +59,32 @@ natural isomorphisms of room functors. `Image.read_compile` and
 classical choice of a representative of a unique class.
 It does not decide whether an arbitrary raw region is in the image.
 
+### Recovering the entire source
+
+The [annotated isomorphism][annotated] offers a lossless endpoint.
+`Annotated.Side` contains the positional term and one native
+`Derivation` with that exact input context and result type.
+It contains no intrinsic term. At the upper effect every such
+derivation is admitted. At the lower effect the term must also be
+syntactically pure. `HasType` alone is a proposition and does not
+retain the intermediate types.
+
+`Annotated.injective` and `onto` establish a bijection by induction
+on the intrinsic term and the native derivation, respectively.
+`Annotated.terms` and `equations` give the inverse functions.
+`Annotated.institutions` compares the **original** source equations
+with these annotated equations. `read_compile` recovers the literal
+source, and `compile_read` recovers the same native derivation.
+There is no extra assumption that this derivation came from the compiler.
+
+The inverse and the action on derivations use classical choice of
+the uniquely determined intrinsic term. `Annotated.read_map` proves
+naturality. `forget_map` recovers the direct instruction action on
+bare code, and `forget_iff` proves agreement of both native tests.
+`Annotated.chain` factors each original comorphism through the
+unquotiented isomorphism. Runtime evaluation and forward compilation
+do not use readback. A bare region still loses let grouping.
+
 ## Signature change and models
 
 The [signature category][signature] allows substitution of compound types
@@ -90,6 +117,7 @@ a source preimage.
 
 - `Examples.erasure_collision` varies an unused summand in a case.
   Distinct intrinsic equations compile identically at either effect.
+  `annotated_separated` distinguishes them by their typing derivations.
 - `Examples.cps_collision` changes the grouping of nested lets.
   The LetIter terms differ and the compiled regions coincide.
 - `Examples.immediate_typed` and `immediate_not_image` use a direct
@@ -201,6 +229,7 @@ SILMARIL_REPLAY_MODULE=Silmaril.Calculi.CompiledInstitution.Thms \
 [api]: ../../../Silmaril/Calculi/CompiledInstitution/Thms.lean
 [natural]: ../../../Silmaril/Calculi/CompiledInstitution/Natural.lean
 [comparison]: ../../../Silmaril/Calculi/CompiledInstitution/Comparison.lean
+[annotated]: ../../../Silmaril/Calculi/CompiledInstitution/Annotated.lean
 [examples]: ../../../Silmaril/Calculi/CompiledInstitution/Examples.lean
 [signature]: ../../../Silmaril/SSA/CalculusInstitution/Signature.lean
 [bridge]: ../../../Silmaril/Calculi/SSABridge/Defs.lean
