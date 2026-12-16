@@ -7,8 +7,8 @@ import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolSloppyBeside.Thms
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §4.11
 at `1df3cb17934d33043540b19d20eeca6dc938c1b3`. See `NOTICES/KrishnaswamiSSA`.
-Silmaril's concrete instance of the third-thread obstruction to deriving
-soundness of the intermediate pool from the validity of two replacements.
+Silmaril proves inclusion of observations by prefixing a step that
+restores the source state, including its knowledge and observer.
 -/
 
 public section
@@ -21,8 +21,8 @@ open scoped ProdAlg Pointwise
 
 attribute [local instance] tokens parts
 
-variable {w w' : World} {D B : Finset ℕ} {p : Resource} {c : Program} {k : Op}
-  {Post : Finset ℕ → Set (PUnit × Resource)} {Sp : Finset ℕ → Set Resource}
+variable {D : Finset ℕ} {p : Resource} {c : Program} {k : Op} {w' : World}
+  {Sp : Finset ℕ → Set Resource}
 
 namespace Proofs
 

@@ -38,6 +38,11 @@ union of its factors' supports. It ensures a live part's support is
 known. Reflection suffices uniformly. An individual program can satisfy
 a post that fails reflection on other parts.
 
+The [three-thread example](intermediate-fault.md) shows what a newly
+possible deposit can do. An unchanged receiver can fault after joining
+the replaced child, even though the observations of the original pool
+are still included.
+
 ## How a detached stop becomes observable
 
 The [replay][replay] gives the principal an id fresh for a whole finite

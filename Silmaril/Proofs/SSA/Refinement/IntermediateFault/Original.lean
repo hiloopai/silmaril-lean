@@ -9,8 +9,8 @@ import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawAhead.Thms
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §4.11
 at `1df3cb17934d33043540b19d20eeca6dc938c1b3`. See `NOTICES/KrishnaswamiSSA`.
-Silmaril's concrete instance of the third-thread obstruction to deriving
-soundness of the intermediate pool from the validity of two replacements.
+Silmaril proves the original pool sound by tracking what the child
+can actually deposit at each reachable state.
 -/
 
 public section
@@ -23,12 +23,11 @@ open scoped ProdAlg Pointwise
 
 attribute [local instance] tokens parts
 
-variable {w w' : World} {D B : Finset ℕ} {p : Resource} {c : Program} {k : Op}
-  {Post : Finset ℕ → Set (PUnit × Resource)} {Sp : Finset ℕ → Set Resource}
+variable {D B N : Finset ℕ} {p : Resource} {c : Program}
 
 namespace Proofs
 
-variable {σ τ : Config} {t : ℕ} {N : Finset ℕ}
+variable {σ τ : Config} {t : ℕ}
 
 /-- Shapes of the two returning threads. The spend can only be reached
 after a join that obtained the token. -/
@@ -140,7 +139,7 @@ theorem original_deposit (hr : (sys machine sem idle).Reach (names, original, .u
     (he : σ.th.val 1 = some (.unit, .stopped p)) : p = owned :=
   (invariant _ hr).stored p he
 
-/-- The new problem is on a run, not in the starting fit or the current heads. -/
+/-- All three current heads are still fault-free after replacement. -/
 theorem middle_ok : Ok machine sem idle (names, middle, .unit) := by
   have each (t : ℕ) (c : Program) (p : Resource) (ht : middle.pool.val t = some (c, p)) :
       ¬ ThrFault machine sem names c p (middle.tok.val t) ∧ Supports (↑names : Set ℕ) c := by

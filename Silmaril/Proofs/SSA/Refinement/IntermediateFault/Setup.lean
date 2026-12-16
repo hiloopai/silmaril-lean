@@ -5,8 +5,8 @@ public import Silmaril.SSA.Refinement.IntermediateFault.Defs
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §4.11
 at `1df3cb17934d33043540b19d20eeca6dc938c1b3`. See `NOTICES/KrishnaswamiSSA`.
-Silmaril's concrete instance of the third-thread obstruction to deriving
-soundness of the intermediate pool from the validity of two replacements.
+Silmaril checks the local action laws, individual safety and the initial
+product of the three threads' resources.
 -/
 
 public section
@@ -19,7 +19,7 @@ open scoped ProdAlg Pointwise
 
 attribute [local instance] tokens parts
 
-variable {w w' : World} {D B : Finset ℕ} {p : Resource} {c : Program} {k : Op}
+variable {w w' : World} {D B : Finset ℕ} {p : Resource} {c : Program}
   {Post : Finset ℕ → Set (PUnit × Resource)} {Sp : Finset ℕ → Set Resource}
 
 namespace Proofs

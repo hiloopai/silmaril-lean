@@ -8,8 +8,8 @@ public import Silmaril.SSA.Krishnaswami.Thread.TEq.Thms
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §4.11
 at `1df3cb17934d33043540b19d20eeca6dc938c1b3`. See `NOTICES/KrishnaswamiSSA`.
-Silmaril's concrete instance of the third-thread obstruction to deriving
-soundness of the intermediate pool from the validity of two replacements.
+Silmaril supplies the action model and the initial and intermediate
+configurations for Krishnaswami's three-thread example.
 -/
 
 @[expose] public section
@@ -69,7 +69,7 @@ abbrev idle := Pool.Env.still PUnit (emp : Resource)
 def names : Finset ℕ := {0, 1, 2}
 
 /-- The receiver has the handle, the child has the base token and the run
-token, and a third live entry is about to return. The outbox is empty. -/
+token, and thread 2 is about to return. The outbox is empty. -/
 def original : Config :=
   let σ := Cfg.closed 1 child owned
   let τ := (σ.withTbl (σ.toTbl.thIns 1 (.unit, .running))).setTok 1 .unit

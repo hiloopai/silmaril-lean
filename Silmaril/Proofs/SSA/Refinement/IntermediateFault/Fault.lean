@@ -8,8 +8,8 @@ import Silmaril.SSA.KrishnaswamiValidity.Thread.PoolValidSafe.Thms
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §4.11
 at `1df3cb17934d33043540b19d20eeca6dc938c1b3`. See `NOTICES/KrishnaswamiSSA`.
-Silmaril's concrete instance of the third-thread obstruction to deriving
-soundness of the intermediate pool from the validity of two replacements.
+Silmaril constructs both a complete original run and a fault after the
+first replacement. The two-thread rule applies after the child stops.
 -/
 
 public section
@@ -22,8 +22,7 @@ open scoped ProdAlg Pointwise
 
 attribute [local instance] tokens parts
 
-variable {w w' : World} {D B : Finset ℕ} {p : Resource} {c : Program} {k : Op}
-  {Post : Finset ℕ → Set (PUnit × Resource)} {Sp : Finset ℕ → Set Resource}
+variable {D : Finset ℕ} {p : Resource} {Post : Finset ℕ → Set (PUnit × Resource)}
 
 namespace Proofs
 
@@ -165,9 +164,11 @@ theorem original_ends : ∃ σ, Ends machine sem idle names original .unit σ .u
   · simp [e, d, c, b, a, collect, deposit, Cfg.putOut, Cfg.dropThr, Cfg.dropTok, Cfg.setThr,
       Cfg.withTbl, live.1, names]
     decide
-  · exact (Sys.Reach.step (silent fits s₁)).trans ((Sys.Reach.step (silent fa s₂)).trans
-      ((Sys.Reach.step (silent fb s₃)).trans ((Sys.Reach.step (silent fc s₄)).trans
-        (Sys.Reach.step (silent fd s₅)))))
+  · refine (Sys.Reach.step (silent fits s₁)).trans ?_
+    refine (Sys.Reach.step (silent fa s₂)).trans ?_
+    refine (Sys.Reach.step (silent fb s₃)).trans ?_
+    refine (Sys.Reach.step (silent fc s₄)).trans ?_
+    exact Sys.Reach.step (silent fd s₅)
   · simp [e, d, Cfg.putOut, Cfg.dropThr]
   · simp [e, Cfg.putOut]
 
