@@ -94,7 +94,42 @@ or release/acquire guarantee.
   to prefix any run-valid continuation at that cell, preserving
   even a reservation-dependent post.
 
-## Public client
+## Can the intermediate assertion ignore private names?
+
+Under W1, [two exact tests][criteria] eliminate the search for an
+intermediate assertion. In each, ask whether the **first** program is
+run-valid with the indicated [return post][predicates].
+
+| Theorem | Existence question | Post to test |
+|---|---|---|
+| `indexed_iff` | Does any intermediate assertion satisfy the two J4 premises? | `resumeAt` checks the continuation at the current reservation. |
+| `independent_iff` | Can it be independent of names outside `D` and the returned pair? | `uniformPost` checks the continuation at `D ∪ supp x ∪ supp r`. |
+
+Every actual outbox entry is supported at the current reservation.
+Independence lets us shrink that reservation to the visible names.
+Conversely, validity there covers larger starts. Thus a **fixed**
+intermediate assertion suffices whenever an independent one does.
+These characterize proofs by J4. They assert no converse from validity
+of the composite alone.
+
+The tests differ even with a monotone, equivariant final post.
+[`Example.private_intermediate`][separation] sequences N5 with immediate
+return and asks for more than `D.card` known names. The child id is
+still reserved after the join but absent from the returned pair.
+The indexed assertion works. An independent one would let us replace
+N5 with immediate return, contradicting
+[`IndexedPosts.hidden_count`][count]. Thus **every** independent
+intermediate assertion fails.
+
+When the uniform test succeeds, the first program may be replaced
+by a lower one without any independence condition on the **final**
+return post. In addition to the `bind` hypotheses, `bind_of_le`
+uses [Krishnaswami's H3](../krishnaswami-runs.md) and a growing stop
+post. `bind_of_order` uses the [no-fault order and stop reflection](stop-transfer.md).
+[Reordering a total local prefix past a fork](reorder.md) is one
+source of comparisons in that order.
+
+## Public clients
 
 Save as `Client.lean`.
 
@@ -130,12 +165,37 @@ example : ¬ SC.Pool.ValidRuns (Std.modelD16 ℕ).Mt Std.Fml.sem
 #print axioms SSA.Refinement.RunBind.Example.after_wide
 ```
 
+For the impossibility result, save as `Private.lean`.
+
+```lean
+import Silmaril.SSA.Refinement.RunBind.PrivateNames.Examples
+
+open SSA SSA.Nom SSA.Refinement SSA.Refinement.Outbox.N5
+open scoped SSA.ProdAlg
+
+example {A : Type} [DecidableEq A] [Infinite A] {D : Finset A} {l : A} (hl : l ∈ D) :
+    let M := (Std.modelD16 A).Mt
+    let Q := IndexedPosts.atLeast (D.card + 1)
+    let d : PUnit → Outbox.N5.Code A := Tree.ret
+    ¬ ∃ Mid, Outbox.Independent D Mid ∧
+      Pool.ValidRuns M Std.Fml.sem Mid (fun _ => ∅) D (wide l) (part l (.num 0)) ∧
+      ∀ B x r, D ⊆ B → supp x ⊆ B → supp r ⊆ B → (x, r) ∈ Mid B →
+        Pool.ValidRuns M Std.Fml.sem Q (fun _ => ∅) B (d x) r :=
+  fun h => (RunBind.Example.private_intermediate hl).2 ((RunBind.independent_iff Heap.w1).mpr h)
+
+#print axioms SSA.Refinement.RunBind.independent_iff
+#print axioms SSA.Refinement.RunBind.Example.private_intermediate
+```
+
 ```sh
-root=Silmaril.SSA.Refinement.RunBind.Examples
-lake --wfail build "+$root"
+a=Silmaril.SSA.Refinement.RunBind.Examples
+b=Silmaril.SSA.Refinement.RunBind.PrivateNames.Examples
+lake --wfail build "+$a" "+$b"
 lake env lean -DautoImplicit=false -DwarningAsError=true Client.lean
-lake env leanchecker --fresh "$root"
-make check CHECK_TARGETS="+$root"
+lake env lean -DautoImplicit=false -DwarningAsError=true Private.lean
+lake env leanchecker --fresh "$a"
+lake env leanchecker --fresh "$b"
+make check CHECK_TARGETS="+$a +$b"
 ```
 
 [credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
@@ -147,3 +207,7 @@ make check CHECK_TARGETS="+$root"
 [calculus]: ../../../../Silmaril/SSA/Refinement/RunBind/Calculus.lean
 [examples]: ../../../../Silmaril/SSA/Refinement/RunBind/Examples.lean
 [n5]: ../../../../Silmaril/SSA/Refinement/Outbox/N5.lean
+[criteria]: ../../../../Silmaril/SSA/Refinement/RunBind/PrivateNames/Thms.lean
+[predicates]: ../../../../Silmaril/SSA/Refinement/RunBind/PrivateNames/Defs.lean
+[separation]: ../../../../Silmaril/SSA/Refinement/RunBind/PrivateNames/Examples.lean
+[count]: ../../../../Silmaril/SSA/Refinement/IndexedPosts/Thms.lean
