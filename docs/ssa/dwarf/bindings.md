@@ -7,6 +7,8 @@ The [client](../../../Silmaril/Dwarf/Bindings/Examples.lean) checks a
 register against an IR assignment, including two locals named `x`, an
 inline expansion and a call whose return address is outside its block.
 
+See [nested inline and lexical scopes](#nested-inline-and-lexical-scopes) for compiler-mapped instances.
+
 See [file-scope definitions and declarations](#file-scope-definitions-and-declarations) for globals.
 
 See [call-site pointees](#call-site-pointees) for by-reference arguments.
@@ -615,4 +617,61 @@ value attribute.
 ```sh
 lake build --wfail +Silmaril.Dwarf.Bindings.CallData.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.CallData.Examples
+```
+
+## Nested inline and lexical scopes
+
+Import [Inline.Defs](../../../Silmaril/Dwarf/Bindings/Inline/Defs.lean)
+or [Inline.Thms](../../../Silmaril/Dwarf/Bindings/Inline/Thms.lean).
+This opt-in profile covers DWARF 4/5 §§2.13, 2.17, 3.3.8 and 4.1,
+plus DWARF 4 §3.4 and DWARF 5 §3.5. The stricter Slice API still
+requires direct source-subprogram ownership of each linked object.
+
+```lean
+let rows := Inline.collect cat profile inputs.tables functionPin evidence
+lookup rows pc (.source objectId)
+```
+
+Supply independent `Inline.Evidence` for the physical function and
+every concrete scope on a candidate's path. Key it by the **concrete**
+DIE. Each level identifies the physical CU, immediate concrete parent
+within the function, source CU, source DIE and independent instruction
+intervals. CU identities include object, section space and contribution
+start. A source DIE offset alone cannot identify its unit. Establish
+this map from compiler information independently of the origin attributes
+and code ranges under test. Return an error for missing or ambiguous maps.
+
+* Inline boundaries require an actual origin chain to a subprogram.
+  They introduce a logical frame and a new source scope. Lexical blocks
+  add no frame. Their mapped source block must be an immediate child
+  of the enclosing source scope in the same unit. Each inherited data
+  object must belong directly to the innermost mapped source scope.
+  Concrete-only objects need no invented abstract counterpart.
+* Some producers omit a concrete block's origin. Set `externalBlock`
+  for **that block only** when an independent compiler map identifies
+  the different source block. The checker verifies its tag and parent.
+  Without that opt-in the mapping is incomplete. A recorded edge cannot
+  be overridden. Never infer a missing edge from a range or name.
+* `align_sound` constructs an inductive `Inline.Path`.
+  `active_iff` proves that at **every PC** activity at all concrete
+  levels equals coverage in the independent map. Location's endpoint
+  comparison permits different subdivisions of the same address set.
+  `collect_complete` retains every explicit descendant definition,
+  including those with no recoverable value. Multiple live instances
+  of one source remain ambiguous. Use the instance ID when independently
+  known. No row is selected by the expected value.
+
+Code coverage is checked for the root and ancestors of explicit data
+definitions. This does not enumerate childless inline scopes, recreate
+omitted children, or establish a live value. Unsupported projections
+fail the slice. Divergent source parent chains can be legal DWARF
+outside this profile. Check call coordinates and storage separately.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Inline/Examples.lean)
+tests two nested frames, lexical mapping, wrong CUs, ambiguous
+source queries, changed ranges and the exclusive endpoint.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Inline.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Inline.Examples
 ```
