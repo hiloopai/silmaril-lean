@@ -53,6 +53,30 @@ No name, heap cell or action is added to the machine's signature.
 | `represents`, `representative_out` | [The choice proof][choose] derives readiness from the inhale rule. One program has the original `Pool.Holed` certificate, including for token-dependent substitutions. On every valid equivariant region filling it agrees with the context at every known compatible frame. For syntactic regions both runs are fault-free on **any** starting heap. |
 | `Represents.transfer` | In any model, a representative transfers the original `Pool.Fill.CtxEq` to plugging at this entry. The heap and frame must have known support and a join. This uses no hypothesis of open equivalence. |
 
+### Changing the hole contract throughout a safe program
+
+The [two contracts][reindex-defs] for the example have **the same
+closed contextual equality**. Under `pre`, the hole receives the
+obligation on one. Under `cells`, the caller always keeps it.
+[`typed_cells` and `exact_cells`][reindex] type the same context and
+give an exact representative at the latter contract. Thus equality of
+the closed tests does not settle representability as an exact tree.
+
+| New result in [`Reindex`][reindex] | Scope |
+| --- | --- |
+| `frame`, `inline` | Any machine. [Frame both exits][inline] and replace each hole by a safe program at its unframed contract. The replacement must preserve support bounds on fillings. The proof covers both branches of a fork and every loop round. |
+| `tail_represents` | Equivariance and W1 suffice for `.sletL (.lam .hole) c`. At a valid entry, [`TailPre`][reindex-defs] checks the prefix's specified returns. The resource split may depend on the part. A supported function of the returned value selects the input token and all framed returns satisfy the surrounding label. |
+| `Accepts.holed`, `.equiv`, `.out` | At each permitted input to `L, U`, an owned read must select an input to `K, P` on the same part, with its postcondition included in the caller's. [Adaptation][adapt] preserves the pinned grammar and postconditions. For valid semantic regions it preserves open observations and hence the non-stopping scheduler tests. |
+| `Accepts.ctxEq`, `.represents` | Closed equality transfers from `K, P` to `L, U`. A representative transfers in the opposite direction. Neither requires two fillings to be open-equivalent. |
+| `ctxEq_iff`, `represents_iff` | For `pre` and `cells` [both selectors work][cells]. Every pinned test translates, uniformly in the filling. For any syntax and entry with known heap, a representative exists at one contract iff one exists at the other. A [safe bare hole][distinguish] separates `finish` from `repeatForever` by return versus divergence. |
+
+[reindex]: ../../../../../Silmaril/SSA/ContextsComparison/Reindex/Thms.lean
+[reindex-defs]: ../../../../../Silmaril/SSA/ContextsComparison/Reindex/Defs.lean
+[inline]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Inline.lean
+[adapt]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Adapt.lean
+[cells]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Cells.lean
+[distinguish]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Reindex/Test.lean
+
 ### Which context comparison?
 
 * The pin's [P6 test][p6] uses the whole scheduler `out` after erasure
@@ -72,9 +96,11 @@ No name, heap cell or action is added to the machine's signature.
 entry with known names and no thread tokens, does some single pinned
 program match `out` for all valid region terms and all compatible known
 frames? [`Represents`][observed-defs] asks this also for semantic
-fillings, keeping the declared return contract. The read construction
-needs an owned cell identifying a legal token. Typing supplies a
-logical witness but does not supply such a cell.
+fillings, keeping the declared return contract. Typing alone supplies
+a logical witness. It need not identify a token from the return value
+or provide a readable cell. The two-contract equivalence reduces this
+question for the example's hole to the fixed-token contract. It does
+not assert existence for every context at that contract.
 
 [observed]: ../../../../../Silmaril/SSA/ContextsComparison/Observed/Thms.lean
 [observed-defs]: ../../../../../Silmaril/SSA/ContextsComparison/Observed/Defs.lean
@@ -228,13 +254,13 @@ graph fairness, and a treatment of cyclic duties beyond natural ranks remain ope
 
 ## Public client
 
-Build with `lake --wfail build +Silmaril.SSA.ContextsComparison.Thms +Silmaril.SSA.ContextsComparison.Observed.Thms`.
+Build with `lake --wfail build +Silmaril.SSA.ContextsComparison.Thms +Silmaril.SSA.ContextsComparison.Reindex.Thms`.
 Save the block as `Example.lean` and run `lake env lean Example.lean`.
 
 ```lean
 module
 import Silmaril.SSA.ContextsComparison.Thms
-import Silmaril.SSA.ContextsComparison.Observed.Thms
+import Silmaril.SSA.ContextsComparison.Reindex.Thms
 
 open SSA SSA.Std SSA.Nom SSA.Ref SSA.ContextsComparison
 
@@ -251,6 +277,18 @@ example : Observed.Represents (L Δ) pre context (L Γ) arg (Obs.obs ⊤ ∅)
 
 example : SSA.Ref.ContextHoles.Covers (L Δ) pre id (.reg (L Γ) context initial) := covered
 #check not_holed {1}
+#check Reindex.exact_cells arg
+
+example (s t : CTm T Δ (.arr .unit) .reg) :
+    Pool.Fill.CtxEq (model ℤ).Mt T.sem (regTy (L Δ) pre) ∅ (regFill s) (regFill t) ↔
+      Pool.Fill.CtxEq (model ℤ).Mt T.sem (regTy (L Δ) Reindex.cells) ∅ (regFill s) (regFill t) :=
+  Reindex.ctxEq_iff (.ofTerm s) (.ofTerm t)
+
+example : ¬ Pool.Fill.CtxEq (model ℤ).Mt T.sem (regTy (L Δ) Reindex.cells) ∅
+    (regFill finish) (regFill repeatForever) :=
+  fun h => Reindex.distinguishes ((Reindex.ctxEq_iff (.ofTerm finish) (.ofTerm repeatForever)).mpr h)
+
+#print axioms Reindex.ctxEq_iff
 #check pinned_ctxEq
 #check typed_out
 #print axioms no_representation

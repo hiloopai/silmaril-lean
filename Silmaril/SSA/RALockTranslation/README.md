@@ -19,6 +19,8 @@ Two compiled threads can run in the original named lock scheduler.
 The exact variant excludes free. The [retiring variant](#composing-sections-that-free-locations)
 handles free across successive sections. The [nested variant](#nested-locks-and-the-callers-view-key)
 works under a finite list of registered locks.
+[Independent acquire and release](#independent-acquire-and-release)
+allows a caller to enter or leave with designated locks held.
 
 1. [`section_iff`](Source/Thms.lean) characterizes the source triple.
    Write G for the heaps of a determinate unit-reply family. Taking G,
@@ -53,8 +55,8 @@ works under a finite list of registered locks.
 `takeSet`. Any compatible invariant heap can enter without binding a
 name. Coinduction strips the pending exhale and the heap embedding from the
 source safety proof. At return, nonfaulting exhale supplies a real split
-and a residual satisfying Q. In the other direction use the original
-`Par/Take.triple_critical` pointwise on singleton private heaps.
+and a residual satisfying Q. The converse applies the original take rule on singleton private
+heaps and the exhale rule on each reply slice of Q.
 
 [Ownership](Ownership/Thms.lean) proves that realizable `viewLock`
 witnesses are finite and that two joined representations have disjoint
@@ -235,6 +237,69 @@ A repeated lock can block. The [two-lock example](../SpawnLaws/LockOrder/Thms.le
 of §10.12 illustrates blocking in the free-bit machine. Neither the
 extra operations nor this proof equate scheduling or outcomes.
 
+## Independent acquire and release
+
+What if the caller releases the **first** of two held locks first?
+A different Silmaril protocol in [Transfer](Transfer/Defs.lean)
+uses the original operations and families. The thread executes
+ordinary actions at its private key τ throughout. Each held lock
+has a separate [reservation](Hold/Defs.lean) consisting of the
+designated view at l, with no histories assigned to it. The timestamps
+in that view need not be zero.
+
+| Operation | Steps and partition |
+| --- | --- |
+| `borrow` | Take the registered resource at l. Fork l and join the copy into τ. The protected histories now belong to the thread at τ. Keep the view at l. |
+| `returnLock` | Fork τ and join the copy into l. Give the restored guard at l. The remaining histories stay current at τ. |
+
+Here [`transfer_triple`](Transfer/Thms.lean) transfers an arbitrary
+subheap from one current owner to another while retaining both keys.
+Choosing the histories to transfer is part of the separation proof.
+The tree only copies and joins views. The transfer carries the
+timestamps of the **whole** published view.
+
+[`takeOnly_iff`, `giveOnly_iff`](Separate/Thms.lean) characterize
+the original §8.7 heap operations by separated inclusions.
+`borrow_of` and `returnLock_of` transport the individual source
+triples for registered families. Use an unheld lock on take and
+a held lock on give. [`reserve_frame`](Hold/Thms.lean) carries
+any finite set of outstanding reservations through private code.
+A reservation is owned memory. The global lock bit does not perform
+a caller identity check.
+
+[Blocks](Block/Thms.lean) can start and end with different held sets.
+Take the list `is` in order, run the ordinary heap tree and release
+the **reverse** of the independent list `js`.
+
+- `block_iff` characterizes the entire source triple by
+  the heap body triple on `lent g is P` and `restored g js Q`.
+  It uses [`takeBefore_iff` and `release_iff`](Source/Thms.lean)
+  independently. There is no heap-side balance requirement.
+- `block_exact` and `block_retired` compile the whole source
+  triple. Require supported code, P and Q. Each list is duplicate
+  free. For incoming reservations K and outgoing reservations H,
+  require **K ⊎ set(is) = H ⊎ set(js)**, with both unions disjoint.
+  Locks can stay held, arrive already held, or be released in any
+  order. Only the exact variant excludes free.
+- `block_thread` surrounds an arbitrary registered RA thread
+  satisfying the corresponding fixed-key contract. The two
+  [list rules](Order/Thms.lean) can be used separately, even with
+  new acquisitions between releases. At a block boundary the post
+  slice for a reply is exactly the next holding assertion. Bind
+  requires the usual finite support of continuations. For a named
+  scheduler use the registered action bounds and the parallel
+  theorem in [RARawTriples](../RARawTriples/Thms.lean).
+
+The reservation hypothesis matters. If a heap satisfies a determinate
+guard then a standalone §8.7 exhale can give it away. With just a
+current representation of that heap at τ ≠ l, the RA release can
+fork but then faults at the join into l.
+[`release_without_view`](Separate/Thms.lean) refutes that translation
+for **every** RA post whenever τ is outside the heap domain. This
+is an obstruction for this protocol and bare representation. A
+different encoding or additional initially owned views can change
+the problem.
+
 ## What crosses a release
 
 The scheduled triple gives a postcondition for each thread. The next
@@ -307,10 +372,10 @@ of operations from a common state, without any scheduler fairness premise.
 
 ## Boundaries
 
-- This is a compositional rule for bracketed sections with ordinary
-  heap bodies. It gives no general translation of unbalanced transfers,
-  knowledge-dependent posts or equality
-  of the §8.8 known-name states.
+- Transfer of a whole §8.7 triple covers ordinary heap bodies between
+  static lists of registered transfers, with the stated reservations.
+  The rules do not compile arbitrary dynamic transfers or
+  knowledge-dependent posts, or equate §8.8 known-name states.
 - The global state must split in the well-formed RA algebra. Disjoint
   keys alone do not make all views fit. A private view cannot share its
   key with a represented location. A held lock can block.
@@ -470,4 +535,35 @@ example :
   intro O B b z ho hm hb _ _
   obtain ⟨_, rfl, rfl⟩ := SSA.read_mem hv ho hm hb
   exact ⟨p, k, ⟨rfl, hp⟩, hk, hj⟩
+
+#print axioms block_iff
+#print axioms block_exact
+#print axioms block_retired
+#print axioms release_without_view
+
+-- Acquire false, then true. Free a private cell. Release false, then true.
+example :
+    let c := Tree.op (⟨.free, 5⟩ : (heapSig ℕ).Act)
+    let P := SepAlg.star {Heap.single 5 (.num 4)} (zeros ℕ)
+    let Q := starPost {z : Tick × Heap ℕ | z.2 = Heap.empty} (zeros ℕ)
+    (raLockM ℕ (Val ℕ) (fun _ : Bool => Unit)).Thread (Registered two)
+      (reservedBlock two 2 [false, true] [true, false] c) (pre 2 P) (post 2 Q) := by
+  let P : Set (Heap ℕ) := {Heap.single 5 (.num 4)}
+  let Q := {z : Tick × Heap ℕ | z.2 = Heap.empty}
+  have hp : Supports (↑(supp (𝔸 := ℕ) (Heap.single (5 : ℕ) (.num 4))) : Set ℕ) P :=
+    supports_set fun π hf _ h => by rw [Set.mem_singleton_iff.mp h, supp_supports _ π hf]; rfl
+  have ht : Supports (↑(∅ : Finset ℕ) : Set ℕ) Q := RA.supports_snd_mem (supports_emp (W := Heap ℕ))
+  have hs := Tree.supports_op (supp_supports (𝔸 := ℕ) (⟨.free, 5⟩ : (heapSig ℕ).Act))
+  have h := block_retired two 2 [false, true] [true, false] ∅ ∅
+    (by decide) (by decide) (by simp) (by simp) (by decide) hs hp ht
+  rw [holding_empty, heldPost_empty] at h
+  apply h
+  apply (block_iff two _ _ hs ht).mpr
+  have h₁ := supports_guard (two.inv false)
+  have h₂ := supports_guard (two.inv true)
+  have hq := supports_starPost ht h₁
+  rw [← Finset.coe_union] at hq
+  have tr := Triple.frame hq h₂ (Triple.frame ht h₁ (heap_free (5 : ℕ) (.num 4)))
+  rw [swap_posts] at tr
+  exact tr
 ```

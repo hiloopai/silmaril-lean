@@ -26,7 +26,8 @@ private theorem read_body (l x : A) :
   erw [Tree.mapSig_ret]
   rfl
 
-private theorem mem_head (a : (raSig A (Val A)).Act)
+/-- Replay an atomic memory step at the head of a supported RA thread. -/
+theorem mem_head (a : (raSig A (Val A)).Act)
     {κ : (raSig A (Val A)).Ret a.kind → Tree (raLockSig A (Val A) One).R X}
     {b : (raSig A (Val A)).Ret a.kind}
     (hs : Supports (↑s : Set A) (Tree.node (R := (raLockSig A (Val A) One).R) (baseAct A _ One a) κ))
@@ -36,7 +37,8 @@ private theorem mem_head (a : (raSig A (Val A)).Act)
   obtain rfl := Tree.ret_inj he
   exact ⟨baseAct A _ One a, κ, O, _, rfl, ho, hm, hb, ⟨s, hs, hd⟩, hw, rfl⟩
 
-private theorem fork_avoiding (D : Finset A) {U : View A} (hu : w.val.val l = some (.view U)) :
+/-- Take an actual fork step with its bound key outside a prescribed finite set. -/
+theorem fork_avoiding (D : Finset A) {U : View A} (hu : w.val.val l = some (.view U)) :
     ∃ n z, Disjoint {n} D ∧ (raW A (Val A)).Step (Tree.op ⟨.fork, l⟩) w {n} (Tree.ret n) z := by
   let a : (raSig A (Val A)).Act := ⟨.fork, l⟩
   obtain ⟨C, b, z, st⟩ := operation_exists a (sub_step_ne_none.mpr (fork_ne_none_iff.mpr ⟨U, hu⟩))

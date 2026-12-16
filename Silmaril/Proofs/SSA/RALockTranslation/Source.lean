@@ -38,27 +38,45 @@ theorem heap_acts (c : Tree (heapSig A).R X) :
       ⟨fun _ => True, trivial, fun _ _ _ _ _ => ⟨trivial, fun _ => trivial⟩⟩
 
 omit [Nominal A X] in
+theorem takeBefore_acts (F : Fam A Unit (Heap A)) {b : Tree (sourceSig A).R X}
+    (ha : Acts (TAct One (heapMachine A)) b) :
+    Acts (TAct One (heapMachine A)) (takeBefore F b) := by
+  unfold takeBefore
+  erw [Tree.node_eq_bind]
+  exact Acts.bind (Acts.op (TAct.take (El := One) (s := ()) F)) fun _ => ha
+
+omit [Nominal A X] in
+theorem release_acts {b : Tree (sourceSig A).R X} (hf : F.Determinate)
+    (ha : Acts (TAct One (heapMachine A)) b) :
+    Acts (TAct One (heapMachine A)) (b.bind (release F)) := by
+  refine ha.bind fun x => ?_
+  unfold release
+  erw [Tree.node_eq_bind]
+  exact Acts.bind (Acts.op (TAct.base _ (GAct.loc (GLocal.exhale (El := One) (s := ()) F hf))))
+    fun _ => Acts.ret _ _
+
+omit [Nominal A X] in
 /-- Take and determinate exhale preserve the thread action discipline. -/
 theorem bracket_acts {b : Tree (sourceSig A).R X} (hf : F.Determinate)
     (h : Acts (TAct One (heapMachine A)) b) :
     Acts (TAct One (heapMachine A)) (bracket F b) := by
-  unfold bracket
-  erw [Tree.node_eq_bind]
-  refine Acts.bind (Acts.op (TAct.take (El := One) (s := ()) F)) fun _ => h.bind fun x => ?_
-  unfold release
-  erw [Tree.node_eq_bind]
-  exact Acts.bind (Acts.op (TAct.base _ (GAct.loc (GLocal.exhale (El := One) (s := ()) F hf)))) fun _ => Acts.ret _ _
+  exact takeBefore_acts F (release_acts hf h)
 
-/-- Wrapping a thread adds at most the support of its guard. -/
-theorem supports_bracket {b : Tree (sourceSig A).R X} (hs : Supports (↑s : Set A) b) :
-    Supports (↑(supp F ∪ s) : Set A) (bracket F b) := by
+theorem supports_takeBefore (F : Fam A Unit (Heap A)) {b : Tree (sourceSig A).R X}
+    (hs : Supports (↑s : Set A) b) : Supports (↑(supp F ∪ s) : Set A) (takeBefore F b) := by
   intro π hp
   have hf := supp_supports F π (fun a ha => hp a (Finset.mem_union_left _ ha))
-  have hc := hs π (fun a ha => hp a (Finset.mem_union_right _ ha))
-  unfold bracket
+  unfold takeBefore
   rw [Tree.smul_node]
   refine Tree.node_congr (by change (⟨.inr (), π • F⟩ : (sourceSig A).Act) = _; rw [hf])
     fun _ _ _ => ?_
+  exact hs π (fun a ha => hp a (Finset.mem_union_right _ ha))
+
+theorem supports_release (F : Fam A Unit (Heap A)) {b : Tree (sourceSig A).R X}
+    (hs : Supports (↑s : Set A) b) : Supports (↑(supp F ∪ s) : Set A) (b.bind (release F)) := by
+  intro π hp
+  have hf := supp_supports F π (fun a ha => hp a (Finset.mem_union_left _ ha))
+  have hc := hs π (fun a ha => hp a (Finset.mem_union_right _ ha))
   erw [Tree.smul_bind, hc]
   congr 1
   funext x
@@ -67,6 +85,13 @@ theorem supports_bracket {b : Tree (sourceSig A).R X} (hs : Supports (↑s : Set
   refine Tree.node_congr (by change (⟨.inl (.inr (.exhale ())), π • F⟩ : (sourceSig A).Act) = _; rw [hf])
     fun _ _ _ => ?_
   rw [Tree.smul_ret, smul_inv_smul]
+
+/-- Wrapping a thread adds at most the support of its guard. -/
+theorem supports_bracket {b : Tree (sourceSig A).R X} (hs : Supports (↑s : Set A) b) :
+    Supports (↑(supp F ∪ s) : Set A) (bracket F b) := by
+  have h := supports_takeBefore F (supports_release F hs)
+  rw [← Finset.union_assoc, Finset.union_self] at h
+  exact h
 
 private theorem alone {a : (sourceSig A).Act} {k : (sourceSig A).R a → Tree (sourceSig A).R X}
     {D : Finset A} {u v : Heap A} {b : (sourceSig A).Ret a.kind}
@@ -161,6 +186,60 @@ theorem heap_embed_iff (hs : Supports (↑s : Set A) c) (ht : Supports (↑t : S
     (fun a _ => heap_localAct a)
     ⟨⟨fun _ => True, trivial, fun _ _ _ _ _ => ⟨trivial, fun _ => trivial⟩⟩, h, ⟨s, hs⟩, ⟨t, ht⟩⟩).triple
 
+/-- A §8.7 acquisition supplies any fitting guard heap to the body. -/
+theorem takeBefore_iff (F : Fam A Unit (Heap A)) {b : Tree (sourceSig A).R X}
+    (ha : Acts (TAct One (heapMachine A)) b) (hs : Supports (↑s : Set A) b)
+    (ht : Supports (↑t : Set A) Q) :
+    (heapThreads A).Triple (takeBefore F b) P Q ↔ (heapThreads A).Triple b (star P (F.sat ())) Q := by
+  have he := withTake_equivariant (El := One) (withGhost_equivariant (El := One) (heap_equivariant (𝔸 := A)))
+  constructor
+  · intro h
+    refine Safe.triple₀ he ht ?_
+    rintro z ⟨w, k, hw, hk, hj⟩
+    let D := supp F ∪ s ∪ t
+    have hs' := h.safe Heap.w1 (fun _ ha => TAct.persAct Heap.w1 ha) (takeBefore_acts F ha) ht
+      (supports_mono (t := D) Finset.subset_union_left (supports_takeBefore F hs)) Finset.subset_union_right hw
+    exact ⟨_, alone hs' rfl (show Res.mk ∅ ((), z) ∈ takeSet F w from ⟨(), k, z, hk, hj, rfl⟩)⟩
+  intro h w hw
+  have hp : Supports (↑(supp (𝔸 := A) w) : Set A) ({w} : Set (Heap A)) :=
+    supports_set fun π hp _ eq => by rw [Set.mem_singleton_iff.mp eq, supp_supports w π hp]; rfl
+  unfold takeBefore
+  erw [Tree.node_eq_bind]
+  refine Triple.bind he (Tree.supports_op (supp_supports _)) (supports_inhalePost F hp) ht
+    (triple_take (El := One) (s := ()) F hp) ?_ w rfl
+  rintro _ z ⟨k, p, hk, rfl, hj⟩
+  exact h z ⟨_, k, hw, hk, join_comm hj⟩
+
+/-- An independent §8.7 exhale demands the actual guarded part on
+each return from the body. The reply of the body is preserved. -/
+theorem release_iff {b : Tree (sourceSig A).R X} (hf : F.Determinate)
+    (ha : Acts (TAct One (heapMachine A)) b) (hs : Supports (↑s : Set A) b)
+    (ht : Supports (↑t : Set A) Q) :
+    (heapThreads A).Triple (b.bind (release F)) P Q ↔
+      (heapThreads A).Triple b P (starPost Q (F.sat ())) := by
+  have he := withTake_equivariant (El := One) (withGhost_equivariant (El := One) (heap_equivariant (𝔸 := A)))
+  have hq : Supports (↑(t ∪ supp F) : Set A) (starPost Q (F.sat ())) := by
+    rw [Finset.coe_union]
+    exact supports_starPost ht (fun π hp => F.funSupports π hp ())
+  constructor
+  · intro h
+    refine Safe.triple₀ he hq fun w hw => ?_
+    let D := supp F ∪ s ∪ t
+    have hs' := h.safe Heap.w1 (fun _ ha => TAct.persAct Heap.w1 ha) (release_acts hf ha) ht
+      (supports_mono (t := D) Finset.subset_union_left (supports_release F hs)) Finset.subset_union_right hw
+    exact ⟨D, invert_release hf (supports_mono (fun a ha => by simp [D, ha]) hs) hs'⟩
+  intro h
+  refine Triple.bind he hs hq ht h fun x => ?_
+  have hr := supports_slice ht x
+  have hh : Supports (↑(t ∪ supp x) : Set A) {z : Unit × Heap A | (x, z.2) ∈ Q ∧ z.1 = ()} :=
+    supports_set fun π hp z hz => ⟨hr.smul_mem hp hz.1, rfl⟩
+  unfold release
+  erw [Tree.node_eq_bind]
+  rintro w ⟨p, k, hp, hk, hj⟩
+  refine Triple.bind he (Tree.supports_op (supp_supports _)) hh ht
+    (Triple.withTake (triple_exhale (El := One) (s := ()) Heap.w1 hf () hr).1)
+    (fun _ => Triple.ret ht (fun _ hz => hz.1)) w ⟨k, p, hk, hp, join_comm hj⟩
+
 /-- Eliminate or introduce one critical section with a thread body.
 Acquisition ranges over all compatible guard heaps. -/
 theorem bracket_iff {b : Tree (sourceSig A).R X} (hf : F.Determinate)
@@ -168,33 +247,7 @@ theorem bracket_iff {b : Tree (sourceSig A).R X} (hf : F.Determinate)
     (ht : Supports (↑t : Set A) Q) :
     (heapThreads A).Triple (bracket F b) P Q ↔
       (heapThreads A).Triple b (star P (F.sat ())) (starPost Q (F.sat ())) := by
-  have he := withTake_equivariant (El := One) (withGhost_equivariant (El := One) (heap_equivariant (𝔸 := A)))
-  have hq : Supports (↑(t ∪ supp F) : Set A) (starPost Q (F.sat ())) := by
-    rw [Finset.coe_union]
-    exact supports_starPost ht (fun π hp => F.funSupports π hp ())
-  constructor
-  · intro h
-    refine Safe.triple₀ he hq ?_
-    rintro z ⟨w, k, hw, hk, hj⟩
-    let D := supp F ∪ s ∪ t
-    have hs' := h.safe Heap.w1 (fun _ ha => TAct.persAct Heap.w1 ha) (bracket_acts hf ha) ht
-      (supports_mono (t := D) Finset.subset_union_left (supports_bracket hs)) Finset.subset_union_right hw
-    have hs'' := alone hs' rfl (show Res.mk ∅ ((), z) ∈ takeSet F w from ⟨(), k, z, hk, hj, rfl⟩)
-    exact ⟨_, invert_release hf (supports_mono (fun a ha => by simp [D, ha]) hs) hs''⟩
-  intro h
-  unfold bracket release
-  simp only [Tree.node_eq_bind]
-  intro w hw
-  have hp : Supports (↑(supp (𝔸 := A) w) : Set A) ({w} : Set (Heap A)) :=
-    supports_set fun π hp _ he => by rw [Set.mem_singleton_iff.mp he, supp_supports w π hp]; rfl
-  refine (triple_critical (El := One) (s := ()) heap_equivariant Heap.w1 F hf () hp
-    (fun π hp _ => hs π hp) ht fun _ => ?_) w rfl
-  refine Triple.conseq he
-    hq (supports_critPost (El := One) (s := ()) F () ht) h ?_ ?_
-  · rintro _ ⟨r, _, hr, rfl, hj⟩
-    exact ⟨_, r, hw, hr, join_comm hj⟩
-  · rintro _ ⟨h', r, hh, hr, hj⟩
-    exact ⟨r, h', hr, hh, join_comm hj⟩
+  exact (takeBefore_iff F (release_acts hf ha) (supports_release F hs) ht).trans (release_iff hf ha hs ht)
 
 /-- In §8.7 the body rule characterizes the whole semantic triple.
 No finite support of the private precondition is required. -/

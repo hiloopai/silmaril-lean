@@ -18,6 +18,20 @@ variable {A X : Type} [DecidableEq A] [Infinite A] [Nominal A X]
   {x l τ n : A} {v : Val A} {F : Fam A Unit (Heap A)}
   {w p q : WStore A (Val A)} {B s : Finset A}
 
+/-- Replay an atomic memory step at the head of a supported RA thread. -/
+theorem mem_head (a : (raSig A (Val A)).Act)
+    {κ : (raSig A (Val A)).Ret a.kind → Tree (raLockSig A (Val A) One).R X}
+    {b : (raSig A (Val A)).Ret a.kind}
+    (hs : Supports (↑s : Set A) (Tree.node (R := (raLockSig A (Val A) One).R) (baseAct A _ One a) κ))
+    (st : (raW A (Val A)).Step (Tree.op a) p B (Tree.ret b) q) (hd : Disjoint B s) :
+    (raLockM A (Val A) One).Step (Tree.node (R := (raLockSig A (Val A) One).R) (baseAct A _ One a) κ) p B (κ b) q :=
+  Proofs.mem_head a hs st hd
+
+/-- Take an actual fork step with its bound key outside a prescribed finite set. -/
+theorem fork_avoiding (D : Finset A) {U : View A} (hu : w.val.val l = some (.view U)) :
+    ∃ n z, Disjoint {n} D ∧ (raW A (Val A)).Step (Tree.op ⟨.fork, l⟩) w {n} (Tree.ret n) z :=
+  Proofs.fork_avoiding D hu
+
 /-- Every particular compatible invariant heap with the addressed
 cell can supply the reply. The fresh reply key avoids any finite D. -/
 theorem guarded_read_exit {h k : Heap A} (hf : F.Determinate) (hk : k ∈ F.sat ())

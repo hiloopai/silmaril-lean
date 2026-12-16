@@ -26,6 +26,11 @@ abbrev sourceSig (A : Type) [DecidableEq A] := threadSig A (heapSig A) One (Heap
 noncomputable def release (F : Fam A Unit (Heap A)) (x : X) : Tree (sourceSig A).R X :=
   Tree.node (⟨.inl (.inr (.exhale ())), F⟩ : (sourceSig A).Act) fun _ => Tree.ret x
 
+/-- Acquire before running the body, with no implicit release. -/
+noncomputable def takeBefore (F : Fam A Unit (Heap A)) (b : Tree (sourceSig A).R X) :
+    Tree (sourceSig A).R X :=
+  Tree.node (⟨.inr (), F⟩ : (sourceSig A).Act) fun _ => b
+
 /-- Bracket an arbitrary §8.7 thread body, including nested transfers. -/
 noncomputable def bracket (F : Fam A Unit (Heap A)) (b : Tree (sourceSig A).R X) :
     Tree (sourceSig A).R X :=
