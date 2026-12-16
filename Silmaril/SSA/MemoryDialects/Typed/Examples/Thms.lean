@@ -50,4 +50,28 @@ theorem locking_post (log : Schedule (fun _ => false) (St.init locking) h es σ 
 theorem cas_does_not_publish : (scObs flagStart).feasible flagLog ∧ Race .conflicts flagLog :=
   Proofs.SSA.MemoryDialects.Typed.Examples.cas_does_not_publish
 
+/-- At any reachable source read, the cell is mapped and contains zero or one. -/
+theorem locking_read {i : Thr Nat} {a : Nat} {κ : Value → Code Value}
+    (run : I.M.PoolReaches (St.init locking) h σ h')
+    (read : σ.tree i = some (SSA.Tree.node ⟨.inl (.inl .read), a⟩ κ)) :
+    h'.val a = some (.num 0) ∨ h'.val a = some (.num 1) :=
+  Proofs.SSA.MemoryDialects.Typed.Examples.locking_read run read
+
+/-- Krishnaswami's source scheduler itself returns only these two numbers,
+even beside an arbitrary heap. This strengthens the example's typed post. -/
+theorem prog2_returns {B : Finset Nat} (ex : I.M.withSched.Exits (SSA.Std.run2 (𝔸 := Nat)) h B v h') :
+    v = .num 0 ∨ v = .num 1 :=
+  Proofs.SSA.MemoryDialects.Typed.Examples.prog2_returns ex
+
+theorem locking_returns (log : Schedule (fun _ => false) (St.init locking) h es σ h')
+    (obs : b.observe p (start h) es s) (done : σ.Done v) : v = .num 0 ∨ v = .num 1 :=
+  prog2_returns ((locking_post log obs).exits v done)
+
+/-- Exact set of values on complete runs of each dialect from the empty heap. -/
+theorem locking_values (b : Base) (p : Option RacePolicy) (v : Value) :
+    (∃ es σ h' s, Schedule (fun _ => false) (St.init locking) SSA.Heap.empty es σ h' ∧
+      b.observe p (start SSA.Heap.empty) es s ∧ s.control.done ∧ σ.Done v) ↔
+        v = .num 0 ∨ v = .num 1 :=
+  Proofs.SSA.MemoryDialects.Typed.Examples.locking_values b p v
+
 end Silmaril.SSA.MemoryDialects.Typed.Examples
