@@ -68,8 +68,20 @@ tree calculus changes the semantics.
   derivable precondition. `typed_ssubst_iff`, `frame_free`,
   `typed_eq` and `typed_sound` cover the typing parts of
   (S1–S8) and (T1) on λ_lab terms.
-- [ ] Powerset §§6–8. Match the ghost operations to the syntax.
-  Check equational derivability, (S9), (T2–T3) and (C0–C4).
+- [x] [Powerset equations](../../../../Silmaril/SSA/AssertionPowerset.md#equation-derivations)
+  (S2–S9, T2–T3). `proves_lab` lifts λ_lab with intermediate
+  typings and uniformity. `eq_remove_frame` and `proves_sound`
+  apply to the pointwise calculus. **Negative** `sim_not_conservative`
+  and `rewrite_not_conservative` exhibit failures of reflection
+  due to simulation and the fixed value model respectively.
+- [x] Powerset (C4). With extensionality, tests on every heap in
+  the precondition extended by arbitrary frames suffice for **typed**
+  endpoints. `complete_iff_typing` reduces general equational
+  completeness to completeness of typing. **Negative** In
+  `missing_contract` an empty specified precondition prevents
+  typing a valid reflexive equation, even with all predicates.
+- [ ] Powerset §§6–8. Match the ghost operations to the syntax
+  and check (C0–C3) in this setting.
   Pointwise derivability need not produce a finitary derivation
   with restricted assertion syntax.
 - [ ] **Sketch** answers in a dominance (`lab-sigma.md`) §§1–5. Ordered,
@@ -103,9 +115,23 @@ tree calculus changes the semantics.
   (W2), specification validity and signature-axiom validity. Instantiate
   each heap axiom for these judgements separately from the standard
   concurrent instance. Recover the older effect rules explicitly.
-- [ ] **Open** Issues (`lab-assertions-issues.md`) §§1–2. Effectful substitution through
-  read-only invariance, intermediate typings in a chain of unrefined
-  equations, conservativity and the conditions for ghost erasure (S12).
+- [x] [Base (S8–S9)](../ssa-conservativity.md#the-sequential-calculus-includes-uniformity).
+  `Sequential.lift` includes pure uniformity via `Der.fixSim`.
+  It uses `FreePre` and `Grades`. A common sufficient frame
+  allows dependent exits. **Negative** `Sequential.nonconservative`
+  separates equality in the fixed value model from λ_lab derivability.
+- [x] [Base (S12)](../ssa-conservativity.md#sequential-deletion-and-the-reverse-order).
+  `Sequential.Eliminates.sound` gives erasure and an equation
+  for typed deletions. With determinate exhale, both typings and
+  the soundness hypotheses, `havoc_iff` characterizes deletion
+  of exhale **then** inhale before immediate return at `Q ∗ emp`
+  by strict exactness. `cell_not_equal` separates the programs
+  for a cell of unspecified contents. Compare the reverse order
+  in [concurrent (S12)](concurrent.md#judgements).
+- [ ] **Open** Issues (`lab-assertions-issues.md`) §§1–2.
+  Effectful substitution through read-only invariance, lifting
+  at restrictive exits from endpoint typings alone and criteria
+  for erasure with general continuations.
 - [ ] **Open** Issues §§3–4. Compare one- and two-argument fix and
   alternative policies on names available to inhale. Keep the
   unadopted designs distinct.
@@ -233,7 +259,7 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   simulation up to scheduler choices, safety and `DerS.sound`.
   **Negative** A choice-only infinite path can be simulated without
   preserving divergence. `spawn_ro` covers the leaf transferring
-  the child. **Gap** A syntactic spawn effect and equation theory.
+  the child. **Gap** A general equation theory for escaping children.
 - [x] [Open regions and iteration](../../../../Silmaril/SSA/SpawnLaws/README.md#iteration-and-open-regions).
   `le_dagger` lifts scheduler simulation through least iteration
   when immediate returns match both ways. `equivalent_safe`,
@@ -245,8 +271,17 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   of first-layer `RTm` terms with their sequential images.
   They use the hypotheses of `Ref.Der.sound`, progress and
   `NoInhale`. `par_total` is a semantic rule.
-- [ ] §10.12 (A6). `serialS` translates `STm` syntactically.
-  Compare the semantics of escaping children, multiple spawns
+- [x] §10.12 (A6) [Multiple spawns](../../../../Silmaril/SSA/SpawnLaws/README.md#multiple-spawns).
+  A negative `maySpawn` test gives a first-layer term by `collapse_eq`.
+  `serial_structured` compares closing with `serialS` at arbitrary
+  nesting depth with the model and progress hypotheses above.
+  `Structured` excludes inhale and requires a negative test in
+  sequence prefixes, both inputs to a join and loop bodies.
+- [x] [One spawn boundary](../../../../Silmaril/SSA/SpawnLaws/README.md#closing-effects-and-fork).
+  `fork_terms` transfers safety to a fork and detach with a
+  concrete split and known child names. `forget_detached` gives
+  the tree after erasure. Nested threads retain scheduler encoding.
+- [ ] Compare the observations of escaping children, repeated spawns
   inside loops, lock interference and the later fork calculus.
 
 ## RA

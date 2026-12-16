@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`45584be641aa49ab4aad5b7355e93a3a74fa8671`. Its links identify
+`ff56aabd502f52c007be037250d79a91b207d661`. Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
@@ -140,6 +140,14 @@ with a shared invariant. Fork/join is structured and waits for two exits.
   `CAS.partial_iff`, `total_iff` and `institution_eq` identify
   these contracts with the lock-table contracts. For unrestricted
   divergence, see the [retry counterexample](concurrent.md#fairness).
+- [x] [Whole-cell contracts](../ssa-institution-adapters.md#whole-cell-memory-dialects).
+  `Dialects.institution_eq` compares SC, TSO and RA with no UB,
+  write/write UB or full conflict UB on conflict-free finite words.
+  On canonical starts without auxiliary cells, `full_iff`
+  identifies the contract on **all** words under full conflict UB
+  with the SC contract without UB and `RaceFreeOn` on SC-feasible
+  prefixes. `detached_runs` supplies a completed example. Total
+  validity in the source leaves dialect progress to be proved.
 - [ ] The native contracts name whole source terms.
   [Implementation morphisms](assertions.md#morphisms) require
   substitution through their binders and proofs about effects and
@@ -189,6 +197,12 @@ their observations matter even for loop-free programs.
   [`nonalias` and `patch_frame`](../../../../Silmaril/SSA/RangeCSL/README.md)
   provide local disjointness and update lemmas. Supply progress, liveness
   or [fairness](concurrent.md#fairness) hypotheses separately.
+- [x] [Sail bulk operations](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeCSL/README.md).
+  `port_rule`, `ssa_rule` and `sc_rule` compare an admitted call
+  and its isolated loop. Require full destination and positive
+  source shares, agreement with memory and the policy check.
+  Overlap is allowed for move. `stable` covers finite sequences
+  of calls owned by the complement, rechecking the policy each time.
 - [ ] Interpret UB and refinement at the level of terms and contexts.
   Check prefix composition after a race, unselected branches, loops
   without returns, and maps of signatures. Preserve the differences
@@ -238,6 +252,7 @@ with the required memory and ABI hypotheses.
 | [MLIR machine proofs](../../../../Silmaril/Machine/MachineIR/MLIRSQLite/Thms.lean) | `version_return`, `length_return` and `size_return` reach return on the stated code and memory assumptions. `mutex_at_plt` ends at a foreign transfer. Keep separate the two mapped-image comparisons in the LLVM guide. |
 | [C2, LLVM and fetched x86](../../databases/sqlite-c-lifting.md) | 11 C definitions have LLVM comparisons. Three returning leaves and one call boundary have fetched x86 comparisons. These overlap the preceding rows. |
 | [Status query in CSL](../../../../Silmaril/SSA/SQLiteCSL/README.md) | `status_fields` uses a selected initialized mutex and whole-word slots. This client models SQLite **3.50.4** at a valid opcode. It has no machine-code or ABI comparison with the 3.54.1 image. |
+| [Sail mutex](../../../../Silmaril/Machine/SQLiteCSL/Mutex/Thms.lean) | `query` and `nested_query` use enter/leave at a dynamic depth. Reentry into a recursive mutex retains one copy of the invariant. `handler_step` projects a successful call and `protocol_step` tracks control for a live issuer. |
 
 The [additional checks](checks.md#additional-results) include the
 dialect and fixture theorems. The machine and ELF guides give their

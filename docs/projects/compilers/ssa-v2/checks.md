@@ -30,6 +30,12 @@ those at `169a50f`. Building `SSA` and `SSA.Thread.PoolUnif` at
 modules, names, kinds and dependencies on axioms. At `6f25f34`
 the single `SSA` import gave the same result with the same topic
 tree and lockfile.
+
+Two intermediate builds passed a full transitive axiom audit and
+**scoped** fresh replay. At `daadfb9` the replay root was
+`SSA.Thread.PoolSloppySplit`. At `d313f96` it was
+`SSA.Thread.PoolLawGoals`, including the restricted fork–join proof.
+
 A projection such as `SSA.Ref.PoolThreadLaws.forkJoin` is classified
 as a theorem by Lean and **takes the law package as a premise**.
 Counting such projections would substantially overstate coverage.
@@ -119,11 +125,11 @@ extensions. Rule numbers by themselves refer to the concurrent notes.
 `lab-assertions-*.md` notes. Other entries refer to the
 [Silmaril comparisons](integration.md).
 
-Separate clients resolved all **307 names** through **100 public
-imports** at `45584be641aa49ab4aad5b7355e93a3a74fa8671`. The index
-contains 302 theorems and five definitions. The last column identifies
+Separate clients resolved all **383 names** through **114 public
+imports** at `ff56aabd502f52c007be037250d79a91b207d661`. The index
+contains 378 theorems and five definitions. The last column identifies
 the version of the proofs and dependencies checked by fresh kernel
-replay and transitive axiom collection. All four batches passed
+replay and transitive axiom collection. All six batches passed
 warning-as-error builds and used only the three permitted axioms.
 
 | Replay version | Batch | Lean roots | Silmaril modules | Constant entries | Theorem entries |
@@ -132,14 +138,18 @@ warning-as-error builds and used only the three permitted axioms.
 | `610948c` | Purity, powerset heap and spawn | 6 | 379 | 11,736 | 8,189 |
 | `45584be` | Revised umbrella, concurrent syntax and safety, SSA, assertion completeness, raw RA and CAS contracts | 17 | 1,958 | 51,925 | 37,231 |
 | `45584be` | Determinism, resumptions, substitution and contexts, metalanguage, whole cells and separation logic | 13 | 1,118 | 29,036 | 19,537 |
+| `ff56aab` | Ordered pools, context representation, powerset equations, spawn translation, contracts and lock outcomes | 12 | 1,244 | 35,401 | 24,868 |
+| `ff56aab` | Sequential equations, multiple spawns, Sail ranges and SQLite mutex | 4 | 970 | 39,715 | 24,886 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
-`b99de2d8a811badc06341b3d41d8047ae1c082ee`. The other 113 were
-checked at `45584be`, including a replay at
-`db41427714f28ccb77a03f6f437131224660cdb3`. Within each pair the
-earlier batch’s modules, toolchain and manifest were unchanged at
-the later revision. Both scoped `make check` runs passed.
+`b99de2d8a811badc06341b3d41d8047ae1c082ee`. The next 113 were
+checked at `45584be641aa49ab4aad5b7355e93a3a74fa8671`, including
+a replay at `db41427714f28ccb77a03f6f437131224660cdb3`. A further
+76 were checked at `ff56aab`, including a replay at
+`04b153a944d842220f1edf3869586273d6bcd4e8`. Within each pair
+the earlier batch’s modules, toolchain and manifest were unchanged
+at the later revision. Scoped `make check` passed for these sets.
 The batches overlap and include proof modules and worked examples.
 For native indexed LambdaSSA the replay roots were `SCF.Validation`
 and `Institution.Exact`. The comparisons of instruction sites and
@@ -176,7 +186,9 @@ PY
 
 ### Using the pool bridge
 
-This client combines Krishnaswami’s pinned standard context theorem
+For the public result use `SSA.Std.CEq.out_ctx_std_inner` from
+[`ContextHoles.Thms`](../../ssa-context-holes.md).
+This smaller client combines Krishnaswami’s pinned standard context theorem
 and pool adequacy with the new unbounded (P7). In particular the
 conclusion of `SSA.Std.CEq.out_ctx_std_inner_of_depth` holds
 without either truncation hypothesis. The flag `false` on the

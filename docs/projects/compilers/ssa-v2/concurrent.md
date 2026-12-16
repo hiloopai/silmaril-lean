@@ -74,6 +74,8 @@ a separate interpretation of that relation.
   endpoint actions. `lift_full` uses an extended rule system.
   [An alternative](../ssa-conservativity.md) `Conway.cder` uses
   unrestricted input and exits and `FreePre` on specifications.
+  `Conway.framed_reg` and `framed_lab` admit dependent refinements
+  when the input supplies a common frame sufficient at every exit.
 - [ ] (S8) **Open** Lift using endpoint typings alone at restrictive
   exits, and handle arbitrary pure uniformity in the pinned system.
 - [x] (S9) **Negative** `Choice.nonconservative` uses two
@@ -200,7 +202,8 @@ the former table-only semantics does not settle a law in this model.
   projections of synchronizing runs (`split_run`, `local_runs`,
   `merge_run`). Splitting uses goodness and (W1).
 - [ ] (P4) Bind, node, fork and loop congruence, `Holed.le` and
-  `Holed.equiv`. Compare the presentation of arbitrary typed contexts.
+  `Holed.equiv`. Compare the scope of the pinned grammar to
+  [semantic region fillings](#adequacy).
 - [x] (P4) [Recursive contexts](../../ssa-pool-contexts.md).
   `plug_safe`, `plug_le` and `plug_equiv` allow infinitely
   many addresses, with common finite support, known addresses,
@@ -212,9 +215,12 @@ the former table-only semantics does not settle a law in this model.
   Keep a known main id, fresh-name renaming, silent steps, flush and
   the child stop postcondition. A child allowed to return breaks the
   forward comparison.
-- [ ] (P6) `Fill.ctxLe`, `Fill.ctxEq`. Check the closed-program exit,
-  divergence and no-fault observations. Blocked runs contribute no
-  outcome.
+- [x] (P6/G6) [Typed fillings](../../ssa-pool-bisim.md#contexts-and-divergence).
+  `Fill.TRef.ctxLe` and `Fill.TEq.ctxEq` apply to non-stopping
+  `Holed` programs with a token-free initial part, known names,
+  fitting frame and nonempty formula type. They give freedom from
+  faults and inclusion or equality of outcomes. `Fill.CtxEq.diverges_iff`
+  compares possible divergence. Blocked runs contribute no outcome.
 - [ ] (P7 finite) Unfolding, truncation, `TEq.showsFin` and
   `poolBridgeTFin` give ends and covers. `TEq.equivS_of_depth` and
   `poolBridgeT_of_depth` give all four observations for bounded
@@ -229,8 +235,15 @@ the former table-only semantics does not settle a law in this model.
   actions, equivariance, no invention and (W1). `PoolBridgeT.inf`
   projects the formerly open `PoolBridgeTInf`. Truncations alone can
   introduce divergence at the cut.
-- [ ] (P8) Order versions of frame, replacement, congruence, adequacy
-  and segment monotonicity. **Gap** Ordered (P7) at thread nodes.
+- [x] (P8) [Ordered (P7)](../../ssa-pool-bisim.md#ordered-p7-at-a-thread-node).
+  `Machine.TRef.leS` gives inclusion of all four observations.
+  It matches safe segments in one direction and tests every
+  continuation at a thread action. The bridge uses the hypotheses
+  of (P7) above. The preorder proofs also use precision and
+  monotonicity. `PoolBisim.strict_fork` separates the directions
+  of `TRef` without asserting strict inclusion for the pools.
+- [ ] (P8) Identify exactly which frame, replacement, congruence
+  and segment rules hold for the chosen order.
 - [ ] (P9a) `Pool.EquivS.of_cut`, `Pool.Equiv.of_agreeNom`, refinement
   and equality of first segments with identical ends.
 - [x] (P9b) [Later proof](../../ssa-krishnaswami-extensions.md).
@@ -350,7 +363,9 @@ before composing them.
 - [x] (T2/T3 inner regions) `Std.CEq.teqAt_std_inner` and
   `Std.CEq.teqAt_ctx_std_inner` admit `eq-effect`. The
   [pool bridge](checks.md#using-the-pool-bridge) then compares the
-  full outcomes. The equation has flag `false`, excluding thread
+  full outcomes. Use `Std.CEq.out_ctx_std_inner` for open terms
+  and `out_closed_ctx_std_inner` for closed programs.
+  The equation has flag `false`, excluding thread
   and lock laws. The context may be typed with any rules.
 - [ ] (T2 full) The older route via `poolEqAt_std_inner_proved`
   needs effect preservation if the rules admit `eq-effect`. See the
@@ -358,10 +373,17 @@ before composing them.
   in the revised model. `poolEqAt_std_of_thr` also requires
   the [refuted raw thread laws](#thread-laws). **Gap** Identify
   and prove sufficient premises for the full term theory.
-- [ ] (T3) `CEq.ctxEq` for generated programs with holes, and
-  `CCtxDer.out_eq_of_poolEqAt` for typed contexts. **Gap** Show
-  context denotations are such programs. This representation question
-  is separate from obtaining the observation comparison above.
+- [x] (P4/T3) [Typed contexts](../../ssa-context-holes.md).
+  `Std.covers_std` represents each typed region or label context
+  by **one** program in `Ref.ContextHoles` for all syntactic
+  substitutions. `Program.le` also admits semantic fillings.
+  `image_toFill` characterizes them by equivariance and independence
+  of the obligation token. `le_iff_contextLe` reflects refinement
+  by testing open pools, including the identity context.
+- [ ] (P4/T3) `Program.of_holed` restricts the pinned `Pool.Holed`
+  to these fillings. **Gap** Representation in the pinned grammar
+  on arbitrary token-dependent fillings. `not_holed_wrong_token`
+  excludes fixing an arbitrary token when making a call.
 - [ ] (T4) `Std.CEq.teqAt_std_inner` and `PiSafe.of_teq` cover
   read-only, deterministic and nonblocking predicates under decision
   31. **Negative** The earlier claim allowing deterministic fork
@@ -384,6 +406,11 @@ before composing them.
 - [ ] Check `Std.prog1_returns` (cell transfer), `Std.prog2_runs`
   (shared lock) and `Std.prog3_ctxEq` (elimination of a heap round
   trip). Keep their derivations, schedules and observation scopes.
+- [x] [Lock program](../../ssa-typed-memory.md). With natural-number
+  names, `prog2_returns` limits every source exit to 0 or 1 beside
+  any heap. `locking_values` proves **both** values possible and
+  no others on completed schedules from the empty heap, for each
+  whole-cell memory model and race policy.
 - [ ] **Open** §6.4. [Completeness and theory morphisms](assertions.md#morphisms)
   for this calculus, including reflection of contextual equivalence.
 

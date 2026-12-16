@@ -100,9 +100,12 @@ and precision of newly created locks. Include all four in a release.
 
 ## Results beyond the pin
 
-- [Pool equivalence](concurrent.md#pools) (P7) now covers **unbounded**
-  typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
+- [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
+  cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
   distinguishes safe representatives from arbitrary supported trees.
+  [Typed contexts](concurrent.md#adequacy) admit a common program
+  on token-independent fillings. Inner equations give equal
+  scheduler outcomes in these contexts, including divergence.
 - [Krishnaswami’s later proofs](concurrent.md#thread-laws) give eight
   more thread laws, a converse for embedded trees and uniformity
   for typed thread equality. The adaptations preserve the pinned
