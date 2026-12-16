@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.CompiledInstitution.Thms
 public import Silmaril.Calculi.SSABridge.Relational.Thms
-public import Silmaril.SSA.Isotope.Bridge.RegionIter.Institution.Thms
+public import Silmaril.SSA.Isotope.Bridge.RegionIter.Institution.Defs
 
 /-!
 # Images of Neel Krishnaswami's λ_iter in LetIter and λSSA
