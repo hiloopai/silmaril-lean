@@ -50,7 +50,9 @@ after those for `bed92cca`.
   allows the invariant family and resource split to depend on the fresh
   location and timestamp. Silmaril’s [`Protocols.ATriple.of_fixed`](../../Silmaril/SSA/KrishnaswamiProtocols/Compatibility/Allocation/Thms.lean)
   proves a one-way implication from the `bed92cca` triple to the
-  revised triple for the same assertions and tree.
+  revised triple for the same assertions and tree. An [allocation with
+  no initially known names](ssa-v2/comparisons/protocols-1e57f9a6.md#why-the-converse-fails)
+  shows why the converse fails.
 - [Two lock programs](ssa-v2/krishnaswami-protocols.md#two-checked-lock-programs)
   are fault-free. Every returned value is 0 or 1. These guarantees
   imply neither termination nor that both values occur.

@@ -10,10 +10,15 @@ rules and hypotheses. Use the [section index](../sections.tsv) to locate
 the original statement, then the comparisons below for exact scope and
 public proof names.
 
-For later revisions, start with [shared memory and program equality at
-`bed92cca`](dec16-latest.md). It compares the ownership, erasure and
-safety results with the [earlier account at `97309f8`](revisions-dec16.md)
-and identifies the [open questions in the base calculus](dec16-latest.md#what-stays-open-in-the-base-calculus).
+## Comparing revisions
+
+- The [comparison of atomic proofs at `1e57f9a6`](protocols-1e57f9a6.md) explains when
+  a triple can use fewer known names, why some new triples have no
+  proof under the old rule and what a returning pool guarantees.
+- [Shared memory and program equality at `bed92cca`](dec16-latest.md)
+  compares ownership, erasure and safety with the [earlier account
+  at `97309f8`](revisions-dec16.md) and identifies the
+  [open questions in the base calculus](dec16-latest.md#what-stays-open-in-the-base-calculus).
 
 ## Calculi and implementations
 
