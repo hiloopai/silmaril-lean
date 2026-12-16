@@ -13,9 +13,9 @@ open Protocol (World)
 variable {q z : Site (Val Nat)} {j a : Nat} {c : Cell} {es : List Event}
   {l k : Ledger} {w v : World Nat} {m : Mem}
 
-private def changeTable (l : Ledger) (e : Event) (k : Ledger) := l.admits e ∧ k = l.next e
+@[expose] def changeTable (l : Ledger) (e : Event) (k : Ledger) := l.admits e ∧ k = l.next e
 
-private theorem combine (steps : Execution (Issue 0) q es z)
+theorem combine (steps : Execution (Issue 0) q es z)
     (world : Execution Ready w (es.map Event.action) v) (tables : Execution changeTable l es k) :
     Execution (Offer 0) ⟨q, w, l⟩ es ⟨z, v, k⟩ := by
   induction steps generalizing w l with
@@ -61,9 +61,10 @@ private theorem handoff_sc : Execution Protocol.step m ((word c j).map Event.act
   exact .cons (SCStep.store ..) (.cons rfl (.cons (SCStep.store ..) (.cons rfl
     (.cons rfl (.cons rd (.cons (SCStep.store ..) (.cons rfl (.nil _))))))))
 
-private theorem unchanged (empty : (l.heap m).bytes c.addr = none) (valid : l.table.Valid)
+theorem unchanged {t : Nat} {b : Byte} {n : Mem} (away : ∀ x, x ≠ c.addr → n x = m x)
+    (empty : (l.heap m).bytes c.addr = none) (valid : l.table.Valid)
     (gen : c.gen = l.table.next) :
-    ((l.next (.alloc 0 c 0)).next (.free 0 c)).heap (finalBytes m c.addr) = result (l.heap m) := by
+    ((l.next (.alloc t c b)).next (.free t c)).heap n = result (l.heap m) := by
   have keep : l.table.live.filter (fun b => b.generation != c.gen) = l.table.live := by
     apply List.filter_eq_self.mpr
     intro b hb
@@ -73,7 +74,7 @@ private theorem unchanged (empty : (l.heap m).bytes c.addr = none) (valid : l.ta
   · funext x
     by_cases hx : x = c.addr
     · subst x; simpa [Ledger.heap] using empty.symm
-    · simp [hx, finalBytes, one]
+    · simp [hx, away x hx]
   · simp [Cell.block, keep]
 
 theorem inside (q : Cut (Val Nat)) {g : Heap Nat} (ok : Compatible g (q.ledger.heap m) a)
@@ -96,7 +97,7 @@ theorem inside (q : Cut (Val Nat)) {g : Heap Nat} (ok : Compatible g (q.ledger.h
     rw [Heap.val_eq_none hn] at eq
     simpa using eq.symm
   exact ⟨j, ⟨z, v, k⟩, _, combine issues go tab, handoff_sc,
-    unchanged (c := c) empty ok.valid rfl, child, parent, done⟩
+    unchanged (c := c) (n := finalBytes m c.addr) (by intro x hx; simp [finalBytes, one, hx]) empty ok.valid rfl, child, parent, done⟩
 
 theorem empty_mask (h : Alloc.Heap) : (Ledger.mk h.table ∅).heap h.bytes = h := by
   cases h

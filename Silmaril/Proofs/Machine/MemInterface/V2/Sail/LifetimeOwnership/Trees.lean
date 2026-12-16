@@ -66,8 +66,8 @@ private theorem shape :
     funext w
     exact PEmpty.elim w
 
-private theorem resume {σ : RAModelBridge.Scheduler Nat (Val Nat)} {i : Thr Nat}
-    {k : InfiniteScheduler.Sig.Act} {f : InfiniteScheduler.Sig.R k → T}
+theorem resume {σ : RAModelBridge.Scheduler Nat (Val Nat)} {i : Thr Nat}
+    {k : InfiniteScheduler.Sig.Act} {f : InfiniteScheduler.Sig.R k → SchedulerRA.Tree (Val Nat)}
     (node : σ.tree i = some (SSA.Tree.node k f)) (r : InfiniteScheduler.Sig.R k) :
     (σ.setTree i (f r)).tree i = some (f r) :=
   St.tree_setTree_self (St.mem_threads.mpr ⟨_, node⟩) (continuation node r)
