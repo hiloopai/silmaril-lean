@@ -63,10 +63,14 @@ from the SSA index and checks local files and heading targets.
 
 When updating the aggregate, export the topic's public theorem header.
 Runtime consumers can import the topic's definitions separately.
-Include the header in the [axiom audit](../../../tests/dwarf/Axioms.lean)
-so the audit can also inspect proofs behind private imports.
+The [axiom audit](../../../tests/dwarf/Axioms.lean) loads the built
+aggregate and Wasm Wire adapter through Lean's private import level.
+It inspects the declaration dependencies of the entire DWARF proof
+closure, including private helper theorems. A new theorem header
+exported through a topic participates automatically. Standalone tests
+and other adapters have their own checks.
 At integration time run the [catalog check](catalog.py)
-to find missing public or audit imports. It follows the repository's
+to find headers missing from the public aggregate. It follows the repository's
 one-module-per-line import convention. Pass `--errata FILE` to also
 verify the uncompressed HTML digest and compare the listed issue IDs.
 This optional offline check does not assess the content of a correction.
@@ -75,6 +79,7 @@ This optional offline check does not assess the content of a correction.
 lake build --wfail +Silmaril.Dwarf +Silmaril.Wasm.Tools.Dwarf.Wire.Thms
 lake env lean -DwarningAsError=true tests/dwarf/Axioms.lean
 lake env leanchecker --fresh Silmaril.Dwarf
+lake env leanchecker --fresh Silmaril.Wasm.Tools.Dwarf.Wire.Thms
 node tests/ssa/krishnaswami/check_docs.cjs
 python3 docs/ssa/dwarf/catalog.py
 ```

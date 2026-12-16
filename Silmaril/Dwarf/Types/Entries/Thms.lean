@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Types.Entries.Defs
 public import Silmaril.Dwarf.Types.Thms
 public import Silmaril.Dwarf.Types.Entries.Layout.Thms
+public import Silmaril.Dwarf.Types.Entries.Closure.Thms
 import Silmaril.Proofs.Dwarf.Types.Entries.Bridge
 
 /-! # Correspondence of resolved type entries and memory observations -/
@@ -60,5 +61,16 @@ theorem Layout.verify_sound {ir : Layout.Compiler} {t : Layout.Table}
     t.Complies c ∧ t.Correct i key ir expected := by
   obtain ⟨hl, he, hc⟩ := Layout.verify_iff.mp h
   exact ⟨Context.link?_sound hl, Layout.extract_sound he, hc⟩
+
+/-- Every present storage link has its own attribute and a uniquely resolved
+target inside the automatic closure, including subrange index types. -/
+theorem Closure.Table.Describes.resolves {t : Closure.Table} {d source : Info.Target}
+    (h : t.Describes c) (hd : t.targets[i]? = some d) (hs : source ∈ Closure.sources d)
+    (has : (source.die.attribute 0x49).isSome) :
+    ∃ j : Nat, ∃ a r x, source.die.attribute 0x49 = some a ∧ a.reference? = some r ∧
+      t.targets[j]? = some x ∧ Info.Resolved c.catalog source.owner.header.id r x := by
+  obtain ⟨j, hj⟩ := h.present hd hs has
+  rw [← h.1]
+  exact ⟨j, Context.type?_sound hj⟩
 
 end Silmaril.Dwarf.Types.Entries

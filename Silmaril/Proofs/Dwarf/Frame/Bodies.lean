@@ -10,7 +10,7 @@ namespace Silmaril.Proofs.Dwarf.Frame
 
 open Silmaril.Dwarf Silmaril.Dwarf.Frame Silmaril.Dwarf.Frame.Decode
 
-private theorem edits_iff (pos : Nat) (ops : List Instr) (edits : List Edit) :
+theorem edits_iff (pos : Nat) (ops : List Instr) (edits : List Edit) :
     ops.mapM (initialEdit pos) = .ok edits ↔ ops = edits.map Instr.edit := by
   induction ops generalizing edits with
   | nil => cases edits <;> simp [pure, Except.pure]

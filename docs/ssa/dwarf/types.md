@@ -9,6 +9,9 @@ to Info and Location. Its client runs on real linked images.
 For sized C and C++ objects, the [static layout extractor](type-layout.md)
 builds the graph from DIEs and checks alignment, nonvirtual bases, access,
 bit fields and fixed arrays against independent compiler facts.
+For unordered roots, use [automatic type closure](type-closure.md).
+It discovers and schedules dependencies, preserves qualified recursive
+referents and checks nominal identities and incomplete declarations.
 
 ## What success means
 
