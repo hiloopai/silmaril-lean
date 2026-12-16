@@ -4,97 +4,16 @@
 *ssa-v2*. The reference revision is
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
-The [current decisions](current.md) cover public main through
-[`6da08fa53a`](https://github.com/hiloopai/silmaril-lean/commit/6da08fa53a527a4d2b9923b696c8b3192136ebdc)
-on 16 December 2026, plus the [record corollaries](#from-weakening-to-record-equations)
-and [T5 singleton theorem](comparisons/revisions-dec16.md#one-outcome-for-a-deterministic-unit).
-For the 42-note revision see [safety and erasure at 97309f8](comparisons/revisions-dec16.md).
-The 44-note revisions have separate comparisons of
-[CAS and program equality at bed92cca](comparisons/dec16-latest.md),
-[atomic allocation and pool exits at 1e57f9a6](comparisons/protocols-1e57f9a6.md)
-and [the CAS lock and plain counter at 23870e57](comparisons/cas-use-23870e57.md).
-Their primitive concurrent record rules leave the base claims below unchanged.
-For the 45-note revision see [message passing and run validity at
-a2ebf544](comparisons/refinement-a2ebf544.md). The new G and H labels
-there are local to the concurrent proposals.
-[Decision 67 at e62cbca4](comparisons/refinement-e62cbca4.md)
-adopts validity on runs for partial triples. See that comparison
-for the scope of subsumption and the separate deadlock tests.
-[Resource ownership at 5f29657e](comparisons/resource-bounds-5f29657e.md)
-checks the finite capacity of CAS units and explains why the proposed
-race example already fails SC run validity.
-[Pool rules at 865fa836](comparisons/pool-rules-865fa836.md) cover
-J0–J3, the conditions on observation and the revised SC-to-RA claim.
-After [J5 and synchronization](krishnaswami-pool-laws.md),
-[Krishnaswami’s B3 and B4a release](krishnaswami-syntax.md) is pinned to
-`146c6de8f986ac823e6d6bff7aee3a5f86d5a283`. B3 lets an interpretation
-index terms and judgments before a machine is chosen. B4a identifies
-the exchange clause for a lifted specification with the ordinary action
-clause, using empty transfers. The
-[comparison at 2920f0f3](comparisons/interpreted-actions-2920f0f3.md)
-covers the later observation guard, O1 and the run proofs.
-[Krishnaswami’s guarded rules at `899e2461`](krishnaswami-guarded.md)
-add the policy introduced at `2920f0f3` to both observation typing and
-congruence. At each inhabited framed input, check functionality and
-`Interpretation.Observable`. The default `True` discharges only the policy.
-See also the [six synchronization clauses, J0–J6 and O1](comparisons/synchronization-899e2461.md).
-[Comparing valid runs at d5ca7124](comparisons/run-order-d5ca7124.md)
-maps the new five-observation order to the library’s structural and
-thread laws. With fixed posts, one upper triple suffices.
-[Run validity and signature designations](comparisons/designations-311db28d.md)
-distinguishes J9, K1–K3 and R0–R2 at `1df3cb17` from the change of
-parameters in B3′. Through `311db28d`, B4b is still a proposal for
-operations with resource transfers.
+The [current ledger](current.md#remaining-proof-questions) tracks later
+revisions, distinguishes claims in the notes from released proofs and
+lists the precise unresolved statements. Start there for
+[SC typing and runs](current.md#sc-typing-and-runs) or
+[release–acquire and CAS](current.md#releaseacquire-and-cas).
 
-At [`1df3cb17`](krishnaswami-run-safety.md), import
-`Silmaril.SSA.KrishnaswamiRunSafety.Thms` for K3 and R0–R2.
-The [comparison through `da1f1f58`](comparisons/run-order-da1f1f58.md#what-the-later-source-proves)
-separates Krishnaswami’s later proofs from the APIs at this pin.
-For B3′ use [`KrishnaswamiDesignations`](krishnaswami-designations.md)
-at `311db28d`. Its conversions preserve the particular designation,
-machine and observation policy of each earlier model.
-At [`38a3f6c3`](krishnaswami-erasure.md), `KrishnaswamiErasure`
-adds R3–R4, R6, the order-based read-only and subsumption proofs,
-and RA safety through a memory erasure. The parameterized RA relation
-can be used without an SC action machine.
-
-Use [`KrishnaswamiOpSpecs`](krishnaswami-op-specs.md) at `db2bf41d`
-for annotated exchanges, lifted ordinary specifications and
-`EqSem.poolR`. In the eight commits through
-[`e12336bd2bf1086fc0c25a4b0fdf748215ba19a5`](krishnaswami-stage-ops.md), Krishnaswami adds the
-machine-independent typing proof (B5a, excluding read-only invariance
-and both effect transfers), the atomic exchange clause and the
-[decision 69 premise](comparisons/partial-locksets.md).
-His R7 proofs now include the [join and detach laws](comparisons/handle-order.md)
-and [fork–fork and fork–join](comparisons/thread-order.md).
-Those two links give Silmaril’s independent proofs on the fault-free
-domain. Use the earlier `db2bf41d` API for the client below.
-
-**Later source through `e1f18b62aefa62af75276aac76d6e8d9d032bd37`.**
-Krishnaswami proves the remaining two fork laws on runs under I0 and
-derives the SC read-only premise from segment effects and locality.
-He also proves validity in the atomic stage relation for all nine
-operations. At either mode, exclude `roInv`, `eqEffectReg` and
-`eqEffectLab` at flag `false`. This gives partial safety. See the
-[CAS transfers](comparisons/cas-stage.md) and the
-[obstruction to a one-point effect algebra](comparisons/action-grade-bound.md#can-a-safety-example-use-a-single-grade).
-
-These independent results use the released SC and RA interfaces.
-
-| Question | Result and limit |
-| --- | --- |
-| [Does X1 keep an arbitrary rule set?](comparisons/action-grade-bound.md) | No, even with identical signatures and contracts. If only action grades change, a bound and region effect weakening suffice. Equal action grades need no extra rule. General strict transport of annotated terms is separate. |
-| [Does SC fault freedom give run validity?](comparisons/run-domain.md) | Yes for region denotations under W1 with universal return post and empty principal stop post. The scheduler counterexample needs a child that returns into the outbox. No region denotes that tree. |
-| [Does a typed SC context preserve blocking as well as exits and divergence?](comparisons/scheduled-contexts.md) | Yes from run equality or a derived standard inner equation. With I0, a one-way comparison of complete regions gives outcome inclusion. The [outer determinacy theorem](comparisons/outer-equations.md) discharges `det`. [Outer uniformity](comparisons/outer-uniformity.md) fails in general even with I0. The standard heap case remains open. |
-| [Can I use a fault-free comparison in `Pool.LeR`?](comparisons/run-order-da1f1f58.md) | With a fixed stop post, validity of the upper tree suffices. For `LeRet` under W1 and formula equivariance it suffices to exclude returns from its children. R5 framing and forgetting apply directly to the released order. |
-| [Does the K3 read-only rule hold on runs?](run-invariance.md) | Yes with W1 and the segment premise, even for assertions that inspect the lockset. [Direct typing](run-typing.md) includes both inner effect rules. For standard segment effects, check the machine and specification laws, `ActValid` and equality at the type for SC-valid input axioms. |
-| [Does preserving the pool part suffice for the same conclusion?](comparisons/partial-locksets.md) | No. Two valid exit assertions can require different locksets. Decision 69 requires the added assertion to ignore the lockset in partial mode. For uniform strengthening, it suffices to check every reset at each reachable result. |
-| [Can a run-valid base tree jointly deadlock?](comparisons/base-progress.md) | No under I0 (no defined action has an empty outcome set). This proves concurrent refinement §4.8 even for divergent trees. The premise excludes thread nodes such as lock acquisition. |
-| [When does SC refinement reverse?](comparisons/deterministic-pools.md) | §4.5(ii) holds below a run-total deterministic base tree, even with fresh allocation. The divergent [two-cell choice](comparisons/divergent-choice.md) is strictly below freeing both. Contrary to the hand claim, the choice itself witnesses deterministic pool equality under `Ψ_det`. |
-| [Can two replacements ignore a third thread?](comparisons/intermediate-fault.md) | No. The §4.11 example proves both selected comparisons and exhibits a local fault in the intermediate pool. The final observation inclusion still holds. |
-| [Which SC axioms preserve joint deadlock?](comparisons/thread-axioms.md) | Fourteen retain their premises on the two-sided fault-free domain, including [all eight handle laws](comparisons/handle-order.md). In acquisition exchange, equal names or a full unheld share of either lock suffice. Two distinct half shares refute both directions, even in typed syntax. The [guarded derivations](comparisons/guarded-equations.md) preserve all five observations. |
-| [Do mixed RA runs coincide with strong SC?](comparisons/mixed-sc-bounds.md) | Both SC ⊆ RA and RA ⊆ SC♭ can be strict. Exclude RA faults for the lower bound. Use consecutive histories for the upper bound. With both premises, if every readable CAS mismatch has the latest value, strong SC is exact for erased outcomes and possible deadlock. |
-| [Can a guarded typing establish atomic RA safety?](comparisons/mixed-derivations.md) | Yes, also for [independently designated signatures](comparisons/mixed-designations.md), given compatible instructions and observations. With `roInv`, universal typed safety requires `ReadOrbit`. Either typing mode gives partial safety. A fitting initial world gives fault freedom and the post on every exit up to renaming. |
+This checklist concerns the **28-note reference**. The
+[later concurrent rules](comparisons/revisions-dec16.md#base-weakening-and-record-equations)
+include both record equations as primitives. They leave the base
+derivability questions below unchanged.
 
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
