@@ -33,10 +33,9 @@ private def key (t : Table) (i : Nat) : Nat :=
 
 private def check (pkg exe : Sections) (originals : List Sections) (tu : Bool) :
     Except String Unit := do
-  let some cu := pkg .cuIndex | throw "missing CU index"
-  let src : Input := ⟨5, .little, pkg, cu, pkg .tuIndex⟩
   let cfg : Config := { profile := .gnuFlags }
-  let b ← (Package.read src cfg).mapError reprStr
+  let b ← (readSections 5 .little pkg cfg).mapError reprStr
+  let src := b.src
   unless b.dir.cu.rows.size == 2 && b.dir.tu.rows.size == (if tu then 2 else 0) do
     throw "wrong index counts"
   let sks ← (Info.decode cfg.profile .little exe 8 .info).mapError reprStr

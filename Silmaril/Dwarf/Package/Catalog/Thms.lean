@@ -20,6 +20,14 @@ theorem read_sound (h : Package.read src cfg = .ok b) :
     b.src = src ∧ b.config = cfg ∧ b.Valid :=
   Proofs.Dwarf.Package.Catalog.valid h
 
+/-- The same supplied section table backs both indexes and every partition. -/
+theorem readSections_sound {obj : Nat} {e : Wire.Endian} {sections : Sections}
+    (h : readSections obj e sections cfg = .ok b) :
+    ∃ cu, sections .cuIndex = some cu ∧ b.src = ⟨obj, e, sections, cu, sections .tuIndex⟩ ∧
+      b.config = cfg ∧ b.Valid := by
+  unfold readSections at h
+  split at h <;> first | contradiction | exact ⟨_, by assumption, read_sound h⟩
+
 /-- Both actual units are uniquely paired and the skeleton is backed by executable bytes. -/
 theorem Bundle.pair_sound {exe : Executable} {pos id : Nat} {pair : Pair}
     (ok : b.pair exe pos id = .ok pair) : pair.Backed b exe pos id :=

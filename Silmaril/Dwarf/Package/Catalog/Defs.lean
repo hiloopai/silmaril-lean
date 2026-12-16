@@ -45,6 +45,14 @@ def read (src : Input) (cfg : Config := {}) : Except Fault Bundle := do
   let _ ← (b.types.verifyCatalog cfg.signatureFuel).mapError Fault.catalog
   return b
 
+/-- Load both indexes and backing bytes through the same package section
+table. CU index is required even when physically empty. -/
+def readSections (objectId : Nat) (endian : Wire.Endian) (sections : Sections)
+    (cfg : Config := {}) : Except Fault Bundle :=
+  match sections .cuIndex with
+  | none => .error (.index (.malformed "missing CU index"))
+  | some cu => read ⟨objectId, endian, sections, cu, sections .tuIndex⟩ cfg
+
 /-- Executable identity and sections are independent inputs. Section relocations
 must already have been applied. No filesystem search or path-based inference. -/
 structure Executable where
