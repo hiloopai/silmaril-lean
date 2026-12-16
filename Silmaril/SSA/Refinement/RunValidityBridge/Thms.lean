@@ -1,7 +1,8 @@
 module
 
-public import Silmaril.SSA.Refinement.RunValidity.Bridge.Contracts
-public import Silmaril.SSA.Refinement.RunValidity.Bridge.Posts
+public import Silmaril.SSA.Refinement.RunValidityBridge.Contracts
+public import Silmaril.SSA.Refinement.RunValidityBridge.Posts
+public import Silmaril.SSA.Refinement.RunValidityBridge.Stop
 public import Silmaril.SSA.Refinement.RunValidity.Thms
 
 /-! **Neel Krishnaswami**, *ssa-v2*, decision 67 at

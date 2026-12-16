@@ -1,9 +1,9 @@
 module
 
-public import Silmaril.SSA.Refinement.RunValidity.Bridge.Names
+public import Silmaril.SSA.Refinement.RunValidityBridge.Names
 public import Silmaril.SSA.KrishnaswamiValidity.Thread.PoolValidSafe.Thms
 public import Silmaril.SSA.Refinement.LocalOutcomes.Compatibility.Thms
-import Silmaril.Proofs.SSA.Refinement.RunValidity.Bridge.Source
+import Silmaril.Proofs.SSA.Refinement.RunValidityBridge.Source
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, decision 67.
 See `NOTICES/KrishnaswamiSSA`. -/

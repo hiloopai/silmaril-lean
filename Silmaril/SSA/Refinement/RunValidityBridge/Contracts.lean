@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.RunValidity.Bridge.Source
+public import Silmaril.SSA.Refinement.RunValidityBridge.Source
 public import Silmaril.SSA.Refinement.RunValidity.Institution
 
 /-! Direct and institutional contracts with **Neel Krishnaswami**'s
