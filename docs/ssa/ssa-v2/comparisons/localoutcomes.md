@@ -104,6 +104,63 @@ example (D : Finset ℕ) :
 #print axioms SSA.Pool.LocalOutcomes.disabled_iff
 ```
 
+## Using Krishnaswami’s fault and stuck predicates
+
+At `e62cbca451533ba53a47f62ce5b214cf3ce59a7f`, both notes retain
+(T). Krishnaswami makes the known set explicit in
+[`ThrFault` and `LFault`][fault], keeping the original `Fault`.
+His `Fault.lfault` needs no fit hypothesis. His `LFault.mono` says
+that enlarging the known set cannot introduce a fault.
+
+The optional [compatibility header][compat] connects these predicates
+to (T) and settles the waiting criterion of §4.12 (O0).
+
+- `thrFault_iff` and `lfault_iff` identify the two thread tests and
+  the two pool tests without fit or machine laws. Rewrite `trichotomy`
+  with `← thrFault_iff`. For each model outcome, use
+  `thrFault_base_iff.not.mp` to supply the premise of `base_outcomes`.
+  Under W1, `thrFault_iff_empty` and `lfault_iff_empty` show that
+  enlarging the known set cannot remove a fault either.
+- `dead_iff` characterizes [`Sys.Dead`][dead] under fit and absence of
+  `LFault`. All live threads wait and there is no environment move.
+  Waiting already excludes bottom.
+- `stuckAt_iff` characterizes [`StuckAt`][stuck] by a reachable
+  **nonempty** pool satisfying that criterion. It suffices that the
+  start fits and every reachable state at the queried environment
+  endpoint is free of `LFault`. This leaves the scheduler adequacy
+  question (§4.12, P5) separate.
+
+For example, the zero-outcome machine is stuck beside an inert environment.
+Build and replay `Silmaril.SSA.Refinement.LocalOutcomes.Compatibility.Thms`
+as above and build `+Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms`
+for this client.
+
+```lean
+module
+public import Silmaril.SSA.Refinement.LocalOutcomes.Compatibility.Thms
+public import Silmaril.SSA.Refinement.LocalOutcomes.Examples.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
+
+open SSA SSA.Pool SSA.Pool.LocalOutcomes SSA.Pool.LocalOutcomes.Examples
+
+example (D : Finset ℕ) :
+    StuckAt blocked sem (Pool.Env.still ℕ peer) D (test alloc) .unit .unit := by
+  obtain ⟨safe, waiting, _⟩ := blocked_waits D
+  refine ⟨D, _, .refl _, ?_, (dead_iff (test_fits alloc) (lfault_iff.not.mpr safe)).mpr ⟨?_, ?_⟩⟩
+  · exact Finset.nonempty_iff_ne_empty.mp ⟨0, FMap.mem_dom_of_eq_some (test_live alloc).1⟩
+  · intro t c p ht
+    have only : t = 0 := Finset.mem_singleton.mp (FMap.mem_dom_of_eq_some ht)
+    subst t
+    obtain ⟨rfl, _⟩ := Prod.mk.inj (Option.some.inj (ht.symm.trans (test_live alloc).1))
+    exact waiting
+  · intro b v mv
+    cases mv with | mk _ h _ _ _ => exact h
+```
+
+[compat]: ../../../../Silmaril/SSA/Refinement/LocalOutcomes/Compatibility/Thms.lean
+[fault]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolFault/Thms.lean
+[dead]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Run/Sys/Defs.lean
+[stuck]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolStuck/Defs.lean
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [defs]: ../../../../Silmaril/SSA/Refinement/LocalOutcomes/Defs.lean
 [api]: ../../../../Silmaril/SSA/Refinement/LocalOutcomes/Thms.lean
