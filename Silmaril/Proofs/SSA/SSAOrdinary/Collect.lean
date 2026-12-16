@@ -9,14 +9,14 @@ public section
 
 namespace SSA.Ord.Paper.Proofs
 
-variable {S : Sig} {Γ L M N : Ctx S} {A B : S.Ty} {ε : Eff}
+variable {named : Bool} {S : Sig} {Γ L M N : Ctx S} {A B : S.Ty} {ε : Eff}
 
 private theorem append_basic {W : Blocks S Γ L N} {U : Blocks S Γ (N ++ L) M}
-    (h : ∀ ⦃A⦄ i, Basic (W (A := A) i)) (g : ∀ ⦃A⦄ i, Basic (U (A := A) i))
-    (j : Var (M ++ N) B) : Basic (appendGroup W U j) := by
+    (h : ∀ ⦃A⦄ i, BasicForm named (W (A := A) i)) (g : ∀ ⦃A⦄ i, BasicForm named (U (A := A) i))
+    (j : Var (M ++ N) B) : BasicForm named (appendGroup W U j) := by
   unfold appendGroup
   refine Var.appCases M (motive := fun j =>
-    Basic (Rgn.catBlocks (fun _ i => (W i).lren (Ren.appR M)) U j)) ?_ ?_ j
+    BasicForm named (Rgn.catBlocks (fun _ i => (W i).lren (Ren.appR M)) U j)) ?_ ?_ j
   · intro x
     rw [Rgn.catBlocks_appL, basic_lren]
     exact g x
@@ -25,7 +25,7 @@ private theorem append_basic {W : Blocks S Γ L N} {U : Blocks S Γ (N ++ L) M}
     exact h x
 
 private theorem arms_basic {s : Rgn S (A :: Γ) L} {t : Rgn S (B :: Γ) L}
-    (hs : Basic s) (ht : Basic t) {C : S.Ty} (i : Var [A, B] C) : Basic (arms s t i) := by
+    (hs : BasicForm named s) (ht : BasicForm named t) {C : S.Ty} (i : Var [A, B] C) : BasicForm named (arms s t i) := by
   cases i with
   | z => exact (basic_lren _ _).mpr hs
   | s i =>
@@ -34,8 +34,8 @@ private theorem arms_basic {s : Rgn S (A :: Γ) L} {t : Rgn S (B :: Γ) L}
     | s i => exact nomatch i
 
 theorem collect_basic {r : Rgn S Γ (N ++ L)} {W : Blocks S Γ L N} {s : Rgn S Γ L}
-    (c : Collect S N r W s) (h : Normal r) (g : ∀ ⦃A⦄ i, Basic (W (A := A) i)) :
-    Basic s := by
+    (c : Collect S N r W s) (h : NormalForm named r) (g : ∀ ⦃A⦄ i, BasicForm named (W (A := A) i)) :
+    BasicForm named s := by
   induction c with
   | term ht => exact ⟨ht, g⟩
   | let_ _ _ ih | letpair _ _ ih =>

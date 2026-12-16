@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.SSAOrdinary.Paper.Defs
+import Silmaril.Proofs.SSA.SSAOrdinary.Adjust
 import Silmaril.Proofs.SSA.SSAOrdinary.Atomic
 import Silmaril.Proofs.SSA.SSAOrdinary.Collect
 import Silmaril.Proofs.SSA.SSAOrdinary.Total
@@ -81,5 +82,18 @@ theorem adjust_abort (x : Var Γ .zero) (r : Rgn S (A :: Γ) L) :
     Rgn.Eqv (.let_ (.abort (ε := ε) (.var x)) r)
       (SRgn.tmr [] (.abort (.var x)) (fun _ i => nomatch i)).rgn :=
   Rgn.initial x _ _
+
+/-- The named binary RHS invariant needed by the ordinary block grammar. -/
+theorem Compiles.named {r s : Rgn S Γ L} (c : Compiles r s) : BasicForm true s :=
+  Proofs.collect_basic c (Proofs.anf_normal r) fun _ i => nomatch i
+
+/-- Ordinary SSA preserves the result, including under every recursive group. -/
+theorem adjust_eqv (s : Rgn S Γ L) (h : BasicForm true s) : Rgn.Eqv (adjust s h).rgn s :=
+  Proofs.adjust_eqv s h
+
+/-- (R2) for the printed algorithm followed by the abort adjustment. -/
+theorem Compiles.strict {r s : Rgn S Γ L} (c : Compiles r s) :
+    Rgn.Eqv (adjust s c.named).rgn r :=
+  (adjust_eqv s c.named).trans c.eqv
 
 end SSA.Ord.Paper

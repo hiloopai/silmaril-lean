@@ -27,12 +27,19 @@ def atomic : Tm S ε Γ A → Bool
   | .pair a b => isVar a && isVar b
   | _ => false
 
-/-- Figure 24. The scrutinee of a binary let may be atomic. -/
-def Normal {Γ L : Ctx S} : Rgn S Γ L → Prop
+/-- Figures 24 and 25 admit any atomic binary RHS. Equation 19
+always names it first, so the generated binary RHS is a variable. -/
+def binaryRhs (named : Bool) (a : Tm S ε Γ A) : Bool :=
+  if named then isVar a else atomic a
+
+def NormalForm (named : Bool) {Γ L : Ctx S} : Rgn S Γ L → Prop
   | .br _ a => isVar a
-  | .let_ a r | .letpair a r => atomic a ∧ Normal r
-  | .case a r s => isVar a ∧ Normal r ∧ Normal s
-  | .wh _ r W => Normal r ∧ ∀ ⦃A⦄ x, Normal (W (A := A) x)
+  | .let_ a r => atomic a ∧ NormalForm named r
+  | .letpair a r => binaryRhs named a ∧ NormalForm named r
+  | .case a r s => isVar a ∧ NormalForm named r ∧ NormalForm named s
+  | .wh _ r W => NormalForm named r ∧ ∀ ⦃A⦄ x, NormalForm named (W (A := A) x)
+
+abbrev Normal (r : Rgn S Γ L) := NormalForm false r
 
 /-- Figure 25 allows nested cases of terminators. Abort is a unary RHS. -/
 def Terminator {Γ L : Ctx S} : Rgn S Γ L → Prop
@@ -41,10 +48,13 @@ def Terminator {Γ L : Ctx S} : Rgn S Γ L → Prop
   | _ => False
 
 /-- Each basic block ends in a terminator with one group, possibly empty. -/
-def Basic {Γ L : Ctx S} : Rgn S Γ L → Prop
-  | .let_ a r | .letpair a r => atomic a ∧ Basic r
-  | .wh _ t W => Terminator t ∧ ∀ ⦃A⦄ x, Basic (W (A := A) x)
+def BasicForm (named : Bool) {Γ L : Ctx S} : Rgn S Γ L → Prop
+  | .let_ a r => atomic a ∧ BasicForm named r
+  | .letpair a r => binaryRhs named a ∧ BasicForm named r
+  | .wh _ t W => Terminator t ∧ ∀ ⦃A⦄ x, BasicForm named (W (A := A) x)
   | _ => False
+
+abbrev Basic (r : Rgn S Γ L) := BasicForm false r
 
 /-- Prioritize the atomic clause over the recursive operand clauses. -/
 def prefer (a : Tm S ε Γ A) (ρ : Ren Γ Δ) (r : Rgn S (A :: Δ) L)
@@ -149,5 +159,40 @@ inductive Collect (S : Sig) : {Γ L : Ctx S} → (N : Ctx S) →
 
 /-- SSA first normalizes the input and starts with an empty accumulator. -/
 abbrev Compiles (r s : Rgn S Γ L) := Collect S [] (anf r) empty s
+
+/-! ## Reading the result as ordinary SSA (§4.2d) -/
+
+/-- Project a typed variable operand. -/
+def operand (a : Tm S ε Γ A) (h : isVar a) : Var Γ A := by
+  cases a <;> first | contradiction | assumption
+
+/-- The abort RHS terminates the block and discards the whole continuation. -/
+def bindAtomic : {ε : Eff} → {Γ : Ctx S} → {A : S.Ty} →
+    (a : Tm S ε Γ A) → atomic a → SRgn S (A :: Γ) L → SRgn S Γ L
+  | _, _, _, .var x, _, r => .let_ (.var x) r
+  | _, _, _, .unit, _, r => .let_ .unit r
+  | _, _, _, .pop p v, h, r => .pop p (.var (operand v h)) r
+  | _, _, _, .eop f v, h, r => .eop f (.var (operand v h)) r
+  | _, _, _, .pair v w, h, r =>
+    .let_ (.pair (.var (operand v (Bool.and_eq_true_iff.mp h).1))
+      (.var (operand w (Bool.and_eq_true_iff.mp h).2))) r
+  | _, _, _, .inl v, h, r => .let_ (.inl (.var (operand v h))) r
+  | _, _, _, .inr v, h, r => .let_ (.inr (.var (operand v h))) r
+  | _, _, _, .abort v, h, _ => .tmr [] (.abort (.var (operand v h))) fun _ i => nomatch i
+  | _, _, _, .let_ .., h, _ | _, _, _, .letpair .., h, _
+  | _, _, _, .case .., h, _ | _, _, _, .iter .., h, _ => by contradiction
+
+def readTerm : {Γ L : Ctx S} → (r : Rgn S Γ L) → Terminator r → Tmr S Γ L
+  | _, _, .br i a, h => .br i (.var (operand a h))
+  | _, _, .case a r s, h => .case (.var (operand a h.1)) (readTerm r h.2.1) (readTerm s h.2.2)
+  | _, _, .let_ .., h | _, _, .letpair .., h | _, _, .wh .., h => h.elim
+
+/-- Convert a generated block tree, retaining its bindings and group order
+except for the continuations discarded by abort. -/
+def adjust : {Γ L : Ctx S} → (s : Rgn S Γ L) → BasicForm true s → SRgn S Γ L
+  | _, _, .let_ a r, h => bindAtomic a h.1 (adjust r h.2)
+  | _, _, .letpair a r, h => .letpair (.var (operand a h.1)) (adjust r h.2)
+  | _, _, .wh N t W, h => .tmr N (readTerm t h.1) fun _ i => adjust (W i) (h.2 i)
+  | _, _, .br .., h | _, _, .case .., h => h.elim
 
 end SSA.Ord.Paper
