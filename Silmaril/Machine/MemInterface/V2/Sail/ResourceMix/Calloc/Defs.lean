@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Heap.Defs
+public import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Institution.Defs
 
 /-! # Lowering the optional array request at an isolated SC call boundary -/
 
@@ -48,5 +49,17 @@ def lower (enabled : m.set = true) (p : Alloc.Policy) (g : Guard T L) (t : T)
 /-- No pin may refer to a future generation. -/
 def Past (g : Guard T L) (s : Heap × L) : Prop :=
   ∀ r ∈ g.pins s.2, r.generation < s.1.table.next
+
+/-- The two visible calls when a checked allocation succeeds. No independent
+step, publication or other client request is inserted between them. -/
+def word (B : Interface.{0, 0}) (G : Type) (enabled : m.set = true)
+    (t : T) (n : Nat) (r : Ref) :
+    List (Institution.Letter
+      (Extension.sum (Extension.sum (Extension.sum Alloc.memory Alloc.api) B) (bulkAPI m)) T
+      (((Alloc.Record Alloc.memory T ⊕ Alloc.Event T) ⊕ G) ⊕ bulkEvent T)) :=
+  let op := Alloc.Op.malloc64 (BitVec.ofNat 64 n)
+  let cmd := fill enabled r n
+  [.call t (.inl (.inl (.inr op))) (.ok (some r)) (.inl (.inl (.inr (t, ⟨op, .ok (some r)⟩)))),
+   .call t (.inr cmd) (.ok r.address) (.inr (cmd.1, t, cmd.2.val, .ok r.address))]
 
 end Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc

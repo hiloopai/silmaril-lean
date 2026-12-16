@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc.Defs
+public import Silmaril.Machine.MemInterface.V2.Sail.Alloc.Thms
 
 public section
 
@@ -82,5 +83,38 @@ theorem lower_eq (p : Policy) (s : Heap × L) (c : Choice) (a : ArraySize)
       Nat.mod_eq_of_lt (Nat.lt_of_not_ge small)
     simp only [run, Alloc.step, Op.request, resize, exactSize]
     exact replace_eq enabled g t s.1 s.2 _ _ owned past
+
+variable {B : Interface.{0, 0}} {G : Type}
+
+theorem success_path (locks : Control.Handler B T G (Heap × L)) (p : Policy)
+    (s : Heap × L) (c : Choice) (a : ArraySize) (r : Ref)
+    (owned : g.owns t s.2 = true) (past : Past g s)
+    (success : (calloc p s.1 c a).1 = .ok (some r)) :
+    Institution.path (realize.obj (withBulk p g locks m)) (word B G enabled t (scaled a) r)
+      s ((calloc p s.1 c a).2, s.2) := by
+  have small : scaled a < 2^64 := by
+    by_contra big
+    rw [calloc, ite_eq_left (Nat.le_of_not_gt big)] at success
+    cases success
+  let n := scaled a
+  let ch := p.select n c
+  have exactSize : (BitVec.ofNat 64 n).toNat = n := Nat.mod_eq_of_lt small
+  have eq : calloc p s.1 c a = replace s.1 none n ch.layout true := by
+    rw [calloc, ite_eq_right small.not_ge]
+  rw [eq] at success ⊢
+  obtain ⟨room, rfl, out⟩ := replace_success success
+  change s.1.table.room ch.layout n at room
+  rw [out]
+  have run : Alloc.step s.1 ch (.malloc64 (BitVec.ofNat 64 n)) =
+      (.ok (some (fresh s.1 ch.layout n)), installed s.1 ch.layout n false) := by
+    simp [Alloc.step, resize, exactSize, replace, room, Nat.ne_of_gt room.1.2.1]
+  refine ⟨(installed s.1 ch.layout n false, s.2), ?_, _, ?_, rfl⟩
+  · refine ⟨owned, commit_install g s.1 s.2 ch.layout n past, ⟨True.intro, rfl, ch, ?_, ?_, ?_⟩, rfl⟩
+    · change p.Allows (BitVec.ofNat 64 n).toNat ch
+      rw [exactSize]
+      exact select_allows p n c
+    · exact (congrArg Prod.fst run).symm
+    · exact (congrArg Prod.snd run).symm
+  · exact ⟨rfl, fill_ok enabled g t s.1 s.2 ch.layout n past owned room.1⟩
 
 end Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc.Proofs

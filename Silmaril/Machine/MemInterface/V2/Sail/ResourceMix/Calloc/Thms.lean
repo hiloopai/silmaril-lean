@@ -27,4 +27,14 @@ theorem lower_eq (owned : g.owns t s.2 = true) (past : Past g s) :
 theorem blocked (closed : g.owns t s.2 = false) :
     lower enabled p g t s c a = .blocked := by simp [lower, closed]
 
+/-- A success has a concrete expansion using the two tagged Sail handlers.
+`Dialect.compile_iff` transports this path to the mixed SSA dialect. -/
+theorem success_path {B : Interface.{0, 0}} {G : Type}
+    (locks : Control.Handler B T G (Alloc.Heap × L)) (r : Alloc.Ref)
+    (owned : g.owns t s.2 = true) (past : Past g s)
+    (success : (Alloc.calloc p s.1 c a).1 = .ok (some r)) :
+    Institution.path (realize.obj (withBulk p g locks m)) (word B G enabled t (Alloc.scaled a) r)
+      s ((Alloc.calloc p s.1 c a).2, s.2) :=
+  Proofs.success_path enabled g t locks p s c a r owned past success
+
 end Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc
