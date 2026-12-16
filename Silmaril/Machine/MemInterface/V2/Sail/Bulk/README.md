@@ -13,4 +13,4 @@ object and permission checks on resolved spans, and an isolation policy.
 Copying transports the entire cell. Filling constructs a new cell from the
 low eight bits of the integer. The observation boundary is one completed
 call. A byte loop needs exclusive or otherwise isolated access for this
-interpretation. The underlying LambdaSSA calculus is by Neel Krishnaswami.
+interpretation. The related intrinsically typed SSA calculus is by Neel Krishnaswami.

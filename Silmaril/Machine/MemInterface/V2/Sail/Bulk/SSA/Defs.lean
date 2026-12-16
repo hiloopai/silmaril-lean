@@ -4,7 +4,7 @@ public import Silmaril.Machine.MemInterface.V2.Sail.Bulk.Defs
 public import Silmaril.Machine.MemInterface.V2.Sail.Defs
 
 /-!
-# Bulk dialect for Neel Krishnaswami's LambdaSSA
+# Bulk dialect for Sail's LambdaSSA
 
 Flat 64-bit addresses and counts, signed 32-bit fill operands. The primitive
 vocabulary is indexed by the same mask as the Sail API. Base instructions

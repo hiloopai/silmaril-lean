@@ -95,6 +95,13 @@ theorem move_via_copies (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
       a.access (d+i) (some (x+i)) 1 = .isolated) :
     Pieces p t d x n s u :=
   Proofs.pieces p t s u d x n ok permit
+/-- Every completed decomposition realizes the authorized move, with identical post-state. -/
+theorem pieces_refine (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
+    (guard : Allowed (p.policy t s) ⟨d, .memmove x, n⟩)
+    (run : Pieces p t d x n s u) :
+    p.spec t ⟨d, .memmove x, n⟩ s = some (.ok d, u) :=
+  Proofs.pieces_refine p t s u d x n guard run
+
 
 /-- Exact agreement on replies (including UB), lack of a step and the whole state. -/
 theorem loop_eq_spec (p : Port T S α) : p.loop = p.spec := by

@@ -75,6 +75,30 @@ theorem pieces (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
     exact chain
 
 open CategoryTheory
+theorem pieces_refine (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
+    (guard : Allowed (p.policy t s) ⟨d, .memmove x, n⟩)
+    (run : Pieces p t d x n s u) :
+    p.spec t ⟨d, .memmove x, n⟩ s = some (.ok d, u) := by
+  apply (spec_ok ..).mpr
+  refine ⟨guard, rfl, ?_⟩
+  simp only [Op.input]
+  unfold Pieces at run
+  split at run
+  · subst x; rw [self, p.unchanged, run]
+  · rw [← walk_eq]
+    let back := decide (x < d)
+    let step := fun i a b => p.spec t ⟨d+i, .memcpy (x+i), 1⟩ a = some (.ok (d+i), b)
+    suffices ∀ m k b, Chain step back k m s b →
+        b = p.replace s (walk back (.bytes x) d k m (p.view s)) from this n 0 u run
+    intro m
+    induction m with
+    | zero => intro k b eq; rw [walk, p.unchanged]; exact eq.symm
+    | succ m ih =>
+      rintro k b ⟨a, prev, last⟩
+      have endState := ((spec_ok ..).mp last).2.2
+      rw [endState, ih _ _ prev, p.readback, p.overwrite]
+      simp only [Op.input, singleton, walk, Input.get]
+
 
 theorem natural {β E : Type} {I : Interface.{0, 0}} {M N : Extension.Model I T E}
     {f : M ⟶ N} {p : Port T M.State α} {q : Port T N.State β} {g : α → β}
