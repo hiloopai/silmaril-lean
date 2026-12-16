@@ -8,7 +8,14 @@ revision `1df3cb17934d33043540b19d20eeca6dc938c1b3`. The
 pin, permission and third-party credits. The imported proofs and interfaces
 are unchanged.
 
-## The K3 safety clause holds
+<a id="the-k3-safety-clause-holds"></a>
+
+## K3 with segment effects
+
+This proof uses the segment effect of the pinned calculus.
+[Decision 69](comparisons/partial-locksets.md) at `259dd308` selects a
+premise for the order-based partial rule. There the added assertion
+`F'` must ignore the lockset. Total mode continues to track it.
 
 With [W1](../../../Silmaril/SSA/Krishnaswami/Run/Defs/Defs.lean)
 (the support of a join is the union of the supports), the
@@ -46,9 +53,10 @@ in Krishnaswami's `EffAt.ro_ends` gives the exit assertion **at the
 original obligation token**. Thus `L` and `F'` can both inspect the
 lockset. W1 permits the split of the supported entry holding and the
 [pool frame rule](../../../Silmaril/SSA/KrishnaswamiPoolLaws/Thread/PoolValidFrame/Thms.lean)
-restores the frame. This proof uses the segment effect of K3. It does
-not identify it with the order-based proposal of §3.5 (`c ≤ ret x` or
-`c ≤ ⊥`) or require a unique returned value.
+restores the frame. No unique returned value is required.
+The [order-based rule and client](designated-runs.md#decision-69-for-partial-mode)
+use `c ≤ ret x` or `c ≤ ⊥` at each input. That comparison alone
+leaves the lockset witness unresolved.
 
 ## How a return on a run determines a segment exit
 

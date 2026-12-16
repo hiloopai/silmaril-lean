@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Location.Pieces.Thms
 public import Silmaril.Dwarf.Location.Defs
+public import Silmaril.Dwarf.Location.ByteLists.Thms
 import Silmaril.Proofs.Dwarf.Location.Evaluation
 import Silmaril.Proofs.Dwarf.Location.Correspondence
 import Silmaril.Proofs.Dwarf.Location.Selection
@@ -126,5 +127,19 @@ theorem evalScalar_lt (width : Nat) (reg load : Nat → Option Nat) (initial : O
     (bytes : List UInt8) (x : Nat) (h : evalScalar width reg load initial bytes = .ok x) :
     (width = 4 ∨ width = 8) ∧ x < 2 ^ (8 * width) :=
   Proofs.Dwarf.Location.evalScalar_lt width reg load initial bytes x h
+
+/-- Both packed references and independent frame and local observations are verified. -/
+theorem ByteLists.plan_verified (ctx : Context) (src : Wire.Cursor) (fr lr : ListRef)
+    (initial : Option Nat) (p : Plan) (scope : List Span) (m : Machine) (base : Nat)
+    (e : Expected) (width : p.size = ctx.size)
+    (hf : ByteLists.decode ctx src fr initial = .ok p.frames)
+    (hl : ByteLists.decode ctx src lr initial = .ok p.locals)
+    (hc : p.check scope m base e = .ok true) :
+    ByteLists.LocationsFrom ctx src fr initial p.frames ∧
+      ByteLists.LocationsFrom ctx src lr initial p.locals ∧ ctx.size = m.size ∧
+      p.TrueAt scope m base e := by
+  have ok := (plan_check_iff ..).mp hc
+  exact ⟨ByteLists.decode_spec _ _ _ _ _ hf, ByteLists.decode_spec _ _ _ _ _ hl,
+    width.symm.trans ok.1, ok⟩
 
 end Silmaril.Dwarf.Location

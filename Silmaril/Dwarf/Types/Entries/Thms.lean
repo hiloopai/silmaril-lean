@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Types.Entries.Defs
 public import Silmaril.Dwarf.Types.Thms
+public import Silmaril.Dwarf.Types.Entries.Layout.Thms
 import Silmaril.Proofs.Dwarf.Types.Entries.Bridge
 
 /-! # Correspondence of resolved type entries and memory observations -/
@@ -51,5 +52,13 @@ theorem Context.verifyField_sound {q : FieldQuery} {m : Location.Machine} {fb : 
     c.origin = .low ∧ (∃ root, c.Correct src ref g root key abi expected) ∧
       q.TrueAt abi expected m fb :=
   Proofs.Dwarf.Types.Entries.field h
+
+/-- Extended layout verification also binds the root to a unique resolved DIE. -/
+theorem Layout.verify_sound {ir : Layout.Compiler} {t : Layout.Table}
+    (h : Layout.verify c src ref key ir expected = .ok (i, t)) :
+    (∃ d, c.targets[i]? = some d ∧ Info.Resolved c.catalog src ref d) ∧
+    t.Complies c ∧ t.Correct i key ir expected := by
+  obtain ⟨hl, he, hc⟩ := Layout.verify_iff.mp h
+  exact ⟨Context.link?_sound hl, Layout.extract_sound he, hc⟩
 
 end Silmaril.Dwarf.Types.Entries

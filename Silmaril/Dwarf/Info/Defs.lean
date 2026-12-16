@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Info.Signature
+public import Silmaril.Dwarf.Info.Payload.Defs
 
 /-!
 # DWARF units and debugging information entries

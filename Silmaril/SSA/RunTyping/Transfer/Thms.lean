@@ -35,8 +35,8 @@ theorem typing_iff (𝒮 : Safety.Moded T Sg)
       Transfer Sg 𝓔 Ax R Es :=
   Proofs.typing_iff 𝒮 hE hI hW hL hS hG hRo
 
-/-- K3 for any rule set. The typing induction uses runs at the partial
-mode, SC total safety at the total mode, and read-only invariance at both flags. -/
+/-- Characterize typing soundness for K3 with segment effects. The induction
+uses run validity in partial mode and SC total safety in total mode. -/
 theorem runs_iff (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
     (hL : ∀ a, I.mach.LocalAct a) (hS : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
     (hG : EffGens Es Sg 𝓔) :
