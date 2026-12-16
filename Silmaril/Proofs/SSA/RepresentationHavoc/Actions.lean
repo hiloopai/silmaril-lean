@@ -31,7 +31,7 @@ theorem image_den (f : S.EOp) (v : Tm S .pure Γ (S.esrc f)) (r : RTm I (S.etrg 
 
 private theorem at_lift {A : S.Ty} (L : LTyR I Γ l) (γ : I.env Γ) (x : I.ty A) :
     (L.wk (A := A)).at (γ, x) = L.at γ :=
-  funext fun y => LTyR.at_wk L (γ,x) y
+  funext fun y => LTyR.at_wk L (γ, x) y
 
 variable (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
 include hE hI hW
@@ -50,7 +50,7 @@ theorem chain_tracks {P Q : Assn I Γ} {L D : LTyR I Γ l} {r : RTm I Γ l .reg}
     refine tracks_bind hE hI hW (supports_act v γ) (image_supported f v γ)
       ((RTm.lam r).funSupports_den γ) ((RTm.lam (F.term r)).funSupports_den γ) (step γ) ?_
     intro x
-    have m := ih (γ,x)
+    have m := ih (γ, x)
     rw [at_lift, at_lift] at m
     exact m
   | @let_ Γ l A P Q L D v r val next ih =>

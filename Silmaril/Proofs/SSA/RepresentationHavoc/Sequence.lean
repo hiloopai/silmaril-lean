@@ -14,10 +14,11 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
 
 variable {X Y : Type} [Nominal 𝔸 X] [Nominal 𝔸 Y]
 
-theorem tracks_simulates (hW : NomSepAlg.W1 𝔸 W) {P Q : Set W} {R : I.lab l → Set W} {D : LTyR I Γ l} {γ : I.env Γ}
+theorem tracks_simulates (hW : NomSepAlg.W1 𝔸 W) {P Q : Set W} {R : I.lab l → Set W}
+    {D : LTyR I Γ l} {γ : I.env Γ}
     {s t : I.T (I.lab l)} (tr : Tracks I P Q R (D.at γ) s t) : Simulates P Q D γ s t := by
   intro h hh b hb f u v ju jv
-  obtain ⟨x,h',b',u',v',_,hd,_,j,hs,ht⟩ := tr h hh b hb f u v ju jv
+  obtain ⟨x, h', b', u', v', _, hd, _, j, hs, ht⟩ := tr h hh b hb f u v ju jv
   refine ⟨ht.1, iff_of_false ht.2.1 hs.2.1, ?_, ?_⟩
   · intro B y w he _
     obtain ⟨eq, dis⟩ := Res.eq_of_mk_eq_mk_empty ((ht.2.2 _).mp he)
@@ -49,9 +50,9 @@ theorem tracks_bind {P Q : Set W} {R D : X → Set W} {F G : Y → Set W}
     (st : Tracks I P Q R D s t) (cd : ∀ x, Tracks I (R x) (D x) F G (c x) (d x)) :
     Tracks I P Q F G (Tree.bind s c) (Tree.bind t d) := by
   intro h hh b hb f u v ju jv
-  obtain ⟨x,h',b',u',v',hr,hq,j₁,j₂,h₁,h₂⟩ := st h hh b hb f u v ju jv
-  obtain ⟨y,a,b'',u'',v'',ha,hb'',j₃,j₄,h₃,h₄⟩ := cd x h' hr b' hq f u' v' j₁ j₂
-  exact ⟨y,a,b'',u'',v'',ha,hb'',j₃,j₄,
+  obtain ⟨x, h', b', u', v', hr, hq, j₁, j₂, h₁, h₂⟩ := st h hh b hb f u v ju jv
+  obtain ⟨y, a, b'', u'', v'', ha, hb'', j₃, j₄, h₃, h₄⟩ := cd x h' hr b' hq f u' v' j₁ j₂
+  exact ⟨y, a, b'', u'', v'', ha, hb'', j₃, j₄,
     Machine.OutIs.of_out_eq h₃ (returns_bind hE hI hW hs hc h₁),
     Machine.OutIs.of_out_eq h₄ (returns_bind hE hI hW ht hd h₂)⟩
 
@@ -62,7 +63,7 @@ theorem simulates_bind {P Q : Set W} {R F : X → Set W} {D : LTyR I Γ l} {γ :
     (st : Tracks I P Q R F s t) (cd : ∀ x, Simulates (R x) (F x) D γ (c x) (d x)) :
     Simulates P Q D γ (Tree.bind s c) (Tree.bind t d) := by
   intro h hh b hb f u v ju jv
-  obtain ⟨x,h',b',u',v',hr,hq,j₁,j₂,h₁,h₂⟩ := st h hh b hb f u v ju jv
+  obtain ⟨x, h', b', u', v', hr, hq, j₁, j₂, h₁, h₂⟩ := st h hh b hb f u v ju jv
   have m := cd x h' hr b' hq f u' v' j₁ j₂
   have hm := Machine.withGhost_equivariant (El := TyDen I.base) hE
   have hn := Machine.withGhost_noInvent (El := TyDen I.base) hI hW

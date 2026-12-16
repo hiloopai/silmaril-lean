@@ -86,7 +86,7 @@ theorem strip_out {D : LTyR I Γ l} (prec : Precise D) {γ : I.env Γ}
   apply Machine.out_eq_iff'.2
   refine ⟨⟨?_, fun hf => (nf hf).elim⟩, fun _ => ⟨?_, ?_⟩⟩
   · intro hf
-    rcases Machine.Halts.of_bind hm hm.fault ht hf (supp γ) with hf | ⟨B,x,w,he,hB,hf⟩
+    rcases Machine.Halts.of_bind hm hm.fault ht hf (supp γ) with hf | ⟨B, x, w, he, hB, hf⟩
     · exact (m.safe hf).elim
     obtain ⟨_, _, hr⟩ := proj B x w he hB
     exact (hr.1 hf).elim
@@ -105,7 +105,7 @@ theorem strip_out {D : LTyR I Γ l} (prec : Precise D) {γ : I.env Γ}
       rwa [Res.nu_mk, Finset.union_empty] at hh
   · constructor
     · intro h
-      rcases h.of_bind hm ht (supp γ) with h | ⟨B,x,w,he,hB,h⟩
+      rcases h.of_bind hm ht (supp γ) with h | ⟨B, x, w, he, hB, h⟩
       · exact m.diverges.mp h
       obtain ⟨_, _, hr⟩ := proj B x w he hB
       exact (hr.2.1 h).elim

@@ -34,9 +34,10 @@ inductive Chain (F : Syntax I) : {Γ : Ctx S} → {l : S.LTy} →
       (pub : ∀ γ, P.sat γ ⊆ L.at γ (I.val v γ))
       (priv : ∀ γ, Q.sat γ ⊆ D.at γ (I.val v γ)) :
       Chain F P Q L D (.exit v)
-  | op {Γ : Ctx S} {l : S.LTy} {P Q : Assn I Γ} {L D : LTyR I Γ l} (f : S.EOp) (v : Tm S .pure Γ (S.esrc f))
+  | op {Γ : Ctx S} {l : S.LTy} {P Q : Assn I Γ} {L D : LTyR I Γ l}
+      (f : S.EOp) (v : Tm S .pure Γ (S.esrc f))
       {R B : Assn I (S.etrg f :: Γ)} {r : RTm I (S.etrg f :: Γ) l .reg}
-      (step : ∀ γ, Tracks I (P.sat γ) (Q.sat γ) (fun x => R.sat (γ,x)) (fun x => B.sat (γ,x))
+      (step : ∀ γ, Tracks I (P.sat γ) (Q.sat γ) (fun x => R.sat (γ, x)) (fun x => B.sat (γ, x))
         (I.act f (I.val v γ)) (imageStep F f v γ))
       (next : Chain F R B L.wk D.wk r) :
       Chain F P Q L D (.op f v r)

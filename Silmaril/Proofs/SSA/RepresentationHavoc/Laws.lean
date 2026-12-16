@@ -31,10 +31,10 @@ private theorem refill {K : LTyR I Γ k} {P Q : Assn I Γ} {r : RTm I Γ k .reg}
     rw [RTm.den_wk, RTm.den_wk, LTyR.post_wk, LTyR.post_wk]
     apply Machine.holdsL_none_iff.mpr
     refine ((h γ).mono ?_).1
-    rintro _ ⟨⟨a,b,ha,hb,j⟩, _⟩
-    exact ⟨b,a,hb,ha,join_comm j⟩
+    rintro _ ⟨⟨a, b, ha, hb, j⟩, _⟩
+    exact ⟨b, a, hb, ha, join_comm j⟩
   have ht := ValidReg.refillTotal hE hI hW hW2 (F := P) .unit prec room hr
-  exact (ht.subEffect (Fx.le_none _)).conseq fun _ _ ⟨a,b,ha,hb,j⟩ => ⟨b,a,hb,ha,join_comm j⟩
+  exact (ht.subEffect (Fx.le_none _)).conseq fun _ _ ⟨a, b, ha, hb, j⟩ => ⟨b, a, hb, ha, join_comm j⟩
 
 private theorem reset {K : LTyR I Γ k} (L D : LTyR I Γ l) (t : RTm I Γ k (.lab l))
     (prec : Precise D)
@@ -57,8 +57,8 @@ private theorem reset {K : LTyR I Γ k} (L D : LTyR I Γ l) (t : RTm I Γ k (.la
       have hp : ∀ δ, ((Q.wk (A := .unit)).fam δ).Determinate := fun δ => prec δ.1 δ.2
       have once := refill hE hI hW hW2 hp ht'
       have twice := refill hE hI hW hW2 hp once
-      have eq := AgreeReg.havocIdem hE hI hW hW2 hp twice.forget (γ,x)
-      have ty := (once (γ,x)).1
+      have eq := AgreeReg.havocIdem hE hI hW hW2 hp twice.forget (γ, x)
+      have ty := (once (γ, x)).1
       simp only [RTm.den_havoc, hr, LTyR.post_wk] at eq ty
       exact ⟨ty, eq⟩
   | prod L M ih ik =>

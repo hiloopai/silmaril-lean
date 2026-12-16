@@ -45,7 +45,8 @@ theorem eta_den (D : LTyR I Γ l) (γ : I.env Γ) (x : I.lab l) :
   Proofs.eta_den D γ x
 
 /-- A deterministic framed prefix satisfies both directions of nominal matching. -/
-theorem tracks_simulates (hW : NomSepAlg.W1 𝔸 W) {P Q : Set W} {R : I.lab l → Set W} {D : LTyR I Γ l} {γ : I.env Γ}
+theorem tracks_simulates (hW : NomSepAlg.W1 𝔸 W) {P Q : Set W} {R : I.lab l → Set W}
+    {D : LTyR I Γ l} {γ : I.env Γ}
     {s t : I.T (I.lab l)} (tr : Tracks I P Q R (D.at γ) s t) : Simulates P Q D γ s t :=
   Proofs.tracks_simulates hW tr
 

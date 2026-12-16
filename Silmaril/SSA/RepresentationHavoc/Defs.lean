@@ -19,9 +19,7 @@ open Nom SepAlg
 noncomputable section
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
-    {I : Model 𝔸 S W} {Γ : Ctx S} {A : S.Ty}
-
-variable {l k : S.LTy}
+    {I : Model 𝔸 S W} {Γ : Ctx S} {l k : S.LTy}
 
 /-- Add an exit-dependent private footprint to a public postcondition.
 The effects in the layout descriptor are ignored. -/
