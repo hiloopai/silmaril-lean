@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Proofs.SSA.RecordDerivations.Scopes
 public import Silmaril.Proofs.SSA.RecordDerivations.Rank
-public import Silmaril.Proofs.SSA.RecordDerivations.Renaming
+public import Silmaril.Proofs.SSA.RecordDerivations.Reassemble
 public import Silmaril.Proofs.SSA.RecordDerivations.Simulation
 
 @[expose] public section
@@ -177,6 +177,10 @@ private theorem descend {i : Site.J N} (d : Scoped i) : Descent i := by
     cases ‹Ctx sig› with
     | nil => trivial
     | cons Y Γ => exact fun y _ _ e f => node ok h g y e f
+  | record h =>
+    cases ‹Ctx sig› with
+    | nil => trivial
+    | cons Y Γ => exact fun y _ _ e f => hide_record y (e ▸ f ▸ h)
   | cut m _ _ a c =>
     cases ‹Ctx sig› with
     | nil => trivial

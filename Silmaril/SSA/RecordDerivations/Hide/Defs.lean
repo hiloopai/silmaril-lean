@@ -20,7 +20,7 @@ def Omits {l k : sig.LTy} : {Δ : Ctx sig} → RTm (model N) Δ l (.lab k) → P
 def NoCut (b : Rule) : Prop := b ≠ .transLab
 
 /-- The only check concerns the middle term of an outer label transitivity
-inference. Refinements, region equations and all four kinds of judgements
+inference outside a record-only subderivation. Refinements, region equations and all four kinds of judgements
 inside the typing and region proofs are unrestricted. -/
 inductive Scoped : Site.J N → Prop
   | reg {m L r P ε} : Proven (.reg m L r P ε) → Scoped (.reg m L r P ε)
@@ -29,6 +29,7 @@ inductive Scoped : Site.J N → Prop
   | eqLab {X : Site.J N → Prop} {b L t u M} : NoCut b →
       Step (specs N) (HeapTypicality.effects N) X b (.eqLab L t u M) →
       (∀ i, X i → Scoped i) → Scoped (.eqLab L t u M)
+  | record {L t u M} : Outer RecordRule (.eqLab L t u M) → Scoped (.eqLab L t u M)
   | cut {L t v u M} : Omits v → Scoped (.eqLab L t v M) → Scoped (.eqLab L v u M) →
       Scoped (.eqLab L t u M)
 

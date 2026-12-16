@@ -12,6 +12,7 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k j : sig.LTy
 theorem erase {a : Site.J N} (d : Scoped a) : Proven a := by
   induction d with
   | reg h | lab h | eqReg h => exact h
+  | record d => exact derive d
   | cut _ _ _ a b => exact a.transLab b
   | eqLab _ h _ ih =>
     have g := step_mono ih h

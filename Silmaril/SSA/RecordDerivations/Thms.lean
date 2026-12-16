@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RecordDerivations.Hide.Thms
 import Silmaril.Proofs.SSA.RecordDerivations.Binary
+import Silmaril.Proofs.SSA.RecordDerivations.Reassemble
 
 /-! # Deriving record meet directly in Neel Krishnaswami's refined SSA -/
 
@@ -33,5 +34,18 @@ Regions may diverge, contain choice and use unrestricted replacement proofs. -/
 theorem meet (d : Outer Direct (.eqLab L t u M)) (e : Outer Direct (.eqLab L t u V)) :
     Proven (.eqLab L t u (M.meet V)) :=
   Proofs.meet d e
+
+/-- Record operations with arbitrary label transitivity. The two derivations
+may compare the same handlers by entirely different intermediate labels. -/
+theorem meet_record (d : Outer RecordRule (.eqLab L t u M)) (e : Outer RecordRule (.eqLab L t u V)) :
+    Proven (.eqLab L t u (M.meet V)) :=
+  Proofs.meet_record d e
+
+/-- Merge independent record proofs at different stoups. This form composes
+directly with stoup-let and recursive congruence. -/
+theorem join_record (d : Outer RecordRule (.eqLab L t u M)) (e : Outer RecordRule (.eqLab K t u V)) :
+    Proven (.eqLab (L.meet K) t u (M.meet V)) :=
+  let h := Proofs.both d.derive e.derive
+  ((Proofs.related d).meet (Proofs.related e)).realize h.1 h.2
 
 end SSA.RecordDerivations

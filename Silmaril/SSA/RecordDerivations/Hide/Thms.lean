@@ -35,4 +35,10 @@ theorem ex_outer (d : Outer NoCut (.eqLab L.wk t.wk u.wk B)) :
     Proven (.eqLab L t u B.ex) :=
   ex (Scoped.of_outer d)
 
+/-- Unrelated intermediate handlers may use the witness when every outer
+label inference is a record operation, structural rule or equivalence rule. -/
+theorem ex_record (d : Outer RecordRule (.eqLab L.wk t.wk u.wk B)) :
+    Proven (.eqLab L t u B.ex) :=
+  ex (.record d)
+
 end SSA.RecordDerivations
