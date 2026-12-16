@@ -1,0 +1,52 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawNewlock.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawR.Thms
+import Silmaril.Proofs.SSA.KrishnaswamiOpSpecs.Thread.PoolLawNewlockR
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Thread/PoolLawNewlockR.lean
+   Revision db2bf41d12833a510b8ee1587ae99ffde24d850b. See docs/ssa/ssa-v2/krishnaswami-op-specs.md. -/
+
+@[expose] public section
+
+universe u
+
+namespace SSA
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+namespace Pool
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
+  {X : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
+  {M : Machine 𝔸 S W}
+
+variable {E : Env 𝔸 W Fml X} [MulAction (FinPerm 𝔸) E.Q] {t : 𝔸} {R : Fml}
+  {r : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+/-- **A dead state of the left is after the `destroy`**, and is a dead state of the right. -/
+theorem NDRel.dead (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {n : ℕ} {u v : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} (h : NDRel E t R r p n u v)
+    (hG : Sound M sem E u) (hK' : Known E v.1 v.2.1 v.2.2) (hne : u.2.1.pool.dom ≠ ∅)
+    (hd : (sys M sem E).Dead u) :
+    ∃ v', (sys M sem E).SReach v v' ∧ v'.2.1.pool.dom ≠ ∅ ∧ (sys M sem E).Dead v' :=
+  NDRel.proof_dead hW hE hsem h hG hK' hne hd
+
+/-- **`newlock-destroy`, on runs.**  `let ℓ = newlock[R]; destroy ℓ; r ≃ r`, at each part with which
+both are safe.  The thread may stop with a part of `Sp`. -/
+theorem EquivR.newlock_destroy (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} (hSp : ∀ D₁ D₂, D₁ ⊆ D₂ → Sp D₁ ⊆ Sp D₂)
+    {D : Finset 𝔸}
+    (hs : M.SafeDRev sem (fun _ => Set.univ) Sp D (newlockN R fun ℓ => destroyN ℓ r) p)
+    (hs' : M.SafeDRev sem (fun _ => Set.univ) Sp D r p) :
+    EquivR M sem Sp D (newlockN R fun ℓ => destroyN ℓ r) r p :=
+  EquivR.proof_newlock_destroy hW hE hsem hSp hs hs'
+
+end Pool
+
+end SSA

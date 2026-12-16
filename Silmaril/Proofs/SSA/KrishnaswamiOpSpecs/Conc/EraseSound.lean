@@ -1,0 +1,87 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EraseSound.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EraseLayers.Thms
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Conc/EraseSound.lean
+   Revision db2bf41d12833a510b8ee1587ae99ffde24d850b. See docs/ssa/ssa-v2/krishnaswami-op-specs.md. -/
+
+public section
+
+namespace SSA.Specified
+
+open _root_.SSA.Ref (CRuleD16)
+open _root_.SSA.Designated _root_.SSA.Designated.Ref
+open _root_.SSA.Designated.SC
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+namespace Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type}
+  [NomSepAlg 𝔸 W]
+  {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
+
+variable {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
+  {Γ' : Ctx S} {ξ' : Comp Γ'} {l' : S.LTy} {L' : LTyR T.parts Γ' l'} {P' : CAssn T Γ'}
+  {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {P : CAssn T Γ}
+  {AxE : ∀ {Γ : Ctx S} {L : S.LTy}, Designated.ETm 𝒩 Γ L .reg →
+    Designated.ETm 𝒩 Γ L .reg → Prop}
+
+section Layers
+
+variable [Nonempty T.Fml] (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+  (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+  (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+
+include hE hI hW1 hL hSg
+
+theorem CCtxDer.proof_out_eq_of_er_eeqv (h𝓔 : 𝓔.ActValid) (hAxE : AxLab AxE) {R : Bool → CRuleD16 → Prop}
+    (hR : ¬ R false .eqEffectReg) (hR' : ¬ R false .eqEffectLab) {r r' : CTm T Γ' ξ' l' .reg}
+    (hv : CValidReg L' r P') (hv' : CValidReg L' r' P') (he : Designated.EEqv AxE r.er r'.er)
+    {C : CCtx T Γ' ξ' l' Γ ξ l .reg} (hC : CCtxDer Sg.lift 𝓔 Ax R L' P' (.reg L C P)) (γ : I.env Γ)
+    {h₀ g w : W} {o : Obs} (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ)
+    (hj : Join h₀ g w) :
+    I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r).den γ)))) w =
+        I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r').den γ)))) w := by
+  obtain ⟨h1, h2, -⟩ := CCtxDer.out_er_plug hE hI hW1 hL hSg h𝓔 hR hR' hv hC γ hp hj
+  obtain ⟨h1', h2', -⟩ := CCtxDer.out_er_plug hE hI hW1 hL hSg h𝓔 hR hR' hv' hC γ hp hj
+  rw [CCtx.er_plug_den_eq hAxE C he] at h1
+  exact ⟨h1.trans h1'.symm, h2, h2'⟩
+
+variable
+  (hAx : ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {s s' : CTm T Γ ξ l .reg}
+    {P : CAssn T Γ}, Ax L s s' P → CValidReg L s P → CValidReg L s' P → TEqAt L s s' P)
+
+include hAx
+
+theorem CCtxDer.proof_out_eq_of_er_eeqv_any (h𝓔 : 𝓔.ActValid)
+    (hAxE : AxLab AxE) {R : Bool → CRuleD16 → Prop}
+    {r r' : CTm T Γ' ξ' l' .reg} (hv : CValidReg L' r P') (hv' : CValidReg L' r' P')
+    (he : Designated.EEqv AxE r.er r'.er) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
+    (hC : CCtxDer Sg.lift 𝓔 Ax R L' P' (.reg L C P)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
+    (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
+    I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r).den γ)))) w =
+        I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r').den γ)))) w := by
+  have hV : ∀ j, CDerOn Sg.lift 𝓔 Ax R j → j.Safe := fun _ hj =>
+    CDerOn.safe_any hE hI hW1 hL hSg h𝓔 hAx hj
+  have v : CValidReg L (C.plug r) P := CEqReg.left (E := EqSem.ofSafe T hE hW1)
+    (CCtxDer.sound_of hE hI hW1 hL hSg hV _ (CEqReg.refl hE hW1 hv) hC)
+  have v' : CValidReg L (C.plug r') P := CEqReg.left (E := EqSem.ofSafe T hE hW1)
+    (CCtxDer.sound_of hE hI hW1 hL hSg hV _ (CEqReg.refl hE hW1 hv') hC)
+  obtain ⟨h1, h2, -⟩ := CValidReg.out_er hE hW1 v γ hp hj
+  obtain ⟨h1', h2', -⟩ := CValidReg.out_er hE hW1 v' γ hp hj
+  rw [CCtx.er_plug_den_eq hAxE C he] at h1
+  exact ⟨h1.trans h1'.symm, h2, h2'⟩
+
+end Layers
+
+end Ref
+
+end SSA.Specified
