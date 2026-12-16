@@ -1,4 +1,6 @@
 //! Bounded, untrusted search for pure SSA equalities.
+mod request;
+
 use egg::{
     define_language, rewrite as rw, AstSize, Extractor, FlatTerm, Id, Language, Pattern, RecExpr,
     Rewrite, Runner, SimpleScheduler, StopReason, TreeTerm,
@@ -255,12 +257,25 @@ fn example(name: &str) -> Result<Value> {
     search(signature, left, right, premises, Dag::default())
 }
 
-fn main() {
-    let name = std::env::args().nth(1).expect("missing example name");
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&example(&name).unwrap()).unwrap()
-    );
+fn main() -> Result<()> {
+    let mut args = std::env::args_os().skip(1);
+    let mode = args
+        .next()
+        .ok_or("expected request, optimize, congruence or open")?;
+    if args.next().is_some() {
+        return Err("expected a single mode argument");
+    }
+    let doc = match mode.to_str() {
+        Some("request") => request::read(std::io::stdin().lock())?,
+        Some(name) => example(name)?,
+        None => return Err("invalid mode"),
+    };
+    let printed = serde_json::to_string_pretty(&doc).map_err(|_| "cannot encode certificate")?;
+    if printed.len() >= 65536 {
+        return Err("document too large");
+    }
+    println!("{printed}");
+    Ok(())
 }
 
 #[test]
