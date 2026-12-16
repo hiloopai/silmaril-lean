@@ -4,6 +4,8 @@ import Silmaril.Dwarf.Bindings.Local.Thms
 open Silmaril.Dwarf
 open Bindings
 
+namespace Silmaril.Dwarf.Bindings.Local.Examples
+
 private def idAt (n : Nat) : DieId := ⟨0, n⟩
 private def fn : Entity := ⟨idAt 13, idAt 13⟩
 private def inner : Entity := ⟨idAt 16, idAt 27⟩
@@ -33,3 +35,5 @@ example : testCopies (copies (.register 6)) = .error (.machine (.missingRegister
 example : testCopies {} = .error (.binding .unavailable) := by decide +kernel
 example : testCopies (.single (.composite [⟨.register 5, 4, 0⟩, ⟨.absent, 4, 0⟩])) =
     .error (.binding .incomplete) := by decide +kernel
+
+end Silmaril.Dwarf.Bindings.Local.Examples

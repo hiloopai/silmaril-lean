@@ -4,6 +4,8 @@ import Silmaril.Dwarf.Bindings.Thms
 /-! A local `x` inside an inline expansion. The physical function also has an `x`. -/
 open Silmaril.Dwarf.Bindings
 
+namespace Silmaril.Dwarf.Bindings.Examples
+
 private def idAt (offset : Nat) : DieId := ⟨0, offset⟩
 private def mainFn : Entity := ⟨idAt 1, idAt 1⟩
 private def plusOne : Entity := ⟨idAt 3, idAt 30⟩
@@ -95,3 +97,5 @@ example : callMark.resolve .dwarf5Primary files false =
     .ok ⟨.call plusOne.die, "main.c", 12, none⟩ := by decide +kernel
 example : compareWith (callMark.resolve .dwarf5Primary files false)
     (.ok ⟨.declaration plusOne.die, "main.c", 12, none⟩) = .error .mismatch := by decide +kernel
+
+end Silmaril.Dwarf.Bindings.Examples
