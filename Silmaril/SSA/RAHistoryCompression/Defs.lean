@@ -166,6 +166,16 @@ inductive Label (I A : Type) where
   | act (i : I) (e : Event A)
   | fork (parent child : I)
 
+/-- The single location whose history the action inspects or changes. -/
+def Event.address : Event A → A
+  | .read x _ | .write x _ | .alloc x _ | .free x => x
+
+/-- During initialization, nobody acts as the allocating thread, forks
+from or into its slot, or accesses the new location. -/
+def Label.independent (i : I) (x : A) : Label I A → Prop
+  | .act j e => j ≠ i ∧ e.address ≠ x
+  | .fork j k => j ≠ i ∧ k ≠ i
+
 /-- A condition on the observed list, independent of either execution. -/
 inductive FreshTrace : Finset A → List (Label I A) → Finset A → Prop where
   | nil {D} : FreshTrace D [] D
