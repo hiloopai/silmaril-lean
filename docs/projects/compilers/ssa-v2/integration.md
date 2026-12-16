@@ -5,6 +5,7 @@ the [public snapshot](checks.md#additional-results). Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
+The [client guide](clients.md) gives runnable examples and imports.
 In particular, an agreement theorem between two existing Silmaril
 presentations does not establish agreement with λ_lab.
 
@@ -138,9 +139,16 @@ also records the intermediate types chosen by that derivation.
   skip. `forward_validated` validates store-to-load forwarding
   on initialized MemRef. `forwarding_not_provable` separates
   unrestricted interpretations.
-- [ ] **Research** Extend the ordered test to feedback,
-  capturing regions, arbitrary invocation policies or
-  nondeterministic and divergent primitives. Compare actual
+- [x] [Ordered MLIR feedback](../mlir-ssa-ordered-loops.md).
+  `candidate_iff` and `Exits.candidate_iff` compare all finite
+  outcomes of grouped loops including fault state. The latter
+  uses two lexical exits. `replace_body` compares activations
+  on an invariant. `productive_iff` tracks infinitely many
+  completed restarts. `Fill.run_fill` specifies a descending
+  array write. **Negative** `Boundary.finite_eq` gives equal
+  empty relations for a blocked and a productive loop.
+- [ ] **Research** Extend the ordered test to capturing
+  regions and arbitrary invocation policies. Compare actual
   target faults and divergence. An explicit fault exit is
   data, and a candidate with the right finite exits may
   still have additional infinite executions.
@@ -299,10 +307,12 @@ with a shared invariant. Fork/join is structured and waits for two exits.
   imports. See the [later CSL guide](https://github.com/hiloopai/silmaril-lean/pull/12322)
   for the distinction between validity of both sides of an
   equation and equality of their executions.
-- [ ] The native contracts name whole source terms.
-  [Implementation morphisms](assertions.md#morphisms) require
-  substitution through their binders and proofs about effects and
-  equations after replacing the generating instructions.
+- [x] [Implementation morphisms](assertions.md#morphisms)
+  substitute typed implementations through the pinned
+  binders and preserve whole derivations under the
+  generator hypotheses. The threaded transport keeps a
+  fixed scheduler. Lossy resets and altered schedulers
+  require their own comparison of executions.
 
 ## Memory and races
 
@@ -346,11 +356,26 @@ their observations matter even for loop-free programs.
   `locking_runs` exhibits both orders of the standard reader
   and writer. Allocation and free surround the word.
   `bad_lock` distinguishes blocking from fault.
-- [ ] **Obligation** Compare infinite executions, waiting and
-  spins. `completion` under source totality may leave the
-  Sail fragment. Show how to generate a permitted Sail
-  completion there. Source safety alone does not certify
-  control offers, and replay through SC can change timestamps.
+- [x] [Infinite Sail schedules](../../../../Silmaril/Machine/MemInterface/V2/Sail/InfiniteScheduler/README.md).
+  `cuts_iff` needs compatible cuts of a *single* stream.
+  `replay` links ticks under the memory and name conditions
+  above. Removing finish acknowledgements leaves infinitely
+  many source turns. `bottom_obstruction` refutes the
+  converse from source divergence. An infinite computation
+  can take place within one turn.
+- [x] **Program-wide race checks** With one protecting
+  mutex and the reserved-root discipline, `program_drf`
+  proves permission even at tentative offers. `prog2_drf`
+  checks the actual fork branches after allocation.
+  `prog2_no_infinite` uses source totality on every base.
+  The distinct recursive writers of `workers_run` are
+  race-free on all schedules and diverge on one.
+  `workers_stamps` tracks distinct messages in that RA
+  stream. Comparing via SC can change timestamps.
+- [ ] **Comparison** Generate a permitted execution from
+  arbitrary CSL-typed code. Source completion can leave
+  the byte fragment. It excludes allocation and free.
+  Source safety alone does not certify control offers.
   The [private CAS implementation](../../ssa-ra-model-bridge.md)
   and the later history machine have different state spaces.
 - [x] For standalone requests,

@@ -509,7 +509,13 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   `silent_stoup` derives the silent-loop case even under
   the empty standard equation table.
 - [x] (M9) [Address-dependent arguments](comparisons/resources.md).
-  `AddressSimulation.fix_transport` permits names in the
+  `AddressSimulation.fix_endpoints` allows all base rules
+  and name-bearing arguments with the handler, body and
+  endpoint typings, the round equation, precision, effect
+  substitution, deterministic removal and a derivation
+  of reset absorption. `address_endpoints` specializes
+  this to one mutable cell under `baseSpecs`.
+  `fix_transport` supplies endpoint typings with names in the
   header argument when the typings avoid replacement and
   `roInv`. `fix_address_free` uses two validated free schemas.
   `absorption_valid` proves the semantic removal law for
@@ -765,6 +771,10 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   permits differing payloads on silent projection loops.
   `stable_control` handles updates stabilizing within a
   uniform bound, even without grade laws.
+- [x] **Limit of the method** For pure successor and unit
+  loops with no exits and the blind grade, `Counter.no_direct_simulation`
+  excludes both guards of a direct simulation to unit
+  under the given invariant. It leaves other derivations possible.
 - [ ] **Conjecture** Decide all-partial C3 for arbitrary
   nested pure control under every bare `EffAlg`, including
   algebras with no deterministic grade.
@@ -1011,9 +1021,17 @@ for the later machine with faulting stale reads.
   cells, releasing and reacquiring. Retired keys can
   prevent reuse. `handoff_store` checks adjacent fork,
   release, take and join.
+- [x] §8.8 [Retaining known names](../../../../Silmaril/SSA/RALockTranslation/README.md).
+  For one bracketed section with a reply and private heap
+  post, `tracked_at_iff` tests the incoming guard at a
+  fixed known set. `tracked_one_iff` and `readings_iff`
+  recover the ordinary triple by covering all such inputs.
+  `pointer_known` characterizes a possible pointer alias.
+  `empty_known_insufficient` refutes testing just the
+  empty known set.
 - [ ] **Obligation** General compositional lock translation
   still needs unbalanced transfers, nested acquisitions
-  and retained knowledge (§8.8). Exact deletion, deadlock
+  and knowledge-dependent posts (§8.8). Exact deletion, deadlock
   freedom and equality of outcomes require separate tests.
 - [x] §§9.4(e), 11.5. [One unlocked shared history](comparisons/ra.md#sharing-an-unlocked-history).
   Each thread owns a private view. The messages at the

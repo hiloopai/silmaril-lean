@@ -91,7 +91,7 @@ end GeneratedClient
 ```
 
 `returns` computes the relation by induction. `packed_region_iff`
-carries that test to the native LambdaSSA graph, using the same
+carries that test to the native LambdaSSA region, using the same
 instruction interpretation, a unit store and the encoded result. For
 arbitrary exit numbers and untyped runtime values use `region_iff`.
 `powerset_iff` transfers equality **in both directions** between this
@@ -257,6 +257,7 @@ for your own clients. In the table, module suffixes follow
 | --- | --- |
 | Run byte requests | [`BlockModels.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/BlockModels/README.md) compares completing threads, ordered events with replies and final heaps for SC, drained TSO and RA. Select writes-only or full conflict UB. A reachable racing prefix can admit every result. [Whole-cell SSA](../../ssa-typed-memory.md) has a separate semantics. |
 | Add memory and synchronization to a client | [`Extension.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Extension/README.md) combines tagged requests on one state. [`ExtensionRace`](../../../../Silmaril/Machine/MemInterface/V2/Sail/ExtensionRace/README.md) lists the visibility and race premises by handler. [`MixedScheduler.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/MixedScheduler/README.md) checks source offers, byte ownership and mutex discipline. |
+| Replay an infinite schedule | [`InfiniteScheduler.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/InfiniteScheduler/README.md) relates coherent streams including pending stores to actual source turns. The [CSL clients](../../../../tests/ssa/sail-infinite-scheduler/Client.lean) use direct and institutional premises. Source divergence inside a turn need not give a stream. |
 | Model lock contention | [`Mutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md) tracks nonrecursive ownership and successful handoff. [`SQLiteMutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/SQLiteMutex/README.md) handles recursive depth and dynamic keys. |
 | Model a physical wait | [`AtomicWord.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/AtomicWord/README.md), [`Futex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md) and [`FutexABI.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexABI/README.md) separate word updates, wait/wake/resume and the supported syscall encoding. A wake selects waiters. Ownership needs a separate protocol. |
 | Allocate, resize or free | [`Alloc.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Alloc/README.md) distinguishes NULL, errors and stale generations. [`ResourceMix`](../../../../Silmaril/Machine/MemInterface/V2/Sail/ResourceMix/README.md) combines allocation, mutexes and guarded bulk calls. |
