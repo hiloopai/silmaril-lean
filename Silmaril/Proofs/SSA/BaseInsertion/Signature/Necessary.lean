@@ -18,7 +18,7 @@ namespace SSA.BaseInsertion.Signature.Proofs
 
 open Nom Ref SepAlg BaseStructure
 
-variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k : sig.LTy}
+variable {inv : Prop} {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k : sig.LTy}
   {L L' : LTyR (model N) Γ l} {M M' : LTyR (model N) Γ k} {w : Heap N}
   {t : RTm (model N) Γ l (.lab k)} {r : RTm (model N) Γ l .reg}
   {γ : (model N).env Γ} {A : sig.Ty} {P F : Assn (model N) Γ}
@@ -36,67 +36,67 @@ private theorem accepts_sub (h : SubD L' L) (g : Accepts w L γ) : Accepts w L' 
   obtain ⟨x, hu⟩ := g
   exact ⟨x, h.sound.1 γ x hu⟩
 
-private theorem frame_r (h : RegTest w L r P) : RegTest w (L.star F) r (P.star F) := by
+private theorem frame_r (h : RegTest inv w L r P) : RegTest inv w (L.star F) r (P.star F) := by
   rintro γ ⟨p, q, hp, hq, hj⟩ b g
   obtain ⟨rfl, rfl⟩ := split_emp hj
   exact accepts_frame (h γ hp b g) hq
 
-private theorem frame_l (h : LabTest w L t M) : LabTest w (L.star F) t (M.star F) := by
+private theorem frame_l (h : LabTest inv w L t M) : LabTest inv w (L.star F) t (M.star F) := by
   intro γ a hw g
   rw [LTyR.at_star] at hw
   obtain ⟨p, q, hp, hq, hj⟩ := hw
   obtain ⟨rfl, rfl⟩ := split_emp hj
   exact accepts_frame (h γ a hp g) hq
 
-private theorem exists_r {Q : Assn (model N) (A :: Γ)} (h : RegTest w L.wk r.wk Q) :
-    RegTest w L r Q.ex := by
+private theorem exists_r {Q : Assn (model N) (A :: Γ)} (h : RegTest inv w L.wk r.wk Q) :
+    RegTest inv w L r Q.ex := by
   rintro γ ⟨a, ha⟩ b g
   exact accepts_wk (h (γ, a) ha (barrier_ren r Ren.wk (γ, a) (by rwa [Model.renEnv_wk]))
     (probe_wk w r γ a () g))
 
 private theorem lam_test {s : RTm (model N) (A :: Γ) l .reg} {Q : Assn (model N) (A :: Γ)} {φ : Fx}
-    (h : RegTest w L.wk s Q) : LabTest w L (.lam s) (.arr A Q φ) :=
+    (h : RegTest inv w L.wk s Q) : LabTest inv w L (.lam s) (.arr A Q φ) :=
   fun γ a hw g => accepts_wk (h (γ, a) hw g.1 g.2)
 
 private theorem inhale_test {s : RTm (model N) (A :: Γ) l .reg} {Q : Assn (model N) (A :: Γ)}
-    (h : RegTest w L.wk s (Q.star F.wk)) : RegTest w L (.inhale A Q s) F := by
+    (h : RegTest inv w L.wk s (Q.star F.wk)) : RegTest inv w L (.inhale A Q s) F := by
   rintro γ hf _ ⟨a, ha, b, g⟩
   exact accepts_wk (h (γ, a) ⟨emp, emp, ha, hf, join_emp _⟩ b g)
 
 private theorem change_l (hl : L.set Fx.none = L'.set Fx.none) (hm : M.set Fx.none = M'.set Fx.none)
-    (h : LabTest w L t M) : LabTest w L' t M' := by
+    (h : LabTest inv w L t M) : LabTest inv w L' t M' := by
   simpa only [LabTest, Accepts, LTyR.at_eq_of_set_eq hl, LTyR.at_eq_of_set_eq hm] using h
 
 private theorem no_barrier {m : Mode} {ε : Fx}
     (d : WithHeap (.reg m L r P ε))
-    (ro : ε.ro) (hp : emp ∈ P.sat γ) (b : Barrier r γ) : False := by
-  rcases b with b | ⟨x, f, b⟩
+    (ro : ε.ro) (hp : emp ∈ P.sat γ) (b : Barrier inv r γ) (hi : inv) : False := by
+  rcases b hi with b | ⟨x, f, b⟩
   · exact b (((withHeap_sound d γ).2 .ro ro).1 emp hp emp emp (join_emp _))
   · exact b (((red_sound d x γ).2 .ro ro).1 emp hp f f (join_comm (join_emp f)))
 
-private theorem change_r (hl : L.set Fx.none = L'.set Fx.none) (h : RegTest w L r P) :
-    RegTest w L' r P := by
+private theorem change_r (hl : L.set Fx.none = L'.set Fx.none) (h : RegTest inv w L r P) :
+    RegTest inv w L' r P := by
   simpa only [RegTest, Accepts, LTyR.at_eq_of_set_eq hl] using h
 
-private theorem sub_l (sub : SubD M M') (h : LabTest w L t M) : LabTest w L t M' :=
+private theorem sub_l (sub : SubD M M') (h : LabTest inv w L t M) : LabTest inv w L t M' :=
   fun γ a hw => h γ a (sub.sound.1 γ a hw)
 
-private theorem narrow_l (sub : SubD L' L) (h : LabTest w L t M) : LabTest w L' t M :=
+private theorem narrow_l (sub : SubD L' L) (h : LabTest inv w L t M) : LabTest inv w L' t M :=
   fun γ a hw g => accepts_sub sub (h γ a hw g)
 
-private theorem narrow_r (sub : SubD L' L) (h : RegTest w L r P) : RegTest w L' r P :=
+private theorem narrow_r (sub : SubD L' L) (h : RegTest inv w L r P) : RegTest inv w L' r P :=
   fun γ hw b g => accepts_sub sub (h γ hw b g)
 
 private theorem app_test {t : RTm (model N) Γ l (.lab (.arr A))} {v u : Tm sig .pure Γ A}
     {Q : Assn (model N) (A :: Γ)} {φ : Fx} (he : (model N).ValEq v u)
-    (h : LabTest w L t (.arr A Q φ)) : RegTest w L (.app t u) (Q.subst v) := by
+    (h : LabTest inv w L t (.arr A Q φ)) : RegTest inv w L (.app t u) (Q.subst v) := by
   intro γ hw _ g
   apply h γ ((model N).val u γ) _ g
   rwa [← he γ]
 
 set_option maxHeartbeats 2500000 in
 private theorem test_step {c} {j : Judg (model N) (effects N)}
-    (d : Step (specs N) (effects N) (fun i => WithHeap i ∧ Test w i) c j) : Test w j := by
+    (hc : c = .roInv → inv) (d : Step (specs N) (effects N) (fun i => WithHeap i ∧ Test inv w i) c j) : Test inv w j := by
   cases d
   case lam h => exact lam_test h.2
   case app h _ _ => exact app_test (fun _ => rfl) h.2
@@ -126,7 +126,7 @@ private theorem test_step {c} {j : Judg (model N) (effects N)}
   case roInv s ro _ _ _ =>
     rintro γ ⟨p, q, ⟨hp, _⟩, _, hj⟩ b _
     obtain ⟨rfl, _⟩ := split_emp hj
-    exact (no_barrier s.1 ro hp b).elim
+    exact (no_barrier s.1 ro hp b (hc rfl)).elim
   case symmReg h | symmLab h => exact ⟨h.2.2, h.2.1⟩
   case transReg h g | transLab h g => exact ⟨h.2.1, g.2.2⟩
   case conseqEq h hp => exact ⟨fun γ hw => h.2.1 γ (hp γ hw), fun γ hw => h.2.2 γ (hp γ hw)⟩
@@ -152,14 +152,19 @@ private theorem test_step {c} {j : Judg (model N) (effects N)}
     exact ⟨h.2, h.2⟩
   case ax _ _ h => exact h.elim
   all_goals
-    try casesm* WithHeap _ ∧ Test w _
+    try casesm* WithHeap _ ∧ Test inv w _
     simp only [Test] at *
     try apply And.intro
     all_goals first | assumption | exact fun _ _ _ g => False.elim g
 
-theorem necessary {j : Judg (model N) (effects N)} (d : WithHeap j) : Test w j := by
+theorem necessary {j : Judg (model N) (effects N)} (d : WithHeap j) : Test True w j := by
   induction d with
-  | infer s d ih => exact test_step (step_mono (fun j h => ⟨d j h, ih j h⟩) s)
+  | infer s d ih => exact test_step (fun _ => trivial) (step_mono (fun j h => ⟨d j h, ih j h⟩) s)
   | heap _ _ _ hr hs => exact ⟨hr, hs⟩
+
+theorem necessary_noInv {j : Judg (model N) (effects N)}
+    (d : On (specs N) (effects N) (· ≠ .roInv) j) : Test False w j :=
+  induction_step (fun _ _ hc hs =>
+    test_step hc (step_mono (fun _ h => ⟨ofDer (toDer h.1), h.2⟩) hs)) d
 
 end SSA.BaseInsertion.Signature.Proofs

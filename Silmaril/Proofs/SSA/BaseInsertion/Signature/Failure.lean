@@ -77,9 +77,9 @@ private theorem trip_exit (w : Heap N) :
   exact (hout.1 _).mp ⟨∅, (), w, .ret _ _, rfl⟩
 
 private theorem call_test (a : N) (w : Heap N) :
-    Barrier (call q) (PUnit.unit, a) ∧ Probe w (call q) (PUnit.unit, a) () := by
+    Barrier True (call q) (PUnit.unit, a) ∧ Probe True w (call q) (PUnit.unit, a) () := by
   obtain ⟨f, hf⟩ := o.conflict a
-  refine ⟨.inr ⟨.z, f, hf⟩, .inr ⟨.s .z, f, hf⟩, ?_⟩
+  refine ⟨fun _ => .inr ⟨.z, f, hf⟩, fun _ => .inr ⟨.s .z, f, hf⟩, ?_⟩
   intro b
   refine ⟨trivial, (), ?_⟩
   change (model N).M.ExitsTo
@@ -89,7 +89,7 @@ private theorem call_test (a : N) (w : Heap N) :
   exact trip_exit o w
 
 private theorem reject_label (φ : Fx) (a : N) :
-    ¬ LabTest (Heap.single a (.num 1)) (boundary N) ((entry N).ssubst (watch N q)) (.arr loc .emp φ) :=
+    ¬ LabTest True (Heap.single a (.num 1)) (boundary N) ((entry N).ssubst (watch N q)) (.arr loc .emp φ) :=
   fun h => rejects a (h PUnit.unit a rfl (call_test o a _))
 
 theorem no_label (m : Mode) (φ : Fx) :
@@ -123,7 +123,7 @@ private theorem call_exit (a : N) (w : Heap N) :
 
 /-- Acquiring a real cell rules out an invariant around the entire substitution. -/
 private theorem region_barrier (a : N) :
-    Barrier ((receiver N).ssubst (watch N q)) PUnit.unit := by
+    Barrier True ((receiver N).ssubst (watch N q)) PUnit.unit := by
   let w := Heap.single a (.num 0)
   let Q := (small N (Γ := [loc])).fam PUnit.unit
   let B := supp (𝔸 := N) (a, w) \ supp Q
@@ -139,6 +139,7 @@ private theorem region_barrier (a : N) :
     (Machine.withGhost_noInvent noInvent Heap.w1) (funSupports_cont (call q) PUnit.unit id (fun _ _ => rfl))
     hx hb (call_exit o a w)
   rw [Res.nu_mk, Finset.union_empty] at he
+  intro _
   left
   rintro ⟨_, ⟨_, hn⟩ | ⟨_, _, _, hu⟩⟩
   · exact hn _ he
@@ -148,7 +149,7 @@ private theorem region_barrier (a : N) :
     exact Finset.notMem_empty a ha
 
 private theorem reject_region (a : N) :
-    ¬ RegTest (Heap.single a (.num 1)) (boundary N) ((receiver N).ssubst (watch N q)) .emp :=
+    ¬ RegTest True (Heap.single a (.num 1)) (boundary N) ((receiver N).ssubst (watch N q)) .emp :=
   fun h => rejects a (h PUnit.unit rfl (region_barrier o a) ⟨a, .inl rfl, call_test o a _⟩)
 
 theorem no_region (m : Mode) (ε : Fx) :
@@ -166,6 +167,21 @@ theorem no_weakened (m : Mode) (φ : Fx) :
       (.lab m (boundary N).wk ((watch N q).wk (A := loc)) (.arr .unit (small N) φ)) :=
   fun d => (Infinite.nonempty N).elim fun a =>
     rejects a ((necessary d) (PUnit.unit, a) () (.inl rfl) (call_test o a _).2)
+
+theorem needs_both (m : Mode) :
+    let j := Judg.lab (𝓔 := effects N) m (boundary N) (watch N q) (boundary N)
+    ¬ On (specs N) (effects N) NoReplace j ∧ ¬ On (specs N) (effects N) (· ≠ .roInv) j := by
+  constructor
+  · intro d
+    have h := weaken (effectSubst N) (R := NoReplace) (by unfold NoReplace; decide)
+      (fun _ => by unfold NoReplace; decide) (fun h => h rfl) d loc
+    exact no_weakened o m .one (ofDer (toDer h))
+  · intro d
+    obtain ⟨a⟩ := Infinite.nonempty N
+    apply rejects a (necessary_noInv d PUnit.unit () (.inl rfl) ?_)
+    refine ⟨False.elim, fun b => ⟨trivial, (), ?_⟩⟩
+    rw [RTm.den_wk, RTm.den_wk]
+    exact trip_exit o _
 
 end Obstruction
 end SSA.BaseInsertion.Signature.Proofs
