@@ -30,9 +30,7 @@ theorem strict_divergent (s : Finset A) :
     let Sp := fun _ : Finset A => (∅ : Set (Part A Machine.DetCounter.Tok PUnit))
     let b := Tree.thrF (𝔸 := A) (Fml := PUnit) freeBot
     (mach A).psiDet PUnit s freeBot p.1 ∧ (mach A).Diverges freeBot p.1 ∧
-      Pool.ValidRuns (X := PUnit) (mach A) sem (fun _ => Set.univ) Sp s ⊥ p ∧
-      Pool.ValidRuns (mach A) sem (fun _ => Set.univ) Sp s b p ∧
-      NoFault.LeS (mach A) sem Sp s ⊥ b p ∧ ¬ NoFault.LeS (mach A) sem Sp s b ⊥ p := by
+      Pool.LeR (mach A) sem Sp s ⊥ b p ∧ ¬ Pool.LeR (mach A) sem Sp s b ⊥ p := by
   intro p sem Sp b
   obtain ⟨hE, hI, hW, hM, support, hh, ref, _, det, _, ne⟩ := det_nb_false s s
   have bot : Supports (↑s : Set A) (⊥ : Tree sig.R PUnit) := fun π _ => Tree.smul_bot π
@@ -54,11 +52,14 @@ theorem strict_divergent (s : Finset A) :
   have cmp := TRef.thrF hE hI hW hp bot support (by rw [Tree.thrF_bot]; exact lower.toPinned)
     upper.toPinned ref
   rw [Tree.thrF_bot] at cmp
-  refine ⟨det, Diverges.step freeBot_step ((mach A).diverges_bot),
-    lower.validRuns (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl),
-    upper.validRuns (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl), ?_, ?_⟩
-  · exact (NoFault.on_iff_of_avoids NoFault.avoids_bot).mpr
-      ⟨NoFault.Domain.of_safe lower, NoFault.Domain.of_safe upper, (cmp.leS hW hM hE hI eqv).shows⟩
+  have lo := lower.validRuns (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl)
+  have hi := upper.validRuns (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl)
+  refine ⟨det, Diverges.step freeBot_step ((mach A).diverges_bot), ?_, ?_⟩
+  · have le : NoFault.LeS (mach A) sem Sp s ⊥ b p :=
+      (NoFault.on_iff_of_avoids NoFault.avoids_bot).mpr
+        ⟨NoFault.Domain.of_safe lower, NoFault.Domain.of_safe upper, (cmp.leS hW hM hE hI eqv).shows⟩
+    obtain ⟨shows, stuck⟩ := (RunOrder.on_valid lo hi).mpr le
+    exact ⟨lo, hi, shows, stuck⟩
   · intro rev
     apply ne
     have back := rev.shows

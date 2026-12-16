@@ -33,9 +33,7 @@ theorem strict_divergent (s : Finset A) :
     let Sp := fun _ : Finset A => (∅ : Set (Part A Machine.DetCounter.Tok PUnit))
     let b := Tree.thrF (𝔸 := A) (Fml := PUnit) freeBot
     (mach A).psiDet PUnit s freeBot p.1 ∧ (mach A).Diverges freeBot p.1 ∧
-      Pool.ValidRuns (X := PUnit) (mach A) sem (fun _ => Set.univ) Sp s ⊥ p ∧
-      Pool.ValidRuns (mach A) sem (fun _ => Set.univ) Sp s b p ∧
-      NoFault.LeS (mach A) sem Sp s ⊥ b p ∧ ¬ NoFault.LeS (mach A) sem Sp s b ⊥ p :=
+      Pool.LeR (mach A) sem Sp s ⊥ b p ∧ ¬ Pool.LeR (mach A) sem Sp s b ⊥ p :=
   Proofs.strict_divergent s
 
 end SSA.Refinement.DeterministicPools

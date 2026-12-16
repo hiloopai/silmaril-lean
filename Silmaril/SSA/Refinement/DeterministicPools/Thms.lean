@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Refinement.NoFault.Rigidity.Thms
 public import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridge.Thms
 public import Silmaril.SSA.Refinement.RunOrder.Thms
+public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeR.Thms
 import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Reverse
 import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Progress
 
@@ -161,16 +162,15 @@ theorem equiv_of_le {d : Tree (thrSigF A F S).R X} (det : M.psiDet X s b p.1)
   ⟨le, eq.1.trans (rigid hW hM hE hI hsem det (eq.2.runTotal rfl total) (le.trans eq.1))⟩
 
 include hW hM hE hI hsem in
-/-- The two comparison fields of SC `LeR` reverse. Its two run triples
-are retained verbatim, with no monotonicity condition on the stop post. -/
-theorem reverse_valid (det : M.psiDet X s b p.1)
+/-- Reversal for Krishnaswami's SC order on valid runs, §4.13 (R0).
+Both triples are preserved. No monotonicity condition on the stop post is needed. -/
+theorem rigid_runs (det : M.psiDet X s b p.1)
     (total : NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p)
-    (hc : Pool.ValidRuns M sem (fun _ => Set.univ) Sp s c p)
-    (hb : Pool.ValidRuns M sem (fun _ => Set.univ) Sp s (Tree.thrF b) p)
-    (shows : ShowsLeS M sem Sp s c (Tree.thrF b) p) (stuck : ShowsStuckS M sem Sp s c (Tree.thrF b) p) :
-    ShowsLeS M sem Sp s (Tree.thrF b) c p ∧ ShowsStuckS M sem Sp s (Tree.thrF b) c p :=
-  (RunOrder.on_valid hb hc).mpr (rigid hW hM hE hI hsem det total
-    ((RunOrder.on_valid hc hb).mp ⟨shows, stuck⟩))
+    (le : Pool.LeR M sem Sp s c (Tree.thrF b) p) :
+    Pool.LeR M sem Sp s (Tree.thrF b) c p :=
+  let h := (RunOrder.on_valid le.valid le.valid').mp ⟨le.shows, le.stuck⟩
+  let k := (RunOrder.on_valid le.valid' le.valid).mpr (rigid hW hM hE hI hsem det total h)
+  ⟨le.valid', le.valid, k.1, k.2⟩
 
 include hW hM hE hI hsem in
 /-- On the earlier revised-safe domain the *same* base tree witnesses
