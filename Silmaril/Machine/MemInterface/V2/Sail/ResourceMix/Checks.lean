@@ -3,6 +3,7 @@ module
 import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Thms
 import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc.Thms
 import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Dialect.Thms
+import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Institution.Masks
 import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Outcome.Defs
 
 /-! # Executable and kernel-checked resource schedules -/
@@ -61,5 +62,48 @@ example : (Outcome.sqlite (.locking true)).offer 1 (.leave (some 0)) (allocated,
   ⟨true, rfl⟩
 example : (Outcome.sqlite .omitted).offer 0 (.enter none) (allocated, held, ()) .error :=
   ⟨true, rfl⟩
+
+-- The observed enter, malloc and memset compile to one typed SSA block.
+private abbrev machine := realize.obj (withBulk .sqlite guard
+  (SQLiteMutex.extra (.locking true) heapSync) .all)
+
+private abbrev TraceLetter := Institution.WordLetter
+  (Extension.sum (Extension.sum Alloc.memory Alloc.api) SQLiteMutex.api) Nat
+  ((Alloc.Record Alloc.memory Nat ⊕ Alloc.Event Nat) ⊕ SQLiteMutex.Event Nat) .all
+
+private def lockStep : TraceLetter :=
+  .call 0 (.inl (.inr (.enter (some 0)))) ()
+    (.inl (.inr ⟨0, .enter (some 0), (), some (.lock 0)⟩))
+
+private def allocStep : TraceLetter :=
+  .call 0 (.inl (.inl (.inr (.malloc64 2)))) (.ok (some r))
+    (.inl (.inl (.inr (0, ⟨.malloc64 2, .ok (some r)⟩))))
+
+private def cmd := Calloc.fill (m := .all) rfl r 2
+
+private def fillStep : TraceLetter :=
+  .call 0 (.inr cmd) (.ok 8) (.inr (cmd.1, 0, cmd.2.val, .ok 8))
+
+private def painted : Alloc.Heap :=
+  { allocated with bytes := Bulk.paint (.constant (some 0)) 8 0 2 allocated.bytes }
+
+private theorem enter_ok : lockStep.step machine (Alloc.empty, initial, ()) (Alloc.empty, held, ()) :=
+  ⟨⟨true, .acquire 0 .fixed rfl, rfl, rfl, rfl, rfl⟩, by decide⟩
+
+private theorem malloc_ok : allocStep.step machine (Alloc.empty, held, ()) (allocated, held, ()) :=
+  ⟨rfl, by decide, ⟨True.intro, rfl, choose, by decide, rfl, rfl⟩, rfl⟩
+
+private theorem set_ok : fillStep.step machine (allocated, held, ()) (painted, held, ()) :=
+  ⟨rfl, rfl⟩
+
+example : Dialect.runs machine (Dialect.compile (Γ := []) [lockStep, allocStep, fillStep])
+    PUnit.unit (Alloc.empty, initial, ()) (painted, held, ()) :=
+  (Dialect.compile_iff ..).mpr ⟨_, enter_ok, _, malloc_ok, _, set_ok, rfl⟩
+
+example : ¬ Dialect.runs machine (Dialect.compile (Γ := []) [allocStep])
+    PUnit.unit (Alloc.empty, initial, ()) (allocated, initial, ()) := by
+  intro h
+  obtain ⟨_, step, _⟩ := (Dialect.compile_iff ..).mp h
+  exact Bool.noConfusion step.1
 
 end Silmaril.Machine.MemInterface.V2.Sail.ResourceMix
