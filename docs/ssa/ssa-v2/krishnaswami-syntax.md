@@ -132,3 +132,60 @@ make check CHECK_TARGETS='+Silmaril.SSA.KrishnaswamiSyntax.Generic.Thms'
 lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiSyntax.Generic.Thms
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/ssa/krishnaswami/SyntaxOp.lean
 ```
+
+## Concrete models and runs
+
+[SC](../../../Silmaril/SSA/KrishnaswamiSyntax/SC/Thms.lean)
+uses `SSA.Interpreted.SC.Std.model`, `thr`, `eff` and `specs`.
+The [models client](../../../tests/ssa/krishnaswami/SyntaxModels.lean)
+takes the actual partial derivation of the lock, fork and join program
+in [N3](../../../Silmaril/SSA/KrishnaswamiSyntax/Std/UnitDeadlock/Thms.lean).
+It proves a triple on the RA stage for the empty heap and proves that
+the SC program fails the nonblocking unit condition.
+
+[RA](../../../Silmaril/SSA/KrishnaswamiSyntax/RA/Thms.lean)
+uses `SSA.Interpreted.RAV` for the typed results. In
+[RelabelRuns](../../../Silmaril/SSA/KrishnaswamiSyntax/RA/Atomic/RelabelRuns/Thms.lean),
+`run_triple_stage` requires a closed partial derivation with the standard
+specifications, action-valid effects, both typing-side effect equality
+rules disabled and the initial-state inclusion. The total version requires
+a total derivation returning the empty obligation token alongside the post.
+For `outR_er_stage`, the erased owned state must satisfy the initial
+condition, the view must be current there, and the owned state must join
+with the frame. This transfer is for standard programs embedded in the
+stage. It does not admit arbitrary atomic operations in the source program.
+
+## Full import and name lookup
+
+The [umbrella](../../../Silmaril/SSA/KrishnaswamiSyntax/Thms.lean)
+imports all four source layers and the preceding umbrella.
+[Models](../../../Silmaril/SSA/KrishnaswamiSyntax/Models/Thms.lean)
+reuses the categorical and monadic models. Use the longest matching
+component prefix in [syntax-names.tsv](syntax-names.tsv) on the original
+name. If none matches, use the [previous lookup](krishnaswami-pool-laws.md).
+Versioned SC declarations are direct names under `SSA.Interpreted.SC`.
+The old SC aliases still resolve to the earlier constants.
+
+The [path table](delta-syntax.tsv) gives SHA-256 hashes and header changes
+since `00732838`. Four commits add B3, two updates to the proposals and
+B4a. The Lean tree is `d99dba7e69da38821a49a5947a31358141bc4565`.
+The notes tree is `8f96564908cc0a4bb1a7e0012129b7aae27d20c0`.
+An unchanged row records a new import for unchanged source bytes.
+A dash denotes a path outside the Lean import graph.
+
+The full comparison covers 719 imports, 19,545 public types (11,887
+explicit theorems) and 2,913 non-proof definition values. It checks
+the mapped expressions structurally or by kernel definitional equality.
+Proof terms are replayed, without a claim of cross-version identity.
+The audit includes private proof dependencies in every earlier release.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.SSA.KrishnaswamiSyntax.Thms'
+lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiSyntax.Thms
+lake env lean -DwarningAsError=true -DautoImplicit=false tests/ssa/krishnaswami/SyntaxModels.lean
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 724 \
+  KrishnaswamiSyntax KrishnaswamiPoolLaws KrishnaswamiRuns KrishnaswamiValidity \
+  KrishnaswamiBridge KrishnaswamiMessage KrishnaswamiCASUse KrishnaswamiProtocols \
+  KrishnaswamiCAS KrishnaswamiAtomic KrishnaswamiMarked Krishnaswami599 Krishnaswami9BA \
+  KrishnaswamiB387 KrishnaswamiDec16 KrishnaswamiRevised KrishnaswamiExtensions Krishnaswami
+```
