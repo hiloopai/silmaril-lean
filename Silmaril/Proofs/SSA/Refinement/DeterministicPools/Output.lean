@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Base
+public import Silmaril.SSA.ClosedPoolSafety.Segments.Thms
 
 /-!
 # Private names of a completed base segment
@@ -28,9 +29,23 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   {Sp : Finset A → Set (Part A W F)}
   {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
 
-variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivariant)
   (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
+
+-- The tree-specific version of Krishnaswami's `AExits.exits_alone`
+-- (SC/Thread/PsiDet). Other instructions need not keep the frame.
+include hW hM in
+private theorem exit_alone {R : SSA.Env A W} {h h' : W} {q r : R.Q} {B N : Finset A} {x : X}
+    (nf : ¬ M.Faults b h) (run : M.AExits R D b h q B N x h' r) : M.Exits b h B x h' := by
+  induction run with
+  | ret => exact .ret _ _
+  | move _ _ _ _ _ ih => exact ih hM nf
+  | step join st join' _ _ ih =>
+    have pers := Machine.persInv_acts (X := X) hW (𝒜 := M.PersAct) (fun _ h => h)
+    have next := pers.step_alone ⟨hM, nf⟩ join st join'
+    have acts := ClosedPoolSafety.acts_of_reaches hM (Machine.Reaches.step next (.refl ..))
+    exact .step next (ih acts (fun hf => nf (Machine.Halts.step next hf)))
 
 /-- The external support can be smaller than the known set at the end. -/
 structure Output (M : Machine A S W) (b : Tree S.R X) (h : W)
@@ -69,7 +84,7 @@ theorem output {K : Finset A} {U : Tbl A W F} {r : E.Q} {x : X} {h : W}
   obtain rfl := Sum.inl.inj eq
   rw [Finset.union_empty] at heq
   subst B₁
-  have out := run.exits_alone hW hM nf
+  have out := exit_alone hW hM nf run
   refine ⟨B, D ∪ N, out, Finset.subset_union_left, apart, ku, kr, ?_⟩
   simpa only [Finset.union_eq_left.mpr k.part] using out.supp_subset_union hI hb
 

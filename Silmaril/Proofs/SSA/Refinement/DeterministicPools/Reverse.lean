@@ -28,7 +28,7 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   {Sp : Finset A → Set (Part A W F)}
   {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
 
-variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivariant)
   (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 

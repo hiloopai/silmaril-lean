@@ -26,6 +26,9 @@ variable {A F : Type} [DecidableEq A] [Infinite A] [Nominal A F]
 
 local notation "alloc" => Tree.op (ActSig.Act.mk SEOp.alloc v : ActSig.Act (asig A))
 
+private theorem persistent : Machine.Acts (mach A).PersAct alloc :=
+  Machine.Acts.mono (fun a _ => (localAct a).persAct) (Machine.acts_true _)
+
 theorem allocation (hv : supp v ⊆ s) :
     (mach A).psiDet A s alloc p.1 ∧ NoFault.Domain (mach A) sem Sp s (Tree.thrF alloc) p ∧
       NoFault.RunTotal (mach A) sem Set.univ Sp s (Tree.thrF alloc) p := by
@@ -38,7 +41,7 @@ theorem allocation (hv : supp v ⊆ s) :
     have sub := deterministic_alloc v w _ eq
     exact ⟨out, eq.trans (congrArg some (Set.Subsingleton.eq_singleton_of_mem sub mem))⟩
   have nf := Machine.psiDet_safe det
-  have hM := fun a => (localAct (𝔸 := A) a).persAct
+  have hM := persistent (v := v)
   exact ⟨det, DeterministicPools.domain Heap.w1 hM hs nf, DeterministicPools.total_of_progress Heap.w1 hM
     (fun a _ e => Set.not_nonempty_empty (step_nonempty a e)) hs nf Machine.not_diverges_op⟩
 
@@ -49,7 +52,7 @@ theorem allocation_rigid (hv : supp v ⊆ s)
     (le : NoFault.LeS (mach A) sem Sp s c (Tree.thrF alloc) p) :
     NoFault.EquivS (mach A) sem Sp s c (Tree.thrF alloc) p := by
   obtain ⟨det, _, total⟩ := allocation (sem := sem) (Sp := Sp) (p := p) hv
-  exact ⟨le, rigid Heap.w1 (fun a => (localAct a).persAct) equivariant noInvent hsem det total le⟩
+  exact ⟨le, rigid Heap.w1 persistent equivariant noInvent hsem det total le⟩
 
 include hsem in
 theorem allocation_finish (hv : supp v ⊆ s)
@@ -62,7 +65,7 @@ theorem allocation_finish (hv : supp v ⊆ s)
       (K, Cfg.oneRet T t x (p.1.set x v, p.2) o, q) := by
   obtain ⟨det, dom, total⟩ := allocation (sem := sem) (Sp := Sp) (p := p) hv
   obtain ⟨B, x, h, K, _, exit, fresh, run, _⟩ := DeterministicPools.finish Heap.w1
-    (fun a => (localAct a).persAct) noInvent hsem (DeterministicPools.supports_base dom.supports)
+    persistent noInvent hsem (DeterministicPools.supports_base dom.supports)
     (Machine.psiDet_safe det) total le sub st stop fit
   obtain ⟨_, eq, mem, names, _, dis⟩ := Machine.exits_op_iff.mp exit
   obtain ⟨rfl, _, _, rfl⟩ := alloc_mem eq mem names (fresh.mono_right (hv.trans sub)) dis

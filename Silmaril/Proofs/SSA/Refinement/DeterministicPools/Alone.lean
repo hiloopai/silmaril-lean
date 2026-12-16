@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Base
+public import Silmaril.SSA.ClosedPoolSafety.Segments.Thms
 
 /-!
 # Project steps and divergence of a singleton onto its owned state
@@ -27,7 +28,7 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   {Sp : Finset A → Set (Part A W F)}
   {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
 
-variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivariant)
   (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
@@ -54,8 +55,8 @@ private theorem project (known : Known E D (Cfg.one T t (Tree.thrF b) p o) q)
         step.base_inv (FMap.val_single_self ..)
       have whole : M.Step (Tree.node a κ) z'.1 B (κ y) w :=
         ⟨a, κ, O, y, rfl, act, mem, sub, ⟨D, support, fresh.mono_right Finset.subset_union_left⟩, dis, rfl⟩
-      have pers := Machine.persInv_acts (X := X) hW (𝒜 := fun _ : S.Act => True) (fun a _ => hM a)
-      exact .inr ⟨B, κ y, h, pers.step_alone ⟨Machine.acts_true _, nf⟩ join.1 whole join',
+      have pers := Machine.persInv_acts (X := X) hW (𝒜 := M.PersAct) (fun _ h => h)
+      exact .inr ⟨B, κ y, h, pers.step_alone ⟨hM, nf⟩ join.1 whole join',
         by rw [Cfg.one_setThr']⟩
 
 include hW hM in
@@ -72,7 +73,7 @@ theorem residual (known : Known E D (Cfg.one T t (Tree.thrF b) p o) q)
       · exact (empty_step he st).elim
       · exact .inl ((congrArg FMap.dom (move_pool mv)).trans he)
     rcases tr with st | ⟨_, mv⟩
-    · rcases project hW hM (Known.reach hW pre known) safe st with he | ⟨_, e, h', step, eq⟩
+    · rcases project hW (ClosedPoolSafety.acts_of_reaches hM reach) (Known.reach hW pre known) safe st with he | ⟨_, e, h', step, eq⟩
       · exact .inl he
       exact .inr ⟨U, e, h', eq, reach.tail step, fun f => safe (Machine.Halts.step step f)⟩
     · cases mv with
@@ -90,17 +91,18 @@ include hW hM in
 private theorem project_div (kn : Known E D (Cfg.one T t (Tree.thrF b) p o) q)
     (nf : ¬ M.Faults b p.1) (dv : (sys M sem E).Div (D, Cfg.one T t (Tree.thrF b) p o, q)) :
     M.Diverges b p.1 := by
-  refine ⟨fun d h => ¬ M.Faults d h ∧ ∃ K r,
+  refine ⟨fun d h => Machine.Acts M.PersAct d ∧ ¬ M.Faults d h ∧ ∃ K r,
     Known E K (Cfg.one T t (Tree.thrF d) (h, p.2) o) r ∧
-    (sys M sem E).Div (K, Cfg.one T t (Tree.thrF d) (h, p.2) o, r), ⟨nf, D, q, kn, dv⟩, ?_⟩
-  rintro d h ⟨safe, K, r, known, div⟩
+    (sys M sem E).Div (K, Cfg.one T t (Tree.thrF d) (h, p.2) o, r), ⟨hM, nf, D, q, kn, dv⟩, ?_⟩
+  rintro d h ⟨acts, safe, K, r, known, div⟩
   rcases div.unfold with ⟨i, _, hit⟩ | ⟨⟨K', σ, r'⟩, st, next⟩
   · obtain rfl : i = t := Finset.mem_singleton.mp (FMap.mem_dom_of_eq_some hit)
     have eq := (FMap.val_single_self ..).symm.trans hit
     exact .inl (Tree.thrF_eq_bot.mp (congrArg Prod.fst (Option.some.inj eq)))
-  rcases project hW hM known safe st with he | ⟨B, e, h', step, rfl⟩
+  rcases project hW acts known safe st with he | ⟨B, e, h', step, rfl⟩
   · exact (empty_no_div he next).elim
-  exact .inr ⟨B, e, h', step, fun f => safe (Machine.Halts.step step f), K', r',
+  have nextActs := ClosedPoolSafety.acts_of_reaches acts (Machine.Reaches.step step (.refl ..))
+  exact .inr ⟨B, e, h', step, nextActs, fun f => safe (Machine.Halts.step step f), K', r',
     Known.step hW known st, next⟩
 
 include hW hM in
@@ -110,6 +112,6 @@ theorem diverges_alone (known : Known E D (Cfg.one T t (Tree.thrF b) p o) q)
   obtain ⟨K, σ, run, div⟩ := dv
   rcases residual hW hM known nf run with he | ⟨U, d, h, rfl, reach, safe⟩
   · exact (empty_no_div he div).elim
-  exact reach.diverges (project_div hW hM (Known.reach hW run known) safe div)
+  exact reach.diverges (project_div hW (ClosedPoolSafety.acts_of_reaches hM reach) (Known.reach hW run known) safe div)
 
 end SSA.Refinement.DeterministicPools.Proofs

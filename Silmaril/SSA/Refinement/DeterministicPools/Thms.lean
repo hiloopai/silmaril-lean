@@ -32,7 +32,7 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   {Sp : Finset A → Set (Part A W F)}
   {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
 
-variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivariant)
   (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
@@ -68,7 +68,7 @@ theorem total_of_progress (h0 : ∀ a w, M.step a w ≠ some ∅) (hb : Supports
 include hW in
 /-- With I9, it suffices to rule out faults, blocking and divergence
 on the owned state. No global defined-action totality is required. -/
-theorem total_of_local (loc : ∀ a, M.LocalAct a) (hb : Supports (↑s : Set A) b)
+theorem total_of_local (loc : Machine.Acts M.LocalAct b) (hb : Supports (↑s : Set A) b)
     (nf : ¬ M.Faults b p.1) (nb : ¬ M.Blocked b p.1) (nd : ¬ M.Diverges b p.1) :
     NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p :=
   Proofs.total_of_local hW loc hb nf nb nd
@@ -136,11 +136,11 @@ theorem rigid_of_exit (h0 : ∀ a w, M.step a w ≠ some ∅) (det : M.psiDet X 
 
 include hW hE hI hsem in
 /-- For local actions, “always ends” can be checked entirely on the part. -/
-theorem rigid_of_local (loc : ∀ a, M.LocalAct a) (det : M.psiDet X s b p.1)
+theorem rigid_of_local (loc : Machine.Acts M.LocalAct b) (det : M.psiDet X s b p.1)
     (nb : ¬ M.Blocked b p.1) (nd : ¬ M.Diverges b p.1)
     (le : NoFault.LeS M sem Sp s c (Tree.thrF b) p) :
     NoFault.LeS M sem Sp s (Tree.thrF b) c p :=
-  rigid hW (fun a => (loc a).persAct) hE hI hsem det
+  rigid hW (loc.mono (fun _ h => h.persAct)) hE hI hsem det
     (total_of_local hW loc (supports_base le.right.supports) (Machine.psiDet_safe det) nb nd) le
 
 include hW hM hE hI hsem in

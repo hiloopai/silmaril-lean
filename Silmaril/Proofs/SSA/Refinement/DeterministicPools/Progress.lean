@@ -28,7 +28,7 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   {Sp : Finset A → Set (Part A W F)}
   {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
 
-variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivariant)
   (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
@@ -41,7 +41,7 @@ theorem domain (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1) :
   rintro E _ D q t T o sub st _ _ ⟨K, σ, r⟩ pre ⟨i, d, y, hit, fault⟩
   have known := st.known (Tree.thrF_supports (Fml := F) (hb.mono sub))
   have id := FMap.mem_dom_of_eq_some hit
-  rcases residual hW hM known nf pre with he | ⟨U, e, h, rfl, _, safe⟩
+  rcases residual hW hM known nf pre with he | ⟨U, e, h, rfl, reach, safe⟩
   · exact Finset.notMem_empty i (he ▸ id)
   obtain rfl : i = t := Finset.mem_singleton.mp id
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj ((FMap.val_single_self ..).symm.trans hit))
@@ -55,7 +55,8 @@ theorem domain (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1) :
   · rw [Tree.thrF_node] at fault
     apply threadFault_node.mp fault
     intro bad
-    exact safe ⟨_, _, a, κ, .refl .., rfl, (actionFault_iff_of_w1_pers hW (hM a)).mp bad⟩
+    have pers := (ClosedPoolSafety.acts_of_reaches hM reach).node.1
+    exact safe ⟨_, _, a, κ, .refl .., rfl, (actionFault_iff_of_w1_pers hW pers).mp bad⟩
 
 include hW hM in
 private theorem total (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1)
@@ -73,8 +74,9 @@ private theorem total (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1)
   · exact nd (reach.diverges (M.diverges_bot))
   · rw [Tree.thrF_ret] at no hf
     exact no _ (.inl (.mk hf (.ret (FMap.val_single_self ..)) (Finset.disjoint_empty_left _)))
-  · have ok : ¬ ActionFault M K a h := fun bad =>
-      safe ⟨_, _, a, κ, .refl .., rfl, (actionFault_iff_of_w1_pers hW (hM a)).mp bad⟩
+  · have pers := (ClosedPoolSafety.acts_of_reaches hM reach).node.1
+    have ok : ¬ ActionFault M K a h := fun bad =>
+      safe ⟨_, _, a, κ, .refl .., rfl, (actionFault_iff_of_w1_pers hW pers).mp bad⟩
     rw [Tree.thrF_node] at no hf
     obtain ⟨g, _, join, _⟩ := hf.hole (FMap.val_single_self ..)
     obtain ⟨O, eq, moves⟩ := base_outcomes hf (FMap.val_single_self ..) ok (supp z.1)
@@ -90,10 +92,10 @@ theorem total_of_progress (h0 : ∀ a w, M.step a w ≠ some ∅) (hb : Supports
   total hW hM hb nf nd (fun a _ _ _ w _ _ => h0 a w)
 
 include hW in
-theorem total_of_local (loc : ∀ a, M.LocalAct a) (hb : Supports (↑s : Set A) b)
+theorem total_of_local (loc : Machine.Acts M.LocalAct b) (hb : Supports (↑s : Set A) b)
     (nf : ¬ M.Faults b p.1) (nb : ¬ M.Blocked b p.1) (nd : ¬ M.Diverges b p.1) :
     NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p := by
-  refine total hW (fun a => (loc a).persAct) hb nf nd ?_
+  refine total hW (loc.mono (fun _ h => h.persAct)) hb nf nd ?_
   intro a κ h g w reach join empty
   have defined : M.step a h ≠ none := fun e => nf ⟨_, _, a, κ, reach, rfl, e⟩
   obtain ⟨O, eq⟩ := Option.ne_none_iff_exists'.mp defined
@@ -101,7 +103,8 @@ theorem total_of_local (loc : ∀ a, M.LocalAct a) (hb : Supports (↑s : Set A)
   obtain ⟨out, mem⟩ := Set.nonempty_iff_ne_empty.mpr ne
   obtain ⟨_, _, h', ⟨_, act, hit, sub, dis⟩, fresh, _⟩ :=
     (fresh_outcome eq out (supp a ∪ supp g)).mp mem
-  obtain ⟨_, _, _, eq', hit'⟩ := (loc a).move defined (join_emp h) act hit sub
+  have actLocal := (ClosedPoolSafety.acts_of_reaches loc reach).node.1
+  obtain ⟨_, _, _, eq', hit'⟩ := actLocal.move defined (join_emp h) act hit sub
     (fresh.mono_right Finset.subset_union_left) dis (join_emp h') join
     (fresh.mono_right Finset.subset_union_right)
   rw [Option.some.inj (eq'.symm.trans empty)] at hit'
