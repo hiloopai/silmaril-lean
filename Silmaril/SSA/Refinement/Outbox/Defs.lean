@@ -46,4 +46,19 @@ def Seen (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F 
     (p : Part A W F) (o : Option F) : Prop :=
   ∃ D σ, (sys M sem E).Reach u₀ (D, σ, q) ∧ σ.out.val t = some (x, p) ∧ σ.tok.val t = o
 
+/-- The outbox clause (R-r), including exclusion of returns by other threads.
+Stopping is a separate event and has no entry here. -/
+def Returns (M : Machine A S W) (sem : F → Set (Part A W F))
+    (Post : Finset A → Set (X × Part A W F)) (Sp : Finset A → Set (Part A W F))
+    (s : Finset A) (c : Tree (thrSigF A F S).R X) (p : Part A W F) : Prop :=
+  ∀ (E : Pool.Env A W F X) [MulAction (FinPerm A) E.Q] D q t T o,
+    s ⊆ D → Start E D T t p o q → StopOk sem Sp o → Fits sem (Cfg.one T t c p o) (E.part q) →
+    ∀ D' σ q', (sys M sem E).Reach (D, Cfg.one T t c p o, q) (D', σ, q') →
+    ∀ i x r, σ.out.val i = some (x, r) → i = t ∧ (x, r) ∈ Post D'
+
+/-- On knowledge sets containing the initial names and the observed value
+and part, extra known names have no bearing on membership. -/
+def Independent (s : Finset A) (Post : Finset A → Set (X × Part A W F)) : Prop :=
+  ∀ D D' z, s ∪ supp z ⊆ D → s ∪ supp z ⊆ D' → z ∈ Post D → z ∈ Post D'
+
 end SSA.Refinement.Outbox
