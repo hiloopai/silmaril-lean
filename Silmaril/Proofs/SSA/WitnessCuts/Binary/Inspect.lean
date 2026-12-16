@@ -75,12 +75,12 @@ private theorem exists_wk (B : LTyR (model N) (A :: Γ) k) : Inc B B.ex.wk := by
   rw [LTyR.at_wk, LTyR.at_ex]
   exact ⟨y, h⟩
 
-private theorem set_ex (B : LTyR (model N) (A :: Γ) k) : (B.set .none).ex = B.ex.set .none := by
+theorem graded_ex (B : LTyR (model N) (A :: Γ) k) : (B.set .none).ex = B.ex.set .none := by
   induction B <;> simp only [LTyR.set, LTyR.ex, *]
 
-private theorem Checks.hide (d : Checks L.wk t.wk X) : Checks L t X.ex := by
+theorem Checks.hide (d : Checks L.wk t.wk X) : Checks L t X.ex := by
   unfold Checks Types at *
-  rw [← set_ex]
+  rw [← graded_ex]
   apply Der.exLab
   rw [← Standard.seq_none, LTyR.seq_wk, Standard.seq_none]
   exact d
