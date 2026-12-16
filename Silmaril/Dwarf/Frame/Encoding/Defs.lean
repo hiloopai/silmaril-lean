@@ -130,4 +130,29 @@ inductive Program (e : Endian) (w : Width) (f : Int) : Cursor → List Instr →
       (head : Instruction e w f c i r) (allowed : Expression.Allowed e w i)
       (tail : Program e w f r is) : Program e w f c (i :: is)
 
+/-- Header and ordered CIE edits, before checking their row semantics. -/
+def CommonBody (e : Endian) (legacy : Option Width) (item : Decode.Entry) (cie : Cie) : Prop :=
+  ∃ c, Header e legacy item cie.width cie.codeAlignment cie.dataAlignment cie.returnReg c ∧
+    Program e cie.width cie.dataAlignment c (cie.initial.map Instr.edit)
+
+def FrameBody (e : Endian) (item : Decode.Entry) (f : Fde) : Prop :=
+  item.start % f.cie.width.bytes = 0 ∧ item.body.limit % f.cie.width.bytes = 0 ∧
+    ∃ mid c, Field e f.cie.width.bytes item.body f.start mid ∧
+      Field e f.cie.width.bytes mid f.size c ∧ Program e f.cie.width f.cie.dataAlignment c f.program
+
+/-- A linked pair in a single scan. The CIE must occur at the exact target
+of the section-relative pointer in the FDE. -/
+def PairAt (e : Endian) (legacy : Option Width) (items : List Decode.Entry)
+    (d : Description) : Prop :=
+  (∃ src ∈ items, src.start = d.offset ∧ src.ciePointer = some d.cieOffset ∧
+    FrameBody e src d.fde) ∧
+  (∃ target ∈ items, target.start = d.cieOffset ∧ target.ciePointer = none ∧
+    CommonBody e legacy target d.fde.cie)
+
+/-- Original byte witnesses for every program, including unused CIEs. -/
+def Origins (e : Endian) (legacy : Option Width) (bs : ByteArray) (s : DebugFrame) : Prop :=
+  ∃ items, Decode.Spans e (.ofBytes bs) items ∧
+    (∀ p ∈ s.cies, ∃ i ∈ items, i.start = p.1 ∧ i.ciePointer = none ∧ CommonBody e legacy i p.2) ∧
+    ∀ d ∈ s.descriptions, PairAt e legacy items d
+
 end Silmaril.Dwarf.Frame.Encoding

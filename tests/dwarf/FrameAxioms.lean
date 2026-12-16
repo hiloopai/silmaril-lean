@@ -6,6 +6,7 @@ import all Silmaril.Dwarf.Frame.Grammar.Thms
 import all Silmaril.Dwarf.Frame.Expression.Thms
 import all Silmaril.Dwarf.Frame.Expression.Tests
 import all Silmaril.Dwarf.Frame.Decoder.Thms
+import all Silmaril.Dwarf.Frame.Encoding.Thms
 import all Silmaril.Dwarf.Frame.Scalar.Thms
 import all Silmaril.Dwarf.Frame.Scalar.Tests
 import all Silmaril.Dwarf.Frame.Tests
