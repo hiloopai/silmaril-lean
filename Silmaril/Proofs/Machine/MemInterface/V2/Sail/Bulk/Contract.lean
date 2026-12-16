@@ -11,6 +11,17 @@ namespace Silmaril.Machine.MemInterface.V2.Sail.Bulk.Proofs
 
 variable {α S T : Type}
 
+/-- The numeric test is exact for resolved byte locations, including empty spans. -/
+theorem disjoint_iff (d x n : Nat) :
+    disjoint d x n = true ↔ ∀ i < n, ∀ j < n, d+i ≠ x+j := by
+  simp only [disjoint, decide_eq_true_eq]
+  constructor
+  · intro h i hi j hj; omega
+  · intro h
+    by_contra bad
+    have neq := h (x-d) (by omega) (d-x) (by omega)
+    omega
+
 theorem check_ok (p : Policy) (c : Call) (y : Nat) :
     p.check c = some (.ok y) ↔ Allowed p c ∧ y = c.dst := by
   rcases c with ⟨d, op, n⟩
@@ -74,7 +85,6 @@ theorem pieces (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
     rw [p.unchanged] at chain
     exact chain
 
-open CategoryTheory
 theorem pieces_refine (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
     (guard : Allowed (p.policy t s) ⟨d, .memmove x, n⟩)
     (run : Pieces p t d x n s u) :
@@ -99,6 +109,7 @@ theorem pieces_refine (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
       rw [endState, ih _ _ prev, p.readback, p.overwrite]
       simp only [Op.input, singleton, walk, Input.get]
 
+open CategoryTheory
 
 theorem natural {β E : Type} {I : Interface.{0, 0}} {M N : Extension.Model I T E}
     {f : M ⟶ N} {p : Port T M.State α} {q : Port T N.State β} {g : α → β}

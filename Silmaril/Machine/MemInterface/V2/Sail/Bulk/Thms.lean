@@ -70,6 +70,16 @@ theorem check_ok (p : Policy) (c : Call) (y : Nat) :
     p.check c = some (.ok y) ↔ Allowed p c ∧ y = c.dst :=
   Proofs.check_ok p c y
 
+/-- The numeric test is exact for resolved byte locations, including empty spans. -/
+theorem disjoint_iff (d x n : Nat) :
+    disjoint d x n = true ↔ ∀ i < n, ∀ j < n, d+i ≠ x+j :=
+  Proofs.disjoint_iff d x n
+
+theorem overlap_ub (p : Policy) (d x n : Nat) (dst : p.valid p.writable d n = true)
+    (src : p.valid p.readable x n = true) (overlap : disjoint d x n = false) :
+    p.check ⟨d, .memcpy x, n⟩ = some (.ub .overlap) := by
+  simp [Policy.check, Op.kind, Op.source, dst, src, overlap]
+
 /-- An exact characterization of successful replies and joint post-states. -/
 theorem spec_ok (p : Port T S α) (t : T) (c : Call) (s u : S) (y : Nat) :
     p.spec t c s = some (.ok y, u) ↔
@@ -95,13 +105,13 @@ theorem move_via_copies (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
       a.access (d+i) (some (x+i)) 1 = .isolated) :
     Pieces p t d x n s u :=
   Proofs.pieces p t s u d x n ok permit
+
 /-- Every completed decomposition realizes the authorized move, with identical post-state. -/
 theorem pieces_refine (p : Port T S α) (t : T) (s u : S) (d x n : Nat)
     (guard : Allowed (p.policy t s) ⟨d, .memmove x, n⟩)
     (run : Pieces p t d x n s u) :
     p.spec t ⟨d, .memmove x, n⟩ s = some (.ok d, u) :=
   Proofs.pieces_refine p t s u d x n guard run
-
 
 /-- Exact agreement on replies (including UB), lack of a step and the whole state. -/
 theorem loop_eq_spec (p : Port T S α) : p.loop = p.spec := by

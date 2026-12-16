@@ -2,7 +2,8 @@ module
 
 import Silmaril.Machine.MemInterface.V2.Sail.Bulk.Institution
 import Silmaril.Machine.MemInterface.V2.Sail.Bulk.SC.Thms
-import Silmaril.Machine.MemInterface.V2.Sail.Bulk.SSA.Thms
+import Silmaril.Machine.MemInterface.V2.Sail.Bulk.SSA.Iter
+import Lean
 
 /-! # Executable regressions and kernel-checked counterexamples -/
 
@@ -86,4 +87,46 @@ example : (SSA.decode set (SSA.args .memset 1 0xffffffff 2)).map Subtype.val =
 example : (SSA.decode set (SSA.args .memmove 1 1 2)).isNone = true := by decide
 example : (SSA.decode set .unit).isNone = true := by decide
 
+open Silmaril.Isotope.LambdaSSA.Semantics
+
+def move : SSA.Prim Mask.all := ⟨.memmove, rfl⟩
+def copy : SSA.Prim Mask.all := ⟨.memcpy, rfl⟩
+
+-- The same three typed operands return the destination for a move
+-- and have no normal continuation for a copy.
+example (base : SSA.Instr (MemOp x86Config) Mem) :
+    ∃ term, SSA.Iter.readback (SSA.Iter.call move) = some term ∧
+      Tm.Eval (SSA.instr (attach Mask.all (SC.base Nat) port) 0 base)
+        (SSA.Iter.env move.val 2 1 4) term heap (SSA.result 2)
+        (walk true (.bytes 1) 2 0 4 heap) := by
+  apply (SSA.Iter.call_iff (SC.base Nat) port base 0 move 2 1 4 ..).mpr
+  exact ⟨rfl, rfl⟩
+
+example (base : SSA.Instr (MemOp x86Config) Mem) (u : Mem)
+    (v : Silmaril.Isotope.Value Silmaril.Sail.BitVec.Atom) :
+    ¬ ∃ term, SSA.Iter.readback (SSA.Iter.call copy) = some term ∧
+      Tm.Eval (SSA.instr (attach Mask.all (SC.base Nat) port) 0 base)
+        (SSA.Iter.env copy.val 2 1 4) term heap v u := by
+  intro run
+  have eq := ((SSA.Iter.call_iff (SC.base Nat) port base 0 copy 2 1 4 ..).mp run).1
+  change some (Outcome.ub .overlap, heap) = some (Outcome.ok 2, u) at eq
+  cases eq
+
 end Silmaril.Machine.MemInterface.V2.Sail.Bulk.Tests
+
+namespace Silmaril.Machine.MemInterface.V2.Sail.Bulk
+
+-- Check transitive dependencies, including the proofs behind the headers.
+run_elab do
+  let allowed := #[``propext, ``Classical.choice, ``Quot.sound]
+  for decl in #[``combined, ``institution, ``reduct_id, ``reduct_comp, ``reduct_forget,
+      ``reduct_attach, ``forget_attach, ``Compatible.spec_map, ``Compatible.forget_lift,
+      ``valid_iff, ``check_ok, ``spec_ok, ``disjoint_iff, ``overlap_ub, ``truncation,
+      ``inside, ``outside, ``zero_unchanged, ``paint_self, ``loop_eq_spec, ``replay,
+      ``copy_via_move, ``move_via_copies, ``pieces_refine, ``SC.region_pieces,
+      ``SC.execution_iff, ``SC.locked_replay, ``SSA.Iter.call_typed, ``SSA.Iter.call_iff] do
+    for ax in ← Lean.collectAxioms decl do
+      unless allowed.contains ax do
+        throwError "Unexpected axiom {ax} in {decl}"
+
+end Silmaril.Machine.MemInterface.V2.Sail.Bulk
