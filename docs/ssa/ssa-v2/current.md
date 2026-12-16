@@ -29,6 +29,10 @@ At [`899e2461`](comparisons/synchronization-899e2461.md), Krishnaswami
 proves sequencing and loop validity on runs. Try the independent
 SC rules for joining, detaching and using locks with a continuation
 proved valid on runs.
+For [the order on valid runs at `d5ca7124`](comparisons/run-order-d5ca7124.md),
+learn when a fault-free comparison preserves a triple. The guide
+also covers Krishnaswami’s pool rules J7–J8 and observations after
+an atomic lock exchange.
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.

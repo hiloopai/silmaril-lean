@@ -31,6 +31,9 @@ for B3, B4a, O1 and the proofs for actions and observations on runs.
 [Thread and lock rules at 899e2461](comparisons/synchronization-899e2461.md)
 cover the six unary SC clauses, Krishnaswami’s completion of J0–J6
 and O1, and the limits of atomic ghost observations.
+[Comparing valid runs at d5ca7124](comparisons/run-order-d5ca7124.md)
+maps the new five-observation order to the library’s structural and
+thread laws. With fixed posts, one upper triple suffices.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 
