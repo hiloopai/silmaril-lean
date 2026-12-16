@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Package.Index.Defs
 import Silmaril.Proofs.Dwarf.Package.Index.Hash
+import Silmaril.Proofs.Dwarf.Package.Index.Cycle
 
 /-! # Independent proofs of whole-index and complete lookup checks -/
 
@@ -30,5 +31,17 @@ theorem Hash.unique (h : a.Hash) {i j : Nat}
     (hi : 0 < i ∧ a.rows[i - 1]? = some sig) (hj : 0 < j ∧ a.rows[j - 1]? = some sig) :
     i = j :=
   Option.some.inj ((h.lookup.mpr hi).symm.trans (h.lookup.mpr hj))
+
+/-- The closed form follows exactly the recurrence used by the probe. -/
+theorem advance {m i : Nat} :
+    bucket m sig (i + 1) = (bucket m sig i + stride m sig) % m :=
+  Proofs.Dwarf.Package.Index.advance
+
+/-- For a power-of-two slot count the first m candidate positions visit each
+slot exactly once. This is independent of the stopping rule and row checks. -/
+theorem full_cycle {k m j : Nat} (size : m = 2^k) (hj : j < m) :
+    ∃ i, i < m ∧ bucket m sig i = j ∧
+      ∀ n, n < m → bucket m sig n = j → n = i :=
+  Proofs.Dwarf.Package.Index.cycle size hj
 
 end Silmaril.Dwarf.Package.Index

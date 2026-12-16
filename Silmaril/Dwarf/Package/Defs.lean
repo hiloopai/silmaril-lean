@@ -48,10 +48,16 @@ def probeAux (table : Array Slot) (sig step : Nat) : Nat → Nat → Option Nat
       else if slot.signature == sig then some slot.row
       else probeAux table sig step k ((i + step) % table.size)
 
+/-- Secondary hash for a version 5 package. The low bit is always set. -/
+def stride (m sig : Nat) : Nat := (sig / 2 ^ 32 % m) ||| 1
+
+/-- Candidate slot after i advances, before applying the stopping rule. -/
+def bucket (m sig i : Nat) : Nat := (sig + i * stride m sig) % m
+
 /-- Stop on either a matching signature or an empty slot, bounded by the table size. -/
 def probe (table : Array Slot) (sig : Nat) : Option Nat :=
   let m := table.size
-  let step := (sig / 2 ^ 32 % m) ||| 1
+  let step := stride m sig
   probeAux table sig step m (sig % m)
 
 /-- Invert and check the one-based row assignments. Re-probe every occupied slot. -/
