@@ -32,7 +32,7 @@ variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
 /-- The same data up to a permutation fixing the names of the start. -/
-def Renamed {A Y : Type u} [MulAction (FinPerm A) Y] (D : Finset A) (x y : Y) : Prop :=
+@[expose] def Renamed {A Y : Type u} [MulAction (FinPerm A) Y] (D : Finset A) (x y : Y) : Prop :=
   ∃ π : FinPerm A, (∀ a ∈ D, π a = a) ∧ π • x = y
 
 namespace Renamed
