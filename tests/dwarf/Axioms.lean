@@ -1,6 +1,7 @@
 module
 
 import all Silmaril.Dwarf
+import all Silmaril.Dwarf.Bindings.Inheritance.Thms
 import all Silmaril.Dwarf.Bindings.Local.Thms
 import all Silmaril.Dwarf.Bindings.Projection.Thms
 import all Silmaril.Dwarf.Bindings.Sections.Thms
