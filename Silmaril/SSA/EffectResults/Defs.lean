@@ -30,4 +30,26 @@ def Solo (s : St A S X) : Prop :=
 def NoThreads (M : Machine A S W) (s : St A S X) (w : W) : Prop :=
   ∀ s' w', M.PoolReaches s w s' w' → Solo s'
 
+
+section Programs
+
+open Ref ClosedPoolSafety
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S₀ : Sig} {H : Type} [NomSepAlg 𝔸 H]
+  {I : Model 𝔸 S₀ H} {T : ThrModel I} {Y : S₀.Ty}
+
+/-- The literal scheduler outcome in the full ghost machine. Outer `none` is a
+fault. An inner `none` is divergence. Ordinary exits bind their fresh names. -/
+noncomputable abbrev outcomes (r : CTm T [] (.arr Y) .reg) (w : H) :=
+  I.M.withSched.out (run (closedPool r)) w
+
+/-- The three predictions of T5. The deterministic case uses the thread
+generators of the pinned calculus. They exclude every operation except stop. -/
+def Result (r : CTm T [] (.arr Y) .reg) (w : H) : Pred → Prop
+  | .nb => ∃ O, outcomes r w = some O ∧ O.Nonempty
+  | .det => NoThreads I.M (closedPool r) w ∧ ∃ o, outcomes r w = some {o}
+  | .ro => NoThreads I.M (closedPool r) w ∧
+      (outcomes r w = some {none} ∨ ∃ x, outcomes r w = some {some (Res.mk ∅ (x, w))})
+
+end Programs
 end SSA.EffectResults
