@@ -5,7 +5,8 @@ examples. The optional [Rust producer](../../tools/ssa-egg/src/main.rs)
 saturates an e-graph with egg, extracts a minimum-tree-size representative
 for the optimization, and converts egg's annotated flat explanation to two
 DAGs. Lean needs only the checked-in JSON files. Neither Rust nor an e-graph
-is part of the proof.
+is part of the proof. For a caller-selected pair of outputs, see
+[external requests and the guarded graph comparison](egg-requests.md).
 
 | Fixture | Requested equality | Premise | Attempts / hits | Iterations / rule searches / new applications | Proof steps |
 | --- | --- | --- | --- | --- | --- |
@@ -100,11 +101,11 @@ A viewer should never label an equality verified from `search.hits`.
 
 ## Bounds
 
-- The producer accepts only the three named examples. Egg has limits of
+- The producer accepts the three named examples and [bounded requests](egg-requests.md). Egg has limits of
   8 iterations, 128 e-nodes and 2 seconds per run. These are runner stop
   checks. There is no hard process deadline. Export requires saturation and at
-  most 32 flat terms. The export limits apply after egg constructs the
-  explanation.
+  most 128 expanded explanation-tree entries before flattening and 32
+  flat terms. These limits apply after egg constructs the explanation.
 - The [decoder](../../Silmaril/SSA/PureEq/Json/Defs.lean) accepts at most
   65,536 UTF-8 bytes, 16 levels of nesting, unescaped strings and
   unsigned integers of at most 6 digits. Duplicate keys, unknown fields
@@ -138,8 +139,9 @@ exercise malformed wire inputs. The
 [axiom audit](../../tests/ssa/pure-eq/Audit.lean) traverses all topic
 declarations and their dependencies with private bodies available.
 
-The optional Rust test compares all three regenerated documents byte for
-byte. Rust 1.90.0, egg 0.11.0 and serde_json 1.0.145 are pinned.
+The optional Rust tests compare the three named examples and the guarded
+request's output byte for byte. Rust 1.90.0, egg 0.11.0, serde 1.0.230
+and serde_json 1.0.145 are pinned.
 [Cargo.lock](../../tools/ssa-egg/Cargo.lock) records transitive versions
 and registry checksums. The default Lake build never invokes Cargo.
 
