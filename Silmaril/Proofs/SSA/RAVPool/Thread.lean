@@ -18,13 +18,24 @@ variable {A : Type} [DecidableEq A] [Infinite A] {S : ActSig.{0}}
   {g : Part A W F} {t : A} {r r' : Store A U} {D B N : Finset A}
 
 omit [Nominal A X] [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] in
-private theorem threadTable {c c' : Tree (thrSigF A F S).R X} {p q : Part A W F}
+theorem threadTable {c c' : Tree (thrSigF A F S).R X} {p q : Part A W F}
     {T : Tbl A W F} {l : Pool.Lbl A W F}
     (ht : s.pool.val t = some (c, p)) (h : TAct sem s.toTbl p l T q) :
     Route (tableFlow s.toTbl (.thr t) l) (footprint s g)
       (footprint ((s.withTbl T).setThr t c' q) g) := by
   rw [setThr]
   exact table (by simp) (by simp) (congrArg Prod.fst (Cfg.part_thr_of ht)) h
+
+omit [Nominal A X] [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] in
+theorem returnRoute {x : X} {p : Part A W F} (hf : Fits sem s g)
+    (ht : s.pool.val t = some (Tree.ret x, p)) :
+    Route (.send (.thr t) (.out t)) (footprint s g) (footprint ((s.dropThr t).putOut t x p) g) := by
+  obtain ⟨_, hfit⟩ := hf
+  have ho := FMap.not_mem_dom_iff.mp (Finset.disjoint_left.mp hfit.out (FMap.mem_dom_of_eq_some ht))
+  rw [putOut, dropThr, Function.update_comm (by simp : Slot.thr t ≠ .out t)]
+  apply Route.send (by simp) (by simp [footprint, Cfg.part, ho]; rfl)
+  rw [footprint, Cfg.part_thr_of ht]
+  exact join_comm (join_emp p.1)
 
 theorem liftNext (hs : Step M sem s g t B N s') (hg : GoodRev M sem D s g)
     (hr : Aligned H D (footprint s g) r) (hd : Disjoint B D) :
@@ -70,12 +81,7 @@ theorem liftNext (hs : Step M sem s g t B N s') (hg : GoodRev M sem D s g)
     exact join_comm hj.1
   | @ret x p ht =>
     refine go (.send (.thr t) (.out t)) (by simp) (.ret ht) ?_
-    obtain ⟨_, hfit⟩ := hg.fits
-    have ho := FMap.not_mem_dom_iff.mp (Finset.disjoint_left.mp hfit.out (FMap.mem_dom_of_eq_some ht))
-    rw [putOut, dropThr, Function.update_comm (by simp : Slot.thr t ≠ .out t)]
-    apply Route.send (by simp) (by simp [footprint, Cfg.part, ho]; rfl)
-    rw [footprint, Cfg.part_thr_of ht]
-    exact join_comm (join_emp p.1)
+    exact returnRoute hg.fits ht
   | @join a κ p pq p' T ht h =>
     exact go (.take (.thr t) (.ent a)) (by simp) (.node ht rfl) (threadTable ht h)
   | @detach a κ p p' T ht h =>

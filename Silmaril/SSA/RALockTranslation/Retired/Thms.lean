@@ -54,6 +54,18 @@ theorem retired_body (τ : A) (hc : Supports (↑s : Set A) c) (hq : Supports (�
       (pre τ (star P (zeros A))) (post τ (starPost Q (zeros A))) :=
   Proofs.retired_body τ hc hq h
 
+omit [Infinite A] in
+/-- Exchange two framed resources by separation algebra associativity. -/
+
+theorem swap_parts (P G F : Set (Heap A)) : star (star P G) F = star (star P F) G :=
+  Proofs.swap_parts P G F
+
+omit [Infinite A] [Nominal A X] in
+/-- Exchange two frames at the same reply. -/
+theorem swap_posts (Q : Set (X × Heap A)) (G F : Set (Heap A)) :
+    starPost (starPost Q G) F = starPost (starPost Q F) G :=
+  Proofs.swap_posts Q G F
+
 /-- Keep retired histories with the private owner, never weakening the
 resource required by registered exhale. -/
 theorem retired_section {i : Srt} (f : Fam A (El i) (WStore A (Val A))) (e : El i) (l τ : A)

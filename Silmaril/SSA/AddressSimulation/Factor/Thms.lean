@@ -30,4 +30,14 @@ theorem refill_typed (d : Der Sg E (.lab .part L u (inv P Q))) :
     Der Sg E (.lab .part L (refill Q u) (rest P)) :=
   Proofs.refill_typed g hA d
 
+include g hq in
+/-- Lift cancellation at a single jump to the removal label. Only
+the identity stoup crosses the argument binder. -/
+theorem absorb_of_jump
+    (e : Der Sg E (.eqReg (rest P).wk
+      (RTm.havoc Q (.exhale .unit Q.wk (RTm.app .stoup (.var .z)).wk))
+      (.exhale .unit Q.wk (RTm.app .stoup (.var .z)).wk) (P.star Q))) :
+    Der Sg E (.eqLab (rest P) (hv Q (remove Q .stoup)) (remove Q .stoup) (inv P Q)) :=
+  Proofs.absorb_of_jump g hq e
+
 end SSA.AddressSimulation

@@ -7,6 +7,12 @@ The characterization and proofs below are new Silmaril work. They use his
 I9 (`lean/SSA/Par/Acts.lean`) and the pool with resource ownership
 (`lean/SSA/Thread/PoolParts.lean`, `PoolEnv.lean`).
 
+**Forward divergence fails for unrestricted feedback projection, even
+when every machine action is local.** The [counterexample](#counterexample-with-a-shared-lock)
+has equivalent projected rounds. Iteration separates them without a
+single environment move. The positive results below explain why such
+an example needs infinite branching at a live instruction.
+
 ## What must stay fixed on an infinite run?
 
 After the last environment move the configuration and its known names
@@ -181,8 +187,8 @@ finite prefix, even when other threads can diverge before it ends.
 
 The construction uses `Pool.CutGE` and `Pool.PRel` from
 `lean/SSA/Thread/PoolLoopCong.lean` and `PoolRel.lean`.
-The limit and transfer proofs are new. The theorem leaves arbitrary
-infinite branching modulo fresh renaming open.
+The limit and transfer proofs are new. The counterexample below has
+infinitely many outcomes even modulo fresh renaming.
 
 ## Which steps can branch?
 
@@ -250,14 +256,108 @@ bound, as does any finite list.
 These new proofs apply with arbitrary live children and shared locks.
 Reachability on the target side starts in the **switched source
 context**. The argument does not produce a path from the initial
-target to that context. It leaves open whether a critical state
-can actually arise there under all-actions locality and the round
-order. Infinite branching alone is insufficient to infer failure.
+target to that context. Infinite branching alone is insufficient
+to infer failure.
+
+## Counterexample with a shared lock
+
+Import [Relay.Thms](../../Silmaril/SSA/LocalDivergence/Relay/Thms.lean).
+The declarations in this section have prefix `SSA.LocalDivergence.Relay`.
+
+The closed theorem **`counterexample`** refutes the forward divergence
+part of pool uniformity. In the square for a single round, the source
+runs on an entry and projects its feedback result. The target runs on
+the projected entry. Both sides have the same four observations for
+every supported entry satisfying the invariant and every named,
+fitting observer. Iteration feeds the **unprojected** result back into
+the source. Its extra name lets it link the next worker to the last.
+
+| Declaration | What it checks |
+| --- | --- |
+| `localAct`, `unif` | Every action satisfies the full `Machine.LocalAct`, including `move`. Both rounds satisfy `Pool.UnifHyp`. |
+| `named_unif`, `supports_J`, `supports_J'`, `initial_named` | The comparison hypotheses also hold for `Machine.namesPost` on both parameter-supported invariants. |
+| `drops_name` | `Pool.KeepsNames` fails. The parameters, projected tag and parent's part need not support the previous worker's key. |
+| `round_equiv`, `reverse_loop` | Full two-way order for the projected rounds and reverse order for the loops. |
+| `source_growth`, `source_div` | One infinite sequence of boundaries joined by nonempty pool-only runs. After `n ≥ 1` rounds there are at least `n + 1` live threads, the channel is free and the parent is at level `n`. |
+| `target_not_divAt`, `not_forward_loop` | No target schedule diverges beside the same silent observer from the specified initial channel. Consequently forward loop order fails. |
+
+### How the name changes the infinite run
+
+The [program](../../Silmaril/SSA/LocalDivergence/Relay/Program/Defs.lean)
+stores a level, the first worker's credential id and the newest worker's
+private key. Projection keeps the first two fields. The parent forks
+once per round, giving away half of its remaining channel share.
+Exiting round `i` requires a certificate at level `i` from the first worker.
+
+Each worker owns a credential. A finite capacity `k` permits any key
+at levels below `k`. A linked credential permits every level for just
+one key. The source can choose either kind. The target can choose
+every finite capacity. The [pick instruction](../../Silmaril/SSA/LocalDivergence/Relay/Machine/Thms.lean)
+returns a fresh key and a natural number. `pick_infinite` checks that
+distinct numbers remain distinct nominal outcomes.
+
+The [lock formulas](../../Silmaril/SSA/LocalDivergence/Relay/Sem/Defs.lean)
+enforce the level test. Issuing a certificate temporarily deposits half
+of the credential in a fresh lock. The worker acquires that lock to
+recover the share and sends the whole held certificate cell along with
+the message. Table agreement thus authenticates a certificate even if
+the observer supplies the message.
+
+On the [source schedule](../../Silmaril/Proofs/SSA/LocalDivergence/Relay/Positive.lean),
+successors announce their credential ids **before** their predecessors
+disclose their keys. The parent already knows the right key when it
+creates each link. The newest worker issues level zero. Each older
+worker takes level `j` from its successor and issues level `j + 1`.
+The parent can advance and all workers survive.
+
+On the [target](../../Silmaril/Proofs/SSA/LocalDivergence/Relay/Negative.lean),
+the first credential bounds the parent's progress. Its id is reserved,
+so allocating another credential there cannot remove the bound. Each
+worker has its own finite bound. The proof orders the remaining parent
+budget and the sum of worker budgets lexicographically. Fork can
+increase the second while decreasing the first. It also rules out
+bottom threads. Blocking is possible. No fairness assumption is used.
+
+### Why an observer cannot distinguish the projected rounds
+
+The single projected round has at most one worker. The parent returns
+only the tag. Until the worker reads its successor's id, the fresh key
+is absent from the table, every part, the outbox and the observer.
+The active trees may already mention it. [`Hidden`](../../Silmaril/SSA/LocalDivergence/Relay/Hidden/Thms.lean)
+checks secrecy even across arbitrary moves by a named observer.
+
+At the read, no credential at the announced id can be linked to
+the hidden key. The finite table bounds any existing certificates
+for this id and key. Freshness prevents creating a new credential
+at that id after disclosure. [`Guard.worker`](../../Silmaril/SSA/LocalDivergence/Relay/Challenge/Thms.lean)
+records the bound once. All later replies fit a capacity one larger
+than the bound. If the read never happens, capacity one suffices.
+
+[`Snapshot`](../../Silmaril/SSA/LocalDivergence/Relay/Snapshot/Thms.lean)
+chooses **one capacity per observed run**. It covers the finite prefix
+and diverging suffix together, and also runs with infinitely many
+marked moves. The [round proof](../../Silmaril/Proofs/SSA/LocalDivergence/Relay/Round/Order.lean)
+replays thread steps and moves with the same observer states and marks.
+Custody of the credential allows replacing its formula in private
+resources. An empty final pool is impossible because the worker never
+returns. In reverse, the source can choose the very same finite capacity.
+
+The protocol and counterexample are new. The source question is
+`notes/concurrent/equations.md` §4.6 (`fix-unif`) and
+`notes/concurrent/proofs-pools.md` (P4). The construction uses
+Krishnaswami's pinned calculus, including `lean/SSA/Thread/PoolEnv.lean`,
+`PoolSafe.lean` and `lean/SSA/Par/Acts.lean`. The
+[comparison guide](ssa-pool-comparison.md#source-correspondence)
+credits the later formulation of `UnifHyp`, the retained-name law
+and the reverse theorem to Krishnaswami and records the source credits
+to Claude Fable 5.2. The result here is at the pool-tree level. It
+does not claim a typed label encoding, fairness, or a failure under
+name retention or finite nominal branching.
 
 ## Verification
 
 ```sh
-make check CHECK_TARGETS=+Silmaril.SSA.LocalDivergence.Critical.Thms
+make check CHECK_TARGETS='+Silmaril.SSA.LocalDivergence.Relay.Thms +Silmaril.SSA.LocalDivergence.Critical.Thms'
 git ls-files 'Silmaril/SSA/LocalDivergence/*.lean' 'Silmaril/Proofs/SSA/LocalDivergence/*.lean' |
   sed -e 's/\.lean$//' -e 's|/|.|g' |
   LEAN_NUM_THREADS=1 lake env xargs -I% env SILMARIL_REPLAY_MODULE=% lean tools/compiler-explorer/Replay.lean
@@ -267,3 +367,15 @@ After importing `Critical.Thms` use `#print axioms SSA.LocalDivergence.divAt` an
 `#print axioms SSA.LocalDivergence.transfer_divAt`. Also check
 `#print axioms SSA.LocalDivergence.critical_of_separation` and
 `#print axioms SSA.LocalDivergence.critical_choices`.
+
+For the counterexample, run `lake env lean -DwarningAsError=true Example.lean`
+with this public client.
+
+```lean
+import Silmaril.SSA.LocalDivergence.Relay.Thms
+
+#print axioms SSA.LocalDivergence.Relay.counterexample
+#print axioms SSA.LocalDivergence.Relay.named_unif
+#print axioms SSA.LocalDivergence.Relay.source_growth
+#print axioms SSA.LocalDivergence.Relay.not_forward_loop
+```

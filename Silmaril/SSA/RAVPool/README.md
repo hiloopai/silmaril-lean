@@ -22,6 +22,24 @@ Names below belong to `SSA.RAV.OpenPool`.
 | RA-O at a given view and part | `refines_iff` and `related_iff` identify the orders with `Pool.LeSRev` and `Pool.EquivSRev`. Require currency, known history/view support and monotone stop posts. `related_ret_iff` specializes to `Pool.EquivRev`. Safety of both trees is part of each order. |
 | Which acquire–release law? | `Refines.acquire_release` for any share, `Related.acquire_release` for a whole cell and equivariant formula interpretation. Both require safety of both trees. The [whole-lock view conjecture](../RAVLock/README.md) concerns a different, raw observation. |
 
+## Why erase the final lock view?
+
+`acquire_release_return` constructs a run of three thread steps for an
+unheld share of a free lock. There are no environment moves. If the
+initial views are `V` (thread) and `L` (lock), the final lock and outbox
+both carry `V ⊔ L`. The lock's original history returns to the invariant
+and the thread's original history goes to the outbox.
+`return_preserves_lock` proves that immediate return by a lone thread
+with a still environment leaves the lock slot unchanged in **every** run.
+
+`raw_publication_distinguishes` supplies a standard-machine example
+with a whole lock and an empty invariant. Both starts are calibrated,
+with identical stores. At a chosen name the lock starts at 0 and its
+owner at 1, so the owner already dominates the publication. Both trees
+reach the same public end and are `Related`. The three-step run
+publishes 1, whereas every immediate-return run still has 0. Thus
+RA-V would not justify comparing final tables by literal view equality.
+
 ## Environment and observations
 
 [Definitions](Defs.lean) keep the public configuration plus a store

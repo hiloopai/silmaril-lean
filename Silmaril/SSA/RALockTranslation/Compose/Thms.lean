@@ -18,6 +18,13 @@ variable {A X Y Srt L : Type} [DecidableEq A] [Infinite A] [Nominal A X] [Nomina
   {R : Set (Y × Heap A)} {τ : A}
 
 omit [Infinite A] in
+/-- Rename a critical section with an arbitrary RA thread body. -/
+theorem smul_withLock {i : Srt} (π : FinPerm A) (f : Fam A (El i) (WStore A (Val A)))
+    (l τ : A) (b : Tree (raLockSig A (Val A) El).R X) :
+    π • withLock f l τ b = withLock (π • f) (π l) (π τ) (π • b) :=
+  Proofs.smul_withLock π f l τ b
+
+omit [Infinite A] in
 /-- Renaming a translated section also renames its *incoming* key. Useful
 when the section follows a fork and that key is still unknown. -/
 theorem smul_locked {i : Srt} (π : FinPerm A) (f : Fam A (El i) (WStore A (Val A)))
@@ -31,6 +38,12 @@ theorem supports_locked {i : Srt} (f : Fam A (El i) (WStore A (Val A))) (l : A)
     {k : X → Tree (heapSig A).R Y} {d : Finset A} (hk : FunSupports (↑d : Set A) k) :
     FunSupports (↑(insert l (supp f ∪ d)) : Set A) (fun p : X × A => locked f l (k p.1) p.2) :=
   Proofs.supports_locked f l hk
+
+omit [Nominal A X] in
+/-- A lowered heap body has only ordinary memory actions. -/
+theorem body_acts (g : Registry A L El) (l : A) (c : Tree (heapSig A).R X) :
+    Acts (Registered g) (body El l c) :=
+  Proofs.body_acts g l c
 
 omit [Nominal A X] in
 /-- Every lowered section has registered transfers, even with retirement. -/
@@ -80,6 +93,12 @@ theorem iteration {B : (raLockSig A (Val A) El).Act → Prop}
     (hr : Supports (↑r : Set A) R) (x : X) (τ : A) :
     (raLockM A (Val A) El).Thread B (repeatBody c x τ) (pre τ {h | (x, h) ∈ Q}) (result R) :=
   Proofs.iteration hc hs hq hr x τ
+
+/-- Every designated transfer and memory operation meets the
+pinned local action discipline. -/
+theorem registered_admissible (g : Registry A L El) (a : (raLockSig A (Val A) El).Act)
+    (h : Registered g a) : TAct El (raW A (Val A)) a :=
+  Proofs.registered_admissible g a h
 
 /-- A framed triple on the original named scheduler. Sensitive arguments
 are bounded by construction. No support bound on the protected payloads. -/

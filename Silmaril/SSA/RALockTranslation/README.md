@@ -17,7 +17,8 @@ correctness triple in the §9.4(d) RA thread machine. A continuation can
 acquire another lock using the view key returned by the first section.
 Two compiled threads can run in the original named lock scheduler.
 The exact variant excludes free. The [retiring variant](#composing-sections-that-free-locations)
-handles free across successive sections.
+handles free across successive sections. The [nested variant](#nested-locks-and-the-callers-view-key)
+works under a finite list of registered locks.
 
 1. [`section_iff`](Source/Thms.lean) characterizes the source triple.
    Write G for the heaps of a determinate unit-reply family. Taking G,
@@ -50,7 +51,7 @@ handles free across successive sections.
 
 [Source](../../Proofs/SSA/RALockTranslation/Source.lean) uses unrestricted
 `takeSet`. Any compatible invariant heap can enter without binding a
-name. Coinduction strips the embedded body and pending exhale from the
+name. Coinduction strips the pending exhale and the heap embedding from the
 source safety proof. At return, nonfaulting exhale supplies a real split
 and a residual satisfying Q. In the other direction use the original
 `Par/Take.triple_critical` pointwise on singleton private heaps.
@@ -128,6 +129,36 @@ inequality for every raw choice of spelling. With b known, the
 guard can lend b as a free name. Thus `empty_known_insufficient`
 refutes transfer to §8.7 from K empty alone.
 
+## Recovering heap triples for guarded reads
+
+[Read](Read/Thms.lean) proves a converse for the critical section
+whose body reads x. The RA post `result Q` observes the reply and
+the current private heap. Q has finite support.
+
+| Rule | What must hold |
+| --- | --- |
+| `compatible_iff` | Some well-formed pair of exact owners exists iff the two view keys and the two history domains are pairwise disjoint. Zero views witness existence. Stored pointers may cross between parts. |
+| `guarded_read_iff` | At fixed keys τ and l, for **every** such private heap h in P and lock heap k in the determinate unit family F, x must exist in their union and its value v must satisfy Q with h. |
+| `guarded_read_all` | The RA triple at **all** pairs of keys is equivalent to the whole §8.7 triple, hence also to the all-K §8.8 triple. Fresh keys exist for each pair of heaps. |
+| `pointer_ra` | For the two-cell list with head x, let l and τ be distinct and different from x. For b ≠ x, excluding b is valid in RA iff b = τ or b = l. The list would need a history at b, where the view already sits. |
+
+The positive rule [`withLock_fits`](Section/Thms.lean) checks the
+body for each compatible input. For necessity,
+[`guarded_read_exit`](Execution/Thms.lean) constructs a local
+five-step execution from **any given** compatible exact owners.
+It selects that guard, reads the specified value, returns the guard
+and retains the unchanged private heap at a key fresh for any
+prescribed finite set. This avoids the post's support when testing
+a nominal triple. If x is absent, `guarded_read_fault` reaches a
+fault after join. Both results concern the local take machine.
+
+Compare `pointer_known` with `pointer_ra`. With b outside both
+view keys and K, the fixed-K triple excluding b holds and the RA
+triple fails. With b a view key, the RA triple holds while the
+all-K triple fails. Thus a fixed pair of keys can also be too
+restrictive for recovering a heap triple. This converse concerns
+a single read and says nothing about equality of final stores.
+
 ## Composing sections that free locations
 
 The [retiring variant](Retired/Thms.lean) accepts **every heap action**.
@@ -159,6 +190,50 @@ part can refer to names in other parts. Old messages and retired keys
 remain in the RA store, so allocation can exclude reuse allowed by
 the source heap. These are partial triples and entail no equation
 equating free with deletion of a history.
+
+## Nested locks and the caller's view key
+
+In §9.4(d), a section consumes its caller's view on entry and returns
+a fresh key on release. In a nested call the consumed key would
+belong to the enclosing lock. That lock must get its designated
+view back on release. Silmaril's [`keepKey`](Key/Defs.lean) adds
+one fork and one join using the existing machine and families.
+
+1. Fork the caller's key τ. Assign the owned histories to the
+   copy. Keep the old view at τ with an empty history domain.
+2. Frame that view around the callee, starting with the copy's key.
+   The callee may change its key repeatedly.
+3. Join the returned key into τ. The merged view is current for the
+   returned histories. The callee's reply is passed on.
+
+[`keepKey_thread`](Key/Thms.lean) takes a uniformly supported family
+of callees satisfying the key-changing contract, a supported heap
+post and permission for the two extra actions. `nested_thread`
+specializes this to a section with a precise resource and an RA
+body. `nested_registered` retains the registry action discipline.
+This solves the key-retention problem by an extra framed view. It
+keeps the **key**, and the timestamps at that key can advance.
+The proposed indexed family in §11.4 still fails the uniqueness
+test [below](#histories-and-the-limits-of-heap-assertions).
+
+For any finite list of registered locks, take them in list order,
+execute the ordinary heap tree, then exhale in reverse order.
+
+| Interface | Contract |
+| --- | --- |
+| [`bracket_iff`](Source/Thms.lean) | One §8.7 bracket around **any** supported admissible thread. Its triple is equivalent to the thread triple with the guard separated on both sides. |
+| [`stack_iff`](Stack/Thms.lean) | Eliminate the entire source stack, including an empty list. The heap body receives and restores one separated guard per entry. |
+| `stack_exact`, `stack_retired` | Compile the whole source triple, saving and restoring every enclosing key including the outermost one. |
+| `enter_exact`, `enter_retired` | Use the pinned key-changing section at the outermost lock. Save and restore each inner caller's key. The result fits `sequence`, `iteration` and `parallel`. |
+
+The source body and post must have finite support. The exact
+variants exclude free on every branch. With free, retired keys
+remain private and every guard is restored exactly. The registry
+uses the original fixed-domain invariants. No lock-order or
+distinctness hypothesis is necessary for these **partial** triples.
+A repeated lock can block. The [two-lock example](../SpawnLaws/LockOrder/Thms.lean)
+of §10.12 illustrates blocking in the free-bit machine. Neither the
+extra operations nor this proof equate scheduling or outcomes.
 
 ## What crosses a release
 
@@ -234,7 +309,7 @@ of operations from a common state, without any scheduler fairness premise.
 
 - This is a compositional rule for bracketed sections with ordinary
   heap bodies. It gives no general translation of unbalanced transfers,
-  nested lock acquisition, knowledge-dependent posts or equality
+  knowledge-dependent posts or equality
   of the §8.8 known-name states.
 - The global state must split in the well-formed RA algebra. Disjoint
   keys alone do not make all views fit. A private view cannot share its
@@ -334,4 +409,65 @@ example (F : Fam ℕ Unit (Heap ℕ)) (hf : F.Determinate)
     (raLockM ℕ (Val ℕ) One).Triple (locked (El := One) (i := ()) (resource 0 F) 0 c 1)
       (pre 1 (SepAlg.star P (zeros ℕ))) (result (SepAlg.starPost Q (zeros ℕ))) :=
   (translate_retired 0 1 hf hs ht (untrack_section hf hs ht h)).triple
+
+#print axioms guarded_read_exit
+#print axioms guarded_read_fault
+#print axioms guarded_read_all
+
+-- The private view is 1 and the guard view is 0. The alias at 3 fits.
+example :
+    (tracked ℕ).Triple (trackedSection (LockNames.listFam 2) (headRead 2))
+      {(Heap.empty, Kn.some ∅)} (Machine.knPost (exceptName 3)) ∧
+    ¬ (raLockM ℕ (Val ℕ) One).Triple
+      (locked (El := One) (i := ()) (resource 0 (LockNames.listFam 2)) 0 (headRead 2) 1)
+      (pre 1 {Heap.empty}) (result (exceptName 3)) :=
+  ⟨(pointer_known 2 3 (by decide) ∅).mpr (by decide),
+   (pointer_ra 2 3 0 1 (by decide) (by decide) (by decide) (by decide)).not.mpr (by decide)⟩
+
+#print axioms bracket_iff
+#print axioms keepKey_thread
+#print axioms enter_retired
+
+open SSA.Nom SSA.SepAlg SSA.Machine
+
+-- Two named locks, with separate view keys and singleton guards.
+noncomputable def two : Registry ℕ Bool (fun _ : Bool => Unit) where
+  inv i := fixedHeap (if i then Heap.single 4 (.name 3) else Heap.single 3 (.num 9))
+  key i := if i then 1 else 0
+  sort i := i
+  index _ := ()
+  inj := fun _ _ h => congrArg Sigma.fst h
+
+-- Both locks remain held when the innermost section reads the outer cell.
+example :
+    let Q := readBack (.num 9 : Val ℕ)
+    (raLockM ℕ (Val ℕ) (fun _ : Bool => Unit)).Thread (Registered two)
+      (enterStack two (headRead 3) false [true] 2) (pre 2 {Heap.empty}) (result Q) := by
+  let Q := readBack (.num 9 : Val ℕ)
+  have ht : Supports (↑(∅ : Finset ℕ) : Set ℕ) Q := by
+    refine supports_set fun π _ p hp => ⟨?_, ?_⟩
+    · change π • p.1 = _
+      rw [hp.1]
+      rfl
+    · change π • p.2 = _
+      rw [hp.2]
+      exact NomSepAlg.smul_emp π
+  have hs := supports_headRead (3 : ℕ)
+  refine enter_exact two false [true] 2 hs ht (Acts.op (by intro e; cases e))
+    ((stack_iff two [false, true] hs ht).mpr ?_)
+  let G := guard (two.inv false)
+  have ht' : Supports (↑(∅ ∪ (two.inv false).s) : Set ℕ) (starPost Q G) := by
+    rw [Finset.coe_union]
+    exact supports_starPost ht (supports_guard _)
+  apply Triple.frame ht' (supports_guard (two.inv true))
+  refine LocalAct.triple Heap.w1 (heap_localAct _) ht' ?_
+  rintro w ⟨p, k, hp, hk, hj⟩
+  have hx : k.val 3 = some (.num 9) := by
+    change k.val = (Heap.single (3 : ℕ) (.num 9)).val at hk
+    simp [hk, Heap.single_val]
+  have hv := Heap.join_val (join_comm hj) hx
+  refine ⟨by rw [SSA.step_read, hv]; exact Option.some_ne_none _, ?_⟩
+  intro O B b z ho hm hb _ _
+  obtain ⟨_, rfl, rfl⟩ := SSA.read_mem hv ho hm hb
+  exact ⟨p, k, ⟨rfl, hp⟩, hk, hj⟩
 ```

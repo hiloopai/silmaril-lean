@@ -133,8 +133,11 @@ downward views and disjoint time segments. Their finite language has fixed
 locations. Here a peer changes a compatible frame, exits bind fresh names
 and observe the store, and faults and infinite runs matter. The numeric
 successor constraint and `Tracks` address some of the same atomic-update
-and optimization questions. **Open** are an adequacy or translation theorem
-between those orders, maximality, general multi-location protocols and an
+and optimization questions. [**Maximality, §9.5(g)**](ra-order.md) holds
+for supported separation contracts and separately safe composition.
+Sharing a history can defeat replacement even in terminating executions.
+**Open** are an adequacy or translation theorem
+between those orders, general multi-location protocols and an
 equation theory for dynamic lock families. [Other memory models](../integration.md#memory-and-races)
 have separate race and fence hypotheses.
 

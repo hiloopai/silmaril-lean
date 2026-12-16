@@ -39,3 +39,21 @@ example (l : A) : Related (over A) (fun _ : Unit => {emp}) (fun _ => ∅) {l} RA
 #print axioms Calibrated.shows_iff
 #print axioms related_iff
 #print axioms Related.acquire_release
+
+/-- Agreement on the public end cannot be strengthened to matching
+the raw publication, even with no environment moves. -/
+example (t l a : A) :
+    let E := Pool.Env.still Unit (emp : Part A (Heap A) Unit)
+    let B := system (over A) (fun _ : Unit => {emp}) E
+    ∃ x y z, B.Reach x z ∧ z.1.2.1.pool.dom = ∅ ∧
+      shows (over A) (fun _ : Unit => {emp}) E y (.ends z.1.2.1 PUnit.unit) ∧
+      ¬ ∃ w, B.Reach y w ∧ (w.2 (.lock l)).2 = (z.2 (.lock l)).2 := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, z, run, done, same, one, zero⟩ :=
+    raw_publication_distinguishes t l a
+  refine ⟨_, _, z, run, done, same, ?_⟩
+  rintro ⟨w, hw, eq⟩
+  have h := zero w hw
+  rw [eq, one] at h
+  cases h
+
+#print axioms raw_publication_distinguishes

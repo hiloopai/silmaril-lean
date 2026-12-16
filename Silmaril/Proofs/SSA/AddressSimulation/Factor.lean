@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.AddressSimulation.Insert.Thms
+import Silmaril.Proofs.SSA.AddressSimulation.Insert
 
 /-! Factor the entry havoc in Neel Krishnaswami's base proof system.
 The two factors have different entry invariants. -/
@@ -87,5 +88,18 @@ theorem factor_of_beta
     rw [wk_eq_subst, RTm.subst, subst_wk, Assn.substS_wk, Assn.substS_ofRen, ← Assn.wk_eq_ren, ← wk_eq_subst]
   rw [e] at h
   exact Der.congLam ((Der.congExhale (F := P) .unit hq (h.conseqEq (fun _ _ h' => h'.1))).conseqEq swap)
+
+include g hq in
+/-- Lift cancellation at a single jump to the removal label. Only
+the identity stoup crosses the argument binder. -/
+theorem absorb_of_jump
+    (e : Der Sg E (.eqReg (rest P).wk
+      (RTm.havoc Q (.exhale .unit Q.wk (RTm.app .stoup (.var .z)).wk))
+      (.exhale .unit Q.wk (RTm.app .stoup (.var .z)).wk) (P.star Q))) :
+    Der Sg E (.eqLab (rest P) (hv Q (remove Q .stoup)) (remove Q .stoup) (inv P Q)) := by
+  have h : On Sg E WithoutReplaceInv (.lab .part (rest P) .stoup (rest P)) := .stoup (by decide)
+  have st := toDer (call (P := P.star Q) g (remove_insert g hq h))
+  have b := contract_of_type st (drop_part g hq (toDer (call g h)))
+  exact Der.congLam ((havoc_cong g hq b).transReg e)
 
 end SSA.AddressSimulation.Proofs

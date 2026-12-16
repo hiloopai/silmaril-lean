@@ -44,28 +44,13 @@ variable {P : Assn (model N) (A :: Γ)}
   (a : Tm sig .pure (A :: Γ) (.base .loc))
   (hA : ∀ x : (model N).ty A, supp (𝔸 := N) x = ∅)
 
--- Both theories have the same change of loop invariant. The stoup
--- jump under the argument binder admits weakening even for location parameters.
-private theorem cell_cancel_of {Sg : Specs (model N)} (g : EffectSubst E)
-    (e : Der Sg E (.eqReg (rest P).wk
-      (RTm.havoc (ptAny a) (.exhale .unit (ptAny a).wk (RTm.app .stoup (.var .z)).wk))
-      (.exhale .unit (ptAny a).wk (RTm.app .stoup (.var .z)).wk) (P.star (ptAny a)))) :
-    Der Sg E (.eqLab (rest P)
-      (hv (ptAny a) (remove (ptAny a) .stoup)) (remove (ptAny a) .stoup) (inv P (ptAny a))) := by
-  have h : On Sg E WithoutReplaceInv (.lab .part (rest P) .stoup (rest P)) := .stoup (by decide)
-  have hq := ResetSimulation.Cell.cell_precise (N := N) a
-  have j := toDer (call g h)
-  have st := toDer (call (P := P.star (ptAny a)) g (remove_insert g hq h))
-  have b := contract_of_type st (drop_part g hq j)
-  exact Der.congLam ((havoc_cong g hq b).transReg e)
-
 /-- Discharge local cancellation in the full validated heap theory. -/
 theorem cell_absorbs (g : EffectSubst E) :
     Der (baseSpecs N) E (.eqLab (rest P)
       (hv (ptAny a) (remove (ptAny a) .stoup)) (remove (ptAny a) .stoup) (inv P (ptAny a))) := by
   have h : On (baseSpecs N) E WithoutReplaceInv (.lab .part (rest P) .stoup (rest P)) :=
     .stoup (by decide)
-  exact cell_cancel_of a g (discard_cell g a (toDer (call g h)))
+  exact absorb_of_jump g (Cell.cell_precise a) (discard_cell g a (toDer (call g h)))
 
 /-- The smaller signature of ResetSimulation also suffices for an
 argument with arbitrary support. Its tail is typed under the empty table. -/
@@ -74,7 +59,7 @@ theorem free_absorbs :
       (hv (ptAny a) (remove (ptAny a) .stoup)) (remove (ptAny a) .stoup) (inv P (ptAny a))) := by
   have h : On (Std.specs N) (HeapTypicality.effects N) WithoutReplaceInv
       (.lab .part (rest P) .stoup (rest P)) := .stoup (by decide)
-  exact cell_cancel_of a (heapSubst N) (Cell.absorb a (toDer (call (heapSubst N) h)))
+  exact absorb_of_jump (heapSubst N) (Cell.cell_precise a) (Cell.absorb a (toDer (call (heapSubst N) h)))
 
 variable {t : RTm (model N) Γ (.prod k (.arr A)) (.lab (.arr A))}
   {s : RTm (model N) Γ l (.lab k)}

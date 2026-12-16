@@ -21,12 +21,37 @@ omit [Infinite A] in
 theorem heapFamily_determinate (I : HInv A (Val A)) : (heapFamily I).Determinate :=
   Proofs.heapFamily_determinate I
 
-/-- Extract the body triple from the original semantic section triple,
-including heaps with names hidden from the guard's support. Free is allowed. -/
-theorem section_elim (hf : F.Determinate) (hs : Supports (↑s : Set A) c)
-    (ht : Supports (↑t : Set A) Q) (h : (heapThreads A).Triple (heapSection F c) P Q) :
-    (heapMachine A).Triple c (star P (F.sat ())) (starPost Q (F.sat ())) :=
-  Proofs.section_elim hf hs ht h
+omit [Nominal A X] in
+/-- Embedded heap trees respect the local action discipline. -/
+theorem heap_acts (c : Tree (heapSig A).R X) :
+    Acts (TAct One (heapMachine A)) (embed A (Heap A) One c) :=
+  Proofs.heap_acts c
+
+omit [Nominal A X] in
+/-- Take and determinate exhale preserve the thread action discipline. -/
+theorem bracket_acts {b : Tree (sourceSig A).R X} (hf : F.Determinate)
+    (h : Acts (TAct One (heapMachine A)) b) :
+    Acts (TAct One (heapMachine A)) (bracket F b) :=
+  Proofs.bracket_acts hf h
+
+/-- Wrapping a thread adds at most the support of its guard. -/
+theorem supports_bracket {b : Tree (sourceSig A).R X} (hs : Supports (↑s : Set A) b) :
+    Supports (↑(supp F ∪ s) : Set A) (bracket F b) :=
+  Proofs.supports_bracket hs
+
+/-- Ordinary code has the same triples in the heap and local thread machines. -/
+theorem heap_embed_iff (hs : Supports (↑s : Set A) c) (ht : Supports (↑t : Set A) Q) :
+    (heapThreads A).Triple (embed A (Heap A) One c) P Q ↔ (heapMachine A).Triple c P Q :=
+  Proofs.heap_embed_iff hs ht
+
+/-- Eliminate or introduce one critical section with a thread body.
+Acquisition ranges over all compatible guard heaps. -/
+theorem bracket_iff {b : Tree (sourceSig A).R X} (hf : F.Determinate)
+    (ha : Acts (TAct One (heapMachine A)) b) (hs : Supports (↑s : Set A) b)
+    (ht : Supports (↑t : Set A) Q) :
+    (heapThreads A).Triple (bracket F b) P Q ↔
+      (heapThreads A).Triple b (star P (F.sat ())) (starPost Q (F.sat ())) :=
+  Proofs.bracket_iff hf ha hs ht
 
 /-- In §8.7 the body rule characterizes the whole semantic triple.
 No finite support of the private precondition is required. -/
@@ -35,6 +60,13 @@ theorem section_iff (hf : F.Determinate) (hs : Supports (↑s : Set A) c)
     (heapThreads A).Triple (heapSection F c) P Q ↔
       (heapMachine A).Triple c (star P (F.sat ())) (starPost Q (F.sat ())) :=
   Proofs.section_iff hf hs ht
+
+/-- Extract the body triple from the original semantic section triple,
+including heaps with names hidden from the guard's support. Free is allowed. -/
+theorem section_elim (hf : F.Determinate) (hs : Supports (↑s : Set A) c)
+    (ht : Supports (↑t : Set A) Q) (h : (heapThreads A).Triple (heapSection F c) P Q) :
+    (heapMachine A).Triple c (star P (F.sat ())) (starPost Q (F.sat ())) :=
+  Proofs.section_elim hf hs ht h
 
 /-- Carry a whole heap-thread triple, including a precise variable-footprint
 lock, into the RA thread machine. -/

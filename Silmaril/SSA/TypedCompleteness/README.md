@@ -1,4 +1,4 @@
-# Neel Krishnaswami’s SSA — typed C2 reduces to one exit
+# Neel Krishnaswami’s SSA — typed C2
 
 **Neel Krishnaswami** wrote *ssa-v2*, posed C2 in
 `notes/lab-assertions.md` §6.4 and proved the unrefined dispatch laws.
@@ -7,7 +7,13 @@ for revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 The typed formulation and refined proofs here are new Silmaril work.
 They use the original rule table without changing the port.
 
-## Result
+**[Typed C2 is proved](Complete/README.md).** Import
+[`Silmaril.SSA.TypedCompleteness.Complete.Thms`](Complete/Thms.lean)
+for `SSA.TypedCompleteness.Complete.typedC2`, the comparison criteria
+and a linked-heap example. The parent header below proves the first
+reduction used in the theorem.
+
+## Reduction to one exit
 
 [**`typedC2_iff_singleExit`**](Thms.lean) proves `TypedC2 N ↔ SingleExit N`.
 It suffices to solve the typed problem at **one arrow with identity exit
@@ -57,22 +63,24 @@ of scope, so its existing typing supplies the necessary premise even
 if it used read-only invariance. Subtyping first assigns identity
 effects at the exits. `effEq` restores the original exit effects.
 
-## What remains
+## From one exit to completeness
 
-The [allocation-free theorem](Existing/README.md) settles the case of
-reads, writes and frees on arbitrary inputs, even without prior typings.
-`Existing.failure_iff` shows that any remaining counterexample can be
-oriented with allocation in the syntax of its left endpoint.
+A single outer arrow can still have a sum payload, internal label
+products and stoup lets. The proof proceeds in these steps.
 
-The reduction leaves **typed single-exit completeness open**. A single
-outer arrow can still have a sum payload, internal label products and stoup
-lets. In particular `encode r` is generally outside
-[`HeapTypicality.Block`](../HeapTypicality/Blocks/Defs.lean).
-[Semantic flattening](../FootprintCompleteness/Flatten/Thms.lean) gives
-a direct block with the same tree, but supplies no general derivation
-between that block and `encode r` at this contract. The one-name
-replacement law and the [extended vector table](../VectorTypicality/README.md)
-remain distinct. No extension is used in the reduction.
+1. [Change exits](Permissive/README.md) on an original equation
+   when both programs already type at the desired contract.
+2. [Derive a direct block](Direct/README.md) using unrefined
+   normalization and sequential S8.
+3. [Retain only visited cells](Core/README.md) and name the
+   resulting bounded input heap with a ghost.
+4. [Preallocate cells](Reserve/README.md) and [match all reserved
+   names](Complete/README.md), using finite disjunction to combine
+   the possible matchings across inputs.
+
+The [allocation-free theorem](Existing/README.md) needs neither
+typing. [Dependent allocation chains](ChainEquations/README.md)
+admit separate exact tests for typability and agreement.
 
 ## Reproduce
 

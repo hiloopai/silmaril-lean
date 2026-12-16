@@ -106,7 +106,9 @@ theorem retired_body (τ : A) (hc : Supports (↑s : Set A) c) (hq : Supports (�
   exact thread_embed raW_equivariant WStore.w1 (fun a _ => raW_localAct a) h'
 
 omit [Infinite A] in
-private theorem swap_parts (P G F : Set (Heap A)) : star (star P G) F = star (star P F) G := by
+/-- Exchange two framed resources by separation algebra associativity. -/
+
+theorem swap_parts (P G F : Set (Heap A)) : star (star P G) F = star (star P F) G := by
   have sub (U V : Set (Heap A)) : star (star P U) V ⊆ star (star P V) U := by
     rintro _ ⟨p, b, ⟨h, a, hh, ha, hj⟩, hb, hk⟩
     obtain ⟨q, hab, hq⟩ := join_assoc hj hk
@@ -115,7 +117,8 @@ private theorem swap_parts (P G F : Set (Heap A)) : star (star P G) F = star (st
   exact Set.Subset.antisymm (sub G F) (sub F G)
 
 omit [Infinite A] [Nominal A X] in
-private theorem swap_posts (Q : Set (X × Heap A)) (G F : Set (Heap A)) :
+/-- Exchange two frames at the same reply. -/
+theorem swap_posts (Q : Set (X × Heap A)) (G F : Set (Heap A)) :
     starPost (starPost Q G) F = starPost (starPost Q F) G := by
   ext p
   exact Set.ext_iff.mp (swap_parts {h | (p.1, h) ∈ Q} G F) p.2

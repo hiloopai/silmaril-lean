@@ -34,8 +34,34 @@ the calculus. Import [ResourceLaws.Thms][api] for the new
 | Base §§3.8, 4.8. Fresh inhale and refill in the calculus. | [Derivation][der] gives `derive_new_inhale` from one continuation typing on **all** arguments. [Write][write] derives a total fresh-cell program and a total refill before a typed continuation. `cell_room` suffices even though the address may be occupied on unrelated inputs. The later [thread rules](../concurrent.md#judgements) omit these total constructors. A fresh-only continuation typing does not in general type an inhale. |
 | Theory §5.3. Endpoint triples alone do not justify havoc. | [Balance.counterexample][neg] uses an integer separation algebra. Two refills of the imprecise part {0, 1} can increase the balance by two. One cannot. Both triples hold with every frame. This also refutes absorption with identical parts. With precision, `havoc_typed`, `havoc_cong` and `havoc_idem` construct base derivations. |
 | Theory §§5.4, 8.4. When can a refill block or be discarded? | [Refill][refill] proves `inhale_iff` (a compatible witness exists) and `room_iff` (at every remainder). The removed part witnesses room for havoc. `cancel_at` needs room only at the actual remainder. `discard_refill` erases the middle inhale and following exhale if the refill entails the second removed predicate, both removed predicates are precise and the first removal makes room. This is a semantic law with arbitrary supported tail. |
-| Base §§4.7–8, theory §5.4. Standard heap and general I5. | [Specs][specs] validates the contracts. [HeapAlong][along] covers the six heap rewrites, read/observe, allocation/new, free/exhale, write/havoc and havoc/free. `write_refill` and `havoc_write` cover every payload in fixed frames. [Rules][rules] proves `past_op` for any precise part and separate valid action with I9. It retains the **second** havoc. `exchange_op` needs `ReflectsFit` to omit it. `standard_exchange` discharges this for read, write, allocation and choice. Both general laws use equivariance, no invention and W1. `past_op` also uses W2. The port treats I5 as signature equations. |
+| Base §§4.7–8, theory §5.4. Heap equations. | [Specs][specs] validates the contracts. [HeapAlong][along] covers the six heap rewrites, read/observe, allocation/new, free/exhale, write/havoc and havoc/free. `write_refill` and `havoc_write` cover every payload in fixed frames. [RuleCorrespondence](rules.md) recovers read, same-value write and allocation/free using ghost equations. See [refilling vacated space](#a-sound-rule-for-refilling-vacated-space) for the remaining three. |
 | Theory §0.2 item 4. Freeing unrelated space can change a precise refill. | [`LocalOutcomes.havoc_free`][free] compares one exit with two. [SpawnLaws.Havoc](../../../../../Silmaril/SSA/SpawnLaws/Havoc/Thms.lean) checks precision and the typed example. This differs from absorbing a havoc by freeing the **same** cell. [Heap interference](../../ssa-heap-interference.md) refutes exhale/inhale, write/refill and havoc/write at the concurrent pool observation, since another thread can take the released cell. |
+
+### I5 for one call
+
+Theory §§0.5 and 5.4 distinguish exact framing (I9), freeing
+space and binding names. The two sequential equations are
+signature conditions. [Rules][rules] proves them under the
+following sufficient hypotheses.
+
+* The precise part and the action precondition must be owned
+  separately. The specification is valid. `step_local_iff` identifies
+  I9 at a successful primitive input with `LocalAt`. `past_local`
+  and `exchange_local` need this only at the given call and contract
+  arguments. `past_op` and `exchange_op` use signature-wide I9.
+* With equivariance, no invention and W1, `exchange_local` moves
+  a single havoc across a call that reflects compatibility
+  (`ReflectsFit`). `standard_exchange` applies to read, write,
+  allocation and choice. With W2, `past_local` drops the first
+  havoc and **retains the second**, even when the action frees.
+  `typed_agreement` gives `EqReg` from either endpoint triple.
+* [`standard_unbound` and `allocates`][names] verify the separate
+  name clauses of I5 and I7. Exactly the nonfresh standard actions
+  have only outcomes representable with empty binders.
+  `freshness_independent` drops the allocation flag, keeping the
+  same machine, valid contracts and I9. Allocation still binds
+  its result. Thus those hypotheses alone do not certify an
+  arbitrary signature's flags.
 
 The threaded [motion laws][motion] allow frames to change. Their
 `standard_commute` (excluding free) and `standard_past` require
@@ -151,7 +177,47 @@ including both triples for every precise part under equivariance, no
 invention, W1 and W2. Deriving it for arbitrary precise predicates
 in the pinned calculus remains open. The heap derivation uses two
 validated signature schemas absent from the empty `Std.specs.ax`.
-Unrestricted M9 derivability remains open.
+Unrestricted M9 derivability in the pinned calculus remains open.
+
+### A sound rule for refilling vacated space
+
+Base §4.8 asks for a law behind three heap optimizations and three
+reset equations. Theory §8.4 leaves its formulation open. Import
+[`Silmaril.SSA.RefillCalculus.Thms`][rc] for a **proposed extension**
+in `SSA.RefillCalculus`. No modification of the original syntax,
+rules or signatures is required to use the separate equation table.
+
+The common step is `put Q (take R r)`, with unused unit witnesses,
+`Q ⊆ R` and precise `R`. It has the outcomes of `r` whenever one
+`Q` part fits beside the actual whole heap. A pair of rules identifies
+when this compatibility holds in every frame.
+
+| Context kept on both sides of the equation | Condition |
+|---|---|
+| [`Schema.vacated`][rc-def] removes `P` first. | Own a precise `P` part. Every remainder compatible with `P` admits a `Q` part. |
+| [`Schema.generated`][rc-def] binds a finite vector of names first. | Fresh availability of `Q`. The tail may use **all** the names, including the allocated key. |
+
+[`room_iff_discard`, `available_iff_discard`][sharp] prove necessity
+as well as sufficiency by testing a unit exit on `P` and on emp
+respectively, with all frames. A particular tail might hide blocking.
+
+* [`agrees`, `valid`, `sound`, `lift`][rc-core]. Under equivariance,
+  no invention, W1 and W2, the shorter program's partial contract
+  suffices. `extend Sg` preserves old derivations and soundness for
+  every model validating the original contracts and equations.
+* [`heap_sound`][rc-heap] validates a [small signature][small] with
+  only allocation/new, write/refill and free/exhale plus the two
+  forms above. [`write_havoc`, `havoc_write`, `havoc_free`,
+  `write_write`, `write_free`, `alloc_write`][opt] are **derivations**
+  from a continuation contract at the indicated footprint and frame.
+  The latter five use substitution of effects. [Clients][rc-test]
+  return the allocated location with an external payload and check
+  the original two-write syntax.
+* [`removal_absorbs`, `fix_ignores`][rc-loop]. The vacated form alone
+  supplies the missing local equation for **every** precise predicate.
+  The handler, body, premise, endpoint typings and effects are as in
+  `fix_endpoints`. They use the original signature. The conclusion
+  uses `extend Sg`. No additional primitive or loop equation is assumed.
 
 [Typed client](../../../../../Silmaril/SSA/ResourceLaws/Tests.lean) ·
 [Witness tests](../../../../../Silmaril/SSA/GhostWitnesses/Tests.lean)
@@ -165,6 +231,8 @@ make check CHECK_TARGETS="+Silmaril.SSA.FreshRefill.Thms +Silmaril.SSA.FreshRefi
 lake env leanchecker --fresh Silmaril.SSA.FreshRefill.Thms
 make check CHECK_TARGETS="+Silmaril.SSA.AddressSimulation.Thms +Silmaril.SSA.AddressSimulation.Tests"
 lake env leanchecker --fresh Silmaril.SSA.AddressSimulation.Thms
+make check CHECK_TARGETS="+Silmaril.SSA.RefillCalculus.Thms +Silmaril.SSA.RefillCalculus.Tests"
+lake env leanchecker --fresh Silmaril.SSA.RefillCalculus.Thms
 ```
 
 [api]: ../../../../../Silmaril/SSA/ResourceLaws/Thms.lean
@@ -175,6 +243,7 @@ lake env leanchecker --fresh Silmaril.SSA.AddressSimulation.Thms
 [loop]: ../../../../../Silmaril/SSA/ResourceLaws/Loop/Thms.lean
 [cell]: ../../../../../Silmaril/SSA/ResourceLaws/Cell/Thms.lean
 [refill]: ../../../../../Silmaril/SSA/ResourceLaws/Refill/Thms.lean
+[names]: ../../../../../Silmaril/SSA/ResourceLaws/Names/Thms.lean
 [rules]: ../../../../../Silmaril/SSA/ResourceLaws/Rules/Thms.lean
 [step]: ../../../../../Silmaril/SSA/Krishnaswami/Ghost/Step/Defs.lean
 [triples]: ../../../../../Silmaril/SSA/Krishnaswami/Ghost/Triples/Thms.lean
@@ -207,3 +276,12 @@ lake env leanchecker --fresh Silmaril.SSA.AddressSimulation.Thms
 [erase]: ../../../../../Silmaril/SSA/AddressSimulation/Cell/Thms.lean
 [spin]: ../../../../../Silmaril/SSA/AddressSimulation/Tests.lean
 [valid]: ../../../../../Silmaril/SSA/AddressSimulation/Validity/Thms.lean
+[rc]: ../../../../../Silmaril/SSA/RefillCalculus/Thms.lean
+[rc-def]: ../../../../../Silmaril/SSA/RefillCalculus/Defs.lean
+[sharp]: ../../../../../Silmaril/SSA/RefillCalculus/Necessity/Thms.lean
+[rc-core]: ../../../../../Silmaril/SSA/RefillCalculus/Core/Thms.lean
+[rc-heap]: ../../../../../Silmaril/SSA/RefillCalculus/Heap/Thms.lean
+[small]: ../../../../../Silmaril/SSA/RefillCalculus/Heap/Defs.lean
+[opt]: ../../../../../Silmaril/SSA/RefillCalculus/Optimize/Thms.lean
+[rc-test]: ../../../../../Silmaril/SSA/RefillCalculus/Tests.lean
+[rc-loop]: ../../../../../Silmaril/SSA/RefillCalculus/Loop/Thms.lean

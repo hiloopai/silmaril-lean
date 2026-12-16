@@ -130,8 +130,9 @@ example (k x y : Nat) :
 - The end-to-end execution theorem uses Krishnaswami's relational model
   with the specified runtime. The relational result set records finite
   returns. It cannot distinguish a blocked effect from divergence.
-  Infinite paths are compared before strictification. No theorem equates
-  step counts or arbitrary effect traces.
+  The [operational extension](ssa-closure-paths.md) compares infinite
+  CPS executions with paths of the emitted ordinary graph. It preserves
+  ordered primitive replies and bounds the extra jumps between calls.
 - `Program.strict_size` bounds strictification relative to the emitted
   lexical region. It gives no bound on runtime storage. Erasure and
   dominator reconstruction use classical choices. Equality is inherited

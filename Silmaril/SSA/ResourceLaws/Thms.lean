@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.ResourceLaws.Write.Thms
+public import Silmaril.SSA.ResourceLaws.Names.Thms
 public import Silmaril.SSA.ResourceLaws.Cell.Thms
 public import Silmaril.SSA.ResourceLaws.Precision.Thms
 public import Silmaril.SSA.ResourceLaws.Logic.Thms

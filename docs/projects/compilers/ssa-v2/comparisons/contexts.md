@@ -18,11 +18,11 @@ with effect transfer inside the derivation. Neither needs a depth bound.
 | D8–D12, T2/T4 | [Mixed soundness](../../ssa-outer-soundness.md) uses valid specs, signature laws at typed equality, local equivariant actions, no invention, W1, W2 and precise locks. Inner equations allow effect transfer. P7 yields pool equality. Unrestricted outer transfer fails for all three predicates. Embedded trees admit reflection if empty tokens are admissible at each tested heap. |
 | D13(b), T3, pinned grammar | [`pinned_ctxEq`][api] applies P6 to both valid regions and their pool equality. `Pool.Fill.CtxEq` quantifies over safe non-stopping `Pool.Holed` programs with an initially empty token part, known filling, heap and frame names, and compatible heap frame. |
 | T3, typed syntax | [`typed_out`][api] uses [coverage](../../../ssa-context-holes.md) and P5. Any typed region context, admissible environment, heap with empty tokens and an allowed obligation, and compatible frame suffice. Both runs are fault-free and have identical outcomes including divergence. These observations omit deadlock. |
-| P4/T3 representation | **False for exact trees.** [`not_holed`][api] refutes even entry-by-entry representation. [`covered`][api] gives the repair on equivariant, obligation-independent fillings. P4 substitution *within* each grammar still holds. |
+| P4/T3 representation | **False for exact trees.** [`not_holed`][api] refutes even entry-by-entry representation. [`covered`][api] gives the repair on equivariant, obligation-independent fillings. [`Observed.represents`][observed] gives a pinned representative of the counterexample modulo scheduler outcomes. |
 | T5 | [`EffectResults.standard`](../../../ssa-effect-results.md) starts a closed single-exit typing with empty tokens. Nonblocking gives some outcome, determinism a singleton (possibly divergence), read-only an unchanged heap and no bound names on exit. Possible progress allows blocked paths. |
 | Converse of P6 | [`ConcurrentCompleteness.not_complete`](../../../../../Silmaril/SSA/ConcurrentCompleteness/README.md) separates closed observations from open ends recording live lock formulas. Hiding formulas or requiring destruction changes the question. |
 
-### Why an entry-specific representative still fails
+### Exact trees and scheduler outcomes
 
 The [context][defs] inhales a cell at its argument, with contents zero
 or one, then calls the hole. Either transition returns unit. The context
@@ -37,9 +37,53 @@ every constructor, including least fixed points, forces a returning
 path on zero. The resulting tree sees the same unit response on one.
 Replaying there forces the loop substitution to return. This contradicts
 its denotation. [`no_representation`][api] allows arbitrary known names
-and both postconditions. The example leaves representation **modulo
-observations**, and substitution in arbitrary coinductive hole trees
-outside the two inductive grammars, undecided.
+and both postconditions.
+
+**The same context has a safe observational representative.** At every
+argument, [`representative`][observed-defs] keeps the inhale and reads
+the owned cell before the call. The read chooses `Obs.none` on zero
+and `Obs.obs ⊤ ∅` on one. The new node changes the tree. It leaves
+even the open pool equivalent for each valid semantic region filling.
+No name, heap cell or action is added to the machine's signature.
+
+| New result in [`Observed`][observed] | What it requires or establishes |
+| --- | --- |
+| `read_eq`, `read_equiv` | For a known owned cell and part, the [standard read][read] agrees with returning its value. A supported call with the resulting token agrees with reading then calling. Its filling may depend on the token. |
+| `dispatch_holed`, `dispatch_equiv` | A non-stopping prefix must establish [`Ready`][observed-defs] at every return. The cell selects a token satisfying the input contract, and that token's output contract implies the desired postcondition. Address, environment and selector have known support. Bind congruence hides the extra read when the filling ignores the token. |
+| `represents`, `representative_out` | [The choice proof][choose] derives readiness from the inhale rule. One program has the original `Pool.Holed` certificate, including for token-dependent substitutions. On every valid equivariant region filling it agrees with the context at every known compatible frame. For syntactic regions both runs are fault-free on **any** starting heap. |
+| `Represents.transfer` | In any model, a representative transfers the original `Pool.Fill.CtxEq` to plugging at this entry. The heap and frame must have known support and a join. This uses no hypothesis of open equivalence. |
+
+### Which context comparison?
+
+* The pin's [P6 test][p6] uses the whole scheduler `out` after erasure
+  and initialization. Fault is the outer `none`. In a nonfaulting set
+  an exit records the result and heap up to bound names, and an inner
+  `none` denotes possible divergence. A blocked path adds nothing.
+* [`ConcurrentCompleteness`][cc] already refutes the converse for all
+  pinned tests (`not_complete`). The same valid pair also agrees in
+  explicit recursive hole trees (`treeCtxEq`) and all syntactic contexts
+  (`out_context`). The open comparison sees the final lock formula.
+  Combining those three tests cannot recover open equivalence.
+* [`le_iff_contextLe`][context] uses open tests even at the bare hole.
+  [Recursive substitution][rec] has its own certificate. Neither proves
+  expressibility of every typed context by the pinned inductive formers.
+
+**Remaining question.** Given an arbitrary typed context and admissible
+entry with known names and no thread tokens, does some single pinned
+program match `out` for all valid region terms and all compatible known
+frames? [`Represents`][observed-defs] asks this also for semantic
+fillings, keeping the declared return contract. The read construction
+needs an owned cell identifying a legal token. Typing supplies a
+logical witness but does not supply such a cell.
+
+[observed]: ../../../../../Silmaril/SSA/ContextsComparison/Observed/Thms.lean
+[observed-defs]: ../../../../../Silmaril/SSA/ContextsComparison/Observed/Defs.lean
+[choose]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Observed/Choice.lean
+[read]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Observed/Read.lean
+[p6]: ../../../../../Silmaril/SSA/Krishnaswami/Thread/PoolHolesAdequacy/Defs.lean
+[cc]: ../../../../../Silmaril/SSA/ConcurrentCompleteness/README.md
+[context]: ../../../ssa-context-holes.md
+[rec]: ../../../ssa-pool-contexts.md
 
 ## Laws
 
@@ -184,14 +228,26 @@ graph fairness, and a treatment of cyclic duties beyond natural ranks remain ope
 
 ## Public client
 
-Build with `lake --wfail build +Silmaril.SSA.ContextsComparison.Thms`.
+Build with `lake --wfail build +Silmaril.SSA.ContextsComparison.Thms +Silmaril.SSA.ContextsComparison.Observed.Thms`.
 Save the block as `Example.lean` and run `lake env lean Example.lean`.
 
 ```lean
 module
 import Silmaril.SSA.ContextsComparison.Thms
+import Silmaril.SSA.ContextsComparison.Observed.Thms
 
-open SSA.ContextsComparison
+open SSA SSA.Std SSA.Nom SSA.Ref SSA.ContextsComparison
+
+example : Observed.Represents (L Δ) pre context (L Γ) arg (Obs.obs ⊤ ∅)
+    {1} SepAlg.emp (Observed.representative arg) := by
+  apply Observed.represents
+  change supp (𝔸 := ℤ) ((), (1 : ℤ)) ⊆ {1}
+  rw [supp_prod, supp_punit, supp_name, Finset.empty_union]
+
+#check Observed.representative_out arg finish (OuterSoundness.standard typed_finish).1
+#check Observed.representative_out arg repeatForever (OuterSoundness.standard typed_repeat).1
+#check Observed.Represents.transfer
+#print axioms Observed.represents
 
 example : SSA.Ref.ContextHoles.Covers (L Δ) pre id (.reg (L Γ) context initial) := covered
 #check not_holed {1}

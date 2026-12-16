@@ -24,7 +24,7 @@ variable {r s : R N Γ A} {v : V Γ} {P : Assn (model N) Γ}
 
 -- A finite disjunction gives one derivation even when the position
 -- chosen to match the first allocation depends on the input.
-private theorem combine {B : Type} (ps : B → Assn (model N) Γ) (bs : List B)
+theorem combine {B : Type} (ps : B → Assn (model N) Γ) (bs : List B)
     (eq : ∀ b ∈ bs, EqTop (ps b) r s)
     (cover : ∀ γ w, w ∈ P.sat γ → ∃ b ∈ bs, w ∈ (ps b).sat γ) : EqTop P r s := by
   have all : ∀ xs : List B, (∀ b ∈ xs, EqTop (ps b) r s) →

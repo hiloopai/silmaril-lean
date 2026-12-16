@@ -87,7 +87,7 @@ the region. `replace_real` also works with allocation or recursion
 when supplied a total nonblocking derivation at a functional one-name
 contract on an exact input.
 
-## Remaining typed conjecture
+## Connection with general typed C2
 
 [`failure_iff`](Thms.lean) gives an exact test for **failure** of
 [typed C2](../Defs.lean). It is equivalent to finding one pair with
@@ -101,8 +101,8 @@ all of the following properties.
 * The pinned table cannot derive the equation at this contract.
 
 The reverse implication uses [`bare_iff`](../../FootprintCompleteness/Thms.lean)
-and typing soundness to recover validity in every frame. Whether such
-a pair exists remains open. Allocation can bind names that survive in
+and typing soundness to recover validity in every frame. The [typed completeness theorem](../Complete/README.md)
+rules out such a pair. Allocation can bind names that survive in
 the result or heap, so agreement need not identify the same concrete
 output. The [unrestricted C2 counterexample](../../AllocationFreshness/README.md)
 fails a required typing. The [vector replacement theorem](../../VectorTypicality/README.md)

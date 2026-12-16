@@ -29,7 +29,7 @@ cannot construct the two required typings from semantic safety.
   [`FreePost`](Defs.lean). It suffices to prove typed completeness
   with one arrow, the universal exit assertion `⊤` and identity exit
   effect. The input is arbitrary.
-* `failure_iff` characterizes a remaining counterexample. At this
+* `failure_iff` characterizes a hypothetical counterexample. At this
   permissive exit both programs have original partial typings, the
   left contains allocation and nominal outcomes agree on all admitted
   owned heaps. Yet the equation would be underivable. Agreement
@@ -41,7 +41,7 @@ cannot construct the two required typings from semantic safety.
   be arbitrary if both programs type at it. In particular it need
   not survive disjoint heap extension.
 
-This does not settle general typed C2. The [unrestricted counterexample](../../AllocationFreshness/README.md)
+The [proof of typed C2](../Complete/README.md) uses this reduction. The [unrestricted counterexample](../../AllocationFreshness/README.md)
 lacks an endpoint typing. A proof in the extended vector table does
 not suffice as the premise of `change_exits`.
 

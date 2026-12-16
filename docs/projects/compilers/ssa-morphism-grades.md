@@ -1,4 +1,4 @@
-# Identity grades and Neel Krishnaswami’s C3
+# How effect grades determine Neel Krishnaswami’s all-partial C3
 
 [Neel Krishnaswami](../../../NOTICES/KrishnaswamiSSA/README.md) posed
 the flowchart completeness question in *ssa-v2*,
@@ -7,6 +7,12 @@ the flowchart completeness question in *ssa-v2*,
 These are new Silmaril proofs. They leave the calculus and the
 [existing C3 proposition](../../../Silmaril/SSA/AssertionCompleteness/Targets/Defs.lean)
 unchanged.
+
+**C3 fails when quantified over every bare effect algebra.**
+A closed silent counter and a stationary loop agree in every model.
+In one interpretation with a single grade making no promises, the
+original control rules preserve finiteness of the payload orbit.
+The two loops have different answers to that test.
 
 **Changing only the designated identity cannot change C3.** This
 holds at every model, even for a fixed pair of terms and contract.
@@ -125,20 +131,77 @@ interpretations. It is outside the standard heap class.
   invariant admitting 1. A round takes 1 to 2, and any mediator
   returning unit takes 1 to size 0. Totality guarantees a return.
 
-**Remaining question.** C3 for arbitrary nested pure control with
-every bare `EffAlg` is unresolved here. In particular `blind` has
-no deterministic grade. Failure of the rebasing criterion supplies
-no counterexample to C3. The projection argument for `loop_control`
-does not cover arbitrary payload updates in an infinite run.
+## Why indirect control proofs fail
+
+[Separation](../../../Silmaril/SSA/MorphismCompleteness/Separation.lean)
+proves `Counter.not_C3At` for the **existing** proposition at empty
+context and the empty exit record. The precondition is true. The
+unit-action restriction holds because neither term calls an action.
+
+| Declaration | Result |
+| --- | --- |
+| `Counter.valid`, `Counter.typed` | Every interpretation validates the equation. At the counter model, both terms have original partial typings at every grade of every algebra. |
+| `Counter.finite_iff_of_control` | An equation between two silent updates preserves finiteness of their [payload orbits](../../../Silmaril/SSA/MorphismCompleteness/Orbit.lean) on each admitted input. |
+| `Counter.finite_of_control` | In particular, equating an update with any stationary loop requires a finite orbit. |
+| `Counter.growing_orbit`, `Counter.not_control` | Successor visits the entire infinite counter sort. There is no control derivation of this equation in `blind`. |
+| `Counter.not_C3`, `Counter.depends_on_grades` | With the class, chosen interpretation, specifications and entailment oracle fixed, `sparse` satisfies C3 and `blind` fails it. |
+
+Here is the [proof](../../../Silmaril/Proofs/SSA/MorphismCompleteness/ObservedControl.lean).
+Interpret syntax a second time, keeping the set of possible machine
+returns and a proposition about recursive calls. **Mark**
+a loop at an argument if there is a finite graph containing that
+argument in which each vertex admits either a marked round or a
+return to another vertex of the graph. Sequencing propagates marks
+before or after a possible return. Primitive instructions and parallel
+threads contribute their ordinary returns. The mark implies possible
+divergence, so a total mediator has no mark. Both test terms denote
+the same bottom tree. The mark distinguishes their syntax.
+
+Unfolding preserves the mark. For the diagonal rule, finitely many
+finite inner paths can be joined into one finite graph. Conversely,
+an infinite traversal inside the finite graph either remains in inner
+rounds or follows compressed edges between outer rounds. A
+well-founded variant validates uniqueness by induction.
+
+For [simulation](../../../Silmaril/Proofs/SSA/MorphismCompleteness/Guard.lean),
+both guards give a way to lift a finite graph.
+
+1. A deterministic total mediator relates each admitted source vertex
+   to a unique target vertex of **the same size**.
+2. With a deterministic source round and a nonblocking target round,
+   **each round preserves size**. If the source steps back, its unique
+   outcome and the totality of the mediator rule out divergence on
+   the other side of the square. Each related target must step back
+   to a vertex related to the same successor. The mediator itself
+   can have many outputs.
+
+In either case the transported graph needs only finitely many sizes,
+each with finitely many possible arguments. The proof separately
+transports finite paths to a local mark. It covers all `ControlEq`
+constructors and arbitrary intermediate terms. No additional equation
+rule is used.
+
+## Limits
+
+This settles the proposed quantification over **every bare**
+`EffAlg` in `Partial.language` negatively. The algebra in the
+counterexample violates the prose predicate law F5. The signature
+allows infinite pure data, and the chosen name map is constant. The
+proof leaves open the corresponding restriction to finite control
+data with arbitrary bare grades, or to models with injective name
+maps. It does not classify all effect algebras, prove a finite-orbit
+converse or rule out derivations using extra equational rules.
+The positive theorems with coherent pure grades still apply.
 
 ## Reproduce
 
-Build with `lake build --wfail +Silmaril.SSA.MorphismCompleteness.RigidLabels`.
+Build with `lake build --wfail +Silmaril.SSA.MorphismCompleteness.Separation`.
+Replay with `lake env leanchecker --fresh Silmaril.SSA.MorphismCompleteness.Separation`.
 Run the following with `lake env lean -DautoImplicit=false -DwarningAsError=true Client.lean`.
 
 ```lean
 module
-import Silmaril.SSA.MorphismCompleteness.RigidLabels
+import Silmaril.SSA.MorphismCompleteness.Separation
 
 open SSA SSA.Ref Silmaril.SSA.MorphismCompleteness.Grades
 open Silmaril.SSA.AssertionCompleteness (Interpretation realize)
@@ -175,6 +238,22 @@ example (i : Interpretation Counter.sig) :
       i () Counter.growing Counter.stationary () :=
   Counter.valid i
 
+open scoped SSA.Conservativity.Uniformity
+
+example : ¬ (Silmaril.SSA.AssertionFlowcharts.Partial.language Counter.sig).C3At
+    [] .top Counter.world Counter.specs (blind Counter.model) :=
+  Counter.not_C3At
+
+-- Compare the very same programs at the same contract.
+example : Silmaril.SSA.AssertionFlowcharts.PureLoop.Control Counter.specs
+    (sparse Counter.model) .top (realize Counter.model Counter.growing)
+    (realize Counter.model Counter.stationary) .top :=
+  update_control Counter.next Counter.start Counter.specs (sparse Counter.model)
+    .top .top (δ := True) trivial
+
+#check Counter.typed (blind Counter.model) ()
+#print axioms Counter.depends_on_grades
+#print axioms Counter.finite_iff_of_control
 #print axioms Counter.finite_fiber
 #print axioms Counter.no_direct_simulation
 #print axioms update_control

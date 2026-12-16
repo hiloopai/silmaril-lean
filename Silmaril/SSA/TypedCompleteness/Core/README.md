@@ -55,8 +55,8 @@ agreeing inputs of size at most `d + e` for the two depths.
 input. Existential elimination and framing yield one derivation on
 all original inputs. Exit transport restores restrictive contracts.
 
-The reduction leaves comparison of mixed blocks with several surviving
-private names as a separate question. The bound in `one` counts
+The [general theorem](../Complete/README.md) handles mixed blocks
+with several surviving names. The bound in `one` counts
 syntactic allocations, even those whose cells are later freed. The
 original [untyped C2](../../AllocationFreshness/README.md) is false.
 

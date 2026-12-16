@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.RAVPool.Defs
 public import Silmaril.SSA.Krishnaswami.Thread.PoolLawHeld.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
+import Silmaril.Proofs.SSA.RAVPool.Counterexample
 import Silmaril.Proofs.SSA.RAVPool.Laws
 import Silmaril.Proofs.SSA.RAVPool.Safety
 
@@ -129,7 +131,7 @@ theorem related_ret_iff (hc : H.Cur V p.1) (hv : supp (𝔸 := A) V ⊆ D)
     Related H sem (fun _ => ∅) D V c d p ↔ EquivRev M sem D c d (H.eraseP p) :=
   related_iff (fun _ _ _ => Set.Subset.rfl) hc hv hp
 
-/-- One-way acquire–release for either size of share. -/
+/-- One-way acquire–release for any share. -/
 theorem Refines.acquire_release (hm : ∀ K L, K ⊆ L → Sp K ⊆ Sp L)
     (hc : H.Cur V p.1) (hv : supp (𝔸 := A) V ⊆ D) (hp : supp (𝔸 := A) p.1 ⊆ D)
     (hs : RSafeD H.MR (H.semUp sem) (H.upQ fun _ => Set.univ) (H.upS Sp)
@@ -149,5 +151,53 @@ theorem Related.acquire_release (hm : ∀ K L, K ⊆ L → Sp K ⊆ Sp L)
     (ht : RSafeD H.MR (H.semUp sem) (H.upQ fun _ => Set.univ) (H.upS Sp) D V c p) :
     Related H sem Sp D V (acquireN l (releaseN l c)) c p :=
   Proofs.wholeRelease hm hc hv hp he hw hs ht
+
+/-! ## What can change before erasure? -/
+
+variable {g : Part A W F} {r : Store A U} {t : A}
+
+omit [Nominal A X] [MulAction (FinPerm A) E.Q] in
+/-- An actual run with no environment moves, starting with a free lock
+and an unheld share. The original lock and thread histories are restored
+in the free lock and outbox. Both carry the join of the two input views. -/
+theorem acquire_release_return {x : X} {cl : LCell F} {p p₀ w : Part A W F}
+    (hf : Fits sem s (E.part q)) (hv : Valid H E ((D, s, q), r))
+    (ht : s.pool.val t = some (acquireN l (releaseN l (Tree.ret x)), p))
+    (hh : cl.held = false) (hj : Join p₀ (SSA.cell W l cl) p)
+    (hl : s.lk.val l = some (cl.fml, .free w)) :
+    ∃ K r', (system H sem E).SReach ((D, s, q), r) ((K, (s.dropThr t).putOut t x p, q), r') ∧
+      r' (.lock l) = ((r (.lock l)).1, (r (.thr t)).2 ⊔ (r (.lock l)).2) ∧
+      r' (.out t) = ((r (.thr t)).1, (r (.thr t)).2 ⊔ (r (.lock l)).2) :=
+  Proofs.publish hf hv ht hh hj hl
+
+omit [Nominal A X] in
+/-- Under a still environment, a single return preserves every lock slot. -/
+theorem return_preserves_lock {T : Tbl A W F} {p : Part A W F} {x : X} {o : Option F}
+    {y : State S (Pool.Env.still X g) U}
+    (h : (system H sem (Pool.Env.still X g)).Reach
+      ((D, Cfg.one T t (Tree.ret x) p o, PUnit.unit), r) y) :
+    y.2 (.lock l) = r (.lock l) :=
+  Proofs.return_lock h
+
+/-- Two publicly equivalent trees from calibrated starts with a whole
+cell. One can finish publishing 1 at `a`. The other can reach the same
+public end but never publishes anything except 0 there. -/
+theorem raw_publication_distinguishes (t l a : A) :
+    let H := over A
+    let sem : Unit → Set (Part A (Heap A) Unit) := fun _ => {emp}
+    let E := Pool.Env.still Unit (emp : Part A (Heap A) Unit)
+    let V := RA.View.zero.set a 1
+    let p := SSA.cell (RAV.Mem A) l (LCell.full false ())
+    let c : Tree (thrSigF A Unit (Std.asigD16 A)).R Unit := Tree.ret ()
+    let d := acquireN l (releaseN l c)
+    ∃ (D : Finset A) (T : Tbl A (Heap A) Unit) (r : Store A (RAV.Mem A)),
+      let x := ((D, Cfg.one T t d (H.eraseP p) none, PUnit.unit), r)
+      let y := ((D, Cfg.one T t c (H.eraseP p) none, PUnit.unit), r)
+      Related H sem (fun _ => ∅) D V d c p ∧ Calibrated H sem E x ∧ Calibrated H sem E y ∧
+      r (.thr t) = (p.1, V) ∧ T.lk.val l = some ((), .free emp) ∧ (r (.lock l)).2 = RA.View.zero ∧
+      ∃ z, (system H sem E).Reach x z ∧ z.1.2.1.pool.dom = ∅ ∧
+        shows H sem E y (.ends z.1.2.1 PUnit.unit) ∧ (z.2 (.lock l)).2.ts a = 1 ∧
+        ∀ u, (system H sem E).Reach y u → (u.2 (.lock l)).2.ts a = 0 :=
+  Proofs.strict t l a
 
 end SSA.RAV.OpenPool

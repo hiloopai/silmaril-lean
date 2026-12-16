@@ -17,11 +17,10 @@ variable {A X Y Srt L : Type} [DecidableEq A] [Infinite A] [Nominal A X] [Nomina
   {R : Set (Y × Heap A)} {τ : A}
 
 omit [Infinite A] in
-/-- Renaming a translated section also renames its *incoming* key. Useful
-when the section follows a fork and that key is still unknown. -/
-theorem smul_locked {i : Srt} (π : FinPerm A) (f : Fam A (El i) (WStore A (Val A)))
-    (l : A) (c : Tree (heapSig A).R X) (τ : A) :
-    π • locked f l c τ = locked (π • f) (π l) (π • c) (π τ) := by
+/-- Rename a critical section with an arbitrary RA thread body. -/
+theorem smul_withLock {i : Srt} (π : FinPerm A) (f : Fam A (El i) (WStore A (Val A)))
+    (l τ : A) (b : Tree (raLockSig A (Val A) El).R X) :
+    π • withLock f l τ b = withLock (π • f) (π l) (π τ) (π • b) := by
   have ht : π • takeOp f = takeOp (π • f) := by
     unfold takeOp
     erw [Tree.smul_op (S := raLockSig A (Val A) El)]
@@ -40,11 +39,16 @@ theorem smul_locked {i : Srt} (π : FinPerm A) (f : Fam A (El i) (WStore A (Val 
     unfold memOp
     erw [Tree.smul_op (S := raLockSig A (Val A) El)]
     rfl
-  have hb : π • body El l c = body El (π l) (π • c) := by
-    unfold body
-    erw [smul_embed, smul_lower]
-  simp only [locked, withLock, Tree.smul_bind, ht, hj, hb, hf, he, Tree.smul_ret,
-    Prod.smul_mk, smul_inv_smul]
+  simp only [withLock, Tree.smul_bind, ht, hj, hf, he, Tree.smul_ret, Prod.smul_mk, smul_inv_smul]
+
+omit [Infinite A] in
+/-- Renaming a translated section also renames its *incoming* key. Useful
+when the section follows a fork and that key is still unknown. -/
+theorem smul_locked {i : Srt} (π : FinPerm A) (f : Fam A (El i) (WStore A (Val A)))
+    (l : A) (c : Tree (heapSig A).R X) (τ : A) :
+    π • locked f l c τ = locked (π • f) (π l) (π • c) (π τ) := by
+  unfold locked body
+  erw [smul_withLock, smul_embed, smul_lower]
 
 /-- Support of a continuation formed from supported heap bodies, uniformly
 over both the previous result and the fresh key. -/
@@ -58,9 +62,10 @@ theorem supports_locked {i : Srt} (f : Fam A (El i) (WStore A (Val A))) (l : A)
   rfl
 
 omit [Nominal A X] in
-private theorem body_acts (g : Registry A L El) (l : A) (c : Tree (heapSig A).R X) :
-    Acts (Registered g) (body El l c) :=
-  acts_embed (P := fun _ => True) (fun a _ => .mem a)
+/-- A lowered heap body has only ordinary memory actions. -/
+theorem body_acts (g : Registry A L El) (l : A) (c : Tree (heapSig A).R X) :
+    Acts (Registered g) (body El l c) := by
+  exact acts_embed (P := fun _ => True) (fun a _ => .mem a)
     ⟨fun _ => True, trivial, fun _ _ _ _ _ => ⟨trivial, fun _ => trivial⟩⟩
 
 omit [Nominal A X] in
@@ -147,6 +152,15 @@ theorem iteration {B : (raLockSig A (Val A) El).Act → Prop}
     refine bind_supported (hc p) ?_ (fun _ => Acts.ret _ _) hroute hpost
     rintro ⟨y | x, a⟩ <;> exact Triple.ret hpost fun _ h => h
 
+/-- Every designated transfer and memory operation meets the
+pinned local action discipline. -/
+theorem registered_admissible (g : Registry A L El) (a : (raLockSig A (Val A) El).Act)
+    (h : Registered g a) : TAct El (raW A (Val A)) a := by
+  cases h with
+  | mem b => exact TAct.base _ (GAct.loc (GLocal.base b (raW_localAct b)))
+  | take i => exact TAct.take _
+  | give i => exact TAct.base _ (GAct.loc (GLocal.exhale _ (viewLock_determinate _ _ _ _)))
+
 /-- A framed triple on the original named scheduler. Sensitive arguments
 are bounded by construction. No support bound on the protected payloads. -/
 theorem parallel [DecidableEq L] (g : Registry A L El) {K : Finset A}
@@ -158,12 +172,7 @@ theorem parallel [DecidableEq L] (g : Registry A L El) {K : Finset A}
     (lockMachine g.locks).Triple (g.sched.inter c d)
       (star (up L (star (pre τ P) (pre ρ T))) (LockInv g.locks))
       (starPost (upPost L (parPost A (result Q) (result R))) (LockInv g.locks)) := by
-  have typ : ∀ a, Registered g a → TAct El (raW A (Val A)) a := by
-    intro a h
-    cases h with
-    | mem b => exact TAct.base _ (GAct.loc (GLocal.base b (raW_localAct b)))
-    | take i => exact TAct.take _
-    | give i => exact TAct.base _ (GAct.loc (GLocal.exhale _ (viewLock_determinate _ _ _ _)))
+  have typ := registered_admissible g
   have bound : ∀ a, Registered g a → staticFamilies K a := by
     intro a h
     cases h with

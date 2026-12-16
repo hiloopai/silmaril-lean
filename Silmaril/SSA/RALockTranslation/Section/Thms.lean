@@ -27,6 +27,17 @@ theorem body_thread (τ : A) {c : Tree (heapSig A).R X}
     (raLockM A (Val A) El).Thread (TAct El (raW A (Val A))) (body El τ c) (pre τ P) (post τ Q) :=
   Proofs.body_thread τ hc
 
+/-- It suffices to check the body separately for each pair of heaps
+admitting compatible well-formed representations at the two view keys. -/
+theorem withLock_fits (f : Fam A (El i) (WStore A (Val A))) (e : El i)
+    (hd : f.Determinate) (take : ∀ a, f.sat a ⊆ pre l G) (give : pre l G ⊆ f.sat e)
+    {d : Finset A} (hq : Supports (↑d : Set A) Q) {b : Tree (raLockSig A (Val A) El).R X}
+    (run : ∀ h ∈ P, ∀ k ∈ G, (star (scA τ h.val) (scA l k.val)).Nonempty →
+      (raLockM A (Val A) El).Thread (TAct El (raW A (Val A))) b
+        (scA l (h.union k).val) (post l (starPost Q G))) :
+    (raLockM A (Val A) El).Triple (withLock f l τ b) (pre τ P) (result Q) :=
+  Proofs.withLock_fits f e hd take give hq run
+
 /-- Only realizable separated inputs need a body triple. Precision suffices
 for release. The acquired heap and returned heap need not have equal domains. -/
 theorem withLock_thread (f : Fam A (El i) (WStore A (Val A))) (e : El i)
