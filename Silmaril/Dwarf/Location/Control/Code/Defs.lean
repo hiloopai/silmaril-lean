@@ -11,7 +11,7 @@ namespace Silmaril.Dwarf.Location.Control
 inductive Error where
   | decode (e : DecodeError)
   | fault (e : Fault)
-  | badProgram | badTarget | underflow | zeroDivisor | signedOverflow | exhausted
+  | emptyDescription | badProgram | badTarget | underflow | zeroDivisor | signedOverflow | exhausted
   deriving DecidableEq, Repr
 
 inductive Unary where
@@ -32,7 +32,7 @@ inductive Action where
   | skip (delta : Int)
   | bra (delta : Int)
 
-/-- Byte offsets are relative to the start of this expression, not the section or PC. -/
+/-- Byte offsets are relative to the start of this expression. -/
 structure Instruction where
   pos : Nat
   next : Nat
@@ -130,6 +130,7 @@ inductive Disassembles (ctx : Context) (origin : Nat) : Wire.Cursor → List Ins
 /-- Decode the whole expression before execution. Use the cursor consumed by
 each reader to determine the next instruction's offset. -/
 def readProgram (ctx : Context) (block : Wire.Cursor) : Except Error Checked := do
+  if block.remaining == 0 then throw .emptyDescription
   if block.remaining > 1024 then throw (.decode .tooLong)
   let code ← scan block.remaining block []
   Program.validate ⟨ctx.size, code, block.remaining⟩

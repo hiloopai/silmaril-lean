@@ -34,6 +34,9 @@ theorem readProgram_spec (ctx : Context) (block : Wire.Cursor) (p : Checked)
     p.val.size = ctx.size ∧ p.val.stop = block.remaining ∧
       Disassembles ctx block.pos block p.val.code := by
   unfold readProgram at h
+  dsimp only at h
+  split at h
+  · cases h
   split at h
   · cases h
   · cases hr : readProgram.scan ctx block block.remaining block [] with

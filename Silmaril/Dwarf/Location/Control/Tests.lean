@@ -61,6 +61,7 @@ private def loop : List UInt8 := [0x33, 0x31, 0x1c, 0x12, 0x28, 0xfa, 0xff, 0x9f
 #guard fails [0x31, 0x9f, 0x96] == some .badProgram
 #guard fails (List.replicate 1025 0x96) == some (.decode .tooLong)
 
+#guard fails [] == some .emptyDescription
 #guard fails [0x31, 0x13] == some .underflow
 #guard fails [0x31, 0x15, 1] == some .underflow
 #guard fails [0x31, 0x32, 0x17] == some .underflow
@@ -75,6 +76,13 @@ private def loop : List UInt8 := [0x33, 0x31, 0x1c, 0x12, 0x28, 0xfa, 0xff, 0x9f
 #guard fails [0x08, 128, 0x1f] == some .signedOverflow
 #guard fails [0x31, 0x38, 0x26] == some (.fault .invalidWidth)
 #guard (execute [0x37, 0x1f, 0x19, 0x20, 0x33, 0x1d, 0x9f]).toOption == some (.value 2)
+
+private def spill (place : Place) : Option Bool := do
+  let p ← (decode ctx [0x91, 0x79, 0x12, 0x13]).toOption
+  (check p machine (some 8) 3 ⟨8, 91, some [⟨place, 8, 0⟩]⟩).toOption
+
+#guard spill (.memory 1) == some true
+#guard spill .value == some false
 
 private def sliced : Option Result := do
   let c := Wire.Cursor.ofBytes ⟨#[0xff, 0x31, 0x2f, 1, 0, 0x9f, 0xff]⟩
