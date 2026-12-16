@@ -7,6 +7,8 @@ The [notice](../../../NOTICES/KrishnaswamiSSA/README.md) records the
 original pin `80df7eaef18731316a51ccf036a32b6eb662b033` and third-party
 credits. The client and comparison are Silmaril additions.
 All [Guarded](krishnaswami-guarded.md) types and proofs are retained.
+For the same judgments indexed by choice, location, thread and lock names,
+see [signature designations](krishnaswami-designations.md).
 
 ## Can a typing be interpreted directly on runs?
 

@@ -68,6 +68,15 @@ def big : List UInt8 :=
 def instructions (bs : List UInt8) :=
   Decode.stream (Decode.instruction .little .w32 (-4)) (.ofBytes ⟨bs.toArray⟩)
 
+-- Independent expectations for the entire compact operand space and the
+-- reserved and user-defined extended opcodes.
+#guard (List.range 64).all fun n =>
+  instructions [UInt8.ofNat (64 + n), UInt8.ofNat (128 + n), 3, UInt8.ofNat (192 + n)] ==
+    .ok [.advance n, .edit (.column n (.offset (-12))), .restore n]
+#guard (List.range (0x40 - 0x17)).all fun i =>
+  let code := 0x17 + i
+  instructions [UInt8.ofNat code] == .error (.unsupportedOpcode 0 code)
+
 #guard instructions [0x01, 9, 0, 0, 0, 0x02, 17, 0x03, 0, 1, 0x04, 0, 0, 1, 0] ==
     .ok [.setLoc 9, .advance 17, .advance 256, .advance 65536]
 
@@ -86,6 +95,19 @@ def instructions (bs : List UInt8) :=
     .ok [.edit (.cfa (.expression [0x30])), .edit (.column 5 (.expression [0x23, 4])),
       .edit (.column 7 (.valExpression [0x31]))]
 #guard instructions [0x0f, 3, 0x30] == .error (.wire 2 .truncated)
+
+-- Invalid expressions fail in unused CIEs, overwritten rules and unrequested
+-- columns. The outer position is the CFI opcode, the inner one is block-relative.
+#guard check (cie.take 15 ++ [0x0f, 2, 0x30, 0x9c, 0x0c, 7, 8, 0, 0]) ==
+    .error (.expression 15 (.forbiddenOp 1 0x9c))
+#guard check (cie ++ (fde 0).take 24 ++ [0x10, 63, 1, 0x97, 0x07, 63, 0, 0]) ==
+    .error (.expression 48 (.forbiddenOp 0 0x97))
+#guard check (cie ++ (fde 0).take 24 ++ [0x16, 63, 1, 0xa1, 0, 0, 0, 0]) ==
+    .error (.expression 48 (.forbiddenOp 0 0xa1))
+#guard instructions [0x0f, 1, 0x10, 0x0a] ==
+    .error (.expression 0 (.wire 1 .truncated))
+#guard instructions [0x0f, 2, 0x08, 0x9c, 0x0a] ==
+    .ok [.edit (.cfa (.expression [0x08, 0x9c])), .rememberState]
 
 /-- No embedded width. The return column 130 fits in an unsigned byte, but
 needs two ULEB bytes. Exercise both legacy headers and strict rejection. -/
