@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RecordDerivations.Hide.Thms
+public import Silmaril.SSA.RecordDerivations.Pointwise.Thms
 import Silmaril.Proofs.SSA.RecordDerivations.Binary
 import Silmaril.Proofs.SSA.RecordDerivations.Reassemble
 
