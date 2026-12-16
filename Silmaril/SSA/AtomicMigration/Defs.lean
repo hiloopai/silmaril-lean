@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiCAS.RA.Atomic.Rules.Thms
+public import Silmaril.SSA.KrishnaswamiProtocols.RA.Atomic.Rules.Thms
+public import Silmaril.SSA.KrishnaswamiProtocols.RA.Atomic.ClausesNames.Thms
 
 /-! An instance of the name-forgetting obstruction in Neel Krishnaswami's
 *ssa-v2*, concurrent/ra/cas.md §3.4. See `NOTICES/KrishnaswamiSSA`. -/
