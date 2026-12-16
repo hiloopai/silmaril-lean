@@ -70,7 +70,7 @@ theorem derive (hyp : LoopS8 Sg E Ax b) (a : LEqv u v) (d : Admits Sg B L (u.emb
       (.case_congr (by decide) hv.symm (.refl (by decide) _) (.refl (by decide) _))
       (.congCase (ih (case_in d).1) (ik (case_in d).2))
   | abort_congr hv => exact lift (.abort_congr (by decide) hv) d
-  | fix_unif s h t u hp a _ => exact loop hyp s h t u hp a d
+  | fix_unif s h t u hp a ih => exact loop hyp s h t u hp a (fun e => ih e) d
   | _ => refine lift (basic ?_) d; rule_by_tag SSA.LAx
 
 -- Region S8 alone suffices: η-expand a label down to the individual
@@ -94,7 +94,7 @@ theorem labels (hyp : RegionS8 Sg E Ax b) {s t : Lbl S Γ l k} {N : LTyR T.parts
       (.transLab (.congLam φ e) (lift (basic (.arr_eta t)) dt))
 
 theorem necessary (hyp : RegionS8 Sg E Ax b) : LoopS8 Sg E Ax b := by
-  intro Γ k m n h t u K M B hp a domain
+  intro Γ k m n h t u K M B hp a domain _
   exact labels hyp (.fix_unif .stoup h t u hp a) (fun γ => (domain γ).le)
 
 end Silmaril.SSA.RestrictiveExits.Uniform.Arguments

@@ -28,12 +28,15 @@ def route (k : S.LTy) (h : Lbl S Γ n m) : Lbl S Γ (.prod k n) (.prod k m) :=
   .pair (.fst .stoup) (h.ssubst (.snd .stoup))
 
 /-- Just the pure loop equation, with identity exit adapter and the entire
-calculated input for a fixed ghost sort. No intermediate typing premises. -/
+calculated input for a fixed ghost sort. The comparison already solves
+the first loop's unfolding equation in the refined calculus. -/
 def LoopS8 (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) (b : Bool) : Prop :=
   ∀ {Γ k m n} (h : Lbl S Γ n m) (t : Lbl S Γ (.prod k m) m) (u : Lbl S Γ (.prod k n) n)
     (K : LTyR T.parts Γ k) (M : LTyR T.parts Γ m) (B : S.Ty),
     h.Pure → LEqv (t.ssubst (route k h)) (h.ssubst u) →
     (∀ γ, M.at γ = wp Sg B ((LTm.fix .stoup t).emb T) γ (K.at γ)) →
+    CDer Sg E Ax (.eqLab b K ((h.ssubst (.fix .stoup u)).emb T)
+      ((t.ssubst (.pair .stoup (h.ssubst (.fix .stoup u)))).emb T) M) →
     CDer Sg E Ax (.eqLab b K ((LTm.fix .stoup t).emb T)
       ((h.ssubst (.fix .stoup u)).emb T) M)
 

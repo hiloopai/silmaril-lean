@@ -37,9 +37,44 @@ theorem adapt (z : Lbl S Γ l k) {x y : Lbl S Γ k m} {N : LTyR T.parts Γ m}
   exact .transLab (lift (.symm (by decide) (.slet_beta (by decide) z x)) d)
     (.transLab (.congSletLab dz a) (.symmLab (lift (.symm (by decide) (.slet_beta (by decide) z y)) e)))
 
+private theorem substBasic {s s' : Lbl S Γ l k} {t t' : Lbl S Γ k m}
+    (a : BasicEq s s') (c : BasicEq t t') : BasicEq (t.ssubst s) (t'.ssubst s') :=
+  .trans (by decide) (.symm (by decide) (basic (.slet_beta s t)))
+    (.trans (by decide) (.slet_congr (by decide) a c) (basic (.slet_beta s' t')))
+
+-- Apply the commuting square to the outer continuation paired with the
+-- second loop. Unfolding and product β give the fixed point equation.
+theorem solves (s : Lbl S Γ l k) (h : Lbl S Γ n m)
+    (t : Lbl S Γ (.prod k m) m) (u : Lbl S Γ (.prod k n) n)
+    (a : LEqv (t.ssubst (route k h)) (h.ssubst u))
+    (square : ∀ {K : LTyR T.parts Γ (.prod k n)} {N : LTyR T.parts Γ m},
+      Admits Sg B K ((t.ssubst (route k h)).emb T) N →
+      CDer Sg E Ax (.eqLab b K ((t.ssubst (route k h)).emb T) ((h.ssubst u).emb T) N))
+    {N : LTyR T.parts Γ m} (d : Admits Sg B L ((h.ssubst (.fix s u)).emb T) N) :
+    CDer Sg E Ax (.eqLab b L ((h.ssubst (.fix s u)).emb T)
+      ((t.ssubst (.pair s (h.ssubst (.fix s u)))).emb T) N) := by
+  let x := LTm.fix s u
+  let z := LTm.pair s x
+  have right : BasicEq (h.ssubst x) ((h.ssubst u).ssubst z) := by
+    rw [LTm.ssubst_ssubst]
+    exact substBasic (basic (.fix_beta s u)) (.refl (by decide) h)
+  have left : BasicEq ((t.ssubst (route k h)).ssubst z) (t.ssubst (.pair s (h.ssubst x))) := by
+    simp only [LTm.ssubst_ssubst, route, LTm.ssubst]
+    exact substBasic (.pair_congr (by decide) (basic (.fst_pair s x))
+      (substBasic (basic (.snd_pair s x)) (.refl (by decide) h))) (.refl (by decide) t)
+  have dr := (admits_iff right).mp d
+  have ds := transfer (.symm (.slet_beta z (h.ssubst u))) dr
+  have dl := transfer (.slet_congr (.refl z) a.symm) ds
+  have dl' := transfer (.slet_beta z _) dl
+  exact .transLab (lift right d) (.transLab (.symmLab (adapt z dl' dr (square (slet_in dl)))) (lift left dl'))
+
 theorem loop (hyp : LoopS8 Sg E Ax b) (s : Lbl S Γ l k) (h : Lbl S Γ n m)
     (t : Lbl S Γ (.prod k m) m) (u : Lbl S Γ (.prod k n) n) (hp : h.Pure)
-    (a : LEqv (t.ssubst (route k h)) (h.ssubst u)) {N : LTyR T.parts Γ m}
+    (a : LEqv (t.ssubst (route k h)) (h.ssubst u))
+    (square : ∀ {K : LTyR T.parts Γ (.prod k n)} {N : LTyR T.parts Γ m},
+      Admits Sg B K ((t.ssubst (route k h)).emb T) N →
+      CDer Sg E Ax (.eqLab b K ((t.ssubst (route k h)).emb T) ((h.ssubst u).emb T) N))
+    {N : LTyR T.parts Γ m}
     (d : Admits Sg B L ((LTm.fix s t).emb T) N) :
     CDer Sg E Ax (.eqLab b L ((LTm.fix s t).emb T) ((h.ssubst (.fix s u)).emb T) N) := by
   let x := LTm.fix .stoup t
@@ -48,7 +83,10 @@ theorem loop (hyp : LoopS8 Sg E Ax b) (s : Lbl S Γ l k) (h : Lbl S Γ n m)
   have dx : Admits Sg B L ((x.ssubst s).emb T) N := d
   have e := transfer (.fix_unif s h t u hp a) d
   rw [← dy] at e ⊢
-  refine adapt s dx e (restrictLab ?_ (hyp h t u (lab Sg B L s) _ B hp a (lab_at Sg B _ x)))
+  let K := lab Sg B L s
+  have dh := transfer (.fix_unif .stoup h t u hp a) (lab_self Sg B K x)
+  have solution := solves .stoup h t u a square dh
+  refine adapt s dx e (restrictLab ?_ (hyp h t u K _ B hp a (lab_at Sg B K x) solution))
   exact slet_in (transfer (.symm (.slet_beta s x)) dx)
 
 -- Factor an action through a one-argument label. This avoids weakening an
