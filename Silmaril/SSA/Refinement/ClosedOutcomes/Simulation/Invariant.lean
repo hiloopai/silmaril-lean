@@ -59,5 +59,10 @@ theorem of_step {t : 𝔸} {B N : Finset 𝔸} (hR : Related M sem Post t₀ g D
     Related M sem Post t₀ g (D ∪ N ∪ supp w) σs' w' σ' :=
   Proofs.of_step hR hst hd hw hc
 
+/-- Local node permission is available without continuation safety. -/
+theorem noFault (hR : Related M sem Post t₀ g D σs w σ) {t c p} (h : σ.pool.val t = some (c, p)) :
+    ¬ ThrFault M sem D c p (σ.tok.val t) :=
+  fun bad => hR.ok.nofault ⟨t, c, p, h, bad⟩
+
 end Related
 end SSA.Refinement.ClosedOutcomes
