@@ -265,7 +265,9 @@ compiler image or all representable models has that specific scope.
 In particular, [monadic consequence can fail categorically](README.md#results-published-after-the-replay)
 even on Set with a finite signature. One example needs all
 its countably many closed premises. A [different rewrite](sequential.md#categories)
-needs only one open equation.
+needs only one open equation. [Deleting a redundant scan](../ssa-unconditional-consequence.md)
+separates the two classes even with **zero premises**. See
+[current coverage](current.md) for the model and observation limits.
 
 ## Choose a Sail model
 

@@ -1,5 +1,8 @@
 # Connecting the calculi to Silmaril
 
+For later proofs and changes to the open items below, see
+[**current coverage**](current.md).
+
 The following inventory includes public headers through
 the [public snapshot](checks.md#additional-results). Its links identify
 the statements and conditions for further comparisons. Each

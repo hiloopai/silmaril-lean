@@ -1,5 +1,8 @@
 # Concurrent λ_lab
 
+For later proofs and changes to the open items below, see
+[**current coverage**](current.md).
+
 Neel Krishnaswami designates the concurrent notes (`concurrent/README.md`) as the current
 specification. Use the numbered statements in §6 (`concurrent/theorems.md`) and the actual
 hypotheses in Lean when the overview tables in the notes disagree.
