@@ -465,6 +465,25 @@ theorem free_exhale_iff (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (
     CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.exhale .unit (ptAny a).wk r) P ε) :=
   Arguments.free_exhale_iff a r
 
+/-- Read and observation can also be exchanged while keeping the S6 rule selection. -/
+theorem read_observe_on (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (.base .val :: Γ) l .reg) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.read a r) P ε) ↔
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.observe (.base .val) (pt a.wk (.var .z)) r) P ε) :=
+  Arguments.read_observe_on a r
+
+/-- The S6 rule selection suffices for both directions of free-exhale. -/
+theorem free_exhale_on (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (.unit :: Γ) l .reg) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.free a r) P ε) ↔
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.exhale .unit (ptAny a).wk r) P ε) :=
+  Arguments.free_exhale_on a r
+
+/-- A justified read folds to a value substitution without losing the S6 restrictions. -/
+theorem read_contract {a : Tm sig .pure Γ (.base .loc)} {w : Tm sig .pure Γ (.base .val)}
+    {r : CTm (thr 𝔸) (.base .val :: Γ) l .reg} (owns : P.Entails ((liftA (thr 𝔸) (pt a w)).star .top))
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.read a r) P ε)) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (r.subst₁ w) P ε) :=
+  Arguments.read_contract owns d
+
 end Actions
 
 section Values

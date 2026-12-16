@@ -145,4 +145,69 @@ theorem free_exhale_iff (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (
     CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.exhale .unit (ptAny a).wk r) P ε) :=
   ⟨fun d => replacement d rfl (.free a r), fun d => replacement d rfl (.exhale a r)⟩
 
+private theorem genChange {s : CTm (thr 𝔸) Γ l .reg} {δ : (eff 𝔸).E Γ}
+    (h : GenReg (specs 𝔸) (ax 𝔸) CRule.NoRoInv
+      (CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv) μ L s P δ) :
+    ∀ {t}, Change s t → CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L t P δ) := by
+  induction h with
+  | rule _ _ hc d hm hl hp he =>
+    intro t i
+    refine .subEffectReg (CRule.noRoInv_of_isGen _ rfl) _ (.conseq (CRule.noRoInv_of_isGen _ rfl) _
+      (.narrowReg (CRule.noRoInv_of_isGen _ rfl) _ (CDerOn.toMode_reg (CRule.noRoInv_of_isGen _ rfl) ?_ hm) hl) hp) he
+    cases i with
+    | read a r =>
+      obtain ⟨e, F, _, rfl, rfl, g | ⟨bad, _⟩⟩ := d.op_inv hc
+      · erw [read_post a e F, ← footprint a e] at g
+        erw [read_preAt a e, ← footprint a e]
+        exact .observe (by simp [CRule.NoRoInv]) _ e (fun γ => by erw [fam_pt_val a γ]; exact ptValF_functional _) g
+      · contradiction
+    | free a r =>
+      obtain ⟨e, F, _, rfl, rfl, g | ⟨bad, _⟩⟩ := d.op_inv hc
+      · erw [free_post a e F] at g
+        exact .exhale (by simp [CRule.NoRoInv]) _ e (fun γ => by erw [fam_ptAny_wk a γ]; exact ptAnyF_determinate _) g
+      · contradiction
+    | observe a r =>
+      obtain ⟨e, F, _, rfl, rfl, _, g⟩ := d.observe_inv hc
+      rw [footprint, ← read_post] at g
+      rw [footprint]
+      exact CDerOn.op (Sg := specs 𝔸) (𝓔 := eff 𝔸) (f := SEOp.read) (by simp [CRule.NoRoInv]) _ a e g
+    | exhale a r =>
+      obtain ⟨e, F, _, rfl, rfl, _, g⟩ := d.exhale_inv hc
+      rw [← free_post a] at g
+      exact CDerOn.op (Sg := specs 𝔸) (𝓔 := eff 𝔸) (f := SEOp.free) (by simp [CRule.NoRoInv]) _ a e g
+  | or _ _ hp a b =>
+    exact fun i => .conseq (CRule.noRoInv_of_isGen _ rfl) _
+      (.or (CRule.noRoInv_of_isGen _ rfl) _ (a i) (b i)) hp
+  | ex _ hp ih =>
+    exact fun i => .conseq (CRule.noRoInv_of_isGen _ rfl) _
+      (.exReg (CRule.noRoInv_of_isGen _ rfl) _ (ih (weakenChange i))) hp
+  | bot hp =>
+    exact fun _ => .subEffectReg (CRule.noRoInv_of_isGen _ rfl) _
+      (.conseq (CRule.noRoInv_of_isGen _ rfl) _ (.bot (CRule.noRoInv_of_isGen _ rfl) _) hp) (Fx.one_le _)
+
+private theorem onChange {s t : CTm (thr 𝔸) Γ l .reg} (i : Change s t)
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L s P ε)) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L t P ε) :=
+  genChange (d.gen_reg CRule.noRoInv_of_isGen CRule.not_noRoInv (fun h => h.2.1 rfl) (fun h => h.2.2 rfl)) i
+
+/-- Read and observation can also be exchanged while keeping the S6 rule selection. -/
+theorem read_observe_on (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (.base .val :: Γ) l .reg) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.read a r) P ε) ↔
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.observe (.base .val) (pt a.wk (.var .z)) r) P ε) :=
+  ⟨onChange (.read a r), onChange (.observe a r)⟩
+
+/-- The S6 rule selection suffices for both directions of free-exhale. -/
+theorem free_exhale_on (a : Tm sig .pure Γ (.base .loc)) (r : CTm (thr 𝔸) (.unit :: Γ) l .reg) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.free a r) P ε) ↔
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.exhale .unit (ptAny a).wk r) P ε) :=
+  ⟨onChange (.free a r), onChange (.exhale a r)⟩
+
+/-- A justified read folds to a value substitution without losing the S6 restrictions. -/
+theorem read_contract {a : Tm sig .pure Γ (.base .loc)} {w : Tm sig .pure Γ (.base .val)}
+    {r : CTm (thr 𝔸) (.base .val :: Γ) l .reg} (owns : P.Entails ((liftA (thr 𝔸) (pt a w)).star .top))
+    (d : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (.op SEOp.read a r) P ε)) :
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg μ L (r.subst₁ w) P ε) :=
+  ((read_observe_on _ _).mp d).observe_beta CRule.noRoInv_of_isGen CRule.not_noRoInv
+    (fun h => h.2.1 rfl) (fun h => h.2.2 rfl) w (by rwa [footprint])
+
 end SSA.ThreadS7.Arguments
