@@ -75,6 +75,11 @@ theorem Projection.direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.dir
       Info.Resolved cat t.owner.header.id r s ∧ s.die.tag = 0x2e ∧ identity s = id :=
   Proofs.Dwarf.Bindings.Projection.direct_origin ok
 
+theorem Projection.indirect_origin {id : DieId} (ok : callOrigin cat t = .ok (.indirect id)) :
+    ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
+      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag ∈ [0x34, 0x05, 0x0d] ∧ identity s = id :=
+  Proofs.Dwarf.Bindings.Projection.indirect_origin ok
+
 theorem Projection.callAddress_sound {n pc : Nat} (ok : callAddress tables t n = .ok (some pc)) :
     ∃ a, t.die.attribute n = some a ∧ address tables t a = .ok pc ∧
       pc < 256 ^ t.owner.header.addressSize :=
