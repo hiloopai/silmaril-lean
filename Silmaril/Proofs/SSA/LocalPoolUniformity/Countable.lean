@@ -90,7 +90,8 @@ private theorem boundedSet {P : Set (St E)} (hP : P.Countable) : ∃ r, P ⊆ {s
   rw [hf] at h
   exact h
 
-noncomputable def limited (m : Mode) (E : Test) (r : Rank) : Sys (St E) := within (sys (engine m) sem E) {s | Bounded r s}
+noncomputable def limited (m : Mode) (E : Test) (r : Rank) : Sys (St E) :=
+  within (sys (engine m) sem E) {s | Bounded r s}
 
 theorem boundReach (hr : (sys (engine m) sem E).Reach s t) :
     ∃ r, (limited m E r).Reach s t := by

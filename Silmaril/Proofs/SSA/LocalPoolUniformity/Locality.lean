@@ -85,7 +85,8 @@ theorem noInvent : machine.NoInvent := by
     cases he
     rcases ho with rfl | rfl <;> apply supp_subset <;> intro π hp <;>
       erw [Res.smul_mk, Finset.map_empty] <;>
-      exact congrArg (Res.mk ∅) (Prod.ext rfl (supp_supports w π (fun b h => hp b (Finset.mem_union_right _ h))))
+      exact congrArg (Res.mk ∅)
+        (Prod.ext rfl (supp_supports w π (fun b h => hp b (Finset.mem_union_right _ h))))
 
 private theorem clockSmul (π : FinPerm ℤ) (hc : HasClock w) : HasClock (π • w) := by
   obtain ⟨i, _, h⟩ := hc

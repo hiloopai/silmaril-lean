@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.LocalPoolUniformity.Machine.Defs
 import Silmaril.Proofs.SSA.LocalPoolUniformity.Locality
+import Silmaril.SSA.Krishnaswami.Par.GhostAlongTwo.Thms
 
 /-! Machine hypotheses of the original pool comparison and typed label rules. -/
 
@@ -26,6 +27,11 @@ theorem realLocal (a : sig.Act) : (engine .real).LocalAct a := by
   refine Machine.only_localAct ?_ a
   rintro ⟨_, x⟩ ⟨f, rfl⟩
   exact Machine.localAct_base (localActions ⟨f, x⟩)
+
+/-- On the original typed thread machine, every lifted base action is local. -/
+theorem typedRealLocal (a : realSig.Act) : model.Mt.LocalAct (liftOp a) :=
+  Machine.only_localAct_of (show Machine.TStep ℤ realSig (Ref.TyDen base) World (liftOp a) from trivial)
+    (Machine.localAct_base (localActions a))
 
 theorem engineEquivariant (m : Mode) : (engine m).Equivariant := by
   cases m

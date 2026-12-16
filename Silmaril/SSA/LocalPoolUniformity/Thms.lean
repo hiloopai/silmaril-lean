@@ -59,6 +59,12 @@ theorem hypotheses (m : Mode) :
       ∅ linked ranked forget :=
   Proofs.hypotheses m
 
+/-- The base invariant has empty support for both state spaces. -/
+theorem entriesSupported (X : Type) [Nominal ℤ X] (s : Set ℤ) : Supports s (entries X) := by
+  apply supports_set
+  rintro π _ e ⟨i, hi⟩
+  exact ⟨i, (congrArg (π • ·) hi).trans (Proofs.renameClock π i)⟩
+
 /-- No finite set of parameters compensates for the erased key. -/
 theorem notKeepsNames (sd : Finset ℤ) : ¬ KeepsNames sd (entries _) forget :=
   Proofs.notKeepsNames sd
@@ -68,6 +74,14 @@ theorem finiteAgreement (m : Mode) (hx : x ∈ D) (hm : (x, p) ∈ Machine.names
     ShowsFinS (engine m) sem (fun _ => ∅) D (Tree.dagger linked x) (Tree.dagger ranked ()) p ∧
       ShowsFinS (engine m) sem (fun _ => ∅) D (Tree.dagger ranked ()) (Tree.dagger linked x) p :=
   Proofs.finiteAgreement m hx hm
+
+/-- Both loops can reach every finite checkpoint of the separating observer. -/
+theorem everyCheckpoint (m : Mode) (n : ℕ) :
+    Covers (engine m) sem observer {0} (start (Tree.dagger linked 0)) 0 n ∧
+      Covers (engine m) sem observer {0} (start (Tree.dagger ranked ())) 0 n :=
+  let hc := Proofs.linkedCovers m n
+  ⟨hc, (finiteAgreement m (Finset.mem_singleton_self _) initialEntry).1.covers observer
+    _ _ _ _ _ subset_rfl startObserver (fun _ => rfl) (fitsObserver _) n hc⟩
 
 /-- The mapped loop refines the original at every entry. -/
 theorem reverseLe (m : Mode) (hx : x ∈ D) (hm : (x, p) ∈ Machine.namesPost (entries _) D) :

@@ -59,7 +59,6 @@ abbrev observer : Pool.Env ℤ World Formula Unit where
   part j := (checkAt j, emp)
   move j B N l b j' := B = ∅ ∧ N = ∅ ∧ l = .quiet ∧ b = true ∧ j' = j + 1
 
-
 abbrev initial : Share := (clock 0, emp)
 
 abbrev start (c : Code Unit) := Pool.Cfg.one Pool.Tbl.nil (0 : ℤ) c initial none

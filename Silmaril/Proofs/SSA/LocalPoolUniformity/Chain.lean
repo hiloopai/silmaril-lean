@@ -59,7 +59,7 @@ private def Running (s : RunState) : Prop :=
     FitsAt sem s.2.1 (observer.part s.2.2) z ∧ Valid z.1.val.1 ∧ Chain z.1.val.1 s.2.2 k
 
 private theorem advance {m : Mode} {s : RunState} (h : Running s) :
-    ∃ v u, (watch m).Reach s v ∧ (watch m).move v true u ∧ Running u := by
+    ∃ v u, (watch m).Reach s v ∧ (watch m).move v true u ∧ u.2.2 = s.2.2 + 1 ∧ Running u := by
   obtain ⟨k, p, z, h, he, hf, hvalid, hchain⟩ := h
   obtain ⟨a, l, w, _, ha, hq, hp, he', hf', hg⟩ :=
     possibleIssue (m := m) h he hf (v := .inr k) rfl
@@ -70,15 +70,33 @@ private theorem advance {m : Mode} {s : RunState} (h : Running s) :
   have hqs : v.2.2 = s.2.2 := hq'.trans hq
   obtain ⟨hvalid', hchain'⟩ := extendChain (l := l) hvalid hchain
   obtain ⟨u, _, hm, hq'', hσ, hfnew, hnew⟩ := tick (m := m) hf'' (hqs.symm ▸ hc) (eq.symm ▸ hvalid')
-  refine ⟨v, u, (Sys.Reach.step ha).trans (.step hv), hm, l, _, _, hσ.symm ▸ hp', ?_, hfnew, ?_, ?_⟩
+  refine ⟨v, u, (Sys.Reach.step ha).trans (.step hv), hm, by rw [hq'', hqs],
+    l, _, _, hσ.symm ▸ hp', ?_, hfnew, ?_, ?_⟩
   · rwa [hq'', hqs]
   · rwa [hnew, eq]
   · rwa [hnew, eq, hq'', hqs]
 
+private theorem runningStart : Running ({0}, start (Tree.dagger linked 0), 0) :=
+  ⟨0, _, _, Active.one, rfl, startFit _, (fun _ _ _ _ _ h => by cases h),
+    fun _ _ _ h => by cases h⟩
+
 theorem linkedInfs (m : Mode) :
     Infs (engine m) sem observer {0} (start (Tree.dagger linked 0)) 0 := by
-  refine ⟨Running, ?_, fun _ h => advance h⟩
-  exact ⟨0, _, _, Active.one, rfl, startFit _, (fun _ _ _ _ _ h => by cases h),
-    fun _ _ _ h => by cases h⟩
+  refine ⟨Running, runningStart, fun _ h => ?_⟩
+  obtain ⟨_, _, hr, hm, _, h'⟩ := advance (m := m) h
+  exact ⟨_, _, hr, hm, h'⟩
+
+theorem linkedCovers (m : Mode) (n : ℕ) :
+    Covers (engine m) sem observer {0} (start (Tree.dagger linked 0)) 0 n := by
+  have reach : ∃ u, (watch m).Reach ({0}, start (Tree.dagger linked 0), 0) u ∧
+      u.2.2 = n ∧ Running u := by
+    induction n with
+    | zero => exact ⟨_, .refl _, rfl, runningStart⟩
+    | succ n ih =>
+      obtain ⟨u, hr, he, h⟩ := ih
+      obtain ⟨_, _, hr', hm, he', h'⟩ := advance (m := m) h
+      exact ⟨_, (hr.trans hr').trans (.move hm), by rw [he', he], h'⟩
+  obtain ⟨⟨_, _, _⟩, hr, rfl, _⟩ := reach
+  exact ⟨_, _, hr⟩
 
 end SSA.LocalPoolUniformity.Proofs
