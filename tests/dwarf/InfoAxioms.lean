@@ -3,6 +3,8 @@ module
 import all Silmaril.Dwarf.Info.Tests
 import all Silmaril.Dwarf.Info.Payload.Tests
 import all Silmaril.Dwarf.Info.Payload.Thms
+import all Silmaril.Dwarf.Info.Traversal.Tests
+import all Silmaril.Dwarf.Info.Traversal.Thms
 import all Silmaril.Dwarf.Info.Thms
 import all Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
 meta import Lean.Elab.Command

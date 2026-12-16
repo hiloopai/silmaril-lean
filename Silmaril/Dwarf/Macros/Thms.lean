@@ -2,11 +2,22 @@ module
 
 public import Silmaril.Dwarf.Macros.Defs
 import Silmaril.Proofs.Dwarf.Macros.Trace
+import Silmaril.Proofs.Dwarf.Macros.Grammar
 
 /-! # Import expansion and file-stack validation -/
 
 public section
 namespace Silmaril.Dwarf.Macros
+
+/-- Every successful read has a complete byte derivation, and conversely. -/
+theorem Rule.read_iff {α : Type} (g : Rule α) (c : Wire.Cursor) (x : α) (r : Wire.Cursor) :
+    g.read c = .ok (x, r) ↔ g.Matches c x r :=
+  Proofs.Dwarf.Macros.read_iff g c x r
+
+/-- Whole-section equivalence, with no assumption of successful parsing. -/
+theorem scanSection_iff (e : Wire.Endian) (p : Profile) (bs : ByteArray) (us : List Records) :
+    scanSection e p bs = .ok us ↔ Encodes e p bs us :=
+  Proofs.Dwarf.Macros.scanSection_iff e p bs us
 
 theorem trace_iff (units : List MacroUnit) (root : Nat) (evs : List Event) :
     (∃ k, trace units root k = .ok evs) ↔ Expands units [.includeUnit root] evs :=

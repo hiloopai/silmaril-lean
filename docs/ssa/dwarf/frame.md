@@ -5,6 +5,11 @@ Use [Frame.Defs](../../../Silmaril/Dwarf/Frame/Defs.lean) for executable code an
 `Silmaril.Dwarf.Frame`. This model is object-format independent. The Wasm
 addr2line API handles source and inline call sites separately.
 
+For Linux x86-64, see the separate [ELF exception-frame profile](frame-elf.md).
+It covers PC-relative `.eh_frame` records and a compiler client that steps
+from a direct call through a leaf's return. The shared `DebugFrame.checkRange`
+also works on a decoded `.debug_frame` with independent interval observations.
+
 ## Check a compiler's unwind rules
 
 1. Lower a compiler's resolved CIE and FDE to [Cie and Fde](../../../Silmaril/Dwarf/Frame/Program/Defs.lean).
@@ -295,19 +300,22 @@ They never rewind the PC. Restoring one column uses the final CIE initial rule.
   that evaluator. Use the static check above for IR supplied directly.
 * The checks do not establish consistency with a compilation unit’s address
   size, relocations or binary layout.
-  The separate `.eh_frame` extension, pointer encodings, personality functions,
-  signal frames and language-specific unwind data are outside this profile.
+  Use the [ELF reader](frame-elf.md) for the supported `.eh_frame` encoding.
+  Personality functions, signal frames and language-specific unwind data
+  remain unsupported.
 
 ## Reproduce
 
 ```sh
 lake build --wfail +Silmaril.Dwarf.Frame.Tests +Silmaril.Dwarf.Frame.Decoder.Tests \
-  +Silmaril.Dwarf.Frame.Scalar.Tests +Silmaril.Dwarf.Frame.Expression.Tests +Silmaril.Dwarf.Frame.Call.Tests
+  +Silmaril.Dwarf.Frame.Scalar.Tests +Silmaril.Dwarf.Frame.Expression.Tests +Silmaril.Dwarf.Frame.Call.Tests \
+  +Silmaril.Dwarf.Frame.Eh.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Decoder.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Scalar.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Expression.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Call.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Frame.Eh.Tests
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/dwarf/FrameAxioms.lean
 ```
 
