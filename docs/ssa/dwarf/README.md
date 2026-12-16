@@ -22,8 +22,8 @@ No claim of full chapter or version conformance follows from recognizing a secti
 | DWARF 5 division | Public results | Work by feature |
 | --- | --- | --- |
 | 1 Introduction | — | Track terminology, version differences and informative material separately from requirements. |
-| 2 General description | [Location](location.md) | Info for DIE trees, attributes and references. Location for expression stacks, composite and implicit values, lists, PC ranges and address tables. Bindings for scope, availability and declaration coordinates. |
-| 3 Program scope entries | — | Unit kinds, modules, namespaces, imports, subprograms, lexical and inlined scopes, calls, exceptions and entry points. |
+| 2 General description | [Location](location.md) · [Info](info.md) | Info for DIE trees, attributes and references. Location for expression stacks, composite and implicit values, lists, PC ranges and address tables. Bindings for scope, availability and declaration coordinates. |
+| 3 Program scope entries | [Bindings](bindings.md) | Unit kinds, modules, namespaces, imports, subprograms, lexical and inlined scopes, calls, exceptions and entry points. |
 | 4 Data object and object list entries | [Bindings](bindings.md) | Variables, constants, parameters, common blocks, namelists and object lifetime. |
 | 5 Type entries | — | Base, derived and aggregate types, dimensions, members, variants, generics, signatures and ABI layout. |
 | 6.1 Lookup | — | Name tables and address ranges, hash and index validation against independently selected units and DIEs. |
