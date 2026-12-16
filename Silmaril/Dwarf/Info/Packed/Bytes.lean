@@ -20,7 +20,7 @@ def View.pages (size : Nat) (page : Nat → Nat) : View :=
 
 /-- Read an existing array directly at runtime. -/
 def View.ofBytes (data : ByteArray) : View :=
-  ⟨data.size, fun i => data.data[i]?.getD 0⟩
+  ⟨data.size, fun i => data[i]?.getD 0⟩
 
 /-- Logical image. Proofs need not expand this array. -/
 def View.image (v : View) : ByteArray :=
@@ -65,6 +65,6 @@ def View.stringEnd (v : View) : Nat → Nat → Option Nat
 independently checked segments can establish whole-section agreement. -/
 def View.check (v : View) (data : ByteArray) (pos n : Nat) : Bool :=
   pos + n ≤ v.size && pos + n ≤ data.size &&
-    (List.range n).all (fun k => data.data[pos + k]? == some (v.byte (pos + k)))
+    (List.range n).all (fun k => data[pos + k]? == some (v.byte (pos + k)))
 
 end Silmaril.Dwarf.Info.Packed

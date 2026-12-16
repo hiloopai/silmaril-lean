@@ -23,7 +23,8 @@ theorem ofBytes (data : ByteArray) : (View.ofBytes data).image = data := by
   apply (agrees_iff ..).mp
   refine ⟨rfl, fun i h => ?_⟩
   change i < data.data.size at h
-  simp [View.ofBytes, getElem?_pos data.data i h]
+  change data.data[i]? = some (data.data[i]?.getD 0)
+  simp [getElem?_pos data.data i h]
 
 theorem start_ok {p : Profile} {info abbr : View} {obj : Nat} {sp : Space} {m : Machine}
     (ok : start p info abbr obj sp = .ok m) :
