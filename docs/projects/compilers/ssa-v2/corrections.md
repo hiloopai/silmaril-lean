@@ -195,9 +195,11 @@ both the finite theorem and [Silmaril’s unbounded proof of (P7)](../../ssa-poo
 ## Preconditions and typing
 
 The [third path list](delta-typing.tsv) runs from `6f25f34` to
-`87442f40a7048075efcd17119ceab49afbf1da04`. In total since
-the pin, 19 Lean topics and one note were added. Another 101 Lean
-files and seven notes changed. Two decisions affect (S7).
+`d2467f273b78838ad496e8458f8c073733d0d560`, observed on
+2026-12-16. The net change from the pin spans 47 commits and
+135 paths. Krishnaswami added 25 Lean topics and one note and changed
+102 Lean files and seven notes. No path was deleted. Two decisions
+affect (S7).
 
 - **Decision 41** at `d624248a5142e21987e03fb44a89210b6b9cb60c`.
   In `notes/concurrent/{syntax,equations,theorems}.md` and
@@ -224,7 +226,7 @@ and guarded `pred_le` fields in `lean/SSA/Conc/EffAlg.lean`.
 `7c4f71df7d2d37d87299cfa0ef091612b0c9bbfd` implements
 decision 41. `SSA.Ref.CDerOn.newlock_precise` now has a
 precondition-dependent conclusion. The Lean tree is unchanged
-at `87442f4`.
+at `87442f40a7048075efcd17119ceab49afbf1da04`.
 
 - [ ] **Hand** At `87442f4` Krishnaswami identifies a further
   obstruction in `notes/concurrent/theorems.md` (S7). At a fork,
@@ -242,8 +244,30 @@ invariant for exchanges and placing the pool beside an environment.
 `98ff9d0` accounts for moves charged to the budget and
 `daadfb9` adds `SSA.Pool.split_until` in
 `lean/SSA/Thread/PoolSloppySplit.lean`. At `87442f4`
-all three topics lie **outside the root**. The last imports
-the other two transitively.
+all three topics lie **outside the root**. At `d2467f2` add
+`lean/SSA/Thread/PoolSloppyMerge.lean` to reach all four.
+`SSA.Pool.merge_sloppy` simulates the marked first segment in
+the pool with exchanges, assuming (W1), persistence and no
+invention. These steps toward the revised bridge are separate
+from the [Silmaril bridge for the pinned calculus](concurrent.md#pools).
+
+## Restricted fork and join
+
+At `d313f96b7fd926454ca15d676f23000fc438d9ce` Krishnaswami
+changes the (L2) field in `lean/SSA/Conc/EqPoolGoals.lean`
+and proves the changed statement. The [counterexample to the
+pinned field](concurrent.md#thread-laws) still applies to the pin.
+
+| Source topic under `lean/SSA/` | New result and scope |
+| --- | --- |
+| `Thread/ChildStops.lean` | `SSA.Tree.ChildStops c` forbids a return leaf below **any** edge into a fork child. By `SSA.Tree.NoRet.bind_eq`, substituting a continuation cannot change such a subtree. This does not require termination. |
+| `Thread/PoolAheadSim.lean`, `Thread/PoolForkJoin.lean`, `Thread/PoolLawForkJoin.lean` | `SSA.Pool.EquivS.fork_join` combines the two simulations under child non-return, safety, equivariance and (W1). |
+| `Thread/PoolLawGoals.lean`, `Conc/ChildStops.lean` | `SSA.Ref.poolLaw_forkJoin` supplies the restricted field. `SSA.Ref.CTm.den_stops` covers regions and labels. `SSA.Ref.sat_ofPool` uses `SSA.Ref.CTm.den_childStops` for the region in the law. |
+
+The empty stop postcondition in `PoolEqT` already constrains
+the main thread on safe inputs. The new tree hypothesis addresses
+returns in *nested* children. Check both when adapting this proof
+to a term-level interface in Silmaril.
 
 ## Proposed ghost calculus
 

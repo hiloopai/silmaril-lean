@@ -16,6 +16,7 @@ is required to build Silmaril.
 | `f28b28f2346deebf0906de388dd946181c52a194` | Combined import of `SSA`, `SSA.Std.EqPoolNoEff`, `SSA.Thread.PoolUnif` | 512 | 26,214 | 15,932 |
 | `5728aa744fb48b4b2819c589ea9debe88ba550fe` | Combined import of `SSA`, `SSA.Thread.PoolSloppy` | 513 | 26,314 | 15,972 |
 | `7c2ae0a87f4fb7670f38801690d18cbb088e7fb1` | Combined import of `SSA`, `SSA.Thread.PoolSloppyBeside` | 514 | 26,319 | 15,967 |
+| `7c4f71df7d2d37d87299cfa0ef091612b0c9bbfd` | Combined import of `SSA`, `SSA.Thread.PoolSloppySplit` | 515 | 26,346 | 15,985 |
 
 All built under the source lockfile with Lean 4.34.0, with warnings.
 Fresh kernel replay passed. For every constant entry in the indicated

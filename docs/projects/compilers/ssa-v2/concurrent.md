@@ -296,7 +296,7 @@ standard heap over integer names, for **any** choice of effects.
 
 | Field | Proof on the pinned model or obligation |
 | --- | --- |
-| `forkJoin` | **Negative** `Nested.not_forkJoin` refutes the raw field. Both trees are safe. In the parallel tree the nested child stops and the parent can join and diverge. In the serial tree substitution enters the child, which blocks. Prove the restricted law excluding a stop by the body and a return by a child it forks. |
+| `forkJoin` | **Negative** `Nested.not_forkJoin` refutes the raw field. Both trees are safe. In the parallel tree the nested child stops and the parent can join and diverge. In the serial tree substitution enters the child, which blocks. [Krishnaswami’s later proof](corrections.md#restricted-fork-and-join) restricts the law and discharges the added premise on terms. |
 | `forkFork` | New `Silmaril.SSA.ThreadLaws.forkFork` exchanges the splits in an equivariant model with (W1). The children need no termination or locality premise. |
 | `joinJoin` | Later. Exchange joins. |
 | `detachFork` | Later. Move detach past creation. |
