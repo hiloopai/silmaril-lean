@@ -129,6 +129,20 @@ structure Graph where
   types : Array Shape
   rank : Nat → Nat := id
 
+/-- Relax dependency heights until stable or the supplied round limit is reached.
+The result is only a proposed certificate. Validity checks each edge independently. -/
+def Graph.heights (types : Array Shape) (previous : Array Nat) : Nat → Array Nat
+  | 0 => previous
+  | n + 1 =>
+    let next := types.map fun s =>
+      s.dependencies.foldl (fun h j => max h (previous.getD j 0 + 1)) 0
+    if next == previous then previous else Graph.heights types next n
+
+/-- Keep the producer's order and infer candidate ranks. Validate before using the graph. -/
+def Graph.ofTypes (types : Array Shape) : Graph :=
+  let ranks := heights types (Array.replicate types.size 0) types.size
+  ⟨types, fun i => ranks.getD i 0⟩
+
 def Graph.lookup (g : Graph) (i : Nat) : Option Shape := g.types[i]?
 
 def Graph.bytes (g : Graph) (i : Nat) : Option Nat := (g.lookup i).bind Shape.bytes

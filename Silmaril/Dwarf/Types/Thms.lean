@@ -15,6 +15,10 @@ theorem Legacy.start?_iff (b : Legacy) (origin : BitOrigin) (start : Nat) :
     b.start? origin = some start ↔ b.Placed origin start :=
   Proofs.Dwarf.Types.legacy_iff b origin start
 
+/-- Inferring ranks preserves every resolved entity and reference. -/
+theorem Graph.lookup_ofTypes (types : Array Shape) (index : Nat) :
+    (Graph.ofTypes types).lookup index = types[index]? := rfl
+
 /-- Success is equivalent to rooted agreement and static validity of all entries. -/
 theorem Graph.validate_iff :
     g.validate root key abi expected = .ok () ↔ g.Correct root key abi expected :=

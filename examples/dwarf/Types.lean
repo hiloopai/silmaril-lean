@@ -35,6 +35,10 @@ def key (i : Nat) : Nat := 40 + i
 
 theorem node_ok : (debugNode 8).validate 0 key compiler 40 = .ok () := by decide +kernel
 
+example : (Graph.ofTypes (debugNode 8).types).Valid := by decide +kernel
+example : ¬(Graph.ofTypes #[.modified .const none 1, .modified .volatile none 0]).Valid :=
+  by decide +kernel
+
 example (path : List Nat) :
     follow compiler 40 path = (follow (debugNode 8).lookup 0 path).map key :=
   (Graph.validate_iff.mp node_ok).follow_eq path

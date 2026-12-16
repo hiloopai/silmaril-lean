@@ -11,8 +11,8 @@ constructs a recursive LP64 record and a visitor prototype.
    Keep identity across forward references. Two different units can use the
    same local DIE offset. Resolve aliases, unit links and source-language
    defaults before computing sizes, but retain each supported modifier node.
-2. Populate `Graph.types` and provide `rank` if the table is not in dependency
-   order. Ranks decrease along members, array elements, enum bases and
+2. Use `Graph.ofTypes` to infer ranks or provide `Graph.rank` for the table
+   yourself. Ranks decrease along members, array elements, enum bases and
    modifiers. Pointer targets and prototype references must resolve but need
    not decrease. `Graph.Valid.wellFounded` justifies recursive layout queries.
    An invalid rank certificate rejects even a graph that admits other ranks.
@@ -30,6 +30,13 @@ optional member names, spans, scalar encodings, enumerators and prototypes.
 sequence of reference selections from the expected root. There is no depth
 limit. The mapping need not be injective and unused compiler entries are
 unconstrained. To check only one closure, supply that closed subgraph.
+
+`Graph.ofTypes` preserves the input table. It starts all ranks at zero
+and repeatedly computes one plus the largest previous rank among each
+node's dependencies, using zero for leaves. It stops at stability or
+after one round per node. There is no completeness claim for inference.
+A missing dependency cannot pass the separate reference check. The direct
+`Graph` constructor defaults to the index as rank for preordered inputs.
 
 The checker establishes correspondence to the supplied observations. It
 cannot establish their provenance, complete language or ABI legality, or
