@@ -107,8 +107,8 @@ row identities, row/ancestor collisions and conflicting descriptions of
 a shared scope. Consistency checks are pairwise and intended for small
 slices. Binding and call slices are checked independently.
 
-The caller resolves version, tags, forms, references, inherited attributes,
-address sizes, base selections, relocations and ranges. This increment has
+For the core API, the caller resolves version, tags, forms, references, inherited attributes,
+address sizes, base selections, relocations and ranges. The core has
 no section reader or object-format dependency. It does not cover global
 lookup, imports, common blocks, namelists, call
 arguments, target expressions, GNU DWARF 4 call-site extensions or split
@@ -150,4 +150,71 @@ Run the [integration client](../../../Silmaril/Dwarf/Bindings/Local/Examples.lea
 ```sh
 lake build --wfail +Silmaril.Dwarf.Bindings.Local.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Local.Examples
+```
+
+## Projecting a local from a checked unit
+
+Use [Projection.Defs](../../../Silmaril/Dwarf/Bindings/Projection/Defs.lean)
+and [Projection.Thms](../../../Silmaril/Dwarf/Bindings/Projection/Thms.lean)
+to connect the [Info catalog](info.md) to the machine check.
+
+1. Decode the section with `Info.decode`. Collect the checked units in
+   an `Info.Catalog`. Use `cat.checkLinks` separately if every reference
+   in the catalog must be checked.
+2. Select one concrete local by object number and section offset. Call
+   `projectLocal cat profile tables id`. It checks the structure of
+   every catalog unit, locates exactly one DIE, walks parent links and
+   reconstructs a `Binding`. For a name query, project **all** candidate
+   DIEs, preserving any error, then pass the slice to `lookup`.
+3. For an identity query, `validateDie` also checks machine address
+   width and calls `validateLocal`. Supply an interpreter for the
+   concrete `DW_AT_location` or `DW_AT_const_value` attribute. The
+   interpreter receives the unit and DIE as well as the actual form
+   and value. If both are missing, the result is `unavailable`.
+   If both are present, it is `invalid`.
+   Never infer a location from the expected source value.
+
+`projectLocal_sound` gives unit well-formedness and
+`Projection.Describes`. Its `OwnedBy` derivation follows the concrete
+ancestry to the physical subprogram without referring to a recursion
+budget. `Projection.parent_sound` and `Projection.source_sound`
+connect individual steps to Info's unique lookup and reference relations.
+`Projection.target_identity` pins the object and offset.
+`Projection.defining_sound` excludes nonzero declaration flags.
+`Projection.code_sound` requires valid intervals within the unit's
+address space. An exclusive high endpoint can equal the address limit.
+`concreteStorage_sound` identifies the exact attribute passed to the
+interpreter. `validateDie_sound` combines projection with independent
+machine agreement. These are soundness results. Decoder completeness
+and correctness of supplemental lookups remain separate obligations.
+
+### Projection profile
+
+* DWARF 4/5 §§2.13, 3.3.8 and 4.1. Require a local definition with a
+  concrete parent and at most one origin or specification link. Reject
+  self-links, chains, both links together and mismatched tags.
+  There is no check that the abstract parameter belongs to the claimed
+  abstract subprogram. Check both source identities against the IR map. An inline
+  instance links to a subprogram. Concrete names take precedence over
+  source names. This profile excludes inherited reduced scopes, implicit
+  children, general attribute inheritance and declaration-only locals.
+* §2.17.2. Direct addresses and positive or zero constant high-PC
+  displacements use unbounded arithmetic with an address-width check.
+  Disjoint absolute lists, indirect addresses and non-inline strings
+  require explicit `LocalTables` services. Defaults reject these inputs.
+  Inline names must be valid UTF-8. Parent scopes need explicit code
+  coverage. No heuristic borrows a parent's coverage for an unknown child.
+* The integration consumes `.debug_info` DIEs. It does not discover
+  candidates, process split/type-section identities, prove tag-specific
+  applicability, validate unrelated references, recover omitted optimized
+  entities or check that the expected width matches the DWARF type.
+  It inherits the Info, Bindings and Location profile limits.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Projection/Examples.lean)
+starts from synthetic section bytes. It uses Info for all byte decoding,
+and supplies one known resolved location for the fixture.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Projection.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Projection.Examples
 ```

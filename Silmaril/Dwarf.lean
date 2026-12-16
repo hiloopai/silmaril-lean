@@ -2,7 +2,9 @@ module
 
 public import Silmaril.Dwarf.Wire.Thms
 public import Silmaril.Dwarf.Tables.Thms
-public import Silmaril.Dwarf.Bindings.Thms
+public import Silmaril.Dwarf.Info.Thms
+public import Silmaril.Dwarf.Types.Thms
+public import Silmaril.Dwarf.Bindings.Local.Thms
 public import Silmaril.Dwarf.Frame.Thms
 public import Silmaril.Dwarf.Line.Thms
 public import Silmaril.Dwarf.Location.Thms
