@@ -63,6 +63,8 @@ that connect the source calculi to other languages and models.
 
 ## Assertions and implementations
 
+- Prove [Hoare triples for control-flow regions](../control-flow.md) and compare
+  the exits of SSA blocks, register transfers and two x86 windows.
 - Compare [structural rules](ssa-base-structure.md) and [conservativity](ssa-conservativity.md)
   with [powerset structural rules](ssa-powerset-structural.md) and [finite powerset proofs](ssa-powerset-c1.md).
 - Check [implementation morphisms](ssa-implementation-maps.md),
