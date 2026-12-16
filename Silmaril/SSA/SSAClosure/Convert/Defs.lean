@@ -39,6 +39,13 @@ def Body.step : {Γ : Ctx M.sig} → Body M R Γ → Tm M.sig .imp Γ (.sum R (M
   | _, .letpair v b => .letpair v.tm.up b.step
   | _, .case v l r => .case v.tm.up l.step r.step
 
+/-- Syntactic packet for a statically known code position. -/
+def inject {Δ : Ctx M.sig} {k : M.Kind} {E : List M.T} :
+    {s : List (M.Kind × List M.T)} → At s (k, E) →
+    Tm M.sig .pure Δ (.prod (frame E) (M.arg k)) → Tm M.sig .pure Δ (M.packet s)
+  | _, .here, p => .inl p
+  | _, .there i, p => .inr (inject i p)
+
 /-- Test the tag and run the selected body with only its packet in scope.
 The final arm eliminates the empty sum. No body is a primitive operation. -/
 def dispatch : (s : List (M.Kind × List M.T)) →

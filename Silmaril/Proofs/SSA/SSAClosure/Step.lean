@@ -37,6 +37,23 @@ theorem capture_eval (E : Ctx M.sig) (ρ : Ren E Γ) (γ : I.ctx Γ) :
     rw [ih, Interp.interpP, Runtime.pack, Interp.ren]
     rfl
 
+private theorem inject_eval {k : M.Kind} {E : Ctx M.sig}
+    (v : Tm M.sig .pure Γ (.prod (frame E) (M.arg k))) (γ : I.ctx Γ) :
+    ∀ {s : List (M.Kind × List M.T)} (i : At s (k, E)),
+      I.model.interpP (inject i v) γ = tag i (I.model.interpP v γ)
+  | _, .here => by erw [inject, tag, Interp.interpP]; rfl
+  | _, .there i => by
+    erw [inject, tag, Interp.interpP]
+    exact congrArg Sum.inr (inject_eval v γ i)
+
+theorem request_inject {k : M.Kind} {E : Ctx M.sig} (i : M.Site k E)
+    (ρ : Ren E Γ) (a : Tm M.sig .pure Γ (M.arg k)) (γ : I.ctx Γ) :
+    I.pop (.request k) (I.close i ρ γ, I.model.interpP a γ) =
+      I.model.interpP (inject i (.pair (capture E ρ).tm a)) γ := by
+  erw [I.request_eq, Runtime.close, resume, Datum.load_store, Call.encode]
+  erw [inject_eval, pair_val, capture_eval]
+  rfl
+
 theorem unpack_eval (E : Ctx M.sig) (v : Tm M.sig .pure Γ (frame E)) (γ : I.ctx Γ) :
     I.model.subst (unpack E v) γ = I.locals E (I.model.interpP v γ) := by
   induction E with

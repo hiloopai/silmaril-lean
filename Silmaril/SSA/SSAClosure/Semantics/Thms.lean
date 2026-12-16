@@ -18,6 +18,14 @@ theorem capture_eval (E : Ctx M.sig) (ρ : Ren E Γ) (γ : I.ctx Γ) :
     I.model.interpP (capture E ρ).tm γ = I.pack E (I.model.ren ρ γ) :=
   Proofs.capture_eval I E ρ γ
 
+/-- The concrete runtime generates exactly the packet used by
+`Program.dispatch_beta` for a known literal. -/
+theorem Runtime.request_inject {k : M.Kind} {E : Ctx M.sig} (i : M.Site k E)
+    (ρ : Ren E Γ) (a : Tm M.sig .pure Γ (M.arg k)) (γ : I.ctx Γ) :
+    I.pop (.request k) (I.close i ρ γ, I.model.interpP a γ) =
+      I.model.interpP (inject i (.pair (capture E ρ).tm a)) γ :=
+  Proofs.request_inject I i ρ a γ
+
 theorem unpack_eval (E : Ctx M.sig) (v : Tm M.sig .pure Γ (frame E)) (γ : I.ctx Γ) :
     I.model.subst (unpack E v) γ = I.locals E (I.model.interpP v γ) :=
   Proofs.unpack_eval I E v γ

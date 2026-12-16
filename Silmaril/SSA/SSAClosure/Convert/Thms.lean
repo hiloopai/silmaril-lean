@@ -1,16 +1,34 @@
 module
 
 public import Silmaril.SSA.SSAClosure.Convert.Defs
+import Silmaril.Proofs.SSA.SSAClosure.Packets
 
 /-! # Ordinary scope and inherited equality of the converted program -/
 
 public section
 
-namespace SSA.Closure.Program
+namespace SSA.Closure
+
+/-- Extracting fields from a captured product agrees pointwise with the
+original scope, in Krishnaswami's equational theory. -/
+theorem unpack_capture {S : Sig} {Γ : Ctx S} (E : Ctx S) (ρ : Ren E Γ) :
+    SubstEqv (unpack E (capture E ρ).tm) (Subst.ofRen ρ) :=
+  Proofs.unpack_capture E ρ
+
+namespace Program
 
 open SSA.Ord
 
 variable {M : Schema} {Γ : Ctx M.sig} {R : M.T} (P : Program M Γ R)
+
+/-- Dispatch of an explicit tagged packet reduces to the selected open
+body with creation scope and argument substituted. The equation holds
+for any ambient substitution and uses no primitive equations. -/
+theorem dispatch_beta {Ξ Φ : Ctx M.sig} {k : M.Kind} {E : Ctx M.sig}
+    (i : M.Site k E) (ρ : Ren E Ξ) (a : Tm M.sig .pure Ξ (M.arg k)) (σ : Subst Φ Ξ) :
+    Eqv ((dispatch M.sites P.block).subst (σ.cons (inject i (.pair (capture E ρ).tm a))))
+      ((P.block i).step.subst ((Subst.ofRen ρ).cons a)) :=
+  Closure.Proofs.dispatch_beta P i ρ a σ
 
 /-- No acyclicity or dominance hypothesis on dynamic calls. On the exact
 graph, (D1) now applies to every free variable and every entry path. -/
@@ -56,4 +74,6 @@ has the same meaning in every model of the extended signature. -/
 theorem dominators : LEqv P.strict.domRegion.direct P.lexical.tr :=
   P.strict.domRegion.tr_direct.symm.trans (P.strict.domRegion_eqv.trans P.strict_eqv)
 
-end SSA.Closure.Program
+end Program
+
+end SSA.Closure
