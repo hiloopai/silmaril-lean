@@ -2,7 +2,7 @@
 
 **Neel Krishnaswami**, *ssa-v2*,
 `80df7eaef18731316a51ccf036a32b6eb662b033`,
-`concurrent/model.md` §§5.7–5.8 and `lean/SSA/Thread/Tok.lean`,
+`notes/concurrent/model.md` §§5.7–5.8 and `lean/SSA/Thread/Tok.lean`,
 motivated the treatment of framing and lock obligations. These are new
 Silmaril proofs in the process separation institution. The logical
 depth tickets are specific to this extension. See the
