@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Info.Payload.Defs
 import Silmaril.Proofs.Dwarf.Info.Payload.Fields
 import Silmaril.Proofs.Dwarf.Info.Payload.Selectors
+import Silmaril.Proofs.Dwarf.Info.Payload.Abbreviation
 
 /-! # Exact form payload and consumption contracts -/
 
@@ -43,5 +44,17 @@ theorem indirectImplicit_iff (v5 : h.version = .v5) (name : Nat) (n : Int) :
     Read.readAttribute e h ⟨name, 0x16, none⟩ c = .ok (⟨name, 0x21, .signed n⟩, rest) ↔
       ∃ mid, Selectors 0x16 c 0x21 mid ∧ Signed mid n rest :=
   Proofs.Dwarf.Info.Payload.indirectImplicit_iff v5 name n
+
+/-- The ordered list includes evidence of its paired zero terminator. -/
+theorem specs_sound {p : Profile} {ver : Version} {ss : List Spec}
+    (ok : Read.specs p ver c = .ok (ss, rest)) : Declarations SpecBytes c ss rest :=
+  Proofs.Dwarf.Info.Payload.specs_sound ok
+
+/-- Every declaration, nested specification and terminator belongs to the
+same bounded abbreviation section. -/
+theorem abbreviations_sound {p : Profile} {ver : Version} {xs : List Abbreviation}
+    (ok : Read.abbreviations p ver c = .ok (xs, rest)) :
+    Declarations AbbreviationBytes c xs rest :=
+  Proofs.Dwarf.Info.Payload.abbreviations_sound ok
 
 end Silmaril.Dwarf.Info.Payload

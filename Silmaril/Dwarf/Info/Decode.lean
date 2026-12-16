@@ -54,31 +54,48 @@ where
 
 def stringBytes : Parser (List UInt8) := field Wire.zbytes
 
+/-- Read declarations in order through a mandatory terminator. Pass the
+preceding declarations to the item reader for duplicate detection. -/
+def declarations {α : Type} (item : List α → Parser (Option α)) : Parser (List α) :=
+  scan (fun out => do
+    match ← item out with
+    | none => return .inl out.reverse
+    | some x => return .inr (x :: out)) []
+
+def specError (p : Profile) (v : Version) (out : List Spec) (name form : Nat) : Option Error :=
+  if name == 0 || form == 0 then some (.invalid "attribute terminator")
+  else if out.any (·.name == name) then some (.invalid "duplicate attribute")
+  else if (classes p v name).isEmpty then some (.unsupported "attribute" name)
+  else if form == 0x16 then none
+  else if (formClasses v form).isEmpty then some (.unsupported "form" form)
+  else if (attributeClass p v name form).isNone then some (.invalid "attribute class")
+  else none
+
 /-- Zero is only legal as the paired (name, form) terminator. -/
+def spec (p : Profile) (v : Version) (out : List Spec) : Parser (Option Spec) := do
+  let name ← field Wire.uleb
+  let form ← field Wire.uleb
+  if name == 0 && form == 0 then return none
+  if let some err := specError p v out name form then throw err
+  let ic ← if form == 0x21 then some <$> field Wire.sleb else pure none
+  return some ⟨name, form, ic⟩
+
 def specs (p : Profile) (v : Version) : Parser (List Spec) :=
-  scan (fun (out : List Spec) => do
-    let name ← field Wire.uleb
-    let form ← field Wire.uleb
-    if name == 0 && form == 0 then return .inl out.reverse
-    if name == 0 || form == 0 then throw (.invalid "attribute terminator")
-    if out.any (·.name == name) then throw (.invalid "duplicate attribute")
-    if (classes p v name).isEmpty then throw (.unsupported "attribute" name)
-    if form != 0x16 then
-      if (formClasses v form).isEmpty then throw (.unsupported "form" form)
-      if (attributeClass p v name form).isNone then throw (.invalid "attribute class")
-    let ic ← if form == 0x21 then some <$> field Wire.sleb else pure none
-    return .inr (⟨name, form, ic⟩ :: out)) []
+  declarations (spec p v)
+
+def abbreviation (p : Profile) (v : Version) (out : List Abbreviation) :
+    Parser (Option Abbreviation) := do
+  let code ← field Wire.uleb
+  if code == 0 then return none
+  if out.any (·.code == code) then throw (.invalid "duplicate abbreviation code")
+  let tag ← field Wire.uleb
+  if !knownTag v tag then throw (.unsupported "tag" tag)
+  let children ← field (Wire.uint .little 1)
+  if children > 1 then throw (.invalid "children flag")
+  return some ⟨code, tag, children == 1, ← specs p v⟩
 
 def abbreviations (p : Profile) (v : Version) : Parser (List Abbreviation) :=
-  scan (fun (out : List Abbreviation) => do
-    let code ← field Wire.uleb
-    if code == 0 then return .inl out.reverse
-    if out.any (·.code == code) then throw (.invalid "duplicate abbreviation code")
-    let tag ← field Wire.uleb
-    if !knownTag v tag then throw (.unsupported "tag" tag)
-    let children ← field (Wire.uint .little 1)
-    if children > 1 then throw (.invalid "children flag")
-    return .inr (⟨code, tag, children == 1, ← specs p v⟩ :: out)) []
+  declarations (abbreviation p v)
 
 /-- V4 infers partial units from the root DIE after reading the common header. -/
 def header (e : Wire.Endian) (fmt : Wire.Format) (id : UnitId) : Parser Header := do

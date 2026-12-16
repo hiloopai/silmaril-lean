@@ -51,4 +51,27 @@ def AttributeBytes (e : Endian) (h : Header) (s : Spec) (c : Cursor)
     ∃ mid l, Selectors s.form c a.form mid ∧ layout h a.form s.implicitValue = some l ∧
       Encodes e l mid a.value rest
 
+/-- A list in wire order. The final item must be an actual terminator. -/
+inductive Declarations {α : Type} (item : Cursor → Option α → Cursor → Prop) :
+    Cursor → List α → Cursor → Prop
+  | stop {c rest} (term : item c none rest) : Declarations item c [] rest
+  | cons {c x mid xs rest} (head : item c (some x) mid)
+      (tail : Declarations item mid xs rest) : Declarations item c (x :: xs) rest
+
+/-- An implicit constant is stored here only for declared form 0x21. -/
+def SpecBytes (c : Cursor) (s : Option Spec) (rest : Cursor) : Prop :=
+  match s with
+  | none => ∃ mid, Unsigned c 0 mid ∧ Unsigned mid 0 rest
+  | some x => ∃ mid stop, Unsigned c x.name mid ∧ Unsigned mid x.form stop ∧
+    match x.implicitValue with
+    | some n => x.form = 0x21 ∧ Signed stop n rest
+    | none => x.form ≠ 0x21 ∧ stop = rest
+
+/-- The children byte is exactly 0 or 1. The zero code ends the table. -/
+def AbbreviationBytes (c : Cursor) (a : Option Abbreviation) (rest : Cursor) : Prop :=
+  match a with
+  | none => Unsigned c 0 rest
+  | some x => ∃ i j k, x.code ≠ 0 ∧ Unsigned c x.code i ∧ Unsigned i x.tag j ∧
+    Wire.Field .little 1 j (if x.children then 1 else 0) k ∧ Declarations SpecBytes k x.specs rest
+
 end Silmaril.Dwarf.Info.Payload
