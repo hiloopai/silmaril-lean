@@ -4,6 +4,8 @@ Import [Line.Defs](../../../Silmaril/Dwarf/Line/Defs.lean) for the reader,
 machine and queries, or [Line.Thms](../../../Silmaril/Dwarf/Line/Thms.lean)
 for their contracts. The namespace is `Silmaril.Dwarf.Line`. For source
 identity start with [CU and file validation](#cu-and-file-validation).
+For concrete declarations, calls and operation lookup by compiler input
+ID see [DIE and PC attribution](#die-and-pc-attribution).
 For a standalone split object see [File metadata and split strings](#file-metadata-and-split-strings).
 
 ## From bytes or compiler IR to a matrix
@@ -148,6 +150,77 @@ The library does not infer a compiler trace from ELF or certify that a
 file reopened later still contains the bytes the compiler read.
 PC-to-source truth remains a separate `CorrectOn` obligation.
 
+## DIE and PC attribution
+
+Use [Attribution.Defs](../../../Silmaril/Dwarf/Line/Attribution/Defs.lean)
+for the opt-in API. [Attribution.Thms](../../../Silmaril/Dwarf/Line/Attribution/Thms.lean)
+is also exported by `Line.Thms`. This interface connects [Bindings](bindings.md)
+to the CU and file checks above. Existing Line and Bindings policies are unchanged.
+
+1. Supply the same ordinary `image`, CU header offset and compiler `inputs`
+   as for `checkUnit`. In `Attribution.Samples`, list the expected DIE
+   `points`, operation pointers `pcs` and expected `sources` for each PC.
+   Use compiler input IDs for file identity.
+2. Call `Attribution.check image start inputs sample`. It loads the CU
+   and its statement list from section bytes, checks every file and row,
+   and compares all the requested points and PC answers. On success it
+   returns the original `UnitTable`. An empty sample checks only the
+   object, CU and file inventory.
+3. For more queries against that table and the **same** inputs, use
+   `Attribution.point ut inputs anchor policy withColumn` or
+   `Attribution.lookup ut inputs pc`. These reuse the inventory.
+   They do not recheck paths or file contents. A query outside the
+   sample has no independent source comparison.
+
+### Concrete DIE points
+
+The anchor names an object and a section-relative DIE offset. The entry
+must start there in the selected CU. DWARF 4/5 §2.14 declaration
+coordinates use `DW_AT_decl_file`, `DW_AT_decl_line` and optionally
+`DW_AT_decl_column`. Call coordinates use the corresponding
+`DW_AT_call_*` attributes on an inline instance (§3.3.8.2) or a v5
+call-site DIE (§3.4.1). The model reads the concrete attributes, including
+nonnegative implicit constants. It does not follow abstract origins,
+inherit from specifications or infer a call chain from line rows.
+
+A point with `column := none` requests line precision. Missing file,
+zero or absent line, and missing or zero requested column fail. There
+are two independent file-number choices.
+
+* `policy` defaults to `.section214`, which treats DIE file zero as
+  unspecified. Choose `.dwarf5Primary` for producers that use zero
+  to name the primary file. Both the CU and line table must be v5.
+  This choice has no effect on line-machine file numbering.
+* `primary4` defaults to `none`, retaining the original inventory
+  check. DWARF 4 §§6.2.4 and 6.2.5.3 permit other primary positions
+  and dynamic file definitions. With `some n`, both versions must be
+  v4. Entry `n` in the final table must name the CU's primary input,
+  match its name exactly and have directory zero. The working directory,
+  every numbered file and every row are still checked.
+
+### Truth and query results
+
+`lookup` returns an error for an invalid pointer or unresolved file.
+A successful empty list is a gap. A `none` element reports line zero.
+Each positive line carries the compiler file ID, line, column and
+discriminator. All covering intervals are returned in emission order.
+Sample comparison checks set equality. A PC can have multiple origins
+and a source can cover disjoint ranges. A declaration, an inline call
+and the instruction inside the callee may name different source lines.
+
+`inventory_sound` proves unique reads for all numbered files given
+`Witnessed`. `point_sound` states the concrete numeric attributes and
+requested precision. `lookup_exact` characterizes membership using
+adjacency, half-open coverage and independent file reads.
+`check_sound` proves `Correct` from successful checking and `Evidence`.
+The latter requires a compiler history, an independent relation for
+the requested points, coverage of the compiler's operation domain and
+exact reference answers on that domain. The theorem asserts the requested
+DIE facts and both directions of PC agreement. It does not discover
+omitted entities or instructions, or certify that a PC belongs to a
+particular DIE's function. Split CU coordinate lookup, supplementary
+object selection and symbol resolution lie outside this interface.
+
 ## File metadata and split strings
 
 Both v5 schemas retain the ordered content/form pairs. Use
@@ -252,6 +325,7 @@ lake env leanchecker --fresh Silmaril.Wasm.Tools.Dwarf.Line.Checked.Thms
 lake env lean -DwarningAsError=true tests/dwarf/LineAxioms.lean
 lake env python3 tests/dwarf/line_oracle.py
 lake env python3 tests/dwarf/Line/files.py
+lake env python3 -B tests/dwarf/Line/attribution.py
 ```
 
 The optional [oracle](../../../tests/dwarf/line_oracle.py) needs GCC, Clang,
@@ -270,3 +344,17 @@ They check missing and substituted headers, modified Clang v5 source
 bytes, a GCC file-only DWO and MD5 against Python at 11 message sizes.
 These runs exercise the observer. They do not prove a GCC or Clang
 execution satisfies `Witnessed`.
+
+The [attribution tests](../../../tests/dwarf/Line/attribution.py) link
+two original C units at `-O2` and never execute the image. The
+[client](../../../examples/dwarf/Line/Attribution.lean) locates two
+declarations by name and one inline DIE by tag in the second CU.
+Their expected coordinates are fixed from the source. The ELF symbol
+table supplies the PC of a labeled instruction in the header via
+`nm`. The test rejects the caller's location at that PC and a DIE
+from the other CU. GCC 14 and Clang 19/23 exercise both DWARF versions,
+including primary number two in Clang v4 and file zero in Clang v5.
+These are comparisons on one PC and three DIEs per image. The
+[kernel example](../../../Silmaril/Dwarf/Line/Attribution/Checks.lean)
+proves the independent evidence and the end-to-end result for a
+synthetic image, including overlaps, a line-zero report and a gap.
