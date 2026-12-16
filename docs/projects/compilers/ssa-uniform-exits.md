@@ -97,8 +97,8 @@ For other specifications, `realized_context` uses the pinned soundness
 hypotheses, substitution closure of laws, and
 [`Realizes`](../../../Silmaril/SSA/RestrictiveExits/Realizes.lean) for
 the hole’s original actions. Every framed post admitted by such a
-specification must be an actual step with no bound names. This is
-stronger than validity and distinct from precision of lock formulas.
+specification must be an actual step with no bound names. This condition is
+additional to validity and distinct from precision of lock formulas.
 The standard allocation action fails this test. Use `heap_context`
 for it. `in_context` also accepts admission directly.
 
