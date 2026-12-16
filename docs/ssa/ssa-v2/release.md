@@ -46,11 +46,17 @@ distinguishes J9, K1–K3 and R0–R2 at `1df3cb17` from the change of
 parameters in B3′. Through `311db28d`, B4b is still a proposal for
 operations with resource transfers.
 
+At [`1df3cb17`](krishnaswami-run-safety.md), import
+`Silmaril.SSA.KrishnaswamiRunSafety.Thms` for K3 and R0–R2.
+The [comparison through `da1f1f58`](comparisons/run-order-da1f1f58.md#what-the-later-source-proves)
+separates Krishnaswami’s later proofs from the APIs at this pin.
+
 These independent results use the released SC and RA interfaces.
 
 | Question | Result and limit |
 | --- | --- |
 | [Does SC fault freedom give run validity?](comparisons/run-domain.md) | Yes for region denotations under W1 with universal return post and empty principal stop post. The scheduler counterexample needs a child that returns into the outbox. No region denotes that tree. |
+| [Can I use a fault-free comparison in `Pool.LeR`?](comparisons/run-order-da1f1f58.md) | With a fixed stop post, validity of the upper tree suffices. For `LeRet` under W1 and formula equivariance it suffices to exclude returns from its children. R5 framing and forgetting apply directly to the released order. |
 | [Can two replacements ignore a third thread?](comparisons/intermediate-fault.md) | No. The §4.11 example proves both selected comparisons and exhibits a local fault in the intermediate pool. The final observation inclusion still holds. |
 | [Which SC axioms preserve joint deadlock?](comparisons/thread-axioms.md) | Fourteen retain their premises on the two-sided fault-free domain, including [all eight handle laws](comparisons/handle-order.md). In acquisition exchange, equal names or a full unheld share of either lock suffice. Two distinct half shares refute both directions. |
 | [Can a guarded typing establish atomic RA safety?](comparisons/mixed-derivations.md) | Yes for compatible instructions and observations. With `roInv`, universal typed safety requires `ReadOrbit`. Either typing mode gives partial safety. A fitting initial world gives fault freedom and the post on every exit up to renaming. |
