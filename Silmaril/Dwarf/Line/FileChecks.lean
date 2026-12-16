@@ -21,6 +21,11 @@ theorem absoluteName :
 theorem noImage :
     (FileKey.mk [99] [] [98]).resolvePosix [120] = none := by decide +kernel
 
+/-- RFC 1321 appendix A.5. -/
+theorem abc : Digest.md5 [97,98,99] =
+    [0x90,0x01,0x50,0x98,0x3c,0xd2,0x4f,0xb0,0xd6,0x96,0x3f,0x7d,0x28,0xe1,0x7f,0x72] := by
+  decide +kernel
+
 def dwo : Context := {
   endian := .little, v4CompDir := [], v4AddressSize := 8, split := true,
   sections := fun
@@ -33,6 +38,17 @@ def splitName (index : Nat) : Option Path :=
 
 theorem splitSecond : splitName 1 = some [97] := by decide +kernel
 theorem pastOffsets : splitName 2 = none := by decide +kernel
+
+def withOffsets (data : List UInt8) : Bool :=
+  let sections := fun id => if id = Wire.Section.strOffsets then some ⟨data.toArray⟩ else dwo.sections id
+  (splitString .little sections .dwarf32 0).isOk
+
+theorem twoTables : withOffsets ([8,0,0,0, 5,0,0,0, 0,0,0,0] ++
+    [8,0,0,0, 5,0,0,0, 0,0,0,0]) = false := by decide +kernel
+
+theorem shortEntry : withOffsets [7,0,0,0, 5,0,0,0, 0,0,0] = false := by decide +kernel
+
+theorem badStringOffset : withOffsets [8,0,0,0, 5,0,0,0, 4,0,0,0] = false := by decide +kernel
 
 /-- DWO directory has a numeric time, file has a block timestamp, a
 size, and vendor content 0x2000 with a signed value. -/
@@ -63,6 +79,10 @@ theorem splitDirect :
 
 theorem oversizedIndex :
     (decode dwo (.ofBytes (splitBytes 0x27 [1,0,1]))).isOk = false := by decide +kernel
+
+theorem ordinaryIndex :
+    (decode { dwo with split := false } (.ofBytes (splitBytes 0x25 [1]))).isOk = false :=
+  by decide +kernel
 
 /-- A single v5 CU with a statement list, a primary source and one sequence.
 The source is an input to the example, never reconstructed from these bytes. -/

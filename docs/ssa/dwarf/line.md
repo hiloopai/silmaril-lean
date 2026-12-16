@@ -2,7 +2,9 @@
 
 Import [Line.Defs](../../../Silmaril/Dwarf/Line/Defs.lean) for the reader,
 machine and queries, or [Line.Thms](../../../Silmaril/Dwarf/Line/Thms.lean)
-for their contracts. All names below belong to `Silmaril.Dwarf.Line`.
+for their contracts. The namespace is `Silmaril.Dwarf.Line`. For source
+identity start with [CU and file validation](#cu-and-file-validation).
+For a standalone split object see [File metadata and split strings](#file-metadata-and-split-strings).
 
 ## From bytes or compiler IR to a matrix
 
@@ -99,10 +101,93 @@ nothing. Neither a successful parse nor a comparison with a second DWARF
 reader establishes compiler provenance. Queries scan the matrix. Validation
 builds the spans once and scans them for each supplied PC.
 
+## CU and file validation
+
+`openUnit image start` takes the **CU header offset** in a relocated
+ordinary object's `.debug_info`. It selects the CU, reads its root
+`DW_AT_name`, `DW_AT_comp_dir` and `DW_AT_stmt_list`, finds the latter
+in the complete framing of `.debug_line`, and decodes that slice.
+`Image.profile` defaults to `.standard`. Choose `.gnuFlags` for the
+specific extensions listed in [Info](info.md).
+
+`openUnit_sound` proves `Linked`. `OwnsUnit` gives complete CU coverage,
+header bytes, DIE payloads, abbreviation bytes and unique selection.
+`RootString` uses the Info string contract. `PointsTo` requires a real
+[contribution boundary](tables.md) and exact exhaustion. The line and CU
+address sizes, offset formats and compilation directory spellings must
+agree. CU and line versions may differ. The API accepts ordinary compile
+units with an explicit name, directory and section-offset statement list.
+It has no supplementary object or skeleton fallback.
+
+To establish file identity use [the compiler interface](../../../Silmaril/Dwarf/Line/Identity.lean).
+
+1. Capture the linked image's absolute parent directory, the compilation
+   working directory and the primary source ID in an `Invocation`.
+   `Inputs.assigned` maps DWARF file numbers to compiler source IDs.
+   `Inputs.opened` maps those IDs to the source path, bytes and optional
+   modification time read **during this compilation**.
+2. Call `checkUnit image start inputs`. It checks the primary name and
+   working directory, every numbered file in the final table, and every
+   ordinary row's binding. Multiple numbers may denote one ID. The
+   primary must be the first header entry, numbered zero in v5 or one
+   in this v4 profile. The CU name must match that entry byte for byte.
+3. Define `History` from the compiler's independent emission, file-number
+   allocation and input-read events for this execution. Prove `Witnessed`
+   for the observations. It requires emission of this image and CU and
+   a unique allocation and read wherever the observer supplies a value.
+   `checkUnit_sound` then proves both `Linked` and `Identified`.
+   `row_identity` extracts the unique compiler ID and input snapshot for
+   each emitted row, including coincident rows. The conclusion contains
+   no caller inventory.
+
+The [kernel example](../../../Silmaril/Dwarf/Line/FileChecks.lean) proves
+the witness for a small independent history. A same-size substitution
+passes the executable check when no digest is present. The example
+proves that the substituted bytes cannot have a witness in that history.
+The library does not infer a compiler trace from ELF or certify that a
+file reopened later still contains the bytes the compiler read.
+PC-to-source truth remains a separate `CorrectOn` obligation.
+
+## File metadata and split strings
+
+Both v5 schemas retain the ordered content/form pairs. Use
+`Header.directoryTable` for directory metadata, `Header.fileSchema` for
+the file schema and `Matrix.files` for all file values. File and directory
+entries preserve path, directory index, numeric or block timestamp, size,
+16-byte MD5 and ordered vendor fields. Absent directory index defaults
+to zero. Its presence is visible in the schema. Vendor codes
+`0x2000`–`0x3fff` with §6.2.4.2 forms are consumed as opaque signed,
+unsigned or byte values. Vendor references stay as offsets or indices.
+No vendor semantics or directory metadata truth is asserted.
+
+`File.Describes` compares a nonzero size with actual byte length, a
+nonzero numeric time or an opaque time block with the captured time,
+and any MD5 field with `Digest.md5` of the captured bytes. Numeric zero
+time and size mean unavailable. The digest calculation follows
+[RFC 1321 §§3.1–3.5](https://www.rfc-editor.org/rfc/rfc1321#section-3).
+The checks include a kernel test vector and executable padding tests.
+No collision resistance or separate algorithm equivalence theorem is
+assumed or claimed.
+
+For a standalone v5 DWO, set `Context.split := true` and map `.line`,
+`.strOffsets` and `.str` to that object's suffixed sections. The reader
+accepts a file-only contribution with inline paths or `strx` and
+`strx1`–`strx4`. `splitString_sound` witnesses the complete same-format
+v5 offsets contribution, zero padding, whole indexed entry and NUL-
+terminated destination bytes. There is no inherited skeleton base or
+`.debug_line_str.dwo`. Multiple offsets contributions, direct string
+pointers, a v4 split header and a nonempty split program are rejected.
+This covers the specialized table in §7.3.2.2 and Appendix F.1, subject
+to [200602.1](https://dwarfstd.org/issues/200602.1.html),
+[221203.1](https://dwarfstd.org/issues/221203.1.html) and
+[211102.1](https://dwarfstd.org/issues/211102.1.html).
+Package selection, split-unit inheritance and macro or type-unit
+references to the table remain separate.
+
 ## Standards and profile
 
 The model follows [DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf),
-[its errata](https://dwarfstd.org/errata-dwarf5.html) and
+[the pinned errata](errata.md) and
 [DWARF 4](https://dwarfstd.org/doc/DWARF4.pdf). Versions refer to the line
 header. Both support DWARF32 and DWARF64 and either byte order.
 
@@ -110,7 +195,7 @@ header. Both support DWARF32 and DWARF64 and either byte order.
 | --- | --- |
 | §§6.2.1–6.2.3 | All line registers, initial file 1 in both versions, end markers retaining only the meaningful address. |
 | §6.2.4, v4 | NUL-terminated directory and file lists, implicit directory zero, files numbered from one, timestamps and sizes. |
-| §§6.2.4–6.2.4.1, v5 | Counted tables with unique content codes. Directories and files start at zero. Paths use `string`, `strp`, `line_strp` or `strp_sup`. File fields support directory index, timestamp including block, size and 16-byte MD5 with the standard numeric forms. |
+| §§6.2.4–6.2.4.2, v5 | Counted tables with unique content codes. Directories and files start at zero. Ordinary paths use `string`, `strp`, `line_strp` or `strp_sup`. File fields support directory index, timestamp including block, size and 16-byte MD5 with the standard numeric forms. |
 | §§6.2.5.1–6.2.5.3, v4 §7.21, v5 §7.22 | Special opcodes and standard opcodes 1–12 below the header's base. Extended end sequence, set address, set discriminator, and v4 define file. Nonzero default statement bytes mean true. |
 | §§7.2, 7.4, 7.6 | [Wire](wire.md) contribution lengths, bounded fields and 64-bit LEB profile. Flat addresses of 1, 2, 4 or 8 bytes. |
 
@@ -130,14 +215,20 @@ For [210628.1](https://dwarfstd.org/issues/210628.1.html), `FileKey` preserves
 the compilation directory, subordinate directory and name as bytes. Interpret
 a relative v5 compilation directory relative to the linked image, a relative
 subdirectory against the compilation directory and an absolute path on its own.
-Key comparison is structural. No path normalization, file access, source
-checksum verification or CU name matching is performed.
+Range-key equality remains structural. For POSIX byte spellings,
+`key.resolvePosix imageDir` performs the three anchoring steps.
+`resolvePosix_iff` characterizes success by `FileKey.Names`, and
+`FileKey.Names.unique` proves uniqueness of the resulting spelling.
+A lone dot retains the base. An absolute component replaces it.
+The resolver requires an absolute image directory and nonempty
+compilation and file names, with no embedded NUL. Embedded dots,
+parent components and repeated slashes are preserved. No symlink,
+case, drive-letter or filesystem canonicalization is implied.
 
 ### Limits
 
-* The profile rejects segmented addressing, indexed split
-  strings, directory metadata beyond the path, vendor content (§6.2.4.2),
-  unknown instructions and v5's deprecated define-file instruction. It
+* The profile rejects segmented addressing, unsupported content/form
+  pairs, unknown instructions and v5's deprecated define-file instruction. It
   does not silently skip these or claim a partial matrix.
 * Header and extended lengths must match exactly. File names must be
   nonempty and directory indices in range, even for absolute names. File
@@ -146,7 +237,7 @@ checksum verification or CU name matching is performed.
   operation moves within a sequence and unfinished sequences are errors.
 * An IR program need not have a byte encoding. `run` checks machine
   parameters and effects. The byte grammar adds encoding constraints.
-  No ELF loading, relocation application, DIE linkage, inline call chains,
+  No ELF loading, relocation application, general DIE linkage, inline call chains,
   split-unit selection, tombstone policy or executable-instruction discovery
   is implied. There is no equivalence claim for the legacy Wasm reader.
 
@@ -160,6 +251,7 @@ lake env leanchecker --fresh Silmaril.Dwarf.Line.Checks
 lake env leanchecker --fresh Silmaril.Wasm.Tools.Dwarf.Line.Checked.Thms
 lake env lean -DwarningAsError=true tests/dwarf/LineAxioms.lean
 lake env python3 tests/dwarf/line_oracle.py
+lake env python3 tests/dwarf/Line/files.py
 ```
 
 The optional [oracle](../../../tests/dwarf/line_oracle.py) needs GCC, Clang,
@@ -170,3 +262,11 @@ select a versioned binary. It compiles a small linked x86-64 fixture at
 ordinary row register and end address with LLVM. The client takes three raw
 section files and accepts a single little-endian contribution. The compiler
 comparisons are executable tests. The theorems in `Line.Checks` use kernel reduction.
+
+The [file tests](../../../tests/dwarf/Line/files.py) also need readelf.
+They use a [two-input client](../../../examples/dwarf/Line/Files.lean)
+with fixed fixture-specific file numbers and independent source files.
+They check missing and substituted headers, modified Clang v5 source
+bytes, a GCC file-only DWO and MD5 against Python at 11 message sizes.
+These runs exercise the observer. They do not prove a GCC or Clang
+execution satisfies `Witnessed`.
