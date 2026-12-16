@@ -39,6 +39,10 @@ example uses a restricted formula language and checks a semantic
 implication. It leaves the existing segment-based rule and its
 restriction on effect transfer through thread laws intact.
 
+See [run posts and N5 with standard heap formulas](outbox.md) for the
+exact return and safety conditions with `l ↦ −` and the effect of
+choosing `l ↦ 0` as the transfer formula.
+
 ## Public client
 
 Build with `lake --wfail build +Silmaril.SSA.JoinInvariant.Thms`.
