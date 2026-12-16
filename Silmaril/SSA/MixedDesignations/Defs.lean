@@ -17,9 +17,8 @@ variable {𝔸 F : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 F]
   (T : ThrModel I N) (f : ActSig.Hom 𝔸 (SSA.Ref.actSigOf S I.base) (Atomic.asig 𝔸))
   (app : F → Val 𝔸 → T.Fml)
 
-/-- Only the operation contracts and freshness flags are read by the
-mixed safety interface. The designated derivation keeps its *own*
-axiom tables. No earlier equations are needed. -/
+/-- Mixed safety uses only operation contracts and freshness flags.
+The designated derivation retains its own equation tables. -/
 abbrev contracts (H : Specs I) : Guarded.Ref.Specs (pack I) where
   sp k := packSpec (H.sp k)
   fresh := H.fresh
