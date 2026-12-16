@@ -1,11 +1,14 @@
 module
 
 public import Silmaril.SSA.BaseInsertion.Signature.ActionRules
+public import Silmaril.SSA.BaseInsertion.Signature.Total
 public import Silmaril.Proofs.SSA.BaseInsertion.Signature.Redirect
 import Silmaril.Proofs.SSA.BaseInsertion.Signature.Watch
 import Silmaril.Proofs.SSA.BaseInsertion.Signature.Machine
 import Silmaril.Proofs.SSA.BaseInsertion.Signature.Conflict
 import Silmaril.Proofs.SSA.BaseInsertion.Signature.Necessary
+import Silmaril.Proofs.SSA.BaseInsertion.Signature.Return
+import Silmaril.Proofs.SSA.BaseInsertion.Signature.Retained
 
 /-!
 # Failure of substitution even with a restricted receiver
@@ -60,6 +63,9 @@ structure Obstruction (q : RTm (model N) [] finish .reg) : Prop where
 
 theorem blocking : Obstruction (trip N) :=
   ⟨trip_eq, fun a => ⟨_, watch_conflict a⟩⟩
+
+theorem retaining : Obstruction (Total.trip N) :=
+  ⟨Total.Proofs.trip_eq, fun a => ⟨_, Total.Proofs.watch_conflict a⟩⟩
 
 namespace Obstruction
 

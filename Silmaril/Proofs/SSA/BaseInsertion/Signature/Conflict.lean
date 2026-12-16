@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Proofs.SSA.BaseInsertion.Signature.Redirect
 import Silmaril.Proofs.SSA.BaseInsertion.Signature.Machine
+public import Silmaril.Proofs.SSA.BaseInsertion.Signature.Reserve
 
 /-!
 # The conflicting frame
@@ -59,11 +60,9 @@ private theorem borrow_conflict (a : N) (γ : (model N).env Γ) (v : Tm sig .pur
 /-- A sharper, still valid specification used to reason only about the
 machine behavior of the redirected producer. -/
 private abbrev exactSpecs (N : Type) [DecidableEq N] [Infinite N] : Specs (model N) :=
-  { specs N with sp := fun f =>
-      let c := (Std.specs N).sp f.impl
-      ⟨c.G, c.pre, c.post, c.pre_smul, c.post_smul⟩ }
+  withReserve Std.allocSpec
 
-private abbrev aimed (N : Type) [DecidableEq N] [Infinite N] : RTm (model N) [loc] (.arr value) .reg :=
+abbrev aimed (N : Type) [DecidableEq N] [Infinite N] : RTm (model N) [loc] (.arr value) .reg :=
   redirect .z ((code N).wk (A := loc))
 
 private theorem exact_type : Der (exactSpecs N) (effects N) (.reg .tot (.arr value (result N) .one)
@@ -81,10 +80,17 @@ private theorem exact_type : Der (exactSpecs N) (effects N) (.reg .tot (.arr val
     simpa only [Model.var] using hp
   · exact ⟨(val_ptr (Γ := [loc]) .z (γ, a)).symm, rfl⟩
 
-private theorem exact_left : ValidReg .tot (.arr value (result N) .one)
+theorem exact_sound {j : Judg (model N) (effects N)}
+    (d : Der (withReserve Std.allocSpec) (effects N) j) : j.Valid := by
+  refine Der.sound (Sg := withReserve (N := N) Std.allocSpec) equivariant noInvent Heap.w1 Std.w2 ?_ (fun _ _ _ _ h => h.elim) d
+  intro f
+  cases f with
+  | builtin g => exact Std.specs_valid g
+  | reserve => exact Std.specs_valid (𝔸 := N) .alloc
+
+theorem exact_left : ValidReg .tot (.arr value (result N) .one)
     (aimed N) .emp (Fx.detNb.both produceFx) :=
-  Der.sound (Sg := exactSpecs N) equivariant noInvent Heap.w1 Std.w2
-    (fun f => Std.specs_valid f.impl) (fun _ _ _ _ h => h.elim) exact_type
+  exact_sound exact_type
 
 private theorem trip_conflict (a : N) :
     Stuck ((redirect .z ((trip N).wk (A := loc))).den (PUnit.unit, a)) (Heap.single a (.num 0)) := by
