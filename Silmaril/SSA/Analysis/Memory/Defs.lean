@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.Analysis.Defs
 public import Silmaril.SSA.SimpleProfiles.Thms
 
-/-! # Guarded queries for SimpleProfiles, Silmaril's finite byte-heap
+/-! # Guarded queries for SimpleProfiles, Silmaril's sequential byte-heap
 interpretation of Neel Krishnaswami's typed SSA. -/
 
 @[expose] public section

@@ -23,11 +23,17 @@ example : check edges inputs (oneBranch true) = false := by decide +kernel
 example (b : Bool) (h : Heap) : Reachable flow .copy ((base b, 128#64, ()), h) :=
   Reachable.next (F := flow) (.select b) (s := (128#64, h)) (.start rfl) rfl
 
+-- The last edge changes the input to the first one. A single sweep is too short.
+private def generated (n : Nat) := propose edges outputs (fun _ => ⟨.known []⟩) n
+
+example : check edges outputs (generated 1) = false := by decide +kernel
+example : check edges outputs (generated 2) = true := by decide +kernel
+
 -- Execute both validators and the existing interpreter. This smoke test
 -- supplies no proof evidence to the certificates or the copy theorem.
 private def demo : Option Nat := do
   let x ← validate? edges inputs_sound sources
-  let y ← validate? edges outputs_sound targets
+  let y ← validate? edges outputs_sound (generated 2)
   let result := Memory.alias grants (.store .i64 0) (.load .i64 24)
     (y.val .copy).values (x.val .copy).values
   guard (result = .noAlias)

@@ -19,6 +19,7 @@ abbrev Ptr := BitVec 64
 inductive Point where
   | choose
   | copy
+  deriving DecidableEq
 
 abbrev State : Point → Type
   | .choose => Ptr × Heap

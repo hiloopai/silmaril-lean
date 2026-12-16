@@ -95,6 +95,20 @@ def check (es : Edges F) (T : Transfer F A) (x : Assignment A) : Bool :=
   decide (Domain.le (S := F.State) F.start T.seed (x F.start) ∧
     ∀ e ∈ es.all, T.accepts x e)
 
+/-- A small optional producer. Include the seed, then sweep the edges in
+list order for at most the given budget. The initial proposal is explicit
+so domains need no bottom element. Always check the result. -/
+def propose [DecidableEq P] [Merge A] (es : Edges F) (T : Transfer F A)
+    (initial : Assignment A) (rounds : Nat) : Assignment A :=
+  let includeAt (x : Assignment A) (p : P) (a : A p) : Assignment A :=
+    if Domain.le (S := F.State) p a (x p) then x
+    else
+      let joined := Merge.join p (x p) a
+      fun q => if h : p = q then h ▸ joined else x q
+  let sweep (x : Assignment A) := es.all.foldl
+    (fun y e => includeAt y (F.dst e) (T.next e (y (F.src e)))) x
+  Nat.repeat sweep rounds (includeAt initial F.start T.seed)
+
 /-- Finite possibilities or no information. An empty list represents impossibility. -/
 inductive Values (α : Type) where
   | known (xs : List α)
