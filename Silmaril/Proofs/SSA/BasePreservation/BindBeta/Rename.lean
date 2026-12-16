@@ -62,7 +62,8 @@ private theorem rename_two (ρ : Ren Γ Δ) (hi : ∀ X, Function.Injective (@ρ
     ∃ S : Subst Δ (B :: A :: Δ), S.comp (((Subst.id Δ).cons (v.ren ρ)).cons (w.ren ρ)) = Subst.id Δ ∧
       (r.subst σ).ren ρ.lift.lift = (r.ren ρ).subst S := by
   obtain ⟨S, hs, he⟩ := extend ρ ρ.lift.lift σ (((Subst.id Γ).cons v).cons w)
-    (((Subst.id Δ).cons (v.ren ρ)).cons (w.ren ρ)) hi h (fun _ x => ⟨.var (.s (.s x)), by rw [Tm.subst, Tm.up_pure]; rfl⟩) (by
+    (((Subst.id Δ).cons (v.ren ρ)).cons (w.ren ρ)) hi h
+    (fun _ x => ⟨.var (.s (.s x)), by rw [Tm.subst, Tm.up_pure]; rfl⟩) (by
       simp only [← Subst.lift_ofRen, Subst.lift_comp_cons, Subst.comp_id, Subst.cons_comp,
         Subst.id_comp, Tm.subst_ofRen])
   exact ⟨S, hs, rename_body he⟩
