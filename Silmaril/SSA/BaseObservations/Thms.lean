@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.BaseObservations.Shape.Thms
 public import Silmaril.SSA.BaseObservations.Ghost.Thms
+public import Silmaril.SSA.BaseObservations.Local.Thms
 public import Silmaril.SSA.BaseObservations.Names.Thms
 public import Silmaril.SSA.BaseObservations.Countdown.Thms
 

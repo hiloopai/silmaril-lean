@@ -22,6 +22,17 @@ example : (heapMachine ℕ).step ⟨HKind.alloc, .name 4⟩ Heap.empty ≠
     some (inhaleSet (Names.cells false (.name 4)) Heap.empty) :=
   Names.pointer_exception _
 
+-- A new public address could belong to a frame. A private one can be renamed.
+example (l : ℕ) (B : Finset ℕ) :
+    (∀ g w, Join (emp : Heap ℕ) g w →
+      LocalOutcomes.Fits {some (Res.mk B (l, Heap.single l (.num 0)))} g) ↔ l ∈ B := by
+  rw [← Local.outcome_iff]
+  change Silmaril.SSA.HeapLocal.Outcome false (Local.result ℕ ℕ) emp
+    (Silmaril.SSA.HeapLocal.Out.ok B (l, Heap.single l (.num 0))) ↔ _
+  rw [Silmaril.SSA.HeapLocal.success_iff]
+  change {l} \ B ⊆ (∅ : Finset ℕ) ↔ _
+  simp
+
 private abbrev Loc (_ : Unit) := ℕ
 
 example (z : ℕ) :
