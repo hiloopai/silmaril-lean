@@ -1,6 +1,7 @@
 module
 
 import all Silmaril.Dwarf.Location.Tests
+import all Silmaril.Dwarf.Location.SectionTests
 import all Silmaril.Dwarf.Location.Thms
 import all Silmaril.Wasm.Tools.Dwarf.Location.Thms
 meta import Lean.Elab.Command

@@ -4,6 +4,106 @@ Import [Location.Defs](../../../Silmaril/Dwarf/Location/Defs.lean) for executabl
 operations or [Location.Thms](../../../Silmaril/Dwarf/Location/Thms.lean) for
 verification. Names below are in `Silmaril.Dwarf.Location`.
 
+## Read a CU's data
+
+The little-endian readers share [Wire](wire.md). The caller selects the object,
+compilation unit, contributions, version, address size, list base address and
+base-type resolver. Apply any relocations first. Pass a `Wire.Cursor` starting
+at the contribution's **header** for v5, or a section slice for v4. Positions
+are absolute within the section. A base address of `none` fails on relative
+entries until a base selection occurs. Supply `some 0` only when justified.
+
+1. Set `Context.version` and `size`. If the CU uses indexed addresses,
+   run `readAddresses ctx ⟨.addr, addrBase⟩ cursor`. The first component
+   on success is a context with a bounded lookup. The second cursor points
+   past that contribution. Supply `typeAt` only for known CU-relative
+   integer base-type DIEs. Their offsets and sizes are checked at use.
+2. Use `decodeRanges ctx cursor ref initial` on the selected range section.
+   `ListRef.direct` takes a section-tagged offset. For v5,
+   `ListRef.indexed` takes the section-tagged offset of the offset array and
+   a zero-based index. The address width and DWARF32/64 offset width are
+   independent. Coordinates stay section-relative even for a contribution
+   starting at a nonzero offset.
+3. Compare the decoded ranges with independent IR ranges using `sameScope`.
+   `sameScope_iff` proves equality of coverage at **every** PC by checking
+   zero and the endpoints in both lists. The check is quadratic in the
+   number of intervals and insensitive to order and subdivision.
+4. Pass `Claim.expr bytes` or `Claim.list cursor ref` for each of
+   `DW_AT_frame_base` and `DW_AT_location` to
+   `decodePlan ctx initial frame localClaim`. Reuse the plan across snapshots.
+   For an individual attribute, `decodeExpression` and `decodeLocations`
+   return reusable IR. Use a machine with the CU's address size.
+
+`DecodeError` preserves unsupported opcode numbers, malformed operand/stack
+errors, missing external references and Wire failures. A successful empty
+description records unavailability. No missing address, type, register or
+byte is replaced with zero. Every expression in a selected list is decoded,
+including those outside the queried PC.
+
+### Format contracts
+
+`addressAt_spec` identifies the exact bytes of an indexed address.
+`resolve_spec` bounds the reference by the payload and identifies the direct
+offset or the encoded displacement relative to the offset array.
+`decodeLocations_valid` gives nonempty, representable location intervals.
+`decodeRanges_valid` additionally gives pairwise disjointness.
+The decoders preserve producer order. `validRanges_iff` justifies checking adjacent
+spans after sorting. `decodePlan_iff` relates both attribute resolutions
+and the CU width to the resulting plan. These are local contracts. There
+is no proof of complete grammar conformance or of the compiler's allocation
+from successful decoding.
+
+### Byte coverage
+
+The following is a subset of chapters 2 and 7, including the Address Table,
+Range List Table, Location List Table and expression opcode encodings.
+
+| Feature | Accepted profile |
+| --- | --- |
+| v5 `.debug_addr` | DWARF32/64, version 5, matching address size, no segment selector, exact address base, whole slots |
+| v5 `.debug_rnglists`, `.debug_loclists` | Direct or indexed reference, all standard RLE tags 0–7 and LLE tags 0–8, ULEB128 expression lengths, at most one default per location list |
+| v4 `.debug_ranges`, `.debug_loc` | Direct references, address pairs, all-ones base selection, zero-pair termination, two-byte expression lengths |
+| Both versions | Terminator required, empty intervals ignored, reversed intervals and endpoints outside the address width rejected. Overlap is allowed for locations only. |
+
+Location expressions accept the following `DW_OP_` operations.
+
+| Group | Operations |
+| --- | --- |
+| v4 and v5 constants and sources | `addr`, `lit0..31`, `const{1,2,4,8}{u,s}`, `constu`, `consts`, `breg0..31`, `bregx`, `fbreg`, `call_frame_cfa` |
+| Generic computation | `swap`, `rot`, `nop`, `plus`, `plus_uconst`, `minus`, `mul`, `and`, `or`, `xor`, `shl`, `shr`, `eq`, `ne`, `ge`, `gt`, `le`, `lt`, `deref`, `deref_size` |
+| Description and composition | `reg0..31`, `regx`, `implicit_value`, `stack_value`, `piece`, `bit_piece` |
+| v5 only | `addrx`, `constx`, `entry_value` with one register location, `const_type`, `regval_type`, `deref_type`, `convert`, `reinterpret` |
+
+Each expression has at most 1024 bytes. Operation sequences lower to typed
+trees. Each nonempty simple description must finish with exactly one result.
+Copying and dropping subexpressions are excluded in this profile. Terminal
+locations cannot be used in arithmetic. Composites require an explicit piece
+operator after every component. A width check at observation time compares
+the sum with the independent object width. Shift counts must be below the
+word width. LEB operands use Wire's 64-bit profile.
+
+There is no scan of unrelated lists, proof of list-start identity, CU/DIE
+link checker, split or supplementary object handling, big-endian decoder,
+tombstone convention or GNU extension support. Separate GNU location view
+data can precede a referenced list. View coordinates and distinctions
+between views at the same PC are outside the PC-only model.
+
+### Call-frame expressions
+
+`evalScalar width reg load initial bytes` is a separate eager stack
+interpreter for chapter 6.4 clients. Width is 4 or 8 **bytes**. The callbacks
+return unsigned full words. Use `none` for an empty initial stack or
+`some cfa` for a seeded register rule. The result is the top word.
+`evalScalar_lt` proves the accepted widths and result bound.
+
+It accepts generic constants, register-relative pushes, the generic
+computation group above and `dup`, `drop`, `over`, `pick`.
+Loads must be full width, with every byte address representable.
+Frame-base, CFA, indexed, typed and terminal location operations are
+excluded. Empty programs fail. Missing or oversized input words fail
+even when the next operation would discard them. This adapter makes
+no assertion about the correctness of CFI or the supplied word reads.
+
 ## What to check
 
 1. Obtain the live local, object width in bits, bit pattern, scope and frame address
@@ -59,8 +159,9 @@ the target, including the meaning of an empty piece as undefined.
 [DWARF 4](https://dwarfstd.org/doc/DWARF4.pdf) §§2.5–2.6 and 2.17
 share generic integer expressions, simple/composite descriptions and
 PC ranges. Explicit base types and entry values are version 5 features.
-This increment operates on **resolved IR**. It proves properties of the
-model and checkers. It does not certify conformance of any bytes or DIE.
+The semantic checkers operate on **resolved IR**. Reader successes carry
+the local contracts above. Complete conformance, including all errata,
+remains open.
 
 The target is flat, little-endian, with low-order subregister pieces and
 LSB-first bit offsets. It uses 1, 2, 4 or 8 address bytes. The client maps
@@ -88,10 +189,36 @@ membership. It leaves the Wasm reader and its filtering policy unchanged.
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Location.Tests +Silmaril.Wasm.Tools.Dwarf.Location.Thms
+lake build --wfail +Silmaril.Dwarf.Location.Tests +Silmaril.Dwarf.Location.SectionTests \
+  +Silmaril.Wasm.Tools.Dwarf.Location.Thms
 lake env leanchecker --fresh Silmaril.Dwarf.Location.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Location.SectionTests
 lake env leanchecker --fresh Silmaril.Wasm.Tools.Dwarf.Location.Thms
 lake env lean -DwarningAsError=true tests/dwarf/LocationAxioms.lean
 lake env lean -DwarningAsError=true Silmaril/Dwarf/Location/Tests.lean
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
+
+[SectionTests](../../../Silmaril/Dwarf/Location/SectionTests.lean) includes
+kernel-checked expression examples and executable checks for the list tags,
+boundaries, malformed inputs, typed operations and a seeded CFA expression.
+The larger byte fixtures are regression tests.
+
+For a live Linux x86-64 test, install GCC, Clang, GNU binutils, Python 3
+and GDB with permission to debug its own child. Then run
+
+```sh
+lake env python3 tests/dwarf/location_compilers.py
+```
+
+The [driver](../../../tests/dwarf/location_compilers.py) builds one small
+non-PIE C executable with each compiler at `-O2`, in both versions.
+It reads the CU references and a location row with `readelf`. The
+[Lean client](../../../tests/dwarf/LocationCompiler.lean) compares coverage
+with the independent function extents from `nm`. The driver strips debug
+information from a copy, stops it at the row's first PC and reads all 16
+general-purpose registers in [x86-64 psABI](https://gitlab.com/x86-psABIs/x86-64-ABI)
+DWARF order. The client checks the claimed register, the source result of
+`33 + 9` and rejection of a wrong value. This tests one live observation
+per executable. It assumes this fixture produces a zero CU base, two
+function symbols and a register location. Output can vary by toolchain.
