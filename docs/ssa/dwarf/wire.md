@@ -32,8 +32,33 @@ the next cursor or a structured error.
   tenth continuation byte exhausts the profile even at end of input.
   Earlier exhaustion of the cursor gives truncation.
 
-General correctness of the length and LEB readers remains open in this
-increment. The [client](../../../examples/dwarf/Wire.lean) checks examples
+## Proofs and limits
+
+`zbytes_iff` characterizes a byte string with no interior zero followed
+by a zero terminator. `Parser` and `field` compose readers while keeping
+field failures, malformed records and unsupported features distinct.
+
+`bytes_slice` identifies the materialized bytes with an exact sublist.
+`section_iff` proves that `ofName?` recognizes exactly the ordinary
+section spellings. Unknown names and aliases give `none`.
+`address_iff`, `offset_iff`, `initialLength_iff` and `contribution_iff`
+characterize success by digit encodings, format constraints and exact
+splits. `length_span` relates the consumed width to the format.
+`uint_roundtrip`, `length_roundtrip` and `contribution_roundtrip` recover
+an encoded prefix and preserve the arbitrary trailing bytes. Encoders
+are low-digit functions. Require the value or length bound in the theorem
+before writing a field.
+
+`readLeb_iff` compares the scanner with a nonempty sequence of seven-bit
+digits whose independently spelled bytes occur at successive positions.
+`signed_value` proves that the signed recurrence subtracts 128 to the
+power of the digit count exactly when the sign bit is set. `uleb_iff`
+and `sleb_iff` add the bounds of the profile. `uleb_roundtrip` and
+`sleb_roundtrip` read the output of `unsignedDigits 9` and `signedDigits 9`
+on every representable input, before any suffix. Different padded
+spellings may decode to the same number.
+
+The [client](../../../examples/dwarf/Wire.lean) checks examples
 including overflow, signed extension, truncation and nested boundaries by
 kernel reduction.
 
@@ -56,3 +81,9 @@ lake env lean -DwarningAsError=true tests/dwarf/Axioms.lean
 lake env leanchecker --fresh Silmaril.Dwarf
 lake env leanchecker --fresh Silmaril.Wasm.Tools.Dwarf.Wire.Thms
 ```
+
+On little-endian ELF, run `lake env bash tests/dwarf/contributions.sh`
+with GCC, Clang and objcopy. Set `CLANG` to select an alternate Clang.
+The [file client](../../../examples/dwarf/Contribution.lean) checks the
+boundary, version and format of one linked compilation unit in all
+eight compiler/version/format combinations. It does not inspect DIEs.

@@ -7,6 +7,9 @@ into register effects. Each imports the common
 [CFG laws](../../../Silmaril/SSA/Selection/Thms.lean). Neither imports
 the other. These original models describe small abstract targets.
 
+For a full-width pointer guard, a chained load and a PHI or RTL merge,
+see the [nullable field example](../../ssa/guides/field-selection.md).
+
 ## LLVM SelectionDAG
 
 [Definitions](../../../Silmaril/SSA/SelectionDAG/Defs.lean) ·

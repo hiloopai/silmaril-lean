@@ -144,3 +144,5 @@ are 81 new names and eight revised targets. The comparison excludes
 proof-term identity, private names and generated helpers. The
 transitive axiom audit includes private proofs. Separate SC and RA
 imports resolved 3,367 and 2,958 required SC names respectively.
+
+For the independent rules on runs, see [framing and forgetting known names](comparisons/structural-order.md).
