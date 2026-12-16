@@ -6,3 +6,4 @@ public import Silmaril.Dwarf.Bindings.Thms
 public import Silmaril.Dwarf.Frame.Thms
 public import Silmaril.Dwarf.Line.Thms
 public import Silmaril.Dwarf.Location.Thms
+public import Silmaril.Dwarf.Validation.Thms

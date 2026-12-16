@@ -42,6 +42,9 @@ output and adversarial mutations before widening each profile.
 
 ## Two distinct obligations
 
+Use the [joint snapshot checker](validation.md) to validate a concrete
+local and its caller against the same register and memory observations.
+
 Format validation checks field encodings, bounds, grammar, links and
 version constraints. Semantic validation needs independent evidence.
 At a given PC compare a decoded row with a compiler source map, a reported
