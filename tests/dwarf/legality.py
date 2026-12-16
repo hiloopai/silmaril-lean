@@ -50,7 +50,11 @@ def reference(directory):
                 if val.startswith("signature:"):
                     target, dest = primary[int(val.split()[1], 0)]
                 else:
-                    target, dest = domain, int(re.match(r"<(\w+)>", val)[1], 0)
+                    # readelf prints ref8 offsets without angle brackets.
+                    offset = re.fullmatch(r"<(0x[0-9a-f]+)>|(0x[0-9a-f]+)", val.strip())
+                    if offset is None:
+                        raise ValueError(f"unknown {name} reference {val}")
+                    target, dest = domain, int(offset[1] or offset[2], 16)
                 if name == "sibling":
                     level, first = next((d, j) for d, j, _ in entries[i + 1:] if d <= depth)
                     if level != depth or first != dest:
