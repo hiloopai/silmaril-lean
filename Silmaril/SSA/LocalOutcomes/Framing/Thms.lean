@@ -12,6 +12,7 @@ import Silmaril.Proofs.SSA.LocalOutcomes.Framing
 namespace SSA.LocalOutcomes
 
 open Nom SepAlg Machine
+open scoped Pointwise
 
 universe u
 
@@ -34,6 +35,12 @@ theorem move (hW : NomSepAlg.W1 𝔸 W) {c : Tree S.R X} {h g k w v w' : W}
     (he : M.ExitsTo c w (Res.mk B (x, w'))) (hd : Disjoint B (supp g ∪ supp k)) :
     ∃ p v', Join p g w' ∧ Join p k v' ∧ M.ExitsTo c v (Res.mk B (x, v')) :=
   Proofs.move hW hc j l he hd
+
+/-- Read the three observation clauses of a nonfaulting outcome set. -/
+theorem out_set {c : Tree S.R X} {w : W} {O : Set (Option (Res 𝔸 (X × W)))} :
+    M.out c w = some O ↔ ¬ M.Faults c w ∧ (none ∈ O ↔ M.Diverges c w) ∧
+      ∀ o, some o ∈ O ↔ M.ExitsTo c w o :=
+  Proofs.out_set
 
 /-- The operational criterion is equivalent to the set equation and universal
 compatibility clause of M12. It needs neither determinism nor progress. -/

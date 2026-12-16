@@ -11,6 +11,7 @@ public import Silmaril.SSA.Krishnaswami.Par.Acts.Thms
 namespace SSA.LocalOutcomes
 
 open Nom SepAlg Machine
+open scoped Pointwise
 
 universe u
 
@@ -56,7 +57,8 @@ theorem Proofs.move (hW : NomSepAlg.W1 𝔸 W) {c : Tree S.R X} {h g k w v w' : 
   obtain ⟨p, v', hj', hl', eq'⟩ := Proofs.changeFrame hW eq.symm hf hd hj hl
   exact ⟨p, v', hj', hl', eq' ▸ he'⟩
 
-private theorem out_set {c : Tree S.R X} {w : W} {O : Set (Option (Res 𝔸 (X × W)))} :
+/-- Read the three observation clauses of a nonfaulting outcome set. -/
+theorem Proofs.out_set {c : Tree S.R X} {w : W} {O : Set (Option (Res 𝔸 (X × W)))} :
     M.out c w = some O ↔ ¬ M.Faults c w ∧ (none ∈ O ↔ M.Diverges c w) ∧
       ∀ o, some o ∈ O ↔ M.ExitsTo c w o := by
   classical
@@ -80,7 +82,7 @@ theorem Proofs.localAt_iff_framed (hW : NomSepAlg.W1 𝔸 W) {c : Tree S.R X} {h
   · intro L
     have h0 := L.safe (join_emp h)
     obtain ⟨O, eq⟩ : ∃ O, M.out c h = some O := by simp [out, h0]
-    obtain ⟨_, hd, he⟩ := out_set.mp eq
+    obtain ⟨_, hd, he⟩ := Proofs.out_set.mp eq
     refine ⟨O, eq, fun g w j => ?_⟩
     have lift : ∀ B x p, some (Res.mk B (x, p)) ∈ O → Disjoint B (supp g) →
         ∃ v, Join p g v ∧ M.ExitsTo c w (Res.mk B (x, v)) := by
@@ -89,7 +91,7 @@ theorem Proofs.localAt_iff_framed (hW : NomSepAlg.W1 𝔸 W) {c : Tree S.R X} {h
         (by simpa [NomSepAlg.supp_emp] using hf)
       rw [join_func (join_emp q) hj] at hl
       exact ⟨v, hl, hx⟩
-    refine ⟨?_, out_set.mpr ⟨L.safe j, hd.trans ⟨L.div (join_emp h) j, L.div j (join_emp h)⟩,
+    refine ⟨?_, Proofs.out_set.mpr ⟨L.safe j, hd.trans ⟨L.div (join_emp h) j, L.div j (join_emp h)⟩,
       fun o => ?_⟩⟩
     · intro B x p hm hf
       obtain ⟨v, hj, _⟩ := lift B x p hm hf
@@ -103,9 +105,9 @@ theorem Proofs.localAt_iff_framed (hW : NomSepAlg.W1 𝔸 W) {c : Tree S.R X} {h
         rw [join_func hl (join_emp p)] at ht
         exact ⟨B, x, p, u, (he _).mpr ht, hf.mono_right Finset.subset_union_left, hj, eq'⟩
   · rintro ⟨O, _, H⟩
-    refine ⟨fun j => (out_set.mp (H _ _ j).2).1, ?_, ?_⟩
+    refine ⟨fun j => (Proofs.out_set.mp (H _ _ j).2).1, ?_, ?_⟩
     · intro g w k v o j l he
-      obtain ⟨B, x, p, u, hm, hf, hj, rfl⟩ := ((out_set.mp (H g w j).2).2.2 o).mpr he
+      obtain ⟨B, x, p, u, hm, hf, hj, rfl⟩ := ((Proofs.out_set.mp (H g w j).2).2.2 o).mpr he
       obtain ⟨C, ⟨y, q⟩, eq, hd⟩ := Res.exists_rep_disjoint (Res.mk B (x, p)) (supp g ∪ supp k)
       have hg := hd.mono_right Finset.subset_union_left
       have hk := hd.mono_right Finset.subset_union_right
@@ -116,9 +118,9 @@ theorem Proofs.localAt_iff_framed (hW : NomSepAlg.W1 𝔸 W) {c : Tree S.R X} {h
       rw [eq] at hm
       obtain ⟨v', hl'⟩ := (H k v l).1 _ _ _ hm hk
       exact ⟨C, y, q, u', v', eq', hd, hj', hl',
-        ((out_set.mp (H k v l).2).2.2 _).mp ⟨C, y, q, v', hm, hk, hl', rfl⟩⟩
+        ((Proofs.out_set.mp (H k v l).2).2.2 _).mp ⟨C, y, q, v', hm, hk, hl', rfl⟩⟩
     · intro g w k v j l hd
-      exact (out_set.mp (H k v l).2).2.1.mp ((out_set.mp (H g w j).2).2.1.mpr hd)
+      exact (Proofs.out_set.mp (H k v l).2).2.1.mp ((Proofs.out_set.mp (H g w j).2).2.1.mpr hd)
 
 /-- Extend the owned part. The added resource stays unchanged in both frames. -/
 theorem Proofs.frame (hW : NomSepAlg.W1 𝔸 W) {c : Tree S.R X} {h f hf : W}
