@@ -22,23 +22,6 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩}
 
-/-- Two substitutions equal where `φ` holds have lifts equal where `φ` holds of the rest. -/
-private theorem lift_eq {Γ Δ : Ctx S} {A : S.Ty} {φ : I.env Δ → Prop} {σ σ' : Subst Γ Δ}
-    (hσ : ∀ δ, φ δ → I.substEnv σ δ = I.substEnv σ' δ) (δ : I.env (A :: Δ)) (hδ : φ δ.1) :
-    I.substEnv (σ.lift (A := A)) δ = I.substEnv (σ'.lift (A := A)) δ := by
-  rw [Interpretation.substEnv_lift', Interpretation.substEnv_lift', hσ δ.1 hδ]
-
-namespace CTm.SimAt
-
-/-- The property of the environment, under a lifted substitution. -/
-private theorem lift_of {Γ Δ : Ctx S} {A : S.Ty} {φ : I.env Γ → Prop} {ψ : I.env Δ → Prop}
-    {σ : Subst Γ Δ} (hψ : ∀ δ, ψ δ → φ (I.substEnv σ δ)) (δ : I.env (A :: Δ)) (hδ : ψ δ.1) :
-    φ (I.substEnv (σ.lift (A := A)) δ).1 := by
-  rw [Interpretation.substEnv_lift']
-  exact hψ δ.1 hδ
-
-end CTm.SimAt
-
 variable {𝓔 : CEffAlg T}
 
 variable {Sg : OpSpecs T} {Ax : CAx T}

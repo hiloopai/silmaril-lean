@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.SafetyNode.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.Le.Thms
 
 /-!
 # Compatibility of safety interfaces at lifted specifications
@@ -47,5 +47,12 @@ def Safety.Moded.liftEquiv (T : ThrModel I 𝒩) (G : Specs I) :
   invFun A := ⟨fun m => Safety.toOrdinary (A.rel m), A.forget⟩
   left_inv _ := rfl
   right_inv _ := rfl
+
+/-- The choice premise at the lift is exactly the ordinary choice premise. -/
+theorem OpSpecs.flipEmp_lift_iff (G : Specs I) (T : ThrModel I 𝒩) :
+    (G.lift (T := T)).FlipEmp ↔ G.FlipEmp T :=
+  ⟨fun h {_} ξ P =>
+    let ⟨_, e, _, _, pre, post⟩ := h ξ P
+    ⟨e, pre, post⟩, Specs.FlipEmp.lift⟩
 
 end SSA.Specified.Ref
