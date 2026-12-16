@@ -45,7 +45,8 @@ private theorem observe_type (Q : Assn (model N) Γ) (K : LTyR (model N) Γ fini
     rw [join_func hj (join_emp p)]
     exact hp
   · cases K
-    exact .arr (fun _ _ ⟨_, _, ⟨h, _⟩, _⟩ => h.elim) ⟨fun h => h.1.elim, fun h => h.1.elim, fun h => h.1.elim⟩
+    exact .arr (fun _ _ ⟨_, _, ⟨h, _⟩, _⟩ => h.elim)
+      ⟨fun h => h.1.elim, fun h => h.1.elim, fun h => h.1.elim⟩
 
 theorem folded : Proven (.lab .tot (Read.out N) (.fix (Read.exit N) (Read.body N)) (Read.input N .one)) := by
   let M := Read.input N Fx.one
