@@ -1,8 +1,8 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolBridgeCut.Thms
+public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolSloppyInf.Thms
 public import Silmaril.SSA.Refinement.OpenLock.Correspondence.Thms
-import Silmaril.Proofs.SSA.Refinement.TypedEndpoints.Segment
+import Silmaril.Proofs.SSA.Refinement.TypedEndpoints.Finite
 
 /-!
 # From segment equality to the five observations of an open pool
@@ -74,5 +74,60 @@ theorem equiv_of_agreeNom {a b : Tree S.R X} (hp : supp p ⊆ s)
     (hag : M.AgreeNom s a b p.1) :
     NoFault.EquivS M sem Sp s (Tree.thrF a) (Tree.thrF b) p :=
   Proofs.of_agreeNom hW hE hI hsem hI0 hp ha hb hc hd hag
+
+include hW hM hE hI hsem in
+/-- A common thread head preserves the five clauses when its continuations
+compare on every part it gives. This includes both fork modes and does not use I0. -/
+theorem order_of_thr (hs : Monotone Sp) {k : ThrKind.{u}} {v : ThrKind.ArgF A F k}
+    {f g : ThrKind.Ret A k → Tree (thrSigF A F S).R X}
+    (hc : M.SafeDRev sem (fun _ => Set.univ) Sp s
+      (Tree.node (⟨.inr k, v⟩ : (thrSigF A F S).Act) f) p)
+    (hd : M.SafeDRev sem (fun _ => Set.univ) Sp s
+      (Tree.node (⟨.inr k, v⟩ : (thrSigF A F S).Act) g) p)
+    (cmp : ∀ r m G u, Gives sem s p k v r m G u →
+      Observations.Order M sem {Observations.dead} (m.stop sem Sp) G (f r) (g r) u) :
+    Observations.Order M sem {Observations.dead} Sp s
+      (Tree.node (⟨.inr k, v⟩ : (thrSigF A F S).Act) f)
+      (Tree.node (⟨.inr k, v⟩ : (thrSigF A F S).Act) g) p :=
+  Proofs.node hW hM hE hI hsem hs hc hd cmp
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- For the stuck observation alone, it suffices to check all positive
+thread-node truncations. This requires neither safety nor machine laws. -/
+theorem showsStuckS_of_trunc
+    (h : ∀ n, ShowsStuckS M sem Sp s (Tree.trunc (n + 1) c) (Tree.trunc (n + 1) d) p) :
+    ShowsStuckS M sem Sp s c d p :=
+  Proofs.of_trunc h
+
+include hW hM hE hI hsem hI0 in
+/-- P7, the additional finite clause. No depth bound or termination
+hypothesis is imposed on either tree. -/
+theorem showsStuckS_of_teq (hQ : Monotone Q) (hSp : Monotone Sp)
+    (h : M.TEqRev sem Q Sp s c d p) : ShowsStuckS M sem Sp s c d p :=
+  Proofs.typed hW hM hE hI hsem hI0 hQ hSp h
+
+include hW hM hE hI hsem hI0 in
+/-- Combine the new clause with Krishnaswami's P7 on the safety domain. -/
+theorem order_of_teq (hQ : Monotone Q) (hSp : Monotone Sp)
+    (h : M.TEqRev sem Q Sp s c d p) :
+    Observations.Order M sem {Observations.dead} Sp s c d p :=
+  OpenLock.Correspondence.order_iff.mpr ⟨(h.equivS hW hM hE hI hsem hQ hSp).1,
+    showsStuckS_of_teq hW hM hE hI hsem hI0 hQ hSp h⟩
+
+include hW hM hE hI hsem hI0 in
+/-- P7, both directions in the proposed five-clause no-fault order. -/
+theorem equiv_of_teq (hQ : Monotone Q) (hSp : Monotone Sp)
+    (h : M.TEqRev sem Q Sp s c d p) : NoFault.EquivS M sem Sp s c d p :=
+  ⟨NoFault.of_observations (order_of_teq hW hM hE hI hsem hI0 hQ hSp h),
+    NoFault.of_observations (order_of_teq hW hM hE hI hsem hI0 hQ hSp h.symm)⟩
+
+/-- Read either bridge at exactly the same endpoint of the same observer.
+Hidden final configurations and known names need not coincide. -/
+theorem stuckAt_iff {q q' : E.Q} {t : A} {T : Tbl A W F} {o : Option F}
+    (h : NoFault.EquivS M sem Sp s c d p) (sub : s ⊆ D) (start : Start E D T t p o q)
+    (stop : StopOk sem Sp o) (fit : Fits sem (Cfg.one T t c p o) (E.part q)) :
+    StuckAt M sem E D (Cfg.one T t c p o) q q' ↔ StuckAt M sem E D (Cfg.one T t d p o) q q' :=
+  ⟨(h.1.pool E D q t T o sub start stop fit).extra _ rfl q',
+    (h.2.pool E D q t T o sub start stop (fits_one_iff.mp fit)).extra _ rfl q'⟩
 
 end SSA.Refinement.TypedEndpoints
