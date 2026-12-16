@@ -6,12 +6,14 @@ import Silmaril.SSA.SignatureTransport.Thms
 # X1 clients for Neel Krishnaswami's annotated thread calculus
 
 The first uses agreement of individual contract fields without assuming
-exchange in the target. The second inserts operations into a larger signature.
+exchange in the target. Others extend the action signature and construct
+a derivation for either operation rule with no structural rules.
 -/
 
 namespace SSA.SignatureTransport
 
 open Designated.Ref Nom SepAlg
+open scoped ProdAlg
 open SSA.Ref (CRuleD16)
 open Specified.Ref (OpSpecs)
 open Lockset.Ref (CDerOn)
@@ -91,5 +93,53 @@ example (f : S.EOp) (v : Tm S .pure ξ.ctx (S.esrc f))
       .op (.inl f) (Tm.castTy ((inclusion S Z src trg).esrc f).symm (value _ ξ v))
         (castBody ((inclusion S Z src trg).etrg f).symm ((c.annotations V₂).term r)) := rfl
 
+-- For an extension by actions, every ghost sort already has a preimage.
+private def ghosts (K : OpSpecs V₂) : Restriction.GhostSort V₂ K where
+  sort f := (K.sp (.inl f)).G
+  eqn _ := (Ty.map_id _).symm
+
+example (K : OpSpecs V₂) (H : CEffAlg V₂) (Ay : CAx V₂)
+    {j : CJudg (c.thread V₂) (c.effects V₂ H)}
+    (d : CDerOn (c.specs V₂ (ghosts V₂ K)) (c.effects V₂ H) (c.axioms V₂ Ay) R j) :
+    CDerOn K H Ay R ((c.annotations V₂).image id j) :=
+  c.transport V₂ (ghosts V₂ K) H Ay R d
+
 end Inclusion
+
+-- Construct a source derivation for any enabled call. Its continuation
+-- immediately jumps to the exit, passing back the actual result. The
+-- selected rules include neither consequence nor effect weakening.
+private def rules (b : Bool) (c : CRuleD16) : Prop :=
+  b = false ∧ (c = .stoup ∨ c = .app ∨ c = .op ∨ c = .opFresh)
+
+example (g : Restriction.GhostSort V K) (Ay : CAx V)
+    {Γ : Ctx S} {ξ : Comp Γ} {f : S.EOp} (v : Tm S .pure ξ.ctx (S.esrc f)) {fr : Bool}
+    (a : Call (p.specs V g) f v.lg fr) (ε : (p.effects V H).E Γ) :
+    CDerOn K H Ay rules ((p.annotations V).image id
+      (.reg .part (.arr (S.etrg f) a.post Fx.one) (.op f v (.app .stoup (.var .z))) a.pre
+        ((p.effects V H).seq ((p.effects V H).act f v.lg) ε))) := by
+  apply p.transport V g H Ay rules
+  have he : Fits (p.specs V g) f v.lg fr (rules false .conseq) a.pre a.post :=
+    ⟨a, .inl rfl, .inl rfl⟩
+  have ok : rules false (if fr then .opFresh else .op) := by cases fr <;> simp [rules]
+  refine Fits.reg ok he (.inl rfl) ?_
+  let L : LTyR (p.thread V).parts Γ _ := .arr (S.etrg f) a.post Fx.one
+  have hs : CDerOn (p.specs V g) (p.effects V H) (p.axioms V Ay) rules
+      (.lab (ξ := ξ.c (A := S.etrg f)) .part L.wk .stoup L.wk) :=
+    .stoup ⟨rfl, .inl rfl⟩ .part
+  convert Lockset.Ref.CDerOn.app (rules := rules) (ε := (p.effects V H).wk ε)
+    ⟨rfl, .inr (.inl rfl)⟩ .part hs (.var .z) (Fx.one_le _) using 2
+  refine Assn.ext fun γ => ?_
+  simp only [Assn.subst, Assn.map, Tm.lg, Tm.ren, Comp.incl, Ren.lift]
+  rw [Interpretation.val.eq_1]
+  rfl
+
+-- Closure under jumps alone detects a loss of reflection even if no
+-- operations or equational rules are enabled.
+example (u : Grades p V E H) (Ax : CAx (p.thread V)) (Ay : CAx V)
+    {Γ : Ctx S} (ε : E.E Γ) (hdiff : H.fx (u.grade ε) ≠ E.fx ε) :
+    ¬ (∀ j, CDerOn G E Ax Jump.rules j →
+      CDerOn K H Ay Jump.rules ((p.annotations V).image u.grade j)) :=
+  fun go => hdiff ((Jump.fx_iff p V u).mp go ε)
+
 end SSA.SignatureTransport
