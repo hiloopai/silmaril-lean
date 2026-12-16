@@ -129,6 +129,8 @@ the profile. The [DWARF 5 errata](https://dwarfstd.org/errata-dwarf5.html)
 clarification for §5.7.10 concerns tagless variants, which remain unsupported.
 
 A prototype is distinct from a type unit's eight-byte signature.
+The separate [type-signature checker](type-signatures.md) recomputes
+static type signatures and validates one-hop declaration links.
 The core graph does not compute or resolve signatures (v5 §§7.5.1.3, 7.32,
 v4 §§7.5.1.2, 7.27), parse DIEs or evaluate member location expressions.
 No vendor extensions are assumed.
