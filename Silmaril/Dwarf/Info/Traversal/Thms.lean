@@ -5,6 +5,7 @@ import Silmaril.Proofs.Dwarf.Info.Traversal.Scan
 import Silmaril.Proofs.Dwarf.Info.Traversal.Section
 import Silmaril.Proofs.Dwarf.Info.Traversal.Layout
 import Silmaril.Proofs.Dwarf.Info.Traversal.Header
+import Silmaril.Proofs.Dwarf.Info.Traversal.Unique
 
 /-! # Whole-section boundary contracts -/
 
@@ -55,5 +56,24 @@ theorem header_unique {a b : Header} (id : a.id = b.id)
       a.version = b.version ∧ a.format = b.format ∧ a.addressSize = b.addressSize ∧
       (a.kind.rootTag = b.kind.rootTag → a = b) :=
   Proofs.Dwarf.Info.Traversal.header_unique id ha hb aa ab
+
+/-- The section bytes determine the entire index, even without a decoder
+success premise. This includes parent links, attribute values and null DIEs. -/
+theorem complete_unique {alt : Index}
+    (a : Complete p e sections obj space idx) (b : Complete p e sections obj space alt) :
+    idx = alt :=
+  Proofs.Dwarf.Info.Traversal.complete_unique a b
+
+/-- Exact lookup against every complete interpretation of the input bytes. -/
+theorem atStart_exact (ok : decode p e sections obj space = .ok idx) {n : Nat} {r : Record} :
+    idx.atStart n = some r ↔
+      ∃ trace, Complete p e sections obj space trace ∧ r ∈ trace.records ∧ r.extent.start = n :=
+  Proofs.Dwarf.Info.Traversal.atStart_exact ok
+
+/-- Abbreviation start lookup depends only on the whole abbreviation section. -/
+theorem tableAt_exact (ok : decode p e sections obj space = .ok idx) {n : Nat} {t : Table} :
+    idx.tableAt n = some t ↔ ∃ abbr ts, sections .abbrev = some abbr ∧
+      Run (.ofBytes abbr) ts ∧ t ∈ ts ∧ t.extent.start = n :=
+  Proofs.Dwarf.Info.Traversal.tableAt_exact ok
 
 end Silmaril.Dwarf.Info.Traversal

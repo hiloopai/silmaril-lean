@@ -111,4 +111,8 @@ def Index.records (idx : Index) : List Record :=
 def Index.atStart (idx : Index) (i : Nat) : Option Record :=
   idx.records.find? (·.extent.start == i)
 
+/-- Exact table starts, including those that no unit uses. -/
+def Index.tableAt (idx : Index) (i : Nat) : Option Table :=
+  idx.tables.find? (·.extent.start == i)
+
 end Silmaril.Dwarf.Info.Traversal
