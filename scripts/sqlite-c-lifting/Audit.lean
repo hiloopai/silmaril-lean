@@ -1,5 +1,8 @@
 module
 
+import all Silmaril.Compiler.C.CLifting.Views.Tests
+import all Silmaril.Compiler.C.CLifting.Views.Thms
+import all Silmaril.Compiler.C.CLifting.Views.Execution
 import all Silmaril.Compiler.C.CLifting.Tests
 import all Silmaril.Compiler.C.CLifting.Bridge.Thms
 import all Silmaril.Compiler.C.CLifting.Thms
@@ -46,3 +49,16 @@ open Silmaril.Compiler.C.CLifting
 #print axioms Bridge.length
 #print axioms Bridge.size
 #print axioms Bridge.enter
+#print axioms Views.Checked.void
+#print axioms Views.size_layout
+#print axioms Views.pair_spec
+#print axioms Views.length_views
+#print axioms Views.size_views
+#print axioms Views.enter_views
+#print axioms Views.length_fetched
+#print axioms Views.size_fetched
+#print axioms Views.enter_fetched
+#print axioms Views.enter_mlir_sorts
+#print axioms Views.length_mlir
+#print axioms Views.size_mlir
+#print axioms Views.enter_mlir

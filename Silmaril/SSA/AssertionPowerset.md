@@ -188,3 +188,48 @@ entire predicate language available.
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Limits.Thms"
 ```
+
+## Relative completeness with the actual four heap rules
+
+[**`HeapTheory.complete_with_heap_rules`**](AssertionPowerset/HeapRules/Thms.lean)
+proves C4 for the full λ_lab syntax over the four fixed heap operations
+with infinite locations, arbitrary data and arbitrary pure instructions.
+It uses no primitive validity or completeness premise. It does use the
+full meta-logic and the optional extensionality rule. It does not give
+an effective decision procedure or completeness using §4 alone.
+
+[The primitive criterion](AssertionPowerset/Completeness/Thms.lean)
+asks whether every demonic postcondition true of an operation on a
+bare heap is covered by some ghost and local frame of its contract.
+`raw_subset_need` proves this property for every term by induction.
+For a loop, the raw liberal precondition is an inductive invariant,
+so the greatest derivable invariant contains it. `need_eq_wp` identifies
+the calculated requirement with the framed weakest precondition.
+`typing_complete` and `relative_complete` give the general result.
+
+[`HeapTheory.Data.spec`](AssertionPowerset/HeapTheory/Defs.lean)
+uses the source contracts. [`valid` and `precise`](AssertionPowerset/HeapTheory/Thms.lean)
+discharge the criterion by splitting off the accessed cell, or by taking
+the whole heap as the frame when allocating. The read ghost records the
+initial contents. The [syntactic schemas](AssertionPowerset/HeapRules/Defs.lean)
+expose a head operation and its continuation up to pure specialization
+and plain λ_lab equations. `models` checks every schema, `law_typing`
+transfers either typing to the other side, and `derive_law` proves each
+instance **with extensionality and structural framing disabled**.
+`regions` proves commutation on separate preconditions using just the
+primitive kinds occurring in the two terms.
+
+**Scope of S7.** Either typing suffices for all six heap equations and
+the permitted heap exchanges. For abstract operations the situation is
+different. [`OrderExample.exchange_typing_fails`](AssertionPowerset/OrderExample/Thms.lean)
+uses valid empty-footprint specifications. Both orders always return
+`(0, 0)` and preserve the heap. The first contract permits any number.
+The second permits zero or the successor of a ghost chosen before the
+operation. To establish that the second result is zero or the successor
+of the first, one order can set the ghost to the first result. After
+exchange it cannot. Thus even separate footprints and unconditional
+commutation of implementations cannot transfer typing in general.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.HeapRules.Thms +Silmaril.SSA.AssertionPowerset.OrderExample.Thms"
+```

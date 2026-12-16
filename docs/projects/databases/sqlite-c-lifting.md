@@ -38,6 +38,10 @@ event in each statement comes from the x86 interpreter.
 [Replay](../../../scripts/sqlite-c-lifting/replay.py) lists all 11 source
 lines, virtual addresses and symbol sizes.
 
+The [guide to body types and pointer views](sqlite-c-lifting-views.md) describes the
+checked local sorts, record layouts and reconstruction of typed inputs
+from void packets. It also connects these inputs to ordered MLIR.
+
 ## Using a rewrite
 
 * [`Thms`](../../../Silmaril/Compiler/C/CLifting/Thms.lean) gives
@@ -143,7 +147,7 @@ without GCC. The rebuild writes to a temporary directory.
 
 ```sh
 python3 scripts/sqlite-c-lifting/replay.py --rebuild
-make check CHECK_TARGETS='+Silmaril.Compiler.C.CLifting.Tests'
+make check CHECK_TARGETS='+Silmaril.Compiler.C.CLifting.Views.Tests'
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/sqlite-c-lifting/Audit.lean
 ```
 
@@ -162,7 +166,7 @@ git ls-files 'Silmaril/Compiler/C/CLifting/*.lean' 'Silmaril/Proofs/Compiler/C/C
 ```
 
 To replay the full dependency closure into an empty environment, run
-`lake env leanchecker --fresh Silmaril.Compiler.C.CLifting.Tests`.
+`lake env leanchecker --fresh Silmaril.Compiler.C.CLifting.Views.Tests`.
 
 [Tests](../../../Silmaril/Compiler/C/CLifting/Tests.lean) include the null
 path, signed high bit, rejected prototype substitution, wrong constant,
