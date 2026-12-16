@@ -45,6 +45,24 @@ theorem fields_owner {D : B → Option B} (layout : P.Layout D) (ref : Sum.inr b
     x = n ∨ Ord.Flow.SAnc D x n ∧ P.flow.SDom x n :=
   capture_owner (P.layout_iff.mp layout) ref ((fields_exact P all bind covers distinct x).mp hx) rfl
 
+/-- Entry closure is equivalent to local parameter use at main and
+dominance of each *creation* by every captured parameter's owner.
+There is no condition on where a closure is invoked. -/
+theorem closed_iff_dominates (covers : ∀ x, x ∈ all) (distinct : Function.Injective bind) :
+    P.flow.live none = ∅ ↔
+      (∀ x, Sum.inl x ∈ P.names none → x = none) ∧
+      ∀ n b x, Sum.inr b ∈ P.names n → bind x ∈ fields P all bind (some b) → P.flow.Dom x n :=
+  Closure.Proofs.closed_iff_dominates P all bind covers distinct
+
+/-- On a reachable reference graph this condition is also equivalent
+to a lexical layout. No layout search or order on dynamic calls is needed. -/
+theorem layout_iff_dominates (covers : ∀ x, x ∈ all) (distinct : Function.Injective bind)
+    (hr : ∀ b, P.flow.Reach (some b)) :
+    (∃ D, P.Layout D) ↔
+      (∀ x, Sum.inl x ∈ P.names none → x = none) ∧
+      ∀ n b x, Sum.inr b ∈ P.names n → bind x ∈ fields P all bind (some b) → P.flow.Dom x n :=
+  (P.exists_layout_iff hr).trans (closed_iff_dominates P all bind covers distinct)
+
 /-- Generate a typed literal at a reference edge. Additional local bindings
 can be placed before the parameter and incoming fields. -/
 @[expose] def reference [DecidableEq (Sigma N)] {k : M.Kind} (ref : Sum.inr b ∈ P.names n)

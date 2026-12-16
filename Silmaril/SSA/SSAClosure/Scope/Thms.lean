@@ -60,6 +60,13 @@ theorem capture_owner (tree : F.IsDer D) (ref : F.edge n b)
     p = n ∨ Flow.SAnc D p n ∧ F.SDom p n :=
   Proofs.capture_owner tree ref live owner
 
+/-- Entry closure suffices even without a layout or global reachability.
+The owner is either the creator or a strict dominator of the creator.
+On an unreachable creator this all-path condition is vacuous. -/
+theorem capture_dominates (entry : F.live none ⊆ F.inp) (ref : F.edge n b)
+    (live : x ∈ F.live (some b)) (owner : x ∈ F.bound p) : F.Dom p n :=
+  Proofs.capture_dominates entry ref live owner
+
 variable [Fintype B] [DecidableEq B]
   [∀ n x, Decidable (x ∈ F.use n)] [∀ n x, Decidable (x ∈ F.bound n)]
   [∀ n y, Decidable (y ∈ F.jump n)]

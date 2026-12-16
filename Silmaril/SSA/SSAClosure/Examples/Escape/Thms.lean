@@ -16,6 +16,13 @@ theorem saved_fields :
     Scope.fields (escape false) all bind (some .saved) = [bind (some .maker)] :=
   Proofs.saved_fields
 
+/-- The maker of the saved closure need not dominate the eventual caller
+in the reference graph. There is a direct entry path to the receiver. -/
+theorem maker_not_dom_receiver : ¬ (escape false).flow.Dom (some .maker) (some .receiver) := by
+  intro h
+  have := h [some .receiver, none] (.snoc (.nil _) (.inl rfl))
+  simp at this
+
 theorem saved_value (x : Nat) : program.results machine ((), x) = {x} :=
   Proofs.saved_value x
 

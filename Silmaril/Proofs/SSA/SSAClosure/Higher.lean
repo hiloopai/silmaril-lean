@@ -54,4 +54,26 @@ theorem fields_exact (covers : ∀ x, x ∈ all) (distinct : Function.Injective 
   simp only [fields, List.mem_map, mem_captures, distinct.eq_iff, exists_eq_right]
   exact and_iff_right (covers x)
 
+theorem closed_iff_dominates (covers : ∀ x, x ∈ all) (distinct : Function.Injective bind) :
+    P.flow.live none = ∅ ↔
+      (∀ x, Sum.inl x ∈ P.names none → x = none) ∧
+      ∀ n b x, Sum.inr b ∈ P.names n → bind x ∈ fields P all bind (some b) → P.flow.Dom x n := by
+  constructor
+  · intro h
+    constructor
+    · intro x hx
+      by_contra ne
+      have hv := P.live_iff.mpr ⟨Or.inl hx, ne⟩
+      rw [h] at hv
+      exact hv
+    · intro n b x ref hv
+      exact capture_dominates (by rw [h]; exact Set.empty_subset _) ref
+        ((fields_exact P all bind covers distinct x).mp hv) rfl
+  · rintro ⟨main, dom⟩
+    apply Set.eq_empty_iff_forall_notMem.mpr
+    intro x hx
+    rcases P.live_iff.mp hx with ⟨use | ⟨b, ref, live⟩, ne⟩
+    · exact ne (main x use)
+    · exact ne (dom none b x ref ((fields_exact P all bind covers distinct x).mpr live)).eq_main
+
 end SSA.Closure.Proofs

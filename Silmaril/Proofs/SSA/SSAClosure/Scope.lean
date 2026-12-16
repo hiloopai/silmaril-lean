@@ -69,6 +69,14 @@ theorem capture_owner (tree : F.IsDer D) (ref : F.edge n b)
     subst q
     exact .inr ⟨hq, tree.sanc_sdom hq⟩
 
+theorem capture_dominates (entry : F.live none ⊆ F.inp) (ref : F.edge n b)
+    (live : x ∈ F.live (some b)) (owner : x ∈ F.bound p) : F.Dom p n := by
+  by_cases h : n = p
+  · subst n
+    exact Flow.dom_refl _
+  · have hn := Flow.nests_edge (.single ⟨x, owner, live⟩) ref h
+    exact fun _ hl => List.mem_of_mem_tail (Flow.nests_mem_tail entry hn hl)
+
 variable [Fintype B] [DecidableEq B]
   [∀ n x, Decidable (x ∈ F.use n)] [∀ n x, Decidable (x ∈ F.bound n)]
   [∀ n y, Decidable (y ∈ F.jump n)]
