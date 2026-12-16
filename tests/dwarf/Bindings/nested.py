@@ -52,10 +52,10 @@ def array(elf, name):
     )
 
 
-def test(cc, v, tmp):
+def test(cc, binary, v, tmp):
     obj, exe = tmp / "test.o", tmp / "probe"
     run(
-        cc,
+        binary,
         "-O2",
         "-gdwarf-" + str(v),
         "-gstrict-dwarf",
@@ -66,7 +66,7 @@ def test(cc, v, tmp):
         obj,
         cwd=root,
     )
-    run(cc, "-O2", "-no-pie", obj, "main.c", "-o", exe, cwd=root)
+    run(binary, "-O2", "-no-pie", obj, "main.c", "-o", exe, cwd=root)
     run(exe)
     gcc = cc == "gcc"
     with exe.open("rb") as f:
@@ -220,7 +220,8 @@ end {name}
 if not __debug__:
     raise RuntimeError("Machine code and register checks require Python assertions")
 with tempfile.TemporaryDirectory() as tmp:
-    for cc in ("gcc", "clang"):
-        print(run(cc, "--version").splitlines()[0])
+    # Lake can put a different, unversioned clang first on PATH.
+    for cc, binary in (("gcc", "gcc-14"), ("clang", "clang-19")):
+        print(run(binary, "--version").splitlines()[0])
         for v in (4, 5):
-            test(cc, v, Path(tmp))
+            test(cc, binary, v, Path(tmp))

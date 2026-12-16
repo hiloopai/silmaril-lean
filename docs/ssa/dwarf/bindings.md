@@ -739,7 +739,7 @@ moves one parameter across registers with equal contents, then reaches
 a gap. The [compiler test](../../../tests/dwarf/Bindings/nested.py)
 builds a [nested function](../../../tests/dwarf/Bindings/nested.c)
 and a [separate driver](../../../tests/dwarf/Bindings/main.c) in a
-temporary directory. Run on x86-64 Linux with GCC 14.2, Clang 19.1,
+temporary directory. Run on x86-64 Linux with `gcc-14` (14.2), `clang-19` (19.1),
 Python 3.13, pyelftools and GDB with permission to single-step a child.
 
 ```sh
