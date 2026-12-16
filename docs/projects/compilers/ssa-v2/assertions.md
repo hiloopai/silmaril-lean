@@ -942,6 +942,19 @@ for the later machine with faulting stale reads.
   support bound on registered families and take/exhale arguments
   throughout the trees. `dynamicRelease_not_par` refutes dropping
   the restriction on the arguments.
+- [x] §§8.7, 9.4(d) **Restricted** [Bracketed critical sections](../../../../Silmaril/SSA/RALockTranslation/README.md).
+  `section_iff` characterizes the local heap triple by
+  a body triple restoring the lock part. When no branch
+  frees a cell, `translate_registered` compiles it to a framed
+  partial RA triple. `sequence` and `iteration` pass the
+  *new* view key to each uniformly supported continuation.
+  `parallel` restores the lock invariant beside a second
+  translated thread under the registry conditions above.
+  `pointer_twice` permits two escaping pointers.
+- [ ] **Obligation** General compositional lock translation
+  still needs unbalanced transfers, nested acquisitions
+  and retained knowledge (§8.8). Exact deletion, deadlock
+  freedom and equality of outcomes require separate tests.
 - [x] §§9.4(e), 11.5. [One unlocked shared history](comparisons/ra.md#sharing-an-unlocked-history).
   Each thread owns a private view. The messages at the
   shared location carry permitted values and are stamped

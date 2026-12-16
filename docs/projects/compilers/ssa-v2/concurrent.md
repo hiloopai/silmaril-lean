@@ -155,10 +155,29 @@ a separate interpretation of that relation.
   `rewrite_heap` and `rewrite_heap_lab` recover a partial
   typing of the other endpoint. This establishes the equation,
   without promising preservation of a total typing.
-- [ ] **Conjecture** (S8) Do two **total** typings suffice
-  for `BasicEq` with general valid specifications? The
-  counterexample admits a potentially diverging branch.
-  The [base calculus](assertions.md#refinement) is separate.
+- [x] (S8) **Negative even for two total typings**
+  [One read and stoup β](../ssa-total-exits.md).
+  One program jumps directly and the other first binds
+  the same exit. `Total.same_tree` compares the denotations.
+  `both_total` gives the two total typings at unit grade
+  and a tight exit. `not_lifting_basic` refutes lifting
+  without loops or pure uniformity. `separate` excludes
+  derivations at either flag for every effect algebra on
+  the witness thread model. `separate_det` admits even
+  the determinism rule. `wide_eq` changes only the exit.
+  `separate_lab` gives the failure for labels.
+- [x] **Scope** This model has uncountably many resource
+  atoms, a singleton location sort, a valid imprecise read
+  post and no region axioms. `both_iff` characterizes
+  existence of the total typings by the read-only promise
+  with both transfer rules disabled. With transfer enabled,
+  either typing still needs `roInv`. The example leaves
+  [standard sequential lifting](assertions.md#refinement)
+  and the standard threaded `BasicEq` theorem above intact.
+- [ ] **Conjecture** Does full lifting including pure
+  uniformity hold at the original standard threaded heap
+  specifications and axioms? Test countable carriers with
+  weaker contracts separately.
 - [x] (S9) **Negative** `Choice.nonconservative` uses two
   interpretations of a pure choice symbol. No custom region axiom
   is required. `reflect_region` and `reflect_label` exclude
@@ -475,6 +494,15 @@ but does not compare their observations.
   cell value. `dead_before_havoc` uses idempotence.
   These are derivations in the pinned thread calculus.
 
+- [x] (L1, L4) [Derived label and receiver equations](comparisons/contexts.md#laws).
+  `Calculus.exists_label` handles any label shape with
+  partial typings at the target. `dead_block` needs no
+  typing of unreachable labels. `hv_app` and `ignores_app`
+  allow the removed footprint to depend on the argument.
+  `dead_up_to` replaces the receiver on **both** sides.
+  The original receiver need not ignore the cell. These
+  syntactic rules use substitution-closed laws.
+
 ### Thread laws
 
 For (L2), §4.12, the authoritative list is the **15 fields** of
@@ -593,7 +621,8 @@ apply even when the child blocks, diverges or forks.
   equivariant decrease on the original body, a valid base
   and invariant transformer, and absorption for the modified
   body. It works in an equivariant model of the semantic
-  equations with W1. See [base M9](assertions.md#ghosts)
+  equations with W1. `havoc_variant` instantiates it at an
+  arrow with a determinate footprint. See [base M9](assertions.md#ghosts)
   for the sequential result.
 - [ ] **Research** §4.14. Non-pure simulation preserving
   resources and names without a variant, commutation under independence, determinism

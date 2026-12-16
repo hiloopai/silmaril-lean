@@ -179,8 +179,9 @@ have separate checks outside the replay index.
 - [Native equations](integration.md#let-family) separate historical
   LetIter and LambdaSSA rules from inherited λ_lab equality.
   [Two-sided lifting](checks.md#testing-two-sided-lifting) can
-  fail in the pinned threaded calculus even when the λ_lab
-  equation uses no pure uniformity and the two trees coincide.
+  fail in the pinned threaded calculus. [One read](../ssa-total-exits.md)
+  suffices with a valid imprecise specification, two **total**
+  typings at the same grade and identical trees.
   For **sequential** standard heap rules, one partial typing
   suffices even at restrictive exits, with allocation and
   pure uniformity. The [threaded result](concurrent.md#judgements)
@@ -220,13 +221,15 @@ checklists also include reviews of already exported rules.
 | Kind | Question and required evidence |
 | --- | --- |
 | Obligation · [base S2, S7](assertions.md#refinement) | Exact allocation with functional observation passes. Test active read-only invariance together with effect transfer. Contextual β has restrictions and both negative tests. Test total expansion within embedded λ_lab. |
-| Conjecture · [S8](concurrent.md#judgements) | Test two **total** typings with arbitrary valid specifications. Standard base S8 is proved. |
+| Conjecture · [S8](concurrent.md#judgements) | General total lifting is false. Test pure uniformity at the original standard threaded heap table. Standard sequential S8 is proved. |
 | Conjecture · [M9](assertions.md#ghosts) | Removal that absorbs a reset suffices. Test derivability from precision alone without global availability or additional schemas. |
 | Conjecture · [L1](concurrent.md#laws) | Semantic threaded and pool equality hold under the listed independence and ownership conditions. Can the original syntactic rules derive them? |
 | Conjecture · [nominal C1–C3](assertions.md#morphisms) | For typed C2 with allocation require one derivation on the original syntax over all input sizes. For all-partial C3 test effect algebras without identity laws. Specify the class of varying models for C1. |
 | Conjecture · [lexical expressions](sequential.md#lexical) | Does λ_iter prove extra equations on standalone paper expressions? Region reflection is proved. |
 | Conjecture · [pool uniformity](corrections.md#pool-uniformity) | Transfer at a specified position holds with finite branching up to renaming. Test local actions with infinitely many successor classes. The full order already fails on infinite marked interaction. |
 | Comparison · [native languages and memory](integration.md) | Test faults under CFG padding, infinite behavior and generation of permitted byte requests. Finite mixed Sail replay works with the ownership or mutex discipline. The SQLite comparisons specify separate symbol, ABI and environment premises. |
+| Comparison · [institutions](integration.md#which-models-does-a-comparison-quantify-over) | Compare consequence over all categorical and all monadic backgrounds on the same base. The image theorem covers representable backgrounds. A model outside the image can satisfy exactly the same equations. |
+| Research · [RA](assertions.md#ra) | Extend bracketed lock translation to nested or unbalanced operations. Maximality of a compositional order and adequacy for Dvir, Kammar and Lahav remain open. Separate the [later history questions](corrections.md#history-frames-and-erased-results-at-b387723). |
 | Research · [concurrent semantics](concurrent.md#adequacy) | Choose observations for escaping children, open deadlock and private spins. Treat a changed observer as a new question. |
 
 ## Later revisions

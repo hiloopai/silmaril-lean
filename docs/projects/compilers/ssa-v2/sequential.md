@@ -246,9 +246,17 @@ the effect on a term from the effect at which an equation is derived.
   into region proofs. `readback_iff_lab` and `readback_tr`
   discharge both readback obligations. `group_codiag` derives
   the group rule from the singleton presentation.
+- [x] [Standalone expression tests](../ssa-expression-reflection.md).
+  `possible_iff_separate` distinguishes the two injections
+  of unit exactly when the input admits no pure term of
+  empty type. `realize` extends consistent pure calls to
+  a total interpretation. `focus` puts a loop-free term
+  in evaluation order at the original bound.
 - [ ] **Conjecture** Does λ_iter equality of two standalone
   iteration-free expressions imply `LexEquations.ExprEq`?
   A derivation about their return regions can use block rules.
+  One sufficient next step is to separate every inequivalent
+  focused pair by an action-tree interpretation.
 - [x] §5.3. `reflection_iff` reduces that converse to two
   properties of readback in the paper theory. `finite_value_iff`
   and `PureTree.inherited_iff` prove reflection on pure terms
