@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.BaseStructure.Standard.Footprints.Thms
-public import Silmaril.SSA.BasePreservation.ProducerTest.Thms
+public import Silmaril.SSA.BasePreservation.ExitGuard.Thms
 
 /-! # Checking the names ghost commands can introduce
 
