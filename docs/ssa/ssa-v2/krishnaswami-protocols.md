@@ -10,7 +10,9 @@ the compatibility proofs and clients identified below.
 Import [`Silmaril.SSA.KrishnaswamiProtocols.Thms`](../../../Silmaril/SSA/KrishnaswamiProtocols/Thms.lean)
 for all 682 topics at `1e57f9a6d08ccf249e943f48566cb0243248574f`
 (16 December 2026). The [earlier CAS and test-and-set lock rules](krishnaswami-cas.md)
-and historical imports retain their meanings.
+and historical imports retain their meanings. The separate
+[CAS counter and lock addendum at `23870e57`](krishnaswami-cas-use.md)
+extends the concrete model.
 
 - [Two checked lock programs](#two-checked-lock-programs)
 - [Atomic allocation and proof reuse](#atomic-allocation-and-proof-reuse)
