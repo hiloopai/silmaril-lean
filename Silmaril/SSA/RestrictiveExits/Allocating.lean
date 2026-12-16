@@ -25,6 +25,17 @@ open _root_.SSA.Std
 variable {Γ : Ctx sig} {l k : sig.LTy} {p : sig.CTy} {u v : LTm sig Γ l p}
   {L : LTyR (thr 𝔸).parts Γ l} {M : Refinement (thr 𝔸) Γ p} {P : CAssn (thr 𝔸) Γ}
 
+/-- At a typed read-only entry, the backwards calculation can insist on
+returning the exact owned resource without increasing the ghost sort. -/
+theorem wp_read_only {r : Reg sig Γ l}
+    {ε : (eff 𝔸).E Γ} {B : sig.Ty} {γ : (model 𝔸).env Γ} {g : Owned (thr 𝔸)}
+    {Q : Family (thr 𝔸) ((model 𝔸).lab l)}
+    (h : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (r.emb (thr 𝔸)) P ε))
+    (ro : (eff 𝔸).pred .ro ε) (hp : g ∈ P.sat γ)
+    (hw : g ∈ wp (specs 𝔸) B (r.emb (thr 𝔸)) γ Q ()) :
+    g ∈ wp (specs 𝔸) B (r.emb (thr 𝔸)) γ (fun x => Q x ∩ {g}) () :=
+  Proofs.Allocation.wp_read_only h ro hp hw
+
 /-- Both modes and arbitrary rule sets, including simultaneous use of roInv and eqEffect. -/
 theorem heap_on (d : TypedOn (specs 𝔸) (eff 𝔸) (ax 𝔸) R μ L u M) :
     ∃ B, Admits (specs 𝔸) B L (u.emb (thr 𝔸)) M :=

@@ -19,11 +19,11 @@ local instance temporaryParts : SepAlg (Owned (thr ℕ)) :=
 private abbrev D := CDer (specs ℕ) (eff ℕ) (ax ℕ)
 private def wide (Γ : Ctx sig) : LTyR (thr ℕ).parts Γ Cell.ret := .arr _ .top .one
 
-theorem witness (a b : ℕ) : ∃ w ∈ formula.assn.sat (((),b),a), w.1.1 = Heap.single a (.name b) := by
+theorem witness (a b : ℕ) : ∃ w ∈ formula.assn.sat (((), b), a), w.1.1 = Heap.single a (.name b) := by
   rw [formula, fml_pt_assn]
-  refine ⟨((Heap.single a (.name b), (emp : Owned (thr ℕ)).1.2), .none), ⟨?_,rfl,rfl⟩,rfl⟩
+  refine ⟨((Heap.single a (.name b), (emp : Owned (thr ℕ)).1.2), .none), ⟨?_, rfl, rfl⟩, rfl⟩
   change Heap.single a (.name b) = Heap.single ((model ℕ).val key _) ((model ℕ).val ptr _)
-  simp only [key,ptr,Model.val]
+  simp only [key, ptr, Model.val]
   rfl
 
 theorem mismatch : Join (Heap.single 1 (.num 0)) pointer (pointer.set 1 (.num 0)) ∧
@@ -32,7 +32,7 @@ theorem mismatch : Join (Heap.single 1 (.num 0)) pointer (pointer.set 1 (.num 0)
     change 1 ∉ ({0} : Finset ℕ)
     decide
   refine ⟨join_comm (Heap.join_single addr _), ?_⟩
-  rintro B h ⟨_,hs,hm,hb,hd⟩
+  rintro B h ⟨_, hs, hm, hb, hd⟩
   have hn : 1 ∈ supp (𝔸 := ℕ) pointer := by
     rw [pointer, Heap.supp_single, Val.supp_name]
     simp
@@ -51,15 +51,15 @@ private theorem temporary_ro : D (.reg .part (wide ctx) (before.emb (thr ℕ)) f
     (L := wide (.base .loc :: ctx)) (F := P.wk) (ε := Fx.one) .part loc .unit (body _)
   have release := CDer.conseq (P' := (liftA (thr ℕ) (((specs ℕ).sp .alloc).postAt zero .unit)).star P.wk)
     .part free (by
-      rintro ⟨γ,x⟩ w ⟨q,d,hq,hd,j⟩
-      refine ⟨q,d,⟨⟨(model ℕ).val zero γ,?_⟩,hq.2⟩,hd,j⟩
-      change q.1.1 = Heap.single ((model ℕ).val loc (γ,x)) _
+      rintro ⟨γ, x⟩ w ⟨q, d, hq, hd, j⟩
+      refine ⟨q, d, ⟨⟨(model ℕ).val zero γ, ?_⟩, hq.2⟩, hd, j⟩
+      change q.1.1 = Heap.single ((model ℕ).val loc (γ, x)) _
       simp only [loc, Model.val_var]
       exact hq.1)
   have first := CDer.op (Sg := specs ℕ) (𝓔 := eff ℕ) (Ax := ax ℕ) (f := SEOp.alloc)
     (L := wide ctx) (F := P) (ε := (actFx .free).both Fx.one) .part zero .unit release
   have start := CDer.conseq (P' := P) .part first
-    (fun _ w hw => ⟨emp,w,⟨rfl,rfl,rfl⟩,hw,join_comm (join_emp w)⟩)
+    (fun _ w hw => ⟨emp, w, ⟨rfl, rfl, rfl⟩, hw, join_comm (join_emp w)⟩)
   have law : ax ℕ (wide ctx) (before.emb (thr ℕ)) (Cell.block.emb (thr ℕ)) P :=
     .allocFree zero (Cell.block.emb (thr ℕ))
   have e : D (.eqReg false (wide ctx) (before.emb (thr ℕ)) (Cell.block.emb (thr ℕ)) P) :=

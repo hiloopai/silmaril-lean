@@ -13,7 +13,6 @@ open _root_.SSA _root_.SSA.Ref _root_.SSA.SepAlg _root_.SSA.Nom _root_.SSA.Std
 open scoped ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
-  {Γ : Ctx sig} {A : sig.Ty} {l : sig.LTy}
 
 namespace World
 
@@ -33,31 +32,31 @@ theorem hit (ha : a ∈ h.dom) : ∃ v, h.val a = some v :=
 omit [Infinite 𝔸] [DecidableEq 𝔸] in
 theorem mono (r : w.Cells h g) (m : w ≤ u) : u.Cells h g where
   forth e := by
-    obtain ⟨b,t,k,q,f⟩ := r.forth e
-    exact ⟨b,t,m k,value_mono m q,f⟩
+    obtain ⟨b, t, k, q, f⟩ := r.forth e
+    exact ⟨b, t, m k, value_mono m q, f⟩
   back e := by
-    obtain ⟨a,v,k,f⟩ := r.back e
-    exact ⟨a,v,m k,f⟩
+    obtain ⟨a, v, k, f⟩ := r.back e
+    exact ⟨a, v, m k, f⟩
   inj ha hx ka kx := by
-    obtain ⟨_,ea⟩ := hit ha
-    obtain ⟨_,ex⟩ := hit hx
-    obtain ⟨_,_,la,_,_⟩ := r.forth ea
-    obtain ⟨_,_,lx,_,_⟩ := r.forth ex
+    obtain ⟨_, ea⟩ := hit ha
+    obtain ⟨_, ex⟩ := hit hx
+    obtain ⟨_, _, la, _, _⟩ := r.forth ea
+    obtain ⟨_, _, lx, _, _⟩ := r.forth ex
     exact r.inj ha hx (((m la).2.symm.trans ka.2) ▸ la) (((m lx).2.symm.trans kx.2) ▸ lx)
 
 theorem self (h : Heap 𝔸) : (initial (supp h)).Cells h h where
-  forth e := ⟨_,_,⟨h.dom_subset_supp (Heap.mem_dom_of_eq_some e), rfl⟩,
+  forth e := ⟨_, _, ⟨h.dom_subset_supp (Heap.mem_dom_of_eq_some e), rfl⟩,
     value_self _ (Heap.supp_val_subset e), e⟩
-  back e := ⟨_,_,⟨h.dom_subset_supp (Heap.mem_dom_of_eq_some e), rfl⟩,e⟩
+  back e := ⟨_, _, ⟨h.dom_subset_supp (Heap.mem_dom_of_eq_some e), rfl⟩, e⟩
   inj _ _ k l := k.2.trans l.2.symm
 
 omit [Infinite 𝔸] [DecidableEq 𝔸] in
 theorem unique (r : w.Cells h g) {g'} (s : w.Cells h g') : g = g' := by
   have forward {g g' : Heap 𝔸} (r : w.Cells h g) (s : w.Cells h g')
       {b t} (e : g.val b = some t) : g'.val b = some t := by
-    obtain ⟨a,v,k,f⟩ := r.back e
-    obtain ⟨_,_,l,p,i⟩ := r.forth f
-    obtain ⟨_,_,m,q,j⟩ := s.forth f
+    obtain ⟨a, v, k, f⟩ := r.back e
+    obtain ⟨_, _, l, p, i⟩ := r.forth f
+    obtain ⟨_, _, m, q, j⟩ := s.forth f
     rw [l.2.symm.trans k.2, e] at i
     rw [m.2.symm.trans k.2, ← value_unique p q, ← i] at j
     exact j
@@ -80,19 +79,19 @@ theorem update (r : w.Cells h g) (k : w.link a b) (q : w.value v t)
     by_cases hx : x = a
     · subst x
       simp only [↓reduceIte, Option.some.injEq] at e
-      exact ⟨b,t,k,e ▸ q,by simp [Heap.set_val]⟩
+      exact ⟨b, t, k, e ▸ q, by simp [Heap.set_val]⟩
     rw [ite_eq_right hx] at e
-    obtain ⟨y,u,l,p,f⟩ := r.forth e
+    obtain ⟨y, u, l, p, f⟩ := r.forth e
     have hy : y ≠ b := fun eq => hx (uniqueAt _ (Heap.mem_dom_of_eq_some e) (eq ▸ l))
-    exact ⟨y,u,l,p,by rw [Heap.set_val, ite_eq_right hy, f]⟩
+    exact ⟨y, u, l, p, by rw [Heap.set_val, ite_eq_right hy, f]⟩
   · intro y z e
     by_cases hy : y = b
     · subst y
-      exact ⟨a,v,k,by simp [Heap.set_val]⟩
+      exact ⟨a, v, k, by simp [Heap.set_val]⟩
     rw [Heap.set_val, ite_eq_right hy] at e
-    obtain ⟨x,u,l,f⟩ := r.back e
+    obtain ⟨x, u, l, f⟩ := r.back e
     have hx : x ≠ a := fun eq => hy (l.2.symm.trans (eq ▸ k.2))
-    exact ⟨x,u,l,by rw [Heap.set_val, ite_eq_right hx, f]⟩
+    exact ⟨x, u, l, by rw [Heap.set_val, ite_eq_right hx, f]⟩
   · intro x y z hx hy lx ly
     rcases Finset.mem_insert.mp hx with ex|hx <;> rcases Finset.mem_insert.mp hy with ey|hy
     · exact ex.trans ey.symm
@@ -107,15 +106,15 @@ theorem erase (r : w.Cells h g) (k : w.link a b) (ha : a ∈ h.dom) :
   · intro x z e
     have hx := (Finset.mem_erase.mp (Heap.mem_dom_of_eq_some e)).1
     rw [Heap.erase_val, ite_eq_right hx] at e
-    obtain ⟨y,u,l,p,f⟩ := r.forth e
+    obtain ⟨y, u, l, p, f⟩ := r.forth e
     have hy : y ≠ b := fun eq => hx (r.inj (Heap.mem_dom_of_eq_some e) ha (eq ▸ l) k)
-    exact ⟨y,u,l,p,by rw [Heap.erase_val, ite_eq_right hy, f]⟩
+    exact ⟨y, u, l, p, by rw [Heap.erase_val, ite_eq_right hy, f]⟩
   · intro y z e
     have hy := (Finset.mem_erase.mp (Heap.mem_dom_of_eq_some e)).1
     rw [Heap.erase_val, ite_eq_right hy] at e
-    obtain ⟨x,u,l,f⟩ := r.back e
+    obtain ⟨x, u, l, f⟩ := r.back e
     have hx : x ≠ a := fun eq => hy (l.2.symm.trans (eq ▸ k.2))
-    exact ⟨x,u,l,by rw [Heap.erase_val, ite_eq_right hx, f]⟩
+    exact ⟨x, u, l, by rw [Heap.erase_val, ite_eq_right hx, f]⟩
   · exact fun hx hy => r.inj (Finset.mem_erase.mp hx).2 (Finset.mem_erase.mp hy).2
 
 end Cells
