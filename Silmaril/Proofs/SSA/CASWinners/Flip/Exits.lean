@@ -22,7 +22,7 @@ theorem counted_iff :
     | done e => exact ⟨0, .done e⟩
     | step hs _ ih => obtain ⟨_, next⟩ := ih; exact ⟨_, .step hs next⟩
 
-private theorem finish {l : A} {z : Option (Val A)} (run : Counted c m B x U n k)
+theorem finish {l : A} {z : Option (Val A)} (run : Counted c m B x U n k)
     (stored : Stored l m z) (all : Tracks l out z c.1) :
     ∃ w, Candidate w ∧ x = out w ∧ ((z = none ∧ k = 1) ∨ (z = some w ∧ k = 0)) := by
   induction run generalizing z with

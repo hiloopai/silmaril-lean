@@ -7,8 +7,8 @@ and third-party credits][notice]. The results below are new Silmaril
 proofs on his [atomic machine][machine], [scheduler][sched] and
 [protocols][protocols]. The frozen ports are unchanged.
 
-* **Two contenders on a fresh zero.** Exactly one CAS writes in every
-  returning run of §6. Either contender can win.
+* **Two contenders on a fresh zero.** The closed §6 pool terminates in nine
+  steps. Exactly one CAS writes. Either contender can win.
 * **An exclusive owner releasing a binary lock.** A successful CAS is
   possible. It is forced exactly when the owner's view is strictly past
   every free entry in the lock history. Acquisition establishes this
@@ -32,7 +32,10 @@ The tree must have finite support, as required by the nominal scheduler.
 | --- | --- |
 | `Flip.counted_iff` | Forgetting the count gives exactly the original `RPoolExitsV`, including private names, result, final main view and memory. |
 | `Flip.exactly_one` | Every counted exit has one write and observes either 1 or 2. |
-| `Flip.exits_iff` | Both results occur. The converse constructs actual runs through both joins and cleanup. |
+| `Flip.exits_iff` | Either contender can win in a run through both joins and cleanup. |
+| `Flip.total` | No run faults, deadlocks or diverges in the RA scheduler. |
+| `Flip.reached_exits` | Every reachable configuration can complete. |
+| `Flip.length` | Every complete run takes exactly nine steps in the scheduler's own `RPoolExitsN9BA`. |
 
 The counter adds one when a history grows at the end while retaining
 its first timestamp. In this program [step inversion][steps] identifies
@@ -42,11 +45,19 @@ Before the first CAS there is only the initial 0. After it, the latest
 value excludes another success. A read of the older 0 cannot write
 because its successor slot is occupied.
 
-The [pool client][pool] first observes the number, then tests equality
-to 1 and constructs a run for each boolean. This computes return values.
-It proves neither contextual equality with `flip` nor universal
-termination. No fairness assumption is used. The tree omits logical
-annotations. In the [caller rules](cas-stage.md) each CAS needs a
+For termination, [count the steps still to do][plan]. The parent
+budgets two steps per fork and transfers one to the new child.
+A waiting join has a child with a CAS still to do. Its inherited view
+covers initialization, so that action has an outcome. When the child
+stops, the join is ready. Stop itself costs no step. Thus [each pool
+step][budget] spends one unit and [progress][progress] holds until
+the count reaches zero. No fairness assumption is needed. This bound
+is for the closed pool, with no external threads or idle steps.
+
+The [pool client][pool] observes the number, then tests equality to
+1 and constructs both boolean exits in nine steps. No contextual
+equality with `flip` is claimed. The tree omits logical annotations.
+In the [caller rules](cas-stage.md) each CAS needs a
 positive token fraction and a valid resource exchange on success.
 Unshare needs the fractions reassembled into a whole token. No typing
 derivation for the two forks is assumed or supplied. Krishnaswami's
@@ -171,6 +182,9 @@ lake env leanchecker --fresh "$sail"
 [ssa]: ../../../../Silmaril/SSA/CASWinners/Thms.lean
 [program]: ../../../../Silmaril/SSA/CASWinners/Flip/Defs.lean
 [flip]: ../../../../Silmaril/SSA/CASWinners/Flip/Thms.lean
+[plan]: ../../../../Silmaril/Proofs/SSA/CASWinners/Flip/Plan.lean
+[budget]: ../../../../Silmaril/Proofs/SSA/CASWinners/Flip/Budget.lean
+[progress]: ../../../../Silmaril/Proofs/SSA/CASWinners/Flip/Progress.lean
 [steps]: ../../../../Silmaril/Proofs/SSA/CASWinners/Flip/Step.lean
 [defs]: ../../../../Silmaril/SSA/CASWinners/Defs.lean
 [view]: ../../../../Silmaril/SSA/CASWinners/Visibility/Thms.lean
