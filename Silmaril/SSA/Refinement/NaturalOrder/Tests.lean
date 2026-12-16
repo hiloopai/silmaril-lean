@@ -66,3 +66,15 @@ example (E : Pool.Env A (Heap A) (Std.Fml A) (Val A)) {q t T o D}
       (Cfg.oneRet T t (.num 2) (Outbox.N5.part l (.num 2)) o) q := by
   obtain ⟨K, hr⟩ := N8.finish_steps (D := D) hf
   exact ⟨rfl, K, hr.reach⟩
+
+-- Quantify over replacements of the lock invariant and both entry/stop
+-- pairs. Even the post that excludes just 3 is impossible.
+example : ¬ ∃ R F G, (M).SafeDRev sem (fun _ => {z | z.1 ≠ .num 3})
+    (fun _ => ∅) {l} (N8.annotated l R F G) p₀ := by
+  intro h
+  exact (N8.annotation_iff (Finset.mem_singleton_self _)).mp h (.num 3) rfl
+
+-- The value is unknown, but its relation to the returned cell is expressible.
+example : ∃ R F G, (M).SafeDRev sem (fun _ => {z | z.2 = Outbox.N5.part l z.1})
+    (fun _ => ∅) {l} (N8.annotated l R F G) p₀ :=
+  (N8.annotation_iff (Finset.mem_singleton_self _)).mpr fun _ => rfl
