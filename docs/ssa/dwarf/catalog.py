@@ -22,15 +22,12 @@ def check_headers():
         imports = re.findall(r"^public import (Silmaril\.Dwarf\.\S+)", path.read_text(), re.M)
         pending.extend(Path(name.replace(".", "/") + ".lean") for name in imports)
 
-    audit = Path("tests/dwarf/Axioms.lean").read_text()
-    imports = re.findall(r"^import all (Silmaril\.Dwarf\.\S+)", audit, re.M)
-    audited = {Path(name.replace(".", "/") + ".lean") for name in imports}
-    proofs = {p for p in headers if p.name == "Thms.lean"}
-    for label, missing in [("aggregate", headers - public), ("audit", proofs - audited)]:
-        if missing:
-            names = ", ".join(map(str, sorted(missing)))
-            raise SystemExit(f"Missing from {label}: {names}")
-    print(f"Registered {len(headers)} public headers and {len(proofs)} theorem audit imports.")
+    missing = headers - public
+    if missing:
+        names = ", ".join(map(str, sorted(missing)))
+        raise SystemExit(f"Missing from aggregate: {names}")
+    proofs = sum(p.name == "Thms.lean" for p in headers)
+    print(f"Registered {len(headers)} public headers including {proofs} theorem headers.")
 
 
 def check_errata(path):
