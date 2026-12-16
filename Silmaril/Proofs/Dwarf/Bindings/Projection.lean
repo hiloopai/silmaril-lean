@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Bindings.Projection.Defs
 import Silmaril.Dwarf.Bindings.Local.Thms
+import Silmaril.Dwarf.Bindings.Inheritance.Thms
 import Silmaril.Dwarf.Info.Thms
 
 public section
@@ -116,14 +117,15 @@ theorem projectLocal_sound {profile : Info.Profile} {id : DieId} {b : Binding}
   next checked =>
     refine ⟨fun u hu => Info.check_iff.mp (List.all_eq_true.mp checked u hu), ?_⟩
     simp only [binding, bind_ok] at ok
-    obtain ⟨t, ht, k, hk, _, defined, s, hs, h⟩ := ok
+    obtain ⟨t, ht, k, hk, _, defined, ps, hs, h⟩ := ok
     split at h
     · contradiction
     · simp only [bind_ok] at h
       obtain ⟨n, hn, scope, ho, st, he, h⟩ := h
       split at h
       · cases h
-        exact ⟨t, s, target_sound ht, target_identity ht, defined, hk, hs, rfl, hn, he,
+        obtain ⟨links, unique⟩ := chain_sound hs
+        exact ⟨t, ps, target_sound ht, target_identity ht, defined, hk, links, unique, rfl, hn, he,
           owner_sound ho, by assumption⟩
       · contradiction
   next => contradiction

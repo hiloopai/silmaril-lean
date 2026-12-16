@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Bindings.Projection.Defs
 public import Silmaril.Dwarf.Bindings.Local.Thms
+public import Silmaril.Dwarf.Bindings.Inheritance.Thms
 import Silmaril.Proofs.Dwarf.Bindings.Projection
 
 /-! # Concrete local validation contracts -/
