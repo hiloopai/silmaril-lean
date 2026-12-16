@@ -12,7 +12,7 @@ chooses the following premise for the partial rule. Changing only the
 lockset must preserve the added assertion `F'`. An assertion about
 the heap, a handle, a lock or a token at level `m` with arbitrary
 lockset passes. Requiring the exact lockset generally fails. The
-total-mode rule keeps tracking the lockset.
+[total postcondition][total] keeps tracking the exit lockset.
 
 ## Which read-only proof applies?
 
@@ -39,8 +39,9 @@ The forward proof tests posts that prescribe a lockset and leave the
 value and part unrestricted. Conversely, take the witness of the given
 post and apply the result test at that lockset. If there is no token,
 resetting it does nothing. No W1 or termination premise is needed.
-A *particular* post may need only one common witness. The necessity
-claim quantifies over all semantic posts, including singletons.
+A *particular* post needs only one common witness per result. The
+necessity claim quantifies over all semantic posts. It makes no
+assumption that the syntax can express all of them.
 
 ## Example
 
@@ -97,4 +98,5 @@ Earlier Silmaril imports remain available.
 [credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [designated]: ../krishnaswami-designations.md
 [post]: ../../../../Silmaril/SSA/KrishnaswamiDesignations/Conc/Valid/Defs.lean
+[total]: ../../../../Silmaril/SSA/KrishnaswamiDesignations/Conc/ValidTot/Defs.lean
 [api]: ../../../../Silmaril/SSA/Refinement/RunOrder/Locksets/Thms.lean

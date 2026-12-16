@@ -11,7 +11,7 @@ This page tracks Silmaril comparisons against that fixed text.
 | Starting point | Guide and result |
 | --- | --- |
 | A model with designated choice, location, thread and lock types | [Indexed signatures at `311db28d`](krishnaswami-designations.md) and conversions from the [earlier calculus](krishnaswami-run-safety.md). |
-| A read-only effect on the first segment | [K3](run-invariance.md) retains the original obligation token. Both assertions may inspect its lockset. |
+| A read-only effect on the first segment | [K3](run-invariance.md) retains the entry token. Both assertions may inspect its lockset. [Direct typing](run-typing.md) includes inner equation-to-effect transfer. |
 | A partial triple on whole runs | [Decision 69 and the exact test for strengthening posts](comparisons/partial-locksets.md). The proposed rule requires the added assertion to ignore the lockset. |
 | An SC equation | [Guarded equations](comparisons/guarded-equations.md) preserve all five observations, including joint deadlock. Unrestricted acquisition exchange fails even for typed regions. |
 | A one-way SC comparison | [Frame it or forget names](comparisons/run-order-da1f1f58.md), or [reverse it below a run-total deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. |
