@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.PowersetStructural.Defs
-public import Silmaril.SSA.AssertionPowerset.HeapRules.Thms
+public import Silmaril.SSA.AssertionPowerset.HeapDerived.Thms
 public import Silmaril.SSA.PowersetC1.HeapLaws
 import Silmaril.Proofs.SSA.PowersetStructural.Data
 
@@ -102,6 +102,30 @@ theorem uniform_closed (c : PowersetC1.Call D) :
   unfold PowersetC1.under
   rw [a, b]
   exact h d
+
+/-- The initial example of the powerset note, with one proof even
+for infinitely many addresses and contents. The exit can record
+the cell at the address with its returned value. -/
+theorem known_read {Γ : Ctx D.sig} (l : Tm D.sig .pure Γ D.addr) (v : Tm D.sig .pure Γ D.value) :
+    Proof D.spec (fromSchemas D.spec (Law D)) (I := Unit) (load D l) (.app .stoup v)
+      (fun _ γ _ => {Heap.cell (D.spec.interp.interpP l γ) (D.spec.interp.interpP v γ)})
+      (fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x}) := by
+  let R : Pred D.spec Unit Γ (.lab (.arr D.value)) := fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x}
+  refine .given ?_ ?_ (.app v (.stoup R))
+  · intro _ γ
+    let z := D.spec.interp.interpP v γ
+    let r : Reg D.sig (D.value :: Γ) (.arr D.value) := .app .stoup (.var .z)
+    have b : Spec.Step (C := D.spec) ⟨.app .stoup v, γ, .unit⟩ ⟨r, (γ, z), .unit⟩ := by
+      have h := Spec.Step.subst (C := D.spec) (γ := γ) (P := .reg) (x := .unit) ((Subst.id Γ).cons v) r
+      rw [Interp.subst_cons, Interp.subst_id] at h
+      simp only [r, LTm.subst, Tm.subst, Subst.cons, Tm.up_pure] at h
+      exact h
+    have a := Law.read (v := z) (Front.op (D := D) (f := .read) (γ := γ) l r)
+    exact ⟨_, heap_change D a (.refl _) (.rel _ _ b),
+      fun h hh => ⟨h, SepAlg.emp, hh, trivial, SepAlg.join_emp h⟩⟩
+  · apply (PowersetNormal.finite_iff_pointwise (PowersetNormal.heapGhosts D)).mpr
+    intro i γ x
+    exact .conseq (load_typed D l γ x) (fun _ hw => ⟨_, hw.symm⟩) le_rfl
 
 end Heap
 end Silmaril.SSA.PowersetStructural.Proofs

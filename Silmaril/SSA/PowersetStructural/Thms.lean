@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.PowersetStructural.Defs
+public import Silmaril.SSA.AssertionPowerset.HeapDerived.Thms
 public import Silmaril.SSA.PowersetC1.HeapLaws
 import Silmaril.Proofs.SSA.PowersetStructural.Leaves
 import Silmaril.Proofs.SSA.PowersetStructural.Stoup
@@ -157,6 +158,15 @@ finite powerset equality is also closed under substitution. -/
 theorem uniform_closed (c : PowersetC1.Call D) :
     SubstClosed (PowersetC1.spec D c) (fromSchemas.{v} (PowersetC1.spec D c) (PowersetC1.uniform D c)) :=
   Proofs.uniform_closed D c
+
+/-- The initial example of the powerset note, with one proof even
+for infinitely many addresses and contents. The exit can record
+the cell at the address with its returned value. -/
+theorem known_read {Γ : Ctx D.sig} (l : Tm D.sig .pure Γ D.addr) (v : Tm D.sig .pure Γ D.value) :
+    Proof D.spec (fromSchemas D.spec (Law D)) (I := Unit) (load D l) (.app .stoup v)
+      (fun _ γ _ => {Heap.cell (D.spec.interp.interpP l γ) (D.spec.interp.interpP v γ)})
+      (fun _ γ x => {Heap.cell (D.spec.interp.interpP l γ) x}) :=
+  Proofs.known_read D l v
 
 end Leaves
 
