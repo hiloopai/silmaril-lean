@@ -44,7 +44,7 @@ private theorem overlaps {β : Type} [Nominal A β] {x y z : FMap A (Excl β)}
   simp only [FMap.mem_dom_of_eq_some hx, FMap.mem_dom_of_eq_some hy, ↓reduceIte] at h
   split at h <;> linarith
 
-private theorem names (ρ : APart A Fam Fml) :
+theorem names (ρ : APart A Fam Fml) :
     ρ.1.1.dom ∪ ρ.1.2.dom ∪ (ρ.2.1.dom ∪ (ρ.2.2.1.dom ∪ ρ.2.2.2.dom)) ⊆ supp (𝔸 := A) ρ := by
   obtain ⟨⟨m, a⟩, h, b, r⟩ := ρ
   rw [supp_prod, supp_prod, supp_prod, supp_prod]
