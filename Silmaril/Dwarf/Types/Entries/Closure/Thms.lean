@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Types.Entries.Closure.Defs
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Reach
+import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Order
 
 /-! # Exact transitive storage closure -/
 
@@ -19,5 +20,17 @@ theorem links_iff : x ∈ links cat d ↔ Edge cat d x :=
 theorem discover_iff (hr : ∀ z ∈ roots, z ∈ catalogEntries cat) :
     d ∈ discover cat roots ↔ Reach cat roots d :=
   Proofs.Dwarf.Types.Entries.Closure.discovery hr
+
+/-- Scheduling loses no entry and permits neither a later nor a self storage dependency. -/
+theorem schedule_order {ds out : List Target} {n : Nat} (ok : schedule cat n ds = some out) :
+    ds.Perm out ∧ out.Pairwise (fun d x => x ∉ needs cat d) ∧
+      ∀ d ∈ out, d ∉ needs cat d :=
+  Proofs.Dwarf.Types.Entries.Closure.order ok
+
+/-- Existence of a strictly decreasing storage rank suffices. The caller
+supplies neither the rank nor an order to the algorithm. -/
+theorem schedule_complete {ds : List Target} {rank : Target → Nat}
+    (hr : Ranked cat ds rank) : ∃ out, schedule cat ds.length ds = some out :=
+  Proofs.Dwarf.Types.Entries.Closure.complete _ (Nat.le_refl _) hr
 
 end Silmaril.Dwarf.Types.Entries.Closure
