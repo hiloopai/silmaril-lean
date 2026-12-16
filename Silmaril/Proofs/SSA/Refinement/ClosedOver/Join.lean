@@ -39,7 +39,7 @@ theorem retire (inv : Linked R sem Post t₀ g D (y, v) m σ) (ready : y.JoinRea
   · rw [Tree.forget_eq_ret ret] at hp
     exact (ne (hr.ret_only hp)).elim
   obtain ⟨_, f, rfl, _, _⟩ := Tree.forget_eq_node stop
-  obtain ⟨Q, token, post⟩ := not_thrFault_stop (local_ok hr hp)
+  obtain ⟨Q, token, post⟩ := not_thrFault_stop (hr.noFault hp)
   obtain ⟨τ, fit⟩ := hr.whole
   obtain ⟨⟨Q', state⟩, entry⟩ := FMap.mem_dom_iff.mp ((hr.corr.th a).1 mode)
   obtain rfl : state = .running := (hr.corr.run a _ _ entry).2 live

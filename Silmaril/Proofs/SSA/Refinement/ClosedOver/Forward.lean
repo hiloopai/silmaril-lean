@@ -31,7 +31,7 @@ theorem forward {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸
     obtain rfl : v = v₁ := hv.symm
     have hi := St.mem_threads.2 ⟨_, htr⟩
     have hui := untid_tid hc hi
-    have ok := local_ok hR hp
+    have ok := hR.noFault hp
     have hne := not_thrFault_step ok
     obtain ⟨e, he, hpe⟩ := others hF hp
     have hactE := (R.act_erase k v _ m B b V' m' hact).1
@@ -53,7 +53,7 @@ theorem forward {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸
     have hath : σ.th.val a = none := FMap.not_mem_dom_iff.1 fun h => haD (hc.th_sub h)
     have hta : tid t₀ i ≠ a := fun e => hap (e ▸ FMap.mem_dom_of_eq_some hp)
     have ha₀ : a ≠ t₀ := fun e => haD (by rw [e]; exact hc.main)
-    obtain ⟨pc, pp, pp', hsplit, hpp', hst⟩ := fork_parts (a := a) hF hp (local_ok hR hp)
+    obtain ⟨pc, pp, pp', hsplit, hpp', hst⟩ := fork_parts (a := a) hF hp (hR.noFault hp)
       hap hao hath (fun h => haD (hR.runs τ hF h))
     refine ⟨_, _, RunG.single (.mk hF hst fresh), next hR hst fresh (hst.whole hF (not_base_node hp)) fun hsup =>
       ((hc.mono3 _ _).fork hi hp (by simp) (fun h => haD (hc.thrD h)) ha₀ hap _ _ _ _ _
@@ -78,7 +78,7 @@ theorem forward {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸
     cases e with
     | running => exact (hap ((hc₁.run a Qa _ hth).1 rfl)).elim
     | stopped pq =>
-      obtain ⟨p₀, p', hj, hp', hst⟩ := join_parts hF₁ hp (local_ok hR₁ hp) hth
+      obtain ⟨p₀, p', hj, hp', hst⟩ := join_parts hF₁ hp (hR₁.noFault hp) hth
       obtain ⟨τ', hF'⟩ := hst.whole hF₁ (not_base_node hp)
       have hd₁ := Finset.disjoint_empty_left (D₁ ∪ supp (R.erase m))
       have path := before.trans (RunG.single (.mk hF₁ hst hd₁))
@@ -95,7 +95,7 @@ theorem forward {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸
     have hi := St.mem_threads.2 ⟨_, htr⟩
     have hath : a ∈ σ.th.dom := (hc.th a).1 (St.joinable_iff.1 hj)
     obtain ⟨⟨Qa, e⟩, hth⟩ := FMap.mem_dom_iff.1 hath
-    obtain ⟨p', hj', hst⟩ := detach_parts hF hp (local_ok hR hp) hth
+    obtain ⟨p', hj', hst⟩ := detach_parts hF hp (hR.noFault hp) hth
     exact ⟨_, _, RunG.single (.mk hF hst fresh), next hR hst fresh (hst.whole hF (not_base_node hp)) fun hsup =>
       ((hc.mono3 _ _).setThr hi hp _ _ (hsup _ _ _ (FMap.val_insert_self _ _ _))).detach hath,
       hC.detach hp (Sub.of_join_left hj').fst, Finset.mem_insert_of_mem main⟩
@@ -105,7 +105,7 @@ theorem forward {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸
     have hui := untid_tid hc hi
     have hlD : ℓ ∉ D := Finset.disjoint_singleton_left.1 hd
     obtain ⟨r, p₀, p', hj, hp', hst⟩ :=
-      newlock_parts (ℓ := ℓ) hF hp (local_ok hR hp) (hc.lk_none hlD)
+      newlock_parts (ℓ := ℓ) hF hp (hR.noFault hp) (hc.lk_none hlD)
     refine ⟨_, _, RunG.single (.mk hF hst fresh), next hR hst fresh (hst.whole hF (not_base_node hp)) fun hsup =>
       ((hc.mono3 _ _).setThr hi hp _ _ (hsup _ _ _ (FMap.val_insert_self _ _ _))).setLock
         (by simp) Rf (.free r), ?_, Finset.mem_insert_of_mem main⟩
@@ -120,7 +120,7 @@ theorem forward {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸
     have hui := untid_tid hc hi
     obtain ⟨Rf, r, hlk⟩ := hc.lk_free hl
     obtain ⟨cl, p₀, p₁, p', hj, hp₁, hp', hst⟩ :=
-      acquire_parts hF hp (local_ok hR hp) hlk
+      acquire_parts hF hp (hR.noFault hp) hlk
     obtain ⟨τ', hF'⟩ := hst.whole hF (not_base_node hp)
     refine ⟨_, _, RunG.single (.mk hF hst fresh), next hR hst fresh ⟨τ', hF'⟩ fun hsup =>
       ((hc.mono3 _ _).setThr hi hp _ _ (hsup _ _ _ (FMap.val_insert_self _ _ _))).setLock
@@ -136,7 +136,7 @@ theorem forward {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸
     have hui := untid_tid hc hi
     obtain ⟨Rf, hlk⟩ := hc.lk_held hl
     obtain ⟨cl, r, p₀, p₁, p', hj, hj₀, hp', hst⟩ :=
-      release_parts hF hp (local_ok hR hp) hlk
+      release_parts hF hp (hR.noFault hp) hlk
     refine ⟨_, _, RunG.single (.mk hF hst fresh), next hR hst fresh (hst.whole hF (not_base_node hp)) fun hsup =>
       ((hc.mono3 _ _).setThr hi hp _ _ (hsup _ _ _ (FMap.val_insert_self _ _ _))).setLock
         ((hc.mono3 _ _).lkD (FMap.mem_dom_of_eq_some hl)) Rf (.free r), ?_, Finset.mem_insert_of_mem main⟩
@@ -151,7 +151,7 @@ theorem forward {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸
     have hi := St.mem_threads.2 ⟨_, htr⟩
     have hui := untid_tid hc hi
     obtain ⟨Rf, r, hlk⟩ := hc.lk_free hl
-    obtain ⟨p₀, p', hj, hp', hst⟩ := destroy_parts hF hp (local_ok hR hp) hlk
+    obtain ⟨p₀, p', hj, hp', hst⟩ := destroy_parts hF hp (hR.noFault hp) hlk
     obtain ⟨τ', hF'⟩ := hst.whole hF (not_base_node hp)
     refine ⟨_, _, RunG.single (.mk hF hst fresh), next hR hst fresh ⟨τ', hF'⟩ fun hsup =>
       ((hc.mono3 _ _).setThr hi hp _ _ (hsup _ _ _ (FMap.val_insert_self _ _ _))).dropLock ℓ,

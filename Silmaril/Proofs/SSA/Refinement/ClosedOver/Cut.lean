@@ -40,18 +40,13 @@ theorem init {s : Finset 𝔸} {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part �
 
 variable {c c' : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸}
 
-theorem local_ok {y : St 𝔸 S X} {w : W} (h : Related M sem Post t₀ g D y w σ)
-    {t : 𝔸} {tr : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
-    (ht : σ.pool.val t = some (tr, p)) : ¬ ThrFault M sem D tr p (σ.tok.val t) :=
-  fun bad => h.ok.nofault ⟨t, tr, p, ht, bad⟩
-
 theorem fault_erases (inv : Linked R sem Post t₀ g D c m σ)
     (bad : RPoolFault R.MR c m) : M.PoolFault c.1 (R.erase m) := by
   obtain ⟨y, v⟩ := c
   rcases bad.cases R with sc | ⟨i, k, a, κ, node, race, _⟩
   · exact sc
   obtain ⟨a', f, p, ht, rfl, _⟩ := inv.rel.corr.node node (fun h => nomatch h)
-  have enabled := not_thrFault_step (local_ok inv.rel ht)
+  have enabled := not_thrFault_step (inv.rel.noFault ht)
   have cur := inv.cur.thr _ _ _ ht
   rw [untid_tid inv.rel.corr (St.mem_threads.mpr ⟨_, node⟩)] at cur
   obtain ⟨pm, ⟨rest, split⟩, eq, hc⟩ := cur
@@ -68,7 +63,7 @@ theorem step_frame (inv : Linked R sem Post t₀ g D c m σ) (hs : RPoolStep R.M
     obtain rfl : a = a' := hv.symm
     have ui := untid_tid inv.rel.corr (St.mem_threads.mpr ⟨_, node⟩)
     obtain ⟨E, hE, split⟩ := others fit ht
-    exact inv.cur.base_sub ht split.1 (not_thrFault_step (local_ok inv.rel ht))
+    exact inv.cur.base_sub ht split.1 (not_thrFault_step (inv.rel.noFault ht))
       (by rw [ui]; exact act) hq (hg.trans (sub_env_of_others hE))
   | _ => exact hq
 
