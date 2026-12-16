@@ -61,6 +61,10 @@ theorem target_mem (ok : AtDestination cat dst t) :
 theorem resolve_sound (ok : cat.resolve src ref = .ok t) : Resolved cat src ref t :=
   Proofs.Dwarf.Info.resolve_sound ok
 
+/-- Includes completeness for the occurrence-based uniqueness requirement. -/
+theorem resolve_iff : cat.resolve src ref = .ok t ↔ Resolved cat src ref t :=
+  Proofs.Dwarf.Info.resolve_iff
+
 theorem sectionRelative_sound {n : Nat} (ok : Resolved cat src (.sectionRelative n) t) :
     t.owner ∈ cat.units ∧ t.owner.header.id.objectId = src.objectId ∧
     t.owner.header.id.space = .info ∧ t.owner.header.id.start ≤ n ∧ n < t.owner.header.stop ∧

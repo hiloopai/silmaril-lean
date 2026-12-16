@@ -51,6 +51,15 @@ theorem target_mem (ok : AtDestination cat dst t) :
   obtain ⟨entry, eq⟩ := selected_mem ok.2
   exact ⟨mem, owns, entry, eq_of_beq eq⟩
 
+/-- Includes completeness for the occurrence-based uniqueness requirement. -/
+theorem resolve_iff : cat.resolve src ref = .ok t ↔ Resolved cat src ref t := by
+  refine ⟨resolve_sound, ?_⟩
+  rintro ⟨u, dst, hs, hd, ht, he⟩
+  have srcOk := (select_iff "source unit" ..).mpr hs
+  have unitOk := (select_iff "target unit" ..).mpr ht
+  have dieOk := (select_iff "DIE start" ..).mpr he
+  simp only [Catalog.resolve, srcOk, hd, bind, Except.bind, Catalog.lookup, unitOk, dieOk]
+
 theorem sectionRelative_sound {n : Nat} (ok : Resolved cat src (.sectionRelative n) t) :
     t.owner ∈ cat.units ∧ t.owner.header.id.objectId = src.objectId ∧
     t.owner.header.id.space = .info ∧ t.owner.header.id.start ≤ n ∧ n < t.owner.header.stop ∧

@@ -63,7 +63,8 @@ attributes reserved in v5 and unknown extensions are outside the profile.
   `entries_spans` gives bounds and pairwise non-overlap of DIEs.
   `attributeClass_sound` gives membership in both class tables.
 * `checkedReference` applies to every reference extracted from an attribute
-  of a catalog member after `checkLinks` succeeds. `Resolved` requires a
+  of a catalog member after `checkLinks` succeeds. `resolve_iff` characterizes
+  success exactly by `Resolved`. This relation requires a
   unique source and unique target unit and DIE. Even duplicate copies count
   as ambiguous. The section-relative theorem allows cross-CU links within
   the same object. Unit-relative links stay in their own contribution.
