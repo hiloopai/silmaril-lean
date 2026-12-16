@@ -48,6 +48,31 @@ an entire chapter.
 | §§6.4, 7.23 | §§6.4, 7.24 | [Frame](frame.md) links CIEs and FDEs, compiles rows, and checks caller recovery. [Expression tests](../../../Silmaril/Dwarf/Frame/Scalar/Tests.lean) cover the three expression rules. | Complete operand and expression grammar, arbitrary register layouts, ABI defaults, interpreting the end of unwinding and relating caller evidence to the call instruction. |
 | §7.3 | §§3.1, 7.3 | [Package](package.md) checks selected cells and probes. [Tests](../../../tests/dwarf/package.sh) compare original and packaged bytes. Info pairs supplied split and supplementary identities. | Required columns, overlap and global probe validity, partition-relative reference translation, skeleton inheritance, object discovery and checksum verification. |
 
+### Select the right header
+
+Read a version wherever the section grammar supplies one. Use the
+contribution format for the offset width and the target address size
+for addresses. In particular, 64-bit machine code often uses DWARF32.
+
+* Check info and line versions separately. A v4 type unit has its
+  own `.debug_types` contribution. V5 moves it to `.debug_info`.
+  Neither the abbreviation stream nor the string pool has its own
+  version field.
+* Both editions use v2 address-range sets and v4 CIEs. A v4 public
+  name or type set has version 2. A v5 name index has version 5.
+  The FDE identifies a CIE instead of declaring a version.
+* V4 location, range and macro streams are unversioned. V5 address,
+  string-offset and list tables, macro units, supplementary-file
+  headers and package indexes each have a version 5 encoding.
+  The last three use different framing from an initial length.
+* For a package, select the cell and preserve its origin. A
+  contribution-relative offset, a section offset, a CU-relative
+  reference and an index into an array use different coordinates.
+
+The section-version summaries in v4 Appendix F and v5 Appendix G
+are informative. Use the corresponding chapter 6 or 7 grammar
+when deciding what to read.
+
 ### Expression and unwind obligations
 
 In §§2.5–6 distinguish a stack value, a register location, a memory
