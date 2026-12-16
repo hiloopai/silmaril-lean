@@ -84,9 +84,11 @@ supplies a fitting start on the empty heap with arbitrary finite reservations.
 to `Pool.LeR`. Bottom is strictly below a program that gives up a
 token and then diverges. Both are run-valid. The upper program has
 `Ψ_det` but enables the observer to take the token. This refutes
-reversal **at that bound** without termination. It leaves the separate
-two-cell claim that a program has *no* equivalent deterministic
-representative outside this result.
+reversal **at that bound** without termination. The
+[two-cell choice](divergent-choice.md) gives a strict comparison
+on the standard heap. It also corrects a separate claim in §4.5(ii).
+The choice itself is a deterministic representative under `Ψ_det`,
+even though different prefixes free different cells.
 
 The earlier [base-tree reversal][base] compares two machine trees
 along frames. The new result concerns the five pool clauses. It neither

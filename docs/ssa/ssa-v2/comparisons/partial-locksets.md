@@ -97,6 +97,13 @@ by `rSafeX_*` with the empty clause family and `rSafeX_none_iff`.
 The seven `raPart_*` thread laws keep their statements.
 Earlier Silmaril imports remain available.
 
+**16 December 2026.** Krishnaswami revised the rule text at
+`502daa029a04b48c94256811225a200fd8b049cf` and the Lean constructor
+at `e12336bd2bf1086fc0c25a4b0fdf748215ba19a5`. In
+`lean/SSA/Generic/Calculus/Conc/Rules.lean`, `CDer.roInv` now asks for
+`μ = .part → F'.LocksetFree`. The [designated client](../designated-runs.md)
+explains why the earlier segment proof works without this hypothesis.
+
 [credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [designated]: ../krishnaswami-designations.md
 [post]: ../../../../Silmaril/SSA/KrishnaswamiDesignations/Conc/Valid/Defs.lean
