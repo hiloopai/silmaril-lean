@@ -36,7 +36,7 @@ theorem read_step {f : Val A → Code A} {x : Val A} {tok : Tok A (Std.Fml A)}
   subst h
   rfl
 
-private theorem write_step {r : Code A} {x y : Val A} {tok : Tok A (Std.Fml A)}
+theorem write_step {r : Code A} {x y : Val A} {tok : Tok A (Std.Fml A)}
     (hs : Step M sem σ g i B N τ) (ht : σ.pool.val i = some (write l y r, Heap.single l x, tok)) :
     τ = σ.setThr i r (Heap.single l y, tok) := by
   obtain ⟨e, z, _, _, h, _, hj, ⟨_, st, hm, hb, _⟩, h', _, rfl⟩ := hs.base_inv ht
@@ -91,32 +91,35 @@ private theorem release_step (hs : Step M sem σ g i B N τ) (hl : Lock σ l a k
 
 /-- Only a release increases the count. A transition preserves every
 other worker's view and does not disturb another owner. -/
-theorem Worker.step (w : Worker σ l a i k u) (hl : Lock σ l a k) (hs : Step M sem σ g i B N τ) :
-    ∃ d k', k'.1 = k.1+d ∧ Lock τ l a k' ∧ Worker τ l a i k' (u+d) ∧
+theorem Worker.step {f : ℕ} (w : Worker σ l a i k u f) (hl : Lock σ l a k) (hs : Step M sem σ g i B N τ) :
+    ∃ d k' f', f = f'+1 ∧ k'.1 = k.1+d ∧ Lock τ l a k' ∧ Worker τ l a i k' (u+d) f' ∧
+      (τ.out = σ.out ∧ τ.rest = σ.rest ∧ ∀ b, b ≠ a → τ.lk.val b = σ.lk.val b) ∧
       (∀ j, j ≠ i → View σ τ j ∧ (k.2 = some j → k' = k)) := by
   cases w with
   | waiting run ht =>
     obtain ⟨ho, rfl⟩ := acquire_step hs hl ht
-    refine ⟨0, (k.1, some i), rfl, FMap.val_insert_self .., .reading run rfl (FMap.val_insert_self ..), ?_⟩
+    refine ⟨0, (k.1, some i), 4, rfl, rfl, FMap.val_insert_self .., .reading run rfl (FMap.val_insert_self ..),
+      ⟨rfl, rfl, fun _ hn => FMap.val_insert_of_ne _ hn _⟩, ?_⟩
     exact fun _ hn => ⟨⟨FMap.val_insert_of_ne _ hn _, rfl, rfl⟩, by simp [ho]⟩
   | reading run ho ht =>
     rw [read_step hs ht]
-    exact ⟨0, k, rfl, hl, .writing run ho (FMap.val_insert_self ..),
-      fun _ hn => ⟨⟨FMap.val_insert_of_ne _ hn _, rfl, rfl⟩, fun _ => rfl⟩⟩
+    exact ⟨0, k, 3, rfl, rfl, hl, .writing run ho (FMap.val_insert_self ..),
+      ⟨rfl, rfl, fun _ _ => rfl⟩, fun _ hn => ⟨⟨FMap.val_insert_of_ne _ hn _, rfl, rfl⟩, fun _ => rfl⟩⟩
   | writing run ho ht =>
     rw [write_step hs ht]
-    exact ⟨0, k, rfl, hl, .leaving run ho (FMap.val_insert_self ..),
-      fun _ hn => ⟨⟨FMap.val_insert_of_ne _ hn _, rfl, rfl⟩, fun _ => rfl⟩⟩
+    exact ⟨0, k, 2, rfl, rfl, hl, .leaving run ho (FMap.val_insert_self ..),
+      ⟨rfl, rfl, fun _ _ => rfl⟩, fun _ hn => ⟨⟨FMap.val_insert_of_ne _ hn _, rfl, rfl⟩, fun _ => rfl⟩⟩
   | leaving run ho ht =>
     rw [release_step hs hl ht]
-    refine ⟨1, (k.1+1, none), rfl, FMap.val_insert_self .., .stopping run (FMap.val_insert_self ..), ?_⟩
+    refine ⟨1, (k.1+1, none), 1, rfl, rfl, FMap.val_insert_self .., .stopping run (FMap.val_insert_self ..),
+      ⟨rfl, rfl, fun _ hn => FMap.val_insert_of_ne _ hn _⟩, ?_⟩
     exact fun _ hn => ⟨⟨FMap.val_insert_of_ne _ hn _, rfl, rfl⟩,
       fun eq => (hn (Option.some.inj (eq.symm.trans ho))).elim⟩
   | stopping run ht =>
     obtain ⟨_, _, _, rfl⟩ := hs.stop_inv ht run.1 run.2
-    exact ⟨0, k, rfl, hl, .stopped (FMap.val_insert_self ..) (FMap.val_erase_self ..),
-      fun _ hn => ⟨⟨FMap.val_erase_of_ne _ hn, FMap.val_erase_of_ne _ hn, FMap.val_insert_of_ne _ hn _⟩,
+    exact ⟨0, k, 0, rfl, rfl, hl, .stopped (FMap.val_insert_self ..) (FMap.val_erase_self ..) (FMap.val_erase_self ..),
+      ⟨rfl, rfl, fun _ _ => rfl⟩, fun _ hn => ⟨⟨FMap.val_erase_of_ne _ hn, FMap.val_erase_of_ne _ hn, FMap.val_insert_of_ne _ hn _⟩,
         fun _ => rfl⟩⟩
-  | stopped _ ht => exact (FMap.not_mem_dom_iff.mpr ht hs.mem_pool).elim
+  | stopped _ ht _ => exact (FMap.not_mem_dom_iff.mpr ht hs.mem_pool).elim
 
 end SSA.Refinement.NaturalOrder.N8.Proofs

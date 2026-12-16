@@ -4,12 +4,15 @@
 `a2ebf544f396e3308a97fe978015623e04822480`,
 `notes/concurrent/refinement.md` §§4.1–4.2, 4.5, 4.11 and
 `notes/concurrent/invariant-safety.md` §§1.1, 3.1–3.3.
-See the [attribution notice][credit] and [comparison of the two notes](refinement-a2ebf544.md).
+Revision `e62cbca451533ba53a47f62ce5b214cf3ce59a7f` adds the file-by-file
+plan in `refinement.md` §4.12. See the [attribution notice][credit],
+[earlier comparison](refinement-a2ebf544.md) and
+[revised comparison](refinement-e62cbca4.md).
 
 **Changing the domain adds comparisons. Observing deadlock removes some.**
 Together these changes give an order incomparable with either frozen
-four-clause order. Thread replacement holds on the new domain under
-explicit whole-pool hypotheses. Being below return or bottom still gives
+four-clause order. Thread replacement holds on the new domain if the
+**upper pool** stays fault-free. Being below return or bottom still gives
 equality there.
 
 The [public API][api] is in `SSA.Refinement.NoFault`. This is a Silmaril
@@ -19,6 +22,13 @@ from the [revised port][port] of `PoolBeside.lean` and `PoolReplace.lean`
 (under `lean/SSA/SC/Thread/` at the note revision). The new run invariant,
 domain laws, rigidity results on arbitrary domains and examples are
 independent work. The released orders and transitions are unchanged.
+
+The [extension for §4.12][bridge] uses Krishnaswami’s
+[local faults and joint stuck observation](../krishnaswami-bridge.md).
+Its new proofs of union, downward transfer of fault freedom and congruence
+use his split, merge, fork and lock arguments. The headers identify the
+adaptations. Import `Silmaril.SSA.Refinement.NoFault.Bridge.Thms` to
+use them with the same namespace and order.
 
 ## What the order requires
 
@@ -65,6 +75,11 @@ and formula interpretation.
   a matched run, splitting back reflects absence of transitions.
   `LeS.replace` supplies factorization for `dead`. Fault freedom of
   the replacement pool is a hypothesis of this proof.
+- [`Order.replace_of_upper`][pull] derives `Free` of the original from
+  the upper pool. [`Order.poolLe₂`][pull] replaces two distinct entries
+  of a possibly larger pool. Only the **final** pool needs the
+  whole-pool hypothesis. Both comparisons still need domain membership
+  and compatible tokens.
 
 The [rigidity results][rigid] use `Separates`, which holds for the dead
 test and the table-sensitive family. `On.below_bot` proves autonomous
@@ -109,21 +124,66 @@ nonempty part. This refutes deriving the stop bound from (R-f) and
 open. The indexed-post example below refutes general return transfer
 even under five-clause equality.
 
-The split and P3 do not establish all of (O1–O4). In particular these
-modules do not migrate the frame, resumption, sequencing or loop
-congruences, the equational rules or the typing interface. They give no
-rigidity theorem for always-ending deterministic comparators.
+## What changes at e62cbca4
+
+**O0 and O2 use the same local fault and stuck observation as the port.**
+[`free_iff_no_lFault`][faults] uses the [local equivalence](localoutcomes.md)
+without any machine law. [`OpenLock.Correspondence.on_iff`][g4] identifies
+the five tests on any domain. [G4 and N1](open-lock.md) give the obstructions
+to retaining all the old laws.
+
+**O1 sometimes needs more than the order domain.**
+`FreeQ M sem Q E u` checks `Pool.LFault` and every outbox entry against
+`Q id known` at every reachable state, including the start. Allow every
+result at every id to recover `Free`. Use `Pool.only t Post` to forbid
+returns by other ids. [`domain_returns_iff`][results] then identifies
+the condition at all supported starts with (R-f) and (R-r). The
+[run triple](run-validity.md) additionally checks stops. `FreeQ.of_good`
+takes the revised `GoodQRev`, monotone posts and the initial outbox
+bound. `GoodQRev` only checks the live threads and fit.
+
+| Claim in the revised plan | Result and hypotheses |
+| --- | --- |
+| (union), `invariant-safety.md` §§1.6, 3.3 | [`FreeQ.union`, `Free.union`][union] require a known, fitting split and W1. Each unit runs with the shared table and the **actual sibling** in `E.beside`. The sibling has an empty table and contributes its slots to the observer part. Union needs no action law or post monotonicity. |
+| Restriction to one unit | [`Free.beside`, `FreeQ.beside`][union] merge runs using W1 and persistent actions. The post version takes monotonicity because the merged run may know fewer names. The result concerns this sibling observer. |
+| P4 fork | [`Domain.fork`, `LeS.fork`][fork] use the P3 machine laws. Compare the continuations at every allowed split and fresh child id, with the child’s stop formula and the parent’s handle. Supply the two composite domains, or derive them using support, precision and an available split. |
+| O3 law proofs | [`poolOrder_of_sreach`][laws] transfers every `Observations.Test` when the upper pool steps to the lower one, under W1, equivariance and known starts. [`poolOrder_of_isim`][laws] and [`poolOrder_of_until`][fork] expose the extra matching obligation on related states. |
+| Temporary lock | [`EquivS.newlock_destroy`][laws] proves both directions for domain members under W1 and equivariance. [`Domain.newlock_destroy`][laws] constructs the longer side from support, a precise available split and membership of the continuation. |
+
+Two details explain why these proofs work.
+
+1. Splitting a **single transition** under W1 and known names needs only freedom from a current
+   fault. For union, `FreeQ.of_cover` follows a valid primary unit
+   for each id. For a fresh id it follows the unit of the stepping
+   thread. The two projections therefore account for children as well
+   as existing results, even if the observer later collects a result.
+2. For [`Free.of_covers`][pull], the lower unit excludes its own
+   faults. A fault in its sibling would be reproduced at the same
+   observer endpoint by the upper unit and survive merging. Under W1,
+   local faults are independent of the known set. This argument needs
+   only finite coverage and avoids assuming validity of a mixed pool.
+   It does **not** infer upper-pool freedom from lower-pool freedom.
+
+These results cover specific parts of O1–O3. They leave the frame,
+resumption, sequencing, loop and adequacy migrations, other individual
+law proofs, and an O4 typing interface to separate work. They impose
+no fairness and give no rigidity theorem for always-ending
+deterministic comparators.
 
 ## Reproduce
 
-From the repository root, save the next two Lean blocks as `Client.lean`
-and `N6Client.lean` outside the library.
+From the repository root, save the three Lean blocks as `Client.lean`,
+`N6Client.lean` and `Units.lean` outside the library.
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.SSA.Refinement.NoFault.Examples.Thms +Silmaril.SSA.Refinement.IndexedPosts.Thms +Silmaril.SSA.Refinement.NaturalOrder.Thms'
+make check CHECK_TARGETS="+Silmaril.SSA.Refinement.NoFault.Bridge.Examples.Thms \
+  +Silmaril.SSA.Refinement.IndexedPosts.Thms +Silmaril.SSA.Refinement.JointPosts.Thms \
+  +Silmaril.SSA.Refinement.OpenLock.Correspondence.Thms \
+  +Silmaril.SSA.KrishnaswamiValidity.Thread.PoolValid.Thms"
 lake env lean -DwarningAsError=true Client.lean
 lake env lean -DwarningAsError=true N6Client.lean
-lake env leanchecker --fresh Silmaril.SSA.Refinement.NoFault.Examples.Thms
+lake env lean -DwarningAsError=true Units.lean
+lake env leanchecker --fresh Silmaril.SSA.Refinement.NoFault.Bridge.Examples.Thms
 ```
 
 ```lean
@@ -161,15 +221,13 @@ example :
 #print axioms NoFault.Order.valid_down
 ```
 
-For N6, return cannot show a dead state. That suffices for **return below
-N6** on the new domain. The reverse direction with five observations
-would require excluding dead states of N6 itself.
+[N6](refinement-e62cbca4.md) now has both directions, including the
+absence of joint stuck states on the forked side.
 
 ```lean
 module
 
-import Silmaril.SSA.Refinement.NaturalOrder.Thms
-import Silmaril.SSA.Refinement.NoFault.Thms
+import Silmaril.SSA.Refinement.JointPosts.Thms
 
 open SSA SSA.Refinement SSA.Refinement.NaturalOrder
 
@@ -178,13 +236,50 @@ variable {A : Type} [DecidableEq A] [Infinite A] (l : A)
 example :
     let M := Ref.ModelD16.Mt (Std.modelD16 A)
     let p := Outbox.N5.part l (Val.num 0)
-    NoFault.LeS M Std.Fml.sem (fun _ => ∅) {l} (Tree.ret .unit) (N6.program l) p ∧
-      ¬ Pool.LeSRev M Std.Fml.sem (fun _ => ∅) {l} (Tree.ret .unit) (N6.program l) p := by
-  have hl := Finset.mem_singleton_self l
-  refine ⟨?_, (N6.outside _).2⟩
-  apply (NoFault.on_iff_of_avoids (NoFault.avoids_ret Observations.dead_laws.2)).mpr
-  exact ⟨NoFault.Domain.of_safe (N6.exchange hl).1.safe', NoFault.Domain.of_valid (N6.runs hl),
-    (N6.observations hl).2⟩
+    NoFault.EquivS M Std.Fml.sem (fun _ => ∅) {l} (N6.program l) (Tree.ret .unit) p ∧
+      ¬ Pool.LeSRev M Std.Fml.sem (fun _ => ∅) {l} (Tree.ret .unit) (N6.program l) p :=
+  ⟨JointPosts.n6 (Finset.mem_singleton_self l), (N6.outside _).2⟩
+```
+
+In the [token-machine example][units], both branches create and destroy
+a lock before returning. Both can be replaced by return despite failure
+of revised safety on both sides. At a fitting idle start, child 2
+returns instead of stopping. The last example uses Krishnaswami’s
+[later live-stop API](../krishnaswami-validity.md) at `6e048a65`.
+Its `OkAt` gives both state checks of O1 directly.
+
+```lean
+module
+
+import Silmaril.SSA.Refinement.NoFault.Bridge.Examples.Thms
+import Silmaril.SSA.Refinement.OpenLock.Correspondence.Thms
+import Silmaril.SSA.KrishnaswamiValidity.Thread.PoolValid.Thms
+
+open SSA SSA.Refinement SSA.Refinement.Observations.Examples
+open SSA.Machine.DetCounter SSA.Refinement.NoFault.Examples
+
+example : Pool.ShowsStuckS (mach ℕ) sem (fun _ => ∅) ∅ twoLocks twoReturns owned :=
+  (OpenLock.Correspondence.on_iff.mp twoLocks_equiv.1).2.2.2
+
+example :
+    let u := ({0, 1}, Pool.Cfg.one Pool.Tbl.nil 0 twoReturns owned none, PUnit.unit)
+    NoFault.Free (mach ℕ) sem idle u ∧
+      ¬ NoFault.FreeQ (mach ℕ) sem (Pool.only 0 (fun _ => Set.univ)) idle u :=
+  child_gap
+
+example (c : Program) (h : Pool.ValidRuns (mach ℕ) sem (fun _ => Set.univ) (fun _ => ∅) ∅ c owned) :
+    NoFault.FreeQ (mach ℕ) sem (Pool.only 0 (fun _ => Set.univ)) idle
+      ({0, 1}, Pool.Cfg.one Pool.Tbl.nil 0 c owned none, PUnit.unit) := by
+  obtain ⟨start, fit, _⟩ := child_result
+  rintro ⟨D, σ, q⟩ run
+  have ok := h.runs idle _ _ _ _ _ (Finset.empty_subset _) start (Pool.stopOk_empty _)
+    (Pool.fits_one_iff.mp fit) D σ q run
+  exact ⟨ok.nofault, ok.out⟩
+
+#print axioms NoFault.FreeQ.union
+#print axioms NoFault.Order.poolLe₂
+#print axioms NoFault.LeS.fork
+#print axioms NoFault.EquivS.newlock_destroy
 ```
 
 [credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
@@ -197,3 +292,12 @@ example :
 [rigid]: ../../../../Silmaril/SSA/Refinement/NoFault/Rigidity/Thms.lean
 [posts]: ../../../../Silmaril/SSA/Refinement/NoFault/Posts/Thms.lean
 [examples]: ../../../../Silmaril/SSA/Refinement/NoFault/Examples/Thms.lean
+[g4]: ../../../../Silmaril/SSA/Refinement/OpenLock/Correspondence/Thms.lean
+[bridge]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Thms.lean
+[results]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Results/Thms.lean
+[faults]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Faults/Thms.lean
+[union]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Union/Thms.lean
+[pull]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Pullback/Thms.lean
+[fork]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Fork/Thms.lean
+[laws]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Laws/Thms.lean
+[units]: ../../../../Silmaril/SSA/Refinement/NoFault/Bridge/Examples/Thms.lean
