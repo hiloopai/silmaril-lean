@@ -53,9 +53,4 @@ theorem unrestricted_partial (he : M.Equivariant) :
   simp only [outcomes_run he]
   rfl
 
-/-- The native progress theorem supplies nonemptiness under no-invention. -/
-theorem unrestricted_total (he : M.Equivariant) (hi : M.NoInvent) :
-    Plain.TotalCorrectness (unrestricted M X) P σ Q ↔ M.withSched.TripleTotal (run σ) P Q :=
-  total_iff.trans (pool_total_iff he hi).symm
-
 end Silmaril.SSA.HoareTransport

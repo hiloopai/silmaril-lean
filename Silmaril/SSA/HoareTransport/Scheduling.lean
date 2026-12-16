@@ -33,6 +33,17 @@ theorem fair_subset_pool (he : M.Equivariant) : fair M m σ w ⊆ pool M σ w :=
   rw [fair_eq he]
   exact fun _ h => h.1
 
+/-- The fair history extension supplies a raw observation without
+a separate hypothesis on name generation. -/
+theorem raw_nonempty (he : M.Equivariant) : (pool M σ w).Nonempty :=
+  (fair_nonempty (m := .strong)).mono (fair_subset_pool he)
+
+/-- Nonemptiness follows from the scheduler itself. -/
+theorem unrestricted_total (he : M.Equivariant) :
+    Plain.TotalCorrectness (unrestricted M X) P σ Q ↔ M.withSched.TripleTotal (run σ) P Q := by
+  rw [tripleTotal_iff, total_iff]
+  simp only [outcomes_run he, raw_nonempty he, true_and]
+
 theorem strong_subset_weak : fair M .strong σ w ⊆ fair M .weak σ w :=
   Proofs.strong_subset_weak
 
