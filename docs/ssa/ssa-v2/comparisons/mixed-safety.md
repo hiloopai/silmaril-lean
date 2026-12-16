@@ -62,11 +62,12 @@ fields quantify over holdings or memories without a pool invariant.
 The counterexample makes no reachability claim.
 
 The repaired rule requires `NoCell` and functionality when the precondition
-is inhabited. Region adequacy starts from semantic validity. A derivation
-system with the revised premise, all of its typing rules, termination,
-fairness and erasing arbitrary ghost-dependent branches are outside these
-results. The concrete counter theorem constrains every exit without
-requiring that one exists.
+is inhabited. Region adequacy here starts from semantic validity.
+For a [proof from guarded typings](mixed-derivations.md), check instruction
+and observation compatibility and, if using `roInv`, the `ReadOrbit`
+condition. Neither result guarantees termination, fairness or erasure of
+arbitrary ghost-dependent branches. The concrete counter theorem constrains
+every exit without requiring that one exists.
 
 ## Try the public imports
 

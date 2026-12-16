@@ -38,9 +38,12 @@ For [the order on valid runs at `d5ca7124`](comparisons/run-order-d5ca7124.md),
 learn when a fault-free comparison preserves a triple. The guide
 also covers Krishnaswami’s pool rules J7–J8 and observations after
 an atomic lock exchange.
-For [the eight handle laws](comparisons/handle-order.md), use
-`Reorder.join_join`, `detach_past` and `detach_fork`. Both orders
-must be fault-free. The children need no termination proof.
+On the two-sided fault-free domain, use
+[framing and forgetting names](comparisons/structural-order.md),
+[the eight handle laws](comparisons/handle-order.md) or
+[the fifteen thread axioms on regions](comparisons/thread-axioms.md).
+Fourteen axioms retain their original premises. Exchanging acquisitions
+needs a guard to preserve joint deadlock.
 For [moving equations across signatures](comparisons/designations-311db28d.md),
 use `Silmaril.SSA.Designations.Thms`. The guide compares the signature
 parameters at `311db28d` and [two ways to obtain a run triple](comparisons/designations-311db28d.md#what-changed-for-concurrent-programs)
