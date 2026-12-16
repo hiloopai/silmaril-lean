@@ -33,4 +33,8 @@ noncomputable def child : CTm (thr A) Γ ξ (.arr .unit) .reg := .app .stoup .un
 noncomputable def forkSkip (r : CTm (thr A) Γ ξ l .reg) : CTm (thr A) Γ ξ l .reg :=
   .fork nothing nothing child (.join (.var .z) r.wk)
 
+/-- Join first, then allow the continuation to refer to the fresh ID. -/
+noncomputable def forkThen (r : CTm (thr A) (.base (thr A).tid :: Γ) ξ.c l .reg) :
+    CTm (thr A) Γ ξ l .reg := .fork nothing nothing child (.join (.var .z) r)
+
 end SSA.Designated.SC.Std.UniformReserve

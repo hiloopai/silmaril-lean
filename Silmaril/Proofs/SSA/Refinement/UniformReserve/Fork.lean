@@ -42,19 +42,37 @@ private theorem childTy :
   intro γ q h
   exact ⟨h.1, by rw [h.2]; intro e; cases e⟩
 
-theorem forkSkip_ty (d : Fixed A (.reg .part L r P Fx.none)) :
-    Fixed A (.reg .part L (forkSkip r) P Fx.none) := by
-  have j : Fixed A (.reg .part L.wk (.join (.var .z) r.wk)
+variable {u v : CTm (thr A) (.base (thr A).tid :: Γ) ξ.c l .reg}
+
+theorem forkThen_ty (d : Fixed A (.reg .part L.wk u P.wk Fx.none)) :
+    Fixed A (.reg .part L (forkThen u) P Fx.none) := by
+  have j : Fixed A (.reg .part L.wk (.join (.var .z) u)
       ((Ref.handle (.var .z) nothing.wk).star P.wk) Fx.none) := by
-    have cont : Fixed A (.reg .part (L.wk (A := .base (thr A).tid)) r.wk
-        (nothing.wk.assn.star P.wk) Fx.none) := by
+    have cont : Fixed A (.reg .part L.wk u (nothing.wk.assn.star P.wk) Fx.none) := by
       rw [wkEmpty, Ref.emp_star]
-      exact weak d _
+      exact d
     exact .subEffectReg (.inr rfl) .part (.join (.inr rfl) cont) (Fx.le_none _)
   have f := Ref.CDerOn.fork_plain (𝓔 := eff A) (ε := Fx.none) (.inr rfl) (.inr rfl)
-      (fun _ _ => thr_precise _) childTy j
+    (fun _ _ => thr_precise _) childTy j
   rw [fml_emp_assn, Ref.emp_star] at f
   exact .subEffectReg (.inr rfl) .part f (Fx.le_none _)
+
+theorem forkThen_cong {b : Bool} (d : Fixed A (.eqReg b L.wk u v P.wk)) :
+    Fixed A (.eqReg b L (forkThen u) (forkThen v) P) := by
+  have j : Fixed A (.eqReg b L.wk (.join (.var .z) u) (.join (.var .z) v)
+      ((Ref.handle (.var .z) nothing.wk).star P.wk)) := by
+    have cont : Fixed A (.eqReg b L.wk u v (nothing.wk.assn.star P.wk)) := by
+      rw [wkEmpty, Ref.emp_star]
+      exact d
+    exact .congJoin (.inl (by decide)) cont
+  have f := Ref.CDerOn.congFork_plain (𝓔 := eff A) (.inl (by decide)) (.inl (by decide))
+    (fun _ _ => thr_precise _) (.reflReg (.inl (by decide)) childTy) j
+  rw [fml_emp_assn, Ref.emp_star] at f
+  exact f
+
+theorem forkSkip_ty (d : Fixed A (.reg .part L r P Fx.none)) :
+    Fixed A (.reg .part L (forkSkip r) P Fx.none) :=
+  forkThen_ty (weak d _)
 
 theorem forkSkip_eq (d : Fixed A (.reg .part L r P Fx.none)) :
     Fixed A (.eqReg true L (forkSkip r) r P) := by

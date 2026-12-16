@@ -33,4 +33,16 @@ theorem forkSkip_eq (d : Fixed A (.reg .part L r P Fx.none)) :
     Fixed A (.eqReg true L (forkSkip r) r P) :=
   Proofs.forkSkip_eq d
 
+variable {u v : CTm (thr A) (.base (thr A).tid :: Γ) ξ.c l .reg}
+
+/-- A joined child leaves the original part available. -/
+theorem forkThen_ty (d : Fixed A (.reg .part L.wk u P.wk Fx.none)) :
+    Fixed A (.reg .part L (forkThen u) P Fx.none) :=
+  Proofs.forkThen_ty d
+
+/-- After the join, rewrite even a continuation mentioning the fresh ID. -/
+theorem forkThen_cong {b : Bool} (d : Fixed A (.eqReg b L.wk u v P.wk)) :
+    Fixed A (.eqReg b L (forkThen u) (forkThen v) P) :=
+  Proofs.forkThen_cong d
+
 end SSA.Designated.SC.Std.UniformReserve
