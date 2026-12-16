@@ -6,7 +6,8 @@ public import Silmaril.Proofs.SSA.BaseInsertion.Probe
 # The exit test through all base inferences
 
 New proof for Neel Krishnaswami's *ssa-v2*. The induction follows
-Silmaril's `BasePreservation.Invariant` test on both sides of equations.
+Silmaril's `BasePreservation.Invariant` test. For equations we can
+reuse the endpoint typings instead of following the equality rules.
 -/
 
 public section
@@ -71,7 +72,7 @@ private theorem no_barrier {m : Mode} {ε : Fx}
   · exact b (((Weakening.sound d γ).2 .ro ro).1 emp hp emp emp (join_emp _))
   · exact b (((Weakening.sound (redirect_der d x) γ).2 .ro ro).1 emp hp f f (join_comm (join_emp f)))
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 600000 in
 theorem necessary {j : Judg (model N) (HeapTypicality.effects N)}
     (d : Der (Weakening.specs N) (HeapTypicality.effects N) j) : Test w j := by
   induction d
@@ -105,37 +106,6 @@ theorem necessary {j : Judg (model N) (HeapTypicality.effects N)}
     rintro γ ⟨p, q, ⟨hp, _⟩, _, hj⟩ b _
     obtain ⟨rfl, _⟩ := split_emp hj
     exact (no_barrier s ro hp b).elim
-  case ax h => exact h.elim
-  case congLam h => exact ⟨lam_test h.1, lam_test h.2⟩
-  case congApp he h =>
-    refine ⟨fun γ hw _ g => h.1 γ _ hw g, fun γ hw _ g => ?_⟩
-    simp only [Probe, ← he γ] at g
-    exact h.2 γ _ hw g
-  case congInhale h => exact ⟨inhale_test h.1, inhale_test h.2⟩
-  case congObserve s _ => exact ⟨observe_test (Weakening.sound s).1.typ, observe_test (Weakening.sound s).2.1.typ⟩
-  case ghostAssnInhale eq _ h | ghostAssnObserve eq _ h =>
-    cases Assn.ext eq
-    exact ⟨h, h⟩
-  case symmReg h => exact ⟨h.2, h.1⟩
-  case symmLab h => exact ⟨h.2, h.1⟩
-  case transReg h g => exact ⟨h.1, g.2⟩
-  case transLab h g => exact ⟨h.1, g.2⟩
-  case conseqEq he h => exact ⟨fun γ hw => h.1 γ (he γ hw), fun γ hw => h.2 γ (he γ hw)⟩
-  case orEq h g => exact ⟨fun γ hw => hw.elim (h.1 γ) (g.1 γ), fun γ hw => hw.elim (h.2 γ) (g.2 γ)⟩
-  case exEq h => exact ⟨exists_r h.1, exists_r h.2⟩
-  case botEq => exact ⟨fun _ hw => hw.elim, fun _ hw => hw.elim⟩
-  case frameEq h => exact ⟨frame_r h.1, frame_r h.2⟩
-  case frameEqLab h => exact ⟨frame_l h.1, frame_l h.2⟩
-  case subEq he h =>
-    exact ⟨fun γ a hw => h.1 γ a (he.sound.1 γ a hw), fun γ a hw => h.2 γ a (he.sound.1 γ a hw)⟩
-  case narrowEq he h =>
-    exact ⟨fun γ hw b g => accepts_sub he (h.1 γ hw b g), fun γ hw b g => accepts_sub he (h.2 γ hw b g)⟩
-  case narrowEqLab he h =>
-    exact ⟨fun γ a hw g => accepts_sub he (h.1 γ a hw g), fun γ a hw g => accepts_sub he (h.2 γ a hw g)⟩
-  case effEq he h => simpa only [Test, RegTest, Accepts, LTyR.at_eq_of_set_eq he] using h
-  case effEqLab hl hm h => exact ⟨change_l hl hm h.1, change_l hl hm h.2⟩
-  case fixUnique h => exact ⟨h.1, fun _ _ _ g => False.elim g⟩
-  all_goals try apply And.intro
-  all_goals first | assumption | exact fun _ _ _ g => False.elim g
+  all_goals first | exact trivial | exact fun _ _ _ g => False.elim g
 
 end SSA.BaseInsertion.Proofs

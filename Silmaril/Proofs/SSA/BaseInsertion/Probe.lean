@@ -49,8 +49,7 @@ def LabTest (w : Heap N) (L : LTyR (model N) Γ l) (t : RTm (model N) Γ l (.lab
 def Test (w : Heap N) : Judg (model N) (HeapTypicality.effects N) → Prop
   | .reg _ L r P _ => RegTest w L r P
   | .lab _ L t M => LabTest w L t M
-  | .eqReg L r s P => RegTest w L r P ∧ RegTest w L s P
-  | .eqLab L t u M => LabTest w L t M ∧ LabTest w L u M
+  | .eqReg .. | .eqLab .. => True
 
 theorem barrier_ren (r : RTm (model N) Γ l .reg) (ρ : Ren Γ Δ) (δ : (model N).env Δ)
     (h : Barrier r ((model N).renEnv ρ δ)) : Barrier (r.ren ρ) δ := by

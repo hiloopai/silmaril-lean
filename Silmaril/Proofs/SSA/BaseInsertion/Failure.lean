@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.BaseInsertion.Defs
+import Silmaril.SSA.BasePreservation.Endpoints.Thms
 import Silmaril.Proofs.SSA.BaseInsertion.Trip
 import Silmaril.Proofs.SSA.BaseInsertion.Conflict
 import Silmaril.Proofs.SSA.BaseInsertion.Necessary
@@ -20,14 +21,14 @@ open Nom Ref SepAlg SSA.Std BaseStructure Weakening
 
 variable {N : Type} [DecidableEq N] [Infinite N]
 
-theorem entry_type :
-    Scoped (Weakening.specs N) (HeapTypicality.effects N) True
+theorem entry_type {Sg : Specs (model N)} :
+    Scoped Sg (HeapTypicality.effects N) True
       (.lab .tot (boundary N) (entry N) (.arr loc .emp .one)) :=
   .lam (𝓔 := HeapTypicality.effects N) (ε := Fx.one)
     (.conseq (.app .stoup .unit (Fx.one_le _)) (fun _ _ h => .inl h))
 
-theorem receiver_type :
-    Scoped (Weakening.specs N) (HeapTypicality.effects N) True
+theorem receiver_type {Sg : Specs (model N)} :
+    Scoped Sg (HeapTypicality.effects N) True
       (.reg .tot (boundary N) (receiver N) .emp Fx.none) := by
   refine .subEffectReg (.inhaleTotal (𝓔 := HeapTypicality.effects N)
     (ε := Fx.one) ?_ (.conseq (.app .stoup .unit (Fx.one_le _)) ?_)) (Fx.le_none _)
@@ -81,8 +82,7 @@ theorem no_label (m : Mode) (φ : Fx) :
 theorem no_label_equation (u : RTm (model N) [] finish (.lab (.arr loc))) (φ : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
       (.eqLab (boundary N) ((entry N).ssubst (inserted N)) u (.arr loc .emp φ)) :=
-  fun d => (Infinite.nonempty N).elim fun a => reject_label φ a (necessary d).1
-
+  fun d => no_label .part .none (BasePreservation.Endpoints.label (S := Weakening.specs N) (fun _ _ _ _ h => h.elim) d).1
 
 private theorem call_exit (a : N) (w : Heap N) :
     (model N).M.ExitsTo ((call N).den (PUnit.unit, a)) w (Res.mk ∅ ((), w)) := by
@@ -141,7 +141,7 @@ theorem no_region (m : Mode) (ε : Fx) :
 theorem no_region_equation (s : RTm (model N) [] finish .reg) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)
       (.eqReg (boundary N) ((receiver N).ssubst (inserted N)) s .emp) :=
-  fun d => (Infinite.nonempty N).elim fun a => reject_region a (necessary d).1
+  fun d => no_region .part .none (BasePreservation.Endpoints.region (S := Weakening.specs N) (fun _ _ _ _ h => h.elim) d).1
 
 theorem no_weakened (m : Mode) (φ : Fx) :
     ¬ Der (Weakening.specs N) (HeapTypicality.effects N)

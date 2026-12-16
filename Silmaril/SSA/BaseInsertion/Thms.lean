@@ -36,14 +36,14 @@ theorem inserted_type :
   Proofs.inserted_type
 
 /-- The total label receiver avoids invariance on the active stoup. -/
-theorem entry_type :
-    Scoped (Weakening.specs N) (HeapTypicality.effects N) True
+theorem entry_type {Sg : Specs (model N)} :
+    Scoped Sg (HeapTypicality.effects N) True
       (.lab .tot (boundary N) (entry N) (.arr loc .emp .one)) :=
   Proofs.entry_type
 
 /-- The total region receiver also satisfies the local restriction. -/
-theorem receiver_type :
-    Scoped (Weakening.specs N) (HeapTypicality.effects N) True
+theorem receiver_type {Sg : Specs (model N)} :
+    Scoped Sg (HeapTypicality.effects N) True
       (.reg .tot (boundary N) (receiver N) .emp Fx.none) :=
   Proofs.receiver_type
 
