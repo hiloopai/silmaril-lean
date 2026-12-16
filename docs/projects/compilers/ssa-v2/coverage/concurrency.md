@@ -118,8 +118,10 @@ instance. They also explain changes of status between the README,
 * **G4.** [Finality][res] bounds successful ends per position for a
   fixed environment. Waiting must respect the bound. There is no
   uniform countable bound over arbitrary environments. Some waiting
-  segments are unrealizable. Tree quotient factorization and bounded
-  finality leave the proposed **nominal coproduct** unproved. The
+  segments are unrealizable. The [nominal coproduct](../../ssa-nominal-resumptions.md#the-corrected-coproduct)
+  holds for a lawful complete Elgot base with final parameter
+  coalgebras. The early frame operations fail left unit. No
+  identification with the thread quotient follows. The
   unrestricted map to pool observations [fails on unsafe trees][rawpool].
   [Safe iteration](../concurrent.md#pools) needs restrictions for
   many-to-one uniformity.

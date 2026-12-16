@@ -75,6 +75,12 @@ heaps in the precondition. **Powerset** compares all their extensions.
   [choice and assume][transform] realize a relation. Testing an extension
   cannot acquire the tested resource. Inhale instead adds a resource
   and can lose the identity of the original input.
+* **Powerset S2–S4 (1316–1332), all predicates.**
+  [Weakening and substitution](../../ssa-powerset-structural.md)
+  transport a single finite typing or equation proof. For equations,
+  weakening and value substitution need substitution-stable leaves.
+  Stoup substitution uses one fixed ghost sort per instruction and
+  allows arbitrary leaves and frames in both proofs.
 * **Powerset S5 for typing and S6 (1333–1350), fixed syntax.**
   [`PowersetSyntax.typing_iff_normal`][syntactic] orders every finite
   typing of the original `SSA.LTm`. In §§3.5–6 order the steps as
@@ -167,7 +173,10 @@ heaps in the precondition. **Powerset** compares all their extensions.
   to §4. The proposed alternative abstract class is unspecified.
   [C2–4][transform] distinguish the loop-free bit counterexample,
   the unit action with a **common contract**, and Ext with derivable
-  endpoint typings. C3 without a shared contract is a separate question.
+  endpoint typings. [C3 with varying contracts](../comparisons/powerset-flowcharts.md)
+  also fails when a guard varies with the ghost interpretation, even
+  if every unit action occurs somewhere. With fixed inputs and exits,
+  freely varying actions give pointwise control derivations.
   Ext alone cannot supply missing typings. For the four contracts,
   [`HeapTheory.complete`][c4] needs all predicates and valid
   schemas. The proof for all six uses infinite addresses for AF.
@@ -249,8 +258,12 @@ heaps in the precondition. **Powerset** compares all their extensions.
   environment from the image of trees at separating tests. Unrestricted
   finality and a single waiting bound across arbitrary named environments
   fail in the stated examples. These environments can have extra
-  positions. The nominal coproduct and accessibility argument for
-  the proposed functor are unproved.
+  positions. The [bounded nominal frame functor](../../ssa-nominal-resumptions.md)
+  is accessible and has final parameter coalgebras. With a neutral
+  part, unrestricted families admit neither result. Individually
+  invariant families on an inhabited part space preclude cartesian
+  strength. The corrected coproduct assumes a lawful complete Elgot
+  base with final parameter coalgebras and imposes no strength law.
 * **§§4.1–4.9, 4.12.** [K1–8 and P0–8][pools] use precise transfers,
   known names, run tokens and synchronized moves. Lemmas 0–3 and
   Theorem 2 have successors for safe, fitting pools and supported,
