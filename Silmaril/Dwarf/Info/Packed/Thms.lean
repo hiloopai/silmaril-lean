@@ -6,6 +6,8 @@ import Silmaril.Proofs.Dwarf.Info.Packed.Start
 import Silmaril.Proofs.Dwarf.Info.Packed.Payload
 import Silmaril.Proofs.Dwarf.Info.Packed.Header
 import Silmaril.Proofs.Dwarf.Info.Packed.Step
+import Silmaril.Proofs.Dwarf.Info.Packed.Probe
+import Silmaril.Dwarf.Info.Framing.Thms
 
 /-! # Packed little-endian framing contracts -/
 
@@ -53,5 +55,30 @@ theorem replay {h : Header} {e : Wire.Endian} {c : Wire.Cursor}
 theorem step {m : Machine} {st next : Framing.State} {x : Framing.Mark}
     (ok : m.step st = some (x, next)) : m.session.step st = .ok (x, next) :=
   Proofs.Dwarf.Info.Packed.step ok
+
+/-- Initialize a concrete machine without comparing functions or
+reducing the Info image. Check only the abbreviation tables. -/
+theorem init {p : Profile} {info abbr : View} {obj : Nat} {sp : Space} {ts : List Traversal.Table}
+    (ok : (tables p abbr).toOption = some ts) :
+    start p info abbr obj sp = .ok ⟨info, obj, sp, ts⟩ := by
+  simp [start, Proofs.Dwarf.Info.Packed.to_ok ok, Except.map]
+
+variable {m : Machine} {st next : Framing.State} {count goal : Nat} {res : Framing.Result}
+
+/-- Restart evidence, query result and the exact underlying path. A
+pending segment consumes its full record budget. -/
+theorem probe (ready : Framing.Reached m.session st) (ok : m.probe st count goal = some (res, next)) :
+    Framing.Reached m.session next ∧ Justified m.session goal res ∧
+      ∃ ms, Framing.Path m.session st ms next ∧ ms.length ≤ count ∧
+        (res = .pending → ms.length = count ∧ next.pos ≤ goal) :=
+  Proofs.Dwarf.Info.Packed.probe ready ok
+
+theorem probe_strict {p : Profile} {info abbr : View} {obj : Nat} {sp : Space}
+    {idx : Traversal.Index} {x : Option Framing.Mark}
+    (origin : start p info abbr obj sp = .ok m) (ready : Framing.Reached m.session st)
+    (ok : m.probe st count goal = some (.answer x, next))
+    (strict : Traversal.decode p .little (sections info abbr sp) obj sp = .ok idx) :
+    x = (idx.atStart goal).map Framing.project :=
+  Framing.answer_strict (start_ok origin) (probe ready ok).2.1 strict
 
 end Silmaril.Dwarf.Info.Packed

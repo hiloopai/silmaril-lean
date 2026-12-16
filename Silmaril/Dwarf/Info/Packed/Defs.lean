@@ -59,4 +59,23 @@ def Machine.step (m : Machine) (st : State) : Option (Mark × State) := do
   if mark.extent.start = st.pos ∧ st.pos < next.pos ∧ mark.extent.stop = next.pos ∧
       next.pos ≤ m.info.size then some (mark, next) else none
 
+/-- Record-bounded query. No accumulated values, marks or tree. Resume
+a pending result with the returned state and its reachability proof. -/
+def Machine.probe (m : Machine) (st : State) (count goal : Nat) :
+    Option (Framing.Result × State) :=
+  if goal < st.pos then none
+  else if st.pos = m.info.size ∧ st.active.isNone then some (.answer none, st)
+  else match count with
+    | 0 => some (.pending, st)
+    | n + 1 => do
+      let (mark, next) ← m.step st
+      if goal < next.pos then some (.answer (if goal = st.pos then some mark else none), next)
+      else m.probe next n goal
+
+/-- Pending means no answer yet. An answer speaks only about the
+reached prefix, not the remainder of the section. -/
+def Justified (s : Framing.Session) (goal : Nat) : Framing.Result → Prop
+  | .pending => True
+  | .answer x => Framing.Answered s goal x
+
 end Silmaril.Dwarf.Info.Packed
