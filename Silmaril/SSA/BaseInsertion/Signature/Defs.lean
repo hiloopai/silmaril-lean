@@ -23,7 +23,7 @@ inductive Op
   | reserve
 
 /-- Implementation on the standard heap. The clients of `reserve` have a weaker contract. -/
-def Op.impl : Op → Std.SEOp
+abbrev Op.impl : Op → Std.SEOp
   | .builtin f => f
   | .reserve => .alloc
 
@@ -90,5 +90,64 @@ def effects : EffAlg (model N) where
   not_ro_exhale := id
   not_ro_new := id
   not_par π := Fx.not_has_none π
+
+abbrev loc : sig.Ty := .base .loc
+abbrev value : sig.Ty := .base .val
+abbrev finish : sig.LTy := .arr .unit
+
+variable {Γ : Ctx sig}
+
+/-- The empty heap or a single cell containing zero. -/
+def small : Assn (model N) Γ :=
+  ⟨fun _ => {w | w = emp ∨ ∃ a, w = Heap.single a (.num 0)},
+    by rintro π _ _ (rfl | ⟨a, rfl⟩)
+       · exact .inl (NomSepAlg.smul_emp π)
+       · exact .inr ⟨π • a, Heap.smul_single ..⟩⟩
+
+/-- Both the entry and the exit accept exactly the small heaps. -/
+def boundary : LTyR (model N) Γ finish := .arr .unit (small N) .one
+
+/-- Only a pointer names a cell. Its address determines the entire resource. -/
+def pointed (v : Tm sig .pure Γ value) : Assn (model N) Γ :=
+  ⟨fun γ => {w | ∃ a, (model N).val v γ = Val.name a ∧ w = Heap.single a (.num 0)},
+    by rintro π γ w ⟨a, ha, rfl⟩
+       exact ⟨π • a, (model N).val_smul π v γ |>.trans (congrArg (π • ·) ha), Heap.smul_single ..⟩⟩
+
+/-- Borrow the named cell and immediately release it. A conflicting frame can block the inhale. -/
+def borrow (v : Tm sig .pure Γ value) : RTm (model N) Γ finish .reg :=
+  .inhale .unit (pointed N v).wk (.exhale .unit (pointed N v).wk.wk (.app .stoup .unit))
+
+def ptr (x : Var (S := sig) Γ loc) : Tm sig .pure Γ value := Tm.pop (S := sig) Std.SPOp.ptr (.var x)
+
+/-- An exhale that removes a cell and returns its contents as witness. -/
+def contents (x : Var (S := sig) Γ loc) : Assn (model N) (value :: Γ) :=
+  ⟨fun γ => {w | w = Heap.single ((model N).var x γ.1) γ.2}, by
+    rintro π ⟨γ, y⟩ _ rfl
+    change _ = Heap.single ((model N).var x (π • γ)) (π • y)
+    rw [Model.var_smul, Heap.smul_single]
+    rfl⟩
+
+/-- Return a pointer through the opaque action. No built-in allocation occurs. -/
+def produce (x : Tm sig .pure Γ value) : RTm (model N) Γ (.arr value) .reg :=
+  .op .reserve x (.exhale value (contents N .z) (.app .stoup (.var .z)))
+
+def code : RTm (model N) [] (.arr value) .reg := .new (produce N (ptr .z))
+
+/-- Borrow the cell selected by the return of the opaque producer. -/
+def trip : RTm (model N) [] finish .reg :=
+  .slet (.lam (borrow N (.var .z))) (code N)
+
+/-- The unit observation is functional. Its typing premise ranges over all heaps. -/
+def watch (q : RTm (model N) [] finish .reg) : RTm (model N) [] finish (.lab finish) :=
+  .lam (.observe .unit .top q.wk.wk)
+
+/-- An insertion using the potentially blocking borrow. -/
+def inserted : RTm (model N) [] finish (.lab finish) := watch N (trip N)
+
+/-- A location binder followed by a call. No invariant is used to type this label. -/
+def entry : RTm (model N) [] finish (.lab (.arr loc)) := .lam (.app .stoup .unit)
+
+/-- The region may acquire a zero cell, or nothing, before the call. -/
+def receiver : RTm (model N) [] finish .reg := .inhale loc (small N) (.app .stoup .unit)
 
 end SSA.BaseInsertion.Signature
