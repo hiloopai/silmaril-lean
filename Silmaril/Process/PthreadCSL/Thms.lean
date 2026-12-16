@@ -13,6 +13,16 @@ open Mt.Csl Mt.Pthread
 
 variable {A V : Type} {L : HProp A V} {h g : Heap A V} {k t u : Nat} {kind : Kind}
 
+/-- Retain any disjoint private heap across a primitive. A primitive can
+change only its original domain, so it cannot steal the frame. -/
+theorem prim_frame {M : Type} {S : Store M A V} {p : PrimSpec M}
+    {K : Nat → Heap A V → Prop} {args : List Nat} {f : Heap A V}
+    (ok : PrimOk (S := S) L p K t args h) (sep : Heap.Disjoint h f) :
+    PrimOk (S := S) L p
+      (fun r w => ∃ h', K r h' ∧ Heap.Disjoint h' f ∧ w = Heap.union h' f)
+      t args (Heap.union h f) :=
+  Proofs.prim_frame ok sep
+
 /-- Disjoint parts cannot both claim the mutex, even with empty payloads. -/
 theorem unique_ticket : ¬ Heap.Disjoint (held kind t h) (held kind u g) :=
   Proofs.unique_ticket

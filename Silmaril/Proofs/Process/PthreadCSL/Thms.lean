@@ -44,6 +44,68 @@ private theorem move {m n : Memory A V} {s z : MutexSt}
     · cases b <;> simpa [store, dst, packet] using hv
     · simpa only [store, same] using src (.inr a) v hv
 
+/-- Retain any disjoint private heap across a primitive. A primitive can
+change only its original domain, so it cannot steal the frame. -/
+theorem prim_frame {M : Type} {S : Store M A V} {p : PrimSpec M}
+    {K : Nat → Heap A V → Prop} {args : List Nat} {f : Heap A V}
+    (ok : PrimOk (S := S) L p K t args h) (sep : Heap.Disjoint h f) :
+    PrimOk (S := S) L p
+      (fun r w => ∃ h', K r h' ∧ Heap.Disjoint h' f ∧ w = Heap.union h' f)
+      t args (Heap.union h f) := by
+  intro i inv dj m ag
+  have splitF (a : A) (live : f a ≠ none) : h a = none ∧ i a = none := by
+    have hl := (sep a).resolve_right live
+    exact ⟨hl, (dj a).resolve_left (by simpa [Heap.union, hl] using live)⟩
+  have smaller : Heap.Disjoint h i := by
+    intro a
+    by_cases e : f a = none
+    · simpa [Heap.union, e] using dj a
+    · exact .inl (splitF a e).1
+  have agree : S.Agrees (Heap.union h i) m := by
+    intro a v hv
+    by_cases e : f a = none
+    · apply ag a v
+      simpa [Heap.union, e] using hv
+    · obtain ⟨l, r⟩ := splitF a e
+      simp [Heap.union, l, r] at hv
+  obtain ⟨safe, result⟩ := ok i inv smaller m agree
+  refine ⟨safe, fun r n step => ?_⟩
+  obtain ⟨keeps, j, z, dis, dom, agree', iz, post⟩ := result r n step
+  have fresh (a : A) (live : f a ≠ none) : j a = none ∧ z a = none := by
+    obtain ⟨l, r⟩ := splitF a live
+    have h := dom a
+    cases e : j a <;> cases e' : z a <;> simp [Heap.union, l, r, e, e'] at h ⊢
+  refine ⟨?_, Heap.union j f, z, ?_, ?_, ?_, iz, j, post, ?_, rfl⟩
+  · intro a h
+    by_cases e : f a = none
+    · apply keeps a
+      simpa [Heap.union, e] using h
+    · obtain ⟨l, r⟩ := splitF a e
+      simp [Heap.union, l, r, e] at h
+  · intro a
+    by_cases e : f a = none
+    · simpa [Heap.union, e] using dis a
+    · exact .inr (fresh a e).2
+  · intro a
+    by_cases e : f a = none
+    · simpa [Heap.union, e] using dom a
+    · obtain ⟨l, r⟩ := splitF a e
+      obtain ⟨l', r'⟩ := fresh a e
+      simp [Heap.union, l, r, l', r']
+  · intro a v hv
+    by_cases e : f a = none
+    · apply agree' a v
+      simpa [Heap.union, e] using hv
+    · obtain ⟨l, r⟩ := splitF a e
+      obtain ⟨l', r'⟩ := fresh a e
+      rw [keeps a (by simp [Heap.union, l, r])]
+      apply ag a v
+      simpa [Heap.union, l, r, l', r'] using hv
+  · intro a
+    by_cases e : f a = none
+    · exact .inr e
+    · exact .inl (fresh a e).1
+
 /-- Disjoint parts cannot both claim the mutex, even with empty payloads. -/
 theorem unique_ticket : ¬ Heap.Disjoint (held kind t h) (held kind u g) := by
   intro d
