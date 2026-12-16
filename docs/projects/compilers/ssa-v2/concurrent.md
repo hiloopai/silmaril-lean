@@ -54,7 +54,10 @@ a separate interpretation of that relation.
   In `Silmaril.SSA.StoupRead`, `subst_region`, `subst_label`,
   `subst_eq_region` and `subst_eq_label` recover syntactic substitution
   along standard reads ending in a jump, with the exit grade bound.
-- [ ] (S6) Generation (`cDerOn_iff_gen`) and leaf inversion by former.
+- [x] (S6) Krishnaswami’s `cDerOn_iff_gen` characterizes typing
+  judgments when all generating rules are admitted and `roInv`
+  and both equality-based effect rules are excluded.
+- [ ] **Comparison** Check the resulting leaf inversion by former.
   One block of structural rules suffices locally. Fresh binders and
   stoup lets need the disjunction/existential tree.
 - [ ] (S7) β and stoup-β under the indicated rule restrictions.
@@ -70,10 +73,11 @@ a separate interpretation of that relation.
   `arrow_eta` and `arrow_expand` cover a partial arrow in both
   directions with `NoRoInv` on the input. The output derivations
   can use effect transfer.
-- [ ] (S7) `CTm.Sim`, `CDerOn.sim`, `CDerOn.newlock_precise`,
-  `Std.rewrite_typing` and `Std.prod_eta`. The pin adds product η
-  forward using equality in **every** environment, generator congruence
-  and derivation restrictions.
+- [x] (S7) [Pinned rewriting](../../../../Silmaril/SSA/Krishnaswami/Std/MetaRewrite/Thms.lean).
+  `Std.rewrite_typing` uses generator congruence, equality in
+  **every** environment and `NoEqEffect`. Forward `Std.prod_eta`
+  also excludes `roInv`. See `CTm.Sim`, `CDerOn.sim` and
+  `CDerOn.newlock_precise` in the declaration index.
 - [x] (S7) **Negative** `local_rewrite_fails`,
   `product_expansion_fails`, `sum_expansion_fails` and
   `sum_contraction_fails` distinguish the typings for **values**
@@ -149,9 +153,10 @@ including (M6′), and (A1–A6) see [executions](assertions.md#executions),
 - [ ] (K1) Tokens, partial joins, cancellation, obligations, support and
   (W1) for parts. Compare `Thread.Tok`, `Thread.Obs`, `part_W1` and
   `lpart_W1` with the [existing CSL](integration.md#separation-logic).
-- [ ] (K2) Equivariant scheduler and pool agree on exits modulo fresh
-  names, fault, blocking and divergence. Cover the four `run` iff
-  theorems and a scheduler that chooses only enabled steps.
+- [x] (K2) [Scheduler and pool](../../../../Silmaril/SSA/Krishnaswami/Thread/Pool/Thms.lean).
+  Under equivariance, `exitsTo_run_iff`, `faults_run_iff`,
+  `blocked_run_iff` and `diverges_run_iff` match the four
+  possibilities separately. Exit comparison uses nominal restriction.
 - [ ] (K3a–e,g) Safety under return, bind, frame, consequence and
   invariant/variant loops. Total implies partial. Distinguish the
   greatest and least safety predicates and chosen and determined splits.
@@ -188,7 +193,7 @@ Combining the three non-exit observations can invalidate nonblocking.
 - [ ] (G1–G2) Plain and nominal segments, waiting, monotone bind,
   iteration and the four complete Elgot laws. Compare supported maps to
   the plain-set interface and discharge strength.
-- [ ] (G3) `Machine.seg`, `agreeNom_iff_segFam` and `refNom_iff_le`.
+- [x] (G3) `Machine.seg`, `agreeNom_iff_segFam` and `refNom_iff_le`.
   Use fitting environments with names and keep the size hypothesis in
   the reverse comparison.
 - [ ] (G4) First-segment bisimulation, uniformity, quotient of supported
@@ -263,20 +268,22 @@ the former table-only semantics does not settle a law in this model.
   needs persistence, (W1), equivariance of the machine and
   interpretation, and no invention. Repeated silent holes use
   the least solution, hence can diverge.
-- [ ] (P5) `exitsTo_closed_iff_ends`, `diverges_closed_iff_divAt`.
-  Keep a known main id, fresh-name renaming, silent steps, flush and
-  the child stop postcondition. A child allowed to return breaks the
-  forward comparison.
+- [x] (P5) `exitsTo_closed_iff_ends` and `diverges_closed_iff_divAt`
+  use equivariance, safety with empty main stop post, fitting
+  resources, known run tokens and a known main id. The exit
+  comparison also needs no invention and known initial world support.
+  The final pool has flushed its resources and the environment is still.
 - [x] (P6/G6) [Typed fillings](../../ssa-pool-bisim.md#contexts-and-divergence).
   `Fill.TRef.ctxLe` and `Fill.TEq.ctxEq` apply to non-stopping
   `Holed` programs with a token-free initial part, known names,
   fitting frame and nonempty formula type. They give freedom from
   faults and inclusion or equality of outcomes. `Fill.CtxEq.diverges_iff`
   compares possible divergence. Blocked runs contribute no outcome.
-- [ ] (P7 finite) Unfolding, truncation, `TEq.showsFin` and
+- [x] (P7 finite) Unfolding, truncation, `TEq.showsFin` and
   `poolBridgeTFin` give ends and covers. `TEq.equivS_of_depth` and
   `poolBridgeT_of_depth` give all four observations for bounded
-  thread-node depth. Account for frame preservation and names.
+  thread-node depth. The bounded bridge requires monotone posts,
+  (W1), persistence, equivariance and no invention.
 - [x] (P7) [New unbounded comparison](../../ssa-pool-bisim.md).
   `Machine.TEq.equivS` compares ends, covers, divergence at a
   position and infinitely many environment moves. It uses (W1),
@@ -496,9 +503,11 @@ before composing them.
   `standard_nonblocking` requires uniformly available inhales.
   A blocked path can coexist with a successful path, so this
   example is consistent with (T5).
-- [ ] Check `Std.prog1_returns` (cell transfer), `Std.prog2_runs`
-  (shared lock) and `Std.prog3_ctxEq` (elimination of a heap round
-  trip). Keep their derivations, schedules and observation scopes.
+- [x] [Standard programs](declarations.tsv).
+  `Std.prog1_returns` and `Std.prog2_runs` exclude faults,
+  divergence and blocking beside any initial heap. The first
+  also forces every exit to return 1. `Std.prog3_ctxEq` compares
+  the heap round trip with exit 7 in the typed filling semantics.
 - [x] [Lock program](../../ssa-typed-memory.md). With natural-number
   names, `prog2_returns` limits every source exit to 0 or 1 beside
   any heap. `locking_values` proves **both** values possible and

@@ -83,16 +83,15 @@ decision against the actual derivation family and its model instances.
 Revision `d1494333cdbf1412c581fc17c0801ef1df2bce21` incorporates
 two further results. The numbering is local to `notes/concurrent/`.
 
-- [ ] (G5) `2afbb80`, `e778664`. In `lean/SSA/Thread/TEqUnif.lean`,
+- [x] (G5) `2afbb80`, `e778664`. In `lean/SSA/Thread/TEqUnif.lean`,
   `SSA.Machine.TEq.unif` requires safety at both invariants and
   checks the simulation premise on entries of the first. Retain
   support, monotonicity, no invention, equivariance and (W1).
   `TEq.dagger` uses the identity map. The note distinguishes
   closure of typed thread equality from closure of pool equality
   and from an inference rule for pure label terms. For pools,
-  finite runs have a hand argument. Nonterminating runs with a
-  map dropping names remain a problem.
-- [ ] (P9b) `6e1b5fa`. `SSA.Pool.Equiv.agreeNom` gives the
+  see the [subsequent proofs and counterexample](#pool-uniformity).
+- [x] (P9b) `6e1b5fa`. `SSA.Pool.Equiv.agreeNom` gives the
   converse at a token-free part. `SSA.Pool.equiv_thrF_iff` requires
   safety of both embedded trees as well as support and the model
   hypotheses. Include `lean/SSA/Thread/PoolUnbridgeOrder.lean`
@@ -111,7 +110,7 @@ Revision `eecd29cc429be8559cd029a8b8d588ac55e7327a` includes
   `SSA.Ref.EqSem.ofTEq_unif` for the typed thread interpretation.
   Check `EqSem.DetSound` and `EqSem.Unif` when switching to another
   interpretation. Declaring these properties alone proves no law.
-- [ ] `lean/SSA/Thread/PoolLawDetachFork.lean` and
+- [x] `lean/SSA/Thread/PoolLawDetachFork.lean` and
   `Thread/PoolLawGoals.lean` give `SSA.Pool.EquivS.detach_fork`
   and `SSA.Ref.poolLaw_detachFork`. This brings the list to **11
   of 15**. `forkJoin`, `forkFork`, `forkFirst` and `forkPast`

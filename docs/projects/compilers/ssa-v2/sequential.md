@@ -27,9 +27,11 @@ of a hypothesis. Checked items refer to the stated scope only.
   `freydEquivIndexed` and `elgotFreydEquivIndexed` recover
   both structures over a **fixed** cartesian distributive base.
   The second includes iteration.
-- [ ] §§1.8–1.9. Explicit strength, strong Elgot laws, Kleisli construction
-  and direct versus transported operations (`toIndexedElgotFreyd_eq`,
-  `hat_eq`). Do not impose commutativity.
+- [x] §§1.8–1.9. `StrongElgotMonad.toIndexedElgotFreyd_eq`
+  identifies direct and transported structures.
+  `StrongElgotMonad.hat_eq` and `ElgotFreyd.hat_eq` identify
+  the parameterized operations. Strength is explicit.
+  No commutativity premise is needed.
 
 ## Calculi
 
@@ -64,12 +66,14 @@ of a hypothesis. Checked items refer to the stated scope only.
   pure terms, and decoding of a stoup substitution as a let.
 - [x] §§6.5–6.9. [Equation equivalences](#completeness) for
   impure terms, regions and labels use `Eqv.D_C` and
-  `RoundTrip.C_D`. `Interp.sound_lab` gives direct label soundness.
+  `RoundTrip.C_D`. The former decodes CPS with an
+  arbitrary continuation to a let. The latter substitutes a
+  tabulated continuation for the stoup. `Interp.sound_lab` gives direct label soundness.
   Retain the continuations and exit shape in the inverse.
 - [ ] §§7.1–7.5. EEC† duality on types, contexts and terms, substitution and
   equation preservation. Record stability under renaming of the uniformity
   side condition and the relation between the two side conditions.
-- [ ] §§7.6–7.7. `dc_dc_stoup`, `dc_dc_empty`, `dc_iff_pure`,
+- [x] §§7.6–7.7. `dc_dc_stoup`, `dc_dc_empty`, `dc_iff_pure`,
   `Tm.C_eq_E_dc` and `LEqv.toCEq_pure`. Retain transports along type
   equalities and the extra unit elimination in the empty-stoup case.
 
