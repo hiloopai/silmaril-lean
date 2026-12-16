@@ -58,6 +58,16 @@ theorem detached_program :
       (fun _ => Machine.plus (exitPostT (Assn.emp : CAssn T [.unit]))) :=
   Proofs.SSA.SeparationInstitution.Dialects.Examples.detached_program b p
 
+/-- With any outside heap, main finishes before the detached child
+begins to create locks. All dialects have a common completed endpoint. -/
+theorem detached_runs (w : Store) :
+    let σ := regionPool (Dynamic.program Nat) PUnit.unit
+    ∃ j a b τ z, let es := detachedLog j a b
+      a ≠ b ∧ Schedule (fun _ => false) σ w es τ w ∧ τ.Done PUnit.unit ∧ z.control.done ∧
+        (∀ (m : Base) (p : Option RacePolicy), m.observe p (start w) es z) ∧
+        Guarantee σ w w (Machine.plus (exitPostT (Assn.emp : CAssn T [.unit]))) (fun _ => false) es τ w z :=
+  Proofs.SSA.SeparationInstitution.Dialects.Examples.detached_runs w
+
 /-- Every observed, completed, ownership-certified execution of
 Krishnaswami's allocate/fork/write/join/read/free program returns one. -/
 theorem joined_value (g : Store) {aux : Nat → Bool} {s s' : World Slot} {es : List (Event Slot)}
