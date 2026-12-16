@@ -6,7 +6,7 @@ import Silmaril.Proofs.SSA.WholeToken
 /-!
 # What owning an atomic location tells us about the view
 
-Neel Krishnaswami, *ssa-v2*, concurrent `ra/cas.md` §6.
+Neel Krishnaswami, *ssa-v2*, concurrent `ra/cas.md` §§4.5 and 6.
 See `NOTICES/KrishnaswamiSSA`.
 -/
 
@@ -52,5 +52,19 @@ theorem unshare {l : A} {h : Hist A} {V : RA.View A} {m : Mem A}
     (∀ B b U n, (Atomic.mach A).ActStep ⟨.inr .unshare, (l, V)⟩ m B (b, U) n →
       b = h.lastVal ∧ h.lastTs < U.ts l ∧ h.lastVw ≤ U) :=
   Proofs.unshare e chain seen
+
+/-- In CAS §4.5, every step-one configuration satisfying `RInv` has a
+variant obtained by increasing only the main view.
+It fails `Good.vD` at that set of names. -/
+theorem unknown_view
+    {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+    {B W X Fml : Type} [NomSepAlg A B] [NomSepAlg A W] [Nominal A X] [Nominal A Fml]
+    {M : Machine A S W} {R : Over M B}
+    {sem : Fml → Set (Part A W Fml)} {t : A} {g : Part A W Fml} {D : Finset A}
+    {s : St A S X} {V : Views A} {m : B} {σ : Pool.Cfg A S W Fml X}
+    (h : RInv R sem t g D (s, V) m σ) :
+    ∃ U : Views A, V.main ≤ U.main ∧ V.thr = U.thr ∧ V.lk = U.lk ∧
+      RInv R sem t g D (s, U) m σ ∧ ¬ supp U ⊆ D :=
+  Proofs.unknown_view h
 
 end SSA.WholeToken
