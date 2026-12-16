@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.Refinement.Outbox.N5
 public import Silmaril.SSA.Refinement.RunBind.Defs
 public import Silmaril.SSA.Refinement.RunBind.Calculus
 import Silmaril.Proofs.SSA.Refinement.RunBind.Example
@@ -67,5 +68,16 @@ theorem initial_test_fails :
       ValidRuns M sem (fun _ => returns A D) (fun _ => ∅) D (finish A x) r) ∧
     ¬ ValidRuns M sem (fun _ => returns A D) (fun _ => ∅) D (program A) emp :=
   Proofs.initial_test_fails
+
+/-- Prefix any run-valid program at a known zero cell by Krishnaswami's N5
+fork, join and read. The exact intermediate cell is a return frame which
+the wide join annotation alone cannot guarantee (`Outbox.N5.separation`). -/
+theorem after_wide {Y : Type} [Nominal A Y] {Post : Finset A → Set (Y × Owned A)}
+    {c : Tree (thrSigF A (Std.Fml A) (Std.modelD16 A).sig).R Y}
+    {l : A} (hl : l ∈ D)
+    (next : ValidRuns M sem Post (fun _ => ∅) D c (Outbox.N5.part l (.num 0))) :
+    ValidRuns M sem Post (fun _ => ∅) D
+      (Tree.bind (Outbox.N5.wide l) (fun _ => c)) (Outbox.N5.part l (.num 0)) :=
+  Proofs.after_wide hl next
 
 end SSA.Refinement.RunBind.Example

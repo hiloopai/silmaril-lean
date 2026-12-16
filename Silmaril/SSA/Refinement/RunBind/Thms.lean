@@ -52,6 +52,20 @@ theorem bind_fixed (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (he : M.Equ
   bind hw hm he hi hs hd first fun _ x r sub hx hr h =>
     (next x r h).mono (Finset.union_subset (Finset.union_subset sub hx) hr)
 
+/-- Pass a frame in the return post to the next program. Both pieces
+are known at the handoff, even if the frame was not known initially.
+The continuation is free to consume it. -/
+theorem bind_framePost (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (he : M.Equivariant)
+    (hi : M.NoInvent) (hs : ∀ (π : FinPerm A) φ b, b ∈ sem φ → π • b ∈ sem (π • φ))
+    (hd : FunSupports (↑D : Set A) d) {f : Part A W F}
+    (first : ValidRuns M sem (Machine.framePostD Mid f) Sp D c p)
+    (next : ∀ B x r v, D ⊆ B → supp x ⊆ B → supp r ⊆ B → supp f ⊆ B → Join r f v →
+      (x, r) ∈ Mid B → ValidRuns M sem Post Sp B (d x) v) :
+    ValidRuns M sem Post Sp D (Tree.bind c d) p :=
+  bind hw hm he hi hs hd first fun B x v sub hx hv ⟨r, j, h⟩ =>
+    let names := Finset.union_subset_iff.mp ((part_W1 hw _ _ _ j) ▸ hv)
+    next B x r v sub hx names.1 names.2 j h
+
 variable {E : Pool.Env A W F Y} [MulAction (FinPerm A) E.Q] {q : E.Q}
 
 /-- At a given start, only W1, support of the composite and namedness

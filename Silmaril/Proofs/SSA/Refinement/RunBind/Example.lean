@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.SSA.Refinement.Outbox.N5
+public import Silmaril.SSA.Refinement.RunValidityBridge.Source
 public import Silmaril.SSA.Refinement.RunBind.Defs
 public import Silmaril.SSA.Refinement.RunBind.Thms
 public import Silmaril.SSA.KrishnaswamiValidity.Thread.PoolValidSafe.Thms
@@ -167,5 +169,26 @@ theorem initial_test_fails :
   refine ⟨fun _ _ hx _ hr => initial_only hx hr, fun h => ?_⟩
   obtain ⟨a, ha⟩ := Infinite.exists_notMem_finset D
   exact ha (valid_iff.mp h a ha).1
+
+theorem after_wide {Y : Type} [Nominal A Y] {Post : Finset A → Set (Y × Owned A)}
+    {c : Tree (thrSigF A (Std.Fml A) (Std.modelD16 A).sig).R Y}
+    {l : A} (hl : l ∈ D)
+    (next : ValidRuns M sem Post (fun _ => ∅) D c (Outbox.N5.part l (.num 0))) :
+    ValidRuns M sem Post (fun _ => ∅) D
+      (Tree.bind (Outbox.N5.wide l) (fun _ => c)) (Outbox.N5.part l (.num 0)) := by
+  let f := Outbox.N5.part l (.num 0)
+  have first : ValidRuns M sem (Machine.framePostD (fun _ => {z | z.2 = emp}) f)
+      (fun _ => ∅) D (Outbox.N5.wide l) f :=
+    RunValidity.Bridge.of_outbox
+      ((Outbox.N5.run_iff (P := {v | ∃ r, Join r f v ∧ r = emp}) hl).mpr
+        ⟨emp, join_comm (join_emp f), rfl⟩)
+  refine RunBind.bind_framePost Heap.w1 (Ref.ModelD16.mt_persAct Std.localActD16 Heap.w1)
+    Std.mt_equivariantD16 Std.mt_noInventD16 (Std.thr A).sem_smul
+    (fun π hπ _ => next.sup π hπ) first ?_
+  intro B x r v more _ _ _ j hr
+  change r = emp at hr
+  subst r
+  rw [join_func j (join_comm (join_emp f))]
+  exact next.mono more
 
 end SSA.Refinement.RunBind.Example.Proofs
