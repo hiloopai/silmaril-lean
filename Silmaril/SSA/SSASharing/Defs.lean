@@ -104,4 +104,55 @@ with a tag parameter, independent of which leaf will be entered. -/
 def back {L : S.LTy} {P : S.CTy} (u : LTm S Γ L P) : ARgn S (P.ext Γ) (leaves L) :=
   bindId (lower u) (route L (Ren.id _))
 
+/-! ## Syntax size
+
+Count term constructors and block declarations, including all operands and
+bodies. Types are annotations, and a variable or label reference takes
+constant space. The interface tree matters because we generate a dispatcher.
+-/
+
+/-- Sum over all positions, including distinct positions of the same type. -/
+def blockSum : (N : Ctx S) → (∀ ⦃B : S.Ty⦄, Var N B → Nat) → Nat
+  | [], _ => 0
+  | _ :: N, f => f .z + blockSum N (fun _ x => f (.s x))
+
+/-- Number of expression constructors. -/
+def tmSize {Γ : Ctx S} {A : S.Ty} {ε : Eff} : Tm S ε Γ A → Nat
+  | .var _ | .unit => 1
+  | .pop _ a | .eop _ a | .inl a | .inr a | .abort a => 1 + tmSize a
+  | .let_ a b | .pair a b | .letpair a b | .iter a b => 1 + tmSize a + tmSize b
+  | .case a b c => 1 + tmSize a + tmSize b + tmSize c
+
+/-- Number of label-calculus constructors including embedded expressions. -/
+def labSize {Γ : Ctx S} {L : S.LTy} {P : S.CTy} : LTm S Γ L P → Nat
+  | .stoup | .top => 1
+  | .fst t | .snd t | .lam t => 1 + labSize t
+  | .pair s t | .fix s t | .slet s t => 1 + labSize s + labSize t
+  | .app t v => 1 + labSize t + tmSize v
+  | .let_ v r | .op _ v r | .letpair v r => 1 + tmSize v + labSize r
+  | .case v r s => 1 + tmSize v + labSize r + labSize s
+  | .abort v => 1 + tmSize v
+
+/-- Size of the exit interface, counting also empty subtrees. -/
+def interfaceSize : S.LTy → Nat
+  | .arr _ | .top => 1
+  | .prod L M => 1 + interfaceSize L + interfaceSize M
+
+/-- Size of the expanded lexical syntax, counting every declared block once. -/
+def rgnSize {Γ K : Ctx S} : Rgn S Γ K → Nat
+  | .br _ a => 1 + tmSize a
+  | .let_ a r | .letpair a r => 1 + tmSize a + rgnSize r
+  | .case a r s => 1 + tmSize a + rgnSize r + rgnSize s
+  | .wh N r W => 1 + rgnSize r + blockSum N (fun _ x => 1 + rgnSize (W x))
+
+/-- The exact syntax added by `bind`, independent of the continuation. -/
+def bindCost {Γ : Ctx S} {A : S.Ty} {ε : Eff} : Tm S ε Γ A → Nat
+  | .var _ | .unit => 2
+  | .pop _ a | .eop _ a | .inl a | .inr a | .abort a => 3 + bindCost a
+  | .let_ a b => bindCost a + bindCost b
+  | .pair a b => 4 + bindCost a + bindCost b
+  | .letpair a b => 2 + bindCost a + bindCost b
+  | .iter a b => 8 + bindCost a + bindCost b
+  | .case a b c => 8 + bindCost a + bindCost b + bindCost c
+
 end SSA.Sharing

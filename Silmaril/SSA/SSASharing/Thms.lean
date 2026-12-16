@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.SSASharing.Defs
 import Silmaril.Proofs.SSA.SSASharing.Normalize
 import Silmaril.Proofs.SSA.SSASharing.RoundTrip
+import Silmaril.Proofs.SSA.SSASharing.Size
 
 /-! # Correctness of the sharing variants of Neel Krishnaswami's SSA translations -/
 
@@ -66,5 +67,35 @@ theorem back_eqv (r : Reg S Γ L) : Rgn.Eqv (back r).rgn r.backRgn :=
 /-- (B3), identifying exits with the corresponding leaves. -/
 theorem back_tr (r : Rgn S Γ K) : Rgn.Eqv ((back r.tr).rgn.lren (Ren.ofLty K)) r :=
   Proofs.back_tr r
+
+/-! ## Size of expanded lexical syntax -/
+
+theorem join_size (r : ARgn S (A :: Γ) K) (b : ARgn S Γ [A]) :
+    rgnSize (join r b).rgn = 2 + rgnSize b.rgn + rgnSize r.rgn :=
+  Proofs.join_size r b
+
+/-- The continuation has coefficient one, even under nested cases and loops. -/
+theorem bind_size (a : Tm S ε Γ A) (ρ : Ren Γ Δ) (r : ARgn S (A :: Δ) K) :
+    rgnSize (bind a ρ r).rgn = bindCost a + rgnSize r.rgn :=
+  Proofs.bind_size a ρ r
+
+theorem bindCost_le (a : Tm S ε Γ A) : bindCost a ≤ 8 * tmSize a :=
+  Proofs.bindCost_le a
+
+theorem normalize_size (r : Rgn S Γ K) : rgnSize (normalize r).rgn ≤ 8 * rgnSize r :=
+  Proofs.normalize_size r
+
+theorem lower_size (u : LTm S Γ L P) : tmSize (lower u) ≤ 3 * labSize u :=
+  Proofs.lower_size u
+
+theorem route_size (L : S.LTy) (κ : Ren (leaves L) K) :
+    rgnSize (route (Γ := Γ) L κ).rgn ≤ 6 * interfaceSize L :=
+  Proofs.route_size L κ
+
+/-- Linear in the input term and exit interface. No multiplier for the
+number of entries of a label term appears here. -/
+theorem back_size (u : LTm S Γ L P) :
+    rgnSize (back u).rgn ≤ 24 * labSize u + 6 * interfaceSize L :=
+  Proofs.back_size u
 
 end SSA.Sharing
