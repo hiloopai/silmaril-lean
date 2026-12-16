@@ -146,5 +146,13 @@ theorem zbytes_iff (c : Cursor) (bs : List UInt8) (rest : Cursor) :
       Advanced c rest (bs.length + 1) :=
   Silmaril.Proofs.Dwarf.Wire.zbytes_iff c bs rest
 
+theorem take_prefix (c : Cursor) (head tail : List UInt8) (hc : c.bytes = head ++ tail) :
+    ∃ s rest, Partition c s rest head.length ∧ s.bytes = head ∧ rest.bytes = tail :=
+  Silmaril.Proofs.Dwarf.Wire.take_prefix c head tail hc
+
+theorem at_prefix (c : Cursor) (head tail : List UInt8) (hc : c.bytes = head ++ tail) :
+    AtBytes c.data c.pos head :=
+  Silmaril.Proofs.Dwarf.Wire.at_prefix c head tail hc
+
 end Silmaril.Dwarf.Wire
 end
