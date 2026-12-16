@@ -1,0 +1,113 @@
+module
+
+public import Silmaril.SSA.BasePreservation.GhostKeyTransfer.Defs
+import Silmaril.Proofs.SSA.BasePreservation.GhostKeyTransfer.Comparison
+import Silmaril.Proofs.SSA.BasePreservation.GhostKeyTransfer.Uniform
+
+/-! # Reserve heap keys through both modes and both effect transfers
+
+New proofs for Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA` and
+`docs/projects/compilers/ssa-v2/comparisons/ghost-key-transfer.md`.
+-/
+
+public section
+namespace SSA.BasePreservation.GhostKeyTransfer
+open Ref SSA.Std BaseStructure Standard Escape
+
+variable {N : Type} [DecidableEq N] [Infinite N] {Γ Δ : Ctx sig} {l k : sig.LTy} {A : sig.Ty}
+  {G : Assn (model N) Δ} {H P : Assn (model N) Γ} {U : Assn (model N) (A :: Γ)}
+  {Q : Assn (model N) (A :: Addr :: Γ)} {j : Site.J N} {b : Rule} {X : Site.J N → Prop}
+
+theorem reservation (σ : Subst Γ Δ) : Reservation (vacant (N := N) σ) :=
+  Proofs.reservation σ
+
+theorem Reservation.lift (g : Reservation G) (h : Lift G H) : Reservation H :=
+  Proofs.lift g h
+
+/-! ## Hypothetical markers in the original totality premises -/
+
+/-- Some footprint avoids every reserved key, even when the ambient heap owns some of them. -/
+theorem Reservation.avail (g : Reservation H) (a : U.Avail) : (U.and H.wk).Avail :=
+  Proofs.avail g a
+
+/-- Preserve the chosen fresh name. The marker heap stores only numbers. -/
+theorem Reservation.availNu (g : Reservation H) (a : Q.AvailNu) : (Q.and H.wk.wk).AvailNu :=
+  Proofs.availNu g a
+
+/-- When the released footprint avoids the keys, some compatible replacement also avoids them. -/
+theorem Reservation.room (g : Reservation H) (a : P.Room U) : (P.and H).Room (U.and H.wk) :=
+  Proofs.room g a
+
+theorem Reservation.fixed (g : Reservation H) (a : AllocationKeys.FixedKeys P) : Agrees H P :=
+  Proofs.fixed g a
+
+/-- Agreement upgrades one safe choice to safety of all choices in the typing premise. -/
+theorem Uniform.keeps (ok : Uniform G b j) (g : Reservation G)
+    (hs : Step (specs N) (HeapTypicality.effects N) X b j) : Keeps G b j :=
+  Proofs.uniform g hs ok
+
+theorem Checked.step (hs : Step (specs N) (HeapTypicality.effects N) (Checked G) b j)
+    (ok : Keeps G b j) : Checked G j :=
+  .infer ok hs (fun _ a => a)
+
+/-- At every inference except a ghost introduction the last argument is `trivial`. -/
+theorem Checked.uniform (g : Reservation G) (hs : Step (specs N) (HeapTypicality.effects N) (Checked G) b j)
+    (ok : Uniform G b j) : Checked G j :=
+  Checked.step hs (ok.keeps g hs)
+
+theorem Checked.der (d : Checked G j) : Proven j :=
+  Proofs.derive d
+
+/-! ## Transfer every effect flag, including across partial premises -/
+
+variable {m : Mode} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k}
+  {r : RTm (model N) Γ l .reg} {t : RTm (model N) Γ l (.lab k)} {ε δ : Fx}
+
+/-- Preserve mode and grade while reserving keys at entry and all exits. -/
+theorem region (g : Reservation G) (h : Lift G H) (d : Checked G (.reg m L r P ε)) :
+    Proven (.reg m (L.and H) r (P.and H) ε) :=
+  Proofs.region g h d
+
+/-- Includes partial fix and well-founded total fix. All label effects are unchanged. -/
+theorem label (g : Reservation G) (h : Lift G H) (d : Checked G (.lab m L t M)) :
+    Proven (.lab m (L.and H) t (M.and H)) :=
+  Proofs.label g h d
+
+variable {R : Assn (model N) Δ} {v : RTm (model N) Δ (.arr A) .reg} (σ : Subst Γ Δ)
+
+/-- Tighten the fresh witness on any subdomain. No result visibility or uniqueness premise. -/
+theorem retype (hp : Footprints.Owned P) (hq : AllocationKeys.Allocated P Q) (h : R.Entails (P.substS σ))
+    (d : Checked (vacant σ) (.reg m (.arr A ((freshExit Q).substS σ.lift) .one) v R ε)) :
+    Proven (.reg m (.arr A (freshExit (Q.substS σ.lift.lift)) .one) v R ε) :=
+  Proofs.retype σ hp hq h d
+
+/-- Keep the original exhale even on a smaller input. -/
+theorem comparison (hp : HeapTypicality.Exact P) (hq : NoChoice Q) (key : AllocationKeys.Allocated P Q)
+    (h : R.Entails (P.substS σ)) (nb : ε.nb)
+    (d : Checked (vacant σ) (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) v R ε)) :
+    Proven (.eqReg (.arr A .top .one) v (RTm.specTm (P.substS σ) (Q.substS σ.lift.lift)) R) :=
+  Proofs.comparison σ hp hq key h nb d
+
+variable {p : Parameters.Code N Γ} {u : RTm (model N) Δ (.arr p.A) .reg} {K : LTyR (model N) Δ (.arr p.A)}
+
+/-- Only the partial effect donor needs the key test if there is a total proof
+at the new exit. The comparison to the donor can be at unrelated exits. -/
+theorem donor (hq : AllocationKeys.Allocated p.P p.Q) (nb : ε.nb)
+    (d : Proven (.reg .tot (.arr p.A (freshExit (p.Q.substS σ.lift.lift)) .one) (p.c.subst σ) (p.P.substS σ) δ))
+    (e : Proven (.eqReg K (p.c.subst σ) u (p.P.substS σ)))
+    (a : Checked (vacant σ) (.reg .part (.arr p.A ((freshExit p.Q).substS σ.lift) .one) u (p.P.substS σ) ε)) :
+    Proven (subst (heapSubst N) (ProducerTest.equation p) σ) :=
+  Proofs.donor σ hq nb d e a
+
+/-- Solve the one-location trial even if the witness is never returned. -/
+theorem trial (hq : AllocationKeys.Allocated p.P p.Q)
+    (d : Checked (vacant (Subst.ofRen (Ren.wk (Γ := Γ) (A := Addr)))) (ProtectedNames.trial p)) :
+    Proven (ProducerTest.fresh p) :=
+  Proofs.trial hq d
+
+theorem isolated (hq : ∀ γ, (p.P.sat γ).Nonempty → IsolatedCell.Hidden p.Q γ)
+    (d : Checked (vacant (Subst.ofRen (Ren.wk (Γ := Γ) (A := Addr)))) (ProtectedNames.trial p)) :
+    Proven (ProducerTest.fresh p) :=
+  trial (AllocationKeys.allocated hq) d
+
+end SSA.BasePreservation.GhostKeyTransfer
