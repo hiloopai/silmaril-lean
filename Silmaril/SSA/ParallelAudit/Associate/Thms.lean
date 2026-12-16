@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Krishnaswami.Par.SeqDiv.Thms
+public import Silmaril.SSA.Krishnaswami.Par.Spawn.Thms
 import Silmaril.Proofs.SSA.ParallelAudit.Associate
 
 /-! **Neel Krishnaswami**, *ssa-v2*, `lab-assertions-par.md` §10.4.
@@ -56,5 +57,12 @@ theorem Sched.inter_assoc_ne :
       (fun p => Tree.ret (p.1.1, (p.1.2, p.2))) ≠
     s.inter (⊥ : Tree S.R X) (s.inter (⊥ : Tree S.R Y) (⊥ : Tree S.R Z)) :=
   ParallelProofs.inter_assoc_ne s
+
+/-- Three spawns return differently bracketed residual children.
+Open sequencing is not associative as a tree equation (§10.6). -/
+theorem Sched.seqS_assoc_ne :
+    let t := Sched.spawnR 𝔸 (⊥ : Tree S.R PUnit.{u + 1})
+    s.seqS (s.seqS t fun _ => t) (fun _ => t) ≠ s.seqS t (fun _ => s.seqS t fun _ => t) :=
+  ParallelProofs.seqS_assoc_ne s
 
 end SSA.Machine

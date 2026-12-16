@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Krishnaswami.Par.SeqDiv.Thms
+public import Silmaril.SSA.Krishnaswami.Par.Spawn.Thms
 import Silmaril.SSA.Krishnaswami.Par.ChInter.Thms
 import Silmaril.SSA.Krishnaswami.Par.ChSound.Thms
 
@@ -225,6 +226,37 @@ theorem inter_assoc_ne :
   have hl := congrFun (Tree.node_inj e) s.l
   simp only [↓reduceIte, s.interL_node, Tree.bind_node] at hl
   exact Tree.bot_ne_node _ _ ((Tree.side_bot _ _ _).symm.trans hl.symm)
+
+local instance : Nominal 𝔸 PUnit.{u + 1} := Nominal.discrete 𝔸 PUnit
+
+private theorem join2_assoc_ne : s.join2 (s.join2 ⊥ ⊥) ⊥ ≠ s.join2 ⊥ (s.join2 ⊥ ⊥) := by
+  classical
+  intro e
+  unfold Sched.join2 at e
+  rw [s.inter_eq Tree.bot_ne_ret Tree.bot_ne_ret, Tree.bind_node,
+    s.inter_eq (fun _ => (Tree.ret_ne_node _ _ _).symm) Tree.bot_ne_ret,
+    s.inter_eq Tree.bot_ne_ret (fun _ => (Tree.ret_ne_node _ _ _).symm),
+    Tree.bind_node, Tree.bind_node] at e
+  have hl := congrFun (Tree.node_inj e) s.l
+  simp only [↓reduceIte, s.interL_node, Tree.bind_node] at hl
+  have hb (t : Tree S.R PUnit.{u + 1}) : s.interL (⊥ : Tree S.R PUnit.{u + 1}) t = ⊥ :=
+    Tree.side_bot _ _ _
+  simp only [hb, Tree.bot_bind] at hl
+  exact Tree.bot_ne_node _ _ hl.symm
+
+theorem seqS_assoc_ne :
+    let t := Sched.spawnR 𝔸 (⊥ : Tree S.R PUnit.{u + 1})
+    s.seqS (s.seqS t fun _ => t) (fun _ => t) ≠ s.seqS t (fun _ => s.seqS t fun _ => t) := by
+  intro t e
+  have h (a : Tree S.R PUnit.{u + 1}) (ha : ∀ π : FinPerm 𝔸, π • a = a) :
+      (Tree.fs 𝔸 a).1 = a := Tree.fs_val (s := ∅) (fun π _ => ha π)
+  have h0 := h ⊥ (fun π => Tree.smul_bot π)
+  have h1 := h (s.join2 ⊥ ⊥) (by simp only [s.smul_join2, Tree.smul_bot, implies_true])
+  simp only [t, Sched.spawnR, Sched.seqS, Tree.ret_bind, s.race_ret, Sched.after, h0, h1] at e
+  have he := congrArg (fun p : PUnit × Th 𝔸 S => p.2.1) (Tree.ret_inj e)
+  have h2 := h (s.join2 (s.join2 ⊥ ⊥) ⊥) (by simp only [s.smul_join2, Tree.smul_bot, implies_true])
+  have h3 := h (s.join2 ⊥ (s.join2 ⊥ ⊥)) (by simp only [s.smul_join2, Tree.smul_bot, implies_true])
+  exact join2_assoc_ne s (h2.symm.trans (he.trans h3))
 
 end ParallelProofs
 end SSA.Machine
