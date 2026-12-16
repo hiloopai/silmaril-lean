@@ -4,11 +4,11 @@ public import Silmaril.SSA.Krishnaswami.Std.Fml.Thms
 import Silmaril.Proofs.SSA.LawsAudit.Examples.Thms
 
 /-!
-# The two opening derivations of the concurrent calculus
+# Examples of concurrent typing
 
 New proofs for Neel Krishnaswami's *ssa-v2*, `notes/concurrent/syntax.md`
-before §1. The fork proof follows his `Std.prog1_der`. See
-`NOTICES/KrishnaswamiSSA`. Neither proof needs equality-based effects.
+before §1 and in §1.5. The fork proof follows his `Std.prog1_der`. See
+`NOTICES/KrishnaswamiSSA`. These proofs avoid equality-based effects.
 -/
 
 public section
@@ -40,5 +40,13 @@ theorem fork_write_join (μ : Mode) (l : Tm sig .pure Γ (.base .loc)) (w : Tm s
       (.fork P Q (.op SEOp.write (.pair l w) (.app .stoup .unit))
         (.join (.var .z) (.app .stoup .unit))) (o.star (liftA T (ptAny l))) ε) :=
   Proofs.fork_write_join μ l w
+
+/-- Read-only and deterministic grades exclude reachable thread nodes.
+The other arm of a known injection may contain *any* thread syntax,
+even under total typing at the inhabited empty-part assertion. -/
+theorem dead_arm (μ : Mode) (s : CTm T (.unit :: Γ) (.arr .unit) .reg) :
+    D (.reg μ (.arr .unit .emp Fx.one)
+      (.case (.inl .unit) (.app .stoup .unit) s) .emp Fx.one) :=
+  Proofs.dead_arm μ s
 
 end SSA.LawsAudit.Examples

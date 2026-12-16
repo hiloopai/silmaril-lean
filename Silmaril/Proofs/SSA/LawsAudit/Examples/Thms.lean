@@ -3,11 +3,11 @@ module
 public import Silmaril.SSA.Krishnaswami.Std.Fml.Thms
 
 /-!
-# The two opening derivations of the concurrent calculus
+# Examples of concurrent typing
 
 New proofs for Neel Krishnaswami's *ssa-v2*, `notes/concurrent/syntax.md`
-before §1. The fork proof follows his `Std.prog1_der`. See
-`NOTICES/KrishnaswamiSSA`. Neither proof needs equality-based effects.
+before §1 and in §1.5. The fork proof follows his `Std.prog1_der`. See
+`NOTICES/KrishnaswamiSSA`. These proofs avoid equality-based effects.
 -/
 
 public section
@@ -59,7 +59,8 @@ theorem fork_write_join (μ : Mode) (l : Tm sig .pure Γ (.base .loc)) (w : Tm s
     (εc := Fx.detNb.both Fx.one) (ε := Fx.none.both Fx.one)
     (fun _ => thr_precise _) (fun _ => thr_noHeld _) ?_ ?_⟩
   · refine CDerOn.conseq (by decide) μ
-      (CDerOn.op (𝓔 := eff 𝔸) (Sg := specs 𝔸) (by decide) μ (f := SEOp.write) (.pair l w) .unit (ε := Fx.one)
+      (CDerOn.op (𝓔 := eff 𝔸) (Sg := specs 𝔸) (by decide) μ (f := SEOp.write)
+        (.pair l w) .unit (ε := Fx.one)
         (F := Ref.obsA T Γ 0 ∅) ?_)
       (entails_of_eq (by rw [write_preAt, fml_ptAny_assn]; exact star_comm _ _))
     rw [write_postAt, star_comm, ← liftA_wk, ← fml_pt_assn l w 0]
@@ -70,5 +71,21 @@ theorem fork_write_join (μ : Mode) (l : Tm sig .pure Γ (.base .loc)) (w : Tm s
       (entails_of_eq (by rw [star_emp]; exact star_comm _ _))
     rw [star_emp]
     exact CDerOn.exit (fun _ h => h) μ .unit (Fx.le_refl _) (fun _ _ h => h)
+
+/-- Read-only and deterministic grades exclude reachable thread nodes.
+The other arm of a known injection may contain *any* thread syntax,
+even under total typing at the inhabited empty-part assertion. -/
+theorem dead_arm (μ : Mode) (s : CTm T (.unit :: Γ) (.arr .unit) .reg) :
+    D (.reg μ (.arr .unit .emp Fx.one)
+      (.case (.inl .unit) (.app .stoup .unit) s) .emp Fx.one) := by
+  refine CDerOn.subEffectReg (by decide) μ (ε := Fx.one.both Fx.one) ?_
+    (Fx.le_iff.mpr fun π hπ => Fx.has_both.mpr ⟨hπ, hπ⟩)
+  refine CDerOn.case (𝓔 := eff 𝔸) (by decide) μ (ε := Fx.one) (ε' := Fx.one) ?_ ?_
+  · exact CDerOn.exit (fun _ h => h) μ .unit (Fx.le_refl _) (fun _ _ h => h.1)
+  · refine CDerOn.conseq (by decide) μ (CDerOn.bot (by decide) μ) ?_
+    rintro ⟨γ, x⟩ z ⟨_, h⟩
+    change (thr 𝔸).parts.val (.inl .unit : Tm sig .pure Γ (.sum .unit .unit)) γ = .inr x at h
+    rw [Model.val] at h
+    cases h
 
 end SSA.LawsAudit.Examples.Proofs

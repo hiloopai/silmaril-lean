@@ -4,10 +4,10 @@ public import Silmaril.SSA.LawsAudit.Cell.Defs
 import Silmaril.Proofs.SSA.LawsAudit.Cell.Thms
 
 /-!
-# When one inhale is an allocation
+# Fresh keys in the standard heap
 
 New proofs for Neel Krishnaswami's *ssa-v2*, `notes/concurrent/syntax.md`
-§3.8. The two-step representation in `equations.md` §4.8 uses `new`.
+§§1.3 and 3.8. The two-step representation in `equations.md` §4.8 uses `new`.
 See `NOTICES/KrishnaswamiSSA`.
 -/
 
@@ -32,5 +32,11 @@ contents always pass. A stored name must already be an allocated key. -/
 theorem alloc_iff (v : Val 𝔸) (w : Heap 𝔸) :
     (mach 𝔸).step ⟨SEOp.alloc, v⟩ w = some (inhaleSet (atResult v) w) ↔ supp v ⊆ w.dom :=
   Proofs.alloc_iff v w
+
+/-- On finite heaps, strict exactness of an extension-closed assertion
+forces emptiness. Testing whether each key is owned already suffices. -/
+theorem exact_upward_empty (P : Set (Heap 𝔸)) (up : star P Set.univ ⊆ P)
+    (test : ∀ a : 𝔸, (∀ h ∈ P, a ∈ h.dom) ∨ (∀ h ∈ P, a ∉ h.dom)) : P = ∅ :=
+  Proofs.exact_upward_empty P up test
 
 end SSA.LawsAudit.Cell

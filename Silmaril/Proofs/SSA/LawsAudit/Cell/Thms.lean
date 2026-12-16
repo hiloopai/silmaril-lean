@@ -3,10 +3,10 @@ module
 public import Silmaril.SSA.LawsAudit.Cell.Defs
 
 /-!
-# When one inhale is an allocation
+# Fresh keys in the standard heap
 
 New proofs for Neel Krishnaswami's *ssa-v2*, `notes/concurrent/syntax.md`
-§3.8. The two-step representation in `equations.md` §4.8 uses `new`.
+§§1.3 and 3.8. The two-step representation in `equations.md` §4.8 uses `new`.
 See `NOTICES/KrishnaswamiSSA`.
 -/
 
@@ -100,5 +100,16 @@ theorem alloc_iff (v : Val 𝔸) (w : Heap 𝔸) :
     ext o
     rw [outcomes]
     exact ⟨Or.inl, fun k => k.elim id fun ⟨a, ha, hw, _⟩ => False.elim (hw (h ha))⟩
+
+/-- On finite heaps, strict exactness of an extension-closed assertion
+forces emptiness. Testing whether each key is owned already suffices. -/
+theorem exact_upward_empty (P : Set (Heap 𝔸)) (up : star P Set.univ ⊆ P)
+    (test : ∀ a : 𝔸, (∀ h ∈ P, a ∈ h.dom) ∨ (∀ h ∈ P, a ∉ h.dom)) : P = ∅ := by
+  apply Set.eq_empty_iff_forall_notMem.mpr
+  intro h hx
+  obtain ⟨a, ha⟩ := h.dom.exists_notMem
+  have k := Heap.join_single ha (.num 0)
+  have y := up ⟨h, _, hx, Set.mem_univ _, k⟩
+  exact (test a).elim (fun t => ha (t h hx)) (fun t => t _ y (by simp))
 
 end SSA.LawsAudit.Cell.Proofs
