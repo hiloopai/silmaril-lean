@@ -57,6 +57,15 @@ may diverge, for example on a cycle that needs no new memory.
   gives the fresh null table. `loaded_exists` uses the name resolver,
   a typed input store and Core's host contract to produce session entry
   evidence and installed Wasm providers.
+* [Page limits](Limits/Thms.lean). A valid Core store extension preserves
+  the declared maximum, including its absence. `limit_after_run` applies
+  this to finite host-free sessions. Exceeding the physical ceiling
+  forces refusal for every growth profile. Below the ceiling, a profile
+  can still refuse a growth request. In deterministic host-free sessions,
+  `push_after_run` proves the exact reply at either limit, given the
+  representation of the current memory. The data limit takes priority.
+  The whole store survives either refused push. This result does not
+  assert that a program will reach the limit.
 * [Concrete linking](Examples.lean). The kernel checks successful emission
   for both modes with the four-word [dictionary](../../Providers/Defs.lean).
   `Examples.link` appends the signed or unsigned provider and interpreter
@@ -75,6 +84,8 @@ the operational semantics of the interpreter bodies.
 ```sh
 lake build --wfail +Silmaril.Wasm.Execution.ForthEngine.Module.Build.Examples
 lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthEngine.Module.Build.Examples
+lake build --wfail +Silmaril.Wasm.Execution.ForthEngine.Module.Build.Limits.Thms
+lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthEngine.Module.Build.Limits.Thms
 ```
 
 [Run the native regression](Native.md) to exercise the emitted binaries,
