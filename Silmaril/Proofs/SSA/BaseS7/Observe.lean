@@ -97,7 +97,7 @@ private inductive ReadPair : RTm (model N) Γ l .reg → RTm (model N) Γ l .reg
   | rev (a : Tm sig .pure Γ (.base .loc)) (b : RTm (model N) (.base .val :: Γ) l .reg) :
       ReadPair (.observe (.base .val) (pt a.wk (.var .z)) b) (.op SEOp.read a b)
 
-private theorem wk_observe (B : sig.Ty) :
+theorem wk_observe (B : sig.Ty) :
     (RTm.observe (.base SBase.val : sig.Ty) (pt a.wk (.var .z)) b).wk (A := B) =
       .observe (.base .val) (pt a.wk.wk (.var .z)) (b.ren Ren.wk.lift) := by
   change RTm.observe _ ((pt a.wk (.var .z)).ren Ren.wk.lift) _ = _
