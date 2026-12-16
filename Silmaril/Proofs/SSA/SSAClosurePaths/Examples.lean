@@ -29,7 +29,7 @@ private theorem init_step (e b : Bool) : (g e b).Step none [none] (some (call e)
   exact .tick (.done _)
 
 theorem ordered_run :
-    (Graph.compiled (runtime true) (spin true)).Path (Graph.entry (runtime true) (spin true) ()) ordered := by
+    (Registers.machine (runtime true) (spin true).ordinary).Path (Registers.start (runtime true) _ ()) ordered := by
   apply ((spin true).ordinary_path_iff _ _ _).mpr
   let t := Stream'.cycle period (by simp [period])
   refine ⟨(fun | 0 => none | _+1 => some (call true)), (fun | 0 => ordered | _+1 => t), rfl, rfl, ?_⟩
@@ -41,7 +41,7 @@ theorem ordered_run :
   exact .tick (.ask (first true).2 (.ask second.2 (.tick (.tick (.done _)))))
 
 theorem silent_run :
-    (Graph.compiled (runtime false) (spin false)).Path (Graph.entry (runtime false) (spin false) ())
+    (Registers.machine (runtime false) (spin false).ordinary).Path (Registers.start (runtime false) _ ())
       (Stream'.const none) := by
   apply ((spin false).ordinary_path_iff _ _ _).mpr
   refine ⟨(fun | 0 => none | _+1 => some (call false)), (fun _ => Stream'.const none), rfl, rfl, ?_⟩
@@ -55,9 +55,9 @@ theorem silent_run :
   · simp only [Stream'.cons_append_stream, Stream'.nil_append_stream, ← Stream'.const_eq]
 
 theorem pending (e : Bool) :
-    (Graph.compiled (runtime e) (spin true)).Reaches (Graph.entry (runtime e) (spin true) ())
+    (Registers.machine (runtime e) (spin true).ordinary).Reaches (Registers.start (runtime e) _ ())
       (beforeSecond e) (.ask ⟨true, ()⟩) := by
-  apply ((spin true).ordinary_prefix_iff _ _ _ _).mpr
+  apply ((spin true).ordinary_query_iff _ _ _ _).mpr
   change (g e true).Visit (g e true none) _ _
   rw [init]
   apply Machine.Visit.tick
@@ -66,7 +66,7 @@ theorem pending (e : Bool) :
   exact .tick (.answer (first e).2 (.query _ _))
 
 theorem blocked :
-    ¬ (Graph.compiled (runtime false) (spin true)).Forever (Graph.entry (runtime false) (spin true) ()) := by
+    ¬ (Registers.machine (runtime false) (spin true).ordinary).Forever (Registers.start (runtime false) _ ()) := by
   rw [Program.ordinary_infinite_iff, ← Source.forever_iff]
   rintro ⟨p, h0, h⟩
   obtain ⟨u, hu⟩ := h 0

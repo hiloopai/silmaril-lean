@@ -15,7 +15,7 @@ variable {M : Schema} {I : Runtime M} {Γ L K Δ J : Ctx M.sig}
     {Q : Iface M.sig Γ L} {keep : Lab Q.N → Prop} {D : Q.KLab keep → Option (Q.KLab keep)}
     {w : Word I}
 
-private theorem locals_clean (b : Blk M.sig Γ Δ J) (γ : I.ctx Γ) {δ}
+theorem locals_clean (b : Blk M.sig Γ Δ J) (γ : I.ctx Γ) {δ}
     (h : (locals I b γ).Exec w δ) : none ∉ w := by
   induction b generalizing w with
   | end_ => cases h; simp
