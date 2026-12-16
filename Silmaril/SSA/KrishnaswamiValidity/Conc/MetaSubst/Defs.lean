@@ -1,0 +1,89 @@
+module
+
+public import Silmaril.SSA.Krishnaswami9BA.Conc.MetaSubst.Thms
+public import Silmaril.SSA.KrishnaswamiValidity.Conc.MetaEff.Thms
+public import Silmaril.SSA.KrishnaswamiValidity.Conc.MetaRules.Thms
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/Generic/Calculus/Conc/MetaSubst.lean
+   Revision 6e048a653d77c3682827cb4f9676d39c2986063a. See docs/ssa/ssa-v2/krishnaswami-validity.md. -/
+
+@[expose] public section
+
+noncomputable section
+
+namespace SSA
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+namespace Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : ModelD16 𝔸 S W} {T : ThrModelD16 I}
+
+variable {𝓔 : Graded.CEffAlg T}
+
+/-- The context of a judgement. -/
+@[reducible] def Graded.CJudg.ctx : Graded.CJudg T 𝓔 → Ctx S
+  | .reg (Γ := Γ) _ _ _ _ _ => Γ
+  | .lab (Γ := Γ) _ _ _ _ => Γ
+  | .eqReg (Γ := Γ) _ _ _ _ _ => Γ
+  | .eqLab (Γ := Γ) _ _ _ _ _ => Γ
+
+/-- The marking of the context of a judgement. -/
+@[reducible] def Graded.CJudg.mark : (j : Graded.CJudg T 𝓔) → Comp j.ctx
+  | .reg (ξ := ξ) _ _ _ _ _ => ξ
+  | .lab (ξ := ξ) _ _ _ _ => ξ
+  | .eqReg (ξ := ξ) _ _ _ _ _ => ξ
+  | .eqLab (ξ := ξ) _ _ _ _ _ => ξ
+
+/-- `J[σ]`: the substitution in the stoup type, the terms, the type and the effect.  The terms
+take the substitution of the marked contexts; the types and the effect, its logical terms. -/
+noncomputable def Graded.CJudg.subst : (j : Graded.CJudg T 𝓔) → {Δ : Ctx S} → {ζ : Comp Δ} → MSubst j.mark ζ →
+    Graded.CJudg T 𝓔
+  | .reg μ L r P ε, _, _, σ =>
+      .reg μ (L.substS σ.all) (r.subst σ) (P.substS σ.all) (𝓔.subst σ.all ε)
+  | .lab μ L t M, _, _, σ => .lab μ (L.substS σ.all) (t.subst σ) (M.substS σ.all)
+  | .eqReg b L r r' P, _, _, σ =>
+      .eqReg b (L.substS σ.all) (r.subst σ) (r'.subst σ) (P.substS σ.all)
+  | .eqLab b L t t' M, _, _, σ =>
+      .eqLab b (L.substS σ.all) (t.subst σ) (t'.subst σ) (M.substS σ.all)
+
+/-- The instances by a substitution of the judgements in `Ty`. -/
+inductive Graded.CJudg.SubstImage (Ty : Graded.CJudg T 𝓔 → Prop) : Graded.CJudg T 𝓔 → Prop
+  | mk {j : Graded.CJudg T 𝓔} {Δ : Ctx S} {ζ : Comp Δ} (σ : MSubst j.mark ζ) :
+      Ty j → SubstImage Ty (j.subst σ)
+
+/-- The laws are closed under substitution: an instance of a law by a substitution is an
+instance of the law, given the instances of the typings that the law has as premises. -/
+def Graded.CLaw.SubstClosed (𝓔 : Graded.CEffAlg T) (Ax : CAx9BA T) : Prop :=
+  ∀ {Ty : Graded.CJudg T 𝓔 → Prop} {b : Bool} {Γ Δ : Ctx S} {ξ : Comp Γ} {ζ : Comp Δ} {l : S.LTy}
+    {L : LTyRD16 T.parts Γ l} {r r' : CTm9BA T Γ ξ l .reg} {P : CAssnD16 T Γ} (σ : MSubst ξ ζ),
+    Graded.CLaw 𝓔 Ax Ty b L r r' P →
+    Graded.CLaw 𝓔 Ax (Graded.CJudg.SubstImage Ty) b (L.substS σ.all) (r.subst σ) (r'.subst σ) (P.substS σ.all)
+
+/-- What (S3) says of a judgement: every instance of it by a substitution is derivable, with the
+rules `R`. -/
+def Graded.CJudg.SubstOK (Sg : SpecsD16 I) (Ax : CAx9BA T) (R : Bool → CRuleD16 → Prop) : Graded.CJudg T 𝓔 → Prop
+  | .reg (ξ := ξ) μ L r P ε => ∀ (Δ : Ctx S) (ζ : Comp Δ) (σ : MSubst ξ ζ),
+      Graded.CDerOn Sg 𝓔 Ax R
+        (.reg μ (L.substS σ.all) (r.subst σ) (P.substS σ.all) (𝓔.subst σ.all ε))
+  | .lab (ξ := ξ) μ L t M => ∀ (Δ : Ctx S) (ζ : Comp Δ) (σ : MSubst ξ ζ),
+      Graded.CDerOn Sg 𝓔 Ax R (.lab μ (L.substS σ.all) (t.subst σ) (M.substS σ.all))
+  | .eqReg (ξ := ξ) b L r r' P => ∀ (Δ : Ctx S) (ζ : Comp Δ) (σ : MSubst ξ ζ),
+      Graded.CDerOn Sg 𝓔 Ax R
+        (.eqReg b (L.substS σ.all) (r.subst σ) (r'.subst σ) (P.substS σ.all))
+  | .eqLab (ξ := ξ) b L t t' M => ∀ (Δ : Ctx S) (ζ : Comp Δ) (σ : MSubst ξ ζ),
+      Graded.CDerOn Sg 𝓔 Ax R
+        (.eqLab b (L.substS σ.all) (t.subst σ) (t'.subst σ) (M.substS σ.all))
+
+/-- What (S3) says of a judgement, in one form for the four. -/
+theorem Graded.CJudg.SubstOK.apply {Sg : SpecsD16 I} {Ax : CAx9BA T} {R : Bool → CRuleD16 → Prop} {j : Graded.CJudg T 𝓔}
+    (h : j.SubstOK Sg Ax R) {Δ : Ctx S} {ζ : Comp Δ} (σ : MSubst j.mark ζ) :
+    Graded.CDerOn Sg 𝓔 Ax R (j.subst σ) := by
+  cases j <;> exact h Δ ζ σ
+
+end Ref
+
+end SSA
