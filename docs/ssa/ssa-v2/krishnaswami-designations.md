@@ -5,6 +5,8 @@
 them with his permission. The [notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 records the original pin `80df7eaef18731316a51ccf036a32b6eb662b033`
 and third-party credits. Silmaril added the conversions and clients.
+For the later names and memory records, see
+[run refinement and RA erasure](krishnaswami-erasure.md).
 
 ## Which names does a model need?
 
