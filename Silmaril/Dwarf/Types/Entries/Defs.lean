@@ -163,7 +163,7 @@ inductive FieldFault where
   | unsupportedOrigin
   | noField
   | location (e : Location.Fault)
-  deriving Repr
+  deriving DecidableEq, Repr
 
 /-- Validate the DIE graph, select the field and check its exact memory slice and bits. -/
 def Context.verifyField (c : Context) (src : Info.UnitId) (ref : Info.Reference)
