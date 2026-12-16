@@ -10,6 +10,7 @@ Silmaril supplied the record conversions, module layout, aliases and clients.
 Import [`Silmaril.SSA.KrishnaswamiBridge.Thms`](../../../Silmaril/SSA/KrishnaswamiBridge/Thms.lean)
 for this cut and the [earlier releases](krishnaswami-message.md).
 The narrower imports end in `Generic.Thms`, `Models.Thms`, `SC.Thms` or `RA.Thms`.
+For safety on pool runs at `6e048a65`, see the [validity proofs](krishnaswami-validity.md).
 
 - [Use the counter with an owned cell](#use-the-counter-with-an-owned-cell)
 - [Move between signature and model APIs](#move-between-signature-and-model-apis)
@@ -86,6 +87,8 @@ also accept `ESig.ofDes`, `ModelD16.ofInterpretation` and
 | O0 local faults | [`SC.Pool.ThrFault` and `LFault`](../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolFault/Thms.lean) test each thread’s part, frames and stop token. `Fault.lfault` embeds whole-pool faults. `Good.run_not_lfault` excludes local faults throughout a good run. Reducing the action test to a step on the part alone requires `PersAct` and known argument names. |
 | G4 blocking | [`SC.Pool.LeS.replace_stuck`](../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolStuck/Thms.lean) requires **both** the existing order and `ShowsStuckS`, a known good pool, a compatible stop token, W1, persistent actions, equivariance and `NoInvent`. Stuck means a reachable nonempty pool with no bottom thread, step or environment move. The final environment state is observed. |
 | Limits of adding blocking to the order | [`SC.Std.n1_not_showsStuckS` and `not_showsStuckS_acquire_acquire_std`](../../../Silmaril/SSA/KrishnaswamiBridge/Std/Stuck/Thms.lean) refute the extra observation for cancelling acquire/release and swapping acquisitions of two distinct locks. The [generic witnesses](../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolStuckLaw/Thms.lean) use half shares and precise formulas. For the swap, the first formula admits the empty part. |
+
+For the same lock tests with an observing environment, see [open-pool blocking](comparisons/open-lock.md).
 
 O0 and G4 leave the original `Fault`, pool order and validity judgments
 unchanged. The larger proposals in `notes/concurrent/invariant-safety.md`
