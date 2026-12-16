@@ -92,7 +92,7 @@ an actual object's address or validate all DWARF in an image.
 
 | Subject | DWARF 4 | DWARF 5 | Accepted observations |
 | --- | --- | --- | --- |
-| Scalars and modifiers | §§5.1–5.3 | §§5.1–5.4 | Sized base encodings, pointers, typedef, const, volatile and restrict from Entries. |
+| Scalars and modifiers | §§5.1, 5.3 and fig. 15 | §§5.1, 5.3–5.4 | Sized base encodings, pointers, typedef, const, volatile and restrict from Entries. |
 | Arrays | §§5.4, 5.11, 7.12 | §§5.5, 5.13, 7.12 | One contiguous dimension, positive constant count or inclusive upper bound, zero lower bound. Any stated byte size must match. |
 | Records and bases | §§5.5.1, 5.5.3 | §§5.7.1, 5.7.3 | Sized class, structure or union. A class or structure may contain ordered complete class or structure bases with explicit constant byte offsets and absent or zero virtuality. |
 | Data members | §5.5.6 | §5.7.6 | Constant byte or data-bit placement, explicit bit size, and the v4 legacy high-end gap. Class access defaults to private, structure and union access to public. |
