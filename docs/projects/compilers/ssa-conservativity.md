@@ -10,7 +10,8 @@ The [pinned development](../../../Silmaril/SSA/Krishnaswami) is unchanged.
 The questions are in `notes/lab-assertions.md` §6.1, (S8), (S9), (S12),
 `notes/lab-assertions-issues.md` issue 2, and
 `notes/concurrent/theorems.md` §6.1. We compare the real syntax
-`SSA.LTm` with its image under `LTm.emb` in `SSA.Ref.CTm`.
+`SSA.LTm` with its image under `LTm.emb` in `SSA.Ref.CTm`
+and under `Sequential.embed` in `SSA.Ref.RTm`.
 The inner calculus has the thread-law flag set to false. Terms can still
 contain thread operations. The [public declarations](../../../Silmaril/SSA/Conservativity/Thms.lean)
 are in `SSA.Conservativity`.
@@ -48,6 +49,35 @@ derivation between the endpoints. General lifting from endpoint typings alone
 at restrictive exits, and arbitrary pure uniformity without a variant in
 `CDer`, remain unsettled. No inclusion or conversion rule was added.
 
+### The sequential calculus includes uniformity
+
+`Sequential.lift` applies to **full** `LEqv` including nested instances of
+pure uniformity. It assumes `FreePre` and the sufficient effect laws in
+`Sequential.Grades`. The unit effect provides all three predicates and
+both the unit and the bound survive weakening. Branches can be joined
+within each grade and a prefixed action remains within the bound.
+`Sequential.coarse_grades` supplies an instance on every model.
+`Sequential.ax_reg` and `Sequential.ax_lab` also lift single steps at
+arbitrary common partial types, without those two assumptions.
+
+The extra step uses Krishnaswami’s `Der.fixSim` from `lean/SSA/Ref/Sound.lean`.
+Both loop bodies type for one round by narrowing the exit effects.
+`Sequential.pure_lab` types the comparison map in total mode with all
+predicates, including determinism. The induction hypothesis supplies
+the equation for the commuting square. Neither loop needs a variant.
+The sequential inclusion commutes with renaming and both substitutions.
+
+A **common frame** also permits restrictive, dependent refinements.
+`Sequential.framed_reg` and `Sequential.framed_lab` lift the full
+unrefined theory. `Conway.framed_reg` and `Conway.framed_lab` lift the
+threaded fragment above. At each environment, the input must entail
+`⊤ ∗ F` and that assertion must imply the required precondition at
+**every** exit. For a label the input condition is pointwise in its
+argument. Effect predicates on the chosen exit refinements are arbitrary.
+The frame, narrowing and consequence rules transport the equation.
+The hypotheses are sufficient and do not require any endpoint or
+intermediate derivation of the desired equation.
+
 ## S9 · Failure of conservativity
 
 `Choice.nonconservative` answers the real-region question negatively for
@@ -71,6 +101,12 @@ renaming and both substitutions. Hence intermediate terms need not be real.
 This auxiliary interpretation has no execution or erasure contract.
 The separate annotated calculation supports syntactically justified value
 rewrites. No minimality of the five exclusions is claimed.
+
+`Sequential.nonconservative` uses the same two jumps and valid
+specification. In `Der`, even application congruence asks for equality
+in the fixed model. The proof only uses stoup typing, label reflexivity
+and application congruence. It works for any sequential effect algebra
+(`Sequential.choice_equal`) and instantiates one in the counterexample.
 
 The witness specializes Krishnaswami’s `lean/SSA/Std/{Model,Specs,Thr,Eff}.lean`
 and uses `lean/SSA/{Model/Rel,Lab/Sound}.lean`.
@@ -102,10 +138,58 @@ See `lean/SSA/Conc/{Rules,EqLaw,CtxTy,Embed}.lean` and
 `lean/SSA/Std/EqTEqEff.lean`. The matched pair adds a resource and then
 removes it. The reverse order can change the heap. The concurrent
 `CLaw` has neither a general reverse cancellation nor a replacement
-rule. The deletion criterion is sufficient in general, and exact only
+rule. The threaded deletion criterion is sufficient in general, and exact only
 for the stated probe. The pin’s partial erasure rejects thread nodes and
 computational uses of a removed binder. It does not implement the later
 variable separation proposed in `notes/lab-assertions-fork.md` §9.
+
+### Sequential deletion and the reverse order
+
+`Sequential.erase` removes the four ghost forms by the same strengthening
+test as `CTm.erase` and rejects `par`. It retracts `Sequential.embed`
+and successful erasure respects renaming and value substitution.
+`Sequential.Eliminates.sound` proves both erasure and equality in `Der`
+for recursive deletion in regions and labels. It propagates the
+refinements under all real formers. The leaf conditions of
+`Sequential.Delete` include the four deletions above and two more.
+
+* For `RTm.havoc Q`, exhale **then** inhale, `Der.exhaleInhale`
+  requires strict exactness. Each environment admits at most one resource.
+  The precondition is `Q ∗ F`.
+* `Der.replace` identifies specification code with an implementation.
+  Deletion further requires an unused result, a total, nonblocking
+  **read-only** implementation and a typed stoup binding for it.
+  The input is strictly exact, the output satisfies `NoChoice` and
+  the model’s name map is surjective. Framing the implementation and
+  applying `Der.discard` completes the proof. Both local endpoints
+  are partially typed. Replacement by an arbitrary state-changing
+  implementation would not justify deletion.
+
+`Sequential.havoc_iff` characterizes exhale/inhale before an immediate
+return at `Q ∗ emp`. It assumes determinate exhale, both partial typings
+and the machine, separation algebra, specification and axiom hypotheses
+of `Der.sound`. Strict exactness is **necessary and sufficient**.
+`Sequential.exact_of_agree` proves necessity. With no other frame,
+exhaling any member of `Q` leaves the empty state. The subsequent
+inhale therefore has the same outcomes for any two initial members.
+Returning immediately distinguishes them because the returned states
+have no private names. Hence they must have been equal.
+
+`Sequential.std_havoc_iff` discharges the soundness and typing hypotheses
+on the standard heap with the coarse effect algebra and trivial exit.
+`Sequential.cell_determinate` and `Sequential.cell_not_equal` exhibit
+an unspecified cell. Its initial contents can be 0 or 1. The two sides
+type and erasure succeeds (`Sequential.havoc_typed`, `done_typed`,
+`havoc_erase`), but the equation is underivable. Determinacy of the
+resource removed from a given heap is weaker than uniqueness of the
+resource put back. See `lean/SSA/Ref/{Sound,GhostLaws,Replace}.lean`,
+`lean/SSA/Nom/Restriction.lean` and `lean/SSA/Std/HeapAlongSteps.lean`.
+
+The two exact criteria concern immediate returns. A general continuation
+can hide changes or not return at all. No decision procedure for general
+erasability is claimed. The scope is the pinned calculi and the real
+λ_lab embedding, without translating ghost syntax to additional opaque
+λ_lab instructions.
 
 ## Check
 
