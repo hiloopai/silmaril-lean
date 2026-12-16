@@ -6,8 +6,6 @@ import Silmaril.Dwarf.Info.Traversal.Thms
 
 open Silmaril.Dwarf Silmaril.Dwarf.Info
 
-deriving instance DecidableEq for Except
-
 private def sections (abbr data : List UInt8) (s : Space := .info) : Sections :=
   fun key => if key == .abbrev then some ⟨abbr.toArray⟩
     else if key == s.sectionId then some ⟨data.toArray⟩ else none
@@ -20,7 +18,9 @@ private def check (a d : List UInt8) : Except Error Traversal.Index :=
 
 -- A complete-looking table at 5 is only another declaration inside the first table.
 example : (decode .standard .little (sections table (cu 5)) 0 .info).isOk := by decide +kernel
-example : check table (cu 5) = .error (.missing "abbreviation table start") := by decide +kernel
+example : (match check table (cu 5) with
+    | .error (.missing what) => what == "abbreviation table start"
+    | _ => false) = true := by decide +kernel
 example : (check (table ++ table) (cu 11 ++ cu 11)).isOk := by decide +kernel
 example : (check (table ++ [1, 0x11, 0, 0, 0]) (cu 0)).isOk = false := by decide +kernel
 example : (check (table ++ [0]) (cu 0)).isOk = false := by decide +kernel
@@ -37,10 +37,10 @@ private def mixed := check
   [1, 0x11, 0, 0x0c, 0x0b, 0, 0, 0, 1, 0x11, 0, 0x13, 0x21, 0x7f, 0, 0, 0]
   (cu 8 ++ [9, 0, 0, 0, 4, 0, 0, 0, 0, 0, 4, 1, 0])
 
-example : mixed.map (fun idx => idx.tables.map Traversal.Table.extent) =
-    .ok [⟨0, 8⟩, ⟨8, 17⟩] := by decide +kernel
-example : mixed.map (fun idx => (idx.tableAt 7, idx.atStart 25)) =
-    .ok (none, none) := by decide +kernel
+example : mixed.toOption.map (fun idx => idx.tables.map Traversal.Table.extent) =
+    some [⟨0, 8⟩, ⟨8, 17⟩] := by decide +kernel
+example : mixed.toOption.map (fun idx => (idx.tableAt 7, idx.atStart 25)) =
+    some (none, none) := by decide +kernel
 
 -- A v4 big-endian type unit. Redundant LEB groups in the null entry belong to its span.
 private def tu := sections [1, 0x41, 1, 0, 0, 2, 0x24, 0, 0, 0, 0]
@@ -48,12 +48,12 @@ private def tu := sections [1, 0x41, 1, 0, 0, 2, 0x24, 0, 0, 0, 0]
 
 private def types := Traversal.decode .standard .big tu 2 .types
 
-example : types.map (fun idx => idx.records.map Traversal.Record.extent) =
-    .ok [⟨0, 23⟩, ⟨23, 24⟩, ⟨24, 25⟩, ⟨25, 27⟩] := by decide +kernel
-example : types.map (fun idx => idx.atStart 25) =
-    .ok (some (.event ⟨2, .types, 0⟩ (.close 25 27))) := by decide +kernel
-example : types.map (fun idx => [1, 26, 27].map idx.atStart) =
-    .ok [none, none, none] := by decide +kernel
+example : types.toOption.map (fun idx => idx.records.map Traversal.Record.extent) =
+    some [⟨0, 23⟩, ⟨23, 24⟩, ⟨24, 25⟩, ⟨25, 27⟩] := by decide +kernel
+example : types.toOption.map (fun idx => idx.atStart 25) =
+    some (some (.event ⟨2, .types, 0⟩ (.close 25 27))) := by decide +kernel
+example : types.toOption.map (fun idx => [1, 26, 27].map idx.atStart) =
+    some [none, none, none] := by decide +kernel
 
 private def split := sections table
   [17, 0, 0, 0, 5, 0, 5, 8, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0, 0, 0, 1]
@@ -63,8 +63,8 @@ example : (Traversal.decode .standard .little split 1 .info).isOk = false := by 
 
 private def partial4 := check [1, 0x3c, 0, 0, 0, 0] [8, 0, 0, 0, 4, 0, 0, 0, 0, 0, 4, 1]
 
-example : partial4.map (fun idx => idx.units.map (·.header.kind)) =
-    .ok [.partialUnit] := by decide +kernel
+example : partial4.toOption.map (fun idx => idx.units.map (·.header.kind)) =
+    some [.partialUnit] := by decide +kernel
 
 private def splitType := sections [1, 0x41, 1, 0, 0, 2, 0x24, 0, 0, 0, 0]
   [23, 0, 0, 0, 5, 0, 6, 8, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 25, 0, 0, 0, 1, 2, 0]
