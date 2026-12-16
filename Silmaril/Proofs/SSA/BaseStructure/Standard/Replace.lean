@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Proofs.SSA.BaseStructure.Standard.Fresh
+public import Silmaril.Proofs.SSA.BaseStructure.Standard.Refine
 
 /-!
 # Weakening through one-name replacement
@@ -35,8 +35,9 @@ theorem producer_der (h : WithProducers j) : Der (Std.specs 𝔸) (HeapTypicalit
   induction h with
   | infer _ hs _ ih => exact toDer (stepOn trivial (step_mono (fun _ h => toOn (ih _ h)) hs))
   | replace r hb hp hq _ _ hl hr =>
-    obtain ⟨_, h, hn⟩ := hb
-    exact .replace r h hn hp hq (fun x => ⟨x, rfl⟩) hl hr
+    cases hb with
+    | block _ h hn => exact .replace r h hn hp hq (fun x => ⟨x, rfl⟩) hl hr
+    | heap h hn => exact .replace r (toDer h) hn hp hq (fun x => ⟨x, rfl⟩) hl hr
 
 -- The auxiliary region schema contains only equations for which we already
 -- have standard derivations of every instance. It lets us reuse the existing
@@ -88,12 +89,10 @@ private theorem encode (h : WithProducers j) :
     intro Δ σ
     have hl := apply_subst il σ
     have hr := apply_subst ir σ
-    cases hb with
-    | block b h _ =>
-      have hc := block_producer σ b hp h
-      simp only [subst, ctx, statement, RTm.subst, csubst, subst_skip, subst_ren_wk_lift] at hl hr ⊢
-      exact .replace (r.subst σ.lift) hc trivial (fun _ => hp _) (subst_noChoice hq σ)
-        (fun x => ⟨x, rfl⟩) hl hr
+    obtain ⟨_, hn, hc⟩ := producer_exit σ hp hb
+    simp only [subst, ctx, statement, RTm.subst, csubst, subst_skip, subst_ren_wk_lift] at hl hr ⊢
+    exact .replace (r.subst σ.lift) hc hn (fun _ => hp _) (subst_noChoice hq σ)
+      (fun x => ⟨x, rfl⟩) hl hr
 
 /-- Simultaneous substitution through one-name replacement for all four judgments.
 No hypothesis on the supports of the two environments is needed. -/

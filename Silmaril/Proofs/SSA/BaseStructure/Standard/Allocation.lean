@@ -54,19 +54,26 @@ private theorem unique_post : NoChoice (allocationPost (𝔸 := 𝔸) v) :=
   ⟨fun _ _ _ _ _ h h' => h.2.trans h'.2.symm,
     fun _ _ _ _ _ _ _ _ _ _ h h' => h.1.trans h'.1.symm⟩
 
-/-- One application of replacement, with the resulting cell live at the exit. -/
-theorem allocation_equation (v : Tm Std.sig .pure Γ (.base .val)) :
-    WithProducers (allocationEquation (𝔸 := 𝔸) v) := by
+variable {A : Std.sig.Ty} {Q : Assn (Std.model 𝔸) (A :: .base .loc :: Γ)}
+  {c : RTm (Std.model 𝔸) Γ (.arr A) .reg} {ε : Fx}
+
+theorem forward_type
+    (h : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoReplace (.reg .tot (.arr A (freshExit Q) .one) c .emp ε)) :
+    On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoReplace
+      (.reg .tot (.arr A .top .one) (.slet (.lam (.app .stoup (.var .z))) c) .emp ε) := by
+  refine .sletReg ok ?_ h
+  exact .lam (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.one) ok
+    (.conseq ok (.app ok (.stoup ok) (.var .z) (Fx.one_le _)) (fun _ _ _ => trivial))
+
+theorem forward_eq (hb : Producer Q c .emp) (hq : NoChoice Q)
+    (h : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoReplace (.reg .tot (.arr A (freshExit Q) .one) c .emp ε)) :
+    WithProducers (𝔸 := 𝔸) (.eqReg (.arr A .top .one)
+      (.slet (.lam (.app .stoup (.var .z))) c) (statement .emp Q (.app .stoup (.var .z))) .emp) := by
   have hp : HeapTypicality.Exact (Assn.emp (I := Std.model 𝔸) (Γ := Γ)) := fun _ _ h _ h' => h.trans h'.symm
-  have hl : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoReplace
-      (.reg .part (.arr L .top .one) (.slet (.lam (.app .stoup (.var .z))) (allocate v))
-        (.star .emp .emp) (Fx.detNb.both Fx.one)) := by
-    rw [Std.star_emp]
-    refine .sletReg ok ?_ (.forgetReg ok (alloc_type v))
-    exact .lam (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.one) ok
-      (.conseq ok (.app ok (.stoup ok) (.var .z) (Fx.one_le _)) (fun _ _ _ => trivial))
+  have hl := On.forgetReg (rules := NoReplace) ok (forward_type h)
+  rw [← Std.star_emp (Assn.emp (I := Std.model 𝔸) (Γ := Γ))] at hl
   have hr : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoReplace
-      (.reg .part (.arr L .top .one) (statement .emp (allocationPost v) (.app .stoup (.var .z)))
+      (.reg .part (.arr A .top .one) (statement .emp Q (.app .stoup (.var .z)))
         (.star .emp .emp) (Fx.detNb.both (Fx.detNb.both (Fx.none.both Fx.one)))) := by
     refine .exhale (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.detNb.both (Fx.none.both Fx.one))
       ok .unit ?_ ?_
@@ -75,8 +82,13 @@ theorem allocation_equation (v : Tm Std.sig .pure Γ (.base .val)) :
     · refine .new (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.none.both Fx.one) ok ?_
       refine .inhale (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.one) ok ?_
       exact .conseq ok (.app ok (.stoup ok) (.var .z) (Fx.one_le _)) (fun _ _ _ => trivial)
-  have e := WithProducers.replace (.app .stoup (.var .z)) (allocate_producer v) hp
-    (unique_post v) (of_noReplace hl) (of_noReplace hr)
+  have e := WithProducers.replace (.app .stoup (.var .z)) hb hp hq
+    (of_noReplace hl) (of_noReplace hr)
   rwa [Std.star_emp] at e
+
+/-- One application of replacement, with the resulting cell live at the exit. -/
+theorem allocation_equation (v : Tm Std.sig .pure Γ (.base .val)) :
+    WithProducers (allocationEquation (𝔸 := 𝔸) v) :=
+  forward_eq (allocate_producer v) (unique_post v) (alloc_type v)
 
 end SSA.BaseStructure.Standard.Proofs

@@ -340,7 +340,9 @@ ordinary total, nonblocking certificate and evidence that the code
 is a [deterministic heap block](../../../Silmaril/SSA/HeapTypicality/Blocks/Defs.lean).
 The code can branch, bind values, read, write, free and allocate
 arbitrarily many times. There is no one-allocation bound.
-The certificate can use **all 123 rules**, including further replacements.
+The block certificate can use **all 123 rules**, including further
+replacements. The next section gives two more ways to certify producers
+with loops and scheduler choice.
 
 `WithProducers.replace` takes that certificate and the original
 uniqueness premises and two endpoint typings. `step` admits all
@@ -395,3 +397,69 @@ example : Der (SSA.Std.specs ℕ) (HeapTypicality.effects ℕ)
     (wk (.base SSA.Std.SBase.loc) (Standard.allocationEquation (Γ := []) (.pop (SSA.Std.SPOp.num 0) .unit))) :=
   Standard.producer_wk (Standard.allocation_equation _) _
 ```
+
+### Loops and scheduler choice
+
+Two further certificates extend `producer_wk` and `producer_subst`.
+The restriction applies at the first premise of each `replace`. It
+imposes no additional condition on its continuation.
+
+| Certificate | Conditions on the producer |
+| --- | --- |
+| `Producer.heap` | Total and nonblocking via `HeapRule`. May use read-only invariance, total fix, all five actions, `new` and `exhale`. |
+| `code_producer` | `HeapCode` and a total `NoInv` typing. Both equality-based effect changes and replacement are allowed. No nonblocking premise. |
+
+`HeapRule` excludes exactly `inhale`, `inhaleTotal`, `refillTotal`,
+`newInhaleTotal`, `observe`, `par`, `eqEffectReg` and `eqEffectLab`.
+`HeapCode` excludes inhale, observation and parallel composition in
+the producer itself. Equation intermediates can contain these commands.
+Neither certificate requires a bound on allocations or deterministic
+control flow.
+
+`heap_producer` transforms the actual typing, preserving the mode
+and all effect guarantees. For each target environment δ, protect the
+names in its support that are absent from the source environment σ(δ).
+Require the source environment, owned heap and values passed to exits
+to avoid those names. The set stays fixed when moving under binders.
+The standard postconditions preserve avoidance. For allocation, use
+`opFresh` even when the original proof used `op`. The stored value
+is the argument, so its names come from the source environment.
+At existential and recursive premises a permutation moves the ghost
+witness away from the protected names and fixes the data, including
+the current variant. Equivariance preserves the strict comparison.
+At the root, exactness discharges avoidance for the input heap.
+`freshExit_move` gives the required postcondition.
+
+`code_producer` assigns `Fx.nbOnly` to every exit and region.
+Each of the allowed primitives is nonblocking. As in S7, only the
+first typing at each equality-based change is needed. This yields a
+`Producer.heap` certificate. `producer_exit` handles either
+constructor and returns the total nonblocking typing needed to
+instantiate `replace`.
+
+### The same programs under the two allocation contracts
+
+`stored_equation` and `stored_typing` use the exact programs from
+the earlier counterexamples. With `Std.specs`, the pointer supplied
+to allocation serves as the read ghost. Replacement and effect
+change recover determinism of the scheduler choice.
+`stored_weakened` proves **all four** judgments after adding a
+variable of any sort, including a location.
+
+```lean
+import Silmaril.SSA.BaseStructure.Standard.Thms
+
+open SSA SSA.Ref SSA.BaseStructure
+
+example :
+    let j := wk (.base SSA.Std.SBase.loc) (Weakening.regionTyping ℕ .tot Fx.detNb)
+    Der (SSA.Std.specs ℕ) (HeapTypicality.effects ℕ) j ∧
+    ¬ Der (Weakening.specs ℕ) (HeapTypicality.effects ℕ) j :=
+  ⟨(Standard.stored_weakened ℕ _).2.2.1, Weakening.no_region_det ℕ .tot .detNb trivial⟩
+```
+
+The block argument and the two certificates leave open S2 in full
+generality. For instance an arbitrary producer may use ghost
+observation, or may need both read-only invariance and equality to
+change effects. The action and heap specifications in these positive
+theorems are Krishnaswami’s original ones.
