@@ -54,12 +54,11 @@ noncomputable def projected (l : ℤ) : Code (Unit ⊕ Unit) :=
 def entries (X : Type) : Set (X × Share) := {x | ∃ i, x.2.1 = clock i}
 
 /-- Every quiet move increases the checkpoint by one and is marked. -/
-def observer : Pool.Env ℤ World Formula Unit where
+abbrev observer : Pool.Env ℤ World Formula Unit where
   Q := ℕ
   part j := (checkAt j, emp)
   move j B N l b j' := B = ∅ ∧ N = ∅ ∧ l = .quiet ∧ b = true ∧ j' = j + 1
 
-scoped instance : Nominal ℤ observer.Q := Nominal.discrete _ _
 
 abbrev initial : Share := (clock 0, emp)
 
