@@ -12,7 +12,7 @@ open _root_.SSA _root_.SSA.Ref _root_.SSA.SepAlg _root_.SSA.Nom _root_.SSA.Std
 open scoped ProdAlg
 open Cell
 
-local instance : SepAlg (LPart ℕ (Heap ℕ) (thr ℕ).Fml) :=
+local instance storeParts : SepAlg (LPart ℕ (Heap ℕ) (thr ℕ).Fml) :=
   (inferInstance : NomSepAlg ℕ (LPart ℕ (Heap ℕ) (thr ℕ).Fml)).toSepAlg
 
 private abbrev D := CDer (specs ℕ) (eff ℕ) (ax ℕ)

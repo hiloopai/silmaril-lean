@@ -13,6 +13,10 @@ unchanged.
 
 **Two endpoint typings alone do not suffice in the pinned threaded calculus,
 even without uniformity.** See the [counterexample](#counterexample-to-two-sided-lifting).
+**On the standard heap, one full typing suffices if that endpoint
+avoids allocation**, even with both equality-based effects and the
+read-only invariant rule. See [S8 for standard heap code](#s8-for-standard-heap-code).
+
 One endpoint suffices in the cases below, even when the input and different
 exits require different resources. The conclusion is a derivation in
 `SSA.Ref.CDer`, for either value of the thread-law flag. Exits can depend on
@@ -52,6 +56,120 @@ symbols with some invocation graded read-only. The symbol test uses
 closure of the caller’s region axioms under substitution or typing of any
 intermediate term. Swap endpoints using symmetry if the other side is easier
 to type. The resulting equation may use the full rule set.
+
+## S8 for standard heap code
+
+Import [`Silmaril.SSA.RestrictiveExits.Precise`](../../../Silmaril/SSA/RestrictiveExits/Precise.lean).
+`heap_two_sided` answers S8 without uniformity for two full partial typings
+at the same refinements if **either** endpoint contains no `alloc`.
+`lift_heap` only needs the typing of that endpoint. There is no restriction
+on loops, the input or exit assertions, effects, frames, thread tokens,
+obligations or the other endpoint. The result uses Krishnaswami's
+`Std.thr`, `Std.specs`, `Std.eff` and `Std.ax`. Both values of the
+thread-law flag are supported. The path may pass through allocating code.
+
+| Entry point | Result |
+| --- | --- |
+| `heap_on`, `heap_admits` | Admission from a rule-indexed typing in either mode, or from a full partial typing. |
+| `heap_reg_iff` | For a region passing `NoAlloc`, full partial typability is equivalent to admission for some ghost sort. |
+| `rewrite_heap`, `rewrite_heap_lab` | The equation and a partial typing of the second endpoint with the first endpoint's exact grade or label promises. |
+| `inline_after` | Inline a continuation block under an instruction, with the same region grade. Requires just the original full partial typing and `NoAlloc`. |
+| `realized_on`, `lift_realized` | Generic admission and lifting using the semantic hypotheses below. |
+
+### What precision is sufficient?
+
+Specification validity covers the machine outcomes by the specified
+postcondition. [`Realizes`](../../../Silmaril/SSA/RestrictiveExits/Realizes.lean)
+checks the converse locally. Fix an action argument, a ghost, a pre-state
+and a frame. For each permitted result and post-state compatible with
+the same frame, the machine on the framed pre-state must have that
+framed outcome with **no bound names**. Several outcomes and
+state-changing actions are allowed. The criterion concerns all symbols
+in the inspected term. It does not mean uniqueness of a footprint or
+just precision of read results.
+
+The other hypotheses are those of the pin's inner soundness proof
+at tree equality. They are equivariance, no invention of names, W1 and
+W2, local actions, precision of the lock predicates, valid
+specifications and validity of the chosen region axioms at tree equality
+on valid endpoints. The generic result allows any threaded effect
+algebra. These are model conditions. There is no premise about lifting
+an unrefined equation or about deriving a typing without effect transfer.
+
+### Why this covers equality-based effects
+
+* `HeapSteps` checks `heap_realizes` using the rules in
+  `lean/SSA/Std/{Model,Specs}.lean`. For each read, write or free, the
+  precondition supplies a cell. Disjointness isolates it from the
+  frame. For a scheduler choice both tagged results exist.
+* `Returns` uses `lean/SSA/Thread/Ends.lean` and
+  `lean/SSA/Conc/{Term,Mach}.lean`. Given an existing backwards
+  precondition, it pulls a property of concrete returns into the exit
+  family. Each compatible abstract post-state gives a real step.
+  The tokens and obligation component stay fixed. Quantifying over a
+  remaining tree continuation handles stoup substitution. Intersecting
+  a loop invariant with the return property of the remaining loop
+  gives a postfixed point, including for partial loops.
+* `Precise` uses `CDer.valid` and `EffAt.ro_ends` from
+  `lean/SSA/Conc/{Sound,EffRo}.lean`. At each application of `roInv`,
+  the semantic read-only property forces returning heaps to equal the
+  entry heap. The invariant can therefore be added to the calculated
+  exits. Elsewhere the induction in `Endpoint` can ignore grades.
+  In particular the two equality-based effect rules need no inversion.
+  The standard instance uses `Std.teqAt_ax` and the pinned inner
+  effect-preservation results in `lean/SSA/{Std,Conc}/EqTEqEff.lean`.
+
+### Checked store optimization
+
+[`Cell.formula`](../../../Silmaril/SSA/RestrictiveExits/Store.lean) names a
+cell at the location supplied by the environment. `formula_cell`
+identifies its meaning with the cell assertion and `formula_live` gives
+a witness in **every** environment. The store writes the value already
+in that cell. The proof uses `Std.ax.writeSame` from
+`lean/SSA/Std/AxAgree.lean` and `eqEffectReg` to obtain a read-only
+grade at a wider exit. Then `roInv` retains the cell at the original
+exit. `needs_transfer` proves that **any** typing at this grade must
+include `eqEffectReg`. It makes no necessity claim about `roInv`.
+
+[`inline_store`](../../../Silmaril/SSA/RestrictiveExits/StoreClient.lean)
+inlines the local block. `simplify_store` also folds a projection.
+The calculation rewrites the continuation, leaving the store in place.
+
+```lean
+module
+import Silmaril.SSA.RestrictiveExits.StoreClient
+
+open SSA SSA.Ref SSA.Std Silmaril.SSA.RestrictiveExits
+open Silmaril.SSA.RestrictiveExits.Cell
+open scoped ProdAlg
+
+example (b : Bool) :
+    CDer (specs ℕ) (eff ℕ) (ax ℕ)
+      (.eqReg b keep (store.emb (thr ℕ)) (simplified.emb (thr ℕ)) formula.assn) ∧
+    CDer (specs ℕ) (eff ℕ) (ax ℕ)
+      (.reg .part keep (simplified.emb (thr ℕ)) formula.assn Fx.one) := by
+  rw [formula_cell]
+  exact rewrite_heap fold_block no_alloc store_typed
+```
+
+### Remaining standard case
+
+`heap_realizes` proves the local criterion holds **exactly** for the
+four nonallocating symbols. By `Std.alloc_mem`, every allocation outcome
+binds the returned name. The backwards test of freshness excludes the
+support of a value of a fixed ghost sort. The operational step must
+also avoid the finite set of known names, which can grow around a loop,
+and the support of the framed heap. Compatibility with a new cell
+only excludes allocated addresses. A name may still occur as a stored
+value. The proof provides no uniform exclusion for all those names.
+
+This is a limit of the criterion. No failure of S8 with standard
+allocation is proved. For the two-sided question, the remaining case
+here has allocation in both endpoints and no typing or admission
+covered by the earlier sufficient conditions. In particular, `lift_std`
+still handles allocation if either typing omits equality-based effects.
+Neither the rewrites nor the admission equivalence assert preservation
+of totality.
 
 ## How to obtain and use the precondition
 
@@ -206,9 +324,9 @@ undecided.
 The example uses a valid but imprecise specification, a singleton
 location sort and a potentially divergent branch. It does not settle
 lifting with the standard heap specifications and axioms, two total
-typings, or a larger set of region laws. In particular, the standard
-heap case with state-changing instructions and both `roInv` and
-equality-based effect transfer remains open here. The source asks a
+typings, or a larger set of region laws. The [standard result](#s8-for-standard-heap-code)
+above covers state-changing code without allocation, using both `roInv`
+and equality-based effect transfer. The source asks a
 separate sequential question. Its `Ref.Der` in `lean/SSA/Ref/Sound.lean`
 has additional rules including `fixSim` and `exhaleInhale`. This induction
 over `CDer` gives no negative result for `Ref.Der`.
@@ -236,8 +354,8 @@ example (b : Bool) :
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.SSA.RestrictiveExits.Clients +Silmaril.SSA.RestrictiveExits.Examples
-make check CHECK_TARGETS='+Silmaril.SSA.RestrictiveExits.Clients +Silmaril.SSA.RestrictiveExits.Examples'
-lake env leanchecker --fresh Silmaril.SSA.RestrictiveExits.Clients
+lake build --wfail +Silmaril.SSA.RestrictiveExits.StoreClient +Silmaril.SSA.RestrictiveExits.Examples
+make check CHECK_TARGETS='+Silmaril.SSA.RestrictiveExits.StoreClient +Silmaril.SSA.RestrictiveExits.Examples'
+lake env leanchecker --fresh Silmaril.SSA.RestrictiveExits.StoreClient
 lake env leanchecker --fresh Silmaril.SSA.RestrictiveExits.Examples
 ```

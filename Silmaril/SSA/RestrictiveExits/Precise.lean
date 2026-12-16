@@ -5,7 +5,7 @@ public import Silmaril.SSA.Krishnaswami.Std.EqTEqEff.Thms
 import Silmaril.Proofs.SSA.RestrictiveExits.Precise
 
 /-!
-# Full threaded S8 for standard reads, writes, frees and scheduler choices
+# Threaded S8 without uniformity for standard reads, writes, frees and choices
 
 New lifting theorems for Neel Krishnaswami's pinned calculus. Only one
 endpoint is inspected. All typing rules and both equation flags are available.
@@ -80,6 +80,13 @@ theorem lift_heap (eq : BasicEq u v) (ok : NoAlloc u)
     (d : Typed (specs 𝔸) (eff 𝔸) (ax 𝔸) L u M) :
     CEq (specs 𝔸) (eff 𝔸) (ax 𝔸) b (equation L u v M) :=
   lift eq (heap_admits ok d).choose_spec
+
+/-- Two-sided S8 as in the notes. It suffices that *either* endpoint avoids allocation. -/
+theorem heap_two_sided (eq : BasicEq u v) (hu : Typed (specs 𝔸) (eff 𝔸) (ax 𝔸) L u M)
+    (hv : Typed (specs 𝔸) (eff 𝔸) (ax 𝔸) L v M) (ok : NoAlloc u ∨ NoAlloc v) :
+    CEq (specs 𝔸) (eff 𝔸) (ax 𝔸) b (equation L u v M) :=
+  ok.elim (fun h => lift_heap eq h hu)
+    (fun h => lift eq ((admits_iff eq).mpr (heap_admits h hv).choose_spec))
 
 /-- Rewrite at a region's exact original partial grade and return the equation. -/
 theorem rewrite_heap {r s : Reg sig Γ l} {ε : (eff 𝔸).E Γ}
