@@ -9,6 +9,8 @@ inline expansion and a call whose return address is outside its block.
 
 See [file-scope definitions and declarations](#file-scope-definitions-and-declarations) for globals.
 
+See [call-site pointees](#call-site-pointees) for by-reference arguments.
+
 For decoded units, start with [complete function slices](#complete-function-slices), [local projection](#projecting-a-local-from-a-checked-unit)
 and [inheritance](#multi-hop-inheritance). Then choose
 [section locations](#from-section-bytes-to-a-machine-check),
@@ -557,4 +559,60 @@ validation identifies a definition.
 ```sh
 lake build --wfail +Silmaril.Dwarf.Bindings.Globals.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Globals.Examples
+```
+
+## Call-site pointees
+
+[CallData.Defs](../../../Silmaril/Dwarf/Bindings/CallData/Defs.lean)
+and [CallData.Thms](../../../Silmaril/Dwarf/Bindings/CallData/Thms.lean)
+extend the strict Transfer profile for DWARF 5 §3.4.2. Both paths
+use the same site, address, target and physical argument checks.
+The new checker obtains its candidates from the pinned physical
+function and accepts independent evidence for each concrete parameter.
+
+```lean
+CallData.validate snapshot profile functionPin key truth facts
+```
+
+`truth` is the same independent `Transfer.Event`. For each argument
+DIE, `facts` returns a `Result (Option CallData.Pointee)`. Supply
+the address, byte count and unsigned bit pattern from the IR and
+allocation model at the instant of transfer. The ABI profile requires
+a plain full-width pointer and a contiguous pointee between one byte
+and the machine word size. The pointer itself must pass the physical
+layout and value check.
+
+* Compare `DW_AT_call_data_location` with the reference address and
+  `DW_AT_call_data_value` with the reference contents. Each present
+  attribute is checked. If location is omitted, the passed pointer
+  supplies the address. In either case, read exactly the requested
+  bytes from the independent machine snapshot and compare their
+  little-endian value. Do not insert an extra load into either
+  expression.
+* When both attributes are absent, `.ok none` makes no pointee
+  claim. A requested comparison gives `unavailable`. When either
+  attribute is present, missing evidence gives `incomplete`.
+  Unknown inputs and machine faults propagate. A wrong pointer
+  width conflicts. A wrong address or value gives `mismatch`.
+* `validate_sound` yields `CallData.Correct`, with the complete
+  candidate slice, unique call, transfer facts and a data obligation
+  for every ordered child/argument pair. `Transfer.ArgumentsTrue`
+  requires equal lengths, so pairing cannot silently truncate either
+  list. Unqueried entries in the evidence map have no effect.
+
+The strict `Transfer.validate` still rejects data attributes.
+The opt-in profile supports generic expressions lowered by Location
+to an address term. Explicit object-address operators, composite
+data, register pointees, adjusted or tagged pointers and GNU v4
+call sites are outside the profile. No claims about clobbers, safe
+post-call evaluation, validity of a C++ reference or lifetime follow.
+
+The [client](../../../Silmaril/Dwarf/Bindings/CallData/Examples.lean)
+checks explicit address and value claims, missing bytes and missing
+evidence. It proves that absence of evidence cannot validate a data
+value attribute.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.CallData.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.CallData.Examples
 ```
