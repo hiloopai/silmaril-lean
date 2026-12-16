@@ -81,10 +81,10 @@ and formula interpretation.
   whole-pool hypothesis. Both comparisons still need domain membership
   and compatible tokens.
 
-For [P7 and P9(a)](typed-endpoints.md), defined actions having outcomes
-ensures that typed equality and agreement along frames preserve every
-stuck observer endpoint. With equivalence, applying P3 in reverse first
-lets the original pool supply the fault-freedom hypothesis.
+When every defined action has an outcome, [P7 and P9(a)](typed-endpoints.md)
+give equivalence from typed equality or agreement along frames. For
+equivalent threads, P3 in reverse first establishes fault freedom of the
+replacement pool. The two pools have the same stuck observer endpoints.
 
 The [rigidity results][rigid] use `Separates`, which holds for the dead
 test and the table-sensitive family. `On.below_bot` proves autonomous

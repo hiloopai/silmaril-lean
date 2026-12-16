@@ -65,8 +65,9 @@ separately requires totality of the region being moved.
 
 The proofs adapt Krishnaswami’s segment, synchronization and truncation
 arguments. The fifth-clause proofs, necessity theorems and clients are
-Silmaril extensions. They leave the released orders intact. They make
-no claim about P9(b), scheduler adequacy or arbitrary additional tests.
+Silmaril extensions. They leave the released orders intact. P9(b) and
+arbitrary additional tests are outside their scope. For the separate
+question of scheduler blocking, see [P5 and P6](closed-outcomes.md).
 
 ## Why I0 matters
 
@@ -97,6 +98,9 @@ The [clients][examples] test both sides of this distinction.
   machine. It is equivariant, invents no names and has local actions.
   `BlockedRead.separation` instantiates both failed implications with a
   read of an owned cell and a return of zero.
+
+These examples concern SC. The assumptions on ghost observations for
+[atomic safety](mixed-safety.md) belong to a different machine.
 
 ## Run the examples
 
