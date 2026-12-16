@@ -7,6 +7,10 @@ object-independent consumer. Its checks concern the structure and internal
 links of debugging information. They cannot establish that a compiler
 described a source object or machine state truthfully.
 
+For [sibling and reference-role checks](legality.md), use
+`Legality.decode` on the complete section set. It also checks
+type-unit primary tags and imported-unit roots.
+
 ## Using the library
 
 1. Supply a `Sections` function for one object. The caller identifies the
@@ -227,7 +231,7 @@ attributes reserved in v5 and unknown extensions are outside the profile.
 Acceptance of every conforming section remains open. The byte proofs give witnesses for the actual LEB spelling
 and indirect selectors. The normalized IR does not retain those spellings
 for lossless serialization. A caller assembling a catalog manually must establish well-formedness
-and consistent object identities. Link checks do not validate target tag,
+and consistent object identities. The basic `Catalog.checkLinks` does not validate target tag,
 sibling semantics, declaration requirements, cycles or attribute applicability
 by tag. Type offsets must identify a non-root DIE. The general type graph
 and its ABI layout are unchecked.
@@ -277,7 +281,7 @@ The comparison requires a GNU readelf that prints form names under
 `--wide` and at least one compiler that emits implicit constants.
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Info.Packed.Tests +Silmaril.Dwarf.Info.Framing.Tests +Silmaril.Dwarf.Info.Traversal.Tests +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
+lake build --wfail +Silmaril.Dwarf.Info.Legality.Tests +Silmaril.Dwarf.Info.Packed.Tests +Silmaril.Dwarf.Info.Framing.Tests +Silmaril.Dwarf.Info.Traversal.Tests +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
 lake env lean -DwarningAsError=true tests/dwarf/InfoAxioms.lean
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Traversal.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Payload.Tests

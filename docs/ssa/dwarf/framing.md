@@ -5,7 +5,9 @@ for execution and [Framing.Thms](../../../Silmaril/Dwarf/Info/Framing/Thms.lean)
 for proofs. A mark contains the owning unit ID, a half-open extent in the
 original logical section and an optional abbreviation code. A missing code
 denotes a header. Code zero denotes a null DIE. Only a positive code
-denotes a debugging information entry that can be a reference target.
+denotes a non-null DIE. For [sibling and target checks](legality.md)
+on a complete traversal, a sibling link may also name the null marker
+at the end of the chain.
 
 For kernel certificates on megabyte sections, see
 [packed pages and fixed-width leaf runs](packed.md).
