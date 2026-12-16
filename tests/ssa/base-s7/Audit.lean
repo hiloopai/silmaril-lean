@@ -16,7 +16,7 @@ run_cmd do
     forEachModuleInDir (topic.toString.replace "." "/") fun suffix => do
       unless (env.getModuleIdx? (topic ++ suffix)).isSome do
         throwError "Missing {topic ++ suffix} from BaseS7 headers"
-  let doc ← IO.FS.readFile "docs/projects/compilers/ssa-v2/comparisons/base-s7.md"
+  let doc ← IO.FS.readFile "docs/ssa/ssa-v2/comparisons/base-s7.md"
   for (tag, ind, count) in [("D", `SSA.Ref.Der, 123), ("H", `SSA.RuleCorrespondence.HeapRule, 14)] do
     let some (.inductInfo info) := env.find? ind | throwError "Missing {ind}"
     let mut remaining := info.ctors

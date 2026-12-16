@@ -4,6 +4,7 @@ Choose a topic for project guides, checked results and work still planned.
 
 - **[WebAssembly](wasm/README.md)** — Core semantics, WAT and Wax, Binaryen, WASI and components.
 - **[Programming languages and compilers](compilers/README.md)** — C, Rust, Python and Starlark, compiler passes, SSA and graph representations.
+- **[Static single assignment](../ssa/README.md)** — Source revisions, calculi, checked translations, separation logic and concurrency.
 - **[Forsp](forsp/README.md)** — Stack programs with lexical closures, self-interpretation and compositional semantics.
 - **[Forth](forth/README.md)** — [Dialects and stack types](forth/dialects.md), [semantics and compilers](forth/semantics.md), and [Wasm modules and components](forth/wasm.md).
 - **[Lisp](lisp/README.md)** — A small Lisp with a guest evaluator and a proved interpreter in Forsp.
