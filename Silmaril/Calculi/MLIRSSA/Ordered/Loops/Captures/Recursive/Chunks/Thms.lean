@@ -35,4 +35,7 @@ theorem outcome (alt : Bool) :
 theorem rejected : ¬ (Indexed.equation program wrong).Holds (Indexed.model model) :=
   Proofs.rejected
 
+theorem inequivalent : ¬ SSA.Eqv (lower program) (lower wrong) :=
+  fun h => rejected (Indexed.holds_of_eqv _ _ _ h)
+
 end Silmaril.MLIRSSA.Ordered.Loops.Captures.Recursive.Chunks
