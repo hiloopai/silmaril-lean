@@ -6,7 +6,6 @@ import Silmaril.SSA.PoolTraces.Thms
 /-! Exact finite traces for Neel Krishnaswami's *ssa-v2*, concurrent model §5.10.
 An event retains both endpoints and the names made by the environment. -/
 
-
 namespace SSA.Pool.PoolTraces.History.Proofs
 
 universe u
@@ -158,7 +157,6 @@ public theorem reach_iff : (sys M sem E).Reach s t ↔ ∃ w, Along M sem E w s 
 
 variable {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} {c c' : Tree (thrSigF 𝔸 Fml S).R X}
   {p : Part 𝔸 W Fml}
-
 
 omit [∀ k, Nominal 𝔸 (S.Arg k)] in
 public theorem shows_iff : ShowsLeS M sem Sp D c c' p ↔ Shows M sem Sp D c c' p := by

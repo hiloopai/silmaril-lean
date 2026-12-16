@@ -89,6 +89,34 @@ public theorem admissible {q q' B N l b} (h : Link W true q B N l b q') :
   | make n a _ => exact .make n a Bool.noConfusion
   | free n a => exact .free n a
 
+public theorem unique {q q' q'' B N l b B' N' l' b'}
+    (h : Link W true q B N l b q') (h' : Link W true q B' N' l' b' q'') :
+    B = B' ∧ N = N' ∧ l = l' ∧ b = b' ∧ q' = q'' := by
+  cases h with
+  | take | free => cases h'; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  | make n a ha =>
+    cases h' with
+    | make _ a' ha' =>
+      obtain rfl := ha rfl
+      obtain rfl := ha' rfl
+      exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+public theorem start : Start (supply W false) {0} Tbl.nil 0 emp none .start :=
+  ⟨named, Finset.mem_singleton_self _, Tbl.supports_nil, by simp [supp_emp],
+    (fun _ h => by cases h), fun _ _ => rfl⟩
+
+public theorem not_named : ¬ (supply W true).Named {0} := by
+  intro hn
+  let π := FinPerm.swap 1 2
+  have hp : ∀ a ∈ ({0} : Finset ℕ), π a = a := by
+    intro a ha
+    obtain rfl := Finset.mem_singleton.1 ha
+    exact FinPerm.swap_apply_of_ne_of_ne (by decide) (by decide)
+  have hm := Link.make (W := W) (fixed := true) 0 1 (fun _ => rfl)
+  have hh := hn.move π hp _ _ _ _ _ _ hm
+  have he : 1 = π 1 := (Position.live.inj (unique hm hh).2.2.2.2).2
+  simp [π] at he
+
 private abbrev system (M : Machine ℕ S W) := sys M (emptyPred W) (supply W true)
 private abbrev St (S : ActSig.{0}) (W : Type) := Finset ℕ × Cfg ℕ S W PUnit PUnit × Position
 
@@ -179,7 +207,7 @@ private abbrev table (W : Type) [NomSepAlg ℕ W] (a : ℕ) : Tbl ℕ W PUnit :=
   Tbl.nil.lkIns a (.unit, .free emp)
 
 omit [∀ k, Nominal ℕ (S.Ret k)] in
-private theorem initialFit (c : Tree (thrSigF ℕ PUnit S).R PUnit) :
+public theorem initialFit (c : Tree (thrSigF ℕ PUnit S).R PUnit) :
     FitsAt (emptyPred W) (Cfg.one Tbl.nil 0 c emp none) emp emp :=
   fitsAt_closed (t₀ := 0) (c := c) (join_emp emp)
 
