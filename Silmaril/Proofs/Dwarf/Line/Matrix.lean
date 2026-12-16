@@ -34,7 +34,7 @@ theorem fold_iff (h : Header) (a b : State) (ops : List Op) :
 theorem run_iff (h : Header) (ops : List Op) (m : Matrix) :
     run h ops = .ok m ↔ Produces h ops m := by
   unfold run Produces
-  cases h.valid <;> cases h.files.all h.validFile <;>
+  cases h.valid <;> cases h.files.toList.all h.validFile <;>
     simp [ok_bind, fold_iff, throw]
   apply exists_congr
   intro s

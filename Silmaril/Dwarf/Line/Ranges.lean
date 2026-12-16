@@ -80,4 +80,10 @@ def validate (entries : List Entry) (pcs : List PC)
     let claims := (intervals.filter fun s => s.covers p).map (fun s => s.row.source)
     sameSources claims (expected p)
 
+/-- When a client has independent evidence for point events, compare the
+entire ordered list at each PC, including flags and empty-range rows. -/
+def validateEvents (entries : List Entry) (pcs : List PC)
+    (expected : PC → List Row) : Bool :=
+  pcs.all fun p => decide (events entries p = expected p)
+
 end Silmaril.Dwarf.Line

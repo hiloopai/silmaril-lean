@@ -163,6 +163,15 @@ def State.emit (s : State) (h : Header) : Except Fault State :=
   | none => .error .badFile
   | some key => .ok { s with regs := s.regs.afterCopy, reversed := .row ⟨s.regs, key⟩ :: s.reversed }
 
+/-- An end marker excludes all slots at this address. -/
+def State.close (s : State) (h : Header) : Except Fault State :=
+  let stop := Entry.stop s.regs.pc.address
+  let result : State := { regs := h.initial, files := s.files, reversed := stop :: s.reversed }
+  match s.reversed.head? with
+  | some (.row last) =>
+    if stop.pc.before last.regs.pc then .error .backwards else .ok result
+  | _ => .ok result
+
 def Header.validFile (h : Header) (f : File) : Bool :=
   !f.name.isEmpty && f.directory < h.directories.size
 
@@ -191,10 +200,7 @@ def step (h : Header) (input : State) (op : Op) : Except Fault State := do
     let moved ← s.move h (pc.advance h (adjusted / h.lineRange))
     let changed ← moved.addLine (h.lineBase + Int.ofNat (adjusted % h.lineRange))
     changed.emit h
-  | .endSequence =>
-    if let some (.row last) := s.reversed.head? then
-      if (Entry.stop pc.address).pc.before last.regs.pc then throw .backwards
-    return { regs := h.initial, files := s.files, reversed := .stop pc.address :: s.reversed }
+  | .endSequence => s.close h
   | .setAddress a => s.move h ⟨a, 0⟩
   | .defineFile f =>
     if h.version ≠ .v4 then throw .operand
@@ -218,13 +224,13 @@ def State.finish (s : State) : Matrix := ⟨s.files, s.reversed.reverse⟩
 
 /-- Structural machine conformance for this IR profile. Source truth is separate. -/
 def Produces (h : Header) (ops : List Op) (m : Matrix) : Prop :=
-  h.valid ∧ h.files.all h.validFile ∧
+  h.valid ∧ h.files.toList.all h.validFile ∧
   ∃ s, Executes h (State.start h) ops s ∧ s.pending = false ∧ s.finish = m
 
 /-- Validate a whole program. No successful prefix is returned after a fault. -/
 def run (h : Header) (ops : List Op) : Except Fault Matrix := do
   if !h.valid then throw .parameters
-  if !h.files.all h.validFile then throw .badFile
+  if !h.files.toList.all h.validFile then throw .badFile
   let s ← ops.foldlM (step h) (State.start h)
   if s.pending then .error .unterminated else .ok s.finish
 
