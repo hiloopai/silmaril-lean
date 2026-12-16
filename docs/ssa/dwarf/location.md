@@ -55,13 +55,15 @@ from successful decoding.
 
 ### Byte coverage
 
-The following is a subset of chapters 2 and 7, including the Address Table,
-Range List Table, Location List Table and expression opcode encodings.
+The expression and location encodings are in §7.7 of both versions.
+Version 5 specifies range codes in §7.25 and the address, range and
+location table layouts in §§7.27–7.29. For section-wide partition and
+format checks use [Tables](tables.md) on independently identified extents.
 
 | Feature | Accepted profile |
 | --- | --- |
 | v5 `.debug_addr` | DWARF32/64, version 5, matching address size, no segment selector, exact address base, whole slots |
-| v5 `.debug_rnglists`, `.debug_loclists` | Direct or indexed reference, all standard RLE tags 0–7 and LLE tags 0–8, ULEB128 expression lengths, at most one default per location list |
+| v5 `.debug_rnglists`, `.debug_loclists` | Direct or indexed reference, all standard RLE tags 0–7 and LLE tags 0–8, ULEB128 expression lengths, optional default immediately before the terminator |
 | v4 `.debug_ranges`, `.debug_loc` | Direct references, address pairs, all-ones base selection, zero-pair termination, two-byte expression lengths |
 | Both versions | Terminator required, empty intervals ignored, reversed intervals and endpoints outside the address width rejected. Overlap is allowed for locations only. |
 
@@ -91,7 +93,7 @@ between views at the same PC are outside the PC-only model.
 ### Call-frame expressions
 
 `evalScalar width reg load initial bytes` is a separate eager stack
-interpreter for chapter 6.4 clients. Width is 4 or 8 **bytes**. The callbacks
+interpreter for [Frame](frame.md) clients under §6.4. Width is 4 or 8 **bytes**. The callbacks
 return unsigned full words. Use `none` for an empty initial stack or
 `some cfa` for a seeded register rule. The result is the top word.
 `evalScalar_lt` proves the accepted widths and result bound.
@@ -154,8 +156,19 @@ finding one copy that works. To compare copies at different places, omit
 
 [DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf) §§2.5–2.6, 2.17 and 3.3
 cover expressions, location descriptions, address ranges and subprograms.
-The [version 5 errata](https://dwarfstd.org/errata-dwarf5.html) belong to
-the target, including the meaning of an empty piece as undefined.
+The [version 5 errata inventory](errata.md) pins the artifacts and lists
+open features. The relevant corrections have the following coverage.
+
+* Issue 181205.1 (§2.6.1.2) is reflected in empty pieces and
+  `hole_unavailable`. Issue 211022.1 (§2.17) is reflected in discarding
+  equal resolved endpoints, including zero-length entries.
+* Issue 230808.1 (§2.5.1.7) is modeled only for a register location.
+  `entryReg` observes the register on function entry, independently of
+  `reg` at the current PC. Nested entry computations are unsupported.
+* Issue 230120.1 on inter-module references and the split-unit corrections
+  are outside this profile. Scope is an external input. The §3.9 corrections
+  concerning derivation of scope from DIE attributes remain open here.
+
 [DWARF 4](https://dwarfstd.org/doc/DWARF4.pdf) §§2.5–2.6 and 2.17
 share generic integer expressions, simple/composite descriptions and
 PC ranges. Explicit base types and entry values are version 5 features.

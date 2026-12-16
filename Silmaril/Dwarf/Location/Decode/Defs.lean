@@ -28,7 +28,7 @@ inductive DecodeError where
   | noAddress (index : Nat)
   | noType (offset : Nat)
   | tooLong
-  | missingBase | badRange | overlappingRanges | duplicateDefault
+  | missingBase | badRange | overlappingRanges | duplicateDefault | misplacedDefault
   | unsupportedListOp (opcode : Nat)
   | segmented | badTable | wrongSection | badIndex
   deriving DecidableEq, Repr

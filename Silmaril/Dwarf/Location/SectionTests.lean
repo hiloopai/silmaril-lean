@@ -91,6 +91,7 @@ private def matchesAt (pc value : Nat) : Option Bool := do
 #guard matchesAt 20 3 == some false
 #guard matchesAt 22 3 == some true
 #guard matchesAt 60 3 == some false
+#guard fault? (plan [5, 0, 6, 10, 0]) == some .misplacedDefault
 #guard fault? (plan [5, 0, 5, 0, 0]) == some .duplicateDefault
 #guard fault? (plan [7, 20, 10, 0, 0]) == some .badRange
 #guard fault? (plan [7, 20, 21, 2, 0x91]) == some (.wire .truncated)

@@ -140,24 +140,30 @@ def readPayload (ctx : Context) : DecodeM Description := do
 def checkedSpan (size : Size) (lo hi : Nat) : Except DecodeError Span :=
   if lo ≤ hi ∧ hi < size.modulus then .ok ⟨lo, hi⟩ else .error .badRange
 
+/-- The optional default must immediately precede the end-of-list code. -/
+def readDefault (ctx : Context) : DecodeM Description := do
+  let d ← readPayload ctx
+  let next ← fixed 1
+  if next == 5 then throw .duplicateDefault
+  if next != 0 then throw .misplacedDefault
+  return d
+
 /-- Require a terminator within the supplied slice. In particular, a location
 list never consumes expression bytes from the following contribution. -/
 def readLocations (ctx : Context) (initial : Option Nat) : DecodeM Locations := do
-  go (← get).remaining initial [] none
+  go (← get).remaining initial []
 where
-  go : Nat → Option Nat → List Binding → Option Description → DecodeM Locations
-    | 0, _, _, _ => throw (.wire .truncated)
-    | fuel + 1, base, entries, fallback => do
+  go : Nat → Option Nat → List Binding → DecodeM Locations
+    | 0, _, _ => throw (.wire .truncated)
+    | fuel + 1, base, entries => do
       match ← readEntry ctx .locations base with
-      | .stop => return ⟨entries.reverse, fallback⟩
-      | .base a => go fuel (some a) entries fallback
-      | .defaultLoc =>
-        if fallback.isSome then throw .duplicateDefault
-        go fuel base entries (some (← readPayload ctx))
+      | .stop => return ⟨entries.reverse, none⟩
+      | .base a => go fuel (some a) entries
+      | .defaultLoc => return ⟨entries.reverse, some (← readDefault ctx)⟩
       | .bounded lo hi =>
         let r ← checkedSpan ctx.size lo hi
         let d ← readPayload ctx
-        go fuel base (if lo < hi then Binding.mk r d :: entries else entries) fallback
+        go fuel base (if lo < hi then Binding.mk r d :: entries else entries)
 
 /-- Read absolute nonempty spans, preserving the producer order. -/
 def readSpans (ctx : Context) (initial : Option Nat) : DecodeM (List Span) := do

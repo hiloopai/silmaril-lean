@@ -17,11 +17,11 @@ private theorem read_ok {α β : Type} {read : DecodeM α} {next : α → Decode
   | ok p => cases p; simp [bind, Except.bind, h, and_assoc]
 
 private theorem go_valid (ctx : Context) (fuel : Nat) (base : Option Nat)
-    (entries : List Binding) (fallback : Option Description) (c rest : Wire.Cursor)
-    (ls : Locations) (prior : ValidLocations ctx.size ⟨entries, fallback⟩)
-    (h : readLocations.go ctx fuel base entries fallback c = .ok (ls, rest)) :
+    (entries : List Binding) (c rest : Wire.Cursor)
+    (ls : Locations) (prior : ValidLocations ctx.size ⟨entries, none⟩)
+    (h : readLocations.go ctx fuel base entries c = .ok (ls, rest)) :
     ValidLocations ctx.size ls := by
-  induction fuel generalizing base entries fallback c with
+  induction fuel generalizing base entries c with
   | zero => rw [readLocations.go] at h; cases h
   | succ n ih =>
     rw [readLocations.go, read_ok] at h
@@ -30,14 +30,13 @@ private theorem go_valid (ctx : Context) (fuel : Nat) (base : Option Nat)
     | stop =>
       cases h
       simpa [ValidLocations] using prior
-    | base a => exact ih _ _ _ _ prior h
+    | base a => exact ih _ _ _ prior h
     | defaultLoc =>
       dsimp only at h
-      split at h
-      · cases h
-      · rw [read_ok] at h
-        obtain ⟨d, tail, _, h⟩ := h
-        exact ih base entries (some d) tail prior h
+      rw [read_ok] at h
+      obtain ⟨d, tail, _, h⟩ := h
+      cases h
+      simpa [ValidLocations] using prior
     | bounded lo hi =>
       dsimp only at h
       rw [read_ok] at h
@@ -47,7 +46,7 @@ private theorem go_valid (ctx : Context) (fuel : Nat) (base : Option Nat)
       unfold checkedSpan at hs
       split at hs
       · cases hs
-        apply ih _ _ _ _ _ h
+        apply ih _ _ _ _ h
         unfold ValidLocations at *
         split <;> simp_all
       · cases hs
@@ -65,6 +64,6 @@ theorem decodeLocations_valid (ctx : Context) (sectionBytes : Wire.Cursor) (ref 
       obtain ⟨xs, tail⟩ := pair
       simp [hc, hr, bind, Except.bind, pure, Except.pure] at h
       subst xs
-      exact go_valid ctx c.remaining initial [] none c tail ls (by simp [ValidLocations]) hr
+      exact go_valid ctx c.remaining initial [] c tail ls (by simp [ValidLocations]) hr
 
 end Silmaril.Proofs.Dwarf.Location
