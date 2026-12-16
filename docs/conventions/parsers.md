@@ -58,6 +58,9 @@ specification without an explicit soundness/completeness theorem:
    ([`Silmaril/Formats/SExp/Reader/Defs.lean`](../../Silmaril/Formats/SExp/Reader/Defs.lean),
    [`Thms.lean`](../../Silmaril/Formats/SExp/Reader/Thms.lean)).
 
+For a function bag whose entries implement byte-prefix specs, see the
+[keyed Hoare contracts and worked grammar proof](../ssa/hoare-bundles.md).
+
 ## 3. Decision matrix (parser styles and when to choose which)
 
 | Style | Real Silmaril API | Header import | Input / output contract | When to choose it |

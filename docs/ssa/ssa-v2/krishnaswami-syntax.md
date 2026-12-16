@@ -82,3 +82,53 @@ make check CHECK_TARGETS='+Silmaril.SSA.KrishnaswamiSyntax.Ref.Thms'
 lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiSyntax.Ref.Thms
 lake env lean -DwarningAsError=true -DautoImplicit=false tests/ssa/krishnaswami/SyntaxBase.lean
 ```
+
+## Concurrent syntax and the exchange clause
+
+B3 also indexes `ThrModel I`, `CTm`, `CJudg`, `CDer`, `CDerOn` and
+`SafeRel` by an interpretation. The
+[generic import](../../../Silmaril/SSA/KrishnaswamiSyntax/Generic/Thms.lean)
+provides the syntax and metatheory under `SSA.Interpreted.Ref`.
+`ThrModel.parts` interprets the same signature over parts. The
+[rule-set construction](../../../Silmaril/SSA/KrishnaswamiSyntax/Conc/MetaRules/Defs.lean)
+checks the constructor names and order before reusing `SSA.Ref.CRuleD16`.
+`cDer_iff_on` relates derivations to the subset calculus with every rule enabled.
+
+B4a adds [`OpSpec` and `SafeRel.OpXAt`](../../../Silmaril/SSA/KrishnaswamiSyntax/Conc/SafetyOpX/Defs.lean)
+in `lean/SSA/Generic/Calculus/Conc/SafetyOpX.lean`.
+An operation specification has a ghost parameter, a nominal annotation
+with a side condition, and equivariant assertions `pre`, `post`,
+`take` and `put` on parts. In a given environment the clause requires
+
+- the side condition and support of the continuation by the environment,
+- for **every** result, inclusion of `F.wk ∗ take` in `put ∗ F'`,
+- validity of the continuation from `post ∗ F'` at each result satisfying
+  the conditional freshness test.
+
+It concludes validity of the operation and continuation from `pre ∗ F`.
+The rest `F'` may depend on the result. Freshness narrows the continuation
+premise only. The exchange inclusion is unconditional on freshness.
+
+For a state specification `sp`, `sp.lift T` uses the unit annotation,
+a trivial side condition and empty resources for both transfer assertions.
+[`R.opXAt_lift_iff sp fr`](../../../Silmaril/SSA/KrishnaswamiSyntax/Conc/SafetyOpX/Thms.lean)
+proves `R.OpXAt (sp.lift T) fr ↔ R.OpAt sp fr` for **any** abstract
+safety relation `R` and freshness proposition `fr`. In the forward
+direction choose `F' = F.wk`. In the reverse direction the inclusion
+reduces to `F.wk ⊆ F'`. The proof uses `ValidAt.mono` to restrict
+the continuation’s precondition. The
+[operation client](../../../tests/ssa/krishnaswami/SyntaxOp.lean)
+uses the forward direction with `ValidReg.op` to type the continuation
+semantically.
+
+This specialization does not establish `OpXAt` for an arbitrary exchange
+or add a CAS derivation rule. The [CAS protocols](krishnaswami-protocols.md)
+and [heap-only observation proposal](krishnaswami-pool-laws.md#source-and-migration)
+have separate scopes. At this pin, neither `Observable` nor `NoCell`
+is a premise of `CDer.observe`.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.SSA.KrishnaswamiSyntax.Generic.Thms'
+lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiSyntax.Generic.Thms
+lake env lean -DwarningAsError=true -DautoImplicit=false tests/ssa/krishnaswami/SyntaxOp.lean
+```

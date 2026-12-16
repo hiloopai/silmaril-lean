@@ -91,6 +91,8 @@ target support at every such result, plus the machine laws, initial
 The conclusion is `PoolLe`. It gives no extra stuckness clause.
 For the five-observation order, see Silmaril’s independent proof about
 [reordering a local prefix across a fork](comparisons/reorder.md).
+Related comparisons cover [joint deadlock in program contexts](comparisons/context-order.md)
+and [scheduler adequacy](comparisons/scheduler-adequacy.md).
 
 ## Source and migration
 
@@ -107,6 +109,7 @@ Decision 68 restricts observation to the heap. The proposed `NoCell`
 premise says that dropping protocol cells preserves membership in
 each observation predicate. This cut contains the decision in the notes
 and adds no Lean observation rule or CAS typing rule.
+For the non-atomic model at this revision, see the [closed-program SC to RA safety theorem](comparisons/closed-over.md).
 
 The Git trees are `490ac7a6bf6bfef484ae40d6109a3a83cc25b5d0`
 for `lean/` and `6f286fe6cc018bae1089598cc479f319e6132a30` for
