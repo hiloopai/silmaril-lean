@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Info.Traversal.Defs
 import Silmaril.Proofs.Dwarf.Info.Traversal.Scan
 import Silmaril.Proofs.Dwarf.Info.Traversal.Section
+import Silmaril.Proofs.Dwarf.Info.Traversal.Layout
 
 /-! # Whole-section boundary contracts -/
 
@@ -29,5 +30,20 @@ theorem run_unique {other : List Table} (a : Run (.ofBytes data) ts)
 theorem decode_complete (ok : decode p e sections obj space = .ok idx) :
     Complete p e sections obj space idx :=
   Proofs.Dwarf.Info.Traversal.decode_complete ok
+
+/-- Two partitions of the very same bytes. One groups by unit and
+one distinguishes headers, non-null DIEs and null DIEs. -/
+theorem layout (h : Complete p e sections obj space idx)
+    (src : sections space.sectionId = some data) :
+    Tables.Tiling 0 data.size (idx.units.map (fun u => ⟨u.header.id.start, u.header.stop⟩)) ∧
+    Tables.Tiling 0 data.size (idx.records.map Record.extent) := by
+  obtain ⟨_, _, _, eq, _, cov, _⟩ := h
+  cases Option.some.inj (src.symm.trans eq)
+  exact ⟨Proofs.Dwarf.Info.Traversal.unit_tiling cov, Proofs.Dwarf.Info.Traversal.info_tiling cov⟩
+
+/-- Exact start lookup for all three record kinds. -/
+theorem atStart_iff (h : Complete p e sections obj space idx) {r : Record} {i : Nat} :
+    idx.atStart i = some r ↔ r ∈ idx.records ∧ r.extent.start = i :=
+  Proofs.Dwarf.Info.Traversal.atStart_iff h
 
 end Silmaril.Dwarf.Info.Traversal
