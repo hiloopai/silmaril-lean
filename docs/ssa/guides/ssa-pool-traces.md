@@ -11,6 +11,10 @@ systems and observations.
 Import [`Silmaril.SSA.PoolTraces.Thms`](../../../Silmaril/SSA/PoolTraces/Thms.lean).
 The namespace is `SSA.Pool.PoolTraces`.
 
+For the later refinement notes, see [local faults and enabled pool
+steps](../ssa-v2/comparisons/localoutcomes.md). An open system can still
+move while all of its threads wait.
+
 ## Named words
 
 This corresponds to `model.md` §5.10 and `lean.md` §4 item 10 and §7 item 2.
