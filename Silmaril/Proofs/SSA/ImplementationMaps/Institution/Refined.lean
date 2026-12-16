@@ -24,7 +24,7 @@ theorem exits_fx (L : LTyR I Γ l) : (exits F keep L).fx = (F.label L).fx := by
     cases e <;> [exact congrFun ih _; exact congrFun ih' _]
   | top => rfl
 
-private theorem exits_post (L : LTyR I Γ l) (γ : I.env Γ) :
+theorem exits_post (L : LTyR I Γ l) (γ : I.env Γ) :
     (exits F keep L).post γ = (F.label L).post γ := by
   ext p
   change p.2 ∈ (exits F keep L).at γ p.1 ↔ p.2 ∈ (F.label L).at γ p.1

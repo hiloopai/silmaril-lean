@@ -116,7 +116,7 @@ blocking at inhale.
 | (I6), deterministic part of (I7) | `reduct_readOnly`, `reduct_deterministic`, `typed_readOnly`, `typed_deterministic` |
 | (I5), (I7) name restrictions | `unbound_iff`, `unbound_of_acts`, `retained_unbound`, `retained_allocation` |
 | (I9) on specified states | `implementation_local`, `reduct_i9` |
-| Institutional reflection | `reflect_native` |
+| Institutional reflection and consequence | `reflect_native`, `represented_iff`, `Rules.reduct_sound`, `regionMap`, `labelMap` |
 
 ### Expansion and observation
 
@@ -199,3 +199,66 @@ in the target and a fault in the reduct. Thus validity of an image
 alone need not give validity of an equation in the reduct. Safety on the
 relevant domain suffices, as in `reflect_equation` and `reflect_native`.
 Neither theorem infers syntactic derivability from semantic validity.
+
+## Satisfaction in both directions
+
+These extensions of (H4) distinguish two tests on **ordinary** actions.
+They use equivariance, (I8) and (W1) in the target and retain the scheduler.
+The [observation theorems](../../../Silmaril/SSA/ImplementationMaps/Observation/Thms.lean)
+prove that each test is necessary and sufficient for a specific property
+of all finitely supported trees.
+
+| Test | Equivalent property |
+| --- | --- |
+| `Progress F` | Outcomes agree for every input, even when the reduct faults (`progress_iff`). |
+| `Unblocked F` | Expansion cannot introduce a blocked branch when the source neither faults nor blocks (`unblocked_iff`). |
+
+With both tests, `blocked_iff` compares the presence of blocked paths on
+safe inputs. The auxiliary machine `strict M` treats empty steps as faults.
+It has exactly the same transitions and reachable configurations as `M`.
+Its faults are the union of faults and blocked runs. This gives a second
+application of least expansion that detects blocking even in a tree with
+successful exits. The proof of effect transport adapts Krishnaswami’s
+change of representative in `lean/SSA/Run/Behave.lean`.
+
+* `expand_holds` transfers partial framed contracts, including read-only,
+  determinism, nonblocking and all exit effects, without either test.
+  At total mode it uses `Unblocked F`.
+* `reflect_holds` transfers target contracts back in both modes under
+  `Progress F` alone.
+* `unblocked_of_noInhale` uses (I0) and the note’s syntactic restriction
+  on **bodies**. It uses the
+  [no-inhale theorem](../../../Silmaril/SSA/SpawnLaws/Image/Thms.lean).
+  The caller may still inhale. `unblocked_of_specs` instead uses total
+  typing and coverage of accepted inputs. The name
+  `Silmaril.SSA.SpawnLaws.Progress I` denotes (I0) for target primitives.
+  It is distinct from `Progress F` for whole implementations.
+
+### Consequence and derivations
+
+The [institutional API](../../../Silmaril/SSA/ImplementationMaps/Institution/Thms.lean)
+constructs `regionMap` and `labelMap` between native rooms. Take a
+`SeqTerm` as a source program name. Interpret it by `source` on the
+reduct and translate the name by `image` in the target. Predicate atoms
+on both sides already refer to the common state space. The map on native
+models keeps the input environment, including the extra input of a
+label. `region_entails_iff` and `label_entails_iff` preserve and reflect
+consequence from arbitrary premises, including compound separation
+formulas. These results concern the linked interpretations of a **given**
+machine and its reduct. They require `Progress F`, plus `Unblocked F`
+only at total mode. The two exact equation equivalences use partial mode.
+
+The [grade construction](../../../Silmaril/SSA/ImplementationMaps/Grades/Thms.lean)
+retains the target grade language and order, assigning the image of each
+source action effect to the primitive in the reduct. It needs global
+read-only and determinism guarantees whenever an action instance carries
+the respective predicate. `typed_attributes` derives them from coverage
+and propagation of these predicates to the open argument of each
+expanded action. `computed_maps` proves the attributes and both machine
+tests under (I0) if every expanded action is a `returning p`.
+
+`represented_iff` relates satisfaction of the four source judgement
+forms in this reduct to their translated meanings. `Rules.reduct_sound`
+takes a source derivation to institutional validity in the reduct.
+Only its conclusion must be sequential. This direction uses progress
+and the two action attributes. It does not require `Unblocked F`.

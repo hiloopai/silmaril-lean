@@ -21,6 +21,9 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
 theorem exits_fx (L : LTyR I Γ l) : (exits F keep L).fx = (F.label L).fx :=
   Proofs.exits_fx keep L
 
+theorem exits_post (L : LTyR I Γ l) (γ : I.env Γ) :
+    (exits F keep L).post γ = (F.label L).post γ := Proofs.exits_post keep L γ
+
 include he hi hw hp
 
 theorem region_equation_iff {r s : RTm I Γ l .reg} (hr : Sequential r) (hs : Sequential s)
