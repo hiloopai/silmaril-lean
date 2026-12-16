@@ -95,6 +95,16 @@ theorem lift_unchanged (eq : BasicEq u v) (hu : Within (Unchanged Sg) u)
     (h : Typed Sg 𝓔 Ax L u M) : CEq Sg 𝓔 Ax b (equation L u v M) :=
   lift eq (unchanged hu h).choose_spec
 
+/-- A pure first endpoint permits all typing rules and arbitrary specifications.
+The equational path and second endpoint need not be pure. -/
+theorem lift_pure (eq : BasicEq u v) (pure : u.Pure) (h : Typed Sg 𝓔 Ax L u M) :
+    CEq Sg 𝓔 Ax b (equation L u v M) :=
+  lift_unchanged eq (Proofs.within_pure pure) h
+
+theorem reg_iff {r : Reg S Γ l} {P : CAssn T Γ} (hr : Within (Unchanged Sg) r) :
+    Typed Sg 𝓔 Ax L r P ↔ ∃ B, Admits Sg B L (r.emb T) P :=
+  ⟨unchanged hr, fun h => type_reg h.choose_spec⟩
+
 section Standard
 
 open _root_.SSA.Std

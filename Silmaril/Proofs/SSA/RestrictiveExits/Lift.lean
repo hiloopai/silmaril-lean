@@ -58,6 +58,9 @@ theorem unchanged (hu : Within (Unchanged Sg) u) (h : Typed Sg 𝓔 Ax L u M) :
     | lab k => exact h.toOn
   exact admit (c := .all) (fun _ _ _ => trivial) (fun _ => id) (fun _ _ hv _ => hv) hu d
 
+theorem within_pure {F : S.EOp → Prop} (h : u.Pure) : Within F u := by
+  induction h <;> simp only [Within, *, and_self]
+
 theorem same_reg {r s : Reg S Γ l} {P : CAssn T Γ} {ε : 𝓔.E Γ}
     (eq : BasicEq r s) (h : Admits Sg B L (r.emb T) P)
     (d : CDer Sg 𝓔 Ax (.reg .part L (r.emb T) P ε)) :
