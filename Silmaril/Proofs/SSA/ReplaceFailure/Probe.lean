@@ -38,7 +38,7 @@ theorem see_type (h : HeapTypicality.Exact P) :
   rintro _ _ ⟨⟨p,q,_,hq,j⟩,_⟩
   exact ⟨q,p,hq,trivial,join_comm j⟩
 
-private theorem see_drop (h : HeapTypicality.Exact P) :
+theorem see_drop (h : HeapTypicality.Exact P) :
     Der sg E (.eqReg allU (watch P) (erase P) P) := by
   have hd := Der.conseq (P' := P) (erase_type h) (fun _ w hw => ⟨w,emp,hw,trivial,join_emp _⟩)
   have e : (erase (P.wk (A := U))).subst₁ .unit = erase P := by
