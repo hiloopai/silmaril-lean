@@ -74,6 +74,12 @@ def AbbreviationBytes (c : Cursor) (a : Option Abbreviation) (rest : Cursor) : P
   | some x => ∃ i j k, x.code ≠ 0 ∧ Unsigned c x.code i ∧ Unsigned i x.tag j ∧
     Wire.Field .little 1 j (if x.children then 1 else 0) k ∧ Declarations SpecBytes k x.specs rest
 
+/-- Exclude the paired terminator as an ordinary specification.
+This strengthening makes the wire grammar unambiguous even without a version. -/
+def TableBytes (c : Cursor) (xs : List Abbreviation) (rest : Cursor) : Prop :=
+  Declarations AbbreviationBytes c xs rest ∧
+    ∀ a ∈ xs, ∀ s ∈ a.specs, s.name ≠ 0 ∧ s.form ≠ 0
+
 /-- Pair each specification with one attribute in declaration order.
 Adjacent payloads share their boundary cursor, also for zero-byte forms. -/
 inductive Attributes (e : Endian) (h : Header) :
@@ -106,6 +112,14 @@ def UnitBytes (sections : Sections) (e : Endian) (data : ByteArray) (u : DebugUn
   ∃ (abbr endAbbr start stop : Cursor) (table : List Abbreviation),
     sections .abbrev = some abbr.data ∧ abbr.pos = u.header.abbrevOffset ∧
     abbr.limit = abbr.data.size ∧ Declarations AbbreviationBytes abbr table endAbbr ∧
+    start.data = data ∧ start.pos = u.root.pos ∧ start.limit = u.header.stop ∧
+    Events e u.header table start (.entry u.root :: u.body) stop
+
+/-- The payload evidence with an unambiguous abbreviation grammar. -/
+def UnitTableBytes (sections : Sections) (e : Endian) (data : ByteArray) (u : DebugUnit) : Prop :=
+  ∃ (abbr endAbbr start stop : Cursor) (table : List Abbreviation),
+    sections .abbrev = some abbr.data ∧ abbr.pos = u.header.abbrevOffset ∧
+    abbr.limit = abbr.data.size ∧ TableBytes abbr table endAbbr ∧
     start.data = data ∧ start.pos = u.root.pos ∧ start.limit = u.header.stop ∧
     Events e u.header table start (.entry u.root :: u.body) stop
 

@@ -9,6 +9,10 @@ import all Silmaril.Dwarf.Frame.Decoder.Thms
 import all Silmaril.Dwarf.Frame.Encoding.Thms
 import all Silmaril.Dwarf.Frame.Call.Thms
 import all Silmaril.Dwarf.Frame.Call.Tests
+import all Silmaril.Dwarf.Frame.Eh.Thms
+import all Silmaril.Dwarf.Frame.Range.Thms
+import all Silmaril.Dwarf.Frame.Leaf.Thms
+import all Silmaril.Dwarf.Frame.Eh.Tests
 import all Silmaril.Dwarf.Frame.Scalar.Thms
 import all Silmaril.Dwarf.Frame.Scalar.Tests
 import all Silmaril.Dwarf.Frame.Tests
