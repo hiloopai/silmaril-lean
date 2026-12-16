@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.SeparationInstitution.Dialects.Defs
 import Silmaril.Proofs.SSA.SeparationInstitution.Dialects.Observation
+import Silmaril.Proofs.SSA.SeparationInstitution.Dialects.Frame
 
 /-! # Correspondence on conflict-free logs and equality of the resulting institutions -/
 
@@ -48,13 +49,15 @@ theorem transfer (hr : ∀ i, Native.Runs I.M.withSched .part (run (lower t i)) 
     Contract b p lower t P Q :=
   contract_iff.mpr fun i _ hh => Typed.transfer ((Native.runs_iff ..).mp (hr i)) hh
 
-/-- Frame the scheduler triple before transfer. The condition on the
-observed log will still be tested on the enlarged whole state. -/
-theorem transfer_frame (hr : ∀ i, Native.Runs I.M.withSched .part (run (lower t i)) (P i) (Q i))
-    (F : G → Set Store) (sQ sF : G → Finset Nat)
-    (hQ : ∀ i, Supports (↑(sQ i) : Set Nat) (Q i)) (hF : ∀ i, Supports (↑(sF i) : Set Nat) (F i)) :
-    Contract b p lower t (fun i => SepAlg.star (P i) (F i)) (fun i => SepAlg.starPost (Q i) (F i)) :=
-  transfer fun i => (Native.runs_iff ..).mpr (((Native.runs_iff ..).mp (hr i)).frame (hQ i) (hF i))
+/-- Frame a dialect contract directly. The completed exit supplies
+a finite support for its own postcondition via nominal avoidance.
+No global support hypothesis on the postcondition is needed. -/
+theorem Contract.frame (ht : Contract b p lower t P Q)
+    (F : G → Set Store) (sF : G → Finset Nat) (hF : ∀ i, Supports (↑(sF i) : Set Nat) (F i)) :
+    Contract b p lower t (fun i => SepAlg.star (P i) (F i)) (fun i => SepAlg.starPost (Q i) (F i)) := by
+  apply contract_iff.mpr
+  rintro i _ ⟨h, _, hh, hf, hj⟩
+  exact Proofs.SSA.SeparationInstitution.Dialects.framed_sound (contract_iff.mp ht i h hh) hj hf (hF i)
 
 variable {i : G} {h g w w' : Store} {aux : Nat → Bool} {s s' : World Slot}
   {es : List (Event Slot)} {σ' : State X} {o o' : Owners}
