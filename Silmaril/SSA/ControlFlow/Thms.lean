@@ -10,6 +10,11 @@ open Silmaril.Semantics.Region
 
 variable {A B L X : Type*} {d : Driver A B L X}
 
+/-- A larger budget cannot change a result already observed. -/
+theorem run_unique {n m : Nat} {a : A} {b c : B}
+    (left : d.run n a = some b) (right : d.run m a = some c) : b = c :=
+  Proofs.SSA.ControlFlow.Driver.run_unique left right
+
 /-- Exact finite behavior, including the trace and final packet. -/
 theorem exit_iff (d : Driver A B L X) (a : A) (es : List Empty) (t : A ⊕ B) :
     FirstExit d.system internal (.inl a) es t ↔

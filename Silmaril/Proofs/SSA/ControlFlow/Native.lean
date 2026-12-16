@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.ControlFlow.Native.Defs
 public import Silmaril.SSA.ControlFlow.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Fuel.Thms
 
 public section
 namespace Silmaril.Proofs.SSA.ControlFlow.Native
@@ -62,5 +63,23 @@ theorem rtl_entry (g : LambdaRTL.CFG V K F) (m : LambdaRTL.Model F Option α)
       runFuel m g n store := by
   rw [funext (rtl_run g m n)]
   rfl
+
+/-- Each native cyclic return comes from a real entry execution and
+a first exit of the transfer system, and conversely. -/
+theorem rtl_exit (g : LambdaRTL.CFG V K F) (m : LambdaRTL.Model F Option α)
+    (store : V → α) (b : Transfer V K α) :
+    b ∈ LambdaRTL.CFG.Cyclic.run (LambdaRTL.CFG.Cyclic.toPartModel m) g store ↔
+      ∃ a, g.entry.exec m (fun k v σ => some (k, v, σ)) store = some a ∧
+        FirstExit (rtl g m).system Driver.internal (.inl a) [] (.inr b) := by
+  rw [LambdaRTL.CFG.Cyclic.mem_run_iff_runFuel]
+  constructor
+  · rintro ⟨n, run⟩
+    rw [← rtl_entry, Option.bind_eq_some_iff] at run
+    obtain ⟨a, entry, result⟩ := run
+    exact ⟨a, entry, (Driver.exit_iff ..).mpr ⟨b, n, rfl, rfl, result⟩⟩
+  · rintro ⟨a, entry, path⟩
+    obtain ⟨b', n, eq, _, result⟩ := (Driver.exit_iff ..).mp path
+    cases Sum.inr.inj eq
+    exact ⟨n, by rw [← rtl_entry, entry]; exact result⟩
 
 end Silmaril.Proofs.SSA.ControlFlow.Native

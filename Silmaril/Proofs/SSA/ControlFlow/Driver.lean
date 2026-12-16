@@ -11,6 +11,25 @@ open Silmaril.Semantics.Region
 
 variable {A B L X : Type*} {d : Driver A B L X}
 
+/-- A larger budget cannot change a result already observed. -/
+theorem run_unique {n m : Nat} {a : A} {b c : B}
+    (left : d.run n a = some b) (right : d.run m a = some c) : b = c := by
+  induction n generalizing a m with
+  | zero => cases left
+  | succ n ih =>
+    cases m with
+    | zero => cases right
+    | succ m =>
+      simp only [run] at left right
+      split at left
+      · cases left
+      · rename_i _ h
+        rw [h] at right
+        exact Option.some.inj (left.symm.trans right)
+      · rename_i _ h
+        rw [h] at right
+        exact ih left right
+
 private theorem run_exit {a : A} {b : B} {n} (ok : d.run n a = some b) :
     FirstExit d.system internal (.inl a) [] (.inr b) := by
   induction n generalizing a with

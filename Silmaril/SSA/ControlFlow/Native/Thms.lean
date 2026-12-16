@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.ControlFlow.Native.Defs
 public import Silmaril.SSA.ControlFlow.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Fuel.Thms
 import Silmaril.Proofs.SSA.ControlFlow.Native
 
 public section
@@ -37,5 +38,14 @@ theorem rtl_entry (g : LambdaRTL.CFG V K F) (m : LambdaRTL.Model F Option α)
     (g.entry.exec m (fun k v σ => some (k, v, σ)) store).bind ((rtl g m).run n) =
       runFuel m g n store :=
   Proofs.SSA.ControlFlow.Native.rtl_entry g m n store
+
+/-- Each native cyclic return comes from a real entry execution and
+a first exit of the transfer system, and conversely. -/
+theorem rtl_exit (g : LambdaRTL.CFG V K F) (m : LambdaRTL.Model F Option α)
+    (store : V → α) (b : Transfer V K α) :
+    b ∈ LambdaRTL.CFG.Cyclic.run (LambdaRTL.CFG.Cyclic.toPartModel m) g store ↔
+      ∃ a, g.entry.exec m (fun k v σ => some (k, v, σ)) store = some a ∧
+        FirstExit (rtl g m).system Driver.internal (.inl a) [] (.inr b) :=
+  Proofs.SSA.ControlFlow.Native.rtl_exit g m store b
 
 end Silmaril.SSA.ControlFlow.Native
