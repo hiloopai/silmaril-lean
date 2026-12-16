@@ -53,4 +53,11 @@ theorem back_dominators {K : S.LTy} (r : Reg S Γ K) :
   (LEqv.ssubst (r.backRgn.strict.domRegion_eqv.trans r.backRgn.strict_eqv)
     (.refl _)).trans (LTm.tr_back r)
 
+/-- The direct clauses of §4.1 compute the same label term up to label equality. -/
+theorem Tmr.tr_direct (τ : Tmr S Γ L) : LEqv τ.rgn.tr τ.direct :=
+  RegionProofs.tr_tmr τ
+
+theorem SRgn.tr_direct (r : SRgn S Γ L) : LEqv r.rgn.tr r.direct :=
+  RegionProofs.tr_strict r
+
 end SSA.Ord

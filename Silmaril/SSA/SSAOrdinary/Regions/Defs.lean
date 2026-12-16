@@ -33,4 +33,20 @@ noncomputable def Iface.Der.onDominators (d : P.Der keep D Γ P.inpName L P.exit
 noncomputable def SRgn.domRegion (β : SRgn S Γ L) : SRgn S Γ L :=
   (β.blocksDer.onDominators β.rooted).sreg β.blocks
 
+/-- Direct §4.1 translation. Jumps project from the stoup and cases bind
+the selected payload. No continuation translation of values is needed. -/
+def Tmr.direct {J : Ctx S} : {Γ : Ctx S} → Tmr S Γ J → Reg S Γ (lty J)
+  | _, .br i v => .app (LTm.proj i .stoup) v.tm
+  | _, .case v t u => .case v.tm t.direct u.direct
+  | _, .abort v => .abort v.tm
+
+/-- Translate a strict tree using lets, operations and a simultaneous fix. -/
+def SRgn.direct : {Γ L : Ctx S} → SRgn S Γ L → Reg S Γ (lty L)
+  | _, _, .tmr N t W =>
+      .slet (LTm.cat N .stoup (LTm.whFix N fun _ i => (W i).direct)) t.direct
+  | _, _, .let_ v r => .let_ v.tm r.direct
+  | _, _, .pop p v r => .let_ (.pop p v.tm) r.direct
+  | _, _, .eop f v r => .op f v.tm r.direct
+  | _, _, .letpair v r => .letpair v.tm r.direct
+
 end SSA.Ord

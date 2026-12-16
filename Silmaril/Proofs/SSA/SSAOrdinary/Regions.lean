@@ -42,4 +42,32 @@ theorem domRegion_eqv (β : SRgn S Γ L) : Rgn.Eqv β.domRegion.rgn β.rgn := by
   exact (congrArg₂ Rgn.Eqv e.symm β.reg_blocksDer).mp
     (reg_onDominators β.blocks β.blocksDer β.rooted)
 
+open LTm Tm
+
+theorem tr_tmr (τ : Tmr S Γ L) : LEqv τ.rgn.tr τ.direct := by
+  induction τ with
+  | br => exact .refl _
+  | abort v => exact Rgn.tr_abort v.tm
+  | case v t u ht hu =>
+    have h := C_pure v.tm (.case (.var .z) t.rgn.tr.wk₁ u.rgn.tr.wk₁)
+    rw [case_wk₁_subst₁] at h
+    exact h.trans (.case_congr (.refl _) ht hu)
+
+theorem tr_strict (r : SRgn S Γ L) : LEqv r.rgn.tr r.direct := by
+  induction r with
+  | tmr N τ W ih =>
+    exact .slet_congr (LEqv.cat_congr N (.refl _) (LEqv.whFix_congr ih)) (tr_tmr τ)
+  | let_ v r ih =>
+    exact ((C_pure v.tm _).trans (LEqv.let_beta _ _).symm).trans (.let_congr (.refl _) ih)
+  | pop p v r ih =>
+    exact ((C_pure (.pop p v.tm) _).trans (LEqv.let_beta _ _).symm).trans (.let_congr (.refl _) ih)
+  | eop f v r ih =>
+    have h := Cren_up_pure (ε := .imp) v.tm (Ren.id _) (LTm.op f (.var .z) r.rgn.tr.wk₁)
+    rw [op_wk₁_subst₁, Tm.ren_id] at h
+    exact h.trans (.op_congr f (.refl _) ih)
+  | letpair v r ih =>
+    have h := C_pure v.tm (LTm.letpair (.var .z) (r.rgn.tr.ren Ren.wk.lift.lift))
+    rw [letpair_wk_subst₁] at h
+    exact h.trans (.letpair_congr (.refl _) ih)
+
 end SSA.Ord.RegionProofs
