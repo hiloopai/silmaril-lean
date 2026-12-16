@@ -41,13 +41,8 @@ cmp "$d/libsqlite3.so" corpus/elf/sqlite/x86_64/libsqlite3.so
 lake build --wfail +Silmaril.Machine.MachineIR.Checks
 make check CHECK_TARGETS=+Silmaril.Machine.MachineIR.Checks
 lake env lean -DwarningAsError=true tools/sqlite-machine-ir/Audit.lean
-# Run a separate process per module, replaying declarations on their imports.
-lake env bash -ec '
-  ulimit -s 65536
-  for f in $(find Silmaril/{,Proofs/}Machine/MachineIR -name "*.lean" | sort); do
-    m=${f%.lean}
-    LEAN_NUM_THREADS=1 leanchecker "${m//\//.}"
-  done'
+# Replay the complete proof and dependency closure in a fresh kernel environment.
+(ulimit -s 131072; lake env leanchecker --fresh Silmaril.Machine.MachineIR.Checks)
 python3 tools/sqlite-machine-ir/inventory.py "$d/inventory"
 ```
 
@@ -60,7 +55,7 @@ slice and complete section span against the file and the RX load segment.
 each exact decode with the decode of the available 15-byte window. It also
 checks the stronger open-machine criterion for the first three rows below.
 `instructions.csv` records section, VA, file offset, bytes, assembly and
-path. `report.json` includes counts by section, mnemonic, path and import,
+decode path and symbolic summary lane. `report.json` includes counts by section, mnemonic, path and import,
 plus symbol extents and direct transfers. The script compares all four complete
 worked examples and the named PLT offsets with the disassembly.
 
@@ -78,8 +73,9 @@ worked examples and the named PLT offsets with the disassembly.
 
 The sweep covers 867,507 bytes in `.init`, `.plt`, `.plt.got`, `.text`
 and `.fini`. All 215,082 sites (58,200 distinct slices) have a translation.
-The first three paths account for 214,522 sites. The 3,997 sites outside
-`bir` use typed concrete operations. There are 1,626 defined function
+The first three paths account for 214,522 sites. The initial lowering for the 3,997 sites outside
+`bir` uses typed concrete operations. The dispatcher below gives each a
+symbolic summary. There are 1,626 defined function
 rows in `.symtab` and 1,617 distinct nonempty extents. Every such extent
 partitions into classified slices. There are 10,520 direct and 630 indirect
 calls, and 9,423 direct and 265 indirect unconditional jumps.
@@ -89,6 +85,36 @@ and census are outside the kernel. The scan includes unreachable code and
 does not prove CFG closure, termination, loader/linker behavior, C/LLVM
 equivalence or whole-library correctness. The kernel certificates concern
 the specified slices and the general checker implications.
+
+### Combined dispatcher
+
+[Dispatch](../../Silmaril/Machine/MachineIR/Dispatch/Defs.lean)
+returns the selected summary. The sweep calls `Dispatch.fromBytes` on
+each site and independently checks acceptance by all four lanes. It
+rejects ambiguous or inconsistent choices. It records missing decodes
+and concrete fallbacks separately. In this build, all 1,617 distinct
+nonempty function extents are covered by symbolic instruction summaries.
+
+| Symbolic lane | Sites | Unique byte slices |
+|---|---:|---:|
+| Scoped BIR | 211,085 | 56,597 |
+| [Integer effects](../../docs/projects/databases/sqlite-int.md) | 511 | 229 |
+| [SIMD](../../Silmaril/Machine/SQLiteSIMD/README.md) | 3,062 | 1,132 |
+| [Scalar floating point](../../docs/projects/sqlite-fp.md) | 424 | 242 |
+| Concrete fallback or missing decode | 0 | 0 |
+
+The [dispatch theorems](../../Silmaril/Machine/MachineIR/Dispatch/Thms.lean)
+compose the individual lane proofs. `Dispatch.certify` produces proof
+of an exact decode, summary equality on every input and BIR scope.
+`Dispatch.step` retains the original operation if no lane accepts it.
+It never tries a second interpretation after a runtime fault.
+`Dispatch.step_eq` preserves refusals and all results.
+`Dispatch.program_iff`, `run_sound`, `run_legacy` and `segments_sound`
+transfer lexical evaluation, bounded execution and completed imports.
+A successful translation can still yield an undefined-condition stop,
+architectural fault or explicit model limit. The integer plans have
+functional continuations. The four representations have distinct
+grammars and do not provide one universal first-order optimizer.
 
 ## API and proof boundary
 

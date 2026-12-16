@@ -52,11 +52,18 @@ noncomputable def control : Isotope.Parallel.Control .iter (Ty.denote I.base) I.
   loop _ := Tree.dagger
 
 /-- Native evaluation with the original interleaving operation. -/
-noncomputable def evaluate {n : Nat} {β : Isotope.BoundCtx (Ty S.Base) n}
-    {c : Code S n} {A : Ty S.Base} (d : Isotope.Parallel.Derivation (Op S) .nil β c A)
+noncomputable def evalWith {Φ : Type} [HasTy Φ (Ty S.Base)]
+    (J : InstructionModel (Ty.denote I.base) Φ I.T) {n : Nat} {β : Isotope.BoundCtx (Ty S.Base) n}
+    {c : Isotope.LetParIter.Tm Empty Φ n} {A : Ty S.Base} (d : Isotope.Parallel.Derivation Φ .nil β c A)
     (ρ : BoundEnv (Ty.denote I.base) β) : I.T (Ty.denote I.base A) :=
   letI := treeMonad I
-  d.denote (Ty.denote I.base) (instructions I) I.sch.inter (control I) (fun x => x.elim) ρ
+  d.denote (Ty.denote I.base) J I.sch.inter (control I) (fun x => x.elim) ρ
+
+/-- Use the actions and pure operations of the original signature. -/
+noncomputable abbrev evaluate {n : Nat} {β : Isotope.BoundCtx (Ty S.Base) n}
+    {c : Code S n} {A : Ty S.Base} (d : Isotope.Parallel.Derivation (Op S) .nil β c A)
+    (ρ : BoundEnv (Ty.denote I.base) β) : I.T (Ty.denote I.base A) :=
+  evalWith I (instructions I) d ρ
 
 /-- Interpret the last argument slot exactly when the source is a label. -/
 noncomputable def source {Γ : SSA.Ctx S} {L : S.LTy} :
