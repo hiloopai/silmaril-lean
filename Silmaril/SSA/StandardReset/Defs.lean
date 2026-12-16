@@ -91,4 +91,35 @@ def Test (j : Judg I E) : Prop :=
   | .eqReg _ r s P => ∀ γ, agrees (r.den γ) (s.den γ) (P.sat γ)
   | .eqLab _ u v N => ∀ γ x, agrees (u.den γ x) (v.den γ x) (N.at γ x)
 
+open ResetSimulation Silmaril.SSA.FixIgnores
+
+abbrev Loc : sig.Ty := .base .loc
+abbrev ctx : Ctx sig := [Loc,Loc,Loc]
+
+/-- Two cells with different values. Adjacent directed edges conflict. -/
+def edge (a b : ℕ) : W := (Heap.single a (.num 0)).set b (.num 1)
+
+theorem edge_perm (π : FinPerm ℕ) (a b : ℕ) : π • edge a b = edge (π a) (π b) := by
+  unfold edge
+  rw [Heap.smul_set,Heap.smul_single]
+  rfl
+
+/-- All three edges on distinct vertices. No address is on every edge. -/
+def cycle (a b c : ℕ) : Set W :=
+  {w | a ≠ b ∧ b ≠ c ∧ c ≠ a ∧ (w = edge a b ∨ w = edge b c ∨ w = edge c a)}
+
+/-- Read the vertices from the environment. The loop argument is unit. -/
+def triangle : Assn I (U :: ctx) where
+  sat γ := cycle γ.1.1.1.2 γ.1.1.2 γ.1.2
+  smul_mem := by
+    rintro π ⟨⟨⟨⟨_,a⟩,b⟩,c⟩,_⟩ w ⟨x,y,z,h⟩
+    refine ⟨π.injective.ne x,π.injective.ne y,π.injective.ne z,?_⟩
+    rcases h with rfl|rfl|rfl <;> rw [edge_perm] <;>
+      first | exact .inl rfl | exact .inr (.inl rfl) | exact .inr (.inr rfl)
+
+def sample : I.env ctx := (((.unit,0),1),2)
+abbrev M := inv Assn.emp triangle
+abbrev K := rest (Assn.emp : Assn I (U :: ctx))
+abbrev drop := remove triangle .stoup
+
 end SSA.StandardReset

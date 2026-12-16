@@ -3,7 +3,7 @@ module
 public import Silmaril.Proofs.SSA.StandardReset.Congruence
 
 /-! Transfer finite prefix laws from Neel Krishnaswami's Ref/GhostLaws.
-Availability against a full frame forces an empty-token option. -/
+Availability and precision rule out marks on cancellable inhales. -/
 
 @[expose] public noncomputable section
 namespace SSA.StandardReset.Proofs
