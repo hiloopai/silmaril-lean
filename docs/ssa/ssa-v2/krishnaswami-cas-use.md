@@ -49,7 +49,8 @@ no termination, fairness, exact count or final heap guarantee. The two
 increments are in one thread. The [message family](../../../Silmaril/SSA/KrishnaswamiCASUse/RA/Atomic/Inst/Part1/Thms.lean)
 maps 1 to ownership of a cell containing 37 and all other values to
 `emp`. This cut includes its interpretation but no closed message-passing
-program theorem for §7.4.
+program theorem for §7.4. The separate [message-passing proof at
+`a2ebf544`](krishnaswami-message.md) establishes the exact result 37 on exit.
 
 ## Public client
 
