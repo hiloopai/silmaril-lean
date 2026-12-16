@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.BlockSyntax.CSL.Defs
 public import Silmaril.SSA.BlockSyntax.Concurrent.Thms
 public import Silmaril.SSA.BlockSyntax.Hoare
-public import Silmaril.SSA.TypedHoare.Open.Thms
+public import Silmaril.SSA.TypedHoare.Examples
 
 /-! # From native open CSL to a scheduled Hoare triple -/
 
@@ -23,10 +23,11 @@ theorem program_eq : program 𝔸 = Std.prog1 := rfl
 /-- Reuse the source derivation without adding equations to the proof system. -/
 theorem open_valid : CValidRegT (after 𝔸) (program 𝔸) (before 𝔸) :=
   (CDerOn.valid_std equivariant noInvent Heap.w1 w2 localAct specs_valid
-    (fun h => h.1 rfl) (fun h => h.2 rfl) (prog1_der (Ax := fun _ _ _ _ => False) .tot)).1
+    (fun h => h.1 rfl) (fun h => h.2 rfl) (prog1_der (Ax := TypedHoare.Examples.noEquations 𝔸) .tot)).1
 
 /-- The scheduled entry accepts the empty owned heap. -/
-theorem initial : (PUnit.unit, SepAlg.emp) ∈ entry (before 𝔸) := ⟨rfl, rfl⟩
+theorem initial : (PUnit.unit, SepAlg.emp) ∈ entry (before 𝔸) :=
+  TypedHoare.Examples.can_start 𝔸
 
 /-- Krishnaswami's open total proof closes because the parent discharges its obligations. -/
 theorem total :
@@ -35,8 +36,16 @@ theorem total :
       program 𝔸;
       ensures exit (after 𝔸)
     } :=
-  TypedHoare.Concurrent.of_valid_total _ equivariant Heap.w1 (open_valid 𝔸) le_rfl
-    (TypedHoare.Concurrent.Discharged.arr post1 Fx.one)
+  TypedHoare.Examples.fork_join 𝔸
+
+/-- The same quotation under the release/acquire interpretation. -/
+theorem total_ra :
+    ssa_total%[TypedHoare.Examples.ra 𝔸] {
+      requires entry (before 𝔸);
+      program 𝔸;
+      ensures exit (after 𝔸)
+    } :=
+  Logic.Hoare.Typed.total_iff_le_wp.mpr (TypedHoare.Examples.fork_join_ra 𝔸)
 
 /-- Every ambient heap admits an actual scheduled exit. -/
 theorem has_exit (g : Heap 𝔸) :

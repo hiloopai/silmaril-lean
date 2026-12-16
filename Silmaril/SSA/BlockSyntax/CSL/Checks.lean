@@ -37,6 +37,13 @@ example [Nonempty T.Fml] (he : I.mach.Equivariant) (hw : NomSepAlg.W1 𝔸 W) :
 
 open Silmaril.Logic.Hoare.Typed
 
+-- Select the registered logic by the concrete model, without fixing it globally.
+private noncomputable abbrev frontend := refined (Std.thr ℕ)
+
+example : ssa_total%[logicFor frontend.program (TypedHoare.Concurrent.model frontend)] {
+    requires entry (Cell.before ℕ); Cell.program ℕ; ensures exit (Cell.after ℕ)
+  } := Cell.total ℕ
+
 example : entry (Cell.before ℕ) ≤
     wp (logic (refined (Std.thr ℕ))) (Cell.program ℕ) (exit (Cell.after ℕ)) :=
   total_iff_le_wp.mp (Cell.total ℕ)

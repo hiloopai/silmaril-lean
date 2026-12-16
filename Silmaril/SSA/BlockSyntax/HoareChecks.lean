@@ -42,6 +42,10 @@ open Silmaril.MLIR.Arith (Width Block Var)
 variable (M : HoareLogic (Program.of Block)) (w : Width)
   (before : Var [w] w → M.Pre [w]) (after : Var [w] w → M.Post [w] w)
 
+example : ssa_post%[M, [w], w] {
+    ssa_refs%[Scalar.backend] (%arg : w) { after(%arg) }
+  } = after .here := rfl
+
 example :
     (ssa_partial%[M] using Scalar.backend {
       ^entry(%x : w) : w =>
@@ -60,6 +64,17 @@ example : Prop := ssa_partial%[M] using Scalar.backend {
     %y = Scalar.addi(%x, %x) : w;
     yield %y;
     ensures after(%y)
+}
+
+-- A macro-introduced operand cannot capture an identically spelled entry name.
+local macro "hiddenInput!" f:ident : ssaOp => `(ssaOp| $f:ident(%x))
+
+#guard_msgs (drop info) in
+#check_failure ssa_partial%[M] using Scalar.backend {
+  ^entry(%x : w) : w =>
+    requires before(%x);
+    yield %x;
+    ensures hiddenInput! after
 }
 
 end Silmaril.SSA.BlockSyntax
