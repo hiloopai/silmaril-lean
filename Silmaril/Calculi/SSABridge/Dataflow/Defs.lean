@@ -35,13 +35,6 @@ abbrev Γ := [A, A]
 abbrev B := typeCode A
 abbrev β : BoundCtx (Ty Unit) 2 := .snoc (.snoc .nil B) B
 
-/-- Ordered trees distinguish the two inputs as well as each primitive and its arguments. -/
-inductive Tree (P E : Type)
-  | input (second : Bool)
-  | node (f : P) (a b : Tree P E)
-  | request (e : E) (a : Tree P E)
-  deriving DecidableEq
-
 /-- A share binds the result once. A fork computes its operands in parallel
 in LetParIter. All other presentations use a sequential pair there. -/
 inductive Plan (P E : Type)
@@ -50,21 +43,11 @@ inductive Plan (P E : Type)
   | request (e : E) (a : Plan P E)
   | share (f : P) (a : Plan P E)
   | fork (f : P) (a b : Plan P E)
+  deriving DecidableEq
 
 variable {P E : Type}
 
-def Tree.plan : Tree P E → Plan P E
-  | .input i => .input i
-  | .node f a b => .node f a.plan b.plan
-  | .request e a => .request e a.plan
-
 namespace Plan
-
-def tree : Plan P E → Tree P E
-  | .input i => .input i
-  | .node f a b | .fork f a b => .node f a.tree b.tree
-  | .request e a => .request e a.tree
-  | .share f a => .node f a.tree a.tree
 
 def pure : Plan P E → Bool
   | .input _ => true
@@ -77,8 +60,23 @@ def admitted : Plan P E → Bool
   | .input _ => true
   | .node _ a b => a.admitted && b.admitted
   | .request _ a => a.admitted
-  | .share _ a => a.pure
+  | .share _ a => a.admitted
   | .fork _ a b => a.pure && b.pure
+
+/-- Sequential normal form. Keep a share exactly when its operand
+contains a request. Independent copies could receive different answers. -/
+def normal : Plan P E → Plan P E
+  | .input i => .input i
+  | .node f a b | .fork f a b => .node f a.normal b.normal
+  | .request e a => .request e a.normal
+  | .share f a => if a.pure then .node f a.normal a.normal else .share f a.normal
+
+/-- Sequential plans with no remaining pure shares. -/
+inductive Reduced : Plan P E → Prop
+  | input (i) : Reduced (.input i)
+  | node {a b} (f) : Reduced a → Reduced b → Reduced (.node f a b)
+  | request {a} (e) : Reduced a → Reduced (.request e a)
+  | share {a} (f) : Reduced a → a.pure = false → Reduced (.share f a)
 
 def source : Plan P E → SSA.Tm (sig P E) .imp Γ A
   | .input false => .var .z
@@ -109,15 +107,18 @@ def typing : (a : Plan P E) → Parallel.Derivation (Op (sig P E)) .nil β a.par
   | .share _ a => .let₁ a.typing (.op (.pair .bv .bv))
   | .fork _ a b => .op (.par a.typing b.typing)
 
-end Plan
-
-@[simp] theorem Tree.tree_plan (x : Tree P E) : x.plan.tree = x := by
-  induction x <;> simp_all [plan, Plan.tree]
-
-@[simp] theorem Tree.admitted_plan (x : Tree P E) : x.plan.admitted := by
-  induction x <;> simp_all [plan, Plan.admitted]
-
-theorem Plan.admitted_of_pure (a : Plan P E) : a.pure → a.admitted := by
+theorem admitted_of_pure (a : Plan P E) : a.pure → a.admitted := by
   induction a <;> simp_all [pure, admitted]
 
+@[simp] theorem pure_normal (a : Plan P E) : a.normal.pure = a.pure := by
+  induction a <;> simp_all [normal, pure]
+  split <;> simp_all [pure]
+
+theorem Reduced.admitted {a : Plan P E} (h : a.Reduced) : a.admitted := by
+  induction h <;> simp_all [Plan.admitted]
+
+theorem Reduced.normal_eq {a : Plan P E} (h : a.Reduced) : a.normal = a := by
+  induction h <;> simp_all [normal]
+
+end Plan
 end Silmaril.Calculi.SSABridge.Dataflow
