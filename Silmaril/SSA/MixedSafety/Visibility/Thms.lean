@@ -21,9 +21,22 @@ theorem reads_frame {P : Fam 𝔸 Y H} {h g m : H} {b : Y} (hb : Reads P h b)
   exact ⟨rg, p, join_comm hz, hp⟩
 
 omit [Infinite 𝔸] in
-theorem heap_visible {P : Fam 𝔸 Y (H × C)} (hp : HeapOnly P) : Visible P := by
+theorem heap_noCell {P : Fam 𝔸 Y (H × C)} (hp : HeapOnly P) : NoCell P :=
+  fun b h c hx => (show c = emp from hp b (h, c) hx) ▸ hx
+
+omit [Infinite 𝔸] in
+theorem noCell_visible {P : Fam 𝔸 Y (H × C)} (hp : NoCell P) : Visible P := by
   rintro h c y ⟨r, p, hj, hw⟩
-  exact ⟨(r.1, emp), p, ⟨hj.1, by rw [hp y p hw]; exact join_emp emp⟩, hw⟩
+  exact ⟨(r.1, emp), (p.1, emp), ⟨hj.1, join_emp emp⟩, hp y p.1 p.2 hw⟩
+
+omit [Infinite 𝔸] in
+theorem noCell_smul {P : Fam 𝔸 Y (H × C)} (hp : NoCell P) (π : FinPerm 𝔸) :
+    NoCell (π • P) :=
+  Proofs.SSA.MixedSafety.noCell_smul hp π
+
+omit [Infinite 𝔸] in
+theorem heap_visible {P : Fam 𝔸 Y (H × C)} (hp : HeapOnly P) : Visible P :=
+  noCell_visible (heap_noCell hp)
 
 omit [Infinite 𝔸] in
 theorem reads_iff {P : Fam 𝔸 Y (H × C)} (hv : Visible P) (h : H) (c : C) (b : Y) :

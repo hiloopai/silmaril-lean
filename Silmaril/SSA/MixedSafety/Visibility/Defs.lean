@@ -24,6 +24,11 @@ The condition is on accepted resources, not on the surrounding frame. -/
 def HeapOnly (P : Fam 𝔸 Y (H × C)) : Prop :=
   ∀ y p, p ∈ P.sat y → p.2 = emp
 
+/-- Krishnaswami's decision 68. Erasing cells preserves membership with
+the same heap and reply. The resource itself can contain cells. -/
+def NoCell (P : Fam 𝔸 Y (H × C)) : Prop :=
+  ∀ b h c, (h, c) ∈ P.sat b → (h, emp) ∈ P.sat b
+
 /-- A potentially weaker condition on witnesses, sufficient for the same
 reply when the machine cannot see the proof's cells. -/
 def Visible (P : Fam 𝔸 Y (H × C)) : Prop :=

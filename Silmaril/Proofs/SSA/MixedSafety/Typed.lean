@@ -62,7 +62,7 @@ theorem observeWhen {ok : ∀ A, Fam 𝔸 (I.ty A) W → Prop}
   apply (base_iff (hClauses A)).mpr
   refine ⟨supports_mono hD ht, hK.2.1, ?_⟩
   intro g m hj
-  have hb := read_some.mpr ⟨hfun, hRead A _ hok m _ (reads_frame hp (hJoin _ _ _ hj))⟩
+  have hb := read_some.mpr ⟨hfun, hRead A _ (hok ⟨_, hρ⟩) m _ (reads_frame hp (hJoin _ _ _ hj))⟩
   have he := hStep A (P.fam γ) ρ.1 m
   rw [hb] at he
   refine ⟨(fun hn => by cases he.symm.trans hn), ?_⟩

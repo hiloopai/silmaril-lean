@@ -36,7 +36,8 @@ on the family at the actual environment. -/
 def ObserveWhen (R : SafeRel T) (ok : ∀ A, Fam 𝔸 (I.ty A) W → Prop) : Prop :=
   ∀ {Γ : Ctx S} {l : S.LTy} {Post : PostL T l} {A : S.Ty}
     {P : AssnD16 I (A :: Γ)} {F : CAssnD16 T Γ} (e : Tm S .pure Γ A) {γ : I.env Γ}
-    {d : I.ty A → T.Tr (I.lab l)}, ok A (P.fam γ) →
+    {d : I.ty A → T.Tr (I.lab l)},
+    ((((liftAD16 T (P.subst e)).star F).sat γ).Nonempty → ok A (P.fam γ)) →
     ((((liftAD16 T (P.subst e)).star F).sat γ).Nonempty → (P.fam γ).Functional) →
     FunSupports (↑(supp (𝔸 := 𝔸) γ) : Set 𝔸) d →
     (∀ x, R.ValidAt Post (supp ((γ, x) : I.env (A :: Γ))) (d x)
