@@ -81,7 +81,7 @@ variable {t : 𝔸} {P Q : Fml}
 right. -/
 theorem fj_stopped_isim (hc : Tree.ChildStops c) :
     (sys M sem E).ISim (sys M sem E) (FJStoppedRel M sem E t P Q κs c r p) :=
-  proof_fj_isim hc
+  proof_fj_stopped_isim hc
 
 /-- States in the relation have the same state of the environment, and the same pool when the
 first has no thread. -/

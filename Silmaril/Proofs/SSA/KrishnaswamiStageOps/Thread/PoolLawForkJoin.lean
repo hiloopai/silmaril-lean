@@ -145,7 +145,7 @@ variable {t : 𝔸} {P Q : Fml}
   {Z : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Z} {r : Tree (thrSigF 𝔸 Fml S).R X}
   {p : Part 𝔸 W Fml}
 
-theorem proof_fj_isim (hc : Tree.ChildStops c) :
+theorem proof_fj_stopped_isim (hc : Tree.ChildStops c) :
     (sys M sem E).ISim (sys M sem E) (FJStoppedRel M sem E t P Q κs c r p) where
   step n u w u' hR hstep := by
     cases hR with
