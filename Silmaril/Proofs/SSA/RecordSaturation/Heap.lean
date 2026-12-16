@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RecordSaturation.Heap.Defs
 public import Silmaril.Proofs.SSA.RecordSaturation.Records
+import Silmaril.Proofs.SSA.RecordSaturation.Real
 import Silmaril.SSA.BasePreservation.Tightening.Thms
 import Silmaril.SSA.TypedCompleteness.Complete.Thms
 import Silmaril.SSA.RuleCorrespondence.Labels
@@ -24,10 +25,6 @@ theorem sound {j : Judg (model N) (effects N)} (d : Der (specs N) (effects N) j)
 
 private theorem embedded (v : LTm sig Γ l p) : embed (model N) v = realize (model N) v := by
   induction v <;> simp only [embed, realize, *]
-
-theorem rename (v : LTm sig Γ l p) (ρ : Ren Γ Δ) :
-    realize (model N) (v.ren ρ) = (realize (model N) v).ren ρ := by
-  induction v generalizing Δ <;> simp only [realize, RTm.ren, LTm.ren, *]
 
 private theorem straight_ren (v : LTm sig Γ l p) (ρ : Ren Γ Δ) : Straight (v.ren ρ) ↔ Straight v := by
   induction v generalizing Δ <;> simp_all only [Straight, LTm.ren, fragment]

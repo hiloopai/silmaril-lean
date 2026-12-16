@@ -13,8 +13,15 @@ variable {N W : Type} [DecidableEq N] [Infinite N] [NomSepAlg N W] {S : Sig}
     {L K : LTyR I Γ l} {M : LTyR I Γ k} {t u : RTm I Γ l (.lab k)}
 
 open SepAlg
+open Silmaril.SSA.AssertionCompleteness.Pointers (unrestricted)
 
 variable {Y : LTyR I Γ k} {A : S.Ty} {B : LTyR I (A :: Γ) k}
+
+theorem admitted (γ : I.env Γ) (y : I.lab l) (w : W) : w ∈ (unrestricted I Γ l).at γ y := by
+  induction l with
+  | top => exact y.elim
+  | arr => trivial
+  | prod _ _ a b => cases y <;> first | apply a | apply b
 
 theorem exits_wk : (exits I Γ l).wk (A := A) = exits I (A :: Γ) l := by
   induction l with

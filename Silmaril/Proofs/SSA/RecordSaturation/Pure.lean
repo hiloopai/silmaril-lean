@@ -15,12 +15,6 @@ variable {N W : Type} [DecidableEq N] [Infinite N] [NomSepAlg N W] {S : Sig}
     {I : Model N S W} {Γ : Ctx S} {l k : S.LTy} {Sg : Specs I} {E : EffAlg I}
     {L : LTyR I Γ l} {M : LTyR I Γ k} {t u : RTm I Γ l (.lab k)}
 
-theorem admitted (γ : I.env Γ) (y : I.lab l) (w : W) : w ∈ (unrestricted I Γ l).at γ y := by
-  induction l with
-  | top => exact y.elim
-  | arr => trivial
-  | prod _ _ a b => cases y <;> first | apply a | apply b
-
 private theorem safe (ht : Pure t) : TypLab (unrestricted I Γ l) t M := by
   intro γ x
   rcases leaf_lab ht γ x with h | ⟨y, h⟩

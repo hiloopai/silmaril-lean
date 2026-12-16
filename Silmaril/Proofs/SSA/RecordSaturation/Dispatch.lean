@@ -1,8 +1,8 @@
 module
 
 public import Silmaril.SSA.RecordSaturation.Single.Defs
-public import Silmaril.Proofs.SSA.RecordSaturation.Heap
-public import Silmaril.Proofs.SSA.RecordSaturation.Pure
+public import Silmaril.Proofs.SSA.RecordSaturation.Records
+import Silmaril.Proofs.SSA.RecordSaturation.Real
 import Silmaril.SSA.TypedCompleteness.Thms
 import Silmaril.SSA.BasePreservation.Endpoints.Thms
 
@@ -34,14 +34,6 @@ private theorem tag : tagged (unrestricted (model N) Γ l) = Y := by
   rintro ⟨γ, x⟩
   ext w
   exact ⟨fun _ => trivial, fun _ => admitted γ x w⟩
-
-private theorem realize_wk {p : sig.CTy} (v : LTm sig Γ l p) :
-    (realize (model N) v).wk (A := A) = realize (model N) v.wk :=
-  (rename v Ren.wk).symm
-
-private theorem plug {p : sig.CTy} (v : LTm sig Γ l p) (s : Lbl sig Γ k l) :
-    (realize (model N) v).ssubst (realize (model N) s) = realize (model N) (v.ssubst s) := by
-  induction v <;> simp only [realize, RTm.ssubst, LTm.ssubst, realize_wk, *]
 
 theorem single_wk : (single t).wk (A := A) = single t.wk := by
   unfold single RTm.wk

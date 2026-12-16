@@ -29,7 +29,7 @@ noncomputable def visible (P : Assn (model N) (A :: Y :: Γ)) : Assn (model N) (
     exact mem_supp_smul.mpr (h (mem_supp_smul.mp ha))))
 
 /-- Keep an environment and argument only if some inhabited input
-cannot be framed from *any* footprint with a name-covering witness. -/
+cannot be framed from a footprint in `visible P`. -/
 noncomputable def residual (P : Assn (model N) (A :: Y :: Γ)) : Assn (model N) (A :: Γ) :=
   (hidden P).and (.pure (fun δ => ¬ (hidden P).sat δ ⊆ ((hidden (visible P)).star .top).sat δ) (by
     intro π δ h k
