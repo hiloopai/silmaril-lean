@@ -13,15 +13,29 @@ open scoped ProdAlg
 
 variable {A Fam Fml X : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nominal A Fml]
 
+variable {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+  {M : Machine A (S.withView A) (Mem A)} {MC : Machine A (S.withView A) (CMem A Fam)}
+  {MB : Beside M MC} {E : XFam A S (CMem A Fam) Fml} {Wx : WExt MB E}
+
 variable [Nominal A X]
   {semR : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
   {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
-  {g : APart A Fam Fml} {w w' : World A Fam Fml X}
+  {g : APart A Fam Fml} {w w' : Assignment A Fam Fml X S}
   {l : A} {t : ℕ} {h : Hist A} {ρ : APart A Fam Fml}
+
+/-- Same product and reserve, independently of the action signature. -/
+abbrev Aligned (Wx : WExt MB E) (semR : RSem A (CMem A Fam) Fml) (app : Fam → Val A → Fml)
+    (Qm : RPostQ A (CMem A Fam) Fml X) (Spm : RPostS A (CMem A Fam) Fml)
+    (g : APart A Fam Fml) (w : Assignment A Fam Fml X S) : Prop :=
+  Good MB semR Wx Qm Spm g w.known w.cfg.1 w.cfg.2 w.mem w.data w.whole ∧
+    w.reserve.Valid semR app w.data.x w.whole.1
+
+@[expose] def parts (w : World A Fam Fml X) : Assignment A Fam Fml X (Atomic.asig A) :=
+  ⟨w.cfg, w.mem, w.known, w.data, w.whole, w.reserve⟩
 
 /-- The amount outside this deposit that can still read the message. -/
 @[expose] noncomputable def amount (a : A) (u : Axis Fam Fml) (l : A) (t : ℕ)
-    (w : World A Fam Fml X) : ℚ :=
+    (w : Assignment A Fam Fml X S) : ℚ :=
   circulating a u l t w.cfg.1 w.cfg.2 w.data + stored a u l t w.reserve
 
 theorem thread_le {i : Thr A} (hi : i ∈ w.cfg.1.threads) (low : (w.cfg.2.view i).ts l ≤ t)
@@ -34,20 +48,20 @@ theorem thread_le {i : Thr A} (hi : i ∈ w.cfg.1.threads) (low : (w.cfg.2.view 
     (le_add_of_nonneg_right (Finset.sum_nonneg fun k _ => ?_)))
   exact (below_bounds l t _ (mass_nonneg ..)).1
 
-theorem at_sub (fit : Fits semR app Qm Spm g w) (hk : l ∈ w.reserve.locs) :
+theorem at_sub (fit : Aligned Wx semR app Qm Spm g w) (hk : l ∈ w.reserve.locs) :
     Sub (w.reserve.part l) w.whole := by
   obtain ⟨_, _, j⟩ := fit.2.1.take hk
   obtain ⟨_, _, k⟩ := fit.1.prod.take ext_mem_wslots
   exact Sub.trans ⟨_, join_comm j⟩ ⟨_, join_comm k⟩
 
-theorem known_sub (fit : Fits semR app Qm Spm g w) (sub : Sub ρ w.whole) :
+theorem known_sub (fit : Aligned Wx semR app Qm Spm g w) (sub : Sub ρ w.whole) :
     supp (𝔸 := A) ρ ⊆ w.known := by
   obtain ⟨f, j⟩ := sub
   have h := fit.1.zD
   rw [part_W1 cmem_w1 _ _ _ j] at h
   exact Finset.subset_union_right.trans h
 
-private theorem total (fit : Fits semR app Qm Spm g w) (a : A) (u : Axis Fam Fml) :
+private theorem total (fit : Aligned Wx semR app Qm Spm g w) (a : A) (u : Axis Fam Fml) :
     (∑ i ∈ w.cfg.1.threads, mass a u (w.data.pt i)) +
       (∑ k ∈ w.cfg.1.lk.dom, mass a u (w.data.lp k)) + mass a u w.data.x ≤ mass a u w.whole := by
   have j := mass_sum a u fit.1.prod
@@ -63,7 +77,7 @@ private theorem total (fit : Fits semR app Qm Spm g w) (a : A) (u : Axis Fam Fml
   simp only [WData.part] at j
   linarith [mass_nonneg a u g]
 
-private theorem bonus (fit : Fits semR app Qm Spm g w) (a : A) (u : Axis Fam Fml) :
+private theorem bonus (fit : Aligned Wx semR app Qm Spm g w) (a : A) (u : Axis Fam Fml) :
     mass a u w.whole +
       (∑ k ∈ w.cfg.1.lk.dom, if w.cfg.1.lk.val k = some .free then right a u k else 0) ≤
         capacity a u w.whole := by
@@ -88,7 +102,7 @@ private theorem bonus (fit : Fits semR app Qm Spm g w) (a : A) (u : Axis Fam Fml
 
 /-- Start the budget when a message is the last one. Its part is
 physically separated from every slot counted on the left. -/
-theorem budget (fit : Fits semR app Qm Spm g w) (hl : l ∈ w.reserve.locs)
+theorem budget (fit : Aligned Wx semR app Qm Spm g w) (hl : l ∈ w.reserve.locs)
     (sub : Sub ρ (w.reserve.part l)) (a : A) (u : Axis Fam Fml) :
     amount a u l t w + mass a u ρ ≤ capacity a u w.whole := by
   have ht := Finset.sum_le_sum (s := w.cfg.1.threads)

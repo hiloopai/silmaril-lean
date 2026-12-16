@@ -25,6 +25,17 @@ inductive Axis (Fam Fml : Type) where
   | atomic | otherAtomic (Q : Fam) (t : ℕ)
   | lock | otherLock (P : Fml) | held
 
+/-- An ownership assignment for a pool over a signature. The common
+resource proof does not depend on the particular thread trees. -/
+structure Assignment (A Fam Fml X : Type) (S : ActSig.{0}) [DecidableEq A] [Infinite A]
+    [Nominal A Fam] [Nominal A Fml] [Nominal A X] [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] where
+  cfg : St A S X × Views A
+  mem : Mem A
+  known : Finset A
+  data : WData A S (CMem A Fam) Fml X
+  whole : APart A Fam Fml
+  reserve : Reserve A Fam Fml
+
 variable {A Fam Fml X : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nominal A Fml]
 
 /-- The amount in one part. An absent cell always contributes zero. -/

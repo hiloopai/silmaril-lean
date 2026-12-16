@@ -47,9 +47,15 @@ private theorem successor (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t)
     (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (h : Protocols.AGood semR app Qm Spm g D cfg.1 cfg.2 m d z)
     (valid : r.Valid semR app d.x z.1) (hs : RPoolStep (Atomic.mach A) cfg m B cfg' m')
-    (fresh : Disjoint B D) : Successor semR app Qm Spm g z D cfg.1 cfg.2 d r cfg'.1 cfg'.2 m' := by
+    (fresh : Disjoint B D) : Successor (Protocols.atExt semR app) semR app Qm Spm g z D cfg.1 cfg.2 d r cfg'.1 cfg'.2 m' := by
   cases hs with
-  | base ht ha _ _ => exact step_base hQ hSp h valid ht ha fresh
+  | base ht ha _ _ =>
+    refine step_base hQ hSp h valid ht ha fresh (fun _ => rfl) rfl
+      (Atomic.view_le _ _ _ _ _ _ _ _ ha) (fun hk => Accounting.Proofs.ordinary hk ha)
+      (fun _ hs => (ActStep.ofC hs).1) ?_
+    intro C G Gx K hk j k hV hv hc
+    rw [← h.mem] at ha
+    exact extra hk valid j k h.zD hV hv hc _ _ _ _ ha fresh
   | fork ht _ _ _ => exact step_fork hQ hSp h valid ht (Finset.disjoint_singleton_left.1 fresh)
   | join ht hr => exact step_join hQ hSp h valid ht hr
   | detach ht hr => exact step_detach hQ hSp h valid ht hr
@@ -94,10 +100,15 @@ theorem chain (run : Machine.Chain (Edge semR app Qm Spm g) w B w')
     obtain ⟨fit'', sub', cov'⟩ := ih fit' (transport cov move)
     exact ⟨fit'', sub.trans sub', cov'⟩
 
+section
+
+variable {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+  {M : Machine A (S.withView A) (Mem A)} {cfg cfg' : St A S X × Views A}
+
 /-- Freshen only the newly bound names, fixing the entire source
 configuration. This uses Krishnaswami's argument in `RPoolExitsV.chain`. -/
-private theorem avoid (hs : RPoolStep (Atomic.mach A) cfg m B cfg' m') (D : Finset A) :
-    ∃ π : FinPerm A, RPoolStep (Atomic.mach A) cfg m (B.map π.toEmbedding) (π • cfg') (π • m') ∧
+private theorem avoid (eqv : M.Equivariant) (hs : RPoolStep M cfg m B cfg' m') (D : Finset A) :
+    ∃ π : FinPerm A, RPoolStep M cfg m (B.map π.toEmbedding) (π • cfg') (π • m') ∧
       Disjoint (B.map π.toEmbedding) D := by
   obtain ⟨π, fixes, hd⟩ := exists_fresh_swap B (D ∪ supp cfg.1 ∪ supp cfg.2 ∪ supp m)
   have fix : ∀ b, b ∉ B → b ∈ D ∪ supp cfg.1 ∪ supp cfg.2 ∪ supp m → π b = b :=
@@ -108,9 +119,35 @@ private theorem avoid (hs : RPoolStep (Atomic.mach A) cfg m B cfg' m') (D : Fins
     fix b (fun h => Finset.disjoint_left.1 hs.disjoint_views h hb) (by simp [hb])
   have mem : π • m = m := smul_eq_of_fixes_supp fun b hb =>
     fix b (fun h => Finset.disjoint_left.1 hs.disjoint_mem h hb) (by simp [hb])
-  have hs' := hs.smul Atomic.equivariant π
+  have hs' := hs.smul eqv π
   rw [show π • cfg = cfg from Prod.ext st views, mem] at hs'
   exact ⟨π, hs', hd.mono_right fun b hb => by simp [hb]⟩
+
+theorem fresh_chain {Y : Type} (eqv : M.Equivariant)
+    (config : Y → St A S X × Views A) (mem : Y → Mem A) (known : Y → Finset A)
+    (ok : Y → Prop) (link : Y → Finset A → Y → Prop)
+    (next : ∀ {v B c' n}, ok v → RPoolStep M (config v) (mem v) B c' n → Disjoint B (known v) →
+      ∃ u, link v B u ∧ ok u ∧ config u = c' ∧ mem u = n)
+    {w : Y} (fit : ok w) (run : RPoolReaches M (config w) (mem w) cfg' m') :
+    ∃ (π : FinPerm A) (B : Finset A) (u : Y), Machine.Chain link w B u ∧
+      config u = π • cfg' ∧ mem u = π • m' := by
+  suffices aux : ∀ {a b : St A S X × Views A} {m n : Mem A},
+      RPoolReaches M a m b n → ∀ (π : FinPerm A) (v : Y),
+      ok v → config v = π • a → mem v = π • m →
+      ∃ (ρ : FinPerm A) (B : Finset A) (u : Y), Machine.Chain link v B u ∧
+        config u = ρ • b ∧ mem u = ρ • n from aux run 1 w fit (one_smul _ _).symm (one_smul _ _).symm
+  intro a b m n path
+  induction path with
+  | refl => exact fun π v _ ec em => ⟨π, ∅, v, .refl _, ec, em⟩
+  | step hs _ ih =>
+    intro π v fv ec em
+    obtain ⟨τ, hr, hd⟩ := avoid eqv (hs.smul eqv π) (known v)
+    rw [← ec, ← em, ← mul_smul, ← mul_smul] at hr
+    obtain ⟨u, edge, fu, eu, en⟩ := next fv hr hd
+    obtain ⟨ρ, B, u', tail, h₁, h₂⟩ := ih (τ * π) u fu eu en
+    exact ⟨ρ, _, u', .step edge tail, h₁, h₂⟩
+
+end
 
 /-- Every finite raw run admits a compatible chain from the given world.
 Freshen steps as necessary. The endpoint is a finite permutation of the
@@ -119,21 +156,11 @@ theorem linked_reaches (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t,
     (fit : Fits semR app Qm Spm g w) (run : RPoolReaches (Atomic.mach A) w.cfg w.mem cfg' m') :
     ∃ (π : FinPerm A) (B : Finset A) (u : World A Fam Fml X), Machine.Chain (Accounting.Linked semR app Qm Spm g) w B u ∧
       u.cfg = π • cfg' ∧ u.mem = π • m' := by
-  suffices aux : ∀ {a b : St A (Atomic.asig A) X × Views A} {m n : Mem A},
-      RPoolReaches (Atomic.mach A) a m b n → ∀ (π : FinPerm A) (v : World A Fam Fml X),
-      Fits semR app Qm Spm g v → v.cfg = π • a → v.mem = π • m →
-      ∃ (ρ : FinPerm A) (B : Finset A) (u : World A Fam Fml X), Machine.Chain (Accounting.Linked semR app Qm Spm g) v B u ∧
-        u.cfg = ρ • b ∧ u.mem = ρ • n from aux run 1 w fit (one_smul _ _).symm (one_smul _ _).symm
-  intro a b m n path
-  induction path with
-  | refl => exact fun π v _ ec em => ⟨π, ∅, v, .refl _, ec, em⟩
-  | step hs _ ih =>
-    intro π v fv ec em
-    obtain ⟨τ, hr, hd⟩ := avoid (hs.smul Atomic.equivariant π) v.known
-    rw [← ec, ← em, ← mul_smul, ← mul_smul] at hr
-    obtain ⟨u, edge, eu, en⟩ := linked_step hQ hSp fv hr hd
-    obtain ⟨ρ, B, u', tail, h₁, h₂⟩ := ih (τ * π) u edge.1.2.2.2.1 eu en
-    exact ⟨ρ, _, u', .step edge tail, h₁, h₂⟩
+  refine fresh_chain Atomic.equivariant World.cfg World.mem World.known (Fits semR app Qm Spm g)
+    (Accounting.Linked semR app Qm Spm g) ?_ fit run
+  intro v B c' n fv hs hd
+  obtain ⟨u, e, ec, em⟩ := linked_step hQ hSp fv hs hd
+  exact ⟨u, e, e.1.2.2.2.1, ec, em⟩
 
 theorem reaches (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (fit : Fits semR app Qm Spm g w) (run : RPoolReaches (Atomic.mach A) w.cfg w.mem cfg' m') :

@@ -12,7 +12,10 @@ open scoped ProdAlg
 
 variable {A Fam Fml X : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nominal A Fml]
 
-variable {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] [Nominal A X]
+variable {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+  {M : Machine A (S.withView A) (Mem A)} {MC : Machine A (S.withView A) (CMem A Fam)}
+  {MB : Beside M MC} {E : XFam A S (CMem A Fam) Fml} {Wx : WExt MB E}
+variable [Nominal A X]
 
 private theorem old {D : Finset A} {σ σ' : St A S X} {vs vs' : Views A}
     {d d' : WData A S (CMem A Fam) Fml X} {r r' : Reserve A Fam Fml}
@@ -34,19 +37,19 @@ private theorem old {D : Finset A} {σ σ' : St A S X} {vs vs' : Views A}
 variable
   {semR : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
   {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
-  {g : APart A Fam Fml} {w w' : World A Fam Fml X}
+  {g : APart A Fam Fml} {w w' : Assignment A Fam Fml X S}
   {l : A} {t : ℕ} {h : Hist A} {ρ : APart A Fam Fml}
 
 /-- Retain a semantic witness for each message, even after its concrete
 deposit leaves the reserve. Its budget is relative to the whole at issue. -/
 @[expose] def Past (semR : RSem A (CMem A Fam) Fml) (app : Fam → Val A → Fml)
-    (w : World A Fam Fml X) : Prop :=
+    (w : Assignment A Fam Fml X S) : Prop :=
   ∀ l h Q n, w.reserve.Has l h → w.whole.1.2.val l = some (ACell.full Q n) →
     ∀ t e, h.msg t = some e → ∃ ρ z, ρ ∈ semR (app Q e.1) e.2 ∧ Sub ρ z ∧
       supp (𝔸 := A) ρ ⊆ w.known ∧ ∀ a ∈ supp (𝔸 := A) ρ, ∀ u,
         amount a u l t w + mass a u ρ ≤ capacity a u z
 
-theorem advance (fit : Fits semR app Qm Spm g w) (fit' : Fits semR app Qm Spm g w')
+theorem advance (fit : Aligned Wx semR app Qm Spm g w) (fit' : Aligned Wx semR app Qm Spm g w')
     (more : w.known ⊆ w'.known) (keep : Retained w.known w.whole.1.2 w'.whole.1.2)
     (flow : Flow w.known w.cfg.1 w.cfg.2 w.data w.reserve w'.cfg.1 w'.cfg.2 w'.data w'.reserve)
     (past : Past semR app w) : Past semR app w' := by
@@ -76,14 +79,15 @@ theorem advance (fit : Fits semR app Qm Spm g w) (fit' : Fits semR app Qm Spm g 
     exact ⟨ρ, z, valid, sub, names.trans more, fun a ha u =>
       (add_le_add_left (le a (names ha) u) _).trans (bound a ha u)⟩
 
-theorem chain {B : Finset A} (path : Machine.Chain (Linked semR app Qm Spm g) w B w')
-    (fit : Fits semR app Qm Spm g w) (past : Past semR app w) :
-    Fits semR app Qm Spm g w' ∧ Past semR app w' := by
+theorem chain {w w' : World A Fam Fml X} {B : Finset A} (path : Machine.Chain (Linked semR app Qm Spm g) w B w')
+    (fit : Fits semR app Qm Spm g w) (past : Past semR app (parts w)) :
+    Fits semR app Qm Spm g w' ∧ Past semR app (parts w') := by
   induction path with
   | refl => exact ⟨fit, past⟩
-  | step link _ ih =>
+  | @step u v _ _ _ link _ ih =>
     obtain ⟨⟨_, _, more, fit', _⟩, keep, flow⟩ := link
-    exact ih fit' (advance fit fit' more keep flow past)
+    exact ih fit' (advance (Wx := Protocols.atExt semR app) (w := parts u) (w' := parts v)
+      fit fit' more keep flow past)
 
 theorem empty (cells : w.whole.1.2 = FMap.empty) : Past semR app w := by
   intro l h Q n _ e

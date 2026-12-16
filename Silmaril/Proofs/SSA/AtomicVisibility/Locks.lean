@@ -19,14 +19,18 @@ open scoped Pointwise ProdAlg
 
 variable {A Fam Fml X : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nominal A Fml]
 
+variable {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+  {M : Machine A (S.withView A) (Mem A)} {MC : Machine A (S.withView A) (CMem A Fam)}
+  {MB : Beside M MC} {E : XFam A S (CMem A Fam) Fml} {Wx : WExt MB E}
+
 variable [Nominal A X]
   {semR : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
   {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
-  {D : Finset A} {g z : APart A Fam Fml} {σ : St A (Atomic.asig A) X}
-  {vs : Views A} {m m' : Mem A} {d : WData A (Atomic.asig A) (CMem A Fam) Fml X}
+  {D : Finset A} {g z : APart A Fam Fml} {σ : St A S X}
+  {vs : Views A} {m m' : Mem A} {d : WData A S (CMem A Fam) Fml X}
   {r : Reserve A Fam Fml}
 
-variable {i : Thr A} {ℓ : A} {c : Tree (thrSigF A Fml (Atomic.asig A)).R X}
+variable {i : Thr A} {ℓ : A} {c : Tree (thrSigF A Fml S).R X}
   {p q : APart A Fam Fml}
 
 /-- Creation and release publish at the splitting thread's view. -/
@@ -60,7 +64,7 @@ private theorem put_lock (empty : ℓ ∈ σ.lk.dom → d.lp ℓ = emp)
     exact ⟨s, le⟩
 
 /-- Acquire and destroy collect the deposit and join the two views. -/
-private theorem take_lock {σ' : St A (Atomic.asig A) X} {d' : WData A (Atomic.asig A) (CMem A Fam) Fml X}
+private theorem take_lock {σ' : St A S X} {d' : WData A S (CMem A Fam) Fml X}
     (hi : i ∈ σ.threads) (ht : σ'.threads = σ.threads)
     (pt : d'.pt = Function.update d.pt i p)
     (lk : ∀ k ∈ σ.lk.dom, k ≠ ℓ → k ∈ σ'.lk.dom ∧ d'.lp k = d.lp k)
@@ -89,11 +93,11 @@ private theorem take_lock {σ' : St A (Atomic.asig A) X} {d' : WData A (Atomic.a
 
 theorem step_newlock (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     (hSpm : ∀ D₁ D₂, D₁ ⊆ D₂ → Spm D₁ ⊆ Spm D₂)
-    (h : Protocols.AGood semR app Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
+    (h : Good MB semR Wx Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
     {i : Thr A}
-    {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .newlock, PUnit.unit⟩ → Tree (thrSig A (Atomic.asig A)).R X} {ℓ : A}
+    {κ' : (thrSig A S).R ⟨.inr .newlock, PUnit.unit⟩ → Tree (thrSig A S).R X} {ℓ : A}
     (ht : σ.tree i = some (Tree.node ⟨.inr .newlock, PUnit.unit⟩ κ')) (hℓ : ℓ ∉ D) :
-    Successor semR app Qm Spm g z D σ vs d r
+    Successor Wx semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' ℓ)).setLock ℓ LockSt.free) (vs.setLock ℓ (vs.view i)) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
   obtain ⟨hi, v₁, κ, hc, -, rfl⟩ := h.node ht
@@ -194,12 +198,12 @@ theorem step_newlock (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
 
 theorem step_acquire (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     (hSpm : ∀ D₁ D₂, D₁ ⊆ D₂ → Spm D₁ ⊆ Spm D₂)
-    (h : Protocols.AGood semR app Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
+    (h : Good MB semR Wx Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
     {i : Thr A} {ℓ : A}
-    {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .acquire, ℓ⟩ → Tree (thrSig A (Atomic.asig A)).R X}
+    {κ' : (thrSig A S).R ⟨.inr .acquire, ℓ⟩ → Tree (thrSig A S).R X}
     (ht : σ.tree i = some (Tree.node ⟨.inr .acquire, ℓ⟩ κ'))
     (hfree : σ.lk.val ℓ = some LockSt.free) :
-    Successor semR app Qm Spm g z D σ vs d r
+    Successor Wx semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' PUnit.unit)).setLock ℓ LockSt.held)
       ((vs.setView i (vs.view i ⊔ vs.lock ℓ)).dropLock ℓ) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
@@ -308,12 +312,12 @@ theorem step_acquire (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
 
 theorem step_release (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     (hSpm : ∀ D₁ D₂, D₁ ⊆ D₂ → Spm D₁ ⊆ Spm D₂)
-    (h : Protocols.AGood semR app Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
+    (h : Good MB semR Wx Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
     {i : Thr A} {ℓ : A}
-    {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .release, ℓ⟩ → Tree (thrSig A (Atomic.asig A)).R X}
+    {κ' : (thrSig A S).R ⟨.inr .release, ℓ⟩ → Tree (thrSig A S).R X}
     (ht : σ.tree i = some (Tree.node ⟨.inr .release, ℓ⟩ κ'))
     (hheld : σ.lk.val ℓ = some LockSt.held) :
-    Successor semR app Qm Spm g z D σ vs d r
+    Successor Wx semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' PUnit.unit)).setLock ℓ LockSt.free) (vs.setLock ℓ (vs.view i)) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
   obtain ⟨hi, v₁, κ, hc, hv, rfl⟩ := h.node ht
@@ -417,12 +421,12 @@ theorem step_release (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂
 
 theorem step_destroy (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     (hSpm : ∀ D₁ D₂, D₁ ⊆ D₂ → Spm D₁ ⊆ Spm D₂)
-    (h : Protocols.AGood semR app Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
+    (h : Good MB semR Wx Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
     {i : Thr A} {ℓ : A}
-    {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .destroy, ℓ⟩ → Tree (thrSig A (Atomic.asig A)).R X}
+    {κ' : (thrSig A S).R ⟨.inr .destroy, ℓ⟩ → Tree (thrSig A S).R X}
     (ht : σ.tree i = some (Tree.node ⟨.inr .destroy, ℓ⟩ κ'))
     (hfree : σ.lk.val ℓ = some LockSt.free) :
-    Successor semR app Qm Spm g z D σ vs d r
+    Successor Wx semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' PUnit.unit)).dropLock ℓ)
       ((vs.setView i (vs.view i ⊔ vs.lock ℓ)).dropLock ℓ) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
