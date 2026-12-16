@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.CASWinners.Flip.Defs
+public import Silmaril.SSA.Krishnaswami9BA.RA.SchedNom.Thms
+import Silmaril.Proofs.SSA.CASWinners.Flip.Total
 import Silmaril.Proofs.SSA.CASWinners.Flip.Support
 import Silmaril.Proofs.SSA.CASWinners.Flip.Exits
 import Silmaril.Proofs.SSA.CASWinners.Flip.Forks
@@ -36,11 +38,33 @@ theorem exactly_one (support : HasSupp (program out))
   Proofs.exactly_one support run
 
 /-- Both orders occur. This is equality of the sets of return values,
-without a termination assertion or an equation between programs. -/
+without an equation between programs. For progress see `total`. -/
 theorem exits_iff (support : HasSupp (program out)) :
     (∃ B U n, RPoolExitsV (Atomic.mach A) (St.init (program out), Views.init V) m B x U n) ↔
       x = out (.num 1) ∨ x = out (.num 2) :=
   ⟨fun ⟨_, _, _, run⟩ => (exactly_one support (counted_iff.2 run).choose_spec).2,
     Proofs.possible support⟩
+
+/-- In the closed two-child pool there is no fault, deadlock or divergent
+run. This uses no scheduler fairness or termination hypothesis. -/
+theorem total (support : HasSupp (program out)) (m : Mem A) (V : RA.View A) :
+    let c := (St.init (program out), Views.init V)
+    ¬ RPoolFaults (Atomic.mach A) c m ∧ ¬ RPoolDeadlocks9BA (Atomic.mach A) c m ∧
+      ¬ RPoolDiverges (Atomic.mach A) c m :=
+  (Proofs.Budget.initial support).total
+
+/-- Every reachable pool can complete. No choice of fresh names or
+interleaving can leave the parent permanently waiting at a join. -/
+theorem reached_exits (support : HasSupp (program out))
+    (reach : RPoolReaches (Atomic.mach A) (St.init (program out), Views.init V) m c n) :
+    ∃ B x U p, RPoolExitsV (Atomic.mach A) c n B x U p :=
+  ((Proofs.Budget.initial support).reaches reach).choose_spec.exits
+
+/-- Allocation, two forks, two CAS steps, two joins, unshare and free.
+Stops are ended trees and incur no additional steps. -/
+theorem length (support : HasSupp (program out))
+    (run : RPoolExitsN9BA (Atomic.mach A) k (St.init (program out), Views.init V) m B x U n) :
+    k = 9 :=
+  (Proofs.Budget.initial support).length run
 
 end SSA.CASWinners.Flip

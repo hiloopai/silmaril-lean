@@ -26,3 +26,19 @@ example (m : Mem ℕ) (V : RA.View ℕ) (b : Bool) :
     (by cases b <;> decide)
   obtain ⟨k, counted⟩ := Flip.counted_iff.2 run
   exact ⟨B, U, n, (Flip.exactly_one hs counted).1 ▸ counted⟩
+
+-- Every schedule of the closed pool terminates, without assuming fairness.
+example (m : Mem ℕ) (V : RA.View ℕ) :
+    let c := (St.init (Flip.program isOne), Views.init V)
+    ¬ RPoolFaults (Atomic.mach ℕ) c m ∧ ¬ RPoolDeadlocks9BA (Atomic.mach ℕ) c m ∧
+      ¬ RPoolDiverges (Atomic.mach ℕ) c m :=
+  Flip.total (Flip.supported equivariant) m V
+
+-- Both observations in the unmodified scheduler, with its own step count.
+example (m : Mem ℕ) (V : RA.View ℕ) (b : Bool) :
+    ∃ B U n, RPoolExitsN9BA (Atomic.mach ℕ) 9 (St.init (Flip.program isOne), Views.init V) m B b U n := by
+  have hs := Flip.supported equivariant
+  obtain ⟨B, U, n, run⟩ := (Flip.exits_iff (m := m) (V := V) (x := b) hs).2
+    (by cases b <;> decide)
+  obtain ⟨k, counted⟩ := run.exitsN
+  exact ⟨B, U, n, Flip.length hs counted ▸ counted⟩
