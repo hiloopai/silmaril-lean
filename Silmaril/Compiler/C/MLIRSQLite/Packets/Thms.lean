@@ -1,0 +1,43 @@
+module
+
+public import Silmaril.Compiler.C.MLIRSQLite.Packets.Defs
+public import Silmaril.Compiler.C.CLifting.Views.Thms
+import Silmaril.Proofs.Compiler.C.MLIRSQLite.Packets.Execute
+
+/-! Transfer the shared C2, LLVM and fetched x86 packet results to
+the whole-function MLIR checker. Rejection is preserved as well. -/
+
+public section
+namespace Silmaril.Compiler.C.MLIRSQLite.Packets
+
+open CLifting.Views (sizePacket enterPacket)
+open Silmaril.SSA.SimpleProfiles
+open Silmaril.SSA.SQLite.CallsABI (Model)
+open Silmaril.SSA.SQLite.CallsABI.Nominal (PtrContext PtrSpec DataPtr LocalTy View)
+
+/-- All four source tables include the MLIR locals and checked layouts.
+Function pointers retain their prototype in the projected view. -/
+theorem sources_fit (v : View) :
+    SourceFits Nominal.version false (CLifting.Views.query .version) v ∧
+    SourceFits Nominal.length true CLifting.Views.length v ∧
+    SourceFits Nominal.fileSize false CLifting.Views.size v ∧
+    SourceFits Nominal.enter false CLifting.Views.enter v := by cases v <;> decide +kernel
+
+theorem SourceFits.allows {s predicates d v} (ok : SourceFits s predicates d v)
+    (t : LocalTy) (ht : { s.locals with allowI1 := predicates }.allows v t) : d.allows v t :=
+  Proofs.allows ok t ht
+
+/-- Includes all rejected journal casts and out-parameter checks. -/
+theorem size_packet (ctx : PtrContext Nat) (file : DataPtr Nat "void") (journal : PtrSpec)
+    (out : DataPtr Nat "void") (g : Grants) (h : Heap) :
+    sizeVoid ctx file journal out g h = (sizePacket ctx file journal out g h).map encode :=
+  Proofs.size_packet ctx file journal out g h
+
+/-- Equality of the entire finite-return relation. No successful
+binding, lock acquisition or particular return code is assumed. -/
+theorem enter_packet {W E} (ctx : W → PtrContext Nat) (m : Model W E)
+    (p : DataPtr Nat "void") (field : PtrSpec) :
+    enterVoid ctx m p field = enterPacket ctx m p field :=
+  Proofs.enter_packet ctx m p field
+
+end Silmaril.Compiler.C.MLIRSQLite.Packets
