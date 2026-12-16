@@ -43,29 +43,41 @@ private theorem member_le_sum (f : ∀ ⦃A⦄, Var N A → Nat) (i : Var N A) :
   | z => exact Nat.le_add_right _ _
   | s i ih => exact (ih (fun _ j => f (.s j))).trans (Nat.le_add_left _ _)
 
+private def testTerm : {Γ L : Ctx S} → (r : Rgn S Γ L) → Decidable (Terminator r)
+  | _, _, .br _ a => inferInstanceAs (Decidable (isVar a = true))
+  | _, _, .case a s t =>
+    letI := testTerm s
+    letI := testTerm t
+    inferInstanceAs (Decidable (isVar a = true ∧ Terminator s ∧ Terminator t))
+  | _, _, .let_ .. | _, _, .letpair .. | _, _, .wh .. => isFalse id
+
 /-- Every well-typed ANF input admits an output satisfying the actual
 recursive rules, including the second ANF pass on each child. -/
-theorem collect_exists {Γ L N : Ctx S} (r : Rgn S Γ (N ++ L)) (h : Normal r) (W : Blocks S Γ L N) :
-    ∃ s, Collect S N r W s := by
+def run (keepCases : Bool) {Γ L N : Ctx S} (r : Rgn S Γ (N ++ L)) (h : Normal r) (W : Blocks S Γ L N) :
+    {s // Collect S N r W s} := by
   cases r with
   | br i a => exact ⟨_, .term h⟩
   | let_ a r =>
-    obtain ⟨s, hs⟩ := collect_exists r h.2 (fun _ i => (W i).ren Ren.wk.lift)
+    obtain ⟨s, hs⟩ := run keepCases r h.2 (fun _ i => (W i).ren Ren.wk.lift)
     exact ⟨_, .let_ a hs⟩
   | letpair a r =>
-    obtain ⟨s, hs⟩ := collect_exists r h.2 (fun _ i => (W i).ren (Ren.wk.comp Ren.wk).lift)
+    obtain ⟨s, hs⟩ := run keepCases r h.2 (fun _ i => (W i).ren (Ren.wk.comp Ren.wk).lift)
     exact ⟨_, .letpair a hs⟩
   | case a s t =>
-    obtain ⟨s', hs⟩ := collect_exists (N := []) (anf s) (anf_normal s) empty
-    obtain ⟨t', ht⟩ := collect_exists (N := []) (anf t) (anf_normal t) empty
-    exact ⟨_, .case_ a hs ht⟩
+    letI := testTerm (.case a s t)
+    if ht : keepCases = true ∧ Terminator (.case a s t) then
+      exact ⟨_, .term ht.2⟩
+    else
+      obtain ⟨s', hs⟩ := run keepCases (N := []) (anf s) (anf_normal s) empty
+      obtain ⟨t', ht⟩ := run keepCases (N := []) (anf t) (anf_normal t) empty
+      exact ⟨_, .case_ a hs ht⟩
   | wh M b V =>
-    have child ⦃A⦄ (i : Var M A) : ∃ u, Collect S [] (anf (V i)) empty u :=
-      collect_exists (N := []) (anf (V i)) (anf_normal _) empty
-    let U : Blocks S Γ (N ++ L) M := fun _ i => (child i).choose
-    obtain ⟨s, hs⟩ := collect_exists (b.lren (Ren.assocInv M))
+    have child ⦃A⦄ (i : Var M A) : {u // Collect S [] (anf (V i)) empty u} :=
+      run keepCases (N := []) (anf (V i)) (anf_normal _) empty
+    let U : Blocks S Γ (N ++ L) M := fun _ i => (child i).1
+    obtain ⟨s, hs⟩ := run keepCases (b.lren (Ren.assocInv M))
       ((normal_lren _ _).mpr h.1) (appendGroup W U)
-    exact ⟨s, .wh (fun _ i => (child i).choose_spec) hs⟩
+    exact ⟨s, .wh (fun _ i => (child i).2) hs⟩
 termination_by (controls r, rgnSize r)
 decreasing_by
   all_goals simp_wf

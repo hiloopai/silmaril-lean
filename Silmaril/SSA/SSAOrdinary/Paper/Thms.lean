@@ -42,10 +42,16 @@ theorem anf_port (r : Rgn S Γ L) : Rgn.Eqv (anf r) r.ANF.rgn :=
 theorem controls_anf (r : Rgn S Γ L) (h : Normal r) : controls (anf r) = controls r :=
   Proofs.controls_anf r h
 
+/-- Execute equation 28, returning the output together with its derivation.
+When both case rules apply, `keepCases` gives the terminator rule priority. -/
+def collect (r : Rgn S Γ (N ++ L)) (h : Normal r) (W : Blocks S Γ L N)
+    (keepCases := true) : {s // Collect S N r W s} :=
+  Proofs.run keepCases r h W
+
 /-- Lemma 4.5 for an arbitrary accumulator (equation 28). -/
 theorem collect_exists (r : Rgn S Γ (N ++ L)) (h : Normal r) (W : Blocks S Γ L N) :
     ∃ s, Collect S N r W s :=
-  Proofs.collect_exists r h W
+  ⟨_, (collect r h W).2⟩
 
 theorem Collect.basic {r : Rgn S Γ (N ++ L)} {W : Blocks S Γ L N} {s : Rgn S Γ L}
     (c : Collect S N r W s) (h : Normal r) (g : ∀ ⦃B⦄ i, Basic (W (A := B) i)) : Basic s :=
@@ -95,5 +101,14 @@ theorem adjust_eqv (s : Rgn S Γ L) (h : BasicForm true s) : Rgn.Eqv (adjust s h
 theorem Compiles.strict {r s : Rgn S Γ L} (c : Compiles r s) :
     Rgn.Eqv (adjust s c.named).rgn r :=
   (adjust_eqv s c.named).trans c.eqv
+
+/-- Execute the whole §4.2 translation, including the abort adjustment. -/
+def strict (r : Rgn S Γ L) (keepCases := true) : SRgn S Γ L :=
+  let out := collect (N := []) (anf r) (anf_normal r) empty keepCases
+  adjust out.1 (Compiles.named out.2)
+
+theorem strict_eqv (r : Rgn S Γ L) (keepCases := true) :
+    Rgn.Eqv (strict r keepCases).rgn r :=
+  Compiles.strict (collect (N := []) (anf r) (anf_normal r) empty keepCases).2
 
 end SSA.Ord.Paper
