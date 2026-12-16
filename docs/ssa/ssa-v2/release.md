@@ -25,12 +25,20 @@ checks the finite capacity of CAS units and explains why the proposed
 race example already fails SC run validity.
 [Pool rules at 865fa836](comparisons/pool-rules-865fa836.md) cover
 J0–J3, the conditions on observation and the revised SC-to-RA claim.
-See [J5 and synchronization](krishnaswami-pool-laws.md) and the
+After [J5 and synchronization](krishnaswami-pool-laws.md),
+[Krishnaswami’s B3 and B4a release](krishnaswami-syntax.md) is pinned to
+`146c6de8f986ac823e6d6bff7aee3a5f86d5a283`. B3 lets an interpretation
+index terms and judgments before a machine is chosen. B4a identifies
+the exchange clause for a lifted specification with the ordinary action
+clause, using empty transfers. The
 [comparison at 2920f0f3](comparisons/interpreted-actions-2920f0f3.md)
-for B3, B4a, O1 and the proofs for actions and observations on runs.
+covers the later observation guard, O1 and the run proofs.
 [Thread and lock rules at 899e2461](comparisons/synchronization-899e2461.md)
 cover the six unary SC clauses, Krishnaswami’s completion of J0–J6
 and O1, and the limits of atomic ghost observations.
+[Comparing valid runs at d5ca7124](comparisons/run-order-d5ca7124.md)
+maps the new five-observation order to the library’s structural and
+thread laws. With fixed posts, one upper triple suffices.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 

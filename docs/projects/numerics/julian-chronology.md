@@ -18,6 +18,8 @@ The model applies its rules continuously through each historical adoption date.
 It describes civil-day labels. Historical cutover policies, subday time scales,
 Julian Day Numbers, and Julian ordinal or week-date labels are outside its
 scope. [Julian definitions](../../../Silmaril/Numeric/Julian/Defs.lean)
+The separate [Julian Date and clock contracts](../../ssa/call-specs.md#julian-date-and-the-clock)
+add exact whole-second conversion and framed output cells.
 
 `Julian.CivilDate.toEpochDay?` checks a candidate label and `ofEpochDay`
 decodes every signed day. The decoder finds the year by floor division, then

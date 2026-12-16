@@ -48,6 +48,10 @@ Arrows in this diagram show dependencies. Institution comorphisms are described 
 
 **Execution model.** Values and addresses are mathematical integers. Memory is a total map from addresses to integers; loads do not fault. Variables and memory are separate. Calls, indirect branches, finite-width overflow, concurrency and an executable machine-code backend are outside this IR. Observations contain finite output prefixes and, for halting runs, returned values and final memory. There is no separate divergence token or timing observation.
 
+The optional [checked forward analysis client](../ssa/analysis.md) reuses the sign
+operations and pointer-store preservation on indexed graphs. Import
+`Silmaril.Courses.Cambridge.OptimisingCompilers.CheckedAnalysis` separately.
+
 ## Institution interfaces
 
 An institution packages signatures, sentences, models and satisfaction. Here signatures are register files with injective register renamings; all model categories are discrete. Four views reuse the existing semantics:
