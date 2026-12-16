@@ -42,4 +42,34 @@ theorem piece_fits (piece : Piece) (m : Machine) (fb : Option Nat) (p : Part)
   all_goals cases Except.ok.inj h
   all_goals simp [Fits, Nat.mod_lt _ (Nat.two_pow_pos _)]
 
+theorem bind_ok {α β ε : Type} {m : Except ε α} {f : α → Except ε β} {x : β} :
+    (m >>= f) = .ok x ↔ ∃ a, m = .ok a ∧ f a = .ok x := by
+  cases m <;> simp [bind, Except.bind]
+
+private theorem all_fit (pieces : List Piece) (m : Machine) (fb : Option Nat)
+    (ps : List Part) (h : pieces.mapM (fun p => p.read m fb) = .ok ps) :
+    ∀ p ∈ ps, Fits p := by
+  induction pieces generalizing ps with
+  | nil => cases h; simp
+  | cons a xs ih =>
+    simp only [List.mapM_cons, bind_ok, pure, Except.pure, Except.ok.injEq] at h
+    obtain ⟨p, hp, rest, hr, rfl⟩ := h
+    exact List.forall_mem_cons.mpr ⟨piece_fits _ _ _ _ hp, ih rest hr⟩
+
+theorem matches_iff (d : Description) (m : Machine) (fb : Option Nat)
+    (e : Expected) (ps : List Part) (h : d.read m fb e.bits = .ok ps) :
+    e.Matches ps ↔ Agrees e ps := by
+  have fit : ∀ p ∈ ps, Fits p := by
+    cases d with
+    | whole =>
+      simp only [Description.read, bind_ok, pure, Except.pure, Except.ok.injEq] at h
+      obtain ⟨p, hp, rfl⟩ := h
+      simpa using piece_fits _ _ _ _ hp
+    | composite xs =>
+      simp only [Description.read] at h
+      split at h
+      · cases h
+      · exact all_fit xs m fb ps h
+  simp only [Expected.Matches, Agrees, assemble_iff ps e.value fit]
+
 end Silmaril.Proofs.Dwarf.Location.Pieces
