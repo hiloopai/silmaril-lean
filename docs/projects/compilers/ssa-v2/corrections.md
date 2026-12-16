@@ -293,7 +293,9 @@ for an arbitrary triple of trees.
 ## Proposed ghost calculus
 
 `notes/concurrent/ghost.md` first appears at `7c2ae0a`. These
-line numbers apply there only. See [decision 44](#decision-44)
+line numbers apply there only. The unchecked alternatives in this
+section are **research proposals**. For the operational proofs about
+the retained design see [executable terms](#fork-preconditions-and-choice). See [decision 44](#decision-44)
 and [decision 45](#fork-preconditions-and-choice) for later designs.
 Krishnaswami proposes replacing
 several rules. At `2a270df` he records a provisional choice of
@@ -480,6 +482,17 @@ terms and the equation for the loop bodies. It uses a restricted
   and names. `projects_dagger` allows unguarded iteration.
   `closed_projection` extends the run comparison when a silent
   spin projects to bottom. Productive heads still require progress.
+- [x] (S12) [Pinned threaded syntax](../../ssa-exec-ghost.md).
+  `erase_defined` characterizes separation of computational
+  operands from ghost variables. Exclude inhale, exhale, fresh
+  ghost names and nonexecutable actions. `executable_derivation`
+  uses a partial typing without effect transfer, locality and
+  sound specifications, a fitting initial state and the support
+  and nominal separation hypotheses. It compares all four closed
+  observations. `executable_region` starts from semantic validity.
+  `loop_unbounded` rules out finite-prefix erasure for a silent
+  observation loop. `invalid_observation_counterexample`
+  separates faults when the observation is invalid.
 - [ ] **Obligation** Supply a projection and the safety and
   observation premises for each additional source syntax claimed.
   **Research** Seek open-pool choice and erasure laws under

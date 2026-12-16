@@ -136,6 +136,9 @@ extends the standard relation.
   pairing. `preserves_fork_iff` reduces preservation of finite
   forks to the binary operation. These semantic identities give
   no new generators of native derivational equality.
+  `sat_switch_eta` handles tagged alternatives.
+  `sat_par_tuple` requires every expanded field pure at bottom
+  to justify serialization. `wrong_tag` detects a branch change.
 - [x] [Indexed separation judgments](../../ssa-indexed-concurrent.md).
   `RControl.institutionIso`, `CControl.institutionIso` and
   `CControl.equationIso` compare presentations of each judgment

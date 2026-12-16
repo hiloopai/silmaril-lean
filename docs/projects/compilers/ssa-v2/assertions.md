@@ -60,10 +60,17 @@ including the partial case.
   algebras for computations. `arrows` identifies the direct hom-set
   with Kleisli maps between bundles of values and resources.
   `doubled` assumes an iterator on the direct fragment.
-- [ ] **Research** Prove coherence and closedness for the algebra
-  tensor. Supply the iterator in the concrete partial resource model.
-  Distinguish structural values from owned resources in any change
-  of base.
+- [x] §6. `Algebra.tensorAdjunction`, `Algebra.symmetric` and
+  `Algebra.closed` give a symmetric monoidal closed category of
+  algebras. `freeBraided` proves compatibility of the free functor.
+  For the partial monad, `heapModel` supplies the iterator:
+  `heap_itD` and `heap_itL` recover the same local heap loop.
+  `Cell.double_twice` executes a stored procedure on an owned cell.
+  **Negative** `no_total_iter` rules out such general iteration
+  for the total commands with an inhabited resource interface.
+- [ ] **Research** Extend the interpretation to contexts that
+  themselves contain linear resources. The current value context
+  is duplicable.
 
 ## Transformers
 
@@ -210,9 +217,17 @@ tree calculus changes the semantics.
   `replace` when the extra variable carries names.
   `fresh₂_not_preserved` refutes preservation of the intermediate
   freshness promise. It leaves admissibility of the rule open.
-- [ ] **Obligation** (S6–S7). Derive generation and precise
-  directions of typing preservation for the **base** family
-  `Ref.Der`. The [concurrent rules](concurrent.md#judgements)
+- [x] (S6–S7) `regular_iff_gen` allows the structural block
+  and excludes `roInv` and the two effect-transfer rules.
+  `op_generation` gives a finite cover by instruction instances.
+  From regular typings, `reg_beta` and `lab_beta` preserve
+  the respective effect or label type. `arr_beta` preserves the
+  requested predicates. `arr_beta_exact` needs an order bound.
+  `fix_beta_total` proves one total unfolding under the
+  structural laws with no extra transitivity of the variant.
+- [ ] **Obligation** (S7). Classify preservation outside root
+  contractions for `Ref.Der`, including expansion under a
+  context. The [concurrent rules](concurrent.md#judgements)
   have different side conditions.
 - [ ] Base §4, theory §1.9. Check semantic equality with safety of both
   sides, including effects, subtyping, congruence, fix, instruction axioms,
@@ -236,11 +251,11 @@ tree calculus changes the semantics.
   by strict exactness. `cell_not_equal` separates the programs
   for a cell of unspecified contents. Compare the reverse order
   in [concurrent (S12)](concurrent.md#judgements).
-- [ ] **Open** Issues (`lab-assertions-issues.md`) §§1–2.
+- [ ] **Conjecture** Issues (`lab-assertions-issues.md`) §§1–2.
   Effectful substitution through read-only invariance, lifting
   at restrictive exits from endpoint typings alone and criteria
   for erasure with general continuations.
-- [ ] **Open** Issues §§3–4. Compare one- and two-argument fix and
+- [ ] **Research** Issues §§3–4. Compare one- and two-argument fix and
   alternative policies on names available to inhale. Keep the
   unadopted designs distinct.
 
@@ -282,7 +297,7 @@ beside an environment.
   heap. `m8` exchanges two `nb` prefixes with separate resources
   before a common continuation. `block_diverge` separates the
   orders when a local prefix has no outcome.
-- [ ] **Open** Syntactic derivability of (M8), sufficiency of
+- [ ] **Conjecture** Syntactic derivability of (M8), sufficiency of
   (I3) alone, a locality criterion for inhale and other models
   satisfying (W2), which excludes the proposed fractional heap.
 
@@ -304,7 +319,8 @@ beside an environment.
   typings and the round agreement after resetting recursive exits
   are required. `entry_nb` proves semantic nonblocking even though
   the coarse effect lacks that predicate. The equation includes
-  possible divergence in every frame.
+  possible divergence in every frame. `HeapExample.two_rounds`
+  uses the standard heap. `no_det` excludes the old premise.
 - [ ] **Conjecture** Derive the general (M9) equation in
   `Ref.Der`. Semantic agreement does not supply a proof in that system.
 - [x] §§3.10, 4.10. [Vector replacement](../../../../Silmaril/SSA/VectorTypicality/README.md).
@@ -349,7 +365,7 @@ beside an environment.
   (`Schema.effective_gap`), with fixed arithmetic (`never_not_re`)
   and with standard preconditions (`Standard.derivable_not_re`).
   The last result uses the semantic premises of the pinned rules.
-- [ ] **Open** (C1) Validity over all models, typicality of standard
+- [ ] **Conjecture** (C1) Validity over all models, typicality of standard
   heaps and extensions of local-state completeness to deallocation
   and preconditions. `Pointers.not_typical` distinguishes models
   with infinite data but different pointer laws. Fix the data laws
@@ -405,9 +421,9 @@ beside an environment.
   soundness hypotheses. The exit postcondition is arbitrary.
   There is no bound on the number of silent transitions.
   Normalization of nested fixes to this grammar remains open.
-- [ ] **Open** (C4) Relative completeness with extensionality and
+- [ ] **Conjecture** (C4) Relative completeness with extensionality and
   an expressive assertion oracle. For threads even the model class and
-  reflection from contextual equivalence into pool equality are unsettled.
+  observation matter. See the [refutation for closed contexts](concurrent.md#adequacy).
 
 ## Parallel
 
@@ -433,13 +449,20 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   compares scheduler outcomes. `Token.strict` proves that
   agreement in moving frames is strictly stronger than the
   two-thread outcome tests.
-- [ ] §§7.5–7.6 (A4–A5). Merge criterion for steps, temporary release
+- [ ] **Obligation** §§7.5–7.6 (A4–A5). Merge criterion for steps, temporary release
   of resources, ghost equations along moving frames, heap equations
   in the standard model. Connect the list criterion to runs.
-- [ ] §8. Local and shared-lock machines, precise families, take/give
-  and known names. `Model.Twice` and `Model.LockNames` expose hidden
-  names across lock acquisitions. Check closedness for the parallel
-  triple and the limits of the known-name reading (§11.1,4–5).
+- [x] §§8.4–8.8. [Names retained after release](../../../../Silmaril/SSA/RetainedNames/README.md).
+  `project_step` reads shared transfers locally. `pool_reaches`
+  and `pool_exits` require local triples for **every** initial
+  finite knowledge set, designated lock transfers, persistence
+  of ordinary actions, no invention and (W1).
+  `inter_triple_supported` admits lock families of common
+  finite support under equivariance, including closed families.
+  It yields a partial triple. `TwoReads.local_faults` and
+  `shared_faults` detect a retained pointer in both readings.
+  `merge_known` concerns the list criterion. `roundTrip_ne_ret`
+  distinguishes a transfer round trip from return.
 - [x] §§10.3, 10.5–6. New [two-thread laws](../../../../Silmaril/SSA/SpawnLaws/README.md).
   `rename_exit` and `rename_div_iff` allow global avoidance
   under the name laws. `faults_inter_iff`, `faults_race_iff`
@@ -551,7 +574,7 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   successors. Moving frames must be visible to the embedding.
   `eliminate_write` simulates keeping only the second of two
   consecutive writes before a supported continuation. The
-  writer must have seen the last message. Names of the deleted
+  current-writer version assumes the last message was seen. Names of the deleted
   payload must occur in the location or retained payload.
   `replay_triple` and `replay_total` require postconditions
   closed under the store comparison. **Negative**
@@ -571,9 +594,18 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   frame visibility conditions. `named_overwrite_rounds` applies
   this to successive writes. `logRefAt_pool` lifts a comparison at
   the initial whole to two safe threads, with a common name bound.
-- [ ] **Conjecture** Extend the history order to arbitrary moving
-  frames and characterize a maximal precongruence. **Comparison**
-  Relate the observations to Dvir–Kammar–Lahav (§11.3).
+- [x] §§9.5–9.6. `eliminate_write_iff` gives the exact criterion
+  for enabled **standalone** writes in the history order, under the
+  payload name condition. Every legal slot must append to the
+  history. A stale view can qualify if there is no intervening gap.
+- [x] **Negative** `unrestricted_loop_counterexample` and
+  `unrestricted_bind_counterexample` refute composition for
+  the unrestricted four observations of `RefAlong`. An environment
+  enumerates names after release of a view. The example uses
+  no messages. `release_separates_orders` still gives the
+  loop comparison for named environments.
+- [ ] **Research** Characterize a maximal compositional order.
+  **Comparison** Relate the observations to Dvir–Kammar–Lahav (§11.3).
 - [x] Fork plan (`lab-assertions-fork.md`) §§5, 7 stage 7.
   In Silmaril’s [new scheduler](../../ssa-ra-model-bridge.md),
   `RAModelBridge.publish_fork` copies the view and `collect_join`

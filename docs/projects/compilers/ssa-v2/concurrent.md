@@ -135,8 +135,8 @@ a separate interpretation of that relation.
   `probe_iff` characterizes the equation by availability on
   every heap under the stated determinacy and typing hypotheses.
   `blocked_not_equal` separates the terms despite successful
-  syntactic erasure. **Open** [Operational erasure for the proposed
-  ghost calculus](corrections.md#proposed-ghost-calculus).
+  syntactic erasure. See [the closed operational results](corrections.md#fork-preconditions-and-choice)
+  for executable graphs and separated terms.
   (S11) is (T4).
 - [ ] (S10, S13, S14) One inductive family for typing and equality,
   rule-restricted `CDerOn`, `cDer_iff_noThen` with sub-effect, derived
@@ -318,6 +318,13 @@ the former table-only semantics does not settle a law in this model.
   invariant respectively. `eval_injective` compares classes at
   legal entries. General many-to-one uniformity fails even for safe
   all-parts classes. See [the exact directions](corrections.md#pool-uniformity).
+- [x] (G4) `Bounded.model` gives a complete nominal Elgot monad
+  on classes admitting a representative with bounded return names.
+  An arrow must have a uniform bound relative to parameter and
+  input names. Internal allocations and loop length are unbounded.
+  `observe_injective` reflects class equality and `observe_dagger`
+  identifies iteration. `NameLoss.no_bounded_source` rules out
+  every such representative for the separating source arrow.
 - [x] Decision 30. [Deadlock outcomes](../../ssa-deadlock-outcomes.md)
   record exits, divergence, deadlock and faults separately.
   `Locks.swap_counterexample` gives equal legacy scheduler results
@@ -423,15 +430,28 @@ apply even when the child blocks, diverges or forks.
 
 ### Failed and deferred equations
 
-- [ ] **Negative** §4.13. A temporary gap in ownership can distinguish
-  exhale-inhale, write-refill, havoc-write and replacement from atomic
-  operations. Test discard with fixed-frame read-only behavior.
-- [ ] **Negative** Shared acquire-release can block. Comparable ids
-  distinguish the id law. Nontermination spoils fork-first, fork-past
-  and commute-local beside an environment.
-- [ ] **Negative** The environment can observe changed resources before
-  divergence, reordering with inhale, and havoc across free.
-- [ ] **Open** §4.14. Fix simulation preserving available resources,
+- [x] **Negative** §4.13. [Typed heap interference](../ssa-heap-interference.md).
+  `exhale_inhale`, `write_refill`, `havoc_write`, `replace` and
+  `discard` give both partial typings and refute pool equality.
+  A competitor can inhale the cell during the temporary loss of
+  ownership. Finite coverage detects the gap. `fixed_readOnly`
+  holds for the discard prefix but `not_moving_readOnly` rules out
+  the concurrent predicate. `Counterexample.not_derivable`
+  excludes both equation flags.
+- [x] **Negative** [Dropping totality](../../../../Silmaril/SSA/ThreadLaws/Commute/README.md).
+  `not_commute_child`, `not_forkFirst`, `not_commute_parent`
+  and `not_forkPast` compare a spin with freeing a cell.
+  All eight closed programs have only divergence as an outcome.
+  Beside an environment, one order can diverge after the cell
+  is claimed. The other cannot even cover that environment state.
+- [ ] **Obligation** §4.13. Separate shared acquire–release
+  when the lock is held elsewhere and test thread ids in a
+  signature that can compare them. Give both typings and
+  distinguish possible blocking from inequality of outcomes.
+- [ ] **Comparison** Relate the earlier [two-thread inhale
+  and havoc/free examples](assertions.md#parallel) to the
+  exact equations and premises in the threaded calculus.
+- [ ] **Research** §4.14. Fix simulation preserving available resources,
   fix ignoring a stoup, commutation under independence, determinism
   across thread formers, nonlocal fork motion and general signature
   axioms. Separate equality of exits from equality including divergence.
@@ -513,8 +533,20 @@ before composing them.
   any heap. `locking_values` proves **both** values possible and
   no others on completed schedules from the empty heap, for each
   whole-cell memory model and race policy.
-- [ ] **Open** §6.4. [Completeness and theory morphisms](assertions.md#morphisms)
-  for this calculus, including reflection of contextual equivalence.
+- [x] **Negative** §6.4. [Converse of (P6)](../../../../Silmaril/SSA/ConcurrentCompleteness/README.md).
+  In `tree_counterexample` two standard allocations return a
+  lock with an empty invariant at levels 0 and 1. Both have the
+  same typing. `forget_plug` and `forget_context` preserve
+  identity of the erased trees in explicit recursive and
+  syntactic contexts respectively. Even a stationary open end
+  sees the formula in the final table. `poolEqAt_iff` requires
+  equal levels.
+- [ ] **Obligation** Check the same separation for
+  `Pool.Fill.CtxEq` in the pinned higher-order `Pool.Holed`
+  relation. Its continuations are specified only on certain inputs.
+- [ ] **Research** Decide which converse to seek if open ends
+  hide formulas or all locks must be destroyed. See also
+  [theory morphisms and completeness](assertions.md#morphisms).
 
 ## Fairness
 
@@ -566,6 +598,13 @@ schedules of totally safe programs. It does not implement fairness.
   implementation divergence. **Negative** `fork_starvation`
   gives a strongly fair propagating spin trace on which the child
   never acquires the lock.
+- [x] [Polling a shared flag](../../ssa-fair-pools.md).
+  `flag_returns` proves eventual return of the parent with
+  weak scheduling fairness and propagation. The child keeps
+  running. `stale_forever` and `starved_reader` separate the
+  two premises. `flag_delay` excludes a uniform bound even with
+  strong fairness. The general reader theorem requires a stable
+  signal. This program uses unannotated RA trees.
 - [ ] **Research** Relate physical CAS fairness to fairness of
-  legal resource transfers and extend propagation beyond the
-  private lock words. Compare cyclic duties with ranked discharge.
+  legal resource transfers and the propagation test to fairness
+  of execution graphs. Compare cyclic duties with ranked discharge.
