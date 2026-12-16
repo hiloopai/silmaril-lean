@@ -99,18 +99,29 @@ def abbreviations (p : Profile) (v : Version) : Parser (List Abbreviation) :=
 
 /-- V4 infers partial units from the root DIE after reading the common header. -/
 def header (e : Wire.Endian) (fmt : Wire.Format) (id : UnitId) : Parser Header := do
-  let ver ← field (Wire.uint e 2)
-  let v ← match ver with
+  let v ← version
+  let (k, size, abbr) ← common v
+  let kind ← extra k
+  let h : Header := ⟨id, v, fmt, size, abbr.value, kind, (← get).limit⟩
+  unless h.allowed do throw (.invalid "unit section")
+  return h
+where
+  version : Parser Version := do
+    let ver ← field (Wire.uint e 2)
+    match ver with
     | 4 => pure Version.v4
     | 5 => pure Version.v5
     | _ => throw (.unsupported "version" ver)
-  let k ← if v == .v5 then field (Wire.uint e 1)
-    else pure (if id.space == .types then 2 else 1)
-  let sizeBefore ← if v == .v5 then field (Wire.uint e 1) else pure 0
-  let abbr ← field (Wire.offset e fmt .abbrev)
-  let size ← if v == .v4 then field (Wire.uint e 1) else pure sizeBefore
-  if ![1, 2, 4, 8].contains size then throw (.unsupported "address size" size)
-  let kind ← match k with
+  common (v : Version) : Parser (Nat × Nat × Wire.Offset) := do
+    let k ← if v == .v5 then field (Wire.uint e 1)
+      else pure (if id.space == .types then 2 else 1)
+    let sizeBefore ← if v == .v5 then field (Wire.uint e 1) else pure 0
+    let abbr ← field (Wire.offset e fmt .abbrev)
+    let size ← if v == .v4 then field (Wire.uint e 1) else pure sizeBefore
+    if ![1, 2, 4, 8].contains size then throw (.unsupported "address size" size)
+    return (k, size, abbr)
+  extra (k : Nat) : Parser Kind := do
+    match k with
     | 1 => pure Kind.compile
     | 2 | 6 => do
       let sig ← field (Wire.uint e 8)
@@ -120,9 +131,6 @@ def header (e : Wire.Endian) (fmt : Wire.Format) (id : UnitId) : Parser Header :
     | 4 => Kind.skeleton <$> field (Wire.uint e 8)
     | 5 => Kind.splitCompile <$> field (Wire.uint e 8)
     | _ => throw (.unsupported "unit type" k)
-  let h : Header := ⟨id, v, fmt, size, abbr.value, kind, (← get).limit⟩
-  unless h.allowed do throw (.invalid "unit section")
-  return h
 
 /-- Repeated indirect selectors are allowed. Indirect implicit constants
 consume a signed value from the DIE itself (DWARF 5 issue 221114.1). -/
