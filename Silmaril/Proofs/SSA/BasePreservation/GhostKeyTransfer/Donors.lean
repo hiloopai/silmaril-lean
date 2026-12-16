@@ -46,4 +46,18 @@ theorem fixed_equation (σ : Subst Γ Δ) {u : RTm (model N) Δ (.arr p.A) .reg}
     | inr c => exact ProtectedNames.total_exit σ h c d
   exact donor σ key (ε := Fx.nbOnly) trivial t e (provider g v (Endpoints.region (fun _ _ _ _ k => k) e).2)
 
+theorem staged_trial {s : RTm (model N) (Addr :: Γ) (.arr p.A) .reg} (key : AllocationKeys.Allocated p.P p.Q)
+    (c : Fixed false (StagedObservation.stage false p.c)) (a : Fixed true (StagedObservation.stage false s))
+    (d : Proven (.reg .tot ((LTyR.arr p.A (freshExit p.Q) .one).wk (A := Addr)) p.c.wk (p.P.wk.and .fresh) ε))
+    (e : Proven (.eqReg ((LTyR.arr p.A (freshExit p.Q) .one).wk (A := Addr)) p.c.wk s (p.P.wk.and .fresh))) :
+    Proven (ProducerTest.fresh p) := by
+  let q : Parameters.Code N Γ := { p with c := StagedObservation.stage false p.c }
+  obtain ⟨t, x⟩ := StagedObservation.before_alloc d
+  have y := (StagedObservation.before_alloc (Endpoints.region (fun _ _ _ _ k => k) e).2).2
+  have wk : StagedObservation.stage false (p.c.wk (A := Addr)) = (StagedObservation.stage false p.c).wk := by
+    rw [wk_eq_subst, wk_eq_subst, StagedObservation.stage_subst]
+  rw [wk] at x t
+  have z := fixed_trial (p := q) key c a t (x.symmReg.transReg (e.transReg y))
+  exact .transReg (.narrowEq x (.arr (fun _ _ _ => trivial) (Fx.le_refl _))) z
+
 end SSA.BasePreservation.GhostKeyTransfer.Proofs

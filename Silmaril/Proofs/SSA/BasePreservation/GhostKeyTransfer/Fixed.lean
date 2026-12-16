@@ -19,7 +19,11 @@ theorem substitute (h : Fixed b r) (σ : Subst Γ Δ) : Fixed b (r.subst σ) := 
   | fst _ a | snd _ a | app _ _ a | lam _ a | let_ _ _ a | letpair _ _ a
   | op _ _ _ a | exhale _ _ _ a | new _ a => exact a h _
   | pair _ _ a c | slet _ _ a c | fix _ _ a c | case _ _ _ a c => exact ⟨a h.1 _, c h.2 _⟩
-  | observe _ _ _ a => exact ⟨fun _ => h.1 _, a h.2 _⟩
+  | observe _ _ _ a =>
+    rcases h with relay | ⟨keys, h⟩
+    · cases relay with
+      | exit v => exact .inl (.exit (v.subst σ.lift))
+    · exact .inr ⟨fun _ => keys _, a h _⟩
   | inhale _ P _ a =>
     refine ⟨h.1, ?_, a h.2.2 _⟩
     rintro γ p q ⟨u, hu⟩ ⟨v, hv⟩
@@ -73,6 +77,24 @@ local notation "E" => HeapTypicality.effects N
 private theorem put (g : Reservation G) {c : Rule} (hs : Step (specs N) E (Checked G) c j)
     (ok : Uniform G c j := by trivial) : Checked G j :=
   .infer (uniform g hs ok) hs (fun _ a => a)
+
+private theorem jump {m : Mode} {L : LTyR (model N) Γ l} {t : RTm (model N) Γ l .reg}
+    {P : Assn (model N) Γ} {ε : Fx} (r : Relay t) (d : Proven (.reg m L t P ε)) :
+    Proven (.reg m (L.set .one) t P Fx.one) := by
+  cases r with
+  | exit v =>
+    cases L with
+    | arr _ Q φ =>
+      let K := LTyR.arr _ Q φ
+      have h := Der.sound Std.equivariant Std.noInvent Heap.w1 Std.w2 Std.specs_valid (fun _ _ _ _ k => k.elim) d
+      refine .conseq (.app .stoup v (Fx.le_refl _)) ?_
+      intro γ w hw
+      have a := (h γ).triple
+      rw [RTm.den_exit] at a
+      obtain ⟨p, j, hp⟩ := a.exits (K.supports_post γ) hw (SepAlg.join_emp w)
+        (.ret _ _) (Finset.disjoint_empty_left _)
+      rw [SepAlg.join_func j (SepAlg.join_emp p)]
+      exact hp
 
 private def Build (G : Assn (model N) Δ) (b : Bool) : Site.J N → Prop
   | .reg m L r P _ => (m = .tot ∨ b = true) → Fixed b r →
@@ -175,12 +197,18 @@ private theorem build (g : Reservation G) (d : Proven j) : Build G b j := by
     have u := a m h
     rw [setWk] at u
     exact put g (.subEffectReg (put g (.exhale (𝓔 := E) (ε := grade b) e hd u)) (bound (fun _ => trivial)))
-  | observe e hf _ a =>
-    intro m h
-    have u := a m h.2
-    rw [setWk] at u
-    have t := put g (.observe (𝓔 := E) (ε := grade b) e hf u) (fun _ k => fixed (lift g (.next k)) h.1)
-    exact put g (.subEffectReg t (bound (fun _ => trivial)))
+  | observe e hf d a =>
+    rintro m (relay | ⟨keys, h⟩)
+    · have u := jump relay d
+      rw [setWk] at u
+      have t := Der.observe (𝓔 := E) (ε := Fx.one) e hf u
+      have v := put g (.thenReg (Checked.readOnly t ⟨trivial, trivial⟩) (grade b))
+      rw [setOne] at v
+      exact put g (.subEffectReg v (bound (fun _ => ⟨trivial, trivial⟩)))
+    · have u := a m h
+      rw [setWk] at u
+      have t := put g (.observe (𝓔 := E) (ε := grade b) e hf u) (fun _ k => fixed (lift g (.next k)) keys)
+      exact put g (.subEffectReg t (bound (fun _ => trivial)))
   | inhaleTotal hv _ a =>
     rintro m ⟨rfl, keys, h⟩
     have u := a m h

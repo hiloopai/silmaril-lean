@@ -115,6 +115,11 @@ theorem Fixed.subst {donating : Bool} {i : sig.CTy} {r : RTm (model N) Γ l i}
     (h : Fixed donating r) (τ : Subst Γ Δ) : Fixed donating (r.subst τ) :=
   Proofs.substitute h τ
 
+/-- A staged observation imposes no footprint condition. -/
+theorem Fixed.bind {donating : Bool} {r : RTm (model N) (A :: Γ) l .reg}
+    (c : Fixed donating r) (V : Assn (model N) (A :: Γ)) : Fixed donating (StagedObservation.bind V r) :=
+  ⟨c, .inl (.exit (.var .z))⟩
+
 /-- Keep totality. Paired inhales may acquire cells. -/
 theorem receiver (g : Reservation G) (c : Fixed false r) (d : Proven (.reg .tot L r P ε)) :
     Checked G (.reg .tot (L.set .one) r P Fx.none) :=
@@ -149,5 +154,14 @@ theorem fixed_equation (key : AllocationKeys.Allocated p.P p.Q)
     (e : Proven (.eqReg (.arr p.A ((freshExit p.Q).substS σ.lift) .one) (p.c.subst σ) u (p.P.substS σ))) :
     Proven (subst (heapSubst N) (ProducerTest.equation p) σ) :=
   Proofs.fixed_equation σ key c a d e
+
+/-- Stage both sides up to allocation. Later typing may require `opFresh`,
+even inside a loop. Keep the original terms in the conclusion. -/
+theorem staged_trial {s : RTm (model N) (Addr :: Γ) (.arr p.A) .reg} (key : AllocationKeys.Allocated p.P p.Q)
+    (c : Fixed false (StagedObservation.stage false p.c)) (a : Fixed true (StagedObservation.stage false s))
+    (d : Proven (.reg .tot ((LTyR.arr p.A (freshExit p.Q) .one).wk (A := Addr)) p.c.wk (p.P.wk.and .fresh) ε))
+    (e : Proven (.eqReg ((LTyR.arr p.A (freshExit p.Q) .one).wk (A := Addr)) p.c.wk s (p.P.wk.and .fresh))) :
+    Proven (ProducerTest.fresh p) :=
+  Proofs.staged_trial key c a d e
 
 end SSA.BasePreservation.GhostKeyTransfer

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.BasePreservation.AllocationKeys.Thms
+public import Silmaril.SSA.BasePreservation.StagedObservation.Thms
 
 /-! # Which ghost premises can change ownership of an added address?
 
@@ -82,10 +82,14 @@ inductive Checked (G : Assn (model N) Γ) : Site.J N → Prop
   | label {Δ : Ctx sig} {l k : sig.LTy} {L : LTyR (model N) Δ l} {M : LTyR (model N) Δ k} {m t} :
       Proven (.lab m L t M) → (∀ H, Lift G H → SubD (L.and H) L) → Checked G (.lab m L t M)
 
+/-- The observation is the last heap action before returning to the caller. -/
+inductive Relay : {l : sig.LTy} → RTm (model N) Γ l .reg → Prop
+  | exit {A} (v : Tm sig .pure Γ A) : Relay (RTm.exit (I := model N) v)
+
 /-- A sufficient code test for using an ordinary typing without a proof certificate.
-Observation keys are fixed at the witness. A total receiver (`donating = false`)
+Observations relay a value or have fixed keys at the witness. A total receiver (`donating = false`)
 can acquire heaps with fixed keys across witnesses. A partial effect donor
-(`true`) needs neither inhale nor parallel. Unreachable parallel heads
+(`true`) excludes inhale and parallel. Unreachable parallel heads
 in total code need no inspection. -/
 def Fixed (donating : Bool) : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
     RTm (model N) Γ l i → Prop
@@ -95,7 +99,7 @@ def Fixed (donating : Bool) : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy}
   | _, _, _, .lam r | _, _, _, .let_ _ r | _, _, _, .letpair _ r | _, _, _, .op _ _ r
   | _, _, _, .exhale _ _ r | _, _, _, .new r => Fixed donating r
   | _, _, _, .case _ r s => Fixed donating r ∧ Fixed donating s
-  | _, _, _, .observe _ P r => AllocationKeys.FixedKeys P ∧ Fixed donating r
+  | _, _, _, .observe _ P r => Relay r ∨ AllocationKeys.FixedKeys P ∧ Fixed donating r
   | _, _, _, .inhale _ Q r => donating = false ∧ AllocationKeys.FixedKeys Q.ex ∧ Fixed donating r
   | _, _, _, .par .. => donating = false
 
