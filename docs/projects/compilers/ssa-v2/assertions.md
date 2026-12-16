@@ -296,6 +296,12 @@ tree calculus changes the semantics.
   witness or a producer certificate suffices for arbitrary
   nested substitutions. The escaping test needs both
   `roInv` and effect transfer, yet retypes after substitution.
+- [x] (S2) **Revised rule** [Parameterized replacement](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-v2/comparisons/base-parameters.md).
+  Check the producer at its formal parameters and both
+  endpoints in the caller's context. `Checked.sound`,
+  `of_base`, `weaken` and `substitute` cover all four
+  judgments and preserve modes and grades. Eliminating
+  this extra inference in general remains open.
 - [ ] **Obligation** `weakening_iff` reduces unrestricted
   syntactic S2 to excluding an obstruction at one replacement.
   All three premises already transport. A failure requires
@@ -1083,8 +1089,15 @@ for the later machine with faulting stale reads.
   keys private. Both restore every enclosing key. Its view
   may advance. `enter_retired` lets the outer key change.
   These partial triples permit repeated locks and blocking.
+- [x] [Independent take and release lists](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/SSA/RALockTranslation/README.md#independent-acquire-and-release).
+  `block_iff` needs no balance on the heap side.
+  `block_exact` and `block_retired` compile static
+  duplicate-free lists using supported contracts and reserved
+  views. Incoming reservations plus takes must equal outgoing
+  reservations plus releases, both sums disjoint. Locks can
+  arrive held, remain held or be released out of stack order.
 - [ ] **Obligation** General compositional lock translation
-  still needs unbalanced transfers
+  still needs arbitrary dynamic transfers
   and knowledge-dependent posts (§8.8). Exact deletion, deadlock
   freedom and equality of outcomes require separate tests.
 - [x] §§9.4(e), 11.5. [One unlocked shared history](comparisons/ra.md#sharing-an-unlocked-history).

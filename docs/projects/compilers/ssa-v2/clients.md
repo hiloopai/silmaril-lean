@@ -263,15 +263,17 @@ source reduct. To reflect consequence by `entails_map_iff`, check
 that the source models expand. A proof about a fixed handler, an exact
 compiler image or all representable models has that specific scope.
 In particular, [monadic consequence can fail categorically](README.md#results-published-after-the-replay)
-even on Set with a finite signature. The counterexample needs
-infinitely many premises.
+even on Set with a finite signature. One example needs all
+its countably many closed premises. A [different rewrite](sequential.md#categories)
+needs only one open equation.
 
 ## Choose a Sail model
 
 The [memory lesson](../../../../Silmaril/Courses/ConcurrentSSA/Sail/README.md)
 starts from typed blocks. It checks store buffering with the same
 λ_iter code on both machines. Import the underlying library headers
-for your own clients. In the table, module suffixes follow
+for your own clients. See also the later [ownership and projection results](integration.md#memory-and-races).
+In the table, module suffixes follow
 `Silmaril.Machine.MemInterface.V2.Sail.`.
 
 | Task | Public modules and observations |
@@ -279,8 +281,9 @@ for your own clients. In the table, module suffixes follow
 | Run byte requests | [`BlockModels.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/BlockModels/README.md) compares completing threads, ordered events with replies and final heaps for SC, drained TSO and RA. Select writes-only or full conflict UB. A reachable racing prefix can admit every result. [Whole-cell SSA](../../ssa-typed-memory.md) has a separate semantics. |
 | Add memory and synchronization to a client | [`Extension.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Extension/README.md) combines tagged requests on one state. [`ExtensionRace`](../../../../Silmaril/Machine/MemInterface/V2/Sail/ExtensionRace/README.md) lists the visibility and race premises by handler. [`MixedScheduler.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/MixedScheduler/README.md) checks source offers, byte ownership and mutex discipline. |
 | Replay an infinite schedule | [`InfiniteScheduler.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/InfiniteScheduler/README.md) relates coherent streams including pending stores to actual source turns. The [CSL clients](../../../../tests/ssa/sail-infinite-scheduler/Client.lean) use direct and institutional premises. Source divergence inside a turn need not give a stream. |
+| Compare the later history scheduler | [`RAVScheduler.Thms`](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/RAVScheduler/README.md) reflects guarded concrete prefixes and streams for a fixed thread and mutex installation. Check whole-heap currency before the first turn. |
 | Model lock contention | [`Mutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md) tracks nonrecursive ownership and successful handoff. [`SQLiteMutex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/SQLiteMutex/README.md) handles recursive depth and dynamic keys. |
-| Model a physical wait | [`AtomicWord.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/AtomicWord/README.md), [`Futex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md) and [`FutexABI.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexABI/README.md) separate word updates, wait/wake/resume and the supported syscall encoding. A wake selects waiters. Ownership needs a separate protocol. |
+| Model a physical wait | [`AtomicWord.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/AtomicWord/README.md), [`Futex.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md) and [`FutexABI.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/FutexABI/README.md) separate word updates, wait/wake/resume and the supported syscall encoding. A wake selects waiters. [`FutexDRF.Thms`](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/README.md) proves DRF–SC for payloads protected by the three-state lock protocol. |
 | Allocate, resize or free | [`Alloc.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Alloc/README.md) distinguishes NULL, errors and stale generations. [`ResourceMix`](../../../../Silmaril/Machine/MemInterface/V2/Sail/ResourceMix/README.md) combines allocation, mutexes and guarded bulk calls. |
 | Fill, copy or move | [`Bulk.Thms`](../../../../Silmaril/Machine/MemInterface/V2/Sail/Bulk/README.md) selects a mask. Use move for overlap. [`RangeCSL`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeCSL/README.md) checks byte shares. [`BulkWeak`](../../../../Silmaril/Machine/MemInterface/V2/Sail/BulkWeak/README.md) compares loop endpoints under restrictions on interference, pending stores and views. |
 

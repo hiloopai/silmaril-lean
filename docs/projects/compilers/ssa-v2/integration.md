@@ -265,7 +265,7 @@ fix the signature map, the sentence and the model class first.
 | Scope | How to check the claim |
 | --- | --- |
 | Generic translation | A corridor sends sentences forward and models back. `sat` compares the translated sentence with the original in the **reduct**. `entails_map` transports premises and consequence. Reflection by `entails_map_iff` requires expansions of source models. A renaming that identifies two operations can destroy a distinguishing interpretation. |
-| Categorical equality | The [linked tests](../ssa-equations.md) characterize premise-free validity after inlining over all small categorical models. For a fixed base, [`monadic_entails_iff`](../ssa-kleisli-image.md) covers arbitrary premises over the **representable** categorical models. Over Set, `repeated_same_theory` and `repeated_outside` show why failing representability alone cannot separate equation theories. The [later orbit test](README.md#results-published-after-the-replay) separates consequence over the same Set with countably many premises. |
+| Categorical equality | The [linked tests](../ssa-equations.md) characterize premise-free validity after inlining over all small categorical models. For a fixed base, [`monadic_entails_iff`](../ssa-kleisli-image.md) covers arbitrary premises over the **representable** categorical models. Over Set, `repeated_same_theory` and `repeated_outside` show why failing representability alone cannot separate equation theories. The [later orbit test](README.md#results-published-after-the-replay) separates consequence over the same Set with countably many closed premises. [One open premise](sequential.md#categories) also suffices. |
 | Separation judgments | In the [generic institution](../ssa-separation-institution.md#institutional-reasoning) a signature substitution keeps the chosen resource, world and operators fixed. Its model categories are discrete. [Native adapters](../ssa-institution-adapters.md) name entire terms in concrete models. Satisfying the same triple for two terms does not compare their sets of possible executions. |
 | Concrete compiler images | The [MLIR comparison](#finite-arities-and-mlir-regions) exhibits universal validity without a pointwise reduct for every target. The [RA contracts](#separation-logic) require certification for the SC comparison. The [SQLite contracts](#sqlite-shared-library) cover designated calls with explicit environment hypotheses. |
 
@@ -396,6 +396,29 @@ their observations matter even for loop-free programs.
   race-free on all schedules and diverge on one.
   `workers_stamps` tracks distinct messages in that RA
   stream. Comparing via SC can change timestamps.
+- [x] [Typed Sail and the later RAV scheduler](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/RAVScheduler/README.md).
+  Fix the names, live threads, installed mutex and byte map.
+  `Closed` checks the source syntax, `Ready` guards offers
+  and `Aligned` requires whole-heap currency at the free
+  mutex or its holder. `reflect_stream` reflects a concrete
+  stream, `exits_iff` compares returns and `no_faults`
+  excludes reachable RAV faults. `diverges_iff` additionally
+  needs live, productive points to exclude finish ticks and
+  bottom. Finite TSO drains and infinite cuts include pending
+  writes. Compare slots, replies and erased bytes. RAV deletes
+  overwritten messages. **Negative** `stale_mutex` and
+  `naked_fault` show why DRF alone and initial currency
+  alone each fail. Fork, allocation, ghosts and new locks
+  are outside this fixed control fragment.
+- [x] [Plain payloads and the three-state futex lock](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/README.md).
+  Start unheld. A control invariant guards every ordinary
+  offer, even a tentative reply, reserves the whole word
+  and follows the lock call protocol. `no_fault` excludes
+  reachable races. `replay` matches even undrained prefixes.
+  `checked_iff` compares finite mixed words, control and
+  final partial heaps with SC under both policies and all
+  three bases. TSO final observations require drainage.
+  A disabled word read and a visible wait mismatch differ.
 - [ ] **Comparison** Generate a permitted execution from
   arbitrary CSL-typed code. Source completion can leave
   the byte fragment, which excludes allocation and free.
@@ -409,13 +432,24 @@ their observations matter even for loop-free programs.
   synchronization. [`ra_not_subset_sc_ww`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB/StoreBuffering/Thms.lean)
   refutes the last inclusion with writes-only UB over SC.
 - [ ] **Comparison** Check the
-  effect of mixed atomic and plain accesses, initially absent bytes,
+  effect of mixed atomic and plain accesses outside that lock
+  discipline, initially absent bytes,
   errors and composition with the [nonrecursive mutex](../../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md)
   and [futex](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md)
   protocols. A fault in one
   candidate and a reachable program fault have different quantifiers.
-- [ ] For arbitrary source programs, derive byte permissions
-  from their CSL invariant or provide a weaker race-free discipline. For split byte ranges,
+- **Later comparisons, outside the audit.**
+  [Range ownership](https://github.com/hiloopai/silmaril-lean/blob/4207bd81ffee58ffa109f7945bb9c882a1d81508/Silmaril/Machine/MemInterface/V2/Sail/RangeOwnership/README.md)
+  derives exclusive byte permissions and DRF from partial
+  standard region or label typings with admissible starts,
+  matching bytes, a static lock vocabulary and the raw
+  one-byte protocol. Permissions can move on fork, join,
+  acquire and release. The [futex projection](https://github.com/hiloopai/silmaril-lean/blob/4207bd81ffee58ffa109f7945bb9c882a1d81508/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/Projection/README.md)
+  refines a nonrecursive mutex in one direction, hiding
+  implementation steps and masking the four lock bytes.
+  It also tracks publication of the other bytes.
+- [ ] Extend permission generation beyond those adapters
+  or provide a weaker race-free discipline. For split byte ranges,
   [`nonalias` and `patch_frame`](../../../../Silmaril/SSA/RangeCSL/README.md)
   provide local disjointness and update lemmas. Supply progress, liveness
   or [fairness](concurrent.md#fairness) hypotheses separately.

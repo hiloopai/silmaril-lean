@@ -505,6 +505,30 @@ their import closures and all build pins match that revision.
 These four batches overlap the older ones. The 1,791 earlier
 client checks remain tied to `fbf1808`.
 
+### Later individual imports
+
+At [`a5729ba`](https://github.com/hiloopai/silmaril-lean/commit/a5729ba7b7bf7594369861f6b41c05b30d21d247), 16 December 2026,
+strict builds, **37 individually checked theorem names** and
+13 guide examples passed. Each row gives one complete import.
+For each suffix append it to the namespace with a dot, then
+use `#check @` and `#print axioms` on the resulting name.
+Only the three permitted axioms occurred. The checks used
+three successive builds. Earlier inputs were unchanged by
+the later additions. This comparison has no fresh replay
+and contributes no rows to the replay indices.
+
+| Import | Namespace | Suffixes |
+| --- | --- | --- |
+| `Silmaril.Machine.MemInterface.V2.Sail.FutexDRF.Thms` | `Silmaril.Machine.MemInterface.V2.Sail.FutexDRF` | `checked_iff`, `no_fault`, `replay` |
+| `Silmaril.Machine.MemInterface.V2.Sail.RAVScheduler.Thms` | `Silmaril.Machine.MemInterface.V2.Sail.RAVScheduler` | `workers_iff`, `workers_out`, `reflect_stream`, `no_faults`, `diverges_iff`, `stale_mutex`, `naked_fault` |
+| `Silmaril.SSA.BasePreservation.Parameters.Thms` | `SSA.BasePreservation.Parameters.Checked` | `sound`, `weaken`, `substitute` |
+| `Silmaril.SSA.ContextsComparison.Reindex.Thms` | `SSA.ContextsComparison.Reindex` | `ctxEq_iff`, `represents_iff`, `exact_cells`, `distinguishes`, `tail_represents` |
+| `Silmaril.SSA.FiniteConsequence.Thms` | `Silmaril.SSA.FiniteConsequence.Freeze` | `separation`, `monadic_satisfiable`, `monadic_not_valid`, `program_separation` |
+| `Silmaril.SSA.HavocDerivations.Thms` | `SSA.HavocDerivations` | `read_commute`, `read_past`, `free_past` |
+| `Silmaril.SSA.RALockTranslation.Block.Thms` | `SSA.RALockTranslation` | `block_iff`, `block_exact`, `block_retired` |
+| `Silmaril.SSA.RAPrograms.Initialization.Thms` | `SSA.RAF.Program` | `region_agrees`, `program_agrees`, `outR_observations`, `Initialization.exposure_distinguishes` |
+| `Silmaril.SSA.RestrictiveExits.Cycles.Thms` | `Silmaril.SSA.RestrictiveExits.Cycles` | `equation_iff_empty`, `not_regionS8`, `not_loopS8`, `padded_no_total`, `cancel_lock_iff` |
+
 ### Comparisons after the replay
 
 The intermediate comparison following batch Y9 used

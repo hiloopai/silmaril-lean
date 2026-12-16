@@ -53,9 +53,16 @@ of a hypothesis. Checked items refer to the stated scope only.
   one of its countably infinite premises. Pure value
   consequence agrees on every base. On Set the same
   holds for computation equality at pure grade.
-- [ ] **Research** For effectful equations over Set,
-  compare consequence with finitely many premises
-  and validity with no premises.
+- [x] **Negative** [One open premise suffices](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-finite-consequence.md).
+  `Freeze.separation` uses `step(next(x)) = step(x)` on
+  the same finite signature. Freezing the argument of every
+  call in the loop preserves the computation in all strong
+  Elgot monads on Set satisfying this premise. A categorical
+  model on Set satisfies it and distinguishes the loops.
+  `monadic_satisfiable` supplies a model of the premise.
+  `monadic_not_valid` excludes this rewrite without it.
+- [ ] **Research** Compare premise-free validity of arbitrary
+  effectful equations in the two model classes over Set.
 
 ## Calculi
 

@@ -750,8 +750,25 @@ for the **later** history machine answer the following questions.
 | [Open pools (RA-O)](../../../../Silmaril/SSA/RAVPool/README.md) | `OpenPool.Calibrated.shows_iff` compares full public ends, coverage, divergence and infinite marked moves by simulations of the history states. `refines_iff` and `related_iff` need currency, known support, monotone stop posts and safety. Environments cannot distinguish realizations by hidden histories. See the [later raw-publication counterexample](README.md#results-published-after-the-replay). |
 | [History compression (RA-F)](comparisons/ra-f.md) | `SSA.RAF.trace_iff` and `reachesFault_iff` compare finite non-atomic action and fork schedules with globally fresh allocation, hidden initialization and translated clocks. The comparison preserves the possibility of a first fault after the same prefix. Splitting allocation from initialization can change fork behavior. |
 
-General changing-frame equivalence (RA-G), history-sensitive
-observers and the full iGPS program comparison are separate
-questions. The finite RA-F test uses a reference fragment.
+For [closed programs (RA-F)](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-v2/comparisons/ra-programs.md),
+`SSA.RAF.Program.region_agrees` compares every closed standard
+region from empty memory and one main thread. Compact RAV and
+a non-atomic archive agree on reachable faults, possible divergence
+and returns tested by equivariant predicates on the value and erased
+heap. A fault on any run collapses `outR`. No CSL derivation is
+required. Freshening matches compact runs against the archive's
+globally reserved names. Each allocation hides the marker and first
+data write together.
+
+**Negative** `Initialization.exposure_distinguishes` moves a fork
+between the marker and the first write. Neither program reads early.
+Only the delayed program can fault **after** initialization. The
+child inherited the marker clock and its write conflicts with
+the parent's first data write. The private translation is intact.
+[Guarded Sail programs](integration.md#memory-and-races) use
+a different observation and fixed names.
+
+General changing-frame equivalence (RA-G), history-sensitive observers,
+atomics and unrestricted λRN programs remain separate questions.
 The pinned import stays `Silmaril.SSA.Krishnaswami.Thms`.
 The original source replays in this guide end at `eedafd0`.
