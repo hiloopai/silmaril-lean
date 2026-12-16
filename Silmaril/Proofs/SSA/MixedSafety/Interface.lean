@@ -68,4 +68,26 @@ theorem no_beside_logical (I : ModelD16 𝔸 S (State 𝔸 F)) (q : F) (a : 𝔸
   erw [hr, invisible] at h
   exact h (Option.some_ne_none _) rfl
 
+/-- A valid typed region starts a good physical pool on its actual
+denotation. Existing atomic cells are allowed if their invariant
+already holds. Preservation alone requires no injectivity. -/
+theorem region_good [Nonempty T.Fml] (hb : f.RetBij)
+    {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyRD16 T.parts Γ l} {P : CAssnD16 T Γ}
+    {r : CTm9BA T Γ ξ l .reg} (hr : (aPart T f sem app).ValidReg L r P)
+    {γ : I.env Γ} {V : RA.View 𝔸} {p : LPart 𝔸 (Atomic.CMem 𝔸 F) T.Fml}
+    {x g gx z : Atomic.APart 𝔸 F T.Fml} {D : Finset 𝔸}
+    (hP : (aPart T f sem app).er (V, p) ∈ P.sat γ)
+    (hγ : supp (𝔸 := 𝔸) γ ⊆ D) (hK : (aPart T f sem app).Kn D (V, p))
+    (hi : Atomic.AtInv sem app x z.1) (hx : Join x g gx) (hj : Join p.1 gx z)
+    (hh : z.2.1 = FMap.empty) (hl : z.2.2.1 = FMap.empty) (hz : supp (𝔸 := 𝔸) z ⊆ D) :
+    let c := Tree.relabel (ghostMap I.ty (State 𝔸 F) f) (ghostMap_retBij hb) (r.den γ)
+    ∃ d, AGoodG I.ty sem app (fun _ => {y |
+      (y.1, (logical y.2.2.1, y.2.2.2)) ∈ postP (L.at γ) p.2 ∧ Cur y.2.1 y.2.2.1.1})
+      (fun _ => ∅) g D (St.init (Tree.forget c)) (Views.init V) z.1.1 d z := by
+  have hs := hr γ (V, p) hP D hγ hK
+  change RSafeX _ _ _ _ _ D V (r.den γ) p.1 at hs
+  have hm := relabel_safe (ghostMap_retBij hb) hs
+  let qf : 𝔸 → T.Fml := fun _ => Classical.arbitrary T.Fml
+  exact ⟨_, Good.init (W := stageWorld I.ty sem app) qf qf hm hi hx hj hh hl hz⟩
+
 end Silmaril.Proofs.SSA.MixedSafety

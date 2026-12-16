@@ -38,4 +38,17 @@ theorem restrict_machG :
   heap_restrict _ (Atomic.mach 𝔸) (Std.machD16 𝔸) (auxiliary 𝔸 F)
     RAV.erase (fun _ => emp) Heap.w1 FMap.w1
 
+variable {L X : Type} [Nominal 𝔸 L] [Nominal 𝔸 X]
+  {sem : RSem 𝔸 M L} {E : XFam 𝔸 S M L} {Q : RPostQ 𝔸 M L X} {Z : RPostS 𝔸 M L}
+  {D : Finset 𝔸} {V : RA.View 𝔸} {p : Part 𝔸 M L}
+
+/-- Preserve and reflect safety for a tree which already interleaves
+heap observations and arbitrary actions with extra clauses. -/
+theorem heap_iff (hh : NomSepAlg.W1 𝔸 H) (hc : NomSepAlg.W1 𝔸 C)
+    {c : SSA.Tree (thrSigF 𝔸 L (ghostSig 𝔸 S El H)).R X} :
+    RSafeX (ghostMach El N (fun m => (see m, cells m)) C₀) sem (ghostFamily El (H × C) E) Q Z D V
+      (Tree.relabel (heapIncl 𝔸 S El H C) (heapIncl_bij 𝔸 S El H C) c) p ↔
+      RSafeX (ghostMach El N see H₀) sem (ghostFamily El H E) Q Z D V c p :=
+  Proofs.SSA.MixedSafety.heap_iff El N H₀ C₀ see cells hh hc
+
 end Silmaril.SSA.MixedSafety
