@@ -114,4 +114,50 @@ theorem arrow_expand {t : CTm T Γ l (.lab (.arr A))} {Q : CAssn T (A :: Γ)} {�
   have eq := CDer.arrEta (b := false) (g.toMode_lab (.part μ)) (h.toCDer.toMode_lab (.part μ))
   exact .eqEffectLab μ g rfl (.effLab eq rfl rfl) (d.toCDer.toMode_lab (.part μ))
 
+-- Adapt Krishnaswami's GenLab.fix_beta_aux (Conc/MetaBetaLab).
+-- In the measured case keep the total typings, including the recursive
+-- block, while restricting feedback to the lower part of the measure.
+private theorem unfoldGen {u : CTm T Γ l (.lab k)} {M : LTyR T.parts Γ k}
+    (closed : CLaw.SubstClosed E Ax)
+    (d : GenLab Sg Ax CRule.NoRoInv (CDerOn Sg E Ax CRule.NoRoInv) μ L u M) :
+    ∀ {m} {s : CTm T Γ l (.lab m)} {t : CTm T Γ (.prod m k) (.lab k)}, u = .fix s t →
+      CDer Sg E Ax (.lab μ L (t.ssubst (.pair s (.fix s t))) M) := by
+  induction d with
+  | @rule Γ l k μ μ₀ L L₀ u M M₀ c ok hc hs hm hl hr =>
+    rintro m s t rfl
+    cases hs with
+    | fix h h' =>
+      have pair := CDer.pair .part h.toCDer (.fix h.toCDer h'.toCDer)
+      have step := h'.ssubst_lab_of_noRoInv closed (fun _ hc => hc.1) (.refl _) pair
+      exact .subLab _ (.narrowLab _ (step.toMode_lab hm) hl) hr
+    | fixTotal ρ perm wf h h' =>
+      rename_i O N K
+      have loop := CDer.fixTotal ρ perm wf h.toCDer h'.toCDer
+      have recur := CDer.subLab .tot (loop.wk_lab closed O) (SubD.ex_wk_lower ρ perm N)
+      have pair := CDer.pair .tot (h.toCDer.wk_lab closed O) recur
+      have step := h'.ssubst_lab_of_noRoInv closed (fun _ hc => hc.1) (.refl _) pair
+      have e : (t.ssubst (.pair s (.fix s t))).wk (A := O) =
+          t.wk.ssubst (.pair s.wk (CTm.fix s t).wk) := CTm.ssubst_wk t _
+      rw [← e] at step
+      exact .subLab _ (.narrowLab _ ((CDer.exLab _ step).toMode_lab hm) hl) hr
+    | _ => exact absurd hc (by decide)
+  | meet _ _ hm a b =>
+    exact fun e => .subLab _ (.meet _ (a e) (b e)) hm
+  | @ex Γ l k μ L u A M M₀ _ hm ih =>
+    rintro m s t rfl
+    have step := ih (s := s.wk) (t := t.wk) rfl
+    have e : (t.ssubst (.pair s (.fix s t))).wk (A := A) =
+        t.wk.ssubst (.pair s.wk (.fix s.wk t.wk)) := CTm.ssubst_wk t _
+    rw [← e] at step
+    exact .subLab _ (.exLab _ step) hm
+
+/-- Unfold a loop while retaining the typing mode, even for measured
+total feedback. The full entry refinement is unchanged. -/
+theorem fix_beta {m : S.LTy} {s : CTm T Γ l (.lab m)} {t : CTm T Γ (.prod m k) (.lab k)}
+    {M : LTyR T.parts Γ k} (closed : CLaw.SubstClosed E Ax)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.lab μ L (.fix s t) M)) :
+    CDer Sg E Ax (.lab μ L (t.ssubst (.pair s (.fix s t))) M) :=
+  unfoldGen closed (d.gen_lab CRule.noRoInv_of_isGen CRule.not_noRoInv
+    (fun a => a.2.1 rfl) (fun a => a.2.2 rfl)) rfl
+
 end SSA.ThreadS7.Arguments

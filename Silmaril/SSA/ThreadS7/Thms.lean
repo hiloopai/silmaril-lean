@@ -7,6 +7,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Inner
 import Silmaril.Proofs.SSA.ThreadS7.Labels
 import Silmaril.Proofs.SSA.ThreadS7.Handles
 import Silmaril.Proofs.SSA.ThreadS7.Delay
+import Silmaril.Proofs.SSA.ThreadS7.Fresh
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -143,6 +144,14 @@ theorem arrow_expand {t : CTm T Γ l (.lab (.arr A))} {Q : CAssn T (A :: Γ)} {�
     CDer Sg E Ax (.lab μ L (.lam (.app t.wk (.var .z))) (.arr A Q φ)) :=
   Arguments.arrow_expand d
 
+/-- Unfold a loop while retaining the typing mode, even for measured
+total feedback. The full entry refinement is unchanged. -/
+theorem fix_beta {m : S.LTy} {s : CTm T Γ l (.lab m)} {t : CTm T Γ (.prod m k) (.lab k)}
+    {M : LTyR T.parts Γ k} (closed : CLaw.SubstClosed E Ax)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.lab μ L (.fix s t) M)) :
+    CDer Sg E Ax (.lab μ L (t.ssubst (.pair s (.fix s t))) M) :=
+  Arguments.fix_beta closed d
+
 end Labels
 
 section Handles
@@ -255,5 +264,35 @@ theorem delay_eq (i : Delay v s t) (d : CDerOn Sg (eff 𝔸) Ax CRule.NoRoInv (.
   Arguments.delay_eq i d
 
 end Delay
+
+section Fresh
+
+open Nom SepAlg Ref
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : Ref.Model 𝔸 S W} {T : ThrModel I} {Sg : Specs I} {E : CEffAlg T} {Ax : CAx T}
+  {Γ : Ctx S} {l k : S.LTy} {A B : S.Ty} {μ : Mode} {L : LTyR T.parts Γ l}
+  {P : CAssn T Γ} {ε : E.E Γ}
+
+/-- Even read-only invariance and inner effect transfer cannot discard
+a witness of the empty assertion from this direct exit. -/
+theorem inhale_jump_requires {φ : Fx} {H : CAssn T (A :: Γ)}
+    (d : CDer Sg E Ax (.reg μ (.arr A H φ) (.inhale A Assn.emp (.app .stoup (.var .z))) P ε)) :
+    P.wk.Entails H :=
+  Arguments.inhale_jump_requires d
+
+/-- A name already in the environment separates new from empty inhale
+at a fresh exit. Under surjectivity of ofName this instantiates newInhale.
+Both endpoint tests range over the complete pinned rule set. -/
+theorem new_inhale_fails (γ : T.parts.env Γ) (a : T.parts.ty (.base I.loc))
+    (overlap : ¬ Disjoint (supp (𝔸 := 𝔸) a) (supp γ)) :
+    CDer Sg E Ax (.reg .tot (.arr (.base I.loc) Assn.fresh Fx.one)
+      (.new (.app .stoup (.var .z))) (.top : CAssn T Γ) (E.seq E.new E.one)) ∧
+    ∀ μ δ, ¬ CDer Sg E Ax (.reg μ (.arr (.base I.loc) Assn.fresh Fx.one)
+      (.inhale (.base I.loc) Assn.emp (.app .stoup (.var .z))) (.top : CAssn T Γ) δ) :=
+  Arguments.new_inhale_fails γ a overlap
+
+end Fresh
 
 end SSA.ThreadS7
