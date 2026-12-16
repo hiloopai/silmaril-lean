@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linked x86-64 ELF, one externally visible function per compilation unit.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 echo 'int helper(int x) { return x + 7; }' > "$tmp/a.c"

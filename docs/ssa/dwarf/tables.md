@@ -74,9 +74,9 @@ lake env lean -DwarningAsError=true examples/dwarf/Tables.lean
 lake env leanchecker --fresh Silmaril.Dwarf.Tables.Thms
 ```
 
-On little-endian x86-64 ELF, run `lake env bash tests/dwarf/tables.sh`
+On little-endian x86-64 ELF, run `lake env bash docs/ssa/dwarf/tables.sh`
 with Clang (or set `CLANG`), GCC and GNU binutils. The
-[fixture](../../../tests/dwarf/tables.sh) links two single-function
+[fixture](tables.sh) links two single-function
 v5 CUs at each of `-O0` and `-O2`, with either matching or mixed
 DWARF32/64 formats. It compares the CU PCs in link order with
 symbol addresses from `nm`. The
