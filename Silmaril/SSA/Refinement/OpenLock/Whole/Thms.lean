@@ -7,6 +7,10 @@ import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Cycle
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Shift
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Commute
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Forward
+import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Repartition
+import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Rival
+import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Proper
+import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Shared
 
 /-!
 # Whole locks in the five-clause SC order
@@ -43,6 +47,22 @@ theorem free {g : Part A W F} (fit : Fits sem σ g) (val : σ.pool.val t = some 
     ∃ v, σ.lk.val ℓ = some (R, .free v) :=
   Proofs.free fit val full
 
+section Fractions
+
+variable {T : Tbl A W F} {o : Option F} {p' g g' v z : Part A W F}
+
+/-- Any split of the same combined thread and environment part fits with the same whole. -/
+theorem repartition (fit : FitsAt sem (Cfg.one T t c p o) g z)
+    (init : Join p g v) (next : Join p' g' v) : FitsAt sem (Cfg.one T t c p' o) g' z :=
+  Proofs.repartition fit init next
+
+/-- The partner can hold the complementary fraction or leave the lock free. -/
+theorem complement (l : cl.held = false) (lt : cl.q < 1) (h : Bool) :
+    ∃ c, c.held = h ∧ c.fml = cl.fml ∧ Cell.cjoin cl c (LCell.full h cl.fml) :=
+  Proofs.complement l lt h
+
+end Fractions
+
 variable [∀ k, Nominal A (S.Ret k)] {M : Machine A S W}
 
 /-- Acquisition of that cell is enabled, even without a safety or scheduling assumption. -/
@@ -51,6 +71,40 @@ theorem full_steps (fit : Fits sem σ (E.part q))
     (full : Join a (cell W ℓ (LCell.full false R)) p) :
     ∃ w, (sys M sem E).step (D, σ, q) w :=
   Proofs.full_steps fit val full
+
+section Refutations
+
+variable {T : Tbl A W F} {g g' : Part A W F}
+
+/-- The three G4 endpoints with Krishnaswami's rival, for any fitting parts admitting
+the two contending acquisitions. No condition on the continuation. -/
+theorem rival_test (ne : ℓ ≠ m) (l : cl.held = false) (jl : Join a (cell W ℓ cl) p)
+    (held : T.lk.val m = some (R', .held))
+    (act : TAct sem T g (.acquire ℓ emp) (T.lkIns ℓ (R, .held)) g')
+    (fit : Fits sem (Cfg.one T t (pair ℓ m r) p none) g) :
+    let E := Pool.Env.acq X ℓ g g'
+    let σ := fun c => Cfg.one T t c p none
+    Pool.StuckAt M sem E D (σ (pair ℓ m r)) ⟨false⟩ ⟨false⟩ ∧
+    ¬ Pool.StuckAt M sem E D (σ (pair m ℓ r)) ⟨false⟩ ⟨false⟩ ∧
+    Pool.StuckAt M sem E D (σ (pair m ℓ r)) ⟨false⟩ ⟨true⟩ :=
+  Proofs.rival_test ne l jl held act fit
+
+variable [Nominal A X] {x : X}
+
+/-- At any proper share a stationary partner can separate an acquire from return. -/
+theorem proper_one (pr : Precise sem cl.fml) (l : cl.held = false) (lt : cl.q < 1) :
+    ¬ ShowsStuckS M sem (fun _ => ∅) D (acquireN ℓ r) (Tree.ret x) (cell W ℓ cl) :=
+  Proofs.proper_one pr l lt
+
+/-- At any two proper shares the first order fails the fifth clause against the second.
+The first formula must admit the empty part. The second lock starts held. -/
+theorem proper_pair (ne : ℓ ≠ m) (pr : Precise sem cl.fml) (pr' : Precise sem cm.fml)
+    (ok : emp ∈ sem cl.fml) (l : cl.held = false) (k : cm.held = false)
+    (lt : cl.q < 1) (lt' : cm.q < 1) :
+    ¬ ShowsStuckS M sem (fun _ => ∅) D (pair ℓ m r) (pair m ℓ r) (cell2 W ℓ cl m cm) :=
+  Proofs.proper_pair ne pr pr' ok l k lt lt'
+
+end Refutations
 
 section Moves
 

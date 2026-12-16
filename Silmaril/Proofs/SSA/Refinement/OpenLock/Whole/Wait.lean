@@ -26,7 +26,7 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nomina
 variable {T : Tbl A W F} {tk : FMap A F} {out : FMap A (X × Part A W F)}
   {rest p' v : Part A W F}
 
-private theorem must_free {U : Tbl A W F}
+theorem must_free {U : Tbl A W F}
     (h : TAct sem T p (.acquire ℓ v) U p') : ∃ φ, T.lk.val ℓ = some (φ, .free v) := by
   cases h with
   | acquire _ _ _ _ _ tab _ _ => exact ⟨_, tab⟩
