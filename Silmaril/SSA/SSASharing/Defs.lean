@@ -20,6 +20,13 @@ open SSA.Ord
 
 variable {S : Sig} {Γ K : Ctx S} {A : S.Ty}
 
+/-- The bijection on exits in (B3), with both inverses from Krishnaswami. -/
+def exitEquiv (K : Ctx S) (A : S.Ty) : Var (leaves (lty K)) A ≃ Var K A where
+  toFun := fun m => Ren.ofLty K m
+  invFun := fun m => Ren.toLty K m
+  left_inv := Ren.toLty_ofLty K
+  right_inv := Ren.ofLty_toLty K
+
 /-- The return label of a computation with one exit. -/
 def jump : ARgn S (A :: Γ) [A] := .br .z (.var .z)
 

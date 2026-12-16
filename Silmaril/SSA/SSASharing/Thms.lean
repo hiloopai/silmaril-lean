@@ -5,6 +5,7 @@ import Silmaril.Proofs.SSA.SSASharing.Normalize
 import Silmaril.Proofs.SSA.SSASharing.Entries
 import Silmaril.Proofs.SSA.SSASharing.RoundTrip
 import Silmaril.Proofs.SSA.SSASharing.Size
+import Silmaril.Proofs.SSA.SSASharing.Strict
 
 /-! # Correctness of the sharing variants of Neel Krishnaswami's SSA translations -/
 
@@ -149,5 +150,34 @@ theorem link_normalize_size (t : Lbl S Γ L M) (b : Rgn S Γ (leaves M)) :
       2 + 9 * forks M + 8 * rgnSize b + (24 * labSize t + 6 * interfaceSize L) := by
   rw [link_size]
   exact Nat.add_le_add (Nat.add_le_add_left (normalize_size b) _) (back_size t)
+
+/-! ## Strict SSA -/
+
+/-- Moving a group down to the terminator adds just the sizes of its declarations. -/
+theorem whS_size (N : Ctx S) (b : SRgn S Γ (N ++ K))
+    (W : ∀ ⦃B⦄, Var N B → SRgn S (B :: Γ) (N ++ K)) :
+    rgnSize (b.whS N W).rgn = rgnSize b.rgn + blockSum N (fun _ x => 1 + rgnSize (W x).rgn) :=
+  Proofs.whS_size N b W
+
+/-- The port's strict conversion preserves linear size on any ANF input. -/
+theorem ssa_size (r : ARgn S Γ K) : rgnSize r.ssa.rgn ≤ 8 * rgnSize r.rgn :=
+  Proofs.ssa_size r
+
+/-- (R2) with sharing. Apply `ARgn.ssa` directly to avoid a second ANF pass. -/
+theorem strict_eqv (r : Rgn S Γ K) : Rgn.Eqv (normalize r).ssa.rgn r :=
+  ((normalize r).ssa_eqv).trans (normalize_eqv r)
+
+theorem strict_size (r : Rgn S Γ K) : rgnSize (normalize r).ssa.rgn ≤ 64 * rgnSize r := by
+  have h := (ssa_size (normalize r)).trans (Nat.mul_le_mul_left 8 (normalize_size r))
+  simpa only [← Nat.mul_assoc] using h
+
+theorem strict_link_eqv (t : Lbl S Γ L M) (b : Rgn S Γ (leaves M)) :
+    Rgn.Eqv (link (M := M) (back t) (normalize b)).ssa.rgn (Rgn.sletWh (leaves M) t.fam b) :=
+  (ARgn.ssa_eqv _).trans (link_normalize_eqv t b)
+
+theorem strict_link_size (t : Lbl S Γ L M) (b : Rgn S Γ (leaves M)) :
+    rgnSize (link (M := M) (back t) (normalize b)).ssa.rgn ≤
+      8 * (2 + 9 * forks M + 8 * rgnSize b + (24 * labSize t + 6 * interfaceSize L)) :=
+  (ssa_size _).trans (Nat.mul_le_mul_left 8 (link_normalize_size t b))
 
 end SSA.Sharing
