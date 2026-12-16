@@ -79,6 +79,10 @@ The theorems above use the `db2bf41d` constructors and segment effects.
 They do not establish an order-based effect semantics, effect transfer
 from observational equality, or SC soundness for unlifted exchanges.
 
+For the revised constructors, see [direct typing under decision 69](lockset-runs.md).
+The effect transfer test there ranges only over derivations that obey
+the partial-mode guard.
+
 ## Reproduce
 
 ```sh

@@ -5,7 +5,8 @@
 `Silmaril.Dwarf.Names`. See [sources and coverage](README.md).
 
 For multi-unit tables, parent entries and independent byte grammars, use
-the [bounded name-index reader](name-index.md). The profiles below
+the [bounded name-index reader](name-index.md). To detect missing names,
+use [exact inventory comparison](name-coverage.md). The profiles below
 describe the original symbol and range projections.
 
 ## Reading one set

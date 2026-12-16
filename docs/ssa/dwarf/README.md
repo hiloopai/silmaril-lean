@@ -31,7 +31,7 @@ No claim of full chapter or version conformance follows from recognizing a secti
 | 6.2 Line numbers | [Line](line.md) | Versioned prologues, file tables, opcode machine, sequences and lookup. |
 | 6.3 Macros | [Macros](macros.md) | Definitions, removal, inclusion stack, imported units and string references. |
 | 6.4 Call frames | [Frame](frame.md) | CIE/FDE linkage, rule machine, CFA computation and caller recovery. |
-| 7 Data representation | [Wire](wire.md) · [Tables](tables.md) · [Package](package.md) · [Info](info.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
+| 7 Data representation | [Wire](wire.md) · [Tables](tables.md) · [Package](package.md) · [Info](info.md) · [Framing](framing.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
 | Appendices | — | Check attribute applicability, code tables and examples against the relevant topic. Track producer conventions and examples separately. |
 
 For compiler output, start with [bounded reads and checked writes](wire.md)

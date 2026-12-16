@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Macros.Encoding
+public import Silmaril.Dwarf.Macros.History
 
 /-! # DWARF preprocessing information (§6.3) -/
 

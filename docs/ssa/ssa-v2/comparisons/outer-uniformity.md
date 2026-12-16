@@ -63,6 +63,9 @@ The equivalence characterizes the **guard**. Other maps may also be sound.
 The negative result concerns semantic preservation on general SC
 models. It gives neither a derivation of the premise from a fixed
 syntactic axiom set nor a counterexample on the standard heap.
+See [uniformity on the standard heap](uniform-derivations.md) for the
+finite and infinite tests, elimination with a source variant, and
+non-derivability of the history square at the inner flag.
 See [outer determinacy](outer-equations.md) for that heap's soundness
 theorem excluding unrestricted outer uniformity.
 

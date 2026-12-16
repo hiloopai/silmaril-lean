@@ -57,3 +57,16 @@ private def good (e : Endian) (f : Format) : Bool :=
 example : BucketValid [1, 3, 2] 2 (1, 1) := by decide +kernel
 example : ¬BucketValid [1, 2, 3] 2 (1, 1) := by decide +kernel
 example : ¬BucketValid [1, 3, 2] 2 (2, 1) := by decide +kernel
+
+-- Greek uppercase and lowercase sigma have the same hash but different hits.
+private def upper : List UInt8 := [0xce, 0xa3]
+private def lower : List UInt8 := [0xcf, 0x83]
+private def greek (n : Nat) : Entry := ⟨n, n + 2, 0x2e, .cu 0, n + 12, .absent, none⟩
+private def collision : Table :=
+  ⟨.dwarf32, ⟨[0], [], []⟩, [], [1], [0x598577, 0x598577], 64,
+    [⟨upper, 0, 0, 3, [greek 0]⟩, ⟨lower, 3, 3, 6, [greek 3]⟩], []⟩
+
+#guard decide collision.Valid
+#guard !decide (Table.Valid { collision with hashes := [0x598577, 0] })
+example : collision.lookup upper = [greek 0] := by decide +kernel
+example : collision.lookup lower = [greek 3] := by decide +kernel

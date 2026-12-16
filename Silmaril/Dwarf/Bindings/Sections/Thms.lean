@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Bindings.Sections.Defs
+public import Silmaril.Dwarf.Bindings.Trace.Thms
 public import Silmaril.Dwarf.Bindings.CallData.Thms
 public import Silmaril.Dwarf.Bindings.Globals.Thms
 public import Silmaril.Dwarf.Bindings.Inline.Thms

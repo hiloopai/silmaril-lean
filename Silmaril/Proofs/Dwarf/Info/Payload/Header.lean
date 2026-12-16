@@ -81,7 +81,7 @@ private theorem keeps_extra (e : Endian) (fmt : Wire.Format) (k : Nat) :
 
 theorem header_cursor {e : Endian} {fmt : Wire.Format} {id : UnitId} {c rest : Cursor} {h : Header}
     (ok : Read.header e fmt id c = .ok (h, rest)) :
-    rest.data = c.data ∧ rest.limit = c.limit ∧ rest.limit = h.stop := by
+    rest.data = c.data ∧ rest.limit = c.limit ∧ rest.limit = h.stop ∧ h.id = id := by
   unfold Read.header at ok
   obtain ⟨v, i, hv, tail⟩ := bind_iff.mp ok
   obtain ⟨⟨k, size, abbr⟩, j, hc, tail⟩ := bind_iff.mp tail
@@ -94,7 +94,7 @@ theorem header_cursor {e : Endian} {fmt : Wire.Format} {id : UnitId} {c rest : C
     obtain ⟨a, b⟩ := keeps_version _ _ _ _ hv
     obtain ⟨d, l⟩ := keeps_common _ _ _ _ _ _ _ hc
     obtain ⟨x, y⟩ := keeps_extra _ _ _ _ _ _ he
-    exact ⟨x.trans (d.trans a), y.trans (l.trans b), rfl⟩
+    exact ⟨x.trans (d.trans a), y.trans (l.trans b), rfl, rfl⟩
   · contradiction
 
 end Silmaril.Proofs.Dwarf.Info.Payload

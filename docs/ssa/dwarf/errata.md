@@ -37,7 +37,7 @@ profiles, without certifying each correction or any later edits.
 | 3.9 | 200505.7, 241231.2 | Modeled for supported reduced scopes. See the [bindings examples](../../../Silmaril/Dwarf/Bindings/Examples.lean) for the first bounded interval and explicit ranges. |
 | 5.7.10 | 180517.1 | Open. [Types](types.md) excludes variants without a discriminant. |
 | 6.1.1, 6.1.1.4.1 | 200505.2, 200505.4 | Partial. [Names](names.md) uses an explicit object and augmentation bytes, with only the empty and opt-in LLVM0700 cases. |
-| 6.1.1.4.5, 6.1.1.4.7 | 210218.1, 250131.1 | Partial. Folding is ASCII-only. Numeric parents relative to the entry pool are open. |
+| 6.1.1.4.5, 6.1.1.4.7 | 210218.1, 250131.1 | Modeled since the review. The [bounded index](name-index.md) uses Unicode 9 simple folding, pool-relative numeric parents and nearest ancestry. The older projection retains its ASCII restriction. |
 | 6.2, 6.2.2, 6.2.4 | 240320.2, 200505.6, 180914.1 | Modeled in the reader. Matrix events retain flags and discriminators. The v5 directory table has a count. See the [line tests](../../../Silmaril/Dwarf/Line/Checks.lean). Producer compression is open. |
 | 6.3.1, 6.3.3.1, 7.3.2.2 | 200602.1 | Open. [Macros](macros.md) excludes split file tables. |
 | 6.4.2.4 | 230103.1 | Modeled. [Frame](frame.md) saves and restores the CFA with the register rules. See the [state-stack test](../../../Silmaril/Dwarf/Frame/Tests.lean). |
