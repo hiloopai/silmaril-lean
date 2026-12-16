@@ -130,4 +130,15 @@ theorem stuckAt_iff {q q' : E.Q} {t : A} {T : Tbl A W F} {o : Option F}
   ⟨(h.1.pool E D q t T o sub start stop fit).extra _ rfl q',
     (h.2.pool E D q t T o sub start stop (fits_one_iff.mp fit)).extra _ rfl q'⟩
 
+include hW hM hE hI hsem in
+/-- In a named, fitting pool with any number of live siblings, replace one
+equivalent thread. Only the original whole pool must be known fault-free.
+Apply P3 in reverse first to derive fault freedom of the new pool. -/
+theorem stuckAt_setThr_iff {σ : Cfg A S W F X} {t : A} {q q' : E.Q}
+    (eq : NoFault.EquivS M sem Sp s c d p) (sub : s ⊆ D) (slot : σ.pool.val t = some (c, p))
+    (known : Known E D σ q) (fit : Fits sem σ (E.part q))
+    (free : NoFault.Free M sem E (D, σ, q)) (stop : StopOk sem Sp (σ.tok.val t)) :
+    StuckAt M sem E D σ q q' ↔ StuckAt M sem E D (σ.setThr t d p) q q' :=
+  Proofs.stuckAt_setThr_iff hW hM hE hI hsem eq sub slot known fit free stop
+
 end SSA.Refinement.TypedEndpoints

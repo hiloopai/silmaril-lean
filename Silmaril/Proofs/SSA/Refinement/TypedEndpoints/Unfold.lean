@@ -27,8 +27,7 @@ variable {A : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}} {W F X : Typ
   [NomSepAlg A W] [Nominal A F] [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
   [Nominal A X] {M : Machine A S W} {sem : F → Set (Part A W F)}
   {Q : Finset A → Set (X × Part A W F)} {Sp : Finset A → Set (Part A W F)}
-  {s D : Finset A} {c d : Tree (thrSigF A F S).R X} {p : Part A W F}
-  {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
+  {s : Finset A} {c d : Tree (thrSigF A F S).R X} {p : Part A W F}
 
 variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
   (hI : M.NoInvent)

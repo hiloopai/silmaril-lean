@@ -80,4 +80,20 @@ theorem typed (hQ : Monotone Q) (hSp : Monotone Sp) (h : M.TEqRev sem Q Sp s c d
   of_trunc fun n => (OpenLock.Correspondence.order_iff.mp
     (at_depth hW hM hE hI hsem hI0 (n + 1) hQ hSp h)).2
 
+include hW hM hE hI hsem in
+theorem stuckAt_setThr_iff {σ : Cfg A S W F X} {t : A} {q q' : E.Q}
+    (eq : NoFault.EquivS M sem Sp s c d p) (sub : s ⊆ D) (slot : σ.pool.val t = some (c, p))
+    (known : Known E D σ q) (fit : Fits sem σ (E.part q))
+    (free : NoFault.Free M sem E (D, σ, q)) (stop : StopOk sem Sp (σ.tok.val t)) :
+    StuckAt M sem E D σ q q' ↔ StuckAt M sem E D (σ.setThr t d p) q q' := by
+  obtain ⟨_, _, _, hfit⟩ := replace_start slot fit
+  have slot' : (σ.setThr t d p).pool.val t = some (d, p) := FMap.val_insert_self ..
+  have undo : (σ.setThr t d p).setThr t c p = σ := by rw [Cfg.setThr_setThr, Cfg.setThr_self slot]
+  -- Use the reverse inequality first, so that the given pool is the upper one.
+  obtain ⟨free', back⟩ := NoFault.Order.replace_of_upper hW hM hE hI hsem Observations.dead_laws.1
+    eq.2 sub slot' (known.setThr slot (eq.1.right.supports.mono sub)) (hfit d).2 (undo.symm ▸ free) stop
+  rw [undo] at back
+  have fwd := NoFault.LeS.replace hW hM hE hI hsem eq.1 sub slot known fit free free' stop
+  exact ⟨fwd.extra _ rfl q', back.extra _ rfl q'⟩
+
 end SSA.Refinement.TypedEndpoints.Proofs
