@@ -1,4 +1,5 @@
 module
+
 public import Silmaril.Proofs.SSA.ReplaceFailure.Test
 
 /-! A top observation forces the stoup to admit an extra frame.

@@ -1,4 +1,5 @@
 module
+
 public import Silmaril.Proofs.SSA.ReplaceFailure.Necessary
 public import Silmaril.Proofs.SSA.ReplaceFailure.Actual
 
@@ -20,7 +21,7 @@ theorem Stops.ret (x : X) : Stops (.ret x) := fun _ => I.M.not_diverges_ret
 theorem Stops.bind {c : I.T X} {f : X → I.T Y} {D : Finset ℕ}
     (hc : Stops c) (sc : Supports (↑D : Set ℕ) c) (hf : ∀ x, Stops (f x)) : Stops (c.bind f) := by
   intro w h
-  rcases h.of_bind equiv sc ∅ with h|⟨_,x,u,_,_,h⟩
+  rcases h.of_bind equiv sc ∅ with h|⟨_, x, u, _, _, h⟩
   · exact hc w h
   · exact hf x u h
 
@@ -35,19 +36,19 @@ theorem stop_arm (γ : I.env (V :: Γ)) : Stops (arm.den γ) :=
   Stops.step fun _ => Stops.step fun _ => Stops.step fun _ => Stops.ret _
 
 theorem stop_body (γ : I.env Γ) : Stops (body.den γ) := by
-  have h : Stops (trip.den γ) := (stop_issue γ).bind (issue.supports_den γ) fun x => stop_arm (γ,x)
+  have h : Stops (trip.den γ) := (stop_issue γ).bind (issue.supports_den γ) fun x => stop_arm (γ, x)
   refine h.bind (trip.supports_den γ) fun a => ?_
-  change Stops ((fresh (Γ := U :: Γ)).den ((γ,a) : I.env (U :: Γ)))
+  change Stops ((fresh (Γ := U :: Γ)).den ((γ, a) : I.env (U :: Γ)))
   exact Stops.step fun _ => Stops.ret _
 
 theorem closed_guard (r : Reg [] N) (h : Stops (r.den .unit)) : Guard r .unit := by
   left
   intro ro
-  obtain d|⟨x,⟨_,_,_,ex,eq⟩,_⟩ := (ro emp rfl emp emp (join_emp _)).2
+  obtain d|⟨x, ⟨_, _, _, ex, eq⟩, _⟩ := (ro emp rfl emp emp (join_emp _)).2
   · exact h _ d.1
   have k := ex.supp_subset noInvent (r.supports_den .unit)
-  rw [←eq,Weakening.empty_support,NomSepAlg.supp_emp,Finset.union_empty,Res.supp_mk,
-    Finset.sdiff_empty,supp_prod] at k
+  rw [←eq, Weakening.empty_support, NomSepAlg.supp_emp, Finset.union_empty, Res.supp_mk,
+    Finset.sdiff_empty, supp_prod] at k
   have hx : (x : ℕ) ∈ supp (𝔸 := ℕ) x := by change x ∈ supp (𝔸 := ℕ) (show ℕ from x); rw [supp_name]; simp
   exact Finset.notMem_empty _ (k (Finset.mem_union_left _ hx))
 
@@ -65,7 +66,7 @@ theorem generate_ren (ρ : Ren Γ Δ) : generate.ren ρ = generate := by
 
 theorem spec_eq : right = spec := by
   unfold right ReplaceEndpoints.statement
-  rw [body_ren,body_ren]
+  rw [body_ren, body_ren]
   rfl
 
 private def emptyRen : Ren [] Γ := fun _ x => nomatch x
