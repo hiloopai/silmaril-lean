@@ -32,6 +32,13 @@ def Exits : {l : sig.LTy} → LTyR (model N) Γ l → Prop
   | _, .arr _ Q _ => Known Q
   | _, .prod L M => Exits L ∧ Exits M
 
+/-- At a read-only exit the argument may also use names of the restored heap. -/
+def FromHeap : {l : sig.LTy} → LTyR (model N) Γ l → Prop
+  | _, .top => True
+  | _, .arr A Q _ => ∀ (γ : (model N).env Γ) (a : (model N).ty A) w,
+      w ∈ Q.sat (γ, a) → supp (𝔸 := N) a ⊆ supp γ ∪ supp w
+  | _, .prod L M => FromHeap L ∧ FromHeap M
+
 /-- Only the ghost binders introduced by this inference need footprint checks. -/
 def Ghost : {Γ : Ctx sig} → {l : sig.LTy} → RTm (model N) Γ l .reg → Prop
   | _, _, .observe _ Q _ => Owned Q
@@ -54,6 +61,10 @@ inductive Checked : Site.J N → Prop
       (∀ i, X i → Checked i) → Checked j
   | region {Γ : Ctx sig} {l : sig.LTy} {L : LTyR (model N) Γ l} {m r P ε} :
       Exits L → (∀ {Δ} (σ : Subst Γ Δ), Proven (.reg m (L.substS σ) (r.subst σ) (P.substS σ) ε)) →
+      Checked (.reg m L r P ε)
+  | readOnly {Γ : Ctx sig} {l : sig.LTy} {L : LTyR (model N) Γ l} {m r P} {ε : Fx} :
+      ε.ro → FromHeap L →
+      (∀ {Δ} (σ : Subst Γ Δ), Proven (.reg m (L.substS σ) (r.subst σ) (P.substS σ) ε)) →
       Checked (.reg m L r P ε)
   | label {Γ : Ctx sig} {l k : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k} {m t} :
       Exits L → (∀ {Δ} (σ : Subst Γ Δ), Proven (.lab m (L.substS σ) (t.subst σ) (M.substS σ))) →
