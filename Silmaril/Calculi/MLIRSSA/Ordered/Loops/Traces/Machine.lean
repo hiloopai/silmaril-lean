@@ -68,6 +68,11 @@ def First (q : Config M b) (h : Head M b) : Prop :=
 def Silent (q : Config M b) : Prop :=
   InfiniteTrace (fun x y => advance x = .inr y) q
 
+/-- Execute one request using the earlier deterministic state transformer.
+The general relational machine leaves the choice of a reply to its caller. -/
+def respond (m : Ordered.Model D) (a : Request (deterministic m)) : Reply (deterministic m) a :=
+  encode (m.step a.1.op a.2.1 a.2.2)
+
 /-- Plug a returned value into a saved stack in the action-tree model. -/
 noncomputable def Stack.apply : {a : Row V} → Stack M b a → Result M a → Behavior M b
   | _, .done, r => Tree.ret r

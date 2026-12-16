@@ -85,4 +85,19 @@ theorem machine_terminal_iff {q : Config M b} {u : Ending M b} (h : machineEnd q
     observes q o ↔ o = .after [] u :=
   (observes_iff q o).symm.trans (terminal_iff ((end_iff q u).2 h) o)
 
+/-- At most one admitted reply per request suffices. Requests may
+still be disabled and executions need not terminate. -/
+theorem observation_unique (det : ∀ a, (allowed M a).Subsingleton) {t : Behavior M b}
+    {o p : Observation M b} (h : treeObserves t o) (k : treeObserves t p) : o = p :=
+  Proofs.observation_unique det h k
+
+/-- For the embedded deterministic state transformers one machine
+witness determines the complete target observation set. -/
+theorem deterministic_iff {m : Ordered.Model D} {c : Code D g b} {env : Env (deterministic m) g}
+    {s : m.State} {known : Observation (deterministic m) b}
+    (h : observes (start (deterministic m) c env s) known) (o : Observation (deterministic m) b) :
+    treeObserves (target (deterministic m) (lower c) env s) o ↔ o = known := by
+  have ht := (lower_iff _ _ _ _ _).2 h
+  exact ⟨fun k => observation_unique (fun _ => Set.subsingleton_singleton) k ht, fun eq => eq.symm ▸ ht⟩
+
 end Silmaril.MLIRSSA.Ordered.Loops.Traces

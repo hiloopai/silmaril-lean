@@ -60,4 +60,65 @@ theorem terminal_iff (h : treeEnd t u) (o : Observation M b) :
     | refl => rw [end_unique k h]
     | stepL tr _ => exact (end_terminal h _ _ tr).elim
 
+section Deterministic
+
+variable (det : ∀ a, (allowed M a).Subsingleton)
+
+include det
+
+private theorem step_unique {e f : Event M} {x y : Behavior M b}
+    (h : (treeLTS M (Result M b)).Tr t e x) (k : (treeLTS M (Result M b)).Tr t f y) :
+    e = f ∧ x = y := by
+  rcases e with ⟨a, r⟩
+  obtain ⟨g, rfl, ok, rfl⟩ := h
+  obtain ⟨s, live, rfl, rfl⟩ := step_node M k
+  have eq : r = s := det a ok live
+  cases eq
+  exact ⟨rfl, rfl⟩
+
+private theorem after_unique {es : Trace M} {o : Observation M b}
+    (h : treeObserves t (.after es u)) (k : treeObserves t o) : .after es u = o := by
+  obtain ⟨r, path, stop⟩ := h
+  induction path generalizing o with
+  | refl => exact ((terminal_iff stop _).1 k).symm
+  | stepL step path ih =>
+    cases o with
+    | after fs v =>
+      obtain ⟨_, path', stop'⟩ := k
+      cases path' with
+      | refl => exact (end_terminal stop' _ _ step).elim
+      | stepL next rest =>
+        obtain ⟨rfl, rfl⟩ := step_unique det step next
+        cases ih (o := .after _ v) ⟨_, rest, stop'⟩ stop
+        rfl
+    | forever fs =>
+      obtain ⟨xs, first, path'⟩ := k
+      have next := path' 0
+      change (treeLTS M _).Tr (xs 0) (fs 0) (xs 1) at next
+      rw [first] at next
+      have eq := (step_unique det step next).2
+      cases ih (o := .forever (fun n => fs (n + 1)))
+        ⟨fun n => xs (n + 1), eq.symm, fun n => path' (n + 1)⟩ stop
+
+theorem observation_unique {o p : Observation M b}
+    (h : treeObserves t o) (k : treeObserves t p) : o = p := by
+  cases o with
+  | after es u => exact after_unique det h k
+  | forever es =>
+    cases p with
+    | after fs v => exact (after_unique det k h).symm
+    | forever fs =>
+      obtain ⟨xs, first, hx⟩ := h
+      obtain ⟨ys, start, hy⟩ := k
+      have step (n) (eq : xs n = ys n) : es n = fs n ∧ xs (n + 1) = ys (n + 1) := by
+        have left : (treeLTS M _).Tr (xs n) (es n) (xs (n + 1)) := hx n
+        rw [eq] at left
+        exact step_unique det left (hy n)
+      have same (n) : xs n = ys n := by
+        induction n with
+        | zero => exact first.trans start.symm
+        | succ n ih => exact (step n ih).2
+      exact congrArg _ (funext fun n => (step n (same n)).1)
+
+end Deterministic
 end Silmaril.MLIRSSA.Ordered.Loops.Traces.Proofs
