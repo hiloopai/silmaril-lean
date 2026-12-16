@@ -64,3 +64,53 @@ import Silmaril.SSA.Krishnaswami9BA.Thread.PoolErase.Thms
 `RPoolStuck9BA` and `RPoolDeadlocks9BA` take the machine before the
 implicit result type and its nominal instance. Earlier clients can
 still use the previous binder order.
+
+## Marked terms, safety and signatures
+
+The new `Ref.CTm9BA T Γ ξ l P` has a marking `ξ : Comp Γ`.
+Computational values live in `ξ.ctx`. The argument of a ghost
+observation is bound only in the logical context.
+[Conc/Erase](../../Silmaril/SSA/Krishnaswami9BA/Conc/Erase/Thms.lean)
+defines total structural erasure to `ETm`. The tree comparison
+`Ref.CTm9BA.den_er_reg` needs no typing. Erasure drops `observe`
+and annotations on fork and lock creation. It retains ordinary
+operations, including the designated `flip`.
+
+[Conc/Sound](../../Silmaril/SSA/Krishnaswami9BA/Conc/Sound/Thms.lean)
+proves `Ref.CDerOn9BA.soundIn` for a moded safety relation. In
+addition to the model, generator and selected equation laws, supply
+read-only invariance when enabled. Equation validity is conditional on
+transfer to SC. Selecting an inner effect-transfer rule requires this
+transfer and preservation of effects. `Ref.scSafety` instantiates the
+laws in both modes. The standard `Std.eff9BA` tracks read-only,
+determinacy and nonblocking. The Silmaril lemma `Std.actSFx_fx`
+projects the action effects from the earlier algebra with an executable
+bit. The derivation construction checks the old `Ref.CRuleD16` tags
+against the new constructors before reusing them.
+
+[Sig/Transport](../../Silmaril/SSA/Krishnaswami9BA/Sig/Transport/Thms.lean)
+proves X5 for morphisms preserving erased axioms. `LEqv.toE` gives
+the forward embedding into erased equality. `ESig.Hom.map_id` and
+`map_comp` use heterogeneous equality at transported indices.
+[Sig/Restrict](../../Silmaril/SSA/Krishnaswami9BA/Sig/Restrict/Thms.lean)
+gives a model reduct preserving the designated flip and location sort.
+`Ref.ModelD16.val_map` proves X0 for values. The X2 results here
+preserve equivariance and no invention of machine names. These results
+leave reflection of erased equality and a threaded model reduct separate.
+
+```lean
+module
+import Silmaril.SSA.Krishnaswami9BA.Sig.Functor.Thms
+import Silmaril.SSA.Krishnaswami9BA.Std.ExampleLock.Thms
+
+open SSA
+
+example {E E' : ESig} (h : ESig.Hom E E') {Γ : Ctx E.sig}
+    {L : E.sig.LTy} {P : E.sig.CTy} {e e' : E.Tm Γ L P}
+    (p : E.Eqv e e') : E'.Eqv (h.map e) (h.map e') :=
+  h.eqv p
+
+example (g : Heap ℤ) :
+    ¬ (Std.modelD16 ℤ).M.withSched.Blocked (Std.run29BA (𝔸 := ℤ)) g :=
+  (Std.prog2_runs9BA g).2.2
+```

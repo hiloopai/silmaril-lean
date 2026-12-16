@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Krishnaswami9BA.Sig.Restrict.Part1.Thms
+public import Silmaril.SSA.Krishnaswami9BA.Sig.Restrict.Part2.Thms
 import Silmaril.Proofs.SSA.Krishnaswami9BA.Sig.Restrict.Part2
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Sig/Restrict.lean

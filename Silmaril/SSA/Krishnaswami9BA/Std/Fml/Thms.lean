@@ -23,6 +23,14 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sigD16}
 
 theorem numT_ren {Δ : Ctx sigD16} (n : ℕ) (ρ : Ren Γ Δ) : (numTD16 n).ren ρ = numTD16 n := rfl
 
+/-- The value of a term over the computational variables of a context given as a list, as a
+logical term: the same term.  `Tm.lg` is computed: the renaming goes to the variables, and there
+the inclusion of the computational variables is computed. -/
+macro "lg_simp" loc:(Lean.Parser.Tactic.location)? : tactic =>
+  `(tactic| (
+    simp only [Tm.lg, Tm.ren, numT_ren] $[$loc]?
+    try (simp only [Comp.incl, Comp.all9BA, Ren.lift] $[$loc]?)))
+
 end
 
 end Std

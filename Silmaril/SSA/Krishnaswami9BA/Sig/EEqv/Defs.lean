@@ -111,7 +111,7 @@ inductive EEqv {S : Sig} {tid lck : S.Base}
       {r₁ r₁' : ETm S tid lck (A :: Γ) L .reg} {r₂ r₂' : ETm S tid lck (B :: Γ) L .reg} :
       VEqv v v' → EEqv Ax r₁ r₁' → EEqv Ax r₂ r₂' → EEqv Ax (case v r₁ r₂) (case v' r₁' r₂')
   | abort_congr {Γ : Ctx S} {L : S.LTy} {v v' : Tm S .pure Γ .zero} :
-      VEqv v v' → EEqv Ax (abort (L := L) v) (abort v')
+      VEqv v v' → EEqv Ax (.abort (L := L) v) (.abort v')
   | slet_congr {Γ : Ctx S} {L M : S.LTy} {P : S.CTy} {t t' : ETm S tid lck Γ L (.lab M)} {u u' : ETm S tid lck Γ M P} :
       EEqv Ax t t' → EEqv Ax u u' → EEqv Ax (slet t u) (slet t' u')
   /- ⇒ -/
@@ -152,7 +152,7 @@ inductive EEqv {S : Sig} {tid lck : S.Base}
       EEqv Ax (case v (r.substTop (.inl (.var .z))) (r.substTop (.inr (.var .z)))) (r.subst₁ v)
   /-- `abort v = r[v/w]` for any `r` with `w : 0` -/
   | zero_eta {Γ : Ctx S} {L : S.LTy} (v : Tm S .pure Γ .zero) (r : ETm S tid lck (.zero :: Γ) L .reg) :
-      EEqv Ax (abort v) (r.subst₁ v)
+      EEqv Ax (.abort v) (r.subst₁ v)
   /-- `let x = v; r = r[v/x]` -/
   | let_beta {Γ : Ctx S} {L : S.LTy} {A : S.Ty} (v : Tm S .pure Γ A) (r : ETm S tid lck (A :: Γ) L .reg) :
       EEqv Ax (let_ v r) (r.subst₁ v)

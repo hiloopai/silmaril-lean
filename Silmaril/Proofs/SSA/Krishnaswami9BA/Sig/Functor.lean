@@ -1,82 +1,15 @@
 module
 
-public import Silmaril.SSA.Krishnaswami9BA.Sig.Transport.Thms
-public import Mathlib.Tactic.CongrExclamation
+public import Silmaril.SSA.Krishnaswami9BA.Sig.Functor.Defs
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Sig/Functor.lean
    Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
 
 public section
 
-set_option linter.unusedSimpArgs false
-
 namespace SSA
 
 variable {S S' S'' : Sig}
-
-@[local simp]
-theorem Ty.proof_map_id' {B : Type} : Ty.map (_root_.id : B → B) = _root_.id := funext Ty.map_id
-
-@[local simp]
-theorem LTy.proof_map_id' {B : Type} : LTy.map (_root_.id : B → B) = _root_.id := funext LTy.map_id
-
-@[local simp]
-theorem CTy.proof_map_id' {B : Type} : CTy.map (_root_.id : B → B) = _root_.id := funext CTy.map_id
-
-namespace Sig.Hom
-
-@[local simp]
-theorem proof_id_base : (Sig.Hom.id S).base = _root_.id := rfl
-
-@[local simp]
-theorem proof_id_pop (p : S.POp) : (Sig.Hom.id S).pop p = p := rfl
-
-@[local simp]
-theorem proof_id_eop (f : S.EOp) : (Sig.Hom.id S).eop f = f := rfl
-
-@[local simp]
-theorem proof_comp_base (h : Sig.Hom S S') (g : Sig.Hom S' S'') : (h.comp g).base = g.base ∘ h.base :=
-  rfl
-
-@[local simp]
-theorem proof_comp_pop (h : Sig.Hom S S') (g : Sig.Hom S' S'') (p : S.POp) :
-    (h.comp g).pop p = g.pop (h.pop p) := rfl
-
-@[local simp]
-theorem proof_comp_eop (h : Sig.Hom S S') (g : Sig.Hom S' S'') (f : S.EOp) :
-    (h.comp g).eop f = g.eop (h.eop f) := rfl
-
-end Sig.Hom
-
-@[local simp]
-theorem Tm.proof_castTy_heq_left {ε : Eff} {Γ Γ' : Ctx S} {A B C : S.Ty} (e : A = B) (v : Tm S ε Γ A)
-    (w : Tm S ε Γ' C) : HEq (Tm.castTy e v) w ↔ HEq v w := by
-  subst e
-  rfl
-
-@[local simp]
-theorem Tm.proof_castTy_heq_right {ε : Eff} {Γ Γ' : Ctx S} {A B C : S.Ty} (e : A = B) (v : Tm S ε Γ A)
-    (w : Tm S ε Γ' C) : HEq w (Tm.castTy e v) ↔ HEq w v := by
-  subst e
-  rfl
-
-namespace ETm
-
-variable {tid lck : S.Base} {Γ Γ' : Ctx S} {L L' : S.LTy} {P P' : S.CTy} {A A' : S.Ty}
-
-@[local simp]
-theorem proof_castHead_heq_left {tid' lck' : S.Base} (e : A = A') (t : ETm S tid lck (A :: Γ) L P)
-    (u : ETm S tid' lck' Γ' L' P') : HEq (castHead e t) u ↔ HEq t u := by
-  subst e
-  rfl
-
-@[local simp]
-theorem proof_castHead_heq_right {tid' lck' : S.Base} (e : A = A') (t : ETm S tid lck (A :: Γ) L P)
-    (u : ETm S tid' lck' Γ' L' P') : HEq u (castHead e t) ↔ HEq u t := by
-  subst e
-  rfl
-
-end ETm
 
 /-- The step of each case below: unfold the renaming, take the casts away, compare the two
 formers, and close what is left by the hypotheses of induction and the laws of the types. -/

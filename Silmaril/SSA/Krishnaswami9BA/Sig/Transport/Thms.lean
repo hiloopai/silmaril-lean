@@ -102,11 +102,9 @@ def ofFlip (h : Sig.Hom S S') {flip : S.Flip} {flip' : S'.Flip} {loc tid lck : S
   loc_eq := hl
   tid_eq := ht
   lck_eq := hk
-  ax := by
-    intro Γ L e e' H
-    subst ht hk
+  ax := fun {_ _ _ _} H => by
     obtain ⟨op', s', t'⟩ := flip'
-    subst hf
+    subst ht hk hf
     exact FlipAx.map h H
 
 end ESig.Hom

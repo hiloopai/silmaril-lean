@@ -16,6 +16,10 @@ namespace Std
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
+/-- Forgetting the earlier executable bit recovers the three action effects. -/
+theorem actSFx_fx (f : SEOpD16) : (actSFx f).fx = actFxD16 f := by
+  cases f <;> rfl
+
 variable (𝔸) in
 /-- The effect algebra of the standard model: an effect is its three predicates. -/
 def eff9BA : Ref.CEffAlg9BA (thrD16 𝔸) where
@@ -44,20 +48,12 @@ def eff9BA : Ref.CEffAlg9BA (thrD16 𝔸) where
   pred_par _ _ _ h := Fx.has_both.1 h
   pred_wk _ _ h := h
   pred_le _ _ _ _ h h' := h.has h'
-  ro_act f _ h := by
-    cases f with
-    | read => exact readOnly_readD16
-    | write => exact h.elim
-    | alloc => exact h.elim
-    | free => exact h.elim
-    | flip => exact h.elim
-  det_act f _ h := by
-    cases f with
-    | read => exact deterministic_readD16
-    | write => exact deterministic_writeD16
-    | alloc => exact deterministic_allocD16
-    | free => exact deterministic_freeD16
-    | flip => exact h.elim
+  ro_act f v h := (effD16 𝔸).ro_act f v (by
+    change (actSFx f).fx.has .ro
+    rwa [actSFx_fx])
+  det_act f v h := (effD16 𝔸).det_act f v (by
+    change (actSFx f).fx.has .det
+    rwa [actSFx_fx])
   pred_fork _ h := h
   not_joinT π _ := Fx.not_has_none π
   pred_detach _ _ h := h
