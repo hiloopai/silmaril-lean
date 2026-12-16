@@ -119,6 +119,25 @@ slot in place of its `pthread_mutex_t` member. `lock_projection` uses
 the [shared layout](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Examples.lean)
 and a live, aligned allocation to justify the member at the same address.
 
+For a scope containing MLIR branch predicates, use
+[Nominal.Locals](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Locals/Thms.lean)
+with the [shared local dialect](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Views/Defs.lean).
+`emit_iff` checks the body and layouts, allowed sorts including `allowI1`,
+slot widths and selected operand tags. By-value records have no scalar
+slot. Pointers to records do. `emit_tree` gives the request and every
+reply continuation. `emit_request` embeds the atom-only API above.
+
+Use `emit?` in the typed view first. `emit_project` proves that projecting
+data pointers to `void*` produces the same lowered block. The original
+callee and function-pointer prototypes survive. A projected check alone
+cannot validate source tags. `lock_views` exhibits this failure in a
+synthetic scope containing an i1 and both pointer slots. To replay it,
+run `lake build --wfail +Silmaril.SSA.MLIR.SQLite.Nominal.Locals.Thms`.
+For `Dialect.voidTerm`, `void_call` and the SysV and Linux packet
+comparisons, see the [shared view proofs](sqlite-ssa-call-views.md).
+To recover a typed data pointer, `reconstruct?` needs the original
+`PtrSpec` and a live `PtrContext`. Slot width cannot supply this evidence.
+
 `specialize_run` uses [blockwise CF validation](../../../Silmaril/SSA/MLIRSSA/CF/Thms.lean)
 to resolve a pure entry branch at one fixed input, at every fuel.
 `version_ssa`, `strLength_ssa`, `fileSize_ssa` and `mutexEnter_ssa`
@@ -184,15 +203,45 @@ llvm-extract-19 -S sqlite3.ll --func=sqlite3_str_length --func=sqlite3_libversio
   --func=memjrnlFileSize --func=pthreadMutexEnter -o selected.ll
 mlir-translate-19 --import-llvm selected.ll -o selected.mlir
 mlir-opt-19 selected.mlir -o /dev/null
-sha256sum selected.mlir
 ```
 
-The selected MLIR hashed to
-`fe3bb300dedcf5c36eee3c4477d76afc33d40baa1f3460449d928ee5163d83ee`.
+MLIR 19 prints the data-layout entries in varying order. To compare
+the extracted modules across invocations, sort the 16 entries by
+their bytes and hash the result. This keeps each layout value and
+every byte outside that list. The snippet expects this specific MLIR
+printer and module header.
+
+```sh
+python3 -I - selected.mlir <<'PYTHON'
+import hashlib
+import pathlib
+import sys
+
+for name in sys.argv[1:]:
+    raw = pathlib.Path(name).read_bytes()
+    begin = b"module attributes {dlti.dl_spec = #dlti.dl_spec<"
+    end = b">} {\n"
+    head, layout = raw.split(begin)
+    spec, tail = layout.split(end, 1)
+    tag = b"#dlti.dl_entry<"
+    assert spec.startswith(tag)
+    entries = spec[len(tag):].split(b", " + tag)
+    assert len(entries) == 16 and all(e.endswith(b">") for e in entries)
+    ordered = tag + (b", " + tag).join(sorted(entries))
+    print(hashlib.sha256(head + begin + ordered + end + tail).hexdigest(), name)
+PYTHON
+```
+
 Repeating the extraction with a `--func` for each of the 19
 [catalog definitions](../../../Silmaril/SSA/SQLite/LLVMLifting/Examples/Defs.lean)
-also passed `mlir-opt-19` and gave
-`5baa2a4906c9f0904a88b22336965488aa8b1c9c8e0f9581d286fc31c0c2c6f4`.
+also passed `mlir-opt-19`. The hashes with sorted layout entries were
+stable over 20 imports of each extraction.
+
+| Extracted definitions | SHA-256 with sorted layout entries |
+|---|---|
+| Four machine examples | `bb022fc2a496c18d1a6d7c7e824f13ca503f9f010b41272e5e953b4bcee287f9` |
+| All 19 fixtures | `1a8f0aeb3d0b534f0935b151326a9181df2887ea75bd20eb0bccd61c4a0014f0` |
+
 The importer warned about layout tokens `m:e` and `n8:16:32:64`.
 Importing the complete module failed at `llvm.load.relative.i64`.
 This external inspection checks the printed forms. The Lean translation

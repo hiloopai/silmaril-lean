@@ -5,7 +5,7 @@ public import Silmaril.Proofs.SSA.PoolBisim.Core
 /-!
 # Commuting a continuation edit past one thread action
 
-New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7 and G4.
+New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8 and G4.
 -/
 
 @[expose] public section
@@ -26,12 +26,12 @@ local notation "Tr" => Tree (ActSig.R (thrSigF 𝔸 Fml S)) X
 local notation "Pt" => Part 𝔸 W Fml
 local notation "Cf" => Cfg 𝔸 S W Fml X
 
-private theorem change_same {σ : Cf} {t : 𝔸} {c d : Tr} {p : Pt} (h : Twin M sem p c d) :
+private theorem change_same {σ : Cf} {t : 𝔸} {c d : Tr} {p : Pt} (h : Replaces M sem p c d) :
     Swap M sem (σ.setThr t c p) (σ.setThr t d p) :=
   ⟨t, c, d, p, FMap.val_insert_self _ _ _, h, (Cfg.setThr_setThr ..).symm⟩
 
 private theorem change_after {σ : Cf} {t : 𝔸} {d c₁ d₁ : Tr} {p p₁ : Pt} {T : Tbl 𝔸 W Fml}
-    (h : Twin M sem p₁ c₁ d₁) :
+    (h : Replaces M sem p₁ c₁ d₁) :
     Relation.ReflTransGen (Swap M sem) ((σ.withTbl T).setThr t c₁ p₁)
       (((σ.setThr t d p).withTbl T).setThr t d₁ p₁) := by
   change Relation.ReflTransGen _ _ (((σ.withTbl T).setThr t d p).setThr t d₁ p₁)
@@ -40,7 +40,7 @@ private theorem change_after {σ : Cf} {t : 𝔸} {d c₁ d₁ : Tr} {p p₁ : P
 
 private theorem change_fork {σ : Cf} {t a : 𝔸} {Q : Fml} {d cc cp dc dp : Tr}
     {p pc pp : Pt} {T : Tbl 𝔸 W Fml} (hta : t ≠ a)
-    (hc : Twin M sem pc cc dc) (hp : Twin M sem pp cp dp) :
+    (hc : Replaces M sem pc cc dc) (hp : Replaces M sem pp cp dp) :
     Relation.ReflTransGen (Swap M sem)
       ((((σ.setThr a cc pc).withTbl T).setThr t cp pp).setTok a Q)
       (((((σ.setThr t d p).setThr a dc pc).withTbl T).setThr t dp pp).setTok a Q) := by
@@ -77,7 +77,7 @@ private theorem edit_node {k : ThrKind.{u}} {v : ThrKind.ArgF 𝔸 Fml k}
       some (Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ', p')) :
     p' = p ∧ ∃ (κ : ThrKind.Ret 𝔸 k → Tr) (G : Finset 𝔸),
       c = Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ ∧ Disjoint B G ∧
-      ∀ r m G' p', Gives sem G p k v r m G' p' → Twin M sem p' (κ r) (κ' r) := by
+      ∀ r m G' p', Gives sem G p k v r m G' p' → Replaces M sem p' (κ r) (κ' r) := by
   obtain ⟨k₀, v₀, κ₀, κ₀', G, hc, rfl, hd, hcont⟩ := he
   obtain ⟨hn, hp⟩ := Prod.mk.inj (Option.some.inj (ht.symm.trans (FMap.val_insert_self _ _ _)))
   cases Tree.node_act_inj hn

@@ -2,6 +2,7 @@ module
 
 import Silmaril.SSA.IndexedKrishnaswami.SSA
 import Silmaril.SSA.IndexedKrishnaswami.Thms
+import Mathlib.Algebra.BigOperators.Fin
 
 /-! # Small checked examples of the indexed SSA presentations -/
 
@@ -49,5 +50,28 @@ example {Ξ : SSA.EEC.Ctx S} {Δ : SSA.EEC.Stoup S} {Y : SSA.EEC.CTy S.Base}
     (k : ∀ i, Comp .mixed S Ξ (some (P i)) Y) :
     (Comp.matchSum (.indexed (.inr rfl)) P .stoup k).ssubst t =
       Comp.matchSum (.indexed (.inr rfl)) P t k := rfl
+
+/-- Change the two endpoint tags even though their types coincide. -/
+example (v : Tm S .pure Γ a) :
+    VEqv (Iter.flattenSum (fields a b) (singletonRows (Equiv.swap 0 2))
+      (Iter.inj (fields a b ∘ Equiv.swap 0 2) 0 v)) (Iter.inj (fields a b) 2 v) :=
+  Iter.flattenSum_inj (fields a b) (singletonRows (Equiv.swap 0 2)) 0 0 v
+
+/-- A representation round trip in the expression bound by a region. -/
+example {n m : Nat} (A : Fin n → S.Ty) (w : Fin m → Nat) (e : (Σ i, Fin (w i)) ≃ Fin n)
+    (v : Tm S .imp Γ (product.fold A)) (r : Rgn S (product.fold A :: Γ) J) :
+    Rgn.Eqv (.let_ (.let_ (.let_ v (Iter.nestProd A e (.var .z)).up)
+      (Iter.flattenProd A e (.var .z)).up) r) (.let_ v r) :=
+  Rgn.Eqv.let_congr_tm (Iter.flatten_nestProd_strict A e v) r
+
+/-- Two alternatives, an empty row and a singleton. -/
+private abbrev widths : Fin 3 → Nat := Fin.cases 2 (two 0 1)
+
+example {Ξ : SSA.EEC.Ctx S} {Δ : SSA.EEC.Stoup S} (U : SSA.EEC.Side S)
+    (B : Fin (∑ i, widths i) → SSA.EEC.CTy S.Base)
+    (t : SSA.EEC.Cmp S Ξ Δ (EEC.oplus.fold (EEC.oplus.rows B (finSigmaFinEquiv (n := widths))))) :
+    SSA.EEC.CEq U (EEC.nestChoice B (finSigmaFinEquiv (n := widths))
+      (EEC.flattenChoice B (finSigmaFinEquiv (n := widths)) t)) t :=
+  EEC.nest_flattenChoice U B _ t
 
 end SSA.Indexed

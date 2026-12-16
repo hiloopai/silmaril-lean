@@ -123,3 +123,36 @@ the empty invariant.
   successor. Singleton invariants are precise. A semantic promise
   to keep the part still requires a joined region to give that
   whole part to the main result.
+
+## Closing, effects and fork
+
+Import [Translation.Thms](Translation/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.Translation.Thms`.
+This connects §§1.5 and 10.6 to Krishnaswami’s later operations in
+`lean/SSA/Thread/{Embed,Parts,SafeDLaws,TEq}.lean`.
+
+* `inter_bind_right`, `close_seq`, `close_spawn` and
+  `close_spawn_terms` are equalities of trees. At a spawn boundary
+  even a main region that itself spawns can be closed separately
+  and interleaved with the closed child. Sequencing needs the
+  residual at the precise moment the first main thread returns.
+* `maySpawn` is a conservative Boolean effect. A negative result
+  certifies `Joined` by `collapse_eq`, an exact equality with a
+  lifted first-layer term. The proof uses `joinP_lift` and
+  `iterS_lift`, including silent iterations. `collapse` retains
+  joins, whereas `serialS` eliminates them. A positive result says
+  only that a spawn occurs syntactically. This effect is independent
+  of the original effect algebra and does not license `ro-inv`
+  without the premise that the region keeps its private part.
+* `forkSpawn` translates one spawn boundary into the decorated
+  thread signature. The fork transfers precisely the child's memory
+  and no tokens. The parent detaches the fresh handle before
+  continuing. The child stops with empty memory and tokens.
+  `forget_detached` identifies the erased constructor with the
+  original `Tree.spawn`. `fork_terms` proves the decorated
+  `SafeD` judgment from the original `ValidS` premises and a
+  concrete split, with the child's names known. It preserves the
+  parent's tokens and memory postcondition. Nested computations
+  inside the two closed branches retain the scheduler encoding.
+  This is a safety translation at one boundary. It does not equate
+  schedules or fresh handle traces of the two machines.

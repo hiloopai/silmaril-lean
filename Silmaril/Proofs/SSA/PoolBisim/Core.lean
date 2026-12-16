@@ -7,7 +7,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.TEqRefl.Thms
 /-!
 # Auxiliary runs with continuation edits, reserved names and a progress budget
 
-New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7 and G4.
+New proof for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8 and G4.
 -/
 
 @[expose] public section
@@ -32,9 +32,11 @@ def BaseOK (σ : Cfg 𝔸 S W Fml X) (t : 𝔸) : Prop :=
 abbrev SafeAt (D : Finset 𝔸) (c : Tree (thrSigF 𝔸 Fml S).R X) (p : Part 𝔸 W Fml) : Prop :=
   M.SafeD sem (fun _ => Set.univ) (fun _ => Set.univ) D c p
 
-/-- Typed equality, or bisimulation where the pair is safe or the machine is locally enabled. -/
-def Twin (p : Part 𝔸 W Fml) (c d : Tree (thrSigF 𝔸 Fml S).R X) : Prop :=
-  (∃ G, M.TEq sem (fun _ => Set.univ) (fun _ => Set.univ) G c d p) ∨
+/-- `Replaces M sem p d c` matches observations of `c` by observations of `d`.
+An auxiliary run may temporarily edit `d` back to `c` to replay the original
+suffix. Removing that edit uses the forward simulation from `c` to `d`. -/
+def Replaces (p : Part 𝔸 W Fml) (d c : Tree (thrSigF 𝔸 Fml S).R X) : Prop :=
+  (∃ G, M.TRef sem (fun _ => Set.univ) (fun _ => Set.univ) G c d p) ∨
     ((LocalEnabled M ∨ ∃ G, SafeAt M sem G c p ∧ SafeAt M sem G d p) ∧ M.Bisim c d)
 
 /-- One edit at a thread node, before a step allocating B. -/
@@ -43,10 +45,10 @@ def Edit (p : Part 𝔸 W Fml) (B : Finset 𝔸) (c d : Tree (thrSigF 𝔸 Fml S
     (κ κ' : ThrKind.Ret 𝔸 k → Tree (thrSigF 𝔸 Fml S).R X) (G : Finset 𝔸),
     c = Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ ∧
     d = Tree.node (⟨.inr k, v⟩ : (thrSigF 𝔸 Fml S).Act) κ' ∧ Disjoint B G ∧
-    (LocksPrecise sem p → ∀ r m G' p', Gives sem G p k v r m G' p' → Twin M sem p' (κ r) (κ' r))
+    (LocksPrecise sem p → ∀ r m G' p', Gives sem G p k v r m G' p' → Replaces M sem p' (κ r) (κ' r))
 
 def Swap (σ τ : Cfg 𝔸 S W Fml X) : Prop :=
-  ∃ t c d p, σ.pool.val t = some (c, p) ∧ Twin M sem p c d ∧ τ = σ.setThr t d p
+  ∃ t c d p, σ.pool.val t = some (c, p) ∧ Replaces M sem p c d ∧ τ = σ.setThr t d p
 
 variable (E : Pool.Env 𝔸 W Fml X) [MulAction (FinPerm 𝔸) E.Q] (F : E.Q → Prop) (K : Finset 𝔸)
 
