@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Names.Links.Spelling
+public import Silmaril.Dwarf.Info.Traversal.Defs
 
 /-! # Check DWARF 4 and 5 name-index claims against an independent DIE catalog -/
 
@@ -131,5 +132,27 @@ def checkPublic (c : Context) (obj : Nat) (k : PublicKind) (s : PublicSet)
     let t ← target c.info.catalog obj (.cu s.unit) x.die
     unless x.unit = s.unit ∧ k.allows t.die.tag = true do throw (.mismatch "public entry kind")
     checkName c.info .v4 t x.name fuel) s.symbols
+
+/-- Form a single-object catalog by traversing .debug_info and .debug_abbrev.
+For split objects build a combined catalog from the individual traversals. -/
+def localObject (p : Info.Profile) (e : Wire.Endian) (obj : Nat) (sections : Info.Sections) :
+    Result Context := do
+  let idx ← Info.Traversal.decode p e sections obj .info
+  return { profile := p, info := ⟨{ units := idx.units }, fun _ => sections, e⟩ }
+
+/-- Read one contribution with the selected object's string section.
+Keep grammar failures distinct from failures of semantic linkage. -/
+def readChecked (c : Context) (obj : Nat) (src : Wire.Cursor)
+    (profile : Index.Profile := .standard) (fuel : Nat := 4096) :
+    Except (Wire.Issue ⊕ Info.Error) (Table × Wire.Cursor) :=
+  match c.info.sections obj .str with
+  | none => .error (.inl (.field .missingSection))
+  | some str =>
+    match (Index.read c.info.endian str profile).run src with
+    | .error err => .error (.inl err)
+    | .ok (tab, rest) =>
+      match check c obj tab fuel with
+      | .error err => .error (.inr err)
+      | .ok () => .ok (tab, rest)
 
 end Silmaril.Dwarf.Names.Links

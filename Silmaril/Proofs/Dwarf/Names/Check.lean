@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Dwarf.Names.Links.Defs
 import Silmaril.Proofs.Dwarf.Names.Links
+import Silmaril.Dwarf.Info.Traversal.Thms
+import Silmaril.Dwarf.Names.Index.Thms
 import Silmaril.Dwarf.Info.Thms
 
 /-! # Checking indexed ancestry and all claims in a contribution -/
@@ -116,5 +118,30 @@ theorem found {bs : List UInt8} {x : Entry} (ok : Linked c obj tab) (h : x ∈ t
   have eq : g.name = bs := beq_iff_eq.mp he
   apply ok.2.2.2 (some bs, x)
   exact List.mem_append_left _ (List.mem_flatMap.mpr ⟨g, hm, List.mem_map.mpr ⟨x, hx, by rw [eq]⟩⟩)
+
+theorem object {p : Info.Profile} {e : Wire.Endian} {sections : Info.Sections}
+    (h : localObject p e obj sections = .ok c) :
+    ∃ i, Info.Traversal.Complete p e sections obj .info i ∧ c.info.catalog.units = i.units ∧
+      c.info.endian = e ∧ c.info.sections obj = sections := by
+  obtain ⟨i, hi, hc⟩ := step h
+  cases Except.ok.inj hc
+  exact ⟨i, Info.Traversal.decode_complete hi, rfl, rfl, rfl⟩
+
+theorem read {src rest : Wire.Cursor} {profile : Profile}
+    (h : readChecked c obj src profile fuel = .ok (tab, rest)) :
+    Linked c obj tab ∧ ∃ str, c.info.sections obj .str = some str ∧
+      Encodes c.info.endian str profile src tab rest := by
+  unfold readChecked at h
+  split at h
+  next => cases h
+  next str hs =>
+    split at h
+    next => cases h
+    next tab' rest' hr =>
+      split at h
+      next => cases h
+      next hc =>
+        cases Except.ok.inj h
+        exact ⟨checked hc, str, hs, (read_iff ..).mp hr⟩
 
 end Silmaril.Proofs.Dwarf.Names.Links
