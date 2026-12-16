@@ -7,6 +7,8 @@ them with his permission. This release covers the 13 commits from
 [notice](../../../NOTICES/KrishnaswamiSSA/README.md) records
 `80df7eaef18731316a51ccf036a32b6eb662b033` and third-party credits.
 The record conversions, clients and comparison are Silmaril additions.
+For the later calculus and pool laws, see
+[operation specifications and run laws](krishnaswami-op-specs.md).
 
 ## Can a stage use the RA safety laws without an SC machine?
 
