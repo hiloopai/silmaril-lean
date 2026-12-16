@@ -2,10 +2,11 @@ module
 
 public import Silmaril.Proofs.SSA.PoolTraces.Layers
 
-/-! Neel Krishnaswami, *ssa-v2*, `lean/SSA/Thread/{PoolSafe,PoolBeside,PoolResume}.lean`.
-Adapted step and resumption proofs. In an open prefix, a return may name a
-recursive continuation even in a child. Parameterize the step invariant by
-a local typing discipline with this freedom at returns. -/
+/-! Adapt the step and resumption proofs to a typing discipline that
+allows a child to return a recursive address.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolSafe`, `PoolBeside`, `PoolResume`. -/
 
 @[expose] public section
 
@@ -69,8 +70,7 @@ theorem safe_other (hG : Checked C D σ g) {τ : Cfg 𝔸 S W Fml X} (hD : D ⊆
   C.relax (hG.safe t c p ht) hD (fun _ _ _ => subset_rfl)
     (fun _ _ _ _ ⟨Q, hQ, hq⟩ => ⟨Q, htok Q hQ, hq⟩)
 
-/-- A pool in which one thread has taken a step is good, if the thread is safe with its new
-part. -/
+/-- Preserve the discipline when updating a live thread and its part. -/
 theorem of_setThr (hG : Checked C D σ g) {τ : Cfg 𝔸 S W Fml X} {t : 𝔸}
     {c' : Tree (thrSigF 𝔸 Fml S).R X} {p' : Part 𝔸 W Fml} {D₁ : Finset 𝔸}
     (hpool : τ.pool = σ.pool) (hD : D ⊆ D') (hD₁ : D₁ ⊆ D') (hfit : Fits sem (τ.setThr t c' p') g)
@@ -88,7 +88,7 @@ theorem of_setThr (hG : Checked C D σ g) {τ : Cfg 𝔸 S W Fml X} {t : 𝔸}
       hpool] at hsp
     exact hG.safe_other hD hsp (htok s)
 
-/-- A pool that a thread has left is good. -/
+/-- Preserve the discipline after removing a thread. -/
 theorem of_dropThr (hG : Checked C D σ g) {τ : Cfg 𝔸 S W Fml X} {t : 𝔸}
     (hpool : τ.pool = σ.pool.erase t) (hD : D ⊆ D') (hfit : Fits sem τ g)
     (htok : ∀ s Q, s ≠ t → σ.tok.val s = some Q → τ.tok.val s = some Q) :
@@ -101,6 +101,7 @@ theorem of_dropThr (hG : Checked C D σ g) {τ : Cfg 𝔸 S W Fml X} {t : 𝔸}
     cases hsp
   · rw [FMap.val_erase_of_ne _ hst] at hsp
     exact hG.safe_other hD hsp (fun Q => htok s Q hst)
+
 theorem step {t : 𝔸} {B N : Finset 𝔸}
     (hG : Checked C D σ g) (h : Step M sem σ g t B N σ')
     (hd : Disjoint B D) : Checked C (D ∪ N) σ' g := by
@@ -403,7 +404,6 @@ private theorem splitChecked (hW : NomSepAlg.W1 𝔸 W) {σ σ' σ₁ σ₂ : Cf
     obtain ⟨g₁', hs', hm, hsp'⟩ := split_right_node hsp hside hs₂ NodeOf.destroy hact hfit'
     exact ⟨_, g₁', _, _, BStep.node hs₂ NodeOf.destroy hact, hs', hm, hsp'⟩
 
-
 variable {Y Z : Type u} [Nominal 𝔸 Y] [Nominal 𝔸 Z] {R : Discipline M sem Y}
 
 omit [Nominal 𝔸 Z] in
@@ -603,6 +603,5 @@ theorem resumeChecked (hW : NomSepAlg.W1 𝔸 W) {E : Env 𝔸 W Fml Y}
           rw [Tree.bind_node] at e
           exact (Tree.bot_ne_node _ _ e).elim
       · exact ⟨_, Relation.ReflTransGen.refl, Or.inr ⟨s, p, hs₂⟩⟩
-
 
 end SSA.Pool.PoolTraces.Proofs

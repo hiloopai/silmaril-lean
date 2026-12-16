@@ -2,8 +2,11 @@ module
 
 public import Silmaril.Proofs.SSA.PoolTraces.Exchange
 
-/-! The proofs for sequence and replacement here generalize Neel Krishnaswami's
-`Thread/PoolSeq` and `Thread/PoolReplace` to well-typed open prefixes. -/
+/-! Adapt synchronization up to the return of a shared prefix. The
+returned thread may then resume an open continuation.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolSync`, `PoolCong`. -/
 
 @[expose] public section
 
@@ -32,7 +35,7 @@ structure OpenSync (R : Discipline M sem Y)
   left : PRel (Bnd d) InlRel σ₀ σ
   /-- the second pool goes on with `d'` -/
   right : PRel (Bnd d') InlRel σ₀ σ'
-  /-- the first pool is good -/
+  /-- The unfinished pool satisfies the local typing discipline. -/
   good : Checked R D σ g
   other : Checked R D σ' g
 
@@ -109,8 +112,7 @@ theorem atBot (hS : OpenSync R d d' t Qt D σ₀ σ σ' g)
   · rw [Tree.bind_node] at hbot'
     exact (Tree.bot_ne_node _ _ hbot').elim
 
-/-- Two pools with no thread are the same. -/
-
+/-- The outboxes of the two pools agree. -/
 theorem out_eq (hS : OpenSync R d d' t Qt D σ₀ σ σ' g) : σ'.out = σ.out := by
   have ho : σ'.out = σ.out := FMap.ext_val (funext fun a => by
     rcases hS.left.out a with ⟨e, e'⟩ | ⟨x, y, ex, ey, hx, hp⟩
@@ -205,6 +207,7 @@ theorem until_open (hW : NomSepAlg.W1 𝔸 W) (hQt : ∀ D₁ D₂, D₁ ⊆ D�
   bot := by
     rintro _ _ ⟨hS, -, -, -, hb⟩ hbot
     exact hS.atBot (fun z p e => hb.2 ⟨z, p, e⟩) hbot
+
 theorem OpenSync.switch (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
     (hI : M.NoInvent)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -216,7 +219,7 @@ theorem OpenSync.switch (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE
     (ht : σ₀.pool.val t = some (Tree.ret (Sum.inr z), p)) : PoolLe M sem E D σ σ' q := by
   have hd := (hle _ _ _ (hS.no_inr ht).2)
   have htok := hS.right.tok.trans hS.left.tok.symm
-  refine replaceMany ⟨hW,hM,hE,hI,hsem⟩ hK hS.good (hS.right.tbl.trans hS.left.tbl.symm)
+  refine replaceMany ⟨hW, hM, hE, hI, hsem⟩ hK hS.good (hS.right.tbl.trans hS.left.tbl.symm)
     (hS.right.rest.trans hS.left.rest.symm) htok hS.out_eq σ₀.pool.dom ?_ ?_
   · intro a ha
     have hn := FMap.not_mem_dom_iff.mp ha
@@ -241,6 +244,7 @@ theorem OpenSync.switch (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE
         (fun _ _ hu z hz => (e (hu z hz).1).elim) (fun _ => subset_rfl)
       exact (LeS.bind_elim hW hM hE hI hsem (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
         hd.1 hd.2.1 subset_rfl hu (fun _ z _ _ _ hz => (e (hz z rfl).1).elim)).shows
+
 theorem OpenSync.poolLe (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
     (hI : M.NoInvent)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -266,6 +270,7 @@ theorem OpenSync.poolLe (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE
           (hSp (FMap.mem_dom_of_eq_some hc)) e⟩)
       (OpenSyncSt.mk hS hK htD (fun _ => hSp) (iff_of_false id hsw))
     exact ⟨h1, h2, h3, h4⟩
+
 theorem OpenSync.one {D : Finset 𝔸} {c : Tree (thrSigF 𝔸 Fml S).R (Y ⊕ Z)}
     {d d' : Z → Tree (thrSigF 𝔸 Fml S).R Y} {p g : Part 𝔸 W Fml}
     {Q : Finset 𝔸 → Set ((Y ⊕ Z) × Part 𝔸 W Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}

@@ -2,8 +2,11 @@ module
 
 public import Silmaril.Proofs.SSA.PoolTraces.Exchange
 
-/-! The proofs for sequence and replacement here generalize Neel Krishnaswami's
-`Thread/PoolSeq` and `Thread/PoolReplace` to well-typed open prefixes. -/
+/-! Adapt synchronization up to the fork step. Replace both the child and
+parent using the typing discipline for unfinished prefixes.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolFork`. -/
 
 @[expose] public section
 
@@ -33,8 +36,8 @@ theorem OpenLe.poolLe₂ (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a)
     (hK : Known E D σ q) (hG : Checked R D σ (E.part q))
     (hSp₁ : StopOk sem Sp₁ (σ.tok.val t₁)) (hSp₂ : StopOk sem Sp₂ (σ.tok.val t₂)) :
     PoolLe M sem E D σ ((σ.setThr t₁ c₁' p₁).setThr t₂ c₂' p₂) q :=
-  (h₁.replace ⟨hW,hM,hE,hI,hsem⟩ hs₁ ht₁ hK hG hSp₁).trans
-    (h₂.replace ⟨hW,hM,hE,hI,hsem⟩ hs₂
+  (h₁.replace ⟨hW, hM, hE, hI, hsem⟩ hs₁ ht₁ hK hG hSp₁).trans
+    (h₂.replace ⟨hW, hM, hE, hI, hsem⟩ hs₂
       (show (σ.setThr t₁ c₁' p₁).pool.val t₂ = some (c₂, p₂) from
         (FMap.val_insert_of_ne _ hne _).trans ht₂)
       (hK.setThr ht₁ ((R.advance h₁.safe').sup.mono (Finset.coe_subset.2 hs₁)))

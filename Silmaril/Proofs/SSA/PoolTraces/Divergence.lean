@@ -2,7 +2,11 @@ module
 
 public import Silmaril.Proofs.SSA.PoolTraces.Productive
 
-/-! Substitution and safety for recursive layers of Krishnaswami's thread trees. -/
+/-! Adapt the halted-environment proof of divergence to a changing set of
+recursive threads. Each stage after halting produces a step or bottom.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolLoopCong6`. -/
 
 @[expose] public section
 
@@ -35,7 +39,7 @@ theorem divStage (H : Progress M sem J s₀ sd c c') {F : E.Q → Prop}
     DivF M sem E F u' ∨
       ∃ (s₃ : Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.Q) (D₂ : Finset 𝔸)
         (σ₁₂ : Cfg 𝔸 S W Fml (Y ⊕ A)) (x₂ : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q)
-       (σc₂ : Cfg 𝔸 S W Fml Y) (qc₂ : E.Q) (ρ'₂ : Cfg 𝔸 S W Fml Y),
+        (σc₂ : Cfg 𝔸 S W Fml Y) (qc₂ : E.Q) (ρ'₂ : Cfg 𝔸 S W Fml Y),
         (sys M sem E).Reach u' s₃ ∧ F s₃.2.2 ∧
           Boundary M sem E J sd c c' s₃ D₂ σ₁₂ x₂ σc₂ qc₂ ρ'₂ ∧
           DivF M sem E F (D₂, σc₂, qc₂) ∧
@@ -158,7 +162,6 @@ theorem divStages (H : Progress M sem J s₀ sd c c') {F : E.Q → Prop}
   refine ⟨fun s => F s.2.2 ∧ ((sys M sem E).Div s ∨
     ∃ (s₃ : Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.Q) (D₂ : Finset 𝔸) (σ₁₂ : Cfg 𝔸 S W Fml (Y ⊕ A))
       (x₂ : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q)
-
       (σc₂ : Cfg 𝔸 S W Fml Y) (qc₂ : E.Q) (ρ'₂ : Cfg 𝔸 S W Fml Y),
       (sys M sem E).SReach s s₃ ∧ Boundary M sem E J sd c c' s₃ D₂ σ₁₂ x₂ σc₂ qc₂ ρ'₂ ∧
         DivF M sem E F (D₂, σc₂, qc₂)),
@@ -168,7 +171,6 @@ theorem divStages (H : Progress M sem J s₀ sd c c') {F : E.Q → Prop}
         ((sys M sem E).Div s' ∨
     ∃ (s₃ : Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.Q) (D₂ : Finset 𝔸) (σ₁₂ : Cfg 𝔸 S W Fml (Y ⊕ A))
       (x₂ : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q)
-
       (σc₂ : Cfg 𝔸 S W Fml Y) (qc₂ : E.Q) (ρ'₂ : Cfg 𝔸 S W Fml Y),
       (sys M sem E).SReach s' s₃ ∧ Boundary M sem E J sd c c' s₃ D₂ σ₁₂ x₂ σc₂ qc₂ ρ'₂ ∧
         DivF M sem E F (D₂, σc₂, qc₂)) := fun s hFs hs => by
@@ -201,7 +203,7 @@ thread `c† a`, at a part of the invariant, diverges at a state of an environme
 pool of `c'† a`. -/
 theorem divergentContexts (H : Progress M sem J s₀ sd c c') {p : Part 𝔸 W Fml} {q : E.Q}
     {T : Tbl 𝔸 W Fml} {o : Option Fml} (hsd : sd ⊆ D)
-    (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))  {Sp : Stops 𝔸 W Fml}
+    (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) {Sp : Stops 𝔸 W Fml}
     (hm : (windows M sem J).ok Sp D (Tree.ret (.inr a)) p)
     (hSp : StopOk sem Sp o) (hmon : Monotone Sp)
     (hK : Start E D T t p o q) (hF : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))

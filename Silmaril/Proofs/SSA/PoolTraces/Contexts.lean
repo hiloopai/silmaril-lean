@@ -3,7 +3,11 @@ module
 public import Silmaril.Proofs.SSA.PoolTraces.Infinite
 public import Silmaril.Proofs.SSA.PoolTraces.Divergence
 
-/-! Substitution and safety for recursive layers of Krishnaswami's thread trees. -/
+/-! Derive a layer from each typed head. Combine the finite, divergent and
+infinite observations and apply the order in both directions.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolHoles`. -/
 
 public section
 
@@ -48,12 +52,12 @@ theorem plug_silent (B : Set A) (ha : a ∈ B)
     | refl => exact id
     | step he _ ih =>
       intro hb
-      obtain ⟨e,hmem,he'⟩ := h _ hb
+      obtain ⟨e, hmem, he'⟩ := h _ hb
       obtain rfl := Sum.inr.inj (Tree.ret_inj (he'.symm.trans he))
       exact ih hmem
   by_contra hn
-  obtain ⟨d,hs,hd,_⟩ := Tree.dagger_ne_bot hn
-  obtain ⟨e,_,he⟩ := h d (stay hs ha)
+  obtain ⟨d, hs, hd, _⟩ := Tree.dagger_ne_bot hn
+  obtain ⟨e, _, he⟩ := h d (stay hs ha)
   exact hd e he
 
 end Equations
@@ -93,19 +97,19 @@ private theorem derive (ht : Typed M sem ty J s Φ)
     have hb := Machine.safeD_bot (M := M) (sem := sem) (X := A) (fun _ => ∅) Sp D p
     have hh := Layer.seq (J := J) (Q := Q) (fun _ _ _ => subset_rfl) hSp hb hb (.inl rfl) hret hret
       fun _ _ _ _ _ he => he.elim
-    simpa only [body,Tree.bot_bind] using hh
+    simpa only [body, Tree.bot_bind] using hh
   | ret hx hq => exact .done hx hq
   | node hm hb hc =>
     have hh := Layer.seq hm hSp hb hb (.inl rfl) hret hret fun i z p' hi hz hp =>
       nextHead ht (hc i z p' hi hz hp)
-    simpa only [body,Tree.bind_node,Tree.ret_bind] using hh
+    simpa only [body, Tree.bind_node, Tree.ret_bind] using hh
   | fork hP hpc he hs hc hp =>
     exact .fork hP hpc he hs hs
       (fun a ha pc pp hc' he => nextHead ht (hc a ha pc pp hc' he))
       (fun a ha pc pp pp' hc' he he' => nextHead ht (hp a ha pc pp pp' hc' he he'))
   | @hole j γ k p₁ f P hj hp hγ hp₁ hm hf hk hc =>
-    have hb := ((hr.2 _ _ _ _ hD hγ hp₁ hp).frame hj).conseq (Sp' := Sp) hf (fun _ _ ⟨_,_,h⟩ => h.elim)
-    have hb' := ((hr'.2 _ _ _ _ hD hγ hp₁ hp).frame hj).conseq (Sp' := Sp) hf (fun _ _ ⟨_,_,h⟩ => h.elim)
+    have hb := ((hr.2 _ _ _ _ hD hγ hp₁ hp).frame hj).conseq (Sp' := Sp) hf (fun _ _ ⟨_, _, h⟩ => h.elim)
+    have hb' := ((hr'.2 _ _ _ _ hD hγ hp₁ hp).frame hj).conseq (Sp' := Sp) hf (fun _ _ ⟨_, _, h⟩ => h.elim)
     have hs : FunSupports (↑D : Set 𝔸) (fun z => (Tree.ret (.inr (k z)) : Tr 𝔸 Fml S (X ⊕ A))) :=
       fun π hπ z => by rw [Tree.smul_ret, Sum.smul_inr, hk π hπ]
     exact .seq hm hSp hb hb' (hle _ _ _ _ _ _ hD hγ hp₁ hp hj) hs hs
@@ -122,14 +126,14 @@ include hW hM hE hI hsem
 
 theorem recursiveLe (h : Recursive M sem J s c c') (ha : Supports (↑D : Set 𝔸) a)
     (hj : J Q Sp D a p) : LeS M sem Sp D (Tree.dagger c a) (Tree.dagger c' a) p := by
-  have H : Progress M sem J s s c c' := ⟨⟨hW,hM,hE,hI,hsem⟩,h,subset_rfl⟩
+  have H : Progress M sem J s s c c' := ⟨⟨hW, hM, hE, hI, hsem⟩, h, subset_rfl⟩
   have hfin := finiteLayer hW hM hE hI hsem h ha hj
   have hm := (h.post hj).2
   have hwin : ∀ D₁, D ⊆ D₁ → (windows M sem J).ok Sp D₁ (Tree.ret (.inr a)) p :=
     fun _ hd => .next ha hj hd (fun _ _ _ _ _ => trivial) (fun _ _ h => hm h)
   refine ⟨(safe h hj).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl),
     (safe (recursiveRight h) hj).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl),
-    ⟨hfin.ends,hfin.covers,?_,?_⟩⟩
+    ⟨hfin.ends, hfin.covers, ?_, ?_⟩⟩
   · intro E _ D₁ q t T o hd hk ho hf q' hv
     exact divergentContexts H ((h.known hj).trans hd) (Tree.supports_ret_iff.2 (supports_mono hd ha))
       (hwin _ hd) ho hm hk hf q' hv

@@ -3,7 +3,11 @@ module
 public import Silmaril.SSA.PoolTraces.Contexts.Defs
 public import Silmaril.SSA.Krishnaswami.Thread.Cut.Thms
 
-/-! Substitution and safety for recursive layers of Krishnaswami's thread trees. -/
+/-! Prove safety of typed layers for both fillings. Compare them over
+a common tail, then use finite cuts to transfer reachability.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolLoopCong`, `PoolHoles`, `Cut`. -/
 
 @[expose] public section
 

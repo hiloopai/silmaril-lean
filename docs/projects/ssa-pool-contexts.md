@@ -76,10 +76,23 @@ They require neither compactness nor a bound on the number of live threads
 over an infinite run. For named words and paired runs see
 [Concurrent SSA pools and traces](ssa-pool-traces.md).
 
+## Regression examples
+
+[Children.lean](../../Silmaril/Proofs/SSA/PoolTraces/Children.lean) checks
+a cyclic context using the public header. The initial parent returns.
+Each descendant runs the hole on the empty part, forks the next child,
+and stops with its handle. The fillings must preserve the empty part on
+return. This makes the distinction between the parent’s return and the
+children’s stops explicit in the recursive example of `theorems.md` (P4).
+
+A second example uses the natural numbers as addresses. When the hole at
+each address returns immediately and advances to the next one, the
+substituted tree is bottom everywhere.
+
 ## Checking
 
 ```sh
-lake build --wfail +Silmaril.SSA.PoolTraces.Contexts.Thms
+lake build --wfail +Silmaril.SSA.PoolTraces.Contexts.Thms +Silmaril.Proofs.SSA.PoolTraces.Children
 ```
 
 In a module importing the header, inspect the transitive dependencies with

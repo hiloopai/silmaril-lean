@@ -2,7 +2,11 @@ module
 
 public import Silmaril.Proofs.SSA.PoolTraces.Boundary
 
-/-! Substitution and safety for recursive layers of Krishnaswami's thread trees. -/
+/-! Adapt the proof by gated stages. A switch of continuations in any
+thread can occur only after a marked move.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolLoopCong5`. -/
 
 @[expose] public section
 
@@ -32,7 +36,7 @@ theorem infiniteStage (H : Progress M sem J s₀ sd c c')
     (sys M sem E).Inf u' ∨
       ∃ (s₁ s₂ s₃ : Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.Q) (D₂ : Finset 𝔸)
         (σ₁₂ : Cfg 𝔸 S W Fml (Y ⊕ A)) (x₂ : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q)
-       (σc₂ : Cfg 𝔸 S W Fml Y) (qc₂ : E.Q) (ρ'₂ : Cfg 𝔸 S W Fml Y),
+        (σc₂ : Cfg 𝔸 S W Fml Y) (qc₂ : E.Q) (ρ'₂ : Cfg 𝔸 S W Fml Y),
         (sys M sem E).Reach u' s₁ ∧ (sys M sem E).move s₁ true s₂ ∧
           (sys M sem E).Reach s₂ s₃ ∧
           Boundary M sem E J sd c c' s₃ D₂ σ₁₂ x₂ σc₂ qc₂ ρ'₂ ∧
@@ -103,7 +107,7 @@ one thread `c† a`, at a part of the invariant, has a run with infinitely many 
 environment with names, so has the pool of `c'† a`. -/
 theorem infiniteContexts (H : Progress M sem J s₀ sd c c') {D : Finset 𝔸} {a : A} {p : Part 𝔸 W Fml}
     {q : E.Q} {T : Tbl 𝔸 W Fml} {o : Option Fml} (hsd : sd ⊆ D)
-    (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))  {Sp : Stops 𝔸 W Fml}
+    (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) {Sp : Stops 𝔸 W Fml}
     (hm : (windows M sem J).ok Sp D (Tree.ret (.inr a)) p)
     (hSp : StopOk sem Sp o) (hmon : Monotone Sp)
     (hK : Start E D T t p o q) (hF : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))
@@ -114,7 +118,6 @@ theorem infiniteContexts (H : Progress M sem J s₀ sd c c') {D : Finset 𝔸} {
   refine ⟨fun s => (sys M sem E).Inf s ∨
     ∃ (s₃ : Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.Q) (D₂ : Finset 𝔸) (σ₁₂ : Cfg 𝔸 S W Fml (Y ⊕ A))
       (x₂ : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q)
-
       (σc₂ : Cfg 𝔸 S W Fml Y) (qc₂ : E.Q) (ρ'₂ : Cfg 𝔸 S W Fml Y),
       (sys M sem E).Reach s s₃ ∧ Boundary M sem E J sd c c' s₃ D₂ σ₁₂ x₂ σc₂ qc₂ ρ'₂ ∧
         (sys M sem E).Inf (D₂, σc₂, qc₂),

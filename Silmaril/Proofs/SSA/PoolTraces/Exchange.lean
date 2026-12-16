@@ -2,8 +2,11 @@ module
 
 public import Silmaril.Proofs.SSA.PoolTraces.Windows
 
-/-! The proofs for sequence and replacement here generalize Neel Krishnaswami's
-`Thread/PoolSeq` and `Thread/PoolReplace` to well-typed open prefixes. -/
+/-! Adapt resumption and replacement to prefixes with open returns.
+Iterate replacement over any finite set of live threads.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolSeq`, `PoolReplace`. -/
 
 @[expose] public section
 
@@ -261,7 +264,6 @@ theorem exchange (L : Laws M sem)
     obtain ⟨_, hr'', rfl⟩ := (halt_sim H).reach rfl hr'
     exact DivAt.rename L.hE L.hsem (hK.setThr ht hs) hp ⟨D'', τ, hr'', (halt_sim H).div rfl hv⟩
 
-
 variable {B : Finset 𝔸} {w w' : Tr 𝔸 Fml S Y} {g : Part 𝔸 W Fml}
 
 structure OpenLe (R : Discipline M sem Y) (Sp : Stops 𝔸 W Fml) (D : Finset 𝔸)
@@ -299,6 +301,7 @@ theorem OpenLe.replace (h : OpenLe R Sp B w w' p) (L : Laws M sem) (hd : B ⊆ D
 
 omit [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)]
   [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] in
+
 theorem stopHere (σ : Cfg 𝔸 S W Fml Y) (t : 𝔸) : StopOk sem (σ.stopPost sem t) (σ.tok.val t) := by
   cases he : σ.tok.val t with
   | none => exact fun _ => Set.subset_empty_iff.1 fun _ ⟨_, h, _⟩ => by rw [he] at h; cases h

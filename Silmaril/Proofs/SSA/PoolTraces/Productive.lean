@@ -2,7 +2,11 @@ module
 
 public import Silmaril.Proofs.SSA.PoolTraces.Boundary
 
-/-! Substitution and safety for recursive layers of Krishnaswami's thread trees. -/
+/-! Bound silent unfolding over a finite live set. Before a recursive
+return can be reached, the reassembled pool must take a step.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolLoopCong4`, `PoolLoopCong6`. -/
 
 @[expose] public section
 
@@ -62,7 +66,7 @@ omit [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 
   [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 A] in
 private theorem productive {v : Tr 𝔸 Fml S (Y ⊕ A)} (hn : Tree.bind v (Tree.go c') ≠ ⊥) :
     ∃ ℓ : ℕ, ∀ m, ℓ ≤ m → ∀ a, unroll c' m v ≠ Tree.ret (.inr a) := by
-  rcases Tree.cases v with rfl | ⟨y | a,rfl⟩ | ⟨α,κ,rfl⟩
+  rcases Tree.cases v with rfl | ⟨y | a, rfl⟩ | ⟨α, κ, rfl⟩
   · exact (hn (Tree.bot_bind _)).elim
   · exact ⟨0, fun m _ a he => by
       rw [unroll, Tree.ret_bind] at he
@@ -83,15 +87,15 @@ theorem Boundary.ready (hB : Boundary M sem E J sd c c' u' D σ₁ x σc qc ρ')
   have hi : ∀ t ∈ σ₁.pool.dom, ∃ ℓ : ℕ, ∀ m, ℓ ≤ m →
       NoRight t (D, mapLive (unroll c' m) σ₁, x) := by
     intro t ht
-    obtain ⟨⟨v,p⟩,hv⟩ := FMap.mem_dom_iff.1 ht
+    obtain ⟨⟨v, p⟩, hv⟩ := FMap.mem_dom_iff.1 ht
     have hne : Tree.bind v (Tree.go c') ≠ ⊥ := by
       intro he
-      obtain ⟨w,hw,he'⟩ := hB.right.thr hv
+      obtain ⟨w, hw, he'⟩ := hB.right.thr hv
       change w = Tree.bind v (Tree.go c') at he'
       rw [he', he] at hw
       have hj := hB.join
       cases hj with
-      | mk hsp _ _ _ _ => exact hb ⟨t,p,hsp.pool.left hw⟩
+      | mk hsp _ _ _ _ => exact hb ⟨t, p, hsp.pool.left hw⟩
     obtain ⟨ℓ, hℓ⟩ := productive hne
     refine ⟨ℓ, fun m hm => ⟨hB.left.ids (Finset.mem_union_left _ ht), ?_, ?_⟩⟩
     · intro a r he
@@ -107,8 +111,8 @@ theorem Boundary.ready (hB : Boundary M sem E J sd c c' u' D σ₁ x σc qc ρ')
     | empty => exact fun _ => ⟨0, fun _ _ _ ht => (Finset.notMem_empty _ ht).elim⟩
     | @insert t U _ ih =>
       intro he
-      obtain ⟨n,hn⟩ := hi t (he (Finset.mem_insert_self _ _))
-      obtain ⟨k,hk⟩ := ih ((Finset.subset_insert t _).trans he)
+      obtain ⟨n, hn⟩ := hi t (he (Finset.mem_insert_self _ _))
+      obtain ⟨k, hk⟩ := ih ((Finset.subset_insert t _).trans he)
       refine ⟨max n k, fun m hm a ha => ?_⟩
       rcases Finset.mem_insert.1 ha with rfl | ha
       · exact hn m ((le_max_left _ _).trans hm)

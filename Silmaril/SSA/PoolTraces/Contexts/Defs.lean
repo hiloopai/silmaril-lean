@@ -67,7 +67,9 @@ inductive Layer (J : Inv 𝔸 W Fml X A) :
           (k (.inr PUnit.unit)) (k' (.inr PUnit.unit)) pc) →
       (∀ a ∉ D, ∀ pc pp pp', pc ∈ sem P → Join pc pp p → Join pp (hdl W a R) pp' →
         Layer J Q Sp (insert a D) (k (.inl a)) (k' (.inl a)) pp') →
-      Layer J Q Sp D (Tree.node (⟨.inr .fork, (P, R)⟩ : (thrSigF 𝔸 Fml S).Act) k) (Tree.node (⟨.inr .fork, (P, R)⟩ : (thrSigF 𝔸 Fml S).Act) k') p
+      Layer J Q Sp D (Tree.node (⟨.inr .fork, (P, R)⟩ : (thrSigF 𝔸 Fml S).Act) k)
+        (Tree.node (⟨.inr .fork, (P, R)⟩ : (thrSigF 𝔸 Fml S).Act) k') p
+
 /-- Closure of the typing invariant under one unfolding. -/
 structure Recursive (J : Inv 𝔸 W Fml X A) (s : Finset 𝔸)
     (c c' : A → Tr 𝔸 Fml S (X ⊕ A)) : Prop where

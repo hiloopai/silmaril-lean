@@ -3,7 +3,11 @@ module
 public import Silmaril.Proofs.SSA.PoolTraces.Sequences
 public import Silmaril.Proofs.SSA.PoolTraces.Forks
 
-/-! Substitution and safety for recursive layers of Krishnaswami's thread trees. -/
+/-! Order the two open prefixes and preserve their typing when results
+enter or leave the outbox.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolLoopCong3`. -/
 
 @[expose] public section
 
@@ -71,7 +75,7 @@ variable {σ τ : Cfg 𝔸 S W Fml X} {C : Discipline M sem X} {E : Env 𝔸 W F
 structure Held (C : Discipline M sem X) (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml X)
     (g : Part 𝔸 W Fml) : Prop where
   checked : Checked C D σ g
-  out : ∀ t x p, σ.out.val t = some (x,p) → C.ok (σ.stopPost sem t) D (Tree.ret x) p
+  out : ∀ t x p, σ.out.val t = some (x, p) → C.ok (σ.stopPost sem t) D (Tree.ret x) p
 
 omit [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
 private theorem tokenStep {s : 𝔸} {B N : Finset 𝔸} (h : Step M sem σ g s B N τ)
@@ -99,9 +103,9 @@ theorem Held.estep (h : Held C u.1 u.2.1 (E.part u.2.2)) (hs : (sys M sem E).ste
   cases hs with
   | @mk D σ τ q s B N z hf hs hd =>
     intro t x p ho
-    change τ.out.val t = some (x,p) at ho
+    change τ.out.val t = some (x, p) at ho
     have hsub : D ⊆ D ∪ N ∪ supp z.1 := Finset.subset_union_left.trans Finset.subset_union_left
-    have old (he : σ.out.val t = some (x,p)) :
+    have old (he : σ.out.val t = some (x, p)) :
         C.ok (τ.stopPost sem t) (D ∪ N ∪ supp z.1) (Tree.ret x) p :=
       C.relax (h.out t x p he) hsub (fun _ _ _ => subset_rfl) fun _ _ _ _ ⟨a, ha, hx⟩ =>
         ⟨a, (tokenStep hs hf.out (FMap.mem_dom_of_eq_some he)).trans ha, hx⟩
@@ -110,11 +114,11 @@ theorem Held.estep (h : Held C u.1 u.2.1 (E.part u.2.2)) (hs : (sys M sem E).ste
       obtain ⟨_, _, rfl⟩ := hs.ret_inv hy
       by_cases e : t = s
       · subst t
-        have he : (y,r) = (x,p) := by simpa [Cfg.putOut, Cfg.dropThr] using ho
-        obtain ⟨rfl,rfl⟩ := Prod.mk.inj he
+        have he : (y, r) = (x, p) := by simpa [Cfg.putOut, Cfg.dropThr] using ho
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
         exact C.relax (h.checked.safe _ _ _ hy) hsub (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
       · exact old (by simpa [Cfg.putOut, Cfg.dropThr, FMap.val_insert_of_ne _ e] using ho)
-    · rw [hs.out_eq fun x p e => hr ⟨x,p,e⟩] at ho
+    · rw [hs.out_eq fun x p e => hr ⟨x, p, e⟩] at ho
       exact old ho
 
 theorem Held.emove {b} (h : Held C u.1 u.2.1 (E.part u.2.2)) (hs : (sys M sem E).move u b u') :
@@ -142,8 +146,8 @@ theorem Held.unret (h : Held C D σ g) (hu : Unret σ.out.dom σ τ) : Checked C
   have e : τ.stopPost sem t = σ.stopPost sem t := by unfold Cfg.stopPost; rw [hu.tok]
   rw [e]
   by_cases ho : t ∈ σ.out.dom
-  · obtain ⟨y,r,hy,_,hr,_⟩ := hu.pend t ho
-    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (hr.symm.trans ht))
+  · obtain ⟨y, r, hy, _, hr, _⟩ := hu.pend t ho
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hr.symm.trans ht))
     exact h.out _ _ _ hy
   · exact h.checked.safe _ _ _ ((hu.same t ho).1.symm.trans ht)
 
@@ -171,13 +175,14 @@ theorem knownUnret (hk : Supports (↑D : Set 𝔸) σ) (hu : Unret σ.out.dom �
   have ho : τ.out.dom = ∅ := by rw [hu.out_dom, Finset.sdiff_self]
   refine Cfg.supports_iff.2 ⟨hu.tbl.symm ▸ hs, cells (by rw [hu.pool_dom]; exact Cfg.ids_subset hk) ?_,
     cells (by rw [ho]; exact Finset.empty_subset _) ?_, hu.rest.symm ▸ hr, hu.tok.symm ▸ ht⟩
-  · rintro t ⟨v,p⟩ he
+  · rintro t ⟨v, p⟩ he
     refine supports_pair (C.advance (h.safe _ _ _ he)).sup (supports_iff_supp.2 ?_)
     by_cases e : t ∈ σ.out.dom
-    · obtain ⟨_,_,hx,_,hy,_⟩ := hu.pend t e
-      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (hy.symm.trans he))
+    · obtain ⟨_, _, hx, _, hy, _⟩ := hu.pend t e
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hy.symm.trans he))
       exact (Cfg.supports_out hk hx).2.2
     · exact (Cfg.supports_thr hk ((hu.same t e).1.symm.trans he)).2.2
   · intro t z he
     exact (Finset.notMem_empty t (ho ▸ FMap.mem_dom_of_eq_some he)).elim
+
 end SSA.Pool.PoolTraces.Proofs

@@ -2,7 +2,11 @@ module
 
 public import Silmaril.Proofs.SSA.PoolTraces.Expand
 
-/-! Substitution and safety for recursive layers of Krishnaswami's thread trees. -/
+/-! Relate the two completed pools through one unfinished pool. Every
+live thread may have recursive calls and every pending result may resume.
+
+Based on Neel Krishnaswami’s *ssa-v2*, `lean/SSA/Thread/`,
+`PoolLoopCong4`. -/
 
 @[expose] public section
 
@@ -31,19 +35,19 @@ structure Boundary (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) 
     (u' : Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.Q) (D : Finset 𝔸) (σ₁ : Cfg 𝔸 S W Fml (Y ⊕ A))
     (x : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q)
     (σc : Cfg 𝔸 S W Fml Y) (qc : E.Q) (ρ' : Cfg 𝔸 S W Fml Y) : Prop where
-  /-- the first pool is good -/
+  /-- The unfinished pool satisfies the local typing discipline. -/
   good : Checked (windows M sem J) D σ₁ x.2.1
-  /-- the names of the loop are known -/
+  /-- The initial support remains known. -/
   base : sd ⊆ D
   /-- the names of the first pool -/
   pool : Supports (↑D : Set 𝔸) σ₁
   /-- the names of the state of the environment that goes on -/
   state : Supports (↑D : Set 𝔸) x
-  /-- the pool of the loop of `c` -/
+  /-- Complete the unfinished threads with the source continuation. -/
   left : FRel M sem E (Tree.go c) (D, σc, qc) (D, σ₁, x)
   /-- its names are known -/
   known : Known E D σc qc
-  /-- the pool of the loop of `c'` -/
+  /-- Complete the same threads with the target continuation. -/
   right : PRel (Cont (Tree.go c')) NoRes σ₁ ρ'
   /-- beside `E` -/
   join : JRel sem E u' (D, ρ', x)
@@ -57,8 +61,8 @@ variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q]
   {x : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q} {a : A} {r : Part 𝔸 W Fml}
   {σc : Cfg 𝔸 S W Fml Y} {qc : E.Q} {ρ' : Cfg 𝔸 S W Fml Y}
 
-
 namespace Boundary
+
 theorem named_loop (H : Progress M sem J s₀ sd c c')
     (hB : Boundary M sem E J sd c c' u' D σ₁ x σc qc ρ') {F : E.Q → Prop}
     (hF : ∀ π : FinPerm 𝔸, (∀ a ∈ sd, π a = a) → ∀ q, F q → F (π • q)) :
@@ -71,14 +75,14 @@ theorem known_loop (H : Progress M sem J s₀ sd c c')
     (hB : Boundary M sem E J sd c c' u' D σ₁ x σc qc ρ') {F : E.Q → Prop}
     (hF : ∀ π : FinPerm 𝔸, (∀ a ∈ sd, π a = a) → ∀ q, F q → F (π • q))
     {w : OpenCfg 𝔸 S W Fml Y A} (hw : Supports (↑D : Set 𝔸) w) (b : Bool) :
-    Known (E.loop M sem c F) D w (x,b) :=
+    Known (E.loop M sem c F) D w (x, b) :=
   ⟨hB.named_loop H hF, hw, fun π hπ => Prod.ext (hB.state π hπ) rfl⟩
 
 theorem poolLe (H : Progress M sem J s₀ sd c c')
     (hB : Boundary M sem E J sd c c' u' D σ₁ x σc qc ρ') {F : E.Q → Prop}
     (hF : ∀ π : FinPerm 𝔸, (∀ a ∈ sd, π a = a) → ∀ q, F q → F (π • q)) (m : ℕ) (b : Bool) :
     PoolLe M sem (E.loop M sem c F) D (mapLive (unroll c m) σ₁)
-      (mapLive (unroll c' m) σ₁) (x,b) := by
+      (mapLive (unroll c' m) σ₁) (x, b) := by
   have hd := H.base.trans hB.base
   have hg := (expandHeld H.recurs m hd hB.good hB.right.out_empty).checked
   refine replaceMany H.toLaws (hB.known_loop H hF (mapKnown hB.pool _ hg) b) hg
@@ -86,9 +90,9 @@ theorem poolLe (H : Progress M sem J s₀ sd c c')
   · intro t ht
     simp only [mapLive, FMap.val_mapVal, FMap.not_mem_dom_iff.1 ht, Option.map_none]
   · intro t ht
-    obtain ⟨⟨v,p⟩,he⟩ := FMap.mem_dom_iff.1 ht
+    obtain ⟨⟨v, p⟩, he⟩ := FMap.mem_dom_iff.1 ht
     have hm : Monotone (σ₁.stopPost sem t) := fun _ _ _ => subset_rfl
-    exact ⟨_,_,_,mapped _ he,mapped _ he,
+    exact ⟨_, _, _, mapped _ he, mapped _ he,
       orderLayer H.toLaws (expandLayer H.recurs m hd (hB.good.safe _ _ _ he) hm) hm⟩
 
 theorem right_brel (hB : Boundary M sem E J sd c c' u' D σ₁ x σc qc ρ') (m : ℕ) :
@@ -137,39 +141,39 @@ theorem next (H : Progress M sem J s₀ sd c c')
     (hB : Boundary M sem E J sd c c' u' D σ₁ x σc qc ρ') {F : E.Q → Prop}
     (hF : ∀ π : FinPerm 𝔸, (∀ a ∈ sd, π a = a) → ∀ q, F q → F (π • q)) (m : ℕ) {b₀ bw : Bool}
     {Dw : Finset 𝔸} {σw : OpenCfg 𝔸 S W Fml Y A} {xw : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q}
-    (hU : (sys M sem (E.loop M sem c F)).Reach (D, mapLive (unroll c' m) σ₁, (x,b₀))
-      (Dw,σw,(xw,bw))) :
+    (hU : (sys M sem (E.loop M sem c F)).Reach (D, mapLive (unroll c' m) σ₁, (x, b₀))
+      (Dw, σw, (xw, bw))) :
     ∃ (Dc : Finset 𝔸) (σc₀ : Cfg 𝔸 S W Fml Y) (qc₀ : E.Q), D ⊆ Dc ∧ Dc ⊆ Dw ∧
-      Known E Dc σc₀ qc₀ ∧ BRel sem E (Tree.go c) (Dw,σw,xw) (Dc,σc₀,qc₀) ∧
-      ∀ u'₀, BRel sem E (Tree.go c') (Dw,σw,xw) u'₀ →
+      Known E Dc σc₀ qc₀ ∧ BRel sem E (Tree.go c) (Dw, σw, xw) (Dc, σc₀, qc₀) ∧
+      ∀ u'₀, BRel sem E (Tree.go c') (Dw, σw, xw) u'₀ →
         ∃ τ ρ'₀, Boundary M sem E J sd c c' u'₀ Dw τ xw σc₀ qc₀ ρ'₀ := by
   have hd := H.base.trans hB.base
   have hg := expandHeld (recursiveRight H.recurs) m hd hB.good hB.right.out_empty
   have hKw := Held.reach (E := E.loop M sem c F) hU hg
   have hKnw := Known.reach H.hW hU (hB.known_loop H hF (mapKnown hB.pool _ hg.checked) b₀)
-  obtain ⟨ρ,hk,hgood,hBh⟩ := hybridMany H.recurs hd hg.checked hB.known hB.left
+  obtain ⟨ρ, hk, hgood, hBh⟩ := hybridMany H.recurs hd hg.checked hB.known hB.left
     rfl rfl rfl rfl σ₁.pool.dom (fun t ht => by
-      simp only [mapLive,FMap.val_mapVal,FMap.not_mem_dom_iff.1 ht,Option.map_none])
+      simp only [mapLive, FMap.val_mapVal, FMap.not_mem_dom_iff.1 ht, Option.map_none])
     (fun t ht => by
-      obtain ⟨⟨v,p⟩,he⟩ := FMap.mem_dom_iff.1 ht
-      exact ⟨_,_,_,he,mapped _ he⟩)
-  obtain ⟨_,hUE,rfl⟩ := (gate_sim (M := M) (sem := sem) (E₀ := E.resume M sem (Tree.go c) F)
+      obtain ⟨⟨v, p⟩, he⟩ := FMap.mem_dom_iff.1 ht
+      exact ⟨_, _, _, he, mapped _ he⟩)
+  obtain ⟨_, hUE, rfl⟩ := (gate_sim (M := M) (sem := sem) (E₀ := E.resume M sem (Tree.go c) F)
     (fun x : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q => F x.2.2)).reach rfl hU
-  obtain ⟨⟨Dc,σc₀,qc₀⟩,hrc,hBc⟩ := (resume_merge H.hW H.hM).reach hBh (reach_resume_iff.1 hUE)
+  obtain ⟨⟨Dc, σc₀, qc₀⟩, hrc, hBc⟩ := (resume_merge H.hW H.hM).reach hBh (reach_resume_iff.1 hUE)
   have hK₀ := Known.reach H.hW hrc hk
-  obtain ⟨τ,_,hUn,_,_,_⟩ := show BRel sem E (Tree.go c) _ _ from hBc
+  obtain ⟨τ, _, hUn, _, _, _⟩ := show BRel sem E (Tree.go c) _ _ from hBc
   have hGτ := hKw.unret hUn
-  obtain ⟨ρ₀,hPρ₀,hJρ₀,hidsτ⟩ := hBc.unret hUn
-  obtain ⟨hDc,hJρ₀'⟩ := hJρ₀.grow
-  refine ⟨Dc,σc₀,qc₀,reach_names hrc,hDc,hK₀,hBc,fun u'₀ hB' => ?_⟩
-  obtain ⟨ρ'₀,hPρ',hJρ',_⟩ := hB'.unret hUn
-  exact ⟨τ,ρ'₀,
+  obtain ⟨ρ₀, hPρ₀, hJρ₀, hidsτ⟩ := hBc.unret hUn
+  obtain ⟨hDc, hJρ₀'⟩ := hJρ₀.grow
+  refine ⟨Dc, σc₀, qc₀, reach_names hrc, hDc, hK₀, hBc, fun u'₀ hB' => ?_⟩
+  obtain ⟨ρ'₀, hPρ', hJρ', _⟩ := hB'.unret hUn
+  exact ⟨τ, ρ'₀,
     { good := hGτ
       base := hB.base.trans (reach_names hU)
       pool := knownUnret hKnw.pool hUn hGτ
       state := fun π hπ => congrArg Prod.fst (hKnw.state π hπ)
-      left := ⟨ρ₀,hPρ₀,hJρ₀',subset_rfl,fun _ _ => Finset.subset_union_left,
-        (Good.reach hrc hgood).mono hDc,hidsτ⟩
+      left := ⟨ρ₀, hPρ₀, hJρ₀', subset_rfl, fun _ _ => Finset.subset_union_left,
+        (Good.reach hrc hgood).mono hDc, hidsτ⟩
       known := hK₀.mono hDc
       right := hPρ'
       join := hJρ' }⟩
