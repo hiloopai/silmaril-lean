@@ -1,0 +1,54 @@
+module
+
+public import Silmaril.SSA.Analysis.Defs
+
+/-! # From checked local entailments to all reachable prefixes -/
+
+@[expose] public section
+
+namespace Silmaril.SSA.Analysis
+
+variable {P : Type} {F : Flow P} {I J : Predicate F} {p : P} {s : F.State p}
+
+/-- Each finite prefix ends in the certified invariant, including prefixes of
+nonterminating executions. No solver or iteration hypothesis appears here. -/
+theorem reachable_sound (h : Checked F I) (r : Reachable F p s) : I p s := by
+  induction r with
+  | start hs => exact h.entry hs
+  | next e _ st ih => exact h.edge e ih st
+
+/-- Apply a local query to a certified fact at a reachable point. -/
+theorem Checked.query (h : Checked F I) {Q : F.State p → Prop}
+    (entails : ∀ s, I p s → Q s) (r : Reachable F p s) : Q s :=
+  entails s (reachable_sound h r)
+
+/-- Independently checked analyses of the same execution accumulate by
+conjunction. Both premises remain visible to downstream queries. -/
+theorem Checked.and (a : Checked F I) (b : Checked F J) :
+    Checked F (fun p s => I p s ∧ J p s) where
+  entry h := ⟨a.entry h, b.entry h⟩
+  edge e {_ _} h st := ⟨a.edge e h.1 st, b.edge e h.2 st⟩
+
+variable {A : P → Type} [Domain F.State A] {T : Transfer F A} {x : Assignment A}
+
+/-- Reusable semantic evidence discharges the concrete proof obligations. -/
+theorem Postfixed.checked [OrderSound F.State A] (h : Postfixed T x) (valid : T.Sound) :
+    Checked F (meaning F x) where
+  entry hs := OrderSound.weaken h.entry (valid.seed hs)
+  edge e {_ _} hs st := OrderSound.weaken (h.edge e) (valid.next e _ hs st)
+
+variable [∀ p, DecidableRel (Domain.le (S := F.State) (A := A) p)]
+
+/-- Exact reflection of the inequalities, including edges into joins and loops. -/
+theorem check_iff (es : Edges F) (T : Transfer F A) (x : Assignment A) :
+    check es T x = true ↔ Postfixed T x := by
+  rw [check, decide_eq_true_eq]
+  exact ⟨fun h => ⟨h.1, fun e => h.2 e (es.complete e)⟩,
+    fun h => ⟨h.entry, fun e _ => h.edge e⟩⟩
+
+/-- The convenient entry point for executable analyses. -/
+theorem check_sound [OrderSound F.State A] {es : Edges F} (valid : T.Sound)
+    (ok : check es T x = true) : Checked F (meaning F x) :=
+  ((check_iff es T x).mp ok).checked valid
+
+end Silmaril.SSA.Analysis
