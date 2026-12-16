@@ -104,6 +104,8 @@ def examples():
         ("comparisons/loop-retraction", 1), ("comparisons/atomic-visibility", 1),
         ("signature-restriction", 1), ("comparisons/run-determinacy", 1),
         ("../../../Silmaril/SSA/EntryExchange/README", 1),
+        ("krishnaswami-interp-erasure", 1), ("krishnaswami-pool-laws-r", 1),
+        ("comparisons/signature-restriction", 1), ("comparisons/uniform-reserve", 1),
         ("comparisons/base-extra-action", 1), ("comparisons/base-bind-beta", 1),
         ("comparisons/base-abstraction", 1), ("comparisons/base-discard-name", 1),
         ("comparisons/base-loop-naturality", 1), ("comparisons/data-implementation", 2),
