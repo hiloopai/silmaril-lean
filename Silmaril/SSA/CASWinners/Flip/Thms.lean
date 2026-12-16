@@ -72,7 +72,8 @@ theorem length (support : HasSupp (program out))
 support. The thread retains a positive timestamp on a fresh name. -/
 theorem clean (support : HasSupp (program out))
     (run : RPoolExitsV (Atomic.mach A) (St.init (program out), Views.init V) m B x U n) :
-    n = m ∧ Disjoint B (supp (𝔸 := A) m) ∧ V ≤ U ∧ ∃ l ∈ B, V.ts l = 0 ∧ 0 < U.ts l :=
+    n = m ∧ Disjoint B (supp (𝔸 := A) m) ∧ V ≤ U ∧ Disjoint B (supp (𝔸 := A) V) ∧
+      ∃ l ∈ B, ∃ t : ℕ, 0 < t ∧ U = V.set l t :=
   Proofs.clean support run
 
 end SSA.CASWinners.Flip

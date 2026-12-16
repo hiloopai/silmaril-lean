@@ -62,7 +62,8 @@ theorem flip_run :
   Proofs.flip_run
 
 theorem cas_clean (h : RPoolExitsV (machine A) (casPool A, Views.init V) m B b U n) :
-    n = m ∧ Disjoint B (supp (𝔸 := A) m) ∧ V ≤ U ∧ ∃ l ∈ B, V.ts l = 0 ∧ 0 < U.ts l :=
+    n = m ∧ Disjoint B (supp (𝔸 := A) m) ∧ V ≤ U ∧ Disjoint B (supp (𝔸 := A) V) ∧
+      ∃ l ∈ B, ∃ t : ℕ, 0 < t ∧ U = V.set l t :=
   Flip.clean (Flip.supported fun π w => ((tested A).equiv none π w).symm) (cas_run.1 h)
 
 end SSA.CASChoice
