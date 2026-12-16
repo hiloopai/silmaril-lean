@@ -30,4 +30,12 @@ inductive Outer (R : Rule → Prop) : Site.J N → Prop
       Step (specs N) (HeapTypicality.effects N) X b (.eqLab L t u M) →
       (∀ j, X j → Outer R j) → Outer R (.eqLab L t u M)
 
+/-- Allow *unrestricted* transitivity and record operations along the label
+path. Stoup lets and loops may occur in the terms, and any inference on them
+may be used below a typing or a region equation. -/
+def RecordRule : Rule → Prop
+  | .congSletLab | .stoupBetaLab | .congFix | .fixBeta | .fixNat | .fixDiag
+    | .fixUnique | .fixSim => False
+  | _ => True
+
 end SSA.RecordDerivations
