@@ -313,19 +313,21 @@ The common exits and the change of entry each have a partial typing.
 
 For the standard heap and effects with an empty region axiom table,
 [#12677](comparisons/base-endpoints.md) extracts both partial typings
-from any derivable label equation. The [combined test](../../../../Silmaril/SSA/BaseRuleRepair/Standard/Thms.lean)
+from any derivable label equation. The [combined test](../../../../Silmaril/SSA/BaseRuleRepair/Ungraded/Thms.lean)
 therefore needs only **one further endpoint check** after the loop data
 and the square. The right side must type at the stated assertions with
 effect promises erased. This test is necessary as well as sufficient.
 It does not decide whether the loop data themselves imply that typing.
 
 Here `Proven` selects `Std.specs ℕ` and the standard effects.
-Use `.mpr` to build the equation from the typing, or `.mp` to
-extract the typing. Save this example as `Variant.lean`.
+The exits were typed against `K'`, while the loop bodies expect `K`.
+Only their assertions must match. `same` checks this after erasing
+the grades. Use `.mpr` to build the equation from the right typing
+or `.mp` to extract the erased typing. Save this example as `Variant.lean`.
 
 ```lean
 module
-import Silmaril.SSA.BaseRuleRepair.Standard.Thms
+import Silmaril.SSA.BaseRuleRepair.Ungraded.Thms
 
 open SSA SSA.Ref SSA.Std SSA.Nom SSA.BaseRuleRepair
 open SSA.BasePreservation.Escape (Proven)
@@ -339,21 +341,22 @@ variable {Γ : Ctx sig} {l k j j' : sig.LTy} {O : sig.Ty}
 example (ρ : (model ℕ).ty O → (model ℕ).ty O → Prop)
     (hρ : ∀ (π : FinPerm ℕ) m n, ρ m n → ρ (π • m) (π • n)) (wf : WellFounded ρ)
     (smaller : Proven (.lab .part (.prod K.wk (N.lower ρ hρ)) t.wk N))
-    (exits : Proven (.lab .part L s K))
+    {K' : LTyR (model ℕ) Γ k} (same : K'.set .none = K.set .none)
+    (exits : Proven (.lab .part L s K'))
     (body : Proven (.lab .part (.prod K J') t' J'))
     (entry : Proven (.lab .part J' h N.ex))
     (square : Proven (.eqLab (.prod K J')
       (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup)))) (h.ssubst t') N.ex))
     (right : Proven (.lab .part L (h.ssubst (.fix s t')) N.ex)) :
     Proven (.eqLab L (.fix s t) (h.ssubst (.fix s t')) N.ex) :=
-  (Standard.variant_iff (Sg := specs ℕ) (fun _ _ _ _ bad => bad) ρ hρ wf
-    (erase smaller) (erase exits) (erase body) (erase entry) square).mpr (erase right)
+  (variant_ungraded_iff (Sg := specs ℕ) (fun _ _ _ _ bad => bad) ρ hρ wf
+    (erase smaller) (same ▸ erase exits) (erase body) (erase entry) square).mpr (erase right)
 
-#print axioms SSA.BaseRuleRepair.Standard.variant_iff
+#print axioms SSA.BaseRuleRepair.variant_ungraded_iff
 ```
 
 ```sh
-m=Silmaril.SSA.BaseRuleRepair.Standard.Thms
+m=Silmaril.SSA.BaseRuleRepair.Ungraded.Thms
 lake build --wfail +$m
 lake env lean -DwarningAsError=true -DautoImplicit=false Variant.lean
 lake env leanchecker --fresh $m

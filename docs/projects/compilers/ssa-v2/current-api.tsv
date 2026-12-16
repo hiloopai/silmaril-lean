@@ -135,4 +135,4 @@ ownership	Silmaril.SSA.Krishnaswami.Par.GhostAlongHavoc.Thms	SSA.Machine	agreeNo
 12680	Silmaril.SSA.HeapOwnership.Thms	SSA.HeapOwnership	write_not_refNom exhales_not_refNom havoc_not_refNom write_agreeNom_iff exhales_agreeNom_iff havoc_agreeNom_iff
 12681	Silmaril.SSA.BaseRuleRepair.Thms	SSA.BaseRuleRepair	unfold_let unique_let variant_let project_lab project_reg erase variant variant_ungraded
 12683	Silmaril.SSA.HavocValidity.Thms	SSA.HavocValidity	ValidPlacement exchange absorption free_fails exchange_iff inner_iff
-variant	Silmaril.SSA.BaseRuleRepair.Standard.Thms	SSA.BaseRuleRepair.Standard	endpoints variant_iff
+variant	Silmaril.SSA.BaseRuleRepair.Ungraded.Thms	SSA.BaseRuleRepair	endpoints_ungraded variant_ungraded_iff

@@ -38,7 +38,7 @@ are reproducible at their own revisions.
 
 | Claim | Decision and public clients |
 | --- | --- |
-| Base §1.9 · #12677, #12681 | [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) follows from the decreasing first body, second body, common exits, change of entry, square and endpoint typings. No typing of the substituted unfolding or competitor is needed. On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `Standard.variant_iff` to check the right endpoint. |
+| Base §1.9 · #12677, #12681 | [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) follows from the decreasing first body, second body, common exits, change of entry, square and endpoint typings. No typing of the substituted unfolding or competitor is needed. On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `variant_ungraded_iff` to check the right endpoint. |
 | Base S7 · #12669, #12670, #12676, #12679 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. With the printed caller premise the implementation typing for replacement is redundant. |
 | Concurrent L1 · #12672, #12673, #12678, #12683 | [All five primitives](release.md#l1-and-the-two-havoc-rules) satisfy absorption. Exactly free can fail exchange. [Independence](release.md#independence-over-the-smaller-lean-table) tests a smaller signature and does not retract validity. |
 | A5 · #12680 | [All three ownership tests](release.md#ownership-tests-in-the-standard-heap) refute nominal process refinement without the relevant owned part. Whole-heap equality can miss this failure. |
@@ -236,9 +236,9 @@ m=Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.LetIter.Thms
 lake build --wfail +Silmaril.SSA.CalculiTranslations.Thms +$m
 lake env leanchecker --fresh Silmaril.SSA.CalculiTranslations.Purity
 lake env leanchecker --fresh $m
-lake build --wfail +Silmaril.SSA.HavocValidity.Thms +Silmaril.SSA.BaseRuleRepair.Standard.Thms
+lake build --wfail +Silmaril.SSA.HavocValidity.Thms +Silmaril.SSA.BaseRuleRepair.Ungraded.Thms
 lake env leanchecker --fresh Silmaril.SSA.HavocValidity.Thms
-lake env leanchecker --fresh Silmaril.SSA.BaseRuleRepair.Standard.Thms
+lake env leanchecker --fresh Silmaril.SSA.BaseRuleRepair.Ungraded.Thms
 ```
 
 ### Maintaining this guide
