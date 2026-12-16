@@ -4,6 +4,7 @@ public import Silmaril.SSA.SSAClosurePaths.Graph.Thms
 public import Silmaril.SSA.SSAClosurePaths.Source.Thms
 public import Silmaril.SSA.SSAClosurePaths.Infinite.Thms
 public import Silmaril.SSA.SSAClosurePaths.Finite.Thms
+public import Silmaril.SSA.SSAClosurePaths.Progress.Thms
 
 /-!
 # Infinite paths of the ordinary closure compiler
