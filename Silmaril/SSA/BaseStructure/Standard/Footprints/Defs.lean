@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.BasePreservation.Escape.Thms
+public import Silmaril.SSA.BasePreservation.Live.Thms
 
 /-!
 # Names in ghost footprints and label arguments
@@ -39,6 +39,23 @@ def FromHeap : {l : sig.LTy} → LTyR (model N) Γ l → Prop
       w ∈ Q.sat (γ, a) → supp (𝔸 := N) a ⊆ supp γ ∪ supp w
   | _, .prod L M => FromHeap L ∧ FromHeap M
 
+/-- A sufficient syntactic test when the proof omits both changes of effect by equality. -/
+def Bounded : {Γ : Ctx Std.sig} → {l : Std.sig.LTy} → {k : Std.sig.CTy} →
+    RTm (Std.model N) Γ l k → Prop
+  | _, _, _, .stoup | _, _, _, .top | _, _, _, .abort _ => True
+  | _, _, _, .fst t | _, _, _, .snd t => Bounded t
+  | _, _, _, .pair t u | _, _, _, .fix t u | _, _, _, .slet t u => Bounded t ∧ Bounded u
+  | _, _, _, .lam r | _, _, _, .app r _ => Bounded r
+  | _, _, _, .let_ _ r | _, _, _, .letpair _ r | _, _, _, .op _ _ r => Bounded r
+  | _, _, _, .case _ r t => Bounded r ∧ Bounded t
+  | _, _, _, .new r | _, _, _, .exhale _ _ r => Bounded r
+  | _, _, _, .inhale _ Q r => Known Q ∧ Bounded r
+  | _, _, _, .observe _ Q r => Owned Q ∧ Bounded r
+  | _, _, _, .par r t u => Bounded r ∧ Bounded t ∧ Bounded u
+
+/-- Permit active read-only invariance and all operational rules. -/
+def NoTransfer (b : Rule) : Prop := b ≠ .eqEffectReg ∧ b ≠ .eqEffectLab
+
 /-- Only the ghost binders introduced by this inference need footprint checks. -/
 def Ghost : {Γ : Ctx sig} → {l : sig.LTy} → RTm (model N) Γ l .reg → Prop
   | _, _, .observe _ Q _ => Owned Q
@@ -69,5 +86,14 @@ inductive Checked : Site.J N → Prop
   | label {Γ : Ctx sig} {l k : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k} {m t} :
       Exits L → (∀ {Δ} (σ : Subst Γ Δ), Proven (.lab m (L.substS σ) (t.subst σ) (M.substS σ))) →
       Checked (.lab m L t M)
+
+/-- At nested replacements use a checked producer or an earlier live-name certificate.
+All other inferences, including both effect transfers, are unrestricted. -/
+inductive WithFootprints : Site.J N → Prop
+  | infer {X : Site.J N → Prop} {b j} : NoReplace b → Step (specs N) (HeapTypicality.effects N) X b j →
+      (∀ i, X i → WithFootprints i) → WithFootprints j
+  | replace (s : Site N) : Checked s.produce → WithFootprints s.left → WithFootprints s.right →
+      WithFootprints s.equation
+  | previous {j} : BasePreservation.Live.Tracked j → WithFootprints j
 
 end SSA.BaseStructure.Standard.Footprints
