@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.MixedSCBounds.Agreement.Defs
+public import Silmaril.SSA.MixedSCBounds.Lower.Thms
 import Silmaril.Proofs.SSA.MixedSCBounds.Agreement
 
 public section
@@ -30,5 +31,14 @@ theorem strong_project (k : (Atomic.asig 𝔸).Kind) (a : (Atomic.asig 𝔸).Arg
     (hs : (Atomic.mach 𝔸).ActStep ⟨k, (a, V)⟩ m B (b, U) n) :
     (strong 𝔸).ActStep ⟨k, a⟩ (erase m) B b (erase n) :=
   Proofs.SSA.MixedSCBounds.strong_project k a hc hi hs
+
+/-- When the view covers the last timestamp, both directions hold
+on arbitrary histories, including gaps. The reply and heap are
+compared, not the acquired view. -/
+theorem covered_cas (e : m.val l = some ⟨h⟩) (hv : h.lastTs ≤ V.ts l)
+    (w u : Val 𝔸) (B : Finset 𝔸) (b : Val 𝔸 ⊕ PUnit.{1}) (z : Heap 𝔸) :
+    (strong 𝔸).ActStep ⟨.inr .cas, (l, w, u)⟩ (erase m) B b z ↔
+      ∃ U n, (Atomic.mach 𝔸).ActStep ⟨.inr .cas, ((l, w, u), V)⟩ m B (b, U) n ∧ erase n = z :=
+  Proofs.SSA.MixedSCBounds.covered_cas e hv w u B b z
 
 end Silmaril.SSA.MixedSCBounds
