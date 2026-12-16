@@ -31,6 +31,11 @@ agrees with the independently supplied caller CFA. Exactly one binding
 matches and every enclosing scope is active. All applicable copies and
 frame descriptions agree with the requested observation.
 
+For a local-only check with an independently justified frame base,
+use `Bindings.validateLocal` and pass `debug.storage`. The theorem
+`check_local` proves that joint success implies success of that check
+with this frame base, including every applicable local copy.
+
 This profile requires a CFA and rejects unwind expression blocks.
 The caller must establish faithful decoding and normalization, valid
 object identities, synchronization with the source activation, and
