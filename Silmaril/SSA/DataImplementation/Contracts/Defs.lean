@@ -18,7 +18,7 @@ def Call.IsCode : {A B : T.Ty} → Call J A B → Prop
   | _, _, .code _ => True
 
 /-- Only the generic argument and ghost instance is needed for (I2).
-No source effect algebra or source axiom validity is assumed. -/
+This needs neither source grades nor validity of the source axioms. -/
 def Values.OpenContract (V : Values F I J) (C : Calls F J) (Z : Specs J) (D : EffAlg J)
     (U : Specs I) (f : S.EOp) : Prop :=
   let v := ImplementationMaps.input U f
