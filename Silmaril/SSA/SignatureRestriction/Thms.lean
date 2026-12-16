@@ -1,0 +1,14 @@
+module
+
+public import Silmaril.SSA.SignatureRestriction.Execution.Thms
+public import Silmaril.SSA.SignatureRestriction.Logic.Thms
+public import Silmaril.SSA.SignatureRestriction.Institution.Thms
+public import Silmaril.SSA.SignatureRestriction.Example.Thms
+
+/-!
+# SC models and observations under a signature morphism
+
+New Silmaril proofs for Neel Krishnaswami's ssa-v2, concurrent model §5.14 and
+theorems §6.6 (X0, X2–4). See `docs/ssa/ssa-v2/comparisons/signature-restriction.md`
+and `NOTICES/KrishnaswamiSSA`.
+-/

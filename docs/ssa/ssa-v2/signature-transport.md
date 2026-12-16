@@ -108,6 +108,8 @@ certificate. It does not infer one from erased-signature inclusion, prove
 the SC and RA contracts agree or establish their semantic validity.
 It does not assume or prove tree transport for arbitrary effectful terms,
 erased equality transport, or validity of a restricted machine.
+For [denotation, model laws and SC pool reflection (X0, X2–4)](comparisons/signature-restriction.md),
+use the semantic theorems for this same restriction and term map.
 
 ## Reproduce
 

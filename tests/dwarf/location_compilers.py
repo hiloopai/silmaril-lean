@@ -134,6 +134,25 @@ def check(cc, version, path, packed=False):
             raise ValueError(f"fixture missing function symbol {symbol}")
         low = int(item[1], 16)
         scope.extend((str(low), str(low + int(item[2], 16))))
+    if packed:
+        frames = [
+            die
+            for die in dies
+            if "DW_AT_frame_base" in die and field(die, "name").split()[-1] == "calc"
+        ]
+        (calc,) = frames
+        frame = re.match(r"1 byte block: ([0-9a-f]+) ", field(calc, "frame_base"))
+        if not frame:
+            raise ValueError("expected a single frame opcode")
+        # At the selected PC this fixture has executed a single lea without
+        # changing rsp. Check the machine bytes before assuming CFA = rsp + 8.
+        if int(row[1], 16) != int(scope[0]) + 3:
+            raise ValueError("unexpected snapshot PC")
+        code = run("objdump", "-d", "--disassemble=calc", exe)
+        if not re.search(r"<calc>:\s+[0-9a-f]+:\s+8d 47 09\s+lea\s", code):
+            raise ValueError("unexpected function prologue")
+        (path / "frame").write_bytes(bytes([int(frame[1], 16)]))
+        (path / "compiler").write_text(cc)
     registers = snapshot(path, exe, int(row[1], 16))
     run(
         "lean",
