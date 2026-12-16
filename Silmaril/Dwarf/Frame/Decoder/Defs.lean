@@ -151,33 +151,44 @@ def aligned (item : Entry) (w : Width) : Except DecodeError Unit :=
   if item.start % w.bytes = 0 ∧ item.body.limit % w.bytes = 0 then .ok ()
   else .error (.misaligned item.start)
 
+/-- Legacy headers omit these two bytes. A version-4 header always
+reads them, even when legacy compatibility is enabled. -/
+def addressLayout (e : Wire.Endian) (start : Nat) (legacy : Option Width) :
+    Read Width := fun c =>
+  match legacy with
+  | some w => .ok (w, c)
+  | none =>
+    Grammar.field DecodeError.wire (Wire.uint e 1) (fun size mid =>
+      let segment (w : Width) :=
+        Grammar.field DecodeError.wire (Wire.uint e 1) (fun n rest =>
+          if n = 0 then .ok (w, rest) else .error (.unsupportedSegment start)) mid
+      match size with
+      | 4 => segment .w32
+      | 8 => segment .w64
+      | _ => .error (.unsupportedAddressSize start size)) c
+
+/-- Select a layout before reading the augmentation and address fields. -/
+def headerLayout (e : Wire.Endian) (start version : Nat) (legacy : Option Width) :
+    Read Width := fun c =>
+  let layout (useLegacy : Option Width) :=
+    Grammar.field DecodeError.wire (Wire.uint e 1) (fun aug mid =>
+      if aug = 0 then addressLayout e start useLegacy mid
+      else .error (.unsupportedAugmentation start)) c
+  match version, legacy with
+  | 4, _ => layout none
+  | 1, some w | 3, some w => layout (some w)
+  | _, _ => .error (.unsupportedVersion start version)
+
 /-- The width in a version-4 CIE is always authoritative. A caller must opt
 in and provide the missing width for legacy version-1 and version-3 headers. -/
 def commonHeader (e : Wire.Endian) (legacyWidth : Option Width) (item : Entry) :
     Except DecodeError ((Width × Nat × Int × Nat) × Wire.Cursor) := do
-  let byte := read (Wire.uint e 1)
-  let (version, c) ← byte item.body
-  let legacy ← match version, legacyWidth with
-    | 4, _ => pure none
-    | 1, some w | 3, some w => pure (some w)
-    | _, _ => throw (.unsupportedVersion item.start version)
-  let (aug, c) ← byte c
-  if aug != 0 then throw (.unsupportedAugmentation item.start)
-  let (width, c) ← match legacy with
-    | some w => pure (w, c)
-    | none => do
-      let (size, c) ← byte c
-      let width ← match size with
-        | 4 => pure Width.w32
-        | 8 => pure Width.w64
-        | _ => throw (.unsupportedAddressSize item.start size)
-      let (segment, c) ← byte c
-      if segment != 0 then throw (.unsupportedSegment item.start)
-      pure (width, c)
+  let (version, c) ← read (Wire.uint e 1) item.body
+  let (width, c) ← headerLayout e item.start version legacyWidth c
   aligned item width
   let (code, c) ← read Wire.uleb c
   let (data, c) ← read Wire.sleb c
-  let (ret, c) ← if version = 1 then byte c else read Wire.uleb c
+  let (ret, c) ← read (if version = 1 then Wire.uint e 1 else Wire.uleb) c
   return ((width, code, data, ret), c)
 
 def initialEdit (pos : Nat) : Instr → Except DecodeError Edit

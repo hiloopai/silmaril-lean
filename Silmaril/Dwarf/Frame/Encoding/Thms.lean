@@ -3,11 +3,20 @@ module
 public import Silmaril.Dwarf.Frame.Encoding.Defs
 public import Silmaril.Dwarf.Frame.Decoder.Thms
 import Silmaril.Proofs.Dwarf.Frame.Opcodes
+import Silmaril.Proofs.Dwarf.Frame.Header
 
 /-! # Correspondence to the independent DWARF call-frame encodings -/
 
 public section
 namespace Silmaril.Dwarf.Frame.Encoding
+
+/-- Includes both the in-record version-4 sizes and the externally supplied
+legacy widths. Expressed entirely in terms of byte fields. -/
+theorem header_iff (e : Wire.Endian) (legacy : Option Width) (item : Decode.Entry)
+    (w : Width) (code : Nat) (data : Int) (ret : Nat) (rest : Wire.Cursor) :
+    Decode.commonHeader e legacy item = .ok ((w, code, data, ret), rest) ↔
+      Header e legacy item w code data ret rest :=
+  Silmaril.Proofs.Dwarf.Frame.Header.header_iff e legacy item w code data ret rest
 
 /-- The table implements each named form, including operand order and scaling. -/
 theorem Form.table (form : Form) (w : Width) (factor : Int) :

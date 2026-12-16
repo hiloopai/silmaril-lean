@@ -23,6 +23,23 @@ def Signed (c : Cursor) (x : Int) (r : Cursor) : Prop :=
 def Block (c : Cursor) (bs : List UInt8) (r : Cursor) : Prop :=
   ∃ mid slice, Unsigned c bs.length mid ∧ Wire.Partition mid slice r bs.length ∧ slice.bytes = bs
 
+/-- Version 4 carries its own flat address and segment sizes. Versions 1 and
+3 require opt-in and consume no size fields. -/
+def Sizes (e : Endian) (legacy : Option Width) (version : Nat)
+    (c : Cursor) (w : Width) (rest : Cursor) : Prop :=
+  (version = 4 ∧ ∃ mid, Field e 1 c w.bytes mid ∧ Field e 1 mid 0 rest) ∨
+    ((version = 1 ∨ version = 3) ∧ legacy = some w ∧ rest = c)
+
+/-- Version, empty augmentation, sizes, alignment factors and return column,
+in order. A version-1 return column occupies one byte. -/
+def Header (e : Endian) (legacy : Option Width) (item : Decode.Entry)
+    (w : Width) (code : Nat) (data : Int) (ret : Nat) (rest : Cursor) : Prop :=
+  item.start % w.bytes = 0 ∧ item.body.limit % w.bytes = 0 ∧
+  ∃ version a b c d t,
+    Field e 1 item.body version a ∧ Field e 1 a 0 b ∧ Sizes e legacy version b w c ∧
+    Unsigned c code d ∧ Signed d data t ∧
+      (if version = 1 then Field e 1 t ret rest else Unsigned t ret rest)
+
 /-- An encoding form, including the six-bit argument in the primary classes. -/
 inductive Form where
   | advanceLoc (delta : Fin 64)
