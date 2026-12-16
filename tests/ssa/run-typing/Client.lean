@@ -1,0 +1,42 @@
+module
+
+import Silmaril.SSA.RunTyping.Thms
+
+/-! Direct K3 typing with every source rule available. -/
+
+namespace SSA.Guarded.Ref
+
+open _root_.SSA.Guarded.SC
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : Model 𝔸 S W} {T : ThrModel I.toInterpretation}
+  {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
+  (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
+  (hL : ∀ a, I.mach.LocalAct a) (hS : ∀ f, (Sg.sp f).Valid (Sg.fresh f)) (ha : 𝓔.ActValid)
+  (hx : ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l}
+    {r r' : CTm T Γ ξ l .reg} {P : CAssn T Γ},
+    Ax L r r' P → CValidReg L r P → CValidReg L r' P → TEqAt L r r' P)
+  {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {L : LTyR T.parts Γ l}
+
+include hE hI hW hL hS ha hx
+
+-- The left typing need not originally have the read-only predicate.
+-- Transfer it by an inner equation, then use it with arbitrary assertions.
+example {r r' : CTm T Γ ξ l .reg} {P : CAssn T Γ} {ε₀ ε : 𝓔.E Γ}
+    (h₀ : CDer Sg 𝓔 Ax (.reg .part L r P ε₀))
+    (he : CDer Sg 𝓔 Ax (.eqReg false L r r' P)) (h₁ : CDer Sg 𝓔 Ax (.reg .part L r' P ε))
+    (hro : 𝓔.pred .ro ε) (F' F : CAssn T Γ) (δ : 𝓔.E Γ) :
+    (scRuns T).ValidReg (((L.and F').star F).seq (𝓔.fx δ)) r ((P.and F').star F) := by
+  have h := CDer.roInv .part (CDer.eqEffectReg .part h₀ he h₁) hro F' F δ
+  exact (RunTyping.typing_std hE hI hW hL hS ha hx (by trivial) (cDer_iff_on.mp h)).1
+
+-- Change just the effects of the entry label type.
+example {t t' : CTm T Γ ξ l (.lab k)} {M₀ M : LTyR T.parts Γ k}
+    (h₀ : CDer Sg 𝓔 Ax (.lab .part L t M₀)) (hm : M₀.set Fx.none = M.set Fx.none)
+    (he : CDer Sg 𝓔 Ax (.eqLab false L t t' M)) (h₁ : CDer Sg 𝓔 Ax (.lab .part L t' M)) :
+    (scRuns T).ValidLab L t M ∧ CEffLab (EffSem.std hE hI hW hL) L t M := by
+  have h := CDer.eqEffectLab .part h₀ hm he h₁
+  exact RunTyping.typing_std hE hI hW hL hS ha hx (by trivial) (cDer_iff_on.mp h)
+
+end SSA.Guarded.Ref

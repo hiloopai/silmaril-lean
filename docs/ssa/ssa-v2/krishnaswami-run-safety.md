@@ -36,6 +36,9 @@ It proves both conclusions without identifying the two notions of safety.
   read-only invariance of `scRuns` and transfer to SC when required.
   It does not prove those extra premises for every rule set.
 
+The [segment proof of read-only invariance](run-invariance.md) closes
+the `roInv` premise in a separate Silmaril extension.
+
 ## Which order includes deadlock?
 
 [R0](../../../Silmaril/SSA/KrishnaswamiRunSafety/Thread/PoolLeR/Defs.lean)

@@ -121,6 +121,10 @@ The other hypotheses of that theorem are unchanged.
   derivation. It proves no converse from arbitrary run validity to
   tree safety.
 
+The [direct typing extension](run-typing.md) admits both effect-equality
+rules under a precise inner transfer condition, discharged for the
+standard effects and typed input axioms.
+
 ## Reproduce
 
 The [client](../../../tests/ssa/run-invariance/Client.lean) uses only the
