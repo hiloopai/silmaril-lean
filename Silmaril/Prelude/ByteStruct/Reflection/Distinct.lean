@@ -43,6 +43,10 @@ structure Handles where
   f31 : TypedPtr (Fin 31)
   f32 : TypedPtr (Fin 32)
 
+example : ValueFamily.Product Handles Handles.FieldFamily := inferInstance
+example : ValueFamily.ProjectFieldTo Handles Handles.FieldFamily Handles.FieldTag.f32
+    (TypedPtr (Fin 32)) := inferInstance
+
 @[c_struct]
 structure Chunks where
   f1 : Blob.FixedBytes 1

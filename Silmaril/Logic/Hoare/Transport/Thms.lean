@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Hoare.Transport.Institution
+public import Silmaril.Logic.Hoare.Transport.Reindex
 public import Silmaril.Logic.Hoare.Transport.Runs
 public import Silmaril.Logic.Hoare.Transport.Separation
 

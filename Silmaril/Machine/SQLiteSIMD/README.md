@@ -52,7 +52,7 @@ Names below are under `Silmaril.Machine.SQLiteSIMD`.
   RIP and updates a register or memory. Register self-XOR becomes `.clear`.
   Legacy `.alignment` and `.memory` remain distinct from packed
   `.generalProtection` and `.dataFault`. `retirement_frame` records preservation
-  of flags, FS base and MXCSR. The [wide-state proof](../../Proofs/Machine/SQLiteSIMD/Wide.lean)
+  of flags, FS base and MXCSR. The [wide-state proof](../../Proofs/Machine/MachineIR/Plan/Vector/Wide.lean)
   accounts for every XMM register when projecting back from ZMM.
 - Use `summarize_sound` to rewrite `Op.eval`, or `simd_sound`, `sse2_sound`
   and `packed_sound` for `Source.exec`. `checkedStep_summary` keeps fetch and
@@ -67,7 +67,7 @@ Names below are under `Silmaril.Machine.SQLiteSIMD`.
   `backend_sound` discharges its composition premise. `step_eq` and
   `program_iff` specialize checked execution and λ-SSA evaluation to this
   backend alone. All legacy Sse9 forms are supported. The other two
-  translators accept the operand families listed in [Defs](Defs.lean).
+  translators accept the operand families listed in the [vector backend](../MachineIR/Plan/Vector/Defs.lean).
   Unhandled forms return `none` at translation time, including packed
   floating arithmetic, conversions and approximate reciprocals. Selection
   falls through to the next backend or the original executor, preserving

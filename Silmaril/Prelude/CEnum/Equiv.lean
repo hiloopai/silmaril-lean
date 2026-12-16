@@ -16,6 +16,25 @@ def CEnum.ordinalEquiv (T : Type u) [CEnum T] [Ordinal T] : Tag T ≃ Fin (Ordin
   left_inv := Ordinal.tagAt_index
   right_inv := Ordinal.index_tagAt
 
+namespace CEnum
+
+variable (S T : Type) [CEnum S] [Ordinal S] [IntegerCode (Code S)] [Finite S]
+  [CEnum T] [Ordinal T] [IntegerCode (Code T)] [Finite T]
+
+def finiteEquiv : S ≃ Fin (Ordinal.count S) :=
+  ⟨variant, fromIndex S, fromIndex_variant, variant_fromIndex⟩
+
+/-- Equality of the canonical code sets induces a code-preserving equivalence. -/
+def codeEquiv (same : sortedCodes S = sortedCodes T) : S ≃ T :=
+  ⟨rename same, rename same.symm, rename_back same, rename_back same.symm⟩
+
+theorem sortedCodes_eq_iff_equiv :
+    sortedCodes S = sortedCodes T ↔ ∃ e : S ≃ T, ∀ x, intCode (e x) = intCode x :=
+  ⟨fun h => ⟨codeEquiv S T h, intCode_rename h⟩, fun ⟨e, h⟩ =>
+    sortedCodes_eq_of_maps e e.symm h fun y => by rw [← h, e.apply_symm_apply]⟩
+
+end CEnum
+
 def CEnum.storedEquiv (T : Type) [CEnum T] [Ordinal T] [CLayout.HasType T]
     [CLayout.HasType (Code T)] [Stored T] : T ≃ Fin (Ordinal.count T) where
   toFun := variant

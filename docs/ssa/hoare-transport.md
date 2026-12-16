@@ -40,6 +40,13 @@ explain how to construct and use these arrows.
 
 ## How to discharge the obligations
 
+When introducing syntax interpreted by lowering into an existing logic,
+use [`reindex`](../../Silmaril/Logic/Hoare/Transport/Reindex.lean).
+It inherits WLP and WP when available. `lowering_exact` gives reflection
+for that interpretation. Alternatively, `Translation.pullProofs` defines
+a source proof system by using target derivations as certificates.
+`Exact.sound` transfers soundness to this system under reflection.
+
 For maximal operational runs, [`ofRuns`](../../Silmaril/Logic/Hoare/Transport/Runs.lean)
 checks concrete entry existence whenever the specification has an entry,
 reflection of reachable undefined behavior, and coverage of each concrete
@@ -118,6 +125,16 @@ theorem extend_exact (K D : Type) (d : D) : Exact (extend K D) where
 example : Exact ((extend Unit Bool).comp (extend (Unit × Bool) Nat)) :=
   (extend_exact Unit Bool false).comp (extend_exact (Unit × Bool) Nat 0)
 
+-- An empty metadata type gives no concrete entries above a source input.
+example : ¬ Exact (extend Unit Empty) := by
+  intro hf
+  let c : (programs Unit).Code 1 1 := id
+  let p : Set (Fin 1 × Unit) := Set.univ
+  let q : Set (Fin 1 × Unit) := ∅
+  have bad : PartialCorrectness (model Unit).logic p c q :=
+    hf.reflectPartial (fun s _ => s.2.2.elim)
+  exact bad (0, ()) (Set.mem_univ _)
+
 example {A B C : System} (f : A ⟶ B) (g : B ⟶ C) (s : Sentence A) :
     (room B).Sat (Under.mk g) (s.map f) ↔ (room A).Sat (Under.mk (f ≫ g)) s :=
   satisfaction f (Under.mk g) s
@@ -125,12 +142,159 @@ example {A B C : System} (f : A ⟶ B) (g : B ⟶ C) (s : Sentence A) :
 end Client
 ```
 
+## SSA frontends, frames and schedules
+
+The examples below use [Neel Krishnaswami's original SSA revision](../../NOTICES/KrishnaswamiSSA/README.md#original-import)
+`80df7eaef18731316a51ccf036a32b6eb662b033`. The typed transports and their
+proofs are Silmaril extensions. Import `Silmaril.SSA.HoareTransport.Thms`
+and use the namespace `Silmaril.SSA.HoareTransport`.
+
+### Lowering
+
+The [frontend arrows](../../Silmaril/SSA/HoareTransport/Frontends.lean)
+`lowerSequential` and `lowerConcurrent` are exact because the shared
+`TypedHoare` logics use the lowered region at each input environment.
+`ordinaryToLexical` uses an explicit dominance derivation.
+`ordinary_comp` identifies the two-stage translation with direct lowering.
+
+### Changing the scheduler
+
+The [pool model](../../Silmaril/SSA/HoareTransport/Coverage.lean)
+keeps exits, faults, deadlocks and divergence. `total_iff` requires a
+nonempty observation set and a framed exit for **every** observation, at
+every compatible whole state. Exit witnesses respect bound private names.
+For a code or scheduler change, `ofCoverage` checks inclusion of concrete
+observations in the abstract ones and concrete nonemptiness whenever an
+abstract return is possible.
+
+The [scheduler comparison](../../Silmaril/SSA/HoareTransport/Scheduling.lean)
+uses the two existing deadline policies. `fair_nonempty` extends the empty
+history to a finite stop or a strongly fair path. A reachable thread at
+bottom counts as divergence too. For an equivariant machine, the unrestricted
+judgments coincide with the machine triples on `run σ`. Fairness can
+remove divergent runs. It preserves finite exits, faults and deadlocks.
+
+### Typed concurrent programs
+
+[`FairFrontend`](../../Silmaril/SSA/HoareTransport/FairFrontend.lean)
+keeps the input environment, the postcondition and the initial pool of
+`TypedHoare.Concurrent`. `lower_restrict` proves that lowering and changing
+scheduler commute. With base machine equivariance the
+[typed results](../../Silmaril/SSA/HoareTransport/Thms.lean) give the
+following guarantees.
+
+| Result | Guarantee |
+|---|---|
+| `wlp_eq`, `wp_chain` | WLP is unchanged. Unrestricted WP entails weakly fair WP, which entails strongly fair WP. |
+| `total_unrestricted_iff` | Given fair total correctness, unrestricted total correctness holds exactly when raw divergence is impossible on every admitted input and frame. |
+| `partial_frame`, `total_frame` | Frame a fair judgment given finite supports of the postcondition and added frame at each environment. Regrouping owned parts preserves the whole state seen by the scheduler. |
+| `close_wlp`, `close_wp` | Initializing the open CSL weakest assertion suffices for the fair judgment. These results require an inhabited formula type and the support law W1. Total correctness additionally requires `Concurrent.Discharged`. |
+
+The open CSL consequences are one-way. At an immediate exit,
+[`TypedHoare.Open.no_post_independent_must`](../../Silmaril/SSA/TypedHoare/Open/Thms.lean)
+rules out expressing open total validity as open partial validity
+conjoined with a postcondition-independent progress test. Open total
+validity also constrains the obligations recorded at the exit. Our
+`HoareLogic` models concern the scheduled program. These arrows do not
+identify arbitrary schedulers, memory models or revisions of the calculus.
+
+### Lowering, deadlock and model reduction
+
+The first example changes code and scheduler. The second uses the
+[two-lock theorem](../../Silmaril/SSA/HoareTransport/Locks.lean).
+Both acquisition orders preserve the owned resource on return, and both
+can return. Only matching orders guarantee termination without deadlock.
+The proof of `locks_contract` transports the positive judgments through
+`toFair` and `weakToStrong` and tests the negative one on the empty frame.
+The last example uses a fair implementation as an institutional model.
+
+```lean
+import Silmaril.Logic.Hoare.Transport.Institution
+import Silmaril.SSA.HoareTransport.Thms
+
+open SSA SSA.Ref
+open Silmaril.Logic.Hoare.Typed Silmaril.SSA.TypedHoare Silmaril.SSA.HoareTransport
+
+variable {A : Type} [DecidableEq A] [Infinite A] {S : Sig} {W : Type} [NomSepAlg A W]
+  {I : Ref.Model A S W} (T : ThrModel I) {Γ K : Ctx S} {B : Ord.Iface S Γ K}
+  {keep : Ord.Lab B.N → Prop} {par : B.KLab keep → Option (B.KLab keep)}
+  (d : B.Der keep par Γ B.inpName K B.exitName none)
+
+-- Lower an ordinary SSA graph in two stages, then restrict schedules twice.
+example (he : I.mach.Equivariant) (g : Ord.Prog B)
+    (p : Set (I.env Γ × W)) (q : I.env Γ → Set (I.lab (lty K) × W))
+    (h : Plain.TotalCorrectness (Concurrent.logic (Frontend.ordinary (Concurrent.embed T) d))
+      p g q) :
+    TotalCorrectness (FairFrontend.logic (Concurrent.refined T) .strong)
+      p ((d.reg g).tr.emb T) q := by
+  let lower := (ordinaryToLexical T d).comp (lowerConcurrent (Concurrent.lexical T))
+  let fair := (FairFrontend.restrict (Concurrent.refined T) .weak he).comp
+    (FairFrontend.strengthen (Concurrent.refined T))
+  exact (lower.comp fair).mapTotal h
+
+-- One concrete program, independent of the choice of base instruction set.
+open SSA.DeadlockOutcomes in
+example (he : I.mach.Equivariant) (h : W) :
+    ¬ Plain.TotalCorrectness (scheduled I.Mt PUnit .strong) ({h} : Set W)
+      (St.init (Locks.program true)) ({(PUnit.unit, h)} : Set (PUnit × W)) :=
+  fun ht => Bool.noConfusion ((locks_contract (I.mt_equivariant he) h true).2.mp ht)
+
+-- A fair implementation of refined SSA is a model. Reduct along
+-- frontend lowering composes the two translations.
+open Silmaril.Logic.Hoare.Transport CategoryTheory in
+example (F : Frontend (Concurrent.Region T)) (he : I.mach.Equivariant) :
+    let B := System.of (Concurrent.logic F)
+    let L := System.of (Concurrent.logic (Concurrent.refined T))
+    let M := System.of (FairFrontend.logic (Concurrent.refined T) .strong)
+    let f : B ⟶ L := lowerConcurrent F
+    let h : L ⟶ M := FairFrontend.restrict (Concurrent.refined T) .strong he
+    ∀ s : Sentence B, (room L).Sat (Under.mk h) (s.map f) ↔
+      (room B).Sat (Under.mk (f ≫ h)) s :=
+  fun _ => satisfaction _ _ _
+```
+
+### Release/acquire memory
+
+The optional [`Silmaril.SSA.HoareTransport.ReleaseAcquire`](../../Silmaril/SSA/HoareTransport/ReleaseAcquire.lean)
+import connects the [per-triple visibility test](../../Silmaril/SSA/TypedHoare/ReleaseAcquire/Thms.lean)
+to transport of a whole frontend. For each program take its unrestricted
+WLP at postcondition true. `CertifiedFrontend.Compatible F` tests the
+existing pool certificate at each such input and every admissible initial
+memory, root and frame.
+
+`compatible_iff` proves this condition necessary and sufficient for
+preserving all partial judgments with code and assertions unchanged.
+`transfer` gives a composable refinement that also preserves total
+judgments. The proof can weaken to true because it has empty support.
+It needs no general postcondition weakening rule. `lower_exact` applies
+within release/acquire, and `lower_transfer` gives the commuting square
+when the native language passes the compatibility test. No universal
+visibility hypothesis is installed as an instance.
+
+### Fork and join
+
+Import [`Silmaril.SSA.HoareTransport.Examples`](../../Silmaril/SSA/HoareTransport/Examples.lean)
+for an end-to-end application to [Krishnaswami's program](../../Silmaril/SSA/Krishnaswami/Std/Example/Defs.lean).
+The parent allocates a cell, gives it to the child, joins, reads the
+updated value, frees the cell and returns 1. `fork_join_strong` applies
+both scheduler refinements to the contract derived in
+[`TypedHoare.Examples`](../../Silmaril/SSA/TypedHoare/Examples.lean).
+Starting with no owned cells and any outside heap, `fork_join_observations`
+proves that at least one observation exists and all are framed exits
+satisfying that contract.
+
 ## Reproduce
 
-Save the Lean block as `Client.lean` and run from the repository root.
+Save the two Lean blocks as `Client.lean` and `SSAClient.lean` and run
+from the repository root.
 
 ```sh
-make check CHECK_TARGETS=+Silmaril.Logic.Hoare.Transport.Thms
+make check CHECK_TARGETS="+Silmaril.Logic.Hoare.Transport.Thms +Silmaril.SSA.HoareTransport.Examples"
 lake env lean -DwarningAsError=true Client.lean
+lake env lean -DwarningAsError=true SSAClient.lean
 lake env leanchecker --fresh Silmaril.Logic.Hoare.Transport.Thms
+lake env leanchecker --fresh Silmaril.SSA.HoareTransport.Examples
 ```
+
+For individual dependency checks, add `#print axioms locks_contract` or
+`#print axioms FairFrontend.total_frame` to the second block.

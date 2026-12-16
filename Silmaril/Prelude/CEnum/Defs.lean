@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Prelude.CLayout.Defs
+public import Silmaril.Prelude.CEnum.Finite.Family
 
 /-! # C discriminants
 
@@ -13,35 +14,14 @@ on valid integer codes. No law requires reconstructing the original value.
 namespace Silmaril
 universe u v
 
-/-- A projection and a partial bijection between tags and their integer codes. -/
-class CEnum (T : Type u) where
-  Tag : Type
-  Code : Type
-  project : T → Tag
-  encode : Tag → Code
-  decode : Code → Option Tag
-  decode_encode (t : Tag) : decode (encode t) = some t
-  encode_decode {c : Code} {t : Tag} : decode c = some t → encode t = c
-
 namespace CEnum
 
-attribute [reducible] Tag Code
-
 variable {T : Type u} [CEnum T]
-
-theorem encode_injective : Function.Injective (encode (T := T)) := by
-  intro a b h
-  simpa only [decode_encode, Option.some.injEq] using congrArg (decode (T := T)) h
 
 /-- Closed tag equality needs only integer equality. -/
 @[instance_reducible] def decidableTagEq (T : Type u) [CEnum T] [DecidableEq (Code T)] :
     DecidableEq (Tag T) := fun a b =>
   decidable_of_iff (encode a = encode b) ⟨fun h => encode_injective h, congrArg encode⟩
-
-/-- Extract just the integer discriminant. -/
-def flatten (x : T) : Code T := encode (project x)
-
-def Valid (T : Type u) [CEnum T] (c : Code T) : Prop := (decode c).isSome
 
 instance (c : Code T) : Decidable (Valid T c) := inferInstanceAs (Decidable (decode c).isSome)
 
@@ -81,16 +61,6 @@ instance [CLayout.HasType (Code T)] : CLayout.HasType (Open T) :=
 /-- Reuse a tag vocabulary without assuming an inverse for the payload projection. -/
 abbrev pullback {U : Type v} (e : CEnum T) (f : U → T) : CEnum U :=
   { e with project := fun x => e.project (f x) }
-
-/-- Enumerate the closed tags. A payload source need not inhabit every arm,
-and many source values can project to the same tag. -/
-class Ordinal (T : Type u) [CEnum T] where
-  count : Nat
-  tagAt : Fin count → Tag T
-  index : Tag T → Fin count
-  name : Tag T → String
-  tagAt_index (t : Tag T) : tagAt (index t) = t
-  index_tagAt (i : Fin count) : index (tagAt i) = i
 
 /-- A stored closed enumeration has exactly the values of its tags and
 the C type of its codes. A payload projection alone supplies neither law. -/

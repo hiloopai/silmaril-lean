@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Machine.Allocation.Defs
 public import Silmaril.Machine.SQLite.GlobalState.Store.Defs
 
 @[expose] public section
@@ -8,30 +9,9 @@ namespace Silmaril.Machine.SQLite.GlobalState
 
 universe u v p l t
 
-/-- Metadata carried by a live allocation and by its tombstone can differ.
-A never-issued allocation ID has no table entry. -/
-inductive AllocationEntry (Live : Type l) (Tombstone : Type t) where
-  | live (metadata : Live)
-  | freed (metadata : Tombstone)
-  deriving DecidableEq, Repr
-
-/-- Finite history of raw allocator blocks. Block identity is supplied by the caller. -/
-abbrev AllocationHistory (AllocId : Type v) [BEq AllocId] [Hashable AllocId]
-    (Live : Type l) (Tombstone : Type t) := Std.ExtHashMap AllocId (AllocationEntry Live Tombstone)
-
-namespace AllocationHistory
-
-variable {AllocId : Type v} [BEq AllocId] [Hashable AllocId] [LawfulBEq AllocId]
-variable {Live : Type l} {Tombstone : Type t}
-
-def lookup (history : AllocationHistory AllocId Live Tombstone) (id : AllocId) :
-    Option (AllocationEntry Live Tombstone) :=
-  Std.ExtHashMap.get? history id
-
-def Fresh (history : AllocationHistory AllocId Live Tombstone) (id : AllocId) : Prop :=
-  history.lookup id = none
-
-end AllocationHistory
+export Silmaril.Machine.Allocation
+  (AllocationEntry AllocationEntry.live AllocationEntry.freed AllocationHistory
+   AllocationHistory.lookup AllocationHistory.Fresh)
 
 /-- The tag specifies which identity space a combined lookup observes. -/
 inductive StoreId (ObjectId : Type u) (AllocId : Type v) where
@@ -50,11 +30,10 @@ def StoreEntry.toObject {Payload : ObjectKind → Type p} {Live : Type l} {Tombs
 
 /-- Object presence and allocator history are independent observations. A resource
 contract can relate an object to the block that provides its storage. -/
-structure AllocatorStore (ObjectId : Type u) (AllocId : Type v)
+abbrev AllocatorStore (ObjectId : Type u) (AllocId : Type v)
     [BEq ObjectId] [Hashable ObjectId] [BEq AllocId] [Hashable AllocId]
-    (Payload : ObjectKind → Type p) (Live : Type l) (Tombstone : Type t) where
-  objectHistory : History ObjectId Payload
-  allocationHistory : AllocationHistory AllocId Live Tombstone
+    (Payload : ObjectKind → Type p) (Live : Type l) (Tombstone : Type t) :=
+  Allocation.Store (History ObjectId Payload) AllocId Live Tombstone
 
 variable {ObjectId : Type u} [BEq ObjectId] [Hashable ObjectId] [LawfulBEq ObjectId]
 variable {AllocId : Type v} [BEq AllocId] [Hashable AllocId] [LawfulBEq AllocId]
@@ -67,6 +46,17 @@ def Objects.lookupTagged (store : Objects ObjectId Payload) :
   | .allocation _ => none
 
 namespace AllocatorStore
+
+@[match_pattern] abbrev mk (objectHistory : History ObjectId Payload)
+    (allocationHistory : AllocationHistory AllocId Live Tombstone) :
+    AllocatorStore ObjectId AllocId Payload Live Tombstone :=
+  ⟨objectHistory, allocationHistory⟩
+
+@[simp] abbrev objectHistory (s : AllocatorStore ObjectId AllocId Payload Live Tombstone) :=
+  Allocation.Store.objectHistory s
+
+@[simp] abbrev allocationHistory (s : AllocatorStore ObjectId AllocId Payload Live Tombstone) :=
+  Allocation.Store.allocationHistory s
 
 def lookup (store : AllocatorStore ObjectId AllocId Payload Live Tombstone) :
     StoreId ObjectId AllocId → Option (StoreEntry Payload Live Tombstone)

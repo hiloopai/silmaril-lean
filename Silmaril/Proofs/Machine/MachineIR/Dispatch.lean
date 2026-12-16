@@ -1,9 +1,9 @@
 module
 
 public import Silmaril.Machine.MachineIR.Dispatch.Defs
-import Silmaril.Machine.SQLiteInt.Thms
-import Silmaril.Machine.SQLiteSIMD.Thms
-import Silmaril.Machine.SQLiteFP.Thms
+import Silmaril.Machine.MachineIR.Plan.Integer.Thms
+import Silmaril.Machine.MachineIR.Plan.Vector.Thms
+import Silmaril.Machine.MachineIR.Plan.Scalar.Thms
 
 public section
 namespace Silmaril.Proofs.Machine.MachineIR.Dispatch
@@ -19,13 +19,13 @@ theorem summarize_sound {op : Op} {p : Summary} (h : summarize op = some p) :
     split at h
     · rename_i q hi
       cases h
-      exact (funext (Silmaril.Machine.SQLiteInt.summarize_sound hi)).symm
+      exact (funext (Plan.Integer.summarize_sound hi)).symm
     · split at h
       · rename_i q hs
         cases h
-        exact (funext (Silmaril.Machine.SQLiteSIMD.summarize_sound hs)).symm
+        exact (funext (Plan.Vector.summarize_sound hs)).symm
       · obtain ⟨q, hf, rfl⟩ := Option.map_eq_some_iff.mp h
-        exact (funext (Silmaril.Machine.SQLiteFP.summarize?_sound hf)).symm
+        exact (funext (Plan.Scalar.summarize?_sound hf)).symm
 
 theorem fromBytes_sound {bs : List X86.Byte} {p : Summary} (h : fromBytes bs = some p) :
     ∃ i, decodeExact bs = some i ∧ (∀ s, p.eval s = i.exec bs.length s) ∧

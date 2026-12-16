@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.SQLite.Allocator.Defs
+public import Silmaril.Machine.Allocation.Defs
 public import Silmaril.X86.Basic
 
 /-! A restricted libc heap lift into the existing allocation-history
@@ -9,12 +9,15 @@ Object identity is a generation number, separate from the address. -/
 
 @[expose] public section
 namespace Silmaril.Machine.MachineIR.External
-open Silmaril.Machine.SQLite
 open Silmaril.X86 (Word)
 
-abbrev History := Allocator.State Nat Nat (fun _ => Unit) Unit Unit
+abbrev History := Allocation.State Unit Nat Unit Unit
 
-def scope : Allocator.Scope Unit Unit := ⟨(), (), Allocator.maxAllocationSize, Nat.le_refl _⟩
+/-- This bounded import profile accepts positive requests up to this many
+bytes. The abstract allocation rules are parametric in the ceiling. -/
+def requestCeiling : Nat := 2147483391
+
+def scope : Allocation.Scope requestCeiling Unit Unit := ⟨(), (), requestCeiling, Nat.le_refl _⟩
 
 structure Extent where
   addr : Word
@@ -27,7 +30,7 @@ def Extent.disjoint (a b : Extent) : Bool :=
 
 structure Heap where
   live : List Extent := []
-  history : History := ⟨.empty, ∅⟩
+  history : History := ⟨(), ∅⟩
 
 def Heap.at? (h : Heap) (p : Word) : Option Extent :=
   h.live.find? fun e => e.addr == p
@@ -35,10 +38,10 @@ def Heap.at? (h : Heap) (p : Word) : Option Extent :=
 /-- A transition includes a proof for the finite *abstract* allocation
 history. Mapping/byte obligations on the concrete allocator are separate. -/
 structure Grant (h : Heap) where
-  call : Allocator.Call Nat
-  reply : Allocator.Reply Nat
+  call : Allocation.Call Nat
+  reply : Allocation.Reply Nat
   after : Heap
-  step : Allocator.Step scope call h.history reply after.history
+  step : Allocation.Step scope call h.history reply after.history
 
 /-- A valid returned address is non-null, 16-byte aligned and disjoint
 from all other live extents. Sizes here count requested, not usable, bytes. -/
@@ -79,9 +82,9 @@ def realloc (h : Heap) (fresh : Nat) (old : Word) (n : Nat) (p : Word) : Option 
   match eq : h.history.lookupAllocation e.name with
   | some (.live block) =>
     guard (block.requested == e.size)
-    let owned : Allocator.OwnsAt scope h.history e.name block := ⟨eq, rfl, rfl⟩
+    let owned : Allocation.OwnsAt scope h.history e.name block := ⟨eq, rfl, rfl⟩
     if pos : 0 < (Int.ofNat n) then
-      let call := Allocator.Call.realloc (some e.name) n
+      let call := Allocation.Call.realloc (some e.name) n
       if p = 0 then return ⟨call, .pointer none, h, .reallocFailure pos owned⟩
       if limit : n ≤ scope.maxRequest then
         let others := h.live.erase e

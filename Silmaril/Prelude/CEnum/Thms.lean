@@ -45,6 +45,9 @@ instance : CEnum (Closed T) :=
 instance [o : Ordinal T] : Ordinal (Closed T) :=
   ⟨o.count, o.tagAt, o.index, o.name, o.tagAt_index, o.index_tagAt⟩
 
+instance [Ordinal T] [IntegerCode (Code T)] : Finite (Closed T) :=
+  ⟨toClosed, toClosed_ofClosed, ofClosed_toClosed⟩
+
 instance [CLayout.HasType (Code T)] : Stored (Closed T) :=
   ⟨toClosed, toClosed_ofClosed, ofClosed_toClosed, rfl⟩
 

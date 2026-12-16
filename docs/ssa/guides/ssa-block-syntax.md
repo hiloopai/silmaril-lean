@@ -6,6 +6,9 @@ There is no intermediate untyped program. **Neel Krishnaswami** wrote the
 λ_iter calculus used below. The quotation, adapters and client proofs are
 new Silmaril work.
 
+For contracts, thread operations and ownership proofs, see the
+[Hoare and CSL notation guide](ssa-hoare-syntax.md).
+
 ## Scalar arithmetic
 
 ```lean

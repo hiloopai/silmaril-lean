@@ -7,6 +7,7 @@ public meta import Lean.Meta.Constructions
 public meta import Lean.Meta.Constructions.CtorIdx
 public meta import Lean.Meta.Constructions.CtorElim
 public meta import Lean.Meta.Instances
+public meta import Lean.Meta.Match.MatchPatternAttr
 
 /-! # Derive a C discriminant from an explicit constructor table -/
 
@@ -17,7 +18,8 @@ open Lean Meta
 namespace Silmaril.CEnum.Derive
 
 syntax enumEntry := ident " = " "-"? num
-syntax (name := c_enum) "c_enum " ident " (" enumEntry,+ ")" (ppSpace &"flags")? : attr
+syntax (name := c_enum) "c_enum " ident " (" enumEntry,+ ")" (ppSpace &"flags")?
+  (ppSpace &"tags" "=" ident)? : attr
 
 private def bounds (kind : Name) : CoreM (Nat × Int × Int) := do
   let kinds := [true, false].flatMap fun signed => [8, 16, 32, 64].map (signed, ·)
@@ -98,6 +100,38 @@ private def casesFn (name : Name) (level : Level) (motive : Expr) (branches : Ar
 
 private def reflexive (ty : Expr) : MetaM Expr :=
   withLocalDeclD `x ty fun x => do mkLambdaFVars #[x] (← mkEqRefl x)
+
+/-- Keep the original visibility, including the private prefix on constructor
+abbreviations. Resolver aliases under the user name would leak across imports. -/
+private def abbrevDecl (name : Name) (type value : Expr) : MetaM Unit := do
+  let env := (← getEnv).setExporting false
+  let visible := (privateToUserName? name).getD name
+  if env.contains visible || env.contains (mkPrivateName env visible) ||
+      !(getAliases env visible false).isEmpty then
+    throwError "enum declaration '{visible}' already exists"
+  addAndCompile (.defnDecl { name, type, value, levelParams := [],
+                             safety := .safe, hints := .abbrev })
+  setReducibleAttribute name
+
+/-- Retain the nominal tag as the semantic index. Only the nullary carrier
+gets these names, leaving a payload source's union declarations independent. -/
+private def finiteInstance (tag label : Name) : MetaM Unit := do
+  let ty := mkConst tag
+  let inv ← reflexive ty
+  let finite ← mkAppOptM ``Finite.mk
+    #[some ty, none, none, none, some (mkApp (mkConst ``id [1]) ty), some inv, some inv]
+  install (tag ++ `instFinite) finite
+  let target := tag ++ label
+  abbrevDecl target (mkSort 1) ty
+  let family := mkApp (mkConst ``Variants) ty
+  abbrevDecl (tag ++ `VariantFamily) (← inferType family) family
+  let cert ← mkAppOptM ``variantLabels_of_nodup #[some ty, none, none, none, none]
+  let value := mkApp cert (← mkDecideProof (← inferType cert).bindingDomain!)
+  addDecl (.thmDecl { name := tag ++ `variantLabels, type := ← inferType value, value, levelParams := [] })
+  for ctor in (← getConstInfoInduct tag).ctors do
+    let name := target ++ ctor.replacePrefix tag .anonymous
+    abbrevDecl name (mkConst target) (mkConst ctor)
+    matchPatternAttr.attr.add name Syntax.missing .global
 
 /-- Use declaration order for both directions. The kernel checks the
 inverse laws independently of the integer table and its numeric order. -/
@@ -194,6 +228,7 @@ private def generate (name : Name) (stx : Syntax) : MetaM Unit := do
   let tags := (← getConstInfoInduct tag).ctors.map (mkConst ·)
   tableInstance tag kind tags values width (!stx[5].isNone)
   ordinalInstance tag ctors tags
+  finiteInstance tag (if stx[6].isNone then `VariantTag else stx[6][2].getId)
   if payload then
     -- A private instance is opaque to the compiler's exported view. Inline
     -- the table so both views reduce the equality arguments to the same tag.

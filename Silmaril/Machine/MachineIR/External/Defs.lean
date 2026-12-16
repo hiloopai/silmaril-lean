@@ -4,7 +4,7 @@ public import Silmaril.Machine.MachineIR.Defs
 public import Silmaril.Machine.MachineIR.External.Protocol
 public import Silmaril.X86.CallingConvention
 
-/-! Completed-call observations for the pinned GNU/Linux AMD64 profile.
+/-! Completed-call observations for the GNU/Linux AMD64 profile.
 Symbol binding, external execution and the private callee footprint must
 be justified by the caller. See `Lift` for the additional byte obligations. -/
 
@@ -41,15 +41,6 @@ def Symbol.linkName : Symbol → String
   | .memset => "memset"
   | .memcmp => "memcmp"
   | .strlen => "strlen"
-
-/-- PLT entries at zero load bias in the pinned ELF. This identifies sites
-only. It entails no assertion about runtime symbol resolution. -/
-def plt : List (Word × Symbol) :=
-  [(0xf620, .malloc), (0xf6f0, .realloc), (0xf080, .free),
-   (0xfa00, .attrInit), (0xf260, .attrType), (0xfaa0, .attrDestroy),
-   (0xfa70, .init), (0xfae0, .lock), (0xf3b0, .trylock), (0xf5c0, .unlock), (0xf250, .destroy),
-   (0xf740, .create), (0xfa10, .join),
-   (0xf4f0, .memcpy), (0xf790, .memmove), (0xf310, .memset), (0xf420, .memcmp), (0xf210, .strlen)]
 
 /-- SysV AMD64 LP64 near return. Caller-saved registers, flags, XMM and
 MXCSR status bits may change. The six nonvolatile GPRs, FS base and the
@@ -181,7 +172,7 @@ def Heap.realized (h : Heap) (mem : Memory) : Prop :=
   (h.live.map Extent.name).Nodup ∧
   h.live.Pairwise (fun a b => a.disjoint b = true) ∧
   ∀ e ∈ h.live, fits e [] = true ∧
-    (∃ block, SQLite.Allocator.OwnsAt scope h.history e.name block ∧ block.requested = e.size) ∧
+    (∃ block, Allocation.OwnsAt scope h.history e.name block ∧ block.requested = e.size) ∧
     mem.Permitted .write e.addr.toNat e.size ∧ (mem.readBytes e.addr.toNat e.size).isSome = true
 
 def copiedPrefix (w : World) (a b : State) : Prop :=

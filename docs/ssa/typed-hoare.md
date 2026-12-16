@@ -9,6 +9,7 @@ The [core][core] depends only on order theory. Its namespace is
 For a complete fork/join proof under two schedulers, see
 [typed Hoare judgments for SSA and CSL][ssa].
 For callable code, see [function contracts and calling conventions][fn].
+To interpret a single compiled function directly, see [program selection and simulation][impl].
 
 ## Choose the program and the logic
 
@@ -97,6 +98,7 @@ authored the SSA calculi and soundness proofs used in the SSA applications.
 
 [ssa]: hoare-instances.md
 [fn]: functions.md
+[impl]: hoare-implementations.md
 [core]: ../../Silmaril/Logic/Hoare/Typed/Defs.lean
 [laws]: ../../Silmaril/Logic/Hoare/Typed/Thms.lean
 [pdl]: ../../Silmaril/Logic/Hoare/Defs.lean

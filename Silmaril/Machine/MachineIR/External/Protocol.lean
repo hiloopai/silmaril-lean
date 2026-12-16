@@ -9,7 +9,6 @@ not produce a successful acquisition. -/
 @[expose] public section
 namespace Silmaril.Machine.MachineIR.External
 open Silmaril.X86 (Word)
-open Silmaril.Machine.SQLite
 
 /-- Zero is the main thread. Names are generations, never raw addresses. -/
 abbrev Name := Nat
@@ -42,7 +41,7 @@ inductive Event where
   | stop (child : Name) (value : Word)
   | join (child : Name) (value : Word)
   | createFailure (code : BitVec 32)
-  | allocation (call : Allocator.Call Name) (reply : Allocator.Reply Name)
+  | allocation (call : Allocation.Call Name) (reply : Allocation.Reply Name)
   | attribute (address : Word)
   | copy (dst src : Word) (n : Nat)
   | fill (dst : Word) (value : BitVec 8) (n : Nat)

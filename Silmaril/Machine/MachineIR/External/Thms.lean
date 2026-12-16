@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Machine.MachineIR.External.Defs
 import Silmaril.Proofs.Machine.MachineIR.External
-import Silmaril.Machine.SQLite.Allocator.Thms
+import Silmaril.Machine.Allocation.Thms
 
 /-! Consequences of accepting a completed external call or a sequence of
 calls and local instructions. These results do not identify a dynamic linker
@@ -49,8 +49,8 @@ theorem segments_sound {code : Code} {resolve : Word → Option Symbol}
 
 /-- Grants preserve the abstract histories of unrelated allocations. -/
 theorem grant_frame {h : Heap} (g : Grant h) (id : Name)
-    (other : id ∉ SQLite.Allocator.writes g.call g.reply) :
+    (other : id ∉ Allocation.writes g.call g.reply) :
     g.after.history.lookupAllocation id = h.history.lookupAllocation id :=
-  SQLite.Allocator.lookup_preserved g.step id other
+  Allocation.lookup_preserved g.step id other
 
 end Silmaril.Machine.MachineIR.External

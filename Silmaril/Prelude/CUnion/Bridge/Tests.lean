@@ -48,6 +48,13 @@ example (w : Word) (c : UInt8) (t : UInt64) : ¬ Pun hostRep hostRep (.raw w) (.
   fun h => (by decide : (0 : Fin 2) ≠ 1) (separates host h)
 
 abbrev bare := (wordFrame host).model
+example : ValueFamily.Coproduct Word Word.VariantFamily := inferInstance
+example : True := by
+  fail_if_success have : ValueFamily.GetTag ByteArray Word.VariantFamily := inferInstance
+  fail_if_success have : ValueFamily.GetTag (View bare) Word.VariantFamily := inferInstance
+  fail_if_success have : ValueFamily.KnownArm (View bare) Word.VariantFamily := inferInstance
+  trivial
+
 example : Pun bare bare (.octet 1) (.half 257) :=
   ⟨⟨#[1,1]⟩, ⟨rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl⟩⟩
 example : view bare (.octet 1) ≠ view bare (.half 257) := by

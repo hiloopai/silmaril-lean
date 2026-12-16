@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Machine.MachineIR.External.Defs
 public import Silmaril.Machine.MachineIR.Rewrite.Thms
 public import Silmaril.Machine.Region.X86.SqliteStrLength.Defs
 
@@ -9,6 +10,15 @@ the pinned SQLite 3.54.1 ELF. VAs are relative to the ELF load bias. -/
 @[expose] public section
 namespace Silmaril.Machine.MachineIR.SQLite
 open Silmaril.X86 (Word Byte)
+
+/-- PLT entries at zero load bias in the pinned ELF. This identifies sites
+only. It entails no assertion about runtime symbol resolution. -/
+def plt : List (Word × External.Symbol) :=
+  [(0xf620, .malloc), (0xf6f0, .realloc), (0xf080, .free),
+   (0xfa00, .attrInit), (0xf260, .attrType), (0xfaa0, .attrDestroy),
+   (0xfa70, .init), (0xfae0, .lock), (0xf3b0, .trylock), (0xf5c0, .unlock), (0xf250, .destroy),
+   (0xf740, .create), (0xfa10, .join),
+   (0xf4f0, .memcpy), (0xf790, .memmove), (0xf310, .memset), (0xf420, .memcmp), (0xf210, .strlen)]
 
 def lengthTest : Table :=
   [(0x10060, ⟨[0x31, 0xc0], .bir {
@@ -73,3 +83,7 @@ theorem mutexEnter_fetched (bias : Word) (s : State) (pc : s.cpu.core.rip = bias
   (legacy_retirement mutexEnter (by decide +kernel) loaded (mutexEnter_eval bias s pc)).1
 
 end Silmaril.Machine.MachineIR.SQLite
+
+namespace Silmaril.Machine.MachineIR.External
+export SQLite (plt)
+end Silmaril.Machine.MachineIR.External

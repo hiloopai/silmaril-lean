@@ -198,12 +198,26 @@ attribute [c_enum UInt8 (a = 1, b = 2)] Conflict
 #check_failure Conflict.instCoeTag
 example : Conflict.instOrdinal = 17 := rfl
 
+-- A name collision on the second constructor must undo the first pattern
+-- abbreviation, the family, and all instances without disturbing the user.
+public inductive Clash where | a | b
+public def Clash.Kind.b := 23
+#guard_msgs (drop error) in
+attribute [c_enum UInt8 (a = 7, b = 1) tags = Kind] Clash
+#check_failure Clash.Kind.a
+#check_failure Clash.VariantFamily
+#check_failure Clash.instFinite
+#check_failure Clash.instCEnum
+example : Clash.Kind.b = 23 := rfl
+
 end Silmaril.CEnum.Diagnostics
 
 namespace NestedNames
 
 @[c_enum UInt8 (c.b = 7, «a.b» = 2, a.b = 31)]
 inductive Complete where | a.b | c.b | «a.b»
+example : Complete.VariantTag.a.b = Complete.a.b := rfl
+example : Complete.VariantTag.«a.b» = Complete.«a.b» := rfl
 example : CEnum.flatten Complete.a.b = (31 : UInt8) := rfl
 example : CEnum.decode (T := Complete) (7 : UInt8) = some Complete.c.b := rfl
 example : CEnum.decode (T := Complete) (2 : UInt8) = some Complete.«a.b» := rfl

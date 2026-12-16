@@ -29,4 +29,23 @@ structure Late (T : Type) where
   o : Future
   t : T
 
+@[c_struct c_typedef="OpaqueCode"]
+structure Sealed where
+  private mk ::
+  item : UInt8
+
+structure PreNamed (T : Type) where
+  item : T
+
+abbrev preNamedKey (T : Type) : ValueFamily.Descriptor (PreNamed T) "field" := .mk
+
+instance (T : Type) [Inhabited T] : HasCName (preNamedKey T) :=
+  ⟨.struct (.named "original") none⟩
+
+/-- error: 'Silmaril.ByteStruct.PrivateImport.PreNamed.FieldFamily' already has a HasCName -/
+#guard_msgs in
+attribute [c_struct c_typedef="Replacement"] PreNamed
+
+attribute [c_struct] PreNamed
+
 end Silmaril.ByteStruct.PrivateImport

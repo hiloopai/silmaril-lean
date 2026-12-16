@@ -1,8 +1,12 @@
 module
 
 public import Silmaril.Prelude.ByteStruct.Thms
+public import Silmaril.Prelude.CName.Derive
 public meta import Lean.Elab.SyntheticMVars
 public meta import Lean.Meta.Instances
+public meta import Lean.Meta.Constructions
+public meta import Lean.Meta.Constructions.CtorIdx
+public meta import Lean.Meta.Constructions.CtorElim
 
 /-! Derive executable, certified layouts from the direct fields of a Lean structure.
 Import this module where the attributes are used. Runtime clients can use
@@ -14,7 +18,9 @@ open Lean Meta Elab
 
 namespace Silmaril.ByteStruct.Derive
 
-syntax byteStructOption := &"packed" <|> &"dynamic" <|> (&"layout" "=" term:max)
+syntax fieldTagName := &"tags" "=" ident
+syntax byteStructOption :=
+  &"packed" <|> &"dynamic" <|> (&"layout" "=" term:max) <|> fieldTagName <|> cNameOption
 syntax (name := bytestruct) "bytestruct" (ppSpace byteStructOption)* : attr
 syntax (name := c_struct) "c_struct" (ppSpace byteStructOption)* : attr
 
@@ -22,9 +28,12 @@ private structure Options where
   dynamic : Bool := false
   packed : Bool := false
   layout? : Option Term := none
+  tags? : Option Name := none
+  cName? : Option CName.Decl := none
 
 private def options (stx : Syntax) : CoreM Options := do
   let mut opts : Options := {}
+  let mut names := #[]
   for arg in stx[1].getArgs do
     match arg with
     | `(byteStructOption| dynamic) =>
@@ -33,11 +42,15 @@ private def options (stx : Syntax) : CoreM Options := do
     | `(byteStructOption| packed) =>
       if opts.packed then throwErrorAt arg "duplicate packed option"
       opts := { opts with packed := true }
+    | `(byteStructOption| tags = $suffix:ident) =>
+      if opts.tags?.isSome then throwErrorAt arg "duplicate tags option"
+      opts := { opts with tags? := some suffix.getId }
     | `(byteStructOption| layout = $layout:term) =>
       if opts.layout?.isSome then throwErrorAt arg "duplicate layout option"
       opts := { opts with layout? := some layout }
+    | `(byteStructOption| $opt:cNameOption) => names := names.push opt.raw
     | _ => throwErrorAt arg "invalid byte structure option"
-  return opts
+  return { opts with cName? := ← CName.Derive.parse names false }
 
 private structure Field where
   name : Name
@@ -258,6 +271,150 @@ private def reflectFields (r : Record) : MetaM Expr := do
   discard <| emit r `instStructLike (← mkAppM ``ReflectedField.structLike #[ms]) true
   pointerChildren r ms fields
   return ms
+
+/-- Every constructor argument must be available. An erased invariant may
+restrict admissible values, in which case we retain just the projections. -/
+private def fieldProduct (r : Record) (tag : Name) (tags : Array Expr)
+    (family inst proj : Expr) : MetaM Unit := do
+  let ctor := getStructureCtor (← getEnv) r.name
+  if isPrivateName ctor.name && !isPrivateName r.name then return
+  let ctor := mkAppN (mkConst ctor.name r.type.getAppFn.constLevels!) r.params
+  let tuple ← mkAppOptM ``ValueFamily.Tuple #[none, some family, some inst]
+  let some assemble ← withLocalDeclD `xs tuple fun xs => do
+    let mut args := #[]
+    let mut pos := 0
+    let mut ty ← inferType ctor
+    while ty.isForall do
+      let dom := ty.bindingDomain!
+      let arg ← if ← isProp dom then do
+        if ← isDefEq dom (mkConst ``True) then pure (mkConst ``True.intro)
+        else if let some (_, a, b) := dom.eq? then
+          if ← isDefEq a b then mkEqRefl a else return none
+        else return none
+      else do
+        let arg := mkApp xs tags[pos]!
+        pos := pos + 1
+        pure arg
+      args := args.push arg
+      ty := ty.bindingBody!.instantiate1 arg
+    return some (← mkLambdaFVars #[xs] (mkAppN ctor args))
+    | return
+  let inverse ← withLocalDeclD `xs tuple fun xs =>
+    withLocalDeclD `t (mkConst tag) fun t => do
+      let get := mkProj ``ValueFamily.Intersection 0 proj
+      let motive ← mkLambdaFVars #[t] (← mkEq (mkApp2 get t (mkApp assemble xs)) (mkApp xs t))
+      let cases ← tags.mapM fun v => mkEqRefl (mkApp xs v)
+      mkLambdaFVars #[xs, t] (mkAppN (mkConst (mkCasesOnName tag) [0]) (#[motive, t] ++ cases))
+  let eta ← withLocalDeclD `x r.type fun x => do mkLambdaFVars #[x] (← mkEqRefl x)
+  let product ← mkAppOptM ``ValueFamily.Product.mk
+    #[none, some r.type, some family, some inst, some proj, some assemble, some inverse, some eta]
+  discard <| emit r `instFieldProduct product true
+
+/-- A client can opt into homogeneous indexing without changing GetElem defaults. -/
+private def uniformFields (r : Record) (tag : Name) (family inst : Expr) : MetaM Unit := do
+  let some first := r.fields[0]? | return
+  unless r.fields.all (·.type == first.type) do return
+  let (proof, statement) ← withLocalDeclD `t (mkConst tag) fun t => do
+    let ty ← mkAppOptM ``ValueFamily.El #[none, some family, some inst, some t]
+    let eq ← mkEq ty first.type
+    let motive ← mkLambdaFVars #[t] eq
+    let cases := Array.replicate r.fields.size (← mkEqRefl first.type)
+    let body := mkAppN (mkConst (mkCasesOnName tag) [0]) (#[motive, t] ++ cases)
+    return (← mkLambdaFVars #[t] body, ← mkForallFVars #[t] eq)
+  discard <| emit r `fieldTypes_eq proof (bodyType? := some statement)
+
+private def fieldDescriptor (owner : Expr) : MetaM Expr :=
+  mkAppOptM ``ValueFamily.Descriptor.mk #[some owner, some (mkStrLit "field")]
+
+/-- A generic name applies at every specialization. Compare instance heads
+with fresh parameters so even a conditional or specialized name is preserved. -/
+private def checkCNames (r : Record) : MetaM Unit := withExporting (isExporting := false) do
+  let key ← fieldDescriptor r.type
+  for (name, x) in [(r.name, r.type), (r.name ++ `FieldFamily, key)] do
+    withNewMCtxDepth do
+      let goal ← mkForallFVars r.params (← mkAppM ``HasCName #[x])
+      let (_, _, target) ← forallMetaTelescope goal
+      for inst in ← SynthInstance.getInstances target do
+        let (_, _, head) ← forallMetaTelescopeReducing (← inferType inst.val)
+        if ← withTransparency .instances (isDefEq target head) then
+          throwError "'{privateToUserName name}' already has a HasCName"
+
+private def emitCName (r : Record) (family : Expr) (decl : CName.Decl) : MetaM Unit := do
+  let name := toExpr decl
+  let valueName ← mkAppOptM ``HasCName.mk #[none, some r.type, some name]
+  let keyName ← mkAppOptM ``HasCName.mk #[none, some family, some name]
+  let v ← emit r `instCName valueName true
+  let k ← emit r `instFieldCName keyName true
+  let law ← mkAppOptM ``CName.Agrees.mk
+    #[some r.type, none, some family, some v, some k, some (← mkEqRefl name)]
+  discard <| emit r `instFieldCNameAgrees law true
+
+/-- Field tags identify positions across specializations. The family key retains
+the original parameters, including those on which the field types depend. -/
+private def fieldTags (r : Record) (ms : Expr) (opts : Options) : MetaM Unit := do
+  let tag := r.name ++ opts.tags?.getD `FieldTag
+  let key := r.name ++ `FieldFamily
+  for name in [tag, key] do
+    if (← getEnv).contains name then
+      throwError "byte structure name '{privateToUserName name}' already exists"
+  if tag == key then throwError "tag type name must differ from FieldFamily"
+  let ind ← getConstInfoInduct r.name
+  let keyType := ind.type.instantiateLevelParams ind.levelParams (ind.levelParams.map fun _ => .zero)
+  let ty := mkConst tag
+  let ctors := r.fields.toList.map fun f => { name := tag ++ f.name, type := ty : Constructor }
+  forallBoundedTelescope keyType ind.numParams fun params _ => do
+    let owner := mkAppN r.type.getAppFn params
+    let desc ← fieldDescriptor owner
+    discard <| emit { r with params } `FieldFamily desc
+  setReducibilityStatus key .reducible
+  addDecl (.inductDecl [] 0 [{ name := tag, type := mkSort 1, ctors }] false)
+  mkCasesOn tag
+  compileDecls #[tag]
+  mkRecOn tag
+  mkCtorIdx tag
+  mkCtorElim tag
+  Lean.mkNoConfusion tag
+  let base := { r with params := #[] }
+  let tags := ctors.map fun ctor => mkConst ctor.name
+  let fin := mkApp (mkConst ``Fin) (mkNatLit tags.length)
+  let toFin ← withLocalDeclD `t ty fun t => do
+    let indices := r.fields.map fun f => mkConst (r.name ++ `field ++ f.name)
+    let motive := mkLambda `t .default ty fin
+    mkLambdaFVars #[t] (mkAppN (mkConst (mkCasesOnName tag) [1]) (#[motive, t] ++ indices))
+  let index ← emit base `fieldIndex toFin
+  let list ← mkListLit ty tags
+  let atIndex ← emit base `fieldAt (← mkAppM ``List.get #[list]) (bodyType? := some (← mkArrow fin ty))
+  let left ← withLocalDeclD `t ty fun t => do
+    let motive ← mkLambdaFVars #[t] (← mkEq (mkApp atIndex (mkApp index t)) t)
+    let cases ← tags.toArray.mapM mkEqRefl
+    mkLambdaFVars #[t] (mkAppN (mkConst (mkCasesOnName tag) [0]) (#[motive, t] ++ cases))
+  let left ← emit base `fieldAt_index left
+  let range ← mkAppM ``List.range #[mkNatLit tags.length]
+  let right ← mkAppM ``ReflectedField.index_get #[list, index, ← mkEqRefl range]
+  let rightType ← withLocalDeclD `i fin fun i => do
+    mkForallFVars #[i] (← mkEq (mkApp index (mkApp atIndex i)) i)
+  let right ← emit base `fieldIndex_at right (bodyType? := some rightType)
+
+  discard <| emit base `instFieldTagDecEq (← mkAppM ``ReflectedField.tagDecEq #[index, atIndex, left]) true
+  let family := mkAppN (mkConst key) r.params
+  if let some decl := opts.cName? then emitCName r family decl
+  let args := #[ms, index]
+  let all := args ++ #[atIndex, left, right]
+  discard <| emit r `instFieldFamily (← mkAppM ``ReflectedField.fieldFamily args) true
+  discard <| emit r `instFieldLabels (← mkAppM ``ReflectedField.fieldLabels args) true
+  discard <| emit r `instFieldOrder (← mkAppM ``ReflectedField.fieldOrder all) true
+  let inst ← mkAppM ``ReflectedField.family (args.push family)
+  discard <| emit r `fieldsNamed (← mkAppM ``ReflectedField.named (args.push family))
+  discard <| emit r `instFieldSlotMap (← mkAppM ``ReflectedField.slotMap (all.push family)) true
+  let proj ← emit r `instIntersection (← mkAppM ``ReflectedField.intersection (args.push family)) true
+  -- Instance search need not unfold a reflected table to recognize the
+  -- declared codomain when a caller asks for a concrete ProjectFieldTo.
+  for f in r.fields do
+    let project ← mkAppOptM ``ValueFamily.ProjectFieldTo.mk
+      #[none, some r.type, some family, some inst, some (mkConst (tag ++ f.name)), some f.type, some f.get]
+    discard <| emit r (`instProjectField ++ f.name) project true
+  uniformFields r tag family inst
+  fieldProduct r tag tags.toArray family inst proj
 
 private def withMatches (r : Record) (abi : Expr) (types : List Expr)
     (k : Record → MetaM Unit) : MetaM Unit := do
@@ -508,8 +665,11 @@ private def hasCCodecs (r : Record) : MetaM Bool := do
 private def generate (c : Bool) (name : Name) (stx : Syntax) (kind : AttributeKind) : CoreM Unit := do
   unless kind == .global do throwError "byte structure attributes must be global"
   let opts ← options stx
+  if !c && opts.cName?.isSome then throwError "C names require c_struct"
+  if !c && opts.tags?.isSome then throwError "tags requires c_struct"
   if c && opts.dynamic then throwError "C records require fixed-width fields"
   MetaM.run' <| Term.TermElabM.run' <| withRecord name c fun r => do
+    if opts.cName?.isSome then checkCNames r
     let profile ← match opts.layout? with
       | none => pure (mkConst ``ScalarABI.Target.x86_64SysV)
       | some layout => do
@@ -522,6 +682,7 @@ private def generate (c : Bool) (name : Name) (stx : Syntax) (kind : AttributeKi
       discard <| emit { r with params := #[] } (`field ++ r.fields[i].name) (toExpr i)
     if c then
       let ms ← reflectFields r
+      fieldTags r ms opts
       require r (r.fields.toList.map fun f => (f, mkAppM ``CLayout.HasType #[f.type])) fun r => do
         let layouts ← cRecord r opts.packed profile ms
         if ← hasCCodecs r then deriveBytes r (some layouts) opts profile

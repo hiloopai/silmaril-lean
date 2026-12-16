@@ -9,7 +9,7 @@ The machine dialect, extra operands, monitors, translations and their proofs
 are new Silmaril work. They make no corrections to the upstream calculus.
 They reuse the separately credited [x86](../../Silmaril/X86),
 [lambda-SSA](../../Silmaril/SSA/Isotope/LambdaSSA) and
-[allocator](../../Silmaril/Machine/SQLite/Allocator) developments.
+[allocation history](../../Silmaril/Machine/Allocation/Defs.lean) developments.
 
 ## Check the public SSA imports
 
@@ -157,7 +157,8 @@ grammars and do not provide one universal first-order optimizer.
 ## API and proof boundary
 
 Under [`Silmaril.Machine.MachineIR`](../../Silmaril/Machine/MachineIR),
-import `Thms`, `Rewrite.Thms`, `External.Thms` or `SQLite`.
+the [instruction plans and dispatch](../../Silmaril/Machine/MachineIR/Plan/README.md)
+work independently of SQLite. Import `SQLite` for this binary’s sites and symbol summaries.
 
 * `compile` builds an `Op` for one exact byte slice. `validate_sound`
   proves equality on **every input**, including fault outcomes. Only
@@ -241,7 +242,7 @@ separate kernel rejection examples from executable state observations.
 18 of 66 named undefined dynamic symbols (including weak symbols in the
 denominator). They account for 466 of 564 observed direct calls or jumps
 to imported PLT entries. The other 48 names, indirect callback targets
-and syscalls have no handler here. `plt` is an offset table only.
+and syscalls have no handler here. [`SQLite.plt`](../../Silmaril/Machine/MachineIR/SQLite.lean) records offsets only.
 
 `admit_spec` recovers the resolver result, current actor, SysV return
 check and observed transition. The check reads the saved return slot,

@@ -10,8 +10,9 @@ on 16 December 2026, plus the [record corollaries](#from-weakening-to-record-equ
 and [T5 singleton theorem](comparisons/revisions-dec16.md#one-outcome-for-a-deterministic-unit).
 For the 42-note revision see [safety and erasure at 97309f8](comparisons/revisions-dec16.md).
 The 44-note revisions have separate comparisons of
-[CAS and program equality at bed92cca](comparisons/dec16-latest.md) and
-[atomic allocation and pool exits at 1e57f9a6](comparisons/protocols-1e57f9a6.md).
+[CAS and program equality at bed92cca](comparisons/dec16-latest.md),
+[atomic allocation and pool exits at 1e57f9a6](comparisons/protocols-1e57f9a6.md)
+and [the CAS lock and plain counter at 23870e57](comparisons/cas-use-23870e57.md).
 Their primitive concurrent record rules leave the base claims below unchanged.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.

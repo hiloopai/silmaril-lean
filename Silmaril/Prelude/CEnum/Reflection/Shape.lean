@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Prelude.CEnum.Thms
+public import Silmaril.Prelude.CEnum.Finite.Slots
 public import Silmaril.Prelude.CReflect.Typed
 
 /-! # A stored enumeration has nullary alternatives and one code tree -/
@@ -11,10 +12,6 @@ namespace Silmaril.CEnum
 open CReflect ScalarABI
 
 variable (T : Type) [CEnum T] [o : Ordinal T]
-
-/-- Each stored alternative is identified by a tag and carries no payload. -/
-abbrev alternatives : Slots :=
-  ⟨o.count, Tag T, o.index, o.tagAt, o.tagAt_index, o.index_tagAt, o.name, fun _ => Unit⟩
 
 variable [CLayout.HasType T] [CLayout.HasType (Code T)]
 

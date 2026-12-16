@@ -2,6 +2,7 @@ module
 
 import Silmaril.Prelude.CEnum.Diagnostics
 import Silmaril.Prelude.CEnum.Examples
+import Silmaril.Prelude.CEnum.Finite.Tests
 import Silmaril.Prelude.CEnum.Reflection.Pointer
 import Silmaril.Prelude.CEnum.Derive
 import Silmaril.Prelude.CUnion.Derive
@@ -15,6 +16,25 @@ open CReflect Examples ScalarABI
 example : nameAt Diagnostics.Exported (0 : Fin 2) = "item" := rfl
 example : PointerMeta.Full Diagnostics.Exported.Tag CScalar := inferInstance
 #check_failure Diagnostics.Conflict.Tag
+#check_failure Diagnostics.Clash.instCEnum
+#check_failure Diagnostics.Clash.Kind.a
+#check_failure Diagnostics.Clash.variantLabels
+#check_failure FiniteTests.Status.VariantTag.again
+#check_failure FiniteTests.Compact.Kind.retry
+
+def isItem : Diagnostics.Exported.Tag.VariantTag → Bool
+  | Diagnostics.Exported.Tag.VariantTag.item => true
+  | .empty => false
+
+example : isItem .item = true := rfl
+example : ValueFamily.UniqueLabels Diagnostics.Exported.Tag.VariantFamily :=
+  Diagnostics.Exported.Tag.variantLabels.2
+example : ValueFamily.KnownArm Wide Wide.VariantFamily := inferInstance
+example : ValueFamily.SlotMap Step.Tag.VariantFamily (shapeOf Step.Tag).variants := inferInstance
+example : ValueFamily.SlotMap (Variants (Closed (Step Empty)))
+    (shapeOf (Closed (Step Empty))).variants := inferInstance
+example : ValueFamily.SlotMap.index Step.Tag.VariantFamily (shapeOf Step.Tag).variants
+    Step.Tag.done = Step.Tag.done := rfl
 
 example : (shapeOf Step.Tag).variants.Index = Step.Tag := rfl
 example : (shapeOf Step.Tag).variants.type Step.Tag.row = Unit := rfl
@@ -115,6 +135,9 @@ end
 inductive Cell where
   | buffer (ptr : TypedPtr (TypedPtr UInt8))
   | count (n : UInt32)
+
+example : ValueFamily.Coproduct Cell.Tag Cell.Tag.VariantFamily := inferInstance
+#check_failure (inferInstance : Finite Cell)
 
 example (x : Cell) : variant x = Cell.variant x := by cases x <;> rfl
 example (x : Cell) : flatten x = Cell.tagValue (Cell.variant x) := by cases x <;> rfl

@@ -6,7 +6,7 @@ import Silmaril.Proofs.Machine.MachineIR.Legacy
 import Silmaril.Proofs.Machine.MachineIR.Sound
 import Silmaril.Proofs.Machine.MachineIR.LambdaSSA
 
-/-! Translation and execution theorems for the sequential SQLite dialect.
+/-! Translation and execution theorems for the sequential MachineIR dialect.
 All state equalities include memory, RFLAGS, the XMM file and MXCSR. -/
 
 public section

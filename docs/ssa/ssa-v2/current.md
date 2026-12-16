@@ -7,9 +7,9 @@ For the earlier λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 This page tracks Silmaril comparisons against that fixed text.
 For Krishnaswami’s later proofs use the guides to
 [marked terms and ownership at a view](comparisons/revisions-dec16.md),
-[shared CAS and erased equations](comparisons/dec16-latest.md) and
-[the revised atomic protocols](comparisons/protocols-1e57f9a6.md).
-The last guide shows how to reuse an earlier atomic triple.
+[shared CAS and erased equations](comparisons/dec16-latest.md),
+[reusing an atomic triple](comparisons/protocols-1e57f9a6.md) and
+[CAS locks and counter retries](comparisons/cas-use-23870e57.md).
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.

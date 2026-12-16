@@ -58,7 +58,7 @@ typedef struct {
   `T.tags.index_value` and `T.tags.index_iff` certify the partial inverse.
   Unknown codes return `none`. A successful lookup identifies the arm only.
 * `layoutOf T` and `treeOf T` select Linux x86-64 System V unless the
-  attribute ends with `layout = profile`. `layoutIn abi T` and `treeIn abi T`
+  attribute specifies `layout = profile`. `layoutIn abi T` and `treeIn abi T`
   resolve every leaf in that ABI. Nested objects follow the enclosing
   ABI even when their standalone default differs. The tree records arm
   names, multi-field member names and nested struct labels. Its geometry
@@ -70,6 +70,49 @@ typedef struct {
   Explicit names take priority even when they occur later in the arm.
 
 ## Typed payloads and fields
+
+`T.VariantFamily` is a descriptor value of type
+`ValueFamily.Descriptor T "variant"`. It identifies the family of constructor payloads.
+`T.VariantTag` is a fresh Lean type with a named value for each
+constructor. `T.variantAt` and `T.variantIndex` convert between this
+type and the existing declaration indices. Both round trips reduce by
+`rfl`. The optional `tags = Arm` uses `T.Arm` as
+the tag type. It leaves the family key, labels and numeric codes intact.
+For qualified names, write `T.VariantTag.a.b` in full.
+
+```lean
+example : Cell.variantIndex Cell.VariantTag.bytes = 1 := rfl
+example : Cell.tagValue (Cell.variantIndex .bytes) = 7 := rfl
+
+open Silmaril.ValueFamily
+abbrev F := Cell.VariantFamily
+
+example : label? F Cell.VariantTag.bytes = some "bytes" := rfl
+example : Named F ∧ UniqueLabels F := Cell.variantLabels
+example : StoredTags.tags (F := F) (Code := UInt16) = Cell.tags := rfl
+example (x : Cell) : pack F (unpack F x) = x := Coproduct.inject_unpack x
+example (x : Number) :
+    KnownArm.recover? (F := F) Cell.VariantTag.bytes (Cell.numeric x) = none := rfl
+```
+
+`FamilyClass`, `LabelsFamilyClass` and `OrderedFamilyClass` let generic
+code take the descriptor as an argument. `El F t` is the payload type
+at tag `t`. `inject F t` calls the constructor and `getTag F` reports
+the semantic alternative. `CheckTag` compares tags without comparing
+payloads. Import `Silmaril.Prelude.ValueFamily.Transport` for
+`Coproduct.equiv (T := Cell) (F := F) : Cell ≃ Payload F`.
+
+Both coproduct laws come from the inductive's existing decomposition.
+A bare union therefore has semantic tags even though its C storage has
+no header. Only `tagged` supplies `StoredTags`, using the original code
+table in constructor order. These laws apply to Lean values. Raw bytes
+and overlap views acquire neither an arm decoder nor a discriminator.
+
+`SlotMap F (CReflect.shapeOf Cell).variants` certifies the counts,
+labels and payload types. Its index is definitionally `Cell.variantIndex`.
+With `Silmaril.Prelude.ValueFamily.Layout`, query
+`SlotMap.variant? F (CReflect.bindingIn abi Cell) Cell.VariantTag.bytes`
+for the placed arm. The stored header remains a separate projection.
 
 `T.reflectedArms` decomposes a value into its constructor index and
 payload. The payload type is `Unit` for zero fields, the field type
@@ -94,6 +137,30 @@ indices are already `Fin count`, so `toFin` and `fromFin` are identities.
 Each field projection returns the type at that index. A unary arm keeps
 its binder label in the shape even though its C member stores the field
 directly. The enclosing tag has no constructor or payload field index.
+
+## Optional C declaration names
+
+After the optional `tagged` clause, the options can appear in any order.
+`c_tag` names the C aggregate. `c_anonymous` explicitly records that it
+has no C tag. A typedef alone leaves its C tag unknown.
+
+```lean
+@[c_union c_tag = "result" tags = Arm c_typedef = "Result"]
+inductive Result where
+  | count (n : UInt32)
+  | error (n : UInt32)
+
+example : cNameOf Result = .union (.named "result") (some "Result") := rfl
+example : CName.Agrees Result Result.VariantFamily := inferInstance
+```
+
+For a tagged union, these options name the enclosing C struct. They
+do not name its inner union or its integer code type. If either `T` or
+the descriptor `(.mk : ValueFamily.Descriptor T "variant")` matches a
+registered `HasCName` instance, the generator rejects explicit C name
+options before deriving anything. This includes conditional instances
+whose premises cannot yet be met. Omit the options to preserve existing
+names without asserting agreement.
 
 ## Storage and pointer queries
 
@@ -156,6 +223,8 @@ For explicit byte policies, opt in to
 The [examples](../../../Silmaril/Prelude/CUnion/Examples.lean) nest the cell
 inside a row. The [reflection tests](../../../Silmaril/Prelude/CUnion/Reflection/Examples.lean)
 cover typed projections, packing, unknown metadata and conflicting providers.
+The [value tests](../../../Silmaril/Prelude/CUnion/Value/Examples.lean)
+exercise nominal keys, coincident function-valued arms and slot agreement.
 The [compiler probe](../../../tests/formats/c-union/Compare.lean) generates
 21 C11 assertions per target, including the reflected pointer offset,
 and runs the host fixture.

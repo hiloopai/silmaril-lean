@@ -82,7 +82,7 @@ example : CEnum.nameAt (Step Empty) (0 : Fin 2) = "row" := rfl
 ```
 
 `Ordinal.index` and `Ordinal.tagAt` are mutual inverses on the nominal
-tag and `Fin (Ordinal.count T)`. The [laws](../../Silmaril/Prelude/CEnum/Reflection/Thms.lean)
+tag and `Fin (Ordinal.count T)`. The [laws](../../Silmaril/Prelude/CEnum/Finite/Thms.lean)
 identify `codeAt T (variant x)` with `flatten x`. Looking up an integer
 returns an index exactly when the code at that index equals the input.
 
@@ -95,6 +95,75 @@ inherits the same enumeration and is stored when the code has a C type.
 The optional Mathlib module provides `ordinalEquiv`, `armEquiv` and
 `storedEquiv`. Neither `Open T` nor `CFlags.Set T` receives a closed
 enumeration.
+
+## Finite values and canonical integer codes
+
+A [finite enum](../../Silmaril/Prelude/CEnum/Finite/Defs.lean) has a
+two-sided inverse of the tag projection and an injective interpretation
+of the code as an integer. `variant` and `fromIndex` identify its
+values with the declaration ordinals. When `Stored` also holds,
+`fromIndex_eq_valueAt` shows that the two reconstructions agree.
+These semantic laws require no ABI, layout or byte model.
+
+The following example uses negative Linux error numbers. Declaration
+order, table order and numerical order can all differ.
+
+```lean
+@[c_enum Int8 (again = -11, ok = 0, interrupted = -4) tags = Kind]
+inductive Status where | ok | interrupted | again
+
+example : CEnum.declaredCodes Status = [0, -4, -11] := by decide +kernel
+theorem sortedStatus : CEnum.sortedCodes Status = [-11, -4, 0] :=
+  CEnum.sortedCodes_eq_of_perm _ (by decide) (by decide +kernel)
+example : CEnum.indexInt? Status (-11) = some (2 : Fin 3) := rfl
+example : CEnum.decodeInt? Status 245 = none := rfl
+example : ValueFamily.Coproduct Status Status.VariantFamily := inferInstance
+example : ValueFamily.label? Status.VariantFamily Status.Kind.again = some "again" := rfl
+example : (ValueFamily.injectVariant Status.VariantFamily Status.Kind.ok () : Status) =
+    Status.ok := rfl
+```
+
+`indexInt?` searches for the exact integer, so 245 cannot wrap to
+−11. On a representable word it agrees with `index?`.
+`sortedCodes` uses Lean's `List.mergeSort`. Its entries are strictly
+increasing and comprise exactly the codes with a declaration ordinal.
+For concrete proofs, `sortedCodes_eq_of_perm` checks order and a
+permutation of the declared codes without reducing the sort in the kernel.
+
+Two finite enums with the same sorted list admit a unique code-preserving
+renaming. `rename` decodes the source integer in the destination.
+`rename_back` gives its inverse and `rename_unique` characterizes it.
+The optional Mathlib module supplies `finiteEquiv`, `codeEquiv` and
+`sortedCodes_eq_iff_equiv`. Equality of the lists places no constraint
+on declaration order, labels, integer width or byte representation.
+
+## Nominal variant families
+
+The [family bridge](../../Silmaril/Prelude/CEnum/Finite/Family.lean)
+is available through `CEnum.Thms`. For a nullary enum `T`,
+`T.VariantTag` abbreviates `T` itself. The optional `tags = Kind`
+after the table or `flags` changes the abbreviation to `T.Kind`.
+Qualified constructor names work in patterns and retain visibility.
+`T.VariantFamily` always denotes `CEnum.Variants T`, a value of
+`ValueFamily.Descriptor T "enum"`. A different family can reuse
+the same tags with different payloads.
+
+The descriptor supplies labels, order and a coproduct with one `Unit`
+per tag. `getTag`, `injectVariant`, `CheckTag` and `KnownArm` work
+without deriving equality on the user's type. `variant_toFin` relates
+tag discovery to `CEnum.variant`. The generated `T.variantLabels`
+proves that every tag has a unique label. For hand-written ordinal
+tables, `variants_uniqueLabels` requires a proof that names are injective.
+Import `CEnum.Reflection.Shape` for agreement with the stored
+alternative slots through `ValueFamily.SlotMap`.
+
+A payload declaration gets these names under `T.Tag`. Its source
+remains available to `@[c_union]`. `CEnum.Variants (CEnum.Closed T)`
+describes valid words even for uninhabited source arms. The
+[regressions](../../Silmaril/Prelude/CEnum/Finite/Tests.lean)
+include two source names for the same Linux error. That source can
+share the canonical tag list but cannot satisfy `Finite`. Open words
+and flag collections also receive no closed coproduct.
 
 ## Subsets and geometry
 

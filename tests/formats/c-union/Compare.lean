@@ -35,8 +35,15 @@ public def main (args : List String) : IO Unit := do
     | throw (IO.userError "expected two fields in the bytes arm")
   let bytes := (CLayout.aggregate .struct packed fun i => (fields i).field abi)
   record "Bytes" bytes ["count", "data"].get
-  let data := (CReflect.bindingIn abi Cell).field (1 : Fin 2) (1 : Fin 2)
+  let arm := Cell.VariantTag.bytes
+  let value : Cell := ValueFamily.inject Cell.VariantFamily arm ((1 : UInt32), ⟨0⟩)
+  let some (count, _) := ValueFamily.KnownArm.recover? (F := Cell.VariantFamily) arm value
+    | throw (IO.userError "could not recover the bytes arm")
+  let tag := ValueFamily.getTag Cell.VariantFamily value
+  let code := (ValueFamily.StoredTags.tags (F := Cell.VariantFamily) (Code := UInt16)).value
+    (Cell.variantIndex tag)
+  let data := (CReflect.bindingIn abi Cell).field (Cell.variantIndex Cell.VariantTag.bytes) (1 : Fin 2)
   check "__builtin_offsetof(Row, cell.payload.bytes.data)" ((Row.record.layout abi).offset 1 + data.offset)
   IO.println "int main(void) { int value = 42; Cell x = {7, {.bytes = {1, &value}}};"
-  IO.println s!"  return x.tag != {Cell.tagValue 1} || x.payload.bytes.data != &value;"
+  IO.println s!"  return x.tag != {code} || x.payload.bytes.count != {count} || x.payload.bytes.data != &value;"
   IO.println "}"

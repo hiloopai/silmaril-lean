@@ -45,9 +45,9 @@ these operations. See the [MachineIR examples](../../../Silmaril/Machine/Machine
 ## Using the summaries
 
 Import [`Silmaril.Machine.SQLiteInt.Thms`](../../../Silmaril/Machine/SQLiteInt/Thms.lean).
-The [definitions](../../../Silmaril/Machine/SQLiteInt/Defs.lean) build a
+The [integer backend](../../../Silmaril/Machine/MachineIR/Plan/Integer/Defs.lean) builds a
 `Summary` from an entry core, with pure bitvector and flag expressions
-and an explicit `Plan` of memory effects. A load binds a fresh word in
+and explicit memory effects (`Plan.Integer.Effect`, here `SQLiteInt.Plan`). A load binds a fresh word in
 its continuation. The interpreter uses the ISA's permission-checked
 `Ext.loadN` and `Ext.storeN`. It never calls an instruction executor.
 

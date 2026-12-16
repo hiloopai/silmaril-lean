@@ -3,7 +3,7 @@ module
 public import Silmaril.X86.Float.Semantics
 public import Silmaril.X86.Ext9.Defs
 
-/-! Additional operand forms present in the pinned SQLite build. These are
+/-! Additional integer and scalar operand forms on SysV AMD64. These are
 new handwritten model clauses. See the Intel SDM, vol. 2, for the encodings. -/
 
 @[expose] public section

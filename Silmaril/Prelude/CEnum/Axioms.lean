@@ -2,6 +2,7 @@ module
 
 import all Silmaril.Prelude.CEnum.Examples
 import all Silmaril.Prelude.CEnum.Diagnostics
+import all Silmaril.Prelude.CEnum.Finite.Tests
 import all Silmaril.Prelude.CEnum.Reflection.Tests
 import all Silmaril.Prelude.CEnum.Reflection.Pointer
 import all Silmaril.Prelude.CEnum.Reflection.Shape
@@ -42,6 +43,9 @@ open Lean Elab Command in
 run_cmd do
   let env := (← getEnv).setExporting false
   let owners := [`Silmaril.Prelude.CEnum.Defs, `Silmaril.Prelude.CEnum.Flags,
+    `Silmaril.Prelude.CEnum.Finite.Defs, `Silmaril.Prelude.CEnum.Finite.Thms,
+    `Silmaril.Prelude.CEnum.Finite.Family, `Silmaril.Prelude.CEnum.Finite.Slots,
+    `Silmaril.Prelude.CEnum.Finite.Tests, `Silmaril.Proofs.Prelude.CEnum.Finite,
     `Silmaril.Prelude.CEnum.Thms, `Silmaril.Prelude.CEnum.Equiv, `Silmaril.Prelude.CEnum.Examples,
     `Silmaril.Prelude.CEnum.LayoutRep, `Silmaril.Prelude.CEnum.LayoutRepTests,
     `Silmaril.Prelude.CEnum.Reflection.Defs, `Silmaril.Prelude.CEnum.Reflection.Thms,

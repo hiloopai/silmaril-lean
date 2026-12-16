@@ -11,14 +11,14 @@ public import Silmaril.X86.Features.Ext.Sse2.Semantics
 public import Silmaril.X86.Features.Ext.SsePacked.Semantics
 
 /-!
-# Machine operations for SQLite on SysV AMD64
+# Machine operations on SysV AMD64
 
 This is new Silmaril work using **Neel Krishnaswami’s** [SSA calculi](../../../docs/ssa/ssa-v2/README.md)
 from *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 
 This sequential dialect threads one typed state through SSA. Integer instructions
 lower to scoped BIR expressions when possible. Residual primitives execute
-the indicated Silmaril x86 semantics. See `tools/sqlite-machine-ir/README.md`.
+the indicated Silmaril x86 semantics.
 -/
 
 @[expose] public section
