@@ -59,11 +59,62 @@ Pass the original section bytes starting at offset zero.
 | §§6.4.1, 7.2, 7.4 | Both byte orders. DWARF32 or DWARF64 initial length and identifier per record. Each record starts and ends at a multiple of its target address size. |
 | CIE (§6.4.1) | All-ones identifier, version 4, empty augmentation, address size 4 or 8, no segment selector, code/data factors and unsigned return column. Checks even unused CIE initial programs. |
 | FDE (§6.4.1) | Absolute CIE section offset, flat initial address and byte range. Two passes permit forward references and reject pointers to FDEs, interior bytes or missing entries. |
-| Instructions (§6.4.2, DWARF 5 Table 7.29 / DWARF 4 Figure 40) | Three primary classes and extended opcodes 0x00–0x16. ULEB/SLEB operands use [Wire](wire.md). Data offsets are scaled only where specified, including signed forms. Expression blocks are bounded but opaque. |
+| Instructions (§6.4.2, DWARF 5 Table 7.29 / DWARF 4 Figure 40) | Three primary classes and extended opcodes 0x00–0x16. ULEB/SLEB operands use [Wire](wire.md). Data offsets are scaled only where specified, including signed forms. All expression blocks must pass static checks. |
 
 The empty section decodes to an empty catalog. No PC then has coverage.
 An unsupported opcode or truncated operand in any entry fails the entire
 decode. Nonempty augmentation strings and user-defined opcodes are rejected.
+
+### Instruction grammar and static expression checks
+
+[Grammar.opcode](../../../Silmaril/Dwarf/Frame/Grammar/Defs.lean)
+is the auditable table of productions and normalized results.
+`Pattern.Matches` describes the operands by Wire's radix digits, signed
+or unsigned LEB digits and exact byte slices. `Decode.rawInstruction_iff`
+characterizes decoding one instruction by this relation, with the original
+cursor and the first unused byte. The grammar and the executable share
+one opcode table. Its correspondence with the published tables requires
+review. The relational interpretation of its fields is independent of
+the executable readers.
+
+`Decode.instruction_iff` adds `Expression.Allowed`.
+`Decode.program_iff` extends the equivalence to the entire bounded stream,
+including padding. `Decode.common_iff` checks the initial edits after the
+versioned CIE header and successful initialization. `Decode.fields_iff`
+covers the two address-sized FDE fields and the program at the CIE's
+data alignment factor. `decodeFrame_programOrigins` supplies a witness
+in the scanned section for each returned CIE and FDE. From each witness,
+`Decode.ProgramBytes.allowed` applies to every instruction.
+
+The [static check](../../../Silmaril/Dwarf/Frame/Expression/Defs.lean) runs
+before `decodeFrame` returns, even for overwritten rules, unused CIEs and
+unrequested columns. An error gives the CFI opcode's section offset and a
+cause. Operator and operand positions in the cause are block-relative.
+This deliberately narrows the earlier reader's acceptance of opaque blocks.
+
+* DWARF 4 §6.4.2 excludes `DW_OP_call2`, `DW_OP_call4`, `DW_OP_call_ref`,
+  `DW_OP_push_object_address` and `DW_OP_call_frame_cfa`.
+* DWARF 5 §6.4.2 additionally excludes `DW_OP_addrx`, `DW_OP_constx`,
+  `DW_OP_const_type`, `DW_OP_deref_type`, `DW_OP_regval_type`,
+  `DW_OP_convert` and `DW_OP_reinterpret`. Both header modes enforce
+  the combined set. These operators report `forbiddenOp`.
+* Supported scalar encodings include addresses, fixed and LEB constants,
+  literals, base-register offsets, stack operations, full-word dereferences,
+  selected arithmetic, logical and comparison operators and NOP.
+  `Expression.operator` lists exact opcodes, operand widths and stack
+  effects. Other operators, including nested blocks and branches, fail
+  with `unsupportedOp`. A byte inside a constant or LEB operand is never
+  interpreted as an operator.
+* `Expression.check_iff` characterizes admission by a nonempty block
+  of at most 1,024 bytes and a derivation of `Expression.Safe`.
+  Every operator must meet its stack requirement and a result must remain.
+  This check works in both byte orders. It reads no machine state and
+  does not establish successful evaluation or agreement with the caller.
+
+For a compiler that constructs IR directly, `Expression.operand` gives
+the seed height and block to pass to `Expression.check`. Only the checked
+byte reader enforces this profile automatically. `Decode.rawInstruction`
+is a low-level syntax API and gives no expression admission guarantee.
 
 ### Scalar expressions
 
@@ -132,13 +183,16 @@ their spans do not overlap and their bodies stay within the supplied bytes.
 and FDE offset/pointer pairs from that split. `decodeFrame_source_links`
 gives both entry witnesses for every returned FDE. This excludes a pointer
 into the interior of an entry, even if those bytes look like a valid CIE.
-There is no full byte grammar theorem for the remaining header fields,
-instruction operands or expression validity.
+The CIE header is still specified by `Decode.commonHeader`. The opcode
+theorems do not independently prove its version or size selection.
+Nor do they prove full DWARF expression semantics or ABI conformance.
 
 [Decoder tests](../../../Silmaril/Dwarf/Frame/Decoder/Tests.lean) use synthetic
 byte lists and executable guards. The guards supply no proof terms. They cover
-both length formats, forward links, all standard
-CFI opcodes, malformed links and truncation at a contribution boundary.
+both length formats, forward links, all standard CFI opcodes, malformed
+links and truncation at a contribution boundary.
+[Expression tests](../../../Silmaril/Dwarf/Frame/Expression/Tests.lean)
+place each prohibited byte both in an operand and at an operator boundary.
 
 ## What the IR theorems establish
 
@@ -182,8 +236,7 @@ They never rewind the PC. Restoring one column uses the final CIE initial rule.
 * Expression rules carry byte blocks. The default evaluator rejects them on
   use. An optional `Evaluator` receives an empty stack for the CFA and the CFA
   as initial scalar for either register expression. The proof is relative to
-  that evaluator. It must enforce §6.4.2 restrictions, including no circular
-  CFA references or dependencies on other debug sections.
+  that evaluator. Use the static check above for IR supplied directly.
 * The checks do not establish consistency with a compilation unit’s address
   size, relocations or binary layout.
   The separate `.eh_frame` extension, pointer encodings, personality functions,
@@ -192,9 +245,33 @@ They never rewind the PC. Restoring one column uses the final CIE initial rule.
 ## Reproduce
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Frame.Tests +Silmaril.Dwarf.Frame.Decoder.Tests +Silmaril.Dwarf.Frame.Scalar.Tests
+lake build --wfail +Silmaril.Dwarf.Frame.Tests +Silmaril.Dwarf.Frame.Decoder.Tests \
+  +Silmaril.Dwarf.Frame.Scalar.Tests +Silmaril.Dwarf.Frame.Expression.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Decoder.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Frame.Scalar.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Frame.Expression.Tests
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/dwarf/FrameAxioms.lean
 ```
+
+### Independent compiler test
+
+On Linux x86-64 SysV with GCC, Clang, GNU objcopy and the system C
+headers, run the [compiler harness](../../../tests/dwarf/frame_compilers.sh)
+after the build above.
+
+```sh
+lake env bash tests/dwarf/frame_compilers.sh
+```
+
+The harness builds and runs its own toy input in a temporary directory.
+Set `GCC` or `CLANG` to override the system compiler paths. DWARF 4 and 5
+at `-O0` and `-O2` exercise compiler-generated, linked `.debug_frame`
+with frame pointers and legacy header compatibility enabled. The caller
+records its stack pointer, frame pointer and return label before the call.
+The callee records a PC, current registers and two saved stack words
+without consulting any debug data. The [Lean client](../../../tests/dwarf/FrameCompiler.lean)
+compares the recovered caller, then changes the expected return address
+and removes the word observations to require distinct errors. This
+opt-in test samples one body PC per program. It does not test every
+instruction, an operating system unwinder or `.eh_frame`.

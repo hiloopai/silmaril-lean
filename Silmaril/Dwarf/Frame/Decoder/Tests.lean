@@ -68,6 +68,15 @@ def big : List UInt8 :=
 def instructions (bs : List UInt8) :=
   Decode.stream (Decode.instruction .little .w32 (-4)) (.ofBytes ⟨bs.toArray⟩)
 
+-- Independent expectations for the entire compact operand space and the
+-- reserved and user-defined extended opcodes.
+#guard (List.range 64).all fun n =>
+  instructions [UInt8.ofNat (64 + n), UInt8.ofNat (128 + n), 3, UInt8.ofNat (192 + n)] ==
+    .ok [.advance n, .edit (.column n (.offset (-12))), .restore n]
+#guard (List.range (0x40 - 0x17)).all fun i =>
+  let code := 0x17 + i
+  instructions [UInt8.ofNat code] == .error (.unsupportedOpcode 0 code)
+
 #guard instructions [0x01, 9, 0, 0, 0, 0x02, 17, 0x03, 0, 1, 0x04, 0, 0, 1, 0] ==
     .ok [.setLoc 9, .advance 17, .advance 256, .advance 65536]
 
