@@ -62,4 +62,20 @@ theorem last_iff {reply : Val A ⊕ PUnit.{1}} (e : m.val l = some ⟨h⟩)
         m' = m.insert l ⟨h.add (h.lastTs + 1) (Nat.succ_pos _) (w, U)⟩ :=
   Proofs.last_iff e hc hv
 
+/-- The two-thread step table in §7.3. After two increments by the first
+thread, the second can see 1 then 2 or go straight to 2. The first
+thread's mismatch leaves its view unchanged. -/
+theorem counter_rounds
+    (e : m.val l = some ⟨Hist.one 1 Nat.zero_lt_one (.num 0, RA.View.pt l 1)⟩) :
+    let T := RA.View.pt l
+    ∃ m₁ m₂ m₃,
+      Step l (.num 0) (.num 1) (T 1) m (.inr .unit) (T 2) m₁ ∧
+      Step l (.num 0) (.num 1) (T 2) m₁ (.inl (.num 1)) (T 2) m₁ ∧
+      Step l (.num 1) (.num 2) (T 2) m₁ (.inr .unit) (T 3) m₂ ∧
+      Step l (.num 0) (.num 1) (T 1) m₂ (.inl (.num 1)) (T 2) m₂ ∧
+      Step l (.num 1) (.num 2) (T 2) m₂ (.inl (.num 2)) (T 3) m₂ ∧
+      Step l (.num 0) (.num 1) (T 1) m₂ (.inl (.num 2)) (T 3) m₂ ∧
+      Step l (.num 2) (.num 3) (T 3) m₂ (.inr .unit) (T 4) m₃ :=
+  Proofs.counter_rounds e
+
 end SSA.CASRetry
