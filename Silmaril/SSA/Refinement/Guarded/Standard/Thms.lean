@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.Guarded.Thms
+public import Silmaril.SSA.Refinement.Guarded.Runs.Thms
 public import Silmaril.SSA.KrishnaswamiSyntax.Std.EqTEq.Thms
 public import Silmaril.SSA.KrishnaswamiSyntax.Std.Specs.Thms
 import Silmaril.SSA.Refinement.TypedEndpoints.Examples.Thms

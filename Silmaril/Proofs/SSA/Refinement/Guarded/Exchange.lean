@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.Guarded.Exchange.Defs
 import Silmaril.SSA.KrishnaswamiSyntax.Conc.AssnLaws.Part1.Thms
-import Silmaril.SSA.Refinement.OpenLock.Correspondence.Thms
+import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolStuckLaw.Thms
 
 /-!
 Two acquisition typings and strict separation of the two calculi.
@@ -103,11 +103,13 @@ theorem inhabited (x : ℚ) (hx : 0 < x) (hx' : x ≤ 1) :
   exact ⟨_, withToken (q := (p, Obs.none)) ⟨(a, .none), (b, .none),
     ⟨rfl, rfl, SC.Std.thr_precise _⟩, ⟨rfl, rfl, SC.Std.thr_precise _⟩, hj, Obs.join_none_right _⟩⟩
 
-theorem fails : ¬ halves.Holds ((Standard.conditions ℕ).outer (thr ℕ)) := by
-  intro h
-  obtain ⟨γ, q, hq, D, hD, hp, bad, _⟩ := ThreadAxioms.Halves.incomparable
-  have e := h γ _ (withToken hq.2) D hD hp
-  exact bad (OpenLock.Correspondence.on_iff.mp e.2.2.1).2.2.2
+theorem incomparable :
+    ∃ γ, ∃ q ∈ (pre (1 / 2) (by norm_num) (by norm_num)).sat γ, ∃ D : Finset ℕ,
+      supp γ ⊆ D ∧ supp q.1 ⊆ D ∧
+      ¬ Pool.LeRet (SC.Std.model ℕ).Mt (thr ℕ).sem D (left.den γ) (right.den γ) q.1 ∧
+      ¬ Pool.LeRet (SC.Std.model ℕ).Mt (thr ℕ).sem D (right.den γ) (left.den γ) q.1 := by
+  obtain ⟨γ, q, hq, D, hD, hp, bad, bad'⟩ := ThreadAxioms.Halves.incomparable
+  exact ⟨γ, _, withToken hq.2, D, hD, hp, fun h => bad h.stuck, fun h => bad' h.stuck⟩
 
 end
 
