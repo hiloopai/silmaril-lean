@@ -56,7 +56,9 @@ import Silmaril.SSA.Krishnaswami9BA.Thread.PoolErase.Thms
 - [RA/Erase](../../Silmaril/SSA/Krishnaswami9BA/RA/Erase/Thms.lean)
   gives `RAV.RErases.outR_eq`. Here erasure removes stuttering ghost
   steps from *code*. The machine is equivariant, the original pool is
-  fault-free and the outcomes retain histories and final views.
+  fault-free and the outcomes retain histories. The stronger exit lemmas
+  `exitsV_right` and `exitsV_left` also retain the final main-thread
+  view up to renaming. `outR` itself forgets that view.
 
 `RAV.RPoolExitsN9BA` records the final view. The moved definitions
 `RPoolStuck9BA` and `RPoolDeadlocks9BA` take the machine before the
