@@ -17,7 +17,7 @@ open Nom Tree
 
 section Trees
 
-variable {S T : ActSig} {X Y Z : Type} (C : Code S T) (j : Tree S.R X → Z)
+variable {S T : ActSig} {X Y Z : Type} (C : Code S T)
 
 theorem expand_bot : expand C (⊥ : Tree S.R X) = ⊥ :=
   Proofs.expand_bot C
@@ -78,7 +78,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S T : ActSig} {W X Y 
   [NomSepAlg 𝔸 W] [Nominal 𝔸 X] [Nominal 𝔸 Y]
   {N : Machine 𝔸 S W} {M : Machine 𝔸 T W}
   {c : X → Tree S.R (Y ⊕ X)} {d : X → Tree T.R (Y ⊕ X)}
-  {s t D : Finset 𝔸} {OK : X → W → Prop}
+  {s t : Finset 𝔸}
 
 theorem Preserves.dagger (en : N.Equivariant) (em : M.Equivariant) (hn : N.NoInvent) (hm : M.NoInvent)
     (hc : FunSupports (↑s : Set 𝔸) c) (hd : FunSupports (↑t : Set 𝔸) d)
@@ -99,6 +99,14 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S T : ActSig} {W X : 
 theorem expand_support (h : Natural (𝔸 := 𝔸) C) {e : Tree S.R X} {s : Finset 𝔸}
     (hs : Supports (↑s : Set 𝔸) e) : Supports (↑s : Set 𝔸) (expand C e) :=
   Proofs.expand_support h hs
+
+theorem compare_expansions {U : ActSig} [∀ k, Nominal 𝔸 (U.Arg k)] [∀ k, Nominal 𝔸 (U.Ret k)]
+    {N : Machine 𝔸 U W} {B : Code S U}
+    (en : N.Equivariant) (em : M.Equivariant) (hn : N.NoInvent) (hm : M.NoInvent)
+    (hb : Natural (𝔸 := 𝔸) B) (h : Natural (𝔸 := 𝔸) C) (op : ∀ a, Preserves M N (B a) (C a))
+    {e : Tree S.R X} {s : Finset 𝔸} (hs : Supports (↑s : Set 𝔸) e) :
+    Preserves M N (expand B e) (expand C e) :=
+  Proofs.compare en em hn hm hb h op hs
 
 theorem expansion (en : N.Equivariant) (em : M.Equivariant) (hn : N.NoInvent) (hm : M.NoInvent)
     (h : Natural (𝔸 := 𝔸) C) (op : ∀ a, Preserves M N (Tree.op a) (C a))

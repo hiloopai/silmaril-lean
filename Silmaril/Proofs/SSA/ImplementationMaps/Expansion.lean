@@ -74,18 +74,18 @@ theorem expand_support (h : Natural (𝔸 := 𝔸) C) {e : Tree S.R X} {s : Fins
   rw [supported_eq]
   exact (round_support h).dagger.apply_of (Finset.empty_subset _) (fun π hp => Subtype.ext (hs π hp))
 
-/-- The one-node hypothesis also admits unchanged ghost steps, including blocking ones. -/
-theorem expansion (en : N.Equivariant) (em : M.Equivariant) (hn : N.NoInvent) (hm : M.NoInvent)
-    (h : Natural (𝔸 := 𝔸) C) (op : ∀ a, Preserves M N (Tree.op a) (C a))
+theorem compare {U : ActSig} [∀ k, Nominal 𝔸 (U.Arg k)] [∀ k, Nominal 𝔸 (U.Ret k)]
+    {N : Machine 𝔸 U W} {B : Code S U}
+    (en : N.Equivariant) (em : M.Equivariant) (hn : N.NoInvent) (hm : M.NoInvent)
+    (hb : Natural (𝔸 := 𝔸) B) (h : Natural (𝔸 := 𝔸) C) (op : ∀ a, Preserves M N (B a) (C a))
     {e : Tree S.R X} {s : Finset 𝔸} (hs : Supports (↑s : Set 𝔸) e) :
-    Preserves M N e (expand C e) := by
-  have hid : Natural (𝔸 := 𝔸) (Tree.op : Code S S) := fun π a => (Tree.smul_op π a).symm
+    Preserves M N (expand B e) (expand C e) := by
   let t : FsTree 𝔸 S X := ⟨e, s, hs⟩
-  suffices k : Preserves M N (Tree.dagger (supportedRound Tree.op) t)
+  suffices k : Preserves M N (Tree.dagger (supportedRound B) t)
       (Tree.dagger (supportedRound C) t) by
-    rw [← supported_eq, ← supported_eq, expand_id] at k
+    rw [← supported_eq, ← supported_eq] at k
     exact k
-  refine dagger en em hn hm (round_support hid) (round_support h) ?_ t
+  refine dagger en em hn hm (round_support hb) (round_support h) ?_ t
   intro u
   unfold supportedRound
   obtain ⟨r, hr⟩ := u.2
@@ -96,10 +96,18 @@ theorem expansion (en : N.Equivariant) (em : M.Equivariant) (hn : N.NoInvent) (h
     exact fun w _ => (N.out_ret _ w).trans (M.out_ret _ w).symm
   · rw [eq, round_node, round_node]
     rw [eq] at hr
-    refine bind en em hn hm (natural_support hid a) (natural_support h a)
+    refine bind en em hn hm (natural_support hb a) (natural_support h a)
       (t := r) (t' := r) ?_ ?_ (op a) (fun _ w _ => (N.out_ret _ w).trans (M.out_ret _ w).symm)
     all_goals
       intro π hp b
       simp only [Tree.smul_ret, Sum.smul_inr, Tree.smul_fs, cont_support hr π hp]
+
+/-- The one-node hypothesis also admits unchanged ghost steps, including blocking ones. -/
+theorem expansion (en : N.Equivariant) (em : M.Equivariant) (hn : N.NoInvent) (hm : M.NoInvent)
+    (h : Natural (𝔸 := 𝔸) C) (op : ∀ a, Preserves M N (Tree.op a) (C a))
+    {e : Tree S.R X} {s : Finset 𝔸} (hs : Supports (↑s : Set 𝔸) e) :
+    Preserves M N e (expand C e) := by
+  have hid : Natural (𝔸 := 𝔸) (Tree.op : Code S S) := fun π a => (Tree.smul_op π a).symm
+  simpa only [expand_id] using compare en em hn hm hid h op hs
 
 end SSA.Ref.ImplementationMaps.Proofs

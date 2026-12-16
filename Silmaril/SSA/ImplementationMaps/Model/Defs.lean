@@ -22,7 +22,7 @@ theorem kept_step {a : (actSigOf S I.base).Act} (keep : F.body a.kind = none)
 
 /-- Keep the scheduler primitive. The pure interpretation, locations and states
 are those of the target. The ordinary action machine is pulled back. -/
-noncomputable def reduct (keep : F.body I.sched.ch.kind = none) : Model 𝔸 S W :=
+noncomputable abbrev reduct (keep : F.body I.sched.ch.kind = none) : Model 𝔸 S W :=
   { I with
     mach := pull I.M F.code
     sched :=
