@@ -203,5 +203,131 @@ private theorem stages (hW : NomSepAlg.W1 𝔸 W) (hP : ∀ a, M.PersAct a) (b :
             ⟨Q, Sp, _, _, Finset.union_subset_union_left hD, rfl, hQ, hSp, fresh b (h pR hpR p' hp')⟩⟩ }
 
 
+variable {𝒬 : Set (X × Part 𝔸 W Fml)} {D : Finset 𝔸} {σ : St 𝔸 S X} {k g w : W}
+
+private theorem chooseStep (hE : M.Equivariant) {a : S.Act} {κ : S.R a → Tree S.R X}
+    (hh : May M (Tree.node a κ) w) (D : Finset 𝔸) :
+    ∃ B b w', M.ActStep a w B b w' ∧ Disjoint B D ∧ May M (κ b) w' := by
+  rcases hh with hd | ⟨_, _, _, _, he, _⟩
+  · rcases hd.unfold with hb | ⟨_, _, _, hs, hd'⟩
+    · exact (Tree.bot_ne_node _ _ hb.symm).elim
+    obtain ⟨π, hs', hB⟩ := hs.rename hE D
+    obtain ⟨b, ha, _, eq⟩ := step_node_iff.mp hs'
+    exact ⟨_, b, _, ha, hB, .inl (eq ▸ hd'.smul hE π)⟩
+  · obtain ⟨_, _, _, he', _⟩ := he.avoiding hE D
+    obtain ⟨_, b, _, _, ha, _, hx, eq⟩ := exits_node_iff.mp he'.exits
+    have hB := he'.disjoint
+    rw [eq] at hB
+    exact ⟨_, b, _, ha, hB.mono_left Finset.subset_union_left, .inr ⟨_, _, _, _, hx, rfl⟩⟩
+
+private def Base (σ : St 𝔸 S X) (i : Thr 𝔸) : Prop :=
+  ∃ (k : S.Kind) (v : S.Arg k) (κ : S.Ret k → Tree (thrSig 𝔸 S).R X),
+    σ.tree i = some (Tree.node ⟨.inl k, v⟩ κ)
+
+/-- On reaching a boundary the ordinary cut is a return or bottom,
+so all compatible frames can again be admitted. -/
+private theorem restart {i : Thr 𝔸} {c : Tree (thrSigF 𝔸 Fml S).R X}
+    (ht : σ.tree i = some (Tree.forget c)) (hm : May M (Tree.cut c) w) (h : W) (D : Finset 𝔸) :
+    ∃ z, track M z D c h ∧ (z = .ready ∨ z = .active w ∧ Base σ i) := by
+  rcases Tree.thr_cases c with rfl | ⟨x, rfl⟩ | ⟨a, v, κ, rfl⟩ | ⟨l, v, κ, rfl⟩
+  · refine ⟨.ready, ?_, .inl rfl⟩
+    unfold track
+    rw [Tree.cut_bot]
+    exact fun _ _ _ => ⟨M.not_faults_bot, NbAt.bot _ _⟩
+  · refine ⟨.ready, ?_, .inl rfl⟩
+    unfold track
+    rw [Tree.cut_ret]
+    exact psiNb_ret _ _ _
+  · rw [Tree.forget_node (S := S) (.inl a) v κ] at ht
+    exact ⟨.active w, hm, .inr ⟨rfl, a, v, _, ht⟩⟩
+  · refine ⟨.ready, ?_, .inl rfl⟩
+    unfold track
+    rw [Tree.cut_thr]
+    exact psiNb_ret _ _ _
+
+private def Serial (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (𝒬 : Set (X × Part 𝔸 W Fml)) (σ : St 𝔸 S X) (w : W) : Prop :=
+  ∃ D k g Qa Rl P Rp xT xL τ Rk Ob, Join k g w ∧
+    GoodAt False sem (fun _ => 0) (stage M sem false) 𝒬 D σ k Qa Rl P Rp xT xL τ Rk Ob ∧
+    ((∀ j, Rk j = .ready) ∨
+      ∃ i, Base σ i ∧ Rk i = .active w ∧ ∀ j, j ≠ i → Rk j = .ready)
+
+private theorem serial_of_ready {μ : Multiset (Phase W)}
+    (hg : GoodPool False sem (fun _ => 0) (stage M sem true) 𝒬 μ D σ k) (hj : Join k g w) :
+    Serial M sem 𝒬 σ w := by
+  obtain ⟨Qa, Rl, P, Rp, xT, xL, τ, _, Ob, hG, _⟩ := hg
+  refine ⟨D, k, g, Qa, Rl, P, Rp, xT, xL, τ, fun _ => .ready, Ob, hj, ?_, .inl fun _ => rfl⟩
+  exact { hG with safe := hG.safe }
+
+
+private theorem ordinary (hE : M.Equivariant) (hW : NomSepAlg.W1 𝔸 W) (hP : ∀ a, M.PersAct a)
+    {Qa Rl P Rp xT xL τ Rk Ob}
+    (hg : GoodAt False sem (fun _ => 0) (stage M sem false) 𝒬 D σ k Qa Rl P Rp xT xL τ Rk Ob)
+    (hj : Join k g w) {i : Thr 𝔸} (hi : Base σ i)
+    (hz : Rk i = .ready ∨ Rk i = .active w) (ho : ∀ j, j ≠ i → Rk j = .ready) :
+    ∃ B σ' w', M.PoolStep σ w B σ' w' ∧ Serial M sem 𝒬 σ' w' := by
+  obtain ⟨a, v, κ', ht⟩ := hi
+  have hi := St.mem_threads.mpr ⟨_, ht⟩
+  obtain ⟨r, e, hr, hre, hie⟩ := hg.focus hi
+  obtain ⟨g', he, hw⟩ := join_assoc hie.1 hj
+  obtain ⟨Q, Sp, d, _, hd, eq, hQ, hSp, hn, hm⟩ := hg.safe i _ ht
+  obtain ⟨v₀, κ, rfl, rfl, rfl⟩ := Tree.forget_eq_node eq.symm
+  have ht' : May M (Tree.node (⟨a, v₀⟩ : S.Act) (fun b => Tree.cut (κ b))) w := by
+    rw [← Tree.cut_node a v₀ κ]
+    rcases hz with hz | hz <;> rw [hz] at hm
+    · exact (psiNb_out hm hw).2
+    · exact hm
+  obtain ⟨B, b, w', ha, hB, hb⟩ := chooseStep hE ht' D
+  obtain ⟨h', hj', hn'⟩ := (baseNode hW hP hn hw).2 B b w' ha (hB.mono_right hd)
+  obtain ⟨k', hk', hkg⟩ := join_assoc' hj' he
+  let t' := Tree.forget (κ b)
+  let σ' := σ.setTree i t'
+  let D' := D ∪ supp w ∪ supp (b, w')
+  let d' := d ∪ supp w ∪ supp (b, w')
+  let p' : Part 𝔸 W Fml := (h', (P i).2)
+  have hSt := stages (X := X) (sem := sem) hW hP false
+  have hD : D ⊆ D' := Finset.subset_union_left.trans Finset.subset_union_left
+  have htNext : σ'.tree i = some t' := St.tree_setTree_self hi ⟨_, Tree.forget_supports hn'.sup⟩
+  obtain ⟨z, hzNext, hcase⟩ := restart htNext hb h' d'
+  have hs : stage M sem false z (postQ False 𝒬 i) (postS False sem Qa i) D' t' p'
+      (thrLvl (fun _ => 0) Qa i) (Ob i) :=
+    ⟨Q, Sp, d', κ b, Finset.union_subset_union_left (Finset.union_subset_union_left hd),
+      rfl, hQ, hSp, hn', hzNext⟩
+  obtain ⟨xT', hT, hwhole⟩ :=
+    rebuild (p' := p') (z' := ((k', τ) : Part 𝔸 W Fml)) hi hr hre ⟨hk', hie.2⟩
+  refine ⟨B, σ', w', .base ht ha (hB.mono_right (supp_subset (hg.supports hSt))), D', k', g,
+    Qa, Rl, Function.update P i p', Rp, xT', xL, τ, Function.update Rk i z,
+    Function.update Ob i (Ob i), hkg, ?_, ?_⟩
+  · dsimp only [σ']
+    exact
+      { threads := by rw [St.threads_setTree]; exact hT
+        locks := by rw [St.lk_setTree]; exact hg.locks
+        whole := hwhole
+        hdls := fun a => by rw [St.mode_setTree]; exact hg.hdls a
+        cells := fun ℓ => by rw [St.lk_setTree]; exact hg.cells ℓ
+        safe := hg.safe_step hSt hD hi hs
+        det := fun a h => hg.det a (by rwa [St.mode_setTree] at h)
+        free := fun ℓ h => hg.free ℓ (by rwa [St.lk_setTree] at h)
+        held := fun ℓ h => hg.held ℓ (by rwa [St.lk_setTree] at h)
+        heldInv := False.elim
+        lockNoHeld := False.elim
+        thrD := by rw [St.thr_dom_setTree]; exact hg.thrD.trans hD
+        lkD := by rw [St.lk_setTree]; exact hg.lkD.trans hD
+        kD := by
+          dsimp only [D']
+          rw [supp_prod, hW _ _ _ hkg]
+          exact (Finset.subset_union_left.trans Finset.subset_union_right).trans Finset.subset_union_right
+        tokD := hg.tokD.trans hD }
+  · have hother : ∀ j, j ≠ i → Function.update Rk i z j = .ready := by
+      intro j hj
+      rw [Function.update_of_ne hj, ho j hj]
+    rcases hcase with hr | ⟨hr, hbase⟩
+    · refine .inl fun j => ?_
+      by_cases hj : j = i
+      · rw [hj, Function.update_self, hr]
+      · exact hother j hj
+    · exact .inr ⟨i, hbase, (Function.update_self _ _ _).trans hr, hother⟩
+
+
 end
 end SSA.EffectResults.Proofs
