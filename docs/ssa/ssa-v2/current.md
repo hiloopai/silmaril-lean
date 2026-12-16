@@ -37,6 +37,9 @@ For [the order on valid runs at `d5ca7124`](comparisons/run-order-d5ca7124.md),
 learn when a fault-free comparison preserves a triple. The guide
 also covers Krishnaswami’s pool rules J7–J8 and observations after
 an atomic lock exchange.
+For [the eight handle laws](comparisons/handle-order.md), use
+`Reorder.join_join`, `detach_past` and `detach_fork`. Both orders
+must be fault-free. The children need no termination proof.
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.
