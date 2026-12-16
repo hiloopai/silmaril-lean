@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Info.Packed.Payload
 public import Silmaril.Dwarf.Info.Packed.Header
+public import Silmaril.Dwarf.Info.Packed.Widths
 
 /-! # DWARF framing from packed pages -/
 

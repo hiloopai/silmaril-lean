@@ -12,7 +12,7 @@ open Silmaril.Dwarf.Info Silmaril.Dwarf.Info.Packed
 open Framing (Session State Mark Path Reached Result)
 variable {m : Machine} {st next : State} {count goal : Nat} {res : Result}
 
-private theorem single {s : Session} {x : Mark} (ok : s.step st = .ok (x, next))
+theorem single {s : Session} {x : Mark} (ok : s.step st = .ok (x, next))
     (le : st.pos ≤ goal) :
     s.chunk st 1 goal = .ok ([x], next) ∧ x.extent.start = st.pos ∧ st.pos < next.pos := by
   have check := ok

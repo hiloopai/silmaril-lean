@@ -7,6 +7,7 @@ import Silmaril.Proofs.Dwarf.Info.Packed.Payload
 import Silmaril.Proofs.Dwarf.Info.Packed.Header
 import Silmaril.Proofs.Dwarf.Info.Packed.Step
 import Silmaril.Proofs.Dwarf.Info.Packed.Probe
+import Silmaril.Proofs.Dwarf.Info.Packed.Widths
 import Silmaril.Dwarf.Info.Framing.Thms
 
 /-! # Packed little-endian framing contracts -/
@@ -80,5 +81,15 @@ theorem probe_strict {p : Profile} {info abbr : View} {obj : Nat} {sp : Space}
     (strict : Traversal.decode p .little (sections info abbr sp) obj sp = .ok idx) :
     x = (idx.atStart goal).map Framing.project :=
   Framing.answer_strict (start_ok origin) (probe ready ok).2.1 strict
+
+/-- Certify a dense run without reducing a recursive scan. Check a
+single declaration, every code byte and the exclusive end. Each payload
+may vary freely. The enclosing child list must still be open. -/
+theorem jump {a : Framing.Active} {pos code n : Nat}
+    (ready : Framing.Reached m.session ⟨pos, some a⟩)
+    (ok : leafWidth a code = some n) (codes : Codes m.info pos (1 + n) count code)
+    (lt : pos + count * (1 + n) < a.header.stop) (lim : a.header.stop ≤ m.info.size) :
+    Framing.Reached m.session ⟨pos + count * (1 + n), some a⟩ :=
+  Proofs.Dwarf.Info.Packed.jump ready ok codes lt lim
 
 end Silmaril.Dwarf.Info.Packed
