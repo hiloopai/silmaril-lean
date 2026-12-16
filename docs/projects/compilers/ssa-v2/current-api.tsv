@@ -204,3 +204,24 @@ S13	Silmaril.SSA.BaseStructure.Thms	SSA.BaseStructure	thenOK der_iff_noThen heap
 base-derived	Silmaril.SSA.RuleCorrespondence.Thms	SSA.RuleCorrespondence	dead_read read_cell written_cell allocated_cell across dead_store dead_store_jump alloc_free_via_new read_from_post same_via_refill derive_label_use label_meet_iff label_ex_iff
 powerset-frame	Silmaril.SSA.AssertionPowerset.Structural.Thms	Silmaril.SSA.AssertionPowerset.Spec	eq_frame_free eq_remove_frame
 powerset-subst	Silmaril.SSA.AssertionPowerset.Equations.Thms	Silmaril.SSA.AssertionPowerset.Spec	proves_ren proves_subst proves_ssubst
+12739	Silmaril.SSA.BasePreservation.ValueExpansion.Thms	SSA.BasePreservation.ValueExpansion	expand change_arg graph
+12740	Silmaril.SSA.RecordBasis.Thms	SSA.RecordBasis	meet_failure_iff no_derived_dispatch
+12740	Silmaril.SSA.RecordBasis.Witness.Thms	SSA.RecordBasis	ex_failure_iff all_failure_iff
+12741	Silmaril.SSA.BasePreservation.ChangeExits.Thms	SSA.BasePreservation.ChangeExits	observed_iff generated_iff Edit.apply parallel
+embedded-fix	Silmaril.SSA.BasePreservation.FoldLoop.Thms	SSA.BasePreservation.FoldLoop	fold reg_iff lab_iff
+12743	Silmaril.SSA.ReturningRecords.Thms	SSA.ReturningRecords	meet ex
+12744	Silmaril.SSA.BasePreservation.ProducerTest.Thms	SSA.BasePreservation.ProducerTest	escaping_iff callers_iff conservative_iff
+12745	Silmaril.SSA.ReturningRecords.Scheduler.Thms	SSA.ReturningRecords.Scheduler	counterexample
+12746	Silmaril.SSA.BasePreservation.ExitGuard.Thms	SSA.BasePreservation.ExitGuard	alternative last_iff
+12747	Silmaril.SSA.BasePreservation.ProtectedNames.Thms	SSA.BasePreservation.ProtectedNames	Supported.weaken Supported.substitute
+12748	Silmaril.SSA.BasePreservation.IsolatedCell.Thms	SSA.BasePreservation.IsolatedCell	visible_iff residual_iff failure
+12749	Silmaril.SSA.BasePreservation.AllocationKeys.Thms	SSA.BasePreservation.AllocationKeys	isolated Overwrite.comparison
+12750	Silmaril.SSA.BasePreservation.StagedObservation.Thms	SSA.BasePreservation.StagedObservation	comparison Retain.no_target Retain.comparison
+12751	Silmaril.SSA.BasePreservation.GhostKeyTransfer.Thms	SSA.BasePreservation.GhostKeyTransfer	isolated fixed_trial staged_trial
+12752	Silmaril.SSA.RecordDerivations.Thms	SSA.RecordDerivations	meet meet_record
+12752	Silmaril.SSA.RecordDerivations.Hide.Thms	SSA.RecordDerivations	hide ex
+12752	Silmaril.SSA.RecordDerivations.Pointwise.Thms	SSA.RecordDerivations	pointwise_delay_iff
+12753	Silmaril.SSA.WitnessCuts.Thms	SSA.WitnessCuts	Path.ex ex_nonallocating
+12754	Silmaril.SSA.WitnessCuts.Binary.Thms	SSA.WitnessCuts.Binary	Chain.meet meet_unique meet_simulation
+12755	Silmaril.SSA.WitnessPackets.Names.Thms	SSA.WitnessPackets	ex_of_basis supplies_iff_orbits
+base-records	Silmaril.SSA.BaseRuleRepair.Protected.Thms	SSA.BaseRuleRepair	meet_supported ex_supported meet_of_fresh ex_of_fresh
