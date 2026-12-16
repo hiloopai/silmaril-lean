@@ -67,12 +67,6 @@ end Step
 
 /-! ## The invariant of a run -/
 
-omit [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]
-  [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [(k : S.Kind) → Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
-theorem Cfg.stopPost_congr {σ σ' : Cfg 𝔸 S W Fml X} {t : 𝔸} (h : σ'.tok.val t = σ.tok.val t) :
-    σ'.stopPost sem t = σ.stopPost sem t :=
-  Cfg.proof_stopPost_congr h
-
 omit [Infinite 𝔸] [NomSepAlg 𝔸 W] in
 theorem Cfg.atEnd_congr {σ σ' : Cfg 𝔸 S W Fml X} {t : 𝔸} (h : σ'.pool.val t = σ.pool.val t) :
     σ'.AtEnd t ↔ σ.AtEnd t :=

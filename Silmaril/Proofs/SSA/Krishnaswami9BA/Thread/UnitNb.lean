@@ -204,13 +204,6 @@ theorem Step.proof_nb_class (hG : GoodRev M sem D σ g)
 
 end Step
 
-omit [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]
-  [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [(k : S.Kind) → Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
-theorem Cfg.proof_stopPost_congr {σ σ' : Cfg 𝔸 S W Fml X} {t : 𝔸} (h : σ'.tok.val t = σ.tok.val t) :
-    σ'.stopPost sem t = σ.stopPost sem t := by
-  unfold Cfg.stopPost
-  rw [h]
-
 omit [Infinite 𝔸] [NomSepAlg 𝔸 W] in
 theorem Cfg.proof_atEnd_congr {σ σ' : Cfg 𝔸 S W Fml X} {t : 𝔸} (h : σ'.pool.val t = σ.pool.val t) :
     σ'.AtEnd t ↔ σ.AtEnd t := by
@@ -258,7 +251,7 @@ theorem NbInv.proof_tr (hI : NbInv M sem E s₀ s) (hr : (sys M sem E).Reach s�
           · exact h.mono hsub
           · exact h.mid.mono hsub
         · obtain ⟨h1, h2⟩ := hother s₁ hc (FMap.mem_dom_of_eq_some hs₁)
-          rw [Cfg.proof_stopPost_congr h2]
+          rw [Cfg.stopPost_congr h2]
           exact (hI.mid s₁ c p (h1 ▸ hs₁)).mono (Finset.subset_union_left.trans hsub)
       · have hold : σ.pool.val s₁ = some (c, p) → ¬ σ.AtEnd s₁ →
             ∃ (sᵢ : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q) (cᵢ : Tree (thrSigF 𝔸 Fml S).R X)
@@ -289,7 +282,7 @@ theorem NbInv.proof_tr (hI : NbInv M sem E s₀ s) (hr : (sys M sem E).Reach s�
         rw [hp]
         exact hI.ids.trans hD
       · have hs₁' : σ.pool.val s₁ = some (c, p) := hp ▸ hs₁
-        rw [Cfg.proof_stopPost_congr (hmove'.tok_of hF.out (FMap.mem_dom_of_eq_some hs₁'))]
+        rw [Cfg.stopPost_congr (hmove'.tok_of hF.out (FMap.mem_dom_of_eq_some hs₁'))]
         exact (hI.mid s₁ c p hs₁').mono hD
       · have hs₁' : σ.pool.val s₁ = some (c, p) := hp ▸ hs₁
         have hne' : ¬ σ.AtEnd s₁ := fun h =>

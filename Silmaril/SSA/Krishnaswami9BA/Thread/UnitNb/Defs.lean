@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Krishnaswami9BA.Thread.UnitPred.Thms
+public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolSloppyBeside.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolReplace.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolBridgeCut.Thms
 public import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridgeRun.Thms
