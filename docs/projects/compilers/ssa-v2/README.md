@@ -148,5 +148,7 @@ The [changes through 98dd29c](delta-uniformity.tsv) cover
 [pool uniformity](corrections.md#pool-uniformity) and
 [decision 44](corrections.md#decision-44), which defers
 relational reasoning and keeps observation and choice.
+The [statement comparison through 28edfc9](delta-fork.tsv) includes
+[the new fork rules and decision 45](corrections.md#fork-preconditions-and-choice).
 The three indices `files.tsv`, `sections.tsv` and `declarations.tsv`
 stay tied to the reference revision.

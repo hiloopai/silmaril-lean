@@ -244,6 +244,7 @@ at `87442f40a7048075efcd17119ceab49afbf1da04`.
   is in `notes/concurrent/syntax.md`. The `fork` and
   `forkTotal` rules in `lean/SSA/Conc/Rules.lean` still give
   the child only its original annotated precondition.
+  See [the subsequent implementation](#fork-preconditions-and-choice).
 
 ### First segments of a revised pool
 
@@ -293,7 +294,7 @@ for an arbitrary triple of trees.
 
 `notes/concurrent/ghost.md` first appears at `7c2ae0a`. These
 line numbers apply there only. See [decision 44](#decision-44)
-for the most recent design in this comparison.
+and [decision 45](#fork-preconditions-and-choice) for later designs.
 Krishnaswami proposes replacing
 several rules. At `2a270df` he records a provisional choice of
 havoc without a binder. Keep the original judgments and
@@ -360,9 +361,9 @@ relational calculus. The reduced proposal in
   `observe` at the precondition and check all five predicates
   on `observe` and `flip`. Both operations must be nonblocking.
   Choice can change outcomes and is specification code.
-- [ ] Lines 119–159. Implement `flip` as a term former with
-  congruence and choice laws. Check the derived order and
-  determinism rule. Retain real heap allocation and free.
+- [ ] Lines 119–159. Check the proposed choice laws, derived
+  order and determinism rule. Retain real allocation and free.
+  Decision 45 supersedes the choice of a term former.
 - [ ] Lines 160–171. **Open** (S12) Relate runs after erasing
   observations, annotations and tokens for a term with the
   `exec` effect. Account for retained forks, locks and infinite
@@ -400,8 +401,7 @@ followed by remapping its back edges with the second body at
   suffices by `keepsNames_of_leftInverse`.
 - [ ] **Open** Remove or refute the name condition in the forward
   direction. These source statements use revised safety. Check
-  transport to the pinned model and the corresponding inference
-  rule for terms.
+  transport to the pinned model.
 
 Subsequently `3da96ed` imports the uniformity topics.
 `0d57e4e` gives Krishnaswami’s proof of
@@ -411,3 +411,35 @@ Subsequently `3da96ed` imports the uniformity topics.
 At `cbe5c35`, `SSA.Machine.TEq.pool_end_link` in
 `Thread/PoolSloppyEnd.lean` covers continuing after a first
 segment in the revised (P7) argument.
+
+## Fork preconditions and choice
+
+The [fifth path list](delta-fork.tsv) runs from `98dd29c` to
+`28edfc9acf0684441d624c08194b6a8cd73782f1`, observed on
+2026-12-16. These three commits are outside the
+[replay results](checks.md#source-results). The net change from
+the pin now covers 152 paths, including 34 additional Lean topics.
+
+At `8d5fdbb`, in `lean/SSA/Thread/PoolUnifEq.lean`,
+`SSA.Ref.CEqLab.fixUnif_pool` applies to a **pure**
+comparison map satisfying `CTm.KeepsNames`, with validity of the
+terms and the equation for the loop bodies. It uses a restricted
+`EqSem.UnifN`.
+
+- [ ] At `711cf0c` Krishnaswami implements **decision 43**.
+  The child premise of `fork` and `forkTotal` includes
+  `(P.assn.star F).ceil`. Check `congFork` and the context
+  rules against these premises. `SSA.Ref.CDerOn.fork_pure` and
+  `forkTotal_pure` in `lean/SSA/Conc/MetaDerived.lean` allow
+  an entailed pure fact. Check general rewrite under the
+  precondition and the η rules separately.
+- [ ] **Decision 45** in `notes/concurrent/ghost.md` at
+  `28edfc9`. Choice is a specification action of the signature.
+  Its laws are obligations on instances. `observe` is the only
+  ghost former. `exec` excludes specification code. `real`
+  excludes ghost operations. These predicates need not coincide.
+- [ ] **Open** Can a nondeterministic `flip` count as
+  read-only? Test duplication against two independent choices.
+  Compare adding determinism to the duplication premise with
+  excluding choice from read-only and justifying discard separately.
+  Use the resulting effect rules for (S12).

@@ -93,6 +93,11 @@ tree calculus changes the semantics.
   and check (C0–C3) in this setting.
   Pointwise derivability need not produce a finitary derivation
   with restricted assertion syntax.
+  [Later proofs about ghost behaviors](https://github.com/hiloopai/silmaril-lean/pull/12338)
+  include `assume_cannot_acquire` and `inhale_loses_identity`.
+  **Open** Derive exchange of arbitrary regions including loops
+  from the instruction equations alone, without extensionality
+  or a primitive rule for region exchange.
 - [ ] **Sketch** answers in a dominance (`lab-sigma.md`) §§1–5. Ordered,
   nominal and computable truth values, lifting, `Σ^H`, transformer
   representation and duality, faults as exits, fix, open/total versus

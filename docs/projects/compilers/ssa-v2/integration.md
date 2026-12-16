@@ -280,7 +280,12 @@ with the required memory and ABI hypotheses.
 
 The [additional checks](checks.md#additional-results) include the
 dialect and fixture theorems. The machine and ELF guides give their
-own replay procedures.
+own replay procedures. Later work covers
+[C body types](https://github.com/hiloopai/silmaril-lean/pull/12314),
+[mixed handlers](https://github.com/hiloopai/silmaril-lean/pull/12335) and
+[try-lock and interfering bulk loops](https://github.com/hiloopai/silmaril-lean/pull/12340).
+These client comparisons still require linking evidence for claims
+about the actual shared library.
 
 - [ ] Pin build, ABI, symbol and version, dependencies, supported
   entry points, failure codes, widths and ownership of buffers and

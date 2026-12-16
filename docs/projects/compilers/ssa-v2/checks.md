@@ -41,6 +41,7 @@ Two intermediate builds passed a full transitive axiom audit and
 At `a71b579` use separate environments for
 `SSA.Thread.PoolFreshSim` and the combined imports of `SSA`,
 `SSA.Thread.PoolSloppyAbsorb` and `SSA.Thread.PoolUnif2`.
+Fresh replay and axiom checks passed in each environment.
 Together they cover all 527 local modules with 26,676 entries
 and 16,205 theorem entries, counting each module once.
 
@@ -49,8 +50,11 @@ At `98dd29c` the full source import `SSA` fails.
 both define `SSA.Pool.Known.supp_whole` with **different types**.
 The former bounds the support of the memory component. The
 latter gives support of the whole part. Keep the two statements
-distinct. Separate builds and transitive axiom audits succeed on
-`SSA.Thread.PoolLawGoals` and `SSA.Thread.PoolSloppyEnd`.
+distinct. Separate builds, fresh replays and transitive axiom
+audits passed for `SSA.Thread.PoolLawGoals` and
+`SSA.Thread.PoolSloppyEnd`. The
+[comparison through 28edfc9](corrections.md#fork-preconditions-and-choice)
+uses source statements only.
 
 A projection such as `SSA.Ref.PoolThreadLaws.forkJoin` is classified
 as a theorem by Lean and **takes the law package as a premise**.
@@ -179,9 +183,8 @@ For native indexed LambdaSSA the replay roots were `SCF.Validation`
 and `Institution.Exact`. The comparisons of instruction sites and
 mapped ELF files in the [SQLite inventory](integration.md#sqlite-shared-library)
 have independent checks in the linked guides.
-The subsequent results linked by PR on [CSL](integration.md#separation-logic),
-[flowcharts](assertions.md#morphisms) and [residual threads](assertions.md#parallel)
-are outside these replay batches.
+Results after `dc94879` linked by PR in the checklists are
+outside these replay batches.
 
 Run this from the repository root to build the indexed headers and
 inspect each type through the specified import alone. For fresh replay
