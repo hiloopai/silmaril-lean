@@ -6,8 +6,9 @@
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current decisions](current.md) date the Silmaril comparisons.
 The [rule comparisons below](#what-the-rules-claim) supplement them
-through [9086849ed2](https://github.com/hiloopai/silmaril-lean/commit/9086849ed2c2849e0a634af48e742d713be1faad)
-on 16 December 2026.
+through [a74a59c119](https://github.com/hiloopai/silmaril-lean/commit/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1)
+on 16 December 2026. This edition also gives a
+[standard-heap test for variant simulation](#base-19-simulation-with-a-decreasing-variant).
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 
@@ -293,6 +294,71 @@ already requires both cannot decide that question.
   have counterexamples. A request to classify every direction at
   every mode and exact grade goes beyond the stated claims.
 
+### Base §1.9 simulation with a decreasing variant
+
+**Proved with the §4.1 endpoints.** Compare theory §1.9 (318–339),
+proof §§1.8–1.9 (212–292) and calculus §§4.6, 4.11. The reference to
+numbered premises in §4.11 is ambiguous. [#12681](../../../../Silmaril/SSA/BaseRuleRepair/README.md#simulation-with-a-variant)
+takes both the second body typing and the commuting square, as the
+proof uses both. The square says that changing entry before a round
+of the first body agrees with changing entry after a round of the second.
+The first body decreases in an equivariant well-founded relation.
+The common exits and the change of entry each have a partial typing.
+
+| Which typings? | Decision in the original base calculus |
+| --- | --- |
+| Two endpoints of the contracted square and the right endpoint of the conclusion | Required by the two-typing convention. Use `variant` or `variant_ungraded` for arbitrary models and effects. The decreasing-body premise already gives the left endpoint. |
+| Change of entry applied to the second projection | `project_lab` derives this with its grade and mode intact. |
+| Second loop after unfolding and first body after plugging in the competitor | `variant_let` uses stoup lets. The final equation follows without the old intermediate `unfold'` and `plug` typings. This proof does not assume that unrestricted substitution preserves typing. |
+
+For the standard heap and effects with an empty region axiom table,
+[#12677](comparisons/base-endpoints.md) extracts both partial typings
+from any derivable label equation. The [combined test](../../../../Silmaril/SSA/BaseRuleRepair/Standard/Thms.lean)
+therefore needs only **one further endpoint check** after the loop data
+and the square. The right side must type at the stated assertions with
+effect promises erased. This test is necessary as well as sufficient.
+It does not decide whether the loop data themselves imply that typing.
+
+Here `Proven` selects `Std.specs ℕ` and the standard effects.
+Use `.mpr` to build the equation from the typing, or `.mp` to
+extract the typing. Save this example as `Variant.lean`.
+
+```lean
+module
+import Silmaril.SSA.BaseRuleRepair.Standard.Thms
+
+open SSA SSA.Ref SSA.Std SSA.Nom SSA.BaseRuleRepair
+open SSA.BasePreservation.Escape (Proven)
+
+variable {Γ : Ctx sig} {l k j j' : sig.LTy} {O : sig.Ty}
+  {L : LTyR (model ℕ) Γ l} {K : LTyR (model ℕ) Γ k} {J' : LTyR (model ℕ) Γ j'}
+  {N : LTyR (model ℕ) (O :: Γ) j}
+  {s : RTm (model ℕ) Γ l (.lab k)} {t : RTm (model ℕ) Γ (.prod k j) (.lab j)}
+  {t' : RTm (model ℕ) Γ (.prod k j') (.lab j')} {h : RTm (model ℕ) Γ j' (.lab j)}
+
+example (ρ : (model ℕ).ty O → (model ℕ).ty O → Prop)
+    (hρ : ∀ (π : FinPerm ℕ) m n, ρ m n → ρ (π • m) (π • n)) (wf : WellFounded ρ)
+    (smaller : Proven (.lab .part (.prod K.wk (N.lower ρ hρ)) t.wk N))
+    (exits : Proven (.lab .part L s K))
+    (body : Proven (.lab .part (.prod K J') t' J'))
+    (entry : Proven (.lab .part J' h N.ex))
+    (square : Proven (.eqLab (.prod K J')
+      (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup)))) (h.ssubst t') N.ex))
+    (right : Proven (.lab .part L (h.ssubst (.fix s t')) N.ex)) :
+    Proven (.eqLab L (.fix s t) (h.ssubst (.fix s t')) N.ex) :=
+  (Standard.variant_iff (Sg := specs ℕ) (fun _ _ _ _ bad => bad) ρ hρ wf
+    (erase smaller) (erase exits) (erase body) (erase entry) square).mpr (erase right)
+
+#print axioms SSA.BaseRuleRepair.Standard.variant_iff
+```
+
+```sh
+m=Silmaril.SSA.BaseRuleRepair.Standard.Thms
+lake build --wfail +$m
+lake env lean -DwarningAsError=true -DautoImplicit=false Variant.lean
+lake env leanchecker --fresh $m
+```
+
 ### Lock claims in the two schedulers
 
 | Pinned passage | Decision |
@@ -333,9 +399,19 @@ unrestricted statement. It need not decide all its special cases.
 | Item | Scope of the outstanding comparison |
 | --- | --- |
 | **Base S4, theory §1.6** | Check whether the corrected restriction on read-only invariance concerns only the receiving stoup. The [two substitution proofs](../ssa-base-structure.md#exact-effects-with-replacement-16-and-18-s4-and-s7) leave a case where the inserted label's typing needs both replacement and read-only invariance. The receiver counterexample uses active invariance. |
-| **Base derived rules, theory §1.9** | Compare the endpoint convention with the [binder and intermediate typing premises](comparisons/rules.md#base-equations-and-soundness) for record meet and existential, arrow extensionality, branch selection, reset weakening and variant simulation. The semantic results hold. A restriction on a syntactic proof alone does not refute the equation. |
+| **Base derived rules, theory §1.9** | The [variant rule](#base-19-simulation-with-a-decreasing-variant) is settled. In the remaining cases below, can one derive the equation under the written premises, including the §4.1 partial endpoint typings? An extra premise of one proof does not establish that every proof needs it. |
 | **S7, assertions of independence** | For [primitive exchange and the specification side of replacement](#s7-and-eliminating-a-typing-premise), compare the independence claim under the written premises. The implementation side is settled. Open directions in a broader inventory need not correspond to claims in the notes. |
 | **Completeness of the textual audit** | Verify any claim of exhaustive coverage by matching each assertion, including unnumbered directions, hypotheses and counterexamples, to a public theorem or explicit exception. The 1,009 indexed intervals cover 29,356 lines. A partition and a set of typechecked names cannot certify equivalence of every sentence to its Lean statement. |
+
+For theory §1.9 (318–339), proof §1.9 (234–292) and calculus
+§§4.9, 4.11, compare these specific premises of the existing
+[base derivations](comparisons/rules.md#base-equations-and-soundness).
+
+| Equational conclusion | Additional proof inputs to account for |
+| --- | --- |
+| [Record meet and existential](../../../../Silmaril/SSA/RuleCorrespondence/Records.lean) | `record_meet` and `record_ex` require effect substitution and proofs free of replacement across an argument binder. The meet and existential **typing** rules already exist. |
+| [Arrow extensionality and branch selection](../../../../Silmaril/SSA/RuleCorrespondence/Control.lean) | `arrow_ext` types both η expansions. `branch_left` and `branch_right` type the case after changing its scrutinee to a known injection. These terms are intermediate. |
+| [Weakening a reset](../../../../Silmaril/SSA/RuleCorrespondence/Reset.lean) | `ignores_weaken` needs effect substitution and weakened typings of the receiver and its reset. Keep the precision, entailment and absorption premises. |
 
 ### Ownership tests in the standard heap
 

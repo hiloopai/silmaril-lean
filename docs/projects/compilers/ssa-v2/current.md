@@ -9,11 +9,8 @@ It takes precedence over the [dated questions](README.md#outstanding-comparisons
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.
 
-For **L1 validity, S7 typing premises and lock transport**, use the
-[later rule comparisons](release.md#what-the-rules-claim). They supersede
-the corresponding open questions below. The [sequential supplement](sequential-acceptance.md)
-also qualifies the §9.5 term-model remark. The import counts below
-belong to the dated snapshot.
+The [latest decisions](#rule-premises-and-counterexamples) supersede
+the corresponding open questions in the earlier tables.
 
 **Start here**
 
@@ -27,13 +24,26 @@ belong to the dated snapshot.
 
 ## Changes since the historical matrix
 
-Public main through [`2c7bfbb`](https://github.com/hiloopai/silmaril-lean/commit/2c7bfbb417cce71a874868981838356f0b540d16),
-16 December 2026. The starting point is the **evidence cutoff**
+Public main through [`a74a59c119`](https://github.com/hiloopai/silmaril-lean/commit/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1),
+16 December 2026, plus this guide's standard-heap variant test.
+The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 Some results below merged before that guide itself. The numbered
-entries cover 41 merged proof PRs. [The previous comparison](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md)
-checked 360 names through `4715d00` and added the EEC† example.
-This update adds the [native MLIR validation theorems](acceptance.md#validate-a-nested-capture).
+[import tests](current-api.tsv) cover 54 merged proof PRs.
+The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md)
+and [400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md)
+are reproducible at their own revisions.
+
+### Rule premises and counterexamples
+
+| Claim | Decision and public clients |
+| --- | --- |
+| Base §1.9 · #12677, #12681 | [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) follows from the decreasing first body, second body, common exits, change of entry, square and endpoint typings. No typing of the substituted unfolding or competitor is needed. On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `Standard.variant_iff` to check the right endpoint. |
+| Base S7 · #12669, #12670, #12676, #12679 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. With the printed caller premise the implementation typing for replacement is redundant. |
+| Concurrent L1 · #12672, #12673, #12678, #12683 | [All five primitives](release.md#l1-and-the-two-havoc-rules) satisfy absorption. Exactly free can fail exchange. [Independence](release.md#independence-over-the-smaller-lean-table) tests a smaller signature and does not retract validity. |
+| A5 · #12680 | [All three ownership tests](release.md#ownership-tests-in-the-standard-heap) refute nominal process refinement without the relevant owned part. Whole-heap equality can miss this failure. |
+| RA locks · #12666, #12671 | [Dynamic standard exits](release.md#lock-claims-in-the-two-schedulers) satisfy supported framed contracts under the safety, initial reservation and current-view hypotheses. The parallel registry with discrete free flags has a different public-name requirement. |
+| Sequential proofs §9.5 · #12674 | [Kleisli image at the syntactic base](sequential-acceptance.md#which-model-and-which-image) depends on the signature. A pure unit-to-zero signature is inside, a single effectful tick is outside. This says nothing by itself about equality of consequence. |
 
 ### Additions to the comparison in #12664
 
@@ -128,7 +138,8 @@ It checks the partition of the 28 notes and runs the standalone
 examples in the [syntax](../ssa-label-syntax.md), [region](../ssa-region-syntax.md),
 [institution](../ssa-institution-atlas.md), [Freyd](../ssa-freyd-action.md)
 and [recursive capture](../mlir-ssa-recursive-captures.md) guides,
-as well as the four guides in [the latest comparison](#additions-to-the-comparison-in-12664).
+as well as the [native and scheduler clients](#additions-to-the-comparison-in-12664)
+and [rule and term-model clients](#rule-premises-and-counterexamples).
 It uses the examples' own import lines. When moving the recursive
 capture example with `#guard` into a `module` file, also add
 `meta import Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.Chunks.Thms`
@@ -173,7 +184,12 @@ for page, count in [("clients", 3), ("current", 1), ("../ssa-label-syntax", 1),
                     ("acceptance", 2), ("comparisons/base-coarse-observe", 1),
                     ("../../../../Silmaril/Calculi/SSABridge/Reflection/README", 1),
                     ("../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README", 1),
-                    ("../../../../Silmaril/SSA/RALockRegistry/README", 1)]:
+                    ("../../../../Silmaril/SSA/RALockRegistry/README", 1),
+                    ("release", 2), ("sequential-acceptance", 1),
+                    ("comparisons/base-root-beta", 1), ("comparisons/base-endpoints", 1),
+                    ("comparisons/heap-ownership", 1),
+                    ("../ssa-havoc-independence", 1), ("../ssa-havoc-outer", 1),
+                    ("../../../../Silmaril/SSA/BaseRuleRepair/README", 1)]:
     examples = re.findall(r"^```lean\n(.*?)^```$", (d / (page + ".md")).read_text(), re.M | re.S)
     examples = [s for s in examples if re.search(r"^(?:public )?import ", s, re.M)]
     assert len(examples) == count, page
@@ -193,14 +209,14 @@ def check(item):
     if result.returncode:
         raise RuntimeError(key + "\n" + result.stdout)
     deps = re.findall(r"depends on axioms: \[([^\]]*)\]", result.stdout)
-    if key in names or key.startswith(("clients/", "acceptance/")):
+    if key in names or key.startswith(("clients/", "acceptance/")) or "#print axioms" in src:
         total = len(deps) + result.stdout.count("does not depend on any axioms")
         assert total == src.count("#print axioms") > 0, key
     for entry in deps:
         assert {a.strip() for a in entry.split(",")} <= allowed, (key, entry)
     return key
 
-assert (sum(map(len, names.values())), len(names)) == (400, 111)
+assert (sum(map(len, names.values())), len(names), len(blocks) - len(names)) == (473, 123, 34)
 with ThreadPoolExecutor(max_workers=int(os.getenv("JOBS", "1"))) as pool:
     for key in pool.map(check, blocks.items()):
         print(key, "OK")
@@ -210,7 +226,7 @@ PY
 ```
 
 To use multiple processes set `JOBS` in the environment. The expected
-result for this version is **400 names, 111 individual imports, 25 worked
+result for this version is **473 names, 123 individual imports, 34 worked
 examples**. The check establishes visibility, elaboration and axiom
 dependencies. For fresh kernel replay of the added theorems run
 
@@ -220,6 +236,9 @@ m=Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.LetIter.Thms
 lake build --wfail +Silmaril.SSA.CalculiTranslations.Thms +$m
 lake env leanchecker --fresh Silmaril.SSA.CalculiTranslations.Purity
 lake env leanchecker --fresh $m
+lake build --wfail +Silmaril.SSA.HavocValidity.Thms +Silmaril.SSA.BaseRuleRepair.Standard.Thms
+lake env leanchecker --fresh Silmaril.SSA.HavocValidity.Thms
+lake env leanchecker --fresh Silmaril.SSA.BaseRuleRepair.Standard.Thms
 ```
 
 ### Maintaining this guide

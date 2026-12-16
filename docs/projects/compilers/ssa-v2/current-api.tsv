@@ -122,3 +122,17 @@ native-validation	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Captures.Recursive.LetI
 ownership	Silmaril.SSA.Krishnaswami.Std.HeapAlong.Thms	SSA.Std	agreeNom_write_write write_stay
 ownership	Silmaril.SSA.Krishnaswami.Par.GhostAlongComm.Thms	SSA.Machine	agreeNom_exhale_exhale
 ownership	Silmaril.SSA.Krishnaswami.Par.GhostAlongHavoc.Thms	SSA.Machine	agreeNom_havoc_exhale
+12669	Silmaril.SSA.BasePreservation.RootBeta.Thms	SSA.BasePreservation.RootBeta	ValueStep.contract project expand Test.no_typing InParallel.retype Test.beside
+12670	Silmaril.SSA.BaseS7.Thms	SSA.BaseS7	naturality expand_naturality diagonal expand_diagonal move no_free_refill
+12671	Silmaril.SSA.RALockRegistry.Thms	SSA.RALockRegistry	closed_exit supported_correct create_exit allocateGuard_exit private_reply_ne
+12672	Silmaril.SSA.RestrictiveExits.Refill.Thms	SSA.HavocIndependence	inhabited typed semantics no_exchange no_past past_iff
+12673	Silmaril.SSA.HavocAllocation.Thms	SSA.HavocAllocation	removal_test_iff response_test_iff open_iff all_outer_new finite_laws bounded_contexts
+12674	Silmaril.SSA.TermModelImage.Thms	SSA.TermModelImage	inImage_iff_representable inImage_iff_realization inconsistent_inImage tick_no_encoding tick_not_inImage
+12676	Silmaril.SSA.BaseS7.Thms	SSA.BaseS7	action
+12677	Silmaril.SSA.BasePreservation.Endpoints.Thms	SSA.BasePreservation.Endpoints	region label reg_beta_iff lab_beta_iff single_sort unit_test
+12678	Silmaril.SSA.RestrictiveExits.RefillOuter.Thms	SSA.HavocIndependence	outer_no_exchange outer_no_past needs_creation outer_past_iff
+12679	Silmaril.SSA.ReplaceEndpoints.Thms	SSA.ReplaceEndpoints	implementation from_statement one vector one_noInv vector_noInv
+12680	Silmaril.SSA.HeapOwnership.Thms	SSA.HeapOwnership	write_not_refNom exhales_not_refNom havoc_not_refNom write_agreeNom_iff exhales_agreeNom_iff havoc_agreeNom_iff
+12681	Silmaril.SSA.BaseRuleRepair.Thms	SSA.BaseRuleRepair	unfold_let unique_let variant_let project_lab project_reg erase variant variant_ungraded
+12683	Silmaril.SSA.HavocValidity.Thms	SSA.HavocValidity	ValidPlacement exchange absorption free_fails exchange_iff inner_iff
+variant	Silmaril.SSA.BaseRuleRepair.Standard.Thms	SSA.BaseRuleRepair.Standard	endpoints variant_iff
