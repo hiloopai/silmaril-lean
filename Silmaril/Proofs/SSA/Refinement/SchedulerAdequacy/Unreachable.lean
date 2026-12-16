@@ -16,7 +16,7 @@ open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A]
 
-variable {M : Machine A (Std.modelD16 A).sig (Heap A)} {l t t₀ a : A}
+variable {M : Machine A (Std.modelD16 A).sig (Heap A)} {l t : A}
   {g p z : Resources A} {r r' : A → Code A} {D B N : Finset A}
 
 local notation "sem" => Std.Fml.sem

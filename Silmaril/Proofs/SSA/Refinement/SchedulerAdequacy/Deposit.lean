@@ -69,16 +69,16 @@ theorem child_result (fit : Fits sem (Cfg.closed t (spawn l r) owned) g) :
       exact no_join hf main (reserve (live _ _ _ main) rfl) hs
   · cases mv with | mk _ h _ _ _ => exact h
 
-theorem not_validRuns (Q : Finset A → Set (PUnit × Resources A)) :
-    ¬ ValidRuns M sem Q (fun _ => ∅) D (spawn l r) owned := by
+theorem not_returns (Q : Finset A → Set (PUnit × Resources A)) :
+    ¬ Outbox.Returns M sem Q (fun _ => ∅) D (spawn l r) owned := by
   intro hv
   let K := insert l (D ∪ supp owned)
   have start : Start (Pool.Env.still PUnit (emp : Resources A)) K Tbl.nil l owned none .unit :=
     start_still (by simp [supp_emp]) (Finset.mem_insert_self ..) (by unfold K; grind)
   have fit : Fits sem (Cfg.closed l (spawn l r) owned) emp := ⟨_, fitsAt_closed (join_emp _)⟩
   obtain ⟨B, _, _, a, run, ne, out, _⟩ := child_result (M := M) (D := K) fit
-  have ok := hv.runs _ _ _ _ _ _ (by unfold K; grind) start (stopOk_empty none) fit
+  have ok := hv _ _ _ _ _ _ (by unfold K; grind) start (stopOk_empty none) fit
     _ _ .unit (reach_still_iff.mpr ⟨B, run⟩)
-  exact ne (ok.out a _ _ out).1
+  exact ne (ok a _ _ out).1
 
 end SSA.Refinement.SchedulerAdequacy.ReturningChild.Proofs

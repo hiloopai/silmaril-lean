@@ -15,16 +15,14 @@ open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A]
 
-variable {M : Machine A (Std.modelD16 A).sig (Heap A)} {l t t₀ a : A}
-  {g p z : Resources A} {r r' : A → Code A} {D B N : Finset A}
+variable {M : Machine A (Std.modelD16 A).sig (Heap A)} {l t a : A}
+  {g p z : Resources A} {r : A → Code A} {D B N : Finset A}
+  {σ τ : Cfg A (Std.modelD16 A).sig (Heap A) (Std.Fml A) PUnit}
+  {E : Pool.Env A (Heap A) (Std.Fml A) PUnit}
 
 local notation "sem" => Std.Fml.sem
 local notation "cfg" => Cfg A (Ref.ModelD16.sig (Std.modelD16 A)) (Heap A) (Std.Fml A) PUnit
-local notation "frame" => Pool.Env A (Heap A) (Std.Fml A) PUnit
 local notation "owned" => part l (Val.num 0)
-
-variable {σ τ : Cfg A (Std.modelD16 A).sig (Heap A) (Std.Fml A) PUnit}
-  {E : Pool.Env A (Heap A) (Std.Fml A) PUnit}
 
 namespace Proofs
 

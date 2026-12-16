@@ -13,20 +13,11 @@ public section
 namespace SSA.Refinement.SchedulerAdequacy.ReturningChild
 
 open Nom SepAlg Pool Outbox.N5
-open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A]
 
-variable {M : Machine A (Std.modelD16 A).sig (Heap A)} {l t t₀ a : A}
-  {g p z : Resources A} {r r' : A → Code A} {D B N : Finset A}
-
-local notation "sem" => Std.Fml.sem
-local notation "cfg" => Cfg A (Ref.ModelD16.sig (Std.modelD16 A)) (Heap A) (Std.Fml A) PUnit
-local notation "frame" => Pool.Env A (Heap A) (Std.Fml A) PUnit
-local notation "owned" => part l (Val.num 0)
-
-variable {σ τ : Cfg A (Std.modelD16 A).sig (Heap A) (Std.Fml A) PUnit}
-  {E : Pool.Env A (Heap A) (Std.Fml A) PUnit}
+variable {M : Machine A (Std.modelD16 A).sig (Heap A)} {l a : A}
+  {r : A → Code A} {D B : Finset A}
 
 namespace Proofs
 
@@ -123,15 +114,6 @@ private theorem last_done (hs : Supports (↑D : Set A) (spawn l r))
   rw [h, head, Option.some.injEq] at hi
   exact hi ▸ ended_ret _
 
-theorem exits_once (l : A) (w : Heap A) :
-    ∃ o, M.withSched.ExitsTo (run (St.init (Tree.forget (once l)))) w o := by
-  let r : A → Code A := fun _ => Tree.ret .unit
-  have hs : Supports (↑({l} : Finset A) : Set A) (spawn l r) := supports_once (Finset.mem_singleton_self l)
-  obtain ⟨a, fork, join⟩ := two_steps (M := M) (w := w) hs
-  have done : (last l r a).Done .unit := last_done hs (Tree.forget_ret _)
-  have ex := Machine.exits_of_poolExits (.step fork (.step join (.done done)))
-  exact ⟨_, _, _, _, ex, rfl⟩
-
 theorem faults_twice (eqv : M.Equivariant) (l : A) (w : Heap A) :
     M.withSched.Faults (run (St.init (Tree.forget (twice l)))) w := by
   let r : A → Code A := fun a => joinN a ⊥
@@ -147,33 +129,35 @@ theorem faults_twice (eqv : M.Equivariant) (l : A) (w : Heap A) :
 
 /-- With a terminal continuation after the join these three phases exhaust
 every scheduler prefix, for every choice of fresh name. -/
-private inductive Phase (l : A) (r : A → Code A) : Sched A → Prop
-  | start : Phase l r (initial l r)
-  | fork (a : A) : Phase l r (middle l r a)
-  | join (a : A) : Phase l r (last l r a)
+private inductive Phase (l : A) (r : A → Code A) : Sched A → ℕ → Prop
+  | start : Phase l r (initial l r) 2
+  | fork (a : A) : Phase l r (middle l r a) 1
+  | join (a : A) : Phase l r (last l r a) 0
+
+variable {n : ℕ}
 
 private def Terminal (r : A → Code A) :=
   ∀ a, Tree.forget (r a) = Tree.ret .unit ∨ Tree.forget (r a) = ⊥
 
 private theorem node_phase (hs : Supports (↑D : Set A) (spawn l r)) (hf : Terminal r)
-    (h : Phase l r s) {i : Thr A} {e : (thrSig A (Std.modelD16 A).sig).Act}
+    (h : Phase l r s n) {i : Thr A} {e : (thrSig A (Std.modelD16 A).sig).Act}
     {κ : (thrSig A (Std.modelD16 A).sig).R e → Erased A}
     (ht : s.tree i = some (Tree.node e κ)) :
     i = Thr.main ∧
-      ((s = initial l r ∧ Tree.node e κ = Tree.node ⟨.inr .fork, .unit⟩ (branch r)) ∨
-       ∃ a, s = middle l r a ∧ Tree.node e κ = Tree.node ⟨.inr .join, a⟩ fun _ => Tree.forget (r a)) := by
+      ((n = 2 ∧ s = initial l r ∧ Tree.node e κ = Tree.node ⟨.inr .fork, .unit⟩ (branch r)) ∨
+       ∃ a, n = 1 ∧ s = middle l r a ∧ Tree.node e κ = Tree.node ⟨.inr .join, a⟩ fun _ => Tree.forget (r a)) := by
   have hi := St.mem_threads.mpr ⟨_, ht⟩
   cases h with
   | start =>
     rw [initial, St.threads_init, Finset.mem_singleton] at hi
     subst i
-    exact ⟨rfl, .inl ⟨rfl, Option.some.inj (ht.symm.trans (start_head hs))⟩⟩
+    exact ⟨rfl, .inl ⟨rfl, rfl, Option.some.inj (ht.symm.trans (start_head hs))⟩⟩
   | fork a =>
     rw [middle, St.threads_addThr, St.threads_setTree, initial, St.threads_init,
       Finset.mem_insert, Finset.mem_singleton] at hi
     rcases hi with rfl | rfl
     · exact (Tree.ret_ne_node _ _ _ (Option.some.inj ((child_head hs a).symm.trans ht))).elim
-    · exact ⟨rfl, .inr ⟨a, rfl, Option.some.inj (ht.symm.trans (middle_head hs a))⟩⟩
+    · exact ⟨rfl, .inr ⟨a, rfl, rfl, Option.some.inj (ht.symm.trans (middle_head hs a))⟩⟩
   | join a =>
     rw [last_threads, Finset.mem_singleton] at hi
     rw [hi, last_head hs a, Option.some.injEq] at ht
@@ -182,81 +166,39 @@ private theorem node_phase (hs : Supports (↑D : Set A) (spawn l r)) (hf : Term
     · exact (Tree.bot_ne_node _ _ (hb.symm.trans ht)).elim
 
 private theorem phase_step (hs : Supports (↑D : Set A) (spawn l r)) (hf : Terminal r)
-    (h : Phase l r s) {s' : Sched A} {v : Heap A} (st : M.PoolStep s w B s' v) : Phase l r s' := by
+    (h : Phase l r s n) {s' : Sched A} {v : Heap A} (st : M.PoolStep s w B s' v) :
+    (∃ m < n, Phase l r s' m) ∧ v = w ∧ Disjoint B (supp w) := by
   cases st with
   | base ht _ _ | detach ht _ | newlock ht _ _ | acquire ht _ | release ht _ | destroy ht _ =>
-    obtain ⟨_, ⟨_, e⟩ | ⟨_, _, e⟩⟩ := node_phase hs hf h ht <;>
+    obtain ⟨_, ⟨_, _, e⟩ | ⟨_, _, _, e⟩⟩ := node_phase hs hf h ht <;>
       cases Tree.node_kind_eq e
-  | fork ht _ _ =>
-    obtain ⟨rfl, ⟨rfl, e⟩ | ⟨_, _, e⟩⟩ := node_phase hs hf h ht
+  | fork ht _ hw =>
+    obtain ⟨rfl, ⟨rfl, rfl, e⟩ | ⟨_, _, _, e⟩⟩ := node_phase hs hf h ht
     · rw [Tree.node_inj e]
-      exact .fork _
+      exact ⟨⟨1, by decide, .fork _⟩, rfl, Finset.disjoint_singleton_left.mpr hw⟩
     · cases Tree.node_kind_eq e
   | join ht _ =>
-    obtain ⟨rfl, ⟨_, e⟩ | ⟨a, rfl, e⟩⟩ := node_phase hs hf h ht
+    obtain ⟨rfl, ⟨_, _, e⟩ | ⟨a, rfl, rfl, e⟩⟩ := node_phase hs hf h ht
     · cases Tree.node_kind_eq e
     · cases Tree.node_act_inj e
       rw [Tree.node_inj e]
-      exact .join _
+      exact ⟨⟨0, by decide, .join _⟩, rfl, Finset.disjoint_empty_left _⟩
 
 private theorem phase_nofault (hs : Supports (↑D : Set A) (spawn l r)) (hf : Terminal r)
-    (h : Phase l r s) : ¬ M.PoolFault s w := by
+    (h : Phase l r s n) : ¬ M.PoolFault s w := by
   intro bad
   cases bad with
   | base ht _ | detach ht _ | acquire ht _ | release ht _ | destroy ht _ =>
-    obtain ⟨_, ⟨_, e⟩ | ⟨_, _, e⟩⟩ := node_phase hs hf h ht <;>
+    obtain ⟨_, ⟨_, _, e⟩ | ⟨_, _, _, e⟩⟩ := node_phase hs hf h ht <;>
       cases Tree.node_kind_eq e
   | join ht bad =>
-    obtain ⟨_, ⟨_, e⟩ | ⟨a, rfl, e⟩⟩ := node_phase hs hf h ht
+    obtain ⟨_, ⟨_, _, e⟩ | ⟨a, rfl, rfl, e⟩⟩ := node_phase hs hf h ht
     · cases Tree.node_kind_eq e
     · cases Tree.node_act_inj e
       exact bad (St.joinable_iff.mpr (St.mode_addThr_self ..))
 
-private theorem preserves_phase (hs : Supports (↑D : Set A) (spawn l r)) (hf : Terminal r)
-    {s' : Sched A} {v : Heap A} (path : M.PoolReaches s w s' v) (h : Phase l r s) : Phase l r s' := by
-  induction path with
-  | refl => exact h
-  | step st _ ih => exact ih (phase_step hs hf h st)
-
-private theorem terminal_nofault (eqv : M.Equivariant) (hs : Supports (↑D : Set A) (spawn l r))
-    (hf : Terminal r) : ¬ M.withSched.Faults (run (initial l r)) w := by
-  rw [Machine.faults_run_iff eqv]
-  rintro ⟨_, _, path, bad⟩
-  exact phase_nofault hs hf (preserves_phase hs hf path .start) bad
-
-theorem nofault_once (eqv : M.Equivariant) (l : A) (w : Heap A) :
-    ¬ M.withSched.Faults (run (St.init (Tree.forget (once l)))) w :=
-  terminal_nofault eqv (supports_once (Finset.mem_singleton_self l)) fun _ => .inl (Tree.forget_ret _)
-
-theorem nofault_spin (eqv : M.Equivariant) (l : A) (w : Heap A) :
-    ¬ M.withSched.Faults (run (St.init (Tree.forget (spin l)))) w :=
-  terminal_nofault eqv (supports_spin (Finset.mem_singleton_self l)) fun _ => .inr Tree.forget_bot
-
-private theorem spin_never_done (hs : Supports (↑D : Set A) (spawn l r))
-    (hb : ∀ a, Tree.forget (r a) = ⊥) (h : Phase l r s) {x : PUnit} : ¬ s.Done x := by
-  intro done
-  have main := (St.done_iff.mp done).1
-  cases h with
-  | start => exact Tree.ret_ne_node _ _ _ (Option.some.inj (main.symm.trans (start_head hs)))
-  | fork a => exact Tree.ret_ne_node _ _ _ (Option.some.inj (main.symm.trans (middle_head hs a)))
-  | join a =>
-    rw [last_head hs a, hb] at main
-    exact Tree.bot_ne_ret _ (Option.some.inj main)
-
-private theorem no_exits (hs : Supports (↑D : Set A) (spawn l r)) (hb : ∀ a, Tree.forget (r a) = ⊥)
-    {x : PUnit} {v : Heap A} (ex : M.PoolExits s w B x v) (h : Phase l r s) : False := by
-  induction ex with
-  | done hx => exact spin_never_done hs hb h hx
-  | step st _ ih => exact ih (phase_step hs (fun a => .inr (hb a)) h st)
-
-theorem no_exit_spin (eqv : M.Equivariant) (l : A) (w : Heap A) (o : Res A (PUnit × Heap A)) :
-    ¬ M.withSched.ExitsTo (run (St.init (Tree.forget (spin l)))) w o := by
-  rw [Machine.exitsTo_run_iff eqv]
-  rintro ⟨_, _, _, ex, _⟩
-  exact no_exits (supports_spin (Finset.mem_singleton_self l)) (fun _ => Tree.forget_bot) ex .start
-
 private theorem phase_progress (hs : Supports (↑D : Set A) (spawn l r)) (hf : Terminal r)
-    (h : Phase l r s) : ¬ M.PoolStuck s w := by
+    (h : Phase l r s n) : ¬ M.PoolStuck s w := by
   rintro (⟨hn, hd⟩ | ⟨_, _, _, _, ht, _⟩)
   · cases h with
     | start => exact hd _ ⟨_, start_head hs, St.enabledT_fork _ _⟩
@@ -269,30 +211,97 @@ private theorem phase_progress (hs : Supports (↑D : Set A) (spawn l r)) (hf : 
       rcases hf a with hr | hb
       · exact hn ⟨_, last_done hs hr⟩
       · exact hd _ ⟨_, (last_head hs a).trans (congrArg some hb), St.enabledT_bot _⟩
-  · obtain ⟨_, ⟨_, e⟩ | ⟨_, _, e⟩⟩ := node_phase hs hf h ht <;> cases Tree.node_kind_eq e
+  · obtain ⟨_, ⟨_, _, e⟩ | ⟨_, _, _, e⟩⟩ := node_phase hs hf h ht <;> cases Tree.node_kind_eq e
 
-private theorem terminal_nonblocking (eqv : M.Equivariant) (hs : Supports (↑D : Set A) (spawn l r))
-    (hf : Terminal r) : ¬ M.withSched.Blocked (run (initial l r)) w := by
-  rw [Machine.blocked_run_iff eqv]
-  rintro ⟨_, _, path, stuck⟩
-  exact phase_progress hs hf (preserves_phase hs hf path .start) stuck
+open DeadlockOutcomes
 
-theorem nonblocking_once (eqv : M.Equivariant) (l : A) (w : Heap A) :
-    ¬ M.withSched.Blocked (run (St.init (Tree.forget (once l)))) w :=
-  terminal_nonblocking eqv (supports_once (Finset.mem_singleton_self l)) fun _ => .inl (Tree.forget_ret _)
+variable {o b : Outcome (Res A (PUnit × Heap A))}
 
-theorem nonblocking_spin (eqv : M.Equivariant) (l : A) (w : Heap A) :
-    ¬ M.withSched.Blocked (run (St.init (Tree.forget (spin l)))) w :=
-  terminal_nonblocking eqv (supports_spin (Finset.mem_singleton_self l)) fun _ => .inr Tree.forget_bot
+private def Finish (r : A → Code A) (w : Heap A) (o : Outcome (Res A (PUnit × Heap A))) :=
+  ∀ a, (Tree.forget (r a) = Tree.ret .unit ∧ o = .exit (Res.mk ∅ (.unit, w))) ∨
+    (Tree.forget (r a) = ⊥ ∧ o = .diverge)
 
-theorem diverges_spin (eqv : M.Equivariant) (l : A) (w : Heap A) :
-    M.withSched.Diverges (run (St.init (Tree.forget (spin l)))) w := by
-  let r : A → Code A := fun _ => ⊥
-  have hs : Supports (↑({l} : Finset A) : Set A) (spawn l r) := supports_spin (Finset.mem_singleton_self l)
+private theorem Finish.terminal (hf : Finish r w o) : Terminal r :=
+  fun a => (hf a).imp And.left And.left
+
+private theorem Finish.fresh (hf : Finish r w o) (hd : Disjoint B (supp w)) : restrict B o = o := by
+  rcases hf (Classical.arbitrary A) with ⟨_, rfl⟩ | ⟨_, rfl⟩
+  · simp only [restrict, Res.nu_mk, Finset.union_empty, Outcome.exit.injEq]
+    apply Res.mk_congr
+    intro a ha
+    have empty : supp (𝔸 := A) PUnit.unit = ∅ := Finset.subset_empty.mp (supp_subset (fun _ _ => rfl))
+    rw [supp_prod, empty, Finset.empty_union] at ha
+    simp [Finset.disjoint_right.mp hd ha]
+  · rfl
+
+private theorem phase_here (hs : Supports (↑D : Set A) (spawn l r)) (hf : Finish r w o)
+    (h : Phase l r s n) (hb : b ∈ here M s w) : b = o := by
+  cases b with
+  | fault => exact (phase_nofault hs hf.terminal h hb).elim
+  | deadlock => exact (phase_progress hs hf.terminal h hb).elim
+  | exit y =>
+    obtain ⟨x, done, rfl⟩ := hb
+    have main := (St.done_iff.mp done).1
+    cases h with
+    | start => exact (Tree.ret_ne_node _ _ _ (Option.some.inj (main.symm.trans (start_head hs)))).elim
+    | fork a => exact (Tree.ret_ne_node _ _ _ (Option.some.inj (main.symm.trans (middle_head hs a)))).elim
+    | join a =>
+      rcases hf a with ⟨_, e⟩ | ⟨eq, _⟩
+      · exact e.symm
+      · rw [last_head hs a, eq] at main
+        exact (Tree.bot_ne_ret _ (Option.some.inj main)).elim
+  | diverge =>
+    obtain ⟨i, head⟩ := hb
+    have hi := St.mem_threads.mpr ⟨_, head⟩
+    cases h with
+    | start =>
+      rw [initial, St.threads_init, Finset.mem_singleton] at hi
+      rw [hi, start_head hs] at head
+      exact (Tree.bot_ne_node _ _ (Option.some.inj head.symm)).elim
+    | fork a =>
+      rw [middle, St.threads_addThr, St.threads_setTree, initial, St.threads_init,
+        Finset.mem_insert, Finset.mem_singleton] at hi
+      rcases hi with rfl | rfl
+      · exact (Tree.bot_ne_ret _ (Option.some.inj (head.symm.trans (child_head hs a)))).elim
+      · exact (Tree.bot_ne_node _ _ (Option.some.inj (head.symm.trans (middle_head hs a)))).elim
+    | join a =>
+      rcases hf a with ⟨eq, _⟩ | ⟨_, e⟩
+      · rw [last_threads, Finset.mem_singleton] at hi
+        rw [hi, last_head hs a, eq] at head
+        exact (Tree.bot_ne_ret _ (Option.some.inj head.symm)).elim
+      · exact e.symm
+
+private theorem phase_only (hs : Supports (↑D : Set A) (spawn l r)) (hf : Finish r w o)
+    {n : ℕ} {s : Sched A} {b : Outcome (Res A (PUnit × Heap A))}
+    (h : Phase l r s n) (hb : b ∈ pool M s w) : b = o := by
+  rcases pool_unfold.mp hb with here | ⟨B, _, _, _, step, rest, rfl⟩
+  · exact phase_here hs hf h here
+  obtain ⟨⟨m, hm, next⟩, ev, hd⟩ := phase_step hs hf.terminal h step
+  rw [ev] at rest
+  exact (congrArg (restrict B) (phase_only hs hf next rest)).trans (hf.fresh hd)
+termination_by n
+
+private theorem exact_result (eqv : M.Equivariant) (hs : Supports (↑D : Set A) (spawn l r))
+    (hf : Finish r w o) : ClosedOutcomes.observed M (spawn l r) w = {o} := by
+  unfold ClosedOutcomes.observed
+  rw [outcomes_run eqv]
   obtain ⟨a, fork, join⟩ := two_steps (M := M) (w := w) hs
-  have bot : .diverge ∈ DeadlockOutcomes.pool M (last l r a) w :=
-    DeadlockOutcomes.pool_unfold.mpr (.inl ⟨_, (last_head hs a).trans (congrArg some Tree.forget_bot)⟩)
-  exact (Machine.diverges_run_iff eqv).mpr (DeadlockOutcomes.prepend fork (DeadlockOutcomes.prepend join bot))
+  have lastResult : o ∈ pool M (last l r a) w := by
+    apply pool_unfold.mpr
+    rcases hf a with ⟨hr, rfl⟩ | ⟨hb, rfl⟩
+    · exact .inl ⟨_, last_done hs hr, rfl⟩
+    · exact .inl ⟨_, (last_head hs a).trans (congrArg some hb)⟩
+  have result := prepend fork (prepend join lastResult)
+  rw [phase_only hs hf .start result] at result
+  exact Set.Subset.antisymm (fun _ h => phase_only hs hf .start h) (Set.singleton_subset_iff.mpr result)
+
+theorem observed_once (eqv : M.Equivariant) (l : A) (w : Heap A) :
+    ClosedOutcomes.observed M (once l) w = {.exit (Res.mk ∅ (.unit, w))} :=
+  exact_result eqv (supports_once (Finset.mem_singleton_self l)) fun _ => .inl ⟨Tree.forget_ret _, rfl⟩
+
+theorem observed_spin (eqv : M.Equivariant) (l : A) (w : Heap A) :
+    ClosedOutcomes.observed M (spin l) w = {.diverge} :=
+  exact_result eqv (supports_spin (Finset.mem_singleton_self l)) fun _ => .inr ⟨Tree.forget_bot, rfl⟩
 
 end Proofs
 
