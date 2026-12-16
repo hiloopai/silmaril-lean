@@ -7,6 +7,8 @@ Silmaril publishes them with his permission at
 `80df7eaef18731316a51ccf036a32b6eb662b033` pin and third-party credits.
 Silmaril supplied the public headers, clients and comparison.
 
+For the next step, see [the typed CAS program and contextual SC equations](krishnaswami-pool-contexts.md).
+
 ## A closed program on the atomic machine
 
 Import [RA.Atomic.StageSound.Thms](../../../Silmaril/SSA/KrishnaswamiRunTriples/RA/Atomic/StageSound/Thms.lean).
