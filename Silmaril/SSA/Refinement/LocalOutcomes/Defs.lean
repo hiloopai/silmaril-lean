@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Krishnaswami.Thread.PoolSafe.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolEnv.Thms
 public import Silmaril.SSA.Krishnaswami.Par.Acts.Thms
 
 /-! # Local faults of a thread
