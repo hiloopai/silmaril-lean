@@ -28,7 +28,7 @@ theorem read_only_counterexample (μ : Mode) :
     ∃ E : CEffAlg threads, E.pred .ro (grade E) ∧
       CDer specs E laws (.reg μ (((target.and original).star Assn.emp).seq (E.fx (Γ := ctx) E.one))
         program ((pre.and original).star Assn.emp) (E.seq (grade E) E.one)) ∧
-      ¬ ReadBack (moded compatible) E laws (fun _ _ => True) :=
+      ¬ ReadOrbit (moded compatible) E laws (fun _ _ => True) :=
   Proofs.SSA.MixedDerivations.Allocation.read_only_counterexample μ
 
 end Allocation

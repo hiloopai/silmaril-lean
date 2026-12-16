@@ -19,7 +19,7 @@ variable {𝔸 F : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 F]
 
 variable {T f app} {Sg : Specs I} (h : Compatible T f app Sg)
   {𝓔 : CEffAlg T} {Ax : CAx T} {R : Bool → SSA.Ref.CRuleD16 → Prop}
-  (hr : R false .roInv → ReadBack (moded h) 𝓔 Ax R)
+  (hr : R false .roInv → ReadOrbit (moded h) 𝓔 Ax R)
   {Γ : Ctx S} {ξ : Comp Γ} {k l : S.LTy} {μ : Mode} {ε : 𝓔.E Γ}
   {P : CAssn T Γ} {L : LTyR T.parts Γ l} {M : LTyR T.parts Γ k}
   {r : CTm T Γ ξ l .reg} {t : CTm T Γ ξ l (.lab k)}

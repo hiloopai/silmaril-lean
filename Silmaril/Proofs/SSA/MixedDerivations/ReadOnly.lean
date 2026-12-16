@@ -53,7 +53,7 @@ theorem read_only_counterexample (μ : Mode) :
     ∃ E : CEffAlg threads, E.pred .ro (grade E) ∧
       CDer specs E laws (.reg μ (((target.and original).star Assn.emp).seq (E.fx (Γ := ctx) E.one))
         program ((pre.and original).star Assn.emp) (E.seq (grade E) E.one)) ∧
-      ¬ ReadBack (moded compatible) E laws (fun _ _ => True) := by
+      ¬ ReadOrbit (moded compatible) E laws (fun _ _ => True) := by
   obtain ⟨E, hE⟩ := constant_grade threads Fx.one (Fx.has_one _)
   have hro : E.pred .ro (grade E) :=
     E.pred_seq_mk _ _ _ ((hE _ _ _).mpr (Fx.has_one _))

@@ -18,7 +18,7 @@ variable {𝔸 W : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W]
 of equality or sound effect predicates. Effect conversion retains
 the original typing. Only read-only invariant strengthening can
 consume an effect predicate to change the safety post. -/
-theorem typing (J : Safety.Moded T Sg) (hr : R false .roInv → ReadBack J 𝓔 Ax R)
+theorem typing (J : Safety.Moded T Sg) (hr : R false .roInv → ReadOrbit J 𝓔 Ax R)
     {j : CJudg T 𝓔} (h : CDerOn Sg 𝓔 Ax R j) : j.IsTy → j.SafeIn J := by
   induction h with
   | roInv ok μ hd hp F' F δ ih =>
@@ -28,9 +28,11 @@ theorem typing (J : Safety.Moded T Sg) (hr : R false .roInv → ReadBack J 𝓔 
     intro γ ρ hρ D hD hk
     have hs := ih trivial γ ρ hρ.1 D hD hk
     refine (J.rel μ).cons ?_ (hr ok hd hp γ ρ D hρ.1 hD hk hs)
-    rintro x q ⟨hq, eq⟩
+    rintro x q ⟨hq, π, he, rfl⟩
     rw [LTyR.at_and]
-    exact ⟨hq, (Set.mem_singleton_iff.mp eq).symm ▸ hρ.2⟩
+    have hf := F'.smul_mem π γ _ hρ.2
+    rw [he] at hf
+    exact ⟨hq, hf⟩
   | eqEffectReg _ _ _ _ _ ih _ _ => exact ih
   | eqEffectLab _ _ _ he _ _ ih _ _ =>
     exact fun _ => SafeRel.ValidLab.sub (ih trivial) fun γ x =>
@@ -87,5 +89,30 @@ theorem typing (J : Safety.Moded T Sg) (hr : R false .roInv → ReadBack J 𝓔 
   | thenReg _ μ _ _ h => exact fun _ => SafeRel.ValidReg.then_ (J.rel μ).cons (h trivial) _
   | thenLab _ μ _ δ h => exact fun _ => SafeRel.ValidLab.then_ (J.rel μ).cons (h trivial) (𝓔.fx δ)
   | _ => exact False.elim
+
+/-- Returning the very same logical holding suffices. -/
+theorem ReadBack.orbit {J : Safety.Moded T Sg} (h : ReadBack J 𝓔 Ax R) :
+    ReadOrbit J 𝓔 Ax R := by
+  intro μ Γ ξ l L r P ε hd hp γ ρ D hρ hD hk hs
+  refine (J.rel μ).cons ?_ (h hd hp γ ρ D hρ hD hk hs)
+  rintro x q ⟨hq, rfl⟩
+  exact ⟨hq, 1, one_smul _ _, one_smul _ _⟩
+
+/-- The orbit test is exact for typed tree safety. Necessity uses
+the invariant rule with the orbit as assertion and an empty frame. -/
+theorem typing_iff (J : Safety.Moded T Sg) :
+    (∀ {j : CJudg T 𝓔}, CDerOn Sg 𝓔 Ax R j → j.IsTy → j.SafeIn J) ↔
+      (R false .roInv → ReadOrbit J 𝓔 Ax R) := by
+  refine ⟨?_, fun hr _ h => typing J hr h⟩
+  intro sound ok μ Γ ξ l L r P ε hd hp γ ρ D hρ hD hk _
+  let F' := orbit (T := T) γ ((J.rel μ).er ρ)
+  have hx := CDerOn.roInv ok μ hd hp F' Assn.emp 𝓔.one
+  have hi : (J.rel μ).er ρ ∈ F'.sat γ := ⟨1, one_smul _ _, one_smul _ _⟩
+  have hs := sound hx trivial γ ρ ⟨_, _, ⟨hρ, hi⟩, rfl, SepAlg.join_emp _⟩ D hD hk
+  refine (J.rel μ).cons ?_ hs
+  intro x q hq
+  rw [LTyR.at_seq, LTyR.at_star, LTyR.at_and] at hq
+  obtain ⟨a, b, ha, rfl, hj⟩ := hq
+  exact (SepAlg.join_func (SepAlg.join_emp a) hj) ▸ ha
 
 end Silmaril.Proofs.SSA.MixedDerivations
