@@ -49,9 +49,9 @@ returned value and part. `NoFault.Stops` tests the principal’s
 part at a live stop against every larger reservation. Under W1
 this agrees with the [current-reservation test](run-validity-bridge.md).
 
-In Krishnaswami’s H3 (`LeR.validRuns`), the lower stop guarantee
-is already in the order. His return-post hypothesis tests more
-pairs of reservations. Only the **destination** must contain
+In Krishnaswami’s H3 (`LeR.validRuns`), W1 is required and the
+lower stop guarantee is already in the order. His return-post
+hypothesis tests more pairs of reservations. Only the **destination** must contain
 the names of the returned value and part.
 When starting with `NoFault.LeS`, [stop reflection](stop-transfer.md)
 suffices under W1. Growth alone fails even for mutually refining
@@ -111,10 +111,16 @@ test above after checking each law’s own hypotheses.
 | R1–R3, R8 | [Sequencing, loops and changes of loop state](context-order.md). The right-hand continuation and loop laws retain typing premises. The full forward change of loop state checks preservation of names. |
 | R4–R5 | [Fork congruence](no-fault.md#what-changes-at-e62cbca4), [framing and forgetting names](structural-order.md). Framing uses the empty stop post. Forgetting checks support of both trees. |
 | R6, R8 | [Typed equality](typed-endpoints.md) and [closed scheduler outcomes](scheduler-adequacy.md). I0 excludes defined actions with no outcome. |
-| R7 | [Exchange consecutive forks](thread-order.md), [move local work across a fork](reorder.md) or [eliminate a private lock](no-fault.md#what-changes-at-e62cbca4). Local work moved across a fork needs its own totality proof. |
+| R7 | [Exchange forks or inline an immediate join](thread-order.md), [move local work across a fork](reorder.md) or [eliminate a private lock](no-fault.md#what-changes-at-e62cbca4). Inlining checks `Tree.ChildStops`. Local work moved across a fork needs its own totality proof. |
 
-This does not assemble the revised calculus interface (O4) or
-replace the typing hypotheses of every congruence with run triples.
+**One axiom must change.** [G4](open-lock.md#which-shares-restore-the-equations)
+refutes both directions of exchanging two acquisitions when both
+shares are partial. The fifth test therefore rules out the existing
+`CLaw.acquireAcquire` as a general law. On the standard G4 parts,
+one full share suffices for exchange. Eliminating an immediate
+acquire and release requires a full share of that lock. The
+corrected axiom table, the revised interface (O4) and congruences
+with run triples in place of typing premises are separate goals.
 
 ## Other changes since 899e2461
 

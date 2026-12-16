@@ -21,6 +21,10 @@ At `865fa836`, Krishnaswami withdraws that race example and proves
 [frame and fork on SC runs](comparisons/pool-rules-865fa836.md).
 The guide compares the two union proofs, gives a live-stop test and
 explains decision 68 on heap-only observation.
+For [B3 and B4a at `146c6de8`](krishnaswami-syntax.md),
+import `Silmaril.SSA.KrishnaswamiSyntax.Thms`. Use `SSA.Interpreted`
+for Krishnaswami’s calculus over interpretations and its SC and RA
+models. This revision precedes the guard on observation.
 For [actions, ghost observations and loop invariants at `2920f0f3`](comparisons/interpreted-actions-2920f0f3.md),
 start with the SC run rules and the decision 68 comparison. The
 [closed SC-to-RA theorem](comparisons/closed-over.md) applies to
