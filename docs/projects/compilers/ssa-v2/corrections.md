@@ -700,10 +700,34 @@ uses the **same** December terms and record. Import
   still has a counterexample. Even the revised record
   alone cannot prove arbitrary pool uniformity.
 
-The four further RA paths `lean/SSA/RA/{LawsTree,ViewUp,ViewUpStd,ViewUpTot}.lean`
-require a separate check of raw outcomes, erased outcomes and
-total safety under view increase. The fork proofs alone do not
-cover this delta.
+### History frames and erased results at b387723
 
+Import `Silmaril.SSA.KrishnaswamiB387.Thms` for **all 583 topics**.
+Use [the 26 changed paths](delta-b387.tsv) first, then
+[the 418a92e manifest](delta-dec16.tsv). Combine the
+[nine additional prefixes](b387-names.tsv) with
+[the earlier ones](dec16-names.tsv) **before** applying the
+longest match once. For example,
+`SSA.Ref.CDerOn.run_triple_ra` maps to
+`SSA.Ref.CDerOnD16.run_triple_raB387`. The
+[public comparison](../../ssa-krishnaswami-b387.md#verification)
+reports 16,625 matched types, including 10,031 explicit theorems.
+The earlier judgments remain available.
+
+The following results of Krishnaswami are in `SSA.RAV`.
+[The proof index](../../ssa-krishnaswami-b387.md#which-ra-observations-survive)
+also distinguishes the new Silmaril consequences.
+
+| Test | Established at this revision |
+| --- | --- |
+| RA-S and RA-T1′ | From current owned memory, `safeRet_exits_sub` preserves the original history frame of a closed return-safe program. `safeRet_exits_frame` also finds a representative fresh for a given finite set. With supported posts, `safeRet_poolTripleF` and its total counterpart test the **erased owned part**. `run_triple_stdB387` and `run_tripleTotal_stdB387` retain the earlier typing restrictions. **New** `safeRet_poolTripleF_iff` and `safeRet_poolTripleTotalF_iff` give converses under closed safety and support. |
+| RA-D and RA-X | `Over.MsgOrder.rSafeD_up` and `rSafeDTot_up` allow growth of message and thread views, keeping locations, timestamps, payloads and tokens fixed. Require support, currency, upward-closed formulas implying currency, and posts respecting the order and growth in known names. `lastVwPost_not_up` detects the missing condition in the earlier counterexample. |
+| RA-Q | The six action-tree laws in `RA/LawsTree` compare **erased** ends at current views with a fixed frame and the specified ownership and name bounds. `commute_alloc_names` refutes dropping the name condition. `rSafeD_write_write_iff` uses lifted assertions and posts to delete or insert a preceding write even in the safety test with changing frames. |
+
+The [six negative tests](comparisons/ra.md#the-six-heap-equations-at-exact-stores)
+use exact outcomes of a different machine. General equivalence
+beside changing frames (RA-G), the iGPS comparison (RA-F),
+whole-lock views (RA-V) and a pool comparison retaining
+history data (RA-O) remain separate questions.
 The pinned import stays `Silmaril.SSA.Krishnaswami.Thms`.
 The original source replays in this guide end at `eedafd0`.

@@ -481,8 +481,22 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   `fix_prefix` use cut typings and respectively a decreasing
   variant or an existing reset prefix. `cell_loop` derives the
   equation for a nondeterministic two-round example.
-- [ ] **Conjecture** Derive the general (M9) equation in
-  `Ref.Der`. Semantic agreement does not supply a proof in that system.
+- [x] (M9) [Simulation by removal](comparisons/reset-simulation.md).
+  `ResetSimulation.fix_ignores` uses a precise part whose
+  removal absorbs a reset. It needs effect substitution,
+  name-free argument values, deterministic removal, the two
+  typings, the round equation and three cut typings.
+  `fix_scoped` obtains the cuts by scoped substitution.
+  `available_cancel` uses global availability. For a standard
+  cell `Cell.fix_ignores` uses just the two §4.8 free
+  schemas in `Cell.signature`. `Cell.schema_valid` proves
+  them sound. They are additional to the empty equation
+  table of `Std.specs`. Rounds may diverge or branch.
+- [ ] **Conjecture** Can `Ref.Der` prove (M9) for a precise
+  part without additional cancellation or availability?
+  **Negative** `Boundary.lost_divergence` refutes replacing
+  resource reset by an arbitrary total idempotent map. It
+  leaves this syntactic question for precise parts open.
 - [x] §§3.10, 4.10. [Vector replacement](../../../../Silmaril/SSA/VectorTypicality/README.md).
   `replace_then` uses a total nonblocking prefix, strictly exact
   input and a functional post indexed by fresh names. The
@@ -655,6 +669,14 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   `based` handles blocks if every admitted heap contains
   a bounded admitted subheap and the left block has at
   most one surviving fresh name there.
+- [x] (C2) [Exchange of retained allocations](../../../../Silmaril/SSA/TypedCompleteness/Exchange/README.md).
+  `Exchange.swap` takes two partial typings when the first
+  two initializers are pure in the ambient context. Reverse
+  the two continuation arguments, retain both cells and
+  follow with an allocation chain and a pure return.
+  `swap_iff` tests both orders by adaptive exclusion.
+  `two_cells` derives the earlier vector example using
+  the original table without a one-live-name bound.
 - [ ] **Conjecture** (typed C2) Prove or separate single-exit
   completeness with allocation. Require one derivation on
   the original typed terms for arbitrary admitted input sizes.
