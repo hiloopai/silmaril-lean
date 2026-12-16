@@ -35,6 +35,11 @@ noncomputable example :
     (Form.label .unaryBinary).observableInstitution ≅ Observable.nativeInstitution (.spelling .indexed) :=
   Form.observableNative _ _
 
+noncomputable example :
+    (Form.ordinary .indexed).observableInstitution ≅
+      Observable.nativeInstitution (.extrinsic .lambdaSSA .unaryBinary) :=
+  Form.observableNative _ _
+
 -- Every ambient import is admissible, including ones that identify symbols.
 example {T : Vocabulary} (f : dialect ⟶ T) (M : Model T) (h : M.reduct f = toggle) :
     (Linked.semantics.room _).Sat (Linked.model M) ⟨_, nativeSignatures.map f, Linked.compile twice⟩ := by

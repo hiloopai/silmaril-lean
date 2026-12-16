@@ -1,8 +1,7 @@
 module
 
-public import Silmaril.Calculi.IndexedKrishnaswami.Regions.Full
+public import Silmaril.Calculi.IndexedKrishnaswami.Regions.Extrinsic
 public import Silmaril.Calculi.IndexedKrishnaswami.Regions.Models
-public import Silmaril.Calculi.IndexedKrishnaswami.Thms
 
 /-!
 # Isolated MLIR at the existing pure SSA interfaces
@@ -23,6 +22,7 @@ open CategoryTheory Silmaril.Logic.Institution
 inductive Presentation
   | binary (backend : Backend)
   | spelling (dialect : Dialect)
+  | extrinsic (language : Extrinsic) (dialect : Dialect)
 
 namespace Presentation
 
@@ -34,6 +34,7 @@ def Normal (b : Presentation) (S : Vocabulary) (Γ : Fin n → S.Ty) (Δ : Fin m
   match b with
   | .binary c => c.Normal (target S) (data ∘ Γ) (data ∘ Δ)
   | .spelling d => MLIR.Normal d (target S) (data ∘ Γ) (data ∘ Δ)
+  | .extrinsic t d => t.Normal d (target S) (data ∘ Γ) (data ∘ Δ)
 
 /-- Reuse the first-order fragment of each existing compiler unchanged. -/
 noncomputable def present (b : Presentation) :
@@ -41,6 +42,7 @@ noncomputable def present (b : Presentation) :
   match b with
   | .binary c => c.blocks
   | .spelling d => MLIR.blocks d
+  | .extrinsic t d => t.blocks d
 
 noncomputable def blocks : Silmaril.MLIR.Institution.Block S Γ Δ ≃ b.Normal S Γ Δ :=
   firstOrder.trans b.present
@@ -50,10 +52,12 @@ def native (b : Presentation) : b.Normal S Γ Δ → Silmaril.Isotope.LambdaSSA.
   match b with
   | .binary c => fun u => c.native u.val
   | .spelling d => fun u => toRegion (MLIR.lower d u).val
+  | .extrinsic t d => fun u => t.native d u.val
 
 theorem native_blocks (u : Silmaril.MLIR.Institution.Block S Γ Δ) : b.native (b.blocks u) = region (lower u) := by
   cases b with
   | binary c => exact c.native_emit _
+  | extrinsic t d => exact t.native_written d (lower u)
   | spelling d =>
     exact congrArg (fun v : Backend.intrinsic.Normal (target S) (data ∘ Γ) (data ∘ Δ) => toRegion v.val)
       ((MLIR.lower d).apply_symm_apply (Backend.intrinsic.blocks (lower u)))
@@ -106,7 +110,7 @@ noncomputable def institutions :
       (show CoIns from ⟨_, b.institution⟩) :=
   Silmaril.SSA.IndexedProducts.coInsIso b.iso
 
-/-- Compare any two of intrinsic λ_iter, extrinsic λSSA and normalized indexed spellings. -/
+/-- Compare any two of intrinsic λ_iter, native LetIter, λSSA and their indexed spellings. -/
 noncomputable def compare (c : Presentation) : b.institution ≅ c.institution :=
   b.iso.symm ≪≫ c.iso
 

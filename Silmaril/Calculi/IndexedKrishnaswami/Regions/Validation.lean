@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.IndexedKrishnaswami.Regions.Presentation
+public import Silmaril.SSA.IndexedLambdaSSA.Semantics.Defs
 
 /-! # Native code generation and validation of isolated pure MLIR -/
 
@@ -78,4 +79,32 @@ theorem valid_target (e : Equation S) :
   ⟨fun h M => (satisfaction M e).mp (h _),
     fun h => (Silmaril.MLIRSSA.valid_iff _).mpr (congrArg lower ((valid_iff e).mp h))⟩
 
+namespace Extrinsic
+
+open Silmaril.MLIRSSA (instr)
+
+variable (M : Model S) (u : Silmaril.MLIR.Institution.Block S Γ Δ) (x : Assignment M.carrier Γ)
+
+/-- Evaluate any indexed LetIter spelling of the compiled packet directly. -/
+theorem iter_eval (v : Silmaril.SSA.IndexedLambdaSSA.Iter d Empty (Op (sig (target S))) 1)
+    (h : v.expand = letIter.compile (lower u)) (w : Silmaril.Isotope.Value (Silmaril.MLIRSSA.Atom (standard M))) :
+    v.Eval (instr (standard M)) Empty.elim (fun _ => encodeData M x) () w () ↔
+      w = encodeData M (Δ := Δ) (fun i => (u i).denote M x) := by
+  unfold Silmaril.SSA.IndexedLambdaSSA.Iter.Eval
+  rw [h]
+  exact (Silmaril.MLIRSSA.block_eval_iff (standard M) (lower u) x w).trans
+    (iff_of_eq (congrArg (fun y => w = encodeData M (Δ := Δ) y) (funext fun i => denote_direct M (u i) x)))
+
+/-- Evaluate any indexed λSSA spelling of the compiled region. -/
+theorem region_eval (v : Silmaril.SSA.IndexedLambdaSSA.Region d (Op (sig (target S))))
+    (h : v.expand = lambdaSSA.compile (lower u)) (l : Nat) (w : Silmaril.Isotope.Value (Silmaril.MLIRSSA.Atom (standard M))) :
+    v.Eval (instr (standard M)) (fun _ => encodeData M x) () l w () ↔
+      l = 0 ∧ w = encodeData M (Δ := Δ) (fun i => (u i).denote M x) := by
+  unfold Silmaril.SSA.IndexedLambdaSSA.Region.Eval
+  rw [h]
+  exact (Silmaril.MLIRSSA.region_eval_iff (standard M) (lower u) x l w).trans
+    (iff_of_eq (congrArg (fun y => l = 0 ∧ w = encodeData M (Δ := Δ) y)
+      (funext fun i => denote_direct M (u i) x)))
+
+end Extrinsic
 end SSA.Indexed.MLIR.Regions

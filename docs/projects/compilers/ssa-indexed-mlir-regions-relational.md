@@ -48,8 +48,8 @@ noncomputable example :
 
 - `Form.institutions` gives an isomorphism in coINS with the existing
   isolated MLIR institution. `Form.compare` changes region syntax.
-  `Form.toNative` also accepts intrinsic λ_iter and every indexed
-  expression spelling. The signature category retains all MLIR profiles.
+  `Form.toNative` also accepts intrinsic λ_iter, native LetIter
+  and the indexed spellings of λ_iter, LetIter and λSSA. The signature category retains all MLIR profiles.
 - `Form.blocks` and `Form.sentences` are bijections with inverses.
   `label_class`, `tree_class` and `graph_class` identify the forward map
   with the native emitters. `Form.Holds` evaluates target classes through

@@ -47,6 +47,52 @@ pools produced by [projected feedback rounds](ssa-pool-comparison.md)
 requires a separate argument. The [local example](ssa-local-pool-uniformity.md)
 separates infinitely many marked moves and gives equal divergence there.
 
+## Names on the interface between rounds
+
+Distinguish the names reserved against allocation from a support of
+the configuration. A known atom may have ceased to occur in the pool
+while remaining in the environment. Can a loop whose entry still
+remembers it transmit it to the environment?
+
+Suppose `Pool.UnifHyp` and the forward projected one-round order hold
+as in the [finite comparison](ssa-pool-comparison.md). At a supported
+entry in the source invariant, reserve a finite set `R` of already
+known names. Assume the initial table, thread id, projected
+input, parameters, owned part and optional run formula are
+supported away from `R`. The source input and the environment may
+mention these names. Then on **every** finite prefix of the source
+loop, a first mention in a label cannot be an output. In particular
+a quiet change to a frame containing a reserved name does not let
+the loop transmit it. This also applies at any finite time on an
+infinite execution. It needs no bound on iterations or surviving children.
+
+| Declaration | Contract |
+| --- | --- |
+| `step_support` | A good pool supported by `K` takes a fresh step allocating `B`. Its successor is supported by `K ∪ B`, independently of the support of the frame. |
+| `first_output` | After a history of labels disjoint from `R`, the next label's `given` is disjoint from `R`. Only the target pool needs initial support away from `R`. |
+| `only_inputs` | If every label's `names \ given` avoids `R`, all its names avoid `R`. |
+| `loop_disclosure` | Instantiate `only_inputs` at the two loops using the forward order on their projected rounds. |
+
+These new results use W1, persistence and no invention. The first
+output test needs only finite coverage inclusion and target safety.
+The observer remembers the last label and disallows further moves
+after any mention of a reserved atom. It is named because these atoms
+were reserved at the start. On the target, freshness prevents their
+allocation. Internal lock and thread operations only rearrange resources
+already in the pool. Krishnaswami's bound for a thread acting beside
+another pool excludes invention at base actions. See
+`lean/SSA/Thread/PoolNom.lean` and `PoolNomBeside.lean`.
+The proof uses the public [finite history judgment](../../Silmaril/SSA/PoolTraces/History/Thms.lean)
+and [round comparison](ssa-pool-comparison.md#source-correspondence),
+including the latter's attribution to Krishnaswami and Claude Fable 5.2.
+
+This excludes a first disclosure by a result, join, acquire or destroy
+when the atom was initially absent from the target table. It allows a
+name to remain in an earlier thread's frame. It does not exclude an
+atom delivered by an earlier release, or one already in a free lock
+or stopped thread in the initial table. It constrains individual
+histories and does not construct an infinite target history.
+
 ## Verification
 
 ```sh
@@ -56,4 +102,5 @@ git ls-files 'Silmaril/SSA/LocalDivergence/*.lean' 'Silmaril/Proofs/SSA/LocalDiv
   LEAN_NUM_THREADS=1 lake env xargs -I% env SILMARIL_REPLAY_MODULE=% lean tools/compiler-explorer/Replay.lean
 ```
 
-After importing the header use `#print axioms SSA.LocalDivergence.divAt`.
+After importing the header use `#print axioms SSA.LocalDivergence.divAt` and
+`#print axioms SSA.LocalDivergence.loop_disclosure`.

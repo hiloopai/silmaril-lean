@@ -59,6 +59,11 @@ effects at the exits. `effEq` restores the original exit effects.
 
 ## What remains
 
+The [allocation-free theorem](Existing/README.md) settles the case of
+reads, writes and frees on arbitrary inputs, even without prior typings.
+`Existing.failure_iff` shows that any remaining counterexample can be
+oriented with allocation in the syntax of its left endpoint.
+
 The reduction leaves **typed single-exit completeness open**. A single
 outer arrow can still have a sum payload, internal label products and stoup
 lets. In particular `encode r` is generally outside

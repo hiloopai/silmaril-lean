@@ -24,6 +24,19 @@ noncomputable example :
     (Presentation.spelling .unaryBinary).institution ≅ (Presentation.binary .lambdaSSA).institution :=
   Presentation.compare _ _
 
+-- Older typed syntax uses the same four spelling profiles.
+noncomputable example :
+    (Presentation.extrinsic .letIter .unaryBinary).institution ≅
+      (Presentation.extrinsic .lambdaSSA .mixed).institution :=
+  Presentation.compare _ _
+
+example (x : Assignment toggle.carrier Boundary.one) :
+    Silmaril.SSA.IndexedLambdaSSA.Region.Eval (Silmaril.MLIRSSA.instr (standard toggle))
+      (fun _ => encodeData toggle x) (Extrinsic.lambdaSSA.emit .indexed (lower twice.lhs))
+      () 0 (encodeData toggle x) () :=
+  (Extrinsic.region_eval toggle twice.lhs x _ (Extrinsic.lambdaSSA.expand_emit _ _) 0 _).mpr
+    ⟨rfl, congrArg (encodeData toggle) (funext fun i => (Boundary.toggle_twice x i).symm)⟩
+
 -- An arrow which identifies both Boolean inputs.
 private def singleton (S : Vocabulary) : Model S :=
   ⟨fun _ => Unit, fun _ _ _ _ => ()⟩
@@ -72,6 +85,12 @@ example (x : Assignment M.carrier types) :
       (Silmaril.Calculi.SSABridge.toRegion (emit mixed reverse).expand)
       x 0 (encodeData M (Δ := out) (fun j => x j.rev)) :=
   (exits_iff mixed M reverse x 0 _).mpr ⟨rfl, rfl⟩
+
+example (x : Assignment M.carrier types) :
+    Silmaril.SSA.IndexedLambdaSSA.Iter.Eval (Silmaril.MLIRSSA.instr (standard M))
+      Empty.elim (fun _ => encodeData M x) (Extrinsic.letIter.emit .mixed (lower reverse))
+      () (encodeData M (Δ := out) (fun i => x i.rev)) () :=
+  (Extrinsic.iter_eval M reverse x _ (Extrinsic.letIter.expand_emit _ _) _).mpr rfl
 
 -- The first-order context contains data sorts only. Readback and
 -- recompilation also work on a block supplied by a client.

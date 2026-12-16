@@ -31,3 +31,49 @@ open SSA
 example (h : RAV.Hist ℤ) : 0 < h.lastTs := h.lastTs_pos
 example (h : Heap ℤ) : RAV.erase (RAV.ofHeap h) = h := RAV.erase_ofHeap h
 ```
+
+## Safety, the scheduler and total correctness
+
+Here RA means the history model of `notes/concurrent/ra/{model,logic,proofs,sc}.md`.
+A stale read faults. A successful write replaces the history with a singleton
+at a strictly larger timestamp. A read joins the stored view into the thread
+view. Fork, join and lock operations also transfer views. Ordinary cells are
+exclusive. This is a race-detecting model of ordinary memory. The proposed
+atomic locations in `ra/later.md` are outside its action table.
+
+[Over](../../Silmaril/SSA/KrishnaswamiDec16/RA/Over/Defs.lean)
+packages the two machines, lifting and erasure, splitting, currency,
+nominal laws and the action comparison. **`SSA.RAV.over` constructs it**
+for histories over the standard heap machine with choice. The generic
+proofs use those fields. Here and below the topic column names files in
+`lean/SSA/RA/`. The declarations are in `SSA.RAV`.
+
+| Claim | Topics and declarations | What is compared |
+| --- | --- | --- |
+| RA-M, L, A | Act, Cur, Over · `localAct`, `step_read_race`, `Over.step_erase_cur` | At a current view the action has the same erased outcomes as the sequentially consistent (SC) action. A view behind the last write may fault. |
+| RA-C | Safe, Cons, SafeTot, ConsTot · `Over.rSafeD_iff`, `Over.rSafeDTot_iff` | Lift formulas and posts along erasure, with currency. The initial view is current on the owned memory. Its support and the memory’s support lie in the known names. Posts grow with those names. The SC side uses the revised release-precision rule. |
+| Direct laws | SafeLaws, [SafeTotLaws](../../Silmaril/SSA/KrishnaswamiDec16/RA/SafeTotLaws/Thms.lean), ConsTotLaws | `RSafeDTot.bind` takes a supported continuation safe at each possible return and its new obligations. `frame` adds a fixed resource. `frame_sem` also needs growing views and a view-monotone frame predicate. `rSafeDTot_bot_iff` distinguishes the total and partial level modes. |
+| RA-R, K | Sched, SchedNom, Inv, CurStep, Forward, Out, Closed · `RInv.forward`, `outR_fault_or`, `safeRet_outR_erase` | With no RA fault, erased exits and divergence agree. Closed return safety, supported initial resources and a current owned part discharge the no-fault premise. |
+| RA-E | [PoolAdequacy](../../Silmaril/SSA/KrishnaswamiDec16/RA/PoolAdequacy/Thms.lean) · `Over.ctxEq_iff`, `safeRet_poolTripleTotal` | Programs with typed holes observe erased outcomes. Total triples separately exclude deadlock and divergence. An SC triple alone gives no guarantee against RA races. |
+| RA-Q, X | Laws, ViewMono · `law_write_write`, `write_write_strict`, `write_not_det_example`, `not_rSafeD_view_mono_write` | A single write can finish earlier than two writes. Their erased results agree under currency. General history-sensitive safety need not persist when the initial view increases. |
+
+```lean
+module
+import Silmaril.SSA.KrishnaswamiDec16.RA.ConsTotLaws.Thms
+import Silmaril.SSA.KrishnaswamiDec16.RA.SafeTotLaws.Thms
+import Silmaril.SSA.KrishnaswamiDec16.RA.PoolAdequacy.Thms
+
+open SSA
+
+noncomputable example : RAV.Over (Std.machD16 ℤ) (RAV.Mem ℤ) := RAV.over ℤ
+
+#check RAV.Over.rSafeDTot_iff
+#check RAV.RSafeDTot.frame_sem
+#check RAV.Over.ctxEq_iff
+```
+
+The standard signature in `lean/SSA/Std/Sig.lean` now has a choice
+action. `Std.SEOpD16`, `Std.sigD16`, `Std.machD16` and
+`Ref.ModelD16` keep that change separate from the pinned signature.
+`RA.SafeTotLaws` is present on disk at this revision even though
+`lean/SSA.lean` does not import it.

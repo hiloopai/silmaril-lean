@@ -56,6 +56,8 @@ concern the **outer** flag only. The other laws work at either flag.
 | L4 §§4.1–4.3 | Pure values are interpreted by `Model.val`. The pinned region rewrite uses value equality on inhabited inputs. `CEqReg` and `CEqLab` in `Conc.EqSem` give equivalence on valid terms, narrowing and framing. Region consequence restricts the input, disjunction takes its union, false permits any pair, and `ex` forgets the witness names. Label subtyping is contravariant on entry conditions. |
 | L4 §§4.4–4.6 | `Conc.SameTree` proves projection, pairing, top and function η, application, value and stoup substitution β, product and sum β/η, empty elimination, unfolding, naturality and diagonal **as tree identities**. `CEqReg.of_eq` or `CEqLab.of_eq` needs one valid endpoint. `EqSem` supplies bind, frame, iteration and thread congruence. `Conc.EqSem` and `Conc.EqCong` also handle binders, both case arms, fresh and ordinary operations, ghosts and all thread continuations. `OuterSoundness.mixed` interprets every constructor. `EqSem.ofSafe` alone compares no observations. |
 | L4 §§4.6, 4.11 | `CEqLab.fixUnique` needs a valid base, body valid at strictly lower recursive entries for an equivariant well-founded relation, and an unfolding equation. [Derived][derived] proves `variant` from the commuting square and partial validity of the second body. No totality premise on the mediator. `meet`, `exists_label`, `branch` and `dead_block` are semantic rules. `extensional` constructs a derivation given both η typings. |
+| L4 §4.11 reads | [Stores][stores] gives derivations in the pinned calculus. `forward` consumes two partial suffix typings. Use `read_cell` for read–read, `write_cell` for write–read, `alloc_cell` for allocation–read or `frame_cell` for an arbitrary primitive. `write_back` drops a write of the value just read. |
+| L4 §4.11 dead code | `dead_read` hides the value witness and needs only the suffix typing at arbitrary contents. `dead_store` also requires the suffix equation with havoc at **all** contents. `dead_before_havoc` discharges that equation by idempotence, including for a jump following the havoc. It never moves a write after havoc. |
 | L1 §§4.7–4.8 | [Heap laws][heap] use `Std.agreeAt_ax` then `teqAt_ax` or `poolEqAt_ax`. Read and writing the same value need the known cell. Repeated writes, allocation then write or free, write then free, allocation as fresh inhale, free as exhale, read as observation, write then havoc and havoc then free of the **same** cell need valid endpoints. |
 | L1 action exchange | `Std.ax.commute` separates both instantiated spec preconditions within the input, weakens arguments and swaps the continuation. `Machine.agreeNom_commute_local` uses equivariance, no invention, W1, support of arguments and heap, equivariant result pairing, both local actions fault-free on their own parts and **nonempty** results wherever defined. The standard heap discharges these conditions. |
 | L1 §4.8 | [Ghost laws][ghost] use `AgreeAt.poolEqAt` (P9a) after moving-frame agreement. Observe requires functionality and a witness, weaker exhale must determine the split, exchanges require independent binders, determinate exhales and functional observations. Fresh generation discards or commutes with each step. Fresh generation by inhale needs surjectivity onto locations. Cancelling a peak needs availability (fresh availability after new) and a determined split. Havoc absorption uses implication and determinacy of the larger footprint. |
@@ -160,7 +162,7 @@ example : SSA.Ref.ContextHoles.Covers (L Δ) pre id (.reg (L Γ) context initial
 [api]: ../../../../../Silmaril/SSA/ContextsComparison/Thms.lean
 [replay]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Replay.lean
 
-For Laws, build the five additional headers with `lake --wfail build`
+For Laws, build the six additional headers with `lake --wfail build`
 and a leading `+` on each module name. This example instantiates the
 historical observer with a satisfiable formula.
 
@@ -172,12 +174,14 @@ import Silmaril.SSA.ContextsComparison.UpTo.Thms
 import Silmaril.SSA.ContextsComparison.Derived.Thms
 import Silmaril.SSA.ContextsComparison.Historical.Thms
 import Silmaril.SSA.ContextsComparison.Parallel.Thms
+import Silmaril.SSA.ContextsComparison.Stores.Thms
 
 open SSA SSA.Nom SSA.SepAlg SSA.ContextsComparison
 open scoped ProdAlg
 
 #check Derived.variant
 #check UpTo.use_lab
+#check Stores.dead_store
 #check Parallel.tests
 #check Parallel.free_havoc
 #print axioms Laws.nb_base
@@ -198,3 +202,25 @@ local instance : SepAlg (SSA.Part ℕ (Heap ℕ) Unit) :=
 [upto]: ../../../../../Silmaril/SSA/ContextsComparison/UpTo/Thms.lean
 [history]: ../../../../../Silmaril/SSA/ContextsComparison/Historical/Thms.lean
 [par]: ../../../../../Silmaril/SSA/ContextsComparison/Parallel/Thms.lean
+[stores]: ../../../../../Silmaril/SSA/ContextsComparison/Stores/Thms.lean
+
+The following client obtains a **derivation** usable in an outer
+equation or an inner effect transfer.
+
+```lean
+module
+import Silmaril.SSA.ContextsComparison.Stores.Thms
+
+open SSA SSA.Ref SSA.Std SSA.ContextsComparison
+open scoped SSA.ProdAlg
+
+variable {Γ : Ctx sig} {k : sig.LTy} {L : LTyR (thr ℕ).parts Γ k}
+  {r : CTm (thr ℕ) Γ k .reg} {F : CAssn (thr ℕ) Γ}
+  {l : Tm sig .pure Γ (.base .loc)} {ε : (eff ℕ).E Γ}
+
+example (h : CDer (specs ℕ) (eff ℕ) (ax ℕ)
+    (.reg .part L r ((liftA (thr ℕ) (ptAny l)).star F) ε)) :
+    CDer (specs ℕ) (eff ℕ) (ax ℕ) (.eqReg false L (.op SEOp.read l r.wk) r
+      ((liftA (thr ℕ) (ptAny l)).star F)) :=
+  Stores.dead_read h
+```

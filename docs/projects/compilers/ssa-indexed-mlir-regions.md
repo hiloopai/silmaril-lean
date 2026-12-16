@@ -50,6 +50,8 @@ example (b : Presentation) :
 Choose `.binary .intrinsic` for Krishnaswami's λ_iter terms,
 `.binary .lambdaSSA` for extrinsically typed λSSA regions, or
 `.spelling d` for binary, unary/binary, indexed or mixed expression syntax.
+For the [older indexed calculi](indexed-lambda-ssa.md), select
+`.extrinsic .lambdaSSA d` or `.extrinsic .letIter d`.
 The [checked clients](../../../Silmaril/Calculi/IndexedKrishnaswami/Regions/Checks.lean)
 also reverse a heterogeneous triple in the second of two regions. The
 first region has no parameters or yields.
@@ -74,6 +76,21 @@ first region has no parameters or yields.
    indexed syntax elsewhere. `allIndexed` uses indexed syntax throughout.
    Profiles without a layout for every arity still represent the
    binary expansion by quotation.
+
+## Native indexed λSSA and LetIter
+
+`Extrinsic.lambdaSSA.emit d (lower u)` and
+`Extrinsic.letIter.emit d (lower u)` produce independently typed
+[Isotope surface syntax](../../../Silmaril/SSA/IndexedLambdaSSA/Defs.lean).
+The existing quotation can spell wide packets using nested pairs.
+`Extrinsic.region_typed` and `Extrinsic.iter_typed` prove the precise
+judgments for those representatives.
+
+`Extrinsic.class_eq_written_iff` recognizes any other representative
+by equality of binary expansion. This test alone makes no assertion
+about the candidate's surface typing. `Extrinsic.region_eval` and
+`Extrinsic.iter_eval` prove the exact native result for every such
+spelling. The clients exercise nested calls and a heterogeneous triple.
 
 ## Choose the comparison
 
