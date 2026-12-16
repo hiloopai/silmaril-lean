@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.HavocAllocation.Thms
+public import Silmaril.SSA.HavocAllocation.Binder.Thms
 public import Silmaril.SSA.ContextsComparison.FreeGuard.Thms
 
 /-! # A known frame probes the instant a precise part is released -/

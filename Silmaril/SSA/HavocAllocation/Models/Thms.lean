@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.HavocAllocation.Thms
+public import Silmaril.SSA.HavocAllocation.Binder.Thms
 public import Silmaril.SSA.Krishnaswami.Std.EqPool.Thms
 import Silmaril.Proofs.SSA.HavocAllocation.Models
 
