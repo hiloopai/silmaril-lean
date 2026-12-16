@@ -15,7 +15,7 @@ inline expansion and a call whose return address is outside its block.
    the resolved source identity. Translate IR identities into the same
    vocabulary using an independently established compiler map.
 2. `lookup rows pc key` checks `ValidBindings` before searching by concrete
-   DIE, source DIE, or exact recorded name. `lookup_iff` characterizes
+   DIE, source DIE, or exact nonempty name (§2.15). `lookup_iff` characterizes
    success by unique membership in the original slice. `lookup_active`
    proves coverage by **every** enclosing scope. A name query does not
    implement a source language's shadowing or name resolution rules.
@@ -54,6 +54,9 @@ unreadable ranges, or send a partial observation as `.ok`.
 | `unavailable` | Required evidence is missing. |
 | `incomplete` | Only part of a value or description is known. |
 | `mismatch` | Two complete observations disagree. |
+
+For a valid slice, `lookup_ambiguous` and `lookupCall_ambiguous` prove
+that ambiguity is equivalent to two distinct matching rows.
 
 The first failure wins. `compare_iff` rules out accepting even identical
 errors as evidence. A successfully recovered zero is an ordinary value.

@@ -124,7 +124,7 @@ def Key.selects (k : Key) (b : Binding) : Bool :=
   match k with
   | .instanceId id => decide (b.entity.die = id)
   | .source id => decide (b.entity.source = id)
-  | .name n => decide (b.name = some n)
+  | .name n => decide (n ≠ "" ∧ b.name = some n)
 
 abbrev Binding.Matches (pc : Nat) (key : Key) (b : Binding) : Prop :=
   key.selects b = true ∧ (b.start.extent b.owner.code).Covers pc

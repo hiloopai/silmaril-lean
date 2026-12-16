@@ -32,6 +32,12 @@ theorem lookup_iff (rows : Result (List Binding)) (pc : Nat) (key : Key) (b : Bi
       ∃ xs, rows = .ok xs ∧ ValidBindings xs ∧ Unique xs (Binding.Matches pc key) b :=
   Proofs.Dwarf.Bindings.lookup_iff rows pc key b
 
+theorem lookup_ambiguous (xs : List Binding) (pc : Nat) (key : Key) (h : ValidBindings xs) :
+    lookup (.ok xs) pc key = .error .ambiguous ↔
+      ∃ a ∈ xs, ∃ b ∈ xs, Binding.Matches pc key a ∧ Binding.Matches pc key b ∧ a ≠ b :=
+  Proofs.Dwarf.Bindings.select_ambiguous xs ValidBindings _ h
+    (Proofs.Dwarf.Bindings.consistent_nodup h.2)
+
 theorem lookup_active {rows : Result (List Binding)} {pc : Nat} {key : Key} {b : Binding}
     (h : lookup rows pc key = .ok b) : b.owner.Active pc :=
   Proofs.Dwarf.Bindings.lookup_active h
@@ -53,6 +59,12 @@ theorem lookupCall_iff (rows : Result (List CallSite)) (key : CallKey) (s : Call
     lookupCall rows key = .ok s ↔
       ∃ xs, rows = .ok xs ∧ ValidCalls xs ∧ Unique xs (fun c => key.matches c = true) s :=
   Proofs.Dwarf.Bindings.lookupCall_iff rows key s
+
+theorem lookupCall_ambiguous (xs : List CallSite) (key : CallKey) (h : ValidCalls xs) :
+    lookupCall (.ok xs) key = .error .ambiguous ↔
+      ∃ a ∈ xs, ∃ b ∈ xs, key.matches a = true ∧ key.matches b = true ∧ a ≠ b :=
+  Proofs.Dwarf.Bindings.select_ambiguous xs ValidCalls _ h
+    (Proofs.Dwarf.Bindings.consistent_nodup h.2)
 
 theorem call_active {rows : Result (List CallSite)} {pc : Nat} {s : CallSite}
     (h : lookupCall rows (.instruction pc) = .ok s) : s.owner.Active pc :=

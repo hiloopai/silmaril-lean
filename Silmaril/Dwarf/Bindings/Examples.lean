@@ -43,6 +43,8 @@ example : validate rows 72 key (fun _ => .error .incomplete) (reference 8) =
 example : validate rows 72 key (recover (machine 9)) (.error .unavailable) =
     .error .unavailable := by decide +kernel
 
+example : lookup (.ok [{ outer with name := some "" }]) 72 (.name "") = .error .absent :=
+  by decide +kernel
 example : lookup rows 72 (.name "x") = .error .ambiguous := by decide +kernel
 example : lookup rows 50 key = .ok inner := by decide +kernel
 example : lookup rows 71 key = .error .absent := by decide +kernel

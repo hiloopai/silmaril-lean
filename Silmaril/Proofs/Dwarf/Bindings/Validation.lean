@@ -67,6 +67,32 @@ theorem select_iff (rows : Result (List α)) (valid : List α → Prop) [Decidab
       exact ‹∀ y, _ ≠ [y]› x
     · simp [select, h, bind, Except.bind, throw]
 
+theorem select_ambiguous (xs : List α) (valid : List α → Prop) [DecidablePred valid]
+    (p : α → Prop) [DecidablePred p] (h : valid xs) (nd : xs.Nodup) :
+    select (.ok xs) valid p = .error .ambiguous ↔
+      ∃ x ∈ xs, ∃ y ∈ xs, p x ∧ p y ∧ x ≠ y := by
+  let ys := xs.filter (fun x => decide (p x))
+  have mem (y) : y ∈ ys ↔ y ∈ xs ∧ p y := by simp [ys]
+  have nodup : ys.Nodup := List.Pairwise.sublist List.filter_sublist nd
+  have members : (∃ x ∈ xs, ∃ y ∈ xs, p x ∧ p y ∧ x ≠ y) ↔
+      ∃ x ∈ ys, ∃ y ∈ ys, x ≠ y := by
+    simp only [mem]
+    grind
+  rw [members]
+  simp only [select, bind, Except.bind, h, not_true_eq_false, ↓reduceIte]
+  change (match (generalizing := false) ys with
+    | [] => Except.error Problem.absent
+    | [x] => pure x
+    | _ => Except.error Problem.ambiguous) = (.error .ambiguous : Result α) ↔ _
+  cases e : ys with
+  | nil => simp
+  | cons x rest =>
+    cases rest with
+    | nil => simp [pure, Except.pure]
+    | cons y zs =>
+      rw [e, List.nodup_cons] at nodup
+      exact ⟨fun _ => ⟨x, by simp, y, by simp, fun eq => nodup.1 (by simp [eq])⟩, fun _ => rfl⟩
+
 theorem lookup_iff (rows : Result (List Binding)) (pc : Nat) (key : Key) (b : Binding) :
     lookup rows pc key = .ok b ↔
       ∃ xs, rows = .ok xs ∧ ValidBindings xs ∧ Unique xs (Binding.Matches pc key) b :=
