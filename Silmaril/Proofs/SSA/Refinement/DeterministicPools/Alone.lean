@@ -38,9 +38,8 @@ private theorem project (known : Known E D (Cfg.one T t (Tree.thrF b) p o) q)
     (nf : ¬ M.Faults b p.1) (st : (sys M sem E).step (D, Cfg.one T t (Tree.thrF b) p o, q) v) :
     v.2.1.pool.dom = ∅ ∨ ∃ B d h, M.Step b p.1 B d h ∧
       v.2.1 = Cfg.one T t (Tree.thrF d) (h, p.2) o := by
-  have support : Supports (↑D : Set A) b := by
-    have hs := (Cfg.supports_thr known.pool (FMap.val_single_self ..)).2.1
-    exact fun π fix => Tree.thrF_injective ((Tree.smul_thrF π b).symm.trans (hs π fix))
+  have support : Supports (↑D : Set A) b :=
+    supports_base (Cfg.supports_thr known.pool (FMap.val_single_self ..)).2.1
   cases st with
   | @mk _ _ _ _ i B N z _ step fresh =>
     obtain rfl : i = t := Finset.mem_singleton.mp step.mem_pool

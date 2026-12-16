@@ -34,11 +34,6 @@ variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
 
 variable {u v w : State S E} {L : Set (Tree (thrSigF A F S).R X)}
 
-omit [Infinite A] in
-theorem supports_base (hs : Supports (↑s : Set A) (Tree.thrF (𝔸 := A) (Fml := F) b)) :
-    Supports (↑s : Set A) b :=
-  fun π fix => Tree.thrF_injective ((Tree.smul_thrF π b).symm.trans (hs π fix))
-
 include hE hsem in
 private theorem rename_first (known : Known E D (Cfg.one T t c p o) q)
     (run : (sys M sem E).SReach (D, Cfg.one T t c p o, q) v) (empty : v.2.1.pool.dom = ∅)

@@ -1,0 +1,110 @@
+module
+
+public import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Alone
+
+/-!
+# From termination on the owned state to totality on runs
+
+Independent criteria for **Neel Krishnaswami**, *ssa-v2*,
+`notes/concurrent/refinement.md` §4.5(ii–iii). I0 excludes empty
+choices everywhere. Alternatively I9 transports an available choice
+on the part to the frame, so absence of blocking on the part suffices.
+-/
+
+public section
+
+namespace SSA.Refinement.DeterministicPools.Proofs
+
+universe u
+
+open Nom Pool
+open scoped Pointwise ProdAlg
+
+variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
+  [NomSepAlg A W] [Nominal A F] [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+  [Nominal A X] {M : Machine A S W} {sem : F → Set (Part A W F)}
+  {s D : Finset A} {p : Part A W F} {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
+  {t : A} {q : E.Q} {T : Tbl A W F} {o : Option F}
+  {Sp : Finset A → Set (Part A W F)}
+  {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
+
+variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+  (hI : M.NoInvent)
+  (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
+
+open SepAlg LocalOutcomes
+
+include hW hM in
+theorem domain (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1) :
+    NoFault.Domain M sem Sp s (Tree.thrF b) p := by
+  refine ⟨Tree.thrF_supports hb, ?_⟩
+  rintro E _ D q t T o sub st _ _ ⟨K, σ, r⟩ pre ⟨i, d, y, hit, fault⟩
+  have known := st.known (Tree.thrF_supports (Fml := F) (hb.mono sub))
+  have id := FMap.mem_dom_of_eq_some hit
+  rcases residual hW hM known nf pre with he | ⟨U, e, h, rfl, _, safe⟩
+  · exact Finset.notMem_empty i (he ▸ id)
+  obtain rfl : i = t := Finset.mem_singleton.mp id
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj ((FMap.val_single_self ..).symm.trans hit))
+  rcases Tree.cases e with rfl | ⟨x, rfl⟩ | ⟨a, κ, rfl⟩
+  · obtain ⟨_, _, eq, _⟩ := fault
+    rw [Tree.thrF_bot] at eq
+    exact Tree.bot_ne_node _ _ eq
+  · obtain ⟨_, _, eq, _⟩ := fault
+    rw [Tree.thrF_ret] at eq
+    exact Tree.ret_ne_node _ _ _ eq
+  · rw [Tree.thrF_node] at fault
+    apply threadFault_node.mp fault
+    intro bad
+    exact safe ⟨_, _, a, κ, .refl .., rfl, (actionFault_iff_of_w1_pers hW (hM a)).mp bad⟩
+
+include hW hM in
+private theorem total (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1)
+    (nd : ¬ M.Diverges b p.1)
+    (progress : ∀ a κ h g w, M.Reaches b p.1 (Tree.node a κ) h → Join h g w → M.step a w ≠ some ∅) :
+    NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p := by
+  intro E _ D q t T o _ sub st _ fit r
+  have known := st.known (Tree.thrF_supports (Fml := F) (hb.mono sub))
+  refine ⟨fun dv => nd (diverges_alone hW hM known nf dv), ?_⟩
+  rintro ⟨K, σ, pre, live, _, no⟩
+  obtain ⟨z, hf⟩ := fits_reach pre fit
+  rcases residual hW hM known nf pre with he | ⟨U, d, h, rfl, reach, safe⟩
+  · exact live he
+  rcases Tree.cases d with rfl | ⟨x, rfl⟩ | ⟨a, κ, rfl⟩
+  · exact nd (reach.diverges (M.diverges_bot))
+  · rw [Tree.thrF_ret] at no hf
+    exact no _ (.inl (.mk hf (.ret (FMap.val_single_self ..)) (Finset.disjoint_empty_left _)))
+  · have ok : ¬ ActionFault M K a h := fun bad =>
+      safe ⟨_, _, a, κ, .refl .., rfl, (actionFault_iff_of_w1_pers hW (hM a)).mp bad⟩
+    rw [Tree.thrF_node] at no hf
+    obtain ⟨g, _, join, _⟩ := hf.hole (FMap.val_single_self ..)
+    obtain ⟨O, eq, moves⟩ := base_outcomes hf (FMap.val_single_self ..) ok (supp z.1)
+    have ne : O ≠ ∅ := fun e => progress a κ h g.1 z.1 reach join (eq.trans (congrArg some e))
+    obtain ⟨out, mem⟩ := Set.nonempty_iff_ne_empty.mpr ne
+    obtain ⟨_, _, _, _, fresh, _, _, step, _⟩ := (moves out).mp mem
+    exact no _ (.inl (.mk hf step fresh))
+
+include hW hM in
+theorem total_of_progress (h0 : ∀ a w, M.step a w ≠ some ∅) (hb : Supports (↑s : Set A) b)
+    (nf : ¬ M.Faults b p.1) (nd : ¬ M.Diverges b p.1) :
+    NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p :=
+  total hW hM hb nf nd (fun a _ _ _ w _ _ => h0 a w)
+
+include hW in
+theorem total_of_local (loc : ∀ a, M.LocalAct a) (hb : Supports (↑s : Set A) b)
+    (nf : ¬ M.Faults b p.1) (nb : ¬ M.Blocked b p.1) (nd : ¬ M.Diverges b p.1) :
+    NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p := by
+  refine total hW (fun a => (loc a).persAct) hb nf nd ?_
+  intro a κ h g w reach join empty
+  have defined : M.step a h ≠ none := fun e => nf ⟨_, _, a, κ, reach, rfl, e⟩
+  obtain ⟨O, eq⟩ := Option.ne_none_iff_exists'.mp defined
+  have ne : O ≠ ∅ := fun e => nb ⟨_, _, a, κ, reach, rfl, eq.trans (congrArg some e)⟩
+  obtain ⟨out, mem⟩ := Set.nonempty_iff_ne_empty.mpr ne
+  obtain ⟨_, _, h', ⟨_, act, hit, sub, dis⟩, fresh, _⟩ :=
+    (fresh_outcome eq out (supp a ∪ supp g)).mp mem
+  obtain ⟨_, _, _, eq', hit'⟩ := (loc a).move defined (join_emp h) act hit sub
+    (fresh.mono_right Finset.subset_union_left) dis (join_emp h') join
+    (fresh.mono_right Finset.subset_union_right)
+  rw [Option.some.inj (eq'.symm.trans empty)] at hit'
+  exact hit'
+
+end SSA.Refinement.DeterministicPools.Proofs

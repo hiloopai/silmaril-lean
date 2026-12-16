@@ -101,4 +101,21 @@ theorem common_end {d : Tree (thrSigF A F S).R X} (le : ShowsLeS M sem Sp s c d 
     ⟨empty, K, freeze run⟩
   exact ⟨K, K', σ, empty, run, (thaw upper).2⟩
 
+omit [Infinite A] in
+theorem supports_base (hs : Supports (↑s : Set A) (Tree.thrF (𝔸 := A) (Fml := F) b)) :
+    Supports (↑s : Set A) b :=
+  fun π fix => Tree.thrF_injective ((Tree.smul_thrF π b).symm.trans (hs π fix))
+
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
+theorem fits_reach {u : State S E} (run : (sys M sem E).Reach u v) (hf : Fits sem u.2.1 (E.part u.2.2)) :
+    Fits sem v.2.1 (E.part v.2.2) := by
+  induction run with
+  | refl => exact hf
+  | tail _ tr ih =>
+    rcases tr with st | ⟨_, mv⟩
+    · cases st with
+      | mk _ step _ => exact step.fits ih
+    · cases mv with
+      | mk _ _ _ fit _ => exact fit
+
 end SSA.Refinement.DeterministicPools.Proofs

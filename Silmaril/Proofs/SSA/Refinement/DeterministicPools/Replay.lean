@@ -33,18 +33,6 @@ variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
 
 variable {u v w u' v' : State S E}
 
-omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
-theorem fits_reach (run : (sys M sem E).Reach u v) (hf : Fits sem u.2.1 (E.part u.2.2)) :
-    Fits sem v.2.1 (E.part v.2.2) := by
-  induction run with
-  | refl => exact hf
-  | tail _ tr ih =>
-    rcases tr with st | ⟨_, mv⟩
-    · cases st with
-      | mk _ step _ => exact step.fits ih
-    · cases mv with
-      | mk _ _ _ fit _ => exact fit
-
 /-- The upper start and its autonomous progress assumptions. -/
 structure Source (M : Machine A S W) (sem : F → Set (Part A W F))
     (E : Pool.Env A W F X) [MulAction (FinPerm A) E.Q] (D : Finset A)

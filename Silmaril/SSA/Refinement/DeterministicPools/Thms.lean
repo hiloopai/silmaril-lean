@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Refinement.NoFault.Rigidity.Thms
 public import Silmaril.SSA.Refinement.RunOrder.Thms
 import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Reverse
+import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Progress
 
 /-!
 # Reversal below a terminating deterministic base program
@@ -41,6 +42,36 @@ omit [Infinite A] in
 theorem supports_base (hs : Supports (↑s : Set A) (Tree.thrF (𝔸 := A) (Fml := F) b)) :
     Supports (↑s : Set A) b := Proofs.supports_base hs
 
+include hW hM in
+/-- An owned fault-free base program lies in the no-fault domain. -/
+theorem domain (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1) :
+    NoFault.Domain M sem Sp s (Tree.thrF b) p :=
+  Proofs.domain hW hM hb nf
+
+include hW hM in
+/-- Autonomous divergence after any finite open prefix projects to
+divergence of the original program at the owned state. -/
+theorem diverges_alone (known : Known E D (Cfg.one T t (Tree.thrF b) p o) q)
+    (nf : ¬ M.Faults b p.1) {r : E.Q} (dv : DivAt M sem E D (Cfg.one T t (Tree.thrF b) p o) q r) :
+    M.Diverges b p.1 :=
+  Proofs.diverges_alone hW hM known nf dv
+
+include hW hM in
+/-- With I0, fault freedom and absence of divergence on the part
+rule out both divergence and joint deadlock at every observer endpoint. -/
+theorem total_of_progress (h0 : ∀ a w, M.step a w ≠ some ∅) (hb : Supports (↑s : Set A) b)
+    (nf : ¬ M.Faults b p.1) (nd : ¬ M.Diverges b p.1) :
+    NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p :=
+  Proofs.total_of_progress hW hM h0 hb nf nd
+
+include hW in
+/-- With I9, it suffices to rule out faults, blocking and divergence
+on the owned state. No global defined-action totality is required. -/
+theorem total_of_local (loc : ∀ a, M.LocalAct a) (hb : Supports (↑s : Set A) b)
+    (nf : ¬ M.Faults b p.1) (nb : ¬ M.Blocked b p.1) (nd : ¬ M.Diverges b p.1) :
+    NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p :=
+  Proofs.total_of_local hW loc hb nf nb nd
+
 include hW hM hE hI hsem in
 /-- Any finite upper prefix can finish autonomously. The lower pool can
 finish *before* any move, then reach that exact pool and observer state.
@@ -76,6 +107,26 @@ theorem rigid (det : M.psiDet X s b p.1)
     NoFault.LeS M sem Sp s (Tree.thrF b) c p :=
   reverse hW hM hE hI hsem le.left.supports (supports_base le.right.supports)
     (Machine.psiDet_iff.mp det _ _ (SepAlg.join_emp p.1)) total le
+
+include hW hM hE hI hsem in
+/-- Under I0, one finite exit on the part selects the terminating
+branch of Ψ_det. Its value and state may carry private names. -/
+theorem rigid_of_exit (h0 : ∀ a w, M.step a w ≠ some ∅) (det : M.psiDet X s b p.1)
+    {B : Finset A} {x : X} {h : W} (exit : M.Exits b p.1 B x h)
+    (le : NoFault.LeS M sem Sp s c (Tree.thrF b) p) :
+    NoFault.LeS M sem Sp s (Tree.thrF b) c p :=
+  let one := Machine.psiDet_iff.mp det _ _ (SepAlg.join_emp p.1)
+  rigid hW hM hE hI hsem det
+    (total_of_progress hW hM h0 (supports_base le.right.supports) one.1 (one.of_exit exit).1) le
+
+include hW hE hI hsem in
+/-- For local actions, “always ends” can be checked entirely on the part. -/
+theorem rigid_of_local (loc : ∀ a, M.LocalAct a) (det : M.psiDet X s b p.1)
+    (nb : ¬ M.Blocked b p.1) (nd : ¬ M.Diverges b p.1)
+    (le : NoFault.LeS M sem Sp s c (Tree.thrF b) p) :
+    NoFault.LeS M sem Sp s (Tree.thrF b) c p :=
+  rigid hW (fun a => (loc a).persAct) hE hI hsem det
+    (total_of_local hW loc (supports_base le.right.supports) (Machine.psiDet_safe det) nb nd) le
 
 include hW hM hE hI hsem in
 /-- The same conclusion below a unit *equal* to the lift. -/
