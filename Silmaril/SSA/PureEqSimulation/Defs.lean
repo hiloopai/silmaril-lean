@@ -68,4 +68,35 @@ def diamond {Z : Type} (goal : PureEq.Equation s) (other : PureEq.Term s)
   target := AlgebraicExamples.Diamond.eager
     (fun b => translate (if b then goal.rhs else other)) join
 
+namespace Example
+
+def slots : PureEq.Signature := ⟨8, ["a", "b"], ["scale"], ["blend"]⟩
+
+def a : PureEq.Term slots := .input ⟨0, by decide⟩
+def b : PureEq.Term slots := .input ⟨1, by decide⟩
+def scale : PureEq.Term slots → PureEq.Term slots := .unary ⟨0, by decide⟩
+def blend : PureEq.Term slots → PureEq.Term slots → PureEq.Term slots :=
+  .binary (.symbol ⟨0, by decide⟩)
+
+def premise : PureEq.Equation slots := ⟨a, b⟩
+def rewriteArm : PureEq.Equation slots := ⟨blend a (scale b), blend b (scale a)⟩
+
+/-- A hand-written explanation uses the premise in both directions.
+No commutativity or other algebraic law on the named functions is assumed. -/
+def certificate : PureEq.Certificate where
+  signature := slots
+  nodes := [.input 0, .input 1, .unary 0 1, .unary 0 0, .binary 0 0 2, .binary 0 1 3]
+  premises := [⟨0, 1⟩]
+  lhs := 4
+  rhs := 5
+  steps := [⟨0, 1, false, .premise 0⟩, ⟨1, 0, true, .premise 0⟩,
+    ⟨2, 3, false, .cong [1]⟩, ⟨4, 5, false, .cong [0, 2]⟩]
+
+def admitted (input : Bool × Inputs slots) (_ : W) : Prop :=
+  input.1 = true → input.2 ⟨0, by decide⟩ = input.2 ⟨1, by decide⟩
+
+def comparison (guard : Bool × Inputs slots → W → Prop) :=
+  diamond rewriteArm (.binary .xor a b) (.wire id) guard
+
+end Example
 end Silmaril.SSA.PureEqSimulation
