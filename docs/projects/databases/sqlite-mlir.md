@@ -155,6 +155,87 @@ require 8-byte alignment, including the i32 length read. The null arm
 needs no accessible field. The helper example uses the release-build
 mutex layout with the native lock at offset zero.
 
+## Whole functions in typed and void-pointer views
+
+Import [Nominal.Functions.Execution](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Functions/Execution.lean).
+The [four functions](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Functions/SQLite.lean)
+reuse the [nominal SSA schemas](../../../Silmaril/SSA/SimpleProfiles/Nominal/SQLite.lean).
+The names below are relative to `Silmaril.MLIR.SQLite.Nominal.Functions`.
+
+| Function | Values and objects beyond the entry prototype | Intrinsic SSA comparison |
+|---|---|---|
+| `version` | Only the i32 constant | `version_tree` |
+| `length` | i1 null test, i32 join argument, guarded `sqlite3_str.nChar` | `length_tree` |
+| `size` | Checked `MemJournal` view, embedded `FilePoint`, i64 snapshot | `size_tree` |
+| `enter` | Projected `pthread_mutex_t*` and unused i32 status | `enter_tree` |
+
+The [function type](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Functions/Defs.lean)
+requires a well-formed schema, a predicate policy and a checked block
+for the entry and every label. `ScopeOK` checks allowed local sorts and
+widths. `bodyOK` checks arithmetic operands, cell and callee operands,
+new bindings and yields. `termOK` checks both edges and the return.
+Records use the original checked layouts. Pointer fields may have
+forward or recursive pointees. A record by value has no scalar slot.
+Integer arithmetic cannot introduce a pointer. A raw address cannot
+establish object identity.
+
+[The typing proofs](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Functions/Thms.lean)
+include `bindings_allowed` for every newly bound value, used or unused.
+`Function.voidPtr` projects all data-pointer annotations and proves the
+new typing obligations. It keeps the original operation and layout
+metadata, the code-pointer prototypes, the ABI and the call allowlist.
+`Function.run_project` preserves the full request tree at every fuel.
+The corresponding SSA lowering is
+[`viaVoid_eq`](../../../Silmaril/SSA/SimpleProfiles/Nominal/Thms.lean).
+
+- `Function.specialize` resolves a pure entry branch at a fixed input.
+  `specialize_run` proves equality at that input and every fuel.
+  `specialize_project` proves that the two transformations commute.
+- [`forwardCell?`](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Functions/Forward.lean)
+  eliminates an immediate reload through the same operand and cell.
+  It checks the whole read grant, preserves typing in either view and
+  proves equal results for every heap and fixed object table. The store
+  still checks liveness and write permission.
+
+**Check the typed body first.** The [regressions](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Functions/Checks.lean)
+show that a void-only checker can miss a skipped mutex projection or
+an edge carrying the wrong pointer. They also reject a hidden i64,
+a disallowed predicate, pointer masking, a partial read grant and
+invalid provenance, alignment, address space, access or nullability.
+
+### Using the original pointer metadata
+
+[`LLVM.sources_fit`](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Functions/LLVM.lean)
+and [`Silmaril.Compiler.C.MLIRSQLite.Packets.sources_fit`](../../../Silmaril/Compiler/C/MLIRSQLite/Packets/Thms.lean)
+check the four MLIR schemas against the LLVM and C body tables.
+`SourceFits.bindings` places each intermediate MLIR result in the
+corresponding source table. LLVM retains extra GEP and field-pointer
+sorts. C retains the forward `sqlite3_io_methods*` and the function
+designator. For the journal, the C and LLVM entry takes `sqlite3_file*`.
+The MLIR and SSA bodies start after the downcast to `MemJournal*`.
+Their projected prototypes agree. The downcast requires separate evidence.
+
+`lengthVoid`, `Packets.sizeVoid` and `Packets.enterVoid` use the
+[shared packet checks](sqlite-c-lifting-views.md). An erased pointer
+retains its bits, allocation and offset, and original descriptor.
+The context checks effective type, address space, alignment, extent,
+nullability and required permissions against the expected descriptor.
+The file and journal, and the mutex and lock, each require two valid
+views at the same location. A null getter still checks its descriptor.
+Access to bytes also requires grants. These examples use address space
+zero and a unique live origin for each tag and address in a snapshot.
+
+`length_packet`, `Packets.size_packet` and `Packets.enter_packet`
+preserve rejection as well as success. Apply `Packets.length_return`
+and `Packets.size_return` to the packet equalities in
+[the fetched C2 and LLVM comparisons](../../../Silmaril/Compiler/C/CLifting/Views/Machine.lean).
+Rewrite `enterPacket` by `← Packets.enter_packet` in `enter_fetched`.
+The transfer and the finite call relation are separate conclusions.
+The [LLVM comparisons](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Functions/LLVM.lean)
+also use LLVM's own packet checks. The object tables must agree at
+the relevant tags and addresses. Registers and plain MLIR slots supply
+only bits. They cannot certify the external context.
+
 ## From the checked LLVM forms
 
 [ImportLLVM](../../../Silmaril/SSA/MLIR/SQLite/ImportLLVM/Thms.lean)
@@ -167,8 +248,15 @@ out-parameter clears and copies, and discarded calls.
 - `translate_tree` equates the ordered run with the erased request tree,
   with three or more blocks of fuel. `translate_program` also compares
   the intrinsic SSA tree for any successful compilation. **18** catalog
-  bodies compile. The shared scalar signature lacks bitwise AND for
-  `sqlite3MemRoundup`.
+  bodies compile in the shared scalar, memory and call signatures.
+- The [extended SSA translation](../../../Silmaril/SSA/SQLite/LLVMLifting/Views/Translation.lean)
+  supplies a deterministic bitwise AND for `sqlite3MemRoundup`.
+  `catalog_translated` checks **19 of 19** in each view.
+  `Nominal.Functions.LLVM.translated_tree` compares the translation
+  with the ordered MLIR tree. `invocation_project` equates observations
+  from typed and void-pointer invocations checked against the same
+  original LLVM table and pointer evidence. Four of the 19 also have
+  the whole-function nominal MLIR certificates described above.
 - `translate_correct` requires the LLVM body's invocation-specific
   `Safe` proof. `checked` consumes the certificate from
   `Fixture.validate?`, which also checks the text and call environment.
@@ -189,6 +277,8 @@ Rebuilding with its shared-library commands reproduced the pinned SHA-256.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.MLIR.SQLite.Tests +Silmaril.Compiler.C.MLIRSQLite.Thms +Silmaril.Elf.Corpus.SqliteMLIR.Lock.Thms'
+lake build --wfail +Silmaril.SSA.MLIR.SQLite.Nominal.Functions.Checks \
+  +Silmaril.SSA.MLIR.SQLite.Nominal.Functions.LLVM +Silmaril.Compiler.C.MLIRSQLite.Packets.Thms
 SOURCE_DATE_EPOCH=1762128000 python3 scripts/sqlite-c-lifting/replay.py --rebuild
 python3 scripts/sqlite-llvm-lifting/replay.py
 ```

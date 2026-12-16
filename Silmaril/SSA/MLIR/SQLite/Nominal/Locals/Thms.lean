@@ -19,6 +19,8 @@ variable {site : Site d.body} {xs : Operands Γ (slots site.decl.sig.params)}
 variable {next : Body (wrappers d.body.eraseEnv) (results site.erase.decl.sig.result ++ Γ) Δ}
 variable {b : Body (wrappers d.body.eraseEnv) Γ Δ}
 
+theorem storage_void (t : LocalTy) : storage t.voidPtr = storage t := Proofs.storage_void t
+
 theorem emit_iff : emit? d v scope site xs next = some b ↔
     Fits d v scope site xs ∧ b = .effect site.erase xs next := by
   unfold emit?

@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Conservativity.Choice
 public import Silmaril.SSA.Conservativity.Elimination
 public import Silmaril.SSA.Conservativity.Ghosts
+public import Silmaril.SSA.Conservativity.Uniformity
 public import Silmaril.SSA.Krishnaswami.Conc.EqTEqAt.Thms
 import Silmaril.Proofs.SSA.Conservativity.Annotated
 import Silmaril.Proofs.SSA.Conservativity.Availability
@@ -16,6 +17,7 @@ import Silmaril.Proofs.SSA.Conservativity.Frames
 import Silmaril.Proofs.SSA.Conservativity.Havoc
 import Silmaril.Proofs.SSA.Conservativity.Sequential
 import Silmaril.Proofs.SSA.Conservativity.Simulation
+import Silmaril.Proofs.SSA.Conservativity.Uniformity
 
 /-!
 # Comparison with λ_lab and removal of ghost code
@@ -139,12 +141,12 @@ variable {L : LTyR T.parts Γ l} {P : CAssn T Γ} {r s : CTm T Γ l .reg}
 /-- Successful erasure commutes with simultaneous substitution of values. -/
 theorem erase_subst {Δ : Ctx S} {r : CTm T Γ l p} {u : LTm S Γ l p}
     (h : r.erase = some u) (σ : Subst Γ Δ) : (r.subst σ).erase = some (u.subst σ) :=
-  Proofs.erase_subst h σ
+  ConcurrentSyntax.erase_subst h σ
 
 /-- Successful erasure commutes with renaming. -/
 theorem erase_ren {Δ : Ctx S} {r : CTm T Γ l p} {u : LTm S Γ l p}
     (h : r.erase = some u) (ρ : Ren Γ Δ) : (r.ren ρ).erase = some (u.ren ρ) :=
-  Proofs.erase_ren h ρ
+  ConcurrentSyntax.erase_ren h ρ
 
 /-- Every context preserves equality of partial erasures. -/
 theorem erase_plug {Δ : Ctx S} {r s : CTm T Γ l .reg} (C : CCtx T Γ l Δ k p)
@@ -413,5 +415,81 @@ theorem cell_not_equal :
   Proofs.cell_not_equal
 
 end Sequential
+
+namespace Uniformity
+
+/-- Basic machine and separation hypotheses all hold in the counterexample. -/
+theorem machine :
+    model.mach.Equivariant ∧ model.mach.NoInvent ∧
+    (∀ a, model.mach.LocalAct a) ∧ NomSepAlg.W1 ℕ PUnit ∧ NomSepAlg.W2 ℕ PUnit :=
+  Proofs.machine
+
+theorem valid (f : Choice.sig.EOp) : (specs.sp f).Valid (specs.fresh f) := Proofs.valid f
+
+theorem free : FreePre specs := Proofs.free
+
+theorem effects : Nonempty (CEffAlg threads) := Proofs.effects
+
+/-- λ_lab proves equality by uniformity with a pure projection. -/
+theorem equal_lab : LEqv one two := Proofs.equal_lab
+
+/-- Both closed loops have exactly the same partial type, even the same effect. -/
+theorem typed (E : CEffAlg threads) :
+    ∃ ε, CDer specs E noAx (.reg .part .top (one.emb threads) .top ε) ∧
+         CDer specs E noAx (.reg .part .top (two.emb threads) .top ε) :=
+  Proofs.typed E
+
+/-- Both closed loops admit every input assertion at the same effect. -/
+theorem typed_at (E : CEffAlg threads) (P : CAssn threads []) :
+    ∃ ε, CDer specs E noAx (.reg .part .top (one.emb threads) P ε) ∧
+         CDer specs E noAx (.reg .part .top (two.emb threads) P ε) := by
+  obtain ⟨ε, h, k⟩ := typed E
+  exact ⟨ε, .conseq _ h (fun _ _ _ => trivial), .conseq _ k (fun _ _ _ => trivial)⟩
+
+/-- In the pinned inner calculus the dead-component equation holds exactly at false inputs. -/
+theorem equation_iff (E : CEffAlg threads) (P : CAssn threads []) :
+    CDer specs E noAx (.eqReg false .top (one.emb threads) (two.emb threads) P) ↔
+      P.Entails .bot :=
+  Proofs.equation_iff E P
+
+/-- One application of the proposed rule suffices, with a pinned proof of its square. -/
+theorem enabled (E : CEffAlg threads) (P : CAssn threads []) :
+    ConcurrentSyntax.Der specs E noAx true
+      (.eqReg false .top (one.emb threads) (two.emb threads) P) :=
+  Proofs.enabled E P
+
+/-- Exact effect of the uniformity switch in the shared extension (thread laws remain disabled). -/
+theorem extension_iff (E : CEffAlg threads) (P : CAssn threads []) (b : Bool) :
+    ConcurrentSyntax.Der specs E noAx b (.eqReg false .top (one.emb threads) (two.emb threads) P)
+      ↔ b = true ∨ P.Entails .bot := by
+  cases b
+  · simpa [ConcurrentSyntax.disabled_iff] using equation_iff E P
+  · exact ⟨fun _ => .inl rfl, fun _ => enabled E P⟩
+
+/-- Negative answer to S8 in the pinned inner calculus. All its rules are available. -/
+theorem separate (E : CEffAlg threads) :
+    ¬ CDer specs E noAx (.eqReg false .top (one.emb threads) (two.emb threads) .top) :=
+  Proofs.separate E
+
+/-- The pure uniformity rule is independent of the other pinned λ_lab rules. -/
+theorem independent : ¬ Conway one two := by
+  obtain ⟨E⟩ := effects
+  exact fun h => separate E (Conway.cder (𝓔 := E) (Ax := noAx) (b := false) free h)
+
+/-- Sequential simulation proves exactly the equation separated by the inner rules. -/
+theorem sequential :
+    Der specs (Sequential.coarse model) (Sequential.judgement (Sequential.coarse model) one two) :=
+  Sequential.lift free (Sequential.coarse_grades model) equal_lab
+
+/-- Neither theory contains the other on closed real regions in a single fixed model. -/
+theorem incomparable (E : CEffAlg threads) :
+    (¬ ∀ {l} (u v : Reg Choice.sig [] l), LEqv u v →
+      CEq specs E noAx false (plainEq threads u v)) ∧
+    (¬ ∀ {l} (u v : Reg Choice.sig [] l), CEq specs E noAx false (plainEq threads u v) →
+      LEqv u v) :=
+  ⟨fun h => separate E (h one two equal_lab),
+    fun h => Choice.separate (h _ _ (Proofs.jumps E).toCDer)⟩
+
+end Uniformity
 
 end SSA.Conservativity

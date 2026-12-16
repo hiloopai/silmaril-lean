@@ -67,6 +67,35 @@ through `ET_CORE`, including `ET_REL`. Every larger code, including both
 OS- and processor-specific ranges, yields `none` and remains available
 in `.raw`. See the [gABI file types](https://gabi.xinuos.com/elf/02-eheader.html).
 
+## Constructor order and typed indexing
+
+`@[c_enum]` derives `CEnum.Ordinal T` in constructor declaration order.
+Reordering the integer table leaves the ordinals unchanged. Ordinals start at
+zero and need not be valid codes. For the `Step` declaration above,
+
+```lean
+example : CEnum.variant (Step.row "abc") = (0 : Fin 2) := rfl
+example : CEnum.codeAt (Step String) (0 : Fin 2) = (100 : Int32) := rfl
+example : CEnum.index? (Step Empty) (101 : Int32) = some (1 : Fin 2) := rfl
+example : CEnum.index? (Step Empty) (0 : Int32) = none := rfl
+example : CEnum.nameAt (Step Empty) (0 : Fin 2) = "row" := rfl
+```
+
+`Ordinal.index` and `Ordinal.tagAt` are mutual inverses on the nominal
+tag and `Fin (Ordinal.count T)`. The [laws](../../Silmaril/Prelude/CEnum/Reflection/Thms.lean)
+identify `codeAt T (variant x)` with `flatten x`. Looking up an integer
+returns an index exactly when the code at that index equals the input.
+
+`CEnum.Arm T t` contains the source values projecting to tag `t`.
+`CEnum.split x` retains `x` in its arm. An arm can be empty, as with
+the row of `Step Empty`, or contain many values. Only a carrier with
+`CEnum.Stored` gets the inverse `valueAt` from indices to whole values.
+The attribute certifies the nullary tag. The valid subtype `Closed T`
+inherits the same enumeration and is stored when the code has a C type.
+The optional Mathlib module provides `ordinalEquiv`, `armEquiv` and
+`storedEquiv`. Neither `Open T` nor `CFlags.Set T` receives a closed
+enumeration.
+
 ## Subsets and geometry
 
 A `CEnum.Subset S T` proof identifies the two code types and shows that
@@ -84,6 +113,50 @@ for `layoutOf T` and `layoutIn abi T`. The default is x86-64 System V
 unless explicitly overridden. No byte codec is required. A payload-bearing type gets
 no geometry from this attribute. A tagged union can use the projected
 tag as one member and describe its payload separately.
+
+## Reflecting stored discriminants
+
+Import [`Silmaril.Prelude.CEnum.Reflection.Shape`](../../Silmaril/Prelude/CEnum/Reflection/Shape.lean)
+to use `CReflect.shapeOf`, `CTypeLike` and `CTypeLikeIn` on stored tags
+and validated integers. The variant index type is the nominal tag.
+Each alternative has type `Unit` and zero fields. The enum binding
+uses the entire integer tree. `stored_treeOf` and `stored_treeIn`
+prove equality under the standard default and explicit C layout providers.
+Changing the selected tree can require a new certificate.
+
+Import [`Silmaril.Prelude.CEnum.Reflection.Pointer`](../../Silmaril/Prelude/CEnum/Reflection/Pointer.lean)
+for pointer metadata and its agreement with that tree. For example,
+
+```lean
+example : (CReflect.shapeOf Step.Tag).variants.toFin Step.Tag.row = (0 : Fin 2) := rfl
+example : PointerFree (CEnum.Closed (Step (TypedPtr UInt8))) := inferInstance
+example : PointerMeta.Full Step.Tag ScalarABI.CScalar := inferInstance
+#check_failure (inferInstance : HasPointerInfo (Step (TypedPtr UInt8)))
+```
+
+Only the integer is stored in a tag. Its pointer classification comes
+from the code. A missing classification remains `.unknown` even though
+all the alternatives have empty field lists. `stored_paths` shows that every
+payload path query is empty, including `PointerMeta.unknownPaths`. To check
+the code itself, use `pointerInfo` or require `PointerFree`. With the enum bridge's
+providers, `stored_full_iff` and `stored_fullIn_iff` characterize
+`PointerMeta.Full` and `PointerMeta.FullIn` by agreement of code metadata
+with the code tree. Full agreement checks the declared code type
+(`PointerMeta.policyOf`) and its selected tree (`PointerMeta.treePolicy`).
+If a local override classifies a tag as free using only its integer tree,
+`PointerFree` can succeed even when the declared code lacks metadata.
+In that case `Full` and `FullIn` fail. With the standard enum providers,
+instance search checks the code once. The equivalence proofs cover every
+erased alternative without enumerating the constructors. This works for
+any aligned ABI, even with an abstract ordinal table. Open words and
+bitflag collections inherit just the code metadata.
+
+The enum attribute assigns no storage or pointer classification to a
+payload source. A separate `@[c_union]` can describe the stored payload.
+`CEnum.variant x` leaves the union's `T.variant` declaration intact.
+Two independently declared tables require a proof of agreement.
+The [integration tests](../../Silmaril/Prelude/CEnum/Reflection/Tests.lean)
+check this for a tagged union with a pointer arm.
 
 ## Reusing a tagged union's table
 
@@ -184,8 +257,6 @@ From the project root with the pinned toolchain, run
 ```bash
 set -e
 lake build --wfail +Silmaril.Prelude.CEnum.Axioms +Silmaril.Elf.CAbi.Header.EnumTests
-for part in Silmaril.Prelude.CEnum.{Defs,Flags,Thms,Equiv,LayoutRep,LayoutRepTests,Derive,Examples,Diagnostics,Axioms} \
-    Silmaril.Proofs.Prelude.CEnum.Flags Silmaril.Elf.CAbi.Header.{Enum,EnumTests}; do
-  SILMARIL_REPLAY_MODULE=$part lake env lean tools/compiler-explorer/Replay.lean
-done
+lake env leanchecker --fresh Silmaril.Prelude.CEnum.Axioms
+lake env leanchecker --fresh Silmaril.Elf.CAbi.Header.EnumTests
 ```

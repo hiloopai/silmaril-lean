@@ -18,7 +18,7 @@ theorem choice_free : FreePre specs := fun _ _ => ⟨.unit, fun _ => rfl⟩
 
 -- Specialization of Neel Krishnaswami's Std.eff to the scheduler signature.
 -- Reuse its order on predicates and its proofs of the algebraic laws.
-private def effects : CEffAlg threads where
+def effects {W : Type} [NomSepAlg ℕ W] {I : Model ℕ sig W} (T : ThrModel I) : CEffAlg T where
   E _ := Fx
   one := Fx.one
   seq := Fx.both
@@ -150,25 +150,31 @@ private def effects : CEffAlg threads where
   subst_releaseAny _ := rfl
   subst_destroyAny _ := rfl
 
-theorem choice_effects : Nonempty (CEffAlg threads) := ⟨effects⟩
+theorem choice_effects : Nonempty (CEffAlg threads) := ⟨effects threads⟩
 
-theorem choice_equal (E : CEffAlg threads) :
-    CDerOn specs E noAx jumpRules ((plainEq threads computed literal).judg false) := by
+theorem jumps {W : Type} [NomSepAlg ℕ W] {I : Model ℕ sig W} {T : ThrModel I}
+    (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T)
+    (hv : ∀ γ : I.env [], I.val (.pop () .unit) γ = I.val (.inl .unit : Tm sig .pure [] (.sum .unit .unit)) γ) :
+    CDerOn Sg E Ax jumpRules ((plainEq T computed literal).judg false) := by
   let A : sig.Ty := .sum .unit .unit
-  let L := plain threads [] (.arr A)
+  let L := plain T [] (.arr A)
   have jump (v : Tm sig .pure [] A) :
-      CDerOn specs E noAx jumpRules (.reg .part L (.app .stoup v) .top E.inhale) :=
+      CDerOn Sg E Ax jumpRules (.reg .part L (.app .stoup v) .top E.inhale) :=
     .app (Or.inr (Or.inl rfl)) _ (.stoup (Or.inl rfl) _) v
       ⟨E.not_inhale .ro, E.not_inhale .det, E.not_inhale .nb⟩
-  let c : CTm threads [A] (.arr A) .reg := .app .stoup (.var .z)
+  let c : CTm T [A] (.arr A) .reg := .app .stoup (.var .z)
   have slot (v : Tm sig .pure [] A) : c.subst₁ v = .app .stoup v := by
     simp only [c, CTm.subst, Tm.subst, Tm.up_pure]; rfl
-  change CDerOn specs E noAx jumpRules
+  change CDerOn Sg E Ax jumpRules
     (.eqReg false L (.app .stoup (.pop () .unit)) (.app .stoup (.inl .unit)) .top)
   rw [← slot (.pop () .unit), ← slot (.inl .unit)]
   refine .rewrite (ε := E.inhale) (ε' := E.inhale) (Or.inr (Or.inr rfl)) c
-    (by intro γ _; simp [Model.val, model]) ?_ ?_
+    (fun γ _ => hv γ) ?_ ?_
   all_goals rw [slot]; exact jump _
+
+theorem choice_equal (E : CEffAlg threads) :
+    CDerOn specs E noAx jumpRules ((plainEq threads computed literal).judg false) :=
+  jumps specs E noAx (by intro γ; simp [Model.val, model])
 
 open CategoryTheory in
 private def other : Interp sig TypeModel.rel.{0} where

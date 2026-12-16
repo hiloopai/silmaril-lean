@@ -39,6 +39,13 @@ theorem op_ne_ret {Γ : Ctx S} {l : S.LTy} (f : S.EOp) (v : Tm S .pure Γ (S.esr
 variable {Γ : Ctx S} {A : S.Ty} {r s : RTm I Γ (.arr A) .reg}
     {P : Assn I Γ} {v u : Tm S .pure Γ A}
 
+/-- Conditional equality of pure arguments suffices, using only value rewrite. -/
+theorem jump_control {Q : Assn I (A :: Γ)} (hv : P.Entails (Q.subst v))
+    (h : ∀ γ, (P.sat γ).Nonempty → I.val v γ = I.val u γ) :
+    ∃ d : Der sg e (.eqReg (.arr A Q .one) (.app .stoup v) (.app .stoup u) P),
+      ControlEq d :=
+  Proofs.jump_control hv h
+
 /-- Normalize using only C3 and discard. There is no bound on the
 control graph, and no hypothesis of a semantic equation. -/
 theorem normalize (one : ∀ Δ, e.fx (e.one (Γ := Δ)) = Fx.one) (hr : ReturnsValue sg e r P v) :

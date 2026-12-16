@@ -19,19 +19,25 @@ private theorem jump (v : Tm S .pure Γ A) {m : Mode} :
     Der sg e (.reg m (.arr A .top .one) (.app .stoup v) P e.one) :=
   (Der.app .stoup v (Fx.one_le _)).conseq (fun _ _ _ => trivial)
 
-private theorem jump_control {v u : Tm S .pure Γ A}
+theorem jump_control {v u : Tm S .pure Γ A} {Q : Assn I (A :: Γ)}
+    (hv : P.Entails (Q.subst v))
     (h : ∀ γ, (P.sat γ).Nonempty → I.val v γ = I.val u γ) :
-    ∃ d : Der sg e (.eqReg (.arr A .top .one) (.app .stoup v) (.app .stoup u) P),
+    ∃ d : Der sg e (.eqReg (.arr A Q .one) (.app .stoup v) (.app .stoup u) P),
       ControlEq d := by
   let j : RTm I (A :: Γ) (.arr A) .reg := .app .stoup (.var .z)
   have sub (x : Tm S .pure Γ A) : j.subst₁ x = .app .stoup x := by
     simp only [j, RTm.subst₁, RTm.subst, Tm.subst, Subst.cons, Tm.up_pure]
-  have typed (x : Tm S .pure Γ A) :
-      Der sg e (.reg .part (.arr A .top .one) (j.subst₁ x) P e.one) := by
+  have hu : P.Entails (Q.subst u) := by
+    intro γ w hw
+    change w ∈ Q.sat (γ, I.val u γ)
+    rw [← h γ ⟨w, hw⟩]
+    exact hv γ hw
+  have typed (x : Tm S .pure Γ A) (hx : P.Entails (Q.subst x)) :
+      Der sg e (.reg .part (.arr A Q .one) (j.subst₁ x) P e.one) := by
     rw [sub]
-    exact jump x
+    exact (Der.app .stoup x (Fx.one_le _)).conseq hx
   rw [← sub v, ← sub u]
-  exact ⟨_, ControlEq.rewrite (h1 := h) (d2 := typed v) (d3 := typed u)⟩
+  exact ⟨_, ControlEq.rewrite (h1 := h) (d2 := typed v hv) (d3 := typed u hu)⟩
 
 variable (one : ∀ Δ, e.fx (e.one (Γ := Δ)) = Fx.one)
     {r s : RTm I Γ (.arr A) .reg} {v u : Tm S .pure Γ A}
@@ -54,7 +60,7 @@ theorem normalize (h : ReturnsValue sg e r P v) :
     rw [I.val_ren, I.renEnv_wk, Model.val.eq_1]
     exact (hv (γ, a) hw).symm
   obtain ⟨d, hd⟩ : ∃ d : Der sg e (.eqReg L.wk j.wk (.app .stoup (.var .z)) Q), ControlEq d :=
-    jump_control val
+    jump_control (fun _ _ _ => trivial) val
   have hj : Der sg e (.lab .part L (.lam j.wk) M) := arr _
   have hl : ∃ d : Der sg e (.eqLab L (.lam j.wk) .stoup M), ControlEq d :=
     ⟨_, (hd.congLam (L := L) (φ := .one)).transLab
@@ -87,7 +93,7 @@ theorem complete (sound : ∀ {j : Judg I e}, Der sg e j → j.Valid)
     obtain ⟨b, hb⟩ := normalize one hs
     have h : EqReg (.arr A .top .one) (.app .stoup v) (.app .stoup u) P :=
       ⟨(sound a).2.1, (sound b).2.1, (sound a).2.2.symm.trans (eq.2.2.trans (sound b).2.2)⟩
-    obtain ⟨_, hh⟩ := jump_control (sg := sg) (e := e) (jumps_iff.mp h).2
+    obtain ⟨_, hh⟩ := jump_control (sg := sg) (e := e) (jumps_iff.mp h).1 (jumps_iff.mp h).2
     exact ⟨_, ha.trans ((WithDiscard.control hh).trans hb.symm)⟩
 
 end Silmaril.SSA.AssertionFlowcharts.Proofs

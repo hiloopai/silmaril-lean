@@ -72,8 +72,15 @@ of a hypothesis. Checked items refer to the stated scope only.
 
 - [ ] §§8.1–8.3. Enriched hom in context, powers, copowers, products,
   coproducts, two indexed calculi `Model.Kd` and `Model.Kl`, Elgot structure
-  and its dual. **Gap** §10.2 identifies the unproved strong-monad
-  characterization of the direct indexed structure.
+  and its dual. Compare the chosen tensors and indexing functors
+  with the corresponding [native presentations](integration.md#let-family).
+- [x] §8.2, §10(2). [Strong indexed monads](../../../../Silmaril/SSA/StrongIndexed/README.md).
+  The adjunction uses copowers of the unit and hom from the unit.
+  `directElgot_eq` and `labelElgot_eq` recover the entire
+  indexed structures, each from its own monad with iteration.
+  `monadIso_strength` and `monadIso_dagger` give the
+  compatibility of the induced isomorphism, the latter assuming
+  preservation of the indexed iterators.
 - [ ] §§8.4–8.9. Typed interpretation, both substitutions, Kleisli forms,
   soundness (`EEC.Interp.sound_val`, `EEC.Interp.sound_cmp`) with the
   uniformity hypothesis, dual interpretation and agreement of
@@ -84,17 +91,38 @@ of a hypothesis. Checked items refer to the stated scope only.
   algebras, product with the dual, strength uniqueness and fragment
   interpretation (`KleisliModel.interp_direct`, `KleisliModel.interp_label_reg`,
   `KleisliModel.interp_label_lbl`). The identifications of powers and copowers are
-  isomorphisms. **Gap** General bases beyond Set, general cocompleteness
-  and the entire computational metalanguage theorem (§§0.4, 10).
+  isomorphisms.
+- [x] §10(1, 3). `StrongIndexed.Closed.exists_elgotModel`
+  supplies a model for a strong Elgot monad over a cartesian
+  distributive closed base with equalizers and algebra coequalizers.
+  On more general bases `exists_elgotModel_iff` characterizes
+  realization in terms of one-sided model data with linear
+  evaluation, fullness and free algebras. Distributivity alone
+  does not supply these data in this theorem. `SetAlgebras.em_cocomplete`
+  gives all small colimits for Set monads without a rank hypothesis.
+- [x] §§0.4, 10(3). For [Moggi’s first-order do-notation with sums](../../../../Silmaril/SSA/ModelPurity/Metalanguage/README.md),
+  `Interp.sound_of_validates` covers any derivation over a strong
+  monad on a cartesian distributive base, given validity of the
+  extra primitive equations. Higher-order extensions are separate.
 - [x] §8.11. The [answer-object theorem](../../../../Silmaril/SSA/Krishnaswami/Model/AnswerObject/Thms.lean) preserves the noncommutative counterexample
   `evalBoth_not_mul_list` to using arbitrary answers.
-- [ ] §8.12. Logical predicate, reindexing and fundamental lemmas,
-  `EEC.Interp.validates_pure`. Source term semantics requires an Elgot
-  model even for this result. **Gap** Match the weaker paper hypotheses.
+- [x] §8.12. The pinned `EEC.Interp.validates_pure` uses the full
+  interpreter. [Silmaril’s pure interpreter](../../../../Silmaril/SSA/ModelPurity/README.md)
+  uses neither iteration operator. `PureInterp.fundamental`,
+  `good_ret` and `good_lab` recover the two purity conclusions
+  for the model of §8.1. `val_agrees` and `cmp_agrees` compare
+  the interpretations in an Elgot model.
+- [x] §8.7, §8.12. `pres_iff_pure` characterizes semantic purity
+  on good copowers. `ceq_closure` and `veq_closure` prove
+  conservativity of closing a uniformity side condition under
+  derivable equality. This leaves open whether all semantically
+  pure terms are provably equal to syntactically pure terms.
 - [ ] §11.1 additions. Relations with reachability, powerset equivalence,
   relational EEC and model transport (`TypeModel.relEquiv_iter`). Preserve `not_inl_eqv_inr` and
   `not_inl_ceq_inr` under their signature restrictions. The EEC
-  separation proof uses `Side.none`.
+  separation proof uses `Side.none`. Silmaril’s
+  [relational uniformity](../../../../Silmaril/SSA/ModelPurity/Uniformity/Thms.lean)
+  extends the EEC separation argument to a theory with uniformity.
 
 ## Completeness
 
@@ -123,13 +151,23 @@ of a hypothesis. Checked items refer to the stated scope only.
   concatenation, value/label substitutions and label renaming.
 - [ ] §§2.5–2.6. Dead fix, Bekić, dinaturality, then (U), (NR), (Pres),
   (Dist), (Perm), (BW), (BW-rec), (DW), (Fuse a,b) and (DC1). Compare
-  list rebracketing and precise non-jump hypotheses. **Gap** (Fuse b′),
-  the specialization of (E2b) to (c) and the alternative proof of (DC1).
+  list rebracketing and precise non-jump hypotheses.
+- [x] [Additional lexical derivations](../ssa-reorder.md).
+  `Rgn.tr_lren_of_lsubst` specializes (E2b) to (E2c).
+  `Rgn.wh_fuse_b'` proves (Fuse b′) with the inner group outside
+  the distinguished parameter’s scope. `Rgn.wh_dc1_of_dead` proves
+  (DC1) by splitting a joint fix and removing dead blocks.
 - [ ] §2.7. (E3) expression and region rules separately. `Lex.Rules`,
   `Lex.RulesFix`, `Lex.RulesUni` give region equations including CFG β/η,
-  codiagonal, uniformity and dinaturality. **Gap** Match each paper
-  expression rule and impure substitution. **Open** Reflection of
-  inherited equality into the paper theory (§5.3).
+  codiagonal, uniformity and dinaturality. See the [rule and
+  substitution comparison](../ssa-lex-equations.md). **Open**
+  Reflection of inherited equality into the paper theory (§5.3)
+  in general.
+- [x] §5.3. `reflection_iff` reduces that converse to two
+  properties of readback in the paper theory. `finite_value_iff`
+  and `PureTree.inherited_iff` prove reflection on pure terms
+  and regions with no pure instruction symbols and inputs built
+  from zero, one, products and sums. Exits need no such restriction.
 - [ ] §2.8. (Flat), (B1–B3), `LTm.tr_back`, `Rgn.back_tr`. Make the
   bijection on label leaves explicit. **Open** Sharing instead of
   duplicating where-blocks and case continuations.
@@ -152,8 +190,14 @@ of a hypothesis. Checked items refer to the stated scope only.
   including the unstated accumulator equations.
 - [ ] §4.3. (S1–S3), (H2–H3), sink and hoist, reachable (R3) and
   `reg_eqv_general`. `SRgn.eqv_of_reorder` assumes a typed
-  `Prog.Reorder` of the shrunk erasures. **Gap** Construct the witness
-  from nonidentical nestings.
+  `Prog.Reorder` of the shrunk erasures.
+- [x] [Constructing the witness](../ssa-reorder.md).
+  `SRgn.sameBlocks_iff_reorder` tests agreement of the unshrunk
+  blocks after matching labels and binding types.
+  `SRgn.reorderOfSameBlocks` constructs the reordering even
+  across different nestings. `changed_eqv` and
+  `changed_no_reorder` show that inherited equality alone
+  does not give a reordering.
 - [ ] §4.4. (DC2) restricted derivation and unreachable blocks, (DC3) dead
   pure bindings and thinning. **Open** Unused parameters, infeasible
   incoming edges and higher-order label passing (§5.7–8).

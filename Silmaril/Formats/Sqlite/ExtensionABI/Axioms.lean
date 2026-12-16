@@ -2,6 +2,7 @@ module
 
 import all Silmaril.Formats.Sqlite.ExtensionABI.Examples
 import all Silmaril.Formats.Sqlite.ExtensionABI.Normal
+import all Silmaril.Formats.Sqlite.ExtensionABI.Reflection.Examples
 import all Silmaril.Formats.Sqlite.ExtensionABI.Checks
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms

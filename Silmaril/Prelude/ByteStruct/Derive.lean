@@ -50,7 +50,8 @@ private structure Record where
   type : Expr
   fields : Array Field
 
-private def withRecord (name : Name) (k : Record → TermElabM Unit) : TermElabM Unit := do
+private def withRecord (name : Name) (eraseProofs : Bool) (k : Record → TermElabM Unit) :
+    TermElabM Unit := do
   let env ← getEnv
   let some info := getStructureInfo? env name
     | throwError "expected a structure, got '{privateToUserName name}'"
@@ -72,6 +73,7 @@ private def withRecord (name : Name) (k : Record → TermElabM Unit) : TermElabM
         let some proj := info.getProjFn? i | throwError "missing projection for '{field}'"
         let get := mkAppN (mkConst proj levels) params
         let ty ← inferType (mkApp get self)
+        if eraseProofs && (← isProp ty) then continue
         if ty.containsFVar self.fvarId! then
           throwError "'{privateToUserName name ++ field}' depends on an earlier field"
         if ← isProp ty then throwError "'{privateToUserName name ++ field}' is a proof field"
@@ -155,20 +157,20 @@ private def install (r : Record) (suffix : Name) (dynamic packed : Bool)
   let layout ← emit r suffix body
   getters r layout `getter
   let single ← r.fields.allM fun f => return (← synthInstance? (← provider ``Blob.Bytes f)).isSome
+  let dense ← if !packed && single then
+    fields.allM fun f => do isDefEq (← mkAppM ``StructLayout.Field.align #[f]) (mkNatLit 1)
+  else pure false
   let mut noPad? := none
   if !dynamic && single then
     if packed then
       noPad? := some (← mkAppM ``Schema.packed_padding #[base, mkConst ``Unit.unit])
+    else if dense then
+      noPad? := some (← mkAppM ``padding_of_all_one #[layout, ← mkEqRefl (toExpr true)])
     else
       let padding ← mkAppM ``ABI.Plan.padding
         #[← mkAppM ``Schema.plan #[layout], ← mkAppM ``Schema.tailPad #[layout]]
       let nil ← mkListLit (mkConst ``Span) []
       if ← isDefEq padding nil then noPad? := some (← mkEqRefl nil)
-  -- Dynamic lengths do not create gaps when all alignments are one.
-  let dense ←
-    if dynamic && !packed then
-      fields.allM fun f => do isDefEq (← mkAppM ``StructLayout.Field.align #[f]) (mkNatLit 1)
-    else pure false
   let canonical := single && (packed || dense || noPad?.isSome)
   let add := fun name fn => do discard <| emit r name (← mkAppM fn #[layout]) true
   add `instImage (if canonical then ``Schema.image else ``Schema.fullImage)
@@ -202,55 +204,171 @@ private def checkDefault (r : Record) : MetaM Unit := do
   if (← synthInstance? (← mkAppM ``HasLayout #[r.type])).isSome then
     throwError "'{privateToUserName r.name}' already has a HasLayout"
 
-/-- Delay labels of polymorphic fields until their types are instantiated. -/
-private def withNames (r : Record) (types : List Expr) (k : Record → MetaM Unit) : MetaM Unit := do
+/-- Defer evidence to the use site, so a later import or local instance can refine it. -/
+private def withProviders (r : Record) (goal : Expr → MetaM Expr) (types : List Expr)
+    (k : Record → MetaM Unit) : MetaM Unit := do
   match types with
   | [] => k r
   | ty :: rest =>
-    withLocalDecl `names .instImplicit (← mkAppM ``LayoutTree.HasNames #[ty]) fun inst =>
-      withNames { r with params := r.params.push inst } rest k
+    withLocalDecl `provider .instImplicit (← goal ty) fun inst =>
+      withProviders { r with params := r.params.push inst } goal rest k
 
-/-- Register evidence only when the actual provider reduces to a product.
-An unknown field or embedded union leaves the DNF path available. -/
-private def emitConj (r : Record) (ctor : Expr) (suffix : Name) : MetaM Unit := do
-  let expected := (← whnf (← inferType ctor)).bindingDomain!
-  let proof ← mkEqRefl (toExpr true)
-  if ← withDefault (isDefEq expected (← inferType proof)) then
-    discard <| emit r suffix (mkApp ctor proof) true
+private def singletonFn (body : Expr) : Expr :=
+  mkLambda `variant .default (mkApp (mkConst ``Fin) (mkNatLit 1)) body
 
-private def cTree (r : Record) (profile : Expr) : MetaM Unit := do
+private def childTable (r : Record) (fields : List Expr) (free : Bool) : MetaM Expr := do
+  let mut table ← mkListLit (mkConst ``PointerMeta.Info) []
+  let mut proof := mkConst ``ReflectedField.nil_free
+  for (slot, f) in (fields.zip r.fields.toList).reverse do
+    let ev ← mkAppOptM ``PointerMeta.Child.evidence #[some f.type, none]
+    if free then
+      let h ← mkAppOptM ``ReflectedField.FreeSlot.eq #[some f.type, none, none]
+      proof ← mkAppM ``ReflectedField.cons_free #[slot, ev, table, h, proof]
+    table ← mkAppM ``List.cons #[← mkAppM ``ReflectedField.info #[slot, ev], table]
+  if free then return singletonFn proof
+  mkAppM ``List.get #[table]
+
+private def pointerChildren (r : Record) (ms : Expr) (fields : List Expr) : MetaM Unit := do
+  let types := (r.fields.toList.map Field.type).eraseDups
+  let policy := mkConst ``PointerMeta.Policy.payloads
+  withProviders r (fun t => mkAppM ``PointerMeta.Child #[t]) types fun r => do
+    let table ← childTable r fields false
+    let inst ← mkAppM ``ReflectedField.children #[ms, table]
+    discard <| emit r `instPointerChildren inst true
+    if types.any Expr.hasFVar then
+      withProviders r (fun t => mkAppOptM ``ReflectedField.FreeSlot #[some t, none]) types fun r => do
+        let all ← childTable r fields true
+        let inst ← synthInstance (← mkAppOptM ``PointerMeta.Children #[some r.type, none])
+        let proof ← mkAppOptM ``ReflectedField.freeOfChildren
+          #[some r.type, none, some inst, some (← mkEqRefl policy), some all]
+        discard <| emit r `instPointerFree proof true
+
+private def reflectedSlot (r : Record) (f : Field) : MetaM Expr :=
+  mkAppOptM ``ReflectedField.mk #[some r.type, some (mkStrLit f.name.toString), some f.type, some f.get]
+
+/-- No child provider is needed to recover field types or project their values. -/
+private def reflectFields (r : Record) : MetaM Expr := do
+  if (← synthInstance? (← mkAppM ``CReflect.HasShape #[r.type])).isSome then
+    throwError "'{privateToUserName r.name}' already has a CReflect.HasShape"
+  let ty ← mkAppM ``ReflectedField #[r.type]
+  let fields ← r.fields.toList.mapM (reflectedSlot r)
+  let get ← mkAppM ``List.get #[← mkListLit ty fields]
+  let index ← mkAppM ``Fin #[mkNatLit fields.length]
+  let ms ← emit r `reflectedFields get (bodyType? := some (← mkArrow index ty))
+  discard <| emit r `instStructLike (← mkAppM ``ReflectedField.structLike #[ms]) true
+  pointerChildren r ms fields
+  return ms
+
+private def withMatches (r : Record) (abi : Expr) (types : List Expr)
+    (k : Record → MetaM Unit) : MetaM Unit := do
+  match types with
+  | [] => k r
+  | t :: rest =>
+    withLocalDecl `layout .instImplicit (← mkAppM ``HasLayoutIn #[abi, t]) fun l => do
+      let tree ← mkAppOptM ``HasLayoutTreeIn
+        #[none, some abi, some t, some (mkConst ``ScalarABI.CScalar), some l]
+      withLocalDecl `tree .instImplicit tree fun tr => do
+        let ok ← mkAppOptM ``ReflectedField.Matches
+          #[none, some abi, none, some t, none, some l, some tr]
+        withLocalDecl `ok .instImplicit ok fun h =>
+          withMatches { r with params := r.params ++ #[l, tr, h] } abi rest k
+
+private def checkedTable (r : Record) (abi : Expr) : MetaM Expr := do
+  let entries ← r.fields.toList.mapM fun f => do
+    let slot ← reflectedSlot r f
+    let tag ← mkAppOptM ``CLayout.HasType.ty #[some f.type, none]
+    let child ← mkAppOptM ``ReflectedField.checked
+      #[none, some abi, none, some f.type, none, none, none, none]
+    mkAppM ``ReflectedField.Entry.mk #[slot, tag, child]
+  let ty ← mkAppM ``ReflectedField.Entry #[abi, r.type]
+  mkAppM ``ReflectedField.entryTable #[abi, ← mkListLit ty entries]
+
+private def cBindingIn (r : Record) (abi ms tags kids : Expr) (packed : Bool) : MetaM Unit := do
+  let group ← mkAppM ``ReflectedField.group #[abi, ms, toExpr packed, tags, kids]
+  let binding ← mkAppOptM ``CReflect.Binding.record #[none, some r.type, none, none, some group]
+  let args := #[none, some abi, some r.type, some (mkConst ``ScalarABI.CScalar), none, none, none]
+  let inst ← emit r `instHasBindingIn
+    (← mkAppOptM ``CReflect.HasBindingIn.mk (args ++ #[some binding])) true
+  withMatches r abi (r.fields.toList.map Field.type).eraseDups fun r => do
+    let table ← checkedTable r abi
+    let providers ← mkAppM ``ReflectedField.providers #[abi, ms, tags, table]
+    let proof ← mkAppM ``ReflectedField.agrees #[abi, ms, toExpr packed, tags, kids, table]
+    let cert ← mkAppOptM ``CReflect.CTypeLikeIn.mk (args ++ #[some inst, some providers, some proof])
+    discard <| emit r `instCTypeLikeIn cert true
+
+private def cBindingDefault (r : Record) (abi : Expr) : MetaM Unit := do
+  let tree ← mkAppOptM ``treeIn #[none, some abi, some r.type, none, none, none]
+  let eq ← mkEqRefl tree
+  let selected ← mkAppM ``CReflect.HasBindingIn.select #[abi, r.type, eq]
+  discard <| emit r `instHasBinding selected true
+  let typed ← mkAppOptM ``CReflect.CTypeLikeIn
+    #[none, some abi, some r.type, some (mkConst ``ScalarABI.CScalar), none, none, none, none]
+  withLocalDecl `typed .instImplicit typed fun h => do
+    let cert ← mkAppM ``CReflect.CTypeLikeIn.select #[abi, r.type, eq]
+    discard <| emit { r with params := r.params.push h } `instCTypeLike cert true
+
+private def withProducts (r : Record) (tagList : Expr) (k : Record → Expr → MetaM Unit) :
+    MetaM Unit := do
+  let pred ← mkAppOptM ``CLayout.Ty.structOnly #[some (mkConst ``ScalarABI.CScalar)]
+  let yes ← mkEqRefl (toExpr true)
+  if ← withDefault (isDefEq (← mkAppM ``List.all #[tagList, pred]) (toExpr true)) then
+    k r yes
+  else if tagList.hasFVar then
+    let types := (r.fields.toList.map Field.type).eraseDups
+    withProviders r (fun t => mkAppOptM ``ReflectedField.Product #[some t, none]) types fun r => do
+      let mut proof := yes
+      let mut tags ← mkListLit (mkApp (mkConst ``CLayout.Ty) (mkConst ``ScalarABI.CScalar)) []
+      for f in r.fields.reverse do
+        let tag ← mkAppOptM ``CLayout.HasType.ty #[some f.type, none]
+        let h ← mkAppOptM ``ReflectedField.Product.only #[some f.type, none, none]
+        proof ← mkAppM ``ReflectedField.products_cons #[tag, tags, h, proof]
+        tags ← mkAppM ``List.cons #[tag, tags]
+      k r proof
+
+private def cTree (r : Record) (profile ms tagList : Expr) (packed : Bool) : MetaM Unit := do
   discard <| emit r `instHasLayout
     (← mkAppOptM ``LayoutTree.selectedLayout #[none, some profile, none, some r.type, none]) true
   let fields := r.fields.toList
   let params := ((fields.map Field.type).filter Expr.hasFVar).eraseDups
-  withNames r params fun r => do
-    let labels ← mkListLit (mkConst ``String) (fields.map fun f => mkStrLit f.name.toString)
+  withProviders r (fun t => mkAppM ``LayoutTree.HasNames #[t]) params fun r => do
     let children ← fields.mapM fun f => mkAppOptM ``LayoutTree.HasNames.names #[some f.type, none]
     let children ← mkListLit (mkConst ``LayoutTree.Names) children
-    let names ← mkAppM ``LayoutTree.Names.fields
-      #[mkNatLit fields.length, ← mkAppM ``List.get #[labels], ← mkAppM ``List.get #[children]]
+    let kids ← mkAppM ``List.get #[children]
+    let tags ← mkAppM ``List.get #[tagList]
+    let names ← mkAppM ``ReflectedField.recordNames #[ms, kids]
     discard <| emit r `instHasNames
       (← mkAppOptM ``LayoutTree.HasNames.mk #[some r.type, some names]) true
     withABI r fun r abi => do
       discard <| emit r `instHasLayoutTreeIn
         (← mkAppOptM ``LayoutTree.namedTreeIn #[none, some abi, none, some r.type, none, none]) true
-      emitConj r (← mkAppOptM ``HasConjLayoutTreeIn.mk
-        #[none, some abi, some r.type, some (mkConst ``ScalarABI.CScalar), none, none])
-        `instHasConjLayoutTreeIn
+      cBindingIn r abi ms tags kids packed
     discard <| emit r `instHasLayoutTree
       (← mkAppOptM ``LayoutTree.selectedTree #[none, some profile, none, some r.type, none, none]) true
 
-    emitConj r (← mkAppOptM ``HasConjLayoutTree.mk
-      #[some r.type, some (mkConst ``ScalarABI.CScalar), none, none]) `instHasConjLayoutTree
+    cBindingDefault r profile
+    withProducts r tagList fun r h => do
+      let decl ← mkAppM ``ReflectedField.products_record #[toExpr packed, tagList, h]
+      discard <| emit r `instProduct
+        (← mkAppOptM ``ReflectedField.Product.mk #[some r.type, none, some decl]) true
+      let conjProof := fun abi =>
+        mkAppM ``ReflectedField.recordOnly #[abi, toExpr packed, tagList, names, h]
+      withABI r fun r abi => do
+        let ctor ← mkAppOptM ``HasConjLayoutTreeIn.mk
+          #[none, some abi, some r.type, some (mkConst ``ScalarABI.CScalar), none, none]
+        discard <| emit r `instHasConjLayoutTreeIn (mkApp ctor (← conjProof abi)) true
+      let ctor ← mkAppOptM ``HasConjLayoutTree.mk
+        #[some r.type, some (mkConst ``ScalarABI.CScalar), none, none]
+      discard <| emit r `instHasConjLayoutTree (mkApp ctor (← conjProof profile)) true
 
-private def cRecord (r : Record) (packed : Bool) (profile : Expr) : MetaM (Expr × Expr) := do
+private def cRecord (r : Record) (packed : Bool) (profile ms : Expr) : MetaM (Expr × Expr) := do
   if (← synthInstance? (← mkAppM ``CLayout.HasType #[r.type])).isSome then
     throwError "'{privateToUserName r.name}' already has a CLayout.HasType"
   checkDefault r
   let ids := mkConst ``ScalarABI.CScalar
   let n := mkNatLit r.fields.size
   let tags ← r.fields.mapM fun f => mkAppOptM ``CLayout.HasType.ty #[some f.type, none]
-  let members ← mkAppM ``List.get #[← mkListLit (mkApp (mkConst ``CLayout.Ty) ids) tags.toList]
+  let tagList ← mkListLit (mkApp (mkConst ``CLayout.Ty) ids) tags.toList
+  let members ← mkAppM ``List.get #[tagList]
   let ctor ← mkAppOptM ``CLayout.Record.mk #[some ids, some n]
   let record ← emit r `record
     (← mkAppM' ctor #[mkConst ``CLayout.Kind.struct, toExpr packed, members])
@@ -261,7 +379,7 @@ private def cRecord (r : Record) (packed : Bool) (profile : Expr) : MetaM (Expr 
     discard <| emit r `layout layout
   let layout ← mkAppOptM ``CLayout.Record.layout #[none, none, none, some record, some profile, none]
   let deflt ← emit r `defaultLayout layout
-  cTree r profile
+  cTree r profile ms tagList packed
   return (mkAppN (mkConst (r.name ++ `layout)) r.params, deflt)
 
 private def cSize (profile : Expr) (f : Field) : MetaM Expr := do
@@ -391,7 +509,7 @@ private def generate (c : Bool) (name : Name) (stx : Syntax) (kind : AttributeKi
   unless kind == .global do throwError "byte structure attributes must be global"
   let opts ← options stx
   if c && opts.dynamic then throwError "C records require fixed-width fields"
-  MetaM.run' <| Term.TermElabM.run' <| withRecord name fun r => do
+  MetaM.run' <| Term.TermElabM.run' <| withRecord name c fun r => do
     let profile ← match opts.layout? with
       | none => pure (mkConst ``ScalarABI.Target.x86_64SysV)
       | some layout => do
@@ -403,8 +521,9 @@ private def generate (c : Bool) (name : Name) (stx : Syntax) (kind : AttributeKi
     for i in List.finRange r.fields.size do
       discard <| emit { r with params := #[] } (`field ++ r.fields[i].name) (toExpr i)
     if c then
+      let ms ← reflectFields r
       require r (r.fields.toList.map fun f => (f, mkAppM ``CLayout.HasType #[f.type])) fun r => do
-        let layouts ← cRecord r opts.packed profile
+        let layouts ← cRecord r opts.packed profile ms
         if ← hasCCodecs r then deriveBytes r (some layouts) opts profile
     else
       deriveBytes r none opts profile

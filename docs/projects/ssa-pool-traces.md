@@ -38,6 +38,47 @@ many marked moves. In the proof, choice selects successive finite segments
 from the productive witness of `Sys.Inf`. No compactness or finite branching
 is assumed.
 
+## Exact finite traces and the limit for infinite traces
+
+Import [`History.Thms`](../../Silmaril/SSA/PoolTraces/History/Thms.lean)
+for the stronger characterization of §5.10. The declarations are in
+`SSA.Pool.PoolTraces.History`.
+
+* `Event` records the two states, made names, move label and mark. The states
+  determine the two parts. The auxiliary set of learned names stays internal
+  to the move. `Along` interleaves pool steps with the given chronological
+  list of events. `reach_iff` relates it to ordinary finite reachability.
+* `shows_iff`, `le_iff` and `equiv_iff` allow **literal equality** of the
+  entire finite history in termination, coverage and divergence tests.
+  Infinite coverage still uses named words. The proof adds a log to the
+  observer. The log records only past events, so the support condition
+  on a named observer continues to hold.
+
+Krishnaswami's `lean.md` §4 item 10 describes a trace as an environment
+with one move from each state. A new counterexample shows why fixing all
+the future names of such a path changes the infinite comparison. Import
+[`Names.Thms`](../../Silmaril/SSA/PoolTraces/Names/Thms.lean).
+The declarations below are in `SSA.Pool.PoolTraces.Names`.
+
+1. `equivalent` instantiates Krishnaswami's `EquivS.newlock_destroy`
+   (`equations.md` §4.12, L2). One program returns immediately. The other
+   first creates and destroys a lock that protects the empty part.
+2. Both start with thread 0 and no other known name. The environment takes
+   the result and repeatedly creates and destroys locks. `start` and
+   `initialFit` check the starting conditions. `unique` and `admissible`
+   show that fixing the lock sequence to 1, 2, 3, … gives a single path
+   of this named environment. `not_named` shows the fixed path itself
+   violates equivariance under the swap of 1 and 2.
+3. `plain_covers` constructs one run with infinitely many creations.
+   `reserve_fails` proves that the other program must first choose a
+   positive atom that stays known after destruction. The sequence cannot
+   reach the creation at that index. `heap_counterexample` proves all
+   three claims on Krishnaswami's heap machine without hypotheses.
+
+This corrects the literal infinite reading of the trace claim at countably
+many atoms. It uses the source's unchanged rules for names, locks and
+infinite marked runs.
+
 ## Two synchronizing runs
 
 This corresponds to `theorems.md` §6.2 E (P2) and `proofs-pools.md` (P2).
@@ -67,8 +108,9 @@ one-sided decomposition and step laws.
 Use the repository's pinned toolchain and dependencies.
 
 ```sh
-lake build --wfail +Silmaril.SSA.PoolTraces.Thms
+lake build --wfail +Silmaril.SSA.PoolTraces.Thms +Silmaril.SSA.PoolTraces.History.Thms +Silmaril.SSA.PoolTraces.Names.Thms
 ```
 
 In a file importing the header, use `#print axioms SSA.Pool.PoolTraces.le_iff`
-and likewise for `equiv_iff`, `split_run`, `merge_run` and `local_runs`.
+and likewise for `History.le_iff`, `History.equiv_iff`,
+`Names.heap_counterexample`, `split_run`, `merge_run` and `local_runs`.

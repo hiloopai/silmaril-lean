@@ -21,7 +21,8 @@ slot to stay installed. Client code must respect that invariant.
 UB and diagnostic errors are faults. A blocked enter cannot step.
 These partial correctness triples imply no progress, fairness or
 deadlock freedom. They do not cover freeing the mutex, allocation
-failure, try-lock replies, omitted symbols or stub backends.
+failure, omitted symbols or stub backends. See [Try](../README.md#result-sensitive-try-lock)
+for reply-sensitive try-lock rules.
 
 Use `ticket l t 0` before entering. The bank reserves every logically
 invalid ticket, so a compatible positive ticket uniquely determines

@@ -141,6 +141,83 @@ decode a tag, select the active arm or specify opcode behavior.
 | 3.53.0, 3.53.4 | `P4_REAL` | `P4_INT64` |
 | 3.54.1 | `P4_INTARRAY` | `P4_FUNCCTX` |
 
+## Reflect typed fields and pointer occurrences
+
+Import [ABI.Reflection.Thms](../../../Silmaril/Formats/Sqlite/ABI/Reflection/Thms.lean)
+for the public and selected internal declarations. The optional
+[extension adapter](../../../Silmaril/Formats/Sqlite/ExtensionABI/Reflection/Thms.lean)
+uses the same interface for each complete `sqlite3ext.h` table.
+Neither import completes a `sqlite3.h` handle.
+
+```lean
+module
+import Silmaril.Formats.Sqlite.ABI.Reflection.Thms
+
+open Silmaril Silmaril.SqliteABI Silmaril.SqliteABI.Reflection
+
+example : ((membersOf PublicStruct.indexInfo).field? "aConstraint").bind Field.pointee? =
+    some (.publicStruct .indexConstraint) := by decide +kernel
+example : ((membersOf V35304.InternalStruct.vdbeOp).field ⟨6, by decide⟩).type =
+    V35304.P4 := rfl
+example : (membersOf V35401.InternalUnion.p4).index? "pI64" = none := by decide +kernel
+example : PointerFree (Stable.Struct .snapshot) := inferInstance
+example : PointerMeta.FullIn ScalarABI.Target.i386SysV V35304.VdbeOp Atom := inferInstance
+```
+
+`membersOf code` gives the source names and typed fields in declaration
+order. `index?` returns a bounded position. At a dynamic position, use
+`field.provider abi` to recover that type's layout and tree, and
+`field.pointer?` for its optional `PointerDecl`. The ordinary
+`CReflect.shapeOf`, `bindingOf` and `bindingIn` queries work on `Object code`.
+Each struct has one variant. Each union arm has one field of the arm's own
+type and starts at offset zero. An instruction has one source variant even
+when its embedded p4 union expands into several alternatives in the flattened
+tree. `Slots.equivFin` gives the index equivalence.
+
+The [provider contract](../../../Silmaril/Formats/Sqlite/ABI/Reflection/Fields/Defs.lean)
+requires reconstruction of the entire named tree for every interpretation of
+the leaves. `CTypeLike` and `CTypeLikeIn` carry the selected field and arm
+providers. `default_binding` identifies the default with `sysv`.
+`aggregate_placement` identifies the full layout, including offsets, with the
+existing C geometry. `PointerMeta.Full` and `FullIn` certify agreement with
+the selected providers. Both the declared and tree policies use payloads
+without a stored tag. For each union arm, the proof checks its own pointer
+classification against the arm provider and its nested classification against
+the one-field summary. `PointerMeta.nominal?` returns `none` for the sole
+struct variant and `some info` for every union arm. A stored pointer in
+either the arm or its field contributes to the enclosing union's summary.
+Disagreement prevents certification even if the field paths alone are empty.
+The [examples](../../../Silmaril/Formats/Sqlite/ABI/Reflection/Examples.lean)
+include a change to the storage of `i64 *` that moves the embedded p4 in
+3.53.4 but leaves 3.54.1 unchanged.
+
+### Pointer queries
+
+For the sole variant of `Mem`, `PointerMeta.direct` selects `z`, `db`,
+`zMalloc` and `xDel`. `indirect` selects the embedded union `u`, which
+can contain a pointer. `either` includes both groups in source order.
+`directPaths` preserves the variant index even when arms overlap.
+These queries inspect storage by value. They never follow an address.
+
+An opaque type has unknown contents. Its pointer is direct. Symbolic types
+have no runtime pointer value or nullability assertion. A callback targets
+`FunctionType` indexed by the full function pointer signature. A data
+pointer retains qualifiers in its atom and identifies the unqualified target.
+`Mem *` and `FuncDef *` use their shared internal declarations.
+`sqlite3_value *` uses the opaque header identity, and `sqlite3_value **`
+targets that pointer. `ForeignType` names declarations outside the catalogue
+without assuming their layouts. An unregistered pointer spelling is direct
+with no known target. `aggregate_targets`, `v35103_targets` and
+`v35300_targets` prove that every direct field in the catalogue has a
+target. These checks do not parse arbitrary C declarators.
+
+`Member.payloadInfo count` classifies a flexible member with a caller-supplied
+element count. At zero it agrees with the base layout. At a positive count
+it reports the nested element classification. Both `sqlite3_context.argv`
+and `HiddenIndexInfo.aRhs` contain `sqlite3_value *` elements.
+`Member.valueTail_free_iff` proves that these tails are pointer-free exactly
+at zero. No allocation size is inferred from a pointer or a record header.
+
 ## Reuse and verification
 
 For another leaf vocabulary use `Profile A ι` with `abi : A`,
@@ -181,12 +258,14 @@ continues to select 3.53.0.
 
 | Release | Archive SHA-256 | Assertions per compiler |
 | --- | --- | ---: |
-| [3.50.4](https://sqlite.org/2025/sqlite-amalgamation-3500400.zip) | `1d3049dd0f830a025a53105fc79fd2ab9431aea99e137809d064d8ee8356b032` | 1,327 |
-| [3.51.3](https://sqlite.org/2026/sqlite-amalgamation-3510300.zip) | `acb1e6f5d832484bf6d32b681e858c38add8b2acdfd42ac5df24b8afb46552b4` | 1,327 |
-| [3.53.0](https://sqlite.org/2026/sqlite-amalgamation-3530000.zip) | `bf3733d7c71b3ab0f6fd8a9ea0052ad87fa037d94333e14ce09878ba3492c3b0` | 1,331 |
-| [3.53.4](https://sqlite.org/2026/sqlite-amalgamation-3530400.zip) | `1e71ddf93849c6a6ecf58b827c0692073d2dd7ee40196158068f7b29f422e87d` | 1,335 |
+| [3.50.4](https://sqlite.org/2025/sqlite-amalgamation-3500400.zip) | `1d3049dd0f830a025a53105fc79fd2ab9431aea99e137809d064d8ee8356b032` | 1,407 |
+| [3.51.3](https://sqlite.org/2026/sqlite-amalgamation-3510300.zip) | `acb1e6f5d832484bf6d32b681e858c38add8b2acdfd42ac5df24b8afb46552b4` | 1,407 |
+| [3.53.0](https://sqlite.org/2026/sqlite-amalgamation-3530000.zip) | `bf3733d7c71b3ab0f6fd8a9ea0052ad87fa037d94333e14ce09878ba3492c3b0` | 1,412 |
+| [3.53.4](https://sqlite.org/2026/sqlite-amalgamation-3530400.zip) | `1e71ddf93849c6a6ecf58b827c0692073d2dd7ee40196158068f7b29f422e87d` | 1,417 |
 
-The corpus 3.54.1 run checks 1,327 assertions. All five runs check the
+The corpus 3.54.1 run checks 1,407 assertions. This includes 80
+additional comparisons between reflected data targets and C referent types,
+including flexible array elements and incomplete tags. All five runs check the
 build metadata and reject references to the members absent in that release.
 The [member comparison](../../../scripts/check-sqlite-abi-members.py)
 uses Python 3 and Clang's complete record layouts. It compares the full

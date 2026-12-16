@@ -1,0 +1,37 @@
+module
+
+public import Silmaril.SSA.HeapLocal.Sequence.Thms
+public import Silmaril.SSA.Krishnaswami.Cat.ElgotMonad.Thms
+
+/-!
+# The commutative state monads over heaps
+
+New proofs for Neel Krishnaswami, *A commutative state monad over heaps*,
+`notes/heap-monad.md` §§4–6, revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
+See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-heap-local.md`.
+-/
+
+@[expose] public section
+
+namespace Silmaril.SSA.HeapLocal
+
+open HeapSlice
+variable {A : Type} [DecidableEq A] [Infinite A]
+
+theorem map_mul {b : Bool} {X Y : Obj A} (f : Hom X (T b Y)) :
+    (map b f).comp (extend (Hom.id (T b Y))) = extend f :=
+  (triple A b).monad_extend f
+
+/-- Package the separating strength in Krishnaswami's categorical interface. -/
+noncomputable def strongMonad (A : Type) [DecidableEq A] [Infinite A] (b : Bool) :
+    _root_.SSA.StrongMonad (Obj A) where
+  toMonad := monad A b
+  str := strength b
+  str_naturality u f := (strength_natural b u f).symm
+  str_leftUnitor := strength_unitor b
+  str_associator := strength_assoc b
+  str_eta := strength_unit b
+  str_mu X Y := (strength_extend b X (Hom.id (T b Y))).trans
+    (congrArg ((strength b X (T b Y)).comp ·) (map_mul (strength b X Y)).symm)
+
+end Silmaril.SSA.HeapLocal

@@ -5,6 +5,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
 import Silmaril.Proofs.SSA.ThreadLaws.Nested
 import Silmaril.Proofs.SSA.ThreadLaws.Exchange
 import Silmaril.Proofs.SSA.ThreadLaws.PastTerm
+import Silmaril.Proofs.SSA.ThreadLaws.FirstTerm
 
 /-!
 # Fork laws in Neel Krishnaswami's *SSA v2*
@@ -89,6 +90,57 @@ theorem forkFork (hE : I.mach.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
      Pool.ThreadLaws.exchange_le hW (Model.mt_equivariant hE) T.sem_smul hs' hs⟩
 
 variable {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l}
+
+/-- Every typed region in the pinned syntax has scoped returns. This includes
+iteration and thread and lock nodes. No validity premise is needed. -/
+theorem scoped_region (r : CTm T Γ l .reg) (γ : I.env Γ) : Scoped (r.den γ) :=
+  Ref.ThreadLaws.scoped_region r γ
+
+/-- A repaired L2 fork-join law on trees. The child can diverge, block, or
+spawn other threads. Scoping prevents a continuation from entering a nested
+child through a return. No locality or totality assumption on `c` is needed. -/
+theorem forkJoin_scoped (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+    {X Z : Type} [Nominal 𝔸 X] (P Q : T.Fml) (c : T.Tr Z) (r : T.Tr X) (hc : Scoped c) :
+    PoolEqT T (forkT T P Q c fun a => joinT T a r) (Tree.bind c fun _ => r) :=
+  fun _ _ _ hs hs' => Pool.ThreadLaws.scopedJoin hW (Model.mt_noInvent hI hW) (Model.mt_persAct hL hW)
+    (Model.mt_equivariant hE) T.sem_smul hc r hs hs'
+
+/-- The typed fork-join equation has no extra scoping premise. -/
+theorem forkJoinAt (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a) {P₀ : CAssn T Γ}
+    (P Q : FmlIn T Γ) (c : CTm T Γ (.arr .unit) .reg) (r : CTm T Γ l .reg)
+    (hlhs : CValidReg L (.fork P Q c (.join (.var .z) r.wk)) P₀)
+    (hrhs : CValidReg L (.slet (.lam r.wk) c) P₀) :
+    PoolEqAt (.fork P Q c (.join (.var .z) r.wk)) (.slet (.lam r.wk) c) P₀ :=
+  Ref.ThreadLaws.join_term hE hI hW hL P Q c r hlhs hrhs
+
+/-- The typed fork-fork equation with the bound ids exchanged by `Ren.swap`. -/
+theorem forkForkAt (hE : I.mach.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
+    {P₀ : CAssn T Γ} (P₁ Q₁ P₂ Q₂ : FmlIn T Γ) (c₁ c₂ : CTm T Γ (.arr .unit) .reg)
+    (r : CTm T (.base T.tid :: .base T.tid :: Γ) l .reg)
+    (hlhs : CValidReg L (.fork P₁ Q₁ c₁ (.fork P₂.wk Q₂.wk c₂.wk r)) P₀)
+    (hrhs : CValidReg L (.fork P₂ Q₂ c₂ (.fork P₁.wk Q₁.wk c₁.wk (r.ren Ren.swap))) P₀) :
+    PoolEqAt (.fork P₁ Q₁ c₁ (.fork P₂.wk Q₂.wk c₂.wk r))
+      (.fork P₂ Q₂ c₂ (.fork P₁.wk Q₁.wk c₁.wk (r.ren Ren.swap))) P₀ :=
+  Ref.ThreadLaws.exchange_term hE hW P₁ Q₁ P₂ Q₂ c₁ c₂ r hlhs hrhs
+
+/-- The pinned L2 fork-first equation. From the total judgment on `c`, use
+just `.1` (total validity). The postcondition `Lc` may be arbitrary. The parent
+`d` may fork, use locks, block, or diverge. As in `forkPast`, assume (I8),
+(W1) and (I9). The proof preserves `Ends`, `Covers`, `DivAt` and `Infs` with
+no fairness hypothesis. See Krishnaswami, `notes/concurrent/proofs-laws.md`. -/
+theorem forkFirst (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+    {P₀ : CAssn T Γ} {A : S.Ty} (P Q : FmlIn T Γ) {c : CTm T Γ (.arr .unit) .reg}
+    {Lc : LTyR T.parts Γ (.arr .unit)} (d : CTm T Γ (.arr A) .reg) (r : CTm T (A :: Γ) l .reg)
+    (hl : c.Local) (hv : CValidRegT Lc c ((obsA T Γ Q.lv ∅).star P.assn))
+    (hlhs : CValidReg L
+      (.fork P Q c (.slet (.lam (.join (.var (.s .z)) (r.ren Ren.wk.lift))) d.wk)) P₀)
+    (hrhs : CValidReg L (.slet (.lam (CTm.wk (.slet (.lam r) d))) c) P₀) :
+    PoolEqAt (.fork P Q c (.slet (.lam (.join (.var (.s .z)) (r.ren Ren.wk.lift))) d.wk))
+      (.slet (.lam (CTm.wk (.slet (.lam r) d))) c) P₀ :=
+  Ref.ThreadLaws.first_term hE hI hW hL P Q d r hl hv hlhs hrhs
 
 /-- The typed L2 field `forkPast`. Only the total safety component (`.1`) of the
 total judgment on `d` is needed. The model hypotheses are (I8), (W1) and (I9).
