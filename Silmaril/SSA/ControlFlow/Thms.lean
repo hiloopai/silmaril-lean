@@ -5,8 +5,17 @@ public import Silmaril.Semantics.Region.Semantic.Thms
 import Silmaril.Proofs.SSA.ControlFlow.Driver
 
 public section
-namespace Silmaril.SSA.ControlFlow.Driver
+namespace Silmaril.SSA.ControlFlow
 open Silmaril.Semantics.Region
+
+/-- Accessibility and progress force at least one finite boundary
+observation from an internal state, even under nondeterminism. -/
+theorem terminal_of_finishes {S L E H : Type*} {T : TransitionSystem S L E H} {U : L → Prop}
+    {s : S} (fin : Finishes T U s) (here : U (T.pc s)) :
+    (∃ es t, FirstExit T U s es t) ∨ (∃ es t k, Inside T U s es t ∧ T.halt t k) :=
+  Proofs.SSA.ControlFlow.Driver.terminal_of_finishes fin here
+
+namespace Driver
 
 variable {A B L X : Type*} {d : Driver A B L X}
 
@@ -40,4 +49,5 @@ theorem run_map {C D K Y : Type*} (src : Driver A B L X) (dst : Driver C D K Y)
     (n : Nat) (a : A) : dst.run n (live a) = (src.run n a).map out :=
   Proofs.SSA.ControlFlow.Driver.run_map src dst live out forward n a
 
-end Silmaril.SSA.ControlFlow.Driver
+end Driver
+end Silmaril.SSA.ControlFlow

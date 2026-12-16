@@ -9,6 +9,22 @@ open Silmaril.SSA.ControlFlow
 open Silmaril.SSA.ControlFlow.Driver
 open Silmaril.Semantics.Region
 
+theorem terminal_of_finishes {S L E H : Type*} {T : TransitionSystem S L E H} {U : L → Prop}
+    {s : S} (fin : Finishes T U s) (here : U (T.pc s)) :
+    (∃ es t, FirstExit T U s es t) ∨ (∃ es t k, Inside T U s es t ∧ T.halt t k) := by
+  obtain ⟨acc, progress⟩ := fin
+  induction acc with
+  | intro s _ ih =>
+    rcases progress [] s (.refl here) with ⟨k, stop⟩ | ⟨es, t, edge⟩
+    · exact .inr ⟨[], s, k, .refl here, stop⟩
+    · by_cases stay : U (T.pc t)
+      · rcases ih t ⟨here, stay, es, edge⟩ stay
+          (fun xs v sub => progress _ v (.step here edge sub)) with
+          ⟨fs, u, path⟩ | ⟨fs, u, k, path, stop⟩
+        · exact .inl ⟨_, u, .step here edge path⟩
+        · exact .inr ⟨_, u, k, .step here edge path, stop⟩
+      · exact .inl ⟨es, t, .leave here edge stay⟩
+
 variable {A B L X : Type*} {d : Driver A B L X}
 
 /-- A larger budget cannot change a result already observed. -/
@@ -103,28 +119,16 @@ private theorem run_finishes {a : A} {b : B} {n} (ok : d.run n a = some b) :
     · rename_i _ h
       exact finish_next h (fun _ => ih ok)
 
-private theorem finishes_exit {s} (fin : Finishes d.system internal s)
-    (inside : internal (d.system.pc s)) : ∃ es t, FirstExit d.system internal s es t := by
-  obtain ⟨acc, progress⟩ := fin
-  induction acc with
-  | intro s _ ih =>
-    rcases progress [] s (.refl inside) with ⟨k, _⟩ | ⟨es, t, edge⟩
-    · exact nomatch k
-    · by_cases stay : internal (d.system.pc t)
-      · obtain ⟨fs, u, path⟩ := ih t ⟨inside, stay, es, edge⟩ stay
-          (fun xs v sub => progress _ v (.step inside edge sub))
-        exact ⟨es ++ fs, u, .step inside edge path⟩
-      · exact ⟨es, t, .leave inside edge stay⟩
-
 /-- Determinism and the absence of halts make one finite return
 sufficient for accessibility and progress on all internal paths. -/
 theorem finishes_iff (d : Driver A B L X) (a : A) :
     Finishes d.system internal (.inl a) ↔ ∃ n b, d.run n a = some b := by
   constructor
   · intro h
-    obtain ⟨es, t, path⟩ := finishes_exit h trivial
-    obtain ⟨b, n, _, _, run⟩ := (exit_iff d a es t).mp path
-    exact ⟨n, b, run⟩
+    rcases terminal_of_finishes h trivial with ⟨es, t, path⟩ | ⟨_, _, k, _⟩
+    · obtain ⟨b, n, _, _, run⟩ := (exit_iff d a es t).mp path
+      exact ⟨n, b, run⟩
+    · exact nomatch k
   · rintro ⟨n, b, ok⟩
     exact run_finishes ok
 
