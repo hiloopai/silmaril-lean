@@ -351,9 +351,14 @@ tree calculus changes the semantics.
   in both modes at an inhabited input.
 - [x] **Later negative result** With active invariance and
   ghosts, [one stoup call can lose every typing](README.md#results-published-after-the-replay).
-- [ ] **Obligation** Test embedded total stoup expansion with active
-  `roInv`, rewriting inside the two threads of `par` and
-  the other §6.1 schemas separately.
+- **Later** [Total embedded β and fresh exits](https://github.com/hiloopai/silmaril-lean/blob/bbdef39fc44c01ff3ce37a1877a9b2e366cf9258/docs/projects/compilers/ssa-v2/comparisons/base-total-exits.md).
+  Under the original standard heap contracts, empty table and
+  standard effects, embedded λ_lab admits both directions of
+  contextual stoup β even for total proofs with active `roInv`.
+  `Tightening.producer` also covers an embedded replacement
+  producer under the stipulated fresh exit in S2.
+- [ ] **Obligation** Test rewriting inside both threads of
+  `par` and the other §6.1 schemas separately.
 - [x] Base §4, theory §1.9. [Equations and derived rules](comparisons/rules.md#base-equations-and-soundness).
   Equality uses both triples and fixed-frame agreement.
   `choice_iff` tests inclusion of returns and possible

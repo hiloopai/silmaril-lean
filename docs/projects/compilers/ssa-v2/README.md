@@ -141,7 +141,10 @@ The [checklists](#reading-the-checklists) cover questions beyond
 these selections. The [follow-up at `0951e17`](#results-published-after-the-replay)
 adds 62 selected theorems. The [later import checks](checks.md#later-individual-imports)
 cover 37 more at [`a5729ba`](https://github.com/hiloopai/silmaril-lean/commit/a5729ba7b7bf7594369861f6b41c05b30d21d247) and 17 at [`bb9e1c6`](https://github.com/hiloopai/silmaril-lean/commit/bb9e1c693751c924790f89768d8a12bc13b8d6c5).
-“Open” is relative to the last revision.
+“Open” is relative to the last revision. Later references
+to [embedded β](https://github.com/hiloopai/silmaril-lean/blob/bbdef39fc44c01ff3ce37a1877a9b2e366cf9258/docs/projects/compilers/ssa-v2/comparisons/base-total-exits.md), [ideal countermodels](https://github.com/hiloopai/silmaril-lean/blob/bbdef39fc44c01ff3ce37a1877a9b2e366cf9258/docs/projects/compilers/ssa-principal-consequence.md)
+and [finite mixed Sail clients](https://github.com/hiloopai/silmaril-lean/blob/bbdef39fc44c01ff3ce37a1877a9b2e366cf9258/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/Limits/README.md) narrow the remaining
+questions. They contribute no entries to the audit totals.
 
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
   cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
@@ -251,7 +254,7 @@ clients](clients.md) show how to validate specific programs today.
 
 | Question | What is left to settle |
 | --- | --- |
-| [S2 and S7](assertions.md#refinement) | At the exact standard contracts decide whether a colliding private witness can make the weakened replacement equation underivable. `weakening_iff` reduces S2 to one such inference. For β, test total stoup expansion of embedded λ_lab with an active read-only invariant and rewriting inside parallel threads. [Threaded preservation](concurrent.md#judgements) also needs tests by schema and direction. Unrestricted preservation already has counterexamples. |
+| [S2 and S7](assertions.md#refinement) | At the exact standard contracts decide whether a colliding private witness can make the weakened replacement equation underivable. `weakening_iff` reduces S2 to one such inference. The later embedded result covers total stoup β with an active invariant. Test rewriting inside parallel threads. [Threaded preservation](concurrent.md#judgements) also needs tests by schema and direction. Unrestricted preservation already has counterexamples. |
 | [Threaded S8](https://github.com/hiloopai/silmaril-lean/blob/a5729ba7b7bf7594369861f6b41c05b30d21d247/docs/projects/compilers/ssa-heap-cycles.md) | Inner lifting is false at the pinned standard heap even with two common-grade partial typings. Decide the outer flag and two total standard typings. The earlier two-total-typing refutation changes the specification. |
 | [M8](assertions.md#executions), [M9](assertions.md#ghosts) and [L1](concurrent.md#laws) | Test I3 exchange with total or finitely branching prefixes. For base M9 decide admissibility in the fixed `Std.specs` table. Semantic validity holds with either endpoint typing. Uniform derivability fails. For threaded L1 decide allocation, changing writes, choice and absorption at free beyond a single cell **in the pinned table**. |
 | [Historical powerset C1](assertions.md#transformers) | Compare the original §4 rules with the guarded presentation. Completeness with arbitrary semantic covers need not yield a finitary proof system. |
@@ -326,7 +329,7 @@ single-import totals for `fbf1808`.
 - [Stoup expansion with an active invariant](https://github.com/hiloopai/silmaril-lean/blob/0951e1770744817bb0a09d73e06d593abca6b0ac/docs/projects/compilers/ssa-v2/comparisons/base-invariant.md).
   `no_region` and `no_label` exclude even partial typing after
   expansion. The original proof needs read-only invariance.
-  It uses ghosts. The embedded case remains separate.
+  It uses ghosts. Embedded λ_lab admits stoup expansion.
 - [Typed C2 and all-partial C3](assertions.md#morphisms).
   `Complete.typedC2` allows multiple private names, arbitrary
   refined exits and unbounded inputs when both terms have

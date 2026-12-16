@@ -431,13 +431,17 @@ their observations matter even for loop-free programs.
   `Protocol.ra_iff_sc_of_no_fault` gives DRF–SC for explicit
   synchronization. [`ra_not_subset_sc_ww`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB/StoreBuffering/Thms.lean)
   refutes the last inclusion with writes-only UB over SC.
-- [ ] **Comparison** Check the
-  effect of mixed atomic and plain accesses outside that lock
-  discipline, initially absent bytes,
-  errors and composition with the [nonrecursive mutex](../../../../Silmaril/Machine/MemInterface/V2/Sail/Mutex/README.md)
-  and [futex](../../../../Silmaril/Machine/MemInterface/V2/Sail/Futex/README.md)
-  protocols. A fault in one
-  candidate and a reachable program fault have different quantifiers.
+- **Later** [Finite mixed clients and missing bytes](https://github.com/hiloopai/silmaril-lean/blob/bbdef39fc44c01ff3ce37a1877a9b2e366cf9258/Silmaril/Machine/MemInterface/V2/Sail/FutexDRF/Limits/README.md).
+  A load, word operation or wait comparison using an initially
+  absent byte needs an earlier plain store covering it (even
+  in an undrained prefix). Wake tests only the key.
+  `hole_checked_iff` distinguishes a raw error from an
+  infeasible success offer. Two graphs agree on all actual
+  prefixes, all clean. Only one admits a tentative overlapping
+  load that triggers full conflict UB. `alias_gap` allows a
+  stale RA read of the low byte of the CAS word even without
+  a plain-data race. Excluding overlapping stores alone
+  cannot establish DRF–SC or the corresponding race ladder.
 - [x] **Transfer of ownership and publication.**
   [Range ownership](https://github.com/hiloopai/silmaril-lean/blob/bb9e1c693751c924790f89768d8a12bc13b8d6c5/Silmaril/Machine/MemInterface/V2/Sail/RangeOwnership/README.md)
   derives exclusive byte permissions and DRF from partial

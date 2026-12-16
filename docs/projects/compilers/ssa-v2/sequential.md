@@ -61,6 +61,10 @@ of a hypothesis. Checked items refer to the stated scope only.
   model on Set satisfies it and distinguishes the loops.
   `monadic_satisfiable` supplies a model of the premise.
   `monadic_not_valid` excludes this rewrite without it.
+- **Later** [Ideal countermodels](https://github.com/hiloopai/silmaril-lean/blob/bbdef39fc44c01ff3ce37a1877a9b2e366cf9258/docs/projects/compilers/ssa-principal-consequence.md).
+  Every equation refuted on the categorical background of the
+  one-premise example admits a monadic countermodel on Set.
+  An unconditional separation would need another background.
 - [ ] **Research** Compare premise-free validity of arbitrary
   effectful equations in the two model classes over Set.
 
