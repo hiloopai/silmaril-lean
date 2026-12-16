@@ -281,7 +281,11 @@ is replaced by zero.
   ancestry, independent identity and value, and every simultaneous
   copy. `claim_sound` distinguishes literal expression bytes from a
   list reference and its selected cursor. `name_sound` connects
-  out-of-line names to Info's string relation.
+  out-of-line names to Info's string relation. `ranges_sound` preserves
+  every decoded interval in order. Use `Location.sameScope b.locationScope actual`
+  and `SectionInputs.sameScope_iff` to compare a binding's reduced scope
+  with independent compiler intervals at every PC, even if subdivided
+  differently.
 * The section adapter rejects constant-value storage. Use a custom
   interpreter with `validateDie` for a separately justified constant
   representation. Error categories are shared with Bindings. For

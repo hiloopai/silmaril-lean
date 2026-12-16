@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Bindings.Sections.Defs
 import Silmaril.Dwarf.Bindings.Projection.Thms
 import Silmaril.Dwarf.Info.Thms
+import Silmaril.Dwarf.Location.Thms
 
 public section
 namespace Silmaril.Proofs.Dwarf.Bindings.Sections
@@ -54,6 +55,19 @@ theorem claim_sound {c : Location.Claim} (ok : src.claim t a = .ok c) :
       obtain ⟨ref, hr, bytes, hb, eq⟩ := ok
       cases eq
       exact .inr ⟨ref, bytes, hr, hb, rfl⟩
+
+theorem ranges_sound {rs : Ranges} (ok : src.ranges t a = .ok rs) :
+    ∃ ctx ref bytes base spans, src.context t.owner = .ok ctx ∧
+      SectionInputs.listRef t.owner .ranges a = .ok ref ∧
+      src.cursor t.owner.header.id (Location.ListKind.ranges.sectionId ctx.version) = .ok bytes ∧
+      SectionInputs.initial ctx t.owner = .ok base ∧
+      Location.decodeRanges ctx bytes ref base = .ok spans ∧
+      Location.ValidRanges ctx.size spans ∧
+      rs = spans.map (fun s => Span.mk s.lo s.hi) := by
+  simp only [SectionInputs.ranges, bind_ok, mapError_ok] at ok
+  obtain ⟨ctx, hc, ref, hr, bytes, hb, base, hi, spans, hs, eq⟩ := ok
+  exact ⟨ctx, ref, bytes, base, spans, hc, hr, hb, hi, hs,
+    Location.decodeRanges_valid _ _ _ _ _ hs, (Except.ok.inj eq).symm⟩
 
 theorem storage_iff (ls : Location.Locations) :
     src.storage t a = .ok ls ↔ ∃ c ctx base, src.claim t a = .ok c ∧
