@@ -2,6 +2,7 @@ module
 
 import all Silmaril.Dwarf
 import all Silmaril.Dwarf.Wire.Thms
+import all Silmaril.Dwarf.Tables.Thms
 import all Silmaril.Wasm.Tools.Dwarf.Wire.Thms
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms

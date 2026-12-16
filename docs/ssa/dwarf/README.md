@@ -13,8 +13,8 @@ compatibility profile and a [checked reader adapter](wire.md#wasm).
 Only the linked features below have public results in this aggregate.
 Each topic guide separates the executable profile, the proved contract,
 test evidence and omissions. An entry in the work column is a goal.
-A complete review of the version 5 errata, including their effect on each
-supported feature, is open. No claim of full chapter or version conformance
+The [pinned errata inventory](errata.md) assigns the corrections by
+feature. Implementation and review of individual entries remain open. No claim of full chapter or version conformance
 follows from recognizing a section or reading a field.
 
 | DWARF 5 division | Public results | Work by feature |
@@ -28,7 +28,7 @@ follows from recognizing a section or reading a field.
 | 6.2 Line numbers | — | Versioned prologues, file tables, opcode machine, sequences and lookup. |
 | 6.3 Macros | — | Definitions, removal, inclusion stack, imported units and string references. |
 | 6.4 Call frames | — | CIE/FDE linkage, rule machine, CFA computation and caller recovery. |
-| 7 Data representation | [Wire](wire.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
+| 7 Data representation | [Wire](wire.md) · [Tables](tables.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
 | Appendices | — | Check attribute applicability, code tables and examples against the relevant topic. Track producer conventions and examples separately. |
 
 Start with bounded contributions, then follow references through units and
