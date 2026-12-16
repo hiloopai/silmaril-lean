@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Dwarf.Package.Thms
-meta import Silmaril.Dwarf.Package.Catalog.Defs
+meta import Silmaril.Dwarf.Package.Original.Defs
 
 /-! Check every row of real split packages, then compare storage with the C declarations. -/
 
@@ -31,7 +31,8 @@ private def key (t : Table) (i : Nat) : Nat :=
   | some (.base ..) => 7
   | _ => 9
 
-private def check (pkg exe : Sections) (tu : Bool) : Except String Unit := do
+private def check (pkg exe : Sections) (originals : List Sections) (tu : Bool) :
+    Except String Unit := do
   let some cu := pkg .cuIndex | throw "missing CU index"
   let src : Input := ⟨5, .little, pkg, cu, pkg .tuIndex⟩
   let cfg : Config := { profile := .gnuFlags }
@@ -56,6 +57,10 @@ private def check (pkg exe : Sections) (tu : Bool) : Except String Unit := do
     if (b.pair ⟨8, exe⟩ (sk.header.id.start + 1) id).isOk then throw "accepted wrong offset"
     if (b.pair ⟨5, exe⟩ sk.header.id.start id).isOk then throw "conflated objects"
   for r in b.rows do
+    let [original] := originals.filter (b.matchesOriginal r)
+      | throw "missing or ambiguous original bytes or changed DIE strings"
+    if b.matchesOriginal r (fun s => if s == .str then none else original s) then
+      throw "accepted loss of original indexed strings"
     let some x := b.dir.cell? r.key .abbrev | throw "missing abbreviations"
     unless r.unit.header.abbrevOffset == x.start.value + r.raw.header.abbrevOffset do
       throw "incorrect abbreviation base"
@@ -81,6 +86,9 @@ public def main (args : List String) : IO Unit := do
   let [dir, mode] := args | throw (IO.userError "expected fixture directory and mode")
   let pkg ← files (System.FilePath.mk dir / "pkg")
   let exe ← files (System.FilePath.mk dir / "exe")
-  match check pkg exe (mode == "gcc-tu") with
+  let tu := mode == "gcc-tu"
+  let names := ["a", "b"] ++ (if tu then ["a-second", "b-second"] else [])
+  let originals ← names.mapM fun (name : String) => files (System.FilePath.mk dir / name)
+  match check pkg exe originals tu with
   | .error msg => throw (IO.userError msg)
   | .ok () => IO.println s!"{mode} verified package rows, skeletons, storage and mutations"

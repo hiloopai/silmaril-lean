@@ -36,6 +36,16 @@ _Static_assert(__builtin_offsetof(struct R$x, number) == 0, "field offset");
 SRC
     "$cc" -Wall -Wextra -Werror -std=c11 -gdwarf-5 -gsplit-dwarf "${flags[@]}" \
       -c "$work/$x.c" -o "$work/$x.o"
+    dump "$work/$x.dwo" "$work/$x" .dwo
+    if [[ $mode == gcc-tu ]]; then
+      # GNU objcopy selects the first of two equally named info sections.
+      # Use GNU objdump's ELF extent to isolate the second one as well.
+      cp -r "$work/$x" "$work/$x-second"
+      read -r size offset < <(objdump -h "$work/$x.dwo" |
+        awk '$2 == ".debug_info.dwo" && ++n == 2 { print $3, $6 }')
+      dd if="$work/$x.dwo" of="$work/$x-second/.debug_info" bs=1 \
+        skip="$((16#$offset))" count="$((16#$size))" status=none
+    fi
   done
   echo "int main(void) { return 0; }" >"$work/main.c"
   gcc -g0 "$work/main.c" "$work/a.o" "$work/b.o" -o "$work/main"
