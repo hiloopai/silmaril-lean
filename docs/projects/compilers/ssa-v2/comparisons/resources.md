@@ -59,6 +59,29 @@ in `SSA.GhostWitnesses` test the changes in theory §0.2, items 1 and 5.
 The current-machine counterexamples refute **preservation of validity**
 if a premise is dropped. The typings in these tests are semantic triples.
 
+### Several fresh locations
+
+Theory §§5.1–3 quantifies over a vector. The pinned base rules for
+fresh inhale and its cancellation bind one name. Import
+[`Silmaril.SSA.FreshRefill.Thms`][vector] for new semantic proofs at
+every finite arity in `SSA.FreshRefill`. The expansion uses ordinary
+`RTm.new` binders. It adds no rule to `Ref.Der`.
+
+* [`behavior`][behavior] computes faults, divergence, blocking and
+  restricted exits at **any** ordered tuple of distinct atoms fresh
+  for the environment and whole state. It uses infinite atoms,
+  equivariance, no invention and W1. No hypothesis on the suffix.
+* With W2, [`available_exists`, `available_iff` and `total`][vector-total]
+  identify fresh availability with the existence of a compatible
+  witness at one such tuple per input, and with nonblocking of the
+  prefix. Total validity needs the continuation typing under the
+  accumulated freshness tests. Arity zero gives `Avail`, one gives
+  `AvailNu`.
+* [`cancel`][vector-cancel] eliminates the whole prefix if the added
+  part is precise at each witness and removed immediately. The tail
+  cannot use the names or witness. [Two-name client][vector-client]
+  puts one private pointer in a cell at the other address.
+
 ## M9 and the rule for loops
 
 In base §4.9 and theory/proofs §5.5 the premise resets the **recursive
@@ -96,6 +119,8 @@ make check CHECK_TARGETS="+Silmaril.SSA.ResourceLaws.Thms +Silmaril.SSA.Resource
 lake env leanchecker --fresh Silmaril.SSA.ResourceLaws.Thms
 make check CHECK_TARGETS="+Silmaril.SSA.GhostWitnesses.Thms +Silmaril.SSA.GhostWitnesses.Tests"
 lake env leanchecker --fresh Silmaril.SSA.GhostWitnesses.Thms
+make check CHECK_TARGETS="+Silmaril.SSA.FreshRefill.Thms +Silmaril.SSA.FreshRefill.Tests"
+lake env leanchecker --fresh Silmaril.SSA.FreshRefill.Thms
 ```
 
 [api]: ../../../../../Silmaril/SSA/ResourceLaws/Thms.lean
@@ -123,3 +148,8 @@ lake env leanchecker --fresh Silmaril.SSA.GhostWitnesses.Thms
 [blocking]: ../../../../../Silmaril/SSA/GhostWitnesses/Blocking/Thms.lean
 [motion]: ../../../../../Silmaril/SSA/ContextsComparison/Motion/Thms.lean
 [reset]: ../../../../../Silmaril/SSA/RuleCorrespondence/Reset.lean
+[vector]: ../../../../../Silmaril/SSA/FreshRefill/Thms.lean
+[behavior]: ../../../../../Silmaril/SSA/FreshRefill/Run/Thms.lean
+[vector-total]: ../../../../../Silmaril/SSA/FreshRefill/Total/Thms.lean
+[vector-cancel]: ../../../../../Silmaril/SSA/FreshRefill/Cancel/Thms.lean
+[vector-client]: ../../../../../Silmaril/SSA/FreshRefill/Tests.lean
