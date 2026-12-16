@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Bindings.Sections.Defs
 public import Silmaril.Dwarf.Bindings.CallData.Thms
 public import Silmaril.Dwarf.Bindings.Globals.Thms
+public import Silmaril.Dwarf.Bindings.Inline.Thms
 public import Silmaril.Dwarf.Bindings.Projection.Thms
 public import Silmaril.Dwarf.Bindings.Slice.Thms
 import Silmaril.Dwarf.Location.Thms

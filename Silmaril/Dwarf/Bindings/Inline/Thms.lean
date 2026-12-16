@@ -22,5 +22,13 @@ theorem project_sound {id : DieId} (ok : project cat p tables e id = .ok b) :
     b.entity.die = id ∧ Projection.Describes cat tables id b ∧ Attached cat e b :=
   Proofs.Dwarf.Bindings.Inline.project_sound ok
 
+theorem active_iff (aligned : Path cat e s a) (pc : Nat) :
+    s.Active pc ↔ Live e s pc :=
+  Proofs.Dwarf.Bindings.Inline.active_iff aligned pc
+
+theorem collect_complete {pin : Info.Target} {bs : List Binding}
+    (ok : collect cat p tables pin e = .ok bs) : Complete cat p tables pin e bs :=
+  Proofs.Dwarf.Bindings.Inline.collect_complete ok
+
 end Silmaril.Dwarf.Bindings.Inline
 end

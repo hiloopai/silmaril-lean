@@ -104,5 +104,36 @@ def Attached (cat : Info.Catalog) (e : Evidence) (b : Binding) : Prop :=
     Projection.Follows cat t ps ∧ b.entity.source = Projection.identity (Projection.terminal t ps) ∧
     ∀ s ∈ ps, ChildOf s a
 
+/-- Coverage determined entirely by the independent map. -/
+def Live (e : Evidence) (s : Scope) (pc : Nat) : Prop :=
+  ∀ c ∈ s.path, ∃ w, e c.die = .ok w ∧ ∃ r ∈ w.code, r.Contains pc
+
+abbrev Rooted (pin : Info.Target) (bs : List Binding) : Prop :=
+  ∀ b ∈ bs, b.owner.frames.getLast?.map Entity.die = some (Projection.identity pin)
+
+/-- Keep every explicit definition, including objects with no storage. -/
+def collect (cat : Info.Catalog) (p : Info.Profile) (tables : LocalTables)
+    (pin : Info.Target) (e : Evidence) : Result (List Binding) := do
+  let ds ← Graph.subtree cat p pin
+  if pin.die.tag ≠ 0x2e then throw .unsupported
+  Projection.defining pin
+  let code ← Projection.code tables pin
+  let fn ← Projection.origin cat pin
+  let _ ← align cat e (.subprogram ⟨Projection.identity pin, Projection.identity fn⟩ code)
+  let bs ← (Graph.ids pin ds .definition).mapM (project cat p tables e)
+  if ¬ ValidBindings bs then throw .invalid
+  if ¬ Rooted pin bs then throw .unsupported
+  return bs
+
+structure Complete (cat : Info.Catalog) (p : Info.Profile) (tables : LocalTables)
+    (pin : Info.Target) (e : Evidence) (bs : List Binding) : Prop where
+  graph : ∃ ds, Graph.Exact cat p pin ds
+  tag : pin.die.tag = 0x2e
+  defining : Projection.defining pin = .ok ()
+  rooted : Rooted pin bs
+  valid : ValidBindings bs
+  candidates : ∀ id, id ∈ bs.map (fun b => b.entity.die) ↔ Graph.Candidate pin .definition id
+  objects : ∀ b ∈ bs, Projection.Describes cat tables b.entity.die b ∧ Attached cat e b
+
 end Silmaril.Dwarf.Bindings.Inline
 end

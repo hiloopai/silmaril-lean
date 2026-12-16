@@ -48,5 +48,44 @@ theorem project_sound {id : DieId} (ok : project cat p tables e id = .ok b) :
   rw [entity]
   exact Projection.target_sound ht
 
+private theorem coverage {outer : Option Info.Target} (h : Aligned cat e s outer a) (pc : Nat) :
+    s.code.Covers pc ↔ ∃ w, e s.die = .ok w ∧ ∃ r ∈ w.code, r.Contains pc := by
+  obtain ⟨w, _, _, hw, _, _, _, _, _, _, _, _, extent⟩ := h
+  simpa [hw] using extent pc
+
+theorem active_iff (aligned : Path cat e s a) (pc : Nat) :
+    s.Active pc ↔ Live e s pc := by
+  induction aligned with
+  | physical h => simpa [Scope.Active, Scope.path, Live] using coverage h pc
+  | block _ h ih | inlineCall _ h ih =>
+    simpa only [Scope.Active, Scope.path, Live, List.forall_mem_cons] using
+      and_congr (coverage h pc) ih
+
+private theorem locals {ids : List DieId} {bs : List Binding}
+    (ok : ids.mapM (project cat p tables e) = .ok bs) :
+    bs.map (fun b => b.entity.die) = ids ∧
+    ∀ b ∈ bs, Projection.Describes cat tables b.entity.die b ∧ Attached cat e b := by
+  induction ids generalizing bs with
+  | nil => cases ok; simp
+  | cons id ids ih =>
+    simp only [List.mapM_cons, bind_ok] at ok
+    obtain ⟨b, hb, tail, ht, eq⟩ := ok
+    cases eq
+    obtain ⟨order, rest⟩ := ih ht
+    obtain ⟨key, desc, linked⟩ := project_sound hb
+    simp [order, key, desc, linked]
+    exact rest
+
+theorem collect_complete {pin : Info.Target} {bs : List Binding}
+    (ok : collect cat p tables pin e = .ok bs) : Complete cat p tables pin e bs := by
+  simp only [collect, bind_ok, ite_ok, pure_ok, throw, reduceCtorEq, false_and,
+    exists_false, and_false, false_or, Decidable.not_not] at ok
+  obtain ⟨ds, hd, tag, _, defining, _, _, _, _, _, _, _, hb, valid, rooted, rfl⟩ := ok
+  have tree := Graph.subtree_exact hd
+  obtain ⟨order, all⟩ := locals hb
+  refine ⟨⟨ds, tree⟩, tag, defining, rooted, valid, ?_, all⟩
+  rw [order]
+  exact Graph.ids_exact tree .definition
+
 end Silmaril.Proofs.Dwarf.Bindings.Inline
 end
