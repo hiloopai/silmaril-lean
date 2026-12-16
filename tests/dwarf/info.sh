@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Check linked executables so section offsets already include relocations.
 set -euo pipefail
-traversal=${1:-}
-if [[ -n $traversal && $traversal != --traversal ]]; then
-  echo "expected --traversal or no option" >&2
+extra=${1:-}
+if [[ -n $extra && $extra != --traversal && $extra != --legality ]]; then
+  echo "expected --traversal, --legality or no option" >&2
   exit 1
 fi
 cd "$(dirname "$0")/../.."
@@ -38,7 +38,7 @@ extract() {
 
 check() {
   extract "$out/exe" "$out" ""
-  if [[ $traversal == --traversal ]]; then
+  if [[ -n $extra ]]; then
     python3 -I tests/dwarf/traversal.py "$out/exe" "$out" info
     if [[ -f $out/types ]]; then
       python3 -I tests/dwarf/traversal.py "$out/exe" "$out" types
@@ -46,6 +46,9 @@ check() {
     if [[ $1 == split ]]; then
       python3 -I tests/dwarf/traversal.py "$out/both.dwo" "$out/split" dwo
     fi
+  fi
+  if [[ $extra == --legality ]]; then
+    python3 -I tests/dwarf/legality.py "$out"
   fi
   printf '%s %s ' "${out##*/}" "$1"
   lake env lean -DautoImplicit=false -DwarningAsError=true --run examples/dwarf/Info.lean "$out" "$1"
