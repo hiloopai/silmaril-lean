@@ -1,0 +1,86 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiDec16.Std.MetaRewrite.Thms
+public import Silmaril.SSA.Krishnaswami9BA.Conc.MetaEtaVal.Thms
+public import Silmaril.SSA.Krishnaswami9BA.Std.MetaBeta.Thms
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/Std/MetaRewrite.lean
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+
+@[expose] public section
+
+namespace SSA
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+namespace Std
+
+open Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sigD16} {ξ : Comp Γ}
+  {Sg : Ref.SpecsD16 (modelD16 𝔸)}
+  {Ax : Ref.CAx9BA (thrD16 𝔸)} {l : sigD16.LTy} {L : Ref.LTyRD16 (thrD16 𝔸).parts Γ l}
+
+/-- **`rewrite` for typing at the standard model**, for two values equal in every environment. -/
+theorem rewrite_typing9BA {μ : Mode} {A : sigD16.Ty} (r : CTm9BA (thrD16 𝔸) (A :: Γ) ξ.c l .reg)
+    {v w : Tm sigD16 .pure ξ.ctx A} {P : CAssnD16 (thrD16 𝔸) Γ} {ε : (eff9BA 𝔸).E Γ}
+    (hv : ∀ γ, (modelD16 𝔸).val v.lg γ = (modelD16 𝔸).val w.lg γ)
+    (h : CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoEqEffect) (.reg μ L (r.subst₁ v) P ε)) :
+    CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoEqEffect) (.reg μ L (r.subst₁ w) P ε) :=
+  h.rewrite_typing ⟨by decide, by decide⟩ (fun h => h.1 rfl) (fun h => h.2 rfl)
+    r hv
+
+/-- **(S7), ×-η at the standard model**, from left to right. -/
+theorem prod_eta9BA {μ : Mode} {A B : sigD16.Ty} {v : Tm sigD16 .pure ξ.ctx (.prod A B)}
+    {r : CTm9BA (thrD16 𝔸) (.prod A B :: Γ) ξ.c l .reg} {P : CAssnD16 (thrD16 𝔸) Γ} {ε : (eff9BA 𝔸).E Γ}
+    (h : CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoRoInv)
+      (.reg μ L (.letpair v (r.subst MSubst.pair)) P ε)) :
+    CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoRoInv) (.reg μ L (r.subst₁ v) P ε) :=
+  h.prod_eta CRuleD16.noRoInv_of_isGen (fun h => h.1 rfl) (fun h => h.2.1 rfl)
+    (fun h => h.2.2 rfl)
+
+/-- **`rewrite` for typing at the standard model**, for two values equal where the precondition
+has a state. -/
+theorem rewrite_typing_at9BA {μ : Mode} {A : sigD16.Ty} (r : CTm9BA (thrD16 𝔸) (A :: Γ) ξ.c l .reg)
+    {v w : Tm sigD16 .pure ξ.ctx A} {P : CAssnD16 (thrD16 𝔸) Γ} {ε : (eff9BA 𝔸).E Γ}
+    (hv : ∀ γ, (P.sat γ).Nonempty → (modelD16 𝔸).val v.lg γ = (modelD16 𝔸).val w.lg γ)
+    (h : CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoEqEffect) (.reg μ L (r.subst₁ v) P ε)) :
+    CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoEqEffect) (.reg μ L (r.subst₁ w) P ε) :=
+  h.rewrite_typing_at ⟨by decide, by decide⟩ ⟨by decide, by decide⟩
+    (fun h => h.1 rfl) (fun h => h.2 rfl) r hv
+
+/-- **(S7), ×-η at the standard model**, from right to left. -/
+theorem prod_eta_conv9BA {μ : Mode} {A B : sigD16.Ty} {v : Tm sigD16 .pure ξ.ctx (.prod A B)}
+    {r : CTm9BA (thrD16 𝔸) (.prod A B :: Γ) ξ.c l .reg} {P : CAssnD16 (thrD16 𝔸) Γ}
+    {ε : (eff9BA 𝔸).E Γ}
+    (h : CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoRoInv) (.reg μ L (r.subst₁ v) P ε)) :
+    CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoRoInv)
+    (.reg μ L (.letpair v (r.subst MSubst.pair)) P ε) :=
+  h.prod_eta_conv CRuleD16.noRoInv_of_isGen (fun h => h.2.1 rfl) (fun h => h.2.2 rfl)
+    ⟨by decide, by decide, by decide⟩
+
+/-- **(S7), +-η at the standard model**, from left to right. -/
+theorem sum_eta9BA {μ : Mode} {A B : sigD16.Ty} {v : Tm sigD16 .pure ξ.ctx (.sum A B)}
+    {r : CTm9BA (thrD16 𝔸) (.sum A B :: Γ) ξ.c l .reg} {P : CAssnD16 (thrD16 𝔸) Γ}
+    {ε : (eff9BA 𝔸).E Γ}
+    (h : CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoRoInv)
+      (.reg μ L (.case v (r.substTop (.inl (.var .z))) (r.substTop (.inr (.var .z)))) P ε)) :
+    CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoRoInv) (.reg μ L (r.subst₁ v) P ε) :=
+  h.sum_eta CRuleD16.noRoInv_of_isGen (fun h => h.1 rfl) (fun h => h.2.1 rfl)
+    (fun h => h.2.2 rfl)
+
+/-- **(S7), +-η at the standard model**, from right to left. -/
+theorem sum_eta_conv9BA {μ : Mode} {A B : sigD16.Ty} {v : Tm sigD16 .pure ξ.ctx (.sum A B)}
+    {r : CTm9BA (thrD16 𝔸) (.sum A B :: Γ) ξ.c l .reg} {P : CAssnD16 (thrD16 𝔸) Γ}
+    {ε : (eff9BA 𝔸).E Γ}
+    (h : CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoRoInv) (.reg μ L (r.subst₁ v) P ε)) :
+    CDerOn9BA Sg (eff9BA 𝔸) Ax (fun _ => CRuleD16.NoRoInv)
+      (.reg μ L (.case v (r.substTop (.inl (.var .z))) (r.substTop (.inr (.var .z)))) P ε) :=
+  h.sum_eta_conv CRuleD16.noRoInv_of_isGen (fun h => h.2.1 rfl) (fun h => h.2.2 rfl)
+    ⟨by decide, by decide, by decide⟩
+
+end Std
+
+end SSA
