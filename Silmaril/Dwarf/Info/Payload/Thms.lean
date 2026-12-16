@@ -97,4 +97,8 @@ theorem table_progress {xs : List Abbreviation} (a : TableBytes c xs rest) :
     rest.data = c.data ∧ rest.limit = c.limit ∧ c.pos < rest.pos :=
   Proofs.Dwarf.Info.Payload.table_progress a
 
+theorem codes_distinct {p : Profile} {ver : Version} {xs : List Abbreviation}
+    (ok : Read.abbreviations p ver c = .ok (xs, rest)) : (xs.map Abbreviation.code).Nodup :=
+  Proofs.Dwarf.Info.Payload.codes_distinct ok
+
 end Silmaril.Dwarf.Info.Payload

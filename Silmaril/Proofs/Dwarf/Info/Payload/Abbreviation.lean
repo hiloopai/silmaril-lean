@@ -154,4 +154,55 @@ theorem table_sound {xs : List Abbreviation}
     (ok : Read.abbreviations p v c = .ok (xs, rest)) : TableBytes c xs rest :=
   ⟨abbreviations_sound ok, declarations_all (fun _ _ _ _ h => (abbreviation_full h).2 _ rfl) ok⟩
 
+private theorem code_fresh {out : List Abbreviation} {a : Abbreviation}
+    (ok : Read.abbreviation p v out c = .ok (some a, rest)) :
+    a.code ∉ out.map Abbreviation.code := by
+  unfold Read.abbreviation at ok
+  obtain ⟨code, _, _, tail⟩ := bind_iff.mp ok
+  dsimp only at tail
+  split at tail
+  · cases tail
+  · split at tail
+    · contradiction
+    · rename_i fresh
+      obtain ⟨_, _, _, tail⟩ := bind_iff.mp tail
+      split at tail
+      · contradiction
+      · obtain ⟨_, _, _, tail⟩ := bind_iff.mp tail
+        split at tail
+        · contradiction
+        · obtain ⟨_, _, _, result⟩ := bind_iff.mp tail
+          cases result
+          simpa [List.mem_map, List.any_eq_true] using fresh
+
+private theorem declarations_distinct {α : Type} {key : α → Nat}
+    {r : List α → Read.Parser (Option α)} {xs : List α}
+    (fresh : ∀ {out a i j}, r out i = .ok (some a, j) → key a ∉ out.map key)
+    (ok : Read.declarations r c = .ok (xs, rest)) : (xs.map key).Nodup := by
+  let step : List α → Read.Parser (List α ⊕ List α) :=
+    fun out => do
+      match ← r out with
+      | none => return .inl out.reverse
+      | some x => return .inr (x :: out)
+  have aux (n : Nat) (out : List α) (cur : Cursor)
+      (prior : (out.map key).Nodup)
+      (run : Read.scan.go step n out cur = .ok (xs, rest)) :
+      (xs.map key).Nodup := by
+    induction n generalizing out cur with
+    | zero => contradiction
+    | succ n ih =>
+      rw [Read.scan.go] at run
+      obtain ⟨_, _, head, tail⟩ := bind_iff.mp run
+      obtain ⟨a, _, ha, eq⟩ := bind_iff.mp head
+      cases a with
+      | none =>
+        cases eq; cases tail
+        simpa [List.Nodup, List.pairwise_reverse, ne_comm] using prior
+      | some a => cases eq; exact ih (a :: out) _ (List.nodup_cons.mpr ⟨fresh ha, prior⟩) tail
+  exact aux (c.remaining + 1) [] c (by simp) ok
+
+theorem codes_distinct {xs : List Abbreviation}
+    (ok : Read.abbreviations p v c = .ok (xs, rest)) : (xs.map Abbreviation.code).Nodup :=
+  declarations_distinct code_fresh ok
+
 end Silmaril.Proofs.Dwarf.Info.Payload
