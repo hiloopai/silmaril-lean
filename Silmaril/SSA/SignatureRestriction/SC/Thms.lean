@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.SSA.SignatureRestriction.SC.Defs
+public import Silmaril.SSA.SignatureRestriction.Den.Thms
+public import Silmaril.SSA.SignatureRestriction.Safety.Thms
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LePool.Thms
 import Silmaril.Proofs.SSA.SignatureRestriction.SC
 
 /-! X4 at Neel Krishnaswami’s typed SC assertions. -/

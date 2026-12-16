@@ -20,6 +20,10 @@ variable {𝔸 W : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W]
 local notation "I₀" => reduct h I hf hl
 local notation "f" => actions h I hf hl
 
+theorem observable (A : s.Ty) (P : Fam 𝔸 ((I₀).ty A) W) :
+    (I₀).Observable A P ↔ I.Observable (h.ty A) (family (tyEq h I.base A) P) :=
+  Proofs.observable h I hf hl A P
+
 theorem actionReplies : (f).RetBij :=
   Proofs.actionReplies h I hf hl
 

@@ -28,13 +28,17 @@ open scoped ProdAlg
 local notation "env" => envEq (𝔸 := 𝔸) h I.base
 local notation "ty" => tyEq (𝔸 := 𝔸) h I.base
 
+theorem env_inverse (γ : (I₀).env Γ) :
+    (restriction h I hf hl).env Γ (elem (env Γ) γ) = γ :=
+  Proofs.env_inverse h I hf hl γ
+
 include T in
 theorem value_den {A : s.Ty} (v : Tm s .pure ξ.ctx A) (γ : (I₀).env Γ) :
-    I.val (value h (ξ := ξ) v).lg (elem (env Γ) γ) = elem (ty A) ((I₀).val v.lg γ) :=
+    I.val (SignatureTransport.value h ξ v).lg (elem (env Γ) γ) = elem (ty A) ((I₀).val v.lg γ) :=
   Proofs.value_den h I hf hl T v γ
 
 theorem family_den {A : s.Ty} (H : Assn (I₀).toInterpretation (A :: Γ)) (γ : (I₀).env Γ) :
-    (assertion h I hf hl H).fam (elem (env Γ) γ) = family (ty A) (H.fam γ) :=
-  Proofs.family_den h I hf hl H γ
+    ((annotations h I hf hl T).plain H).fam (elem (env Γ) γ) = family (ty A) (H.fam γ) :=
+  Proofs.family_den h I hf hl T H γ
 
 end SSA.SignatureRestriction

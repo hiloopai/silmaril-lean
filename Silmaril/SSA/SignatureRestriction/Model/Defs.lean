@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.SignatureRestriction.Carriers.Thms
+public import Silmaril.SSA.SignatureTransport.Model.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.Mach.Thms
 
 /-! Restrict a designated model, including its observation guard and thread structure. -/
@@ -17,26 +18,16 @@ variable {𝔸 W : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W]
   (h : Sig.Hom s t) (I : Designated.Ref.Model 𝔸 C W)
   (hf : h.eop B.flip.op = C.flip.op) (hl : h.base B.loc = C.loc)
 
-/-- Krishnaswami's reduct with the target observation policy pulled back. -/
-def reduct : Designated.Ref.Model 𝔸 B W :=
-  { I.restrict h B hf hl with
-    Observable := fun A P => I.Observable (h.ty A) (family (tyEq h I.base A) P) }
+/-- Package the designation equalities for the common X0–X4 translation. -/
+abbrev restriction : SignatureTransport.Restriction h I B := ⟨hf, hl⟩
+
+/-- Reuse the X1 reduct, including the observation policy. -/
+abbrev reduct := (restriction h I hf hl).model
 
 local notation "I₀" => reduct h I hf hl
 
-/-- Keep both name interpretations, formulas, levels and their meanings on parts. -/
-def threads (T : ThrModel I.toInterpretation (h.thr N)) : ThrModel (I₀).toInterpretation N where
-  tidN := ⟨T.tidN.of, T.tidN.nm, T.tidN.of_smul, T.tidN.nm_smul, T.tidN.nm_of⟩
-  lckN := ⟨T.lckN.of, T.lckN.nm, T.lckN.of_smul, T.lckN.nm_smul, T.lckN.nm_of⟩
-  Fml := T.Fml
-  nomF := T.nomF
-  sem := T.sem
-  sem_smul := T.sem_smul
-  lvl := T.lvl
-  lvl_smul := T.lvl_smul
-
-theorem observable (A : s.Ty) (P : Fam 𝔸 ((I₀).ty A) W) :
-    (I₀).Observable A P ↔ I.Observable (h.ty A) (family (tyEq h I.base A) P) := Iff.rfl
+/-- Both name interpretations, formulas, levels and their meanings on parts are shared. -/
+abbrev threads (T : ThrModel I.toInterpretation (h.thr N)) := (restriction h I hf hl).thread T
 
 theorem equivariant (hE : I.mach.Equivariant) : (I₀).mach.Equivariant :=
   I.restrict_equivariant h B hf hl hE

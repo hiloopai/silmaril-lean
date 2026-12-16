@@ -19,7 +19,7 @@ theorem different : coin false ≠ coin true := by
   cases e
 
 theorem same_image : mapped (coin false) = mapped (coin true) := by
-  simp only [coin, term]
+  simp only [coin, term, SignatureTransport.Annotations.term]
   rfl
 
 theorem coins_equal : PoolEqAt (coin false) (coin true) .emp := by

@@ -19,6 +19,18 @@ variable {𝔸 W : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W]
 local notation "I₀" => reduct h I hf hl
 local notation "f" => actions h I hf hl
 
+theorem observable (A : s.Ty) (P : Fam 𝔸 ((I₀).ty A) W) :
+    (I₀).Observable A P ↔ I.Observable (h.ty A) (family (tyEq h I.base A) P) := by
+  let p := restriction h I hf hl
+  have E : p.family A P = family (tyEq h I.base A) P := by
+    apply Fam.ext
+    funext x
+    obtain ⟨y, rfl⟩ := (elem_bijective (tyEq (𝔸 := 𝔸) h I.base A)).2 x
+    erw [family_sat, elem_inv]
+    change P.sat (TyDen.ofMap h.base I.base A (elem (tyEq (𝔸 := 𝔸) h I.base A) y)) = P.sat y
+    erw [tyElem, TyDen.ofMap_toMap]
+  exact iff_of_eq (congrArg (I.Observable (h.ty A)) E)
+
 theorem actionReplies : (f).RetBij := by
   rintro (k | (A | A | A | _))
   · exact replies (A := 𝔸) h I.base k

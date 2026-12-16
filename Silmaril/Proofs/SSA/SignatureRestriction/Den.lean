@@ -90,15 +90,15 @@ end Trees
 private theorem den_call {Δ : Ctx t} {η : Comp Δ} {l : t.LTy} (k : t.EOp) {A Z : t.Ty}
     (e : t.esrc k = A) (d : t.etrg k = Z) (v : Tm t .pure η.ctx A)
     (r : CTm T (Z :: Δ) η.c l .reg) (γ : I.env Δ) :
-    (call h I T k e d v r).den γ =
+    (CTm.op k (Tm.castTy e.symm v) (SignatureTransport.castBody d.symm r)).den γ =
       Tree.bind (Tree.thrF (I.act k (cast (congrArg I.ty e.symm) (I.val v.lg γ))))
         (fun b => r.den (γ, cast (congrArg I.ty d) b)) := by
   subst A; subst Z
-  simp only [call, CTm.den, cast_eq]
+  simp only [CTm.den, cast_eq, SignatureTransport.castBody, Tm.castTy]
 
 private theorem formula_at (F : FmlIn T₀ Γ) (γ : (I₀).env Γ) :
-    (formula h I hf hl T F).at (elem (env Γ) γ) = F.at γ :=
-  congrArg F.at (elem_inv (env Γ) γ)
+    ((annotations h I hf hl T).formula F).at (elem (env Γ) γ) = F.at γ :=
+  congrArg F.at (env_inverse h I hf hl γ)
 
 private theorem extend {A : s.Ty} (γ : (I₀).env Γ) (a : (I₀).ty A) :
     elem (env (A :: Γ)) (γ, a) = (elem (env Γ) γ, elem (ty A) a) :=
@@ -109,7 +109,7 @@ theorem den (r : CTm T₀ Γ ξ L P) (γ : (I₀).env Γ) :
     DenEq h I hf hl T L P (r.den γ) ((term h I hf hl T r).den (elem (env Γ) γ)) := by
   induction r with
   | @stoup Γ ξ L =>
-    simp only [term, CTm.den]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
     exact fun x => return_eq (actionReplies h I hf hl) (exitEq L) x
   | @fst Γ ξ L A B r ih =>
     intro x
@@ -135,16 +135,16 @@ theorem den (r : CTm T₀ Γ ξ L P) (γ : (I₀).env Γ) :
     intro x
     exact bind_eq _ (exitEq A) (exitEq L) (dagger_eq _ (exitEq B) (exitEq A) (ih' γ) x) (ih γ)
   | app r v ih =>
-    simp only [term, CTm.den]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
     erw [value_den h I hf hl T]
     exact ih γ _
   | let_ v r ih =>
-    simp only [term, CTm.den]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
     erw [value_den h I hf hl T, ← extend h I hf hl]
     exact ih _
   | @op Γ ξ L k v r ih =>
-    simp only [term, CTm.den]
-    erw [den_call, value_den h I hf hl T, tyElem]
+    simp only [term, SignatureTransport.Annotations.term]
+    erw [den_call h I T (h.eop k) (h.esrc k) (h.etrg k), CTm.den, value_den h I hf hl T, tyElem]
     apply op_eq (actionReplies h I hf hl) (exitEq L) (.inl k) rfl
     intro x
     have H := ih (γ, (h.actHom (𝔸 := 𝔸) I.base).ret k x)
@@ -152,13 +152,13 @@ theorem den (r : CTm T₀ Γ ξ L P) (γ : (I₀).env Γ) :
     simp only [Sig.Hom.actHom, TyDen.toMap_ofMap] at H
     exact H
   | @letpair Γ ξ L A B v r ih =>
-    simp only [term, CTm.den]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
     erw [value_den h I hf hl T, elem_pair (ty A) (ty B)]
     have H := ih ((γ, ((I₀).val v.lg γ).1), ((I₀).val v.lg γ).2)
     erw [extend h I hf hl (Γ := A :: Γ) (A := B), extend h I hf hl (Γ := Γ) (A := A)] at H
     exact H
   | @case Γ ξ L A B v r u ih ih' =>
-    simp only [term, CTm.den]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
     erw [value_den h I hf hl T]
     cases (I₀).val v.lg γ with
     | inl a =>
@@ -177,15 +177,15 @@ theorem den (r : CTm T₀ Γ ξ L P) (γ : (I₀).env Γ) :
     | lab _ => exact fun x => bind_eq _ (exitEq M) (exitEq L) (ih' γ x) (ih γ)
     | reg => exact bind_eq _ (exitEq M) (exitEq L) (ih' γ) (ih γ)
   | @observe Γ ξ L A P r ih =>
-    simp only [term, CTm.den]
-    erw [family_den h I hf hl]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
+    erw [family_den h I hf hl T]
     apply op_eq (actionReplies h I hf hl) (exitEq L) (.inr (.observe A)) rfl
     intro x
     have H := ih (γ, elem (ty A).symm x)
     erw [extend h I hf hl, elem_inv (ty A).symm] at H
     exact H
   | @fork Γ ξ L P Q c r ih ih' =>
-    simp only [term, CTm.den]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
     erw [formula_at, formula_at]
     apply thr_eq (actionReplies h I hf hl) (exitEq L) .fork rfl
     rintro (a | x)
@@ -194,7 +194,7 @@ theorem den (r : CTm T₀ Γ ξ L P) (γ : (I₀).env Γ) :
       exact H
     · exact bind_eq _ (exitEq (.arr .unit)) (exitEq L) (ih γ) (fun _ => stop_eq _ _)
   | @newlock Γ ξ L R r ih =>
-    simp only [term, CTm.den]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
     erw [formula_at]
     apply thr_eq (actionReplies h I hf hl) (exitEq L) .newlock rfl
     intro a
@@ -202,7 +202,7 @@ theorem den (r : CTm T₀ Γ ξ L P) (γ : (I₀).env Γ) :
     erw [extend h I hf hl (Γ := Γ) (A := .base N.lck)] at H
     exact H
   | join v r ih | detach v r ih | acquire v r ih | release v r ih | destroy v r ih =>
-    simp only [term, CTm.den]
+    simp only [term, SignatureTransport.Annotations.term, CTm.den]
     erw [value_den h I hf hl T]
     exact thr_eq _ _ _ rfl (fun _ => ih γ)
 

@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.SSA.SignatureRestriction.SC.Defs
+public import Silmaril.SSA.SignatureRestriction.Den.Thms
+public import Silmaril.SSA.SignatureRestriction.Safety.Thms
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LePool.Thms
 
 /-! X4 at Neel Krishnaswami’s typed SC assertions. -/
 
@@ -35,7 +37,7 @@ local notation "hb" => actionReplies h I hf hl
 
 theorem pre_sat (H : CAssn T₀ Γ) (γ : (I₀).env Γ) :
     (mapP H).sat (elem (env Γ) γ) = H.sat γ := by
-  exact congrArg H.sat (elem_inv (env Γ) γ)
+  exact congrArg H.sat (env_inverse h I hf hl γ)
 
 theorem label_at (R : LTyR (T₀).parts Γ L) (γ : (I₀).env Γ) (a : (I₀).lab L) :
     (mapL R).at (elem (env Γ) γ) (elem (exitEq L) a) = R.at γ a := by
@@ -55,7 +57,7 @@ private theorem shows_tree (e : X = Y) (D : Finset 𝔸) (c d : (T₀).Tr X) (p 
     Pool.ShowsLe I.Mt T.sem D (tree hb e c) (tree hb e d) p ↔
       Pool.ShowsLe (I₀).Mt (T₀).sem D c d p := by
   cases e
-  rw [threadMachine]
+  rw [threadMachine h I hf hl]
   exact showsLe_iff hb
 
 private theorem safe_tree (e : X = Y) (D : Finset 𝔸) (c : (T₀).Tr X) (p : Part 𝔸 W T.Fml)
@@ -67,7 +69,7 @@ private theorem safe_tree (e : X = Y) (D : Finset 𝔸) (c : (T₀).Tr X) (p : P
   cases e
   have eq : Q' = Q := funext fun A => Set.ext fun y => he A y.1 y.2
   subst Q'
-  rw [threadMachine]
+  rw [threadMachine h I hf hl]
   exact ⟨safe_back hb hc, safe hb⟩
 
 private theorem all_reg (H : CAssn T₀ Γ)
@@ -103,7 +105,7 @@ theorem safeAt_iff (R : LTyR (T₀).parts Γ L) (γ : (I₀).env Γ) (D : Finset
     SafeAt (mapL R) (elem (env Γ) γ) D (tree hb (exitEq L) c) q ↔ SafeAt R γ D c q := by
   refine safe_tree h I hf hl T (exitEq L) D c q.1 _ _ hc ?_
   intro _ a p
-  exact exists_congr fun _ => by erw [label_at h I hf hl T]; rfl
+  exact exists_congr fun _ => by erw [label_at h I hf hl T]
 
 theorem validReg_iff (R : LTyR (T₀).parts Γ L) (r : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
     CValidReg (mapL R) (mapR r) (mapP H) ↔ CValidReg R r H := by
@@ -176,7 +178,7 @@ private theorem poolRel_tree (e : X = Y) (D : Finset 𝔸) (c d : (T₀).Tr X) (
   refine and_congr (safe_tree h I hf hl T e D c p Q Q' hc he)
     (and_congr (safe_tree h I hf hl T e D d p Q Q' hd he) ?_)
   cases e
-  rw [threadMachine]
+  rw [threadMachine h I hf hl]
   change Pool.EquivSRev _ _ _ D (Tree.relabel _ hb c) (Tree.relabel _ hb d) p ↔
     Pool.EquivSRev (I.Mt.restrict _) T.sem _ D c d p
   unfold Pool.EquivSRev
@@ -192,6 +194,6 @@ theorem eqLab_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K))
   refine poolRel_tree h I hf hl T (exitEq L) D _ _ q.1 _ _
     (lab_support h I hf hl T r γ a hg) (lab_support h I hf hl T u γ a hg) ?_
   intro A x p
-  exact and_congr (exists_congr fun _ => by erw [label_at h I hf hl T]; rfl) Iff.rfl
+  exact and_congr (exists_congr fun _ => by erw [label_at h I hf hl T]) Iff.rfl
 
 end SSA.SignatureRestriction.Proofs
