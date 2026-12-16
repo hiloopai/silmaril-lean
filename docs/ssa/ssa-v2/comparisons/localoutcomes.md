@@ -112,8 +112,10 @@ At `e62cbca451533ba53a47f62ce5b214cf3ce59a7f`, both notes retain
 His `Fault.lfault` needs no fit hypothesis. His `LFault.mono` says
 that enlarging the known set cannot introduce a fault.
 
-The optional [compatibility header][compat] connects these predicates
-to (T) and settles the waiting criterion of §4.12 (O0).
+The optional [compatibility header][compat] uses the `SSA.Pool` names.
+The [SC layer][sc] also exports `ThrFault`, `LFault` and `StuckAt`
+under `SSA.SC.Pool`. The following new Silmaril equivalences settle
+the waiting criterion of §4.12 (O0).
 
 - `thrFault_iff` and `lfault_iff` identify the two thread tests and
   the two pool tests without fit or machine laws. Rewrite `trichotomy`
@@ -158,6 +160,7 @@ example (D : Finset ℕ) :
 ```
 
 [compat]: ../../../../Silmaril/SSA/Refinement/LocalOutcomes/Compatibility/Thms.lean
+[sc]: ../../../../Silmaril/SSA/KrishnaswamiBridge/SC/Thms.lean
 [fault]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolFault/Thms.lean
 [dead]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Run/Sys/Defs.lean
 [stuck]: ../../../../Silmaril/SSA/KrishnaswamiBridge/Thread/PoolStuck/Defs.lean
