@@ -11,6 +11,43 @@ They reuse the separately credited [x86](../../Silmaril/X86),
 [lambda-SSA](../../Silmaril/SSA/Isotope/LambdaSSA) and
 [allocator](../../Silmaril/Machine/SQLite/Allocator) developments.
 
+## Check the public SSA imports
+
+The following client uses Krishnaswami’s syntax in the `SSA` namespace
+and Silmaril’s translation theorem in `Silmaril.Machine.MachineIR`.
+It checks that reading back the intrinsic program with a given fuel
+bound yields the corresponding lambda-SSA term. This is a statement
+about syntax. It makes no claim that the program terminates within
+that bound.
+
+Run from the repository root with the pinned Lean toolchain.
+
+```sh
+set -eu
+lake build --wfail +Silmaril.Machine.MachineIR.Thms \
+  +Silmaril.SSA.Krishnaswami.Iter.Syntax.Thms \
+  +Silmaril.SSA.Krishnaswami.Thread.Sig.Thms \
+  +Silmaril.SSA.Krishnaswami.Std.Sig.Thms
+lake env lean -DwarningAsError=true --stdin <<'LEAN'
+module
+import Silmaril.Machine.MachineIR.Thms
+import Silmaril.SSA.Krishnaswami.Iter.Syntax.Thms
+import Silmaril.SSA.Krishnaswami.Thread.Sig.Thms
+import Silmaril.SSA.Krishnaswami.Std.Sig.Thms
+
+#check SSA.Sig
+#check SSA.Tm
+#check SSA.ThrKind.acquire
+#check SSA.Std.SEOp.alloc
+
+namespace Silmaril.Machine.MachineIR
+example (t : Table) (fuel : Nat) :
+    Iter.readback (Iter.program [] t fuel) = some (SSA.program t fuel) :=
+  Iter.program_readback [] t fuel
+end Silmaril.Machine.MachineIR
+LEAN
+```
+
 ## Reproduce
 
 The [corpus receipt](../../corpus/elf/sqlite/x86_64/receipt.json) records the
