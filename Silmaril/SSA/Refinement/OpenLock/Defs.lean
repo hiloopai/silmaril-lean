@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Krishnaswami.Thread.PoolLawHeld.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
+public import Silmaril.SSA.Refinement.Observations.Defs
 import Mathlib.Tactic.NormNum
 
 /-!
@@ -62,5 +63,20 @@ variable {S : ActSig.{u}}
 /-- The two acquisitions of G4, allowing an arbitrary continuation. -/
 noncomputable def pair (ℓ m : A) (r : Tree (thrSigF A F S).R X) :=
   acquireN ℓ (acquireN m r)
+
+/-- Every lock in H is initially held by the environment. -/
+abbrev startCfg (W : Type u) [NomSepAlg A W] (K H : Finset A) (R : F) (t : A)
+    (c : Tree (thrSigF A F S).R X) : Cfg A S W F X :=
+  Cfg.one (table W K H R) t c (shares W K ∅ R) none
+
+/-- The N1 test gives the other half, held, to an environment with no moves. -/
+abbrev holder (W X : Type u) [NomSepAlg A W] (ℓ : A) (R : F) :=
+  Pool.Env.still X (shares W {ℓ} {ℓ} R)
+
+variable [∀ k, Nominal A (S.Ret k)]
+
+/-- The §4.1 observation, specialized from the public endpoint tests. -/
+abbrev StuckAt (M : Machine A S W) (sem : F → Set (Part A W F)) :=
+  Observations.At (X := X) M sem Observations.dead
 
 end SSA.Refinement.OpenLock
