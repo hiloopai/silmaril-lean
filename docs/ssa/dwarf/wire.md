@@ -10,6 +10,8 @@ The namespace is `Silmaril.Dwarf.Wire`. The target is DWARF 4 and 5
 Start at `Cursor.ofBytes` or use `resolve` on a section-tagged `Offset`.
 Resolution requires an actual byte. The caller supplies a section table for
 one object and handles decompression, relocations and object selection.
+For split units use the [version 5 package index](package.md) to select
+a bounded contribution in package coordinates.
 A cursor stores an absolute section position and an exclusive limit with
 a proof that both are in bounds. A `Reader` returns either a value and
 the next cursor or a structured error.
