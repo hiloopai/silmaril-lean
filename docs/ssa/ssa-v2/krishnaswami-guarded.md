@@ -120,7 +120,8 @@ soundness at `BdrySound`. `AdvFSound` carries the invariant after a local
 step. [`local_first_sound`](../../../Silmaril/SSA/KrishnaswamiGuarded/Thread/PoolLocalFirst/Thms.lean)
 requires total safety (`Machine.SafeDTotRev` with the totality flag proved)
 and locality of the prefix, and soundness of the starting pool.
-These are separate from the preceding structures. Neither the
+The new boundary uses `sound` and `soundL` where the previous
+`BdryD16` used `good` and `goodL`. Neither the
 run rules nor the simulations identify run validity with tree safety.
 
 ## Source, imports and checks
@@ -146,7 +147,9 @@ Otherwise use the [preceding lookup](krishnaswami-syntax.md#full-import-and-name
 The new field changes the record type, so declarations indexed by that
 record use `SSA.Guarded`. New pool and machine
 results extend `SSA.Pool` and `SSA.RAV` directly. Existing constants
-and old SC aliases keep their meanings.
+and old SC aliases keep their meanings. The RA import also exposes
+the five SC aliases for fault renaming and forgetting names that its
+new dependencies require.
 
 The comparison covers 727 source imports, 19,650 public types (11,966
 explicit theorems) and 2,934 non-proof values. It checks expressions
