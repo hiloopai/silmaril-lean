@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Krishnaswami.Ord.Strict.Thms
+public import Silmaril.SSA.SSASharing.Thms
 
 /-!
 # Ghalayini and Krishnaswami's ANF and SSA rules in the two-effect calculus
@@ -96,5 +96,58 @@ def anf {Γ L : Ctx S} : Rgn S Γ L → Rgn S Γ L
   | .case a r s =>
       anfLet a (.case (.var (ε := .pure) .z) ((anf r).ren Ren.wk.lift) ((anf s).ren Ren.wk.lift))
   | .wh N r W => .wh N (anf r) fun _ x => anf (W x)
+
+/-- Number of cases and where-groups at region level, including all siblings.
+Re-running ANF on a Figure 24 region preserves this count. -/
+def controls {Γ L : Ctx S} : Rgn S Γ L → Nat
+  | .br .. => 0
+  | .let_ _ r | .letpair _ r => controls r
+  | .case _ s t => 1 + controls s + controls t
+  | .wh N r W => 1 + controls r + Sharing.blockSum N (fun _ i => controls (W i))
+
+/-! ## The accumulator in equation 28 -/
+
+def empty : Blocks S Γ L [] := fun _ i => nomatch i
+
+/-- Inner blocks may refer to outer blocks. Outer blocks cannot see the new labels. -/
+def appendGroup {M : Ctx S} (W : Blocks S Γ L N) (U : Blocks S Γ (N ++ L) M) :
+    Blocks S Γ L (M ++ N) :=
+  Rgn.catBlocks (fun _ i => (W i).lren (Ren.appR M)) U
+
+/-- Fresh branch labels, in left-to-right order. -/
+def arms {B : S.Ty} (s : Rgn S (A :: Γ) L) (t : Rgn S (B :: Γ) L) : Blocks S Γ L [A, B]
+  | _, .z => s.lren (Ren.appR [A, B])
+  | _, .s .z => t.lren (Ren.appR [A, B])
+
+def branch {B : S.Ty} (e : Tm S ε Γ (.sum A B)) : Rgn S Γ ([A, B] ++ L) :=
+  .case e (.br .z (.var .z)) (.br (.s .z) (.var .z))
+
+/-- Graph of the printed SSAa rules. Both rules for a case that is already
+a terminator are allowed. Recursive calls to SSA run ANF again. -/
+inductive Collect (S : Sig) : {Γ L : Ctx S} → (N : Ctx S) →
+    Rgn S Γ (N ++ L) → Blocks S Γ L N → Rgn S Γ L → Prop
+  | term {Γ L N : Ctx S} {τ : Rgn S Γ (N ++ L)} {W : Blocks S Γ L N} :
+      Terminator τ → Collect S N τ W (.wh N τ W)
+  | let_ {Γ L N : Ctx S} {ε : Eff} {A : S.Ty} (a : Tm S ε Γ A)
+      {r : Rgn S (A :: Γ) (N ++ L)} {W : Blocks S Γ L N} {s : Rgn S (A :: Γ) L} :
+      Collect S N r (fun _ i => (W i).ren Ren.wk.lift) s →
+      Collect S N (.let_ a r) W (.let_ a s)
+  | letpair {Γ L N : Ctx S} {ε : Eff} {A B : S.Ty} (a : Tm S ε Γ (.prod A B))
+      {r : Rgn S (B :: A :: Γ) (N ++ L)} {W : Blocks S Γ L N} {s : Rgn S (B :: A :: Γ) L} :
+      Collect S N r (fun _ i => (W i).ren (Ren.wk.comp Ren.wk).lift) s →
+      Collect S N (.letpair a r) W (.letpair a s)
+  | case_ {Γ L N : Ctx S} {ε : Eff} {A B : S.Ty} (a : Tm S ε Γ (.sum A B))
+      {s s' : Rgn S (A :: Γ) (N ++ L)} {t t' : Rgn S (B :: Γ) (N ++ L)} {W : Blocks S Γ L N} :
+      Collect S [] (anf s) empty s' → Collect S [] (anf t) empty t' →
+      Collect S N (.case a s t) W
+        (.wh ([A, B] ++ N) ((branch a).lren (Ren.assocInv [A, B])) (appendGroup W (arms s' t')))
+  | wh {Γ L M N : Ctx S} {r : Rgn S Γ (M ++ (N ++ L))}
+      {V U : Blocks S Γ (N ++ L) M} {W : Blocks S Γ L N} {s : Rgn S Γ L} :
+      (∀ ⦃A⦄ (i : Var M A), Collect S [] (anf (V i)) empty (U i)) →
+      Collect S (M ++ N) (r.lren (Ren.assocInv M)) (appendGroup W U) s →
+      Collect S N (.wh M r V) W s
+
+/-- SSA first normalizes the input and starts with an empty accumulator. -/
+abbrev Compiles (r s : Rgn S Γ L) := Collect S [] (anf r) empty s
 
 end SSA.Ord.Paper
