@@ -3,6 +3,8 @@
 Start with a [typed block](ssa-block-syntax.md) or an existing program.
 Choose a [Hoare logic](../typed-hoare.md) for its input and output indices.
 The annotation states a proposition. Lean still needs a proof.
+For SSA model choices and their hypotheses, see the
+[typed SSA and CSL guide](../hoare-instances.md).
 
 **Neel Krishnaswami** developed the concurrent separation logic (CSL),
 the standard heap model and the thread example below. The quotations,
@@ -38,6 +40,7 @@ precondition.
 | `ssa_post%[L, i, o] {q}` | `(q : L.Post i o)` |
 
 All spellings are scoped, including the shorter `partial%` and `total%`.
+The program `c` can itself be an `ssa%` quotation.
 Select a registered logic with `logicFor P key`. Use `[L, i, o]` if the
 code and assertions leave the indices ambiguous, for example `[L, (), ()]`
 for `Program.plain`. The selected logic determines safety and the additional
