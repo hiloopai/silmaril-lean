@@ -1573,3 +1573,65 @@ ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflect
 ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflection.models_iff	fbf1808
 ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflection.paper_iff	fbf1808
 ssa 5.3	new	Silmaril.SSA.ExpressionReflection.Thms	theorem	SSA.ExpressionReflection.value_iff	fbf1808
+C2	new	Silmaril.SSA.TypedCompleteness.Complete.Thms	theorem	SSA.TypedCompleteness.Complete.bare_iff	0951e17
+C2	new	Silmaril.SSA.TypedCompleteness.Complete.Thms	theorem	SSA.TypedCompleteness.Complete.typedC2	0951e17
+C2	new	Silmaril.SSA.TypedCompleteness.Complete.Thms	theorem	SSA.TypedCompleteness.Complete.typed_iff	0951e17
+C2	new	Silmaril.SSA.TypedCompleteness.Reserve.Thms	theorem	SSA.TypedCompleteness.Reserve.normalize	0951e17
+C3	new	Silmaril.SSA.MorphismCompleteness.Separation	theorem	Silmaril.SSA.MorphismCompleteness.Counter.not_C3	0951e17
+C3	new	Silmaril.SSA.MorphismCompleteness.Separation	theorem	Silmaril.SSA.MorphismCompleteness.Counter.not_C3At	0951e17
+I5	new	Silmaril.SSA.ResourceLaws.Thms	theorem	SSA.ResourceLaws.exchange_local	0951e17
+I5	new	Silmaril.SSA.ResourceLaws.Thms	theorem	SSA.ResourceLaws.freshness_independent	0951e17
+I5	new	Silmaril.SSA.ResourceLaws.Thms	theorem	SSA.ResourceLaws.past_local	0951e17
+I5	new	Silmaril.SSA.ResourceLaws.Thms	theorem	SSA.ResourceLaws.standard_unbound	0951e17
+M9	new	Silmaril.SSA.RefillCalculus.Thms	theorem	SSA.RefillCalculus.fix_ignores	0951e17
+M9	new	Silmaril.SSA.RefillCalculus.Thms	theorem	SSA.RefillCalculus.removal_absorbs	0951e17
+P4/T3	new	Silmaril.SSA.ContextsComparison.Observed.Thms	theorem	SSA.ContextsComparison.Observed.represents	0951e17
+RA locks	new	Silmaril.SSA.RALockTranslation.Read.Thms	theorem	SSA.RALockTranslation.guarded_read_all	0951e17
+RA locks	new	Silmaril.SSA.RALockTranslation.Stack.Thms	theorem	SSA.RALockTranslation.enter_retired	0951e17
+RA locks	new	Silmaril.SSA.RALockTranslation.Stack.Thms	theorem	SSA.RALockTranslation.stack_exact	0951e17
+RA locks	new	Silmaril.SSA.RALockTranslation.Stack.Thms	theorem	SSA.RALockTranslation.stack_iff	0951e17
+RA locks	new	Silmaril.SSA.RALockTranslation.Stack.Thms	theorem	SSA.RALockTranslation.stack_retired	0951e17
+RA order	new	Silmaril.SSA.RAOrder.Global.Thms	theorem	SSA.RAOrder.Global.global_counterexample	0951e17
+RA order	new	Silmaril.SSA.RAOrder.Global.Thms	theorem	SSA.RAOrder.Global.strict_bound	0951e17
+RA order	new	Silmaril.SSA.RAOrder.Thms	theorem	SSA.RAOrder.greatest	0951e17
+RA order	new	Silmaril.SSA.RAOrder.Thms	theorem	SSA.RAOrder.shared_history	0951e17
+RA read traces	new	Silmaril.SSA.RADKL.Boundary.Thms	theorem	SSA.RADKL.Boundary.abstract_strict	0951e17
+RA read traces	new	Silmaril.SSA.RADKL.Boundary.Thms	theorem	SSA.RADKL.Boundary.dilute_return	0951e17
+RA read traces	new	Silmaril.SSA.RADKL.Boundary.Thms	theorem	SSA.RADKL.abstract_iff_log	0951e17
+RA read traces	new	Silmaril.SSA.RADKL.Boundary.Thms	theorem	SSA.RADKL.value_iff_exit	0951e17
+RA-O	new	Silmaril.SSA.RAVPool.Thms	theorem	SSA.RAV.OpenPool.raw_publication_distinguishes	0951e17
+S2	new	Silmaril.SSA.BasePreservation.Escape.Thms	theorem	SSA.BasePreservation.Escape.Covered.weaken	0951e17
+S2	new	Silmaril.SSA.BasePreservation.Escape.Thms	theorem	SSA.BasePreservation.Escape.Site.valid_target	0951e17
+S2	new	Silmaril.SSA.BasePreservation.Escape.Thms	theorem	SSA.BasePreservation.Escape.weakening_iff	0951e17
+S7	new	Silmaril.SSA.BasePreservation.Invariant.Thms	theorem	SSA.BasePreservation.Invariant.no_label	0951e17
+S7	new	Silmaril.SSA.BasePreservation.Invariant.Thms	theorem	SSA.BasePreservation.Invariant.no_region	0951e17
+categorical consequence	new	Silmaril.SSA.SameBaseConsequence.Thms	theorem	Silmaril.SSA.SameBaseConsequence.Orbit.monadic_subset_iff	0951e17
+categorical consequence	new	Silmaril.SSA.SameBaseConsequence.Thms	theorem	Silmaril.SSA.SameBaseConsequence.Orbit.premises_countable	0951e17
+categorical consequence	new	Silmaril.SSA.SameBaseConsequence.Thms	theorem	Silmaril.SSA.SameBaseConsequence.Orbit.premises_infinite	0951e17
+categorical consequence	new	Silmaril.SSA.SameBaseConsequence.Thms	theorem	Silmaril.SSA.SameBaseConsequence.Orbit.program_separation	0951e17
+categorical consequence	new	Silmaril.SSA.SameBaseConsequence.Thms	theorem	Silmaril.SSA.SameBaseConsequence.Orbit.separation	0951e17
+categorical consequence	new	Silmaril.SSA.SameBaseConsequence.Thms	theorem	Silmaril.SSA.SameBaseConsequence.grade_entails_iff	0951e17
+categorical consequence	new	Silmaril.SSA.SameBaseConsequence.Thms	theorem	Silmaril.SSA.SameBaseConsequence.pure_entails_iff	0951e17
+closures	new	Silmaril.SSA.SSAClosurePaths.Thms	theorem	SSA.Closure.Program.ordinary_history_iff	0951e17
+closures	new	Silmaril.SSA.SSAClosurePaths.Thms	theorem	SSA.Closure.Program.ordinary_infinite_iff	0951e17
+closures	new	Silmaril.SSA.SSAClosurePaths.Thms	theorem	SSA.Closure.Program.ordinary_may_diverge_iff	0951e17
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Traces.candidate_iff	0951e17
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Traces.finite_of_traces	0951e17
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Traces.lower_div_iff	0951e17
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Traces.lower_iff	0951e17
+cyclic MLIR	new	Silmaril.Calculi.MLIRSSA.Ordered.Loops.Traces.Thms	theorem	Silmaril.MLIRSSA.Ordered.Loops.Traces.validate	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.raw_exit	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.unshifted_not_obs	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Padding.blocked_iff	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Padding.classified_exit_iff	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Padding.fault_iff	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Padding.no_invalid_exit	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Padding.obs	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Padding.packed_blocked_iff	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Padding.packed_fault_iff	0951e17
+flat tables	new	Silmaril.SSA.IndexedLambdaSSA.Flat.Faults.Thms	theorem	Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Padding.packed_path_unique	0951e17
+pool uniformity	new	Silmaril.SSA.LocalDivergence.Relay.Thms	theorem	SSA.LocalDivergence.Relay.counterexample	0951e17
+pool uniformity	new	Silmaril.SSA.LocalDivergence.Relay.Thms	theorem	SSA.LocalDivergence.Relay.named_unif	0951e17
+pool uniformity	new	Silmaril.SSA.LocalDivergence.Relay.Thms	theorem	SSA.LocalDivergence.Relay.round_equiv	0951e17
+pool uniformity	new	Silmaril.SSA.LocalDivergence.Relay.Thms	theorem	SSA.LocalDivergence.Relay.source_growth	0951e17
+pool uniformity	new	Silmaril.SSA.LocalDivergence.Relay.Thms	theorem	SSA.LocalDivergence.Relay.target_not_divAt	0951e17

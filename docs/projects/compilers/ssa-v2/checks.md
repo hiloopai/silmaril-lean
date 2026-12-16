@@ -392,10 +392,12 @@ results outside these replay batches.
 
 To reproduce an earlier result, keep a copy of this ledger **outside**
 the checkout. The archived library commits predate the updated indices.
-In a clean checkout at one of the seven linked commits, set `LEDGER`
+In a clean checkout at one of the linked commits, set `LEDGER`
 to the absolute path of that copy and `SNAPSHOT` to the first seven
 characters of the commit. In a current checkout the defaults test
-all seven sets together. The client builds the selected headers
+the cumulative index through `fbf1808`. For the
+[separate follow-up](#follow-up-imports-and-replay)
+set `SNAPSHOT=0951e17`. The client builds the selected headers
 and inspects each name through its listed import alone. Set
 `JOBS` to run that many clients in parallel.
 
@@ -416,10 +418,15 @@ ledger, snapshot = Path(sys.argv[1]), sys.argv[2]
 counts = {"85f8ee1": 1100, "f305511": 1184, "75f1bf1": 1194, "d490c20": 1374, "654d69e": 1644, "07f231d": 1676, "fbf1808": 1791}
 earlier = {"610948c", "45584be", "ff56aab", "26f95f6", "dc94879",
            "524346a", "0ade77f"}
-versions = earlier | set(list(counts)[:list(counts).index(snapshot) + 1])
+if snapshot == "0951e17":
+    tables, versions, count = ("extensions.tsv",), {snapshot}, 62
+else:
+    tables = ("declarations.tsv", "extensions.tsv")
+    versions = earlier | set(list(counts)[:list(counts).index(snapshot) + 1])
+    count = counts[snapshot]
 groups = defaultdict(list)
 seen = set()
-for table in ("declarations.tsv", "extensions.tsv"):
+for table in tables:
     with (ledger / table).open() as f:
         for row in csv.DictReader(f, delimiter="\t"):
             if table == "declarations.tsv":
@@ -433,13 +440,15 @@ for table in ("declarations.tsv", "extensions.tsv"):
             seen.add(name)
             groups[header].append(name)
 
-assert len(seen) == counts[snapshot]
+assert len(seen) == count
 subprocess.run(["lake", "--wfail", "build"] + ["+" + h for h in groups], check=True)
 
 def check(header):
     names = groups[header]
     code = ["module", f"import {header}"]
     code.extend(f"#check @{name}" for name in names)
+    if snapshot == "0951e17":
+        code.extend(f"#print axioms {name}" for name in names)
     return subprocess.check_output(["lean", "-DwarningAsError=true", "--stdin"],
                                    input="\n".join(code), text=True)
 
@@ -469,26 +478,32 @@ sed 's/^/import /' "$tmp/roots" | lake env lean --stdin -o "$tmp/SSACheckBatch.o
 lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh SSACheckBatch' sh "$tmp"
 ```
 
-### Additional clients outside the replay batches
+### Follow-up imports and replay
 
-At [`689ff41`](https://github.com/hiloopai/silmaril-lean/commit/689ff412069031d7b823d786fa40dd14c2949f1d)
-strict builds and the five standalone examples in the
-[linked guides](README.md#results-published-after-the-replay)
-passed. The 14 declarations below passed `#check` and the
-transitive axiom test with just the indicated header imported.
-They are outside the 1,791 selections. To repeat the test,
-prefix the header with `Silmaril.SSA.` and append `.Thms`.
-For each name append it to the given namespace and use
-`#check @` and `#print axioms` on the result.
+At [`0951e17`](https://github.com/hiloopai/silmaril-lean/commit/0951e1770744817bb0a09d73e06d593abca6b0ac), 16 December 2026,
+**62 theorems passed singly imported checks through 19 public
+headers**. The [guide](README.md#results-published-after-the-replay)
+gives the scope of these results. Filter [extensions.tsv](extensions.tsv)
+on `replay_at = 0951e17` for the names. Set `SNAPSHOT=0951e17`
+above to inspect the types and transitive axioms of just these
+selections. At this revision the follow-up uses its own four
+batches in [roots.tsv](roots.tsv).
 
-| Header | Namespace | Names |
-| --- | --- | --- |
-| `SameBaseConsequence` | `Silmaril.SSA.SameBaseConsequence` | `Orbit.separation`, `Orbit.monadic_subset_iff`, `Orbit.premises_countable`, `Orbit.premises_infinite`, `Orbit.program_separation`, `pure_entails_iff`, `grade_entails_iff` |
-| `BasePreservation.Invariant` | `SSA.BasePreservation.Invariant` | `no_region`, `no_label` |
-| `TypedCompleteness.Reserve` | `SSA.TypedCompleteness.Reserve` | `normalize` |
-| `RAOrder` | `SSA.RAOrder` | `greatest`, `shared_history` |
-| `RALockTranslation.Read` | `SSA.RALockTranslation` | `guarded_read_all` |
-| `RAVPool` | `SSA.RAV.OpenPool` | `raw_publication_distinguishes` |
+| Batch | Subject | Roots | Silmaril modules | Constant entries | Theorem entries |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Z23 | Flat padding, MLIR traces, CPS paths and same-base consequence | 4 | 1,054 | 37,781 | 22,765 |
+| Z24 | S7, C2, C3, refill and individual havoc laws | 6 | 1,470 | 42,579 | 31,327 |
+| Z25 | RA locks and orders, publication and context holes | 6 | 1,283 | 27,228 | 19,816 |
+| Z26 | S2, autonomous pool divergence and DKL read traces | 3 | 887 | 25,579 | 17,738 |
+
+Strict builds, fresh replay and transitive axiom checks passed
+for these roots. They cover **3,119 distinct Silmaril modules**.
+Only the three permitted axioms occurred. The 21 standalone Lean
+examples in the corresponding guides also passed with warnings
+as errors. Z23–Z25 ran before `0951e17`. All source blobs in
+their import closures and all build pins match that revision.
+These four batches overlap the older ones. The 1,791 earlier
+client checks remain tied to `fbf1808`.
 
 ### Comparisons after the replay
 
