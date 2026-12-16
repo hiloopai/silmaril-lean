@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.ThreadS7.Defs
 public import Silmaril.SSA.OuterSoundness.Thms
+import Silmaril.SSA.ConcurrentSyntax.Thms
+import Silmaril.SSA.Krishnaswami.Std.MetaAx.Thms
 
 /-! # Dependent handles in Neel Krishnaswami's standard heap
 
@@ -184,5 +186,65 @@ theorem round_trip_iff (a : Tm sig .pure Γ (.base .lck)) (R : FmlIn (thr 𝔸) 
   · intro h
     have d := acquire_release_expand (by simp) (fun _ => below _) (returns (whole a R))
     exact .subEffectReg μ (d.toMode_reg (fun _ => rfl)) h
+
+/-- Inserting a lock allocation and destruction is possible when the
+caller supplies the protected resource. The prefix promises only nb. -/
+theorem newlock_destroy_expand {R : FmlIn (thr 𝔸) Γ} {F : CAssn (thr 𝔸) Γ}
+    (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L r (R.assn.star F) ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.newlock R (.destroy (.var .z) r.wk))
+      (R.assn.star F) (Fx.nbOnly.both ε)) := by
+  have k := d.wk_reg (CLaw.substClosed ax_substClosed) (.base .lck)
+  rw [wk_star, ← assn_wk] at k
+  have g := CDer.destroy μ (v := .var .z) k
+  have n := CDer.newlock (𝓔 := eff 𝔸) (L := L) μ (R := R) (ε := Fx.nbOnly.both ε)
+    (fun _ => thr_precise _) (fun _ _ => thr_noHeld _) g
+  exact .subEffectReg μ n (Fx.le_both (Fx.both_le_left ..) (Fx.le_refl _))
+
+private theorem absent (w : Tm sig .pure Γ (.base .tid)) (γ : (model 𝔸).env Γ) :
+    ¬ (Assn.emp : CAssn (thr 𝔸) Γ).Entails ((relay w).assn.star .top) := by
+  rw [relay, fml_hdl_assn]
+  intro h
+  obtain ⟨p, f, hp, _, hj⟩ := h γ (show (emp : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) = emp from rfl)
+  have j := hj.1
+  rw [hp.1] at j
+  have bad := hdl_sub ⟨f.1, join_comm j⟩
+  cases bad
+
+/-- Even a precise invariant can be absent. On empty input the return
+is total, while no newlock with this invariant can type. -/
+theorem newlock_destroy_fails (w : Tm sig .pure Γ (.base .tid)) (γ : (model 𝔸).env Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (CTm.retUnit (thr 𝔸) Γ) .emp Fx.one) ∧
+    ∀ μ δ s, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.newlock (relay w) s) .emp δ) :=
+  ⟨returns _, fun _ _ _ d => absent w γ (ConcurrentSyntax.newlock_requires d)⟩
+
+/-- The unit return meets the local, total child requirement of fork-first
+for any unchanged transfer formula. -/
+theorem return_child (Q : FmlIn (thr 𝔸) Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg .tot (.arr .unit ((Ref.obsA (thr 𝔸) (.unit :: Γ) Q.lv ∅).star Q.wk.assn) Fx.one)
+        (CTm.retUnit (thr 𝔸) Γ) ((Ref.obsA (thr 𝔸) Γ Q.lv ∅).star Q.assn) Fx.one) :=
+  .app .tot (.stoup .tot) .unit (Fx.le_refl _)
+
+private theorem prepend {s : CTm (thr 𝔸) Γ (.arr .unit) .reg}
+    (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ) s .top Fx.one))
+    (X : CAssn (thr 𝔸) Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.slet (.lam s.wk) (CTm.retUnit (thr 𝔸) Γ)) X Fx.one) :=
+  .sletReg .tot (.lam .tot (d.wk_reg (CLaw.substClosed ax_substClosed) .unit)) (returns X)
+
+/-- Both serial right sides of fork-join and fork-first are total.
+Neither expansion with the specified transfer can start. -/
+theorem fork_expansions_fail (w : Tm sig .pure Γ (.base .tid)) (γ : (model 𝔸).env Γ) :
+    let c := CTm.retUnit (thr 𝔸) Γ
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.slet (.lam c.wk) c) .emp Fx.one) ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.slet (.lam (CTm.wk (.slet (.lam c.wk) c))) c) .emp Fx.one) ∧
+    ∀ μ δ s, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.fork (relay w) (relay w) c s) .emp δ) :=
+  ⟨prepend (returns _) _, prepend (prepend (returns _) _) _,
+    fun _ _ _ d => absent w γ (ConcurrentSyntax.fork_requires d)⟩
 
 end SSA.ThreadS7.Arguments

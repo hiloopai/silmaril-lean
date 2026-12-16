@@ -39,7 +39,7 @@ theorem arrow_beta {r : CTm T (A :: Γ) l .reg} {v : Tm S .pure Γ A}
 
 /-- The reverse of new-inhale. The body works at every location, hence also at a fresh one. -/
 theorem inhale_to_new {r : CTm T (.base I.loc :: Γ) l .reg} (names : Function.Surjective I.ofName)
-    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.inhale (.base I.loc) Assn.emp r) P ε)) :
+    (d : CDer Sg E Ax (.reg μ L (.inhale (.base I.loc) Assn.emp r) P ε)) :
     CDer Sg E Ax (.reg μ L (.new r) P ε) :=
   Arguments.inhale_to_new names d
 
@@ -94,6 +94,23 @@ theorem exhale_exchange_back {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
       (.reg μ L (.exhale B R (.exhale A (Q.ren Ren.wk.lift) (r.ren Ren.swap))) P ε)) :
     CDer Sg E Ax (.reg μ L (.exhale A Q (.exhale B (R.ren Ren.wk.lift) r)) P ε) :=
   Arguments.exhale_exchange_back env hq hr d
+
+/-- Reintroduce the available transfer. Unlike contraction, this direction
+does not need the environment restriction on the effect order. -/
+theorem cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: Γ)}
+    (ha : Q.Avail) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
+    CDer Sg E Ax (.reg μ L (.inhale A Q (.exhale .unit Q.wk r.wk.wk)) P ε) :=
+  Arguments.cancellation_expand ha hd d
+
+/-- Reintroduce a fresh transfer. In total mode the pinned inhale rule
+checks availability in every extended environment. -/
+theorem fresh_cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: .base I.loc :: Γ)}
+    (ha : Q.AvailNu) (total : μ = .tot → Q.Avail)
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
+    CDer Sg E Ax (.reg μ L (.new (.inhale A Q (.exhale .unit Q.wk r.wk.wk.wk))) P ε) :=
+  Arguments.fresh_cancellation_expand ha total hd d
 
 end Inner
 
@@ -234,6 +251,43 @@ theorem round_trip_iff (a : Tm sig .pure Γ (.base .lck)) (R : FmlIn (thr 𝔸) 
     CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ) (roundTrip a) (whole a R) ε) ↔
       Fx.none.le ε :=
   Arguments.round_trip_iff a R γ
+
+/-- Inserting a lock allocation and destruction is possible when the
+caller supplies the protected resource. The prefix promises only nb. -/
+theorem newlock_destroy_expand {R : FmlIn (thr 𝔸) Γ} {F : CAssn (thr 𝔸) Γ}
+    (d : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L r (R.assn.star F) ε)) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L (.newlock R (.destroy (.var .z) r.wk))
+      (R.assn.star F) (Fx.nbOnly.both ε)) :=
+  Arguments.newlock_destroy_expand d
+
+/-- Even a precise invariant can be absent. On empty input the return
+is total, while no newlock with this invariant can type. -/
+theorem newlock_destroy_fails (w : Tm sig .pure Γ (.base .tid)) (γ : (model 𝔸).env Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (CTm.retUnit (thr 𝔸) Γ) .emp Fx.one) ∧
+    ∀ μ δ s, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.newlock (relay w) s) .emp δ) :=
+  Arguments.newlock_destroy_fails w γ
+
+/-- The unit return meets the local, total child requirement of fork-first
+for any unchanged transfer formula. -/
+theorem return_child (Q : FmlIn (thr 𝔸) Γ) :
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)
+      (.reg .tot (.arr .unit ((Ref.obsA (thr 𝔸) (.unit :: Γ) Q.lv ∅).star Q.wk.assn) Fx.one)
+        (CTm.retUnit (thr 𝔸) Γ) ((Ref.obsA (thr 𝔸) Γ Q.lv ∅).star Q.assn) Fx.one) :=
+  Arguments.return_child Q
+
+/-- Both serial right sides of fork-join and fork-first are total.
+Neither expansion with the specified transfer can start. -/
+theorem fork_expansions_fail (w : Tm sig .pure Γ (.base .tid)) (γ : (model 𝔸).env Γ) :
+    let c := CTm.retUnit (thr 𝔸) Γ
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.slet (.lam c.wk) c) .emp Fx.one) ∧
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg .tot (unitExit (thr 𝔸) Γ)
+      (.slet (.lam (CTm.wk (.slet (.lam c.wk) c))) c) .emp Fx.one) ∧
+    ∀ μ δ s, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ (unitExit (thr 𝔸) Γ)
+      (.fork (relay w) (relay w) c s) .emp δ) :=
+  Arguments.fork_expansions_fail w γ
 
 end Handles
 

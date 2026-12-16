@@ -45,12 +45,38 @@ theorem arrow_beta {r : CTm T (A :: Γ) l .reg} {v : Tm S .pure Γ A}
   have src := d.toCDer.toMode_reg (.part μ)
   exact .eqEffectReg μ g.toCDer (.symmReg (.arrBeta src (g.toCDer.toMode_reg (.part μ)))) src
 
+private theorem replaceEmp {j : CJudg T E} (names : Function.Surjective I.ofName)
+    (d : CDer Sg E Ax j) :
+    ∀ {Γ : Ctx S} {μ : Mode} {l : S.LTy} {L : LTyR T.parts Γ l}
+      {r : CTm T (.base I.loc :: Γ) l .reg} {P : CAssn T Γ} {ε : E.E Γ},
+      j = .reg μ L (.inhale (.base I.loc) Assn.emp r) P ε →
+      CDer Sg E Ax (.reg μ L (.new r) P ε) := by
+  induction d <;> intro Γ μ l L r P ε eq <;> cases eq
+  case inhale d _ =>
+    have src := CDer.inhale d
+    rw [Std.liftA_emp, Std.emp_star] at d
+    exact exactLeft (.newInhale _ names) src (.new _ (.conseq _ d (fun _ _ h => h.1)))
+  case inhaleTotal d _ =>
+    have src := CDer.inhaleTotal ‹_› d
+    rw [Std.liftA_emp, Std.emp_star] at d
+    exact exactLeft (.newInhale _ names) src (.new _ (.conseq _ d (fun _ _ h => h.1)))
+  case bot => exact .bot _
+  case conseq ih => exact .conseq _ (ih rfl) ‹_›
+  case or a b => exact .or _ (a rfl) (b rfl)
+  case narrowReg ih => exact .narrowReg _ (ih rfl) ‹_›
+  case frameReg ih => exact .frameReg _ (ih rfl) _
+  case exReg ih => exact .exReg _ (ih rfl)
+  case forgetReg ih => exact .forgetReg (ih rfl)
+  case subEffectReg ih => exact .subEffectReg _ (ih rfl) ‹_›
+  case thenReg ih => exact .thenReg _ (ih rfl) _
+  case roInv ih => exact .roInv _ (ih rfl) ‹_› _ _ _
+  case eqEffectReg ih _ =>
+    exact exactLeft (.newInhale _ names) (.eqEffectReg _ ‹_› ‹_› ‹_›) (ih rfl)
+
 theorem inhale_to_new {r : CTm T (.base I.loc :: Γ) l .reg} (names : Function.Surjective I.ofName)
-    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.inhale (.base I.loc) Assn.emp r) P ε)) :
-    CDer Sg E Ax (.reg μ L (.new r) P ε) := by
-  have body := d.inhale_inv' CRule.noRoInv_of_isGen CRule.not_noRoInv noReg noLab
-  rw [Std.liftA_emp, Std.emp_star] at body
-  exact exactLeft (.newInhale r names) d.toCDer (.new μ (.conseq μ body.toCDer (fun _ _ h => h.1)))
+    (d : CDer Sg E Ax (.reg μ L (.inhale (.base I.loc) Assn.emp r) P ε)) :
+    CDer Sg E Ax (.reg μ L (.new r) P ε) :=
+  replaceEmp names d rfl
 
 theorem new_discard_expand {r : CTm T Γ l .reg}
     (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
@@ -116,5 +142,37 @@ theorem exhale_exchange_back {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
     CDer Sg E Ax (.reg μ L (.exhale A Q (.exhale B (R.ren Ren.wk.lift) r)) P ε) := by
   have g := exhale_exchange env hr hq d
   rwa [twice] at g
+
+private theorem around {r : CTm T Γ l .reg} {Q : Assn I (A :: Γ)}
+    (ha : μ = .tot → Q.Avail) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
+    CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.inhale A Q (.exhale .unit Q.wk r.wk.wk)) P
+      (E.seq E.inhale (E.seq E.exhale ε))) := by
+  have wk := d.wk_typing (CRule.noRoInv_of_isGen _ rfl) noReg noLab trivial A
+  have body := wk.wk_typing (CRule.noRoInv_of_isGen _ rfl) noReg noLab trivial .unit
+  refine CDerOn.inhale_mode (by simp [CRule.NoRoInv]) (by simp [CRule.NoRoInv]) ha ?_
+  rw [← CEffAlg.wk_seq_exhale]
+  refine .exhale (by simp [CRule.NoRoInv]) μ .unit hd ?_
+  exact .conseq (CRule.noRoInv_of_isGen _ rfl) _ body (fun _ _ h => h.1)
+
+/-- Reintroduce the available transfer. Unlike contraction, this direction
+does not need the environment restriction on the effect order. -/
+theorem cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: Γ)}
+    (ha : Q.Avail) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
+    CDer Sg E Ax (.reg μ L (.inhale A Q (.exhale .unit Q.wk r.wk.wk)) P ε) :=
+  exactLeft (.inhaleExhale r ha hd) d.toCDer (around (fun _ => ha) hd d).toCDer
+
+/-- Reintroduce a fresh transfer. In total mode the pinned inhale rule
+checks availability in every extended environment. -/
+theorem fresh_cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: .base I.loc :: Γ)}
+    (ha : Q.AvailNu) (total : μ = .tot → Q.Avail)
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
+    CDer Sg E Ax (.reg μ L (.new (.inhale A Q (.exhale .unit Q.wk r.wk.wk.wk))) P ε) := by
+  have wk := d.wk_typing (CRule.noRoInv_of_isGen _ rfl) noReg noLab trivial (.base I.loc)
+  have g := (around total hd wk).toCDer
+  rw [CEffAlg.wk_seq_exhale, CEffAlg.wk_seq_inhale] at g
+  exact exactLeft (.newInhaleExhale r ha hd) d.toCDer (.new μ (.conseq μ g (fun _ _ h => h.1)))
 
 end SSA.ThreadS7.Arguments
