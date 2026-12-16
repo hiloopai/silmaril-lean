@@ -69,3 +69,5 @@ distinguish a premise required by a rule from one recovered from the equation.
 - [History compression](ra-f.md), [program agreement](ra-programs.md),
   [release writes](ra-release.md), [alternating reads and writes](ra-sequence.md)
   and [write–write elimination](ra-overwrite.md).
+- [Compare-and-swap at `e2daad67`](cas-outcomes.md), including a mismatch
+  that reads a stale value and acquires an update.

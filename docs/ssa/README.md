@@ -15,10 +15,18 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | Write a typed block or test a translation | [Runnable clients](ssa-v2/clients.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
-| Reason about shared memory | [Thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) · [atomic compare-and-swap](guides/ssa-krishnaswami-599.md#fault-freedom-of-releaseacquire-pools) |
+| Reason about shared memory | [Thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) · [atomic compare-and-swap](ssa-v2/comparisons/cas-outcomes.md) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
 
 ## Choose a source revision
+
+For **compare-and-swap** at `e2daad67e2a247d5555905693012233c69055588`,
+start with [success and mismatch](ssa-v2/comparisons/cas-outcomes.md).
+The Silmaril proofs in [`CASOutcomes.Thms`](../../Silmaril/SSA/CASOutcomes/Thms.lean)
+use the same atomic actions and histories as the `9ba67f0` port. A
+mismatch can read an older value and still advance the caller’s view.
+Compare [fault freedom of atomic pools](guides/ssa-krishnaswami-599.md#fault-freedom-of-releaseacquire-pools)
+for the hypotheses on an entire execution.
 
 The [original claim ledger](ssa-v2/README.md) uses
 `80df7eaef18731316a51ccf036a32b6eb662b033`. Later revisions can change
@@ -28,6 +36,7 @@ imports, name translations and checks. Earlier headers remain available.
 | Source revision | Guide | Public import under `Silmaril.SSA` |
 | --- | --- | --- |
 | `59941fd` | [Atomic fault freedom, erasure and signature maps](guides/ssa-krishnaswami-599.md) | `Krishnaswami599.Thms` |
+| `97309f8` | [Marked terms, judgements and names](guides/ssa-krishnaswami-marked.md) | `KrishnaswamiMarked.Thms` |
 | `9ba67f0` | [Atomic histories and observations](guides/ssa-krishnaswami-9ba.md) | `Krishnaswami9BA.Thms` |
 | `b387723` | [Thread and lock laws, history frames](guides/ssa-krishnaswami-b387.md) | `KrishnaswamiB387.Thms` |
 | `418a92e` | [Release/acquire histories and marked terms](guides/ssa-krishnaswami-dec16.md) | `KrishnaswamiDec16.Thms` |
