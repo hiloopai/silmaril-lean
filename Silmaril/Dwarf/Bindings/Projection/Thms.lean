@@ -69,5 +69,40 @@ theorem validateDie_sound {profile : Info.Profile}
       LocalCorrect (.ok [b]) (.instanceId id) (concreteStorage cat decode) m fb truth :=
   Proofs.Dwarf.Bindings.Projection.validateDie_sound ok
 
+theorem Projection.direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.direct id)) :
+    ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
+      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag = 0x2e ∧ identity s = id :=
+  Proofs.Dwarf.Bindings.Projection.direct_origin ok
+
+theorem Projection.callAddress_sound {n pc : Nat} (ok : callAddress tables t n = .ok (some pc)) :
+    ∃ a, t.die.attribute n = some a ∧ address tables t a = .ok pc ∧
+      pc < 256 ^ t.owner.header.addressSize :=
+  Proofs.Dwarf.Bindings.Projection.callAddress_sound ok
+
+theorem projectCalls_sound {profile : Info.Profile} {ids : List DieId} {rows : List CallSite}
+    (ok : projectCalls cat profile tables ids = .ok rows) :
+    (∀ u ∈ cat.units, u.WellFormed profile) ∧ ValidCalls rows ∧
+    rows.map CallSite.die = ids ∧ ∀ s ∈ rows, DescribesCall cat tables s.die s :=
+  Proofs.Dwarf.Bindings.Projection.projectCalls_sound ok
+
+theorem validate_projected_call {profile : Info.Profile} {ids : List DieId} {key : CallKey}
+    {truth : Result CallObservation}
+    (ok : validateCall (projectCalls cat profile tables ids) key truth = .ok ()) :
+    ∃ rows site callee, rows.map CallSite.die = ids ∧ ValidCalls rows ∧
+      Unique rows (fun s => key.matches s = true) site ∧
+      DescribesCall cat tables site.die site ∧ site.origin = .direct callee ∧
+      truth = .ok (site.observe callee) :=
+  Proofs.Dwarf.Bindings.Projection.validate_projected_call ok
+
+theorem validatePoint_sound {α : Type} [DecidableEq α] {profile : Info.Profile}
+    {anchor : Anchor} {policy : FilePolicy} {files : Info.UnitId → Nat → Result α}
+    {withColumn : Bool} {truth : Result (SourcePoint α)}
+    (ok : validatePoint cat profile anchor policy files withColumn truth = .ok ()) :
+    ∃ t c p, Info.AtDestination cat (.info anchor.die.object anchor.die.offset) t ∧
+      t.owner.WellFormed profile ∧ (policy = .dwarf5Primary → t.owner.header.version = .v5) ∧
+      coordinates t anchor = .ok c ∧ c.Denotes policy (files t.owner.header.id) withColumn p ∧
+      truth = .ok p :=
+  Proofs.Dwarf.Bindings.Projection.validatePoint_sound ok
+
 end Silmaril.Dwarf.Bindings
 end

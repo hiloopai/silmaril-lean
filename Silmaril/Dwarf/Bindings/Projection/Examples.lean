@@ -79,4 +79,30 @@ example : run 25 = .ok () := by decide +kernel
 example : run 24 = .error (.binding .absent) := by decide +kernel
 example : run 28 = .error (.binding .absent) := by decide +kernel
 
+-- A v5 return-only call at 16 and an instruction-only tail call at 19.
+private def callSections (origin : UInt8) : Info.Sections
+  | .info => some ⟨#[21, 0, 0, 0, 5, 0, 1, 1, 0, 0, 0, 0,
+      1, 2, 40, 10, 3, 50, origin, 4, 48, 13, 0, 5, 0]⟩
+  | .abbrev => some ⟨#[
+      1, 0x11, 1, 0, 0,
+      2, 0x2e, 1, 0x11, 1, 0x12, 0x0b, 0, 0,
+      3, 0x48, 0, 0x7d, 1, 0x7f, 0x11, 0, 0,
+      4, 0x48, 0, 0x81, 1, 1, 0x82, 1, 0x19, 0x7f, 0x11, 0, 0,
+      5, 0x2e, 0, 0, 0, 0]⟩
+  | _ => none
+
+private def calls (origin : UInt8) : Result (List CallSite) := do
+  let units ← (Info.decode .standard .little (callSections origin) 0 .info).mapError problem
+  projectCalls { units } .standard {} [idAt 16, idAt 19]
+
+example : validateCall (calls 23) (.returnAddress 50)
+    (.ok ⟨idAt 16, [fn], idAt 23, false⟩) = .ok () := by decide +kernel
+example : validateCall (calls 23) (.instruction 48)
+    (.ok ⟨idAt 19, [fn], fn.die, true⟩) = .ok () := by decide +kernel
+example : lookupCall (calls 23) (.returnAddress 48) = .error .absent := by decide +kernel
+example : calls 16 = .error .invalid := by decide +kernel
+example : calls 17 = .error .unavailable := by decide +kernel
+example : validateCall (calls 13) (.returnAddress 50)
+    (.ok ⟨idAt 16, [fn], idAt 23, false⟩) = .error .mismatch := by decide +kernel
+
 end Silmaril.Dwarf.Bindings.Projection.Examples

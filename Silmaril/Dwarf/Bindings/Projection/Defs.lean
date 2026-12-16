@@ -202,5 +202,98 @@ def validateDie (cat : Info.Catalog) (profile : Info.Profile) (tables : LocalTab
   let b ← (projectLocal cat profile tables id).mapError CheckError.binding
   validateLocal (.ok [b]) (.instanceId id) (concreteStorage cat decode) m fb truth
 
+namespace Projection
+
+/-- Referenced subprograms and pointer objects have different meanings (§3.4.1). -/
+def originKind (t : Info.Target) : Result CallOrigin :=
+  match t.die.tag with
+  | 0x2e => .ok (.direct (identity t))
+  | 0x34 | 0x05 | 0x0d => .ok (.indirect (identity t))
+  | _ => .error .invalid
+
+/-- DW_AT_call_origin has reference class (DWARF 5 Table 7.5 erratum). -/
+def callOrigin (cat : Info.Catalog) (t : Info.Target) : Result CallOrigin :=
+  if (t.die.attribute 0x83).isSome ∨ (t.die.attribute 0x84).isSome then .error .unsupported
+  else do
+    let some a := t.die.attribute 0x7f | return .missing
+    let some r := a.reference? | throw .invalid
+    let s ← (cat.resolve t.owner.header.id r).mapError problem
+    if s.owner.header.id.space ≠ .info then throw .unsupported
+    originKind s
+
+def callAddress (tables : LocalTables) (t : Info.Target) (attr : Nat) : Result (Option Nat) := do
+  let some a := t.die.attribute attr | return none
+  let pc ← address tables t a
+  if pc < 256 ^ t.owner.header.addressSize then return some pc else throw .invalid
+
+def isTail (t : Info.Target) : Result Bool := do
+  let some a := t.die.attribute 0x82 | return false
+  return (← number a) != 0
+
+/-- A v5 call-site record may describe a transfer even without a return address. -/
+def call (cat : Info.Catalog) (tables : LocalTables) (id : DieId) : Result CallSite := do
+  let t ← target cat id
+  if t.owner.header.version ≠ .v5 ∨ t.die.tag ≠ 0x48 then throw .unsupported
+  let scope ← owner cat tables t.owner.entries.length t
+  let callee ← callOrigin cat t
+  let pc ← callAddress tables t 0x81
+  let ret ← callAddress tables t 0x7d
+  let tail ← isTail t
+  let site := CallSite.mk id scope callee pc ret tail
+  if site.Valid then return site else throw .invalid
+
+def DescribesCall (cat : Info.Catalog) (tables : LocalTables) (id : DieId) (site : CallSite) :
+    Prop :=
+  ∃ t, Info.AtDestination cat (.info id.object id.offset) t ∧ identity t = id ∧
+    site.die = id ∧ t.owner.header.version = .v5 ∧ t.die.tag = 0x48 ∧
+    OwnedBy cat tables t site.owner ∧ callOrigin cat t = .ok site.origin ∧
+    callAddress tables t 0x81 = .ok site.callPc ∧ callAddress tables t 0x7d = .ok site.returnPc ∧
+    isTail t = .ok site.tailCall ∧ site.Valid
+
+end Projection
+
+/-- Check all supplied candidates before searching by the recorded instruction or return PC. -/
+def projectCalls (cat : Info.Catalog) (profile : Info.Profile) (tables : LocalTables)
+    (ids : List DieId) : Result (List CallSite) := do
+  if !(cat.units.all (Info.DebugUnit.check profile)) then throw .invalid
+  let rows ← ids.mapM (Projection.call cat tables)
+  if ValidCalls rows then return rows else throw .invalid
+
+/-- Select the DIE actually carrying the attributes. No inheritance is implicit. -/
+def Anchor.die : Anchor → DieId
+  | .declaration id | .call id => id
+
+namespace Projection
+
+def optionalNumber (t : Info.Target) (attr : Nat) : Result (Option Nat) :=
+  match t.die.attribute attr with
+  | none => .ok none
+  | some a => (number a).map some
+
+/-- DW_AT_decl_column/file/line and DW_AT_call_column/file/line (§2.14). -/
+def coordinates (t : Info.Target) (anchor : Anchor) : Result Coordinates := do
+  if identity t ≠ anchor.die then throw .invalid
+  let first ← match anchor with
+    | .declaration _ => pure 0x39
+    | .call _ =>
+      if t.die.tag = 0x1d ∨ (t.owner.header.version = .v5 ∧ t.die.tag = 0x48)
+      then pure 0x57 else throw .unsupported
+  let column ← optionalNumber t first
+  let file ← optionalNumber t (first + 1)
+  let line ← optionalNumber t (first + 2)
+  return ⟨anchor, file, line.getD 0, column.getD 0⟩
+
+end Projection
+
+/-- Compare coordinates in the file table of the unit that owns the selected DIE. -/
+def validatePoint {α : Type} [DecidableEq α] (cat : Info.Catalog) (profile : Info.Profile)
+    (anchor : Anchor) (policy : FilePolicy) (files : Info.UnitId → Nat → Result α)
+    (withColumn : Bool) (truth : Result (SourcePoint α)) : Result Unit := do
+  let t ← Projection.target cat anchor.die
+  if !(t.owner.check profile) then throw .invalid
+  if policy = .dwarf5Primary ∧ t.owner.header.version ≠ .v5 then throw .unsupported
+  let c ← Projection.coordinates t anchor
+  compareWith (c.resolve policy (files t.owner.header.id) withColumn) truth
+
 end Silmaril.Dwarf.Bindings
 end

@@ -160,5 +160,122 @@ theorem validateDie_sound {profile : Info.Profile}
     exact ⟨well, t, b, target_sound ht, Classical.byContradiction eq, desc,
       (validateLocal_iff ..).mp valid⟩
 
+theorem direct_origin {id : DieId} (ok : callOrigin cat t = .ok (.direct id)) :
+    ∃ a r s, t.die.attribute 0x7f = some a ∧ a.reference? = some r ∧
+      Info.Resolved cat t.owner.header.id r s ∧ s.die.tag = 0x2e ∧ identity s = id := by
+  unfold callOrigin at ok
+  split at ok
+  · contradiction
+  split at ok
+  next a ha =>
+    split at ok
+    next r hr =>
+      simp only [bind_ok, mapError_ok] at ok
+      obtain ⟨u, hu, ok⟩ := ok
+      split at ok
+      · contradiction
+      refine ⟨a, r, u, ha, hr, Info.resolve_iff.mp hu, ?_⟩
+      unfold originKind at ok
+      split at ok <;> simp_all
+    next => contradiction
+  next => cases ok
+
+theorem callAddress_sound {n pc : Nat} (ok : callAddress tables t n = .ok (some pc)) :
+    ∃ a, t.die.attribute n = some a ∧ address tables t a = .ok pc ∧
+      pc < 256 ^ t.owner.header.addressSize := by
+  unfold callAddress at ok
+  split at ok
+  next a ha =>
+    simp only [bind_ok] at ok
+    obtain ⟨v, hv, ok⟩ := ok
+    split at ok
+    · cases ok
+      exact ⟨a, ha, hv, by assumption⟩
+    · contradiction
+  next => cases ok
+
+private theorem call_sound {id : DieId} {s : CallSite} (ok : call cat tables id = .ok s) :
+    DescribesCall cat tables id s := by
+  simp only [call, bind_ok] at ok
+  obtain ⟨t, ht, h⟩ := ok
+  split at h
+  · contradiction
+  next tagged =>
+    simp only [bind_ok] at h
+    obtain ⟨scope, ho, origin, hc, pc, hp, ret, hr, tail, hf, h⟩ := h
+    split at h
+    · cases h
+      simp only [not_or, Decidable.not_not] at tagged
+      exact ⟨t, target_sound ht, target_identity ht, rfl, tagged.1, tagged.2,
+        owner_sound ho, hc, hp, hr, hf, by assumption⟩
+    · contradiction
+
+private theorem calls_sound {ids : List DieId} {rows : List CallSite}
+    (ok : ids.mapM (call cat tables) = .ok rows) :
+    rows.map CallSite.die = ids ∧ ∀ s ∈ rows, DescribesCall cat tables s.die s := by
+  induction ids generalizing rows with
+  | nil =>
+    cases ok
+    simp
+  | cons id ids ih =>
+    simp only [List.mapM_cons, bind_ok] at ok
+    obtain ⟨s, hs, others, rest, eq⟩ := ok
+    cases eq
+    obtain ⟨order, describes⟩ := ih rest
+    have found := call_sound hs
+    have key : s.die = id := by obtain ⟨_, _, _, eq, _⟩ := found; exact eq
+    simp [order, key, found]
+    exact describes
+
+theorem projectCalls_sound {profile : Info.Profile} {ids : List DieId} {rows : List CallSite}
+    (ok : projectCalls cat profile tables ids = .ok rows) :
+    (∀ u ∈ cat.units, u.WellFormed profile) ∧ ValidCalls rows ∧
+    rows.map CallSite.die = ids ∧ ∀ s ∈ rows, DescribesCall cat tables s.die s := by
+  unfold projectCalls at ok
+  split at ok
+  · contradiction
+  next checked =>
+    simp only [bind_ok] at ok
+    obtain ⟨xs, hx, ok⟩ := ok
+    split at ok
+    · cases ok
+      have units : cat.units.all (Info.DebugUnit.check profile) := by simpa using checked
+      exact ⟨fun u hu => Info.check_iff.mp (List.all_eq_true.mp units u hu),
+        by assumption, calls_sound hx⟩
+    · contradiction
+
+theorem validate_projected_call {profile : Info.Profile} {ids : List DieId} {key : CallKey}
+    {truth : Result CallObservation}
+    (ok : validateCall (projectCalls cat profile tables ids) key truth = .ok ()) :
+    ∃ rows site callee, rows.map CallSite.die = ids ∧ ValidCalls rows ∧
+      Unique rows (fun s => key.matches s = true) site ∧
+      DescribesCall cat tables site.die site ∧ site.origin = .direct callee ∧
+      truth = .ok (site.observe callee) := by
+  obtain ⟨rows, site, callee, projected, valid, unique, direct, seen⟩ :=
+    (validateCall_iff ..).mp ok
+  obtain ⟨_, _, order, describes⟩ := projectCalls_sound projected
+  exact ⟨rows, site, callee, order, valid, unique, describes site unique.1, direct, seen⟩
+
+theorem validatePoint_sound {α : Type} [DecidableEq α] {profile : Info.Profile}
+    {anchor : Anchor} {policy : FilePolicy} {files : Info.UnitId → Nat → Result α}
+    {withColumn : Bool} {truth : Result (SourcePoint α)}
+    (ok : validatePoint cat profile anchor policy files withColumn truth = .ok ()) :
+    ∃ t c p, Info.AtDestination cat (.info anchor.die.object anchor.die.offset) t ∧
+      t.owner.WellFormed profile ∧ (policy = .dwarf5Primary → t.owner.header.version = .v5) ∧
+      coordinates t anchor = .ok c ∧ c.Denotes policy (files t.owner.header.id) withColumn p ∧
+      truth = .ok p := by
+  simp only [validatePoint, bind_ok] at ok
+  obtain ⟨u, hu, h⟩ := ok
+  split at h
+  · contradiction
+  next checked =>
+    split at h
+    · contradiction
+    next version =>
+      simp only [bind_ok, Coordinates.compare_iff] at h
+      obtain ⟨c, hc, p, den, matchPoint⟩ := h
+      exact ⟨u, c, p, target_sound hu, Info.check_iff.mp (by simpa using checked),
+        by grind, hc, den, matchPoint⟩
+
 end Silmaril.Proofs.Dwarf.Bindings.Projection
 end
