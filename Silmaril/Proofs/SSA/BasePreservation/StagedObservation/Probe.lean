@@ -42,7 +42,8 @@ inductive Probe : {Γ : Ctx sig} → {l : sig.LTy} → RTm (model N) Γ l .reg �
       (∀ a ∉ skip, ∀ u, Join (Heap.single a ((model N).val v γ)) w u → Probe r (γ, a) u x z) →
       Probe (.op .alloc v r) γ w x z
   | obs {Γ : Ctx sig} {l : sig.LTy} {γ : (model N).env Γ}
-      {w z : Heap N} {x : (model N).lab l} {A : sig.Ty} {Q : Assn (model N) (A :: Γ)} {r : RTm (model N) (A :: Γ) l .reg} :
+      {w z : Heap N} {x : (model N).lab l} {A : sig.Ty}
+      {Q : Assn (model N) (A :: Γ)} {r : RTm (model N) (A :: Γ) l .reg} :
       ¬ (model N).M.RoOut ((RTm.observe A Q r).den γ) w →
       (∀ a p f, p ∈ Q.sat (γ, a) → Join p f w → f = emp ∧
         ∀ D : Finset N, ∃ u ∈ Q.sat (γ, a), ∃ B, (model N).M.Exits (r.den (γ, a)) u B x z ∧ Disjoint B D) →

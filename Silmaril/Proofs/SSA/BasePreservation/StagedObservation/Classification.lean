@@ -67,7 +67,8 @@ theorem no_target (N : Type) [DecidableEq N] [Infinite N] (k : ℕ)
     rw [Weakening.empty_support]; exact Finset.disjoint_empty_right _
   have out : Cell k z ∈ (freshExit ((code N k).Q.substS σ.lift.lift)).sat (δ, ()) := forced d hp z
   obtain ⟨a, ha, h⟩ := (freshExit_iff _ _ _).mp out
-  change Cell k z ∈ ((((specs N).sp SEOp.alloc).postAt (numT k) .unit).wk (A := .unit)).sat ((model N).substEnv σ.lift.lift ((δ, a), ())) at h
+  change Cell k z ∈ ((((specs N).sp SEOp.alloc).postAt (numT k) .unit).wk (A := .unit)).sat
+    ((model N).substEnv σ.lift.lift ((δ, a), ())) at h
   rw [Model.substEnv_lift, Model.substEnv_lift] at h
   change Cell k z = Heap.single a ((model N).val (numT k) ((model N).substEnv σ δ)) at h
   have eq := congrArg Heap.dom h

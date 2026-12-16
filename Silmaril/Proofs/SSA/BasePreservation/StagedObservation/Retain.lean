@@ -120,27 +120,52 @@ theorem adapt : (program N k []).wk (A := Addr) = program N k [Addr] := by
   simp only [program, RTm.wk, RTm.ren, Tm.ren, numT]
   congr 3
 
+private theorem admits (γ : (model N).env []) (a : N) :
+    Cell k a ∈ (freshExit (code N k).Q).sat (γ, ()) := by
+  refine (freshExit_iff _ _ _).mpr ⟨a, ?_, ?_⟩
+  · rw [Weakening.empty_support]; exact Finset.notMem_empty _
+  · change Cell k a = Heap.single a ((model N).val (numT k) γ)
+    rw [val_numT]
+
 theorem trial (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
     Plain (ProtectedNames.trial (code N k)) := by
   let X : Assn (model N) [.unit, Addr] :=
     (freshExit (code N k).Q).map (fun δ => (δ.1.1, δ.2)) (fun _ _ => rfl)
-  have h : ∀ γ a, Cell k a ∈ X.sat (γ, ()) := by
-    intro γ a
-    change Cell k a ∈ (freshExit (code N k).Q).sat (γ.1, ())
-    refine (freshExit_iff _ _ _).mpr ⟨a, ?_, ?_⟩
-    · rw [Weakening.empty_support]; exact Finset.notMem_empty _
-    · change Cell k a = Heap.single a ((model N).val (numT k) γ.1)
-      rw [val_numT]
-  have t := program_type h
+  have t := program_type (k := k) (X := X) (fun γ a => admits γ.1 a)
   rw [← adapt] at t
   exact .conseq (by decide) (.subEffectReg (by decide) t ⟨False.elim, False.elim, fun _ => trivial⟩)
     (fun _ _ a => a.1)
 
+private theorem checked (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
+    AllocationKeys.Check false (stage true (code N k).c) :=
+  ⟨Bool.noConfusion, Bool.noConfusion, ⟨Bool.noConfusion, trivial⟩, .inl trivial⟩
+
+private theorem allocated (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
+    AllocationKeys.Allocated (code N k).P (code N k).Q :=
+  AllocationKeys.allocated (p := code N k) (fun γ _ => AllocationKeys.Overwrite.hidden N k γ)
+
 theorem comparison (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
-    Proven (ProducerTest.fresh (code N k)) := by
-  refine Proofs.comparison (b := true) (fun h => (h rfl).elim)
-    (AllocationKeys.allocated (p := code N k) (fun γ _ => AllocationKeys.Overwrite.hidden N k γ))
-    ?_ (trial N k)
-  exact ⟨Bool.noConfusion, Bool.noConfusion, ⟨Bool.noConfusion, trivial⟩, .inl trivial⟩
+    Proven (ProducerTest.fresh (code N k)) :=
+  Proofs.comparison (fun h => (h rfl).elim) (allocated N k) (checked N k) (trial N k)
+
+private theorem instanceAt (σ : Subst [] Γ) : (program N k []).subst σ = program N k Γ := by
+  simp only [program, RTm.subst, Tm.subst, Subst.lift, Tm.up_pure, numT]
+  congr 3
+  refine Assn.ext fun ⟨⟨⟨γ, x⟩, y⟩, z⟩ => ?_
+  change (footprint N k []).sat ((model N).substEnv σ.lift.lift.lift (((γ, x), y), z)) = _
+  rw [Model.substEnv_lift, Model.substEnv_lift, Model.substEnv_lift]
+  rfl
+
+theorem specialized (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) (σ : Subst [] Γ) :
+    Proven (subst (heapSubst N) (ProducerTest.equation (code N k)) σ) := by
+  let X : Assn (model N) (.unit :: []) := freshExit (code N k).Q
+  have h : ∀ γ a, Cell k a ∈ (X.substS σ.lift).sat (γ, ()) := by
+    intro γ a
+    change Cell k a ∈ X.sat ((model N).substEnv (σ.lift (A := .unit)) (γ, ()))
+    rw [Model.substEnv_lift]
+    exact admits _ _
+  have d := program_type h
+  rw [← instanceAt σ] at d
+  exact Proofs.equation (p := code N k) σ (fun a => (a rfl).elim) (allocated N k) (checked N k) d
 
 end SSA.BasePreservation.StagedObservation.Proofs.Retain

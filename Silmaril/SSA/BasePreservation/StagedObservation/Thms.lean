@@ -64,6 +64,16 @@ theorem trial : On (specs N) (HeapTypicality.effects N) (fun a => a ≠ .opFresh
 theorem comparison : Proven (ProducerTest.fresh (code N k)) :=
   Proofs.Retain.comparison N k
 
+/-- The comparison also holds in every caller context, without restricting the input to fresh parameters. -/
+theorem specialized (σ : Subst [] Γ) :
+    Proven (subst (heapSubst N) (ProducerTest.equation (code N k)) σ) :=
+  Proofs.Retain.specialized N k σ
+
+/-- Use the original program in any separately typed caller, with its frame and final exits. -/
+theorem call (u : Parameters.Call (code N k) Γ) {d e : Fx}
+    (a : Proven (u.site d e).left) (c : Proven (u.site d e).right) : Proven (u.site d e).equation :=
+  ProducerTest.call u (specialized N k u.args) a c
+
 /-- Every derivable exit must allow the retained singleton at *any* chosen key,
 including names of parameters. The effect algebra is arbitrary. -/
 theorem forced {H : EffAlg (model N)} {ν : H.E Γ} {K : LTyR (model N) Γ (.arr .unit)}
