@@ -11,7 +11,9 @@ I9 (`lean/SSA/Par/Acts.lean`) and the pool with resource ownership
 when every machine action is local.** The [counterexample](#counterexample-with-a-shared-lock)
 has equivalent projected rounds. Iteration separates them without a
 single environment move. The positive results below explain why such
-an example needs infinite branching at a live instruction.
+an example needs infinite branching at a live instruction. See
+[directly typed standard labels](#directly-typed-standard-labels)
+for the effect of ghost instructions and the inner equation rules.
 
 ## What must stay fixed on an infinite run?
 
@@ -354,10 +356,237 @@ to Claude Fable 5.2. The result here is at the pool-tree level. It
 does not claim a typed label encoding, fairness, or a failure under
 name retention or finite nominal branching.
 
+## Directly typed standard labels
+
+**When does a pure map that discards names preserve autonomous divergence?**
+In the standard calculus it suffices to derive the projected round
+equation with the inner rules. With only a semantic pool equation,
+it suffices to check the inhale annotations in the two bodies and
+the common exit. Labels without inhale always pass. **Direct typing
+alone does not imply finite branching.**
+
+Import [Standard.Thms](../../Silmaril/SSA/LocalDivergence/Standard/Thms.lean).
+The namespace is `SSA.LocalDivergence.Standard`. The signature is
+`Std.sig`, the typed thread machine is `(Std.model A).Mt` and lock
+formulas have interpretation `(Std.thr A).sem`. Names have decidable
+equality and form an infinite type `A`. No instruction is added.
+
+Use `Ref.CDer (Std.specs A) (Std.eff A) (Std.ax A)` with partial
+label judgments. The arguments of `.lab .part` are the stoup
+refinement, the term and the input refinement.
+
+| Stoup | Term | Input | Purpose |
+| --- | --- | --- | --- |
+| `L` | `s` | `K` | Common exit continuation |
+| `.prod K M` | `t` | `M` | Source round |
+| `.prod K M'` | `t'` | `M'` | Target round |
+| `M'` | `h` | `M` | Projection, with `CTm.Pure h` |
+
+In the square, the source runs `t` then applies `h` to right returns
+only. The target runs `h` then `t'`. The feedback terms are
+`CTm.fix s t` and `h.ssubst (.fix s t')`. There are two results.
+
+| Evidence for the square | Other condition | Conclusion |
+| --- | --- | --- |
+| `CEqLab (Std.poolEq A)` at input `M` and stoup `.prod K M'` | `FiniteGhosts` of `s`, `t`, `t'` | `typed_fix_divAt` gives both directions of `Pool.DivAt`. `fix_divAt` takes semantic `CValidLab` proofs instead of derivations. |
+| `CDer … (.eqLab false …)` at the same refinements | None on ghost branching | `derived_fix` gives `CEqLab (Std.poolEq A)` of the feedback terms, including both infinite observations. |
+
+In the first row fix any parameter valuation `γ`, exit `e` and
+logical part `p ∈ M.at γ e`. The known set contains the supports of
+`γ` and `e`. Use any `Pool.Start` with that set and owned part `p.1`
+and a fitting single-thread pool. The table, optional token, id,
+named environment and its two states agree on the two sides. The
+prefix may have arbitrary moves. At the specified final state the
+pool diverges without further moves, including the case of reaching
+bottom. There is no fairness, retention or depth condition. This
+row makes no claim of transfer for infinitely many marked moves.
+
+### Why the two proofs differ
+
+* `heap_finite` covers read, write, allocation, free and binary
+  choice. `thread_finite_iff` includes the typed ghosts. Exhale
+  and observe must be determinate to step and `new` has one nominal
+  outcome. For inhale, the **pair** of reply and enlarged heap
+  matters. `FiniteGhosts` checks the set of nominal outcomes of each
+  inhale at every valuation and heap. `inhale_finite` and
+  `inhale_emp_finite` give sufficient tests. `of_noInhale` covers
+  `RefinedConcurrent.NoInhale`.
+* `label` and `region` check all continuations including those of
+  forked children. `transfer` tracks these trees through the source
+  prefix, the switch of the original id and the reached target.
+  Observer moves leave the active trees alone. The [reachable
+  obstruction](#a-reachable-obstruction-without-any-finiteness-assumption)
+  now contradicts finiteness at the scheduled instruction. For
+  `fix_divAt`, move `s` inside the left exit of each round by
+  `Tree.dagger_bind`. This commutes with mapping the right exit.
+  The reverse direction uses `Pool.Le.unif'`.
+* An inner derivation of the square gives equality at the thread
+  type. Krishnaswami proved uniformity for that equality. Precision
+  of standard lock formulas transports the result back to the pin.
+  [P7](../../Silmaril/SSA/PoolBisim/Thms.lean) gives all pool
+  observations. This use of the inner flag `false` is specific to
+  the equation. `valid` accepts ordinary pinned label typings.
+  Neither result assumes that all equations with flag `true`
+  are sound at pool equality.
+
+### An infinite choice the typing rules allow
+
+`arbitraryValue_typed` derives the closed label
+`λ_. let x = inhale (x : Val. emp) in k(x)`. From the empty heap
+every numeral is a possible reply with no fresh names. The
+successors return different numerals. A permutation fixing the
+single known thread id fixes each successor. Thus
+`arbitraryValue_not_finiteGhosts`, `arbitraryValue_choices` and
+`not_finiteBranching` rule out both automatic discharge of the
+annotation test and a global orbit bound for this result type.
+
+This label returns immediately after one step. It gives no
+divergence separation. The [relay](#counterexample-with-a-shared-lock)
+uses a different signature and lock formulas. The case of a
+**semantic pool square with arbitrary inhale** and no inner
+derivation or name retention remains open in the standard calculus.
+
+**Source.** Neel Krishnaswami, *ssa-v2*, `notes/concurrent/equations.md`
+§4.6 and `model.md` §§5.2, 5.10–5.12. The declarations about standard
+labels above are new. The pinned foundations include
+`lean/SSA/Std/{Sig,Specs,EqPool,EqTEqEff}.lean`, `Ghost/Triples.lean`,
+`Conc/{Term,Rules}.lean` and `Tree/DaggerLaws.lean`. The induction
+adapts `Ref/Par.lean`. The invariant proof adapts the [later pool
+comparison](ssa-pool-comparison.md#source-correspondence), including
+its credit to Claude Fable 5.2. Purity and the [typed uniformity
+proof](ssa-krishnaswami-revised.md) come from Krishnaswami's later
+`Conc/{TermPure,EqUnif,EqTEqUnif}.lean`. The typings, semantic square
+and conclusions here use the pinned judgments.
+
+### Run the label examples
+
+Build with `lake build --wfail +Silmaril.SSA.LocalDivergence.Standard.Thms`.
+Save each block as its own file and run
+`lake env lean -DautoImplicit=false -DwarningAsError=true Example.lean`.
+Changing the reply type from binary choice to the standard heap value
+changes the finiteness test even when both assertions are `emp`.
+
+```lean
+import Silmaril.SSA.LocalDivergence.Standard.Thms
+
+open SSA SSA.Nom SSA.Ref SSA.Std SSA.LocalDivergence.Standard
+
+variable (A : Type) [DecidableEq A] [Infinite A]
+
+def bit : sig.Ty := .sum .unit .unit
+
+noncomputable def chooseBit : CTm (thr A) [] (.arr bit) (.lab (.arr .unit)) :=
+  .lam (.inhale bit .emp (.app .stoup (.var .z)))
+
+example : FiniteGhosts (chooseBit A) := by
+  let : Finite ((model A).ty bit) := inferInstanceAs (Finite (Unit ⊕ Unit))
+  exact ⟨fun γ w => inhale_emp_finite (B := bit) γ w, trivial⟩
+
+example : ¬ FiniteGhosts (arbitraryValue A) := arbitraryValue_not_finiteGhosts
+
+#print axioms SSA.LocalDivergence.Standard.typed_fix_divAt
+#print axioms SSA.LocalDivergence.Standard.derived_fix
+#print axioms SSA.LocalDivergence.Standard.arbitraryValue_typed
+#print axioms SSA.LocalDivergence.Standard.not_finiteBranching
+```
+
+<details>
+<summary>Worked example with a fresh location on every round</summary>
+
+The source feeds back the fresh location. The target runs the
+same instruction and feeds back unit. The client derives their
+typings, proves the square and checks that the map fails
+`KeepsNames`. Then it applies the divergence theorem.
+
+```lean
+import Silmaril.SSA.LocalDivergence.Standard.Thms
+
+namespace Fresh
+open SSA SSA.Ref SSA.Std SSA.Nom SSA.Pool SSA.LocalDivergence.Standard
+open scoped ProdAlg
+noncomputable section
+variable (A : Type) [DecidableEq A] [Infinite A]
+
+abbrev U : sig.LTy := .arr .unit
+abbrev P : sig.LTy := .arr (.base SBase.loc)
+
+abbrev K : LTyR (thr A).parts [] U := .arr .unit .top Fx.none
+abbrev M : LTyR (thr A).parts [] P := LTyR.arr (I := (thr A).parts) (.base SBase.loc) .top Fx.none
+abbrev drop : CTm (thr A) [] U (.lab P) := .lam (.app .stoup .unit)
+abbrev left : CTm (thr A) [] (.prod U P) (.lab P) :=
+  .lam (.new (.app (.snd .stoup) (.var .z)))
+abbrev right : CTm (thr A) [] (.prod U U) (.lab U) :=
+  .lam (.new (.app (.snd .stoup) .unit))
+
+theorem typedDrop : CDer (specs A) (eff A) (ax A) (.lab .part (K A) (drop A) (M A)) := by
+  apply CDer.lam .part (𝓔 := eff A) (ε := Fx.none)
+  exact CDer.conseq .part (CDer.app .part (CDer.stoup .part) .unit (Fx.le_refl _))
+    (fun _ _ _ => trivial)
+
+theorem typedLeft : CDer (specs A) (eff A) (ax A)
+    (.lab .part (.prod (K A) (M A)) (left A) (M A)) := by
+  apply CDer.lam .part (𝓔 := eff A) (ε := Fx.none)
+  refine CDer.subEffectReg .part (𝓔 := eff A) (ε := Fx.detNb.both Fx.none) ?_ (Fx.le_none _)
+  apply CDer.new .part (𝓔 := eff A) (ε := Fx.none)
+  exact CDer.conseq .part (CDer.app .part (CDer.snd .part (CDer.stoup .part)) (.var .z)
+    (Fx.le_refl _)) (fun _ _ _ => trivial)
+
+theorem typedRight : CDer (specs A) (eff A) (ax A)
+    (.lab .part (.prod (K A) (K A)) (right A) (K A)) := by
+  apply CDer.lam .part (𝓔 := eff A) (ε := Fx.none)
+  refine CDer.subEffectReg .part (𝓔 := eff A) (ε := Fx.detNb.both Fx.none) ?_ (Fx.le_none _)
+  apply CDer.new .part (𝓔 := eff A) (ε := Fx.none)
+  exact CDer.conseq .part (CDer.app .part (CDer.snd .part (CDer.stoup .part)) .unit
+    (Fx.le_refl _)) (fun _ _ _ => trivial)
+
+theorem square : CEqLab (poolEq A) (.prod (K A) (K A))
+    ((left A).ssubst (.pair (.fst .stoup) ((drop A).ssubst (.snd .stoup))))
+    ((drop A).ssubst (right A)) (M A) := by
+  intro γ x p hp D hd hr
+  have hv := CValidLab.slet equivariant Heap.w1 (valid (typedRight A)) (valid (typedDrop A))
+  have he := CEqLab.refl (E := poolEq A) equivariant Heap.w1 hv γ x p hp D hd hr
+  rw [CTm.den_ssubst_lab, CTm.den_ssubst_lab]
+  change RelAt _ _ _ _ (Tree.bind _ _) (Tree.bind _ _) _ at he
+  have hb : (drop A).den γ x = Tree.ret () := by simp [CTm.den, Model.val]
+  rw [hb, Tree.ret_bind] at he ⊢
+  convert he using 1
+  simp only [CTm.den, Tree.bind_assoc, Tree.ret_bind, Model.val, Model.var]
+  congr 1
+
+theorem forgets (a : A) : ¬ (drop A).KeepsNames (M A) := by
+  intro keep
+  have h := keep () a () (SepAlg.emp, Obs.none) trivial (by simp [CTm.den, Model.val])
+  change supp (𝔸 := A) a ⊆ supp (𝔸 := A) () ∪ supp (𝔸 := A) () ∪
+    supp (𝔸 := A) (SepAlg.emp : Part A (Heap A) (Fml A)) at h
+  simp [supp_unit, supp_name, NomSepAlg.supp_emp] at h
+
+theorem transfer (E : Pool.Env A (Heap A) (Fml A) ((model A).lab U)) [MulAction (FinPerm A) E.Q]
+    (q q' : E.Q) (i a : A) (D : Finset A) (ha : a ∈ D)
+    (hs : Start E D Tbl.nil i SepAlg.emp none q)
+    (hf : Fits (thr A).sem (Cfg.one Tbl.nil i ((CTm.fix .stoup (left A)).den () a) SepAlg.emp none)
+      (E.part q)) :
+    DivAt (model A).Mt (thr A).sem E D
+      (Cfg.one Tbl.nil i ((CTm.fix .stoup (left A)).den () a) SepAlg.emp none) q q' ↔
+    DivAt (model A).Mt (thr A).sem E D
+      (Cfg.one Tbl.nil i (((drop A).ssubst (.fix .stoup (right A))).den () a) SepAlg.emp none) q q' := by
+  have hD : supp (𝔸 := A) () ∪ supp (𝔸 := A) a ⊆ D := by
+    simpa [supp_unit, supp_name] using ha
+  exact typed_fix_divAt (p := (SepAlg.emp, Obs.none)) (.lam (.app .unit .stoup)) (.stoup .part)
+    (typedLeft A) (typedRight A) (typedDrop A) (square A)
+    trivial trivial trivial trivial hD hs hf
+
+end
+end Fresh
+#print axioms Fresh.transfer
+#print axioms Fresh.forgets
+```
+
+</details>
+
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.SSA.LocalDivergence.Relay.Thms +Silmaril.SSA.LocalDivergence.Critical.Thms'
+make check CHECK_TARGETS='+Silmaril.SSA.LocalDivergence.Relay.Thms +Silmaril.SSA.LocalDivergence.Critical.Thms +Silmaril.SSA.LocalDivergence.Standard.Thms'
 git ls-files 'Silmaril/SSA/LocalDivergence/*.lean' 'Silmaril/Proofs/SSA/LocalDivergence/*.lean' |
   sed -e 's/\.lean$//' -e 's|/|.|g' |
   LEAN_NUM_THREADS=1 lake env xargs -I% env SILMARIL_REPLAY_MODULE=% lean tools/compiler-explorer/Replay.lean
