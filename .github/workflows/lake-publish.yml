@@ -36,6 +36,11 @@ concurrency:
 jobs:
   publish:
     name: Publish main's Lake build
+    # Keep the workflow's writer lock above. This job also takes the group
+    # held by main CI's Lean checks, before the guard reads receipts.
+    concurrency:
+      group: main-lake-worker
+      cancel-in-progress: false
     if: github.repository == 'hiloopai/silmaril-lean' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 90

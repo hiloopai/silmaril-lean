@@ -15,10 +15,10 @@ went green because the guard skipped that job publishes nothing, nor does a fail
 replaced one.
 
 When to dispatch. The commit is skipped when it, or a newer commit, is published or being
-published. When main has moved on, the newer commit's CI run starts right after this one, and a
-publication started now runs beside its checks: the commit is then published only if no
-publication is running and none succeeded in the last WINDOW_SECONDS. Contention on the shared
-prove worker is otherwise for the prove service to settle (CI priority or capacity).
+published. When main has moved on, publish only if no publication is running and none succeeded
+in the last WINDOW_SECONDS. Main push checks and the publish job take turns on the prove
+service through a shared job concurrency group. The throttle bounds how often a publication
+delays checks of newer pushes.
 
 When the guard skips. When this commit was already published, by an earlier attempt or another
 run, or when a newer commit was. The pool's records, revision maps and source trees are keyed by

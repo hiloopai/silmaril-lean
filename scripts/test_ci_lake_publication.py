@@ -183,6 +183,25 @@ class SourceTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_main_checks_and_publication_share_one_non_cancelling_job_group(self):
+        workflows = HERE.parent / ".github" / "workflows"
+        ci = (workflows / "ci.yml").read_text()
+        publisher = (workflows / "lake-publish.yml").read_text()
+        # Separate outer groups coalesce pushes and publications independently.
+        # Only one job from each can reach the inner group at a time.
+        self.assertIn("  group: ci-${{ github.ref }}\n", ci.split("\njobs:")[0])
+        self.assertIn("  group: lake-publish\n", publisher.split("\njobs:")[0])
+        changes = ci.split("\n  changes:\n")[1].split("\n  helpers:")[0]
+        self.assertIn("    concurrency: &main-lake\n"
+                      "      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && "
+                      "'main-lake-worker' || format('ci-lake-{0}', github.run_id) }}\n"
+                      "      cancel-in-progress: false\n", changes)
+        lean = ci.split("\n  lean:\n")[1].split("\n  probes:")[0]
+        self.assertIn("    needs: changes\n", lean)
+        self.assertIn("    concurrency: *main-lake\n", lean)
+        self.assertIn("    concurrency:\n      group: main-lake-worker\n"
+                      "      cancel-in-progress: false\n", publisher.split("\n  publish:\n")[1])
+
     def test_the_publish_step_keeps_the_names_the_guard_reads(self):
         workflow = (HERE.parent / ".github" / "workflows" / "lake-publish.yml").read_text()
         self.assertIn(f"      - name: {pub.STEP}\n", workflow)
