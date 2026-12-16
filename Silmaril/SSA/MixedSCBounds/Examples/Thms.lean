@@ -38,4 +38,13 @@ theorem strict_upper :
       ∅ (.inl (.num 0)) (logs (updated l)) :=
   Proofs.SSA.MixedSCBounds.strict_upper l F El
 
+/-- The same view that can issue CAS has not seen the last
+write for ordinary read. Neither comparison pool detects this
+race fault. This is a physical pool, without an ownership premise. -/
+theorem hidden_race :
+    RPoolFaults (pool 𝔸 F El) (testRead l F El, Views.init (initialView l)) (updated l) ∧
+    ¬ (sc 𝔸 F El).PoolFaults (testRead l F El) (erase (updated l)) ∧
+    ¬ (observing F El (flat 𝔸) lastHeap).PoolFaults (testRead l F El) (logs (updated l)) :=
+  Proofs.SSA.MixedSCBounds.hidden_race l F El
+
 end Silmaril.SSA.MixedSCBounds

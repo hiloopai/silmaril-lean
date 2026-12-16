@@ -121,4 +121,27 @@ theorem probe_ra_safe (hn : N.step ⟨k, (a, V)⟩ m ≠ none) :
     | refl => cases hf <;> exact no_node (returned y) (St.threads_init _) ‹_›
     | step ht _ => cases ht <;> exact no_node (returned y) (St.threads_init _) ‹_›
 
+/-- A single nonfaulting instruction has no faulting schedule. -/
+theorem probe_safe (hn : M.step ⟨k, a⟩ m ≠ none) :
+    ¬ M.PoolFaults (probe 𝔸 S k a) m := by
+  rintro ⟨_, _, hr, hf⟩
+  cases hr with
+  | refl =>
+    cases hf
+    all_goals
+      obtain ⟨rfl, eq⟩ := at_node ‹(probe 𝔸 S k a).tree _ = _›
+      have kinds := congrArg ActSig.Act.kind (SSA.Tree.node_act_inj eq)
+      cases kinds
+    obtain ⟨rfl, _⟩ := SSA.Tree.node_mk_inj eq
+    exact hn (by assumption)
+  | step hs hr =>
+    obtain ⟨y, _, rfl⟩ := sc_first hs
+    cases hr with
+    | refl => cases hf <;> exact no_node (returned y) (St.threads_init _) ‹_›
+    | step ht _ => cases ht <;> exact no_node (returned y) (St.threads_init _) ‹_›
+
+theorem probe_ra_faults (hf : N.step ⟨k, (a, V)⟩ m = none) :
+    RPoolFaults N (probe 𝔸 S k a, Views.init V) m :=
+  ⟨_, _, .refl .., .base (at_main k a) hf⟩
+
 end Silmaril.Proofs.SSA.MixedSCBounds

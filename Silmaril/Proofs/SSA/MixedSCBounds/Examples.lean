@@ -93,4 +93,22 @@ theorem strict_upper :
     exact no_failure l ((cas_agrees_iff (.num 2) (entry l) ch hv).mpr
       (lastMismatch_of_seen (.num 1) (seen l)) B (.inl v) U n ha)
 
+/-- The same view that can issue CAS has not seen the last
+write for ordinary read. Neither comparison pool detects this
+race fault. This is a physical pool, without an ownership premise. -/
+theorem hidden_race :
+    RPoolFaults (pool 𝔸 F El) (testRead l F El, Views.init (initialView l)) (updated l) ∧
+    ¬ (sc 𝔸 F El).PoolFaults (testRead l F El) (erase (updated l)) ∧
+    ¬ (observing F El (flat 𝔸) lastHeap).PoolFaults (testRead l F El) (logs (updated l)) := by
+  refine ⟨probe_ra_faults ?_, probe_safe ?_, probe_safe ?_⟩
+  · apply step_read_race (entry l)
+    rw [initialView, RA.View.set_ts_self, pairHistory, Hist.lastTs_add _ _ (Nat.lt_succ_self _),
+      first, Hist.lastTs_one]
+    exact Nat.lt_succ_self _
+  · change Std.stepD16 (𝔸 := 𝔸) .read l (erase (updated l)) ≠ none
+    simp [Std.stepD16, erase_val_some (entry l)]
+  · change (flat 𝔸).step ⟨.inl .read, l⟩ (logs (updated l)) ≠ none
+    simp [flat, flatStep, access, logs_some (entry l)]
+    exact Option.some_ne_none _
+
 end Silmaril.Proofs.SSA.MixedSCBounds

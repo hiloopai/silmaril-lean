@@ -27,4 +27,8 @@ variable (F : Type) [Nominal 𝔸 F] {I : Type} (El : I → Type) [∀ i, Nomina
 def testCAS : St 𝔸 (signature 𝔸 F El) (Val 𝔸 ⊕ PUnit.{1}) :=
   probe 𝔸 (signature 𝔸 F El) (.inl (.inr .cas)) (l, .num 1, .num 2)
 
+/-- An ordinary read of the same cell. -/
+def testRead : St 𝔸 (signature 𝔸 F El) (Val 𝔸) :=
+  probe 𝔸 (signature 𝔸 F El) (.inl (.inl .read)) l
+
 end Silmaril.SSA.MixedSCBounds

@@ -32,4 +32,13 @@ theorem probe_ra_safe (hn : N.step ⟨k, (a, V)⟩ m ≠ none) :
     ¬ RPoolFaults N (probe 𝔸 S k a, Views.init V) m :=
   Proofs.SSA.MixedSCBounds.probe_ra_safe hn
 
+/-- A single nonfaulting instruction has no faulting schedule. -/
+theorem probe_safe (hn : M.step ⟨k, a⟩ m ≠ none) :
+    ¬ M.PoolFaults (probe 𝔸 S k a) m :=
+  Proofs.SSA.MixedSCBounds.probe_safe hn
+
+theorem probe_ra_faults (hf : N.step ⟨k, (a, V)⟩ m = none) :
+    RPoolFaults N (probe 𝔸 S k a, Views.init V) m :=
+  Proofs.SSA.MixedSCBounds.probe_ra_faults hf
+
 end Silmaril.SSA.MixedSCBounds
