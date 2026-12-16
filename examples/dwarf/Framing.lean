@@ -29,10 +29,13 @@ private def seek (s : Session) (goal : Nat) : IO Unit := do
 private def compareSmall (s : Session) (src : Sections) (opaqueNames : Bool) : IO Unit := do
   let (all, finish) ← requireOk s.scan
   match Traversal.decode .gnuFlags .little src 0 .info with
-  | .error (.unsupported "attribute" a) =>
-    unless opaqueNames && [0x2137, 0x2138].contains a do
-      throw (IO.userError s!"unexpected unsupported name {a}")
-  | .error err => throw (IO.userError (reprStr err))
+  | .error err =>
+    unless opaqueNames do throw (IO.userError (reprStr err))
+    -- The unversioned table scan reports its v5 error. Check the exact
+    -- unsupported name under this CU's own version as well.
+    let .error (.unsupported "attribute" a) := decode .gnuFlags .little src 0 .info
+      | throw (IO.userError "expected unsupported attribute")
+    unless [0x2137, 0x2138].contains a do throw (IO.userError s!"unexpected name {a}")
   | .ok idx =>
     if opaqueNames || idx.records.map project != all then
       throw (IO.userError "unexpected strict traversal")
