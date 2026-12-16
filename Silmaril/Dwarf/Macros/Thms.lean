@@ -8,6 +8,10 @@ import Silmaril.Proofs.Dwarf.Macros.Trace
 public section
 namespace Silmaril.Dwarf.Macros
 
+theorem trace_iff (units : List MacroUnit) (root : Nat) (evs : List Event) :
+    (∃ k, trace units root k = .ok evs) ↔ Expands units [.includeUnit root] evs :=
+  Silmaril.Proofs.Dwarf.Macros.trace_iff units root evs
+
 theorem balanced_iff (depth : Nat) (evs : List Event) :
     balanced depth evs = true ↔ Nested depth evs :=
   Silmaril.Proofs.Dwarf.Macros.balanced_iff depth evs
