@@ -138,9 +138,9 @@ and precision of newly created locks. Include all four in a release.
 Krishnaswami on effects, lock precision and thread laws. See the
 [changed paths through dc29232](delta.tsv) and
 [further changes through 6f25f34](delta-later.tsv).
-The [changes through d2467f2](delta-typing.tsv) include
-[decisions 41–42](corrections.md#preconditions-and-typing) on
-preconditions and unreachable exits, the
+The [changes through 2a270df](delta-typing.tsv) include
+[decisions 41–43](corrections.md#preconditions-and-typing) on
+preconditions, unreachable exits and facts passed to fork children, the
 [restricted fork–join proof](corrections.md#restricted-fork-and-join)
 and the
 [proposed ghost calculus](corrections.md#proposed-ghost-calculus).

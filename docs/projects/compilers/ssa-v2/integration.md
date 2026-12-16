@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`ff56aabd502f52c007be037250d79a91b207d661`. Its links identify
+`26f95f6c51878de1c73cc21412a0af9310ee38e0`. Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
@@ -203,6 +203,12 @@ their observations matter even for loop-free programs.
   source shares, agreement with memory and the policy check.
   Overlap is allowed for move. `stable` covers finite sequences
   of calls owned by the complement, rechecking the policy each time.
+- [x] [Combined Sail handlers](../../../../Silmaril/Machine/MemInterface/V2/Sail/ResourceMix/README.md).
+  For protected bulk calls `CSL.triple`, `ssa_iff` and `sc_replay`
+  relate the framed handler, typed dialect and isolated SC loop.
+  `Calloc.lower_eq` matches allocation followed by guarded zero
+  fill at the endpoint with the monitor, mask and generation
+  conditions. Individual call events remain visible.
 - [ ] Interpret UB and refinement at the level of terms and contexts.
   Check prefix composition after a race, unselected branches, loops
   without returns, and maps of signatures. Preserve the differences
@@ -253,6 +259,7 @@ with the required memory and ABI hypotheses.
 | [C2, LLVM and fetched x86](../../databases/sqlite-c-lifting.md) | 11 C definitions have LLVM comparisons. Three returning leaves and one call boundary have fetched x86 comparisons. These overlap the preceding rows. |
 | [Status query in CSL](../../../../Silmaril/SSA/SQLiteCSL/README.md) | `status_fields` uses a selected initialized mutex and whole-word slots. This client models SQLite **3.50.4** at a valid opcode. It has no machine-code or ABI comparison with the 3.54.1 image. |
 | [Sail mutex](../../../../Silmaril/Machine/SQLiteCSL/Mutex/Thms.lean) | `query` and `nested_query` use enter/leave at a dynamic depth. Reentry into a recursive mutex retains one copy of the invariant. `handler_step` projects a successful call and `protocol_step` tracks control for a live issuer. |
+| [Protected allocation](../../../../Silmaril/Machine/SQLiteCSL/Buffer/README.md) | `resize_and_free` handles two clients using one mutex. The unit of ownership is the whole arena. An unsuccessful positive resize retains the saved pointer. Successful resize retires the old generation. The calls are atomic and the client uses the allocation model. |
 
 The [additional checks](checks.md#additional-results) include the
 dialect and fixture theorems. The machine and ELF guides give their

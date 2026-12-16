@@ -17,6 +17,7 @@ is required to build Silmaril.
 | `5728aa744fb48b4b2819c589ea9debe88ba550fe` | Combined import of `SSA`, `SSA.Thread.PoolSloppy` | 513 | 26,314 | 15,972 |
 | `7c2ae0a87f4fb7670f38801690d18cbb088e7fb1` | Combined import of `SSA`, `SSA.Thread.PoolSloppyBeside` | 514 | 26,319 | 15,967 |
 | `7c4f71df7d2d37d87299cfa0ef091612b0c9bbfd` | Combined import of `SSA`, `SSA.Thread.PoolSloppySplit` | 515 | 26,346 | 15,985 |
+| `d2467f273b78838ad496e8458f8c073733d0d560` | Combined import of `SSA`, `SSA.Thread.PoolSloppyMerge` | 521 | 26,537 | 16,112 |
 
 All built under the source lockfile with Lean 4.34.0, with warnings.
 Fresh kernel replay passed. For every constant entry in the indicated
@@ -125,31 +126,35 @@ extensions. Rule numbers by themselves refer to the concurrent notes.
 `lab-assertions-*.md` notes. Other entries refer to the
 [Silmaril comparisons](integration.md).
 
-Separate clients resolved all **383 names** through **114 public
-imports** at `ff56aabd502f52c007be037250d79a91b207d661`. The index
-contains 378 theorems and five definitions. The last column identifies
+Separate clients resolved all **397 names** through **118 public
+imports** across the revisions below. The index
+contains 392 theorems and five definitions. The last column identifies
 the version of the proofs and dependencies checked by fresh kernel
-replay and transitive axiom collection. All six batches passed
+replay and transitive axiom collection. All seven batches passed
 warning-as-error builds and used only the three permitted axioms.
 
-| Replay version | Batch | Lean roots | Silmaril modules | Constant entries | Theorem entries |
+| Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `610948c` | Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
-| `610948c` | Purity, powerset heap and spawn | 6 | 379 | 11,736 | 8,189 |
-| `45584be` | Revised umbrella, concurrent syntax and safety, SSA, assertion completeness, raw RA and CAS contracts | 17 | 1,958 | 51,925 | 37,231 |
-| `45584be` | Determinism, resumptions, substitution and contexts, metalanguage, whole cells and separation logic | 13 | 1,118 | 29,036 | 19,537 |
-| `ff56aab` | Ordered pools, context representation, powerset equations, spawn translation, contracts and lock outcomes | 12 | 1,244 | 35,401 | 24,868 |
-| `ff56aab` | Sequential equations, multiple spawns, Sail ranges and SQLite mutex | 4 | 970 | 39,715 | 24,886 |
+| `610948c` | A · Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
+| `610948c` | B · Purity, powerset heap and spawn | 6 | 379 | 11,736 | 8,189 |
+| `45584be` | C · Revised umbrella, concurrent syntax and safety, SSA, assertion completeness, raw RA and CAS contracts | 17 | 1,958 | 51,925 | 37,231 |
+| `45584be` | D · Determinism, resumptions, substitution and contexts, metalanguage, whole cells and separation logic | 13 | 1,118 | 29,036 | 19,537 |
+| `ff56aab` | E · Ordered pools, context representation, powerset equations, spawn translation, contracts and lock outcomes | 12 | 1,244 | 35,401 | 24,868 |
+| `ff56aab` | F · Sequential equations, multiple spawns, Sail ranges and SQLite mutex | 4 | 970 | 39,715 | 24,886 |
+| `26f95f6` | G · Fork motion, protected allocation and Sail bulk calls | 6 | 760 | 33,626 | 19,999 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
 `b99de2d8a811badc06341b3d41d8047ae1c082ee`. The next 113 were
 checked at `45584be641aa49ab4aad5b7355e93a3a74fa8671`, including
 a replay at `db41427714f28ccb77a03f6f437131224660cdb3`. A further
-76 were checked at `ff56aab`, including a replay at
+76 were checked at `ff56aabd502f52c007be037250d79a91b207d661`,
+including a replay at
 `04b153a944d842220f1edf3869586273d6bcd4e8`. Within each pair
 the earlier batch’s modules, toolchain and manifest were unchanged
 at the later revision. Scoped `make check` passed for these sets.
+The next 14 were checked at
+`26f95f6c51878de1c73cc21412a0af9310ee38e0`.
 The batches overlap and include proof modules and worked examples.
 For native indexed LambdaSSA the replay roots were `SCF.Validation`
 and `Institution.Exact`. The comparisons of instruction sites and
@@ -182,6 +187,22 @@ for header, names in groups.items():
     subprocess.run(["lean", "-DwarningAsError=true", "--stdin"],
                    input="\n".join(code), text=True, check=True)
 PY
+```
+
+For a combined replay, copy [roots.tsv](roots.tsv) to the root of
+a checkout at the indicated revision. For example the following
+checks batch B. The temporary import root goes outside the checkout.
+
+```sh
+set -eu
+batch=B
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+awk -v b="$batch" '$1 == b {print $3}' roots.tsv > "$tmp/roots"
+test -s "$tmp/roots"
+lake --wfail build $(sed 's/^/+/' "$tmp/roots")
+sed 's/^/import /' "$tmp/roots" | lake env lean --stdin -o "$tmp/SSACheckBatch.olean"
+lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh SSACheckBatch' sh "$tmp"
 ```
 
 ### Using the pool bridge

@@ -299,10 +299,12 @@ demonstrate an optimization.
 
 The [adaptations](../../ssa-krishnaswami-extensions.md) give these
 eight proofs on the pinned model, bringing Krishnaswami’s total to
-**11 of 15**. Silmaril’s `ThreadLaws.forkFork` brings it to **12**.
+**11 of 15**. Silmaril’s `ThreadLaws.forkFork` and
+`ThreadLaws.forkPast` bring the count to **13** under the
+indicated hypotheses.
 For each field marked “Later” use `SSA.Ref.poolLaw_` followed by
 the field name. See the [public imports](extensions.tsv).
-One of the other three fields is **false**. In
+One of the other two fields is **false**. In
 [`Silmaril.SSA.ThreadLaws.Nested`](../../../../Silmaril/SSA/ThreadLaws/Thms.lean),
 `not_poolThreadLaws` rules out the entire pinned package for the
 standard heap over integer names, for **any** choice of effects.
@@ -323,7 +325,7 @@ standard heap over integer names, for **any** choice of effects.
 | `acquireAcquire` | `poolLaw_acquireAcquire` uses safety. Equality here can hide deadlock. |
 | `acquireRelease` | `poolLaw_acquireRelease` uses the whole lock. With a share, check the one-way `LeS.acquire_release`. |
 | `forkFirst` | Gap. Local child valid in total mode. |
-| `forkPast` | Gap. Local intervening region valid in total mode. |
+| `forkPast` | New `Silmaril.SSA.ThreadLaws.forkPast` moves a fork past a local region valid in total mode. Require partial validity of both sides, local actions, no invention, equivariance and (W1). No fairness or determinism premise. |
 
 - [ ] Derive `commute-local` with its formula and precision premises.
   For typed regions a child is already sequenced with stop. Prove

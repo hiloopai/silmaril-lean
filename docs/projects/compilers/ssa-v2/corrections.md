@@ -195,11 +195,11 @@ both the finite theorem and [Silmaril’s unbounded proof of (P7)](../../ssa-poo
 ## Preconditions and typing
 
 The [third path list](delta-typing.tsv) runs from `6f25f34` to
-`d2467f273b78838ad496e8458f8c073733d0d560`, observed on
-2026-12-16. The net change from the pin spans 47 commits and
-135 paths. Krishnaswami added 25 Lean topics and one note and changed
-102 Lean files and seven notes. No path was deleted. Two decisions
-affect (S7).
+`2a270df09a4198d494481f6c0ecb2a50b605ac03`, observed on
+2026-12-16. The net change from the pin spans 54 commits and
+141 paths. Krishnaswami added 26 Lean topics and one note and changed
+107 Lean files and seven notes. No path was deleted. The changes
+to (S7) come in stages.
 
 - **Decision 41** at `d624248a5142e21987e03fb44a89210b6b9cb60c`.
   In `notes/concurrent/{syntax,equations,theorems}.md` and
@@ -232,8 +232,19 @@ at `87442f40a7048075efcd17119ceab49afbf1da04`.
   obstruction in `notes/concurrent/theorems.md` (S7). At a fork,
   a pure equality entailed by the parent’s frame may be absent
   from the child's precondition. Construct the example on the
-  revised rules. **Open** Prove rewriting with unchanged fork
-  children or justify a rule passing pure facts to the child.
+  revised rules.
+- [ ] **Decision 43** at `d71a08891a09ff474960431bd13f169013d84ae1`.
+  The child may assume a pure assertion entailed by the full parent
+  precondition. Its transferred resources are unchanged. For the
+  semantic rule the proposed assertion says that some state
+  satisfies the parent precondition at this environment. Derive
+  the rule for expressible pure assertions and recheck (S7),
+  substitution, framing and soundness. At `2a270df` this change
+  is in `notes/concurrent/syntax.md`. The `fork` and
+  `forkTotal` rules in `lean/SSA/Conc/Rules.lean` still give
+  the child only its original annotated precondition.
+
+### First segments of a revised pool
 
 For Krishnaswami’s independent approach to (P7) on the revised
 calculus, `3d176ca` adds `lean/SSA/Thread/PoolSloppy.lean` and
@@ -248,8 +259,13 @@ all three topics lie **outside the root**. At `d2467f2` add
 `lean/SSA/Thread/PoolSloppyMerge.lean` to reach all four.
 `SSA.Pool.merge_sloppy` simulates the marked first segment in
 the pool with exchanges, assuming (W1), persistence and no
-invention. These steps toward the revised bridge are separate
-from the [Silmaril bridge for the pinned calculus](concurrent.md#pools).
+invention. At `a0e82b4`, `SSA.Machine.TEqF.pool_div_seg`
+and `pool_inf_seg` handle runs remaining in the first segment.
+`0e58797` factors out the nominal option instance into
+`lean/SSA/Nom/Option.lean`. From `3c636e9` the four topics
+on exchanges are explicit root imports. Runs traversing
+arbitrarily many segments remain a separate case in this
+source proof. See the [Silmaril bridge for the pin](concurrent.md#pools).
 
 ## Restricted fork and join
 
@@ -267,14 +283,18 @@ pinned field](concurrent.md#thread-laws) still applies to the pin.
 The empty stop postcondition in `PoolEqT` already constrains
 the main thread on safe inputs. The new tree hypothesis addresses
 returns in *nested* children. Check both when adapting this proof
-to a term-level interface in Silmaril.
+to a term-level interface in Silmaril. At `24b5622` the
+root lists the new topics explicitly. At `53ef5e9` the
+intermediate configuration is generalized to `SSA.Pool.FJThr`,
+for an arbitrary triple of trees.
 
 ## Proposed ghost calculus
 
 `notes/concurrent/ghost.md` first appears at `7c2ae0a`. These
 line numbers apply there only. Krishnaswami proposes replacing
-several rules. Keep the original judgments and counterexamples
-available when evaluating the proposal.
+several rules. At `2a270df` he records a provisional choice of
+havoc without a binder. Keep the original judgments and
+counterexamples available when evaluating the proposal.
 
 - [ ] Lines 1–44. Distinguish real actions, ghost observations
   and specification code. State atomicity and which steps
