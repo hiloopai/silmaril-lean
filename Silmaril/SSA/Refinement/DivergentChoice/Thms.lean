@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Refinement.DivergentChoice.Defs
 import Silmaril.Proofs.SSA.Refinement.DivergentChoice
 import Silmaril.Proofs.SSA.Refinement.DivergentChoice.Along
+import Silmaril.Proofs.SSA.Refinement.DivergentChoice.Pools
 
 /-!
 # Choice before divergence on Neel Krishnaswami's standard SC heap
@@ -109,5 +110,20 @@ theorem refines (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
 theorem not_reverse (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
     ¬ (model A).Mt.RefNom D (bothCells a b) (eitherCell a b) w :=
   Proofs.not_reverse ha hb hne
+
+/-! ## Open pools -/
+
+open SepAlg
+open scoped ProdAlg
+
+/-- Five observations refine forward. Even the four original observations fail in reverse. -/
+theorem strict (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) (hw : supp w ⊆ D)
+    (he : ∀ (π : FinPerm A) (φ : F) r, r ∈ sem φ → π • r ∈ sem (π • φ)) :
+    let p : Part A (Heap A) F := (w, emp)
+    let l := Tree.thrF (𝔸 := A) (Fml := F) (eitherCell a b)
+    let u := Tree.thrF (𝔸 := A) (Fml := F) (bothCells a b)
+    Pool.LeR (model A).Mt sem (fun _ => ∅) D l u p ∧
+      ¬ Pool.ShowsLeS (model A).Mt sem (fun _ => ∅) D u l p :=
+  Proofs.strict ha hb hne hw he
 
 end SSA.Refinement.DivergentChoice
