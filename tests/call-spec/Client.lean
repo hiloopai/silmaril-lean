@@ -47,3 +47,24 @@ example (s : Int) (m : Nat → Int) : nowInto ⟨none⟩ (s, m) = (now s, m) := 
 
 example (s : Int) (m : Nat → Int) (k : Nat) :
     (nowInto ⟨some k⟩ (s, m)).2 k = s := by simp [nowInto_cell]
+
+open Silmaril.Logic.Hoare
+
+-- One certificate with heterogeneous interfaces. Each branch uses a concrete proof.
+private def calendar : Operation → Transport.Sentence (Transport.System.of execution.logic)
+  | .encode => sentence (spec Operation.encode) encode?
+  | .fromUnix => sentence (spec Operation.fromUnix) fromUnix
+  | .now => sentence (spec Operation.now) now
+
+private instance : Bundle.Valid calendar where
+  get
+    | .encode => (sentence_iff _ _).mpr encode_correct
+    | .fromUnix => (sentence_iff _ _).mpr fromUnix_correct
+    | .now => (sentence_iff _ _).mpr now_correct
+
+example (pick : Nat → Operation) : Bundle.Valid (calendar ∘ pick) :=
+  Bundle.Valid.rekey inferInstance pick
+
+-- A family of layouts can instead use the same plain bundle API as prefix grammars.
+example : Bundle.Valid (entries (split (L := Nat)) (fun p => (spec Operation.encode).out p)) :=
+  (entries_iff _ _).mpr split_correct

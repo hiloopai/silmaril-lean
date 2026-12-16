@@ -90,6 +90,15 @@ The [Hoare adapter][hoare] uses the existing `Execution` and `Selection`.
 selection into functions. Use [simulation][implementation] to compare an
 independently interpreted implementation.
 
+Use [`Bundle.Valid`][bundle] for the same certificate type as the prefix
+grammar library. For a family with one input and result type, `entries_iff`
+turns pointwise proofs into a bundle over `Bundle.functions` and back.
+For heterogeneous interfaces, use `sentence` and `sentence_iff` at each
+key. The typed client certifies encoding, Unix conversion and clock reads in
+one bundle, then reindexes it by an arbitrary selector. It also certifies
+every split layout in a homogeneous bundle. Neither requires a new object
+representation.
+
 [Neel Krishnaswami][notice] authored the λ_iter syntax and relational
 semantics used by the [SSA adapter][ssa]. `select` interprets arbitrary unary
 pure terms. `applyArg_total_iff` specializes selection to an application.
@@ -124,6 +133,7 @@ lake env leanchecker --fresh Silmaril.SSA.CallSpec.Thms
 [chronology]: ../projects/numerics/julian-chronology.md
 [gregorian]: ../projects/numerics/gregorian-date-conversion-references.md
 [hoare]: ../../Silmaril/Logic/Hoare/CallSpec/Thms.lean
+[bundle]: hoare-bundles.md
 [implementation]: hoare-implementations.md
 [ssa]: ../../Silmaril/SSA/CallSpec/Thms.lean
 [notice]: ../../NOTICES/KrishnaswamiSSA/README.md
