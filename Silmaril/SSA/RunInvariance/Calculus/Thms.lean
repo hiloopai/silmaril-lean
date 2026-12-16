@@ -23,8 +23,9 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
   {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
   {R : Bool → Ref.CRuleD16 → Prop}
 
-/-- K3. The safety clause of `roInv` holds for validity on runs. The
-effect premise in `SafeRel.RoInv` allows lockset-sensitive assertions. -/
+/-- K3 with segment effects. Given run validity, `CEffReg Es L r P δ` and `δ.ro`,
+the exit assertion holds at the entry token. For the order-based partial
+rule, decision 69 requires the added assertion to ignore the lockset. -/
 theorem scRuns_roInv (hW : NomSepAlg.W1 𝔸 W) : (scRuns T).RoInv Es :=
   Proofs.scRuns_roInv hW
 

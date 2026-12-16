@@ -8,11 +8,18 @@ at `311db28ddf11fee11b2e8cc2f9234134fc68839f`.
 The earlier [segment proof](run-invariance.md) and [direct typing
 theorem](run-typing.md) remain available on the guarded calculus.
 
-## Which read-only premise restores the lockset?
+<a id="which-read-only-premise-restores-the-lockset"></a>
 
-The segment effect in K3 of `notes/concurrent/invariant-safety.md` §4
-does. No restriction on the lockset dependence of either assertion is
-needed. The [read-only API](../../../Silmaril/SSA/DesignatedRuns/ReadOnly/Thms.lean)
+## K3 with segment effects
+
+For K3 of `notes/concurrent/invariant-safety.md` §4, the pinned
+[`SafeRel.RoInv`](../../../Silmaril/SSA/KrishnaswamiDesignations/Conc/EffRo/Defs.lean)
+assumes run validity, `CEffReg Es L r P δ` and `δ.ro`. This segment
+effect puts each exit in `L` at the entry token. Both `L` and the
+added assertion `F'` may inspect its lockset.
+[Decision 69](comparisons/partial-locksets.md) governs a different
+partial rule, where read-only behaviour is expressed by the run order.
+The [segment API](../../../Silmaril/SSA/DesignatedRuns/ReadOnly/Thms.lean)
 allows arbitrary designations of the choice action, location, thread
 identifier and lock types.
 
@@ -32,7 +39,7 @@ example {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig}
 end SSA.Designated.Ref
 ```
 
-All theorems below are in `SSA.DesignatedRuns`.
+The following segment results are in `SSA.DesignatedRuns`.
 
 * `validRuns_ro` strengthens an arbitrary run triple with preservation
   of the entry part. The full entry holding satisfies the assertion at
@@ -41,7 +48,7 @@ All theorems below are in `SSA.DesignatedRuns`.
   return and stop predicates can depend on known names.
 * `validRuns_ro_frame` restores the joined part with W1 and an empty
   stop predicate. W1 says that a join's support is the union of the
-  two supports. `scRuns_roInv` gives the original rule with arbitrary
+  two supports. `scRuns_roInv` gives the segment rule with arbitrary
   added and framed assertions and continuation effect. The proof reuses
   [segment extraction](../../../Silmaril/SSA/RunInvariance/Segment/Thms.lean)
   on the unchanged pool semantics.
@@ -51,13 +58,33 @@ All theorems below are in `SSA.DesignatedRuns`.
   The [client](../../../tests/ssa/designated-runs/Client.lean) rules out
   a singleton exit assertion requiring a different lockset.
 
-Krishnaswami's L1 at `3aadfd55af317a76bfff68a017f9a9197a12ad3b`
-starts with a different premise. The tree is below a return or bottom
-in the pool order. Pool validity permits an existential choice of exit
-lockset. L1 requires either the added assertion or every exit assertion
-to be insensitive to that choice. His counterexample at a bare return
-uses two different locksets. The characterization above explains why
-that example cannot satisfy K3's segment premise.
+## Decision 69 for partial mode
+
+Krishnaswami's [L1](../../../Silmaril/SSA/KrishnaswamiErasure/Conc/RoRuns/Thms.lean)
+at `3aadfd55af317a76bfff68a017f9a9197a12ad3b`
+assumes W1, run validity and a comparison below a return
+or bottom at every supported input. The order sees the pool part.
+The partial post accepts **some** exit lockset. L1 applies if either
+`F'` or every exit assertion of `L` ignores the lockset. Without a
+compatibility condition, even a bare return admits conflicting entry
+and exit locksets. The segment premise above rules out that example.
+
+In `notes/lab-assertions-fork.md` §9, decision 69 at
+`259dd30857d2f9188fbfc7e00497ddec75556af3` chooses the **first**
+alternative for the partial rule. Require `hF' : ∀ γ, NoLockset (F'.sat γ)`.
+Changing only the token's lockset must preserve `F'`. There is no
+such restriction on `L` or on the separating frame `F`.
+The [order client](../../../tests/ssa/designated-runs/Order.lean)
+applies `scRuns_roInv_leRet hW (Or.inl hF') hv hro φ` in
+`SSA.Designated.Ref` and tests the
+distinction between fixing a token level and fixing an exact lockset.
+The decision leaves total mode unchanged because it tracks the lockset.
+
+At `259dd308` only the plan changed. The pinned
+[`CDer.roInv`](../../../Silmaril/SSA/KrishnaswamiDesignations/Conc/Rules/Thms.lean)
+asks for `𝓔.pred .ro ε` and accepts arbitrary `F'` in both modes.
+The typing results below interpret effects on segments. L1 proves the
+order-based safety step only.
 
 ## What a typing gives on runs
 
@@ -75,8 +102,8 @@ Krishnaswami's `CDerOn.soundIn` to this distinct judgement type.
   and the generator laws.
 * `transfer_of_eqSem` uses a sound interpretation of inner equations
   that preserves effects. `transfer_std` uses equality at a type.
-* `typing_std` allows all rules with the standard effects, valid
-  action effects and typed input axioms. An axiom on two SC-valid
+* `typing_std` allows all pinned rules with the standard segment
+  effects, valid action effects and typed input axioms. An axiom on two SC-valid
   terms must entail `TEqAt`. The generator laws then follow.
   Partial typings give run validity, total typings retain SC total
   safety, and both give the effect. The client uses both equality
@@ -99,8 +126,9 @@ this interval change imports and documentation without changing the
 declarations. These SC proofs need no RA premises.
 
 ```sh
-lake build --wfail +Silmaril.SSA.DesignatedRuns.Thms
+lake build --wfail +Silmaril.SSA.DesignatedRuns.Thms +Silmaril.SSA.KrishnaswamiErasure.Conc.RoRuns.Thms
 lake env lean -DwarningAsError=true tests/ssa/designated-runs/Client.lean
+lake env lean -DwarningAsError=true -DautoImplicit=false tests/ssa/designated-runs/Order.lean
 lake env lean -DwarningAsError=true tests/ssa/designated-runs/Audit.lean
 lake env leanchecker --fresh Silmaril.SSA.DesignatedRuns.Thms
 make check CHECK_TARGETS=+Silmaril.SSA.DesignatedRuns.Thms

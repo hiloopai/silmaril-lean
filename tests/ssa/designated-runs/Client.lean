@@ -2,7 +2,7 @@ module
 
 import Silmaril.SSA.DesignatedRuns.Thms
 
-/-! Direct K3 typing with every source rule available. -/
+/-! Direct typing with segment effects and every rule of the pinned calculus. -/
 
 namespace SSA.Designated.Ref
 

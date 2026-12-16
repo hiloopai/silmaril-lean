@@ -12,6 +12,9 @@ volatile int saved = 33;
 __attribute__((noinline)) int calc(int x) {
   int y = x + 9;
   saved = y;
+#ifdef PACKED_GCC
+  asm volatile ("" : "+a"(y));
+#endif
   return x * y;
 }
 int main(void) { return calc(saved); }
@@ -68,7 +71,7 @@ def snapshot(path, exe, pc):
     return words[1:]
 
 
-def check(cc, version, path):
+def check(cc, version, path, packed=False):
     exe = path / "example"
     src = path / "example.c"
     src.write_text(SOURCE)
@@ -76,6 +79,11 @@ def check(cc, version, path):
         cc,
         f"-gdwarf-{version}",
         "-O2",
+        *(
+            ["-DPACKED_GCC", "-gno-variable-location-views"]
+            if packed and cc == "gcc"
+            else []
+        ),
         "-ffunction-sections",
         "-no-pie",
         src,
@@ -132,6 +140,7 @@ def check(cc, version, path):
         "-DwarningAsError=true",
         "--run",
         "tests/dwarf/LocationCompiler.lean",
+        *(["--packed"] if packed else []),
         path,
         str(version),
         addr,
@@ -143,7 +152,7 @@ def check(cc, version, path):
         *scope,
         *registers,
     )
-    print(f"{cc} DWARF {version} passed")
+    print(f"{cc} DWARF {version} packed={packed} passed")
 
 
 if __name__ == "__main__":
@@ -151,3 +160,4 @@ if __name__ == "__main__":
         for dwarf in (4, 5):
             with tempfile.TemporaryDirectory() as tmp:
                 check(compiler, dwarf, Path(tmp))
+                check(compiler, dwarf, Path(tmp), packed=True)

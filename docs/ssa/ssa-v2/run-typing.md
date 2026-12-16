@@ -13,7 +13,11 @@ The characterization and the direct typing theorem below are new.
 Yes. For the standard segment effects, **every derivable region or label
 typing** is sound under the model and input hypotheses below. The partial
 mode gives validity on runs. The total mode retains SC total safety.
-Both give the effect clause. There is no rule-set restriction.
+Both give the effect clause. This result covers all rules of the pinned
+calculus. [Decision 69](comparisons/partial-locksets.md) requires the
+added assertion to ignore the lockset when partial read-only behaviour
+is defined by run order. The [order-based safety proof](designated-runs.md#decision-69-for-partial-mode)
+does not establish typing soundness with a replacement effect semantics.
 
 The [public client](../../../tests/ssa/run-typing/Client.lean) applies
 `CDer.eqEffectReg`, then `CDer.roInv`, and separately `CDer.eqEffectLab`.
