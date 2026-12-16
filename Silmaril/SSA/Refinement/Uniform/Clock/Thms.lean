@@ -48,9 +48,13 @@ def ticket (k : ℤ) (v : Credit) : World :=
 
 def sem (a : ℤ) : Set Share := {p | ∃ v, p = (ticket a v, emp)}
 
+/-- Advance a present writer. Absent writers stay absent. -/
+def advance (w : World) : World :=
+  ⟨(w.val.1, ⟨if w.val.2.1.n = 0 then 0 else w.val.2.1.n + 1⟩, w.val.2.2),
+    by have h := w.property.1; dsimp; split <;> omega, w.property.2⟩
+
 /-- The writer advances and adds exactly one fresh entry. -/
 def Writes (w : World) (k : ℤ) (i : ℕ) (v : Rank ⊕ ℤ) (z : World) : Prop :=
-  w.val.2.1.n = i + 1 ∧ z.val.2 = (⟨i + 2⟩, w.val.2.2) ∧
-    Join (FMap.single k (Excl.mk (i, v))) w.val.1 z.val.1
+  w.val.2.1.n = i + 1 ∧ Join (ticket k (i, v)) (advance w) z
 
 end SSA.Refinement.Uniform
