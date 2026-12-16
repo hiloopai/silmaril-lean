@@ -2,6 +2,7 @@ module
 
 import Silmaril.Dwarf.Line.Thms
 import Silmaril.Dwarf.Line.FileChecks
+import Silmaril.Dwarf.Line.Attribution.Checks
 
 /-! # Kernel checks of the DWARF line machine and source contract -/
 
