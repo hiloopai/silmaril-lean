@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.BaseInsertion.Defs
+import Silmaril.Proofs.SSA.BaseInsertion.Certified
 import Silmaril.Proofs.SSA.BaseInsertion.Trip
 import Silmaril.Proofs.SSA.BaseInsertion.Failure
 
@@ -94,5 +95,52 @@ theorem region_valid :
     ValidReg .part (boundary N) ((receiver N).ssubst (inserted N)) .emp .none := fun γ => by
   rw [RTm.den_ssubst]
   exact Weakening.sound (.sletReg (inserted_type N) (.forgetReg (scoped_der (receiver_type N)))) γ
+
+/-! ## A repair with the unchanged standard contracts
+
+The inserted derivation may use both rules. At each replacement the
+producer has a `Standard.Producer` certificate. The receivers and the two
+equations require no producer certificates.
+-/
+
+open BaseStructure.Standard (WithProducers)
+
+variable {N} {Γ : Ctx sig}
+variable {m n : Mode} {l k z : sig.LTy} {L : LTyR (model N) Γ l}
+  {M : LTyR (model N) Γ k} {K : LTyR (model N) Γ z}
+  {t t' : RTm (model N) Γ l (.lab k)} {r r' : RTm (model N) Γ k .reg}
+  {u u' : RTm (model N) Γ k (.lab z)} {P : Assn (model N) Γ} {ε ε' : Fx}
+
+/-- Region S4 preserves the effect including the exits. -/
+theorem certified_reg (hr : Scoped (Std.specs N) (HeapTypicality.effects N) True (.reg m M r P ε))
+    (hm : Mode.Below n m) (ht : WithProducers (.lab n L t M)) :
+    Der (Std.specs N) (HeapTypicality.effects N) (.reg n L (r.ssubst t) P ε) :=
+  Proofs.certified_reg hr hm ht
+
+/-- Label S4 preserves the full output type. -/
+theorem certified_lab (hu : Scoped (Std.specs N) (HeapTypicality.effects N) True (.lab m M u K))
+    (hm : Mode.Below n m) (ht : WithProducers (.lab n L t M)) :
+    Der (Std.specs N) (HeapTypicality.effects N) (.lab n L (u.ssubst t) K) :=
+  Proofs.certified_lab hu hm ht
+
+/-- Region equations can use all rules. -/
+theorem certified_eqReg
+    (ht : WithProducers (.lab .part L t M)) (ht' : WithProducers (.lab .part L t' M))
+    (hr : Scoped (Std.specs N) (HeapTypicality.effects N) True (.reg .part M r P ε))
+    (hr' : Scoped (Std.specs N) (HeapTypicality.effects N) True (.reg .part M r' P ε'))
+    (et : Der (Std.specs N) (HeapTypicality.effects N) (.eqLab L t t' M))
+    (er : Der (Std.specs N) (HeapTypicality.effects N) (.eqReg M r r' P)) :
+    Der (Std.specs N) (HeapTypicality.effects N) (.eqReg L (r.ssubst t) (r'.ssubst t') P) :=
+  Proofs.certified_eqReg ht ht' hr hr' et er
+
+/-- Label equations can use all rules. -/
+theorem certified_eqLab
+    (ht : WithProducers (.lab .part L t M)) (ht' : WithProducers (.lab .part L t' M))
+    (hu : Scoped (Std.specs N) (HeapTypicality.effects N) True (.lab .part M u K))
+    (hu' : Scoped (Std.specs N) (HeapTypicality.effects N) True (.lab .part M u' K))
+    (et : Der (Std.specs N) (HeapTypicality.effects N) (.eqLab L t t' M))
+    (eu : Der (Std.specs N) (HeapTypicality.effects N) (.eqLab M u u' K)) :
+    Der (Std.specs N) (HeapTypicality.effects N) (.eqLab L (u.ssubst t) (u'.ssubst t') K) :=
+  Proofs.certified_eqLab ht ht' hu hu' et eu
 
 end SSA.BaseInsertion
