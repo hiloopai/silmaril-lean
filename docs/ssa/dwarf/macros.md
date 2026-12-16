@@ -33,6 +33,79 @@ its literal end position. The [syntax](../../../Silmaril/Dwarf/Macros/Encoding.l
 is shared by the two interpretations. The theorem establishes byte
 decoding for this profile. It does not assert directive or source truth.
 
+## Check a compilation
+
+The [history API](../../../Silmaril/Dwarf/Macros/History.lean) takes
+relocated sections and an independent preprocessor script.
+
+1. Call `openObjects image cuStart split other`. For an ordinary CU,
+   [Line](line.md) selects the statement list, name and compilation directory.
+   [Info](info.md) supplies the DIE attributes. The macro pointer must be
+   a section offset at a unique unit start, from `DW_AT_macro_info` in v4
+   or `DW_AT_macros` in v5.
+2. Provide `Line.Inputs` from the compilation. Each used file number maps
+   to a compiler source ID and actual input bytes. Several numbers may name
+   the same read. The primary entry and every entered file must match the
+   resolved path and available metadata. The first file is 1 in the v4
+   profile and 0 in v5. An alias of the primary can open the main file.
+3. Call `checkHistory context inputs budget script`. On success,
+   `state.lookup name` gives the surviving definition. For inspection,
+   `history context inputs budget` returns the expanded events before
+   directive validation. It does not certify nesting or the primary input.
+
+Every visited record, including an import, costs one budget unit.
+An import substitutes the target's records at that point, retaining its
+object and line offset. The root is already selected and costs nothing.
+An interior offset, missing reference, extension of unknown meaning or
+exhausted budget never returns a partial history. The complete sections
+must parse, but only reachable records need to resolve.
+
+### String and file domains
+
+| Domain | Resolution |
+| --- | --- |
+| Ordinary CU | Inline text, local `.debug_str`, CU-based `.debug_str_offsets`, and paired supplementary strings. A start-file requires the CU's statement-list offset. |
+| Standalone v5 DWO | Supply only suffixed sections under their neutral IDs. The split CU's root macro header selects a boundary in `.debug_line.dwo`. Indexed strings use the DWO's own offsets table. Direct string offsets and supplementary references are rejected. |
+| Supplementary object | Supply `some image` for `other`. Both `.debug_sup` descriptors must pair through Info. Imported local string offsets and local imports remain in that object. A strings-only peer needs no macro section. |
+
+The [pinned errata](errata.md) clarify the split line-table reference
+([200602.1](https://dwarfstd.org/issues/200602.1.html)) and prohibit
+direct string offsets in split data
+([211102.1](https://dwarfstd.org/issues/211102.1.html)).
+The split profile requires a root line offset, CU name and directory.
+It does not join skeletons or index DWP packages. The peer profile
+rejects start-file records, indexed strings needing a peer CU, and
+further supplementary references. Pairing compares descriptor roles
+and identifiers. It does not find files or authenticate their contents.
+
+### Directive semantics and proof obligations
+
+[Directives](../../../Silmaril/Dwarf/Macros/Directives.lean) models
+DWARF 4 §6.3 and DWARF 5 §§6.3.2–3. Line-zero options precede one
+main-file inclusion. A nested inclusion names its parent's source ID
+and a positive line. Each exit must close the current file. Definitions
+and removals change one shared environment, including across exits.
+`Directives.lookup_lastWrite` characterizes the final binding for any
+name. Identifiers and distinct parameters use ASCII C spelling, with
+an optional final ellipsis. Replacement text is opaque. The model
+does not tokenize C, select conditional branches, expand macros or
+derive a preprocessing script from source text.
+
+* `openObjects_sound` proves CU and macro selection, section grammar
+  and pairing. `text_sound` establishes operand provenance.
+* `history_sound` proves ordered substitution by `Derives`, which
+  uses neither a budget nor the reader's work list.
+* `Directives.check_iff` characterizes exact spelling and execution
+  of a script by `Models`. The default uses the standard separator
+  even for an empty definition. `.clangEmpty` omits that separator
+  only for empty replacements. Both modes enforce option order.
+* `checkHistory_sound` proves `Correct` given successful object and
+  script checks, `Line.Witnessed` for that compilation and evidence
+  that `run.actions script` holds. The caller must model the actual
+  compiler reads and directives independently. A plausible inventory,
+  matching checksum or script extracted from the macro section cannot
+  supply those proofs.
+
 ## Direct-string compatibility API
 
 Run `(readSection endian profile strings).run (.ofBytes data)` for
@@ -54,16 +127,6 @@ by `Expands`. Repeated imports repeat their effects in encounter order.
 nesting and agreement with the supplied log, including lines, raw
 operands, file indices and event order.
 
-## Limits
-
-This projection leaves CU selection, supplementary pairing, indexed string
-resolution, split file tables and directive interpretation to the client.
-The [pinned errata](errata.md) require split line references to select
-`.debug_line.dwo` ([200602.1](https://dwarfstd.org/issues/200602.1.html))
-and restrict direct string offsets in split data
-([211102.1](https://dwarfstd.org/issues/211102.1.html)).
-Recognizing an operand's encoding does not resolve it.
-
 ## Reproduce
 
 ```sh
@@ -71,6 +134,7 @@ make check CHECK_TARGETS="+Silmaril.Dwarf.Macros.Checks"
 lake env leanchecker --fresh Silmaril.Dwarf.Macros.Checks
 lake env lean -DwarningAsError=true tests/dwarf/Macros/Axioms.lean
 lake env bash tests/dwarf/macros.sh
+lake env bash tests/dwarf/Macros/history.sh
 ```
 
 The [kernel checks](../../../Silmaril/Dwarf/Macros/Checks.lean) include
@@ -80,3 +144,21 @@ GCC's linked output with a four-event source history after dropping
 leading line-zero predefined macros. It checks missing imports, a cycle,
 an unmatched exit and a wrong directive. The test needs GCC, objcopy and
 little-endian ELF. It does not execute the compiled fixture.
+
+The [two-object proof](../../../Silmaril/Dwarf/Macros/HistoryChecks.lean)
+instantiates the full contract, exercises imports inside the peer and
+shows how a same-size substitution can pass an inventory check yet
+lack an independent witness.
+
+The [history client](../../../examples/dwarf/Macros/History.lean) and
+[test driver](../../../tests/dwarf/Macros/history.sh) use two original
+C inputs and a separate `-E -dD` invocation for the predefined macros.
+They require GCC, Clang, objdump and objcopy on little-endian ELF.
+GCC 14.2 passes the strict check in v4, v5 and standalone v5 DWO.
+Clang 19.1 emits line-zero definitions after the main file and omits
+the separator for an empty definition. The client checks the entire
+observed order, asserts strict rejection, then moves the checked suffix
+before the source actions and checks the environment with `.clangEmpty`.
+This producer-specific test does not certify the original order as
+standard. These runs test executable comparisons, without proving the
+external compilers or executing their output.
