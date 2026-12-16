@@ -137,4 +137,31 @@ noncomputable def run {k : Nat} (a : Typed (signature I k) Γ A) (γ : I.env Γ)
   cast (congrArg (Threads I) (Parallel.carrier I A)).symm
     (eval I (model I k) a.typing (Parallel.environment I γ))
 
+/-- Simultaneously substitute pure values in the source syntax. The spawning
+layer has no additional label binder visible to the child. -/
+def subst : {Γ Δ : SSA.Ctx S} → {L : S.LTy} → STm I Γ L → SSA.Subst Γ Δ → STm I Δ L
+  | _, _, _, .lift r, σ => .lift (r.subst σ)
+  | _, _, _, .spawn e s, σ => .spawn (subst e σ) (subst s σ)
+  | _, _, _, .seq s t, σ => .seq (subst s σ) (subst t σ.lift)
+  | _, _, _, .par r s t, σ => .par (subst r σ) (subst s σ) (subst t σ.lift.lift)
+  | _, _, _, .case v s t, σ => .case (v.subst σ) (subst s σ.lift) (subst t σ.lift)
+  | _, _, _, .iter v s, σ => .iter (v.subst σ) (subst s σ.lift)
+
+def images (k : Nat) {Δ : SSA.Ctx S} : {Γ : SSA.Ctx S} → SSA.Subst Γ Δ → (i : Fin Γ.length) →
+    Institution.Expr (signature I k) (.nil : Isotope.Ctx Empty _) (context Δ) ((context Γ).get i)
+  | [], _, i => Fin.elim0 i
+  | _ :: _, σ, i =>
+    Fin.cases (region I k ((Parallel.enriched I).value (σ .z))) (images k (fun _ x => σ (.s x))) i
+
+/-- Native bound substitution at the same level as the original expression. -/
+def substitute {Δ : SSA.Ctx S} {k : Nat} (σ : SSA.Subst Γ Δ) (a : Typed (signature I k) Γ A) :
+    Typed (signature I k) Δ A :=
+  ⟨_, Typing.bsubst (fun i => (images I k σ i).typing) a.typing⟩
+
+/-- The source safety test on a native block, including its residual threads. -/
+def holds {k : Nat} (K : SSA.Ref.LTyR I Γ L) (a : Typed (signature I k) Γ L.erase)
+    (p : SSA.Ref.Assn I Γ) : Prop :=
+  ∀ γ, ∀ w ∈ p.sat γ, ∀ D : Finset N, SSA.Nom.supp γ ⊆ D →
+    I.M.Safe {SSA.SepAlg.emp} D (run I a γ) w (SSA.Machine.spawnPost I.M {SSA.SepAlg.emp} fun _ => K.post γ)
+
 end Silmaril.Calculi.SSABridge.Spawn
