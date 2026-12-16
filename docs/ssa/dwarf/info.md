@@ -34,6 +34,42 @@ The [Wasm adapter](../../../Silmaril/Wasm/Tools/Dwarf/Info/Checked/Thms.lean)
 checks the existing addr2line section bundle. Empty buffers count as absent
 there because the bundle has no presence bits. No addr2line behavior changes.
 
+## Strings and independent compiler facts
+
+A `Context` associates the catalog with the same section functions, indexed
+by object number, and a common byte order. Run `ctx.checkStrings` to check
+all decoded string attributes. `ctx.string u a` returns a list of bytes.
+Empty strings and string suffix sharing are valid. Invalid offsets, missing
+terminators and incomplete evidence produce errors. Character decoding is
+up to the caller.
+
+For a subprogram whose unit and DIE position are known, use
+`ctx.validateSignature id (pos - id.start) expected`. The displacement
+is relative to the unit header. Construct `expected : Signature` from
+independent evidence. For example, a C function returning a signed
+four-byte integer and taking one such parameter can be checked as follows.
+
+```lean
+def checkTwice (ctx : Context) (obj : Nat) : Except Error Unit := do
+  let i32 : Scalar := ⟨4, 5⟩
+  let name := "twice".toUTF8.data.toList
+  let f ← ctx.subprogram obj name
+  let id := f.owner.header.id
+  ctx.validateSignature id (f.die.pos - id.start) ⟨name, i32, [i32]⟩
+```
+
+The name search is limited to nonvariadic subprograms with `low_pc`
+or `ranges` and no declaration or specification attribute. It accepts
+direct signatures and one case of an out-of-line instance (§3.3.8).
+The concrete subprogram and each parameter must refer to their abstract
+counterparts by unit-local offsets, in order and with no name or type
+override. The abstract subprogram must carry a nonzero standard inlining
+code. Duplicate candidates fail, as does an unreadable candidate name.
+`observe` retrieves the same projection without asserting its truth.
+Only a successfully obtained, unequal projection yields `.mismatch`.
+A missing type does not imply `void`. A lack of parameter children produces
+an empty parameter list, which disagrees with any nonempty expected list.
+
 ## Coverage and boundaries
 
 The normative targets are [DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf)
@@ -46,6 +82,8 @@ with [errata](https://dwarfstd.org/errata-dwarf5.html) and
 | §7.5.3 | Abbreviation table at the declared offset. Unique codes and attribute names, child flags, paired terminators, repeated indirect selectors and both placements of signed implicit constants ([221114.1](https://dwarfstd.org/issues/221114.1.html)). |
 | V4 §7.5.4, v5 §§7.5.4–5 | Standard tag and attribute numbers, class compatibility and actual forms. Blocks, strings and expressions retain bytes. Fixed-width constants retain unsigned bit patterns. `DW_AT_call_origin` has reference class ([171103.1](https://dwarfstd.org/issues/171103.1.html)). |
 | V5 §§3.1.2–4, 7.3.2, 7.3.6, 7.5.5 | DWO header IDs, primary TU offsets and signatures, supplementary checksum pairing. Local `ref_addr` domain ([230120.1](https://dwarfstd.org/issues/230120.1.html)). No `ref_addr`, direct string pointers or address base in standalone split units. |
+| V5 §§7.5.5, 7.26, 7.34 | Inline, local, line, supplementary and indexed strings. Contiguous tables, version 5, zero padding, whole entries and matching format. Select the exact base, or a single DWO table if its base is absent. No inherited string base ([221203.1](https://dwarfstd.org/issues/221203.1.html)). |
+| V4/5 §§3.3, 5.1 | Direct or single-origin subprogram and ordered parameter types, limited to a base type with positive constant byte size and standard encoding. |
 | Optional extension | `.gnuFlags` additionally accepts v4 GNU all-tail-call-sites and all-call-sites flags, numbers 0x2116 and 0x2117, and v5 GNU pubnames (0x2134). See [LLVM's encoding registry](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/include/llvm/BinaryFormat/Dwarf.def). No other vendor codes. |
 
 Checks apply to the referenced abbreviation table, including unused
@@ -73,6 +111,18 @@ attributes reserved in v5 and unknown extensions are outside the profile.
   `supplementFor_sound` requires compatible roles and matching nonempty
   identifiers. These are comparisons of supplied evidence. The library does
   not compute signatures or checksums, discover files or authenticate them.
+* `string_sound` gives `StringValue`. `checkStrings_sound` covers all
+  string-valued attributes in the catalog. For an external string, `CStringAt`
+  specifies a bounded section slice including the first terminator. For
+  an indexed string, `stringOffset_sound` specifies the exact in-bounds
+  digits of the offset relative to the selected array. The table selector
+  is a premise of this interpretation.
+* `validateSignature_sound` establishes `Agrees` at an explicit DIE
+  identity. It supplies resolved targets, base-type tags, encoding and
+  byte size for the return and every parameter of the selected signature
+  source, plus the name's string interpretation. The parameter relation
+  preserves order and arity. `validateSignature_unique` excludes conflicting
+  successful comparisons at the same DIE identity.
 
 ## Open obligations
 
@@ -81,11 +131,14 @@ payload denotes its exact source bytes and a decoder completeness proof remain
 open. A caller assembling a catalog manually must establish well-formedness
 and consistent object identities. Link checks do not validate target tag,
 sibling semantics, declaration requirements, cycles or attribute applicability
-by tag. Type offsets must identify a non-root DIE. The type itself and its
-ABI layout are unchecked. Indices, external strings, ranges, locations and
-section pointers are retained for further interpretation. Package indexes,
-GNU split units, inheritance, cross-object type pools, full file-level split
-constraints and validation against independent program facts remain open.
+by tag. Type offsets must identify a non-root DIE. The general type graph
+and its ABI layout are unchecked.
+The signature projection does not compare qualifiers, bit widths, names of
+parameters, calling conventions, code ranges, lifetimes or actual values.
+Address and list indices, expressions and non-string section pointers are
+retained for further interpretation. Package indexes,
+GNU split units, general inheritance, cross-object type pools, full file-level split
+constraints and validation against program execution remain open.
 List searches prioritize small compiler examples and may be quadratic.
 
 ## Reproduce
@@ -96,7 +149,12 @@ identifiers. The [executable client](../../../examples/dwarf/Info.lean)
 uses [fresh linked ELF fixtures](../../../tests/dwarf/info.sh) on little-endian
 Linux with GCC, Clang and GNU binutils. It covers v4 and v5 DWARF32 and
 DWARF64, GCC type units in both versions and v5 standalone split files from
-both compilers. No compiler binaries are bundled.
+both compilers. Each compiler also produces optimized v5 two-unit and
+standalone split fixtures. The fixture fixes a signed C `int` and checks the width
+and arity of `twice` against Clang LLVM IR compiled with `-g0`. LLVM `i32` is
+signless. Signedness comes from the C declaration. Every build checks the
+expected signature and rejects an intentionally incorrect result size.
+No compiler binaries are bundled.
 
 ```sh
 lake build --wfail +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms

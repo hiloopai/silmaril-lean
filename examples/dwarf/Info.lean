@@ -34,8 +34,23 @@ private def inspect (sections split : Sections) (mode : String) : Except Error S
     throw (.missing "type unit")
   cat.checkLinks
   if info.isEmpty || cat.references.isEmpty then throw (.missing "fixture DIEs")
+  let objects : Nat → Sections
+    | 0 => sections
+    | 1 => split
+    | _ => fun _ => none
+  let ctx : Context := ⟨cat, objects, .little⟩
+  ctx.checkStrings
+  let i32 : Scalar := ⟨4, 5⟩
+  let expected : Signature := ⟨"twice".toUTF8.data.toList, i32, [i32]⟩
+  let f ← ctx.subprogram (if mode == "split" then 1 else 0) expected.name
+  let id := f.owner.header.id
+  let offset := f.die.pos - id.start
+  ctx.validateSignature id offset expected
+  match ctx.validateSignature id offset { expected with result := ⟨8, 5⟩ } with
+  | .error (.mismatch _) => pure ()
+  | _ => throw (.invalid "expected return width mismatch")
   let entries := cat.units.flatMap DebugUnit.entries
-  return s!"{cat.units.length} units, {entries.length} DIEs, {cat.references.length} links"
+  return s!"{cat.units.length} units, {entries.length} DIEs, {cat.references.length} links, twice(i32) → i32"
 
 public def main (args : List String) : IO Unit := do
   let [dir, mode] := args | throw (IO.userError "expected section directory and fixture mode")

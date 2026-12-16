@@ -5,6 +5,7 @@ cd "$(dirname "$0")/../.."
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 cat >"$d/first.c" <<'C'
+_Static_assert(sizeof(int) == 4, "fixture requires four-byte ints");
 int twice(int n) { return n + n; }
 C
 cat >"$d/second.c" <<'C'
@@ -15,6 +16,10 @@ cat >"$d/types.c" <<'C'
 struct pair { int left; int right; };
 struct pair p;
 C
+
+# Independently check the scalar widths and arity in IR without debug metadata.
+clang -S -emit-llvm -g0 -O0 "$d/first.c" -o "$d/first.ll"
+grep -Eq '^define .*i32 @twice\(i32 [^,)]*\)' "$d/first.ll"
 
 extract() {
   local exe=$1 dest=$2 suffix=$3
@@ -40,6 +45,12 @@ for cc in gcc clang; do
       "$cc" -O0 "-gdwarf-$v" "-gdwarf$width" "$d/first.c" "$d/second.c" -o "$out/exe"
       check units
     done
+    if [[ $v == 5 ]]; then
+      out="$d/$cc-v$v-O2"
+      mkdir "$out"
+      "$cc" -O2 -gdwarf-5 "$d/first.c" "$d/second.c" -o "$out/exe"
+      check units
+    fi
     if [[ $cc == gcc ]]; then
       out="$d/$cc-v$v-types"
       mkdir "$out"
@@ -47,10 +58,12 @@ for cc in gcc clang; do
       check types
     fi
   done
-  out="$d/$cc-v5-split"
-  mkdir "$out"
-  cat "$d/first.c" "$d/second.c" >"$out/both.c"
-  (cd "$out" && "$cc" -O0 -gdwarf-5 -gsplit-dwarf -c both.c && "$cc" both.o -o exe)
-  extract "$out/both.dwo" "$out/split" ".dwo"
-  check split
+  for opt in O0 O2; do
+    out="$d/$cc-v5-split-$opt"
+    mkdir "$out"
+    cat "$d/first.c" "$d/second.c" >"$out/both.c"
+    (cd "$out" && "$cc" "-$opt" -gdwarf-5 -gsplit-dwarf -c both.c && "$cc" both.o -o exe)
+    extract "$out/both.dwo" "$out/split" ".dwo"
+    check split
+  done
 done
