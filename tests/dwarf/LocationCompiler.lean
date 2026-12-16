@@ -24,6 +24,8 @@ private def reference (sectionId : Wire.Section) (base index : String) : IO List
   return .indexed off (← number index)
 
 public def main (args : List String) : IO Unit := do
+  let packed := args.head? == some "--packed"
+  let args := if packed then args.drop 1 else args
   let [dir, v, addr, rb, ri, lb, li, start, stop, reg, a, b, c, d] := args.take 14
     | throw (IO.userError "expected section directory, version, references and readelf row")
   let version : Version := if v == "5" then .v5 else .v4
@@ -34,7 +36,15 @@ public def main (args : List String) : IO Unit := do
   let ranges ← reference (ListKind.ranges.sectionId version) rb ri
   let localRef ← reference (ListKind.locations.sectionId version) lb li
   let scope ← decoded (decodeRanges ctx (← readSection dir "ranges") ranges (some 0))
-  let locs ← decoded (decodeLocations ctx (← readSection dir "locations") localRef (some 0))
+  let src ← readSection dir "locations"
+  let locs ← decoded ((if packed then ByteLists.decode else decodeLocations)
+    ctx src localRef (some 0))
+  if packed then
+    let l ← decoded (ByteLists.lookup ctx src localRef)
+    for pos in [l.start.pos + 1:l.rest.pos] do
+      let off : Wire.Offset := ⟨ListKind.locations.sectionId version, pos⟩
+      unless (ByteLists.lookup ctx src (.direct off)).toOption.isNone do
+        throw (IO.userError "accepted an interior list offset")
   let actual : List Span := [⟨← number a, ← number b⟩, ⟨← number c, ← number d⟩]
   unless sameScope scope actual do
     throw (IO.userError "DW_AT_ranges differs from function extents in the symbol table")

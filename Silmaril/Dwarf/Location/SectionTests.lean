@@ -135,4 +135,43 @@ private def scalar := evalScalar 8 (fun r => some (if r == 7 then 32 else 15))
 #guard (scalar none [0x50]).toOption == none
 #guard (scalar (some 32) []).toOption == none
 
+-- Packed lists can contain opaque, unsupported expressions before the target.
+-- Every interior offset, even an embedded zero, must fail.
+private def packed (fmt : Wire.Format) (delta : Nat) : Except DecodeError Locations := do
+  let (cu, _) ← readAddresses ctx ⟨.addr, 8⟩ addresses
+  let payload := [1, 77, 5, 2, 0, 255, 0] ++ loc
+  let pos := fmt.lengthSize + 8 + fmt.offsetSize + delta
+  ByteLists.decode cu (table fmt payload) (.direct ⟨.loclists, pos⟩) none
+
+#guard (List.range 6).all fun i => fault? (packed .dwarf32 (i + 1)) == some .badIndex
+#guard fault? (packed .dwarf32 0) == some (.noAddress 77)
+#guard ([.dwarf32, .dwarf64] : List Wire.Format).all fun fmt =>
+  ((packed fmt 7).toOption.map fun ls =>
+    (verifyAtPC [⟨10, 60⟩] ls machine (some 28) ⟨8, 42, none⟩).toOption) == some (some true)
+
+private def indexedLoc (delta : Nat) (payload : List UInt8) : Except DecodeError Locations :=
+  let src := cur (fieldBytes 4 (12 + payload.length) ++ [5, 0, 1, 0, 1, 0, 0, 0] ++
+    fieldBytes 4 delta ++ payload)
+  ByteLists.decode ctx src (.indexed ⟨.loclists, 12⟩ 0) none
+
+#guard fault? (indexedLoc 6 [5, 1, 0, 0]) == some .badIndex
+#guard (indexedLoc 8 [5, 1, 0, 0, 0]).toOption.isSome
+#guard fault? (indexedLoc 4 [9]) == some (.unsupportedListOp 9)
+#guard fault? (indexedLoc 4 [5, 1, 0x51]) == some (.wire .truncated)
+#guard fault? (indexedLoc 4 [5, 0, 5, 0, 0]) == some .duplicateDefault
+#guard fault? (indexedLoc 4 [5, 0, 6, 9, 0]) == some .misplacedDefault
+#guard fault? (indexedLoc 4 [8, 255, 1, 0, 0]) == some .badRange
+
+private def legacyPacked (pos : Nat) : Except DecodeError Locations :=
+  ByteLists.decode old (cur [1, 2, 2, 0, 0, 0, 0, 0, 255, 10, 0, 5, 1, 0, 0x50, 0, 0])
+    (.direct ⟨.loc, pos⟩) none
+
+#guard (List.range 7).all fun i => fault? (legacyPacked (i + 1)) == some .badIndex
+#guard ((legacyPacked 8).toOption.map fun ls => ls.entries.map Binding.range) == some [⟨10, 15⟩]
+
+example : ByteLists.Encoded .v5 .byte (cur [0]) ⟨[], none⟩
+    ⟨(cur [0]).data, 1, 1, by decide⟩ := by
+  apply (ByteLists.readList_iff ..).mp
+  rfl
+
 end Silmaril.Dwarf.Location.Tests
