@@ -68,7 +68,8 @@ interpretation.
 ## Boundaries
 
 - At the outer flag, `Allowed` excludes `det` and unrestricted
-  `fixUnif`. Their soundness from outer premises remains open here.
+  `fixUnif`. The [determinacy extension](outer-equations.md) proves
+  the original outer `det` step and admits it throughout guarded proofs.
   Both are available in the full inner calculus via `Der.inner`.
 - `eqEffectReg` and `eqEffectLab` keep their original **inner**
   equation premise. [Standard.noEffectTransfer][std] refutes

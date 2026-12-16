@@ -7,7 +7,7 @@ The [client](../../../Silmaril/Dwarf/Bindings/Examples.lean) checks a
 register against an IR assignment, including two locals named `x`, an
 inline expansion and a call whose return address is outside its block.
 
-For decoded units, start with [local projection](#projecting-a-local-from-a-checked-unit)
+For decoded units, start with [complete function slices](#complete-function-slices), [local projection](#projecting-a-local-from-a-checked-unit)
 and [inheritance](#multi-hop-inheritance). Then choose
 [section locations](#from-section-bytes-to-a-machine-check),
 [constants](#concrete-constants), [calls and coordinates](#calls-and-coordinates-from-info)
@@ -442,4 +442,66 @@ pointer reference, a physical argument and a formal reference.
 ```sh
 lake build --wfail +Silmaril.Dwarf.Bindings.Transfer.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Transfer.Examples
+```
+
+## Complete function slices
+
+Use [Graph.Thms](../../../Silmaril/Dwarf/Bindings/Graph/Thms.lean)
+and [Slice.Thms](../../../Silmaril/Dwarf/Bindings/Slice/Thms.lean).
+Both are available through Sections.Thms. For DWARF 4/5 §§2.3,
+2.13, 3.3, 4.1 and 7.5, and DWARF 5 §3.4, this profile covers
+**explicit DIEs inside one physical subprogram**.
+
+```lean
+let pin ← Projection.target cat physicalId
+let rows ← Slice.collect cat profile inputs.tables pin
+lookup (.ok rows.locals) pc (.source sourceId)
+```
+
+Keep the original `pin` to detect changes to the unit or root. The
+catalog, including supplemental objects, and table services must be
+fixed separately. The pin compares structural contents. It is neither
+a digest of the executable nor a certificate of correct decoding.
+
+1. `Graph.subtree` checks each unit, requires a unique root and an
+   isolated compilation unit in `.debug_info`, then scans physical
+   parent edges and checks closure. `subtree_exact` proves membership
+   equivalent to inductive reachability (`Below`) in the original
+   unit. The root is included. Origin and specification references
+   never add children. A changed pin conflicts. Overlaps and duplicate
+   unit matches are ambiguous.
+2. `Slice.collect_complete` proves that for each role, `rows.ids`
+   has strictly increasing offsets and contains exactly the
+   `Graph.Candidate` identities. Variable, formal parameter and
+   constant tags are split by their **own** declaration flag.
+   Declarations are inventoried separately, even if they carry a
+   scope-specific location. No storage, PC or name test can remove a
+   definition. Standard call sites are projected independently.
+3. Every projected row must end at the pinned physical frame.
+   For inherited data each linked object must be an immediate
+   child of the innermost frame's distinct source subprogram.
+   An abstract lexical parent is unsupported. A different source
+   function conflicts. This sufficient check can reject legal
+   inheritance patterns. It cannot tell apart mislabeled parameters
+   of one abstract function without independent identity evidence.
+4. `Slice.findLocal` searches definitions only.
+   `findLocal_ambiguous` characterizes ambiguous queries after
+   collection. Pass the complete locals to `validateLocal` or
+   `rows.ids .call` to `Transfer.validate` using the same catalog.
+   Both still require independent machine and IR evidence.
+
+A bad projected row fails the entire slice. Subprograms require
+concrete code. No automatic declaration-to-definition join,
+source-language visibility, implicit inline child, nested function
+lookup or producer completeness follows. The graph scan, identity
+resolution and pairwise checks favor small units over speed.
+
+The [client](../../../Silmaril/Dwarf/Bindings/Slice/Examples.lean)
+derives a membership consequence symbolically. Executable guards
+test wrong origins, ambiguous source IDs, changed pins and exact
+DIE inventories. No guard result is used as a proof.
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Slice.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Slice.Examples
 ```

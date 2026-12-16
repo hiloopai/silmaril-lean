@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Info.Defs
+public import Silmaril.Dwarf.Info.Payload.Thms
 import Silmaril.Proofs.Dwarf.Info.Tree
 import Silmaril.Proofs.Dwarf.Info.Decode
 import Silmaril.Proofs.Dwarf.Info.Links
