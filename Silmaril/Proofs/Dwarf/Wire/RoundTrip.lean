@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Wire.Defs
 import Silmaril.Proofs.Dwarf.Wire.Leb
+import Silmaril.Proofs.Dwarf.Wire.Prefix
 
 public section
 namespace Silmaril.Proofs.Dwarf.Wire
@@ -74,6 +75,13 @@ theorem sleb_roundtrip (v : Int) (hv : -(2 ^ 63) ≤ v ∧ v < 2 ^ 63) (tail : L
   obtain ⟨hs, he⟩ := signedDigits_value 9 v (by omega)
   obtain ⟨rest, hf⟩ := prefix_field _ hs tail
   exact ⟨rest, (sleb_iff ..).mpr ⟨hv.1, hv.2, _, hf, he⟩, by rw [leb_bytes_length]; exact hf.2.2⟩
+
+theorem at_prefix (c : Cursor) (head tail : List UInt8) (hc : c.bytes = head ++ tail) :
+    AtBytes c.data c.pos head := by
+  let rest := c.data.data.toList.drop c.pos
+  have h : rest.take c.remaining = head ++ tail := (bytes_slice c).symm.trans hc
+  apply at_drop _ _ _ (tail ++ rest.drop c.remaining)
+  rw [← List.append_assoc, ← h, List.take_append_drop]
 
 end Silmaril.Proofs.Dwarf.Wire
 end
