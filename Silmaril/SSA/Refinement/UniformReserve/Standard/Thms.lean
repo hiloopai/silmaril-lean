@@ -67,8 +67,8 @@ theorem histories_of_pool {u v : CTm (thr A) Γ ξ l (.lab m)}
       PoolTraces.History.Inclusion (model A).Mt (thr A).sem E D V U y :=
   Proofs.histories_of_pool d had env hp start ok fit
 
-/-- Match whole histories of the square or the derived feedback. Every
-source run has one target run and conversely. -/
+/-- Match whole histories of the square or the derived feedback. Each
+marked path has a matching path in the other pool. -/
 theorem histories {u v : CTm (thr A) Γ ξ l (.lab m)}
     (d : Fixed A (.eqLab true L u v M))
     {γ : (model A).env Γ} {x : (model A).lab m} {q : LPart A (Heap A) (thr A).Fml}

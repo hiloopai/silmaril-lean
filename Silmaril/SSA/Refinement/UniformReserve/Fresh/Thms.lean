@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformReserve.Fresh.Defs
+public import Silmaril.SSA.Refinement.UniformReserve.Execution.Thms
 import Silmaril.Proofs.SSA.Refinement.UniformReserve.Fresh
 
 /-!
@@ -58,7 +59,8 @@ local instance : SepAlg (Part ℕ (Heap ℕ) (thr ℕ).Fml) :=
 
 /-- On the empty heap the postcondition must admit every fresh ID
 even though no handle remains. -/
-theorem freshPost {D : Finset ℕ} {P} {x a : ℕ} (ha : a ∉ D)
+theorem freshPost {D : Finset ℕ} {P : Set ((model ℕ).lab (.prod void key) × Part ℕ (Heap ℕ) (thr ℕ).Fml)}
+    {x a : ℕ} (ha : a ∉ D)
     (h : (model ℕ).Mt.SafeDRev (thr ℕ).sem (fun _ => P) (fun _ => ∅) D (source.den () x) emp) :
     (Sum.inr a, emp) ∈ P :=
   Proofs.freshPost ha h
@@ -70,5 +72,12 @@ theorem noVariant {O : sigD16.Ty} (V : LTyR (thr ℕ).parts [O] key)
     {x : (model ℕ).lab key} {b : Obs} (init : (emp, b) ∈ V.ex.at () x) :
     ¬ CValidLab (.prod K.wk (V.lower ρ hρ)) source.wkG V :=
   Proofs.noVariant V ρ hρ wf init
+
+/-- The changing-ID loop and the fixed-location loop have the very
+same infinite thread tree. This transports the three-step execution. -/
+theorem sameLoop (x y : ℕ) : loopL.den () x = Repeat.loopL.den () y :=
+  Proofs.sameLoop x y
+
+theorem targetBot (x : ℕ) : loopR.den () x = ⊥ := Repeat.targetBot x
 
 end SSA.Designated.SC.Std.UniformReserve.Fresh

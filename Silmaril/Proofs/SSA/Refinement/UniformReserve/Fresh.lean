@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformReserve.Fresh.Defs
+public import Silmaril.SSA.Refinement.UniformReserve.Execution.Thms
+public import Silmaril.SSA.Krishnaswami.Tree.Bisim.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.MetaLawLeft.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnbridgeNode.Thms
 
@@ -128,7 +130,8 @@ private theorem freshJump (x : ℕ) :
     erw [ha, hb]
   · exact Tree.ret_bind _ _
 
-theorem freshPost {D : Finset ℕ} {P} {x a : ℕ} (ha : a ∉ D)
+theorem freshPost {D : Finset ℕ} {P : Set ((model ℕ).lab (.prod void key) × Part ℕ (Heap ℕ) (thr ℕ).Fml)}
+    {x a : ℕ} (ha : a ∉ D)
     (h : (model ℕ).Mt.SafeDRev (thr ℕ).sem (fun _ => P) (fun _ => ∅) D (source.den () x) emp) :
     (Sum.inr a, emp) ∈ P := by
   obtain ⟨_, pc, pp, hc, hp, hij⟩ := h.unfold.fork formula formula _ (freshJump x)
@@ -207,6 +210,37 @@ theorem noVariant {O : sigD16.Ty} (V : LTyR (thr ℕ).parts [O] key)
   rw [Ref.LTyR.at_ex] at init
   obtain ⟨o, ho⟩ := init
   exact impossible o x b ho
+
+private noncomputable abbrev next (a : ℕ) := joinN a (loopL.den () a)
+
+private theorem unfoldFresh (x : ℕ) :
+    loopL.den () x = Tree.node (⟨.inr .fork, (formula, formula)⟩ : (thrSigF ℕ (thr ℕ).Fml (model ℕ).sig).Act)
+      (Sum.elim next (fun _ => Tree.stopT)) := by
+  conv_lhs =>
+    unfold loopL
+    erw [Ref.CTm.den_fix_beta, Ref.CTm.den_ssubst_lab, freshJump, Tree.bind_node]
+  refine congrArg _ (funext ?_)
+  rintro (a | b)
+  · change Tree.bind (go a) _ = next a
+    unfold go joinN
+    erw [Tree.bind_node, Tree.ret_bind]
+    rfl
+  · exact Tree.stopT_bind _
+
+theorem sameLoop (x y : ℕ) : loopL.den () x = Repeat.loopL.den () y := by
+  let B (u v : (thr ℕ).Tr ((model ℕ).lab void)) := u = v ∨
+    (∃ a : ℕ, u = loopL.den () a ∧ v = Repeat.loopL.den () y) ∨
+    ∃ a : ℕ, u = next a ∧ v = joinN a (Repeat.loopL.den () y)
+  apply Tree.eq_of_bisim B _ (.inr (.inl ⟨x, rfl, rfl⟩))
+  rintro u v (he | ⟨a, rfl, rfl⟩ | ⟨a, rfl, rfl⟩)
+  · exact .inl he
+  · refine .inr (.inr (.inr ⟨_, _, _, unfoldFresh a, Repeat.unfoldSource y, ?_⟩))
+    rintro (b | c)
+    · exact .inr (.inr ⟨b, rfl, rfl⟩)
+    · refine .inl ?_
+      change Tree.stopT = Tree.bind (Tree.ret ()) _
+      erw [Tree.ret_bind, Tree.stopT_eq]
+  · exact .inr (.inr (.inr ⟨_, _, _, rfl, rfl, fun _ => .inr (.inl ⟨a, rfl, rfl⟩)⟩))
 
 end Proofs
 

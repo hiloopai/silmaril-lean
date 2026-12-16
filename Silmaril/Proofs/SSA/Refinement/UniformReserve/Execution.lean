@@ -58,12 +58,8 @@ theorem unfoldSource (x : ℕ) :
     change _ = Tree.bind (Tree.ret ()) _
     erw [Tree.ret_bind]
 
-private theorem blank (x : ℕ) : emp ∈ (thr ℕ).sem (emptyFormula x) := by
-  have h : (emp, Obs.none) ∈
-      ((nothing (A := ℕ) (Γ := [.base .loc])).assn.sat ((), x)) := by
-    rw [fml_emp_assn]
-    rfl
-  exact h.1
+private theorem blank (x : ℕ) : emp ∈ (thr ℕ).sem (emptyFormula x) :=
+  Body.mem_sem_emp.mpr rfl
 
 private theorem increase {s t} (h : system.step s t) : s.1 ⊆ t.1 := by
   cases h

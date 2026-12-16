@@ -152,7 +152,6 @@ private theorem attach_inf (hr : Marked M sem s r) :
   rw [eq]
   exact attach_mark _ he (eq ▸ seen_self (D := D) (r := r) (n + 1))
 
-
 private theorem extract_reach {u v : State S (watch D r)} (hr : (sys M sem (watch D r)).Reach u v) :
     ∃ w, Along M sem E w (extract u).state (extract v).state ∧
       (extract v).word = (extract u).word ++ w := by
