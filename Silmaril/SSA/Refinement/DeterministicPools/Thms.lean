@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.NoFault.Rigidity.Thms
+public import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridge.Thms
 public import Silmaril.SSA.Refinement.RunOrder.Thms
 import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Reverse
 import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Progress
@@ -71,6 +72,20 @@ theorem total_of_local (loc : ∀ a, M.LocalAct a) (hb : Supports (↑s : Set A)
     (nf : ¬ M.Faults b p.1) (nb : ¬ M.Blocked b p.1) (nd : ¬ M.Diverges b p.1) :
     NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p :=
   Proofs.total_of_local hW loc hb nf nb nd
+
+include hW hM hI hsem in
+/-- A common concrete result before the observer moves. The upper
+witness is an exit on the owned state with its private names fresh for
+the start. This part needs neither determinism nor machine equivariance. -/
+theorem finish (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1)
+    (total : NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p)
+    (le : NoFault.On M sem {Observations.dead} L Sp s c (Tree.thrF b) p)
+    (sub : s ⊆ D) (st : Start E D T t p o q) (stop : StopOk sem Sp o)
+    (fit : Fits sem (Cfg.one T t c p o) (E.part q)) :
+    ∃ B x h K K', M.Exits b p.1 B x h ∧ Disjoint B D ∧
+      (sys M sem E).SReach (D, Cfg.one T t c p o, q) (K, Cfg.oneRet T t x (h, p.2) o, q) ∧
+      (sys M sem E).SReach (D, Cfg.one T t (Tree.thrF b) p o, q) (K', Cfg.oneRet T t x (h, p.2) o, q) :=
+  Proofs.finish hW hM hI hsem hb nf total le sub st stop fit
 
 include hW hM hE hI hsem in
 /-- Any finite upper prefix can finish autonomously. The lower pool can

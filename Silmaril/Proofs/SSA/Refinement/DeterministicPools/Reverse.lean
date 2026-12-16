@@ -58,6 +58,25 @@ private theorem rename_first (known : Known E D (Cfg.one T t c p o) q)
     rw [← eq]
     exact r
 
+include hW hM hI hsem in
+/-- A common concrete result before the observer moves. The upper
+witness is an exit on the owned state with its private names fresh for
+the start. This part needs neither determinism nor machine equivariance. -/
+theorem finish (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1)
+    (total : NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p)
+    (le : NoFault.On M sem {Observations.dead} L Sp s c (Tree.thrF b) p)
+    (sub : s ⊆ D) (st : Start E D T t p o q) (stop : StopOk sem Sp o)
+    (fit : Fits sem (Cfg.one T t c p o) (E.part q)) :
+    ∃ B x h K K', M.Exits b p.1 B x h ∧ Disjoint B D ∧
+      (sys M sem E).SReach (D, Cfg.one T t c p o, q) (K, Cfg.oneRet T t x (h, p.2) o, q) ∧
+      (sys M sem E).SReach (D, Cfg.one T t (Tree.thrF b) p o, q) (K', Cfg.oneRet T t x (h, p.2) o, q) := by
+  obtain ⟨K, K', σ, empty, low, up⟩ := common_end le.shows (le.runTotal rfl total) sub st stop fit
+  obtain ⟨x, h, _, eq, seg⟩ := finish_shape up empty rfl
+  obtain ⟨B, _, out⟩ := output hW hM hI hsem st (hb.mono sub) (fits_one_iff.mp fit) nf seg
+  have e : σ = Cfg.oneRet T t x (h, p.2) o := congrArg Prod.fst eq
+  subst σ
+  exact ⟨B, x, h, K, K', out.exit, out.fresh.mono_right out.sub, low, up⟩
+
 include hW hM hE hI hsem in
 theorem schedules (hc : Supports (↑s : Set A) c) (hb : Supports (↑s : Set A) b)
     (det : M.OneOut b p.1) (total : NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p)
