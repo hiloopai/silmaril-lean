@@ -31,7 +31,8 @@ theorem pull_forget (h : E.Forget) : (pullFamily f E).Forget := by
   intro k C he v D s V p K hv hV hp hK hx
   obtain ⟨C', he', rfl⟩ := Option.map_eq_some_iff.mp he
   have hv' := (supp_map_subset (f.arg k) (fun π => f.arg_smul π k) v).trans hv
-  have hk' : ∀ π : FinPerm 𝔸, (∀ a ∈ D, π a = a) → ∀ D₁ V₁ b p₁, K D₁ V₁ (f.ret k b) p₁ →
+  have hk' : ∀ π : FinPerm 𝔸, (∀ a ∈ D, π a = a) →
+      ∀ D₁ V₁ b p₁, K D₁ V₁ (f.ret k b) p₁ →
       K (D₁.map π.toEmbedding) (π • V₁) (f.ret k (π • b)) (π • p₁) := by
     intro π hπ d u b t he
     rw [f.ret_smul]

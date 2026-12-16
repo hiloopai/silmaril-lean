@@ -52,7 +52,8 @@ theorem derived (E : CEffAlg threads) (μ : Mode) :
     · exact fun _ _ _ _ _ h => ⟨h.1, rfl⟩
     · refine CDerOn.conseq (by unfold rules; decide) μ
         (CDerOn.app (rules := rules) (Sg := specs) (𝓔 := E) (ξ := (mark.c (A := loc)).g (A := valTy))
-          (L := target.wk.wk) (by unfold rules; decide) μ (CDerOn.stoup (by unfold rules; decide) μ) (.var .z) (Fx.one_le _)) ?_
+          (L := target.wk.wk) (by unfold rules; decide) μ
+          (CDerOn.stoup (by unfold rules; decide) μ) (.var .z) (Fx.one_le _)) ?_
       rintro γ _ ⟨⟨a, b, ha, hb, hj⟩, _⟩
       refine ⟨b, a, ?_, (same_entry γ.1) ▸ ha, join_comm hj⟩
       change b ∈ token.sat (γ.1.1, threads.parts.val (.var (.s .z)) γ)

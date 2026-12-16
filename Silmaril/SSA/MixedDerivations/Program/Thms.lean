@@ -20,7 +20,7 @@ local instance : SepAlg (LPart ℕ W threads.Fml) :=
   (inferInstance : NomSepAlg ℕ (LPart ℕ W threads.Fml)).toSepAlg
 
 theorem compatible : Compatible threads actions app specs :=
-  ⟨replies, fun _ _ _ => rfl, fun _ _ h _ => noCell_visible h, specs_fit⟩
+  Proofs.SSA.MixedDerivations.Allocation.compatible
 
 theorem probe_family (γ : interp.env (loc :: ctx)) :
     probe.fam γ = liftHeap (Cells ℕ Unit) (Std.ptValF γ.1.1.2) :=

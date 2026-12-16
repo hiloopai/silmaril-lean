@@ -2,15 +2,14 @@ module
 
 public import Silmaril.SSA.MixedDerivations.Thms
 public import Silmaril.SSA.KrishnaswamiGuarded.RA.Atomic.GhostStage.Thms
-
 import Silmaril.Proofs.SSA.MixedDerivations.Stage
 
-public section
-namespace Silmaril.SSA.MixedDerivations
 /-! Specialization to Neel Krishnaswami's atomic stage in ssa-v2,
 revision 899e2461. The machines coincide at the standard sorts.
 The observation policy can be used at any sorts. -/
 
+public section
+namespace Silmaril.SSA.MixedDerivations
 open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg Silmaril.SSA.MixedSafety
 open scoped ProdAlg
 
@@ -30,9 +29,8 @@ theorem parts_eq : parts 𝔸 F (SSA.Ref.TyDen (Std.base 𝔸)) = Atomic.machWC 
 
 variable (sem : RSem 𝔸 (Atomic.CMem 𝔸 F) L) (app : F → Val 𝔸 → L)
 
-theorem family_eq : atFamG (SSA.Ref.TyDen (Std.base 𝔸)) sem app = Atomic.atFamW sem app := by
-  funext k
-  cases k <;> rfl
+theorem family_eq : atFamG (SSA.Ref.TyDen (Std.base 𝔸)) sem app = Atomic.atFamW sem app :=
+  Proofs.SSA.MixedDerivations.family_eq sem app
 
 theorem safe_eq : ASafeG (X := X) (SSA.Ref.TyDen (Std.base 𝔸)) sem app = Atomic.ASafeW sem app := by
   unfold ASafeG Atomic.ASafeW

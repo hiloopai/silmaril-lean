@@ -28,7 +28,8 @@ theorem alloc_fits : Fits threads actions app allocSpec False := by
   rintro _ ⟨l, U, q⟩ ⟨c, hc, _, ht, he⟩
   change q = Atomic.acell (𝔸 := ℕ) threads.Fml l c at he
   subst q
-  exact ⟨⟨∅, ⟨⟨c, hc, rfl⟩, False.elim⟩, rfl, rfl⟩, cur_emp U, (seen_single (𝔸 := ℕ) l c).mpr ht⟩
+  exact ⟨⟨∅, ⟨⟨c, hc, rfl⟩, False.elim⟩, rfl, rfl⟩, cur_emp U,
+    (seen_single (𝔸 := ℕ) l c).mpr ht⟩
 
 theorem specs_fit : ∀ k, Fits threads actions app (specs.sp k) (specs.fresh k) := by
   have h : ∀ k, Fits threads actions app (unspecified k) False :=

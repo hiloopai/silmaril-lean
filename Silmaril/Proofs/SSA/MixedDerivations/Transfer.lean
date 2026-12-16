@@ -55,7 +55,8 @@ theorem newlock {tot : Prop} : (relation T f app).Newlock tot := by
   apply h i (V, z, o) _ (insert i D) _ (known_token (hb.grow hi) _ hz)
   · refine give_left hz ⟨?_, rfl, hprec⟩ hr
     change SSA.cell (State 𝔸 F) i (LCell.full false (P.at γ)) =
-       SSA.cell _ (T.lckN.nm (I.val (.var .z) ((γ, T.lckN.of i) : I.env (.base T.lck :: Γ)))) (LCell.full false (P.at γ))
+       SSA.cell _ (T.lckN.nm (I.val (.var .z) ((γ, T.lckN.of i) : I.env (.base T.lck :: Γ))))
+         (LCell.full false (P.at γ))
     rw [val_var_z, T.lckN.nm_of]
   · rw [supp_cons (A := .base T.lck) γ (T.lckN.of i)]
     exact Finset.union_subset (hd.trans hi) hname
@@ -74,7 +75,8 @@ theorem fork : (relation T f app).Fork := by
   have hi := Finset.subset_insert i D
   constructor
   · let t := Obs.obs Q.lv ∅
-    have child := hc (V, a, t) ⟨⟨(emp, t), _, ⟨rfl, rfl⟩, hq, ⟨join_comm (join_emp _), Obs.join_none_right _⟩⟩, hne⟩
+    have child := hc (V, a, t)
+      ⟨⟨(emp, t), _, ⟨rfl, rfl⟩, hq, ⟨join_comm (join_emp _), Obs.join_none_right _⟩⟩, hne⟩
       _ (hd.trans hi) (ha.grow hi)
     refine RSafeX.bind (sd := ∅) (fun π _ _ => Tree.smul_stopT π) (Finset.empty_subset _)
       (RSafeX.conseq child (fun _ => subset_rfl) (fun _ => Set.empty_subset _)) ?_

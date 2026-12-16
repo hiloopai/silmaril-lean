@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiGuarded.Conc.EffAlg.Thms
-import Silmaril.SSA.Krishnaswami9BA.Std.Eff.Thms
 import Silmaril.Proofs.SSA.MixedDerivations.Effects
 
 public section

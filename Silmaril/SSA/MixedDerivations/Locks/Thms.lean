@@ -3,7 +3,6 @@ module
 public import Silmaril.SSA.MixedDerivations.Relation.Defs
 public import Silmaril.SSA.MixedDerivations.Resources.Thms
 public import Silmaril.SSA.KrishnaswamiCAS.RA.Atomic.SafeNodes.Thms
-import Silmaril.SSA.AssertionPowerset.Refinement.Thms
 import Silmaril.Proofs.SSA.MixedDerivations.Locks
 
 public section
