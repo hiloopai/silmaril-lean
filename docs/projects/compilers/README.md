@@ -65,6 +65,8 @@ The [IR registry](ir-registry.md) maps the representations. For a worked optimiz
 - **[SSA calculi and λRTL](../../ssa/guides/ssa.md)** — The let family, λSSA, λRTL with loops, versioning,
   nameless presentations and institutions; a flat CFG with a sound validator; the SSA-form
   machine RTL with its λSSA translations.
+- **[Instruction selection](instruction-selection.md)** — LLVM SelectionDAG and GCC GIMPLE to RTL,
+  with checked 32-bit rules, CFG execution laws and portable records.
 - **[RVSDG](rvsdg/README.md)** — Typed primitives and multi-way γ regions, numbered
   graph/term round trips, and agreement of their operational semantics.
 - **[Sea of Nodes](sea-of-nodes/README.md)** — Source-to-Lean coverage inventory for Click’s
