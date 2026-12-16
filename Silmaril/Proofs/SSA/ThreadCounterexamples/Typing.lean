@@ -6,7 +6,7 @@ public import Silmaril.SSA.Krishnaswami.Conc.CtxTy.Thms
 /-!
 # Derivations in Neel Krishnaswami's concurrent separation logic
 
-New instances of the rules used by `Std.prog2_der`. The lock is held
+New derivations adapted from `Std.prog2_der` and `Std.CDerOn.forkObs`. The lock is held
 across a partial join. The relay uses level-ordered joins in either mode.
 -/
 
@@ -140,7 +140,7 @@ public theorem ids_der (proxy : Bool) (μ : Mode) :
     rfl
 
 /-! Context judgments use the partial fork rule, which accepts any final
-observation token. The examples return their initial tokens. -/
+obligation token. The examples return their initial tokens. -/
 
 public theorem sharedCtx_der :
     CCtxDer (specs 𝔸) (eff 𝔸) Ax CRule.NoEqEffect (borrowerType 𝔸) (borrowerPre 𝔸)

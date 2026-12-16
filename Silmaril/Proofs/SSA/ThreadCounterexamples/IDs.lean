@@ -137,7 +137,8 @@ private theorem id_results (proxy : Bool) (ho : o ∈ pool M (closedPool (ids pr
   have h := forked ht hs b
   cases proxy
   · refine ⟨b, hb, b, hb, by simp, ?_⟩
-    erw [last_join h hr, restrict, Res.nu_mk, Finset.union_empty, Finset.insert_eq_of_mem (Finset.mem_singleton_self _)]
+    erw [last_join h hr, restrict, Res.nu_mk, Finset.union_empty,
+      Finset.insert_eq_of_mem (Finset.mem_singleton_self _)]
     rfl
   let σ := ((closedPool (ids (𝔸 := 𝔸) true)).setTree Thr.main (first true (.inl b))).addThr b stopped
   change Two σ b (Tree.node ⟨.inr .fork, PUnit.unit⟩ (second b)) stopped at h

@@ -26,11 +26,11 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig}
 /-- Empty resources with a specified level. -/
 def emptyF (n : ℕ) : FmlIn (thr 𝔸) Γ := BodyIn.emp.fml n
 
-/-- The closed precondition and the observation token required at return. -/
+/-- The closed precondition and the obligation token required at return. -/
 def root (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] (Γ : Ctx sig) : CAssn (thr 𝔸) Γ :=
   Ref.obsA (thr 𝔸) Γ ⊤ ∅
 
-/-- A closed exit gives back the observation token and owns no other resources. -/
+/-- A closed exit gives back the obligation token and owns no other resources. -/
 def returns (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] (A : sig.Ty) :
     LTyR (thr 𝔸).parts [] (.arr A) :=
   .arr A ((root 𝔸 [A]).star Assn.emp) Fx.one
@@ -42,7 +42,7 @@ def output {A : sig.Ty} (r : CTm (thr 𝔸) [] (.arr A) .reg) (w : Heap 𝔸) :
 
 /-! ## A shared lock -/
 
-/-- The child takes a half-share of the level-zero lock and returns it at level one. -/
+/-- The level-one child receives and returns a half-share of the level-zero lock. -/
 def half : FmlIn (thr 𝔸) [.base .lck] :=
   (BodyIn.emp.lock (1/2) half_pos' half_le_one (.var .z) 0).fml 1
 
@@ -58,7 +58,7 @@ def borrower (take : Bool) : CTm (thr 𝔸) [.base .lck] (.arr .unit) .reg :=
   if take then .acquire (.var .z) (.release (.var .z) (.app .stoup .unit))
   else .app .stoup .unit
 
-/-- Recombine the shares after joining. The parent releases and destroys the lock. -/
+/-- After joining, release the lock, recombine the shares and destroy the lock. -/
 def parent : CTm (thr 𝔸) [.base .tid, .base .lck] (.arr .unit) .reg :=
   .join (.var .z) (.release (.var (.s .z)) (.destroy (.var (.s .z)) (.app .stoup .unit)))
 

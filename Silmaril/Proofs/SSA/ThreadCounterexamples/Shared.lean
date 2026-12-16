@@ -39,8 +39,8 @@ private theorem shared_main (take : Bool) :
       some (Tree.node ⟨.inr .newlock, PUnit.unit⟩ (start (𝔸 := 𝔸) take)) := by
   rw [closed_main]
   congr 1
-  simp only [shared, sharedCtx, CCtx.plug, parent, CTm.den_newlock, CTm.den_acquire, CTm.den_fork, CTm.den_join,
-    CTm.den_release, CTm.den_destroy]
+  simp only [shared, sharedCtx, CCtx.plug, parent, CTm.den_newlock, CTm.den_acquire, CTm.den_fork,
+    CTm.den_join, CTm.den_release, CTm.den_destroy]
   erw [Tree.forget_node]
   refine congrArg (Tree.node _) ?_
   funext ℓ
@@ -75,7 +75,8 @@ private theorem shared_main (take : Bool) :
       erw [Tree.forget_node]
       rfl
 
-variable {M : Machine 𝔸 (model 𝔸).sig (Heap 𝔸)} {w : Heap 𝔸} {σ : St 𝔸 (model 𝔸).sig PUnit} {ℓ b : 𝔸}
+variable {M : Machine 𝔸 (model 𝔸).sig (Heap 𝔸)} {w : Heap 𝔸}
+  {σ : St 𝔸 (model 𝔸).sig PUnit} {ℓ b : 𝔸}
   {o : Outcome (Res 𝔸 (PUnit × Heap 𝔸))}
 
 private theorem clean_exit (ht : σ.tree Thr.main = some (cleanup ℓ))
