@@ -63,11 +63,15 @@ distinguish a premise required by a rule from one recovered from the equation.
 
 - [Two threads](parallel.md), [segments and pools](traces.md), [contexts](contexts.md)
   and [nonblocking along a finite path](nonblocking-paths.md).
+- [Lock annotations (R1 and R1′)](lock-annotations.md). Two programs
+  erase to the same code and agree in typed scheduler contexts, yet
+  leave different lock tables.
 - [Havoc and allocation](havoc-allocation.md) and [deriving the concurrent laws](havoc-derivations.md).
 - [Release/acquire refinement](ra.md), [fixed frames](ra-order.md)
   and [closed trace inclusion](ra-dkl.md).
 - [History compression](ra-f.md), [program agreement](ra-programs.md),
   [release writes](ra-release.md), [alternating reads and writes](ra-sequence.md)
   and [write–write elimination](ra-overwrite.md).
-- [Compare-and-swap at `e2daad67`](cas-outcomes.md), including a mismatch
-  that reads a stale value and acquires an update.
+- [Compare-and-swap outcomes](cas-outcomes.md), including a mismatch
+  that reads a stale value and acquires an update. Compare these
+  machine steps with [Krishnaswami’s resource triples at `bed92cca`](../krishnaswami-cas.md).
