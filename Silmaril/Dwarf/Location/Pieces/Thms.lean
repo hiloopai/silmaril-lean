@@ -73,4 +73,9 @@ theorem observes_iff (d : Description) (m : Machine) (fb : Option Nat) (bits : N
     (ps : List Part) : d.read m fb bits = .ok ps ↔ Observes d m fb bits ps :=
   Proofs.Dwarf.Location.Pieces.observes_iff d m fb bits ps
 
+/-- Read and cast the generic result according to integer signedness and width. -/
+theorem suffix_iff (s : Suffix) (m : Machine) (fb : Option Nat) (x y : Nat) :
+    (s.term x).eval m fb = .ok y ↔ s.Rel m x y :=
+  Proofs.Dwarf.Location.Pieces.suffix_iff s m fb x y
+
 end Silmaril.Dwarf.Location.Pieces

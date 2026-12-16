@@ -31,6 +31,10 @@ private def failed {α : Type} : Except Control.Error α → Option Control.Erro
 #guard (test mixed 1 12 0x902).toOption == some true
 #guard (test mixed 1 12 0x901).toOption == some false
 #guard failed (test mixed 1 12 0x902 2) == some .exhausted
+-- Reinterpret with equal widths, then sign extend the narrowed signed byte.
+#guard (test (choice ++ [0x23, 0xfd, 1, 0xa8, 20, 0xa9, 20, 0xa8, 0, 0x9f])
+  1 32 0xffffffff).toOption == some true
+#guard failed (decode ctx [0x2f, 2, 0, 0xa8, 20, 0xa8, 0, 0x9f]) == some .badProgram
 #guard failed (test mixed 1 8 2) == some (.fault .invalidWidth)
 #guard (test (choice ++ [0xa6, 1, 20, 0x9f]) 1 8 122).toOption == some true
 #guard failed (test (choice ++ [0xa6, 1, 20, 0x9f]) 0 8 0) == some (.fault (.missingByte 1))

@@ -66,4 +66,25 @@ theorem check_iff (l : Local) (m : Machine) (fb : Option Nat) (fuel : Nat) (e : 
   · rintro ⟨d, ps, hd, hp, ok⟩
     exact ⟨ps, ⟨d, hd, hp⟩, (matches_iff _ _ _ _ _ hp).mpr ok⟩
 
+theorem suffix_iff (s : Suffix) (m : Machine) (fb : Option Nat) (x y : Nat) :
+    (s.term x).eval m fb = .ok y ↔ s.Rel m x y := by
+  induction s generalizing y with
+  | word =>
+    simp only [Suffix.term, Expr.eval, Machine.address, Suffix.Rel]
+    split <;> grind
+  | load =>
+    simp only [Suffix.term, Expr.eval, Machine.address, Suffix.Rel]
+    split <;> simp_all [bind, Except.bind]; omega
+  | cast arg dst re ih =>
+    cases re with
+    | false =>
+      change Expr.eval m fb (.convert dst (arg.term x)) = .ok y ↔ _
+      simp only [Expr.eval, Suffix.Rel, bind_ok, pure,
+        Except.pure, Except.ok.injEq, ih]
+      grind
+    | true =>
+      change Expr.eval m fb (.reinterpret dst (arg.term x)) = .ok y ↔ _
+      simp only [Expr.eval, Suffix.Rel]
+      split <;> simp_all
+
 end Silmaril.Proofs.Dwarf.Location.Pieces

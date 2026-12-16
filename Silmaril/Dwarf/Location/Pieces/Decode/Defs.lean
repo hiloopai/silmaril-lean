@@ -13,7 +13,8 @@ open Control (Error)
 
 inductive Mark where
   | plain | extended | value
-  | suffix (s : Suffix)
+  | cast (dst : Ty) (reinterpret : Bool)
+  | load (base : IntegerType)
 
 /-- Classify whole instructions, including their operands. Composition
 bytes inside a counted implicit value or a displacement are ordinary data. -/
@@ -27,9 +28,8 @@ def readMark (ctx : Context) : DecodeM (Sum Mark (Nat × Nat)) := do
   match ← readOp ctx with
   | .piece n off => return .inr (n, off)
   | .pick _ | .drop => return .inl .extended
-  | .castTo dst false => return .inl (.suffix (.convert dst))
-  | .castTo dst true => return .inl (.suffix (.reinterpret dst))
-  | .typedDeref b => return .inl (.suffix (.load b))
+  | .castTo dst re => return .inl (.cast dst re)
+  | .typedDeref b => return .inl (.load b)
   | .stackValue => return .inl .value
   | _ => return .inl .plain
 
@@ -65,9 +65,21 @@ or typed load may follow the checked generic program. -/
 def Run.extended (r : Run) : Bool :=
   r.marks.any fun (_, k) => match k with | .extended => true | _ => false
 
+/-- Walk backwards from stack_value through consecutive casts. The first
+typed load, if any, consumes the word as an address. -/
+def suffixAt (endPos : Nat) : List (Nat × Mark) → Nat × Suffix
+  | (pos, .cast dst re) :: ms =>
+    let (start, arg) := suffixAt pos ms
+    (start, .cast arg dst re)
+  | (pos, .load b) :: _ => (pos, .load b)
+  | _ => (endPos, .word)
+
 def Run.cut (r : Run) : Nat × Option Suffix :=
   match r.marks.reverse with
-  | (_, .value) :: (pos, .suffix s) :: _ => (pos, some s)
+  | (pos, .value) :: ms =>
+    match suffixAt pos ms with
+    | (_, .word) => (r.stop.pos, none)
+    | (start, s) => (start, some s)
   | _ => (r.stop.pos, none)
 
 def subblock (c : Cursor) (stop : Nat) : Except Error Cursor :=
@@ -78,17 +90,14 @@ def subblock (c : Cursor) (stop : Nat) : Except Error Cursor :=
 
 def compatible (p : Control.Checked) : Option Suffix → Bool
   | none => true
-  | some s =>
-    !p.val.code.any (fun i => i.op.terminal) &&
-      match s with
-      | .reinterpret dst => dst.size p.val.size == p.val.size
-      | _ => true
+  | some s => !p.val.code.any (fun i => i.op.terminal) && s.valid p.val.size
 
 def compile (ctx : Context) (c : Cursor) (r : Run) : Except Error Source :=
   if r.extended then do
-    let b ← subblock c r.cut.1
+    let cut := r.cut
+    let b ← subblock c cut.1
     let p ← Control.readProgram ctx b
-    if compatible p r.cut.2 then return .program p r.cut.2
+    if compatible p cut.2 then return .program p cut.2
     else throw (.decode .badDescription)
   else do
     let b ← subblock c r.stop.pos

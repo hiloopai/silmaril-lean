@@ -13,15 +13,35 @@ open Control (Checked Error)
 
 /-- A typed suffix consumes the top generic word and ends in stack_value. -/
 inductive Suffix where
-  | convert (dst : Ty)
-  | reinterpret (dst : Ty)
+  | word
   | load (base : IntegerType)
+  | cast (arg : Suffix) (dst : Ty) (reinterpret : Bool)
 
-def Suffix.source (s : Suffix) (x : Nat) : Simple :=
-  match s with
-  | .convert dst => .value (.convert dst (.address x))
-  | .reinterpret dst => .value (.reinterpret dst (.address x))
-  | .load b => .value (.typedLoad b (.address x))
+def Suffix.ty : Suffix → Ty
+  | .word => .generic
+  | .load b => .integer b
+  | .cast _ dst _ => dst
+
+def Suffix.term (x : Nat) : (s : Suffix) → Expr s.ty
+  | .word => .address x
+  | .load b => .typedLoad b (.address x)
+  | .cast arg dst false => .convert dst (arg.term x)
+  | .cast arg dst true => .reinterpret dst (arg.term x)
+
+def Suffix.source (s : Suffix) (x : Nat) : Simple := .value (s.term x)
+
+/-- Numeric semantics of an optional typed read followed by integer casts.
+Conversion uses the source signedness and destination modulus. -/
+def Suffix.Rel (m : Machine) (x y : Nat) : Suffix → Prop
+  | .word => x < m.size.modulus ∧ y = x
+  | .load b => x < m.size.modulus ∧ m.load x b.size.bytes = .ok y
+  | .cast arg dst false =>
+    ∃ z, arg.Rel m x z ∧ y = (dst.size m.size).wrap (arg.ty.number z)
+  | .cast arg dst true => arg.ty.size m.size = dst.size m.size ∧ arg.Rel m x y
+
+def Suffix.valid (size : Size) : Suffix → Bool
+  | .word | .load _ => true
+  | .cast arg dst re => arg.valid size && (!re || dst.size size == arg.ty.size size)
 
 inductive Source where
   | direct (s : Simple)
