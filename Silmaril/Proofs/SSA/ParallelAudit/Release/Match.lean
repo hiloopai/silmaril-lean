@@ -25,7 +25,7 @@ variable [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 Fml] [Nominal 𝔸 X]
   [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]
   {W : Type u} [NomSepAlg 𝔸 W] {M : Machine 𝔸 S W} {sem : Fml → Set (Part 𝔸 W Fml)}
   {D D' B : Finset 𝔸} {g p : Part 𝔸 W Fml} {σ τ σ' : Cfg 𝔸 S W Fml X}
-  {f : Fml → Option S.Act}
+  {f : S.Act → Option S.Act}
 
 private def Pending (M : Machine 𝔸 S W) (σ : Cfg 𝔸 S W Fml X) : Prop :=
   ∃ i p, σ.pool.val i = some (⊥, p) ∨
@@ -74,11 +74,11 @@ private theorem Pending.div (hp : Pending M σ) (hs : Good M sem D σ g) : DivG 
   · exact ⟨i, (q, p.2), .inl (FMap.val_insert_self ..)⟩
   · exact (Good.step safe step (Finset.disjoint_empty_left _)).mono Finset.subset_union_left
 
-private def Pair (f : Fml → Option S.Act) (l r : Bool) (x y : Tr X) : Prop :=
+private def Pair (f : S.Act → Option S.Act) (l r : Bool) (x y : Tr X) : Prop :=
   ∃ t, x = restore f l t ∧ y = restore f r t
 
 variable {l r : Bool}
-  (ready : ∀ φ a, f φ = some a → ∀ w, M.step a w ≠ none → ∃ b v, M.ActStep a w ∅ b v)
+  (ready : ∀ marker a, f marker = some a → ∀ w, M.step a w ≠ none → ∃ b v, M.ActStep a w ∅ b v)
 
 include ready
 
@@ -107,8 +107,8 @@ private theorem matched (hr : PRel (Pair f l r) Eq σ τ) :
     rw [tagAt, Option.elim_some] at hc hd
     have act : ∃ φ, f φ = some x := by
       rcases a with ⟨k | k, v⟩
+      · exact ⟨⟨k, v⟩, tagAt⟩
       · cases tagAt
-      · cases k <;> first | cases tagAt | exact ⟨v, tagAt⟩
     obtain ⟨φ, he⟩ := act
     have hp : ∀ (bit : Bool) (ξ : Cfg 𝔸 S W Fml X),
         ξ.pool.val t = some (last bit x, p) → Pending M ξ := by

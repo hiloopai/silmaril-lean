@@ -7,7 +7,7 @@ import Silmaril.SSA.Krishnaswami.Thread.PoolBridgeFin.Thms
 
 /-! Adapted from Silmaril's `ConcurrentCompleteness/Holed` proofs,
 based on **Neel Krishnaswami**'s P4 induction. See NOTICES/KrishnaswamiSSA.
-At every certified subtree the distinguished allocation is impossible.
+At every certified subtree the distinguished operation is impossible.
 Uncertified branches can still inspect the filling. Compare each real
 substitution with its reading of a common tree, using open equivalence. -/
 
@@ -27,9 +27,9 @@ local notation "Tr" => Tree (ActSig.R (thrSigF 𝔸 Fml S))
 section Fixed
 
 variable [DecidableEq 𝔸] [Nominal 𝔸 Fml] [Nominal 𝔸 X]
-  [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] {f : Fml → Option S.Act} (bit : Bool)
+  [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] {f : S.Act → Option S.Act} (bit : Bool)
 
-theorem funSupports_map [Nominal 𝔸 Y] (hf : ∀ (π : FinPerm 𝔸) R, f (π • R) = (f R).map (π • ·))
+theorem funSupports_map [Nominal 𝔸 Y] (hf : ∀ (π : FinPerm 𝔸) a, f (π • a) = (f a).map (π • ·))
     {B : Set 𝔸} {k : Y → Tree (thrSigF 𝔸 Fml S).R X} (hk : FunSupports B k) :
     FunSupports B (fun z => restore f bit (k z)) :=
   fun π hπ z => (smul_map bit hf π _).trans (congrArg _ (hk π hπ z))
@@ -38,22 +38,20 @@ variable [Infinite 𝔸] {W : Type u} [NomSepAlg 𝔸 W] {M : Machine 𝔸 S W}
   {sem : Fml → Set (Part 𝔸 W Fml)} {Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
   {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} {D : Finset 𝔸} {p : Part 𝔸 W Fml}
 
-theorem safe_node_map (hi : ∀ R, (sem R).Nonempty → f R = none)
+theorem safe_node_map (hi : ∀ a w, M.step a w ≠ none → f a = none)
     {a : (thrSigF 𝔸 Fml S).Act} {κ : (thrSigF 𝔸 Fml S).R a → Tree (thrSigF 𝔸 Fml S).R X}
     (hs : M.SafeD sem Q Sp D (Tree.node a κ) p) :
     restore f bit (Tree.node a κ) = Tree.node a fun b => restore f bit (κ b) := by
   obtain ⟨k, v⟩ := a
   have he : tag f (⟨k, v⟩ : (U).Act) = none := by
     rcases k with k | k
+    · exact hi _ _ (hs.unfold.base k v _ rfl _ _ (join_emp _)).1
     · rfl
-    · cases k <;> try rfl
-      obtain ⟨_, q, _, hq, _⟩ := hs.unfold.newlock _ _ rfl
-      exact hi _ ⟨q, hq⟩
   rw [map_node, he]
   rfl
 
-theorem safe_restore (hf : ∀ (π : FinPerm 𝔸) R, f (π • R) = (f R).map (π • ·))
-    (hi : ∀ R, (sem R).Nonempty → f R = none) {c : Tree (thrSigF 𝔸 Fml S).R X}
+theorem safe_restore (hf : ∀ (π : FinPerm 𝔸) a, f (π • a) = (f a).map (π • ·))
+    (hi : ∀ a w, M.step a w ≠ none → f a = none) {c : Tree (thrSigF 𝔸 Fml S).R X}
     (hs : M.SafeD sem Q Sp D c p) : M.SafeD sem Q Sp D (restore f bit c) p := by
   refine ⟨fun Q Sp D d p => ∃ c, M.SafeD sem Q Sp D c p ∧ d = restore f bit c, ⟨c, hs, rfl⟩, ?_⟩
   rintro Q Sp D _ p ⟨c, hc, rfl⟩
@@ -68,10 +66,10 @@ theorem safe_restore (hf : ∀ (π : FinPerm 𝔸) R, f (π • R) = (f R).map (
     exact Machine.SafeDF.node_map hsup hc.unfold id
       (fun _ _ _ _ hr => ⟨_, hr, rfl⟩) (fun _ _ _ _ _ hr => ⟨_, hr, rfl⟩)
 
-private def Related (f : Fml → Option S.Act) (bit : Bool) (c d : Tr X) : Prop :=
+private def Related (f : S.Act → Option S.Act) (bit : Bool) (c d : Tr X) : Prop :=
   d = restore f bit c ∨ c = restore f bit d
 
-variable {c d : Tree (thrSigF 𝔸 Fml S).R X} (hi : ∀ R, (sem R).Nonempty → f R = none)
+variable {c d : Tree (thrSigF 𝔸 Fml S).R X} (hi : ∀ a w, M.step a w ≠ none → f a = none)
 
 include hi
 
@@ -152,7 +150,7 @@ private theorem related_le (hr : Related f bit c d)
   exact related_poolLe bit hi E h (good_one_of_safeD hs hD ho hF)
     (good_one_of_safeD ht hD ho (h.fits_iff.mpr hF))
 
-theorem equiv_restore (hf : ∀ (π : FinPerm 𝔸) R, f (π • R) = (f R).map (π • ·))
+theorem equiv_restore (hf : ∀ (π : FinPerm 𝔸) a, f (π • a) = (f a).map (π • ·))
     {Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} (hc : M.SafeD sem Q Sp D c p) :
     EquivS M sem Sp D c (restore f bit c) p := by
   have hs := hc.conseq (Q' := fun _ => Set.univ) (fun _ _ _ => trivial) fun _ => Set.Subset.rfl
@@ -172,13 +170,13 @@ variable {𝔸 Fml W : Type u} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg �
 variable (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
   (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-  {s : Finset 𝔸} {r m : Fill 𝔸 S Fml H} {f : Fml → Option S.Act} (bit : Bool)
+  {s : Finset 𝔸} {r m : Fill 𝔸 S Fml H} {f : S.Act → Option S.Act} (bit : Bool)
 
 include hW hM hE hI hsem
 
 /-- Evaluate the program at a common marker filling, then restore the desired terminal action. The marker needs a support but need not have the type of the hole. -/
-theorem holed_map (hf : ∀ (π : FinPerm 𝔸) R, f (π • R) = (f R).map (π • ·))
-    (hi : ∀ R, (sem R).Nonempty → f R = none)
+theorem holed_map (hf : ∀ (π : FinPerm 𝔸) a, f (π • a) = (f a).map (π • ·))
+    (hi : ∀ a w, M.step a w ≠ none → f a = none)
     (hr : Fill.Has M sem ty s r) (hm : Fill.Supports s m)
     (he : ∀ k γ, restore f bit (m k γ) = r k γ)
     (h : Holed M sem ty Φ Q Sp D p) (hs : s ⊆ D) :

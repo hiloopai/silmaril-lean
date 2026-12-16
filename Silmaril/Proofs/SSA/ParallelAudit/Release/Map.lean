@@ -5,7 +5,7 @@ public import Silmaril.SSA.Krishnaswami.Tree.DaggerUnique.Thms
 
 /-! Silmaril proofs for **Neel Krishnaswami**, *ssa-v2*,
 `lab-assertions-threads.md` §10.5. See NOTICES/KrishnaswamiSSA.
-A distinguished new-lock argument denotes an action ending at bottom
+A distinguished base operation denotes an action ending at bottom
 or immediate bottom. Both readings commute with sequencing and loops. -/
 
 @[expose] public section
@@ -21,10 +21,10 @@ variable {𝔸 Fml X Y : Type u} {S : ActSig.{u}}
 local notation "U" => thrSigF 𝔸 Fml S
 local notation "Tr" => Tree (ActSig.R (thrSigF 𝔸 Fml S))
 
-variable (f : Fml → Option S.Act) (b : Bool)
+variable (f : S.Act → Option S.Act) (b : Bool)
 
 def tag : (U).Act → Option S.Act
-  | ⟨.inr .newlock, φ⟩ => f φ
+  | ⟨.inl k, v⟩ => f ⟨k, v⟩
   | _ => none
 
 noncomputable def last (a : S.Act) : Tr X :=
@@ -117,7 +117,7 @@ theorem map_loop (c : X → Tr (Y ⊕ X)) (x : X) :
 variable [DecidableEq 𝔸] [Nominal 𝔸 Fml] [Nominal 𝔸 X]
   [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] {f}
 
-theorem smul_map (hf : ∀ (π : FinPerm 𝔸) φ, f (π • φ) = (f φ).map (π • ·))
+theorem smul_map (hf : ∀ (π : FinPerm 𝔸) a, f (π • a) = (f a).map (π • ·))
     (π : FinPerm 𝔸) (c : Tr X) : π • restore f b c = restore f b (π • c) := by
   refine Tree.eq_of_bisim (fun x y => ∃ t : Tr X, x = π • restore f b t ∧ y = restore f b (π • t))
     ?_ ⟨c, rfl, rfl⟩
@@ -127,8 +127,8 @@ theorem smul_map (hf : ∀ (π : FinPerm 𝔸) φ, f (π • φ) = (f φ).map (�
   · exact .inl (by rw [map_ret, Tree.smul_ret, map_ret])
   have e : tag (𝔸 := 𝔸) f ⟨k, π • v⟩ = (tag f (⟨k, v⟩ : (U).Act)).map (π • ·) := by
     rcases k with k | k
+    · exact hf π ⟨k, v⟩
     · rfl
-    · cases k <;> first | rfl | exact hf π _
   erw [Tree.smul_node_mk, map_node, map_node, e]
   cases tag f (⟨k, v⟩ : (U).Act) with
   | none =>
