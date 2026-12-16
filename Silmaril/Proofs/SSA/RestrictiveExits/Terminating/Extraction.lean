@@ -65,6 +65,14 @@ private theorem frame {r : CTm T Γ l p} {F : CAssn T Γ} {γ : I.env Γ} {x w d
     u ∈ twp Sg B r γ ((L.star F).at γ) x :=
   framed r γ (fun y a b ha k => by rw [LTyR.at_star]; exact ⟨_, _, ha, hd, k⟩) x w u h j
 
+private theorem weaken {r : CTm T Γ l .reg} {γ : I.env Γ} {Q R : Family T (I.lab l)} {w}
+    (h : w ∈ twp Sg B r γ Q ()) (le : Q ≤ R) : w ∈ twp Sg B r γ R () :=
+  mono r γ le () h
+
+private theorem extend {r : CTm T Γ l p} {γ : I.env Γ} {x w δ}
+    (h : w ∈ twp Sg B r γ (L.at γ) x) : w ∈ twp Sg B r γ ((L.seq δ).at γ) x :=
+  mono r γ (fun y => (LTyR.at_seq L δ γ y).ge) x h
+
 -- Equations themselves impose no condition here. In the effect
 -- transfer rules the first typing supplies the entire mode guarantee.
 private theorem extract
@@ -89,12 +97,14 @@ private theorem extract
     rwa [wk_at] at h
   | fixTotal _ _ wf _ _ ih ik => exact ih.two ik fun _ s t => variant wf s t
   | sletLab _ _ _ ih ik =>
-    exact ih.two ik fun _ s t a γ => (t a γ).trans (mono _ γ (s a γ))
+    exact ih.two ik fun _ s t a γ => (t a γ).trans (mono (T := T) (Sg := Sg) _ γ (s a γ))
   | sletReg _ _ _ ih ik =>
-    exact ih.two ik fun _ s t a γ => (t a γ).trans (mono _ γ (s a γ) ())
+    refine ih.two ik fun _ s t a γ _ h => ?_
+    simp only [twp]
+    exact weaken (t a γ h) (s a γ)
   | subLab _ _ k ih => exact ih.map fun _ s a γ x => (k.sound.1 γ x).trans (s a γ x)
-  | narrowLab _ _ k ih => exact ih.map fun _ s a γ => (s a γ).trans (mono _ γ (k.sound.1 γ))
-  | narrowReg _ _ k ih => exact ih.map fun _ s a γ => (s a γ).trans (mono _ γ (k.sound.1 γ) ())
+  | narrowLab _ _ k ih => exact ih.map fun _ s a γ => (s a γ).trans (mono (T := T) (Sg := Sg) _ γ (k.sound.1 γ))
+  | narrowReg _ _ k ih => exact ih.map fun _ s a γ _ h => weaken (s a γ h) (k.sound.1 γ)
   | meet _ _ _ ih ik =>
     refine ih.two ik fun _ s t a γ x w h => ?_
     rw [LTyR.at_meet] at h
@@ -121,11 +131,11 @@ private theorem extract
     rwa [twp_wk, wk_at] at e
   | app _ _ v _ ih =>
     exact ih.map fun _ s a γ w h => s a γ (I.val v γ) (by rw [← T.val_eq]; exact h)
-  | @let_ _ _ _ _ _ v _ _ _ ih =>
+  | @let_ _ _ _ _ _ _ v _ _ _ ih =>
     refine ih.map fun _ s a γ w h => ?_
     have e := s a (γ,I.val v γ) ⟨h,(T.val_eq v γ).symm⟩
     rwa [wk_at] at e
-  | @letpair _ _ _ _ _ _ v _ _ _ ih =>
+  | @letpair _ _ _ _ _ _ _ v _ _ _ ih =>
     refine ih.map fun _ s a γ w h => ?_
     have e := s a ((γ,(I.val v γ).1),(I.val v γ).2) ⟨h,T.val_eq v γ⟩
     rwa [wk_at, wk_at] at e
@@ -146,30 +156,29 @@ private theorem extract
   | @op _ Γ _ _ f v e _ _ _ _ ih =>
     refine ih.two (cover_env Γ) fun _ s cover a γ w hw => ?_
     obtain ⟨z,hz⟩ := cover γ
-    exact action_rule γ z hz w hw fun x _ h _ => s a (γ,x) h
+    exact action_rule (T := T) (Sg := Sg) γ z hz w hw fun x _ h _ => s a (γ,x) h
   | @opFresh _ Γ _ _ f v e _ _ _ fr _ ih =>
     refine ih.two (cover_env Γ) fun _ s cover a γ w hw => ?_
     obtain ⟨z,hz⟩ := cover γ
-    exact action_rule γ z hz w hw fun x _ h hx => s a (γ,x) ⟨h,hx fr⟩
+    exact action_rule (T := T) (Sg := Sg) γ z hz w hw fun x _ h hx => s a (γ,x) ⟨h,hx fr⟩
   | subEffectReg _ _ _ ih | eqEffectReg _ _ _ _ ih _ _ => exact ih
   | thenReg _ _ _ ih =>
-    exact ih.map fun _ s a γ => (s a γ).trans (mono _ γ (fun x => (LTyR.at_seq ..).ge) ())
+    exact ih.map fun _ s a γ _ h => extend (s a γ h)
   | thenLab _ _ _ ih =>
     refine ih.map fun _ s a γ x => ?_
     rw [LTyR.at_seq]
-    exact (s a γ x).trans (mono _ γ (fun y => (LTyR.at_seq ..).ge) x)
+    exact fun _ h => extend (s a γ x h)
   | roInv _ der ro H F δ ih =>
     refine ih.map fun _ s a γ w h => ?_
     obtain ⟨u,d,⟨hu,hf⟩,hd,hj⟩ := h
     have g := roExit der ro hu (s a γ hu)
-    refine mono _ γ (fun x => (LTyR.at_seq ..).ge) () (frame ?_ hd hj)
-    refine mono _ γ ?_ () g
+    refine extend (frame (weaken g ?_) hd hj)
     rintro x p ⟨hx,rfl⟩
     rw [LTyR.at_and]
     exact ⟨hx,hf⟩
   | eqEffectLab _ _ k _ _ ih _ _ =>
     exact ih.map fun _ s a γ x w h => s a γ x (by rwa [LTyR.at_eq_of_set_eq k])
-  | _ => exact .all fun _ => by first | exact trivial | exact fun h => by cases h | exact fun _ _ _ _ => trivial
+  | _ => exact .all fun _ => by first | exact trivial | exact fun _ _ _ _ => trivial | exact fun h => by cases h
 
 open _root_.SSA.Std
 

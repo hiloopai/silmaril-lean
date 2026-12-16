@@ -20,7 +20,7 @@ local notation "T" => thr 𝔸
 
 open RestrictiveExits.Proofs (Carries sum_le represent represent_at)
 
-variable (B : sig.Ty) (t : Lbl sig Γ (.prod k m) m) (K : LTyR (T).parts Γ k)
+variable (B : sig.Ty) (t : Lbl sig Γ (.prod k m) m) (K : LTyR (thr 𝔸).parts Γ k)
 
 private theorem stage_inc (γ : (I).env Γ) : Monotone (stage (specs 𝔸) B t γ K) := by
   apply monotone_nat_of_le_succ
@@ -58,7 +58,7 @@ theorem stages (γ : (I).env Γ) :
       rwa [smul_eq_of_fixes_supp e] at h
     have h := compact (B := B) (t.emb T) γ (c.pair a)
     rw [← collect_pair] at h
-    refine (mono _ γ (sum_le (into _ 0) le_rfl)).trans (h.trans ?_)
+    refine (mono _ γ (sum_le (into (fun _ => K.at γ) 0) le_rfl)).trans (h.trans ?_)
     exact fun _ _ ⟨i,p⟩ => ⟨i+1,p⟩
   · have all (i : ℕ) : M i ≤ least F := by
       induction i with
@@ -68,28 +68,28 @@ theorem stages (γ : (I).env Γ) :
 
 abbrev rankTy : sig.Ty := .base .val
 
-def rank : (T).parts.ty rankTy → ℕ
+def rank : (thr 𝔸).parts.ty rankTy → ℕ
   | .num i => i
   | .name _ => 0
 
-theorem rank_perm (π : FinPerm 𝔸) (v : (T).parts.ty rankTy) : rank (π • v) = rank v := by
+theorem rank_perm (π : FinPerm 𝔸) (v : (thr 𝔸).parts.ty rankTy) : rank (π • v) = rank v := by
   cases v <;> rfl
 
-def smaller (i j : (T).parts.ty rankTy) := rank i < rank j
+def smaller (i j : (thr 𝔸).parts.ty rankTy) := rank i < rank j
 
-theorem invariant (π : FinPerm 𝔸) (i j : (T).parts.ty rankTy) (e : smaller i j) :
-    smaller (π • i) (π • j) := by simpa only [smaller, rank_perm] using e
+theorem invariant (π : FinPerm 𝔸) (i j : (thr 𝔸).parts.ty rankTy) (e : smaller i j) :
+    smaller (π • i) (π • j) := by cases i <;> cases j <;> exact e
 
 theorem wellFounded : WellFounded (smaller (𝔸 := 𝔸)) := (measure rank).wf
 
-def stagesAt : LTyR (T).parts (rankTy :: Γ) m :=
+def stagesAt : LTyR (thr 𝔸).parts (rankTy :: Γ) m :=
   represent m (fun y => stage (specs 𝔸) B t y.1 K (rank y.2))
     (fun π y => by
       change Carries π _ (stage (specs 𝔸) B t (π • y.1) K (rank (π • y.2)))
       rw [rank_perm]
       exact stage_perm B t K π y.1 (rank y.2))
 
-theorem stages_at (γ : (I).env Γ) (i : (T).parts.ty rankTy) :
+theorem stages_at (γ : (I).env Γ) (i : (thr 𝔸).parts.ty rankTy) :
     (stagesAt B t K).at (γ,i) = stage (specs 𝔸) B t γ K (rank i) :=
   represent_at _ _ _
 
@@ -111,8 +111,8 @@ theorem stages_ex (γ : (I).env Γ) :
 theorem decrease :
     Admitted (specs 𝔸) B (.prod K.wk ((stagesAt B t K).lower smaller invariant)) t.wk (stagesAt B t K) := by
   rintro ⟨γ,i⟩
-  simp only [entries, stages_at, LTm.wk, LTm.emb_ren, twp_ren, Model.renEnv_wk,
-    Proofs.prod_at, Proofs.wk_at]
+  simp only [entries, LTm.wk, LTm.emb_ren, twp_ren]
+  rw [stages_at B t K γ i, (model 𝔸).renEnv_wk, Proofs.prod_at, Proofs.wk_at]
   cases e : rank i with
   | zero => exact fun _ _ h => h.elim
   | succ j =>
