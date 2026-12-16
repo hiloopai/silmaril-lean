@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Types.Defs
 public import Silmaril.Dwarf.Info.Defs
+public import Silmaril.Dwarf.Location.Defs
 
 /-! # Check static type layouts against a resolved catalog of DWARF entries -/
 
@@ -135,5 +136,43 @@ def Context.verify (c : Context) (src : Info.UnitId) (ref : Info.Reference)
     else match g.validate root key abi expected with
     | .error e => .error (.layout e)
     | .ok () => .ok root
+
+/-- A whole object in memory on a low-bit-first little-endian target.
+Supply the expected object address, field type and unsigned bits from independent state. -/
+structure FieldQuery where
+  path : List Selector
+  object : Location.Expr .generic
+  base : Nat
+  typeKey : Nat
+  value : Nat
+
+def FieldQuery.locate (q : FieldQuery) (s : Span) : Location.Description :=
+  .composite [⟨.memory q.object, s.width, s.start⟩]
+
+def FieldQuery.expected (q : FieldQuery) (s : Span) : Location.Expected :=
+  ⟨s.width, q.value, some [⟨.memory q.base, s.width, s.start⟩]⟩
+
+/-- Field truth is stated with compiler layout coordinates at an independent machine snapshot. -/
+def FieldQuery.TrueAt (q : FieldQuery) (abi : ABI) (root : Nat)
+    (m : Location.Machine) (fb : Option Nat) : Prop :=
+  ∃ s, project? abi root q.path = some s ∧ s.typeId = q.typeKey ∧
+    Location.LocalTrue (q.locate s) m fb (q.expected s)
+
+inductive FieldFault where
+  | types (e : Fault)
+  | unsupportedOrigin
+  | noField
+  | location (e : Location.Fault)
+  deriving Repr
+
+/-- Validate the DIE graph, select the field and check its exact memory slice and bits. -/
+def Context.verifyField (c : Context) (src : Info.UnitId) (ref : Info.Reference)
+    (g : Graph) (key : Nat → Nat) (abi : ABI) (expected : Nat)
+    (q : FieldQuery) (m : Location.Machine) (fb : Option Nat) : Except FieldFault Bool := do
+  let root ← (c.verify src ref g key abi expected).mapError FieldFault.types
+  unless c.origin == .low do throw .unsupportedOrigin
+  let some s := project? g.lookup root q.path | throw .noField
+  if key s.typeId != q.typeKey then return false
+  (Location.verify (q.locate s) m fb (q.expected s)).mapError FieldFault.location
 
 end Silmaril.Dwarf.Types.Entries

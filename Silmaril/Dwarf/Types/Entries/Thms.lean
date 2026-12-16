@@ -1,0 +1,45 @@
+module
+
+public import Silmaril.Dwarf.Types.Entries.Defs
+public import Silmaril.Dwarf.Types.Thms
+import Silmaril.Proofs.Dwarf.Types.Entries.Bridge
+
+/-! # Correspondence of resolved type entries and memory observations -/
+
+public section
+namespace Silmaril.Dwarf.Types.Entries
+
+variable {c : Context} {src : Info.UnitId} {ref : Info.Reference} {g : Graph}
+  {i expected : Nat} {key : Nat → Nat} {abi : ABI}
+
+/-- The bound entry satisfies Info's independent uniqueness and position conditions. -/
+theorem Context.link?_sound (h : c.link? src ref = some i) :
+    ∃ t, c.targets[i]? = some t ∧ Info.Resolved c.catalog src ref t :=
+  Proofs.Dwarf.Types.Entries.link h
+
+/-- A present type ID comes from an actual DW_AT_type reference. -/
+theorem Context.type?_sound {d : Info.Target} (h : c.type? d = some (some i)) :
+    ∃ a r t, d.die.attribute 0x49 = some a ∧ a.reference? = some r ∧
+      c.targets[i]? = some t ∧ Info.Resolved c.catalog d.owner.header.id r t :=
+  Proofs.Dwarf.Types.Entries.type_link h
+
+/-- The extracted member obeys the placement relation for its owning unit's version. -/
+theorem Context.member?_sound {d : Info.Target} {bytes : Nat} {m : Member}
+    (h : c.member? g bytes d = some m) :
+    ∃ a n, c.attributes? d = some a ∧ g.bytes a.typeId = some n ∧
+      a.Places (version d) c.origin bytes n m :=
+  Proofs.Dwarf.Types.Entries.member h
+
+/-- Unit structure, unique resolution, reproduction of every node and rooted IR correspondence. -/
+theorem Context.verify_sound (h : c.verify src ref g key abi expected = .ok i) :
+    c.Correct src ref g i key abi expected :=
+  Proofs.Dwarf.Types.Entries.verify h
+
+/-- Success gives both a checked type graph and exact field truth in compiler coordinates. -/
+theorem Context.verifyField_sound {q : FieldQuery} {m : Location.Machine} {fb : Option Nat}
+    (h : c.verifyField src ref g key abi expected q m fb = .ok true) :
+    c.origin = .low ∧ (∃ root, c.Correct src ref g root key abi expected) ∧
+      q.TrueAt abi expected m fb :=
+  Proofs.Dwarf.Types.Entries.field h
+
+end Silmaril.Dwarf.Types.Entries
