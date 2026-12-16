@@ -160,4 +160,42 @@ def decode (src : Source) : Except Fault DebugFrame :=
       ((records.filterMap Record.pending?).mapM (link cies)).map fun ds => ⟨cies, ds⟩
   else .error .sourceBounds
 
+/-- Independent field relations. Augmentation and alignment factors in the
+CIE are restricted to the literal canonical prefix above. -/
+def CommonBody (c : Cursor) (cie : Cie) : Prop :=
+  ∃ slice tail edits, Wire.Partition c slice tail 9 ∧ slice.bytes = header ∧
+    Encoding.Program .little .w64 (-8) tail (edits.map Instr.edit) ∧
+    cie = common edits ∧ ∃ rules, cie.initialize = .ok rules
+
+def FrameBody (address : Nat) (c : Cursor) (p : Pending) : Prop :=
+  ∃ raw mid aug tail, Wire.Field .little 4 c raw mid ∧
+    Relative (address + c.pos) raw p.start ∧ Wire.Field .little 4 mid p.size aug ∧
+    0 < p.size ∧ p.size < 2^31 ∧ p.start + p.size ≤ 2^64 ∧ Wire.Field .little 1 aug 0 tail ∧
+    Encoding.Program .little .w64 (-8) tail p.ops ∧ p.ops.all ordinary = true
+
+def Body (address offset : Nat) (body : Cursor) : Record → Prop
+  | .cie off value => off = offset ∧ ∃ c, Wire.Field .little 4 body 0 c ∧ CommonBody c value
+  | .fde p => p.offset = offset ∧ ∃ distance c, Wire.Field .little 4 body distance c ∧
+      4 < distance ∧ p.target + distance = body.pos ∧ FrameBody address c p
+
+/-- Every record, in order, through the exact section end. -/
+inductive Records (address : Nat) : Cursor → List Record → Prop where
+  | done {c} (endPos : c.pos = c.limit) : Records address c []
+  | zero {c mid} (marker : Wire.Field .little 4 c 0 mid)
+      (endPos : mid.pos = mid.limit) : Records address c []
+  | next {c mid body rest n item items} (length : Wire.Field .little 4 c n mid)
+      (valid : 0 < n ∧ n % 4 = 0 ∧ n < 0xfffffff0) (split : Wire.Partition mid body rest n)
+      (head : Body address c.pos body item) (tail : Records address rest items) :
+      Records address c (item :: items)
+
+def pending (d : Description) : Pending :=
+  ⟨d.offset, d.cieOffset, d.fde.start, d.fde.size, d.fde.program⟩
+
+/-- Both inventories agree exactly with the source records. Each FDE links
+to one CIE at the referenced section offset and compiles to its stored rows. -/
+def Source.Describes (src : Source) (s : DebugFrame) : Prop :=
+  src.Valid ∧ s.Linked ∧ ∃ items, Records src.address (.ofBytes src.bytes) items ∧
+    s.cies = items.filterMap Record.common? ∧
+    s.descriptions.map pending = items.filterMap Record.pending?
+
 end Silmaril.Dwarf.Frame.Eh
