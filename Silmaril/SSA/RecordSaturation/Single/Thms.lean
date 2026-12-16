@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.RecordSaturation.Single.Defs
 public import Silmaril.SSA.RecordSaturation.Thms
-import Silmaril.Proofs.SSA.RecordSaturation.Single
+import Silmaril.Proofs.SSA.RecordSaturation.Witnesses
 
 /-!
 # One entry and one unrestricted exit suffice to test the original rules
@@ -53,5 +53,19 @@ theorem ex_failure_iff : ExFailure N Γ A ↔ SingleFailure N Γ A :=
 /-- Meet reduces to the same test with a single binary witness. -/
 theorem meet_failure_iff : MeetFailure N Γ ↔ SingleFailure N Γ Bit :=
   Proofs.meet_bit_iff.trans ex_failure_iff
+
+/-- Allow the context to vary. A failure with a witness of *any* sort
+exists exactly when a single-entry, single-exit test fails for a location,
+stored value, thread identifier or lock. Products may extend the context. -/
+theorem base_failure_iff :
+    (∃ Γ Y, ExFailure N Γ Y) ↔ ∃ Γ b, SingleFailure N Γ (.base b) :=
+  Proofs.base_failure_iff
+
+/-- In this context, testing just the stored-value sort suffices for
+meet. The encoding uses the numerals zero and one. -/
+theorem meet_of_value {U : LTyR (model N) Γ k} (h : ¬ SingleFailure N Γ (.base .val))
+    (d : TypedEquation (specs N) (effects N) L t u M) (e : TypedEquation (specs N) (effects N) L t u U) :
+    TypedEquation (specs N) (effects N) L t u (M.meet U) :=
+  Proofs.presuppose (Proofs.numeric_meet (mt ex_failure_iff.mp h) d.equation e.equation)
 
 end SSA.RecordSaturation

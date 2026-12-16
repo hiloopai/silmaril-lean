@@ -58,7 +58,7 @@ theorem close_ex (B : LTyR I (A :: Γ) k) (γ : I.env Γ) (x : I.lab k) :
   · rintro ⟨y, p, f, h, _, j⟩
     exact ⟨p, f, ⟨y, h⟩, trivial, j⟩
 
-private theorem restrict (h : ∀ γ x, Y.at γ x ⊆ M.at γ x) : SubD M (Y.set .none) := by
+theorem restrict (h : ∀ γ x, Y.at γ x ⊆ M.at γ x) : SubD M (Y.set .none) := by
   induction M with
   | top => cases Y; exact .top
   | arr => cases Y; exact .arr (fun δ => h δ.1 δ.2) (Fx.le_none _)
