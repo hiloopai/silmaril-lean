@@ -1,0 +1,49 @@
+# DWARF for compiler validation
+
+[DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf) and its
+[errata](https://dwarfstd.org/errata-dwarf5.html) define the target.
+[DWARF 4](https://dwarfstd.org/doc/DWARF4.pdf) matters for existing
+GCC and Clang output. The library is independent of the object format.
+The [aggregate header](../../../Silmaril/Dwarf.lean) exports the reviewed topics.
+The [Wasm consumer](../../../Silmaril/Wasm/Tools/Dwarf) has a separate
+compatibility profile and a [checked reader adapter](wire.md#wasm).
+
+## Coverage and work order
+
+Only the linked features below have public results in this aggregate.
+Each topic guide separates the executable profile, the proved contract,
+test evidence and omissions. An entry in the work column is a goal.
+A complete review of the version 5 errata, including their effect on each
+supported feature, is open. No claim of full chapter or version conformance
+follows from recognizing a section or reading a field.
+
+| DWARF 5 division | Public results | Work by feature |
+| --- | --- | --- |
+| 1 Introduction | — | Track terminology, version differences and informative material separately from requirements. |
+| 2 General description | — | Info for DIE trees, attributes and references. Location for expression stacks, composite and implicit values, lists, PC ranges and address tables. Bindings for scope, availability and declaration coordinates. |
+| 3 Program scope entries | — | Unit kinds, modules, namespaces, imports, subprograms, lexical and inlined scopes, calls, exceptions and entry points. |
+| 4 Data object and object list entries | — | Variables, constants, parameters, common blocks, namelists and object lifetime. |
+| 5 Type entries | — | Base, derived and aggregate types, dimensions, members, variants, generics, signatures and ABI layout. |
+| 6.1 Lookup | — | Name tables and address ranges, hash and index validation against independently selected units and DIEs. |
+| 6.2 Line numbers | — | Versioned prologues, file tables, opcode machine, sequences and lookup. |
+| 6.3 Macros | — | Definitions, removal, inclusion stack, imported units and string references. |
+| 6.4 Call frames | — | CIE/FDE linkage, rule machine, CFA computation and caller recovery. |
+| 7 Data representation | [Wire](wire.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
+| Appendices | — | Check attribute applicability, code tables and examples against the relevant topic. Track producer conventions and examples separately. |
+
+Start with bounded contributions, then follow references through units and
+tables. For DWARF 4 add type units, legacy location/range lists, line and
+macro records, and public name/type tables. Keep GNU forms, GNU split DWARF,
+compressed object sections, relocations, segmented addresses and ABI-specific
+`.eh_frame` separate from the base profiles. Test ordinary linked compiler
+output and adversarial mutations before widening each profile.
+
+## Two distinct obligations
+
+Format validation checks field encodings, bounds, grammar, links and
+version constraints. Semantic validation needs independent evidence.
+At a given PC compare a decoded row with a compiler source map, a reported
+value with the IR execution and machine state, or an unwind result with
+a saved caller state. An absent binding, unsupported opcode, malformed
+input and a successfully recovered zero must remain distinguishable.
+Wire establishes only facts about bytes.

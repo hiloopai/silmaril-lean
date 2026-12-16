@@ -167,5 +167,26 @@ def sleb : Reader Int := fun c =>
     if -(2 ^ 63) ≤ ds.signed ∧ ds.signed < 2 ^ 63 then .ok (ds.signed, rest)
     else .error .lebOverflow
 
+/-- The low n digits of v in radix 256. -/
+def lowBytes : Nat → Nat → List UInt8
+  | 0, _ => []
+  | n + 1, v => UInt8.ofNat v :: lowBytes n (v / 256)
+
+/-- Exact encoding when v fits, truncation modulo 256^n otherwise. -/
+def encode (e : Endian) (n v : Nat) : List UInt8 :=
+  e.order (lowBytes n v)
+
+/-- The new reader still refers to the same section and end boundary. -/
+def Advanced (c rest : Cursor) (n : Nat) : Prop :=
+  rest.data = c.data ∧ rest.limit = c.limit ∧ rest.pos = c.pos + n
+
+/-- Independent split contract in original section coordinates. -/
+def Partition (c s rest : Cursor) (n : Nat) : Prop :=
+  s.data = c.data ∧ s.pos = c.pos ∧ s.limit = c.pos + n ∧ Advanced c rest n
+
+/-- Characterize an integer field by its radix digits and exact span. -/
+def Field (e : Endian) (n : Nat) (c : Cursor) (v : Nat) (rest : Cursor) : Prop :=
+  ∃ s, Partition c s rest n ∧ v < 256 ^ n ∧ s.bytes = encode e n v
+
 end Silmaril.Dwarf.Wire
 end
