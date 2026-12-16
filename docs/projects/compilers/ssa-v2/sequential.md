@@ -252,12 +252,15 @@ the effect on a term from the effect at which an equation is derived.
   empty type. `realize` extends consistent pure calls to
   a total interpretation. `focus` puts a loop-free term
   in evaluation order at the original bound.
-- [ ] **Conjecture** Does λ_iter equality of two standalone
-  iteration-free expressions imply `LexEquations.ExprEq`?
-  A derivation about their return regions can use block rules.
-  One sufficient next step is to separate every inequivalent
-  focused pair by an action-tree interpretation.
-- [x] §5.3. `reflection_iff` reduces that converse to two
+- [x] §5.3. [Standalone expression reflection](../ssa-expression-reflection.md).
+  `SSA.ExpressionReflection.paper_iff` characterizes equality
+  at the loop-free expression bound by λ_iter equality.
+  `value_iff` recovers the pure value rules, `lab_iff` uses a
+  single return arrow and `models_iff` uses all the separating
+  action-tree interpretations. Intermediate equations may
+  use iteration. No restriction on primitive symbols or
+  inhabitedness of the context is needed.
+- [x] §5.3. `reflection_iff` reduces **region** reflection to two
   properties of readback in the paper theory. `finite_value_iff`
   and `PureTree.inherited_iff` prove reflection on pure terms
   and regions with no pure instruction symbols and inputs built

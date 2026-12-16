@@ -174,10 +174,18 @@ a separate interpretation of that relation.
   either typing still needs `roInv`. The example leaves
   [standard sequential lifting](assertions.md#refinement)
   and the standard threaded `BasicEq` theorem above intact.
-- [ ] **Conjecture** Does full lifting including pure
-  uniformity hold at the original standard threaded heap
-  specifications and axioms? Test countable carriers with
-  weaker contracts separately.
+- [x] (S8) [Standard heap and full equality](../ssa-uniform-exits.md).
+  `Uniform.heap_reg` recovers a partial typing from either
+  endpoint typing. `heap_lab` resets entry promises.
+  `heap_iff` reduces the two-sided region equation at either
+  flag to one label loop rule. `heap_measured` derives it
+  with a decreasing variant and a basic commuting square.
+  `Stages.joined` uses the rewrite under join.
+  `Scheduler.no_variant` excludes the variant for an
+  inhabited scheduler cycle even after a body rewrite.
+- [ ] **Conjecture** Test the unmeasured loop rule at the
+  original standard threaded heap table. Intermediate partial
+  typing alone gives no derivation of that equation.
 - [x] (S9) **Negative** `Choice.nonconservative` uses two
   interpretations of a pure choice symbol. No custom region axiom
   is required. `reflect_region` and `reflect_label` exclude
@@ -458,11 +466,21 @@ but does not compare their observations.
   `standard_commute` excludes free. `standard_past`
   covers all five standard actions. Both give `TEqAt`
   and `PoolEqAt` for valid endpoints with threaded tails.
-- [ ] **Conjecture** Are these §4.8 equations derivable
-  using the original threaded rules? Neither general
-  schema is a constructor of `CLaw` or `Std.ax`.
-  The [moving-frame proof](comparisons/parallel.md)
-  alone supplies no syntactic derivation.
+- [x] (L1) [Derivations under two additional rules](comparisons/contexts.md#laws).
+  `ActionRules.exchange` and `absorb` build the endpoint
+  typings from a typed suffix. `of_pinned` includes the
+  pinned proofs. `sound`, `mixed` and `ctxEq` validate
+  the extended signature, including effect transfer.
+- [x] **Negative** Removing `NoFree` from exchange fails
+  even with precise havoc at an independent cell.
+  `FreeGuard.sequential` gives agreement at every fixed
+  frame, but an intermediate frame can fit in only one
+  order. `separated`, `not_pinned` and `not_derivable`
+  exclude open refinement in that direction and equations
+  at either flag in both tables. `repeated` still derives
+  absorption on this input in the extension.
+- [ ] **Conjecture** Derive or refute the two **guarded**
+  §4.8 schemas using just `CLaw` and `Std.ax`.
 - [x] (L3a,b,c,e) `PiSafe` checks generators, segments and
   continuations. Read-only preserves the part and obligation.
   Duplication and commutation need unit exit effect. Discard

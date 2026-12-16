@@ -321,10 +321,18 @@ tree calculus changes the semantics.
   an inhale. The separate inhale needs stronger room.
   Even a regular total typing of the contractum cannot
   restore totality. Partial typing and the equation survive.
-- [ ] **Conjecture** Does total expansion preserve typing
-  when the expanded term too is embedded λ_lab in the
-  original standard heap? The two failures use ghosts.
-  Test preservation by the other §6.1 schemas separately.
+- [x] (S7) [Reverse stoup β](comparisons/base-stoup-expansion.md).
+  `Expansion.expand_reg` and `expand_lab` use effect
+  erasure and transfer at the root. `Extract.reg` and
+  `lab` use regular proofs under binders, guarding paired
+  ghost commands in total mode. On embedded terms
+  `Extract.real_reg` and `real_lab` retain the mode and
+  grade with effect transfer but without `roInv`.
+  **Negative** `Value.no_typing` defeats value-let expansion
+  in both modes at an inhabited input.
+- [ ] **Obligation** Test total stoup expansion with active
+  `roInv`, rewriting inside the two threads of `par` and
+  the other §6.1 schemas separately.
 - [x] Base §4, theory §1.9. [Equations and derived rules](comparisons/rules.md#base-equations-and-soundness).
   Equality uses both triples and fixed-frame agreement.
   `choice_iff` tests inclusion of returns and possible
@@ -492,6 +500,20 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   schemas in `Cell.signature`. `Cell.schema_valid` proves
   them sound. They are additional to the empty equation
   table of `Std.specs`. Rounds may diverge or branch.
+- [x] (M9) [One endpoint suffices semantically](comparisons/reset-reflection.md).
+  With precision and the stated round premise,
+  `ResetReflection.agreement` gives outcome agreement.
+  `endpoint_iff` gives semantic equality, including both
+  partial typings, exactly when either endpoint types.
+  `Exit.premise_alone` refutes dropping both typings.
+  `silent_stoup` derives the silent-loop case even under
+  the empty standard equation table.
+- [x] (M9) [Address-dependent arguments](comparisons/resources.md).
+  `AddressSimulation.fix_transport` permits names in the
+  header argument when the typings avoid replacement and
+  `roInv`. `fix_address_free` uses two validated free schemas.
+  `absorption_valid` proves the semantic removal law for
+  precise parts under equivariance, no invention, W1 and W2.
 - [ ] **Conjecture** Can `Ref.Der` prove (M9) for a precise
   part without additional cancellation or availability?
   **Negative** `Boundary.lost_divergence` refutes replacing
@@ -583,12 +605,18 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   (`Schema.effective_gap`), with fixed arithmetic (`never_not_re`)
   and with standard preconditions (`Standard.derivable_not_re`).
   The last result uses the semantic premises of the pinned rules.
-- [ ] **Conjecture** (C1) Validity over all models, typicality of standard
-  heaps and extensions of local-state completeness to deallocation
-  and preconditions. `Pointers.not_typical` distinguishes models
-  with infinite data but different pointer laws. Fix the data laws
-  before comparing the heap models. The [subsequent C1 and C2 results](README.md#results-published-after-the-replay)
-  narrow these questions.
+- [x] (C1) **Negative** [One common equation for varying models](../ssa-morphism-models.md).
+  `Allocation.not_C1` uses the same allocation contract
+  throughout a class with fresh framed allocation, W1,
+  disjoint nonempty location supports and an equivariant
+  machine inventing no names. At the standard member
+  the pinned typing obstruction prevents a derivation.
+  `Entailments.probe_iff` tests an entailment using two
+  totally typable pure jumps.
+- [ ] **Conjecture** Typicality asks whether validity at
+  the standard heap transfers to every model satisfying
+  the full §5.1 theory. Fix the data laws. With different
+  pointer laws, `Pointers.not_typical` separates models.
 - [x] (C1) [Fixed heap class](../../ssa-heap-typicality.md).
   `typical` transfers validity of real regions including recursion
   with fixed finite-map heaps, data laws and singleton points-to.
@@ -678,10 +706,20 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   `swap_iff` tests both orders by adaptive exclusion.
   `two_cells` derives the earlier vector example using
   the original table without a one-live-name bound.
-- [ ] **Conjecture** (typed C2) Prove or separate single-exit
-  completeness with allocation. Require one derivation on
-  the original typed terms for arbitrary admitted input sizes.
-  Flattening to a block with the same tree alone is insufficient.
+- [x] (C2) [Retained chains](../../../../Silmaril/SSA/TypedCompleteness/ChainEquations/README.md).
+  `ChainEquations.typed_iff` compares different dependent
+  chains retaining every cell, with no bound on live names.
+- [x] (C2) [Reduction to exact inputs](../../../../Silmaril/SSA/TypedCompleteness/Core/README.md).
+  `Core.typedC2_iff_exact` reduces two-typing completeness
+  to direct blocks at the universal post with at most one
+  admitted heap per environment. Test safety of the left
+  block and agreement on that heap. `Core.total` recovers
+  a total deterministic nonblocking typing there.
+  `one_iff` settles paths with at most one allocation on
+  the left, even with unrestricted right-hand allocation.
+- [ ] **Conjecture** Test mixed blocks with multiple
+  allocations, updates and frees on exact inputs.
+  Require one derivation for all admitted input sizes.
 - [x] (C3) [Varying actions and tests](../../../../Silmaril/SSA/AssertionFlowcharts/README.md).
   **Negative** `ActiveLoop.not_C3` separates a loop that acts forever
   from silent divergence when the action always has an outcome.
@@ -720,9 +758,16 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   arbitrary semantic preconditions and unrestricted exits. The
   proof derives equations for nested fixes and record labels
   directly by splitting accessible and divergent inputs.
-- [ ] **Conjecture** (C3) Can the last result quantify over
-  every bare `EffAlg`? An algebra violating an identity law
-  only defeats this proof method.
+- [x] (C3) [Changing grades](../ssa-morphism-grades.md).
+  `Grades.C3_iff` permits changing just the designated
+  identity. `partial_C3` only needs a family of grades
+  satisfying the three properties above. `loop_control`
+  permits differing payloads on silent projection loops.
+  `stable_control` handles updates stabilizing within a
+  uniform bound, even without grade laws.
+- [ ] **Conjecture** Decide all-partial C3 for arbitrary
+  nested pure control under every bare `EffAlg`, including
+  algebras with no deterministic grade.
 - [x] (C4) [Nominal point tests](../ssa-morphism-oracle.md).
   `eqReg_iff` and `eqLab_iff` test a whole framed input,
   value environment and a single forbidden nominal outcome.
@@ -923,9 +968,14 @@ for the later machine with faulting stale reads.
   Reading can change a view. Writing the same value, overwriting,
   writing before free, initializing by a second write, and freeing
   after allocation can change histories. Free here writes zero.
-  This theorem alone makes no reachability claim. See
-  [the initialized variant](README.md#results-published-after-the-replay)
-  for a locally current part in a reachable whole.
+- [x] **Initialized counterexample** [A fixed raw schedule](comparisons/ra.md#from-one-view-and-an-empty-heap).
+  `Reachable.program_reaches` starts with one view and
+  empty memory. `six_reachable` witnesses the failures
+  at a current part in a whole stale on another cell.
+  `program_safe`, `program_values` and `program_not_refAt`
+  show that omitting an unused acquire read adds reply 0.
+  `peer_iff` locates the peer-view condition. The comparison
+  fixes the schedule and uses no lock equivalence.
 - [x] **Exact read repair** `read_iff`, `read_nom_iff` and
   `read_along_iff` require **every** readable message to
   match the payload and publish a view dominated by the
@@ -954,6 +1004,13 @@ for the later machine with faulting stale reads.
   `parallel` restores the lock invariant beside a second
   translated thread under the registry conditions above.
   `pointer_twice` permits two escaping pointers.
+- [x] [Free within bracketed sections](../../../../Silmaril/SSA/RALockTranslation/README.md#composing-sections-that-free-locations).
+  `translate_retired` assigns retired zero histories to
+  the private owner. `parallel_initial` and
+  `parallel_reacquire` realize two clients freeing private
+  cells, releasing and reacquiring. Retired keys can
+  prevent reuse. `handoff_store` checks adjacent fork,
+  release, take and join.
 - [ ] **Obligation** General compositional lock translation
   still needs unbalanced transfers, nested acquisitions
   and retained knowledge (§8.8). Exact deletion, deadlock
