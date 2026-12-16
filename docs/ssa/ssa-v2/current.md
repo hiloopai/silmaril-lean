@@ -8,8 +8,11 @@ This page tracks Silmaril comparisons against that fixed text.
 For Krishnaswami’s later proofs use the guides to
 [marked terms and ownership at a view](comparisons/revisions-dec16.md),
 [shared CAS and erased equations](comparisons/dec16-latest.md),
-[reusing an atomic triple](comparisons/protocols-1e57f9a6.md) and
-[CAS locks and counter retries](comparisons/cas-use-23870e57.md).
+[reusing an atomic triple](comparisons/protocols-1e57f9a6.md),
+[CAS locks and counter retries](comparisons/cas-use-23870e57.md) and
+[message passing and pool refinement at a2ebf544](comparisons/refinement-a2ebf544.md).
+The last comparison explains which return posts survive refinement
+and why even observing deadlock leaves private names hidden.
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.

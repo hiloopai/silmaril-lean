@@ -22,6 +22,15 @@ proofs about retrying a CAS. This revision has Git trees
 `15c6e1290f485ef84b757ab424ad0b77302b1b0a` for `lean/` and
 `7cf196c37679d4e3b32e710cf8ada8ab532354f0` for `notes/`.
 
+## Message passing and pool refinement
+
+At `a2ebf544f396e3308a97fe978015623e04822480`, Krishnaswami proves
+the atomic message program and proposes new observations and safety
+conditions for pools. The [comparison](../../docs/ssa/ssa-v2/comparisons/refinement-a2ebf544.md)
+separates his proofs and proposals from Silmaril's independent results.
+The Git trees are `5ddba1f8f5d16ee89735dae92fca13df364cf225` for
+`lean/` and `de93dcd0dd526b963280bcb4705b66de868f44db` for `notes/`.
+
 ## Original import
 
 The original source revision is
