@@ -47,24 +47,27 @@ def Program.blocks (p : Program) : List (String × Block) := ("", p.main) :: p.d
 
 def Block.literal (x : Int) : Block := .act { op := .lit, imm := BitVec.ofInt 32 x }
 
-/-- The composite stack and test forms expand before execution. -/
-def ofConcrete : Concrete.Prim → Block
-  | .add => .act { op := .add }
-  | .sub => .act { op := .sub }
-  | .mul => .act { op := .mul }
-  | .div => .act { op := .div }
-  | .eq => .act { op := .eq }
-  | .lt => .act { op := .lt }
-  | .zeroEq => .seq (.literal 0) (.act { op := .eq })
-  | .stack .dup => .act { op := .dup }
-  | .stack .drop => .act { op := .drop }
-  | .stack .swap => .act { op := .swap }
-  | .stack .over => .act { op := .over }
-  | .stack .rot => .act { op := .rot }
-  | .stack .nip => .seq (.act { op := .swap }) (.act { op := .drop })
-  | .stack .tuck => .seq (.act { op := .swap }) (.act { op := .over })
-  | .stack .twoDup => .seq (.act { op := .over }) (.act { op := .over })
-  | .stack .twoDrop => .seq (.act { op := .drop }) (.act { op := .drop })
+/-- One resident instruction per stock word. Its operands are checked
+together, even for stack words with several outputs. -/
+def stock : Concrete.Prim → Action
+  | .add => { op := .add }
+  | .sub => { op := .sub }
+  | .mul => { op := .mul }
+  | .div => { op := .div }
+  | .eq => { op := .eq }
+  | .lt => { op := .lt }
+  | .zeroEq => { op := .zeroEq }
+  | .stack .dup => { op := .dup }
+  | .stack .drop => { op := .drop }
+  | .stack .swap => { op := .swap }
+  | .stack .over => { op := .over }
+  | .stack .rot => { op := .rot }
+  | .stack .nip => { op := .nip }
+  | .stack .tuck => { op := .tuck }
+  | .stack .twoDup => { op := .twoDup }
+  | .stack .twoDrop => { op := .twoDrop }
+
+def ofConcrete (p : Concrete.Prim) : Block := .act (stock p)
 
 def primitive? : String → Option Block
   | "mod" => some (.act { op := .mod })

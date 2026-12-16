@@ -197,6 +197,30 @@ private theorem safe_call (hb : b.valid) (hi : imm.safe im [] pages) :
     exact cons trivial next_safe (cons trivial (term_mono hi hm) nil)
   · trivial
 
+private theorem safe_pair (live : Live im pages) (hb : b.valid)
+    (two : 2 ≤ (im (.hdr .sp)).toNat) : (duplicatePair b).safe im [] pages := by
+  refine ⟨trivial, trivial, ?_⟩
+  split
+  · rename_i ok
+    let n := im (.hdr .sp)
+    have bound : b.data.toNat ≤ 268435455 := hb.2.1
+    have test : n.toNat < (BitVec.ofNat 32 (b.data.toNat - 1)).toNat := of_decide_eq_true ok
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at test
+    have succ : (n+1).toNat = n.toNat + 1 := by
+      rw [BitVec.toNat_add, show (1 : Cell).toNat = 1 by decide]
+      omega
+    have hi : (n+1).toNat < 268435455 := by omega
+    have high := fits_after (pages := pages) .data (n+1)
+    have low : (Loc.slot .data n).fits (max pages (Room.required (n+1))) := by
+      rw [Loc.slot_fits_iff] at high ⊢
+      omega
+    have hm := Nat.le_max_left pages (Room.required (n+1))
+    refine ⟨next_safe, hi, ?_⟩
+    refine cons ⟨trivial, low⟩ (term_mono (second live two) hm) ?_
+    refine cons ⟨next_safe, high⟩ (term_mono (top live (by omega)) hm) ?_
+    exact cons trivial ⟨next_safe, trivial, trivial⟩ adv
+  · trivial
+
 private theorem safe_instruction (live : Live im pages) (hb : b.valid) (hi : imm.safe im [] pages)
     (op : Op) : (instruction b op).safe im [] pages := by
   cases op with
@@ -218,6 +242,21 @@ private theorem safe_instruction (live : Live im pages) (hb : b.valid) (hi : imm
     have s := second live (by omega)
     have r := safe_cell live (n := 3) (by decide) h
     exact cons t r (cons s t (cons r s adv))
+  | zeroEq =>
+    exact safe_require fun h => safe_test (top live h) trivial
+      (cons (top live h) trivial adv) (cons (top live h) trivial adv)
+  | nip =>
+    refine safe_require fun h => ?_
+    change 2 ≤ (im (.hdr .sp)).toNat at h
+    exact safe_reduce live h (top live (by omega))
+  | tuck =>
+    refine safe_require fun h => ?_
+    change 2 ≤ (im (.hdr .sp)).toNat at h
+    have x := top live (by omega)
+    have y := second live h
+    exact safe_push hb x (cons x y (cons y x adv))
+  | twoDup => exact safe_require (safe_pair live hb)
+  | twoDrop => exact safe_require fun _ => cons trivial back_safe adv
   | add | sub | mul | and | or | xor => exact safe_binary live fun _ _ => trivial
   | eq | lt => exact safe_flag live _
   | div => exact safe_quotient live

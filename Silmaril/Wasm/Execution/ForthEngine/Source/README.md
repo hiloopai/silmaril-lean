@@ -87,20 +87,27 @@ table order. `Words.check` validates the table before reading the program.
 Core words include `dup drop swap over rot + - * / mod = < and or xor`.
 Flags are −1 and 0. Order, quotient and remainder are signed. Arithmetic
 wraps at 32 bits except that division by zero and MIN / −1 fault. MIN
-mod −1 is zero. Five forms expand to sequences of native words.
+mod −1 is zero. Each stock primitive takes one instruction. The
+following stack effects show the top at the right.
 
-| Form | Expansion |
+| Word | Effect |
 |---|---|
-| `0=` | `0 =` |
-| `nip` | `swap drop` |
-| `tuck` | `swap over` |
-| `2dup` | `over over` |
-| `2drop` | `drop drop` |
+| `0=` | `a → flag` (true when `a` is zero) |
+| `nip` | `a b → b` |
+| `tuck` | `a b → b a b` |
+| `2dup` | `a b → a b a b` |
+| `2drop` | `a b →` empty |
 
-Each part of an expansion is a separate instruction. For instance,
-`2drop` on one cell removes it before the second drop faults. Earlier
-successful instructions remain committed. The source model uses the
-same convention, including the extra slot needed by `0=`.
+There is no temporary slot for `0=`. A growing word checks the input
+count, the final depth limit and the space for its highest new slot
+before writing. For example, `1 2drop` faults at `2drop` with 1 still
+on the stack. Push another cell and call `step()` to remove both and
+advance once. Earlier successful instructions stay committed. Saved
+returns survive the fault and retry.
+
+Previously assembled sequences such as `drop drop` retain their
+instruction-by-instruction behavior. Recompile old source to get the
+atomic words. Addresses and fuel counts can change.
 
 ## Errors and limits
 
@@ -159,11 +166,29 @@ and end at `Machine`. There is no independent text grammar theorem here.
 Wasm installation, byte decoding, physical memory, linking, registration
 and component correctness require the corresponding engine proofs.
 
+The [stock-word theorems](Stock/Thms.lean) compare every
+`Concrete.Prim` with `Variants.Signed.apply`. `Stock.success_iff` gives
+the exact stack and growth conditions. `Stock.div_overflow` isolates
+the signed variant's wrapped MIN result for MIN / −1. The variant
+reports faults without a resumable state. `Stock.fault`, `Stock.retry`
+and `Stock.retry_allocation` describe the engine state and what suffices
+to continue. `Stock.fetch` applies at a related source continuation.
+
+The [Core comparison](Stock/Execution/Thms.lean) starts at a resident
+stock instruction with valid bounds and memory 0. `Stock.core_complete`
+constructs a reduction of the emitted `stepBody` for every admissible
+allocation policy. `Stock.core_sound` recovers the signed result and a
+resident successor from every finite Core result. `Stock.core_fault_iff`
+characterizes faults with the entire store and frame unchanged. These
+statements concern the Core body, independently of the builtin adapter.
+
 ## Checks
 
 ```sh
 lake build --wfail +Silmaril.Wasm.Execution.ForthEngine.Source.Thms +Silmaril.Wasm.Execution.ForthEngine.Source.Examples
+lake build --wfail +Silmaril.Wasm.Execution.ForthEngine.Source.Stock.Execution.Thms
 lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthEngine.Source.Examples
+lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthEngine.Source.Stock.Execution.Thms
 ```
 
 [Examples](Examples.lean) exercises factorial, Fibonacci, GCD, repeated
