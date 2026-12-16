@@ -64,8 +64,8 @@ theorem Checks.output (d : Checks L t M) (h : Inc L K) : Checks K t M :=
 theorem Checks.input (d : Checks L t M) (h : Inc V M) : Checks L t V :=
   d.subLab (h.set .none)
 
-theorem Checks.union (a : Checks L t M) (b : Checks L t V) : Checks L t (M.meet V) :=
-  by simpa only [Checks, Types, Proven, BaseRecordEquality.set_none_meet] using Der.meet a b
+theorem Checks.union (a : Checks L t M) (b : Checks L t V) : Checks L t (M.meet V) := by
+  simpa only [Checks, Types, Proven, BaseRecordEquality.set_none_meet] using Der.meet a b
 
 theorem Checks.combine (a : Checks L t M) (b : Checks K t V) : Checks (L.meet K) t (M.meet V) :=
   (a.output (bound_left L K)).union (b.output (bound_right L K))
@@ -76,9 +76,6 @@ theorem Checks.allow (a : Checks L t M) : Checks (anyExit N Γ l) t M :=
 theorem Checks.fits (a : Checks L t M) : Fits L t M :=
   .of_typ (validLab_none_iff.mp (Der.sound equivariant noInvent Heap.w1 w2 specs_valid
     (fun _ _ _ _ d => d.elim) a.at_exit))
-
-theorem together_fits (a : Fits L t M) (b : Fits K t V) : Fits (cap L K) t (cap M V) :=
-  ((Demand.mk (fun _ _ _ _ _ _ _ => rfl) a a).cut ⟨fun _ _ _ _ _ _ _ => rfl, b, b⟩).first
 
 theorem Demand.union (a : Demand L t u M) (b : Demand K t u V) :
     Demand (L.meet K) t u (M.meet V) := by
