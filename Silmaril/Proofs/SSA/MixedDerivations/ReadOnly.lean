@@ -10,7 +10,7 @@ open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg SSA.Guarded.Ref Silmaril.SSA.MixedSaf
 open Silmaril.SSA.MixedDerivations.Allocation
 open scoped ProdAlg
 
-local instance : SepAlg (LPart ℕ W threads.Fml) :=
+local instance readOnlyPart : SepAlg (LPart ℕ W threads.Fml) :=
   (inferInstance : NomSepAlg ℕ (LPart ℕ W threads.Fml)).toSepAlg
 
 private theorem disjoint_return (γ : interp.env ctx) (l : interp.lab (.arr loc))

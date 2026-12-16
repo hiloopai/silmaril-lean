@@ -10,7 +10,7 @@ namespace Silmaril.SSA.MixedDerivations.Allocation
 open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg
 open scoped ProdAlg
 
-local instance : SepAlg (Atomic.APart ℕ Unit threads.Fml) :=
+local instance worldPart : SepAlg (Atomic.APart ℕ Unit threads.Fml) :=
   (inferInstance : NomSepAlg ℕ (Atomic.APart ℕ Unit threads.Fml)).toSepAlg
 
 /-- World for the derived region, at the standard sorts. -/

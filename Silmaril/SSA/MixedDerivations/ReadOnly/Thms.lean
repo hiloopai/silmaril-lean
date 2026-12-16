@@ -10,9 +10,6 @@ open _root_.SSA SSA.Nom SSA.RAV SSA.SepAlg SSA.Guarded.Ref Silmaril.SSA.MixedSaf
 open Silmaril.SSA.MixedDerivations.Allocation
 open scoped ProdAlg
 
-local instance : SepAlg (LPart ℕ W threads.Fml) :=
-  (inferInstance : NomSepAlg ℕ (LPart ℕ W threads.Fml)).toSepAlg
-
 /-- A real allocation cannot preserve the entire input assertion.
 This contradicts read-only invariant strengthening at an inhabited
 input, even allowing fresh-name renaming at exit. -/
