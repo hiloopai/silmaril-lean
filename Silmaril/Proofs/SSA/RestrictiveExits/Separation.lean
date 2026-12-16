@@ -69,7 +69,7 @@ local instance : SepAlg (Tok ℕ T.Fml) := (inferInstance : NomSepAlg ℕ (Tok �
 
 theorem inhabited : ∃ w, w ∈ (input T).sat () := ⟨((full, emp), .none), rfl, rfl, rfl⟩
 
-theorem separate (E : CEffAlg T) {b : Bool} (active : b = false ∨ IsEmpty T.Fml) :
+theorem separate (E : CEffAlg T) {b : Bool} (active : b = false ∨ NoFormula T) :
     ¬ CDer specs E (noAx T) (.eqReg b (tight T) (direct.emb T) (bound.emb T) (input T)) := by
   intro d
   have h := test_rules ok (fun _ => id) (fun _ _ _ _ => id) d

@@ -125,7 +125,7 @@ theorem laws {L : LTyR T.parts Γ l} {P : CAssn T Γ} {r s : CTm T Γ l .reg}
   | forkJoin P | forkFork P | forkFirst P | forkPast P | newlockDestroy P | acquireRelease P =>
     cases hb with
     | inl h => cases h
-    | inr e => exact (e.false (P.at γ)).elim
+    | inr e => exact (e P γ).elim
   | joinJoin | detachFork | detachJoin | detachDetach | detachNewlock | detachAcquire |
     detachRelease | detachDestroy | acquireAcquire => rfl
 

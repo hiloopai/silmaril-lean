@@ -34,11 +34,14 @@ def Equal (L : LTyR T.parts Γ l) (γ : I.env Γ) (w : LPart 𝔸 W T.Fml)
 
 def total : Mode → Prop | .part => False | .tot => True
 
+/-- No equivariant family of thread formulas over an inhabited context. -/
+def NoFormula (T : ThrModel I) : Prop := ∀ {Γ}, FmlIn T Γ → I.env Γ → False
+
 def Holds (o : Oracle I) : CJudg T 𝓔 → Prop
   | .reg μ L u P ε => ∀ γ w, w ∈ P.sat γ → Valid L γ w (total μ) (𝓔.pred .ro ε) (test o u γ ())
   | .lab μ L u M => ∀ γ w a, w ∈ M.at γ a → Valid L γ w (total μ) (read M a) (test o u γ a)
-  | .eqReg b L u v P => (b = false ∨ IsEmpty T.Fml) → ∀ γ w, w ∈ P.sat γ → Equal L γ w (test o u γ ()) (test o v γ ())
-  | .eqLab b L u v M => (b = false ∨ IsEmpty T.Fml) → ∀ γ w a, w ∈ M.at γ a → Equal L γ w (test o u γ a) (test o v γ a)
+  | .eqReg b L u v P => (b = false ∨ NoFormula T) → ∀ γ w, w ∈ P.sat γ → Equal L γ w (test o u γ ()) (test o v γ ())
+  | .eqLab b L u v M => (b = false ∨ NoFormula T) → ∀ γ w a, w ∈ M.at γ a → Equal L γ w (test o u γ a) (test o v γ a)
 
 theorem adm_wk {A : S.Ty} (L : LTyR T.parts Γ l) (γ : I.env (A :: Γ)) (w) :
     adm L.wk γ w = adm L γ.1 w := by funext e; simp only [adm, LTyR.at_wk]
