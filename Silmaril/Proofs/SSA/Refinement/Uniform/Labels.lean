@@ -103,6 +103,17 @@ theorem feedbackNe : ¬ CEqLab equality K feedbackL feedbackR M := by
   erw [feedbackLDen, feedbackRDen] at he
   exact notLe he.2.2.1
 
+theorem roundRuns (γ : model.toInterpretation.env []) (x : ℤ) (q : LPart ℤ World Formula)
+    (D : Finset ℤ) (hq : q ∈ M.at γ x) (hx : supp γ ∪ supp x ⊆ D) (hp : supp q.1 ⊆ D) :
+    Pool.EquivRet machine sem D (roundL.den γ x) (roundR.den γ x) q.1 := by
+  erw [roundLDen, roundRDen]
+  exact squareRuns (keyIn hx) ⟨hq, hp⟩
+
+theorem feedbackNotLeRet :
+    ¬ Pool.LeRet machine sem {0} (feedbackL.den () 0) (feedbackR.den () 0) initial := by
+  erw [feedbackLDen, feedbackRDen]
+  exact notLeRet
+
 end Proofs
 
 end Labels

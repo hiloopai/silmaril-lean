@@ -80,6 +80,17 @@ theorem notUnif : ¬ equality.Unif :=
 theorem unifN : equality.UnifN :=
   Designated.SC.EqSem.pool_unifN thr equivariant noInvent w1 localAct
 
+/-- The label square also passes all five run comparisons. -/
+theorem roundRuns (γ : model.toInterpretation.env []) (x : ℤ) (q : LPart ℤ World Formula)
+    (D : Finset ℤ) (hq : q ∈ M.at γ x) (hx : supp γ ∪ supp x ⊆ D) (hp : supp q.1 ⊆ D) :
+    Pool.EquivRet machine sem D (roundL.den γ x) (roundR.den γ x) q.1 :=
+  Proofs.roundRuns γ x q D hq hx hp
+
+/-- The corresponding forward R0 conclusion already fails at one legal input. -/
+theorem feedbackNotLeRet :
+    ¬ Pool.LeRet machine sem {0} (feedbackL.den () 0) (feedbackR.den () 0) initial :=
+  Proofs.feedbackNotLeRet
+
 end Labels
 
 end SSA.Refinement.Uniform
