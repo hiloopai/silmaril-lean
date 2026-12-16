@@ -9,9 +9,12 @@ The note proposes further eliminations of typing premises. The proofs and
 corrections below are Silmaril extensions. Neither the pinned rules nor the
 [threaded index](rules.md#typing-preservation) change.
 
-**Decision.** With the standard effects and no read-only invariance, the
-proposed root contractions work in partial mode. Fix naturality works both
-ways even in total mode. Diagonal here yields partial mode in both
+**Decision.** With the standard effects, all five root value β
+contractions, both projection directions and the four forward heap
+representations preserve even total typing with active read-only invariance.
+So does head observation under the original contracts. The reverse value
+and observation rules fail. Without read-only invariance, fix naturality
+works both ways even in total mode. Diagonal here yields partial mode in both
 directions. Of the four heap representations, total exhale-to-free requires
 care. A fused refill can be total when its inhale alone is impossible to
 type totally. Exact grade transfer cannot create the missing total typing.
@@ -40,7 +43,18 @@ type totally. Exact grade transfer cannot create the missing total typing.
 ## Control and ghosts
 
 Here **B** abbreviates [`SSA.BaseStructure.Standard`][standard],
-**X** [`SSA.BasePreservation.Expansion`][expand]. For generic effects,
+**X** [`SSA.BasePreservation.Expansion`][expand],
+**R** [`SSA.BasePreservation.RootBeta`](base-root-beta.md) (#12669)
+and **C** [`SSA.BasePreservation.Coarse`](base-coarse-observe.md) (#12665).
+
+`R.ValueStep.contract` covers `.value` (the four value binders
+of `RegBeta`, with `valueHead`) and `.arrow`. In reverse,
+`R.Test.step`, `R.Test.total` and `R.Test.no_typing` exhibit an
+`Fx.one` total reduct under `Std.specs` and rule out the corresponding
+redex under **any** contracts, effect algebra, exit and inhabited input.
+`let_reverse` gives a regular reduct in a one-variable context.
+
+For generic effects,
 [BaseStructure][struct] gives `reg_beta` and `lab_beta` under `Structural`
 and regular input. `arr_beta` also needs `ArrowBounds` and gives an effect
 whose meaning is bounded. `arr_beta_exact` needs order reflection.
@@ -48,10 +62,8 @@ whose meaning is bounded. `arr_beta_exact` needs order reflection.
 
 | Index | Constructors | Left → right | Right → left | API and conditions |
 |---|---|---|---|---|
-| D | `letBeta` | Both | Fails both | `B.reg_beta` with `RegBeta.let_`, `let_reverse` with `Std.specs` and regular total reduct at `Fx.one`. The variable makes the probe globally nonfunctional. |
-| D | `prodBeta` `sumBetaL` `sumBetaR` | Both | Open | `B.reg_beta` with `RegBeta.prod/inl/inr`. |
-| D | `arrBeta` | Both | Open | `B.arr_beta`. |
-| D | `andBeta1` `andBeta2` | Both | Both, all | `B.lab_beta` with `LabBeta.fst/snd`. Reverse by `unused`, `Der.pair` and projection. |
+| D | `letBeta` `prodBeta` `sumBetaL` `sumBetaR` `arrBeta` | Both, all | Fails both | `R.ValueStep.contract`. Reverse by `R.Test.no_typing` at `R.Test.Form.let_/pair/inl/inr/arrow`, respectively. |
+| D | `andBeta1` `andBeta2` | Both, all | Both, all | `R.project`, `R.expand` with `LabBeta.fst/snd` and `R.projection`. See also `R.pair_iff`. |
 | D | `stoupBetaReg` `stoupBetaLab` | Both | Both | `B.reg_beta`, `B.lab_beta` with `.slet`, `X.expand_reg/expand_lab`. See boundaries below. |
 | D | `fixBeta` | Both | Open | `B.lab_beta` with `LabBeta.fix`. |
 | D | `fixNat` | Both | Both | `naturality`, `expand_naturality`. |
@@ -63,7 +75,7 @@ whose meaning is bounded. `arr_beta_exact` needs order reflection.
 | D | `arrEta` | Open | Both, regular | `arrow_expand` returns a regular typing. |
 | D | `zeroEta` | Both | Both | `zero` uses the zero-typed value alone, with any mode and grade. |
 | D | `prodEta` `sumEta` `rewrite` | Open | Open | Substituted bodies. Rewrite assumes value equality on inhabited inputs. |
-| D | `observeLaw` | Both | Open | `observe` uses global functionality and the specified witness on a subheap. |
+| D | `observeLaw` | Both, all for `Std.specs` | Fails both for `Std.specs` | `C.contract` uses functionality and enabledness. `C.contract_unit` infers both. `C.reverse` refutes expansion even with both conditions, for every effect algebra. For arbitrary T use `observe` under `NoInv`. |
 | D | `inhaleExhale` | Both | Both | `cancel`, `insert` require availability and unit-family determinacy. |
 | D | `exhaleInhale` | Both | Both, all | `havoc`, `insert_havoc` require pointwise subsingleton contents and a separated frame. |
 | D | `havocIdem` `havocAbsorb` | Both | Open | `absorb` uses entailment (reflexive for idempotence) and determinacy of the inner assertion. See also [havoc typing][havoc]. |
@@ -83,8 +95,10 @@ whose meaning is bounded. `arr_beta_exact` needs order reflection.
 use [Tightening](base-total-exits.md) and its `contract_reg/contract_lab`
 and `expand_reg/expand_lab`. For nested rewrites consult
 [Contract](base-contextual-beta.md), [Extract](base-stoup-expansion.md)
-and the [parallel-head test](base-par-beta.md). The new results are at the
-root. None authorizes replacing an arbitrary subterm in a total proof.
+and the [parallel-head test](base-par-beta.md). Under `Std.specs`, `R.InParallel.retype`
+and `R.InParallel.tree` cover value contractions through nested parallel
+nodes. `R.Test.beside` refutes expansion in either thread. None of these
+results authorizes replacing an arbitrary subterm in a total proof.
 
 ## Standard heap
 
@@ -94,15 +108,24 @@ typings**. [`RuleCorrespondence.derive`][derive] applies a schema *after*
 constructing the missing syntactic typing. `Der.eqEffectReg` then restores
 the requested grade. Its first premise already has the requested mode.
 
+For the four §4.8 representations, [`action`][api] takes the `Move`
+from the instruction to its ghost spelling and allows **all** input rules.
+At the instruction it reconstructs the ghost typing and restores the grade
+before reapplying any `roInv`. At `eqEffectReg` it composes the old
+effect witness with the new equation. In reverse use `move` with
+`NoInv` and the indicated guard. The [composition client][composed]
+feeds the result of `R.ValueStep.contract` directly to `action` or
+`C.contract_unit`, keeping the equation table fixed in each example.
+
 | Index | Constructors | Left → right | Right → left | API and conditions |
 |---|---|---|---|---|
 | D | `ax` | — | — | Arbitrary specification equation under substitution and frame. No generic syntactic typing conclusion. |
 | H | `read` | Both | Open | `read`, known cell in a subheap. The value witness agrees by `Std.ptValF_functional` (E5). |
 | H | `writeSame` | Both | Both, all | `write_same`, `insert_write`, same cell condition. |
-| H | `readObserve` | Both | Both | `move` with `Move.readObserve/observeRead`. `read_observe` also gives a regular iff. |
-| H | `freeExhale` | Both | Partial, guarded total | `move` with `Move.freeExhale/exhaleFree`. In total mode require the tail does not start with inhale. Unguarded total fails. |
-| H | `writeRefill` | Both | Both | `move` with `Move.writeRefill/refillWrite`, unused unit results. [Room and total refill][room]. |
-| H | `allocNew` | Both | Both | `move` with `Move.allocNew/newAlloc`. Fresh allocation and [fresh room][room]. |
+| H | `readObserve` | Both, all | Both | `Move.readObserve/observeRead`. `read_observe` also gives a regular iff. |
+| H | `freeExhale` | Both, all | Partial, guarded total | `Move.freeExhale/exhaleFree`. In total mode require the tail does not start with inhale. Unguarded total fails. |
+| H | `writeRefill` | Both, all | Both | `Move.writeRefill/refillWrite`, unused unit results. [Room and total refill][room]. |
+| H | `allocNew` | Both, all | Both | `Move.allocNew/newAlloc`. Fresh allocation and [fresh room][room]. |
 | H | `havocFree` `havocWrite` | Both | Open | `strip_cell` with the indicated schema. `strip_havoc` alone yields `Fx.none` without an equation. |
 | H | `writeWrite` `allocWrite` `allocFree` `writeFree` `writeHavoc` | Open | Open | [Two-typing validity][valid]. No additional redundancy assertion in S7. |
 | H | `commute` | Open | Open | Two instruction preconditions on separated subheaps. The note asserts independence in general. This index does not establish it for the standard instance. |
@@ -143,7 +166,8 @@ The [public client][client] also proves partial typing for that same program.
 
 ```sh
 root=Silmaril.SSA.BaseS7.Thms
-lake build --wfail +$root
+lake build --wfail +$root +Silmaril.SSA.BasePreservation.RootBeta.Thms +Silmaril.SSA.BasePreservation.Coarse.Thms
+lake env lean -DwarningAsError=true tests/ssa/base-s7/Composition.lean
 lake env lean -DwarningAsError=true tests/ssa/base-s7/Client.lean
 lake env lean -DwarningAsError=true tests/ssa/base-s7/Audit.lean
 lake env leanchecker --fresh $root
@@ -170,3 +194,4 @@ coverage does not settle rows marked open.
 [cancel]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Cancel.lean
 [obstruction]: ../../../../../Silmaril/Proofs/SSA/BaseS7/Obstruction.lean
 [client]: ../../../../../tests/ssa/base-s7/Client.lean
+[composed]: ../../../../../tests/ssa/base-s7/Composition.lean

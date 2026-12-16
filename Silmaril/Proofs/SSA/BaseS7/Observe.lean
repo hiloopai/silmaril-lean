@@ -76,13 +76,13 @@ theorem observe (w : Tm sig .pure Γ A) (hf : ∀ γ, (Q.fam γ).Functional)
 variable (a : Tm sig .pure Γ (.base .loc)) (v : Tm sig .pure Γ (.base .val))
   (b : RTm (model N) (.base .val :: Γ) l .reg)
 
-private theorem content :
+theorem content :
     (pt (𝔸 := N) a.wk (.var .z)).subst v = pt a v := by
   ext γ w
   change w ∈ (pt a.wk (.var .z)).sat (γ, (model N).val v γ) ↔ _
   rw [mem_pt, Model.val_wk', Ref.val_var_z, mem_pt]
 
-private theorem read_post (F : Assn (model N) Γ) :
+theorem read_post (F : Assn (model N) Γ) :
     (((G).sp SEOp.read).postAt a v).star F.wk = ((pt a v).star F).wk.and (Assn.eqTop v) := by
   ext ⟨γ, x⟩ w
   constructor
@@ -114,7 +114,7 @@ private theorem ReadPair.wk (h : ReadPair u t) (B : sig.Ty) : ReadPair (u.wk (A 
   | fwd => rw [wk_observe]; exact .fwd _ _
   | rev => rw [wk_observe]; exact .rev _ _
 
-private theorem functional (γ : (model N).env Γ) :
+theorem functional (γ : (model N).env Γ) :
     ((pt a.wk (.var .z)).fam γ).Functional := by
   rw [fam_pt_val]
   exact ptValF_functional _
