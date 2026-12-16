@@ -57,4 +57,9 @@ theorem checkAtPC_sound (ls : Locals) (frames : Locations) (scope : List Span) (
     AtPC ls frames scope m base fuel e :=
   Proofs.Dwarf.Location.Pieces.checkAtPC_sound ls frames scope m base fuel e h
 
+/-- Verify every projected bit field and, when requested, the physical layout. -/
+theorem check_iff (l : Local) (m : Machine) (fb : Option Nat) (fuel : Nat) (e : Expected) :
+    check l m fb fuel e = .ok true ↔ TrueWithin l m fb fuel e :=
+  Proofs.Dwarf.Location.Pieces.check_iff l m fb fuel e
+
 end Silmaril.Dwarf.Location.Pieces

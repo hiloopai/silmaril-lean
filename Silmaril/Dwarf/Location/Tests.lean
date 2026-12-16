@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Dwarf.Location.Thms
+import Silmaril.Dwarf.Location.Pieces.Tests
 
 /-! # A register-to-frame spill and a split local, through the public API -/
 
