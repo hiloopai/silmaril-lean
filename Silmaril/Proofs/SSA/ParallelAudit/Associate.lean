@@ -210,5 +210,21 @@ theorem faults_inter_assoc (hE : M.Equivariant) (g : Known D a b w) (hc : Suppor
   exact ⟨(s.inter_assoc_le a b c).faults hE (hr.inter s),
     (s.inter_assoc_ge a b c).faults hE (hl.inter s)⟩
 
+omit [Nominal 𝔸 X] [Nominal 𝔸 Y] [Nominal 𝔸 Z] in
+theorem inter_assoc_ne :
+    (s.inter (s.inter (⊥ : Tree S.R X) (⊥ : Tree S.R Y)) (⊥ : Tree S.R Z)).bind
+      (fun p => Tree.ret (p.1.1, (p.1.2, p.2))) ≠
+    s.inter (⊥ : Tree S.R X) (s.inter (⊥ : Tree S.R Y) (⊥ : Tree S.R Z)) := by
+  classical
+  intro e
+  rw [s.inter_eq (X := X) (Y := Y) Tree.bot_ne_ret Tree.bot_ne_ret,
+    s.inter_eq (X := Y) (Y := Z) Tree.bot_ne_ret Tree.bot_ne_ret,
+    s.inter_eq (fun _ => (Tree.ret_ne_node _ _ _).symm) Tree.bot_ne_ret,
+    s.inter_eq Tree.bot_ne_ret (fun _ => (Tree.ret_ne_node _ _ _).symm),
+    Tree.bind_node] at e
+  have hl := congrFun (Tree.node_inj e) s.l
+  simp only [↓reduceIte, s.interL_node, Tree.bind_node] at hl
+  exact Tree.bot_ne_node _ _ ((Tree.side_bot _ _ _).symm.trans hl.symm)
+
 end ParallelProofs
 end SSA.Machine

@@ -49,4 +49,12 @@ theorem Sched.faults_inter_assoc (hE : M.Equivariant) (g : Known D a b w) (hc : 
     M.Faults (s.inter (s.inter a b) c) w ↔ M.Faults (s.inter a (s.inter b c)) w :=
   ParallelProofs.faults_inter_assoc s hE g hc
 
+omit [Nominal 𝔸 X] [Nominal 𝔸 Y] [Nominal 𝔸 Z] in
+/-- Even after reassociating the result, the trees of choices can differ. -/
+theorem Sched.inter_assoc_ne :
+    (s.inter (s.inter (⊥ : Tree S.R X) (⊥ : Tree S.R Y)) (⊥ : Tree S.R Z)).bind
+      (fun p => Tree.ret (p.1.1, (p.1.2, p.2))) ≠
+    s.inter (⊥ : Tree S.R X) (s.inter (⊥ : Tree S.R Y) (⊥ : Tree S.R Z)) :=
+  ParallelProofs.inter_assoc_ne s
+
 end SSA.Machine
