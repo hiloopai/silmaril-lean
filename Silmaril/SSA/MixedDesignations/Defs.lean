@@ -37,8 +37,10 @@ mixed machine compatibility checks. -/
 theorem compatible_iff (G : Guarded.Ref.Specs (pack I))
     (hs : ∀ k, G.sp k = packSpec (H.sp k)) (hf : G.fresh = H.fresh) :
     Compatible T f app H ↔ MixedDerivations.Compatible (packThreads T) f app G :=
-  ⟨fun h => ⟨h.replies, h.equivariant, h.observations, fun k => by rw [hs, hf]; exact h.instructions k⟩,
-   fun h => ⟨h.replies, h.equivariant, h.observations, fun k => by simpa only [hs, hf, contracts] using h.instructions k⟩⟩
+  ⟨fun h => ⟨h.replies, h.equivariant, h.observations,
+      fun k => by rw [hs, hf]; exact h.instructions k⟩,
+    fun h => ⟨h.replies, h.equivariant, h.observations,
+      fun k => by simpa only [hs, hf, contracts] using h.instructions k⟩⟩
 
 /-- Partial safety for both typing modes, exactly as before reindexing. -/
 def moded (h : Compatible T f app H) : Safety.Moded T H :=
