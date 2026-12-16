@@ -239,17 +239,21 @@ tree calculus changes the semantics.
   `active_invariant_needed` rules out another derivation avoiding
   `roInv` on the active stoup. Compare the
   [threaded read counterexample](concurrent.md#judgements).
-- [x] (S2) **Negative** `fresh₂_not_preserved` refutes
-  preservation of the intermediate freshness promise in
-  `replace` when the extra variable carries names.
-  [After batch X](https://github.com/hiloopai/silmaril-lean/pull/12479),
-  `SSA.BaseStructure.Weakening.open_equation_underivable`
-  refutes admissibility for equations under a valid weakening of
-  the allocation postcondition. The closed derivation requires
-  replacement. Adding a location variable preserves semantic
-  validity. This later result is outside the replay index.
-- [ ] **Obligation** (S2) Check weakening through replacement
-  with the original standard specifications and for typings alone.
+- [x] (S2) **Negative** [Weakening through replacement](../ssa-base-structure.md).
+  With a valid but weaker allocation post, adding one location
+  variable preserves semantic validity (`valid_wk`). It loses
+  both region and label equation derivability
+  (`open_equation_underivable`, `open_label_equation_underivable`).
+  `no_region_det` and `no_label_det` exclude every typing
+  promising determinism, even from closed total examples.
+- [x] (S2) **Restricted** With the original heap contracts and
+  effect table, `Standard.producer_wk` and `producer_subst`
+  preserve all four judgments if each replacement producer
+  is a deterministic single-exit heap block. Its certificate
+  can use all rules. There is no fixed allocation bound.
+- [ ] **Obligation** (S2) Test arbitrary producers with the
+  original allocation contract. With weaker contracts distinguish
+  dropping effect information from losing typability altogether.
 - [x] (S6–S7) `regular_iff_gen` allows the structural block
   and excludes `roInv` and the two effect-transfer rules.
   `op_generation` gives a finite cover by instruction instances.
@@ -258,6 +262,13 @@ tree calculus changes the semantics.
   requested predicates. `arr_beta_exact` needs an order bound.
   `fix_beta_total` proves one total unfolding under the
   structural laws with no extra transitivity of the variant.
+- [x] (S4, S7) **Restricted** [Exact heap effects](../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean).
+  With `HeapTypicality.effects`, allow replacement and effect
+  transfer. Stoup substitution excludes `roInv` in the inserted
+  typing and on the receiving active stoup. For a redex typed
+  without `roInv`, `Standard.reg_beta`, `lab_beta` and
+  `arr_beta` give the original mode and grade and a derived
+  equation. The contract and axiom tables may vary.
 - [ ] **Obligation** (S7). Classify preservation outside root
   contractions for `Ref.Der`, including expansion under a
   context. The [concurrent rules](concurrent.md#judgements)
@@ -416,10 +427,15 @@ beside an environment.
   outcomes agree. The peer takes and returns a token between
   two steps of the implementation. The atomic step holds it
   throughout. Reacquisition can block in a changing frame.
-- [ ] **Obligation** For syntactic concurrent (H1–H4), give a
-  translation of typing and both equation flags with hypotheses
-  on specifications, effects and thread laws. The step results
-  above concern semantic implementation of actions.
+- [x] (H1–H4) [Whole threaded derivations](comparisons/implementations.md).
+  `Rules.preserve` covers all 116 pinned `CDer` constructors,
+  including both equation flags. Fix sorts, formulas, levels
+  and resource predicates. Keep scheduler and fresh actions,
+  match effects, use local implementations with total contracts,
+  preserve fresh-name exchange and supply exact axiom images.
+  `fromReduct_term` identifies the expansion with that of the
+  sequential map. `Rules.sound` interprets the target judgment.
+  Pool equality with atomic execution still needs a simulation.
 - [ ] **Research** Allow translations between different sorts.
 - [x] (C0) [Non-enumerability](../../../../Silmaril/SSA/AssertionCompleteness/README.md)
   for a schematic theory with three uninterpreted symbols
@@ -466,10 +482,28 @@ beside an environment.
   `allocate_case` has two reachable exits and no bounded admissible
   basis. `tag_observable` separates equal payloads at different
   labels. `cutoff_invalid` excludes a program-only size bound.
-- [ ] **Conjecture** (C2) Obtain **one derivation between the two
-  original terms** in the pinned rule table over all admitted
-  input sizes. Tree equality with dispatch representatives and
-  separate derivations at each size leave both steps open.
+- [x] (C2) **Negative** [One allocation](../../../../Silmaril/SSA/AllocationFreshness/README.md).
+  `SSA.AllocationFreshness.not_C2` refutes unrestricted
+  completeness for the pinned heap rules at every effect
+  algebra. The direct program and its dispatch have the same
+  tree. The exit forbids any stored pointer to the allocated
+  address. Operational freshness avoids the heap’s entire
+  support. A derivation at that exit would have to cover all
+  addresses outside the domain and a uniformly bounded set.
+  The number of distinct dangling pointers is unbounded.
+  Even typing fails here. `every_size` derives the same equation
+  at each bound. `not_vector_C2` also excludes the extended
+  table and `not_fixed_C1` excludes the fixed-heap variant.
+- [x] **Reduction** [Typed C2](../../../../Silmaril/SSA/TypedCompleteness/README.md)
+  assumes two derivable partial typings at the requested
+  refinement. `encode_iff` preserves and reflects the equation
+  by packing the exit tag with its payload. In the pinned
+  table `typedC2_iff_singleExit` reduces the question to a
+  single outer arrow, with internal labels and stoup lets.
+- [ ] **Conjecture** (typed C2) Prove or separate single-exit
+  completeness with allocation. Require one derivation on
+  the original typed terms for arbitrary admitted input sizes.
+  Flattening to a block with the same tree alone is insufficient.
 - [x] (C3) [Varying actions and tests](../../../../Silmaril/SSA/AssertionFlowcharts/README.md).
   **Negative** `ActiveLoop.not_C3` separates a loop that acts forever
   from silent divergence when the action always has an outcome.
@@ -539,9 +573,22 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   compares scheduler outcomes. `Token.strict` proves that
   agreement in moving frames is strictly stronger than the
   two-thread outcome tests.
-- [ ] **Obligation** §§7.5–7.6 (A4–A5). Merge criterion for steps, temporary release
-  of resources, ghost equations along moving frames, heap equations
-  in the standard model. Connect the list criterion to runs.
+- [x] §§7.5–7.6 (A4–A5). [Executable paths](../../ssa-merge-runs.md).
+  `trace_iff` and `runs_iff` connect the room test to actual
+  paths using mobility, an invariant, knowledge, freshness,
+  no invention and (W1). Monotone replacement must preserve
+  residual tree, part and total private names. The criteria
+  distinguish all four observations and reachable faults.
+- [x] **Restricted** `Atom.pool` and `Atom.inter` compare
+  a two-step path with a shortcut for nonfaulting name-free
+  atoms with fixed residuals, the room and support tests and
+  a persistent peer. The suffix may fault or diverge.
+  `write_free_pool` deletes an overwritten write before free.
+  **Negative** In `refill_ne_write` a peer takes and gives
+  back a cell during temporary release. Refill can exit,
+  whereas atomic write stalls. This is a completed-run test.
+- [ ] **Obligation** Test allocating and nondeterministic
+  shortcuts, including havoc past allocation, under moving frames.
 - [x] §§8.4–8.8. [Names retained after release](../../../../Silmaril/SSA/RetainedNames/README.md).
   `project_step` reads shared transfers locally. `pool_reaches`
   and `pool_exits` require local triples for **every** initial

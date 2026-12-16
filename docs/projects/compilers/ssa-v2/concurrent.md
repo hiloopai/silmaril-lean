@@ -136,11 +136,18 @@ a separate interpretation of that relation.
   context. `separate_det` also permits the determinism rule.
   These are failures of derivability. See the
   [public client](checks.md#testing-two-sided-lifting).
-- [ ] **Conjecture** (S8) Test two total typings, or the standard
-  heap specifications and axioms with state-changing instructions,
-  `roInv` and effect transfer. The witness uses a valid but
-  imprecise read specification and a potentially diverging branch.
-  The [base calculus](assertions.md#refinement) has additional rules.
+- [x] (S8) **Standard heap** [Full lifting without pure uniformity](../ssa-allocating-exits.md).
+  `Allocating.lift_heap` uses just **one** full endpoint typing.
+  Both endpoints may allocate. With the original standard
+  contracts, axioms and effects, allow loops, restrictive
+  exits, `roInv`, effect transfer and either equation flag.
+  `rewrite_heap` and `rewrite_heap_lab` recover a partial
+  typing of the other endpoint. This establishes the equation,
+  without promising preservation of a total typing.
+- [ ] **Conjecture** (S8) Do two **total** typings suffice
+  for `BasicEq` with general valid specifications? The
+  counterexample admits a potentially diverging branch.
+  The [base calculus](assertions.md#refinement) is separate.
 - [x] (S9) **Negative** `Choice.nonconservative` uses two
   interpretations of a pure choice symbol. No custom region axiom
   is required. `reflect_region` and `reflect_label` exclude
@@ -543,10 +550,18 @@ before composing them.
   `image_toFill` characterizes them by equivariance and independence
   of the obligation token. `le_iff_contextLe` reflects refinement
   by testing open pools, including the identity context.
-- [ ] **Obligation** (P4/T3) `Program.of_holed` restricts the pinned `Pool.Holed`
-  to these fillings. **Gap** Representation in the pinned grammar
-  on arbitrary token-dependent fillings. `not_holed_wrong_token`
-  excludes fixing an arbitrary token when making a call.
+- [x] (T3) [Both flags](comparisons/contexts.md#adequacy).
+  `pinned_ctxEq` handles the pinned programs with holes.
+  `typed_out` gives fault freedom and equal scheduler outcomes
+  for typed contexts with compatible frames, including divergence.
+  Neither comparison identifies all possible deadlocks.
+- [x] (P4/T3) **Negative** `no_representation` and `not_holed`
+  refute exact representation in `Pool.Holed` even at one
+  entry. An inhale returns the same unit but demands different
+  obligation handling at the hole. `covered` gives the repair
+  on equivariant, obligation-independent fillings.
+- [ ] **Conjecture** Is representation possible up to the
+  specified observations instead of literal tree equality?
 - [x] (T4) [Effect transfer](../ssa-outer-soundness.md).
   Inner equality preserves all three predicates. `region_iff`
   and `label_iff` reflect pool equality into typed equality for
@@ -605,6 +620,7 @@ before composing them.
 
 ## Fairness
 
+See the [comparison of fairness notions](comparisons/contexts.md#fairness).
 The fork plan §§4, 7, stage 9 is a proposal. (K8) concerns **all**
 schedules of totally safe programs. It does not implement fairness.
 
