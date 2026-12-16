@@ -23,7 +23,7 @@ private def Aligned (τ x : A) (E : Env A (WStore A V)) (c : Tree (raSig A V).R 
     (h : WStore A V) (d : Tree (raSig A V).R X) (k : WStore A V) : Prop :=
   ¬ (raW A V).Faults c h ∧
     (∃ C, Tracks C h.val k.val ∧ ∀ q, Visible C (E.frame q).val) ∧
-    (c = d ∨ (Overwrites τ x c d ∧ AtLast h.val τ x ∧ ∀ q, SeesOld x h.val (E.frame q).val))
+    (c = d ∨ (Overwrites τ x c d ∧ Appends h.val τ x ∧ ∀ q, SeesOld x h.val (E.frame q).val))
 
 private def FramedStep (g : WStore A V) (c : Tree (raSig A V).R X) (h : WStore A V)
     (B : Finset A) (d : Tree (raSig A V).R X) (k : WStore A V) : Prop :=
@@ -58,12 +58,12 @@ private theorem advancePair {c' : Tree (raSig A V).R X}
   rw [join_cancel jl j'] at sl
   have alone := raW_persInv.step_alone ⟨acts_true _, safe⟩ j st j'
   obtain ⟨rfl, eq, out⟩ := write_inv alone
-  obtain ⟨cur', old'⟩ := last_step cur alone
+  obtain ⟨cur', old'⟩ := appends_step cur alone
   obtain ⟨F, m, m', first, second, e', vf⟩ := expand_related e fs cur sub out
   obtain ⟨_, jk, _⟩ := tracks_join e (vis q) j
   obtain ⟨w, u, j₀, s₀, j₁⟩ := putBack first jk
   exact ⟨d', m', ⟨sl, ⟨F, e', fun q => vf _ (old q) (vis q)⟩,
-    .inr ⟨eq.symm ▸ tail, cur', fun q => old' _ (old q)⟩⟩,
+    .inr ⟨eq.symm ▸ tail, cur'.appends, fun q => old' _ (old q)⟩⟩,
     .inr ⟨_, m, ⟨w, u, j₀, s₀, j₁⟩, putBack second j₁⟩⟩
 
 private theorem replayRuns {c' : Tree (raSig A V).R X} (r : (raW A V).ARuns E D c h q B N c' l q')
@@ -125,7 +125,7 @@ private theorem replayMarked (r : (raW A V).AInfs E D c h q) (p : Aligned τ x E
 
 /-- Finite or infinite overwrite elimination in any moving environment that
 refers only to original timestamps. No equivariance of the environment. -/
-theorem overwrites_along (p : Overwrites τ x c d) (cur : AtLast h.val τ x)
+theorem overwrites_along (p : Overwrites τ x c d) (cur : Appends h.val τ x)
     (safe : ¬ (raW A V).Faults c h) (old : ∀ q, SeesOld x h.val (E.frame q).val) :
     AlongReplay E c h d h := by
   have start : Aligned τ x E c h d h := ⟨safe,

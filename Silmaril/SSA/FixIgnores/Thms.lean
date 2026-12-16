@@ -85,6 +85,24 @@ variable {P Q : Assn I (A :: Γ)} {K : LTyR I Γ k}
     {u : RTm I Γ l (.lab (.arr A))} {s : RTm I Γ l (.lab k)}
     {t : RTm I Γ (.prod k (.arr A)) (.lab (.arr A))}
 
+/-- The entire substituted stoup has the original label type in either
+mode. In particular, the substitution is total. -/
+theorem valid_back (m : Mode) (hd : Precise Q) :
+    ValidLab m (.prod K (inv P Q)) (.pair (.fst .stoup) (hv Q (.snd .stoup)))
+      (.prod K (inv P Q)) :=
+  Proofs.valid_back hE hI hW1 hW2 m hd
+
+/-- Substitution on the back edge preserves partial typing. -/
+theorem typ_onBack (hd : Precise Q) (ht : TypLab (.prod K (inv P Q)) t (inv P Q)) :
+    TypLab (.prod K (inv P Q)) (onBack Q t) (inv P Q) :=
+  Proofs.typ_onBack hE hI hW1 hW2 hd ht
+
+/-- A typed body that starts with precise havoc satisfies the one-round
+premise. Its back edge may change the argument, and its refill may branch. -/
+theorem premise_hv (hd : Precise Q) (ht : TypLab (.prod K (inv P Q)) t (inv P Q)) :
+    AgreeLab (onBack Q (hv Q t)) (hv Q (onBack Q (hv Q t))) (inv P Q) :=
+  Proofs.premise_hv hE hI hW1 hW2 hd ht
+
 /-- No run of the change of state faults, blocks or diverges on the framed invariant. -/
 theorem entry_total (hd : Precise Q) (γ : I.env Γ) (x : I.ty A) :
     I.M.TripleTotal ((entry Q).den γ x) ((inv P Q).at γ x) ((inv P Q).post γ) :=

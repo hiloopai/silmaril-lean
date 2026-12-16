@@ -52,4 +52,10 @@ theorem no_elgot.{v} {N : ElgotMonad.{0, 0, v} ℤ}
   rintro ⟨obs, h₁, h₂⟩
   exact separates (h₁.symm.trans ((congrArg obs (N.dagger_unif ha hb forget_adm sq (0, 0))).trans h₂))
 
+/-- The map from G4 to pool classes is defined and surjective here.
+It identifies distinct resumptions already at the projected round type. -/
+theorem resToPool_not_injective :
+    ¬ Function.Injective (resToPool (X := Unit ⊕ ℕ) w1 persistent equivariant noInvent equivSem localEnabled) :=
+  Proofs.resToPool_not_injective (f := f) (g := g) (Lift.ofTree ..) (Lift.ofTree ..)
+
 end Silmaril.SSA.QuotientIteration.NameLoss

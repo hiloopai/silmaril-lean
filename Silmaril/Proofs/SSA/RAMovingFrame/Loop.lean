@@ -118,8 +118,8 @@ theorem spin_pair (cur : AtLast h.val τ x) (names : supp (𝔸 := A) b ⊆ inse
     fun π fix _ => ht π fix
   have p := overwrite_dagger hg (fun _ => names) ()
   have div := write_loop_diverges hf (fun _ => ⟨(), rfl⟩) cur ()
-  refine ⟨div, (overwrites_replay p cur).diverges div, fun E fits => ?_⟩
-  apply overwrites_along p cur (write_loop_safe cur ())
+  refine ⟨div, (overwrites_replay p cur.appends).diverges div, fun E fits => ?_⟩
+  apply overwrites_along p cur.appends (write_loop_safe cur ())
   intro q
   obtain ⟨w, j⟩ := fits q
   exact join_seesOld cur j

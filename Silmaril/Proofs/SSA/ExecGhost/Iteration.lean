@@ -71,6 +71,29 @@ private theorem matching_ret {x : X} (h : Projects p (Tree.ret x) u) : u = Tree.
 
 variable {Y : Type} {f g : X → Thread 𝔸 S Y}
 
+private theorem bind_bound {P : Thread 𝔸 S Y → Thread 𝔸 S Y → Prop}
+    (next : ∀ t u, Projects p t u → P (Tree.bind t f) (Tree.bind u g))
+    {m : ℕ} (hs : Stage p (Projects p) n t u) :
+    (∀ x, u = Tree.ret x → Stage p P m (f x) (g x)) →
+    Stage p P (m + n) (Tree.bind t f) (Tree.bind u g) := by
+  induction hs with
+  | ready hh =>
+    intro hf
+    cases hh with
+    | ret x => rw [Tree.ret_bind, Tree.ret_bind]; exact stage_pad (hf x rfl) _
+    | bot => rw [Tree.bot_bind, Tree.bot_bind]; exact .ready .bot
+    | node a k l hp hk =>
+      rw [Tree.bind_node, Tree.bind_node]
+      exact .ready (.node a _ _ hp fun b => next _ _ (hk b))
+  | observe k v l hp _ ih =>
+    intro hf
+    rw [Tree.bind_node, ← Nat.add_assoc]
+    exact .observe k v _ hp fun b => ih b hf
+  | spin k v l hp hl =>
+    intro _
+    rw [Tree.bind_node, Tree.bot_bind]
+    exact .spin k v _ hp fun b => by simpa only [Tree.bot_bind] using next _ _ (hl b)
+
 /-- At most one return of the erased head can contribute a second prefix. -/
 private theorem bind_stage {P : Thread 𝔸 S Y → Thread 𝔸 S Y → Prop}
     (next : ∀ t u, Projects p t u → P (Tree.bind t f) (Tree.bind u g))
@@ -84,28 +107,7 @@ private theorem bind_stage {P : Thread 𝔸 S Y → Thread 𝔸 S Y → Prop}
       exact ⟨m, fun y hy => Tree.ret_inj (hx.symm.trans hy) ▸ hm⟩
     · exact ⟨0, fun x hx => (hr ⟨x, hx⟩).elim⟩
   obtain ⟨m, hm⟩ := common
-  have go : ∀ n t u, Stage p (Projects p) n t u →
-      (∀ x, u = Tree.ret x → Stage p P m (f x) (g x)) →
-      Stage p P (m + n) (Tree.bind t f) (Tree.bind u g) := by
-    intro n t u hs
-    induction hs with
-    | ready hh =>
-      intro hf
-      cases hh with
-      | ret x => rw [Tree.ret_bind, Tree.ret_bind]; exact stage_pad (hf x rfl) _
-      | bot => rw [Tree.bot_bind, Tree.bot_bind]; exact .ready .bot
-      | node a k l hp hk =>
-        rw [Tree.bind_node, Tree.bind_node]
-        exact .ready (.node a _ _ hp fun b => next _ _ (hk b))
-    | observe k v l hp _ ih =>
-      intro hf
-      rw [Tree.bind_node, ← Nat.add_assoc]
-      exact .observe k v _ hp fun b => ih b hf
-    | spin k v l hp hl =>
-      intro _
-      rw [Tree.bind_node, Tree.bot_bind]
-      exact .spin k v _ hp fun b => by simpa only [Tree.bot_bind] using next _ _ (hl b)
-  exact ⟨_, go _ _ _ (projects_stage h) hm⟩
+  exact ⟨_, bind_bound next (projects_stage h) hm⟩
 
 theorem projects_bind (h : Projects p t u) (hk : ∀ x, Projects p (f x) (g x)) :
     Projects p (Tree.bind t f) (Tree.bind u g) := by
@@ -193,5 +195,71 @@ theorem delay_bot (h : Projects p t ⊥) : delay p t ⊥ = 0 := by
   rcases projects_cases h with hh | ⟨k, v, f, rfl, hp, hf⟩
   · exact Stage.ready hh
   · exact Stage.spin k v f hp fun b => (hf b).1
+
+variable {Z : Type} {q : Z → Prop} {c : Z → Thread 𝔸 S X}
+
+theorem uniform_projects (h : Uniform p q c u) (i : Z) (hi : q i) : Projects p (c i) u := by
+  obtain ⟨_, h⟩ := h
+  exact stage_projects (h i hi)
+
+private theorem uniform_finish {d : Z → X → Thread 𝔸 S Y}
+    (h : Uniform p q c u) (hk : ∀ i, q i → ∀ x, Projects p (d i x) (g x))
+    (hr : ∀ x, u = Tree.ret x → Uniform p q (fun i => d i x) (g x)) :
+    Uniform p q (fun i => Tree.bind (c i) (d i)) (Tree.bind u g) := by
+  obtain ⟨n, hn⟩ := h
+  have common : ∃ m, ∀ x, u = Tree.ret x → ∀ i, q i → Stage p (Projects p) m (d i x) (g x) := by
+    by_cases e : ∃ x, u = Tree.ret x
+    · obtain ⟨x, hx⟩ := e
+      obtain ⟨m, hm⟩ := hr x hx
+      exact ⟨m, fun y hy => Tree.ret_inj (hx.symm.trans hy) ▸ hm⟩
+    · exact ⟨0, fun x hx => (e ⟨x, hx⟩).elim⟩
+  obtain ⟨m, hm⟩ := common
+  exact ⟨m + n, fun i hi => bind_bound (fun _ _ ht => projects_bind ht (hk i hi))
+    (hn i hi) (fun x hx => hm x hx i hi)⟩
+
+theorem uniform_bind {d : Z → X → Thread 𝔸 S Y}
+    (h : Uniform p q c u) (hk : ∀ x, Uniform p q (fun i => d i x) (g x)) :
+    Uniform p q (fun i => Tree.bind (c i) (d i)) (Tree.bind u g) := by
+  exact uniform_finish h (fun i hi x => uniform_projects (hk x) i hi) (fun x _ => hk x)
+
+/-- A productive target has a single finite sequence of silent back
+edges. Its prefix bound is therefore uniform in the hidden environment. -/
+theorem uniform_dagger {d : Z → X → Thread 𝔸 S (Y ⊕ X)}
+    (h : ∀ x, Uniform p q (fun i => d i x) (b x)) (x : X) :
+    Uniform p q (fun i => Tree.dagger (d i) x) (Tree.dagger b x) := by
+  have loop (i : Z) (hi : q i) (y : X) : Projects p (Tree.dagger (d i) y) (Tree.dagger b y) :=
+    projects_dagger (fun z => uniform_projects (h z) i hi) y
+  let U y := Uniform p q (fun i => Tree.dagger (d i) y) (Tree.dagger b y)
+  have advance : ∀ y, (∀ z, b y = Tree.ret (.inr z) → U z) → U y := by
+    intro y hr
+    have e : (fun i => Tree.dagger (d i) y) =
+        fun i => Tree.bind (d i y) (Sum.elim Tree.ret (Tree.dagger (d i))) :=
+      funext fun i => Tree.dagger_fix _ _
+    unfold U
+    rw [e, Tree.dagger_fix b]
+    apply uniform_finish (h y)
+    · rintro i hi (r | z)
+      · exact stage_projects (n := 0) (.ready (.ret r))
+      · exact loop i hi z
+    · rintro (r | z) he
+      · exact ⟨0, fun _ _ => .ready (.ret r)⟩
+      · exact hr z he
+  by_cases he : Tree.dagger b x = ⊥
+  · rw [he]
+    refine ⟨0, fun i hi => ?_⟩
+    have hs := he ▸ loop i hi x
+    rw [← delay_bot hs]
+    exact projects_stage hs
+  · obtain ⟨z, trace, last, _⟩ := Tree.dagger_ne_bot he
+    suffices ∀ y z, Tree.Silent b y z → (∀ k, b z ≠ Tree.ret (.inr k)) → U y from
+      this _ _ trace last
+    intro y z trace
+    induction trace with
+    | refl => exact fun hv => advance _ fun k e => (hv k e).elim
+    | step e _ ih =>
+      intro hv
+      apply advance
+      intro k hk
+      exact Sum.inr.inj (Tree.ret_inj (e.symm.trans hk)) ▸ ih hv
 
 end SSA.ExecGhost.Proofs

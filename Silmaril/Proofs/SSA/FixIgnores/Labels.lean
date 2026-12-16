@@ -58,15 +58,30 @@ theorem typ_fix (hs : TypLab L s K) (ht : TypLab (.prod K (inv P Q)) t (inv P Q)
   have hv := (validLab_none_set_iff Fx.none).mpr (validLab_none_iff.mpr ht)
   exact (ValidLab.fix hE hI hW1 hu hv).typ
 
+theorem valid_back (m : Mode) (hd : Precise Q) :
+    ValidLab m (.prod K (inv P Q)) (.pair (.fst .stoup) (hv Q (.snd .stoup)))
+      (.prod K (inv P Q)) := by
+  have h := ValidLab.stoup m (.prod K (inv P Q))
+  exact ValidLab.pair h.fst (valid_hv hE hI hW1 hW2 hd h.snd)
+
 theorem typ_onBack (hd : Precise Q) (ht : TypLab (.prod K (inv P Q)) t (inv P Q)) :
     TypLab (.prod K (inv P Q)) (onBack Q t) (inv P Q) := by
-  let N := LTyR.prod K (inv P Q)
-  have hf := ValidLab.fst (ValidLab.stoup .part N)
-  have hh := valid_hv hE hI hW1 hW2 hd (ValidLab.snd (ValidLab.stoup .part N))
-  have h := (ValidLab.slet hE hI hW1 (ValidLab.pair hf hh) (validLab_none_iff.mpr ht)).typ
+  have h := (ValidLab.slet hE hI hW1 (valid_back hE hI hW1 hW2 .part hd)
+    (validLab_none_iff.mpr ht)).typ
   intro γ x
   unfold onBack
   rw [← RTm.den_slet_beta]
   exact h γ x
+
+theorem premise_hv (hd : Precise Q) (ht : TypLab (.prod K (inv P Q)) t (inv P Q)) :
+    AgreeLab (onBack Q (hv Q t)) (hv Q (onBack Q (hv Q t))) (inv P Q) := by
+  intro γ x
+  have dy : (onBack Q (hv Q t)).den γ = (hv Q (onBack Q t)).den γ := by
+    funext y
+    rw [den_onBack, den_hv, den_onBack]
+    simp only [den_hv, Tree.bind_assoc]
+  have idem := hv_idem hE hI hW1 hW2 hd (typ_onBack hE hI hW1 hW2 hd ht) γ x
+  rw [den_hv, dy, ← den_hv]
+  exact idem.symm
 
 end Silmaril.SSA.FixIgnores.Proofs

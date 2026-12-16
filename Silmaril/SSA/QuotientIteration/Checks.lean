@@ -3,7 +3,7 @@ module
 import Silmaril.SSA.QuotientIteration.Transport.Thms
 import Silmaril.SSA.QuotientIteration.Fork.Thms
 import Silmaril.SSA.QuotientIteration.Positive.Thms
-import Silmaril.SSA.QuotientIteration.NameLoss.Thms
+import Silmaril.SSA.QuotientIteration.NameLoss.Bounded.Thms
 
 /-! # Safe pool operations on Krishnaswami's actual tree and pool quotients -/
 
@@ -63,5 +63,38 @@ open scoped Pool.PoolTraces.Uniformity
 
 example (s : Finset ℤ) : ¬ Pool.KeepsNames (W := World) (Fml := ℤ) s Set.univ forgetKey :=
   fun names => separates (Arrow.dagger_keepsNames hyp names commutes (0, 0))
+
+-- Run the allocating round with an extra state field. Every feedback
+-- resets the field to one fixed name. Initial names are unrestricted.
+private noncomputable abbrev E := Bounded.model hyp
+
+private noncomputable def tag : Unit ⊕ ℕ → E.T (Unit ⊕ State) :=
+  Sum.elim (fun y => E.ret (.inl y)) (fun n => E.ret (.inr (n, 0)))
+
+private noncomputable def erase : Unit ⊕ State → E.T (Unit ⊕ ℕ) :=
+  Sum.elim (fun y => E.ret (.inl y)) (fun z => E.ret (.inr (forgetKey z)))
+
+private theorem tag_adm : E.Adm tag :=
+  E.adm_elim (E.adm_pure FsFun.inl) (E.adm_pure ⟨{0}, fun _ h n =>
+    congrArg (fun k => Sum.inr (n, k)) (h 0 (Finset.mem_singleton_self _))⟩)
+
+private theorem erase_adm : E.Adm erase :=
+  E.adm_elim (E.adm_pure FsFun.inl) (E.adm_pure (FsFun.inr.comp forget_adm))
+
+private theorem cancel : (fun v => E.bind (tag v) erase) = E.ret := by
+  funext v
+  cases v <;> exact E.ret_bind _ erase_adm
+
+private noncomputable def tagged (z : State) : E.T (Unit ⊕ State) :=
+  E.bind (rankedFamily (forgetKey z)) tag
+
+private theorem tagged_adm : E.Adm tagged :=
+  E.adm_bind' (E.adm_comp admitted forget_adm) tag_adm
+
+private theorem tagged_square (z : State) : rankedFamily (forgetKey z) = E.bind (tagged z) erase := by
+  rw [tagged, E.bind_assoc _ tag_adm erase_adm, cancel, E.bind_ret]
+
+example (z : State) : E.dagger rankedFamily (forgetKey z) = E.dagger tagged z :=
+  E.dagger_unif admitted tagged_adm forget_adm tagged_square z
 
 end Silmaril.SSA.QuotientIteration.NameLoss

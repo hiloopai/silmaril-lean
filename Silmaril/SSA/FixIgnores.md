@@ -37,6 +37,7 @@ The [definitions](FixIgnores/Defs.lean) use the existing
 | --- | --- |
 | `precise_iff`, `den_hv`, `den_onBack` | Unique substate, entry semantics and recursive-edge semantics |
 | `valid_hv`, `entry_total`, `hv_idem` | M9(a), totality of the entry map and semantic idempotence |
+| `valid_back`, `typ_onBack`, `premise_hv` | Total typing of the substituted stoup, partial typing of the modified body and a sufficient condition for the one-round equation |
 | `havoc_effect_not_nb`, `entry_nonblocking`, `entry_nb`, `entry_valid_nb` | Coarse effect, absence of blocked runs, and stronger semantic typing including the bound on visible names |
 | `simulate_det`, `fix_ignores_det` | Theory §3.11(ii) and M9(b), using the one-round deterministic effect of `t` at exits with effect `1` |
 | `entry_remainder`, `out_reset` | Each concrete successor preserves the argument and has the same remainder and subsequent reset behaviour |
@@ -76,6 +77,29 @@ Both proofs yield `c† ≈ H ; d†`. [Composition and idempotence](../Proofs/S
 then give the equation with `s`. The nondeterministic result does not
 remove the side conditions of general simulation for arbitrary maps.
 
+## A loop outside the deterministic case
+
+Import [`Silmaril.SSA.FixIgnores.HeapExample.Thms`](FixIgnores/HeapExample/Thms.lean)
+for this new example on Krishnaswami’s standard heap. The
+[body](FixIgnores/HeapExample/Defs.lean) refills a cell at an address
+held in the environment. On the right argument it jumps back with
+the left argument. On the left it takes the final exit.
+
+- `HeapExample.precise` and `start` show that the cell assertion is
+  precise and the invariant is inhabited. Precision fixes the part
+  removed from a given heap. It allows refills with different contents.
+- `HeapExample.typed` and `premise` discharge the hypotheses of
+  `fix_ignores`. The general lemma `premise_hv` uses idempotence
+  when a typed body begins with havoc. `HeapExample.equation` gives
+  agreement on every frame.
+- `HeapExample.round`, `nondeterministic` and `no_det` show that
+  refilling with 0 and 1 gives distinct outcomes even after name
+  restriction. No valid effect for this body at exits with effect
+  `1` can satisfy the deterministic premise of M9(b).
+- `HeapExample.two_rounds` constructs a complete run from a heap
+  containing one numeric cell. After the recursive jump, any prescribed
+  natural number can appear in the cell at the final exit.
+
 ## Assumptions and limits
 
 The atoms form an infinite type with decidable equality. The nominal
@@ -106,7 +130,7 @@ The [attributed port](../../NOTICES/KrishnaswamiSSA/README.md) of
 | `notes/lab-assertions-proof.md`, §5.5 | `c6cd21c4973f3986409f6751dc051bf395a6e43523f15f96616141c580501133` |
 
 ```sh
-root=Silmaril.SSA.FixIgnores.Thms
+root=Silmaril.SSA.FixIgnores.HeapExample.Thms
 lake build --wfail "+$root"
 make check CHECK_TARGETS="+$root"
 lake env leanchecker --fresh "$root"

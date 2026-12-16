@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.IndexedParallel.Blocks
+public import Silmaril.SSA.IndexedParallel.DataEquations
 public import Silmaril.SSA.IndexedParallel.Group
 public import Silmaril.SSA.IndexedParallel.Scope
 public import Silmaril.SSA.IndexedParallel.Pairing

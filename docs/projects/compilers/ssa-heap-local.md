@@ -199,10 +199,62 @@ The names in this section belong to `Silmaril.SSA.HeapLocal.Algebra`.
   separating maps linear in each argument. `generators_bilinear`,
   `tensorDesc`, `tensor_fac` and `tensor_ext` give the introduction,
   elimination, computation and uniqueness rules.
+* [`homAlg` and `closedEquiv`](../../../Silmaril/SSA/HeapLocal/LinearHom/Thms.lean)
+  give the internal hom and currying. Its underlying family is the
+  equalizer in the slice wand of evaluating a computation before or
+  after acting on the argument. `sections_iff` identifies the test
+  pointwise. `pull_interchange` uses commutativity to keep evaluation
+  linear in the argument when the function itself is computed.
+  `hom_unit` and `hom_assoc` prove the algebra laws.
+* [`tensorAdjunction`](../../../Silmaril/SSA/HeapLocal/BiMaps/Thms.lean)
+  exhibits `tensorWith Y ⊣ internalHom Y`. The left adjoint sends
+  `X` to `tensorAlg X Y` and the right adjoint sends `Z` to
+  `homAlg Y Z`. `both_comp`, `exchange_natural` and `exchange_twice`
+  describe functoriality and the involutive swap.
 
-The representing object by itself does not establish monoidal coherence,
-a closed structure or the structural EEC† interpretation. Accessibility
-is a separate question.
+### Coherence and the free functor
+
+[`monoidal A H b`, `symmetric A H b` and `closed A H b`](../../../Silmaril/SSA/HeapLocal/Closed/Thms.lean)
+give Mathlib’s symmetric monoidal closed structure. Install them
+locally in that order. The unit `one A H b` is the free algebra on the
+singleton over the empty heap. The symmetry exchanges the two
+generators. Mathlib uses tensoring on the left for closure. Its
+right adjoint is the same `internalHom`, by symmetry.
+
+* [`Generates` and `box`](../../../Silmaril/SSA/HeapLocal/Generating/Thms.lean)
+  describe families of generators indexed in the slice. Currying and
+  exchange show how to test equality of maps on nested tensors.
+* [`triple_curried`](../../../Silmaril/SSA/HeapLocal/ThreeInputs/Thms.lean)
+  puts one argument in the internal hom and proves linearity in both
+  remaining arguments. [`image_associate` and `image_unassociate`](../../../Silmaril/SSA/HeapLocal/Bracketing/Thms.lean)
+  compute the associator and its inverse on generators. The
+  [pentagon, triangle and both hexagons](../../../Silmaril/SSA/HeapLocal/Diagrams/Thms.lean)
+  follow from those of the heap slice.
+* [`freeTensor`](../../../Silmaril/SSA/HeapLocal/FreeTensor/Thms.lean)
+  identifies the tensor of free algebras with the free algebra on the
+  separating tensor. [`freeBraided`](../../../Silmaril/SSA/HeapLocal/FreeFunctor/Thms.lean)
+  equips the free functor with the corresponding strong symmetric
+  monoidal structure. `joinFree_parallel` and `joinFree_strength`
+  identify the map on pairs of computations with §4.4 parallel
+  composition and its specialization at a pure input with §4.3 strength.
+
+### Value contexts and EEC†
+
+For a slice family `U` and algebras `Y` and `Z`, `paramEquiv U Y Z`
+identifies homomorphisms from `tensorAlg (Free b U) Y` to `Z` with
+slice maps from `tensor U Y.A` to `Z.A` linear in the computation
+input. The parameter may own a footprint disjoint from that input.
+For pure parameters the [slice isomorphism](../../../Silmaril/SSA/HeapSlice/Parameters.lean)
+`pureTensor` identifies this input with an ordinary pair carrying the
+computation’s footprint. `no_cartesian_strength` and
+`no_cartesian_projection` explain why one cannot extend this
+interpretation to sharing arbitrary heap footprints via the slice product.
+
+[HigherEEC](../../../Silmaril/SSA/HigherEEC/Resource.lean)
+supplies a separate structural interpretation with ordinary sets as
+values. It uses `HasCoequalizers` of the computation algebras to
+obtain their coproducts. Accessibility of the local monads remains
+unproved and is unnecessary for the construction above.
 
 ## Background and checks
 

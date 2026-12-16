@@ -15,6 +15,11 @@ counterexample. The same distinction holds for sequencing. A second
 [typed API](#programs-that-need-resources) uses the existing
 `SSA.PoolBisim.safePoolSetoid` when a program needs resources at entry.
 
+**Does this give a complete Elgot monad?** General uniformity fails
+even on the safe quotient. [`Bounded.model`](#a-complete-elgot-model)
+recovers all the laws by restricting the names that a computation
+can return. It admits every safe arrow with discrete results.
+
 ## API
 
 Import [QuotientIteration.Thms](Thms.lean) or
@@ -110,8 +115,64 @@ the linked loop has the `DivAt` observation there. This refutes
 general uniformity (`NameLoss.no_uniformity`). `NameLoss.no_elgot`
 rules out any `SSA.ElgotMonad` admitting these rounds, identifying
 this square and recovering both loop classes by one observation map.
-The example uses persistence and violates the stronger action locality
-condition. It leaves Krishnaswami's G4 resumption theorem intact.
+
+The two locality conditions matter here. The base actions can block
+but never fault. Hence `NameLoss.localEnabled` proves
+`PoolBisim.LocalEnabled`, and the
+[`resToPool`](../PoolBisim/Thms.lean) projection from G4 is defined
+and surjective. `NameLoss.resToPool_not_injective` proves that it
+identifies distinct resumptions at result type `Unit ⊕ ℕ`. Otherwise
+the square would already commute in G4, contrary to the loop
+separation. The machine satisfies persistence but fails the stronger
+`Machine.LocalAct` condition. The example leaves Krishnaswami's G4
+theorem and the question for machines with local actions intact.
+
+## A complete Elgot model
+
+Import [Bounded.Thms](Bounded/Thms.lean). `Bounded.model H` has type
+[`SSA.ElgotMonad 𝔸`](../Krishnaswami/Seg/Elgot/Defs.lean). Its carrier
+is a subtype of `PoolClass`, with the same equality and observations.
+This is a new construction. It uses the same machine hypotheses
+as the safe API and places a restriction on programs.
+
+* [`Returns M sem d m`](Bounded/Defs.lean) requires determined-split
+  safety at every part whenever the known names include `d`. The
+  main thread cannot stop. If it returns a value, `d` supports that
+  value. `Comp` contains classes having at least one such representative
+  for some finite `d`.
+* [`Bound M sem s a`](Bounded/Defs.lean) requires a common support
+  `s` of the tree family. If `d` contains `s` and supports input
+  `x`, the computation `a x` satisfies `Returns M sem d`.
+  The family may carry input names through to its output. It may
+  allocate fresh names internally. There is no bound on the number
+  of rounds, resources, forks or internal names.
+* An admissible map has one lift with such a common bound.
+  `realize` packages an existing safe arrow once a lift and bound
+  are given. `covers_discrete` does this for every safe arrow whose
+  result type has trivial permutation action.
+* `observe_injective` shows that forgetting the membership proof
+  preserves and reflects equality. `observe_ret`, `observe_bind`
+  and `observe_dagger` compute in the original quotient. Given
+  admissibility, any safe lift calculates the operations. The total
+  [operations](Bounded/Operations/Thms.lean) return the class of
+  silent divergence for inadmissible maps. The source interface
+  requires the laws only on admissible maps.
+
+For `Bounded.dagger_of_bound`, only the **source** lift needs the
+bound. Fix an initial state `z`. The invariant requires every later
+state to be supported by `s ∪ supp z`. This finite set can serve as
+parameters for `KeepsNames` whatever the supported map does. The
+quotient square alone then suffices. The model also checks closure
+under parameterized bind, the three Kleisli equations, unfolding,
+naturality and codiagonal for unguarded iteration.
+
+[The separating example](NameLoss/Bounded/Thms.lean) locates the
+restriction. `NameLoss.no_bounded_source` rules out **every**
+bounded lift of the linked arrow. `rankedFamily`, `admitted`
+and `ranked_dagger` admit the fresh allocation of the ranked
+target and reproduce its loop class. [Checks](Checks.lean) runs
+that same round with an extra name field reset to a fixed parameter.
+The square and the loop equality now both hold for `forgetKey`.
 
 ## Programs that need resources
 
@@ -199,7 +260,8 @@ Jakob](https://arxiv.org/abs/1405.0854v4).
 
 [Checks](Checks.lean) includes distinct representatives of one arrow,
 an immediate exit, a silently diverging loop and typed unfolding
-at a positive resource. It imports all theorem headers including
+at a positive resource. It also checks a many-to-one projection
+in the complete Elgot model. It imports all theorem headers including
 the counterexamples.
 
 ```sh

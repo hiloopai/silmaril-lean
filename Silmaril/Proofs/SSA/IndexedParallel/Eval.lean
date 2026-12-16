@@ -26,16 +26,25 @@ set_option backward.isDefEq.respectTransparency false in
 theorem eval_expand (M : Model P) (a : Term p P Γ β A) (γ : CtxDen Γ) (ρ : BoundDen β) :
     a.eval M γ ρ = M.eval a.expand γ ρ := by
   induction a with
-  | fv | bv | unit => rfl
-  | op _ _ ih | inl _ ih | inr _ ih | abort _ ih =>
+  | fv | bv => rfl
+  | op _ _ ih =>
     simp only [Term.eval, ih]
     rfl
-  | pair _ _ ih ik | let₁ _ _ ih ik | let₂ _ _ ih ik | iter _ _ ih ik =>
+  | let₁ _ _ ih ik | iter _ _ ih ik =>
     simp only [Term.eval, ih, ik]
     rfl
-  | case _ _ _ ih ik il =>
-    simp only [Term.eval, ih, ik, il]
-    rfl
+  | tuple _ X e ih =>
+    simp only [Term.eval, Term.expand, ih]
+    exact (eval_serial M X _ γ ρ).symm
+  | letTuple _ X a b ih ik =>
+    simp only [Term.eval, Term.expand, ih, ik]
+    exact (eval_letTuple M X a.expand b.expand γ ρ).symm
+  | tag _ X i a ih =>
+    simp only [Term.eval, Term.expand, ih]
+    exact (eval_tag M X i a.expand γ ρ).symm
+  | switch _ X a b ih ik =>
+    simp only [Term.eval, Term.expand, ih, ik]
+    exact (eval_dispatch M X a.expand (fun i => (b i).expand) γ ρ).symm
   | par _ X e ih =>
     simp only [Term.eval, ih, Term.expand]
     rw [← eval_gather M X (fun i => (e i).expand), Functor.map_map]

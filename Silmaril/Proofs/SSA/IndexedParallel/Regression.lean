@@ -116,4 +116,72 @@ theorem flatten_valid (M : Model sig) (b : Term .indexed sig Closed (scope .nil 
   rw [Term.expand_quote]
   exact eval_letPar_group M X (fun i => (args i).expand) layout b.expand γ ρ
 
+namespace Data
+
+abbrev locals : BoundCtx Code 1 := .snoc .nil number
+abbrev seq3 : IndexedProducts.Spelling .indexed 3 := .indexed (.inl rfl)
+abbrev both := product number number
+
+def read {n : Nat} {β : BoundCtx Code n} (left : Bool) : Term .indexed sig Closed β number :=
+  if left then Term.op (P := sig) ReadOnly.Instr.readLeft .unit
+  else Term.op (P := sig) ReadOnly.Instr.readRight .unit
+
+def payload : Term .indexed sig Closed locals number :=
+  .get seq3 X 0 (.tuple seq3 X (Fin.cons (read true) (Fin.cons .unit (fun _ => .bv 0))))
+
+/-- The first and final arms have the same payload type. Only the last arm
+returns both the ambient slot and the payload without accessing the right input. -/
+def arms : (i : Fin 3) → Term .indexed sig Closed (.snoc locals (X i)) both :=
+  Fin.cons (.pair (.bv 1) (read false))
+    (Fin.cons (.pair (.bv 1) (read false)) (fun _ => .pair (.bv 1) (.bv 0)))
+
+def program (first : Bool) : Term .indexed sig Closed locals (product both number) :=
+  .par₂ (.switch seq3 X (if first then .tag seq3 X 0 payload else .tag seq3 X 2 payload) arms)
+    (read true)
+
+noncomputable def observe (first : Bool) : ReadOnly.Env → Part ((Nat × Nat) × Nat) :=
+  ((program first).eval (Γ := Closed) model PUnit.unit (PUnit.unit, (7 : Nat))).run
+
+theorem selected (r : Part Nat) : ((7, 3), 3) ∈ observe false (Part.some 3, r) := by
+  unfold observe
+  erw [Term.eval_expand]
+  refine ⟨?_, ?_⟩
+  · repeat' constructor
+  · rfl
+
+theorem other_tag : ((7, 9), 3) ∈ observe true inputs := by
+  unfold observe
+  erw [Term.eval_expand]
+  refine ⟨?_, ?_⟩
+  · repeat' constructor
+  · rfl
+
+theorem wrong_tag :
+    ¬ ((institution Empty .indexed).obj sig).Sat model ((program false).equate (program true)) := by
+  intro h
+  have he := (sat_equate model _ _).1 h PUnit.unit (PUnit.unit, (7 : Nat))
+  have hr : observe false inputs = observe true inputs := congrFun he inputs
+  have diff := Part.mem_unique (hr ▸ selected _) other_tag
+  cases diff
+
+/-- A tuple projection keeps the effects in the fields it does not return. -/
+def projected : Term .indexed sig Closed .nil number := .get seq3 X 0 (.tuple seq3 X args)
+
+theorem projected_blocks (x : Nat) :
+    x ∉ (projected.eval (Γ := Closed) model PUnit.unit PUnit.unit).run (Part.some 3, Part.none) := by
+  erw [Term.eval_expand]
+  rintro ⟨⟨⟨_, ⟨⟨_, ⟨⟨_, hf⟩, _⟩⟩, _⟩⟩, _⟩, _⟩
+  exact hf
+
+/-- A computation returning a unit can fail. An empty tuple binder must still run it. -/
+def nullary : Term .indexed sig Closed .nil unit :=
+  .letTuple (.indexed (.inl rfl)) Fin.elim0 (.let₁ (read false) .unit) .unit
+
+theorem nullary_blocks :
+    () ∉ (nullary.eval (Γ := Closed) model PUnit.unit PUnit.unit).run (Part.some 3, Part.none) := by
+  erw [Term.eval_expand]
+  rintro ⟨⟨⟨⟨_, hf⟩, _⟩, _⟩, _⟩
+  exact hf
+
+end Data
 end Silmaril.SSA.IndexedParallel.Regression

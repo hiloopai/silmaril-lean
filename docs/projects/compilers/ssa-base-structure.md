@@ -101,3 +101,62 @@ binders. `typing_noReplace` discharges this restriction for typings
 without equality-based effect changes. The inserted label may use
 `roInv`. We make no claim about cutting through `roInv` on the active
 stoup.
+
+## Generation (§1.7, S6)
+
+`Regular` excludes exactly `roInv`, `eqEffectReg` and `eqEffectLab`.
+`regular_iff_gen` characterizes its derivations. `generation` also
+accepts smaller rule sets containing the structural block. The proof
+eliminates frame and sequencing, then collects consequence, narrowing,
+mode change and sub-effect at the leaves. `OrderLaws` gives reflexivity,
+transitivity, restriction to stronger preconditions and the least effect.
+
+`GenReg` is a finite tree of disjunctions, existential quantifiers and
+bottom. Its leaves give an actual nonstructural `Step` with derivable
+premises, the mode and stoup comparisons, the precondition entailment
+and the effect bound. `GenLab` uses intersection and existential
+closure. An equation in `Gen` only exposes its final inference.
+`op_inv` recovers the ghost, frame and continuation effect, including
+the additional freshness hypothesis allowed by `opFresh`.
+`op_generation` flattens the tree into a finite list of `OpInstance`
+witnesses. Every state satisfying the input precondition satisfies
+one list member. Each member closes a plain or fresh action contract
+under zero or more existential binders and types the continuation at
+the correspondingly weakened original stoup, in the original mode.
+`fix_inv` separates the partial and well-founded total premises.
+
+## Root β rules (§1.8, S7)
+
+`Structural` collects the preceding hypotheses and the two join
+inclusions. `heap_structural` and `heap_arrowBounds` prove the
+assumptions for the pinned heap table. Starting from a `Regular` typing,
+the following give ordinary `Ref.Der` typings and equations.
+
+| Rule | Preservation | Equation from the left typing alone |
+| --- | --- | --- |
+| let, product, both injections, region stoup-let | `reg_beta` keeps the effect | `reg_beta_eq` |
+| pair projections, label stoup-let, fix unfolding in either mode | `lab_beta` keeps the label type | `lab_beta_eq` |
+| jump to a lambda | `arr_beta` retains all requested predicates | `arr_beta_eq` |
+
+The jump compares meanings, so `arr_beta_exact` also asks that the
+comparison imply sub-effect at the current precondition. `ArrowBounds`
+supplies conjunction at a join and a weakened upper bound preserving
+predicates when hiding a variable. The heap table compares meanings
+directly. The theorems concern root contractions. Contextual rewriting and
+the other equality schemas mentioned in §8.3 are outside their scope.
+
+### New result for total fix
+
+Section 1.8 leaves total fix-β open and suggests requiring a transitive
+variant order. `fix_beta_total` establishes totality of one unfolding
+for the pinned judgment under the same `Regular` restriction and
+`Structural` hypotheses. It adds no order premise.
+
+At a total introduction with variant-indexed type M, the already
+typed loop has type ∃n. M. Krishnaswami’s `SubD.ex_wk_lower` lets
+this type serve at the more restricted recursive entry. Narrowing
+and existential closure give the body type ∃n. M under that same
+recursive type. Substitute the pair of the input label and the
+original total loop using S4. Intersections, subtyping and outer
+existentials follow by induction on `GenLab`. Well-foundedness
+and equivariance still come from the original total introduction.

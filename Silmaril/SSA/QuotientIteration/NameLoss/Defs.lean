@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.QuotientIteration.Thms
+public import Silmaril.SSA.PoolBisim.Thms
 public import Silmaril.SSA.PoolTraces.Uniformity.Thms
 
 /-!
@@ -38,5 +39,11 @@ theorem many_to_one : ¬ Function.Injective forgetKey := by
   intro h
   have bad : (0 : ℤ) = 1 := congrArg Prod.snd (h (a₁ := (0, 0)) (a₂ := (0, 1)) rfl)
   exact zero_ne_one bad
+
+/-- The base machine can block but never faults. The local enabling
+condition for the resumption projection holds even though the stronger
+action locality condition fails. -/
+theorem localEnabled : PoolBisim.LocalEnabled machine :=
+  PoolBisim.localEnabled_of_noFault (fun _ _ => Option.some_ne_none _)
 
 end Silmaril.SSA.QuotientIteration.NameLoss

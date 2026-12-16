@@ -74,4 +74,27 @@ example : HasEqualizers (Alg A (SSA.Heap A) b) := inferInstance
 example (P Q : Alg A (SSA.Heap A) b) :
     Bilinear P Q (tensorAlg P Q) (generators P Q) := generators_bilinear P Q
 
+open CategoryTheory
+
+noncomputable example (P Q R : Alg A (SSA.Heap A) b) :
+    (tensorAlg P Q ⟶ R) ≃ (P ⟶ homAlg Q R) := closedEquiv P Q R
+
+noncomputable example {V : Type} [SSA.Nom.Nominal A V] (P : Alg A (ValueHeap A V) b) :
+    tensorWith P ⊣ internalHom P := tensorAdjunction P
+
+attribute [local instance] Algebra.monoidal Algebra.symmetric Algebra.closed
+
+noncomputable example : MonoidalClosed (Alg A (SSA.Heap A) b) := inferInstance
+
+noncomputable example {V : Type} [SSA.Nom.Nominal A V] :
+    SymmetricCategory (Alg A (ValueHeap A V) b) := inferInstance
+
+noncomputable example : (Algebra.free A (SSA.Heap A) b).Braided := freeBraided A (SSA.Heap A) b
+
+example : Algebra.restrict (joinFree b X Y) = parallel b X Y := joinFree_parallel b X Y
+
+noncomputable example (P Q : Alg A (SSA.Heap A) b) :
+    (tensorAlg (Free b X) P ⟶ Q) ≃ {f : Hom (tensor X P.A) Q.A // LinearRight X P Q f} :=
+  paramEquiv X P Q
+
 end

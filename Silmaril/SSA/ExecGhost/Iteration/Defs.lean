@@ -34,4 +34,11 @@ def Projects (p : S.Kind → Kind) (t u : Thread 𝔸 S X) : Prop :=
 noncomputable def delay (p : S.Kind → Kind) (t u : Thread 𝔸 S X) : ℕ :=
   sInf {n | Stage p (Projects p) n t u}
 
+/-- For a fixed computational input, the next productive head has a
+common prefix bound over all logical inputs satisfying q. No uniform
+bound is imposed on how many visible actions the program performs. -/
+def Uniform {Z : Type} (p : S.Kind → Kind) (q : Z → Prop)
+    (t : Z → Thread 𝔸 S X) (u : Thread 𝔸 S X) : Prop :=
+  ∃ n, ∀ z, q z → Stage p (Projects p) n (t z) u
+
 end SSA.ExecGhost

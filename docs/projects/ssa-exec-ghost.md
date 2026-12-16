@@ -9,6 +9,63 @@ Decision 45 in `notes/concurrent/ghost.md` at
 specification actions. The implementations, counterexample and proofs here are
 new Silmaril work in namespace `SSA.ExecGhost`.
 
+## S12 for typed λ_lab with threads
+
+Use [`executable_derivation`](../../Silmaril/SSA/ExecGhost/Regions/Thms.lean)
+for a pinned `Ref.CTm` region. It compares the original program in the
+resource pool with the result of a syntax traversal in the physical
+scheduler. It proves all four components of
+[`Corresponds`](../../Silmaril/SSA/ExecGhost/Closed/Defs.lean).
+This covers arbitrary label recursion, fork, join, detach and all four
+lock formers. Start with `import Silmaril.SSA.ExecGhost.Thms`.
+
+1. Choose a [`Scope Γ Δ`](../../Silmaril/SSA/ExecGhost/Syntax/Defs.lean).
+   `Γ` is the full context and `Δ` its computational subsequence.
+   Use `.all Γ` when all inputs are computational. An internal observation
+   always extends just the full context. The other binders extend both.
+   `Separated r s` requires each computational operand to be a renaming
+   of a pure term in the smaller context. Predicates and formulas use
+   the full context. Inhale, exhale and ghost name creation are excluded.
+2. `eraseScoped r s` implements the check using Krishnaswami's
+   `Tm.pren` from `lean/SSA/Lab/Strengthen.lean`. `erase_defined` proves
+   success **iff** separation. `erase r s ok` is total on that domain.
+   It reuses `CTm` with singleton slots for fork and lock formulas.
+   `erase_real` excludes all ghost formers in the output.
+   `erasedTree` projects the environment and forgets the singleton slots
+   before running. `erasedTree_eq` makes independence of ghost inputs explicit.
+3. `Admits (executable I allow) True r` tests every action generator,
+   including in the child and unselected branches. It excludes the kind
+   of `I.sched.ch` and any further kinds rejected by `allow`.
+   `erase_exec` proves preservation for **any** action predicate.
+   This is a conservative syntactic effect check alongside the pinned
+   effect judgement. It makes no assumption about what an arbitrary
+   `CEffAlg` records. The old effect alone need not certify this test.
+4. Supply a partial `CDerOn` derivation, a satisfied precondition and a
+   fitting initial whole and frame. The known names must cover the
+   environment, part, main id and run-token ids. Krishnaswami's
+   `CDerOn.valid_std` also requires equivariance, no invention of names,
+   the two nominal separation laws W1 and W2, locality, valid action
+   specifications and exclusion of `eqEffectReg` and `eqEffectLab`.
+   Use `executable_region` from `CValidReg` to avoid those additional
+   syntactic soundness premises. Both use the pinned `I.Mt`, whose
+   observation test includes global functionality.
+
+[`term_uniform`](../../Silmaril/SSA/ExecGhost/Denotation/Thms.lean)
+proves the stronger induction hypothesis needed at an observation.
+For fixed computational inputs and label argument one bound works
+for **all** hidden environments until the next productive head.
+`uniform_bind` and `uniform_dagger` preserve it. `projects_label`,
+`projects_region` and `region_link` derive structural projection.
+Support follows from `CTm.supports_den` in `lean/SSA/Conc/Term.lean`,
+even for empty observation sorts. Safety implies validity of observations.
+
+For potentially unsafe visible actions use `executable_scheduler` with
+validity of reachable observations. This compares actual faults as well
+as the other three observations. `executable_heads` rules out all ghost
+and disallowed actions at every reachable erased head. The source and
+target share an ambient action signature. No equality of fair traces or
+open-system contextual equivalence is claimed.
+
 ## Choice and read-only effects
 
 [Choice](../../Silmaril/SSA/ExecGhost/Choice/Thms.lean) extends any
@@ -124,7 +181,7 @@ Build with `lake build --wfail +Silmaril.SSA.ExecGhost.Code.Thms`.
 
 ## Closed programs with tokens
 
-The main entry point is
+For guarded graphs use
 [`typed_erasure`](../../Silmaril/SSA/ExecGhost/Closed/Thms.lean).
 For an executable graph over an equivariant base machine, supply the pinned
 `Machine.SafeD` at the initial part, with no main-thread stop postcondition,
@@ -198,6 +255,25 @@ arbitrary result on an inhabited sort.
   observation and ownership premises as their finite-prefix versions.
   Their structural premise is `Projects`. This result introduces no
   fairness condition and does not equate the lengths of executions.
+
+## Why the hypotheses matter
+
+[Witnesses](../../Silmaril/SSA/ExecGhost/Witnesses/Thms.lean) gives
+three closed regions in the pinned syntax.
+
+* `leak_rejected` tries to jump with the value just observed.
+  Strengthening fails even when that value has a computational data type.
+* `invalid_observation_counterexample` observes unit at the false
+  predicate and then returns unit. Separation and the action test pass.
+  The original scheduler faults and the erased scheduler cannot fault.
+  Thus reachable observation validity or a sufficient typing premise
+  is essential.
+* `observeLoop` observes unit at the empty resource and jumps back.
+  `loop_safe` proves partial safety for every postcondition.
+  `loop_diverges` shows divergence in the resource pool with empty
+  initial tokens on any whole of an equivariant model. `loop_bottom`
+  identifies the erased tail call with bottom, and `loop_unbounded`
+  rules out every finite-prefix erasure of this source.
 
 ## Checking the whole extension
 

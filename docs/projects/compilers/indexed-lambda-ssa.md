@@ -152,13 +152,39 @@ require decidable opcode equality.
 
 ## Checking the development
 
+For example, this client uses the public header to recover a binary instruction
+signature, including all its effect assignments, after quotation in any profile.
+
+```lean
+module
+
+import Silmaril.SSA.IndexedLambdaSSA.Thms
+
+open Silmaril Silmaril.SSA.IndexedLambdaSSA
+
+example (p : Profile) (α ε : Type) (S : Silmaril.Isotope.Institution.InstrSig (Ty α) ε) :
+    (Signatures.split p α ε).expand ((Signatures.split p α ε).quote S) = S :=
+  (Signatures.split p α ε).expand_quote S
+```
+
+Run each fresh replay separately from the repository root.
+
 ```sh
 lake build --wfail +Silmaril.SSA.IndexedLambdaSSA.Thms +Silmaril.SSA.IndexedLambdaSSA.Checks
+lake env leanchecker --fresh Silmaril.SSA.IndexedLambdaSSA.Thms
 lake env leanchecker --fresh Silmaril.SSA.IndexedLambdaSSA.Checks
 ```
 
-[Checks](../../../Silmaril/SSA/IndexedLambdaSSA/Checks.lean) covers arities
-zero through three, heterogeneous tags, capture avoidance, swapped effects,
-and accepted and rejected candidates. It excludes the categorical bridge.
-Stock fresh replay of that bridge's full import graph encounters a duplicate
-local instance in the existing LetIter categorical modules.
+[Checks](../../../Silmaril/SSA/IndexedLambdaSSA/Checks.lean) imports the whole
+header. It tests the signature round trip, arities zero through three,
+heterogeneous tags, capture avoidance, swapped effects and both outcomes
+of the validators.
+
+Fresh replay also loads the proof of LetIter's
+[`repairedProjection_packedNative_eq_iff`](../../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Category/Reflection/Thms.lean).
+The reflection proof and the packing header used to declare anonymous local
+instances in the same namespace. Local registration still gave each definition
+a name, so `instTypeFormers` and `instHasTy` each had two owners.
+The reflection proof now registers the existing `Bridge.thesisTypeFormers`
+and `Bridge.thesisHasTy` locally. This Silmaril correction leaves the
+theorem's hypotheses and Neel Krishnaswami's pinned development unchanged.

@@ -43,7 +43,7 @@ theorem named_of_along (a : ∀ E : Env A (WStore A V), (∀ q, F (E.frame q)) �
 
 /-- Syntactic overwrite elimination supplies the body comparison even when
 the unchanged continuation allocates or the writes repeat forever. -/
-theorem named_overwrites {τ x : A} (p : Overwrites τ x c d) (cur : AtLast h.val τ x)
+theorem named_overwrites {τ x : A} (p : Overwrites τ x c d) (cur : Appends h.val τ x)
     (safe : ¬ (raW A V).Faults c h) (old : ∀ g, F g → SeesOld x h.val g.val) :
     NamedReplay F s c d h := by
   exact named_of_along fun E frames => overwrites_along p cur safe (fun q => old _ (frames q))

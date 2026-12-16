@@ -237,6 +237,65 @@ both strongly fair physical CAS traces by the integer rule, counting
 blocked probes as turns. The child gets infinitely many turns there,
 yet never acquires the lock.
 
+## Polling a release/acquire flag
+
+Import [`Silmaril.SSA.FairPools.Polling.Thms`](../../Silmaril/SSA/FairPools/Polling/Thms.lean).
+This is the ordinary data loop in the scheduling table of
+Krishnaswami’s fork plan §4.1. The program, fairness predicate for
+data and proofs in `SSA.FairPools.Polling` are new. They use the
+[RA bridge](ssa-ra-model-bridge.md) and Krishnaswami’s
+`lean/SSA/Model/RAState.lean` histories and views.
+
+`Sample` records the timestamp of a selected read. It checks the
+issuing thread’s view, the message, the continuation and the exact
+memory after the view update. `read_iff` proves erasure into the
+original turn in both directions. `samples_exist` labels all reads
+by a given thread at a given address on an infinite trace.
+`current` shows that a well-formed memory always offers its newest
+message at a live address.
+
+`Propagates` constrains those observations. If an address remains
+live with clock at least `b` from some point on, reads below `b`
+must eventually cease. `Latest.propagates` gives one sufficient
+policy. No turns are required by this predicate. The separate
+`Spin.Trace.propagates` concerns failed CAS probes only.
+
+`returns` handles a polling thread anywhere in a growing pool.
+Assume initially well-formed memory, weak scheduling fairness,
+propagation for the reader and a stable signal. Stability means
+that on a suffix the address remains live, its clock is at least
+`b`, and **all** messages at or above `b` contain one. Other threads
+cannot remove or replace the pending reader. It will read one and
+return. A brief pulse or a write that can be overwritten need not
+satisfy the stability premise.
+
+### What does the forked program guarantee?
+
+`startFlag` starts with a zero cell. The parent forks and polls until
+it sees one. The child writes one and stays active by repeatedly
+reading the cell. `flag_publishes` derives the write from weak
+scheduling alone. `flag_returns` adds propagation for the parent and
+identifies the fresh child, the write turn, its positive timestamp
+and a later parent read of **that very timestamp**. It derives
+stability and memory validity for every interleaving. This is
+liveness of the parent. The child deliberately runs forever.
+The program uses the unannotated RA tree semantics and makes no
+claim of exclusive CSL ownership of the shared flag.
+
+`fork_write` reaches the same publication at timestamp one in two
+turns. `alternatives` identifies the possible next reads. Reading
+zero again leaves even the parent’s committed view unchanged.
+
+| Theorem | Execution after that write | Outcome |
+| --- | --- | --- |
+| `stale_forever` | Alternate both threads. The parent reads zero, the child reads one. | Scheduling is strongly fair. Every labelling of the parent’s reads fails propagation. |
+| `starved_reader` | Schedule only the child. Every read sees the newest message. | The parent remains eligible forever without a turn. |
+| `arbitrary_delay`, `flag_delay` | Schedule any finite number of stale reads, then a current read. | Strong scheduling fairness and propagation hold. There is no uniform bound on the delay, even measured in parent reads. |
+
+The memory condition is specific to the timestamp model without
+silent steps (§4.2). Equivalence with the execution-graph conditions
+of [Lahav and coauthors](compilers/ssa-v2/papers.md) remains open.
+
 ## Check
 
 ```sh
@@ -252,4 +311,7 @@ lake env leanchecker --fresh Silmaril.SSA.FairPools.Spin.Thms
 lake build --wfail +Silmaril.SSA.FairPools.CSL.Thms
 make check CHECK_TARGETS=+Silmaril.SSA.FairPools.CSL.Thms
 lake env leanchecker --fresh Silmaril.SSA.FairPools.CSL.Thms
+lake build --wfail +Silmaril.SSA.FairPools.Polling.Thms
+make check CHECK_TARGETS=+Silmaril.SSA.FairPools.Polling.Thms
+lake env leanchecker --fresh Silmaril.SSA.FairPools.Polling.Thms
 ```

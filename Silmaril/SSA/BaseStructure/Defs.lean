@@ -5,6 +5,7 @@ public import Silmaril.SSA.Krishnaswami.Conc.MetaThen.Thms
 public import Silmaril.SSA.Krishnaswami.Conc.MetaLaw.Thms
 public import Silmaril.SSA.HeapTypicality.Blocks.Thms
 public import Silmaril.SSA.Krishnaswami.Conc.MetaRen.Thms
+public import Silmaril.SSA.Krishnaswami.Conc.MetaBetaLab.Thms
 
 /-!
 # Structural rules for the base judgment
@@ -381,5 +382,145 @@ noncomputable def wk (A : S.Ty) : Judg I 𝓔 → Judg I 𝓔
 def IsTyping : Judg I 𝓔 → Prop
   | .reg .. | .lab .. => True
   | .eqReg .. | .eqLab .. => False
+
+/-- Order laws for the structural block after a syntax rule. -/
+structure OrderLaws (𝓔 : EffAlg I) : Prop where
+  le_refl {Γ : Ctx S} (P : Assn I Γ) (ε : 𝓔.E Γ) : 𝓔.le P ε ε
+  le_trans {Γ : Ctx S} {P : Assn I Γ} {a b c : 𝓔.E Γ} :
+    𝓔.le P a b → 𝓔.le P b c → 𝓔.le P a c
+  le_conseq {Γ : Ctx S} {P Q : Assn I Γ} {a b : 𝓔.E Γ} :
+    𝓔.le P a b → Q.Entails P → 𝓔.le Q a b
+  one_le {Γ : Ctx S} (P : Assn I Γ) (ε : 𝓔.E Γ) : 𝓔.le P 𝓔.one ε
+
+/-- The full rule set of the base generation theorem (§1.7). -/
+def Regular (c : Rule) : Prop := c ≠ .roInv ∧ c ≠ .eqEffectReg ∧ c ≠ .eqEffectLab
+
+/-- The structural rules: the rules that are not the rule of a former. -/
+def Rule.isStr : Rule → Bool
+  | .forgetLab | .subLab | .narrowLab | .meet | .frameLab | .exLab | .conseq | .narrowReg | .or
+  | .bot | .frameReg | .exReg | .forgetReg | .subEffectReg | .thenReg | .thenLab | .roInv
+  | .eqEffectReg | .eqEffectLab => true
+  | _ => false
+
+/-- The structural rules of the block of (S6): all but `frame`, `then` and `ro-inv`. -/
+def Rule.isGen : Rule → Bool
+  | .forgetLab | .subLab | .narrowLab | .meet | .exLab | .conseq | .narrowReg | .or | .bot | .exReg
+  | .forgetReg | .subEffectReg => true
+  | _ => false
+
+/-- **Generation, for a region.**  `Γ | k : L ⊢ᵐ r : P ! ε` is the conclusion of the block of
+structural rules after instances of the rule of the former of `r`, a rule of `R` with its premises
+in `X`. -/
+inductive GenReg (Sg : Specs I) (R : Rule → Prop) (X : Judg I 𝓔 → Prop) :
+    {Γ : Ctx S} → {l : S.LTy} → Mode → LTyR I Γ l → RTm I Γ l .reg → Assn I Γ → 𝓔.E Γ → Prop
+  /-- The rule of the former, then forget-↓, the narrowing of the stoup, `conseq` and
+  `sub-effect`. -/
+  | rule {Γ : Ctx S} {l : S.LTy} {μ μ₀ : Mode} {L L₀ : LTyR I Γ l} {r : RTm I Γ l .reg}
+      {P P₀ : Assn I Γ} {ε ε₀ : 𝓔.E Γ} (c : Rule) :
+      R c → c.isStr = false → Step Sg 𝓔 X c (.reg μ₀ L₀ r P₀ ε₀) → Mode.Below μ μ₀ → SubD L L₀ →
+      P.Entails P₀ → 𝓔.le P ε₀ ε → GenReg Sg R X μ L r P ε
+  /-- `∨`, then `conseq`. -/
+  | or {Γ : Ctx S} {l : S.LTy} {μ : Mode} {L : LTyR I Γ l} {r : RTm I Γ l .reg}
+      {P P₁ P₂ : Assn I Γ} {ε : 𝓔.E Γ} :
+      GenReg Sg R X μ L r P₁ ε → GenReg Sg R X μ L r P₂ ε → P.Entails (P₁.or P₂) →
+      GenReg Sg R X μ L r P ε
+  /-- `∃`, then `conseq`. -/
+  | ex {Γ : Ctx S} {l : S.LTy} {μ : Mode} {L : LTyR I Γ l} {r : RTm I Γ l .reg} {A : S.Ty}
+      {P : Assn I Γ} {P₀ : Assn I (A :: Γ)} {ε : 𝓔.E Γ} :
+      GenReg Sg R X μ L.wk r.wk P₀ (𝓔.wk ε) → P.Entails P₀.ex → GenReg Sg R X μ L r P ε
+  /-- `⊥`, then `sub-effect` and `conseq`. -/
+  | bot {Γ : Ctx S} {l : S.LTy} {μ : Mode} {L : LTyR I Γ l} {r : RTm I Γ l .reg}
+      {P : Assn I Γ} {ε : 𝓔.E Γ} : P.Entails .bot → GenReg Sg R X μ L r P ε
+
+/-- **Generation, for a label term.**  `Γ | k : L ⊢ᵐ t : M` is the conclusion of the block of
+structural rules after instances of the rule of the former of `t`. -/
+inductive GenLab (Sg : Specs I) (R : Rule → Prop) (X : Judg I 𝓔 → Prop) :
+    {Γ : Ctx S} → {l k : S.LTy} → Mode → LTyR I Γ l → RTm I Γ l (.lab k) → LTyR I Γ k →
+    Prop
+  /-- The rule of the former, then forget-↓, the narrowing of the stoup and `sub`. -/
+  | rule {Γ : Ctx S} {l k : S.LTy} {μ μ₀ : Mode} {L L₀ : LTyR I Γ l}
+      {t : RTm I Γ l (.lab k)} {M M₀ : LTyR I Γ k} (c : Rule) :
+      R c → c.isStr = false → Step Sg 𝓔 X c (.lab μ₀ L₀ t M₀) → Mode.Below μ μ₀ → SubD L L₀ →
+      SubD M₀ M → GenLab Sg R X μ L t M
+  /-- `meet`, then `sub`. -/
+  | meet {Γ : Ctx S} {l k : S.LTy} {μ : Mode} {L : LTyR I Γ l} {t : RTm I Γ l (.lab k)}
+      {M M₁ M₂ : LTyR I Γ k} :
+      GenLab Sg R X μ L t M₁ → GenLab Sg R X μ L t M₂ → SubD (M₁.meet M₂) M → GenLab Sg R X μ L t M
+  /-- `∃`, then `sub`. -/
+  | ex {Γ : Ctx S} {l k : S.LTy} {μ : Mode} {L : LTyR I Γ l} {t : RTm I Γ l (.lab k)}
+      {A : S.Ty} {M : LTyR I Γ k} {M₀ : LTyR I (A :: Γ) k} :
+      GenLab Sg R X μ L.wk t.wk M₀ → SubD M₀.ex M → GenLab Sg R X μ L t M
+
+/-- Generation, for a judgement.  An equation is the conclusion of a rule of `R` with its
+premises in `X`: the rules of equality are not rearranged. -/
+def Gen (Sg : Specs I) (R : Rule → Prop) (X : Judg I 𝓔 → Prop) :
+    Judg I 𝓔 → Prop
+  | .reg μ L r P ε => GenReg Sg R X μ L r P ε
+  | .lab μ L t M => GenLab Sg R X μ L t M
+  | .eqReg L r r' P => ∃ c, R c ∧ Step Sg 𝓔 X c (.eqReg L r r' P)
+  | .eqLab L t t' M => ∃ c, R c ∧ Step Sg 𝓔 X c (.eqLab L t t' M)
+
+/-- Algebraic assumptions used by generation and the β proofs. -/
+structure Structural (𝓔 : EffAlg I) where
+  values : EffectSubst 𝓔
+  order : OrderLaws 𝓔
+  frame : FrameLaw 𝓔
+  sequencing : ThenLaws 𝓔
+  represents : Represents 𝓔
+  left {Γ : Ctx S} (P : Assn I Γ) (a b : 𝓔.E Γ) : 𝓔.le P a (𝓔.join a b)
+  right {Γ : Ctx S} (P : Assn I Γ) (a b : 𝓔.E Γ) : 𝓔.le P b (𝓔.join a b)
+
+/-- Root contractions preserving the region effect itself. -/
+inductive RegBeta {l : S.LTy} : RTm I Γ l .reg → RTm I Γ l .reg → Prop
+  | let_ {A : S.Ty} (v : Tm S .pure Γ A) (r : RTm I (A :: Γ) l .reg) :
+      RegBeta (.let_ v r) (r.subst₁ v)
+  | prod {A B : S.Ty} (v : Tm S .pure Γ A) (w : Tm S .pure Γ B)
+      (r : RTm I (B :: A :: Γ) l .reg) : RegBeta (.letpair (.pair v w) r) (r.subst₂ v w)
+  | inl {A B : S.Ty} (v : Tm S .pure Γ A)
+      (r : RTm I (A :: Γ) l .reg) (s : RTm I (B :: Γ) l .reg) :
+      RegBeta (.case (.inl v) r s) (r.subst₁ v)
+  | inr {A B : S.Ty} (v : Tm S .pure Γ B)
+      (r : RTm I (A :: Γ) l .reg) (s : RTm I (B :: Γ) l .reg) :
+      RegBeta (.case (.inr v) r s) (s.subst₁ v)
+  | slet {k : S.LTy} (t : RTm I Γ l (.lab k)) (r : RTm I Γ k .reg) :
+      RegBeta (.slet t r) (r.ssubst t)
+
+/-- Label root contractions. Loop unfolding is included in both modes. -/
+inductive LabBeta {l k : S.LTy} : RTm I Γ l (.lab k) → RTm I Γ l (.lab k) → Prop
+  | fst {k' : S.LTy} (t : RTm I Γ l (.lab k)) (s : RTm I Γ l (.lab k')) :
+      LabBeta (.fst (.pair t s)) t
+  | snd {k' : S.LTy} (t : RTm I Γ l (.lab k')) (s : RTm I Γ l (.lab k)) :
+      LabBeta (.snd (.pair t s)) s
+  | slet {k' : S.LTy} (t : RTm I Γ l (.lab k')) (s : RTm I Γ k' (.lab k)) :
+      LabBeta (.slet t s) (s.ssubst t)
+  | fix {k' : S.LTy} (s : RTm I Γ l (.lab k')) (t : RTm I Γ (.prod k' k) (.lab k)) :
+      LabBeta (.fix s t) (t.ssubst (.pair s (.fix s t)))
+
+/-- Bounds for eliminating existential variables and combining alternatives at ⇒-β. -/
+structure ArrowBounds (𝓔 : EffAlg I) : Prop where
+  join {Γ : Ctx S} (a b : 𝓔.E Γ) : 𝓔.fx (𝓔.join a b) = (𝓔.fx a).both (𝓔.fx b)
+  bound {Γ : Ctx S} {A : S.Ty} (P : Assn I (A :: Γ)) (ε : 𝓔.E (A :: Γ)) :
+    ∃ ε' : 𝓔.E Γ, 𝓔.le P ε (𝓔.wk ε') ∧ (𝓔.fx ε').le (𝓔.fx ε)
+
+/-- An existentially closed action contract together with its typed continuation.
+The parameters of a leaf include the specification's ghost and a separating frame. -/
+inductive OpInstance (Sg : Specs I) (𝓔 : EffAlg I) (μ : Mode) (f : S.EOp) :
+    {Γ : Ctx S} → {l : S.LTy} → LTyR I Γ l → Tm S .pure Γ (S.esrc f) →
+    RTm I (S.etrg f :: Γ) l .reg → Assn I Γ → Prop
+  | plain {Γ : Ctx S} {l : S.LTy} {L : LTyR I Γ l} {v : Tm S .pure Γ (S.esrc f)}
+      {r : RTm I (S.etrg f :: Γ) l .reg} {ε : 𝓔.E Γ} (e : Tm S .pure Γ (Sg.sp f).G)
+      (F : Assn I Γ) :
+      On Sg 𝓔 Regular (.reg μ L.wk r (((Sg.sp f).postAt v e).star F.wk) (𝓔.wk ε)) →
+      OpInstance Sg 𝓔 μ f L v r (((Sg.sp f).preAt v e).star F)
+  | fresh {Γ : Ctx S} {l : S.LTy} {L : LTyR I Γ l} {v : Tm S .pure Γ (S.esrc f)}
+      {r : RTm I (S.etrg f :: Γ) l .reg} {ε : 𝓔.E Γ} (e : Tm S .pure Γ (Sg.sp f).G)
+      (F : Assn I Γ) :
+      Sg.fresh f →
+      On Sg 𝓔 Regular (.reg μ L.wk r ((((Sg.sp f).postAt v e).star F.wk).and Assn.fresh) (𝓔.wk ε)) →
+      OpInstance Sg 𝓔 μ f L v r (((Sg.sp f).preAt v e).star F)
+  | ex {Γ : Ctx S} {l : S.LTy} {L : LTyR I Γ l} {v : Tm S .pure Γ (S.esrc f)}
+      {r : RTm I (S.etrg f :: Γ) l .reg} {A : S.Ty} {Q : Assn I (A :: Γ)} :
+      OpInstance Sg 𝓔 μ f L.wk v.wk (r.ren Ren.wk.lift) Q →
+      OpInstance Sg 𝓔 μ f L v r Q.ex
 
 end SSA.BaseStructure

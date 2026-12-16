@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.QuotientIteration.NameLoss.Defs
+import Silmaril.SSA.QuotientIteration.Laws.Thms
 
 public section
 
@@ -60,5 +61,15 @@ theorem separates (hf : Lift f.run target) (hg : Lift g.run source) :
     (by rw [FsTree.dagger_val target_adm]; exact kt) emp
   rw [FsTree.dagger_val source_adm, FsTree.dagger_val target_adm] at e
   exact notLe e.1
+
+theorem resToPool_not_injective (hf : Lift f.run target) (hg : Lift g.run source) :
+    ¬ Function.Injective (resToPool (X := Unit ⊕ ℕ) w1 persistent equivariant noInvent equivSem localEnabled) := by
+  intro inj
+  apply separates hf hg
+  refine Arrow.dagger_of_resumption_square hyp hf hg forgetKey forget_adm ?_ (0, 0)
+  intro z
+  apply inj
+  rw [resToPool_toRes, resToPool_toRes]
+  exact ((hf.2 _).2.trans (commutes hf hg z)).trans ((Lift.seq hyp hg renLift).2 z).2.symm
 
 end Silmaril.SSA.QuotientIteration.NameLoss.Proofs

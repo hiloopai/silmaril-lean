@@ -63,24 +63,26 @@ private theorem insert_tid (hlaw : CLaw.SubstClosed 𝓔 Ax)
   exact h
 
 theorem early_typed (hlaw : CLaw.SubstClosed 𝓔 Ax) (hP : ∀ γ, Precise T.sem (P.at γ))
-    (hc : CDer Sg 𝓔 Ax (.reg .tot (.arr .unit Q.wk.assn φ) c P.assn εc))
-    (hd : CDer Sg 𝓔 Ax (.reg .tot (.arr A U ψ) d D εd))
+    (hc : CDer Sg 𝓔 Ax (.reg .part (.arr .unit Q.wk.assn φ) c P.assn εc))
+    (hd : CDer Sg 𝓔 Ax (.reg .part (.arr A U ψ) d D εd))
     (hr : CDer Sg 𝓔 Ax (.reg .part L.wk r (Q.wk.assn.star U) εr)) :
     CDer Sg 𝓔 Ax (.reg .part L (early P Q c d r) (P.assn.star D)
       (𝓔.seq 𝓔.fork (𝓔.par εc (𝓔.seq εd 𝓔.inhale)))) := by
-  refine CDer.forkBoth .part hP (fun h => nomatch h) (.forgetReg (child hc)) ?_
+  refine CDer.forkBoth .part hP (fun h => nomatch h) (child hc) ?_
   have he : 𝓔.wk (A := .base T.tid) (𝓔.seq εd 𝓔.inhale) = 𝓔.seq (𝓔.wk εd) 𝓔.inhale := by
     rw [𝓔.wk_eq (𝓔.seq _ _), 𝓔.subst_seq, 𝓔.subst_inhale, ← 𝓔.wk_eq]
   rw [he]
   have hj := CDer.join (v := .var (.s .z)) (Q := Q.wk.wk) (insert_tid hlaw hr)
-  have hw := (CDer.forgetReg hd).wk_reg hlaw (.base T.tid)
+  have hw := hd.wk_reg hlaw (.base T.tid)
   have hd' := frame_left hw (handle (.var .z) Q.wk)
   rw [← Std.handle_wk (A := A) .z Q.wk] at hj
   exact seq_reg hd' hj
 
+section Partial
+
 variable (hlaw : CLaw.SubstClosed 𝓔 Ax) (hP : ∀ γ, Precise T.sem (P.at γ))
-  (hc : CDer Sg 𝓔 Ax (.reg .tot (.arr .unit Q.wk.assn φ) c P.assn εc))
-  (hd : CDer Sg 𝓔 Ax (.reg .tot (.arr A U ψ) d D εd))
+  (hc : CDer Sg 𝓔 Ax (.reg .part (.arr .unit Q.wk.assn φ) c P.assn εc))
+  (hd : CDer Sg 𝓔 Ax (.reg .part (.arr A U ψ) d D εd))
   (hr : CDer Sg 𝓔 Ax (.reg .part L.wk r (Q.wk.assn.star U) εr))
 
 include hlaw hc hr in
@@ -96,21 +98,28 @@ private theorem inner_parallel :
   immediate (P := P.wk) (Q := Q.wk) hlaw (fun γ => hP γ.1) (hc.wk_reg hlaw A) hr
 
 include hlaw hP hc hd hr in
-theorem typings :
+theorem typings_partial :
     CDer Sg 𝓔 Ax (.reg .part L (left c d r) (P.assn.star D) (𝓔.seq εc 𝓔.inhale)) ∧
     CDer Sg 𝓔 Ax (.reg .part L (early P Q c d r) (P.assn.star D)
       (𝓔.seq 𝓔.fork (𝓔.par εc (𝓔.seq εd 𝓔.inhale)))) ∧
     CDer Sg 𝓔 Ax (.reg .part L (late P Q c d r) (P.assn.star D) (𝓔.seq εd 𝓔.inhale)) ∧
     CDer Sg 𝓔 Ax (.reg .part L (right c d r) (P.assn.star D) (𝓔.seq εd 𝓔.inhale)) := by
-  have pref := frame_left (.forgetReg hd) P.assn
-  exact ⟨unit_seq hlaw hc (seq_reg (frame_left (.forgetReg hd) Q.assn) hr),
+  have pref := frame_left hd P.assn
+  exact ⟨unit_seq hlaw hc (seq_reg (frame_left hd Q.assn) hr),
     early_typed hlaw hP hc hd hr, seq_reg pref (inner_parallel hlaw hP hc hr),
     seq_reg pref (inner_serial hlaw hc hr)⟩
+
+end Partial
+
+variable (hlaw : CLaw.SubstClosed 𝓔 Ax) (hP : ∀ γ, Precise T.sem (P.at γ))
+  (hc : CDer Sg 𝓔 Ax (.reg .tot (.arr .unit Q.wk.assn φ) c P.assn εc))
+  (hd : CDer Sg 𝓔 Ax (.reg .tot (.arr A U ψ) d D εd))
+  (hr : CDer Sg 𝓔 Ax (.reg .part L.wk r (Q.wk.assn.star U) εr))
 
 include hlaw hP hc hd hr in
 theorem derive (hlc : c.Local) (hld : d.Local) :
     CDer Sg 𝓔 Ax (.eqReg true L (left c d r) (right c d r) (P.assn.star D)) := by
-  obtain ⟨hleft, hearly, hlate, _⟩ := typings hlaw hP hc hd hr
+  obtain ⟨hleft, hearly, hlate, _⟩ := typings_partial hlaw hP (.forgetReg hc) (.forgetReg hd) hr
   have hfirst : CDer Sg 𝓔 Ax (.eqReg true L (early P Q c d r) (left c d r) (P.assn.star D)) :=
     .law (.forkFirst P Q d r hlc (child hc)) (fun _ h => h) hearly hleft
   have hpast : CDer Sg 𝓔 Ax (.eqReg true L (early P Q c d r) (late P Q c d r) (P.assn.star D)) := by
@@ -122,7 +131,7 @@ theorem derive (hlc : c.Local) (hld : d.Local) :
       (.fork P.wk Q.wk c.wk (.join (.var .z) r.wk)) (.slet (.lam r.wk) c.wk)
       (P.wk.assn.star U)) :=
     .law (.forkJoin P.wk Q.wk c.wk r) (fun _ h => h)
-      (inner_parallel hlaw hP hc hr) (inner_serial hlaw hc hr)
+      (inner_parallel hlaw hP (.forgetReg hc) hr) (inner_serial hlaw (.forgetReg hc) hr)
   refine .transReg (.symmReg hfirst) (.transReg hpast ?_)
   exact .congSletReg (.congLam ψ hjoin) (.reflReg (frame_left (.forgetReg hd) P.assn))
 

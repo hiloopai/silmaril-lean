@@ -28,20 +28,39 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
 
 section Derivations
 
+section Partial
+
+variable (hlaw : CLaw.SubstClosed 𝓔 Ax) (hP : ∀ γ, Precise T.sem (P.at γ))
+  (hc : CDer Sg 𝓔 Ax (.reg .part (.arr .unit Q.wk.assn φ) c P.assn εc))
+  (hd : CDer Sg 𝓔 Ax (.reg .part (.arr A U ψ) d D εd))
+  (hr : CDer Sg 𝓔 Ax (.reg .part L.wk r (Q.wk.assn.star U) εr))
+
+include hlaw hP hc hd hr in
+/-- Partial derivations of all four terms. Neither locality premise is needed to type them. -/
+theorem typings_partial :
+    CDer Sg 𝓔 Ax (.reg .part L (left c d r) (P.assn.star D) (𝓔.seq εc 𝓔.inhale)) ∧
+    CDer Sg 𝓔 Ax (.reg .part L (early P Q c d r) (P.assn.star D)
+      (𝓔.seq 𝓔.fork (𝓔.par εc (𝓔.seq εd 𝓔.inhale)))) ∧
+    CDer Sg 𝓔 Ax (.reg .part L (late P Q c d r) (P.assn.star D) (𝓔.seq εd 𝓔.inhale)) ∧
+    CDer Sg 𝓔 Ax (.reg .part L (right c d r) (P.assn.star D) (𝓔.seq εd 𝓔.inhale)) :=
+  Ref.ThreadLaws.Commute.typings_partial hlaw hP hc hd hr
+
+end Partial
+
 variable (hlaw : CLaw.SubstClosed 𝓔 Ax) (hP : ∀ γ, Precise T.sem (P.at γ))
   (hc : CDer Sg 𝓔 Ax (.reg .tot (.arr .unit Q.wk.assn φ) c P.assn εc))
   (hd : CDer Sg 𝓔 Ax (.reg .tot (.arr A U ψ) d D εd))
   (hr : CDer Sg 𝓔 Ax (.reg .part L.wk r (Q.wk.assn.star U) εr))
 
 include hlaw hP hc hd hr in
-/-- Partial derivations of all four terms. Neither locality premise is needed to type them. -/
+/-- Apply `typings_partial` to the total typings used in the derivation. -/
 theorem typings :
     CDer Sg 𝓔 Ax (.reg .part L (left c d r) (P.assn.star D) (𝓔.seq εc 𝓔.inhale)) ∧
     CDer Sg 𝓔 Ax (.reg .part L (early P Q c d r) (P.assn.star D)
       (𝓔.seq 𝓔.fork (𝓔.par εc (𝓔.seq εd 𝓔.inhale)))) ∧
     CDer Sg 𝓔 Ax (.reg .part L (late P Q c d r) (P.assn.star D) (𝓔.seq εd 𝓔.inhale)) ∧
     CDer Sg 𝓔 Ax (.reg .part L (right c d r) (P.assn.star D) (𝓔.seq εd 𝓔.inhale)) :=
-  Ref.ThreadLaws.Commute.typings hlaw hP hc hd hr
+  typings_partial hlaw hP (.forgetReg hc) (.forgetReg hd) hr
 
 include hlaw hP hc hd hr in
 /-- The pinned outer equation. Only the two prefix regions need total typings and locality. -/

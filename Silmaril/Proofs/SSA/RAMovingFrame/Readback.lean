@@ -26,7 +26,7 @@ theorem named_overwrite_rounds (hf : FunSupports (↑s : Set A) f) (hg : FunSupp
     (safe' : ∀ z h, I z h → ¬ (raW A V).Faults (g z) h)
     (back : ∀ z h B a l, I z h → (raW A V).Exits (f z) h B (.inr a) l → I a l)
     (change : ∀ z h, I z h → f z = g z ∨ ∃ τ x, Overwrites τ x (f z) (g z) ∧
-      AtLast h.val τ x ∧ ∀ k, F k → SeesOld x h.val k.val) (init : I z h) :
+      Appends h.val τ x ∧ ∀ k, F k → SeesOld x h.val k.val) (init : I z h) :
     NamedReplay F (s ∪ supp z) (Tree.dagger f z) (Tree.dagger g z) h := by
   apply named_dagger hf hg safe safe' back _ init
   intro z h inv
@@ -141,7 +141,7 @@ theorem readback_spin (cur : AtLast h.val τ x) (names : supp (𝔸 := A) b ⊆ 
   · intro z w B a k inv ex
     obtain ⟨p, old⟩ := backRead inv.1 ex
     exact ⟨p, fun a j => old _ (inv.2 _ j)⟩
-  · exact fun _ _ p => .inr ⟨τ, x, overwrite_once fs names, p⟩
+  · exact fun _ _ p => .inr ⟨τ, x, overwrite_once fs names, p.1.appends, p.2⟩
   · exact ⟨cur, fun _ ⟨_, j⟩ => join_seesOld cur j⟩
 
 end Silmaril.Proofs.SSA.RAMovingFrame

@@ -34,9 +34,9 @@ theorem overwrite_once (hc : Tree.FinSupp A c) (names : supp (𝔸 := A) b ⊆ i
   exact .inr ⟨v, b, c, c, names, hc, e, f, .inl rfl⟩
 
 /-- The cut of the next iteration is above the previous one. -/
-theorem last_step (cur : AtLast h.val τ x) (st : (raW A V).Step (storeThen τ x v c) h B d k) :
+theorem appends_step (cur : Appends h.val τ x) (st : (raW A V).Step (storeThen τ x v c) h B d k) :
     AtLast k.val τ x ∧ ∀ g, SeesOld x h.val g → SeesOld x k.val g := by
-  obtain ⟨_, _, ne, _, _, _, _, a, hx, ⟨U, H, t, rfl, rfl, lt, _, rfl, rfl⟩, eq⟩ := write_inv st
+  obtain ⟨_, _, ne, _, _, _, _, a, hx, ⟨U, H, t, rfl, rfl, lt, free, rfl, rfl⟩, eq⟩ := write_inv st
   obtain ⟨_, _, a', hx', last⟩ := cur
   cases a.symm.trans a'
   cases hx.symm.trans hx'
@@ -49,7 +49,7 @@ theorem last_step (cur : AtLast h.val τ x) (st : (raW A V).Step (storeThen τ x
     by_cases same : s = t
     · exact same.le
     rw [Hist.add_msg_ne _ _ same] at m
-    exact (last.2 _ m).trans lt.le
+    exact (last _ lt free _ m).le
   · intro g old
     refine ⟨old.1, fun a z M K hz hv hk => ?_⟩
     cases hist.symm.trans hk
@@ -57,6 +57,10 @@ theorem last_step (cur : AtLast h.val τ x) (st : (raW A V).Step (storeThen τ x
     · simp [same]
     rw [Hist.add_msg_ne _ _ same]
     exact old.2 a z M H hz hv hx
+
+theorem last_step (cur : AtLast h.val τ x) (st : (raW A V).Step (storeThen τ x v c) h B d k) :
+    AtLast k.val τ x ∧ ∀ g, SeesOld x h.val g → SeesOld x k.val g :=
+  appends_step cur.appends st
 
 omit [DecidableEq A] [Infinite A] [Nominal A V] in
 theorem visible_comp {C F : Clock A} {g : Store A V} (v : Visible C g) (u : Visible F g) :
@@ -68,7 +72,7 @@ theorem visible_comp {C F : Clock A} {g : Store A V} (v : Visible C g) (u : Visi
 /-- One implementation write can always be expanded even after earlier
 iterations have changed the two stores. -/
 theorem expand_related {C : Clock A} (e : Tracks C h.val k.val) (hd : Tree.FinSupp A d)
-    (cur : AtLast h.val τ x) (names : supp (𝔸 := A) b ⊆ insert x (supp v))
+    (cur : Appends h.val τ x) (names : supp (𝔸 := A) b ⊆ insert x (supp v))
     (out : Out τ x (writeF x v) h.val () l.val) :
     ∃ F m m', (raW A V).Step (storeThen τ x b (storeThen τ x v d)) k ∅ (storeThen τ x v d) m ∧
       (raW A V).Step (storeThen τ x v d) m ∅ d m' ∧ Tracks F l.val m'.val ∧

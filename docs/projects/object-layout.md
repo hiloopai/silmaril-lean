@@ -8,6 +8,9 @@ a byte encoding, a valid C declaration or a safe cast.
 
 ## Where to start
 
+For typed field and variant indices, pointer queries and their connection to
+selected storage, see [Reflecting C declarations](c-reflection-guide.md).
+
 Prefix each import below with `Silmaril.`.
 
 | Task | Import |

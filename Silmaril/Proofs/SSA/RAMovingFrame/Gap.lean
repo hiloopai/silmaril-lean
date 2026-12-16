@@ -77,7 +77,7 @@ private theorem insertHistory (bound : ∀ t, H.msg t ≠ none → t ≤ n)
 
 /-- Expand one write into two legal writes. The omitted slot is protected by the
 short log's message at n + 1. Every older view, including those in messages, fits. -/
-theorem expand_write (wf : WF w) (cur : AtLast w τ x)
+theorem expand_write (wf : WF w) (cur : Appends w τ x)
     (names : supp (𝔸 := A) b ⊆ insert x (supp v))
     (step : Out τ x (writeF x v) w () w') :
     ∃ n u₁ u₂, Out τ x (writeF x b) w () u₁ ∧ Out τ x (writeF x v) u₁ () u₂ ∧
@@ -89,7 +89,7 @@ theorem expand_write (wf : WF w) (cur : AtLast w τ x)
   cases t with
   | zero => omega
   | succ n =>
-    have bound : ∀ t, H.msg t ≠ none → t ≤ n := fun t m => (last.2 t m).trans (by omega)
+    have bound : ∀ t, H.msg t ≠ none → t ≤ n := fun t m => Nat.lt_succ_iff.mp (last _ lt free t m)
     have views : ∀ y c M, w.val y = some c → c.HasView M → M.ts x ≤ n :=
       fun y c M key v => bound _ (wf y c M key v x H k)
     have free' : H.msg (n + 2) = none := by

@@ -49,4 +49,21 @@ theorem projects_dagger (h : ∀ x, Projects p (a x) (b x)) (x : X) :
 theorem delay_bot (h : Projects p t ⊥) : delay p t ⊥ = 0 :=
   Proofs.delay_bot h
 
+variable {Z : Type} {q : Z → Prop} {c : Z → Thread 𝔸 S X}
+
+theorem uniform_projects (h : Uniform p q c u) (i : Z) (hi : q i) : Projects p (c i) u :=
+  Proofs.uniform_projects h i hi
+
+theorem uniform_bind {d : Z → X → Thread 𝔸 S Y}
+    (h : Uniform p q c u) (hk : ∀ x, Uniform p q (fun i => d i x) (g x)) :
+    Uniform p q (fun i => Tree.bind (c i) (d i)) (Tree.bind u g) :=
+  Proofs.uniform_bind h hk
+
+/-- A productive target has a single finite sequence of silent back
+edges. Its prefix bound is therefore uniform in the hidden environment. -/
+theorem uniform_dagger {d : Z → X → Thread 𝔸 S (Y ⊕ X)}
+    (h : ∀ x, Uniform p q (fun i => d i x) (b x)) (x : X) :
+    Uniform p q (fun i => Tree.dagger (d i) x) (Tree.dagger b x) :=
+  Proofs.uniform_dagger h x
+
 end SSA.ExecGhost

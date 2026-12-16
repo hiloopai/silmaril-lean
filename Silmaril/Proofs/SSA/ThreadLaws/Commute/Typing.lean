@@ -33,12 +33,12 @@ theorem seq_reg (hd : CDer Sg 𝓔 Ax (.reg .part (.arr A U ψ) d D εd))
     CDer Sg 𝓔 Ax (.reg .part L (.slet (.lam r) d) D (𝓔.seq εd 𝓔.inhale)) :=
   .sletReg .part (.lam .part hr) (seq_prefix hd _)
 
-/-- Derive the total child judgment by framing the obligation token. -/
-theorem child (hc : CDer Sg 𝓔 Ax (.reg .tot (.arr .unit Q.wk.assn φ) c P.assn εc)) :
-    CDer Sg 𝓔 Ax (.reg .tot (.arr .unit ((obsA T (.unit :: Γ) Q.lv ∅).star Q.wk.assn) φ) c
+/-- Derive the child judgment by framing the obligation token. -/
+theorem child {μ : Mode} (hc : CDer Sg 𝓔 Ax (.reg μ (.arr .unit Q.wk.assn φ) c P.assn εc)) :
+    CDer Sg 𝓔 Ax (.reg μ (.arr .unit ((obsA T (.unit :: Γ) Q.lv ∅).star Q.wk.assn) φ) c
       ((obsA T Γ Q.lv ∅).star P.assn) εc) := by
   rw [Std.star_comm (obsA T (.unit :: Γ) _ _), Std.star_comm (obsA T Γ _ _)]
-  exact .frameReg .tot hc (obsA T Γ Q.lv ∅)
+  exact .frameReg μ hc (obsA T Γ Q.lv ∅)
 
 /-- Frame a region on the left, with a postcondition depending on the result. -/
 theorem frame_left (hd : CDer Sg 𝓔 Ax (.reg .part (.arr A U ψ) d D εd)) (F : CAssn T Γ) :
@@ -48,17 +48,17 @@ theorem frame_left (hd : CDer Sg 𝓔 Ax (.reg .part (.arr A U ψ) d D εd)) (F 
 
 /-- Type the unbound unit sequence after framing the child's part. -/
 theorem unit_seq (hlaw : CLaw.SubstClosed 𝓔 Ax)
-    (hc : CDer Sg 𝓔 Ax (.reg .tot (.arr .unit Q.wk.assn φ) c P.assn εc))
+    (hc : CDer Sg 𝓔 Ax (.reg .part (.arr .unit Q.wk.assn φ) c P.assn εc))
     {k : CTm T Γ l .reg} (hk : CDer Sg 𝓔 Ax (.reg .part L k (Q.assn.star D) εd)) :
     CDer Sg 𝓔 Ax (.reg .part L (.slet (.lam k.wk) c) (P.assn.star D) (𝓔.seq εc 𝓔.inhale)) :=
-  seq_reg (.frameReg .part (.forgetReg hc) D) (hk.wk_reg hlaw .unit)
+  seq_reg (.frameReg .part hc D) (hk.wk_reg hlaw .unit)
 
 theorem immediate (hlaw : CLaw.SubstClosed 𝓔 Ax) (hP : ∀ γ, Precise T.sem (P.at γ))
-    (hc : CDer Sg 𝓔 Ax (.reg .tot (.arr .unit Q.wk.assn φ) c P.assn εc))
+    (hc : CDer Sg 𝓔 Ax (.reg .part (.arr .unit Q.wk.assn φ) c P.assn εc))
     {k : CTm T Γ l .reg} (hk : CDer Sg 𝓔 Ax (.reg .part L k (Q.assn.star D) εd)) :
     CDer Sg 𝓔 Ax (.reg .part L (.fork P Q c (.join (.var .z) k.wk)) (P.assn.star D)
       (𝓔.seq 𝓔.fork (𝓔.par εc (𝓔.seq 𝓔.joinAny εd)))) := by
-  refine CDer.forkBoth .part hP (fun h => nomatch h) (.forgetReg (child hc)) ?_
+  refine CDer.forkBoth .part hP (fun h => nomatch h) (child hc) ?_
   refine .subEffectReg .part (.join (Q := Q.wk) (hk.wk_reg hlaw (.base T.tid))) ?_
   rw [𝓔.wk_eq (𝓔.seq _ _), 𝓔.subst_seq, 𝓔.subst_joinAny, ← 𝓔.wk_eq]
   exact 𝓔.seq_mono (𝓔.joinT_le_any _ _) (𝓔.le_refl _ _)

@@ -15,8 +15,8 @@ open Silmaril.Isotope.LetIter.LocallyNameless (AbortEquiv Derivation Tm)
 
 variable {τ Φ ε : Type u} [TypeFormers τ] [HasTy Φ τ] [HasEff Φ ε]
 
-local instance : Thesis.LambdaIter.TypeFormers τ := Bridge.thesisTypeFormers τ
-local instance : Thesis.LambdaIter.HasTy Φ τ := Bridge.thesisHasTy Φ τ
+-- Anonymous local instances here would reuse the declaration names in Packing.Thms.
+attribute [local instance] Bridge.thesisTypeFormers Bridge.thesisHasTy
 
 set_option backward.isDefEq.respectTransparency false in
 set_option backward.isDefEq.respectTransparency.types false in

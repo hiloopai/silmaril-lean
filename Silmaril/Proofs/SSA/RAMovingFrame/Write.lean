@@ -45,7 +45,7 @@ theorem write_step (hc : Tree.FinSupp A c) (out : Out τ x (writeF x v) h.val ()
 
 /-- The writer may insert a deleted write just before its retained message.
 Frames referring only to the original history are visible to this clock. -/
-theorem expand_step (hc : Tree.FinSupp A c) (cur : AtLast h.val τ x)
+theorem expand_step (hc : Tree.FinSupp A c) (cur : Appends h.val τ x)
     (names : supp (𝔸 := A) b ⊆ insert x (supp v))
     (st : (raW A V).Step (storeThen τ x v c) h B d k) :
     B = ∅ ∧ d = c ∧ ∃ n k₁ k₂,
@@ -74,7 +74,7 @@ theorem expand_step (hc : Tree.FinSupp A c) (cur : AtLast h.val τ x)
     cases key
 
 /-- Eliminate an overwritten write before any supported continuation, including a loop. -/
-theorem eliminate_write (hc : Tree.FinSupp A c) (cur : AtLast h.val τ x)
+theorem eliminate_write (hc : Tree.FinSupp A c) (cur : Appends h.val τ x)
     (names : supp (𝔸 := A) b ⊆ insert x (supp v)) :
     Replay (storeThen τ x v c) h (storeThen τ x b (storeThen τ x v c)) h := by
   constructor

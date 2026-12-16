@@ -18,19 +18,40 @@ variable {V : Type u} [Category.{v} V] [CartesianMonoidalCategory V] [Distributi
   {M : Model V} {T : StrongMonad V} (d : M.Kd.Equiv T.toIndexedFreyd)
   {A B C : V} {P Q R : M.Obj} (p : Model.Copow M M.I A P) (q : Model.Copow M M.I B Q)
 
-/-- All maps between the two copowers in context are exactly the Kleisli functions.
+/-- Maps between copowers in any indexed presentation of the direct fragment.
 Use the opposite model for labels. -/
-def procedure (Γ : V) : (Γ ⟶ M.hom P Q) ≃ (Γ ⊗ A ⟶ T.obj B) where
+def indexedProcedure {K : _root_.SSA.IndexedFreyd V} (d : M.Kd.Equiv K)
+    (p : Model.Copow M M.I A P) (q : Model.Copow M M.I B Q) (Γ : V) :
+    (Γ ⟶ M.hom P Q) ≃ K.Hom (Γ ⊗ A) B where
   toFun t := d.fwd (Model.toK p q t)
   invFun f := Model.ofK p q (d.inv f)
   left_inv t := (congrArg (Model.ofK p q) (d.inv_fwd _)).trans (Model.ofK_toK p q t)
   right_inv f := (congrArg d.fwd (Model.toK_ofK p q _)).trans (d.fwd_inv f)
 
+theorem indexedProcedure_reidx {K : _root_.SSA.IndexedFreyd V} (d : M.Kd.Equiv K)
+    (p : Model.Copow M M.I A P) (q : Model.Copow M M.I B Q)
+    {Δ Γ : V} (s : Δ ⟶ Γ) (t : Γ ⟶ M.hom P Q) :
+    indexedProcedure d p q Δ (s ≫ t) = K.reidx (s ▷ A) (indexedProcedure d p q Γ t) :=
+  (congrArg d.fwd (Model.toK_reidx p q s t)).trans (d.fwd_reidx _ _)
+
+theorem indexedProcedure_seq {K : _root_.SSA.IndexedFreyd V} (d : M.Kd.Equiv K)
+    (p : Model.Copow M M.I A P) (q : Model.Copow M M.I B Q) (r : Model.Copow M M.I C R)
+    {Γ : V} (f : Γ ⟶ M.hom P Q) (g : Γ ⟶ M.hom Q R) :
+    indexedProcedure d p r Γ (M.comp f g) = K.bind (indexedProcedure d p q Γ f)
+      (K.reidx (fst Γ A ▷ B) (indexedProcedure d q r Γ g)) := by
+  change d.fwd (Model.toK p r (M.comp f g)) = _
+  rw [Model.toK_comp p q r, d.fwd_bind, d.fwd_reidx]
+  rfl
+
+/-- In a monadic presentation these are exactly the Kleisli functions. -/
+def procedure (Γ : V) : (Γ ⟶ M.hom P Q) ≃ (Γ ⊗ A ⟶ T.obj B) :=
+  indexedProcedure d p q Γ
+
 variable {Δ Γ : V}
 
 theorem procedure_reidx (s : Δ ⟶ Γ) (t : Γ ⟶ M.hom P Q) :
     procedure d p q Δ (s ≫ t) = s ▷ A ≫ procedure d p q Γ t :=
-  (congrArg d.fwd (Model.toK_reidx p q s t)).trans (d.fwd_reidx _ _)
+  indexedProcedure_reidx d p q s t
 
 theorem procedure_pure (w : Γ ⊗ A ⟶ B) :
     procedure d p q Γ (Model.ofK p q (M.Kd.pure w)) = w ≫ T.unit B :=
@@ -38,10 +59,8 @@ theorem procedure_pure (w : Γ ⊗ A ⟶ B) :
 
 theorem procedure_seq (r : Model.Copow M M.I C R) (f : Γ ⟶ M.hom P Q) (g : Γ ⟶ M.hom Q R) :
     procedure d p r Γ (M.comp f g) =
-      T.toIndexedFreyd.bind (procedure d p q Γ f) (fst Γ A ▷ B ≫ procedure d q r Γ g) := by
-  change d.fwd (Model.toK p r (M.comp f g)) = _
-  rw [Model.toK_comp p q r, d.fwd_bind, d.fwd_reidx]
-  rfl
+      T.toIndexedFreyd.bind (procedure d p q Γ f) (fst Γ A ▷ B ≫ procedure d q r Γ g) :=
+  indexedProcedure_seq d p q r f g
 
 section Closed
 

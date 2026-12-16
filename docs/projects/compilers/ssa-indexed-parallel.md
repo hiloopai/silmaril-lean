@@ -116,15 +116,65 @@ derive new `LetParIter.Equiv` generators from semantic equalities.
 The native derivations for swap, reassociation and units are separate.
 No completeness of that generated relation is assumed.
 
+## Sequential tuples and tagged sums
+
+Neel Krishnaswami's *λ_iter, EEC with iteration, and the label calculus*,
+`notes/lambda-iter-and-eec.md` §§1.1–1.4 at the same revision, gives
+the binary sequential language. Here those operations can occur under
+a parallel fork, in a loop, or in any other subterm. The new Lean
+proofs use LetParIter's exact typing and the existing
+[left-to-right sequence](../../../Silmaril/SSA/IndexedProducts/Effects.lean).
+
+For a spelling `s : Spelling p k` and types `X : Fin k → τ`,
+use the following [term operations](../../../Silmaril/SSA/IndexedParallel/Syntax.lean).
+
+| Form | Result and evaluation |
+| --- | --- |
+| `Term.tuple s X e` | Evaluate each field in increasing index order using monadic bind. Return the native product `result X`. |
+| `Term.letTuple s X a b` | Evaluate the packed scrutinee once. Enter the flat scope used by `bindPar`. |
+| `Term.slot β X i`, `Term.get s X i a` | Read an already bound field, or evaluate and destructure a tuple to select one field. |
+| `Term.tag s X i a` | Evaluate the payload and inject it at position `i` into `choice X`. |
+| `Term.switch s X a b` | Evaluate the scrutinee once. Arm `b i` sees the original slots and one new slot of type `X i`. |
+
+At zero, tuple construction returns unit. Destructuring an empty tuple
+**still evaluates the scrutinee**. A zero-way switch eliminates the
+empty type and there is no index for a zero-way injection. At one,
+construction and injection expand to the child. Destructuring and
+switching become ordinary `let₁`. At two they recover native pairing,
+`let₂`, left/right injections and case. Larger arities use the unpadded
+right fold. [`tailArms`](../../../Silmaril/SSA/IndexedParallel/Datatypes.lean)
+renames older slots under the payload to skip each right-sum temporary.
+`variants` is a bijection with tagged dependent payloads.
+
+The names `Term.unit`, `pair`, `let₂`, `inl`, `inr`, `case` and
+`abort` still build the corresponding programs. They are now helper
+functions. Raw pattern matches should handle `tuple`, `letTuple`,
+`tag` and `switch`. The [expansion lemmas](../../../Silmaril/SSA/IndexedParallel/Expansion.lean)
+check exact native recovery at the old constructor names. Quotation
+uses the chosen profile at every sequential and parallel node.
+
+- [`eval_serial_bind`, `eval_letTuple_serial`, `eval_tag` and `eval_dispatch`](../../../Silmaril/SSA/IndexedParallel/Sequential.lean)
+  prove the native evaluation clauses. The same header proves
+  relabelling and native congruence for all four operations.
+- [`eval_get_tuple`](../../../Silmaril/SSA/IndexedParallel/DataEquations.lean)
+  sequences the entire tuple before projecting. `sat_tuple_eta`
+  splits once and repacks the values. `sat_switch_tag` retains the
+  payload computation and just the selected arm. `sat_switch_eta`
+  reconstructs the original sum. These equations hold in every model.
+- `sat_letTuple_par` identifies destructuring the packed parallel
+  result with the flat parallel binder. `sat_par_tuple` justifies
+  serialization when every expanded field is pure at bottom.
+  The permutation theorem for parallel forks does not justify
+  reordering sequential tuple effects.
+
 ## Two ways to present signatures
 
 [`Term`](../../../Silmaril/SSA/IndexedParallel/Syntax.lean) is an
-intrinsically typed syntax. It retains all the native sequential,
-case and iteration constructors. `par` forms the packed parallel
-result. `bindPar` uses the flat continuation scope. At any depth a
-parallel node can use a spelling from the selected profile.
+intrinsically typed syntax. `par` forms the packed parallel result.
+`bindPar` uses the flat continuation scope. The selected profile
+controls the spelling of product, sum and parallel nodes at any depth.
 
-| Profile | Parallel node spellings |
+| Profile | Product, sum and parallel spellings |
 | --- | --- |
 | `binary` | Empty and binary |
 | `unaryBinary` | Empty, unary and binary |
@@ -166,6 +216,8 @@ syntactically different endpoints of a generated equation.
    changes both profiles. Term judgments are at normalized types.
 
 The following client compares signatures and programs together.
+The [checked client](../../../Silmaril/Proofs/SSA/IndexedParallel/ProfileClient.lean)
+also specializes both round trips and checks a mixed primitive signature.
 
 ```lean
 module
@@ -218,6 +270,13 @@ instructions. `canonical` validates the quoted expansion.
 `flatten_valid` checks a nested indexed fork with block sizes 2, 0 and 1
 against the flat program with its transported continuation in every model.
 
+In `Regression.Data`, a ternary switch inside a fork must distinguish
+equal payload types. `selected` returns the ambient value 7 and the
+payload 3 for every right input, including an unavailable one.
+`wrong_tag` refutes a candidate that changes the tag.
+`projected_blocks` and `nullary_blocks` check that projecting a
+tuple or discarding a unit result cannot remove an effect.
+
 ## Scope
 
 A model fixes the value interpretation and supplies a lawful monad,
@@ -230,5 +289,6 @@ operations, scheduler traces and locks require separate comparisons.
 
 ```sh
 lake build --wfail +Silmaril.SSA.IndexedParallel.Thms
-make check CHECK_TARGETS='+Silmaril.SSA.IndexedParallel.Thms +Silmaril.Proofs.SSA.IndexedParallel.Regression'
+make check CHECK_TARGETS='+Silmaril.SSA.IndexedParallel.Thms +Silmaril.Proofs.SSA.IndexedParallel.Regression +Silmaril.Proofs.SSA.IndexedParallel.ProfileClient'
+lake env leanchecker --fresh Silmaril.Proofs.SSA.IndexedParallel.ProfileClient
 ```

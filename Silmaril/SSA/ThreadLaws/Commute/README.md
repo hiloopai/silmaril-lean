@@ -46,6 +46,7 @@ unavailable in `d` and `r`. The result of `d` is unavailable in
 `derive_framed` constructs a pinned `CDer (.eqReg true …)`.
 `derive` absorbs the frame in `D` and `U`. `typings` gives partial
 derivations of all four terms with explicit effects, even without locality.
+`typings_partial` needs only partial derivations of the prefixes.
 To weaken derivations under the binders, supply `CLaw.SubstClosed`.
 In the standard model use `CLaw.substClosed Std.ax_substClosed`.
 Framing `obs(Q.lv, ∅)` supplies the total child judgment of fork-first.
@@ -67,6 +68,51 @@ validity and locality of the child alone, the parent prefix alone and
 neither region, respectively. The last step uses the fork-join law for
 typed bodies. It does not assume the false unrestricted raw tree law.
 
+## Why both termination premises matter
+
+In §4.13 Krishnaswami observes that the environment can distinguish
+programs with the same divergent closed outcome. Import
+[Nontermination.Thms](../Nontermination/Thms.lean) for a new example in
+his standard heap model. Its names are in `Silmaril.SSA.ThreadLaws.Nontermination`.
+
+Thread 0 starts with cell 1 containing zero and no tokens. A local loop
+`spin` uses the empty part. The other local region `free` gives up the
+cell. Both have the empty formula as postcondition. Swap their roles as
+the child and the parent prefix. The continuation returns unit.
+
+| Missing totality premise | Child | Parent prefix | Failed equations |
+|---|---|---|---|
+| Child | `spin` | `free` | `not_commute_child`, `not_forkFirst` |
+| Parent prefix | `free` | `spin` | `not_commute_parent`, `not_forkPast` |
+
+- `locals`, `precise_inputs`, `preconditions` and `input` check the
+  other premises, including a witness in the incoming assertion.
+  `spin_der`, `free_der`, `done_der` and `typed` give actual derivations.
+  `prefixes` and `valid` use the standard model soundness theorem.
+  `spin_den` evaluates unguarded recursion to bottom. `spin_not_total`
+  excludes total validity at any exit type on an inhabited input at
+  this valuation, even one carrying the child's obligation token.
+- `forms` lists the four terms in each row. `closed` computes the same
+  scheduler outcome `some {none}` for all eight on this heap, using
+  Krishnaswami’s adequacy theorem for the still environment. The outer
+  `some` excludes faults. The singleton contains divergence and no
+  return. This observation omits deadlock.
+- `start` checks that the two-state interaction is admissible. The
+  environment starts empty. Its only move claims the cell, makes no
+  names and leaves all tokens alone. Pool moves must preserve fit.
+  With `free` first, `reached` gives `DivAt` after that move. With
+  `spin` first, `unreachable` rules out even `Covers` of the new
+  state because two full heap cells at the same address cannot compose.
+- The four negative theorems refute `PoolEqAt`. The fork separations
+  transport the serial counterexample through the remaining valid
+  steps. `not_derivable` uses `SSA.OuterSoundness.region` to exclude
+  equations of either flag in the standard calculus.
+
+The example uses a heap operation observable through ownership.
+It needs neither an output instruction nor a scheduler fairness assumption.
+The free typing follows Krishnaswami’s `lean/SSA/Std/EqExample.lean`.
+The loop calculation follows the [sequential example](../../AssertionCompleteness/Thms.lean).
+
 ## Revision boundary
 
 At the pin, `lean/SSA/Conc/EqLaw.lean` asks for a totally typed
@@ -80,6 +126,6 @@ without changing the pinned rule or claiming the generalization.
 ## Check
 
 ```sh
-lake build --wfail Silmaril.SSA.ThreadLaws.Commute.Thms
-lake env leanchecker --fresh Silmaril.SSA.ThreadLaws.Commute.Thms
+lake build --wfail Silmaril.SSA.ThreadLaws.Commute.Thms Silmaril.SSA.ThreadLaws.Nontermination.Thms
+lake env leanchecker --fresh Silmaril.SSA.ThreadLaws.Nontermination.Thms
 ```

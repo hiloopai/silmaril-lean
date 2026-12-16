@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.ExecGhost.Defs
 public import Silmaril.SSA.ExecGhost.Regions.Thms
+public import Silmaril.SSA.ExecGhost.Witnesses.Thms
 
 /-!
 # S12 and specification choice

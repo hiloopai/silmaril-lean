@@ -1,15 +1,22 @@
 module
 
-import Silmaril.SSA.IndexedLambdaSSA.Layout.Thms
-import Silmaril.SSA.IndexedLambdaSSA.Semantics.Substitution
-import Silmaril.SSA.IndexedLambdaSSA.SCF.Validation
-import Silmaril.SSA.IndexedLambdaSSA.Institution.Exact
+import Silmaril.SSA.IndexedLambdaSSA.Thms
 
-/-! # Regression cases for arities, binding, effect order and validation -/
+/-!
+# Regression cases for the public indexed λSSA and LetIter API
+
+Import the umbrella so that `leanchecker --fresh` also replays the categorical
+LetIter proofs reachable through the signature comparisons.
+-/
 
 namespace Silmaril.SSA.IndexedLambdaSSA.Checks
 
 open Silmaril.Isotope
+
+/-- Quoting an instruction signature preserves both endpoints and every effect. -/
+example (p : Profile) (α ε : Type) (S : Silmaril.Isotope.Institution.InstrSig (Ty α) ε) :
+    (Signatures.split p α ε).expand ((Signatures.split p α ε).quote S) = S :=
+  (Signatures.split p α ε).expand_quote S
 
 private def finite {k : Nat} : Spelling .indexed k := .indexed (.inl rfl)
 
