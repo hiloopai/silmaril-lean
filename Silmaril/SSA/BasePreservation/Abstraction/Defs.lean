@@ -22,11 +22,9 @@ def delay (A : sig.Ty) (r : RTm (model N) Γ l .reg) : RTm (model N) Γ l (.lab 
   .slet (.lam (A := .unit) r.wk) (.lam (.app .stoup .unit))
 
 /-- The converse to lambda congruence, only for a discarded address.
-Both body typings are available in the larger context. -/
+No premise about the proof or the body typings. -/
 def ReflectsConstants (N : Type) [DecidableEq N] [Infinite N] : Prop :=
   ∀ {Γ l} {L : LTyR (model N) Γ l} {P : Assn (model N) Γ} {r t : RTm (model N) Γ l .reg},
-    Proven (.reg .part (L.wk (A := Addr)) r.wk P.wk Fx.none) →
-    Proven (.reg .part (L.wk (A := Addr)) t.wk P.wk Fx.none) →
     Proven (.eqLab L (.lam r.wk) (.lam t.wk) (.arr Addr P.wk .none)) →
     Proven (.eqReg (L.wk (A := Addr)) r.wk t.wk P.wk)
 
