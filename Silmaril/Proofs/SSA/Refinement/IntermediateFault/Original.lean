@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.IntermediateFault.Defs
 import Silmaril.Proofs.SSA.Refinement.IntermediateFault.Setup
+import Silmaril.Proofs.SSA.Refinement.IntermediateFault.Replay
 import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLawForkJoin.Thms
 import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawAhead.Thms
 
@@ -43,8 +44,6 @@ private structure Inv (σ : Config) : Prop where
   stored : ∀ p, σ.th.val 1 = some (.unit, .stopped p) → p = owned
 
 private theorem original_inv : Inv original := by
-  have running : original.th.val 1 = some (.unit, .running) := by
-    simp [original, Cfg.setThr, Cfg.setTok, Cfg.withTbl, Tbl.thIns]
   refine ⟨?_, fun _ he => by rw [running] at he; cases he⟩
   intro t c p ht
   have hm := FMap.mem_dom_of_eq_some ht
@@ -54,7 +53,7 @@ private theorem original_inv : Inv original := by
   · cases Option.some.inj (entries.1.symm.trans ht)
     exact .inl (.inr (.inl ⟨rfl, rfl⟩))
   · cases Option.some.inj (entries.2.1.symm.trans ht)
-    exact .inr ⟨rfl, rfl, rfl, running, by simp [original, Cfg.setThr, Cfg.setTok]⟩
+    exact .inr ⟨rfl, rfl, rfl, running, token⟩
   · cases Option.some.inj (entries.2.2.symm.trans ht)
     exact .inl (.inl rfl)
 
@@ -140,6 +139,20 @@ theorem original_sound : Sound machine sem idle (names, original, .unit) :=
 theorem original_deposit (hr : (sys machine sem idle).Reach (names, original, .unit) (D, σ, .unit))
     (he : σ.th.val 1 = some (.unit, .stopped p)) : p = owned :=
   (invariant _ hr).stored p he
+
+/-- The new problem is on a run, not in the starting fit or the current heads. -/
+theorem middle_ok : Ok machine sem idle (names, middle, .unit) := by
+  have each (t : ℕ) (c : Program) (p : Resource) (ht : middle.pool.val t = some (c, p)) :
+      ¬ ThrFault machine sem names c p (middle.tok.val t) ∧ Supports (↑names : Set ℕ) c := by
+    by_cases e : t = 1
+    · subst t
+      simp only [middle, Cfg.setThr, FMap.val_insert_self, Option.some.injEq] at ht
+      cases ht
+      have h := replacement_safe (D := names) (Post := fun _ => ∅)
+      exact ⟨h.not_thrFault (fun _ hp => ⟨_, token, hp⟩), h.supports⟩
+    · exact original_sound.thread (by simpa [middle, Cfg.setThr, e] using ht)
+  exact ⟨middle_fits, fun ⟨t, c, p, ht, hf⟩ => (each t c p ht).1 hf,
+    fun t c p ht => (each t c p ht).2⟩
 
 end Proofs
 

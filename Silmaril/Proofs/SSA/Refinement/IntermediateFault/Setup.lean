@@ -148,6 +148,12 @@ theorem entries : original.pool.val 0 = some (receiver, handle) ∧
     original.pool.val 1 = some (child, owned) ∧ original.pool.val 2 = some (done, emp) := by
   simp [original, Cfg.setThr, Cfg.setTok, Cfg.withTbl, Cfg.closed]
 
+theorem token : original.tok.val 1 = some .unit := by
+  simp [original, Cfg.setThr, Cfg.setTok]
+
+theorem running : original.th.val 1 = some (.unit, .running) := by
+  simp [original, Cfg.setThr, Cfg.setTok, Cfg.withTbl, Tbl.thIns]
+
 theorem permits : StopOk sem (fun _ => sem .unit) (original.tok.val 1) ∧
     StopOk sem (fun _ => ∅) (original.tok.val 2) := by
   simp [original, Cfg.setThr, Cfg.setTok, Cfg.withTbl, Cfg.closed, StopOk]
