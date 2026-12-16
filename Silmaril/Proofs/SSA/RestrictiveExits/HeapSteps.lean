@@ -57,4 +57,13 @@ theorem heap_steps (f : SEOp) (nf : f ≠ .alloc) : Realizes (specs 𝔸) f := b
     refine ⟨_, Std.step_ch a w, ?_, Finset.empty_subset _, Finset.disjoint_empty_left _⟩
     cases x <;> first | exact Or.inl rfl | exact Or.inr rfl
 
+theorem alloc_not_realized : ¬ Realizes (specs 𝔸) .alloc := by
+  intro h
+  let a : 𝔸 := Classical.arbitrary 𝔸
+  let v : Val 𝔸 := .num 0
+  let c := Heap.single a v
+  obtain ⟨O, hs, hm, hb, hd⟩ := h v () a emp c emp emp c rfl rfl (join_emp _) (join_emp _)
+  have he := (Std.alloc_mem hs hm hb (Finset.disjoint_empty_left _) hd).1
+  exact Finset.notMem_empty a (he.symm ▸ Finset.mem_singleton_self a)
+
 end Silmaril.SSA.RestrictiveExits.Proofs
