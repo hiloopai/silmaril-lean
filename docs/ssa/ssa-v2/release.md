@@ -39,6 +39,11 @@ and O1, and the limits of atomic ghost observations.
 [Comparing valid runs at d5ca7124](comparisons/run-order-d5ca7124.md)
 maps the new five-observation order to the library’s structural and
 thread laws. With fixed posts, one upper triple suffices.
+[Run validity and signature designations](comparisons/designations-311db28d.md)
+distinguishes J9, K1–K3 and R0–R2 at `1df3cb17` from the change of
+parameters in B3′. Through `311db28d`, B4b is still a proposal for
+operations with resource transfers. For the SC order see also
+[join exchange and all seven detach laws](comparisons/handle-order.md).
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 

@@ -40,6 +40,10 @@ an atomic lock exchange.
 For [the eight handle laws](comparisons/handle-order.md), use
 `Reorder.join_join`, `detach_past` and `detach_fork`. Both orders
 must be fault-free. The children need no termination proof.
+For [moving equations across signatures](comparisons/designations-311db28d.md),
+use `Silmaril.SSA.Designations.Thms`. The guide compares the signature
+parameters at `311db28d` and [two ways to obtain a run triple](comparisons/designations-311db28d.md#what-changed-for-concurrent-programs)
+at `1df3cb17`.
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.
