@@ -84,4 +84,10 @@ def verify (c : Context) (obj : Nat) (tabs : List Table) (keys : List Key)
   if validate actual keys then return ()
   throw (.mismatch "name index coverage")
 
+/-- Strict standard-tag profile for a caller-supplied, complete set of facts. -/
+def verifyFacts (c : Context) (obj : Nat) (tabs : List Table) (fs : List Fact)
+    (fuel : Nat := 4096) : Result Unit :=
+  if fs.all (fun f => Info.knownTag .v5 f.tag) then verify c obj tabs (expected fs) fuel
+  else .error (.invalid "unknown name coverage tag")
+
 end Silmaril.Dwarf.Names.Inventory

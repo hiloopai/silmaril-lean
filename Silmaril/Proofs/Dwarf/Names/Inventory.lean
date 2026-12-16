@@ -85,4 +85,14 @@ theorem verified {keys : List Key} {fuel : Nat} (ok : verify c obj tabs keys fue
     exact ⟨links, fun k => (projected links hc k).symm.trans ((validate_iff ..).mp he k)⟩
   next => cases h
 
+theorem facts {fs : List Fact} {fuel : Nat} (ok : verifyFacts c obj tabs fs fuel = .ok ()) :
+    (∀ f ∈ fs, Info.knownTag .v5 f.tag) ∧ (∀ tab ∈ tabs, Linked c obj tab) ∧
+      ∀ k, Found c obj tabs k ↔ Required fs k := by
+  unfold verifyFacts at ok
+  split at ok
+  next tags =>
+    obtain ⟨links, keys⟩ := verified ok
+    exact ⟨List.all_eq_true.mp tags, links, fun k => (keys k).trans (required fs k)⟩
+  next => cases ok
+
 end Silmaril.Proofs.Dwarf.Names.Inventory

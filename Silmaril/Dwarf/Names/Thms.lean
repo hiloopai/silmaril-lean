@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Names.Defs
 public import Silmaril.Dwarf.Names.Index.Thms
 public import Silmaril.Dwarf.Names.Links.Thms
+public import Silmaril.Dwarf.Names.Inventory.Thms
 import Silmaril.Proofs.Dwarf.Names.Lookup
 
 /-! # Lookup correctness relative to an independent symbol or interval inventory -/

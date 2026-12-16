@@ -29,4 +29,9 @@ theorem verify_required {fs : List Fact} (ok : verify c obj tabs (expected fs) f
     (k : Key) : Found c obj tabs k ↔ Required fs k :=
   ((verify_sound ok).2 k).trans (expected_iff fs k)
 
+theorem verifyFacts_sound {fs : List Fact} (ok : verifyFacts c obj tabs fs fuel = .ok ()) :
+    (∀ f ∈ fs, Info.knownTag .v5 f.tag) ∧ (∀ tab ∈ tabs, Linked c obj tab) ∧
+      ∀ k, Found c obj tabs k ↔ Required fs k :=
+  Proofs.Dwarf.Names.Inventory.facts ok
+
 end Silmaril.Dwarf.Names.Inventory
