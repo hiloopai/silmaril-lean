@@ -59,6 +59,39 @@ theorem fires (hf : Fits sem σ (E.part q)) (hn : ¬ LocalOutcomes.LocalFault M 
     fun hw => LocalOutcomes.waits_node.mp hw⟩
   exact ⟨_, .mk ht hz hs hd⟩
 
+-- Adapted from Neel Krishnaswami's Step.stop_inv in PoolLawForkJoin.
+-- The table may also be absent, so retain the stopRest branch.
+local macro "not_stop " h:ident ht:ident : tactic =>
+  `(tactic| first
+    | exact (Tree.ret_ne_node _ _ _ (Prod.mk.inj (Option.some.inj (($h).symm.trans $ht))).1).elim
+    | cases Tree.node_act_inj (Prod.mk.inj (Option.some.inj (($h).symm.trans $ht))).1)
+
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+theorem deposit {σ τ : Pool.Cfg A S W F X} {K : Finset A}
+    (h : StopStep M sem E t r (D, σ, q) (K, τ, q')) :
+    q' = q ∧ ∃ Q, σ.tok.val t = some Q ∧ r ∈ sem Q ∧
+      ((σ.th.val t = some (Q, .running) ∧
+        τ = ((σ.withTbl (σ.toTbl.thIns t (Q, .stopped r))).dropThr t).dropTok t) ∨
+       (σ.th.val t = none ∧ ∃ r', Join r σ.rest r' ∧ τ = ((σ.dropThr t).setRest r').dropTok t)) := by
+  cases h with
+  | mk ht _ step _ =>
+    cases step with
+    | stop h tok th hp =>
+      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj (h.symm.trans ht))
+      exact ⟨rfl, _, tok, hp, .inl ⟨th, rfl⟩⟩
+    | stopRest h tok hp th hj =>
+      obtain ⟨-, rfl⟩ := Prod.mk.inj (Option.some.inj (h.symm.trans ht))
+      exact ⟨rfl, _, tok, hp, .inr ⟨th, _, hj, rfl⟩⟩
+    | ret h => not_stop h ht
+    | base h _ _ _ _ => not_stop h ht
+    | fork h _ _ _ _ _ _ _ _ => not_stop h ht
+    | join h _ => not_stop h ht
+    | detach h _ => not_stop h ht
+    | newlock h _ => not_stop h ht
+    | acquire h _ => not_stop h ht
+    | release h _ => not_stop h ht
+    | destroy h _ => not_stop h ht
+
 theorem of_outbox (h : Outbox.Valid M sem Post Sp s c p) : ValidRuns M sem Post Sp s c p := by
   refine ⟨h.supports, h.returns, ?_⟩
   rintro E inst D q t T o hd he ho hf ⟨K, σ, q'⟩ hr

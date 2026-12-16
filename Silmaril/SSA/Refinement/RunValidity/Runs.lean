@@ -40,6 +40,21 @@ theorem can_stop {σ : Pool.Cfg A S W F X} (hf : Fits sem σ (E.part q))
     ∃ v, StopStep M sem E t r (D, σ, q) v :=
   Proofs.fires hf hn ht
 
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+theorem StopStep.step {v w : State S E} (h : StopStep M sem E t r v w) :
+    (sys M sem E).step v w := by
+  cases h with | mk _ hf hs hd => exact EStep.mk hf hs hd
+
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+/-- The event consumes the token and deposits the part in the table or the rest. -/
+theorem StopStep.deposit {σ τ : Pool.Cfg A S W F X} {K : Finset A}
+    (h : StopStep M sem E t r (D, σ, q) (K, τ, q')) :
+    q' = q ∧ ∃ Q, σ.tok.val t = some Q ∧ r ∈ sem Q ∧
+      ((σ.th.val t = some (Q, .running) ∧
+        τ = ((σ.withTbl (σ.toTbl.thIns t (Q, .stopped r))).dropThr t).dropTok t) ∨
+       (σ.th.val t = none ∧ ∃ r', Join r σ.rest r' ∧ τ = ((σ.dropThr t).setRest r').dropTok t)) :=
+  Proofs.deposit h
+
 theorem of_outbox (h : Outbox.Valid M sem Post Sp s c p) : ValidRuns M sem Post Sp s c p :=
   Proofs.of_outbox h
 
