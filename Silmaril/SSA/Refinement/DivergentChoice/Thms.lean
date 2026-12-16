@@ -69,4 +69,18 @@ theorem representative (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (da : a ∈ D) 
   ⟨eitherCell a b, supports da db, deterministic ha hb,
     Pool.EquivR.refl (valid ha hb da db)⟩
 
+/-- The two known addresses support the upper bound. -/
+theorem supports_both (ha : a ∈ D) (hb : b ∈ D) : Supports (↑D : Set A) (bothCells a b) :=
+  Proofs.supports_both ha hb
+
+/-- The two consecutive frees are safe when the owned keys are distinct. -/
+theorem safe_both (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (hne : a ≠ b) (da : a ∈ D) (db : b ∈ D) :
+    (model A).Mt.SafeDRev sem Q Sp D (Tree.thrF (bothCells a b)) p :=
+  Proofs.safe_both ha hb hne da db
+
+/-- Releasing both distinct cells also has divergence as its only outcome. -/
+theorem deterministic_both (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
+    (model A).Mt.psiDet PUnit D (bothCells a b) w :=
+  Proofs.deterministic_both ha hb hne
+
 end SSA.Refinement.DivergentChoice

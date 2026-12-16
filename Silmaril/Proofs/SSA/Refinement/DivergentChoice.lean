@@ -14,12 +14,16 @@ open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A] {a b : A} {D : Finset A} {w : Heap A}
 
-private theorem free_support (ha : a ∈ D) : Supports (↑D : Set A) (freeBot a) := by
-  apply Tree.supports_node_const _ (fun π _ => Tree.smul_bot π)
+private theorem prefix_support {c : (model A).T PUnit} (ha : a ∈ D)
+    (hc : Supports (↑D : Set A) c) : Supports (↑D : Set A) (Tree.node (freeA a) fun _ => c) := by
+  apply Tree.supports_node_const _ hc
   intro π hπ
   apply smul_eq_of_fixes_supp
   rw [supp_freeA]
   exact fun _ he => hπ _ (Finset.singleton_subset_iff.mpr ha he)
+
+private theorem free_support (ha : a ∈ D) : Supports (↑D : Set A) (freeBot a) :=
+  prefix_support ha (fun π _ => Tree.smul_bot π)
 
 theorem supports (ha : a ∈ D) (hb : b ∈ D) : Supports (↑D : Set A) (eitherCell a b) :=
   (model A).flipS.supports_oplus (free_support ha) (free_support hb)
@@ -28,7 +32,7 @@ private theorem free_enabled (ha : a ∈ w.dom) :
     (model A).Mt.step (freeA a) w = some {Res.mk ∅ (PUnit.unit, w.erase a)} := by
   exact (mt_step .free a w).trans ((Std.step_freeD16 a w).trans (ite_eq_left ha))
 
-private theorem free_step (ha : a ∈ w.dom) :
+theorem free_step (ha : a ∈ w.dom) :
     (model A).Mt.Step (freeBot a) w ∅ ⊥ (w.erase a) :=
   Machine.Step.node_empty (free_support ha) (free_enabled ha) (Set.mem_singleton _)
 
@@ -36,7 +40,7 @@ private theorem either_node (a b : A) :
     eitherCell a b = Tree.node (model A).flipS.ch ((model A).flipS.pick (freeBot a) (freeBot b)) :=
   (Tree.node_eq_bind _ _).symm
 
-private theorem choose_step (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
+theorem choose_step (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
     (model A).Mt.Step (eitherCell a b) w ∅ (freeBot a) w ∧
     (model A).Mt.Step (eitherCell a b) w ∅ (freeBot b) w := by
   have hs := supports ha hb
@@ -48,15 +52,15 @@ private theorem choose_step (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
   rw [Machine.Sched.pick_r] at right
   exact ⟨left, right⟩
 
-private theorem of_step {c : (model A).T PUnit} {v : Heap A} {B : Finset A}
+theorem of_step {c : (model A).T PUnit} {v : Heap A} {B : Finset A}
     (st : (model A).Mt.Step (eitherCell a b) w B c v) :
-    v = w ∧ (c = freeBot a ∨ c = freeBot b) := by
+    B = ∅ ∧ v = w ∧ (c = freeBot a ∨ c = freeBot b) := by
   rw [either_node] at st
   obtain ⟨O, x, he, hx, hB, _, hdis, rfl⟩ := st.node_inv
   have hop : (model A).Mt.Step (Tree.op (model A).flipS.ch) w B (Tree.ret x) v :=
     Machine.step_op_iff.mpr ⟨O, x, he, hx, hB, by rw [(model A).flipS.supp_ch]; simp, hdis, rfl⟩
-  obtain ⟨_, e, h⟩ := (model A).flipS.of_step_op hop
-  exact ⟨e, h.imp (fun h => by rw [h, Machine.Sched.pick_l]) (fun h => by rw [h, Machine.Sched.pick_r])⟩
+  obtain ⟨hB, e, h⟩ := (model A).flipS.of_step_op hop
+  exact ⟨hB, e, h.imp (fun h => by rw [h, Machine.Sched.pick_l]) (fun h => by rw [h, Machine.Sched.pick_r])⟩
 
 private theorem free_never (ha : a ∈ w.dom) :
     ¬ (model A).Mt.Faults (freeBot a) w ∧ ∀ o, ¬ (model A).Mt.ExitsTo (freeBot a) w o := by
@@ -83,14 +87,14 @@ theorem outcomes (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
     · rw [(model A).flipS.step_eq] at hn
       cases hn
     · rw [← either_node] at st
-      obtain ⟨rfl, h | h⟩ := of_step st
+      obtain ⟨_, rfl, h | h⟩ := of_step st
       · exact (free_never ha).1 (h ▸ bad)
       · exact (free_never hb).1 (h ▸ bad)
   · rintro _ ⟨_, _, _, hx, _⟩
     rw [either_node] at hx
     obtain ⟨_, _, _, _, st, exit, _⟩ := Machine.exits_node hx
     rw [← either_node] at st
-    obtain ⟨rfl, h | h⟩ := of_step st
+    obtain ⟨_, rfl, h | h⟩ := of_step st
     · exact (free_never ha).2 _ ⟨_, _, _, h ▸ exit, rfl⟩
     · exact (free_never hb).2 _ ⟨_, _, _, h ▸ exit, rfl⟩
 
@@ -160,5 +164,45 @@ theorem valid (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (da : a ∈ D) (db : b �
   have h := safe (sem := sem) (Q := fun _ => ∅) (Sp := fun _ => ∅) ha hb da db
   exact (h.validRuns (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl)).conseq
     (fun _ => Set.empty_subset _) (fun _ => Set.empty_subset _)
+
+/-! ## Releasing both cells -/
+
+theorem supports_both (ha : a ∈ D) (hb : b ∈ D) : Supports (↑D : Set A) (bothCells a b) :=
+  prefix_support ha (free_support hb)
+
+theorem safe_both (ha : a ∈ p.1.dom) (hb : b ∈ p.1.dom) (hne : a ≠ b) (da : a ∈ D) (db : b ∈ D) :
+    (model A).Mt.SafeDRev sem Q Sp D (Tree.thrF (bothCells a b)) p :=
+  safe_free ha (supports_both da db) fun _ hd =>
+    safe_freeBot (by simpa using And.intro hne.symm hb) (hd db)
+
+theorem both_step (ha : a ∈ w.dom) (hb : b ∈ w.dom) :
+    (model A).Mt.Step (bothCells a b) w ∅ (freeBot b) (w.erase a) :=
+  Machine.Step.node_empty (supports_both ha hb) (free_enabled ha) (Set.mem_singleton _)
+
+theorem of_free {c d : (model A).T PUnit} {v : Heap A} {B : Finset A} (ha : a ∈ w.dom)
+    (st : (model A).Mt.Step (Tree.node (freeA a) fun _ => c) w B d v) :
+    B = ∅ ∧ d = c ∧ v = w.erase a := by
+  obtain ⟨_, _, he, hx, hB, _, _, rfl⟩ := st.node_inv
+  obtain ⟨e, rfl⟩ := Std.free_memD16 ha ((mt_step .free a w).symm.trans he) hx hB
+  exact ⟨e, rfl, rfl⟩
+
+theorem deterministic_both (ha : a ∈ w.dom) (hb : b ∈ w.dom) (hne : a ≠ b) :
+    (model A).Mt.psiDet PUnit D (bothCells a b) w := by
+  rintro _ rfl _ v hj
+  have ha' := mem_dom_left hj ha
+  have hb' := mem_dom_left hj hb
+  have hr : b ∈ (v.erase a).dom := by simpa using And.intro hne.symm hb'
+  refine ⟨?_, Or.inl ⟨Machine.Diverges.step (both_step ha' hb')
+    (Machine.Diverges.step (free_step hr) (model A).Mt.diverges_bot), ?_⟩⟩
+  · intro hf
+    rcases Machine.faults_node hf with hn | ⟨_, _, _, st, bad⟩
+    · rw [free_enabled ha'] at hn
+      cases hn
+    · obtain ⟨_, rfl, rfl⟩ := of_free ha' st
+      exact (free_never hr).1 bad
+  · rintro _ ⟨_, _, _, hx, _⟩
+    obtain ⟨_, _, _, _, st, exit, _⟩ := Machine.exits_node hx
+    obtain ⟨_, rfl, rfl⟩ := of_free ha' st
+    exact (free_never hr).2 _ ⟨_, _, _, exit, rfl⟩
 
 end SSA.Refinement.DivergentChoice.Proofs
