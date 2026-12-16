@@ -88,4 +88,30 @@ theorem unitComplete (h : Primary c u t) : ∃ k, ∀ n ≥ k, c.verifyUnit u n 
   simp [Context.verifyUnit, hk, Info.resolve_iff.mpr hr, ho, hp,
     Context.compute, flat, bind, Except.bind, pure, Except.pure, eq]
 
+theorem declarationBytes {src : Info.UnitId} {ref : Info.Reference}
+    {decl : Info.Target} {a : Info.Attribute}
+    (hd : Info.Resolved c.info.catalog src ref decl)
+    (ha : decl.die.attribute 0x69 = some a)
+    (h : c.verifyLink src ref fuel = .ok t) :
+    ∃ sig bs, a.reference? = some (.signature sig) ∧
+      Info.Resolved c.info.catalog decl.owner.header.id (.signature sig) t ∧
+      Compatible c decl t ∧ NamesMatch c decl t ∧
+      Derives c [t] [.entry t true] bs ∧
+      Wire.encode c.info.endian 8 sig = (MD5.digest bs).drop 8 := by
+  obtain ⟨hl, hp, _⟩ := verified h
+  have uniq {d} (he : Info.Resolved c.info.catalog src ref d) : d = decl :=
+    Except.ok.inj ((Info.resolve_iff.mpr he).symm.trans (Info.resolve_iff.mpr hd))
+  cases hl with
+  | direct hr no => rw [uniq hr, ha] at no; cases no
+  | @declaration d attr sig _ hr has form dest hc hn =>
+    have := uniq hr
+    subst d
+    have := Option.some.inj (has.symm.trans ha)
+    subst attr
+    obtain ⟨_, _, off, header, _⟩ := Info.signature_sound dest
+    obtain ⟨s, _, bs, hk, _, _, _, stream, _, bytes⟩ := hp
+    have : sig = s := congrArg Prod.fst (Option.some.inj (header.symm.trans hk))
+    subst s
+    exact ⟨sig, bs, form, dest, hc, hn, stream, bytes⟩
+
 end Silmaril.Proofs.Dwarf.Types.Signatures

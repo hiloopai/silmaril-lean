@@ -66,4 +66,17 @@ theorem Context.verifyLink_sound (h : c.verifyLink src ref fuel = .ok t) :
     Linked c src ref t ∧ Primary c t.owner t ∧ ∃ ts, Checked c ts ∧ t ∈ ts :=
   Proofs.Dwarf.Types.Signatures.verified h
 
+/-- The actual declaration signature serializes to the digest suffix of its unique target. -/
+theorem Context.verifyLink_declaration
+    {decl : Info.Target} {a : Info.Attribute}
+    (hd : Info.Resolved c.info.catalog src ref decl)
+    (ha : decl.die.attribute 0x69 = some a)
+    (h : c.verifyLink src ref fuel = .ok t) :
+    ∃ sig bs, a.reference? = some (.signature sig) ∧
+      Info.Resolved c.info.catalog decl.owner.header.id (.signature sig) t ∧
+      Compatible c decl t ∧ NamesMatch c decl t ∧
+      Derives c [t] [.entry t true] bs ∧
+      Wire.encode c.info.endian 8 sig = (MD5.digest bs).drop 8 :=
+  Proofs.Dwarf.Types.Signatures.declarationBytes hd ha h
+
 end Silmaril.Dwarf.Types.Signatures
