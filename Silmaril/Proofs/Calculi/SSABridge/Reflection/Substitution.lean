@@ -2,13 +2,23 @@ module
 
 public import Silmaril.Calculi.SSABridge.Image.Thms
 
-/-! # Read back entire simultaneous pure substitutions -/
+/-! # Read back positional contexts and simultaneous pure substitutions -/
 
 public section
 
 namespace Silmaril.Calculi.SSABridge.Proofs.Reflection
 
 open Isotope.LetIter.LocallyNameless
+
+theorem context_surjective {S : SSA.Sig} :
+    Function.Surjective (fun Γ : SSA.Ctx S => (⟨Γ.length, context Γ⟩ : Σ n, Isotope.BoundCtx (Ty S.Base) n)) := by
+  rintro ⟨_, β⟩
+  induction β with
+  | nil => exact ⟨[], rfl⟩
+  | snoc β T ih =>
+    obtain ⟨Γ, h⟩ := ih
+    cases h
+    exact ⟨sourceType T :: Γ, by simp [context]⟩
 
 theorem substitution_image {S : SSA.Sig} {Γ Δ : SSA.Ctx S}
     (θ : Fin Γ.length → Tm Empty (Op S) Δ.length) :

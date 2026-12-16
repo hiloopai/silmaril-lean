@@ -21,8 +21,8 @@ theorem toIter_eqv_iff :
     AbortEquiv false .nil (context Γ) (toIter a) (toIter b) (typeCode A) ↔ SSA.Eqv a b :=
   ⟨Proofs.Reflection.reflects, toIter_eqv⟩
 
-/-- The historical relation computes the same test after making all
-empty eliminations explicitly sequence their inputs. -/
+/-- Once all empty eliminations explicitly sequence their inputs, the
+historical relation preserves and reflects the source equations. -/
 theorem sequenceAborts_eqv_iff :
     Equiv false .nil (context Γ)
       (sequenceAborts (toIter a)) (sequenceAborts (toIter b)) (typeCode A) ↔ SSA.Eqv a b :=
@@ -34,7 +34,7 @@ theorem toIter_termModel_iff :
       (SSA.Syn.interp S).interp a = (SSA.Syn.interp S).interp b :=
   toIter_eqv_iff.trans SSA.Syn.interp_eq_iff.symm
 
-/-- Full reflection also computes the source pure quotient. -/
+/-- At pure endpoints the extended relation is exactly source value equality. -/
 theorem toIter_pEqv_iff {v w : SSA.Tm S .pure Γ A} :
     AbortEquiv false .nil (context Γ) (toIter v) (toIter w) (typeCode A) ↔ SSA.PEqv v w := by
   simpa only [toIter_up, SSA.PEqv] using (toIter_eqv_iff (a := v.up) (b := w.up))
