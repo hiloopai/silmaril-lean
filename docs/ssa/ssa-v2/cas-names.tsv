@@ -1,0 +1,7 @@
+source_prefix	public_prefix
+SSA.Nom.Res.map	SSA.Marked.Nom.Res.map
+SSA.Nom.Res.map_mk	SSA.Marked.Nom.Res.map_mk
+SSA.Nom.Res.map_smul	SSA.Marked.Nom.Res.map_smul
+SSA.Nom.Res.supp_map_subset	SSA.Marked.Nom.Res.supp_map_subset
+SSA.RAV.sound_ra_std	SSA.RAV.sound_ra_std_direct
+SSA.Ref.CDerOn.sound_ra	SSA.Ref.CDerOn9BA.sound_ra_direct

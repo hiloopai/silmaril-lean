@@ -1,0 +1,76 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiCAS.Conc.SafetyModes.Defs
+import Silmaril.Proofs.SSA.KrishnaswamiCAS.Conc.SafetyModes
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/SafetyModes.lean
+   Revision bed92cca65c5cd18f093585f182c6932944f0ddc. See docs/ssa/ssa-v2/krishnaswami-cas.md. -/
+
+@[expose] public section
+
+namespace SSA
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+namespace Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : ModelD16 𝔸 S W} {T : ThrModelD16 I}
+
+/-! ## The partial relation at the total mode -/
+
+namespace SafeRel
+
+variable {R : SafeRel T}
+
+/-- `loop↓` from `loop`: the invariant is "at some value of the variant".  The body is asked with
+the names of the variant known; they are forgotten. -/
+theorem loopT_of_loop (hC : R.Cons) (hF : R.Forget) (hL : R.Loop) : R.LoopT :=
+  proof_loopT_of_loop hC hF hL
+
+/-- `fork↓` from `fork`: the child of `fork↓` ends with the token at the level of its formula,
+which is a token. -/
+theorem forkT_of_fork (hC : R.Cons) (hF : R.Fork) : R.ForkT :=
+  proof_forkT_of_fork hC hF
+
+/-- `join↓` from `join`: the token is in the frame. -/
+theorem joinT_of_join (hJ : R.Join) : R.JoinT :=
+  proof_joinT_of_join hJ
+
+end SafeRel
+
+/-- **A safety relation of the partial mode is one of the total mode**, on the same relation. -/
+def Safety.toTot {Sg : SpecsD16 I} (𝒮 : Safety T Sg .part) : Safety T Sg .tot where
+  toSafeRel := 𝒮.toSafeRel
+  knMono := 𝒮.knMono
+  ret := 𝒮.ret
+  cons := 𝒮.cons
+  seq := 𝒮.seq
+  frame := 𝒮.frame
+  forget := 𝒮.forget
+  loop h := nomatch h
+  loopT _ := SafeRel.loopT_of_loop 𝒮.cons 𝒮.forget (𝒮.loop rfl)
+  op := 𝒮.op
+  observe := 𝒮.observe
+  fork h := nomatch h
+  forkT _ := SafeRel.forkT_of_fork 𝒮.cons (𝒮.fork rfl)
+  join h := nomatch h
+  joinT _ := SafeRel.joinT_of_join (𝒮.join rfl)
+  detach := 𝒮.detach
+  newlock := fun hP _ hd => 𝒮.newlock hP (fun h => nomatch h) hd
+  acquire := fun _ h => 𝒮.acquire (fun h => nomatch h) h
+  release := fun _ h => 𝒮.release (fun h => nomatch h) h
+  destroy := 𝒮.destroy
+
+/-- The moded relation with the one relation at both modes. -/
+def Safety.moded {Sg : SpecsD16 I} (𝒮 : Safety T Sg .part) : Safety.Moded T Sg where
+  rel
+    | .part => 𝒮
+    | .tot => 𝒮.toTot
+  forget := fun h => h
+
+end Ref
+
+end SSA
