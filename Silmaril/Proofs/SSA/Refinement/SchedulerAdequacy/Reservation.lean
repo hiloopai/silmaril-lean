@@ -58,6 +58,27 @@ theorem shape_start {T : Tbl A (Heap A) (Std.Fml A)} {o : Option (Std.Fml A)} :
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (h.symm.trans (FMap.val_single_self ..)))
   exact .before _
 
+theorem shape_not_bot (h : Shape l σ) : ¬ σ.AtBot := by
+  rintro ⟨i, p, ht⟩
+  have no : ∀ {c : Code A}, Ready l c p → c ≠ ⊥ := by
+    intro c hc
+    cases hc with
+    | before | waiting => exact (Tree.bot_ne_node _ _).symm
+    | child => exact (Tree.bot_ne_ret _).symm
+  exact no (h _ _ _ ht) rfl
+
+theorem reserve {c k : Code A} (h : Ready l c p) (eq : c = joinN a k) :
+    Join owned (hdl (Heap A) a (zero l)) p := by
+  cases h with
+  | before => cases congrArg ActSig.Act.kind (Tree.node_act_inj eq)
+  | child => exact (Tree.ret_ne_node _ _ _ eq).elim
+  | waiting b _ _ hj =>
+    have he : b = a := by
+      have ha := Tree.node_act_inj eq
+      cases ha
+      rfl
+    exact he ▸ hj
+
 theorem shape_free (hs : Shape l σ) : ¬ LocalOutcomes.LocalFault M sem D σ := by
   rintro ⟨i, c, p, ent, bad⟩
   cases hs i c p ent with

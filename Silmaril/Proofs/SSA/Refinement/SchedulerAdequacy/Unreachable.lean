@@ -37,27 +37,6 @@ private inductive Pair (l : A) : Code A → Code A → Prop
 private theorem pair_flip {c d : Code A} (h : Pair l c d) : Pair l d c := by
   cases h <;> constructor
 
-private theorem shape_not_bot (h : Shape l σ) : ¬ σ.AtBot := by
-  rintro ⟨i, p, ht⟩
-  have no : ∀ {c : Code A}, Ready l c p → c ≠ ⊥ := by
-    intro c hc
-    cases hc with
-    | before | waiting => exact (Tree.bot_ne_node _ _).symm
-    | child => exact (Tree.bot_ne_ret _).symm
-  exact no (h _ _ _ ht) rfl
-
-private theorem reserve {c k : Code A} (h : Ready l c p) (eq : c = joinN a k) :
-    Join owned (hdl (Heap A) a (zero l)) p := by
-  cases h with
-  | before => cases congrArg ActSig.Act.kind (Tree.node_act_inj eq)
-  | child => exact (Tree.ret_ne_node _ _ _ eq).elim
-  | waiting b _ _ hj =>
-    have he : b = a := by
-      have ha := Tree.node_act_inj eq
-      cases ha
-      rfl
-    exact he ▸ hj
-
 private theorem stepping_head {c d : Code A} (pair : Pair l c d) (live : Ready l c p)
     (ht : σ.pool.val t = some (c, p)) (fit : FitsAt sem σ g z) (st : Step M sem σ g t B N τ) :
     Pool.Head (Pair l) Eq c d := by
