@@ -303,4 +303,124 @@ theorem heap_thread_exact (τ : A) {c : Tree (heapSig A).R X} {P : Set (Heap A)}
   have ht := transport (τ := τ) (r := false) hc hq (ha.mono fun _ h e => (h e).elim) tr
   simpa only [represents_false, post] using ht
 
+/-! An exit of a triple witnesses a finite support for its postcondition.
+Consequently the single-tree transport needs no support premise on the post. -/
+
+private theorem transport_triple {c : Tree (heapSig A).R X} {P : Set (Heap A)}
+    {Q : Set (X × Heap A)} {s : Finset A} (hc : Supports (↑s : Set A) c)
+    (ha : Acts (fun a : (heapSig A).Act => a.kind = .free → r = true) c)
+    (tr : (heapMachine A).Triple c P Q) :
+    (raW A (Val A)).Triple (lower τ c) (pre τ P)
+      {p | ∃ h, (p.1, h) ∈ Q ∧ Represents r τ h p.2} := by
+  by_cases hs : ∃ t : Finset A, Supports (↑t : Set A) Q
+  · obtain ⟨t, ht⟩ := hs
+    exact (transport hc ht ha tr).triple
+  have tr₀ : (heapMachine A).Triple c P ∅ := by
+    intro h hh g z hj
+    obtain ⟨hn, he⟩ := tr h hh g z hj
+    refine ⟨hn, fun B x z' hx => ?_⟩
+    obtain ⟨_, _, _, _, -, -, ⟨t, ht, -⟩, -⟩ := he B x z' hx
+    exact (hs ⟨t, ht⟩).elim
+  have hq : Supports (↑(∅ : Finset A) : Set A) (∅ : Set (X × Heap A)) :=
+    supports_set fun _ _ _ h => h.elim
+  intro w hw g z hj
+  obtain ⟨hn, he⟩ := (transport hc hq ha tr₀).triple w hw g z hj
+  refine ⟨hn, fun B x z' hx => ?_⟩
+  obtain ⟨_, _, _, _, -, -, -, -, _, hfalse, -⟩ := he B x z' hx
+  exact hfalse.elim
+
+theorem heap_triple (τ : A) {c : Tree (heapSig A).R X} {P : Set (Heap A)}
+    {Q : Set (X × Heap A)} {s : Finset A} (hc : Supports (↑s : Set A) c)
+    (tr : (heapMachine A).Triple c P Q) :
+    (raW A (Val A)).Triple (lower τ c) (pre τ P) (retiredPost τ Q) :=
+  transport_triple hc ⟨fun _ => True, trivial, fun _ _ _ _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩ tr
+
+private abbrev NoFree (c : Tree (heapSig A).R X) : Prop :=
+  Acts (fun a : (heapSig A).Act => a.kind ≠ .free) c
+
+omit [Infinite A] in
+private theorem noFree_smul (π : FinPerm A) {c : Tree (heapSig A).R X} (hc : NoFree c) :
+    NoFree (π • c) := by
+  refine ⟨fun c => NoFree (π⁻¹ • c), by simpa only [inv_smul_smul] using hc, ?_⟩
+  rintro _ a κ ht rfl
+  rw [Tree.smul_node] at ht
+  refine ⟨ht.node.1, fun b => ?_⟩
+  have he := ht.node.2 (π⁻¹ • b)
+  simpa only [inv_inv, smul_inv_smul] using he
+
+omit [DecidableEq A] [Infinite A] in
+private theorem action_inj {a b : (heapSig A).Act} (ha : a.kind ≠ .free) (hb : b.kind ≠ .free)
+    (he : action τ a = action τ b) : a = b := by
+  obtain ⟨k, u⟩ := a
+  obtain ⟨j, v⟩ := b
+  cases k <;> cases j <;> first
+    | exact (ha rfl).elim
+    | exact (hb rfl).elim
+    | solve | cases (ActSig.Act.mk.inj he).1
+    | have hp : u = v := (Prod.mk.inj (eq_of_heq (ActSig.Act.mk.inj he).2)).2
+      rw [hp]
+    | cases u; cases v; rfl
+
+omit [DecidableEq A] [Infinite A] [Nominal A X] in
+/-- Restrict the bisimulation of `Tree.mapSig_injective` to the injective fragment. -/
+private theorem lower_inj {c d : Tree (heapSig A).R X} (hc : NoFree c) (hd : NoFree d)
+    (he : lower τ c = lower τ d) : c = d := by
+  refine Tree.eq_of_bisim (fun c d => NoFree c ∧ NoFree d ∧ lower τ c = lower τ d) ?_ ⟨hc, hd, he⟩
+  rintro c d ⟨hc, hd, he⟩
+  unfold lower at he
+  rcases Tree.cases c with rfl | ⟨x, rfl⟩ | ⟨a, κ, rfl⟩
+  · rw [Tree.mapSig_bot] at he
+    exact .inl (Tree.mapSig_eq_bot_iff.mp he.symm).symm
+  · rw [Tree.mapSig_ret] at he
+    exact .inl (Tree.mapSig_eq_ret_iff.mp he.symm).symm
+  rcases Tree.cases d with rfl | ⟨x, rfl⟩ | ⟨b, κ', rfl⟩
+  · rw [Tree.mapSig_bot] at he
+    exact .inl (Tree.mapSig_eq_bot_iff.mp he)
+  · rw [Tree.mapSig_ret] at he
+    exact .inl (Tree.mapSig_eq_ret_iff.mp he)
+  rw [Tree.mapSig_node, Tree.mapSig_node] at he
+  obtain rfl := action_inj hc.node.1 hd.node.1 (Tree.node_act_inj he)
+  refine .inr (.inr (.inr ⟨a, κ, κ', rfl, rfl, fun b => ⟨hc.node.2 b, hd.node.2 b, ?_⟩⟩))
+  simpa only [lower, Equiv.apply_symm_apply] using congrFun (Tree.node_inj he) ((reply τ a).symm b)
+
+theorem heap_triple_exact (τ : A) {c : Tree (heapSig A).R X} {P : Set (Heap A)}
+    {Q : Set (X × Heap A)} (ha : Acts (fun a : (heapSig A).Act => a.kind ≠ .free) c)
+    (tr : (heapMachine A).Triple c P Q) :
+    (raW A (Val A)).Triple (lower τ c) (pre τ P) (post τ Q) := by
+  by_cases hs : ∃ s : Finset A, Supports (↑s : Set A) (lower τ c)
+  · obtain ⟨s, hs⟩ := hs
+    have hc : Supports (↑(insert τ s) : Set A) c := by
+      intro π hf
+      apply lower_inj (τ := τ) (noFree_smul π ha) ha
+      have he := hs π (fun a hn => hf a (Finset.mem_insert_of_mem hn))
+      rwa [smul_lower, hf τ (Finset.mem_insert_self _ _)] at he
+    have ht := transport_triple (τ := τ) (r := false) hc (ha.mono fun _ h e => (h e).elim) tr
+    simpa only [represents_false, post] using ht
+  rintro w ⟨h, hp, hw⟩ g z hj
+  have hn : ∀ B t y, ¬ (raW A (Val A)).Step (lower τ c) z B t y := by
+    intro B t y st
+    obtain ⟨s, hs', -⟩ := st.avoids
+    exact hs ⟨s, hs'⟩
+  constructor
+  · rintro ⟨t, y, b, κ', hr, he, hf⟩
+    obtain ⟨rfl, rfl⟩ := (raW A (Val A)).reaches_eq_of_no_step hn hr
+    rcases Tree.cases c with rfl | ⟨x, rfl⟩ | ⟨a, κ, rfl⟩
+    · rw [lower, Tree.mapSig_bot] at he
+      exact Tree.bot_ne_node _ _ he
+    · rw [lower, Tree.mapSig_ret] at he
+      exact Tree.ret_ne_node _ _ _ he
+    rw [lower, Tree.mapSig_node] at he
+    obtain rfl := Tree.node_act_inj he
+    have h0 : (heapMachine A).step a h ≠ none := fun e =>
+      (tr h hp emp h (join_emp h)).1 ⟨_, _, a, κ, .refl _ _, rfl, e⟩
+    have hm := matches_action (represents_false.mpr hw) (fun e => (ha.node.1 e).elim) h0
+    exact (raW_localAct _).safe (sub_step_ne_none.mpr hm.1) hj hf
+  · intro B x y hx
+    generalize he : lower τ c = t at hx
+    cases hx with
+    | ret =>
+      rw [he] at hs
+      exact (hs ⟨supp x, fun π hf => by rw [Tree.smul_ret, supp_supports x π hf]⟩).elim
+    | step st _ => exact (hn _ _ _ (he.symm ▸ st)).elim
+
 end Silmaril.Proofs.SSA.RARawTriples

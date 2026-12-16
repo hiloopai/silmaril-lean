@@ -33,6 +33,7 @@ def action (τ : A) : (heapSig A).Act → (raSig A (Val A)).Act
 def unitTick : Unit ≃ Tick :=
   ⟨fun _ => .tick, fun _ => (), fun _ => rfl, fun t => by cases t; rfl⟩
 
+/-- Convert the target answer back to the heap continuation’s answer type. -/
 def reply (τ : A) (a : (heapSig A).Act) :
     (raSig A (Val A)).R (action τ a) ≃ (heapSig A).R a :=
   match a with
@@ -48,18 +49,21 @@ noncomputable def lower (τ : A) (c : Tree (heapSig A).R X) : Tree (raSig A (Val
 
 variable [DecidableEq A] [Infinite A]
 
-/-- All histories are current. Only a logically freed cell may remain outside the
-live heap, with last value zero. Set `retire` to false for exact representation. -/
+/-- All histories are current. Extra histories, when allowed, must have last
+value zero. Set `retire` to false for exact representation. -/
 def Represents (retire : Bool) (τ : A) (h : Heap A) (w : WStore A (Val A)) : Prop :=
   ∃ σ, SC w.val τ σ ∧ ∀ x, σ x = h.val x ∨
     (retire = true ∧ h.val x = none ∧ σ x = some (.num 0))
 
+/-- Start from an exact current view of some source heap in the precondition. -/
 def pre (τ : A) (P : Set (Heap A)) : Set (WStore A (Val A)) :=
   {w | ∃ h ∈ P, w ∈ scA τ h.val}
 
+/-- Exact current view of an exiting heap, keeping the returned value. -/
 def post (τ : A) (Q : Set (X × Heap A)) : Set (X × WStore A (Val A)) :=
   {p | ∃ h, (p.1, h) ∈ Q ∧ p.2 ∈ scA τ h.val}
 
+/-- Like `post`, allowing additional histories with last value zero. -/
 def retiredPost (τ : A) (Q : Set (X × Heap A)) : Set (X × WStore A (Val A)) :=
   {p | ∃ h, (p.1, h) ∈ Q ∧ Represents true τ h p.2}
 
