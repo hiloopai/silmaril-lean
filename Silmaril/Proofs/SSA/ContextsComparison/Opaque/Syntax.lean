@@ -15,8 +15,9 @@ open scoped ProdAlg
 
 variable (Sg : Specs I) (E : CEffAlg threads) (Ax : CAx threads)
 
-theorem typed : CCtxDer Sg E Ax (fun _ => True) label (input args) (.reg done loop (input [])) :=
-  .conseq (.app (.fixR (CDer.stoup .part).toOn (.lam Fx.one .hole)) (.inl .unit))
+theorem typed_on {R : CRule → Prop} (h : R .stoup) :
+    CCtxDer Sg E Ax R label (input args) (.reg done loop (input [])) :=
+  .conseq (.app (.fixR (.stoup h .part) (.lam Fx.one .hole)) (.inl .unit))
     (fun _ _ h => h)
 
 theorem typed_region (a b : Bool) :

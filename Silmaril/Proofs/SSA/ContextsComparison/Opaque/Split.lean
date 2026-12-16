@@ -30,6 +30,17 @@ private theorem other_ne : other ≠ on := by
   intro e
   exact Finset.singleton_ne_empty _ (Obs.obs.inj e).2
 
+/-- A witness chosen just from the exit and the whole state would have
+to satisfy both contracts at the next call. -/
+theorem no_common_token (γ : I.env args) :
+    ¬ ∃ o, piece red ∈ contract.pre .unit (γ, o) ∧ piece blue ∈ contract.pre .unit (γ, o) := by
+  have ne : piece red ≠ piece blue := fun e => by cases congrArg (fun v : Piece => v.1.1) e
+  rintro ⟨o, a | a, b | b⟩
+  · exact ne (Prod.mk.inj b).1.symm
+  · exact other_ne ((Prod.mk.inj b).2.symm.trans (Prod.mk.inj a).2)
+  · exact ne (Prod.mk.inj a).1
+  · exact ne (Prod.mk.inj a).1
+
 open Classical in
 /-- Use the original hole quantifier. Intermediate fillings may consult
 the obligation even when the two fillings being compared cannot. -/

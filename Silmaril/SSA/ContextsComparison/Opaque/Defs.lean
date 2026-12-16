@@ -51,6 +51,21 @@ its resource is sufficient for a fork or a lock allocation. -/
   lck := .lck
   lckN := ⟨id, id, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl⟩
 
+/-- Scheduler choice is enabled from the empty resource, with any frame.
+The data instructions have empty preconditions. -/
+def specs : Specs I where
+  sp f :=
+    { G := .unit
+      pre := fun _ _ => {h | f = Std.SEOp.ch ∧ h = emp}
+      post := fun _ _ _ => {emp}
+      pre_smul := fun _ _ _ _ h => h
+      post_smul := fun _ _ _ _ _ h => h }
+  fresh _ := False
+  ax _ _ _ _ := False
+
+/-- The model adds no equations for regions. -/
+abbrev noLaws : CAx threads := fun _ _ _ _ => False
+
 abbrev other : Obs := .obs ⊤ {0}
 
 /-- The same level, but different obligation sets. -/
@@ -73,6 +88,7 @@ second exits. Changing either decision can make the loop silent. -/
 def loop : CCtx threads args exits [] (.arr .unit) .reg :=
   .app (.fixR .stoup (.lam .hole)) (.inl .unit)
 
+/-- One bit controls the jump from the left argument and one the jump from the right. -/
 def region (advance exit : Bool) : CTm threads args exits .reg :=
   .case (.var .z)
     (.app (.snd .stoup) (if advance then .inr .unit else .inl .unit))
