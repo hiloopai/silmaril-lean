@@ -33,7 +33,6 @@ theorem laws {L : LTyR T.parts Γ l} {P : CAssn T Γ} {r s : CTm T Γ l .reg}
     (hs : Holds o (𝓔 := 𝓔) (.reg .part L s P ε')) :
     Holds o (𝓔 := 𝓔) (.eqReg b L r s P) := by
   intro hb γ w hw
-  subst b
   have valid := hr γ w hw
   have right := hs γ w hw
   refine valid.equal ?_
@@ -122,5 +121,12 @@ theorem laws {L : LTyR T.parts Γ l} {P : CAssn T Γ} {r s : CTm T Γ l .reg}
       case mark => exact (v' ro').elim
       case fault => exact v'.elim
       all_goals first | rfl | (simp only [thenDo, add_add]; rw [Bool.or_comm])
+
+  | forkJoin P | forkFork P | forkFirst P | forkPast P | newlockDestroy P | acquireRelease P =>
+    cases hb with
+    | inl h => cases h
+    | inr e => exact (e.false (P.at γ)).elim
+  | joinJoin | detachFork | detachJoin | detachDetach | detachNewlock | detachAcquire |
+    detachRelease | detachDestroy | acquireAcquire => rfl
 
 end SSA.RestrictiveTest

@@ -166,11 +166,11 @@ theorem test_rules (post : Admissible o Sg)
   | eqEffectReg _ _ _ _ ih he ik =>
     intro γ w ha
     have v := ik γ w ha
-    exact (he rfl γ w ha).2.transfer (ih γ w ha) v
+    exact (he (.inl rfl) γ w ha).2.transfer (ih γ w ha) v
   | eqEffectLab _ _ h _ _ ih he ik =>
     intro γ w a ha
     have v := ik γ w a ha
-    exact (he rfl γ w a ha).2.transfer (ih γ w a (by rwa [LTyR.at_eq_of_set_eq h])) v
+    exact (he (.inl rfl) γ w a ha).2.transfer (ih γ w a (by rwa [LTyR.at_eq_of_set_eq h])) v
   | reflReg _ ih => exact fun _ γ w ha => (ih γ w ha).equal rfl
   | reflLab _ ih => exact fun _ γ w a ha => (ih γ w a ha).equal rfl
   | symmReg _ ih =>
