@@ -297,3 +297,99 @@ and validity of the weakened term under the explicit witness.
 `derived_exS` starts from the original `DerS` premise and also gives
 the sequential image under locality and progress. The original
 inductive syntax of derivations is unchanged.
+
+## Heap tests in changing frames
+
+Import [Inhale.Thms](Inhale/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.Inhale.Thms`.
+This completes §§2.1 and 6.3 on the original trees of
+`lean/SSA/Model/InhalePar.lean`. Neel Krishnaswami's
+`InhalePar.c1_out` proves equality on **every fixed heap**.
+His `par_not_congr` separates the pools by an exit.
+His `seq_no_exit_first` and `seq_no_exit_second` exclude that exit
+in either serial order. The new proofs use his
+`Par/{Agree,Ghost,Interleave}.lean` and the fault correspondence above.
+
+* `Inhale.no_fault_joint` assigns the empty part to the tester and
+  the cell at `l` to the transfer. `Inhale.no_div_joint` rules out
+  divergence. `Inhale.joint_out` proves the full result `some ∅`.
+  The joint test never finds both cells free.
+* `Inhale.separate_out` puts a successful transfer in the actual
+  interleaving's outcome set and excludes divergence.
+  `Inhale.inter_out_ne` refutes congruence of fixed-frame agreement
+  for two inhaling threads. This is a different failure from §6.2,
+  where the hazard is continuing with a child's resource.
+* For reuse, `Returning` permits a return or an action with
+  well-founded continuations. `returning_pool` excludes divergence
+  by nested induction. `returning_inter` transfers this fact to
+  the scheduler. No bound on branching or fairness is needed.
+  Blocking and faults require separate checks.
+
+## Typed havoc and free
+
+Import [Havoc.Thms](Havoc/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.Havoc.Thms`.
+Neel Krishnaswami's `InhalePar.par_seq_fails` in
+`lean/SSA/Model/InhalePar.lean` distinguishes an exit of a two-tree
+pool from one serial order. The additions realize §§6.1, 6.4–6.5
+with his `RTm.havoc`, `Der.par`, `Std.model` and `Std.specs`
+(`Ref/{GhostLaws,Sound}.lean`, `Std/{Model,Specs,HeapAlong}.lean`).
+The term binds the two locations as inputs. `Havoc.determinate`
+covers aliasing, when the separating conjunction is unsatisfiable.
+`Havoc.typed` and `Havoc.valid` give the derivation and its semantics
+in partial mode. The independent `observationEffects` algebra makes
+no read-only, determinism or name-bound promise for a join.
+
+| On the heap `k ↦ 0 ∗ l ↦ 5`, for distinct locations | Exact possible final heaps |
+|---|---|
+| `Havoc.serial_out` (havoc, then free) | `k ↦ 0` |
+| `Havoc.reverse_out` (free, then havoc) | `k ↦ 0` or `k ↦ 1 ∗ l ↦ 0` |
+| `Havoc.parallel_out` | Both heaps above |
+
+Each `Machine.OutIs` result also excludes faults and divergence.
+`Havoc.not_agree` refutes unrestricted agreement with the sequential
+image even for a derivable term. `Havoc.agree_freeFirst` identifies
+the correct order in every compatible frame by Krishnaswami's
+`Sched.agree_inter_seq_ghost` in `Par/SeqDiv.lean`. The left thread
+inhales. The right thread is local and cannot block on an owned cell.
+For an arbitrary local peer see also his `par_agree` in
+`Par/Agree.lean`. The two inhaling peers in §6.3 lack this premise.
+
+## Image typing and total correctness
+
+Import [ImageTyping.Thms](ImageTyping/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.ImageTyping.Thms`.
+Neel Krishnaswami's §1.3 discusses the earlier rules of §1.2.
+The pinned `Der.par` adds a scheduler generator and is partial.
+`DerS` has neither a mode nor an effect index. These proofs distinguish
+syntactic derivations from the validity of a mode and the meaning of an effect.
+
+* **Derivations.** `derive_then`, `derive_spawn_image` and
+  `derive_ordered` implement the framing and substitution argument
+  with the original `Der` rules in `lean/SSA/Ref/Sound.lean`.
+  The product effects and mode in the conclusions are literal indices.
+  Provide the second body under the unused variable. For a join the
+  weakened product must support the predicates of the original product.
+  This follows from `EffAlg.fx_wk` if weakening commutes with products.
+  The pinned `Ref/Judge.lean` does not require that equation of an
+  arbitrary effect algebra. These constructor rules do not claim a
+  transformation of arbitrary syntactic derivations at the same index.
+  `read_image_typed` and `havoc_image_typed` discharge the premises
+  on the two counterexamples. Typability of the havoc image coexists
+  with `Havoc.not_agree`.
+* **First layer.** With the hypotheses of `serial_reg`,
+  `image_valid_reg` and `image_valid_lab` preserve the original
+  mode, postcondition and semantic effect. `unblocked_reg` and
+  `unblocked_lab` exclude reachable blocking given base progress
+  and absence of inhale. They do not require a derivation.
+* **Spawning loops.** With the hypotheses of `serial_spawn`,
+  `image_valid_spawn` gives the inherited partial triple.
+  `serial_spawn_valid_iff` transfers **each** closed partial or total
+  judgment, with any semantic effect, in both directions. In particular
+  a total proof for the image suffices for the closed program.
+  There is no general termination claim. Agreement of outcomes alone
+  is insufficient because `TripleTotal` in `Run/Defs.lean` also excludes
+  blocking. `all_local` and `unblocked_local` discharge that
+  obligation for the scheduler. `serialS_clean` and `unblocked_reg`
+  do so for the image. The remaining argument uses Krishnaswami's
+  `HoldsL.of_agree` in `Run/Holds.lean`.

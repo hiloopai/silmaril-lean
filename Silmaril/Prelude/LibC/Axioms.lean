@@ -1,6 +1,7 @@
 module
 
 import all Silmaril.Prelude.LibC.Examples
+import all Silmaril.Prelude.LibC.Reflection.Examples
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms
 

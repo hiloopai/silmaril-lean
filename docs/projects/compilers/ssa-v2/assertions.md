@@ -33,12 +33,23 @@ construction as a whole.
 These are separate designs. Keep their results even where the later
 tree calculus changes the semantics.
 
-- [ ] **Sketch** ideas (`lab-assertions-ideas.md`) §§1–4. Heap predicates, behavior, locality,
-  soundness, guarding and relative equality. **Negative** §4.4 gives a
-  failure of framing for equations in the original reading.
-- [ ] **Sketch** Ideas §§5–7. Check heap equations, safety, no aliasing,
-  specifications, control, loops, cell promotion and the worked example.
-  Record the three classes of models, reduction to guards and targets A–D.
+- [x] [Ideas](../../../../Silmaril/SSA/AssertionIdeas/README.md)
+  (`lab-assertions-ideas.md`) §§1–4. The original equation compares
+  heaps in the precondition. `local_iff` tests locality on weakest
+  preconditions for every postcondition. `framed_iff` characterizes
+  the later equation by all framed instances of the original.
+  `equation_iff_guard` needs a typing. Guarding exits alone
+  loses safety (`fault_passes_guard`).
+- [x] Ideas §§4.4, 6.6, 6.8. **Negative** `temporary_ne_any`
+  separates allocating and freeing a location from choosing one
+  arbitrarily when a frame occupies an address.
+  `Allocation.separates_B_D` uses two genuine heap programs to
+  refute target B with frame-sound schemas. `heap_complete`
+  proves target D for infinite locations with a full predicate
+  oracle and an extensionality rule testing the original precondition.
+- [ ] **Sketch** Ideas §§5–7. Check no aliasing, cell promotion,
+  the worked example and the three classes of models. Keep
+  targets A and C separate from B and D.
 - [ ] **Sketch** powerset (`lab-assertions-powerset.md`) §§1–5. Logical sorts and variables, ghost
   assume/choose, extensionality, refined typing, structural rules,
   congruence, fix and instructions. Track what changes from *ideas*.
@@ -93,7 +104,7 @@ tree calculus changes the semantics.
   and check (C0–C3) in this setting.
   Pointwise derivability need not produce a finitary derivation
   with restricted assertion syntax.
-  [Later proofs about ghost behaviors](https://github.com/hiloopai/silmaril-lean/pull/12338)
+  [Ghost behaviors](../../../../Silmaril/SSA/AssertionPowerset.md)
   include `assume_cannot_acquire` and `inhale_loses_identity`.
   **Open** Derive exchange of arbitrary regions including loops
   from the instruction equations alone, without extensionality
@@ -230,11 +241,21 @@ beside an environment.
   Fix the pure language as well as the action arities. The
   [targets](../../../../Silmaril/SSA/AssertionCompleteness/Targets/Defs.lean)
   express the general C1–C3 questions as propositions.
-  A [later counterexample](https://github.com/hiloopai/silmaril-lean/pull/12337)
-  settles the reading with **fixed framed specifications** negatively.
+- [x] (C3) [Fixed framed specifications](../../../../Silmaril/SSA/AssertionFlowcharts/README.md).
+  **Negative**
   `not_C3At` separates an effect-free exit from one preceded by
   an action specified to preserve the empty resource. Control rules
   preserve immediate return, although the framed outcomes coincide.
+  `tick_discard` derives the equation by adding the pinned
+  discard rule. More generally, the repair requires total,
+  read-only typing and a known pure result at the single exit.
+- [x] (C3) [Pure transitions](../../../../Silmaril/SSA/AssertionFlowcharts/README.md#completeness-for-pure-transitions).
+  For a single fix with a pure state transition and one exit,
+  `PureLoop.control_iff` characterizes framed validity by
+  derivability with control rules, given `PureJoin` and the
+  soundness hypotheses. The exit postcondition is arbitrary.
+  There is no bound on the number of silent transitions.
+  Normalization of nested fixes to this grammar remains open.
 - [ ] **Open** (C4) Relative completeness with extensionality and
   an expressive assertion oracle. For threads even the model class and
   reflection from contextual equivalence into pool equality are unsettled.
@@ -301,13 +322,17 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   `fork_terms` transfers safety to a fork and detach with a
   concrete split and known child names. `forget_detached` gives
   the tree after erasure. Nested threads retain scheduler encoding.
-- [ ] Compare the observations of escaping children, repeated spawns
-  inside loops, lock interference and the later fork calculus.
-  [Later work on residual threads](https://github.com/hiloopai/silmaril-lean/pull/12336)
-  extends the serialization result to sequence prefixes and
-  both inputs of a join. `serial_residual` still requires
-  spawn-free loop bodies. `all_local` allows spawning loops
-  for the locality conclusion.
+- [x] §10.12(c), §11.6.
+  [Full local spawn calculus](../../../../Silmaril/SSA/SpawnLaws/README.md#sequential-image-of-the-full-local-spawn-calculus).
+  `serial_residual` permits escaping children in sequence prefixes
+  and both inputs of a join. `serial_spawn` also permits spawning
+  loops. Under the hypotheses of `DerS.sound`, progress, typing
+  and `LocalThreads` it identifies framed outcomes **after closing**,
+  including possible divergence, with those of `serialS`.
+  Leaves are inhale-free. `loop_fusion` uses completion of
+  the residual child as the change of loop state.
+- [ ] Compare **open** exits retaining live children, lock interference
+  and translation into the later fork calculus.
 
 ## RA
 
@@ -336,9 +361,16 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   and parallel monotonicity with the specification second
   (`raW_refines_bind`, `raW_par_mono`, `raW_par_mono_along`). Check
   the hypotheses on the other thread, names and locality.
+- [x] §§9.5–9.6. [Exact moving-frame observations](../../../../Silmaril/SSA/RAMovingFrame/README.md).
+  `nominal_bind` and `nominal_dagger` preserve refinement
+  beside equivariant environments respecting the name bounds.
+  The loop invariant must survive each representative of every
+  unframed back edge. `refines_dagger` works with a fixed frame
+  and a specification triple. The exit includes the store and
+  the comparison retains possible divergence.
 - [ ] **Open** §§9.5(a,b,e–g), 9.6, 11.3. Compare Dvir–Kammar–Lahav
   semantics, refinement up to views, read elimination, deletion and
-  renumbering of messages, loops, moving-frame sequencing and maximal
+  renumbering of messages, composition for arbitrary environments and maximal
   precongruence. The six heap equations cannot be assumed in general RA.
 - [x] Fork plan (`lab-assertions-fork.md`) §§5, 7 stage 7.
   In Silmaril’s [new scheduler](../../ssa-ra-model-bridge.md),

@@ -26,6 +26,12 @@ theorem confined {x y : X} {s t : Finset A} (hs : s ⊆ supp x) (ht : t ⊆ supp
       (∀ a ∈ supp x \ s, π a = a) ∧ (∀ a ∉ s ∪ t, π a = a) :=
   Proofs.confined hs ht e
 
+/-- On normalized representatives equality is exactly the relation in §3.1. -/
+theorem normalized_eq_iff {x y : X} {s t : Finset A} (hs : s ⊆ supp x) (ht : t ⊆ supp y) :
+    Res.mk s x = Res.mk t y ↔ ∃ π : FinPerm A, π • x = y ∧ s.map π.toEmbedding = t ∧
+      (∀ a ∈ supp x \ s, π a = a) :=
+  Proofs.normalized_eq_iff hs ht
+
 /-- A normalized representative with private names outside a finite set. -/
 theorem fresh (o : Res A X) (b : Finset A) :
     ∃ s x, o = Res.mk s x ∧ s ⊆ supp x ∧ Disjoint s b :=

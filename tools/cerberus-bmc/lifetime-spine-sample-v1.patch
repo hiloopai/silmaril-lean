@@ -1,0 +1,102 @@
+--- a/backend/bmc/bmc.ml
++++ b/backend/bmc/bmc.ml
+@@ -527,6 +527,7 @@
+   Printf.eprintf "LIFETIME_VALUE control %d %d %d\n" (ast_id receiver) (ast_id emitted) (ast_id wrong_root);
+   let _, checkpoint_line = read_sample "checkpoint-before-enumeration" solver checkpoint ret in
+   Printf.eprintf "%s\n%!" checkpoint_line;
++  let spine_sample = ref (fun _ _ _ -> fun _ -> ()) in
+   if Sys.getenv_opt "SILMARIL_BMC_LIFETIME_SPINE_MAPS_V1" = Some "1" then begin
+     let weak = match bound with
+       | Expr (_, Ebound ((Expr (_, Ewseq (_, _, child))) as weak)) when get_id_expr child = load_uid -> weak
+@@ -582,6 +583,7 @@
+           add id; id in
+       let sorts = Hashtbl.create 16 and declarations = Hashtbl.create 64 and terms = Hashtbl.create 256 in
+       let sort_defs = ref [] and decl_defs = ref [] and term_defs = ref [] in
++      let constants = ref [] in
+       let record defs id text = defs := (id, tack (string_of_int id) [text]) :: !defs in
+       let rec sort s = local sorts (Sort.get_id s) (fun id ->
+         let repr = match Sort.get_sort_kind s with
+@@ -621,7 +623,10 @@
+           let repr = match AST.get_ast_kind (Expr.ast_of_expr e) with
+             | Z3enums.NUMERAL_AST when Arithmetic.is_int e -> tack "int" [Z.to_string (Arithmetic.Integer.get_big_int e)]
+             | Z3enums.APP_AST ->
+-              let d = string_of_int (decl (Expr.get_func_decl e)) in
++              let f = Expr.get_func_decl e in
++              if FuncDecl.get_decl_kind f = Z3enums.OP_UNINTERPRETED && Expr.get_args e = [] then
++                constants := (id,e) :: !constants;
++              let d = string_of_int (decl f) in
+               tack "app" (d :: List.map (fun x -> string_of_int (term (fuel - 1) x)) (Expr.get_args e))
+             | _ -> fail "expression AST kind" in
+           record term_defs id repr) in
+@@ -634,16 +639,51 @@
+       let destruct_installed, _ = installed "spine: installed destruct slot" destruct in
+       if not (Boolean.is_true (read ret_root) && Boolean.is_true (read destruct)) then
+         fail "spine terms: return/destruct assertion not true";
+-      let slots = Solver.get_assertions solver |> List.mapi (fun i root ->
+-        if List.mem i [common_installed;bind_installed;return_installed;destruct_installed] then ref_term root else "hole") in
++      let original = Solver.get_assertions solver in
++      let slots = List.mapi (fun i root ->
++        if List.mem i [common_installed;bind_installed;return_installed;destruct_installed] then ref_term root else "hole") original in
+       let refs = List.map ref_term [event;emitted;receiver;ret;Expr.simplify translated_return None] in
+       let table name defs = tack name [packed snd (List.sort (fun a b -> Int.compare (fst a) (fst b)) !defs)] in
+-      let wire = String.concat "\n" ["(lifetime-spine-assertions-v2";
+-        tack "slots" (List.map string_of_int [common_installed;bind_installed;return_installed;destruct_installed]);
+-        tack "refs" refs; tack "queue" [packed Fun.id slots];
+-        table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs; ")\n"] in
+-      let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
+-      Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire))
++      let ordered_constants = List.sort (fun a b -> Int.compare (fst a) (fst b)) !constants in
++      let integer e = if Arithmetic.is_int_numeral e then Z.to_string (Arithmetic.Integer.get_big_int e)
++        else fail "spine sample: nonground integer" in
++      let specified e =
++        let sort = LoadedInteger.mk_sort in
++        if not (Sort.equal sort (Expr.get_sort e) &&
++            FuncDecl.equal (List.hd (Datatype.get_constructors sort)) (Expr.get_func_decl e)) then
++          fail "spine sample: not specified Loaded_Int";
++        integer (args1 e) in
++      spine_sample := (fun live_solver model ret_arg ->
++        same "spine sample: return source" ret ret_arg;
++        let actual = Solver.get_assertions live_solver in
++        if List.length original <> List.length actual || not (List.for_all2 Expr.equal original actual) then
++          fail "spine sample: assertion vector changed between checkpoints";
++        let eval e = get "spine sample: strict model read" (Model.eval model e false) in
++        let roots = [common_root;rc_root;destruct;ret_root] in
++        if not (List.for_all (fun e -> Boolean.is_true (eval e)) roots) then fail "spine sample: false selected root";
++        let common_read = specified (args1 (args1 (eval common))) in
++        let witnessed_return = eval ret_arg in
++        let observed (i,e) =
++          let value = eval e in
++          let kind, payload = match Sort.get_sort_kind (Expr.get_sort e) with
++            | Z3enums.INT_SORT ->
++                if Arithmetic.is_int_numeral value then "int", integer value else "int", "unobserved"
++            | Z3enums.BOOL_SORT -> "bool",
++                (if Boolean.is_true value then "true" else if Boolean.is_false value then "false"
++                 else fail "spine sample: nonground bool")
++            | Z3enums.DATATYPE_SORT -> "specified", specified value
++            | _ -> fail "spine sample: unsupported constant" in
++          packed Fun.id [string_of_int i;kind;payload] in
++        let assignments = packed observed ordered_constants in
++        fun extracted ->
++          same "spine sample: extracted value" witnessed_return extracted;
++          let wire = String.concat "\n" ["(lifetime-spine-assertions-v3";
++            tack "slots" (List.map string_of_int [common_installed;bind_installed;return_installed;destruct_installed]);
++            tack "refs" refs; tack "queue" [packed Fun.id slots];
++            table "sorts" sort_defs; table "decls" decl_defs; table "terms" term_defs;
++            tack "sample" ["enumerator-sat-0-before-extraction";common_read;specified extracted;assignments]; ")\n"] in
++          let out = open_out_gen [Open_wronly;Open_creat;Open_excl;Open_binary] 0o644 path in
++          Fun.protect ~finally:(fun () -> close_out out) (fun () -> output_string out wire)))
+       (Sys.getenv_opt "SILMARIL_BMC_LIFETIME_SPINE_ASSERTIONS_V1");
+     let w = Printf.eprintf in
+     w "LIFETIME_SPINE v1\n";
+@@ -660,9 +700,11 @@
+   end;
+   value_enum_audit := Some (fun live_solver model ret_arg ->
+     let result, line = read_sample "enumerator-sat-0-before-block" live_solver model ret_arg in
++    let spine_finish = !spine_sample live_solver model ret_arg in
+     (* Keep the strict value, not the model; extraction can do its own reads. *)
+     fun extracted ->
+       same "extracted return differs from pre-extraction read" result extracted;
++      spine_finish extracted;
+       Printf.eprintf "%s\n%!" line)
+
+ let initialise_solver (solver: Solver.solver) =

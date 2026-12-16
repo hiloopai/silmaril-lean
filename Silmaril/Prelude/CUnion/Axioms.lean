@@ -2,6 +2,7 @@ module
 
 import all Silmaril.Prelude.CUnion.Examples
 import all Silmaril.Prelude.CUnion.Diagnostics
+import all Silmaril.Prelude.CUnion.Reflection.Examples
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms
 
@@ -12,7 +13,7 @@ run_cmd do
   let env := (← getEnv).setExporting false
   let owners := [`Silmaril.Prelude.CUnion.Defs, `Silmaril.Prelude.CUnion.Thms,
     `Silmaril.Proofs.Prelude.CUnion.Tags, `Silmaril.Prelude.CUnion.Examples,
-    `Silmaril.Prelude.CUnion.Diagnostics]
+    `Silmaril.Prelude.CUnion.Diagnostics, `Silmaril.Prelude.CUnion.Reflection.Examples]
   let allowed := [`propext, `Classical.choice, `Quot.sound]
   let mut checked : Nat := 0
   for (name, _) in env.constants do

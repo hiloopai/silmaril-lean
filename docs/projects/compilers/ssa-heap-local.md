@@ -59,6 +59,71 @@ state-passing form.
   Global return accepts every heap. The unit claim therefore concerns
   realisation on the prescribed extensions.
 
+## One-cell programs and comparison with ordinary state
+
+* [`alloc`, `read`, `write`, `free`](../../../Silmaril/SSA/HeapLocal/Allocation/Thms.lean)
+  have the §4.1 types using `HeapSlice.pts`. `allocGlobal_at` computes
+  the §5.1 global allocator from the canonical realiser by projecting
+  the returned address. It works for **every** address fresh for the heap
+  and the stored value. `no_raw_allocator` proves the deterministic
+  impossibility argument using a heap of zeros on a support of the
+  purported allocator. `canonical_unit_ne` witnesses the global identity
+  obstruction for every argument owning a nonempty heap.
+* [`Predicate.wp`](../../../Silmaril/SSA/HeapLocal/Predicate/Thms.lean)
+  is the set-valued state precondition in §5.4. Results must be
+  nonempty on every frame, and every result must preserve that frame.
+  `wp_ret`, `wp_bind`, `wp_keep` and the equations for `ret`, `bind`
+  and `keep` give the predicate-preserving strong monad laws.
+  `wp_frame`, `wp_forward` and `wp_backward` prove the frame rule and
+  both inclusions over the original `SSA.SepAlg.star`.
+* [`Predicate.probe_order`, `reuse` and `overwrite`](../../../Silmaril/SSA/HeapLocal/Contrast/Thms.lean)
+  distinguish the global orders on actual heaps. `probe_wp`,
+  `allocate_wp` and `release_wp` check the footprints in the two
+  examples where the preconditions separate. A frame can be consulted
+  without changing it. The allocator here returns all addresses outside
+  the current domain as ordinary, publicly observable values.
+
+## New results on the questions in §6
+
+The **partial** local monad admits complete Elgot iteration.
+[`completeElgot`, `completeElgot_total`, `completeElgot_iter`](../../../Silmaril/SSA/HeapLocal/Complete/Thms.lean)
+use the library’s [CALCO 2019 interface](../logic/calco2019.md) for Levy
+and Goncharov. Total guardedness means that **all loop bodies** are
+admitted. The loop itself may diverge. The carrier and monad operations
+are exactly `monad A true`.
+
+* [`kc_hits`, `union_kc_left`, `union_kc_right`](../../../Silmaril/SSA/HeapLocal/Order/Thms.lean)
+  describe successful substitution and its preservation of unions of
+  graphs. The order is pointwise flat. A successful approximation never
+  changes when more iterations are allowed.
+* [`iter_hits`, `iter_fix`, `iter_least`, `iter_forever`](../../../Silmaril/SSA/HeapLocal/Iteration/Thms.lean)
+  characterize the least solution. A success occurs at a finite stage.
+  A loop without such a stage yields bottom, including an infinite
+  succession of allocations. No common finite bound on running time is
+  assumed.
+* `iter_natural`, `iter_codiagonal` and `iter_uniform` give the Elgot
+  equations. The library derives dinaturality. [`distribute` and
+  `iter_strength`](../../../Silmaril/SSA/HeapLocal/Elgot/Thms.lean)
+  prove compatibility with the separating tensor across both branches
+  of the loop.
+* [`no_cartesian_strength`](../../../Silmaril/SSA/HeapLocal/Cartesian/Thms.lean)
+  rules out even a single component of Cartesian strength for the total
+  monad. A cell and a computation freeing it share an input footprint,
+  but the cell and the empty-footprint result cannot share an output
+  footprint. `no_cartesian_projection` rules out preserving the second
+  projection even for partial computations.
+* [`PER.counterexample`](../../../Silmaril/SSA/HeapLocal/PER/Thms.lean)
+  checks a precise reading of the tensor obstruction. Two pointwise
+  equivalence relations, invariant under renaming, have a separating
+  convolution which relates 0 to 1 and 1 to 2 on one cell, but never
+  0 to 2. The two witnesses use different decompositions of that heap.
+  This concerns pointwise transitivity and the existential split tensor.
+  It makes no claim about other notions of transitivity or proposed
+  repairs to the function space.
+
+These results do not settle accessibility, the closed structure or
+tensor of Eilenberg–Moore algebras, or the EEC† interpretation.
+
 ## Background and checks
 
 Krishnaswami credits Pitts, *Nominal Sets* (2013), O’Hearn and Pym on

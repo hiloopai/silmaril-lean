@@ -4,6 +4,15 @@ public import Silmaril.SSA.RAMovingFrame.Defs
 import Silmaril.Proofs.SSA.RAMovingFrame.Frozen
 import Silmaril.Proofs.SSA.RAMovingFrame.Nominal
 import Silmaril.Proofs.SSA.RAMovingFrame.Fixed
+import Silmaril.Proofs.SSA.RAMovingFrame.Rename
+import Silmaril.Proofs.SSA.RAMovingFrame.Outcomes
+import Silmaril.Proofs.SSA.RAMovingFrame.Bind
+import Silmaril.Proofs.SSA.RAMovingFrame.Closure
+import Silmaril.Proofs.SSA.RAMovingFrame.LogLoop
+import Silmaril.Proofs.SSA.RAMovingFrame.Overwrites
+import Silmaril.Proofs.SSA.RAMovingFrame.Repeat
+import Silmaril.Proofs.SSA.RAMovingFrame.Interrupted
+import Silmaril.Proofs.SSA.RAMovingFrame.Loop
 import Silmaril.Proofs.SSA.RAMovingFrame.Boundary
 import Silmaril.Proofs.SSA.RAMovingFrame.Triple
 import Silmaril.Proofs.SSA.RAMovingFrame.Write
@@ -288,5 +297,202 @@ theorem replay_total (r : ∀ h ∈ P, Replay c h d h)
     (post : ∀ C z l m, Tracks C l.val m.val → (z, m) ∈ Q → (z, l) ∈ R)
     (spec : (raW A V).TripleTotal d P Q) : (raW A V).TripleTotal c P R :=
   Proofs.SSA.RAMovingFrame.replay_total r hq hr post spec
+
+/-! ## Overwrites in changing frames and guarded loops -/
+
+/-- Stop rewriting after one deleted write. -/
+theorem overwrite_once (hc : Tree.FinSupp A c) (names : supp (𝔸 := A) b ⊆ insert x (supp v)) :
+    Overwrites τ x (storeThen τ x v c) (storeThen τ x b (storeThen τ x v c)) :=
+  Proofs.SSA.RAMovingFrame.overwrite_once hc names
+
+/-- The cut of the next iteration is above the previous one. -/
+theorem last_step (cur : AtLast h.val τ x) (st : (raW A V).Step (storeThen τ x v c) h B d k) :
+    AtLast k.val τ x ∧ ∀ g, SeesOld x h.val g → SeesOld x k.val g :=
+  Proofs.SSA.RAMovingFrame.last_step cur st
+
+/-- One implementation write can always be expanded even after earlier
+iterations have changed the two stores. -/
+theorem expand_related {C : Clock A} (e : Tracks C h.val k.val) (hd : Tree.FinSupp A d)
+    (cur : AtLast h.val τ x) (names : supp (𝔸 := A) b ⊆ insert x (supp v))
+    (out : Out τ x (writeF x v) h.val () l.val) :
+    ∃ F m m', (raW A V).Step (storeThen τ x b (storeThen τ x v d)) k ∅ (storeThen τ x v d) m ∧
+      (raW A V).Step (storeThen τ x v d) m ∅ d m' ∧ Tracks F l.val m'.val ∧
+      ∀ g, SeesOld x h.val g → Visible C g → Visible F g :=
+  Proofs.SSA.RAMovingFrame.expand_related e hd cur names out
+
+/-- Arbitrary supported code can follow a finite or infinite rewrite. -/
+theorem overwrites_bind {Y : Type} [Nominal A Y] {f : X → Tree (raSig A V).R Y}
+    {s : Finset A} (hf : FunSupports (↑s : Set A) f) (p : Overwrites τ x c d) :
+    Overwrites τ x (Tree.bind c f) (Tree.bind d f) :=
+  Proofs.SSA.RAMovingFrame.overwrites_bind hf p
+
+/-- Per-run clocks compose in the very same changing environment. -/
+theorem along_trans {E : Env A (WStore A V)} {f : Tree (raSig A V).R X}
+    (r : AlongReplay E c h d k) (t : AlongReplay E d k f l) : AlongReplay E c h f l :=
+  Proofs.SSA.RAMovingFrame.along_trans r t
+
+/-- Any finite or infinite sequence of overwrite eliminations, followed by
+an arbitrary common subtree, preserves concrete RA observations up to logs. -/
+theorem overwrites_replay (p : Overwrites τ x c d) (cur : AtLast h.val τ x) :
+    Replay c h d h :=
+  Proofs.SSA.RAMovingFrame.overwrites_replay p cur
+
+/-- Finite or infinite overwrite elimination in any moving environment that
+refers only to original timestamps. No equivariance of the environment. -/
+theorem overwrites_along (p : Overwrites τ x c d) (cur : AtLast h.val τ x)
+    (safe : ¬ (raW A V).Faults c h) (old : ∀ q, SeesOld x h.val (E.frame q).val) :
+    AlongReplay E c h d h :=
+  Proofs.SSA.RAMovingFrame.overwrites_along p cur safe old
+
+omit [Infinite A] in
+/-- Initial compatibility implies the frame only refers to old messages of x.
+This criterion also applies pointwise to a changing environment. -/
+theorem join_seesOld (cur : AtLast h.val τ x) (j : Join h k l) : SeesOld x h.val k.val :=
+  Proofs.SSA.RAMovingFrame.join_seesOld cur j
+
+variable {Y : Type} [Nominal A Y] {f g : X → V} {next : X → Y ⊕ X}
+
+/-- Unroll the actual least-fixed-point loops into the coinductive rewrite. -/
+theorem overwrite_dagger (hs : FunSupports (↑s : Set A) (overwriteRound τ x g f next))
+    (names : ∀ z, supp (𝔸 := A) (g z) ⊆ insert x (supp (f z))) (z : X) :
+    Overwrites τ x (Tree.dagger (writeRound τ x f next) z)
+      (Tree.dagger (overwriteRound τ x g f next) z) :=
+  Proofs.SSA.RAMovingFrame.overwrite_dagger hs names z
+
+omit [Nominal A X] in
+/-- The optimized loop cannot fault on its part. -/
+theorem write_loop_safe (cur : AtLast h.val τ x) (z : X) :
+    ¬ (raW A V).Faults (Tree.dagger (writeRound τ x f next) z) h :=
+  Proofs.SSA.RAMovingFrame.write_loop_safe cur z
+
+/-- Rounds that always return a back edge really have an infinite execution. -/
+theorem write_loop_diverges (hs : FunSupports (↑s : Set A) (writeRound τ x f next))
+    (back : ∀ i, ∃ j, next i = .inr j) (cur : AtLast h.val τ x) (z : X) :
+    (raW A V).Diverges (Tree.dagger (writeRound τ x f next) z) h :=
+  Proofs.SSA.RAMovingFrame.write_loop_diverges hs back cur z
+
+/-- Concrete constant-payload loops. Both have infinite executions and the
+implementation also replays beside every environment fitting the initial part. -/
+theorem spin_pair (cur : AtLast h.val τ x) (names : supp (𝔸 := A) b ⊆ insert x (supp v)) :
+    let next := fun _ : Unit => (Sum.inr () : Unit ⊕ Unit)
+    let c := Tree.dagger (writeRound τ x (fun _ => v) next) ()
+    let d := Tree.dagger (overwriteRound τ x (fun _ => b) (fun _ => v) next) ()
+    (raW A V).Diverges c h ∧ (raW A V).Diverges d h ∧
+      ∀ E, (∀ q, E.Fits h q) → AlongReplay E c h d h :=
+  Proofs.SSA.RAMovingFrame.spin_pair cur names
+
+/-- Overwrite elimination in every round of the loop, including infinite runs. -/
+theorem overwrite_loop_along (hs : FunSupports (↑s : Set A) (overwriteRound τ x g f next))
+    (names : ∀ z, supp (𝔸 := A) (g z) ⊆ insert x (supp (f z)))
+    (cur : AtLast h.val τ x) (old : ∀ q, SeesOld x h.val (E.frame q).val) (z : X) :
+    AlongReplay E (Tree.dagger (writeRound τ x f next) z) h
+      (Tree.dagger (overwriteRound τ x g f next) z) h :=
+  overwrites_along (overwrite_dagger hs names z) cur (write_loop_safe cur z) old
+
+/-! ## Refinement of nominal outcomes up to views and history embeddings -/
+
+variable {shift : Bool} {z : X} {o p q : Res A (X × WStore A V)}
+
+/-- Simultaneous permutation of keys, values and views transports the log comparison. -/
+theorem tracks_rename (π : FinPerm A) (e : Tracks C w u) :
+    Tracks (rename π C) (π • w) (π • u) :=
+  Proofs.SSA.RAMovingFrame.tracks_rename π e
+
+/-- Both log orders are reflexive on stores. -/
+theorem logs_refl (shift : Bool) (h : WStore A V) : Logs shift h h :=
+  Proofs.SSA.RAMovingFrame.logs_refl shift h
+
+/-- View-only comparison and comparison allowing shifts both preserve the observed heap. -/
+theorem logs_sc (a : Logs shift h k) {σ : A → Option V} (sc : SC k.val τ σ) :
+    SC h.val τ σ :=
+  let ⟨_, _, e⟩ := a
+  tracks_sc e h.wf sc
+
+/-- History embeddings compose also with shifts disabled. -/
+theorem logs_trans (a : Logs shift h k) (b : Logs shift k l) : Logs shift h l :=
+  Proofs.SSA.RAMovingFrame.logs_trans a b
+
+/-- Log comparison is equivariant. -/
+theorem logs_smul (π : FinPerm A) (a : Logs shift h k) : Logs shift (π • h) (π • k) :=
+  Proofs.SSA.RAMovingFrame.logs_smul π a
+
+/-- Use any requested representative of the implementation outcome. -/
+theorem logOrder_rep (m : LogOrder shift (Res.mk B (z, h)) p) :
+    ∃ k, p = Res.mk B (z, k) ∧ Logs shift h k :=
+  Proofs.SSA.RAMovingFrame.logOrder_rep m
+
+/-- Every nominal outcome is related to itself. -/
+theorem logOrder_refl (shift : Bool) (o : Res A (X × WStore A V)) : LogOrder shift o o :=
+  Proofs.SSA.RAMovingFrame.logOrder_refl shift o
+
+/-- Changing the middle representative does not affect transitivity. -/
+theorem logOrder_trans (a : LogOrder shift o p) (b : LogOrder shift p q) :
+    LogOrder shift o q :=
+  Proofs.SSA.RAMovingFrame.logOrder_trans a b
+
+/-- The exact fault-top order embeds in both modes of log refinement. -/
+theorem refAt_log (shift : Bool) (r : (raW A V).RefAt c d h) : LogRefAt shift c d h :=
+  Proofs.SSA.RAMovingFrame.refAt_log shift r
+
+/-- One-way refinement at a state is transitive, including the fault-top case. -/
+theorem logRefAt_trans {f : Tree (raSig A V).R X} (a : LogRefAt shift c d h)
+    (b : LogRefAt shift d f h) : LogRefAt shift c f h :=
+  Proofs.SSA.RAMovingFrame.logRefAt_trans a b
+
+/-- Concrete run replay implies refinement on nominal outcomes. -/
+theorem replay_log (r : Replay c h d h) : LogRefAt true c d h :=
+  Proofs.SSA.RAMovingFrame.replay_log r
+
+/-- Postcondition closure introduces no new support names. -/
+theorem supports_upLogs {Q : Set (X × WStore A V)} {s : Finset A}
+    (hq : Supports (↑s : Set A) Q) : Supports (↑s : Set A) (upLogs shift Q) :=
+  Proofs.SSA.RAMovingFrame.supports_upLogs hq
+
+/-- Fault-top refinement up to logs is reflexive. -/
+theorem logRefAt_refl (shift : Bool) (c : Tree (raSig A V).R X) (h : WStore A V) :
+    LogRefAt shift c c h :=
+  refAt_log shift (RefAt.refl c h)
+
+/-- Restore the private-name scope after sequencing. -/
+theorem logOrder_nu (B : Finset A) {o p : Res A (X × WStore A V)}
+    (m : LogOrder shift o p) : LogOrder shift (Res.nu B o) (Res.nu B p) :=
+  Proofs.SSA.RAMovingFrame.logOrder_nu B m
+
+/-- A common continuation may use any RA actions, including allocation. -/
+theorem logRefAt_bind_left {f : X → Tree (raSig A V).R Y}
+    (hc : Supports (↑s : Set A) c) (hf : FunSupports (↑t : Set A) f)
+    (r : LogRefAt shift c d h) : LogRefAt shift (Tree.bind c f) (Tree.bind d f) h :=
+  Proofs.SSA.RAMovingFrame.logRefAt_bind_left hc hf r
+
+/-- Changing the continuation requires refinement only at exits of the prefix. -/
+theorem logRefAt_bind_right {f g : X → Tree (raSig A V).R Y}
+    (hc : Supports (↑s : Set A) c) (hg : FunSupports (↑t : Set A) g)
+    (next : ∀ B z k, (raW A V).Exits c h B z k → LogRefAt shift (f z) (g z) k) :
+    LogRefAt shift (Tree.bind c f) (Tree.bind c g) h :=
+  Proofs.SSA.RAMovingFrame.logRefAt_bind_right hc hg next
+
+/-- The exact specification triple gives the implementation triple with the
+least postcondition closed under the chosen history comparison. -/
+theorem logRefAt_triple (ref : ∀ h ∈ P, LogRefAt shift c d h)
+    (hq : Supports (↑s : Set A) Q) (tr : (raW A V).Triple d P Q) :
+    (raW A V).Triple c P (upLogs shift Q) :=
+  Proofs.SSA.RAMovingFrame.logRefAt_triple ref hq tr
+
+/-- No blocking is possible in raW. Non-divergence transfers under the same closure. -/
+theorem logRefAt_total (ref : ∀ h ∈ P, LogRefAt shift c d h)
+    (hq : Supports (↑s : Set A) Q) (tr : (raW A V).TripleTotal d P Q) :
+    (raW A V).TripleTotal c P (upLogs shift Q) :=
+  Proofs.SSA.RAMovingFrame.logRefAt_total ref hq tr
+
+/-- Unrestricted RA bodies, a supported invariant on the implementation,
+and fault-top body refinement suffice for one-way loop refinement. -/
+theorem logRefAt_dagger {f g : X → Tree (raSig A V).R (Y ⊕ X)}
+    {u : Finset A} {I : Set (X × WStore A V)}
+    (hf : FunSupports (↑s : Set A) f) (hg : FunSupports (↑t : Set A) g)
+    (hi : Supports (↑u : Set A) I)
+    (back : ∀ z h B a l, (z, h) ∈ I → (raW A V).Exits (f z) h B (.inr a) l → (a, l) ∈ I)
+    (body : ∀ z h, (z, h) ∈ I → LogRefAt shift (f z) (g z) h) (init : (z, h) ∈ I) :
+    LogRefAt shift (Tree.dagger f z) (Tree.dagger g z) h :=
+  Proofs.SSA.RAMovingFrame.logRefAt_dagger hf hg hi back body init
 
 end Silmaril.SSA.RAMovingFrame

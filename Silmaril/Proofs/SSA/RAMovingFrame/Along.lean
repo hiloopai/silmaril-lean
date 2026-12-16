@@ -17,11 +17,11 @@ variable {A V : Type} [DecidableEq A] [Infinite A] [Nominal A V] {C : Clock A}
 variable {X : Type} [Nominal A X] {c d : Tree (raSig A V).R X}
   {h k l g s t : WStore A V} {B D N : Finset A}
 
-private theorem names (e : Tracks C h.val k.val) : supp (𝔸 := A) k ⊆ supp h := by
+theorem names (e : Tracks C h.val k.val) : supp (𝔸 := A) k ⊆ supp h := by
   rw [(wfInv A V).supp_val, (wfInv A V).supp_val]
   exact tracks_support e
 
-private theorem framed (e : Tracks C h.val k.val) (safe : ¬ (raW A V).Faults c h)
+theorem framed (e : Tracks C h.val k.val) (safe : ¬ (raW A V).Faults c h)
     (vis : Visible C g.val) (j : Join h g s) (st : (raW A V).Step c s B d t)
     (j' : Join l g t) :
     ∃ m s' t', Join k g s' ∧ (raW A V).Step c s' B d t' ∧ Join m g t' ∧

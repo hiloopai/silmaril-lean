@@ -36,7 +36,9 @@ The new names below are relative to `Silmaril.SSA.AssertionIdeas`.
 | §§5.8–9, 6.4, 7 | [`loop_test`, `simulate`, `fix_inv`, `guard_invariant`](Loops/Thms.lean) | Ordinary inductive invariants characterize loop typing. Relative uniformity needs a safe state map and a commuting square only at the invariant. The map can change the heap, branch or have no results. |
 | §5.9 | [`Promotion.promote`](Promotion/Thms.lean) | Replace an allocated cell with a block argument, preserving the original equation even across loops and calls. |
 | §§5.5–10 | [`Examples.worked`, `thread_jump`, `count_promoted`](Examples/Thms.lean) | Forward a read through a local call, eliminate an unreachable exit and change its continuation arbitrarily. A loop that increments its private cell returns the initial value plus the iteration count on every heap. |
+| §§6.4–5, Target A | [`Abstract.targetA`, `term_model`](Abstract/Thms.lean), [`targetA_lab`, `targetA_at`](Embedding/Thms.lean) | Abstract completeness for the indexed calculus over a fixed pure category and assertion oracle. Includes arbitrary primitive equations and a concrete powerset instance. |
 | §6.6, Target B | [`Allocation.straight`, `original`, `distinguishes`, `incomplete`, `separates_B_D`](Allocation/Thms.lean) | A counterexample with genuine loop-free heap regions, without an abstract choice instruction. |
+| §6.7, Target C | [`Flow.schematic`, `typed_iff`, `not_derivable`, `heap_targetC`](Flow/Thms.lean) | One exact heap test separates schematic validity for freely varying unit actions from derivability by the four fix axioms and the §6.4 guard rules. |
 | §6.8, Target D | [`typed_iff_raw`, `targetD`, `heap_complete`](Language/Thms.lean) | Relative completeness with a full predicate oracle and the original unframed extensionality test. |
 
 ## Corrections and scope
@@ -90,6 +92,78 @@ infinite paths or total correctness. This is a semantic transformation
 of block trees with arbitrary back edges, without a syntactic escape
 analysis or a compiler from arbitrary `SSA.LTm`.
 
+## Target A and the guard language
+
+Krishnaswami asks for a definition of K1 and completeness for that
+class. This is one choice of presentation. Fix a distributive category
+of pure maps, a [test algebra and primitive symbols](Abstract/Defs.lean).
+The tests are already classes modulo the oracle's equality. Each
+context has a Boolean algebra. Substitution preserves its operations.
+Existential quantification is left adjoint to weakening and commutes
+with substitution. Universal quantification is its Boolean dual.
+Equality tests justify substitution in predicates and computations.
+
+The computation model extends Krishnaswami's
+[`SSA.IndexedElgotFreyd`](../Krishnaswami/Cat/IndexedFreyd/Thms.lean)
+with the action of tests. `Abstract.Der` is an inductive calculus.
+Its non-guard rules are the port's (R), (F1–5) and (E1–4) on indexed
+combinators. The conditional rules include union, elimination of a
+ghost witness, pure uniformity and insertion of an invariant. For
+the last rule we require that filtering out back edges outside the
+invariant leaves the body unchanged on the invariant. This suffices
+even for bodies with faults. The [powerset instance](State/Thms.lean)
+proves the law by finite approximation. Take `view := id` to use
+exactly the original observations. [`models_posts`](Contracts/Thms.lean)
+validates the instruction rule for every valid contract and continuation.
+
+The [term model](../../Proofs/SSA/AssertionIdeas/Abstract/Thms.lean)
+quotients computation trees by derivations. In each conditional law,
+equality of classes gives a derivation of the premise. Each tree evaluates
+to its class. This yields completeness in the universe containing the
+trees, with soundness at any size. The [source embedding](Embedding/Defs.lean)
+reifies the direct interpreter and uses Krishnaswami's `D` for every
+region and label. `eval_direct` and `eval_label` compare the resulting
+trees to the original interpreters. `preserves_lab` embeds original
+equations and `dispatch` proves the round trip through `C`. Primitive
+symbols may expand to guarded trees.
+
+This result varies computations over the fixed oracle. It gives no
+syntactic completeness theorem for the pure assertion language itself.
+K1 compares untyped denotations. For a typed bare equation also check
+one side's safety and postcondition, as in `equation_iff_guard`.
+
+## Target C with exact guards
+
+Consider the [λ_lab region](Flow/Defs.lean) that tests `emp`, executes a
+unit action and tests `emp` again. Compare it to running the same region
+twice. These terms have no pure symbols. The action is unconstrained.
+The test is an entry guard, so a failed test yields no outcomes.
+
+[`wp_cut`](Flow/Thms.lean) gives all observations. From the empty
+heap either the action faults, there is no surviving return, or the
+only surviving result is unit on that same empty heap. Repeating the
+region preserves each possibility. On other heaps the first test
+already suppresses the computation. Thus the denotations agree for
+**every** interpretation, including nonlocal actions. Safety of the
+action on the empty heap is necessary and sufficient for the typed
+equation at all heaps. The `emp` test itself is local.
+
+In K1 let the actual state be a heap paired with a Boolean. The tests
+see the heap and the action toggles the Boolean. This is a model of
+**all** the indexed Freyd, Elgot and guard rules above. It also models
+every instruction postcondition rule valid for visible skip, hence
+every such rule common to the freely varying safe local actions.
+The two final bits differ. Soundness rules out a derivation even with
+intermediate terms using data and loops. `separates_A_C` also uses a
+nonempty class with the maximal specification of skip.
+
+This answers Target C negatively for the given rules and exact tests
+on the original heaps. The proof relies on the ability to isolate a
+whole state. It says nothing about completeness with freely interpreted
+tests, extra fixed-point or extensionality rules, nominal outcomes or
+trace semantics. C3 in the later machine calculus uses different
+observations and rules.
+
 ## Related results
 
 The [powerset guide](../AssertionPowerset.md) covers the strong Elgot
@@ -113,7 +187,9 @@ With the pinned dependencies, run from the repository root in Bash.
 
 ```sh
 m=Silmaril.SSA.AssertionIdeas
-make check CHECK_TARGETS="+$m.Allocation.Thms +$m.Examples.Thms"
-lake env leanchecker --fresh "$m.Allocation.Thms"
-lake env leanchecker --fresh "$m.Examples.Thms"
+roots=(Allocation Examples Flow)
+targets=()
+for r in "${roots[@]}"; do targets+=("+$m.$r.Thms"); done
+make check CHECK_TARGETS="${targets[*]}"
+for r in "${roots[@]}"; do lake env leanchecker --fresh "$m.$r.Thms"; done
 ```

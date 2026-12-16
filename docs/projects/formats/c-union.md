@@ -63,11 +63,76 @@ typedef struct {
   ABI even when their standalone default differs. The tree records arm
   names, multi-field member names and nested struct labels. Its geometry
   agrees with the selected layout by the tree class law.
-* Within a multi-field arm, the first occurrence of each explicit field
+* Within each arm, the first occurrence of each explicit field
   name keeps its label. Unnamed binders and later repetitions use
   `field0`, `field1`, etc., by zero-based position. If an explicit label
   occupies that name, the generator tries suffixes `_1`, `_2`, etc.
   Explicit names take priority even when they occur later in the arm.
+
+## Typed payloads and fields
+
+`T.reflectedArms` decomposes a value into its constructor index and
+payload. The payload type is `Unit` for zero fields, the field type
+itself for one, and a right-associated product for two or more.
+`put_get` reconstructs the original value. `get_put` recovers both the
+requested index and the supplied payload. Neither law needs a byte model.
+
+```lean
+open Silmaril.CReflect
+
+def bytes? (x : Cell) : Option (UInt32 × CLayout.Ranked .pointer UInt64) :=
+  Cell.reflectedArms.get? 1 x
+
+example : (shapeOf Cell).variants.count = 2 := rfl
+example : ((shapeOf Cell).fields (1 : Fin 2)).name (1 : Fin 2) = "data" := rfl
+example (n : UInt32) (p : CLayout.Ranked .pointer UInt64) :
+    (Cell.reflectedFields 1).get (n, p) (1 : Fin 2) = p := rfl
+```
+
+The variants and each constructor's fields have separate `Slots`. Their
+indices are already `Fin count`, so `toFin` and `fromFin` are identities.
+Each field projection returns the type at that index. A unary arm keeps
+its binder label in the shape even though its C member stores the field
+directly. The enclosing tag has no constructor or payload field index.
+
+## Storage and pointer queries
+
+Import `Silmaril.Prelude.CReflect.Projection` for physical projections
+and `Silmaril.Prelude.PointerMeta.Full` for metadata consistency checks.
+
+```lean
+example : ((bindingOf Cell).field (1 : Fin 2) (1 : Fin 2)).path = [1,1,1] := rfl
+example : ((bindingIn ScalarABI.Target.i386SysV Cell).field
+    (1 : Fin 2) (1 : Fin 2)).offset = 8 := by decide +kernel
+example : PointerFree Number := inferInstance
+example : PointerMeta.Full Cell ScalarABI.CScalar := inferInstance
+example : (PointerMeta.fields Cell (1 : Fin 2)).direct = [(1 : Fin 2)] := rfl
+```
+
+`HasBinding` and `HasBindingIn` check how the ordered slots fit the actual
+tree. In the example, the three steps visit the payload, the bytes arm
+and the data field. `tag?` projects the separate header. `flatten` uses
+the tree's disjunctive normal form. Choosing `numeric` still leaves a
+choice inside `Number`.
+
+`CTypeLike` and `CTypeLikeIn` additionally check the tag and field
+providers against the placed trees, ignoring display labels, and check
+each payload against its ordered tuple type. The default uses the selected
+ABI for its children. A packed child preserves its internal placement.
+If a provider fails the equality check, the generator reports the missing
+certificate and retains the positional binding. Each proof refers to the
+particular providers captured during derivation.
+
+`PointerMeta.eitherPaths T` lists direct and indirect pointer fields across
+all arms, including those inactive in any particular value. Each constructor
+groups its source fields, so it has no additional nominal arm provider.
+Even a single field uses its own type's metadata, including any independently
+declared arms inside that type. Metadata is resolved at the query site.
+Missing child evidence contributes `.unknown`.
+A known pointer in another arm still establishes containment. Freedom
+requires every stored position to be free, including the tag if present.
+`Full` and `FullIn` check agreement with the selected typed geometry.
+They do not certify a runtime pointer width or a right to dereference.
 
 ## Scope
 
@@ -83,19 +148,20 @@ tag first and the payload at its aligned offset. Neither form requires
 a codec. Geometry alone proves nothing about valid images, byte order,
 pointer validity, C access rules or recovery of payloads.
 
-For typed field recovery and explicit byte policies, opt in to
+For explicit byte policies, opt in to
 [`c_union_bridge`](c-union-bridge.md) after `c_union`.
 
 ## Verify
 
 The [examples](../../../Silmaril/Prelude/CUnion/Examples.lean) nest the cell
-inside a row. The [compiler probe](../../../tests/formats/c-union/Compare.lean)
-generates 21 C11 assertions for each target and runs the host fixture.
+inside a row. The [reflection tests](../../../Silmaril/Prelude/CUnion/Reflection/Examples.lean)
+cover typed projections, packing, unknown metadata and conflicting providers.
+The [compiler probe](../../../tests/formats/c-union/Compare.lean) generates
+21 C11 assertions per target, including the reflected pointer offset,
+and runs the host fixture.
 
 ```sh
 lake build --wfail +Silmaril.Prelude.CUnion.Axioms +Silmaril.Prelude.CUnion.Diagnostics
 tests/formats/c-union/check.sh
-for m in Silmaril.Prelude.CUnion.{Defs,Thms,Derive,Examples,Diagnostics} Silmaril.Proofs.Prelude.CUnion.Tags; do
-  SILMARIL_REPLAY_MODULE="$m" lake env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean || exit 1
-done
+lake env leanchecker --fresh Silmaril.Prelude.CUnion.Axioms
 ```

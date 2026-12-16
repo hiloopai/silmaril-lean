@@ -109,4 +109,62 @@ structure Replay [Nominal A X] (c : Tree (raSig A V).R X) (h : WStore A V)
     ∃ C m, (raW A V).Exits d k B z m ∧ Tracks C l.val m.val
   diverges : (raW A V).Diverges c h → (raW A V).Diverges d k
 
+/-- Coinductive syntax rule for zero or more overwrite eliminations. Each
+changed node consumes a write. From the first unchanged subtree onwards
+all actions are allowed. No execution or refinement law is assumed. -/
+def Overwrites [Nominal A X] (τ x : A) (c d : Tree (raSig A V).R X) : Prop :=
+  ∃ L : Tree (raSig A V).R X → Tree (raSig A V).R X → Prop, L c d ∧
+    ∀ c d, L c d → c = d ∨ ∃ v b c' d', supp (𝔸 := A) b ⊆ insert x (supp v) ∧
+      Tree.FinSupp A d' ∧ c = storeThen τ x v c' ∧ d = storeThen τ x b (storeThen τ x v d') ∧
+      L c' d'
+
+/-- The four observations of a moving-frame run, retaining the concrete
+private names and an embedding visible to every environment state. -/
+structure AlongReplay [Nominal A X] (E : Env A (WStore A V)) (c : Tree (raSig A V).R X)
+    (h : WStore A V) (d : Tree (raSig A V).R X) (k : WStore A V) : Prop where
+  exits : ∀ {D q B N z l q'}, (raW A V).AExits E D c h q B N z l q' →
+    ∃ C m, (raW A V).AExits E D d k q B N z m q' ∧ Tracks C l.val m.val ∧
+      ∀ q, Visible C (E.frame q).val
+  covers : ∀ {D q q'}, (raW A V).ACovers E D c h q q' → (raW A V).ACovers E D d k q q'
+  divAt : ∀ {D q q'}, (raW A V).ADivAt E D c h q q' → (raW A V).ADivAt E D d k q q'
+  infs : ∀ {D q}, (raW A V).AInfs E D c h q → (raW A V).AInfs E D d k q
+
+/-- One round of a guarded loop. The payload and the next control
+state may depend on the input. An inl result leaves the loop. -/
+noncomputable def writeRound {Y : Type} (τ x : A) (v : X → V) (next : X → Y ⊕ X) (z : X) :
+    Tree (raSig A V).R (Y ⊕ X) :=
+  storeThen τ x (v z) (Tree.ret (next z))
+
+/-- The unoptimized round issues another write at the same location first. -/
+noncomputable def overwriteRound {Y : Type} (τ x : A) (b v : X → V) (next : X → Y ⊕ X) (z : X) :
+    Tree (raSig A V).R (Y ⊕ X) :=
+  storeThen τ x (b z) (writeRound τ x v next z)
+
+/-- Rename location keys in an embedding. Timestamps are local to each key. -/
+def rename (π : FinPerm A) (C : Clock A) : Clock A where
+  time y := C.time (π⁻¹ y)
+  strict y := C.strict (π⁻¹ y)
+  zero y := C.zero (π⁻¹ y)
+  loose y := C.loose (π⁻¹ y)
+
+/-- With shifts disabled, this compares stores only up to views. -/
+def Logs (shift : Bool) (h k : WStore A V) : Prop :=
+  ∃ C, (shift = false → ∀ y t, C.time y t = t) ∧ Tracks C h.val k.val
+
+/-- Close a postcondition under the chosen store comparison. -/
+def upLogs (shift : Bool) (Q : Set (X × WStore A V)) : Set (X × WStore A V) :=
+  {p | ∃ k, Logs shift p.2 k ∧ (p.1, k) ∈ Q}
+
+variable [Nominal A X]
+
+/-- Compare actual nominal outcomes by choosing a common binder and result. -/
+def LogOrder (shift : Bool) (o p : Res A (X × WStore A V)) : Prop :=
+  ∃ B z h k, o = Res.mk B (z, h) ∧ p = Res.mk B (z, k) ∧ Logs shift h k
+
+/-- Krishnaswami’s fault-top order with a comparison of stores at nominal exits. -/
+def LogRefAt (shift : Bool) (c d : Tree (raSig A V).R X) (h : WStore A V) : Prop :=
+  (raW A V).Faults d h ∨ (¬ (raW A V).Faults c h ∧
+    (∀ o, (raW A V).ExitsTo c h o → ∃ p, (raW A V).ExitsTo d h p ∧ LogOrder shift o p) ∧
+    ((raW A V).Diverges c h → (raW A V).Diverges d h))
+
 end Silmaril.SSA.RAMovingFrame

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Prelude.CUnion.Defs
+public import Silmaril.Prelude.CUnion.Derive.Binding
 public meta import Lean.Meta.Instances
 public meta import Lean.Elab.SyntheticMVars
 
@@ -46,7 +46,9 @@ private def labels (fields : Array (String × Expr)) : MetaM Expr := do
 private structure Arm where
   ty : Expr
   names : Expr
-  branch : Expr
+  index : Expr
+  reflected : Branch
+  types : Array Expr
 
 /-- Arrow and underscore binders have hygienic names. Reserve the first
 occurrence of each explicit label before assigning positional names. -/
@@ -91,8 +93,10 @@ private def arm (ctor : Name) (index : Expr) : MetaM Arm := do
       let decl ← f.fvarId!.getDecl
       let names ← mkAppOptM ``LayoutTree.HasNames.names #[some decl.type, none]
       return (decl.userName, names)
-    let names ← if children.size == 1 then pure children[0]!.2 else labels (fieldLabels children)
-    return ⟨ty, names, ← mkLambdaFVars fields index⟩
+    let named := fieldLabels children
+    let names ← if named.size == 1 then pure named[0]!.2 else labels named
+    return ⟨ty, names, ← mkLambdaFVars fields index, ← branch ctor fields (named.map Prod.fst),
+      ← fields.mapM inferType⟩
 
 private def integerInfo (t : Name) : CoreM (Bool × Nat) := do
   for (u, s, width) in [(``UInt8, ``Int8, 8), (``UInt16, ``Int16, 16),
@@ -166,6 +170,20 @@ private def trees (name : Name) (profile names : Expr) : MetaM Unit := do
         let tree ← mkAppOptM ``LayoutTree.namedTreeIn #[none, some abi, some inst, some t, none, none]
         install (name ++ `instHasLayoutTreeIn) (← mkLambdaFVars #[a, abi, inst] tree)
 
+-- A custom child layout or tree can disagree with its C declaration.
+-- Keep positional reflection in that case, without claiming typed agreement.
+private def certify (name : Name) (abi : Expr) (params : Array Expr) (tag? : Option Expr)
+    (fields : Array (Array Expr)) : MetaM Unit := do
+  let selected := params.isEmpty
+  let kind := if selected then `CTypeLike else `CTypeLikeIn
+  let value? ← try
+      pure (some (← typedUnion (mkConst name) abi selected tag? fields))
+    catch e =>
+      logInfo m!"'{privateToUserName name}' has no derived {kind}: {e.toMessageData}"
+      pure none
+  if let some value := value? then
+    install (name ++ kind.appendBefore "inst") (← mkLambdaFVars params value)
+
 private def generate (name : Name) (stx : Syntax) (profile : Expr) : MetaM Unit := do
   let ind ← getConstInfoInduct name
   if ind.isRec || ind.all.length != 1 || ind.ctors.isEmpty || !ind.levelParams.isEmpty ||
@@ -179,6 +197,8 @@ private def generate (name : Name) (stx : Syntax) (profile : Expr) : MetaM Unit 
   let n := ind.ctors.length
   let mut tys := #[]
   let mut branches := #[]
+  let mut reflected := #[]
+  let mut fieldTypes := #[]
   let mut names := #[]
   let mut keys := #[]
   for i in List.finRange n do
@@ -186,7 +206,9 @@ private def generate (name : Name) (stx : Syntax) (profile : Expr) : MetaM Unit 
     let key ← relativeKey name ctor
     let alt ← arm ctor (toExpr i)
     tys := tys.push alt.ty
-    branches := branches.push alt.branch
+    branches := branches.push alt.index
+    reflected := reflected.push alt.reflected
+    fieldTypes := fieldTypes.push alt.types
     keys := keys.push key
     names := names.push (key.toString (escape := true), alt.names)
   -- Validate labels and the entire table before scheduling any generated declarations.
@@ -211,6 +233,27 @@ private def generate (name : Name) (stx : Syntax) (profile : Expr) : MetaM Unit 
   let ty ← mkAppM ``CLayout.Record.ty #[record]
   install (name ++ `instHasType) (← mkAppOptM ``CLayout.HasType.mk #[some t, some ty])
   trees name profile outer
+  let typed ← emit (name ++ `reflectedArms) (← reflectedArms name reflected)
+  let ms ← emit (name ++ `reflectedFields) (← reflectedFields typed reflected)
+  let titles ← mkAppM ``List.get #[← mkListLit (mkConst ``String) (names.toList.map fun p => mkStrLit p.1)]
+  let shape ← mkAppM ``Arms.shape #[typed, titles, ms]
+  install (name ++ `instHasShape) (mkApp2 (mkConst ``CReflect.HasShape.mk) t shape)
+  let code? ← if tag?.isNone then pure none else do
+    let tagType ← inferType (mkConst (name ++ `tags))
+    pure (some tagType.getAppArgs[0]!)
+  install (name ++ `instArmInfo) (← mkAppM ``PointerMeta.ArmInfo.grouped #[t])
+  install (name ++ `instChildren) (← children t code? fieldTypes)
+  withLocalDecl `A .implicit (mkSort 1) fun a =>
+    withLocalDeclD `abi a fun abi => do
+      let aligned ← mkAppM ``ABI.Aligned #[abi, ids]
+      withLocalDecl `inst .instImplicit aligned fun inst => do
+        let binding ← bindUnion t abi code? (fieldTypes.map Array.size)
+        install (name ++ `instHasBindingIn) (← mkLambdaFVars #[a, abi, inst] binding)
+        certify name abi #[a, abi, inst] code? fieldTypes
+  let binding ← mkAppOptM ``CReflect.bindingIn #[some ids, none, some profile, some t, none, none, none, none]
+  install (name ++ `instHasBinding)
+    (← mkAppOptM ``CReflect.HasBinding.mk #[some t, some ids, none, none, none, some binding])
+  certify name profile #[] code? fieldTypes
 
 initialize registerBuiltinAttribute {
   name := `c_union

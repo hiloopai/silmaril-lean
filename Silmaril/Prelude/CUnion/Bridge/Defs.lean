@@ -13,26 +13,9 @@ open LayoutRep
 
 variable {T κ : Type} {n : Nat} {variant : T → Fin n}
 
-/-- A lossless decomposition indexed by the declaration's existing arm projection.
-The second law also certifies that reconstruction selects the requested arm. -/
-structure Arms (variant : T → Fin n) where
-  Fields : Fin n → Type
-  get : (x : T) → Fields (variant x)
-  put : (i : Fin n) → Fields i → T
-  put_get : ∀ x, put (variant x) (get x) = x
-  get_put : ∀ i args, Sigma.mk (variant (put i args)) (get (put i args)) =
-    (⟨i, args⟩ : Sigma Fields)
-
 namespace Arms
 
 variable (a : Arms variant) {inner : CLayout.Layout n}
-
-def split (x : T) : Sigma a.Fields := ⟨variant x, a.get x⟩
-
-/-- Project typed fields at a statically selected index, when it is active. -/
-def get? (i : Fin n) (x : T) : Option (a.Fields i) :=
-  let arg := a.split x
-  if h : arg.1 = i then some (h ▸ arg.2) else none
 
 /-- One model per constructor, indexed by the full resolved slot geometry. -/
 abbrev Policies (inner : CLayout.Layout n) := (i : Fin n) → Fixed (a.Fields i) (inner.member i)

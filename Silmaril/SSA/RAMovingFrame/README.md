@@ -137,3 +137,83 @@ condition is needed on those fixed frames because the proof projects a
 safe implementation run to the owned part, applies the specification
 triple in the empty frame and keeps the original implementation frame.
 There is no inference that arbitrary cuts fit every new frame.
+
+## Repeated elimination across frame changes and loop rounds
+
+`Overwrites` is a coinductive **syntax** condition. Each changed node
+writes once in the implementation and twice in the specification, at
+one fixed location through one view key. Each specification continuation
+has finite support. The condition on the two payloads is checked again
+at every node. Rewriting may continue forever or stop at an arbitrary
+common subtree. `overwrite_once` and `overwrites_bind` give constructors
+for clients. `last_step` keeps the writer current. `expand_related`
+composes a new gap with the existing clock instead of overwriting old
+messages. `overwrites_replay` proves refinement even for a nonterminating
+sequence of eliminations. It can feed both separation rules above.
+
+`overwrites_along` gives `AlongReplay` on the original environment.
+This includes all four moving-frame observations, with a visible final
+embedding for each exit. It requires safety on the short program’s
+part and `SeesOld` at each frame. The frame must leave x to the writer
+and all its views at x must refer to messages in the **original** log.
+`join_seesOld` discharges this when the frame fits the initial part.
+The other frame cells may change and the environment need not be nominal.
+The extra write is scheduled before the matching write in the same frame.
+Every short step costs one or two real steps. The proof keeps an
+intermediate configuration for divergence and replays each marked move.
+`along_trans` composes these observations.
+
+`writeRound` and `overwriteRound` are bodies for the existing
+`Tree.dagger`. Input-dependent payloads and control select return or
+another round. `overwrite_dagger` proves the syntax condition,
+`write_loop_safe` discharges safety, and `overwrite_loop_along` combines
+the results. `write_loop_diverges` constructs an infinite run when
+every round continues. `spin_pair` gives two such actual loops with
+constant payloads and the moving-frame comparison. Use `atLast_nonempty`
+for initial states. No fairness, finite unrolling bound or termination
+assumption is imposed.
+
+These repeated deletions are guarded by concrete writes. Arbitrary
+intervening computations between rewritten nodes, updates at noncurrent
+locations, and frames that begin to rely on newly issued timestamps
+are outside this rule. The general exact loop rules above have different
+hypotheses and preserve the full log.
+
+## Fault-top refinement modulo private names (§9.5e.1–3, g)
+
+`Logs false` fixes all timelines and allows forward movement of views
+on the implementation side. `Logs true` also allows the embeddings
+described above. `LogOrder` compares two original `Nom.Res` outcomes
+by finding a common scope and result and related stores. `LogRefAt`
+compares trees at the same store, with specification faults at top,
+exit inclusion up to `LogOrder`, and preservation of may-divergence.
+`refAt_log` embeds the original refinement in either order.
+`replay_log` puts the write eliminations above into the second order.
+
+* `tracks_rename` renames keys, views, payloads and the clock
+  simultaneously. `logs_smul`, `logOrder_rep` and `logOrder_nu`
+  transport the relation through permutations, changes of representative
+  and enclosing scopes. The support condition on hidden messages is
+  essential to the argument that a representative of the shorter log
+  supplies enough names for the longer one.
+* `logOrder_refl`, `logOrder_trans`, `logRefAt_refl` and
+  `logRefAt_trans` give preorders on outcomes and trees.
+  `logRefAt_bind_left` works with the same supported continuation.
+  `logRefAt_bind_right` only needs the continuation comparison at
+  actual exits. Both require a supported implementation prefix.
+* `upLogs` closes a postcondition under the selected order.
+  `supports_upLogs` preserves its support, and `logs_sc` preserves the
+  thread-indexed current heap. `logRefAt_triple` and `logRefAt_total`
+  need the comparison only on the owned parts and a supported
+  specification postcondition. They yield the closed postcondition
+  with the original frame at all framed exits.
+* `logRefAt_dagger` lifts either nominal order to arbitrary loop bodies.
+  Both functions and the implementation invariant must have finite
+  support. Every concrete implementation back edge must restore the
+  invariant. The body comparison holds only at states in that invariant.
+  There is no specification triple or global safety hypothesis. The
+  proof replays the specification from the related state at each round.
+  On an infinite path it permutes the implementation back edge and
+  continuation to follow fresh representatives of the specification.
+  This theorem compares nominal outcomes at a fixed initial state.
+  It imposes no syntactic restriction on the code inside a round.

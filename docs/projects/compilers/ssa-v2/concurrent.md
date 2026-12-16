@@ -76,8 +76,17 @@ a separate interpretation of that relation.
   unrestricted input and exits and `FreePre` on specifications.
   `Conway.framed_reg` and `framed_lab` admit dependent refinements
   when the input supplies a common frame sufficient at every exit.
-- [ ] (S8) **Open** Lift using endpoint typings alone at restrictive
-  exits, and handle arbitrary pure uniformity in the pinned system.
+- [x] (S8) **Negative** [Independence of pure uniformity](../ssa-conservativity.md#why-pure-uniformity-cannot-be-derived-in-general).
+  `Uniformity.equal_lab` equates a one-entry loop with a
+  two-entry loop whose second entry is dead. Both have the same
+  partial typing. In a model with a singleton state and location
+  value, `Uniformity.separate` rules out every pinned inner
+  derivation for any effect algebra. The separating marker tests
+  derivability. It is absent from the actual machine outcomes.
+  `Uniformity.sequential` gives a proof using base simulation.
+- [ ] (S8) **Open** Lift the fragment without uniformity using
+  endpoint typings alone at restrictive exits. Check the standard
+  heap and outer thread rules separately from the independence proof.
 - [x] (S9) **Negative** `Choice.nonconservative` uses two
   interpretations of a pure choice symbol. No custom region axiom
   is required. `reflect_region` and `reflect_label` exclude

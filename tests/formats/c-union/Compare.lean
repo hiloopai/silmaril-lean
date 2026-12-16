@@ -1,6 +1,8 @@
 module
 import Silmaril.Prelude.CUnion.Examples
 meta import Silmaril.Prelude.CUnion.Examples
+import Silmaril.Prelude.CReflect.Projection
+meta import Silmaril.Prelude.CReflect.Projection
 
 open Silmaril Silmaril.CUnion.Examples
 
@@ -33,9 +35,8 @@ public def main (args : List String) : IO Unit := do
     | throw (IO.userError "expected two fields in the bytes arm")
   let bytes := (CLayout.aggregate .struct packed fun i => (fields i).field abi)
   record "Bytes" bytes ["count", "data"].get
-  check "__builtin_offsetof(Row, cell.payload.bytes.data)"
-    ((Row.record.layout abi).offset 1 + (Cell.record.layout abi).offset 1 +
-     (Cell.payload.layout abi).offset 1 + bytes.offset 1)
+  let data := (CReflect.bindingIn abi Cell).field (1 : Fin 2) (1 : Fin 2)
+  check "__builtin_offsetof(Row, cell.payload.bytes.data)" ((Row.record.layout abi).offset 1 + data.offset)
   IO.println "int main(void) { int value = 42; Cell x = {7, {.bytes = {1, &value}}};"
   IO.println s!"  return x.tag != {Cell.tagValue 1} || x.payload.bytes.data != &value;"
   IO.println "}"

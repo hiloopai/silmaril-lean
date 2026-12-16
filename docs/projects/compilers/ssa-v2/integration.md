@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`dc94879baa0a97a87789a483cbee55c0d7862d97`. Its links identify
+`524346addd956edf458ef8bf21fa9626776e5c2a`. Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
@@ -85,8 +85,19 @@ check slot visibility or use the [ambient quotient](../../../../Silmaril/SSA/Iso
 The [writer countermodel](../../../../Silmaril/SSA/Isotope/LetIter/Counterexample/Thms.lean)
 also limits soundness of let-η under weaker model assumptions. In LambdaSSA
 the opt-in complete relation treats instructions as effectful and strictly
-extends the standard relation. To settle *ssa* §5.3, first transport the
-relations and witnesses to the **same** signatures, terms and model class.
+extends the standard relation.
+
+- [x] [Native equations on matching signatures](../ssa-native-equations.md).
+  `NativeEquations.Abort.separation` distinguishes historical
+  LetIter equality from inherited λ_lab for an effectful empty
+  elimination. `Entry.separation` distinguishes native
+  `Region.Paper.Eqv` on moving a let across a two-label table.
+  The extended native relations admit the respective equations.
+  `send_iff` preserves and reflects λ_iter equality when jumping
+  with the result to a fixed exit. `inherited_uniformity`
+  accepts a state map equal to a syntactically pure representative.
+  These examples leave open the converse in *ssa* §5.3 and
+  agreement with extended native relations on general graphs.
 
 - [ ] Check the entire path from each sequential fragment through λ_iter,
   λ_lab and the chosen LambdaSSA relation, including inverse/composition

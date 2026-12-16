@@ -415,10 +415,11 @@ segment in the revised (P7) argument.
 ## Fork preconditions and choice
 
 The [fifth path list](delta-fork.tsv) runs from `98dd29c` to
-`28edfc9acf0684441d624c08194b6a8cd73782f1`, observed on
-2026-12-16. These three commits are outside the
-[replay results](checks.md#source-results). The net change from
-the pin now covers 152 paths, including 34 additional Lean topics.
+`28edfc9acf0684441d624c08194b6a8cd73782f1`. The three
+intermediate revisions received a statement comparison.
+See [the later build](checks.md#source-results) on the
+repaired aggregate. The net change from the pin now covers
+152 paths, including 34 additional Lean topics.
 
 At `8d5fdbb`, in `lean/SSA/Thread/PoolUnifEq.lean`,
 `SSA.Ref.CEqLab.fixUnif_pool` applies to a **pure**
@@ -443,3 +444,23 @@ terms and the equation for the loop bodies. It uses a restricted
   Compare adding determinism to the duplication premise with
   excluding choice from read-only and justifying discard separately.
   Use the resulting effect rules for (S12).
+
+### Decision 46
+
+Three further commits through
+`dd053451293484c13aa1f3975142c444f40af087` on 2026-12-16
+modify seven paths already in the inventory of changes.
+
+| Changed paths | Result |
+| --- | --- |
+| `lean/SSA/Thread/PoolFreshSim.lean` and `PoolLawForkFork.lean` | At `d6353ec` the result about the whole part becomes `SSA.Pool.Known.supports_whole`. The existing name `supp_whole` denotes the result about memory. |
+| `lean/SSA.lean` | At `fed6c40` the aggregate includes the additional fork, uniformity and first-segment results. |
+| `notes/concurrent/{equations,syntax,theorems}.md` and `notes/lab-assertions-fork.md` | The notes track these proofs and distinguish the scope of the rule from that of the pool interpretation. |
+
+Krishnaswami retains `fixUnif` **without** a name retention
+premise in the derivation system. Typed thread equality has
+unrestricted uniformity. For pool soundness of derivations
+combining uniformity with thread laws, check name retention
+at each use of the rule. The case of losing a name remains
+open. Distinguish the revised rule from
+[derivability in the pinned inner calculus](concurrent.md#judgements).

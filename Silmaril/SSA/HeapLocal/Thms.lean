@@ -1,6 +1,10 @@
 module
 
 public import Silmaril.SSA.HeapLocal.Sequence.Thms
+public import Silmaril.SSA.HeapLocal.Cartesian.Thms
+public import Silmaril.SSA.HeapLocal.Complete.Thms
+public import Silmaril.SSA.HeapLocal.Contrast.Thms
+public import Silmaril.SSA.HeapLocal.PER.Thms
 public import Silmaril.SSA.Krishnaswami.Cat.ElgotMonad.Thms
 
 /-!

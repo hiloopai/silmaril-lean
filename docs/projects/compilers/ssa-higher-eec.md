@@ -4,7 +4,7 @@
 *ssa-v2*, revision `80df7eaef18731316a51ccf036a32b6eb662b033`. The
 [attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 records the Lean tree and third-party provenance. The procedure encoding,
-comparison proofs and relational counterexample here are new Silmaril work.
+higher-order language, comparisons and counterexamples here are new Silmaril work.
 They make no corrections to the pinned formalization.
 
 ## Storing a procedure
@@ -61,6 +61,102 @@ context. `interp_labelOp` and `interp_directOp` identify these values
 with the denotations of the derived terms. This recodes semantics.
 The derived terms themselves still use the source primitive in their bodies.
 
+## Adding arbitrary value functions
+
+The native encoding applies when the result is a linear hom. To also
+support functions returning arbitrary values, import the same theorem
+header. This extension addresses the departure from EEC in §7 of
+`notes/lambda-iter-and-eec.md`. It uses Krishnaswami’s enriched model
+and both of its iterators (`notes/proofs.md` §§8.1–8.7, 8.12).
+It additionally assumes a cartesian closed value category
+(`MonoidalClosed V`). It works with generalized elements, without
+assuming that global points distinguish maps.
+
+| API | Role |
+| --- | --- |
+| [Value, Computation](../../../Silmaril/SSA/HigherEEC/Types.lean) | Ordinary arrows `.fn A B` are values. Their arguments and results can themselves contain arrows, powers, copowers and linear homs. |
+| [Term](../../../Silmaril/SSA/HigherEEC/Terms.lean) | `Term K X Y` denotes a value in context `X`. A computation with stoup `P` and result `Q` has type `Term K X (.hom P Q)`. `comp` substitutes a value context, `seq` composes linear maps in the same context. |
+| [Ports](../../../Silmaril/SSA/HigherEEC/Ports.lean) | A binary tree gives the payload sum, the sum of returners and the product of labels. The empty tree uses zero, empty and top respectively. Single leaves have no padding. |
+| [eval](../../../Silmaril/SSA/HigherEEC/Semantics.lean) | A source interpretation and an environment of extra closed constants determine a map between the interpreted value types. |
+| [Eqn](../../../Silmaril/SSA/HigherEEC/Equations.lean), [sound](../../../Silmaril/SSA/HigherEEC/Sound.lean) | Every derivation yields equality of interpretations. This includes βη, context substitution, both feedback laws for each of unfolding, naturality, diagonal and uniformity, and the full native equations with syntactic purity. |
+
+`Term.value` and `Term.compute` accept whole native judgments.
+`valObj_ofValue`, `compObj_ofComputation`, `context_eq` and `stoup_eq`
+compare their types. `eval_value` and `eval_compute` compare the maps
+across those equalities. `value_iff` and `compute_iff` preserve **and
+reflect** denotational equality in each such model.
+`Eqn.from_toPower` and `Eqn.to_fromPower` prove that the conversion
+between the general function and the native procedure representation
+is invertible in the syntax. `eval_toPower` and `eval_fromPower`
+identify the conversion with `powerIso`.
+
+The higher-order uniformity rules require a commuting square and a
+value map on payloads. `mapRet_pure` and `mapLab_pure` show that the
+two lifts have pure Kleisli form. The lift on labels reverses direction.
+There is no requirement that the loop body itself be pure.
+
+### Worked examples
+
+`Examples.square A` captures an endofunction and returns the function
+that applies it twice. `square_apply` computes this on an arbitrary
+argument in the relational model. `square_loop` uses the first port
+to square the function, sends the result around the back edge to the
+second port and exits on the next pass. `square_labels` proves the
+dual label equation. Their [syntactic proofs](../../../Silmaril/SSA/HigherEEC/Derived.lean)
+use `Eqn.twoStep` and `Eqn.twoLabels`, which eliminate the intermediate
+port for **any** linear procedure by unfolding and βη alone.
+
+This is an explicit-substitution language. Soundness does not establish
+completeness, syntactic conservativity over EEC†, or a translation of
+arbitrary higher-order functions to first-order SSA. The value context
+is cartesian. The linear stoup remains separate. No rule captures a
+live label as data or asserts higher-order dominance.
+
+## Higher-order procedures and the first-order fragments
+
+Import [Realization](../../../Silmaril/SSA/HigherEEC/Realization.lean)
+separately. It applies [StrongIndexed](../../../Silmaril/SSA/StrongIndexed/README.md)
+to the extended types and terms. This is a consequence of its solution to
+`notes/proofs.md` §§8.9–8.10. It uses the existing monad, algebra
+construction, iterators and fragment translations.
+
+In [Kleisli](../../../Silmaril/SSA/HigherEEC/Kleisli.lean),
+`procedure d p q Γ` is a bijection. Supply a model `M`, a strong
+monad `T`, an indexed equivalence `d` from the direct fragment to
+`T`, and witness copowers `p` and `q` of the unit by `A` and `B`.
+For their objects `P` and `Q`, the result is
+
+```text
+V(Γ, C(P,Q)) ≃ V(Γ × A, T B).
+```
+
+This commutes with context substitution, pure lifts and sequencing.
+`procedureIso` makes it an object isomorphism with `(T B)^A` when
+the base is closed. The functions in this bijection are semantic maps.
+Surjectivity does not assert every map is definable by a term.
+
+The namespace `Realization` specializes to
+`StrongIndexed.Closed.elgotModel L`. Supply a strong Elgot monad `L`
+on a cartesian closed distributive base with equalizers, and
+coequalizers in its Eilenberg–Moore category. As in StrongIndexed, the
+object universe is `max u v` and the hom universe is `v`.
+
+* `retIso` and `labIso` identify the two procedure objects with
+  the same exponential. On labels the input and output are reversed.
+  `retIso_apply` and `labIso_apply` identify uncurrying with `retK`
+  and `labK`.
+* `retK_eq_iff` and `labK_eq_iff` reflect equality of maps.
+  `retK_map` and `labK_map` give the monad unit. `retK_seq` and
+  `labK_seq` give bind with the shared context. `retK_iter` and
+  `labK_fix` give exactly the parameterized iteration of `L`.
+* `direct_iff`, `labels_iff` and `region_iff` compare the
+  higher-order interpretation of embedded λ_iter terms, λ_lab label
+  terms and regions with their first-order Kleisli interpretations in
+  both directions. These are equalities in each fixed interpretation.
+  Use `StrongIndexed.interp` to choose common instructions for both
+  sides. An arbitrary EEC† interpretation can assign two different
+  effects to the same instruction.
+
 ## Why forcing a thunk can be impure
 
 [Examples.resume](../../../Silmaril/SSA/HigherEEC/Examples.lean)
@@ -71,7 +167,8 @@ In the relational model, choose the empty relation for the stored thunk.
 The computation cannot return the unit, whereas a pure Kleisli map must.
 `resume_not_pure` and `resume_no_pure_equivalent` prove the distinction
 for signatures with no pure instructions. The latter uses the full
-syntactic-purity theory. This refutes the proposed relaxation of the
+syntactic-purity theory. `resume_no_higher_pure_equivalent` carries the separation
+through `Eqn` with no extra constants. This refutes the proposed relaxation of the
 purity **criterion**. It does not refute every individual uniformity
 equation involving an impure map.
 
@@ -85,7 +182,8 @@ The source models and soundness theorems are in
 `lean/SSA/Model/{RelEEC,ConsistentEEC}.lean` and `EEC/Purity.lean`.
 
 ```sh
-lake build --wfail +Silmaril.SSA.HigherEEC.Thms +Silmaril.SSA.HigherEEC.Examples
+lake build --wfail +Silmaril.SSA.HigherEEC.Thms +Silmaril.SSA.HigherEEC.Examples +Silmaril.SSA.HigherEEC.Realization
 lake env leanchecker --fresh Silmaril.SSA.HigherEEC.Thms
 lake env leanchecker --fresh Silmaril.SSA.HigherEEC.Examples
+lake env leanchecker --fresh Silmaril.SSA.HigherEEC.Realization
 ```
