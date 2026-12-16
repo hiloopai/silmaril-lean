@@ -22,6 +22,7 @@ inductive Program (P E : Type) : SSA.Ctx (sig P E) → Type
   | expr (a : Plan P E) : Program P E Γ
   | branch (l r : Plan P E) : Program P E [A]
   | loop (l r : Plan P E) : Program P E []
+  deriving DecidableEq
 
 namespace Program
 
