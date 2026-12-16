@@ -7,6 +7,9 @@ records the original pin `80df7eaef18731316a51ccf036a32b6eb662b033`
 and third-party credits. The [preceding release](krishnaswami-bridge.md)
 remains available. Silmaril supplied the module layout, conversions, aliases, counterexample and checked clients.
 
+The [next release](krishnaswami-runs.md) transports validity along the
+pool order and gives two standard-heap counterexamples to the converse of H2.
+
 Import [`Silmaril.SSA.KrishnaswamiValidity.Thms`](../../../Silmaril/SSA/KrishnaswamiValidity/Thms.lean)
 for the public API. Narrower imports end in `Generic.Thms`, `Models.Thms`,
 `SC.Thms` and `RA.Thms`.
