@@ -24,13 +24,6 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k : sig.LTy}
 abbrev phase (s : Source) : RTm (model N) (loc :: Γ) finish .reg :=
   external (.slet (.lam claim) (draw s))
 
-private theorem suspend (r : RTm (model N) Γ finish .reg) :
-    external (.lam r.wk : RTm (model N) Γ finish (.lab finish)) = .lam (external r).wk := by
-  change RTm.lam (redirect (.s .z) (r.wk.ren Ren.wk.lift)) = _
-  rw [← BaseStructure.subst_ofRen, ← Subst.lift_ofRen, BaseStructure.subst_wk,
-    BaseStructure.subst_ofRen, Signature.Proofs.redirect_wk]
-  rfl
-
 private theorem call_den (γ : (model N).env Γ) (a : N) (x : (model N).lab k) :
     (external (call k)).den (γ, a) x = Tree.ret () := by
   induction k with
