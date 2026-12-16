@@ -90,7 +90,7 @@ to it. For the numbered rows the two jobs `CI` and `lean / check on prove`
 succeeded on the corresponding PR head. The earlier
 [fixed revisions and kernel replay](checks.md) are separate.
 In particular [#12595](https://github.com/hiloopai/silmaril-lean/pull/12595)
-has a [later check on 17 unchanged files](https://github.com/hiloopai/silmaril-lean/actions/jobs/153171224249).
+has a [later check on 17 unchanged files](https://github.com/hiloopai/silmaril-lean/actions/runs/49723108562/job/153171224249).
 It has no successful ready-state proof job of its own.
 
 Run the following from the repository root with the pinned toolchain and
