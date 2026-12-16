@@ -40,4 +40,24 @@ def Allocated {A : sig.Ty} (P : Assn (model N) Γ) (Q : Assn (model N) (A :: Add
   ∀ γ, (P.sat γ).Nonempty → ∀ (y : N) (a : (model N).ty A) (w : Heap N),
     y ∉ Nom.supp γ → w ∈ Q.sat ((γ, y), a) → y ∈ w.dom
 
+namespace Overwrite
+
+/-- Observe the most recent address. Its cell can contain any number or pointer. -/
+noncomputable def footprint (N : Type) [DecidableEq N] [Infinite N] (Γ : Ctx sig) :
+    Assn (model N) (Addr :: Addr :: Γ) :=
+  (Assn.eqTop (.var .z)).and (ptAny (.var .z))
+
+/-- Inhale an address, store its pointer in a newly allocated cell, observe
+the cell's key and use the observed address to overwrite the pointer. -/
+noncomputable def program (N : Type) [DecidableEq N] [Infinite N] (Γ : Ctx sig) (k : ℕ) :
+    RTm (model N) Γ (.arr .unit) .reg :=
+  .inhale Addr .emp (.op .alloc (BaseStructure.Weakening.ptr .z)
+    (.observe Addr (footprint N (Addr :: Γ)) (.op .write (.pair (.var .z) (numT k)) (.app .stoup .unit))))
+
+/-- Return unit and leave the isolated cell containing the number. -/
+noncomputable def code (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) : Parameters.Code N [] :=
+  { IsolatedCell.allocateOnly N k with c := program N [] k }
+
+end Overwrite
+
 end SSA.BasePreservation.AllocationKeys

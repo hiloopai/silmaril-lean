@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.BasePreservation.AllocationKeys.Defs
-import Silmaril.Proofs.SSA.BasePreservation.AllocationKeys.Comparison
+import Silmaril.Proofs.SSA.BasePreservation.AllocationKeys.Coverage
 
 /-! # Proving isolated-cell comparisons by preserving heap keys
 
@@ -51,4 +51,35 @@ theorem isolated (hq : ∀ γ, (p.P.sat γ).Nonempty → IsolatedCell.Hidden p.Q
     (h : Check false p.c) (d : Proven (ProtectedNames.trial p)) : Proven (ProducerTest.fresh p) :=
   edited (.same _) (allocated hq) h d
 
+/-! ## A live comparison left open by the earlier code and exit tests -/
+
+namespace Overwrite
+variable (N) (k : ℕ)
+
+/-- Unbounded cell contents are compatible with a fixed key. -/
+theorem fixed : FixedKeys (footprint N Γ) :=
+  Proofs.Overwrite.fixed N
+
+theorem check : Check false (code N k).c :=
+  Proofs.Overwrite.check N k
+
+theorem hidden (γ : (model N).env []) : IsolatedCell.Hidden (code N k).Q γ :=
+  Proofs.Overwrite.hidden N k γ
+
+theorem live : ProducerTest.Escaping (code N k) :=
+  IsolatedCell.allocation_live N k
+
+/-- Even after any allowed edit the old nonblocking code test fails. -/
+theorem remaining : IsolatedCell.Remaining (code N k) :=
+  Proofs.Overwrite.remaining N k
+
+theorem trial : Proven (ProtectedNames.trial (code N k)) :=
+  Proofs.Overwrite.trial N k
+
+/-- Compare the unchanged program, with its pointer inhale and active
+observation, to the weakened specification on a fresh added address. -/
+theorem comparison : Proven (ProducerTest.fresh (code N k)) :=
+  isolated (fun γ _ => hidden N k γ) (check N k) (trial N k)
+
+end Overwrite
 end SSA.BasePreservation.AllocationKeys
