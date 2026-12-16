@@ -22,7 +22,7 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k : sig.LTy}
 
 local notation "D" => Der (specs N) (effects N)
 local notation "X" => exits (model N) Γ l
-local notation "Y" => exits (model N) Γ (.arr l.erase)
+local notation "Y" => exits (model N) Γ (LTy.arr (LTy.erase l))
 
 theorem presuppose (d : D (.eqLab L t u M)) : TypedEquation (specs N) (effects N) L t u M :=
   let p := BasePreservation.Endpoints.label (fun _ _ _ _ h => h) d
@@ -62,7 +62,8 @@ private theorem round (d : D (.lab .part X t M)) :
     D (.eqLab X (.slet (realize (model N) (LTm.pack l .stoup)) (single t)) t M) := by
   have e := unpack_pack (Sg := specs N) X
   have a := Der.eqEffectLab (presuppose e).left (LTyR.set_set ..) e .stoup
-  have b := Der.sletLab pack (Der.sletLab unpack d)
+  have b : D (.lab .part X (.slet (realize (model N) (LTm.pack l .stoup)) (single t)) M) :=
+    Der.sletLab pack (Der.sletLab unpack d)
   have h : (single t).ssubst (realize (model N) (LTm.pack l .stoup)) =
       .slet (realize (model N) (LTm.unpack l (LTm.pack l .stoup))) t := by
     rw [single, RTm.ssubst, plug, LTm.unpack_ssubst, LTm.stoup_ssubst]
