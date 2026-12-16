@@ -79,10 +79,12 @@ def rowSignatures (table : Array Slot) (n : Nat) : Except Issue (Array Nat) := d
     | some sig => pure sig
     | none => throw (.malformed "missing row")
 
-def words (e : Endian) (width count : Nat) : Parser (Array Nat) := do
-  let mut a := #[]
-  for _ in [0:count] do a := a.push (← field (uint e width))
-  return a
+def words (e : Endian) (width count : Nat) : Parser (Array Nat) :=
+  go count #[]
+where
+  go : Nat → Array Nat → Parser (Array Nat)
+    | 0, acc => pure acc
+    | n + 1, acc => do go n (acc.push (← field (uint e width)))
 
 /-- Retain the original hash table, row order and column order for whole-index checks. -/
 structure Index where
@@ -109,7 +111,8 @@ def readMatrix (e : Endian) : Parser Index := do
   let slots := signatures.zipWith Slot.mk ids
   let rows ← liftM (rowSignatures slots n)
   let mut columns := #[]
-  for _ in [0:l] do
+  if l > 7 then throw (.malformed "too many package columns")
+  for _ in List.range l do
     let id ← field (uint e 4)
     let some s := sectionKind id | throw (.unsupported "package column")
     if columns.contains s then throw (.malformed "duplicate column")
