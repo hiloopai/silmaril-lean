@@ -12,10 +12,10 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 
 | If you want to… | Read |
 | --- | --- |
-| Write a typed block or test a translation | [Runnable clients](ssa-v2/clients.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) |
+| Write a typed block or test a translation | [Block syntax (`ssa%`)](guides/ssa-block-syntax.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) · [runnable clients](ssa-v2/clients.md) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
-| Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) |
+| Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [transport across implementations](hoare-transport.md) |
 | Reason about shared memory | [Program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
 
@@ -26,7 +26,7 @@ For `bed92cca65c5cd18f093585f182c6932944f0ddc`, import
 The [revision and name tables](ssa-v2/krishnaswami-cas.md#revision-and-name-tables)
 identify changed files and public names.
 
-- **Ownership.** [Krishnaswami’s CAS rule](ssa-v2/krishnaswami-cas.md#compare-and-swap)
+- **Ownership.** [Krishnaswami’s compare-and-swap (CAS) rule](ssa-v2/krishnaswami-cas.md#compare-and-swap)
   tracks the caller’s resources after success or mismatch. The
   [test-and-set lock](ssa-v2/krishnaswami-cas.md#a-test-and-set-lock)
   carries a resource through a spin loop without guaranteeing termination.
@@ -66,6 +66,7 @@ and [additional results](ssa-v2/extensions.tsv) lead to public imports.
 For a later revision, use the tables in its own guide.
 
 Run the documentation and inventory checks from the repository root.
+When adding a guide, link it from this index or another indexed page.
 
 ```sh
 node tests/ssa/krishnaswami/check_docs.cjs
