@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.IndexedKrishnaswami.Nesting
 public import Silmaril.SSA.IndexedKrishnaswami.Validation
+public import Silmaril.SSA.IndexedKrishnaswami.RegionElimination
 
 /-!
 # Indexed lexical regions and ordinary SSA programs

@@ -156,7 +156,7 @@ deps = ["Prelude", "Semantics", "Logic", "Numeric", "Formats", "Machine"]
 [[region]]
 name = "Compiler"
 scope = "C compiler machinery over Cerberus Core: the Core elaboration correctness theorems, the compiler category and its Cerberus instance, the Clang JSON frontend, the Core reader and verified Core fragments. Also imports the x86 tree (`Silmaril.X86`) and the older `Silmaril.Compile` tree, which are not regions."
-deps = ["Prelude", "Semantics", "Logic", "Cerberus", "Machine"]
+deps = ["Prelude", "Semantics", "Logic", "Cerberus", "Machine", "SSA"]
 
 [[region]]
 name = "Servers"

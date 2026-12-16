@@ -27,20 +27,73 @@ private theorem pull_up (r : BoundCtx.Renaming β δ) (ρ : BoundEnv (Ty.denote 
   funext i
   exact Fin.cases rfl (fun _ => rfl) i
 
+section Binders
+
+variable {m : Type → Type} [Monad m] (M : InstructionModel (Ty.denote I.base) Φ m)
+  (P : Isotope.Parallel.ParOp m) (C : Isotope.Parallel.Control .iter (Ty.denote I.base) m)
+  (γ : FreeEnv (Ty.denote I.base) (.nil : Isotope.Ctx Empty _))
+
+private theorem denote_bv_cast (i : Fin n) (h : β.get i = A) (ρ : BoundEnv (Ty.denote I.base) β) :
+    Derivation.denote _ M P C (h ▸ (Derivation.bv (β := β) (i := i))) γ ρ = pure (h ▸ ρ i) := by
+  cases h
+  rw [Derivation.denote]
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem denote_rename (d : Derivation Φ .nil β c A) (r : BoundCtx.Renaming β δ)
+    (ρ : BoundEnv (Ty.denote I.base) δ) :
+    (Typing.rename r d).denote _ M P C γ ρ = d.denote _ M P C γ (pull I r ρ) := by
+  induction d generalizing k δ <;> simp only [Typing.rename, Derivation.denote, *, pull_up]
+  exact denote_bv_cast I M P C γ _ _ _
+
+theorem denote_lift (d : Derivation Φ .nil β c A) (ρ : BoundEnv (Ty.denote I.base) β)
+    {X : Ty S.Base} (x : Ty.denote I.base X) :
+    (Typing.lift d).denote _ M P C γ (ρ.snoc x) = d.denote _ M P C γ ρ :=
+  denote_rename I M P C γ d (.succ β X) (ρ.snoc x)
+
+private theorem subst_up {σ : Fin n → Tm Empty Φ k} (s : Subst (Γ := .nil) β δ σ)
+    {ρ : BoundEnv (Ty.denote I.base) δ} {ξ : BoundEnv (Ty.denote I.base) β}
+    (h : ∀ i, Derivation.denote _ M P C (s i) γ ρ = pure (ξ i)) (a : Ty.denote I.base A) :
+    ∀ i, Derivation.denote _ M P C (s.up A i) γ (ρ.snoc a) = pure (ξ.snoc a i) := by
+  intro i
+  refine Fin.cases ?_ (fun j => ?_) i
+  · exact denote_bv_cast I M P C γ 0 rfl (ρ.snoc a)
+  · exact (denote_rename I M P C γ (s j) (.succ δ A) _).trans (h j)
+
+set_option backward.isDefEq.respectTransparency false in
+theorem denote_bsubst (d : Derivation Φ .nil β c A)
+    {σ : Fin n → Tm Empty Φ k} (s : Subst (Γ := .nil) β δ σ)
+    (ρ : BoundEnv (Ty.denote I.base) δ) (ξ : BoundEnv (Ty.denote I.base) β)
+    (h : ∀ i, Derivation.denote _ M P C (s i) γ ρ = pure (ξ i)) :
+    Derivation.denote _ M P C (Typing.bsubst s d) γ ρ = Derivation.denote _ M P C d γ ξ := by
+  induction d generalizing k δ with
+  | bv => simpa only [Typing.bsubst, Derivation.denote] using h _
+  | fv | unit => simp only [Typing.bsubst, Derivation.denote]
+  | op _ ih | inl _ ih | inr _ ih | abort _ ih =>
+    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h]
+  | pair _ _ ih ik | par _ _ ih ik =>
+    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h, ik s ρ ξ h]
+  | let₁ _ _ ih ik | iter _ _ ih ik =>
+    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h, fun a => ik _ _ _ (subst_up I M P C γ s h a)]
+  | let₂ _ _ ih ik =>
+    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h,
+      fun a b => ik _ _ _ (subst_up I M P C γ _ (subst_up I M P C γ s h a) b)]
+  | case _ _ _ ih ik il =>
+    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h,
+      fun a => ik _ _ _ (subst_up I M P C γ s h a), fun b => il _ _ _ (subst_up I M P C γ s h b)]
+
+end Binders
+
 theorem eval_bv_cast (i : Fin n) (h : β.get i = A) (ρ : BoundEnv (Ty.denote I.base) β) :
     evalWith I J (h ▸ (Derivation.bv (Φ := Φ) (Γ := .nil) (β := β) (i := i))) ρ =
       Tree.ret (h ▸ ρ i) := by
-  cases h
-  rw [evalWith, Derivation.denote]
-  rfl
+  let _ := treeMonad I
+  exact denote_bv_cast I J I.sch.inter (control I) _ i h ρ
 
-set_option backward.isDefEq.respectTransparency false in
 private theorem eval_rename (d : Derivation Φ .nil β c A) (r : BoundCtx.Renaming β δ)
     (ρ : BoundEnv (Ty.denote I.base) δ) :
     evalWith I J (Typing.rename r d) ρ = evalWith I J d (pull I r ρ) := by
-  unfold evalWith
-  induction d generalizing k δ <;> simp only [Typing.rename, Derivation.denote, *, pull_up]
-  exact eval_bv_cast I J _ _ _
+  let _ := treeMonad I
+  exact denote_rename I J I.sch.inter (control I) _ d r ρ
 
 theorem eval_under {b : Tm Empty Φ (n + 1)} {X Y : Ty S.Base}
     (d : Derivation Φ .nil (.snoc β Y) b A) (ρ : BoundEnv (Ty.denote I.base) β)
@@ -50,37 +103,13 @@ theorem eval_under {b : Tm Empty Φ (n + 1)} {X Y : Ty S.Base}
   rw [BoundCtx.Renaming.underBinder, pull_up]
   rfl
 
-private theorem subst_up {σ : Fin n → Tm Empty Φ k} (s : Subst (Γ := .nil) β δ σ)
-    {ρ : BoundEnv (Ty.denote I.base) δ} {ξ : BoundEnv (Ty.denote I.base) β}
-    (h : ∀ i, evalWith I J (s i) ρ = Tree.ret (ξ i)) (a : Ty.denote I.base A) :
-    ∀ i, evalWith I J (s.up A i) (ρ.snoc a) = Tree.ret (ξ.snoc a i) := by
-  intro i
-  refine Fin.cases ?_ (fun j => ?_) i
-  · exact eval_bv_cast I J 0 rfl _
-  · exact (eval_rename I J (s j) (.succ δ A) _).trans (h j)
-
-set_option backward.isDefEq.respectTransparency false in
 theorem eval_subst (d : Derivation Φ .nil β c A)
     {σ : Fin n → Tm Empty Φ k} (s : Subst (Γ := .nil) β δ σ)
     (ρ : BoundEnv (Ty.denote I.base) δ) (ξ : BoundEnv (Ty.denote I.base) β)
     (h : ∀ i, evalWith I J (s i) ρ = Tree.ret (ξ i)) :
     evalWith I J (Typing.bsubst s d) ρ = evalWith I J d ξ := by
-  unfold evalWith
-  induction d generalizing k δ with
-  | bv => exact (h _).trans (eval_bv_cast I J _ rfl _).symm
-  | fv | unit => simp only [Typing.bsubst, Derivation.denote]
-  | op _ ih | inl _ ih | inr _ ih | abort _ ih =>
-    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h]
-  | pair _ _ ih ik | par _ _ ih ik =>
-    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h, ik s ρ ξ h]
-  | let₁ _ _ ih ik | iter _ _ ih ik =>
-    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h, fun a => ik _ _ _ (subst_up I J s h a)]
-  | let₂ _ _ ih ik =>
-    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h,
-      fun a b => ik _ _ _ (subst_up I J _ (subst_up I J s h a) b)]
-  | case _ _ _ ih ik il =>
-    simp only [Typing.bsubst, Derivation.denote, ih s ρ ξ h,
-      fun a => ik _ _ _ (subst_up I J s h a), fun b => il _ _ _ (subst_up I J s h b)]
+  let _ := treeMonad I
+  exact denote_bsubst I J I.sch.inter (control I) _ d s ρ ξ h
 
 theorem eval_inst {b : Tm Empty Φ (n + 1)} {X : Ty S.Base}
     (db : Derivation Φ .nil (.snoc β X) b A) (da : Derivation Φ .nil β c X)

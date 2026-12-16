@@ -133,6 +133,37 @@ and downward closure of visibility. We make no claim of unconditional
 standard behavior for unsynchronized accesses, equality of raw histories,
 or automatic transfer of source effect and equation laws to weak memory.
 
+## Private CAS words
+
+[ReleaseAcquire.Spin.Thms](../../../Silmaril/SSA/SeparationInstitution/ReleaseAcquire/Spin/Thms.lean)
+compares the release/acquire lock table with the
+[bridge’s private compare-and-swap words](../ssa-ra-model-bridge.md).
+Names are under `ReleaseAcquire.CAS`. This is a new institutional
+comparison for stage 8 of Krishnaswami’s `lab-assertions-fork.md`.
+The implementation, probe semantics and simulation are the bridge’s.
+
+- `partial_iff` preserves and reflects the visibility certificate,
+  reachable fault exclusion and the framed nominal postcondition.
+- `advancing_iff` compares divergence by advancing turns or a divergent
+  thread with divergence in the table scheduler. `total_iff` additionally
+  checks the stuck test and completion at **every** private-word prefix.
+  Both directions apply to arbitrary representations of the decoded pool.
+- `execution_eq` and `institution_eq` identify the interpretations and
+  their institutions on all links using these observations. `compiled_iff`
+  retains the source name. `implement` gives the contract at any concrete
+  initial representation, with the same entry conditions as the table.
+
+For a pool with `Progress`, unrestricted divergence is possible **iff**
+a failed probe is reachable (`Progress.diverges_iff`). Weak fairness of
+advancing turns, including message selection, rules out every infinite
+step path (`no_fair_path`). Completion is existential. The theorem does
+not guarantee that an unfair execution completes.
+[The examples](../../../Silmaril/SSA/SeparationInstitution/ReleaseAcquire/Spin/Examples.lean)
+apply the implementation theorem to Krishnaswami’s fractional-lock
+program for every well-formed initial history. `unfair_poll` uses the
+bridge’s free/held/free word to exhibit unrestricted divergence without
+advancing divergence.
+
 ## Examples and references
 
 [Dynamic.Thms](../../../Silmaril/SSA/SeparationInstitution/Dynamic/Thms.lean)
@@ -160,7 +191,7 @@ From the repository root in Bash, with the pinned dependencies, run
 
 ```sh
 p=Silmaril.SSA.SeparationInstitution
-roots=("$p".{Native.Refined,Native.Threads,Concurrent.Equations,ReleaseAcquire.Views,ReleaseAcquire.Examples.Thms})
+roots=("$p".{Native.Refined,Native.Threads,Concurrent.Equations,ReleaseAcquire.Views,ReleaseAcquire.Spin.Examples})
 lake --wfail build "${roots[@]/#/+}"
 for m in "${roots[@]}"; do lake env leanchecker --fresh "$m"; done
 bash scripts/check-layout.sh

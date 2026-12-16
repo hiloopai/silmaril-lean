@@ -197,6 +197,44 @@ without requiring a decision procedure for them.
   under exactly its hypotheses on the machine, state algebra, specifications
   and user equations. This gives no converse from validity to derivability.
 
+## Spawning and residual threads
+
+In Neel’s [`Ref.STm`](../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Defs.lean),
+a computation may leave threads running when it returns. The
+[native translation](../../Silmaril/Calculi/SSABridge/Spawn/Defs.lean)
+uses LetParIter for sequencing, parallel joins, cases and feedback.
+Two instruction forms receive the current context as a tuple.
+
+| Native call | Payload | Interpretation |
+| --- | --- | --- |
+| `Call.region` | Typed ordinary or assertion-bearing code | Run it and attach an empty residual thread. |
+| `Call.start` | A typed unit-valued child block | Close the child’s own threads and schedule the resulting tree as a thread of the parent. |
+
+`Spawn.depth` counts nesting through child blocks. At depth zero the
+child type is empty. Each child carries native code for a smaller depth.
+This makes the interpreter recursive on the code’s static nesting. It puts
+no bound on loop iterations or on how many threads a loop creates.
+Both kinds of call are conservatively marked effectful.
+
+The interpreter uses Neel’s [`seqS` and `iterS`](../../Silmaril/SSA/Krishnaswami/Par/Spawn/Defs.lean)
+and [`joinP`](../../Silmaril/SSA/Krishnaswami/Par/SpawnEquiv/Defs.lean).
+Native sequencing races residual work against the continuation. The
+correspondence uses the source unit laws without assuming associativity
+of this scheduling operation.
+
+- [`Spawn.compile_den`](../../Silmaril/Calculi/SSABridge/Spawn/Thms.lean)
+  gives equality of the entire tree, including the residual thread at
+  every return. `emit_den` allows any sufficient static depth.
+  `close_den` compares results after running the residual work.
+- `Spawn.subst` is a new operation on the source spawning syntax.
+  `depth_subst` and `den_subst` check its effect on nesting and inputs.
+  `compile_subst` compares it with simultaneous native substitution.
+  This comparison is semantic because child blocks capture their inputs.
+- `holds_iff` preserves and reflects safety, including the postcondition
+  on residual work. `close_triple` transports [Neel’s closed-program
+  triple](../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Thms.lean) with the
+  same hypotheses. It does not imply termination.
+
 ## Checks
 
 ```sh
@@ -212,3 +250,5 @@ syntax and the exact scheduled tree for two effectful instructions.
 `watch_code` and `watch_tree` check an observation against a captured
 input. `watch_subst_distinct` demonstrates the failure of literal
 commutation when substitution removes an assertion’s only input.
+`background_tree` shows the residual thread of a parent that returns
+unit after spawning a child to perform an action on the captured input.
