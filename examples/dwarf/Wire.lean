@@ -41,3 +41,8 @@ example : run sleb (List.replicate 9 128 ++ [1]) = .error .lebOverflow := by dec
 example : run sleb (List.replicate 10 128 ++ [0]) = .error .lebOverflow := by decide +kernel
 example : (Silmaril.Wasm.Tools.Dwarf.checked uleb).run' ⟨#[0]⟩ 0 2
   = .error Silmaril.Wasm.Tools.Dwarf.errEof := by decide +kernel
+
+example : run zbytes [0, 1] = .ok ([], 1) := by decide +kernel
+example : run zbytes [255, 0, 3] = .ok ([255], 2) := by decide +kernel
+example : run zbytes [65] = .error .truncated := by decide +kernel
+example : Section.ofName? ".debug_unknown" = none := by decide +kernel
