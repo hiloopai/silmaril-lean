@@ -64,6 +64,35 @@ theorem longer {r : ℕ → Checkpoint S E} (h : Marked M sem s r) :
   rw [e, List.length_append, List.length_append, List.length_singleton]
   omega
 
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+theorem grows {r : ℕ → Checkpoint S E} (h : Marked M sem s r) {i j : ℕ} (le : i ≤ j) :
+    (r i).word <+: (r j).word := by
+  induction j, le using Nat.le_induction with
+  | base => exact ⟨[], List.append_nil _⟩
+  | succ j _ ih =>
+    obtain ⟨_, _, _, _, _, e⟩ := h.2 j
+    rw [e, List.append_assoc]
+    exact ih.trans (List.prefix_append _ _)
+
+omit [∀ k, Nominal A (S.Arg k)] in
+theorem consistent [MulAction (FinPerm A) E.Q] {D : Finset A} {r r' : ℕ → Checkpoint S E}
+    {t : Finset A × Cfg A S W F X × E.Q} (hr : Marked M sem s r) (ht : Marked M sem t r')
+    (h : Matches D r r') :
+    ∃ f : ℕ → ℕ, f 0 = 0 ∧ StrictMono f ∧ (∀ n, n ≤ f n) ∧
+      ∀ j, ∃ π : FinPerm A, (∀ a ∈ D, π a = a) ∧
+        ∀ i ≤ j, (r' i).word = (r (f i)).word.map (Event.rename π) := by
+  obtain ⟨f, h₀, mono, orbit⟩ := h
+  refine ⟨f, h₀, mono, fun _ => mono.le_apply, fun j => ?_⟩
+  obtain ⟨π, hp, hw⟩ := orbit j
+  refine ⟨π, hp, fun i hij => ?_⟩
+  have src := List.IsPrefix.map (Event.rename π) (grows hr (mono.monotone hij))
+  have dst := grows ht hij
+  obtain ⟨ρ, _, he⟩ := orbit i
+  have len : (r' i).word.length = ((r (f i)).word.map (Event.rename π)).length := by
+    rw [he, List.length_map, List.length_map]
+  rw [hw] at dst
+  exact (List.prefix_iff_eq_take.mp dst).trans (by rw [len, ← List.prefix_iff_eq_take.mp src])
+
 end Proofs
 
 end SSA.Pool.PoolTraces.History

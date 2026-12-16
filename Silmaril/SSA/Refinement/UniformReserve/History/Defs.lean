@@ -59,4 +59,11 @@ def MarkedInclusion (E : Env A W F X) [MulAction (FinPerm A) E.Q] (D : Finset A)
     (σ τ : Cfg A S W F X) (q : E.Q) : Prop :=
   ∀ r, Marked M sem (D, σ, q) r → ∃ r', Marked M sem (D, τ, q) r' ∧ Matches D r r'
 
+/-- Exact finite histories, including divergence endpoints, and a coherent
+infinite history up to nominal renaming. -/
+structure Inclusion (E : Env A W F X) [MulAction (FinPerm A) E.Q] (D : Finset A)
+    (σ τ : Cfg A S W F X) (q : E.Q) : Prop where
+  finite : FiniteInclusion M sem E D σ τ q
+  marked : MarkedInclusion M sem E D σ τ q
+
 end SSA.Pool.PoolTraces.History

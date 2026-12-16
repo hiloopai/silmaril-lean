@@ -40,4 +40,14 @@ theorem marked_inclusion (h : ShowsLeS M sem Sp G c d p)
     MarkedInclusion M sem E D (Cfg.one T a c p o) (Cfg.one T a d p o) q :=
   Proofs.marked_inclusion h hd start ok fit
 
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- A path characterization of the four observation tests, quantified
+over exactly the same observer starts. -/
+theorem shows_iff_coherent : ShowsLeS M sem Sp G c d p ↔
+    ∀ (E : Env A W F X) [MulAction (FinPerm A) E.Q] (D : Finset A) (q : E.Q)
+      (a : A) (T : Tbl A W F) (o : Option F), G ⊆ D → Start E D T a p o q →
+      StopOk sem Sp o → Fits sem (Cfg.one T a c p o) (E.part q) →
+      Inclusion M sem E D (Cfg.one T a c p o) (Cfg.one T a d p o) q :=
+  Proofs.shows_iff_coherent
+
 end SSA.Pool.PoolTraces.History

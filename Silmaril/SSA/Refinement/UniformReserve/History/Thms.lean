@@ -37,4 +37,20 @@ theorem Marked.longer {r : ℕ → Checkpoint S E} (h : Marked M sem s r) :
     StrictMono (fun n => (r n).word.length) :=
   Proofs.longer h
 
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+/-- All earlier events are still present at a later checkpoint. -/
+theorem Marked.grows {r : ℕ → Checkpoint S E} (h : Marked M sem s r) {i j : ℕ} (le : i ≤ j) :
+    (r i).word <+: (r j).word :=
+  Proofs.grows h le
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- Each later permutation still realizes every earlier matched checkpoint. -/
+theorem Matches.consistent [MulAction (FinPerm A) E.Q] {D : Finset A} {r r' : ℕ → Checkpoint S E}
+    {t : Finset A × Cfg A S W F X × E.Q} (hr : Marked M sem s r) (ht : Marked M sem t r')
+    (h : Matches D r r') :
+    ∃ f : ℕ → ℕ, f 0 = 0 ∧ StrictMono f ∧ (∀ n, n ≤ f n) ∧
+      ∀ j, ∃ π : FinPerm A, (∀ a ∈ D, π a = a) ∧
+        ∀ i ≤ j, (r' i).word = (r (f i)).word.map (Event.rename π) :=
+  Proofs.consistent hr ht h
+
 end SSA.Pool.PoolTraces.History

@@ -52,4 +52,20 @@ theorem paths {u v : CTm (thr A) Γ ξ l (.lab m)}
       (Infs (model A).Mt (thr A).sem E D U y ↔ Infs (model A).Mt (thr A).sem E D V y) :=
   Proofs.paths d had env hp start ok fit
 
+/-- Match whole histories of the square or the derived feedback. Every
+source run has one target run and conversely. -/
+theorem histories {u v : CTm (thr A) Γ ξ l (.lab m)}
+    (d : Fixed A (.eqLab true L u v M))
+    {γ : (model A).env Γ} {x : (model A).lab m} {q : LPart A (Heap A) (thr A).Fml}
+    (had : q ∈ M.at γ x) {D : Finset A} (env : supp γ ∪ supp x ⊆ D) (hp : supp q.1 ⊆ D)
+    {E : Pool.Env A (Heap A) (thr A).Fml ((model A).lab l)} [MulAction (FinPerm A) E.Q]
+    {a : A} {T : Tbl A (Heap A) (thr A).Fml} {o : Option (thr A).Fml} {y : E.Q}
+    (start : Start E D T a q.1 o y) (ok : StopOk (thr A).sem (fun _ => ∅) o)
+    (fit : Fits (thr A).sem (Cfg.one T a (u.den γ x) q.1 o) (E.part y)) :
+    let U := Cfg.one T a (u.den γ x) q.1 o
+    let V := Cfg.one T a (v.den γ x) q.1 o
+    PoolTraces.History.Inclusion (model A).Mt (thr A).sem E D U V y ∧
+      PoolTraces.History.Inclusion (model A).Mt (thr A).sem E D V U y :=
+  Proofs.histories d had env hp start ok fit
+
 end SSA.Designated.SC.Std.UniformReserve

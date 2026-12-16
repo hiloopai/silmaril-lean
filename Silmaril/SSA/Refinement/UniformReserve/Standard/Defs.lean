@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformReserve.Index.Thms
+public import Silmaril.SSA.Refinement.UniformReserve.Orbit.Thms
 public import Silmaril.SSA.Refinement.UniformDer.Standard.Thms
 
 /-!

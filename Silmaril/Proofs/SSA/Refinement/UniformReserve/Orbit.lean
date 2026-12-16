@@ -233,6 +233,36 @@ theorem marked_inclusion (h : ShowsLeS M sem Sp G c d p)
       fun π hp => congrArg (fun y => Memory.mk y []) (start.state π hp)⟩
   exact extract_inf hr (h.infs (watch D r) D _ a T o hd beginWatch ok fit (attach_inf hr))
 
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- A path characterization of the four observation tests, quantified
+over exactly the same observer starts. -/
+theorem shows_iff_coherent : ShowsLeS M sem Sp G c d p ↔
+    ∀ (E : Env A W F X) [MulAction (FinPerm A) E.Q] (D : Finset A) (q : E.Q)
+      (a : A) (T : Tbl A W F) (o : Option F), G ⊆ D → Start E D T a p o q →
+      StopOk sem Sp o → Fits sem (Cfg.one T a c p o) (E.part q) →
+      Inclusion M sem E D (Cfg.one T a c p o) (Cfg.one T a d p o) q := by
+  constructor
+  · intro h E _ D q a T o hd start ok fit
+    exact ⟨(shows_iff.mp h E D q a T o hd start ok fit).1, marked_inclusion h hd start ok fit⟩
+  intro h
+  constructor
+  · rintro E _ D q a T o hd start ok fit τ z ⟨he, D', hr⟩
+    obtain ⟨w, hw⟩ := reach_iff.mp hr
+    obtain ⟨D'', hh⟩ := (h E D q a T o hd start ok fit).finite.ends _ _ _ _ hw he
+    exact ⟨he, D'', reach_iff.mpr ⟨w, hh⟩⟩
+  · rintro E _ D q a T o hd start ok fit z ⟨D', τ, hr⟩
+    obtain ⟨w, hw⟩ := reach_iff.mp hr
+    obtain ⟨D'', τ', hh⟩ := (h E D q a T o hd start ok fit).finite.covers _ _ _ _ hw
+    exact ⟨D'', τ', reach_iff.mpr ⟨w, hh⟩⟩
+  · rintro E _ D q a T o hd start ok fit z ⟨D', τ, hr, hv⟩
+    obtain ⟨w, hw⟩ := reach_iff.mp hr
+    obtain ⟨D'', τ', hh, hh'⟩ := (h E D q a T o hd start ok fit).finite.divAt _ _ _ _ hw hv
+    exact ⟨D'', τ', reach_iff.mpr ⟨w, hh⟩, hh'⟩
+  · intro E _ D q a T o hd start ok fit hi
+    obtain ⟨r, hr⟩ := inf_iff_marked.mp hi
+    obtain ⟨r', hr', _⟩ := (h E D q a T o hd start ok fit).marked r hr
+    exact inf_iff_marked.mpr ⟨r', hr'⟩
+
 end Proofs
 
 end SSA.Pool.PoolTraces.History
