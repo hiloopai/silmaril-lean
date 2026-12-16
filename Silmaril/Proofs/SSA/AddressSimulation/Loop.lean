@@ -38,15 +38,15 @@ theorem absorption (d : Der Sg E (.lab .part L u (rest P)))
 variable {t : RTm I Γ (.prod k (.arr A)) (.lab (.arr A))} {s : RTm I Γ l (.lab k)}
 
 include g hq absorb in
-theorem transfer
+/-- Use the supplied removal on every recursive exit. Keep the
+substitution explicit to avoid any rule restrictions on either body. -/
+theorem let_transfer {v : RTm I Γ (.prod k (.arr A)) (.lab (.arr A))}
     (ht : Der Sg E (.lab .part (.prod K (inv P Q)) t (inv P Q)))
+    (hv' : Der Sg E (.lab .part (.prod K (inv P Q)) v (inv P Q)))
     (hb : Der Sg E (.lab .part (.prod K (inv P Q)) (onBack Q t) (inv P Q)))
-    (hr : Der Sg E (.lab .part (.prod K (rest P)) (t.ssubst (back Q)) (inv P Q)))
-    (ht' : Der Sg E (.lab .part (.prod K (inv P Q)) (hv Q t) (inv P Q)))
-    (hb' : Der Sg E (.lab .part (.prod K (inv P Q)) (hv Q (onBack Q t)) (inv P Q)))
-    (hr' : Der Sg E (.lab .part (.prod K (rest P)) (hv Q (t.ssubst (back Q))) (inv P Q)))
-    (eq : Der Sg E (.eqLab (.prod K (inv P Q)) (onBack Q t) (hv Q (onBack Q t)) (inv P Q))) :
-    Der Sg E (.eqLab (.prod K (rest P)) (t.ssubst (back Q)) (hv Q (t.ssubst (back Q))) (inv P Q)) := by
+    (hb' : Der Sg E (.lab .part (.prod K (inv P Q)) (onBack Q v) (inv P Q)))
+    (eq : Der Sg E (.eqLab (.prod K (inv P Q)) (onBack Q t) (onBack Q v) (inv P Q))) :
+    Der Sg E (.eqLab (.prod K (rest P)) (.slet (back Q) t) (.slet (back Q) v) (inv P Q)) := by
   let M := inv P Q
   let R := rest P
   have st (T : LTyR I Γ (.arr A)) :
@@ -72,10 +72,25 @@ theorem transfer
     rw [zc]
     have e := hv_cong g hq hc.snd hrem reset keep (Der.andBeta2 hc.snd hrem)
     exact (Der.congPair (Der.andBeta1 hc.fst y.fst) (e.transLab (absorption g hq absorb y.snd hrem keep))).symmLab
+  exact RuleCorrespondence.derive_label_use hz hc hzc ignores ht hv' hb hb' eq
+
+include g hq absorb in
+theorem transfer
+    (ht : Der Sg E (.lab .part (.prod K (inv P Q)) t (inv P Q)))
+    (hb : Der Sg E (.lab .part (.prod K (inv P Q)) (onBack Q t) (inv P Q)))
+    (hr : Der Sg E (.lab .part (.prod K (rest P)) (t.ssubst (back Q)) (inv P Q)))
+    (ht' : Der Sg E (.lab .part (.prod K (inv P Q)) (hv Q t) (inv P Q)))
+    (hb' : Der Sg E (.lab .part (.prod K (inv P Q)) (hv Q (onBack Q t)) (inv P Q)))
+    (hr' : Der Sg E (.lab .part (.prod K (rest P)) (hv Q (t.ssubst (back Q))) (inv P Q)))
+    (eq : Der Sg E (.eqLab (.prod K (inv P Q)) (onBack Q t) (hv Q (onBack Q t)) (inv P Q))) :
+    Der Sg E (.eqLab (.prod K (rest P)) (t.ssubst (back Q)) (hv Q (t.ssubst (back Q))) (inv P Q)) := by
+  have st : On Sg E WithoutReplaceInv (.lab .part (.prod K (rest P)) .stoup (.prod K (rest P))) :=
+    .stoup (by decide)
+  have hc := Der.pair (toDer st).fst (toDer (remove_insert g hq (On.snd (by decide) st)))
   unfold onBack at hb' eq
   unfold ResetSimulation.back at hr'
   rw [← hv_cut] at hb' eq hr'
-  have e := RuleCorrespondence.derive_label_use hz hc hzc ignores ht ht' hb hb' eq
+  have e := let_transfer g hq absorb ht ht' hb hb' eq
   have a := Der.stoupBetaLab (Der.sletLab hc ht) hr
   have b := Der.stoupBetaLab (Der.sletLab hc ht') hr'
   rw [hv_cut] at b

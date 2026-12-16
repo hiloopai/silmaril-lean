@@ -18,11 +18,6 @@ variable {u v : Mem}
 
 -- Generalize the single-mutex FIFO invariant of Sail.Mutex to a routing
 -- function with both mutex and thread channels.
-private def overlay (o : Rights) (s : XState Nat) : Mem := fun x =>
-  match o x with
-  | .thread t => viewMem s t x
-  | .mutex _ => s.memory x
-
 private def Exclusive (o : Rights) (s : XState Nat) : Prop :=
   ∀ x i, o x ≠ .thread i → readBufByte x (s.buffer i) = none
 
@@ -160,6 +155,11 @@ private theorem buffer_replay (sched : Scheduled root q es r)
 
 private theorem empty_overlay (o : Rights) (u : Mem) : overlay o (xembed u) = u := by
   funext x; unfold overlay; split <;> rfl
+
+theorem tso_prefix (sched : Scheduled root q es r) {s : XState Nat}
+    (exec : Execution buffered (xembed u) es s) :
+    Execution Protocol.step u es (overlay r.1.2 s) := by
+  simpa only [empty_overlay] using (buffer_replay sched exec (fun _ _ _ => rfl))
 
 theorem tso_replay (sched : Scheduled root q es r)
     (exec : Execution buffered (xembed u) es (xembed v)) : Execution Protocol.step u es v := by

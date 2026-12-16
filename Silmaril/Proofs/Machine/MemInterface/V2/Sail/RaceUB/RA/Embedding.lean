@@ -177,4 +177,19 @@ theorem sync_of_sc (sched : Visible.Runs (schedule P) q as q') (sc : Execution P
     RARuns P q q' m as u :=
   ⟨sched, simulate sc (ordinary sched) rfl (bounded_initial m)⟩
 
+theorem extendible (m : Mem) :
+    ∃ I : RAState T → Prop, I (RAState.embed (RA.initial m)) ∧
+      ∀ s, I s → ∀ a u, Protocol.step (RA.finalMem s.bytes) a u →
+        (∀ t x xs ys, a ≠ .mem (.rmw t x xs ys)) →
+        ∃ v, RAStep s a v ∧ RA.finalMem v.bytes = u ∧ I v := by
+  refine ⟨fun s => ∃ k, Bounded s k, ⟨1, bounded_initial m⟩, ?_⟩
+  rintro s ⟨k, h⟩ a u sc ordinary
+  cases a with
+  | mem e =>
+    obtain ⟨v, j, st, eq, hv⟩ := simulate_mem h sc (fun t x xs ys he => ordinary t x xs ys (congrArg _ he))
+    exact ⟨v, st, eq, j, hv⟩
+  | sync t op =>
+    refine ⟨_, .sync .., ?_, k, bounded_transfer h _ _⟩
+    cases (op.edge t).2 <;> exact sc.symm
+
 end Silmaril.Machine.MemInterface.V2.Sail.RaceUB.Proofs

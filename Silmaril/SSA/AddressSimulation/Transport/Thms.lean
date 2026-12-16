@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.AddressSimulation.Cut.Thms
+public import Silmaril.SSA.AddressSimulation.Endpoints.Thms
 
 import Silmaril.Proofs.SSA.AddressSimulation.Transport
 

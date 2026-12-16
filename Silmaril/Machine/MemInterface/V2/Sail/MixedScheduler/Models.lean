@@ -17,6 +17,13 @@ def buffered (s : XState Nat) : Action Nat → XState Nat → Prop
   | .sync t op, u => ∃ v, XFlushes s v ∧ v.buffer t = [] ∧
       (∀ i, (op.edge t).1 = .thread i → v.buffer i = []) ∧ XFlushes v u
 
+/-- Include a byte's pending stores from its unique owner. At a drained
+cut this function agrees with global memory. -/
+def overlay (o : Rights) (s : XState Nat) : Mem := fun x =>
+  match o x with
+  | .thread t => viewMem s t x
+  | .mutex _ => s.memory x
+
 variable {X : Type} [SSA.Nom.Nominal Nat X]
 
 /-- Fix the entire mixed word, both control endpoints and the final byte heap. -/

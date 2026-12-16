@@ -11,7 +11,8 @@ results here are new Silmaril proofs.
 ## Main result
 
 Start with a **semantic triple for a whole heap critical section** in the
-§8.7 local thread machine. The compiled section has a framed partial
+§8.7 local thread machine or its [§8.8 reading](#taking-a-lock-with-retained-names).
+The compiled section has a framed partial
 correctness triple in the §9.4(d) RA thread machine. A continuation can
 acquire another lock using the view key returned by the first section.
 Two compiled threads can run in the original named lock scheduler.
@@ -77,6 +78,55 @@ Its second location is not fixed by the assertion. Each pointer can
 escape after ownership returns to the lock. The two replies need not
 be distinct. See [retained names](../RetainedNames/README.md) for the
 fault in the client that assumes otherwise.
+
+## Taking a lock with retained names
+
+In [§8.8](../Krishnaswami/Par/Known/Thms.lean), the thread remembers a
+finite set K of names. A take binds the acquired names outside K and
+the family's support. A give remembers the names of the released
+part. The following results use the actual `withKnown` operations
+with unit replies. They concern a single bracketed section with an
+ordinary heap body and a post Q that observes just the reply and
+private heap. Use the same determinacy and support hypotheses as
+for `section_iff`.
+
+- [`tracked_at_iff`](Known/Thms.lean) characterizes the triple from
+  a private heap p and **any fixed K**. Put D equal to the union of
+  the support of p and finite supports for the tree and Q. The body
+  receives p separated from a heap k satisfying the guard G. Every
+  name of k in D must belong to K or the support of the lock family.
+  At exit the body must restore the original G beside Q. The
+  [incoming restriction](Tracked/Defs.lean) applies only at entry.
+- [`tracked_cover`](Tracked/Thms.lean) lets K depend on each compatible
+  pair of heaps. If they are all covered, one recovers the full body
+  rule. In particular, `tracked_one_iff` shows that checking
+  **K = D ∖ supp F** at each p is equivalent to checking all initial K.
+  The possible heaps in the guard need no common support bound.
+- `tracked_iff` and `readings_iff` identify this all-K triple with
+  the ordinary separated body triple and the §8.7 triple, respectively.
+  Apply `untrack_section` before `translate`, `translate_registered`,
+  `translate_retired` or `registered_retired`. Only the contract
+  crosses this translation. The RA machine has no K component.
+
+[Elimination](../../Proofs/SSA/RALockTranslation/Tracked.lean) uses
+the [retained-name take step](../RetainedNames/Reading.lean) and
+replays framed heap steps on the owned heap. A growing finite avoidance
+set protects all names learned at take. In the
+[converse](../../Proofs/SSA/RALockTranslation/Known.lean), freshening
+as in Krishnaswami's `takeKSet_rep` yields an incoming heap for each
+outcome. `tracked_body` lifts the whole tree by projecting the bound
+representatives of ordinary actions. The original give rule restores
+the private post.
+
+[`pointer_known`](Alias/Thms.lean) gives a sharp example. The lock
+guards the two cells x ↦ a and a ↦ 0 with a ≠ x. Read x and give
+back both cells. For b ≠ x, the triple saying the reply differs
+from b holds **iff b ∉ K**. In that case an alias at b is bound and
+can be renamed away from the post. This is a property of nominal
+triples, which admit fresh representatives. It does not assert
+inequality for every raw choice of spelling. With b known, the
+guard can lend b as a free name. Thus `empty_known_insufficient`
+refutes transfer to §8.7 from K empty alone.
 
 ## Composing sections that free locations
 
@@ -184,7 +234,8 @@ of operations from a common state, without any scheduler fairness premise.
 
 - This is a compositional rule for bracketed sections with ordinary
   heap bodies. It gives no general translation of unbalanced transfers,
-  nested lock acquisition, or the §8.8 knowledge component.
+  nested lock acquisition, knowledge-dependent posts or equality
+  of the §8.8 known-name states.
 - The global state must split in the well-formed RA algebra. Disjoint
   keys alone do not make all views fit. A private view cannot share its
   key with a represented location. A held lock can block.
@@ -263,4 +314,24 @@ example :
   · apply parallel_initial (fixedRegistry 0 h) () 1 2 (k := h) (priv 4) (priv 5) rfl
     all_goals simp [fixedRegistry, h, Heap.single, Heap.set, Heap.empty, Heap.union, Finset.disjoint_left]
   · exact parallel_reacquire 0 1 2 4 5 3 h (.name 3) (.name 3) (.num 9) (by simp [h, Heap.single_val])
+
+#print axioms tracked_at_iff
+#print axioms tracked_one_iff
+#print axioms pointer_known
+
+example :
+    (tracked ℕ).Triple (trackedSection (LockNames.listFam 2) (headRead 2))
+      {(Heap.empty, Kn.some {7})} (Machine.knPost (exceptName 3)) :=
+  (pointer_known 2 3 (by decide) {7}).mpr (by decide)
+
+open scoped Pointwise
+
+-- A whole §8.8 section with arbitrary free operations.
+example (F : Fam ℕ Unit (Heap ℕ)) (hf : F.Determinate)
+    (c : Tree (heapSig ℕ).R (Val ℕ)) (P : Set (Heap ℕ)) (Q : Set (Val ℕ × Heap ℕ))
+    (s t : Finset ℕ) (hs : Nom.Supports (↑s : Set ℕ) c) (ht : Nom.Supports (↑t : Set ℕ) Q)
+    (h : (tracked ℕ).Triple (trackedSection F c) (Machine.kn P) (Machine.knPost Q)) :
+    (raLockM ℕ (Val ℕ) One).Triple (locked (El := One) (i := ()) (resource 0 F) 0 c 1)
+      (pre 1 (SepAlg.star P (zeros ℕ))) (result (SepAlg.starPost Q (zeros ℕ))) :=
+  (translate_retired 0 1 hf hs ht (untrack_section hf hs ht h)).triple
 ```

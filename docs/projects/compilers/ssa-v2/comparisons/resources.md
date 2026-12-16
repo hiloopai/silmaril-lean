@@ -93,6 +93,10 @@ conclusion removes an entry reset from the **original loop**.
   `fix_ignores` permits nondeterministic rounds. `entry_nb` is a
   behavioral fact. `havoc_effect_not_nb` explains why the effect
   computed compositionally cannot certify it.
+* [ResetReflection](reset-reflection.md). Given the printed semantic
+  premise, either partial loop typing suffices for semantic equality.
+  Dropping both is unsound. A silent loop admits a direct derivation
+  under the empty equation table.
 * [Base derivations][loop]. `hv_typed` uses the argument-context
   typing. `hv_of_typed` constructs it for name-free arguments and
   substitution-compatible effects. With these same restrictions,
@@ -123,12 +127,24 @@ Import [`Silmaril.SSA.AddressSimulation.Thms`][simulation] for
 extensions using the same terms and simulator. Names below are in
 `SSA.AddressSimulation`.
 
-| Result | Additional premises beyond the original M9 equation and typings |
+All four variants below use the original handler and body typings
+and the printed round equation. The general results use precision,
+substitution of effects, determinism of exhale followed by a jump,
+and a derivation that removal absorbs a preceding reset.
+
+| Which typings are available? | Derivation |
 |---|---|
-| [`fix_remove`][remove] for a precise part | Substitution of effects, deterministic exhale followed by a jump, name-free loop arguments, typings of the body with reset and removal on its back edge, and a derivation that removal absorbs a preceding reset. `derive_label_use` avoids the third, double-cut typing. [`back_types`][cut] supplies both typings from the scoped body under the structural effect laws. |
-| [`fix_transport`][transport] for a precise part | Allows arbitrary argument support. Under the same effect and absorption premises and the structural laws, the two original typings must avoid `replace` and `roInv`. The equation premise may use every rule. The simulated round keeps a stoup let so its typing admits weakening. |
-| [`fix_scoped_cell`][cut] and [`fix_address`][transport] | In the standard heap with [`baseSpecs`][heaprules] and `HeapTypicality.effects`, [`cell_absorbs`][erase] derives absorption from free/exhale and havoc/free. The former theorem uses name-free arguments and a scoped body. The latter permits the address to be the loop argument, with the two rule exclusions above. [Client][spin] derives the equation for a live cell and proves the original loop diverges. |
-| [`fix_address_free`][transport] | Same argument support and typing restrictions, in the smaller `ResetSimulation.Cell.signature`. Its only two schemas require the suffix to type under the original empty table. |
+| Both terms in the premise and the reset loop have partial typings as in base §4.1. | [`fix_endpoints`][endpoints] permits **all base rules** and arbitrary names in the argument. For a single mutable cell, [`address_endpoints`][endpoints] discharges all the general assumptions in [`baseSpecs`][heaprules] with `HeapTypicality.effects`. |
+| Name-free argument and one typing of the body with reset on its back edge. | [`fix_nameFree`][endpoints] constructs the other endpoint typings. [`fix_remove`][remove] also types the body with removal on the back edge. [`back_types`, `fix_scoped_cell`][cut] use a scoped body and structural effect laws. |
+| Neither original typing uses `replace` or `roInv`. | [`fix_transport`][transport] constructs the endpoint typings under the structural effect laws. [`fix_address`][transport] specializes to the mutable cell. The equation premise may use every rule. |
+| Only the two free schemas are registered. | [`free_absorbs`][erase] supplies the local premise of `fix_endpoints` for `ResetSimulation.Cell.signature`. [`fix_address_free`][transport] constructs the endpoints under the same two rule exclusions. |
+
+The [endpoint proof][endpoint-proof] puts the original body and the
+simulator under identity stoup lets. Substitution in `fixSim` now
+produces explicit compositions. Associativity and β reduce the two
+local ghost steps before substituting the original loop. The body and
+handler never need to cross a value binder. The [client][spin] takes a
+location argument and checks a live, divergent loop.
 
 **Residual.** [`absorption_valid`][valid] proves the local equation
 including both triples for every precise part under equivariance, no
@@ -181,6 +197,8 @@ lake env leanchecker --fresh Silmaril.SSA.AddressSimulation.Thms
 [vector-total]: ../../../../../Silmaril/SSA/FreshRefill/Total/Thms.lean
 [vector-cancel]: ../../../../../Silmaril/SSA/FreshRefill/Cancel/Thms.lean
 [vector-client]: ../../../../../Silmaril/SSA/FreshRefill/Tests.lean
+[endpoints]: ../../../../../Silmaril/SSA/AddressSimulation/Endpoints/Thms.lean
+[endpoint-proof]: ../../../../../Silmaril/Proofs/SSA/AddressSimulation/Endpoints.lean
 [simulation]: ../../../../../Silmaril/SSA/AddressSimulation/Thms.lean
 [remove]: ../../../../../Silmaril/SSA/AddressSimulation/Loop/Thms.lean
 [cut]: ../../../../../Silmaril/SSA/AddressSimulation/Cut/Thms.lean

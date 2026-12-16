@@ -81,6 +81,15 @@ theorem ra_iff_sc_of_no_fault (h : ¬ Fault (schedule P) id .conflict step q m) 
   obtain ⟨hc, _, _, hm, rfl⟩ := (of_ra run).resolve_left h
   exact ⟨hc, hm⟩
 
+/-- Starting from zero timestamps, one invariant supports arbitrarily many
+successive ordinary SC turns in the *same* history. -/
+theorem extendible (m : Mem) :
+    ∃ I : RAState T → Prop, I (RAState.embed (RA.initial m)) ∧
+      ∀ s, I s → ∀ a u, Protocol.step (RA.finalMem s.bytes) a u →
+        (∀ t x xs ys, a ≠ .mem (.rmw t x xs ys)) →
+        ∃ v, RAStep s a v ∧ RA.finalMem v.bytes = u ∧ I v :=
+  Proofs.extendible m
+
 end Protocol
 
 end Silmaril.Machine.MemInterface.V2.Sail.RaceUB

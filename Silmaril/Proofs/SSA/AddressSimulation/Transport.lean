@@ -1,9 +1,6 @@
 module
 
-public import Silmaril.SSA.AddressSimulation.Cut.Thms
-import Silmaril.Proofs.SSA.AddressSimulation.Insert
-import Silmaril.Proofs.SSA.AddressSimulation.Factor
-import Silmaril.Proofs.SSA.AddressSimulation.Loop
+public import Silmaril.SSA.AddressSimulation.Endpoints.Thms
 
 /-! Derive M9 for arguments carrying names. Keep a stoup let in the
 simulated body, so its typing can still cross binders after substitution.
@@ -23,17 +20,6 @@ variable {N W : Type} [DecidableEq N] [Infinite N] [NomSepAlg N W]
   {P Q : Assn I (A :: Γ)} {u : RTm I Γ l (.lab (.arr A))}
   (g : EffectSubst E) (hq : Silmaril.SSA.FixIgnores.Precise Q)
 
-include g hq in
-private theorem factor_insert (d : On Sg E WithoutReplaceInv (.lab .part L u (inv P Q))) :
-    Der Sg E (.eqLab L (remove Q (refill Q u)) (hv Q u) (inv P Q)) := by
-  have j := toDer (call g (refill_insert g d))
-  have swap : (Q.star P).Entails (P.star Q) :=
-    fun _ _ ⟨p, q, hp, hq, e⟩ => ⟨q, p, hq, hp, SepAlg.join_comm e⟩
-  have z := (toDer (call (P := P.star Q) g d)).conseq swap
-  have h : Der Sg E (.reg .part L.wk (.inhale .unit Q.wk (RTm.app u.wk (.var .z)).wk)
-      P (E.seq E.inhale E.inhale)) := Der.inhale (weaken_nameFree g z .unit Std.supp_punit)
-  exact factor_of_beta g hq (contract_of_type j h)
-
 variable {t : RTm I Γ (.prod k (.arr A)) (.lab (.arr A))} {s : RTm I Γ l (.lab k)}
 
 include g hq in
@@ -46,35 +32,14 @@ theorem fix_transport (f : FrameLaw E) (b : ThenLaws E) (rep : Represents E)
     (ht : On Sg E WithoutReplaceInv (.lab .part (.prod K (inv P Q)) t (inv P Q)))
     (eq : Der Sg E (.eqLab (.prod K (inv P Q)) (onBack Q t) (hv Q (onBack Q t)) (inv P Q))) :
     Der Sg E (.eqLab L (.fix s t) (hv Q (.fix s t)) (inv P Q)) := by
-  -- The cut theorem concludes in Der. Compute the reset cuts separately,
-  -- without assuming unrestricted weakening of either contracted typing.
+  -- Scoped cuts supply both endpoint typings of the premise. The
+  -- derivation by composition needs no cut of the removal into t.
   have noInv : ¬ WithoutReplaceInv .roInv := fun h => h.2 rfl
-  obtain ⟨hb, hr⟩ := back_types g hq f b rep (on_scoped noInv ht)
-  have ht' := reset_insert g hq ht
-  obtain ⟨hb', hr'⟩ := back_types g hq f b rep (on_scoped noInv ht')
+  have hb := (back_types g hq f b rep (on_scoped noInv ht)).1
+  have hb' := (back_types g hq f b rep (on_scoped noInv (reset_insert g hq ht))).1
   rw [onBack, hv_cut] at hb'
-  rw [hv_cut] at hr'
-  have tx := transfer g hq absorb (toDer ht) hb hr (toDer ht') hb' hr' eq
-  -- Keep the back edge uncontracted in the simulated loop. The resulting
-  -- derivation still admits weakening by arbitrary variables.
-  have st : On Sg E WithoutReplaceInv (.lab .part (.prod K (rest P)) .stoup (.prod K (rest P))) :=
-    .stoup (by decide)
-  have back := On.pair (by decide) (On.fst (by decide) st) (remove_insert g hq (On.snd (by decide) st))
-  have raw := On.sletLab (by decide) back ht
-  have e := Der.stoupBetaLab (toDer raw) hr
-  have changeBody := hv_cong g hq hr (toDer raw) hr' (toDer (reset_insert g hq raw)) e.symmLab
-  have sq := tx.transLab (changeBody.transLab (factor_insert g hq raw).symmLab)
-  have rd := refill_insert g raw
-  have sim := ResetSimulation.simulator (P := P) (Sg := Sg) g hq
-  have orig := On.fix (by decide) hs ht
-  have aux := On.fix (by decide) hs rd
-  have rhs := remove_insert g hq aux
-  have result := Der.fixSim (φ := Fx.none) (φ' := Fx.none) (h := remove Q .stoup) (Or.inl det)
-    ((toDer ht).narrowLab (SubD.set_one _)) ((toDer rd).narrowLab (SubD.set_one _))
-    sim (toDer orig) (toDer rhs) sq
-  have keep := toDer (reset_insert g hq rhs)
-  have reset := hv_cong g hq (toDer orig) (toDer rhs) (toDer (reset_insert g hq orig)) keep result
-  exact result.transLab ((absorption g hq absorb (toDer aux) (toDer rhs) keep).symmLab.transLab reset.symmLab)
+  have hr := toDer (reset_insert g hq (On.fix (by decide) hs ht))
+  exact fix_endpoints g hq det absorb (toDer hs) (toDer ht) hb hb' hr eq
 
 end General
 

@@ -101,6 +101,30 @@ next time. It has no exit.
   bound must be uniform over admitted inputs. Stabilization refers
   to the data. The program runs forever.
 
+[RigidLabels](../../../Silmaril/SSA/MorphismCompleteness/RigidLabels.lean)
+tests two closed loops sharing **no exits**. Both diverge under every
+interpretation. One uses a pure constant and repeatedly applies a
+pure unary instruction. The other repeats at unit. In `Counter.model`
+the instructions denote zero and successor. The scheduler and
+singleton state are those of `SSA.Conservativity.Uniformity`. The
+only base sort is discrete and the name injection of the standard
+heap is replaced by a constant name map. This satisfies the
+sequential soundness hypotheses and belongs to the class of all
+interpretations. It is outside the standard heap class.
+
+* `Counter.size_preserved` says every admitted return from a label
+  promising **any** predicate in `blind` preserves the largest
+  number in the input payload. A block cannot establish a promise
+  from a region grade. Label composition, both fix typings and
+  changes of effect by equations preserve the invariant.
+* `Counter.finite_size` and `Counter.finite_fiber` imply that only
+  finitely many admitted inputs to a promising label can return
+  a given output. These statements include intermediate ghost code.
+* `Counter.no_direct_simulation` excludes both guards of a direct
+  simulation down to unit for **every** total mediator and any
+  invariant admitting 1. A round takes 1 to 2, and any mediator
+  returning unit takes 1 to size 0. Totality guarantees a return.
+
 **Remaining question.** C3 for arbitrary nested pure control with
 every bare `EffAlg` is unresolved here. In particular `blind` has
 no deterministic grade. Failure of the rebasing criterion supplies
@@ -109,12 +133,12 @@ does not cover arbitrary payload updates in an infinite run.
 
 ## Reproduce
 
-Build with `lake build --wfail +Silmaril.SSA.MorphismCompleteness.SilentUpdates`.
+Build with `lake build --wfail +Silmaril.SSA.MorphismCompleteness.RigidLabels`.
 Run the following with `lake env lean -DautoImplicit=false -DwarningAsError=true Client.lean`.
 
 ```lean
 module
-import Silmaril.SSA.MorphismCompleteness.SilentUpdates
+import Silmaril.SSA.MorphismCompleteness.RigidLabels
 
 open SSA SSA.Ref Silmaril.SSA.MorphismCompleteness.Grades
 open Silmaril.SSA.AssertionCompleteness (Interpretation realize)
@@ -144,6 +168,15 @@ example {S : Sig} (i : Interpretation S) (sp : Specs i.model) :
   simp only [flipOnce, after, Tm.subst₁, Tm.subst]
   simp only [Model.val.eq_1, Model.var.eq_1, Model.val.eq_8, Model.val.eq_4]
 
+open Silmaril.SSA.MorphismCompleteness
+
+example (i : Interpretation Counter.sig) :
+    (Silmaril.SSA.AssertionFlowcharts.Partial.language Counter.sig).Valid
+      i () Counter.growing Counter.stationary () :=
+  Counter.valid i
+
+#print axioms Counter.finite_fiber
+#print axioms Counter.no_direct_simulation
 #print axioms update_control
 #print axioms stable_control
 #print axioms C3_iff
