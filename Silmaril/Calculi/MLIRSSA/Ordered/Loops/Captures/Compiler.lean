@@ -23,6 +23,11 @@ theorem unpack_pack (x : Arith.Env I) : unpack M I (pack M x) = x :=
 theorem pack_unpack (x : Data M (row I)) : pack M (unpack M I x) = x :=
   Proofs.pack_unpack M x
 
+/-- Every compiled input represents a native environment. -/
+theorem input_surjective : Function.Surjective (input M (Γ := I)) := by
+  rintro ⟨v, _⟩
+  exact ⟨unpack M I v, Prod.ext (pack_unpack M v) rfl⟩
+
 /-- The closure carries exactly the same lexical suffix on both exits
 and backedges. The payload and the store can change independently. -/
 theorem round_eq (l : SCF.IfWhile.LoopArm O I J) (x : Arith.Env I) (z : Arith.Env l.Captures)
@@ -64,8 +69,17 @@ theorem infinite_iff :
 /-- Compare an independent λ_iter candidate at every native input.
 Both directions use the same typed events and endings. -/
 theorem candidate_iff (t : Program (Instr O) [row I] (row R)) :
-    (∀ x s o, treeObserves (target M t (input M x) s) o ↔ treeObserves (target M (lower p) (input M x) s) o) ↔
+    (∀ e s o, treeObserves (target M t e s) o ↔ treeObserves (target M (lower p) e s) o) ↔
       (∀ x s o, treeObserves (target M t (input M x) s) o ↔ treeObserves (native M p x s) o) := by
+  rw [(input_surjective M (I := I)).forall]
+  simp only [lower_tree]
+
+/-- A trace equation between two native programs holds exactly when
+the same equation holds between their translations. -/
+theorem satisfaction (q : SCF.IfWhile.Program O I R) :
+    (∀ e s o, treeObserves (target M (lower p) e s) o ↔ treeObserves (target M (lower q) e s) o) ↔
+      (∀ x s o, treeObserves (native M p x s) o ↔ treeObserves (native M q x s) o) := by
+  rw [candidate_iff]
   simp only [lower_tree]
 
 theorem validate {q : SCF.IfWhile.Program O I R} (h : SSA.Eqv (lower p) (lower q)) :
