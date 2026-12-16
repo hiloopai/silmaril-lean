@@ -34,6 +34,13 @@ theorem lift {f : X → Y} (hf : FunSupports (↑F : Set 𝔸) f) :
       ∀ B x, Disjoint B F → g (Res.mk B x) = Res.mk B (f x) :=
   Proofs.lift hf
 
+/-- Theory §3.6(a). Keep the frame and postcondition across fresh representatives. -/
+theorem frame_rep {Q : Set (X × W)} {g h w v : W}
+    (e : Res.mk B (x,w) = Res.mk C (y,v)) (hb : Avoids B Q) (hc : Avoids C Q)
+    (bg : Disjoint B (supp g)) (cg : Disjoint C (supp g))
+    (j : Join h g w) (hq : (x,h) ∈ Q) : ∃ t, Join t g v ∧ (y,t) ∈ Q :=
+  Proofs.frame_rep e hb hc bg cg j hq
+
 /-- Change one step consistently with every exit of the suffix. -/
 theorem fresh (he : M.Equivariant) (hi : M.NoInvent)
     {c d : Tree S.R X} {w v : W} {B : Finset 𝔸}

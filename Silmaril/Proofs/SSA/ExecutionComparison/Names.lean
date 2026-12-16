@@ -60,4 +60,18 @@ theorem lift {f : X → Y} (hf : FunSupports (↑F : Set 𝔸) f) :
     obtain ⟨B, x, rfl, hb⟩ := Res.exists_rep_disjoint o F
     exact (h.2 B x hb).trans (eval B x hb).symm
 
+theorem frame_rep {Q : Set (X × W)} {g h w v : W}
+    (e : Res.mk B (x,w) = Res.mk C (y,v)) (hb : Avoids B Q) (hc : Avoids C Q)
+    (bg : Disjoint B (supp g)) (cg : Disjoint C (supp g))
+    (j : Join h g w) (hq : (x,h) ∈ Q) : ∃ t, Join t g v ∧ (y,t) ∈ Q := by
+  obtain ⟨U,hu,bu⟩ := hb
+  obtain ⟨V,hv,cv⟩ := hc
+  obtain ⟨π,eq,fixT,_,_⟩ := Res.exists_perm_of_mk_eq e (supp g ∪ (U ∩ V))
+    (Finset.disjoint_union_right.mpr ⟨bg, bu.mono_right Finset.inter_subset_left⟩)
+    (Finset.disjoint_union_right.mpr ⟨cg, cv.mono_right Finset.inter_subset_right⟩)
+  have fg : π • g = g := smul_eq_of_fixes_supp fun a ha => fixT a (Finset.mem_union_left _ ha)
+  have fq : π • Q = Q := (Supports.inter hu hv) π fun a ha => fixT a (Finset.mem_union_right _ ha)
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
+  exact ⟨π • h, fg ▸ NomSepAlg.join_smul π j, fq ▸ Set.smul_mem_smul_set (a := π) hq⟩
+
 end SSA.ExecutionComparison.Names.Proofs

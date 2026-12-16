@@ -20,6 +20,12 @@ variable {𝔸 : Type*} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W :
   [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [NomSepAlg 𝔸 W]
   {M : Machine 𝔸 S W} {X Y : Type u} [Nominal 𝔸 X] [Nominal 𝔸 Y]
 
+omit [Infinite 𝔸] in
+/-- Theory §2.3(d). Canonical strength pairs a fixed input with each result. -/
+theorem strength_smul (π : FinPerm 𝔸) (x : X) (t : Tree S.R Y) :
+    π • t.bind (fun y => Tree.ret (x,y)) = (π • t).bind (fun y => Tree.ret (π • x,y)) := by
+  simp only [Tree.smul_bind, Tree.smul_ret, Prod.smul_mk, smul_inv_smul]
+
 section Bind
 
 variable {c : Tree S.R X} {w : W} {Q : Set (Option (Res 𝔸 (X × W)))}
