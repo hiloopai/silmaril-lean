@@ -26,8 +26,12 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
   {Γ Δ : Ctx S} {l : S.LTy} {A B : S.Ty} {μ : Mode}
   {P : CAssn T Γ} {ε : E.E Γ}
 
+private inductive Direct : {l : S.LTy} → {p : S.CTy} → CTm T Γ l p → Prop
+  | jump {A : S.Ty} (v : Tm S .pure Γ A) : Direct (.app .stoup v)
+
 private def Chain : {Γ : Ctx S} → {l : S.LTy} → {p : S.CTy} → CTm T Γ l p → Prop
   | _, _, _, .lam r | _, _, _, .app r _ => Chain r
+  | _, _, _, .slet t r => Direct r → Chain t
   | _, _, _, .observe _ Q r => (∀ γ, (Q.fam γ).Functional) ∧ Chain r
   | _, _, _, _ => True
 
@@ -42,6 +46,10 @@ private theorem unrename {p : S.CTy} (r : CTm T Γ l p) (ρ : Ren Γ Δ)
   induction r generalizing Δ <;> try exact trivial
   case app ih => exact ih _ h g
   case lam ih => exact ih _ (lift_surj h) g
+  case slet ih _ =>
+    intro hd
+    cases hd with
+    | jump v => exact ih _ h (g (.jump (v.ren ρ)))
   case observe Q r ih =>
     refine ⟨?_, ih _ (lift_surj h) g.2⟩
     intro γ
@@ -67,6 +75,13 @@ private theorem inspect {j : CJudg T E} (d : CDer Sg E Ax j) : Inspect j := by
   all_goals try exact fun _ _ _ _ => trivial
   case app v _ ih => exact fun γ w h => ih γ (T.parts.val v γ) w h
   case lam ih => exact fun γ a w h => ih (γ, a) w h
+  case sletLab => intro γ x w h hd; cases hd
+  case sletReg M P t r ε b d ih _ =>
+    intro γ w h hd
+    cases hd with
+    | jump v =>
+      cases M
+      exact ih γ (T.parts.val v γ) w (ConcurrentSyntax.direct_jump d γ h)
   case observe e hf _ ih => exact fun γ w h => ⟨hf, ih (γ, T.parts.val e γ) w ⟨h, rfl⟩⟩
   case bot => exact fun _ _ h => h.elim
   case conseq hp ih => exact fun γ w h => ih γ w (hp γ h)
@@ -176,6 +191,31 @@ theorem binder_expansions_fail (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
       have g := check_typing d PUnit.unit ⟨emp, trivial⟩
       simp only [checks, Model.val, Sum.elim_inl, Sum.elim_inr] at g
       exact bad g
+
+/-- Even duplicating a constant read-only jump can lose all typings.
+The two distinct binders make the global observation test fail. -/
+theorem duplicate_expand_fails (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
+    let c : CTm T [] (.arr (bit S)) .reg := .app .stoup (.inl .unit)
+    let r : CTm T [bit S, bit S] (.arr .unit) .reg := agree T (.var .z) (.var (.s .z))
+    let L := LTyR.arr (I := T.parts) (Γ := []) .unit .top Fx.one
+    let s := CTm.slet (.lam (.slet (.lam r) c.wk)) c
+    let t := CTm.slet (.lam (r.subst₁ (.var .z))) c
+    CLaw E Ax (CDer Sg E Ax) false L s t .top ∧
+    CDer Sg E Ax (.reg .tot L t .top (E.seq E.observe E.one)) ∧
+    ∀ μ ε, ¬ CDer Sg E Ax (.reg μ L s .top ε) := by
+  intro c r L s t
+  refine ⟨.duplicate (Q := .top) r ?_ (E.pred_one _), ?_, ?_⟩
+  · exact .app _ (.stoup _) (.inl .unit) (Fx.one_le _)
+  · have g : CDer Sg E Ax (.reg .tot L.wk (r.subst₁ (.var .z)) .top
+        (E.wk (E.seq E.observe E.one))) := by
+      rw [E.wk_eq, E.subst_seq, E.subst_observe, E.subst_one,
+        show r = agree T (.var .z) (.var (.s .z)) from rfl, CTm.subst₁, agree_subst]
+      exact agree_total (fun _ => rfl)
+    exact .sletReg _ (.lam _ g) (.app _ (.stoup _) (.inl .unit) (E.fx_wk _))
+  · intro μ ε d
+    have h := inspect d PUnit.unit emp trivial (.jump (.inl .unit)) (.jump (.inl .unit))
+    have e := global _ (h.1 ((PUnit.unit, Sum.inl PUnit.unit), Sum.inr PUnit.unit))
+    simp [Model.val, Model.var] at e
 
 /-- The same pair match is the left endpoint of product β and product η. -/
 theorem pair_expansions_fail (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :

@@ -606,6 +606,19 @@ theorem binder_expansions_fail (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
       ¬ CDer Sg E Ax (.reg μ L (.observe (bit S) (Assn.eqTop v) r) .top ε) :=
   Arguments.binder_expansions_fail Sg E Ax
 
+/-- Even duplicating a constant read-only jump can lose all typings.
+The two distinct binders make the global observation test fail. -/
+theorem duplicate_expand_fails (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
+    let c : CTm T [] (.arr (bit S)) .reg := .app .stoup (.inl .unit)
+    let r : CTm T [bit S, bit S] (.arr .unit) .reg := agree T (.var .z) (.var (.s .z))
+    let L := LTyR.arr (I := T.parts) (Γ := []) .unit .top Fx.one
+    let s := CTm.slet (.lam (.slet (.lam r) c.wk)) c
+    let t := CTm.slet (.lam (r.subst₁ (.var .z))) c
+    CLaw E Ax (CDer Sg E Ax) false L s t .top ∧
+    CDer Sg E Ax (.reg .tot L t .top (E.seq E.observe E.one)) ∧
+    ∀ μ ε, ¬ CDer Sg E Ax (.reg μ L s .top ε) :=
+  Arguments.duplicate_expand_fails Sg E Ax
+
 /-- The same pair match is the left endpoint of product β and product η. -/
 theorem pair_expansions_fail (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) :
     let b : Tm S .pure [] (bit S) := .inl .unit

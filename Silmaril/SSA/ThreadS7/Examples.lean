@@ -61,6 +61,16 @@ example :
     ∀ μ ε, ¬ D (.reg μ (apartExit []) (.new (.inhale (.base .loc) Assn.emp t)) .emp ε) :=
   (new_comm_inhale_back_fails (𝔸 := ℕ) (Γ := []) ()).2
 
+-- The pinned read-only duplication law keeps the global observation
+-- check, even on the results of two copies of the same constant jump.
+example :
+    let A := ConcurrentSyntax.bit sig
+    let c : CTm 𝒯 [] (.arr A) .reg := .app .stoup (.inl .unit)
+    let r : CTm 𝒯 [A, A] (.arr .unit) .reg := agree 𝒯 (.var .z) (.var (.s .z))
+    D (.reg .tot (unitExit 𝒯 []) (.slet (.lam (r.subst₁ (.var .z))) c) .top (Fx.one.both Fx.one)) ∧
+    ∀ μ ε, ¬ D (.reg μ (unitExit 𝒯 []) (.slet (.lam (.slet (.lam r) c.wk)) c) .top ε) :=
+  (duplicate_expand_fails (specs ℕ) (eff ℕ) (ax ℕ)).2
+
 -- A closed fresh cell meets the schema but fails total expansion.
 example :
     let Q := (pt (𝔸 := ℕ) (.var .z) (numT (Γ := []) 7).wk).wk (A := .unit)

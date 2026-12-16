@@ -198,7 +198,7 @@ and functionality below quantify over **every** environment.
 | `havocIdem` | N | N→D | `LeEnv`, determinate footprint. `havoc_contract`, `havoc_idem_expand`. |
 | `havocAbsorb` | N | F in general. N→D iff the guards below hold. | `LeEnv`, stronger entails weaker, weaker determinate. `havoc_contract`, `havoc_absorb_iff`, `havoc_absorb_fails`. |
 | `discard` | ? | D with closure | Unused result of a total read-only region at input `P` and exit grade one. `discard_expand` transports `P` using `roInv`. |
-| `duplicate` | ? | ? | Given a partial read-only typing at input `P` and exit grade one. |
+| `duplicate` | ? | F | Given a partial read-only typing at input `P` and exit grade one. `duplicate_expand_fails` uses a constant jump. |
 | `commuteRo` | ? | ? | Both regions have such partial read-only typings at the same input. |
 
 Krishnaswami's [MetaLawLeft][left], [MetaLawWeaken][weaken],
@@ -220,6 +220,15 @@ inhale can choose the same location again. The proof shows that
 input, even through framing, existential witnesses and `roInv`.
 This is a separate obstruction from replacing `new` by an empty
 inhale at an environment that already contains a name.
+
+**Duplication.** Take the read-only region that returns the left
+injection in `1 + 1`. Run it once and check the result against
+itself with `agree`. This types at `seq observe one` in total
+mode. Run it twice and check the two bound variables instead.
+The global functionality test now includes environments where
+they differ. The proof uses the typing of each direct jump to
+show that its continuation has a live input. Even if the program
+always returns the same value, the two-binder check fails.
 
 **Availability.** In total mode on live input, a leading fresh inhale
 must satisfy ordinary `Avail` (`fresh_inhale_requires`). The schema
