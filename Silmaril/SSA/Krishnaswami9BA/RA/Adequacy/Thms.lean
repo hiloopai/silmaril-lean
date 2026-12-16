@@ -277,7 +277,7 @@ derived from the specifications, the effects and the heap equations of the stand
 the laws of threads and locks, is an equality by programs with holes on the RA machine `overT 𝔸`.
 If `Rl true` has the rule `det`, or `fix-unif`, the equality of pools is to have what the rule
 asks. -/
-theorem ctxEq_thr_std
+theorem ctxEq_thr_std9BA
     (hDet : Rl true .det → (Std.poolEqD16 𝔸).DetSound9BA (Std.effSemD16 𝔸))
     (hU : Rl true .fixUnif → (Std.poolEqD16 𝔸).Unif)
     {Γ : Ctx Std.sigD16} {ξ : Comp Γ} {l : Std.sigD16.LTy} {L : LTyRD16 (Std.thrD16 𝔸).parts Γ l}
