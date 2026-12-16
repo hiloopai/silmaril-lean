@@ -22,7 +22,7 @@ private theorem action (k : Atomic.sig.EOp) (a : (Atomic.asig A).Arg k)
   refine Eq.trans ?_ (Tree.relabel₀_act (incl A) ghostIncl_retBij k a d).symm
   exact congrArg (Tree.node _) (funext hs)
 
-private theorem actionEq (P : Pure A) (k : Atomic.sig.EOp) {a b : (Atomic.asig A).Arg k}
+theorem actionEq (P : Pure A) (k : Atomic.sig.EOp) {a b : (Atomic.asig A).Arg k}
     {c : (Atomic.asig A).Ret k → P.threads.Tr X} {d : (Atomic.asig A).Ret k → Flip.Program A X}
     (arg : a = b) (hs : ∀ x, Tree.forget (c x) = embed (d x)) :
     Tree.forget (Tree.bind (Tree.thrF (P.interp.act k a)) c) =
@@ -30,8 +30,8 @@ private theorem actionEq (P : Pure A) (k : Atomic.sig.EOp) {a b : (Atomic.asig A
   subst a
   exact action k b c d hs
 
-private theorem result (x : X) :
-    Tree.forget (Tree.ret x : (Stage A).Tr X) = embed (A := A) (Tree.ret x) :=
+theorem result (x : X) :
+    Tree.forget (Tree.ret x : (Designated.RAV.Atomic.iThr A).Tr X) = embed (A := A) (Tree.ret x) :=
   (Tree.forget_ret x).trans (Tree.relabel₀_ret (incl A) ghostIncl_retBij x).symm
 
 theorem primitive_den (P : Pure A) :
@@ -117,9 +117,13 @@ theorem number_den : Tree.forget ((number (A := A)).den .unit) = embed (Flip.pro
   · intro Γ γ n; simp only [standardNum, Interpretation.val]; rfl
   · intro γ; simp only [Interpretation.val]; rfl
 
+theorem tested_eval (Γ : Ctx (tested A).sig) (γ : (tested A).interp.env Γ) (n : ℕ) :
+    (tested A).interp.val (testedNum (A := A) n) γ = Val.num n := by
+  simp only [testedNum, Interpretation.val]; rfl
+
 theorem flipCas_den : Tree.forget ((flipCas (A := A)).den .unit) = embed (Flip.program (A := A) isOne) := by
   apply contend_den (tested A) testedNum
-  · intro Γ γ n; simp only [testedNum, Interpretation.val]; rfl
+  · exact tested_eval
   · intro γ; simp only [Interpretation.val]; rfl
 
 end SSA.CASChoice.Proofs

@@ -20,7 +20,7 @@ theorem toss_supported (fixed : ∀ (π : FinPerm A) b, π • f b = f b) : HasS
   rcases b with _ | _ <;> exact (Tree.smul_ret π _).trans (congrArg Tree.ret (fixed π _))
 
 omit [Infinite A] in
-private theorem main_only (ht : HasSupp t) {i : Thr A} {v : Flip.Program A X}
+theorem main_only (ht : HasSupp t) {i : Thr A} {v : Flip.Program A X}
     (h : (St.init t).tree i = some v) : i = Thr.main ∧ v = t := by
   have hi := St.mem_threads.2 ⟨_, h⟩
   rw [St.threads_init, Finset.mem_singleton] at hi
@@ -31,14 +31,17 @@ private theorem done (x : X) : (St.init (Tree.ret x : Flip.Program A X)).Done x 
   St.done_iff.2 ⟨St.tree_init_main (Tree.finSupp_ret x),
     fun _ _ here => .inl ⟨_, (main_only (Tree.finSupp_ret x) here).2⟩⟩
 
-private theorem ret_no_step :
+theorem ret_no_step :
     ¬ RPoolStep (Atomic.mach A) (St.init (Tree.ret x), Views.init V) m B d n := by
   intro hs
   cases hs <;> exact Tree.ret_ne_node _ _ _ (main_only (Tree.finSupp_ret x) ‹_›).2.symm
 
-private theorem step (ht : HasSupp (toss (A := A) f))
-    (hs : RPoolStep (Atomic.mach A) (St.init (toss f), Views.init V) m B d n) :
-    ∃ b, B = ∅ ∧ d = (St.init (Tree.ret (f b)), Views.init V) ∧ n = m := by
+noncomputable abbrev flipping (K : Bit → Flip.Program A X) : Flip.Program A X :=
+  Tree.node ⟨.inl (.inl Std.SEOpD16.flip), PUnit.unit⟩ K
+
+theorem flip_step {K : Bit → Flip.Program A X} (ht : HasSupp (flipping K))
+    (hs : RPoolStep (Atomic.mach A) (St.init (flipping K), Views.init V) m B d n) :
+    ∃ b, B = ∅ ∧ d = (St.init (K b), Views.init V) ∧ n = m := by
   cases hs
   all_goals
     obtain ⟨rfl, eq⟩ := main_only ht ‹(St.init _).tree _ = _›
@@ -49,6 +52,11 @@ private theorem step (ht : HasSupp (toss (A := A) f))
   obtain ⟨_, hs, mem, sub, _⟩ := act
   obtain ⟨rfl, rfl, rfl⟩ := RAV.flip_mem (u := PUnit.unit) hs mem sub
   exact ⟨b, rfl, rfl, rfl⟩
+
+private theorem step (ht : HasSupp (toss (A := A) f))
+    (hs : RPoolStep (Atomic.mach A) (St.init (toss f), Views.init V) m B d n) :
+    ∃ b, B = ∅ ∧ d = (St.init (Tree.ret (f b)), Views.init V) ∧ n = m :=
+  flip_step ht hs
 
 theorem toss_exits (ht : HasSupp (toss (A := A) f)) :
     RPoolExitsV (Atomic.mach A) (St.init (toss f), Views.init V) m B x U n ↔
@@ -85,6 +93,24 @@ private theorem reached (ht : HasSupp (toss (A := A) f))
     | refl => exact .inr ⟨b, rfl⟩
     | step hs _ => exact (ret_no_step hs).elim
 
+theorem ret_no_fault : ¬ RPoolFault (Atomic.mach A) (St.init (Tree.ret x), Views.init V) m := by
+  intro bad
+  cases bad <;> exact Tree.ret_ne_node _ _ _ (main_only (Tree.finSupp_ret x) ‹_›).2.symm
+
+theorem action_no_fault {k : (Atomic.asig A).Kind} {a : (Atomic.asig A).Arg k}
+    {κ : (Atomic.asig A).Ret k → Flip.Program A X}
+    (ht : HasSupp (Tree.node ⟨.inl k, a⟩ κ : Flip.Program A X))
+    (defined : (Atomic.mach A).step ⟨k, (a, V)⟩ m ≠ none) :
+    ¬ RPoolFault (Atomic.mach A) (St.init (Tree.node ⟨.inl k, a⟩ κ), Views.init V) m := by
+  intro fault
+  cases fault
+  all_goals
+    obtain ⟨rfl, eq⟩ := main_only ht ‹(St.init _).tree _ = _›
+    have kinds := congrArg ActSig.Act.kind (Tree.node_act_inj eq)
+    cases kinds
+  obtain ⟨rfl, _⟩ := Tree.node_mk_inj eq
+  exact defined ‹_›
+
 theorem toss_total (ht : HasSupp (toss (A := A) f)) (m : Mem A) (V : RA.View A) :
     let c := (St.init (toss f), Views.init V)
     ¬ RPoolFaults (Atomic.mach A) c m ∧ ¬ RPoolDeadlocks9BA (Atomic.mach A) c m ∧
@@ -92,14 +118,8 @@ theorem toss_total (ht : HasSupp (toss (A := A) f)) (m : Mem A) (V : RA.View A) 
   refine ⟨?_, ?_, ?_⟩
   · rintro ⟨_, n, run, fault⟩
     rcases reached ht run with rfl | ⟨b, rfl⟩
-    · cases fault
-      all_goals
-        obtain ⟨rfl, eq⟩ := main_only ht ‹(St.init _).tree _ = _›
-        have kinds := congrArg ActSig.Act.kind (Tree.node_act_inj eq)
-        cases kinds
-      rename_i bad
-      exact (RAV.step_flip PUnit.unit V n).trans_ne (Option.some_ne_none _) bad
-    · cases fault <;> exact Tree.ret_ne_node _ _ _ (main_only (Tree.finSupp_ret (f b)) ‹_›).2.symm
+    · exact action_no_fault ht ((RAV.step_flip PUnit.unit V n).trans_ne (Option.some_ne_none _)) fault
+    · exact ret_no_fault fault
   · rintro ⟨_, _, run, ⟨nd, no⟩ | ⟨_, _, _, _, _, blocked⟩⟩
     · rcases reached ht run with rfl | ⟨b, rfl⟩
       · exact no Thr.main ⟨_, St.tree_init_main ht,
