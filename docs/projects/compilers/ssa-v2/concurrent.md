@@ -232,6 +232,13 @@ including (M6′), and (A1–A6) see [executions](assertions.md#executions),
   Under equivariance, `exitsTo_run_iff`, `faults_run_iff`,
   `blocked_run_iff` and `diverges_run_iff` match the four
   possibilities separately. Exit comparison uses nominal restriction.
+  In the [unused-lock example and standard-heap client](../ssa-pool-names.md),
+  the scheduler can return a bound name already in the lock table.
+  The pool returns a different name with the same restricted outcome
+  and final state. For this one-allocation thread, literal agreement
+  holds exactly when the state's support contains the lock domain.
+  Two allocations can separate literal exits even from an empty
+  table. The nominal comparison needs no I8.
 - [x] (K3a–e,g) Safety under return, bind, frame, consequence and
   invariant/variant loops. Total implies partial. Partial safety
   uses the greatest relation, total safety the least. Erasure
@@ -504,6 +511,18 @@ but does not compare their observations.
   Duplication and commutation need unit exit effect. Discard
   also needs totality. `exit_names` recovers the nonblocking
   clause on names from support, persistence, W1 and no invention.
+  For L3(a), [`SSA.NonblockingPaths.nbAt_iff`](comparisons/nonblocking-paths.md#public-clients)
+  tests completion on the same covered finite observer path, even
+  with repeated states. Thread steps can differ. Completion permits
+  stationary divergence and makes no claim about infinite observer
+  paths or fairness.
+  For [one action followed by return](comparisons/nonblocking-paths.md#one-action-and-the-additive-reset),
+  `SSA.NonblockingPaths.Op.psiNb_iff` requires some legal step
+  preserving the frame for every fitting frame and finite set of
+  names to avoid. Reset to zero has a unique successor everywhere
+  but cannot preserve frame 1 at part 0. Allowing an unchanged
+  state restores nonblocking without persistence. The bind and
+  loop hypotheses remain unchanged.
 - [x] (L3d) **Negative** `DetCounter.det_false` and
   `DetCounter.det_nb_false` refute weaker forms. Keep nonblocking
   on both sides, determinism and totality on the right and the
