@@ -3,7 +3,7 @@
 **Neel Krishnaswami** wrote *ssa-v2*, the concurrent λ_lab calculus and
 both SSA schedulers. The [pinned port](../../../../../../NOTICES/KrishnaswamiSSA/README.md)
 at `80df7eaef18731316a51ccf036a32b6eb662b033` supplies
-`lean/SSA/Thread/{State,Run}.lean`. The [later port](../../../../../../docs/projects/ssa-krishnaswami-dec16.md)
+`lean/SSA/Thread/{State,Run}.lean`. The [later port](../../../../../../docs/ssa/guides/ssa-krishnaswami-dec16.md)
 at `418a92e2115fbe42c3517ba368f32d789c8cb00f` supplies
 `lean/SSA/RA/{Act,Cur,Sched}.lean` and the model in
 `notes/concurrent/ra/model.md` R4–R5. Both ports are unchanged.
@@ -71,7 +71,7 @@ previous message of its cell. Sail’s `history_persists` and
 `workers_stamps` retain old messages. No common concrete clock, flush
 order or publication table is required.
 
-[RA-F](../../../../../../docs/projects/compilers/ssa-v2/comparisons/ra-f.md)
+[RA-F](../../../../../../docs/ssa/ssa-v2/comparisons/ra-f.md)
 supplies `RAF.CompactStep` on the actual machine.
 [RA-O](../../../../../SSA/RAVPool/README.md) compares a separate open
 pool with a named environment through public observations.

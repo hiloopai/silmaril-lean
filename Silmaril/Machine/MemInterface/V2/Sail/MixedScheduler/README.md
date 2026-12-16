@@ -13,7 +13,7 @@ below are new Silmaril work. The pinned port is unchanged.
 For a finite mixed word, `checked_iff` gives the same word, both control
 endpoints and final byte heap under SC, synchronized RA and the drained TSO
 profile, for either race policy. `runs` constructs a matching execution of
-the pinned pool and the [RA bridge](../../../../../../docs/projects/ssa-ra-model-bridge.md).
+the pinned pool and the [RA bridge](../../../../../../docs/ssa/guides/ssa-ra-model-bridge.md).
 At an exit, `exit_post` gives the actual scheduler exit and the framed post
 up to renaming of private names.
 
@@ -36,7 +36,7 @@ each under the mutex. The parent reads 0 if it goes first and 1 if the child
 goes first. The child finishes, the parent joins, destroys the mutex and frees
 the cell. Allocation and free are source steps surrounding the Sail word.
 The proof adapts the tree analysis of the
-[whole-cell examples](../../../../../../docs/projects/ssa-typed-memory.md).
+[whole-cell examples](../../../../../../docs/ssa/guides/ssa-typed-memory.md).
 Here the same witnesses carry typed x86 byte requests, a real Sail protocol
 run on each base and a labelled bridge path. Both outcomes are exhibited.
 The theorem does not enumerate all schedules.

@@ -106,7 +106,8 @@ jobs:
           cp _site/.silmaril-project-bin "$RUNNER_TEMP/silmaril-project"
           rm -f _site/.silmaril-project-bin
           test -f _site/_docs/projects/README.md
-          test -f _site/_docs/projects/compilers/ssa.md
+          test -f _site/_docs/ssa/README.md
+          test -f _site/_docs/ssa/guides/ssa.md
           test -f _site/explore-mermaid.js
           ls -l _site _site/_docs/projects | head -n 40
       - name: Check site packing locally on a non-publishing run

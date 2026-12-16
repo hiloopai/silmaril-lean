@@ -489,7 +489,7 @@ as simultaneous φ assignment. Predecessor and parallel-edge conditions
 belong to that lowering, as described in the thesis crosswalk.
 [Edge encoding](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Defs.lean)
 · [Step theorem](../../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Version/Thms.lean)
-· [Thesis crosswalk](../compilers/lambdassa-theorem-crosswalk.md#conventional-φ-nodes-and-block-arguments)
+· [Thesis crosswalk](../../ssa/guides/lambdassa-theorem-crosswalk.md#conventional-φ-nodes-and-block-arguments)
 
 `NamedFlat.run_iff` applies to an accepted named lexical table with those
 packet arguments, with the same shared `Part` primitives and capture

@@ -1,6 +1,6 @@
 # SQLite machine SSA
 
-**Neel Krishnaswami** wrote [*ssa-v2*](../../docs/projects/compilers/ssa-v2/README.md).
+**Neel Krishnaswami** wrote [*ssa-v2*](../../docs/ssa/ssa-v2/README.md).
 The dialect uses his intrinsically typed λ_iter syntax at revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`, published with his permission.
 See [the attribution notice](../../NOTICES/KrishnaswamiSSA/README.md).

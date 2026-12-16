@@ -3,7 +3,7 @@
 **Neel Krishnaswami** wrote *ssa-v2* and its concurrent calculus.
 See the [source notice](../../../../../../NOTICES/KrishnaswamiSSA/README.md)
 for revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
-The [integration guide](../../../../../../docs/projects/compilers/ssa-v2/integration.md)
+The [integration guide](../../../../../../docs/ssa/ssa-v2/integration.md)
 asks how Sail’s behavior and race ladders apply to mixed operations.
 The results here are new Silmaril proofs about the **Sail handlers**.
 They leave the pinned SSA calculus and its source proofs unchanged.

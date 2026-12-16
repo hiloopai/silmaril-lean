@@ -117,5 +117,5 @@ coinduction and ordinal induction. For a private base step, move the larger
 known set away from its private names. At allocation, keep the chosen
 formula and split fixed while swapping fresh ids. These are laws for
 individual thread judgments. Pool adequacy, scheduling and the other
-[concurrent claims](../../../docs/projects/compilers/ssa-v2/concurrent.md)
+[concurrent claims](../../../docs/ssa/ssa-v2/concurrent.md)
 have separate proofs or coverage entries.

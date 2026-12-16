@@ -178,7 +178,7 @@ make check CHECK_TARGETS=+Silmaril.SSA.ConcurrentMorphisms.Thms
 
 - `notes/lab-assertions-theory.md` §7.2 (H4) and
   `notes/lab-assertions-proof.md` §7.2 give the sequential pullback.
-  [ImplementationMaps](../../../docs/projects/compilers/ssa-implementation-maps.md)
+  [ImplementationMaps](../../../docs/ssa/guides/ssa-implementation-maps.md)
   defines `Code`, `collapse`, `pull`, `reduct` and the sequential
   institutional maps. The new comparison across machines is per action.
 - `notes/concurrent/model.md` §§5.8, 5.12 and

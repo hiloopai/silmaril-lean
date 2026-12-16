@@ -121,7 +121,7 @@ bound is the only possible discipline.
 
 ## Source map and limits
 
-Paths below are under `lean/SSA/` at the pin. The [coverage ledger](../../../docs/projects/compilers/ssa-v2/assertions.md)
+Paths below are under `lean/SSA/` at the pin. The [coverage ledger](../../../docs/ssa/ssa-v2/assertions.md)
 tracks the wider project.
 
 | §9.4 | Source foundations | Role here |

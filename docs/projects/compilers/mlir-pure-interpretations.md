@@ -70,7 +70,7 @@ lowerings. `Arith.double_not_letIter_obs` transfers the distinction via the
 existing single-exit observation theorem. These results compare equality of
 parallel arrows on the specified slice. A compositional comparison functor
 into a target category with restricted observations remains to be constructed.
-[Existing observational interfaces](ssa.md) ·
+[Existing observational interfaces](../../ssa/guides/ssa.md) ·
 [Comparison theorems](../../../Silmaril/SSA/MLIR/Institution/Syntax/Observational/Arith/Thms.lean)
 
 The definitions build directly on the typed syntax, raw category and arithmetic

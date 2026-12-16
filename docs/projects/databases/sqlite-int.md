@@ -1,6 +1,6 @@
 # SQLite integer summaries in Neel Krishnaswami’s typed SSA
 
-**Neel Krishnaswami** authored [*ssa-v2*](../compilers/ssa-v2/README.md).
+**Neel Krishnaswami** authored [*ssa-v2*](../../ssa/ssa-v2/README.md).
 This application uses revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 His [λ_iter syntax](../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean)
 is used with his permission. See the [attribution notice](../../../NOTICES/KrishnaswamiSSA/README.md).

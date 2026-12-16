@@ -146,8 +146,8 @@ make check CHECK_TARGETS=+Silmaril.Calculi.SSABridge.Dataflow.Checks
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [paper]: https://arxiv.org/abs/2411.09347v2
-[lexical]: ../../../../docs/projects/compilers/ssa-v2/sequential.md#lexical
-[earlier]: ../../../../docs/projects/compilers/ssa-native-equations.md
+[lexical]: ../../../../docs/ssa/ssa-v2/sequential.md#lexical
+[earlier]: ../../../../docs/ssa/guides/ssa-native-equations.md
 [translations]: ../../../SSA/Krishnaswami/Trans/Equivalence/Thms.lean
 [snapshot]: ../../../SSA/Isotope/LetParIter/While/Examples/Separation/Thms.lean
 [uniformity]: ../../../SSA/NativeEquations/Uniformity.lean

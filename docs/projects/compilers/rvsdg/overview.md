@@ -248,4 +248,4 @@ redirecting a result to a different argument violates isomorphism.
   For the dialect institution, use signature-preserving opcode maps,
   relabelling of sentences and model reducts. Prove that evaluation commutes
   with reducts before packaging the satisfaction condition.
-  [Existing SSA, Elgot and institution interfaces](../ssa.md)
+  [Existing SSA, Elgot and institution interfaces](../../../ssa/guides/ssa.md)

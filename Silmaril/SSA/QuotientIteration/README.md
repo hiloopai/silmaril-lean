@@ -3,7 +3,7 @@
 **Neel Krishnaswami** wrote *SSA v2* and *The concurrent calculus*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [source notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
-[third-party references](../../../docs/projects/ssa-krishnaswami.md#sources-cited-by-the-development).
+[third-party references](../../../docs/ssa/guides/ssa-krishnaswami.md#sources-cited-by-the-development).
 The domain, quotient operations, proofs of independence and impossibility
 results below are new Silmaril work. They leave the source theory unchanged.
 
@@ -89,7 +89,7 @@ finitely supported map. Assume that, for every input `z`, running
 | `dagger_of_invariant`, `dagger_of_invariant_rev` | Use a `Pool.UnifHyp` or `Pool.UnifHypRev` directly. Both use `Pool.KeepsNames` on the source invariant. |
 
 These are new quotient applications of
-[Neel Krishnaswami's later comparison theorems](../../../docs/projects/ssa-pool-comparison.md#source-correspondence).
+[Neel Krishnaswami's later comparison theorems](../../../docs/ssa/guides/ssa-pool-comparison.md#source-correspondence).
 The original pool rules are `Pool.Le.unif'`, `showsFin_unif_equiv` and
 `Pool.Equiv.unif`. The revised hypothesis implies the pinned one by
 `UnifHypRev.toPinned`. The resulting classes always belong to the
@@ -98,7 +98,7 @@ original quotient. The premises do not require a square of equal trees.
 ### Forgetting a private name
 
 [NameLoss.Thms](NameLoss/Thms.lean) uses the existing
-[pool uniformity counterexample](../../../docs/projects/ssa-pool-uniformity.md).
+[pool uniformity counterexample](../../../docs/ssa/guides/ssa-pool-uniformity.md).
 The projection `forgetKey : ℕ × ℤ → ℕ` keeps the round index and
 discards a private name. Both bodies are safe from the empty part.
 The source can pass the private name to its next round to extend a
@@ -221,7 +221,7 @@ empty-part API even with unrestricted returns.
 
 Import [Fork.Thms](Fork/Thms.lean). The [example](Fork/Defs.lean) reuses
 the machine, action interpretations and divergence witnesses from
-[PoolBisimCounter](../../../docs/projects/compilers/ssa-pool-bisim.md).
+[PoolBisimCounter](../../../docs/ssa/guides/ssa-pool-bisim-counter.md).
 
 1. One continuation increments its resource then blocks. The other
    blocks immediately. Both are safe, and `Fork.parents_eq` proves
@@ -245,7 +245,7 @@ descent under the additional local enabling hypothesis.
 
 | Source in *SSA v2* | Role in the new proof |
 | --- | --- |
-| *The concurrent calculus*, model §§5.8–5.10, theorems G4 and P7 | [Seg.Res](../Krishnaswami/Seg/Res/Thms.lean) uses [Seg.Quot](../Krishnaswami/Seg/Quot/Thms.lean). [PoolBisim](../../../docs/projects/ssa-pool-bisim.md) compares resumptions with open-pool tests. |
+| *The concurrent calculus*, model §§5.8–5.10, theorems G4 and P7 | [Seg.Res](../Krishnaswami/Seg/Res/Thms.lean) uses [Seg.Quot](../Krishnaswami/Seg/Quot/Thms.lean). [PoolBisim](../../../docs/ssa/guides/ssa-pool-bisim.md) compares resumptions with open-pool tests. |
 | *The concurrent calculus*, P4, and the earlier assertion monad note §§4.7–4.9 | [PoolSeq](../Krishnaswami/Thread/PoolSeq/Thms.lean), [PoolCong](../Krishnaswami/Thread/PoolCong/Thms.lean) and [PoolLoopCong6](../Krishnaswami/Thread/PoolLoopCong6/Thms.lean) transfer all four observations at safe parts, including both infinite cases. |
 | [SafeDNames](../Krishnaswami/Thread/SafeDNames/Thms.lean), [SafeDLaws](../Krishnaswami/Thread/SafeDLaws/Thms.lean) | `safe_at` forgets auxiliary names at the empty part and frames to any part. `equiv_at` then applies the original pool order at any common support. This works even when different inputs need different names. |
 | [Seg.Trees](../Krishnaswami/Seg/Trees/Thms.lean), [Seg.Elgot](../Krishnaswami/Seg/Elgot/Defs.lean) | The chosen iterator and equations come from finitely supported trees. The quotient construction of G4 requires closure under the full uniformity rule. |

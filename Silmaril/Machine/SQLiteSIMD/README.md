@@ -1,7 +1,7 @@
 # SQLite SIMD summaries for Neel Krishnaswami’s SSA
 
 **Neel Krishnaswami** authored the [intrinsically typed λ_iter syntax](../../SSA/Krishnaswami/Iter/Syntax/Defs.lean)
-in [*ssa-v2*](../../../docs/projects/compilers/ssa-v2/README.md),
+in [*ssa-v2*](../../../docs/ssa/ssa-v2/README.md),
 revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 Silmaril publishes the adaptation with his permission. See the
 [attribution and third-party notice](../../../NOTICES/KrishnaswamiSSA/README.md).

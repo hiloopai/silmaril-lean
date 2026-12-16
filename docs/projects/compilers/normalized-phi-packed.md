@@ -25,7 +25,7 @@ rejects the sequential-assignment result. The mutable correspondence also
 applies to the intermediate tuple-argument CFG produced by `Phi.lower`.
 [Regression](../../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/Examples.lean) · [Mutable correspondence](https://github.com/hiloopai/silmaril-lean/pull/3415)
 
-Normalized φ inputs require one edge per source-target pair. [φ interface](lambdassa-theorem-crosswalk.md#conventional-φ-nodes-and-block-arguments)
+Normalized φ inputs require one edge per source-target pair. [φ interface](../../ssa/guides/lambdassa-theorem-crosswalk.md#conventional-φ-nodes-and-block-arguments)
 
 ## Atomic infinite paths
 

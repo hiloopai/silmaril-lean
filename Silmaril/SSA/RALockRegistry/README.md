@@ -100,7 +100,7 @@ state that permutes both the indices and their entries, a contract
 that hides dead registrations, or translating a bounded protocol
 using preassigned keys. The two-thread scheduler has no flag for
 “absent” distinct from “held”. In the dynamic table these states
-are distinct. Its [outcome comparison](../../../docs/projects/ssa-ra-model-bridge.md)
+are distinct. Its [outcome comparison](../../../docs/ssa/guides/ssa-ra-model-bridge.md)
 uses the standard pool and has its own treatment of free and ghost steps.
 
 ## Knowledge is a separate issue

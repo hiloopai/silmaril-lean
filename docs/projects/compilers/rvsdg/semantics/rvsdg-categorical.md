@@ -118,4 +118,4 @@ lake env leanchecker Silmaril.SSA.RVSDG.Categorical.Thms
 [base]: ../overview.md
 [lambdassa]: ../../../../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Defs.lean
 [freyd]: ../../../../../Silmaril/Semantics/Categories/Thms.lean
-[institutions]: ../../ssa.md
+[institutions]: ../../../../ssa/guides/ssa.md

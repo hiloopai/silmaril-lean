@@ -163,7 +163,7 @@ The two events remain visible when observed individually.
   The global client monitor, pins and checked two-factor array API
   are modeling choices. SQLite exposes no public two-factor calloc here.
 * **Neel Krishnaswami** authored the typed calculus, relational model and
-  separation algebra in [*ssa-v2*](../../../../../../docs/projects/compilers/ssa-v2/README.md),
+  separation algebra in [*ssa-v2*](../../../../../../docs/ssa/ssa-v2/README.md),
   revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
   See the [source notice](../../../../../../NOTICES/KrishnaswamiSSA/README.md).
   The mixed handlers, translations and proofs here are Silmaril extensions.

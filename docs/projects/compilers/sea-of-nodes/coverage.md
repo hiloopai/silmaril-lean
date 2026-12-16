@@ -656,7 +656,7 @@ validation stay open at the boundaries identified above.
 [son-memory]: memory/sea-of-nodes-memory.md
 [son-memory-defs]: ../../../../Silmaril/SSA/SeaOfNodes/Memory/Defs.lean
 [son-memory-thms]: ../../../../Silmaril/SSA/SeaOfNodes/Memory/Thms.lean
-[phi-view]: ../ssa-phi-view.md
+[phi-view]: ../../../ssa/guides/ssa-phi-view.md
 [phi-view-defs]: ../../../../Silmaril/SSA/PhiView/Defs.lean
 [phi-view-thms]: ../../../../Silmaril/SSA/PhiView/Thms.lean
 [rvsdg-mlir-graph]: ../rvsdg/mlir/rvsdg-mlir-graph.md
@@ -689,7 +689,7 @@ validation stay open at the boundaries identified above.
 [pr-versioned]: https://github.com/hiloopai/silmaril-lean/pull/3250
 [cfg-thms]: ../../../../Silmaril/SSA/LambdaRTL/CFG/Thms.lean
 [cfg-validation]: ../cfg-validation.md
-[ssa]: ../ssa.md
+[ssa]: ../../../ssa/guides/ssa.md
 [loop-thms]: ../../../../Silmaril/SSA/LambdaRTL/Loop/Thms.lean
 [machine-construct]: ../../../../Silmaril/Machine/CBackend/RTL/Construct/Defs.lean
 [cycle-cuts]: ../../../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithConstructorSequencing/UnitSumSquare/Cycles/Automatic/Thms.lean

@@ -4,7 +4,7 @@ For a graph that elaborates, every finite successful Forsp run corresponds
 to a finite mutable λRTL path **with the same external exit position,
 payload and final primitive state**. Every such path has a Forsp run.
 The middle language is the actual positional Isotope region produced by
-[cyclic normalization](../../../../docs/projects/compilers/rtl-ssa-positional.md).
+[cyclic normalization](../../../../docs/ssa/guides/rtl-ssa-positional.md).
 
 ## Compilation and calling convention
 

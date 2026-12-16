@@ -5,7 +5,7 @@ rules used here, and posed C3 in `notes/lab-assertions.md` §6.4.
 See also `notes/lab-assertions-ideas.md` §§6.2 and 6.7 at
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md)
-and [pinned port](../../../docs/projects/ssa-krishnaswami.md).
+and [pinned port](../../../docs/ssa/guides/ssa-krishnaswami.md).
 The results below are **new Silmaril proofs**. The original calculus is unchanged.
 
 ## Which version of C3?

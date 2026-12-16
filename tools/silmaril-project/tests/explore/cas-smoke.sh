@@ -38,7 +38,7 @@ check() {
   local path
   for path in /explore-sw.js /explore-mermaid.js /explore-assets/app.js /explore-assets/app.css \
       /explore-assets/legacy.js /explore-data/bootstrap.json /data/bootstrap.json \
-      /_docs/projects/README.md /_docs/projects/ssa.md /compiler/api/problems.json \
+      /_docs/projects/README.md /_docs/ssa/README.md /_docs/ssa/guides/ssa.md /compiler/api/problems.json \
       /compiler/integration.json "$root" "${root}explore-assets/app.js"; do
     get "$path"
     [ "$status" = 200 ] || fail "$path answered HTTP $status"

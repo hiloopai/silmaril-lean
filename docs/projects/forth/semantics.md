@@ -235,9 +235,9 @@ characterizes refinement by successes in every common Forth continuation.
 [Transport from another monad](../../../Silmaril/Calculi/Forth/Control/Normalized/Effects/Thms.lean)
 needs failure and a faithful iteration-preserving embedding into stateful powersets.
 
-The inverse institution maps belong to [λRTL–λSSA normalization and adequacy](../compilers/rtl-ssa-adequacy.md).
-They act on behavioral classes. Compare the [scoped named inverse](../compilers/rtl-ssa-version-equivalence.md)
-with the [positional inverse on the admitted image](../compilers/rtl-ssa-positional.md).
+The inverse institution maps belong to [λRTL–λSSA normalization and adequacy](../../ssa/guides/rtl-ssa-adequacy.md).
+They act on behavioral classes. Compare the [scoped named inverse](../../ssa/guides/rtl-ssa-version-equivalence.md)
+with the [positional inverse on the admitted image](../../ssa/guides/rtl-ssa-positional.md).
 Neither identifies arbitrary Forth programs with λSSA.
 
 ## Run effectful Forth in Forsp

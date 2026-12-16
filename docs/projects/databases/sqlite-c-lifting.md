@@ -5,7 +5,7 @@
 its proofs and the accompanying *ssa-v2* notes. Silmaril uses revision
 `80df7eaef18731316a51ccf036a32b6eb662b033` with his permission.
 See the [notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
-[source correspondence](../ssa-krishnaswami.md). The C certificates,
+[source correspondence](../../ssa/guides/ssa-krishnaswami.md). The C certificates,
 lowering rules and cross-language proofs below are new Silmaril work.
 They make no corrections to the upstream calculus.
 

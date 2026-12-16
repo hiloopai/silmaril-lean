@@ -4,8 +4,8 @@
 semantics, the vector replacement rule and conjecture C2. The source pin
 is `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md),
-[port guide](../../../docs/projects/ssa-krishnaswami.md) and
-[one-name development](../../../docs/projects/ssa-heap-typicality.md).
+[port guide](../../../docs/ssa/guides/ssa-krishnaswami.md) and
+[one-name development](../../../docs/ssa/guides/ssa-heap-typicality.md).
 The rule implementation, proofs and examples here are new Silmaril work.
 The pinned Lean port is unchanged.
 

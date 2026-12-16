@@ -5,7 +5,7 @@
 [attribution and permission notice](../../../../NOTICES/KrishnaswamiSSA/README.md)
 for revision `80df7eaef18731316a51ccf036a32b6eb662b033`. These new
 Silmaril proofs use the unchanged rules and the
-[sequential S8 theorem](../../../../docs/projects/compilers/ssa-sequential-exits.md).
+[sequential S8 theorem](../../../../docs/ssa/guides/ssa-sequential-exits.md).
 
 ## Change the exits of a derived equation
 

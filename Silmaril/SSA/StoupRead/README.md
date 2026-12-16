@@ -3,7 +3,7 @@
 **Neel Krishnaswami** designed the calculus and authored *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [source notice](../../../NOTICES/KrishnaswamiSSA/README.md) and the
-[scholarly references](../../../docs/projects/ssa-krishnaswami.md#sources-cited-by-the-development).
+[scholarly references](../../../docs/ssa/guides/ssa-krishnaswami.md#sources-cited-by-the-development).
 The counterexample, domain argument and read-path theorems are new Silmaril proofs.
 The pinned rules, standard specifications and effects are unchanged.
 
@@ -35,7 +35,7 @@ and the empty set of signature equations. `standard_fails_with` proves
 `CAx.SubstClosed Ax`. [`Standard.failures`](Standard/Thms.lean)
 instantiates both conclusions with the actual heap equations `Std.ax`
 using Krishnaswami's `Std.ax_substClosed`.
-The [earlier result](../../../docs/projects/compilers/ssa-refined-concurrent.md)
+The [earlier result](../../../docs/ssa/guides/ssa-refined-concurrent.md)
 used a weakened read postcondition. We reuse its `owned` and `readJump`
 definitions and adapt its simultaneous induction and abstraction argument.
 

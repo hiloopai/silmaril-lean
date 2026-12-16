@@ -3,7 +3,7 @@
 **Neel Krishnaswami** authored *ssa-v2*,
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [source notice](../../../NOTICES/KrishnaswamiSSA/README.md),
-[coverage ledger](../../../docs/projects/compilers/ssa-v2/concurrent.md)
+[coverage ledger](../../../docs/ssa/ssa-v2/concurrent.md)
 and `notes/concurrent/model.md`, `lean/SSA/Conc/Model.lean`,
 `lean/SSA/Thread/Obs.lean` at that revision.
 The SQLite-specific models, tickets and proofs are new Silmaril work.

@@ -5,7 +5,7 @@ the proposed pool invariant in *ssa-v2*,
 `notes/lab-assertions-par.md` §§7.5, 8.4–8.8, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [attribution and terms](../../../NOTICES/KrishnaswamiSSA/README.md)
-and the [public port](../../../docs/projects/ssa-krishnaswami.md).
+and the [public port](../../../docs/ssa/guides/ssa-krishnaswami.md).
 This topic adds proofs of the §8.8 pool proposition and the scheduled
 parallel rule. It leaves the pinned formalization unchanged.
 

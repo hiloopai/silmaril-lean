@@ -85,9 +85,9 @@ change timestamps and flush choices. No fairness, hardware implementation,
 or equality of source and target histories follows. In particular a lone
 bottom tree diverges in both source machines without any first Sail tick.
 
-The [RA bridge](../../../../../../docs/projects/ssa-ra-model-bridge.md)
+The [RA bridge](../../../../../../docs/ssa/guides/ssa-ra-model-bridge.md)
 uses the pinned pool. Krishnaswami’s later
-[revision 418a92e](../../../../../../docs/projects/ssa-krishnaswami-dec16.md)
+[revision 418a92e](../../../../../../docs/ssa/guides/ssa-krishnaswami-dec16.md)
 has a designated scheduler and exclusive `SSA.RAV` histories with positive
 timestamps, singleton replacement on write and stale-read faults. Transfer
 would need a separate step simulation preserving currency, freshness and fault

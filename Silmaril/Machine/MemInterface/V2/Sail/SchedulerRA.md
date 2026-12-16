@@ -3,7 +3,7 @@
 **Neel Krishnaswami** authored *ssa-v2* at
 `80df7eaef18731316a51ccf036a32b6eb662b033`. His terms, trees, heaps,
 nominal outcomes, scheduler and typing judgments enter via the
-[RA model bridge](../../../../../docs/projects/ssa-ra-model-bridge.md).
+[RA model bridge](../../../../../docs/ssa/guides/ssa-ra-model-bridge.md).
 That guide and the [source notices](../../../../../NOTICES/KrishnaswamiSSA)
 record provenance. The Sail interpretation, simulation, SC replay and
 read example are new Silmaril work. No upstream corrections are made here.

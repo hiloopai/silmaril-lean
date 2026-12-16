@@ -4,7 +4,7 @@
 semantics and conjecture C2 in `notes/lab-assertions.md` §6.4. See the
 [attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md)
 for revision `80df7eaef18731316a51ccf036a32b6eb662b033` and the
-[public port guide](../../../docs/projects/ssa-krishnaswami.md).
+[public port guide](../../../docs/ssa/guides/ssa-krishnaswami.md).
 The dispatcher, footprint results, examples and proofs here are new Silmaril
 work. The pinned sources and rule tables are unchanged.
 

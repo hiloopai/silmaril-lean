@@ -51,7 +51,7 @@ The namespace is `SSA.ConcurrentCompleteness`.
 | --- | --- |
 | `ctxEq`, `counterexample`, `not_complete` | Agreement in the original `Pool.Fill.CtxEq` for all levels, the witness 0 versus 1, and the negation of the universal converse |
 | `fill_equiv_iff_poolEqAt` | For any two valid regions, open equivalence of their singleton fillings is exactly the region comparison. The obligation token adds no atom to the support. |
-| `TreeCtxEq`, `treeCtxEq_of_equiv` | §5.12 closed equality for [certified recursive tree contexts](../../../docs/projects/ssa-pool-contexts.md), and P6 under its original machine and formula hypotheses |
+| `TreeCtxEq`, `treeCtxEq_of_equiv` | §5.12 closed equality for [certified recursive tree contexts](../../../docs/ssa/guides/ssa-pool-contexts.md), and P6 under its original machine and formula hypotheses |
 | `forget_plug`, `treeCtxEq_of_forget` | Equal erasures at every hole input give equal erasures at every address. The tree identity itself requires no safety or support hypothesis. |
 | `forget_context`, `out_context` | The same identity through the calculus’s `CCtx.plug`, hence agreement for every environment and heap, even before restricting to typed region contexts |
 | `pre_inhabited`, `typed`, `valid` | Concrete initial part, derivations in either mode with the empty extra equation set and no effect conversion, and both semantic validity premises |
@@ -106,7 +106,7 @@ invariants and the closed test is unchanged.
 
 ## Scope
 
-The [open-context reflection theorem](../../../docs/projects/ssa-context-holes.md)
+The [open-context reflection theorem](../../../docs/ssa/guides/ssa-context-holes.md)
 uses `Pool.Le` in the context itself, including at the bare hole. Its
 conclusion is compatible with this counterexample. The three proofs here
 cover the pinned inductive programs, recursive trees with explicit hole

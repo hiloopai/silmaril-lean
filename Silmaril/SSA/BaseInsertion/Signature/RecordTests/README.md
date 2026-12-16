@@ -29,7 +29,7 @@ according to the record, testing just one input of the conclusion?
 ## An exact criterion for pointwise tests
 
 Use the [extended signature](../Defs.lean) of the
-[S4 counterexample](../../../../../docs/projects/compilers/ssa-v2/comparisons/base-extra-action.md).
+[S4 counterexample](../../../../../docs/ssa/ssa-v2/comparisons/base-extra-action.md).
 The five built-ins keep their contracts. The extra `reserve` stores its
 argument but promises only that value or an arbitrary pointer. We use
 `Der (specs N) (effects N)` with no region axioms or rule exclusions.

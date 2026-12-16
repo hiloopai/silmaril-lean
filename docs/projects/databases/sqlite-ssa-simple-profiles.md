@@ -2,7 +2,7 @@
 
 **[Neel Krishnaswami](https://github.com/neel-krishnaswami)** wrote
 the [intrinsic λ_iter syntax](../../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean) and
-[metatheory](../compilers/ssa-v2/README.md) in *ssa-v2*,
+[metatheory](../../ssa/ssa-v2/README.md) in *ssa-v2*,
 revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [source and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md).
 Silmaril uses his `SSA.Sig`, `Ty`, `Var`, `Tm` and effect indices directly.

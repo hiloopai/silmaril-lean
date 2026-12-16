@@ -4,7 +4,7 @@
 semantics, the soundness proof and the completeness questions. The source
 revision is `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [attribution and permission notice](../../../NOTICES/KrishnaswamiSSA/README.md)
-and [guide to the pinned port](../../../docs/projects/ssa-krishnaswami.md).
+and [guide to the pinned port](../../../docs/ssa/guides/ssa-krishnaswami.md).
 
 This topic supplies **new Silmaril proofs** of the non-enumerability limit
 (C0), a counterexample to unrestricted typicality and positive fragments of

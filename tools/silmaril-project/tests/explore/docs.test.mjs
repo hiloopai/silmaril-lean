@@ -53,7 +53,7 @@ Acceptor WIT carrier section.
 test("reference-style links, relative cross-doc links, repo source links and external links", () => {
   const md = `
 - [RVSDG overview](../rvsdg/overview.md#coloured-firing-semantics)
-- [Parent SSA](../ssa.md#the-calculi-and-translations)
+- [SSA calculi](../../../ssa/guides/ssa.md#the-calculi-and-translations)
 - [Lean header][rvsdg-thms]
 - [Worked example][son-pure]
 - [Tool README](../../../../tools/c-tv/README.md#usage)
@@ -64,7 +64,7 @@ test("reference-style links, relative cross-doc links, repo source links and ext
 `;
   const html = Docs.renderMarkdown(md, "projects/compilers/sea-of-nodes/README.md", { repoFile: mockRepoFile });
   assert.match(html, /href="#\/docs\/projects\/compilers\/rvsdg\/overview\.md#coloured-firing-semantics"/);
-  assert.match(html, /href="#\/docs\/projects\/compilers\/ssa\.md#the-calculi-and-translations"/);
+  assert.match(html, /href="#\/docs\/ssa\/guides\/ssa\.md#the-calculi-and-translations"/);
   assert.match(html, /href="https:\/\/github\.com\/hiloopai\/silmaril-lean\/blob\/0123456789abcdef\/Silmaril\/SSA\/RVSDG\/Thms\.lean#L12"/);
   assert.match(html, /href="#\/docs\/projects\/compilers\/sea-of-nodes\/sea-of-nodes-pure\.md"/);
   assert.match(html, /href="https:\/\/github\.com\/hiloopai\/silmaril-lean\/blob\/0123456789abcdef\/tools\/c-tv\/README\.md#usage"/);

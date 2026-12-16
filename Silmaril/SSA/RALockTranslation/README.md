@@ -630,7 +630,7 @@ asserts lock fairness or bounds the time to a scheduled exit.
 - A local take can choose any compatible heap. Released values cannot
   be identified with the next input from the local triple alone.
   [Unlocked histories](../SeparationComparison/History/Thms.lean)
-  allow stale reads. The [RA comparison](../../../docs/projects/compilers/ssa-v2/comparisons/ra.md)
+  allow stale reads. The [RA comparison](../../../docs/ssa/ssa-v2/comparisons/ra.md)
   distinguishes this resource model from the pool and CAS-word models.
   No scheduler equivalence, fairness, termination or contextual
   equality follows from the triples.

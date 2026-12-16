@@ -48,4 +48,4 @@ the Simple implementation, and the scope of the current Lean results.
 - [Bounded exact-key GVN for pure Sea of Nodes](optimization/sea-of-nodes-gvn-pass.md)
 - [Checked structural representatives for pure Sea of Nodes](optimization/sea-of-nodes-gvn.md)
 
-See also the [SSA guide](../ssa.md) and [RVSDG guides](../rvsdg/README.md).
+See also the [SSA guide](../../../ssa/guides/ssa.md) and [RVSDG guides](../rvsdg/README.md).
