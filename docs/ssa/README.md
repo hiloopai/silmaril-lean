@@ -20,6 +20,7 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | Verify a selected parser against a grammar | [Keyed Hoare judgments and a linked SQLite-style client](hoare-bundles.md) |
 | Specify a C runtime call | [Scalar and nominal call signatures](functions.md#specify-a-fixed-lp64-call) · [allocator caller](../../Silmaril/SSA/CallsABI/Nominal/Tests.lean) |
 | Reason about shared memory | [Lock programs at `1e57f9a6`](ssa-v2/krishnaswami-protocols.md#two-checked-lock-programs) · [program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
+| Use the five-observation order | [Structural rules](ssa-v2/comparisons/structural-order.md) · [exchange of consecutive forks](ssa-v2/comparisons/thread-order.md) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
 
 ## Choose a source revision
