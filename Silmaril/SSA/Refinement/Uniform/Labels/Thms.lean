@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.Uniform.Labels.Defs
+public import Silmaril.SSA.Refinement.Uniform.Fiber.Thms
 import Silmaril.Proofs.SSA.Refinement.Uniform.Labels
 
 /-!
@@ -79,6 +80,10 @@ theorem notUnif : ¬ equality.Unif :=
 /-- Name-preserving uniformity still holds on exactly this machine. -/
 theorem unifN : equality.UnifN :=
   Designated.SC.EqSem.pool_unifN thr equivariant noInvent w1 localAct
+
+/-- Finitely many states with each image and part suffice. -/
+theorem unifFinite : equality.UnifOn (fun _ J τ => FiniteFibers J τ) :=
+  designated_finite unifN
 
 /-- The label square also passes all five run comparisons. -/
 theorem roundRuns (γ : model.toInterpretation.env []) (x : ℤ) (q : LPart ℤ World Formula)
