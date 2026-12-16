@@ -36,7 +36,7 @@ variable {X : Type u} [Nominal 𝔸 X] {K D : Finset 𝔸} {h r h' : W}
 theorem take_step (i : ι) (κ : El i → Tree (knownSig 𝔸 S El W).R X)
     (hs : Supports (↑D : Set 𝔸) (Tree.node (R := (knownSig 𝔸 S El W).R)
       ⟨.inr (.take i), L.family i⟩ κ))
-    (hh : supp h ⊆ D) (hp : Disjoint (D \ K) (supp r))
+    (hh : supp h ⊆ D) (hp : Disjoint (D \ (K ∪ supp (L.family i))) (supp r))
     (hr : r ∈ L.guard i) (hj : Join h r h') :
     (M.withKnown El).Step (Tree.node ⟨.inr (.take i), L.family i⟩ κ) (h, Kn.some K)
       (supp r \ (K ∪ supp (L.family i))) (κ (L.reply i)) (h', Kn.some (K ∪ supp r)) :=

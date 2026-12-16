@@ -109,7 +109,9 @@ theorem project_step (hW : NomSepAlg.W1 𝔸 W)
     obtain ⟨h', hhr, hj'⟩ := join_assoc' hj hrs
     have hsupp := hW r s' s hrs
     have sub : supp (𝔸 := 𝔸) r ⊆ supp s := by rw [hsupp]; exact Finset.subset_union_left
-    have loc := take_step M L i κ hc hh (hp.mono_right sub) hr hhr
+    have overlap : Disjoint (D \ (K ∪ supp (L.family i))) (supp r) :=
+      hp.mono (Finset.sdiff_subset_sdiff (Finset.Subset.refl _) Finset.subset_union_left) sub
+    have loc := take_step M L i κ hc hh overlap hr hhr
     refine ⟨h', s', hs, _, _, _, rfl, ⟨_, ρ', γ, rfl, hρ', hrest⟩, hj', hw, loc,
       Finset.subset_union_left, Finset.union_subset_union hk sub, ?_, ?_⟩
     · exact Finset.sdiff_subset.trans (Finset.subset_union_right.trans Finset.subset_union_left)
