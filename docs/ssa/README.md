@@ -20,17 +20,22 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 
 ## Choose a source revision
 
-For **compare-and-swap** at `bed92cca65c5cd18f093585f182c6932944f0ddc`,
-use [Krishnaswami’s CAS rule](ssa-v2/krishnaswami-cas.md#compare-and-swap)
-to track which resources the caller owns after success or mismatch.
-The [test-and-set example](ssa-v2/krishnaswami-cas.md#a-test-and-set-lock)
-shows how to carry a resource through a spin loop. The triple gives
-safety without guaranteeing termination.
+For `bed92cca65c5cd18f093585f182c6932944f0ddc`, import
+[`Silmaril.SSA.KrishnaswamiCAS.Thms`](../../Silmaril/SSA/KrishnaswamiCAS/Thms.lean).
+The [revision and name tables](ssa-v2/krishnaswami-cas.md#revision-and-name-tables)
+identify changed files and public names.
 
-For individual machine steps, see Silmaril’s [CAS outcomes](ssa-v2/comparisons/cas-outcomes.md)
-and [public theorems](../../Silmaril/SSA/CASOutcomes/Thms.lean).
-A mismatch can read an older value and still advance the caller’s view.
-For a whole execution, see the [hypotheses for fault freedom of atomic pools](guides/ssa-krishnaswami-599.md#fault-freedom-of-releaseacquire-pools).
+- **Ownership.** [Krishnaswami’s CAS rule](ssa-v2/krishnaswami-cas.md#compare-and-swap)
+  tracks the caller’s resources after success or mismatch. The
+  [test-and-set lock](ssa-v2/krishnaswami-cas.md#a-test-and-set-lock)
+  carries a resource through a spin loop without guaranteeing termination.
+- **Machine steps.** Silmaril’s [CAS outcomes](ssa-v2/comparisons/cas-outcomes.md)
+  show how a mismatch can read an older value and advance the caller’s view.
+- **Program equations.** [Erased equations](ssa-v2/krishnaswami-cas.md#from-erased-equations-to-observations)
+  can justify equal scheduler outcomes in typed contexts.
+  [Lock annotations](ssa-v2/comparisons/lock-annotations.md) can still differ.
+- **Safety.** Compare [release/acquire soundness for refined terms](ssa-v2/krishnaswami-cas.md#releaseacquire-soundness)
+  with the [conditions for fault freedom of atomic pools](guides/ssa-krishnaswami-599.md#fault-freedom-of-releaseacquire-pools).
 
 The [original claim ledger](ssa-v2/README.md) uses
 `80df7eaef18731316a51ccf036a32b6eb662b033`. Later revisions can change
@@ -39,7 +44,7 @@ imports, name translations and checks. Earlier headers remain available.
 
 | Source revision | Guide | Public import under `Silmaril.SSA` |
 | --- | --- | --- |
-| `bed92cca` | [Atomic triples, exchange and test-and-set locks](ssa-v2/krishnaswami-cas.md) | `KrishnaswamiCAS.Thms` |
+| `bed92cca` | [Atomic triples, erased equations and release/acquire soundness](ssa-v2/krishnaswami-cas.md) | `KrishnaswamiCAS.Thms` |
 | `d0f1526` | [Named atomic safety and erasure results](guides/ssa-krishnaswami-atomic.md) | `KrishnaswamiAtomic.Thms` |
 | `59941fd` | [Atomic fault freedom, erasure and signature maps](guides/ssa-krishnaswami-599.md) | `Krishnaswami599.Thms` |
 | `97309f8` | [Marked terms, judgements and names](guides/ssa-krishnaswami-marked.md) | `KrishnaswamiMarked.Thms` |
@@ -63,5 +68,6 @@ node tests/ssa/krishnaswami/check_docs.cjs
 python3 tests/ssa/krishnaswami/check_current.py --indices
 ```
 
-For theorem and client checks, follow the [public import test](ssa-v2/current.md#check-the-public-imports)
-or the [kernel replay instructions](ssa-v2/checks.md).
+For `bed92cca`, run the [CAS clients, kernel replay and axiom audit](ssa-v2/krishnaswami-cas.md#checking-this-import).
+For the original pin, use the [public import test](ssa-v2/current.md#check-the-public-imports)
+and [kernel replay instructions](ssa-v2/checks.md).
