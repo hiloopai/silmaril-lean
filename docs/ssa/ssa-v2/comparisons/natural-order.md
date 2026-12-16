@@ -46,6 +46,36 @@ reachable outbox entry (`live_return`). The empty run post excludes it.
 This establishes that the join is never passed without identifying two
 different syntactic pools or equating their step traces.
 
+## Two increments under a lock
+
+[N8’s tree](../../../../Silmaril/SSA/Refinement/NaturalOrder/CounterDefs.lean)
+starts with zero. Two children acquire the same private lock, increment
+and release before stopping. Each receives and returns a half share.
+After both joins the parent destroys the lock and reads the cell.
+The standard values include names. To make the update total,
+`next` leaves names unchanged and increments every natural number.
+No run from the specified start needs the name branch.
+
+| Claim | Checked scope |
+| --- | --- |
+| [Actual executions](../../../../Silmaril/SSA/Refinement/NaturalOrder/Runs.lean) | `N8.runs` proves `Outbox.Valid` with the exact pair of numeral 2 and the singleton containing 2. `separation` excludes even the value-only post for every replacement standard lock formula. |
+| [Invariant safety](../../../../Silmaril/SSA/Refinement/NaturalOrder/Counter.lean) | `closed` forces successor closure. `necessary` includes every natural. `wildcard` shows that any standard formula admitting two distinct singleton values denotes the whole wildcard cell. `invariant_eq` and `all_exits` apply even to indexed posts, with possibly different knowledge sets at different values. |
+| Sharp bound | `safe_iff` characterizes fixed posts for supported lock formulas. The invariant must denote the wildcard and the post must accept **every** value with its matching singleton. `no_bound` rules out any finite numeric upper bound. Thus the suggested ceiling of 2 in the note cannot itself be attained by these annotations. |
+
+The execution proof counts completed releases. A stopped but unjoined
+child’s share remains in its table entry. Together the two shares
+exclude environment access to the lock. The parent retains the handles.
+At destruction the count is 2. In the safety proof the child must
+instead handle every admissible input. Frame its half up to a full
+share, flip the held bit and cancel the framed stop to recover the
+written singleton in the invariant.
+
+The quantifier ranges over the lock formula, substituted throughout
+the two half-share contracts. It does not quantify over arbitrary
+erased trees, different splits, ghost code or auxiliary resources.
+The exact run post by itself does not settle the note’s separate
+conjecture of open equality to writing and returning 2.
+
 ## Reproduce
 
 The [client](../../../../Silmaril/SSA/Refinement/NaturalOrder/Tests.lean)
@@ -57,6 +87,8 @@ open SSA.Refinement.NaturalOrder
 #check N6.outside
 #check N6.observations
 #check N7.separation
+#check N8.separation
+#check N8.safe_iff
 #print axioms valid_bind
 ```
 
