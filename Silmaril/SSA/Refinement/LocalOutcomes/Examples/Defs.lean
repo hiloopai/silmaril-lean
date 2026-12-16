@@ -33,6 +33,7 @@ def peer : State := (Heap.single 1 (.num 0), empty.2)
 abbrev read : (heapSig ℕ).Act := ⟨.read, 1⟩
 abbrev free : (heapSig ℕ).Act := ⟨.free, 1⟩
 abbrev alloc : (heapSig ℕ).Act := ⟨.alloc, .num 0⟩
+abbrev choose : (heapSig ℕ).Act := ⟨.ch, Tick.tick⟩
 
 /-- One action. The reply is the result of the thread. -/
 def call (a : (heapSig ℕ).Act) : Tree (thrSigF ℕ Unit (heapSig ℕ)).R ((heapSig ℕ).Ret a.kind) :=
