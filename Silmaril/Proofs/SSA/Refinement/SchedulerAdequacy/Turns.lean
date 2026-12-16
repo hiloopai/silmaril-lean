@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.SchedulerAdequacy.ReturningDefs
 import Silmaril.SSA.Krishnaswami.Thread.PoolHoles.Thms
+import Silmaril.SSA.DeadlockOutcomes.Thms
 
 /-! Erasing a child's return in Neel Krishnaswami's SC scheduler.
 The two turns use the support argument from Silmaril's ThreadCounterexamples.
@@ -113,19 +114,21 @@ private theorem two_steps (hs : Supports (↑D : Set A) (spawn l r)) :
   simp only [Finset.mem_union, not_or] at ha
   exact ⟨a, .fork (start_head hs) ha.1 ha.2, .join (middle_head hs a) (middle_ready hs a)⟩
 
+private theorem last_done (hs : Supports (↑D : Set A) (spawn l r))
+    (hr : Tree.forget (r a) = Tree.ret .unit) : (last l r a).Done .unit := by
+  have head := (last_head hs a).trans (congrArg some hr)
+  refine St.done_iff.mpr ⟨head, fun i c hi => ?_⟩
+  have h := St.mem_threads.mpr ⟨c, hi⟩
+  rw [last_threads, Finset.mem_singleton] at h
+  rw [h, head, Option.some.injEq] at hi
+  exact hi ▸ ended_ret _
+
 theorem exits_once (l : A) (w : Heap A) :
     ∃ o, M.withSched.ExitsTo (run (St.init (Tree.forget (once l)))) w o := by
   let r : A → Code A := fun _ => Tree.ret .unit
   have hs : Supports (↑({l} : Finset A) : Set A) (spawn l r) := supports_once (Finset.mem_singleton_self l)
   obtain ⟨a, fork, join⟩ := two_steps (M := M) (w := w) hs
-  have head : (last l r a).tree Thr.main = some (Tree.ret .unit) :=
-    (last_head hs a).trans (congrArg some (Tree.forget_ret _))
-  have done : (last l r a).Done .unit := by
-    refine St.done_iff.mpr ⟨head, fun i c hi => ?_⟩
-    have h := St.mem_threads.mpr ⟨c, hi⟩
-    rw [last_threads, Finset.mem_singleton] at h
-    rw [h, head, Option.some.injEq] at hi
-    exact hi ▸ ended_ret _
+  have done : (last l r a).Done .unit := last_done hs (Tree.forget_ret _)
   have ex := Machine.exits_of_poolExits (.step fork (.step join (.done done)))
   exact ⟨_, _, _, _, ex, rfl⟩
 
@@ -251,6 +254,45 @@ theorem no_exit_spin (eqv : M.Equivariant) (l : A) (w : Heap A) (o : Res A (PUni
   rw [Machine.exitsTo_run_iff eqv]
   rintro ⟨_, _, _, ex, _⟩
   exact no_exits (supports_spin (Finset.mem_singleton_self l)) (fun _ => Tree.forget_bot) ex .start
+
+private theorem phase_progress (hs : Supports (↑D : Set A) (spawn l r)) (hf : Terminal r)
+    (h : Phase l r s) : ¬ M.PoolStuck s w := by
+  rintro (⟨hn, hd⟩ | ⟨_, _, _, _, ht, _⟩)
+  · cases h with
+    | start => exact hd _ ⟨_, start_head hs, St.enabledT_fork _ _⟩
+    | fork a =>
+      have step : M.PoolStep (middle l r a) w ∅ (last l r a) w :=
+        .join (middle_head hs a) (middle_ready hs a)
+      obtain ⟨i, en⟩ := step.enabled
+      exact hd i en
+    | join a =>
+      rcases hf a with hr | hb
+      · exact hn ⟨_, last_done hs hr⟩
+      · exact hd _ ⟨_, (last_head hs a).trans (congrArg some hb), St.enabledT_bot _⟩
+  · obtain ⟨_, ⟨_, e⟩ | ⟨_, _, e⟩⟩ := node_phase hs hf h ht <;> cases Tree.node_kind_eq e
+
+private theorem terminal_nonblocking (eqv : M.Equivariant) (hs : Supports (↑D : Set A) (spawn l r))
+    (hf : Terminal r) : ¬ M.withSched.Blocked (run (initial l r)) w := by
+  rw [Machine.blocked_run_iff eqv]
+  rintro ⟨_, _, path, stuck⟩
+  exact phase_progress hs hf (preserves_phase hs hf path .start) stuck
+
+theorem nonblocking_once (eqv : M.Equivariant) (l : A) (w : Heap A) :
+    ¬ M.withSched.Blocked (run (St.init (Tree.forget (once l)))) w :=
+  terminal_nonblocking eqv (supports_once (Finset.mem_singleton_self l)) fun _ => .inl (Tree.forget_ret _)
+
+theorem nonblocking_spin (eqv : M.Equivariant) (l : A) (w : Heap A) :
+    ¬ M.withSched.Blocked (run (St.init (Tree.forget (spin l)))) w :=
+  terminal_nonblocking eqv (supports_spin (Finset.mem_singleton_self l)) fun _ => .inr Tree.forget_bot
+
+theorem diverges_spin (eqv : M.Equivariant) (l : A) (w : Heap A) :
+    M.withSched.Diverges (run (St.init (Tree.forget (spin l)))) w := by
+  let r : A → Code A := fun _ => ⊥
+  have hs : Supports (↑({l} : Finset A) : Set A) (spawn l r) := supports_spin (Finset.mem_singleton_self l)
+  obtain ⟨a, fork, join⟩ := two_steps (M := M) (w := w) hs
+  have bot : .diverge ∈ DeadlockOutcomes.pool M (last l r a) w :=
+    DeadlockOutcomes.pool_unfold.mpr (.inl ⟨_, (last_head hs a).trans (congrArg some Tree.forget_bot)⟩)
+  exact (Machine.diverges_run_iff eqv).mpr (DeadlockOutcomes.prepend fork (DeadlockOutcomes.prepend join bot))
 
 end Proofs
 

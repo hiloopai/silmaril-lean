@@ -166,6 +166,68 @@ theorem no_end {T : Tbl A (Heap A) (Std.Fml A)} {o : Option (Std.Fml A)} {q q' :
     ⟨t, _, _, FMap.val_single_self .., (Tree.ret_ne_node _ _ _).symm⟩).2
   exact Finset.notMem_empty i (empty ▸ FMap.mem_dom_of_eq_some hi)
 
+theorem no_empty : ¬ ClosedOutcomes.ReachesEmpty M sem g D (Cfg.closed t (spawn l r) owned) := by
+  rintro ⟨B, _, _, _, run, _, i, c, p, _, _, _, ht, head, _⟩
+  have hr := (reach_still_iff (u := .unit) (u' := .unit)).mpr ⟨B, run⟩
+  have hs : Shape l (Cfg.closed t (spawn l r) owned) := shape_start (T := Tbl.nil) (o := none)
+  have live := (pending_reach hr hs
+    ⟨t, _, _, FMap.val_single_self .., (Tree.ret_ne_node _ _ _).symm⟩).1
+  cases live i c p ht with
+  | before => cases Tree.node_kind_eq ((Tree.forget_node ..).symm.trans head)
+  | waiting => cases Tree.node_kind_eq ((Tree.forget_node ..).symm.trans head)
+  | child => rw [Tree.forget_ret] at head; exact Tree.ret_ne_node _ _ _ head
+
+/-- After the fork every possible internal step removes a returning thread. -/
+private def After (σ : cfg) :=
+  ∀ i c p, σ.pool.val i = some (c, p) → c = Tree.ret .unit ∨ ∃ b k, c = joinN b k
+
+private theorem after_finite {D : Finset A} {σ : cfg}
+    (hs : Shape l σ) (ha : After σ) (dv : DivG M sem g D σ) : False := by
+  obtain ⟨I, hit, casesI⟩ := dv
+  rcases casesI _ _ hit with hb | ⟨_, _, τ, step, hit'⟩
+  · exact shape_not_bot hs hb
+  cases step with
+  | @mk _ i _ _ _ hf st _ =>
+    obtain ⟨⟨c, p⟩, ht⟩ := FMap.mem_dom_iff.mp st.mem_pool
+    rcases ha _ _ _ ht with rfl | ⟨_, _, rfl⟩
+    · have still := shape_step hs hf st
+      have hi := st.mem_pool
+      obtain ⟨_, _, rfl⟩ := st.ret_inv ht
+      refine after_finite still ?_ ⟨I, hit', casesI⟩
+      intro j d q hd
+      change (σ.pool.erase i).val j = some (d, q) at hd
+      by_cases e : j = i
+      · simp [e] at hd
+      exact ha j d q ((FMap.val_erase_of_ne _ e).symm.trans hd)
+    · exact no_join hf ht (reserve (hs _ _ _ ht) rfl) st
+termination_by σ.pool.dom.card
+decreasing_by exact Finset.card_erase_lt_of_mem hi
+
+theorem no_div : ¬ DivAt M sem (Pool.Env.still PUnit g) D (Cfg.closed t (spawn l r) owned) .unit .unit := by
+  rw [divAt_still_iff]
+  rintro ⟨I, hit, casesI⟩
+  have hs : Shape l (Cfg.closed t (spawn l r) owned) := shape_start (T := Tbl.nil) (o := none)
+  rcases casesI _ _ hit with hb | ⟨_, _, τ, step, hit'⟩
+  · exact shape_not_bot hs hb
+  cases step with
+  | @mk _ i _ _ _ hf st _ =>
+    obtain rfl : i = t := Finset.mem_singleton.mp st.mem_pool
+    refine after_finite (shape_step hs hf st) ?_ ⟨I, hit', casesI⟩
+    have ht : (Cfg.closed i (spawn l r) owned).pool.val i = some (spawn l r, owned) := FMap.val_single_self ..
+    obtain ⟨pc, _, pp, _, a, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := st.fork_inv ht
+    intro j d q hd
+    change (((FMap.single i (spawn l r, owned)).insert a (Tree.ret .unit, pc)).insert i
+      (joinN a (r a), pp)).val j = some (d, q) at hd
+    by_cases e : j = i
+    · rw [e, FMap.val_insert_self] at hd
+      exact .inr ⟨a, r a, (Prod.mk.inj (Option.some.inj hd.symm)).1⟩
+    rw [FMap.val_insert_of_ne _ e] at hd
+    by_cases f : j = a
+    · rw [f, FMap.val_insert_self] at hd
+      exact .inl (Prod.mk.inj (Option.some.inj hd.symm)).1
+    rw [FMap.val_insert_of_ne _ f] at hd
+    exact (e (Finset.mem_singleton.mp (FMap.mem_dom_of_eq_some hd))).elim
+
 end Proofs
 
 end SSA.Refinement.SchedulerAdequacy.ReturningChild
