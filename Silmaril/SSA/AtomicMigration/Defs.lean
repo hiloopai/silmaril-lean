@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiCAS.RA.Atomic.Rules.Thms
-public import Silmaril.SSA.KrishnaswamiProtocols.RA.Atomic.Rules.Thms
+public import Silmaril.SSA.KrishnaswamiProtocols.Compatibility.Allocation.Thms
 public import Silmaril.SSA.KrishnaswamiProtocols.RA.Atomic.ClausesNames.Thms
 
 /-! An instance of the name-forgetting obstruction in Neel Krishnaswami's

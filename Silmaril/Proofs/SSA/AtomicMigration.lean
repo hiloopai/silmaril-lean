@@ -42,14 +42,6 @@ theorem old_safe_iff (D : Finset A) :
   · intro h
     exact (old_triple_iff D).2 h D RA.View.zero emp Finset.Subset.rfl (by simp [RA.View.supp_zero]) rfl
 
-theorem new_triple (s : Finset A) :
-    Protocols.ATriple meaning family s (fun _ => {emp}) (allocate A)
-      (fun _ _ => Set.univ) := by
-  obtain ⟨a, _⟩ := Infinite.exists_notMem_finset s
-  have h := Protocols.ATriple.allocAt (app := family) monotone (s := s) (w := .num 0)
-    (fun v => precise (family a v)) (by simp [Val.supp_num])
-  exact h.conseq Finset.Subset.rfl (fun _ => subset_rfl) (fun _ _ => Set.subset_univ _)
-
 theorem forget_differs :
     (Protocols.allocAtCl (meaning (A := A)) family).Forget ∧
       ¬ (allocAtCl599 (meaning (A := A)) family).Forget := by
@@ -69,49 +61,47 @@ variable {Fam Fml X : Type} [Nominal A Fam] [Nominal A Fml] [Nominal A X]
   {semR : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
   {D : Finset A} {V : RA.View A} {p : APart A Fam Fml}
   {c : Tree (thrSigF A Fml (Atomic.asig A)).R X}
+  {s : Finset A} {P : VAssn A Fam Fml} {B : X → VAssn A Fam Fml}
 
-theorem allocation {v : Val A} {K : XCont A (CMem A Fam) Fml A}
-    (h : allocAtHolds599 semR app v D V p K) :
-    Protocols.allocAtHolds semR app v D V p K := by
-  obtain ⟨Q, hQ, hp, pQ, p₀, hj, h⟩ := h
-  intro l hl t ht
-  refine ⟨Q, hp, pQ, p₀, hj, ?_⟩
-  rw [Finset.union_eq_left.mpr hQ]
-  exact h l hl t ht
+theorem at_input
+    (hsem : ∀ (π : FinPerm A) f u z, z ∈ semR f u → π • z ∈ semR (π • f) (π • u))
+    (happ : ∀ (π : FinPerm A) q v, app (π • q) (π • v) = π • app q v)
+    (h : ATriple semR app s P c B)
+    (hb : Supports (↑D : Set A) (Atomic.retPost B ∅)) (hc : Supports (↑D : Set A) c)
+    (hv : supp (𝔸 := A) V ⊆ D) (hp : supp p ⊆ D) (hP : p ∈ P V) :
+    Protocols.ASafe semR app (namesPostR (Atomic.retPost B ∅)) (fun _ => ∅) D V c p := by
+  have h₁ := Protocols.ATriple.of_fixed h (D ∪ s) V p Finset.subset_union_right
+    (hv.trans Finset.subset_union_left) hP
+  have he : Supports (↑D : Set A) (∅ : Set (RA.View A × APart A Fam Fml)) :=
+    fun π _ => by simp
+  have h₂ := Protocols.ASafe.forget_names hsem happ hb he hc hv hp h₁
+  exact h₂.conseq (fun _ => subset_rfl) (fun _ _ hz => hz.1)
 
-theorem safe {Q : RPostQ A (CMem A Fam) Fml X} {Sp : RPostS A (CMem A Fam) Fml}
-    (h : ASafe599 semR app Q Sp D V c p) :
-    Protocols.ASafe semR app Q Sp D V c p := by
-  refine RSafeX.coind (R := ASafe599 semR app) ?_ h
-  intro q sp d u tree part hs
-  have f := hs.unfold
-  refine ⟨f.sup, f.view, ?_, ?_⟩
-  · intro ho
-    apply f.old
-    intro k v κ e
-    cases k with
-    | inl _ => rfl
-    | inr a =>
-      have ht := ho _ v κ e
-      cases a <;> cases ht
-  · intro k v κ C e hk
-    cases k with
-    | inl _ => cases hk
-    | inr a =>
-      cases a with
-      | allocAt =>
-        obtain rfl := Option.some.inj hk
-        change Protocols.allocAtHolds (𝔸 := A) semR app v d u part
-          (fun d₁ v₁ b p₁ => ASafe599 semR app q sp d₁ v₁ (κ b) p₁)
-        apply allocation
-        exact f.extra _ v κ (allocAtCl599 semR app) e rfl
-      | cas => exact f.extra _ v κ C e hk
-      | xchg => exact f.extra _ v κ C e hk
-      | unshare => exact f.extra _ v κ C e hk
+theorem rebase
+    (hsem : ∀ (π : FinPerm A) f u z, z ∈ semR f u → π • z ∈ semR (π • f) (π • u))
+    (happ : ∀ (π : FinPerm A) q v, app (π • q) (π • v) = π • app q v)
+    (h : ATriple semR app s P c B)
+    (hb : Supports (↑D : Set A) (Atomic.retPost B ∅)) (hc : Supports (↑D : Set A) c)
+    (hp : ∀ u z, z ∈ P u → supp z ⊆ D ∪ supp (𝔸 := A) u) :
+    Protocols.ATriple semR app D P c B := by
+  intro d u z hd hu hz
+  have hs := at_input hsem happ h (supports_mono hd hb) (supports_mono hd hc) hu
+    ((hp u z hz).trans (Finset.union_subset hd hu)) hz
+  exact hs.conseq (fun _ _ hy => hy.1) (fun _ => subset_rfl)
 
-theorem triple {P : VAssn A Fam Fml} {B : X → VAssn A Fam Fml}
-    (h : ATriple semR app D P c B) : Protocols.ATriple semR app D P c B := by
-  intro names view part hd hv hp
-  exact safe (h names view part hd hv hp)
+theorem new_triple (s : Finset A) :
+    Protocols.ATriple meaning family s (fun _ => {emp}) (allocate A)
+      (fun _ _ => Set.univ) := by
+  obtain ⟨a, _⟩ := Infinite.exists_notMem_finset s
+  have h := (old_triple_iff {a}).mpr (Finset.singleton_nonempty a)
+  refine rebase (fun π _ _ _ hp => meaning_smul π hp) family_smul h ?_ ?_ ?_
+  · change Supports (↑s : Set A) (Set.univ : Set (A × RA.View A × APart A A A))
+    exact fun π _ => by simp
+  · exact supports_opA (k := .inr .allocAt) (v := .num 0)
+      ((Val.supp_num (𝔸 := A) 0).le.trans (Finset.empty_subset s))
+  · intro u z hz
+    have he : z = emp := hz
+    rw [he, supp_emp]
+    exact Finset.empty_subset _
 
 end SSA.AtomicMigration.Proofs
