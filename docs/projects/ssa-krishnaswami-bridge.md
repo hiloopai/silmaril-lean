@@ -134,6 +134,39 @@ at all typed inputs characterize equality of record regions in the model.
 `leqv_record_iff` and `subst_record_iff` transport source equations and
 substitution. An empty record has no possible return.
 
+## The two EEC† fragments
+
+Choose any interpretation in Neel’s
+[relational EEC† model](../../Silmaril/SSA/Krishnaswami/Model/RelEEC/Thms.lean).
+The [EEC† bridge](../../Silmaril/Calculi/SSABridge/EEC/Thms.lean) relates
+his [first-order embeddings](../../Silmaril/SSA/Krishnaswami/Trans/Fragments/Thms.lean)
+to the same λSSA compiler. Names in this section are relative to
+`Relational.EEC`. `direct` and `labels` interpret primitive actions
+separately. The two sides of the model can assign different relations
+to the same instruction.
+
+| Source arrow | Native observation | Equality in this model |
+| --- | --- | --- |
+| `I.interpV v.toVal` | Value returned by `toExpr v` | `values_iff` |
+| `I.interpC a.E` | Exit zero of `toRegion a` | `direct_iff` |
+| `I.interpC u.toCmp` | Whole label tag at exit zero of `labelRegion u` | `labels_iff` |
+| `I.interpC r.toCmp` for a record | Number and payload of each jump from `recordRegion r` | `records_iff` |
+
+Each equivalence compares every typed input and native output. The reverse
+direction uses injectivity of the source conversions to Kleisli form.
+`direct_graph`, `region_graph` and `label_graph` recover the entire
+relation at exit zero. They use heterogeneous equality because the two
+presentations compute the input and result types by different recursions.
+`records_subst_iff` handles reindexing. `labels_ssubst_iff` handles
+substitution for the stoup.
+
+`direct_of_eq` and `labels_of_eq` apply
+[EEC† soundness](../../Silmaril/SSA/Krishnaswami/EEC/Sound/Thms.lean).
+Use an interpretation validating the selected uniformity rules.
+`I.validates_none` suffices when there are none. The results cover the
+embedded fragments and finite returns. They give neither a compiler for
+arbitrary higher-order EEC† terms nor reflection of equation derivations.
+
 ## Parallel regions and action trees
 
 Neel’s [`Ref.RTm`](../../Silmaril/SSA/Krishnaswami/Ref/Term/Thms.lean)
@@ -197,6 +230,44 @@ without requiring a decision procedure for them.
   under exactly its hypotheses on the machine, state algebra, specifications
   and user equations. This gives no converse from validity to derivability.
 
+## Spawning and residual threads
+
+In Neel’s [`Ref.STm`](../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Defs.lean),
+a computation may leave threads running when it returns. The
+[native translation](../../Silmaril/Calculi/SSABridge/Spawn/Defs.lean)
+uses LetParIter for sequencing, parallel joins, cases and feedback.
+Two instruction forms receive the current context as a tuple.
+
+| Native call | Payload | Interpretation |
+| --- | --- | --- |
+| `Call.region` | Typed ordinary or assertion-bearing code | Run it and attach an empty residual thread. |
+| `Call.start` | A typed unit-valued child block | Close the child’s own threads and schedule the resulting tree as a thread of the parent. |
+
+`Spawn.depth` counts nesting through child blocks. At depth zero the
+child type is empty. Each child carries native code for a smaller depth.
+This makes the interpreter recursive on the code’s static nesting. It puts
+no bound on loop iterations or on how many threads a loop creates.
+Both kinds of call are conservatively marked effectful.
+
+The interpreter uses Neel’s [`seqS` and `iterS`](../../Silmaril/SSA/Krishnaswami/Par/Spawn/Defs.lean)
+and [`joinP`](../../Silmaril/SSA/Krishnaswami/Par/SpawnEquiv/Defs.lean).
+Native sequencing races residual work against the continuation. The
+correspondence uses the source unit laws without assuming associativity
+of this scheduling operation.
+
+- [`Spawn.compile_den`](../../Silmaril/Calculi/SSABridge/Spawn/Thms.lean)
+  gives equality of the entire tree, including the residual thread at
+  every return. `emit_den` allows any sufficient static depth.
+  `close_den` compares results after running the residual work.
+- `Spawn.subst` is a new operation on the source spawning syntax.
+  `depth_subst` and `den_subst` check its effect on nesting and inputs.
+  `compile_subst` compares it with simultaneous native substitution.
+  This comparison is semantic because child blocks capture their inputs.
+- `holds_iff` preserves and reflects safety, including the postcondition
+  on residual work. `close_triple` transports [Neel’s closed-program
+  triple](../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Thms.lean) with the
+  same hypotheses. It does not imply termination.
+
 ## Checks
 
 ```sh
@@ -207,8 +278,12 @@ lake build --wfail +Silmaril.Calculi.SSABridge.Thms +Silmaril.Calculi.SSABridge.
 cover pair-binder order, a compiled loop taking exactly one feedback edge
 before returning its captured argument, a λ_lab projection jumping to exit 1,
 and distinct hidden sum annotations that erase to the same code.
+`discardTag_eec` proves that changing such an annotation leaves the
+relational EEC† arrow unchanged.
 `joinActions_code` and `joinActions_tree` check the generated parallel
 syntax and the exact scheduled tree for two effectful instructions.
 `watch_code` and `watch_tree` check an observation against a captured
 input. `watch_subst_distinct` demonstrates the failure of literal
 commutation when substitution removes an assertion’s only input.
+`background_tree` shows the residual thread of a parent that returns
+unit after spawning a child to perform an action on the captured input.

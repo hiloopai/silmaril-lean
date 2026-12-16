@@ -4,6 +4,7 @@ public import Silmaril.SSA.ThreadLaws.Defs
 public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolFork.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolBridge.Thms
+import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolLawAhead.Thms
 
 /-! New proofs for the raw fork-join field of Neel Krishnaswami's *SSA v2*. -/
 
@@ -145,20 +146,6 @@ theorem parallel_diverges (D : Finset ℤ) :
   apply Pool.DivG.step (Pool.GStep.mk hf'' sj (Finset.disjoint_empty_left _))
   exact ⟨fun _ σ => σ.AtBot, ⟨a, _, FMap.val_insert_self _ _ _⟩, fun _ _ hb => .inl hb⟩
 
--- Inversion follows the action-disjointness argument in PoolLaw.
-private theorem cannot_join {σ τ : Cfg} {a t : ℤ} {p : Share} {B N : Finset ℤ}
-    (ht : σ.pool.val t = some (Ref.joinT T a ⊥, p))
-    (hr : σ.th.val a = some (emptyF, .running)) (hs : Pool.Step M T.sem σ emp t B N τ) : False := by
-  cases hs with
-  | join h ha =>
-    cases Tree.node_act_inj (Prod.mk.inj (Option.some.inj (h.symm.trans ht))).1
-    obtain ⟨_, _, _, he, _⟩ := ha.join_inv
-    cases hr.symm.trans he
-  | ret h => exact Tree.ret_ne_node _ _ _ (Prod.mk.inj (Option.some.inj (h.symm.trans ht))).1
-  | base h _ _ _ _ | fork h _ _ _ _ _ _ _ _ | stop h _ _ _ | stopRest h _ _ _ _
-  | detach h _ | newlock h _ | acquire h _ | release h _ | destroy h _ =>
-    cases Tree.node_act_inj (Prod.mk.inj (Option.some.inj (h.symm.trans ht))).1
-
 private theorem stalled {σ : Cfg} {a : ℤ}
     (hr : σ.th.val a = some (emptyF, .running))
     (ht : ∀ t ∈ σ.pool.dom, ∃ p, σ.pool.val t = some (Ref.joinT T a ⊥, p) ∨
@@ -170,7 +157,9 @@ private theorem stalled {σ : Cfg} {a : ℤ}
   · cases hs with
     | mk _ hs _ =>
       obtain ⟨p, hn | hn⟩ := ht _ hs.mem_pool
-      · exact cannot_join hn hr hs
+      · obtain ⟨_, _, _, _, _, hj, _⟩ := hs.join_inv hn
+        obtain ⟨_, _, _, he, _⟩ := hj.join_inv
+        cases hr.symm.trans he
       · obtain ⟨_, _, b, _⟩ := hs.base_inv hn
         exact PEmpty.elim b
 

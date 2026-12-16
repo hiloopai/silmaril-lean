@@ -114,10 +114,10 @@ theorem raW_step_iff {a : (raSig A (Val A)).Act} {w w' : WStore A (Val A)} {B b}
   · rintro ⟨O, he, h, hB, hd⟩
     exact ⟨_, Machine.sub_step_some he, Machine.mem_subSet.mpr h, hB, hd⟩
 
-private theorem out_step {a : (raSig A (Val A)).Act} {w w' : Store A (Val A)} {B b}
-    {F : Upd A (Val A) ((raSig A (Val A)).Ret a.kind)}
-    (he : (raMachine A (Val A)).step a w = relStep (Out τ x F) w) :
-    (raMachine A (Val A)).ActStep a w B b w' ↔ B = ∅ ∧ Out τ x F w b w' := by
+theorem out_step {Y : Type} [Nominal A Y] {a : (raSig A Y).Act} {w w' : Store A Y} {B b}
+    {F : Upd A Y ((raSig A Y).Ret a.kind)}
+    (he : (raMachine A Y).step a w = relStep (Out τ x F) w) :
+    (raMachine A Y).ActStep a w B b w' ↔ B = ∅ ∧ Out τ x F w b w' := by
   constructor
   · rintro ⟨O, e, h, hB, _⟩
     exact relStep_mem (he.symm.trans e) h hB

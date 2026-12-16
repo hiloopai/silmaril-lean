@@ -55,3 +55,89 @@ of typing. No assumption of typing completeness enters these proofs.
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Strong.Thms +Silmaril.SSA.AssertionPowerset.Simulation.Thms"
 ```
+
+## Concrete heaps and independence
+
+The [finite partial map](AssertionPowerset/Heap/Defs.lean) allows arbitrary
+location and value types. Krishnaswami’s nominal heap uses a particular
+value language and name restriction. Here the actual address escapes in the
+result, and the allocator chooses any location absent from the **domain**.
+Neither stored values nor previous use reserve an address. The read ghost
+has no operational effect. Missing cells fault. Allocation has no possible
+result when the domain exhausts the address space. Infinitude alone suffices
+for the fresh-address argument, so the results apply to countably infinite
+locations.
+
+| Source | API |
+|---|---|
+| §4.7, M7 | [`Heap.read_known`, `write_same`, `write_write`, `alloc_write`, `alloc_free`, `write_free`](AssertionPowerset/Heap/Thms.lean) |
+| §6.2, I2–3, M7 | [`Heap.Op`](AssertionPowerset/Instructions/Defs.lean), [`Heap.op_valid`, `op_exact`, `op_commutes`, `alloc_free_dependent`](AssertionPowerset/Instructions/Thms.lean) |
+| M8, exactness | [`exact_iff`, `exact_seq`, `noFree_seq`, `noAlloc_seq`, `exact_commutes`](AssertionPowerset/Exact/Thms.lean), [`Heap.grows_iff`, `temporary_returns`, `temporary_not_exact`](AssertionPowerset/Instructions/Thms.lean) |
+| M8, regions | [`Region`](AssertionPowerset/Independence/Defs.lean), [`commutes_iff`, `regions_commute`, `exact_regions_commute`](AssertionPowerset/Independence/Thms.lean) |
+
+`alloc_free` discards the address. In `temporary` it escapes. Both restore
+the heap, but the second returns fewer addresses in a larger heap. Exact
+sequencing is justified when the first computation cannot grow the domain
+or the second cannot shrink it. Then the intermediate heap fits the frame.
+
+Region independence needs no exactness of the composite. Its proof moves
+one primitive through a whole region and then moves the second region
+through the first. It handles invariant-based loops by finite approximants.
+At depth zero the other region must be safe. The test with an arbitrary
+common continuation is equivalent to comparing the two orders with the
+pair of results in the same order. In the exactness corollary the
+allocation/deallocation restrictions are **between** regions. Either
+region may itself allocate and free if the other preserves its domain.
+`Region` describes compositional derivations at a fixed environment.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Instructions.Thms +Silmaril.SSA.AssertionPowerset.Independence.Thms"
+```
+
+## Derivability on λ_lab terms
+
+[Refinement](AssertionPowerset/Refinement/Defs.lean) uses Krishnaswami’s
+`SSA.LTm` and `SSA.Interp.interpL` directly. Assertions are predicates,
+including logical parameters of arbitrary small types. A label refinement
+is a predicate on its environment, tagged argument and heap. Subtyping is
+reverse inclusion at fixed erasure. A region has a single dummy input.
+
+`Spec.Der` is an inductive typing calculus specialized at one environment
+and input. `Spec.Typed` quantifies over them. A pure branch is checked at
+the value it actually receives. The other injection has false precondition.
+In `op` a ghost and frame are fixed **before** the universally quantified
+result. A heap-indexed cover packages existential elimination with
+consequence. In `fix` a single family of invariants checks every back edge.
+
+This is the full predicate meta-logic of §1.3 with valid entailment.
+It allows heap ghosts, arbitrary predicates and pointwise derivations.
+No theorem here asserts finitary normalization in a weaker first-order
+language or decidability of an entailment.
+
+| Source | API |
+|---|---|
+| S1, §6.4 | [`Spec.run_eq_erased`, `restore_forget`, `forget_restore`](AssertionPowerset/Erasure/Thms.lean). Erased typing is intrinsic. |
+| S2–4 | [`typed_ren`, `typed_subst`, `typed_ssubst_iff`](AssertionPowerset/Refinement/Thms.lean) |
+| S5–6 | `frame_free`, `remove_frame`, `need_der`, `der_iff`, `op_inversion` |
+| S7–8, typing | `typed_eq` transfers typing in both directions through **every** original `SSA.LEqv` equation. |
+| T1, M8 | `typed_sound`, `der_region`, `typed_commute` on actual intrinsically typed terms. |
+
+The [predicate transformer](AssertionPowerset/Requirement/Defs.lean)
+calculates the largest **derivable** precondition from contracts, without
+using the primitive implementations. Its loop is a greatest fixed point.
+[`Req.indexed`](AssertionPowerset/Requirement/Thms.lean) validates the
+original theory, including uniformity by direct and inverse image of
+invariants. Pairing the two indexed interpretations allows the same
+substitution and soundness results to govern both execution and derivability.
+The erasure theorem identifies the execution projection with the original
+interpreter on all environments. In particular, changing a specification
+does not change a run.
+
+The inversion theorem gives one existential clause with a ghost and a
+singleton frame. All continuations admitted by the specification must be
+typable with that frame. Stoup expansion takes the largest derivable
+precondition of the substituted blocks as its intermediate type.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Erasure.Thms"
+```
