@@ -62,16 +62,13 @@ theorem world_sc_post {B : Finset 𝔸} {x : X} {w : Heap 𝔸}
     ∃ (C : Finset 𝔸) (y : X) (U : RA.View 𝔸) (p rest whole : Atomic.APart 𝔸 F L),
       Res.mk B (x, w) = Res.mk C (y, erase whole.1.1) ∧
       (y, U, p) ∈ resultSet P o ∧ Join p rest whole ∧ SSA.Sub g rest := by
-  have hn := Silmaril.SSA.MixedSafety.not_faults (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl) h.choose_spec
+  have hn : ¬ RPoolFaults (pool 𝔸 F El) (s, vs) z.1.1 := by
+    obtain ⟨d, hd⟩ := h
+    exact Silmaril.SSA.MixedSafety.not_faults (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl) hd
   obtain ⟨C, y, U, n, hr, eq⟩ := (sc_below F El).exits (sc_equivariant F El) hn hx
   obtain ⟨K, a, W, p, r, t, he, hp⟩ := world_ra_post h hr
   exact ⟨K, a, W, p, r, t, eq.trans (erase_result he), hp⟩
 
 end World
-
-variable {S : Sig} {I : SSA.Guarded.Ref.Interpretation 𝔸 S (State 𝔸 F)}
-  {T : SSA.Guarded.Ref.ThrModel I} {f : ActSig.Hom 𝔸 (SSA.Ref.actSigOf S I.base) (Atomic.asig 𝔸)}
-  {app : F → Val 𝔸 → T.Fml} {hb : f.RetBij} {P : Post 𝔸 F T.Fml X} {D : Finset 𝔸}
-  {V : RA.View 𝔸} {c : T.Tr X} {g z : Atomic.APart 𝔸 F T.Fml} {o : Obs}
 
 end Silmaril.Proofs.SSA.MixedSCBounds

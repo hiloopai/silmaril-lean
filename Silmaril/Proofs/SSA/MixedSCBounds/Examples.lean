@@ -111,4 +111,13 @@ theorem hidden_race :
     simp [flat, flatStep, access, logs_some (entry l)]
     exact Option.some_ne_none _
 
+/-- The writer's current view rules out stale
+mismatches on every run of this test. -/
+theorem writer_matches : Matches (testCAS l F El, Views.init (writer l)) (updated l) := by
+  apply probe_matches (𝔸 := 𝔸) (.inr .cas) (l, .num 1, .num 2)
+  intro h he
+  have eq := (entry l).symm.trans he
+  cases eq
+  exact lastMismatch_of_seen _ (seen l)
+
 end Silmaril.Proofs.SSA.MixedSCBounds

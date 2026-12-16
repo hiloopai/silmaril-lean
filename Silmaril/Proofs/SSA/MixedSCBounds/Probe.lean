@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.MixedSCBounds.Probe.Defs
+public import Silmaril.SSA.MixedSCBounds.Refinement.Defs
 public import Silmaril.SSA.Krishnaswami.Model.Node.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.SafeDNames.Thms
 
@@ -143,5 +144,28 @@ theorem probe_safe (hn : M.step ⟨k, a⟩ m ≠ none) :
 theorem probe_ra_faults (hf : N.step ⟨k, (a, V)⟩ m = none) :
     RPoolFaults N (probe 𝔸 S k a, Views.init V) m :=
   ⟨_, _, .refl .., .base (at_main k a) hf⟩
+
+open Silmaril.SSA.MixedSafety
+variable {F I : Type} [Nominal 𝔸 F] {El : I → Type} [∀ i, Nominal 𝔸 (El i)]
+
+/-- In a singleton action test the local premise suffices for
+every reachable configuration. After the step the pool is done. -/
+theorem probe_matches (k : (Atomic.asig 𝔸).Kind) (a : (Atomic.asig 𝔸).Arg k)
+    {z : Mem 𝔸} (hm : CheckCAS k a V z) :
+    Matches (X := (Atomic.asig 𝔸).Ret k) (probe 𝔸 (signature 𝔸 F El) (.inl k) a, Views.init V) z := by
+  intro d n hr i k' a' κ ht
+  cases hr with
+  | refl =>
+    obtain ⟨rfl, eq⟩ := at_node ht
+    have kinds := congrArg ActSig.Act.kind (SSA.Tree.node_act_inj eq)
+    cases kinds
+    obtain ⟨rfl, _⟩ := SSA.Tree.node_mk_inj eq
+    exact hm
+  | step hs hr =>
+    obtain ⟨y, _, _, rfl⟩ := ra_first hs
+    change (Atomic.asig 𝔸).Ret k at y
+    cases hr with
+    | refl => exact (no_node (returned y) (St.threads_init _) ht).elim
+    | step ha _ => cases ha <;> exact (no_node (returned y) (St.threads_init _) ‹_›).elim
 
 end Silmaril.Proofs.SSA.MixedSCBounds

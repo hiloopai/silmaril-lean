@@ -35,4 +35,14 @@ theorem stage_world [Nonempty T.Fml] (h : (aPart T app).safe P D c (V, p, o))
       (fun _ => ∅) g D (St.init (Tree.forget c)) (Views.init V) z.1.1 d z :=
   Proofs.SSA.MixedSCBounds.stage_world h hi
 
+/-- Apply a valid instruction (the conclusion of OpXAt), region
+or label at the known input part. The interpretation already
+imposes the NoCell observation guard. -/
+theorem stage_valid [Nonempty T.Fml] {A : Set (SSA.Part 𝔸 (State 𝔸 F) T.Fml × Obs)}
+    {s : Finset 𝔸} (h : (aPart T app).ValidAt P s c A)
+    (hi : Initial (packThreads T) app D V p g z) (hp : (project p, o) ∈ A) (hs : s ⊆ D) :
+    ∃ d, AGoodG (SSA.Ref.TyDen (Std.base 𝔸)) (meaning T.sem) app (fun _ => resultSet P o)
+      (fun _ => ∅) g D (St.init (Tree.forget c)) (Views.init V) z.1.1 d z :=
+  stage_world (h (V, p, o) hp D hs hi.known) hi
+
 end Silmaril.SSA.MixedSCBounds

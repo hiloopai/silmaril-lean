@@ -47,4 +47,9 @@ theorem hidden_race :
     ¬ (observing F El (flat 𝔸) lastHeap).PoolFaults (testRead l F El) (logs (updated l)) :=
   Proofs.SSA.MixedSCBounds.hidden_race l F El
 
+/-- The writer's current view rules out stale
+mismatches on every run of this test. -/
+theorem writer_matches : Matches (testCAS l F El, Views.init (writer l)) (updated l) :=
+  Proofs.SSA.MixedSCBounds.writer_matches l F El
+
 end Silmaril.SSA.MixedSCBounds
