@@ -55,6 +55,18 @@ theorem supports_restored (js : List L) (ht : Supports (↑t : Set A) Q) :
     rw [← Finset.coe_union] at ht'
     exact ih ht'
 
+/-- The full block remains a supported admissible heap thread. -/
+theorem sourceBlock_code (is js : List L) (hs : Supports (↑s : Set A) c) :
+    Acts (TAct One (heapMachine A)) (sourceBlock g is js c) ∧
+      ∃ v : Finset A, Supports (↑v : Set A) (sourceBlock g is js c) := by
+  have he : Supports (↑s : Set A) (embed A (Heap A) One c) :=
+    fun π hp => by rw [smul_embed, hs π hp]
+  have hq : Supports (↑(∅ : Finset A) : Set A) (∅ : Set (X × Heap A)) :=
+    supports_set fun _ _ _ hz => hz.elim
+  obtain ⟨act, ⟨_, hd⟩, _⟩ := giveAll_rule (P := ∅) g js (heap_acts c) he hq
+  obtain ⟨acts, sup, _⟩ := takeAll_rule (P := ∅) g is act hd hq
+  exact ⟨acts, sup⟩
+
 /-- Entry and exit lists can differ even as multisets. No reservation,
 support of the precondition or lock-order hypothesis on the heap side. -/
 theorem block_iff (is js : List L) (hs : Supports (↑s : Set A) c) (ht : Supports (↑t : Set A) Q) :

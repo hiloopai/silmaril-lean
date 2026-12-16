@@ -161,17 +161,16 @@ theorem registered_admissible (g : Registry A L El) (a : (raLockSig A (Val A) El
   | take i => exact TAct.take _
   | give i => exact TAct.base _ (GAct.loc (GLocal.exhale _ (viewLock_determinate _ _ _ _)))
 
-/-- A framed triple on the original named scheduler. Sensitive arguments
-are bounded by construction. No support bound on the protected payloads. -/
-theorem parallel [DecidableEq L] (g : Registry A L El) {K : Finset A}
+/-- Common named-scheduler rule for registered threads. The
+private assertions can include held views or a change of key. -/
+theorem parallel_registered [DecidableEq L] (g : Registry A L El) {K : Finset A}
     (hK : ∀ i, supp (g.family i) ⊆ K) (he : ∀ i, determinesReply (g.family i) (g.index i))
-    {c : Tree (raLockSig A (Val A) El).R (X × A)}
-    {d : Tree (raLockSig A (Val A) El).R (Y × A)} {T : Set (Heap A)} {ρ : A}
-    (hc : (raLockM A (Val A) El).Thread (Registered g) c (pre τ P) (result Q))
-    (hd : (raLockM A (Val A) El).Thread (Registered g) d (pre ρ T) (result R)) :
-    (lockMachine g.locks).Triple (g.sched.inter c d)
-      (star (up L (star (pre τ P) (pre ρ T))) (LockInv g.locks))
-      (starPost (upPost L (parPost A (result Q) (result R))) (LockInv g.locks)) := by
+    {c : Tree (raLockSig A (Val A) El).R X} {d : Tree (raLockSig A (Val A) El).R Y}
+    {U V : Set (WStore A (Val A))} {T : Set (X × WStore A (Val A))} {S : Set (Y × WStore A (Val A))}
+    (hc : (raLockM A (Val A) El).Thread (Registered g) c U T)
+    (hd : (raLockM A (Val A) El).Thread (Registered g) d V S) :
+    (lockMachine g.locks).Triple (g.sched.inter c d) (star (up L (star U V)) (LockInv g.locks))
+      (starPost (upPost L (parPost A T S)) (LockInv g.locks)) := by
   have typ := registered_admissible g
   have bound : ∀ a, Registered g a → staticFamilies K a := by
     intro a h
@@ -182,5 +181,18 @@ theorem parallel [DecidableEq L] (g : Registry A L El) {K : Finset A}
   exact raLocks_par g.inv g.key g.sort g.index g.inj hK he
     ⟨hc.acts.mono typ, hc.triple, hc.sup, hc.supQ⟩ ⟨hd.acts.mono typ, hd.triple, hd.sup, hd.supQ⟩
     (hc.acts.mono bound) (hd.acts.mono bound)
+
+/-- A framed triple on the original named scheduler. Sensitive arguments
+are bounded by construction. No support bound on the protected payloads. -/
+theorem parallel [DecidableEq L] (g : Registry A L El) {K : Finset A}
+    (hK : ∀ i, supp (g.family i) ⊆ K) (he : ∀ i, determinesReply (g.family i) (g.index i))
+    {c : Tree (raLockSig A (Val A) El).R (X × A)}
+    {d : Tree (raLockSig A (Val A) El).R (Y × A)} {T : Set (Heap A)} {ρ : A}
+    (hc : (raLockM A (Val A) El).Thread (Registered g) c (pre τ P) (result Q))
+    (hd : (raLockM A (Val A) El).Thread (Registered g) d (pre ρ T) (result R)) :
+    (lockMachine g.locks).Triple (g.sched.inter c d)
+      (star (up L (star (pre τ P) (pre ρ T))) (LockInv g.locks))
+      (starPost (upPost L (parPost A (result Q) (result R))) (LockInv g.locks)) :=
+  parallel_registered g hK he hc hd
 
 end SSA.RALockTranslation.Proofs

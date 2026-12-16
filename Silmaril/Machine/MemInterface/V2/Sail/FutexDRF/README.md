@@ -67,6 +67,11 @@ channel sees them all. Wait, wake and either kind of resume preserve
 this fact. The [transport proof](../../../../../Proofs/Machine/MemInterface/V2/Sail/FutexDRF/Transport.lean)
 uses the existing mixed prefix replays on the entire word.
 
+The [mutex comparison](Projection/README.md) turns these mixed
+observations into defined executions of the abstract lock on the
+payload heap. It rules out stale loads after a handoff and exhibits
+the failure of reverse inclusion for an unmapped lock word.
+
 ## Observation boundary
 
 An actual schedule respects the handler, parking gates and FIFO steps.

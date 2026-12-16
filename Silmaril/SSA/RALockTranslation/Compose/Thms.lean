@@ -100,6 +100,18 @@ theorem registered_admissible (g : Registry A L El) (a : (raLockSig A (Val A) El
     (h : Registered g a) : TAct El (raW A (Val A)) a :=
   Proofs.registered_admissible g a h
 
+/-- Common named-scheduler rule for registered threads. The
+private assertions can include held views or a change of key. -/
+theorem parallel_registered [DecidableEq L] (g : Registry A L El) {K : Finset A}
+    (hK : ∀ i, supp (g.family i) ⊆ K) (he : ∀ i, determinesReply (g.family i) (g.index i))
+    {c : Tree (raLockSig A (Val A) El).R X} {d : Tree (raLockSig A (Val A) El).R Y}
+    {U V : Set (WStore A (Val A))} {T : Set (X × WStore A (Val A))} {S : Set (Y × WStore A (Val A))}
+    (hc : (raLockM A (Val A) El).Thread (Registered g) c U T)
+    (hd : (raLockM A (Val A) El).Thread (Registered g) d V S) :
+    (lockMachine g.locks).Triple (g.sched.inter c d) (star (up L (star U V)) (LockInv g.locks))
+      (starPost (upPost L (parPost A T S)) (LockInv g.locks)) :=
+  Proofs.parallel_registered g hK he hc hd
+
 /-- A framed triple on the original named scheduler. Sensitive arguments
 are bounded by construction. No support bound on the protected payloads. -/
 theorem parallel [DecidableEq L] (g : Registry A L El) {K : Finset A}

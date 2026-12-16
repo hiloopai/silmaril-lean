@@ -23,6 +23,12 @@ theorem supports_restored (js : List L) (ht : Supports (↑t : Set A) Q) :
     ∃ r : Finset A, Supports (↑r : Set A) (restored g js Q) :=
   Proofs.supports_restored g js ht
 
+/-- The full block remains a supported admissible heap thread. -/
+theorem sourceBlock_code (is js : List L) (hs : Supports (↑s : Set A) c) :
+    Acts (TAct One (heapMachine A)) (sourceBlock g is js c) ∧
+      ∃ v : Finset A, Supports (↑v : Set A) (sourceBlock g is js c) :=
+  Proofs.sourceBlock_code g is js hs
+
 /-- Entry and exit lists can differ even as multisets. No reservation,
 support of the precondition or lock-order hypothesis on the heap side. -/
 theorem block_iff (is js : List L) (hs : Supports (↑s : Set A) c) (ht : Supports (↑t : Set A) Q) :

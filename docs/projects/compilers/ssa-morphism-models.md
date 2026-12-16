@@ -106,8 +106,11 @@ class, even at unrestricted exits.
 
 For concrete positive and negative results see
 [fixed heaps and reserved cells](../ssa-heap-typicality.md).
-Typicality for the full §5.1 theory with fixed data laws still needs
-a proof or a separating model validated against the additional equations.
+[Standard typicality fails](ssa-morphism-cells.md) even with fixed
+data laws and all thirteen typed heap equations. The new proof
+validates the reserved-cell model against §§4.7–4.8. It applies
+when points-to can vary and the language can test coverage by
+logical cells. The fixed-points-to result on finite heaps still holds.
 
 ## Reproduce
 

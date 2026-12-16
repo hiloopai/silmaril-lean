@@ -20,7 +20,9 @@ The exact variant excludes free. The [retiring variant](#composing-sections-that
 handles free across successive sections. The [nested variant](#nested-locks-and-the-callers-view-key)
 works under a finite list of registered locks.
 [Independent acquire and release](#independent-acquire-and-release)
-allows a caller to enter or leave with designated locks held.
+allows a caller to enter or leave with designated locks held. For a
+whole program, [`plan_thread` and `plan_parallel`](#branches-and-loops-across-transfers)
+transfer semantic triples through result-dependent branches and loops.
 
 1. [`section_iff`](Source/Thms.lean) characterizes the source triple.
    Write G for the heaps of a determinate unit-reply family. Taking G,
@@ -300,6 +302,61 @@ is an obstruction for this protocol and bare representation. A
 different encoding or additional initially owned views can change
 the problem.
 
+## Branches and loops across transfers
+
+[Plan](Flow/Defs.lean) relates **actual trees** in the two thread
+machines. A plan records the held locks at entry and at each possible
+exit. Its rules are return, a block as above, sequential composition
+(`Tree.bind`) and feedback (`Tree.dagger`). The continuation may
+choose the next block from a reply. Locks can stay held across back
+edges and their set can vary by loop state. Use empty acquisition and
+release lists for ordinary code. The registry is fixed throughout.
+
+[`plan_thread`](Flow/Thms.lean) takes a plan and **one triple for
+the whole §8.7 tree**. It gives a registered RA thread with the same
+result type. The pre `carry` and post `carried` represent the private
+heap at τ and separate off the reserved views. With `retire = true`
+they also admit disjoint zero heaps for retired histories. With
+`retire = false` each block must exclude free.
+
+- The heap post and each block body have finite support. The
+  continuation and loop families on both machines have uniform
+  finite support, as do the predicates on reserved views at each
+  boundary. Lock identifiers need no permutation action.
+  `fixed_reserves` supplies the last premise for constant sets.
+- No support bound is needed for the **initial heap precondition**.
+  No intermediate heap assertions, loop invariants or target
+  triples occur in the plan. `plan_source` and `plan_target`
+  independently derive admissible actions and supported code.
+- `plan_parallel` composes two whole source triples on the named
+  RA scheduler, with the same registry, family support and reply
+  premises as `parallel`. `parallel_registered` also permits
+  mixing fixed-key and key-changing clients. Both rules restore
+  the shared `LockInv` on exit.
+
+The new [cut rules](Cut/Thms.lean) recover the assertions missing
+from a whole source triple. For each continuation k and reply x,
+`needed k Q` collects the private heaps from which k(x) satisfies Q
+in **every** frame. Renaming a run, its frame and its final bound
+representative proves `supports_needed`. In `cut_iff`, the pinned
+action discipline turns the composite triple into stepwise safety.
+Removing the pending continuation leaves exactly its framed
+precondition at every return. `feedback_iff` applies this argument
+to one unfolding of the loop. The preconditions of the full loop
+at all labels supply the invariant for the original `Thread.dagger`
+rule. This argument covers silent rounds and infinite trees.
+
+[The polling example](Poll/Thms.lean) takes a lock in one loop state.
+The next state reads a guarded cell, releases the lock and tests
+the reply. A rejected reply leads back to acquisition. `poll_plan`
+builds the syntax witness independently of any heap assertions.
+`poll_source` requires the guard to supply a value at the chosen
+address and accepted values to meet the exit post beside an empty
+private heap. `poll_thread` transfers that triple. The public client
+below constructs a split with just one free lock and two polling
+threads. Every paired return is (9, 9). A poll that never sees 9
+need never return.
+
 ## What crosses a release
 
 The scheduled triple gives a postcondition for each thread. The next
@@ -372,10 +429,12 @@ of operations from a common state, without any scheduler fairness premise.
 
 ## Boundaries
 
-- Transfer of a whole §8.7 triple covers ordinary heap bodies between
-  static lists of registered transfers, with the stated reservations.
-  The rules do not compile arbitrary dynamic transfers or
-  knowledge-dependent posts, or equate §8.8 known-name states.
+- A plan can choose among registered transfers at run time.
+  It cannot create new lock families, return a lock without
+  a reservation or use arbitrary ghost actions in a heap block.
+  It transfers §8.7 contracts. The all-K bridge to §8.8 is for
+  a single section. It does not cover knowledge-dependent posts
+  or equate known-name states.
 - The global state must split in the well-formed RA algebra. Disjoint
   keys alone do not make all views fit. A private view cannot share its
   key with a represented location. A held lock can block.
@@ -566,4 +625,45 @@ example :
   have tr := Triple.frame hq h₂ (Triple.frame ht h₁ (heap_free (5 : ℕ) (.num 4)))
   rw [swap_posts] at tr
   exact tr
+
+#print axioms cut_iff
+#print axioms feedback_iff
+#print axioms plan_thread
+#print axioms plan_parallel
+#print axioms poll_source
+#print axioms poll_plan
+
+-- Both callers wait for 9, releasing and retrying on all other values.
+def isNine (v : Val ℕ) := decide (v = .num 9)
+
+example :
+    letI : SepAlg (RA.WStore ℕ (Val ℕ) × Free Unit) := (lockAlg (𝔸 := ℕ)).toSepAlg
+    let g := cellRegistry (0 : ℕ) 3
+    let run := fun τ => Tree.dagger (reservedPoll g () 3 τ isNine) false
+    let start := star (up Unit (star (pre 1 {Heap.empty}) (pre 2 {Heap.empty}))) (LockInv g.locks)
+    let finish := fun τ => post τ (readBack (.num 9 : Val ℕ))
+    (∃ w, (w, Free.some {()}) ∈ start) ∧
+      (lockMachine g.locks).Triple (g.sched.inter (run 1) (run 2)) start
+        (starPost (upPost Unit (parPost ℕ (finish 1) (finish 2))) (LockInv g.locks)) := by
+  let g := cellRegistry (0 : ℕ) 3
+  constructor
+  · apply parallel_initial g () 1 2 (p := Heap.empty) (q := Heap.empty)
+      (k := Heap.single 3 (.num 9)) rfl rfl
+    · intro y
+      simp [Heap.single_val]
+    all_goals simp [g, cellRegistry, Heap.single, Heap.set, Heap.empty, Heap.union, Finset.disjoint_left]
+  have hr : FunSupports (↑(∅ : Finset ℕ) : Set ℕ) isNine := by
+    intro π _ v
+    change isNine v = isNine (π • v)
+    cases v <;> simp [isNine]
+  have hq : Supports (↑(∅ : Finset ℕ) : Set ℕ) (readBack (.num 9 : Val ℕ)) := by
+    refine supports_set ?_
+    rintro π _ ⟨v, h⟩ ⟨rfl, rfl⟩
+    exact ⟨rfl, NomSepAlg.smul_emp π⟩
+  have tr τ := poll_thread g () 3 τ hr hq (by
+    intro h hh
+    obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((hh 3).mpr rfl)
+    exact ⟨v, hv, fun hit => ⟨of_decide_eq_true hit, rfl⟩⟩)
+  exact parallel_registered g (K := supp (g.family ())) (fun _ => Finset.Subset.refl _)
+    (fun _ _ _ => rfl) (tr 1) (tr 2)
 ```
