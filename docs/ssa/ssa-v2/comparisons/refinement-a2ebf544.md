@@ -54,9 +54,9 @@ imports expose more than the corresponding source layer.
 
 ### H1–H4 on the released domain
 
-The calculus's [`PostL`][post] assigns a fixed set of parts to each
-exit. The more general proposal in §1.1 uses `Post K`. Only this
-latter generality is at issue in the name-count tests.
+In the calculus, [`PostL`][post] assigns a fixed set of parts to each
+exit. The name-count tests address the wider quantification over
+`Post K` in `invariant-safety.md` §1.1.
 
 | [Run validity API](outbox.md) | Scope |
 | --- | --- |
@@ -98,9 +98,10 @@ outside the initial reservation and the support of the result and part.
 | G1–G2, §§4.1–2 | In the [replacement proof][replace], simulations reflect absence of transitions. With known states, W1 and equivariance, extending the name set preserves it. Halting the observer exposes a pool at rest. Moving a sibling into the observer preserves transitions but hides its bottom flag. Full deadness must also exclude bottom in the sibling. |
 | G3 and §4.5(ii) | [`Order.replace` and `Order.return_rigid`](observations.md) prove replacement in good pools and the reverse comparison below return. The latter settles the finite renaming issue. Bottom and always-ending deterministic comparators are separate claims. |
 | G4, §4.3 | At lock shares the proposed observation distinguishes both orders of acquisition and defeats erasing an acquire/release pair. The [closed two-lock test](../../guides/ssa-deadlock-outcomes.md) uses a scheduler. G4 asks for named **open** environments. Whole-lock commutation is a separate sketch. |
+| (T), §4.11 | For a live thread in a fitting pool, exclude bottom and check local faults first. A faulty thread may still have a step. For example, a read from an empty owned part can succeed on a sibling's cell. Passing the local test means safety on every frame and preservation of that frame on each fresh outcome. See the [classification of steps and waits][outcomes]. |
 | §§4.4, 4.6–7 | For P7/P9(a) and the P5 bridge to scheduler blocking, track I0 explicitly. A nonfaulting action with no outcome counts as scheduler blocking even while a sibling can step. The standard heap has I0. For non-atomic RA step 1 the [reverse deadlock implication][ra] already holds at starts free of reachable RA faults. This does not prove adequacy from R alone. |
 | N6–N8, invariant safety §1.3 | N6 puts a fault on a branch no run should take. N7 uses a child at bottom to challenge the converse R ⇒ S even for singleton formulas. N8 asks for 2 on return from two locked increments. Equality to a straight write and a total typing of N5 are explicitly guesses. |
-| O1–O4, §§4.2–3, 4.11 | A full calculus on the larger domain still needs simulations and laws for valid pools. In particular, prove composition of units, sequencing, frame, forgetting and loop cuts with enough rounds to preserve the final roots. Recheck the surviving equations and typed contexts before using subsumption. |
+| O1–O4, §§4.2–3, 4.11 | A full calculus on the larger domain still needs simulations and laws for valid pools. In particular, prove composition of units, sequencing, frame, forgetting and loop cuts with enough rounds to preserve the final roots. Recheck the surviving equations and typed contexts before using subsumption. Name-preserving loop uniformity and the [unrestricted rule](../corrections.md#pool-uniformity) are different obligations. |
 
 An environment that records all results can preserve their values and
 parts without recovering the final name set. On the larger domain the
@@ -125,7 +126,11 @@ the following inventory.
 
 The other 19 concurrent notes change only references and two are
 unchanged. Outside that directory, seven change only references and
-eight are unchanged. The [original record and weakening questions](../release.md#outstanding-statement-checks)
+eight are unchanged. The [revision table](../delta-message.tsv) gives
+paths and hashes for all 35 changed notes. The [other advertised
+refs](revisions-dec16.md) still have the same five tips at this cut.
+Only `pool-table` has a commit outside the history of `master`. It
+adds no G or H proof. The [original record and weakening questions](../release.md#outstanding-statement-checks)
 are unaffected.
 
 ## Check the comparisons
@@ -147,6 +152,15 @@ import Silmaril.SSA.KrishnaswamiDec16.Compatibility.Total.Thms
 import Silmaril.SSA.Krishnaswami9BA.RA.Sched.Thms
 
 open SSA SSA.Nom SSA.SepAlg SSA.Machine SSA.Refinement.Observations
+
+-- A fixed assertion plus knowledge of the returned pair passes the H3 test.
+open SSA.Refinement in
+example (D : Finset ℕ) (P : Set (PUnit.{1} × Outbox.N5.Resources ℕ)) :
+    Outbox.Independent D (fun K => {z | z ∈ P ∧ supp z ⊆ K}) := by
+  have hm : Monotone (fun K : Finset ℕ => {z | z ∈ P ∧ supp z ⊆ K}) :=
+    fun _ _ h _ hz => ⟨hz.1, hz.2.trans h⟩
+  apply (IndexedPosts.independent_iff hm).mpr
+  exact fun _ _ _ hz => ⟨hz.1, Finset.subset_union_right⟩
 
 -- H3. The five observations agree but the outbox posts differ.
 open Examples DetCounter SSA.Refinement SSA.Refinement.IndexedPosts in
@@ -186,3 +200,4 @@ example {A W Mem X : Type} [DecidableEq A] [Infinite A] {S : ActSig}
 [ra]: ../../../../Silmaril/SSA/KrishnaswamiDec16/Compatibility/Total/Thms.lean
 [names]: ../../../../Silmaril/SSA/KrishnaswamiProtocols/RA/Atomic/SafeNames/Thms.lean
 [post]: ../../../../Silmaril/SSA/Krishnaswami9BA/Conc/Safety/Defs.lean
+[outcomes]: https://github.com/hiloopai/silmaril-lean/blob/d9ebcb3aeff322ddee8d448d649251e8f65c53f7/docs/ssa/ssa-v2/comparisons/localoutcomes.md
