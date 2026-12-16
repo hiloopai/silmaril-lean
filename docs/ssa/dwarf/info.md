@@ -57,7 +57,9 @@ attributes reserved in v5 and unknown extensions are outside the profile.
 
 * `check_iff` and `checkSection_iff` characterize the structural checkers
   exactly. `decode_sound` gives a present section covered contiguously by
-  well-formed units. `Forest` specifies the nesting grammar independently.
+  well-formed units. For every member, `Header.Encoded` matches the exact
+  original section slice to the independently encoded version-specific
+  fields, excluding truncation and reserved lengths. `Forest` specifies the nesting grammar independently.
   `entries_spans` gives bounds and pairwise non-overlap of DIEs.
   `attributeClass_sound` gives membership in both class tables.
 * `checkedReference` applies to every reference extracted from an attribute

@@ -19,7 +19,8 @@ theorem checkSection_iff (p : Profile) (obj : Nat) (s : Space) (lim pos : Nat)
 theorem decode_sound {p : Profile} {e : Wire.Endian} {sections : Sections}
     {obj : Nat} {s : Space} {us : List DebugUnit}
     (ok : decode p e sections obj s = .ok us) :
-    ∃ bytes, sections s.sectionId = some bytes ∧ Covers p obj s bytes.size 0 us := by
+    ∃ bytes, sections s.sectionId = some bytes ∧ Covers p obj s bytes.size 0 us ∧
+      ∀ u ∈ us, u.header.Encoded e bytes := by
   unfold decode at ok
   split at ok
   · contradiction
@@ -27,7 +28,9 @@ theorem decode_sound {p : Profile} {e : Wire.Endian} {sections : Sections}
     · contradiction
     · split at ok
       · cases ok
-        exact ⟨_, by assumption, (checkSection_iff ..).mp (by assumption)⟩
+        rename_i valid
+        simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at valid
+        exact ⟨_, by assumption, (checkSection_iff ..).mp valid.1, valid.2⟩
       · contradiction
 
 end Silmaril.Proofs.Dwarf.Info

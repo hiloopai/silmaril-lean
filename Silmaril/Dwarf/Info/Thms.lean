@@ -36,7 +36,8 @@ theorem checkSection_iff (p : Profile) (obj : Nat) (s : Space) (lim pos : Nat)
 theorem decode_sound {e : Wire.Endian} {sections : Sections}
     {obj : Nat} {s : Space} {us : List DebugUnit}
     (ok : decode p e sections obj s = .ok us) :
-    ∃ bytes, sections s.sectionId = some bytes ∧ Covers p obj s bytes.size 0 us :=
+    ∃ bytes, sections s.sectionId = some bytes ∧ Covers p obj s bytes.size 0 us ∧
+      ∀ u ∈ us, u.header.Encoded e bytes :=
   Proofs.Dwarf.Info.decode_sound ok
 
 theorem select_iff {α : Type} (what : String) (xs : List α) (test : α → Bool) (x : α) :

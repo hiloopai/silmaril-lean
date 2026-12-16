@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Info.Tree
+public import Silmaril.Dwarf.Info.Header
 
 /-! # Checked unit decoder for relocated DWARF section bytes -/
 
@@ -215,7 +215,8 @@ def decode (p : Profile) (e : Wire.Endian) (sections : Sections)
     match Read.units p e sections objectId space (Wire.Cursor.ofBytes bytes) with
     | .error err => .error err
     | .ok (us, _) =>
-      if checkSection p objectId space bytes.size 0 us then .ok us
+      if checkSection p objectId space bytes.size 0 us &&
+          us.all (fun u => decide (u.header.Encoded e bytes)) then .ok us
       else .error (.invalid "unit tree or attribute")
 
 end Silmaril.Dwarf.Info
