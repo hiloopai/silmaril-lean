@@ -15,7 +15,8 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | Write a typed block or test a translation | [Runnable clients](ssa-v2/clients.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
-| Reason about shared memory | [Thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) · [compare-and-swap and locks](ssa-v2/krishnaswami-cas.md) |
+| Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) |
+| Reason about shared memory | [Program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
 
 ## Choose a source revision
@@ -31,6 +32,9 @@ identify changed files and public names.
   carries a resource through a spin loop without guaranteeing termination.
 - **Machine steps.** Silmaril’s [CAS outcomes](ssa-v2/comparisons/cas-outcomes.md)
   show how a mismatch can read an older value and advance the caller’s view.
+  In [Krishnaswami’s two-message example](ssa-v2/comparisons/cas-discard.md#two-messages-one-location),
+  removing an ignored CAS changes the possible replies to the next CAS
+  even though the final memory is the same.
 - **Program equations.** [Erased equations](ssa-v2/krishnaswami-cas.md#from-erased-equations-to-observations)
   can justify equal scheduler outcomes in typed contexts.
   [Lock annotations](ssa-v2/comparisons/lock-annotations.md) can still differ.
