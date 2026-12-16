@@ -4,6 +4,7 @@ public import Silmaril.Dwarf.Info.Packed.Defs
 import Silmaril.Proofs.Dwarf.Info.Packed.Bytes
 import Silmaril.Proofs.Dwarf.Info.Packed.Start
 import Silmaril.Proofs.Dwarf.Info.Packed.Payload
+import Silmaril.Proofs.Dwarf.Info.Packed.Header
 
 /-! # Packed little-endian framing contracts -/
 
@@ -32,5 +33,19 @@ theorem attributes {v : View} {c : Wire.Cursor} {h : Header} {ss : List Spec} {j
     (hd : v.Agrees c.data) (hl : h.stop = c.limit) (ok : v.attributes h c.pos ss = some j) :
     ∃ r xs, Payload.Attributes .little h ss c xs r ∧ r.pos = j :=
   Proofs.Dwarf.Info.Packed.attributes hd hl ok
+
+theorem header {v : View} {data : ByteArray} {id : UnitId} {h : Header} (hd : v.Agrees data)
+    (ok : v.header id = some h) :
+    h.id = id ∧ h.allowed ∧ rawKind h ∧ h.Encoded .little data ∧ h.first < h.stop :=
+  Proofs.Dwarf.Info.Packed.checked hd ok
+
+/-- A valid raw header image suffices to replay the released readers.
+This result also holds for big-endian images. -/
+theorem replay {h : Header} {e : Wire.Endian} {c : Wire.Cursor}
+    (a : h.allowed) (raw : rawKind h) (enc : h.Encoded e c.data)
+    (pos : c.pos = h.id.start) (lim : c.limit = c.data.size) :
+    ∃ body rest r, Read.field (Wire.contribution e) c = .ok ((h.format, body), rest) ∧
+      Read.header e h.format h.id body = .ok (h, r) ∧ r.pos = h.first :=
+  Proofs.Dwarf.Info.Packed.replay a raw enc pos lim
 
 end Silmaril.Dwarf.Info.Packed

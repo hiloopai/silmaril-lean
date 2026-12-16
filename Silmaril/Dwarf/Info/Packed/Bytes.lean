@@ -7,7 +7,7 @@ public import Silmaril.Dwarf.Info.Framing.Defs
 @[expose] public section
 namespace Silmaril.Dwarf.Info.Packed
 
-/-- A total byte accessor with a separate logical length. No scan reads
+/-- A total byte accessor with a separate logical length. No successful frame extends
 past that length. Bytes outside it are immaterial. -/
 structure View where
   size : Nat
