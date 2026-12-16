@@ -42,6 +42,17 @@ theorem confined {x y : X} {s t : Finset A} (hs : s ⊆ supp x) (ht : t ⊆ supp
       have k : π⁻¹ a ∈ s := (h _ hb).2.mpr (by simpa using ha)
       exact ⟨_, k, by simp [onS _ k]⟩
 
+theorem normalized_eq_iff {x y : X} {s t : Finset A} (hs : s ⊆ supp x) (ht : t ⊆ supp y) :
+    Res.mk s x = Res.mk t y ↔ ∃ π : FinPerm A, π • x = y ∧ s.map π.toEmbedding = t ∧
+      (∀ a ∈ supp x \ s, π a = a) := by
+  constructor
+  · intro e
+    obtain ⟨_, π, hv, hm, fix, _⟩ := confined hs ht e
+    exact ⟨π, hv, hm, fix⟩
+  · rintro ⟨π, rfl, rfl, fix⟩
+    rw [← Res.smul_mk]
+    exact (smul_eq_of_fixes_supp (by rwa [Res.supp_mk])).symm
+
 theorem fresh (o : Res A X) (b : Finset A) :
     ∃ s x, o = Res.mk s x ∧ s ⊆ supp x ∧ Disjoint s b := by
   obtain ⟨s, x, e, h⟩ := Res.exists_rep_disjoint o b

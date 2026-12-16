@@ -324,3 +324,33 @@ in either serial order. The new proofs use his
   by nested induction. `returning_inter` transfers this fact to
   the scheduler. No bound on branching or fairness is needed.
   Blocking and faults require separate checks.
+
+## Typed havoc and free
+
+Import [Havoc.Thms](Havoc/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.Havoc.Thms`.
+Neel Krishnaswami's `InhalePar.par_seq_fails` in
+`lean/SSA/Model/InhalePar.lean` distinguishes an exit of a two-tree
+pool from one serial order. The additions realize §§6.1, 6.4–6.5
+with his `RTm.havoc`, `Der.par`, `Std.model` and `Std.specs`
+(`Ref/{GhostLaws,Sound}.lean`, `Std/{Model,Specs,HeapAlong}.lean`).
+The term binds the two locations as inputs. `Havoc.determinate`
+covers aliasing, when the separating conjunction is unsatisfiable.
+`Havoc.typed` and `Havoc.valid` give the derivation and its semantics
+in partial mode. The independent `observationEffects` algebra makes
+no read-only, determinism or name-bound promise for a join.
+
+| On the heap `k ↦ 0 ∗ l ↦ 5`, for distinct locations | Exact possible final heaps |
+|---|---|
+| `Havoc.serial_out` (havoc, then free) | `k ↦ 0` |
+| `Havoc.reverse_out` (free, then havoc) | `k ↦ 0` or `k ↦ 1 ∗ l ↦ 0` |
+| `Havoc.parallel_out` | Both heaps above |
+
+Each `Machine.OutIs` result also excludes faults and divergence.
+`Havoc.not_agree` refutes unrestricted agreement with the sequential
+image even for a derivable term. `Havoc.agree_freeFirst` identifies
+the correct order in every compatible frame by Krishnaswami's
+`Sched.agree_inter_seq_ghost` in `Par/SeqDiv.lean`. The left thread
+inhales. The right thread is local and cannot block on an owned cell.
+For an arbitrary local peer see also his `par_agree` in
+`Par/Agree.lean`. The two inhaling peers in §6.3 lack this premise.

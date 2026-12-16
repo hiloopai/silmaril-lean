@@ -38,6 +38,7 @@ The new names below are relative to `Silmaril.SSA.AssertionIdeas`.
 | §§5.5–10 | [`Examples.worked`, `thread_jump`, `count_promoted`](Examples/Thms.lean) | Forward a read through a local call, eliminate an unreachable exit and change its continuation arbitrarily. A loop that increments its private cell returns the initial value plus the iteration count on every heap. |
 | §§6.4–5, Target A | [`Abstract.targetA`, `term_model`](Abstract/Thms.lean), [`targetA_lab`, `targetA_at`](Embedding/Thms.lean) | Abstract completeness for the indexed calculus over a fixed pure category and assertion oracle. Includes arbitrary primitive equations and a concrete powerset instance. |
 | §6.6, Target B | [`Allocation.straight`, `original`, `distinguishes`, `incomplete`, `separates_B_D`](Allocation/Thms.lean) | A counterexample with genuine loop-free heap regions, without an abstract choice instruction. |
+| §6.7, Target C | [`Flow.schematic`, `typed_iff`, `not_derivable`, `heap_targetC`](Flow/Thms.lean) | One exact heap test separates schematic validity for freely varying unit actions from derivability by the four fix axioms and the §6.4 guard rules. |
 | §6.8, Target D | [`typed_iff_raw`, `targetD`, `heap_complete`](Language/Thms.lean) | Relative completeness with a full predicate oracle and the original unframed extensionality test. |
 
 ## Corrections and scope
@@ -131,6 +132,38 @@ syntactic completeness theorem for the pure assertion language itself.
 K1 compares untyped denotations. For a typed bare equation also check
 one side's safety and postcondition, as in `equation_iff_guard`.
 
+## Target C with exact guards
+
+Consider the [λ_lab region](Flow/Defs.lean) that tests `emp`, executes a
+unit action and tests `emp` again. Compare it to running the same region
+twice. These terms have no pure symbols. The action is unconstrained.
+The test is an entry guard, so a failed test yields no outcomes.
+
+[`wp_cut`](Flow/Thms.lean) gives all observations. From the empty
+heap either the action faults, there is no surviving return, or the
+only surviving result is unit on that same empty heap. Repeating the
+region preserves each possibility. On other heaps the first test
+already suppresses the computation. Thus the denotations agree for
+**every** interpretation, including nonlocal actions. Safety of the
+action on the empty heap is necessary and sufficient for the typed
+equation at all heaps. The `emp` test itself is local.
+
+In K1 let the actual state be a heap paired with a Boolean. The tests
+see the heap and the action toggles the Boolean. This is a model of
+**all** the indexed Freyd, Elgot and guard rules above. It also models
+every instruction postcondition rule valid for visible skip, hence
+every such rule common to the freely varying safe local actions.
+The two final bits differ. Soundness rules out a derivation even with
+intermediate terms using data and loops. `separates_A_C` also uses a
+nonempty class with the maximal specification of skip.
+
+This answers Target C negatively for the given rules and exact tests
+on the original heaps. The proof relies on the ability to isolate a
+whole state. It says nothing about completeness with freely interpreted
+tests, extra fixed-point or extensionality rules, nominal outcomes or
+trace semantics. C3 in the later machine calculus uses different
+observations and rules.
+
 ## Related results
 
 The [powerset guide](../AssertionPowerset.md) covers the strong Elgot
@@ -154,7 +187,7 @@ With the pinned dependencies, run from the repository root in Bash.
 
 ```sh
 m=Silmaril.SSA.AssertionIdeas
-roots=(Allocation Examples Embedding Contracts)
+roots=(Allocation Examples Flow)
 targets=()
 for r in "${roots[@]}"; do targets+=("+$m.$r.Thms"); done
 make check CHECK_TARGETS="${targets[*]}"

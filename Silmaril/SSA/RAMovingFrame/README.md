@@ -178,3 +178,42 @@ intervening computations between rewritten nodes, updates at noncurrent
 locations, and frames that begin to rely on newly issued timestamps
 are outside this rule. The general exact loop rules above have different
 hypotheses and preserve the full log.
+
+## Fault-top refinement modulo private names (§9.5e.1–3, g)
+
+`Logs false` fixes all timelines and allows forward movement of views
+on the implementation side. `Logs true` also allows the embeddings
+described above. `LogOrder` compares two original `Nom.Res` outcomes
+by finding a common scope and result and related stores. `LogRefAt`
+compares trees at the same store, with specification faults at top,
+exit inclusion up to `LogOrder`, and preservation of may-divergence.
+`refAt_log` embeds the original refinement in either order.
+`replay_log` puts the write eliminations above into the second order.
+
+* `tracks_rename` renames keys, views, payloads and the clock
+  simultaneously. `logs_smul`, `logOrder_rep` and `logOrder_nu`
+  transport the relation through permutations, changes of representative
+  and enclosing scopes. The support condition on hidden messages is
+  essential to the argument that a representative of the shorter log
+  supplies enough names for the longer one.
+* `logOrder_refl`, `logOrder_trans`, `logRefAt_refl` and
+  `logRefAt_trans` give preorders on outcomes and trees.
+  `logRefAt_bind_left` works with the same supported continuation.
+  `logRefAt_bind_right` only needs the continuation comparison at
+  actual exits. Both require a supported implementation prefix.
+* `upLogs` closes a postcondition under the selected order.
+  `supports_upLogs` preserves its support, and `logs_sc` preserves the
+  thread-indexed current heap. `logRefAt_triple` and `logRefAt_total`
+  need the comparison only on the owned parts and a supported
+  specification postcondition. They yield the closed postcondition
+  with the original frame at all framed exits.
+* `logRefAt_dagger` lifts either nominal order to arbitrary loop bodies.
+  Both functions and the implementation invariant must have finite
+  support. Every concrete implementation back edge must restore the
+  invariant. The body comparison holds only at states in that invariant.
+  There is no specification triple or global safety hypothesis. The
+  proof replays the specification from the related state at each round.
+  On an infinite path it permutes the implementation back edge and
+  continuation to follow fresh representatives of the specification.
+  This theorem compares nominal outcomes at a fixed initial state.
+  It imposes no syntactic restriction on the code inside a round.

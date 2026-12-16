@@ -3,6 +3,9 @@ module
 public import Silmaril.SSA.HigherEEC.Instructions
 public import Silmaril.SSA.Krishnaswami.EEC.Purity.Thms
 public import Silmaril.SSA.Krishnaswami.Model.ConsistentEEC.Thms
+public import Silmaril.SSA.HigherEEC.Sound
+public import Silmaril.SSA.HigherEEC.Derived
+public import Mathlib.CategoryTheory.Monoidal.Closed.Types
 
 /-! # Stored computation example from Neel Krishnaswami's purity discussion (§8.12) -/
 
@@ -43,5 +46,37 @@ theorem resume_no_pure_equivalent (t : Cmp S [.U (.F .unit)] (some (.F .unit)) (
   intro h; apply resume_not_pure S
   rw [resumeK, Interp.sound_cmp_pure (I := relInterp S) h]
   exact (relInterp S).toK_pure_ret (S₁ := .ret .unit) (S₁' := .ret .unit) t ht
+
+/-- Adding ordinary arrows and the new equations still cannot purify this application. -/
+theorem resume_no_higher_pure_equivalent (t : Cmp S [.U (.F .unit)] (some (.F .unit)) (.F .unit))
+    (ht : t.isPure = true) : ¬ Eqn (K := noConstants S) (.compute (resume S)) (.compute t) := by
+  intro h; apply resume_not_pure S
+  rw [resumeK, (compute_iff _ _ _ _).mp (sound (relInterp S) (emptyEnv _) h)]
+  exact (relInterp S).toK_pure_ret (S₁ := .ret .unit) (S₁' := .ret .unit) t ht
+
+variable {S} {K : Constants S} (A : Value S.Base)
+
+/-- Take a function as an argument, capture it and use it twice. -/
+def square : Term K (.fn A A) (.fn A A) :=
+  .lam (.app .fst (.app .fst .snd))
+
+theorem square_apply (f : vt (relInterp S) A ⟶ vt (relInterp S) A) (a : vt (relInterp S) A) :
+    (eval (relInterp S) (emptyEnv _) (square A) f).hom a = f (f a) := rfl
+
+omit [IsEmpty S.POp] in
+/-- The first pass squares the stored function. The feedback port carries the result. -/
+theorem square_loop {X : Value S.Base} :
+    let p := Ports.one (.fn A A)
+    let t : Term K X _ := .mapRet p p (.comp .snd (square A))
+    Eqn (Term.twoStep p p t) (.casesC t .linId) :=
+  Eqn.twoStep _ _ _
+
+omit [IsEmpty S.POp] in
+/-- Dually, the first label passes the squared function to the external label. -/
+theorem square_labels {X : Value S.Base} :
+    let p := Ports.one (.fn A A)
+    let t : Term K X _ := .mapLab p p (.comp .snd (square A))
+    Eqn (Term.twoLabels p p t) (.pairC t .linId) :=
+  Eqn.twoLabels _ _ _
 
 end Silmaril.SSA.HigherEEC.Examples

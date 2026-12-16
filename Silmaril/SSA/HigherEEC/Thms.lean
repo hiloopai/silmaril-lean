@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.HigherEEC.Instructions
+public import Silmaril.SSA.HigherEEC.Sound
+public import Silmaril.SSA.HigherEEC.Derived
 
 /-!
 # Higher-order values in Neel Krishnaswami's EEC†

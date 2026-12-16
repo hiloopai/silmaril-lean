@@ -3,6 +3,7 @@ module
 import Silmaril.SSA.HeapSlice.Thms
 import Silmaril.SSA.HeapSlice.Separation.Thms
 import Silmaril.SSA.HeapSlice.Convolution
+import Silmaril.SSA.HeapSlice.ValueHeap.Thms
 
 namespace Silmaril.SSA.HeapSlice
 
@@ -34,6 +35,13 @@ example : remember 0 ≠ remember 1 := by
 -- The free name of a remembered value is hidden by restriction.
 example (n : Nat) : supp (𝔸 := Nat) (Res.mk {n} n) = ∅ := by
   rw [Res.supp_mk, supp_name, Finset.sdiff_self]
+
+-- Any two fully hidden names represent the same class.
+example (n m : Nat) : Res.mk {n} n = Res.mk {m} m := by
+  apply (normalized_eq_iff (by simp [supp_name]) (by simp [supp_name])).mpr
+  refine ⟨FinPerm.swap n m, ?_, by simp, by simp [supp_name]⟩
+  change FinPerm.swap n m n = m
+  simp
 
 example (o p : Res Nat (Heap Nat)) (avoid : Finset Nat) :
     ∃ s h t g, o = Res.mk s h ∧ p = Res.mk t g ∧ Disjoint s t := by
@@ -69,5 +77,24 @@ example : ¬cell Heap.empty := by
 
 example : ¬∃ m : Spec.allNames.sub ⟶ Spec.allNames.sub, ∀ x, (m x).val.1 = 0 :=
   Spec.constant_name_counterexample.2
+
+-- A single value can contain several names.
+private abbrev Links := ValueHeap Nat (Nat × Nat)
+
+noncomputable example : MonoidalClosed (Family Nat Links) := inferInstance
+
+example (a b c : Nat) :
+    supp (𝔸 := Nat) (ValueHeap.single a (b, c)) = {a} ∪ ({b} ∪ {c}) := by
+  rw [ValueHeap.supp_single, supp_prod, supp_name, supp_name]
+
+example : NomSepAlg.W1 Nat Links := ValueHeap.w1
+
+noncomputable example : (ValueHeap.pinnedFamilies Nat).functor.Braided := inferInstance
+
+example (X Y : Family Nat (ValueHeap Nat (Val Nat))) :
+    (ValueHeap.pinnedFamilies Nat).functor.obj (wand X Y) ≅
+      wand ((ValueHeap.pinnedFamilies Nat).functor.obj X)
+        ((ValueHeap.pinnedFamilies Nat).functor.obj Y) :=
+  ValueHeap.pinnedWand X Y
 
 end Silmaril.SSA.HeapSlice
