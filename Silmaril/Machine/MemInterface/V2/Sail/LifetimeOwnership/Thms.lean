@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Buffered
+public import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Graph
 public import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Trace
+import Silmaril.Proofs.Machine.MemInterface.V2.Sail.LifetimeOwnership.Graph
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.LifetimeOwnership.Source
 
 /-! # Lifetime words at Neel Krishnaswami's pinned SSA scheduler -/
@@ -60,5 +62,40 @@ theorem post {g : Heap Nat} {Q : Set (X × Heap Nat)} {x : X}
     ∃ B₁ x₁ h' w₁, Res.mk B (x, d.mem.heap) = Res.mk B₁ (x₁, w₁) ∧ Disjoint B₁ (supp g) ∧
       Avoids B₁ Q ∧ Join h' g w₁ ∧ (x₁, h') ∈ Q :=
   spec.post B x d (exits spec.certified go done).1
+
+/-! ## The Sail first-race and whole-program observers -/
+
+theorem visible_iff : Visible.Runs (schedule root) q es z ↔ Execution (Offer root) q es z :=
+  Proofs.visible_iff
+
+theorem raSteps_iff {s u : Protocol.RAState Nat} :
+    Execution raStep s es u ↔ Execution Protocol.RAStep s (es.map Event.action) u :=
+  Proofs.raSteps_iff
+
+/-- All simulated prefixes and even the next tentative reply pass both race policies. -/
+theorem no_fault {o : MixedScheduler.Rights} (inv : RangeOwnership.At root q.site (q.ledger.heap m).bytes o)
+    (p : Policy) :
+    ¬ RaceUB.Fault (schedule root) Event.action p Calls q (q.ledger.heap m) ∧
+    ¬ RaceUB.Fault (schedule root) Event.action p raStep q (Protocol.RAState.embed (RA.initial m)) ∧
+    ¬ RaceUB.Fault (schedule root) Event.action p Buffered q (xembed m) :=
+  Proofs.no_fault inv p
+
+/-- A standard CSL certificate provides the entire initial permission premise. -/
+theorem program_drf (cert : Certified root c) (ctrl : site c = q.site)
+    (eq : agrees (q.ledger.heap m).bytes c.mem.heap) (p : Policy) :
+    ¬ RaceUB.Fault (schedule root) Event.action p Calls q (q.ledger.heap m) ∧
+    ¬ RaceUB.Fault (schedule root) Event.action p raStep q (Protocol.RAState.embed (RA.initial m)) ∧
+    ¬ RaceUB.Fault (schedule root) Event.action p Buffered q (xembed m) := by
+  obtain ⟨_, inv⟩ := RangeOwnership.of_certified cert eq
+  exact no_fault (ctrl ▸ inv) p
+
+/-- Compare the existing Sail observations including their whole-program UB clause.
+Decode retained RA histories using the ledger at the same final control cut. -/
+theorem accepts_iff {o : MixedScheduler.Rights} (inv : RangeOwnership.At root q.site (q.ledger.heap m).bytes o)
+    (p : Policy) (v : Mem) :
+    Accepts (schedule root) Event.action p raStep (fun u => (z.ledger.heap (RA.finalMem u.bytes)).bytes)
+        q z (Protocol.RAState.embed (RA.initial m)) es v ↔
+      Accepts (schedule root) Event.action p Calls Alloc.Heap.bytes q z (q.ledger.heap m) es v :=
+  Proofs.accepts_iff inv p v
 
 end Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership
