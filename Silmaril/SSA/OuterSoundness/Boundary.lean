@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.OuterSoundness.Boundary
 # A typed separation between pool and inner equations
 
 Neel Krishnaswami gives tree counterexamples in `lean/SSA/Conc/EqPoolNoEff.lean`
-after the pin. This client derives a single whole-lock equation in the pinned
+at `f28b28f2346deebf0906de388dd946181c52a194`. This client derives a single whole-lock equation in the pinned
 standard model and separates all three predicates. See `NOTICES/KrishnaswamiSSA`.
 -/
 
@@ -30,7 +30,7 @@ theorem whole_nonempty (γ : (model 𝔸).env Γ) : ((whole v R).sat γ).Nonempt
 
 /-- A derived outer equation with two partial typings. -/
 theorem roundTrip_eq :
-    Der (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqReg true (unitExit (thr 𝔸) Γ)
+    CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqReg true (unitExit (thr 𝔸) Γ)
       (roundTrip v) (CTm.retUnit (thr 𝔸) Γ) (whole v R)) :=
   Proofs.roundTrip_eq v R
 

@@ -22,61 +22,43 @@ open scoped Pointwise ProdAlg
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
   {I : Model 𝔸 S W} {T : ThrModel I}
 
-variable {𝓔 : CEffAlg T} {Ax : CAx T} {Es : EffSem I} {Sg : Specs I}
+variable {𝓔 : CEffAlg T} {Ax : CAx T} {Es : EffSem I}
 
-theorem law_pin {Ty : CJudg T 𝓔 → Prop} {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l}
-    {r r' : CTm T Γ l .reg} {P : CAssn T Γ} (h : Law 𝓔 Ax Ty L r r' P) :
-    CLaw 𝓔 Ax Ty true L r r' P := by
-  cases h with
-  | inner h => exact h.thr
-  | _ => rule_by_tag SSA.Ref.CLaw <;> assumption
-
-theorem der_pin {j : CJudg T 𝓔} (h : Der Sg 𝓔 Ax j) : CDer Sg 𝓔 Ax j := by
-  induction h with
-  | inner _ h => exact h
-  | rule _ hs _ ih =>
-    exact (CStep.toOn (R := fun _ => True) trivial (hs.mono (fun i hi => (ih i hi).toOn))).toCDer
-  | law hl _ _ _ ihT ih ih' => exact .law (law_pin hl) ihT ih ih'
-
-theorem law_pool (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+theorem sat_outer (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hL : ∀ a, I.mach.LocalAct a) (hLP : ∀ p : Part 𝔸 W T.Fml, LocksPrecise T.sem p)
-    (hIn : (EqSem.pool T hE hI hW1 hL).Sat Es 𝓔 Ax false)
-    {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l} {s s' : CTm T Γ l .reg} {P₁ : CAssn T Γ}
-    {Ty : CJudg T 𝓔 → Prop} (hl : Law 𝓔 Ax Ty L s s' P₁)
-    (ht : ∀ j, Ty j → j.Valid Es) (hv : CValidReg L s P₁) (hv' : CValidReg L s' P₁) :
-    PoolEqAt s s' P₁ := by
+    (hInner : (EqSem.pool T hE hI hW1 hL).Sat Es 𝓔 Ax false) :
+    (EqSem.pool T hE hI hW1 hL).Sat Es 𝓔 Ax true := by
+  rw [sat_pool_iff] at hInner
+  refine (sat_pool_iff hE hI hW1 hL).mpr ?_
+  intro Γ l L s s' P₁ hl hv hv'
   cases hl with
-  | inner h => exact (sat_pool_iff hE hI hW1 hL).mp hIn (h.mono ht) hv hv'
+  | ax h => exact hInner (.ax h) hv hv'
+  | observe _ _ h1 h2 => exact hInner (.observe _ _ h1 h2) hv hv'
+  | exhaleWeaken _ _ h1 h2 => exact hInner (.exhaleWeaken _ _ h1 h2) hv hv'
+  | newDiscard _ => exact hInner (.newDiscard _) hv hv'
+  | inhaleInhale _ => exact hInner (.inhaleInhale _) hv hv'
+  | exhaleExhale _ h1 h2 => exact hInner (.exhaleExhale _ h1 h2) hv hv'
+  | newCommOp _ => exact hInner (.newCommOp _) hv hv'
+  | newCommInhale _ => exact hInner (.newCommInhale _) hv hv'
+  | newCommExhale _ h1 => exact hInner (.newCommExhale _ h1) hv hv'
+  | newCommObserve _ h1 => exact hInner (.newCommObserve _ h1) hv hv'
+  | newCommNew _ => exact hInner (.newCommNew _) hv hv'
+  | inhaleExhale _ h1 h2 => exact hInner (.inhaleExhale _ h1 h2) hv hv'
+  | newInhaleExhale _ h1 h2 => exact hInner (.newInhaleExhale _ h1 h2) hv hv'
+  | newInhale _ h1 => exact hInner (.newInhale _ h1) hv hv'
+  | havocIdem _ h1 => exact hInner (.havocIdem _ h1) hv hv'
+  | havocAbsorb _ h1 h2 => exact hInner (.havocAbsorb _ h1 h2) hv hv'
+  | discard _ h1 h2 => exact hInner (.discard _ h1 h2) hv hv'
+  | duplicate _ h1 h2 => exact hInner (.duplicate _ h1 h2) hv hv'
+  | commuteRo _ h1 h2 h3 h4 => exact hInner (.commuteRo _ h1 h2 h3 h4) hv hv'
+  | forkJoin P Q c r =>
+    exact Silmaril.SSA.ThreadLaws.forkJoinAt hE hI hW1 hL P Q c r hv hv'
   | forkFork P₁ Q₁ P₂ Q₂ c₁ c₂ r =>
-    refine poolEqAt_of hv hv' fun γ => ?_
-    have e := Silmaril.SSA.ThreadLaws.forkFork (T := T) (X := I.lab l) hE hW1 (P₁.at γ) (Q₁.at γ) (P₂.at γ) (Q₂.at γ) (c₁.den γ) (c₂.den γ)
-      fun a b => r.den ((γ, T.tidN.of a), T.tidN.of b)
-    have e1 : (CTm.fork P₁ Q₁ c₁ (.fork P₂.wk Q₂.wk c₂.wk r)).den γ =
-        forkT T (P₁.at γ) (Q₁.at γ) (c₁.den γ) fun a =>
-          forkT T (P₂.at γ) (Q₂.at γ) (c₂.den γ) fun b =>
-            r.den ((γ, T.tidN.of a), T.tidN.of b) := by
-      rw [CTm.den_fork]
-      congr 1
-      congr 1
-      funext a
-      rw [CTm.den_fork, CTm.den_wk]
-      rfl
-    have e2 : (CTm.fork P₂ Q₂ c₂ (.fork P₁.wk Q₁.wk c₁.wk (r.ren Ren.swap))).den γ =
-        forkT T (P₂.at γ) (Q₂.at γ) (c₂.den γ) fun b =>
-          forkT T (P₁.at γ) (Q₁.at γ) (c₁.den γ) fun a =>
-            r.den ((γ, T.tidN.of a), T.tidN.of b) := by
-      rw [CTm.den_fork]
-      congr 1
-      congr 1
-      funext b
-      rw [CTm.den_fork, CTm.den_wk]
-      show forkT T (P₁.at γ) (Q₁.at γ) (c₁.den γ) _ = _
-      congr 1
-      funext a
-      rw [CTm.den_ren, Model.renEnv_swap]
-    rw [e1, e2]
-    exact e
-  | forkPast P Q c r h1 h2 => exact Silmaril.SSA.ThreadLaws.forkPast hE hI hW1 hL P Q c r h1 (ht _ h2).1 hv hv'
+    exact Silmaril.SSA.ThreadLaws.forkForkAt hE hW1 P₁ Q₁ P₂ Q₂ c₁ c₂ r hv hv'
+  | forkFirst P Q d r h1 h2 =>
+    exact Silmaril.SSA.ThreadLaws.forkFirst hE hI hW1 hL P Q d r h1 h2.1 hv hv'
+  | forkPast P Q c r h1 h2 =>
+    exact Silmaril.SSA.ThreadLaws.forkPast hE hI hW1 hL P Q c r h1 h2.1 hv hv'
   | joinJoin v w r =>
     refine poolEqAt_of hv hv' fun γ => ?_
     have e := poolLaw_joinJoin (T := T) (X := I.lab l) (T.tidN.nm (I.val v γ)) (T.tidN.nm (I.val w γ)) (r.den γ)

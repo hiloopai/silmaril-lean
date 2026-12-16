@@ -52,7 +52,7 @@ private theorem compareAt {γ : I.env Γ} {D : Finset 𝔸} {a b : T.Tr (I.lab l
   exact ⟨monotone_namesPost _, monotone_const,
     Machine.TEq.thrF et it hw hd sc sd orig.1 orig.2.1 agree⟩
 
-private theorem toPool {γ : I.env Γ} {D : Finset 𝔸} {a b : T.Tr (I.lab l)}
+theorem toPool {γ : I.env Γ} {D : Finset 𝔸} {a b : T.Tr (I.lab l)}
     {q : LPart 𝔸 W T.Fml} (eq : RelAt (EqSem.ofTEq T he hi hw hp) L γ D a b q) :
     RelAt (EqSem.pool T he hi hw hl) L γ D a b q := by
   have ht := eq.2.2

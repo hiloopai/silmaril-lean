@@ -18,49 +18,55 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
 
 variable {𝓔 : CEffAlg T} {Ax : CAx T} {Sg : Specs I}
 
-/-- Use a pinned non-law rule with already restricted premises. -/
-theorem Der.step {c : CRule} {j : CJudg T 𝓔} (hc : c ≠ .law)
-    (hs : CStep Sg 𝓔 Ax (Der Sg 𝓔 Ax) c j) : Der Sg 𝓔 Ax j :=
-  .rule hc hs (fun _ d => d)
-
-/-- The restriction includes every pinned derivation that omits the law rule. -/
-theorem Der.ofOn {R : CRule → Prop} (hr : ¬ R .law) {j : CJudg T 𝓔} (h : CDerOn Sg 𝓔 Ax R j) :
-    Der Sg 𝓔 Ax j :=
-  CDerOn.induction_step (motive := Der Sg 𝓔 Ax)
-    (fun _ _ hc hs => .rule (fun e => hr (e ▸ hc)) hs (fun _ x => x.2)) h
-
-/-- All four judgment forms. No law or effect-transfer hypothesis on pool equality. -/
-theorem Der.sound (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+/-- T2 with typed tree equality at the inner flag and pool equality at the outer flag. -/
+theorem mixed (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hW2 : NomSepAlg.W2 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
     (hLP : ∀ p : Part 𝔸 W T.Fml, LocksPrecise T.sem p)
     (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
     (hAx : ∀ {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l} {r r' : CTm T Γ l .reg}
       {P : CAssn T Γ}, Ax L r r' P → CValidReg L r P → CValidReg L r' P → TEqAt L r r' P)
-    {j : CJudg T 𝓔} (h : Der Sg 𝓔 Ax j) :
+    {j : CJudg T 𝓔} (h : CDer Sg 𝓔 Ax j) :
+    j.Sem ((EqSem.ofTEq T hE hI hW1 hLP).pick (EqSem.pool T hE hI hW1 hL))
+      (EffSem.std hE hI hW1 hL) :=
+  Proofs.mixed hE hI hW1 hW2 hL hLP hSg hAx h
+
+/-- All pinned judgments, interpreting both equation flags by pool equality. -/
+theorem sound (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hW2 : NomSepAlg.W2 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+    (hLP : ∀ p : Part 𝔸 W T.Fml, LocksPrecise T.sem p)
+    (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+    (hAx : ∀ {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l} {r r' : CTm T Γ l .reg}
+      {P : CAssn T Γ}, Ax L r r' P → CValidReg L r P → CValidReg L r' P → TEqAt L r r' P)
+    {j : CJudg T 𝓔} (h : CDer Sg 𝓔 Ax j) :
     j.Sem (fun _ => EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) :=
   Proofs.sound hE hI hW1 hW2 hL hLP hSg hAx h
 
 open SSA.Std
 
 /-- Standard heap instance. The effect-transfer rules may occur at any depth. -/
-theorem Der.standard {j : CJudg (thr 𝔸) (eff 𝔸)}
-    (h : Der (specs 𝔸) (eff 𝔸) (ax 𝔸) j) :
+theorem standard {j : CJudg (thr 𝔸) (eff 𝔸)}
+    (h : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) j) :
     j.Sem (fun _ => poolEq 𝔸) (effSem 𝔸) :=
-  Der.sound equivariant noInvent Heap.w1 w2 localAct (locksPrecise_of_precise thr_precise)
+  sound equivariant noInvent Heap.w1 w2 localAct (locksPrecise_of_precise thr_precise)
     specs_valid teqAt_ax h
+
+/-- The surface `CEq` judgment at either flag. -/
+theorem equation {b : Bool} {j : CEqJ (thr 𝔸)} (h : CEq (specs 𝔸) (eff 𝔸) (ax 𝔸) b j) :
+    j.Holds (poolEq 𝔸) := by
+  cases j <;> exact standard h
 
 variable {b : Bool} {Γ : Ctx sig} {l k : sig.LTy} {L : LTyR (thr 𝔸).parts Γ l}
 
 /-- Both regions are safe and agree as pools beside each fitting environment. -/
-theorem Der.reg {r r' : CTm (thr 𝔸) Γ l .reg} {P : CAssn (thr 𝔸) Γ}
-    (h : Der (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqReg b L r r' P)) :
+theorem region {r r' : CTm (thr 𝔸) Γ l .reg} {P : CAssn (thr 𝔸) Γ}
+    (h : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqReg b L r r' P)) :
     CValidReg L r P ∧ CValidReg L r' P ∧ PoolEqAt r r' P :=
-  (ceqReg_pool_iff equivariant noInvent Heap.w1 localAct).mp h.standard
+  (ceqReg_pool_iff equivariant noInvent Heap.w1 localAct).mp (standard h)
 
 /-- Label equality checks every incoming exit and its owned part. -/
-theorem Der.lab {t t' : CTm (thr 𝔸) Γ l (.lab k)} {K : LTyR (thr 𝔸).parts Γ k}
-    (h : Der (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqLab b L t t' K)) :
+theorem label {t t' : CTm (thr 𝔸) Γ l (.lab k)} {K : LTyR (thr 𝔸).parts Γ k}
+    (h : CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.eqLab b L t t' K)) :
     CEqLab (poolEq 𝔸) L t t' K :=
-  h.standard
+  standard h
 
 end SSA.OuterSoundness

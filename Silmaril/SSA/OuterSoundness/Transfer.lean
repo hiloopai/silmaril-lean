@@ -29,6 +29,15 @@ variable {Γ : Ctx S} {l k : S.LTy} {L : LTyR T.parts Γ l}
   (he : I.mach.Equivariant) (hi : I.mach.NoInvent) (hw : NomSepAlg.W1 𝔸 W)
   (hl : ∀ a, I.mach.LocalAct a) (hp : ∀ p : Part 𝔸 W T.Fml, LocksPrecise T.sem p)
 
+/-- Ordinary heap assertions provide the required test at every input. -/
+theorem AdmitsEmptyTokens.lift (P : Assn I Γ) (γ : I.env Γ) :
+    AdmitsEmptyTokens T ((liftA T P).sat γ) :=
+  fun _ h => ⟨.none, h.1, rfl, rfl⟩
+
+theorem SequentialLabel.lam {A : S.Ty} {r : CTm T (A :: Γ) l .reg}
+    (h : DeterministicRule.Sequential r) : SequentialLabel (.lam r) :=
+  fun γ e => h (γ, e)
+
 theorem region_iff {a b : CTm T Γ l .reg} {P : CAssn T Γ}
     (ha : DeterministicRule.Sequential a) (hb : DeterministicRule.Sequential b)
     (empty : ∀ γ, AdmitsEmptyTokens T (P.sat γ)) :
