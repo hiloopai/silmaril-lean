@@ -24,9 +24,20 @@ theorem terminal_of_finishes {S L E H : Type*} {T : TransitionSystem S L E H} {U
     (∃ es t, FirstExit T U s es t) ∨ (∃ es t k, Inside T U s es t ∧ T.halt t k) :=
   Proofs.SSA.ControlFlow.Driver.terminal_of_finishes fin here
 
+/-- In a deterministic system one actual exit gives accessibility,
+progress, a unique trace and final state, and exclusion of every halt. -/
+theorem determines_exit {S L E H : Type*} {T : TransitionSystem S L E H} {U : L → Prop}
+    (det : DeterministicSteps T) {s es t} (path : FirstExit T U s es t) :
+    Finishes T U s ∧ (∀ fs u, FirstExit T U s fs u → fs = es ∧ u = t) ∧
+      (∀ fs u k, Inside T U s fs u → ¬ T.halt u k) :=
+  Proofs.SSA.ControlFlow.Driver.determines_exit det path
+
 namespace Driver
 
 variable {A B L X : Type*} {d : Driver A B L X}
+
+theorem deterministic (d : Driver A B L X) : DeterministicSteps d.system :=
+  Proofs.SSA.ControlFlow.Driver.deterministic d
 
 /-- A larger budget cannot change a result already observed. -/
 theorem run_unique {n m : Nat} {a : A} {b c : B}

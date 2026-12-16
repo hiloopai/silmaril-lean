@@ -50,6 +50,61 @@ theorem terminal_of_finishes {S L E H : Type*} {T : TransitionSystem S L E H} {U
         · exact .inr ⟨_, u, k, .step here edge path, stop⟩
       · exact .inl ⟨es, t, .leave here edge stay⟩
 
+private theorem finish_step {S L E H : Type*} {T : TransitionSystem S L E H} {U : L → Prop}
+    (det : DeterministicSteps T) {s es t} (step : T.step s es t)
+    (rest : U (T.pc t) → Finishes T U t) : Finishes T U s := by
+  constructor
+  · refine Acc.intro _ ?_
+    rintro u ⟨_, inside, _, edge⟩
+    cases (det.unique edge step).2
+    exact (rest inside).1
+  · intro _ _ path
+    cases path with
+    | refl => exact .inr ⟨es, t, step⟩
+    | step _ edge tail =>
+      cases (det.unique edge step).2
+      have inside : U (T.pc t) := by cases tail <;> assumption
+      exact (rest inside).2 _ _ tail
+
+/-- In a deterministic system one actual exit gives accessibility,
+progress, a unique trace and final state, and exclusion of every halt. -/
+theorem determines_exit {S L E H : Type*} {T : TransitionSystem S L E H} {U : L → Prop}
+    (det : DeterministicSteps T) {s es t} (path : FirstExit T U s es t) :
+    Finishes T U s ∧ (∀ fs u, FirstExit T U s fs u → fs = es ∧ u = t) ∧
+      (∀ fs u k, Inside T U s fs u → ¬ T.halt u k) := by
+  induction path with
+  | leave _ step outside =>
+    refine ⟨finish_step det step (fun inside => (outside inside).elim), ?_, ?_⟩
+    · intro fs u other
+      cases other with
+      | leave _ edge _ => exact det.unique edge step
+      | step _ edge tail =>
+        cases (det.unique edge step).2
+        cases tail <;> contradiction
+    · intro fs u k pre
+      cases pre with
+      | refl => exact det.noHalt step
+      | step _ edge tail =>
+        cases (det.unique edge step).2
+        cases tail <;> contradiction
+  | step _ step path ih =>
+    refine ⟨finish_step det step (fun _ => ih.1), ?_, ?_⟩
+    · intro fs u other
+      cases other with
+      | leave _ edge outside =>
+        cases (det.unique edge step).2
+        cases path <;> contradiction
+      | step _ edge tail =>
+        obtain ⟨rfl, rfl⟩ := det.unique edge step
+        obtain ⟨rfl, rfl⟩ := ih.2.1 _ _ tail
+        exact ⟨rfl, rfl⟩
+    · intro fs u k pre
+      cases pre with
+      | refl => exact det.noHalt step
+      | step _ edge tail =>
+        cases (det.unique edge step).2
+        exact ih.2.2 _ _ _ tail
+
 variable {A B L X : Type*} {d : Driver A B L X}
 
 /-- A larger budget cannot change a result already observed. -/
@@ -114,35 +169,16 @@ theorem exit_iff (d : Driver A B L X) (a : A) (es : List Empty) (t : A ⊕ B) :
   · rintro ⟨b, n, rfl, rfl, ok⟩
     exact run_exit ok
 
-private theorem finish_next {a : A} {u : A ⊕ B} (next : d.next a = some u)
-    (rest : internal (d.system.pc u) → Finishes d.system internal u) :
-    Finishes d.system internal (.inl a) := by
-  constructor
-  · refine Acc.intro _ ?_
-    rintro t ⟨_, ht, es, _, edge⟩
-    cases Option.some.inj (edge.symm.trans next)
-    exact (rest ht).1
-  · intro es t path
-    cases path with
-    | refl => exact .inr ⟨[], u, rfl, next⟩
-    | step _ edge tail =>
-      cases Option.some.inj (edge.2.symm.trans next)
-      have inside : internal (d.system.pc u) := by
-        cases tail <;> assumption
-      exact (rest inside).2 _ _ tail
+theorem deterministic (d : Driver A B L X) : DeterministicSteps d.system where
+  unique := by
+    rintro (a | b) es t fs u left right
+    · exact ⟨left.1.trans right.1.symm, Option.some.inj (left.2.symm.trans right.2)⟩
+    · exact left.elim
+  noHalt := fun _ h => h
 
 private theorem run_finishes {a : A} {b : B} {n} (ok : d.run n a = some b) :
-    Finishes d.system internal (.inl a) := by
-  induction n generalizing a with
-  | zero => cases ok
-  | succ n ih =>
-    simp only [run] at ok
-    split at ok
-    · cases ok
-    · rename_i _ h
-      exact finish_next h (fun no => no.elim)
-    · rename_i _ h
-      exact finish_next h (fun _ => ih ok)
+    Finishes d.system internal (.inl a) :=
+  (determines_exit (deterministic d) (run_exit ok)).1
 
 /-- Determinism and the absence of halts make one finite return
 sufficient for accessibility and progress on all internal paths. -/

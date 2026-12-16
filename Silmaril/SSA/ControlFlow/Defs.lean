@@ -16,6 +16,12 @@ class BlockSemantics (G : Type*) (S L E H : outParam Type*) where
 
 instance {S L E H} : BlockSemantics (TransitionSystem S L E H) S L E H := ⟨id⟩
 
+/-- Whenever a step exists, it fixes the trace and successor and rules
+out a competing halt. Stuck states and halt-only states are allowed. -/
+structure DeterministicSteps {S L E H : Type*} (T : TransitionSystem S L E H) : Prop where
+  unique : ∀ {s es t fs u}, T.step s es t → T.step s fs u → es = fs ∧ t = u
+  noHalt : ∀ {s es t k}, T.step s es t → ¬ T.halt s k
+
 /-- A branch delivers exactly the argument type of its destination.
 A constant family can carry a shared store instead. -/
 abbrev Jump {L : Type*} (Args : L → Type*) := Sigma Args

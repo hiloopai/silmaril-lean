@@ -60,27 +60,34 @@ theorem total_iff (w : Window S L E H Y) (s : w.Start) (q : Y → Prop) :
     (w.behavior s).total q ↔ w.pre q s.val ∧ Finishes w.system w.support s.val := by
   rw [Behavior.total_iff, liberal_iff, progress_iff]
 
+/-- A concrete first exit in a deterministic system, classified as a
+return, identifies the entire behavior even in the presence of cycles. -/
+theorem done_of_exit (w : Window S L E H Y) (det : DeterministicSteps w.system)
+    (s : w.Start) {es t y} (path : FirstExit w.system w.support s.val es t)
+    (returns : w.normal (w.system.pc t) es t = .returned y) :
+    w.behavior s = Behavior.done y := by
+  obtain ⟨fin, exits, halts⟩ := determines_exit det path
+  apply Subtype.ext
+  apply Set.ext
+  intro z
+  change w.observes s.val z ↔ z = some (.returned y)
+  constructor
+  · cases z with
+    | none => exact fun h => (h fin).elim
+    | some v =>
+      rintro (⟨fs, u, other, eq⟩ | ⟨fs, u, k, pre, stop, _⟩)
+      · obtain ⟨rfl, rfl⟩ := exits fs u other
+        exact congrArg some (eq.symm.trans returns)
+      · exact (halts fs u k pre stop).elim
+  · rintro rfl
+    exact .inl ⟨es, t, path, returns⟩
+
 /-- A successful budget identifies the entire demonic behavior,
 including absence of traps and nonprogress. -/
 theorem driver_done {A B K} {d : Driver A B L K} (classify : B → Y) {n a b}
     (ok : d.run n a = some b) :
     (Window.ofDriver d classify).behavior ⟨.inl a, trivial⟩ = Behavior.done (classify b) := by
-  apply Subtype.ext
-  apply Set.ext
-  intro z
-  change (Window.ofDriver d classify).observes (.inl a) z ↔ z = some (.returned (classify b))
-  constructor
-  · cases z with
-    | none =>
-      intro h
-      exact (h ((Driver.finishes_iff d a).mpr ⟨n, b, ok⟩)).elim
-    | some v =>
-      rintro (⟨es, t, path, eq⟩ | ⟨_, _, k, _⟩)
-      · obtain ⟨b', m, rfl, rfl, found⟩ := (Driver.exit_iff d a es t).mp path
-        cases Driver.run_unique ok found
-        exact congrArg some eq.symm
-      · exact nomatch k
-  · rintro rfl
-    exact .inl ⟨[], .inr b, (Driver.exit_iff d a ..).mpr ⟨b, n, rfl, rfl, ok⟩, rfl⟩
+  have path := (Driver.exit_iff d a [] (.inr b)).mpr ⟨b, n, rfl, rfl, ok⟩
+  exact done_of_exit _ (Driver.deterministic d) _ path rfl
 
 end Silmaril.Proofs.SSA.ControlFlow.Hoare

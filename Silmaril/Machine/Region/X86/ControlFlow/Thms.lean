@@ -10,6 +10,10 @@ namespace Silmaril.Machine.Region.X86.ControlFlow
 open Silmaril.SSA.ControlFlow
 open Silmaril.Semantics.Region
 
+theorem deterministic (ret : Silmaril.X86.Word) : DeterministicSteps (system ret) where
+  unique a b := ⟨a.1.trans b.1.symm, Silmaril.X86.Ext.Outcome.retired.inj (a.2.symm.trans b.2)⟩
+  noHalt a h := h.2 _ (h.1.symm.trans a.2)
+
 theorem flat_eq (r : CFG.Row) : RegionParser.flat r = r.flat := rfl
 
 theorem closed_exits {r : CFG.Row} (ok : r.Valid) : RegionParser.ClosedExits r :=

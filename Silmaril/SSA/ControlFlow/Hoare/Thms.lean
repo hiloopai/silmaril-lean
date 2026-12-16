@@ -37,6 +37,14 @@ theorem total_iff (w : Window S L E H Y) (s : w.Start) (q : Y → Prop) :
     (w.behavior s).total q ↔ w.pre q s.val ∧ Finishes w.system w.support s.val :=
   Proofs.SSA.ControlFlow.Hoare.total_iff w s q
 
+/-- A concrete first exit in a deterministic system, classified as a
+return, identifies the entire behavior even in the presence of cycles. -/
+theorem done_of_exit (w : Window S L E H Y) (det : DeterministicSteps w.system)
+    (s : w.Start) {es t y} (path : FirstExit w.system w.support s.val es t)
+    (returns : w.normal (w.system.pc t) es t = .returned y) :
+    w.behavior s = Behavior.done y :=
+  Proofs.SSA.ControlFlow.Hoare.done_of_exit w det s path returns
+
 /-- A successful budget identifies the entire demonic behavior,
 including absence of traps and nonprogress. -/
 theorem driver_done {A B K} {d : Driver A B L K} (classify : B → Y) {n a b}
