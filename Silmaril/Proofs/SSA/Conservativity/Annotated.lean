@@ -20,7 +20,7 @@ theorem on_leqv {R : LRule → Prop} (h : LEqvOn R u v) : LEqv u v := by
   induction h <;> (rule_by_tag SSA.LEqv <;> assumption)
 
 theorem leqv_on (h : LEqv u v) : LEqvOn (fun _ => True) u v := by
-  induction h <;> (rule_by_tag SSA.Conservativity.LEqvOn <;> first | assumption | trivial)
+  induction h <;> (rule_by_tag SSA.ConcurrentSyntax.LabOn <;> first | assumption | trivial)
 
 theorem annotated_leqv (h : Annotated Sg 𝓔 Ax L u v M) : LEqv u v := by
   induction h with

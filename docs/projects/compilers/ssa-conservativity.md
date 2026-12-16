@@ -48,6 +48,13 @@ There are positive lifting results for both calculi.
   `CDer.fixUnique` identifies the solution. Purity of the comparison is
   unnecessary under these hypotheses.
 
+The [ConcurrentSyntax guide](ssa-concurrent-syntax.md) describes
+lifting with a closed invariant preserved by just the action symbols
+in the endpoints. `LRule`, `LEqvOn`, `Conway` and `Structural` are
+aliases of its `LabRule`, `LabOn`, `BasicEq` and `structural`.
+Terms and proofs can pass directly between both APIs. The
+reflection and successful-erasure results below reuse its proofs.
+
 This extends the one-step `LAx.cder_reg` and `LAx.cder_lab` of
 `lean/SSA/Conc/Embed.lean`. A failed intermediate typing rules out a
 particular replay. Excluding every derivation requires a separate argument.
@@ -99,6 +106,22 @@ Two consequences sharpen the comparison. `Uniformity.independent`
 rules out a derivation using all the other pinned λ_lab rules, by
 `Conway.cder`. `Uniformity.sequential` proves the very same example
 in the sequential calculus, using simulation.
+
+`Uniformity.typed_at` gives both typings at **any** input assertion
+`P`. By `Uniformity.equation_iff`, the inner equation is derivable
+exactly when `P` entails false. The rule for impossible inputs gives
+one direction. Inhabiting the input suffices to run the test in the
+other direction.
+
+`Uniformity.enabled` checks all premises of the proposed
+`ConcurrentSyntax.Der.unif` rule. Product β and symmetry already prove
+the commuting square in `CDer`. A single application of the extra rule
+therefore yields the equation. `Uniformity.extension_iff` says that in
+this extension the equation is derivable exactly when uniformity is
+enabled or the input is impossible. The thread-law flag stays false.
+This proves strictness of the extension and settles the admissibility
+question in the ConcurrentSyntax guide. The argument needs no extra
+weakening bound on the effect algebra.
 
 ### The sequential calculus includes uniformity
 

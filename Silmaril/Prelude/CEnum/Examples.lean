@@ -28,6 +28,17 @@ example : CLayout.HasType.ty Step.Tag = .leaf .int := rfl
 example : CLayout.HasType.ty (Closed (Step Empty)) = .leaf .int := rfl
 #check_failure (inferInstance : CLayout.HasType (Step String))
 
+-- A constructor index exists even for an uninhabited source arm.
+example : Ordinal.count (Step Empty) = 2 := rfl
+example : Ordinal.tagAt (T := Step Empty) (0 : Fin 2) = Step.Tag.row := rfl
+example : variant (Step.row "abc") = (0 : Fin 2) := rfl
+example : (split (Step.row "abc")).2.val = Step.row "abc" := rfl
+example : index? (Step Empty) (101 : Int32) = some (1 : Fin 2) := rfl
+example : (valueAt (Closed (Step Empty)) (0 : Fin 2)).val = (100 : Int32) := rfl
+example : nameAt (Step Empty) (0 : Fin 2) = "row" := rfl
+example (c : Closed (Step Empty)) : codeAt (Closed (Step Empty)) (variant c) = c.val :=
+  (codeAt_variant c).trans (flatten_closed c)
+
 @[c_enum Int32 (ok = 0, row = 100, done = 101)]
 inductive Success where | ok | row | done
   deriving DecidableEq
@@ -77,6 +88,8 @@ example : CLayout.HasType.ty (CFlags.Set OpenFlag) = .leaf .int := rfl
 @[c_enum Int8 (sign = -128, low = 1) flags]
 inductive SignedBit where | sign | low
 
+example : codeAt SignedBit (0 : Fin 2) = (-128 : Int8) := rfl
+example : index? SignedBit (-127 : Int8) = none := rfl
 example : flatten SignedBit.sign = (-128 : Int8) := rfl
 #guard (CFlags.Set.ofList (T := SignedBit) [SignedBit.sign, SignedBit.low]).toInt == -127
 

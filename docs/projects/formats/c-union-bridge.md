@@ -45,7 +45,8 @@ selects i386 for the default and also uses an explicit ABI throughout.
 
 ## Generated API
 
-* `T.arms` describes the fields at `T.variant x`. Nullary constructors use
+* `T.arms` aliases the codec-free `T.reflectedArms` from `c_union`.
+  It describes the fields at `T.variant x`. Nullary constructors use
   `Unit`, one field stays unwrapped, and multiple fields form a right-associated
   product in binder order. `get` and `put` have two kernel-checked inverse laws.
   `get?_eq_some_iff` says that projection at index `i` returns `some v` exactly

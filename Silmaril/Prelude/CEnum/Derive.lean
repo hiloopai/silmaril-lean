@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Prelude.CEnum.Flags
+public import Silmaril.Prelude.CEnum.Reflection.Defs
 public meta import Lean.Elab.SyntheticMVars
 public meta import Lean.Meta.Constructions
 public meta import Lean.Meta.Constructions.CtorIdx
@@ -98,6 +99,23 @@ private def casesFn (name : Name) (level : Level) (motive : Expr) (branches : Ar
 private def reflexive (ty : Expr) : MetaM Expr :=
   withLocalDeclD `x ty fun x => do mkLambdaFVars #[x] (← mkEqRefl x)
 
+/-- Use declaration order for both directions. The kernel checks the
+inverse laws independently of the integer table and its numeric order. -/
+private def ordinalInstance (tag : Name) (ctors : List Name) (tags : List Expr) : MetaM Unit := do
+  let ty := mkConst tag
+  let n := mkNatLit tags.length
+  let tagAt ← mkAppM ``List.get #[← mkListLit ty tags]
+  let indices := (List.finRange tags.length).toArray.map toExpr
+  let index ← casesFn tag 1 (mkLambda `t .default ty (mkApp (mkConst ``Fin) n)) indices
+  let names := ctors.toArray.map fun c => mkStrLit c.toString
+  let label ← casesFn tag 1 (mkLambda `t .default ty (mkConst ``String)) names
+  let inst := mkAppN (mkConst ``Ordinal.mk [0])
+    #[ty, mkConst (tag ++ `instCEnum), n, tagAt, index, label]
+  let law := (← inferType inst).bindingDomain!.bindingBody!
+  let left ← casesFn tag 0 (mkLambda `t .default ty law) (← tags.toArray.mapM mkEqRefl)
+  let right ← mkDecideProof (← inferType (mkApp inst left)).bindingDomain!
+  install (tag ++ `instOrdinal) (mkApp2 inst left right)
+
 /-- Both word conversions are inverses by reduction. Check the one-bit law
 on each tag separately, in the unsigned interpretation of its bit pattern. -/
 private def flagsInstance (name kind : Name) (width : Nat) (tags : List Expr)
@@ -129,6 +147,11 @@ private def tableInstance (name kind : Name) (tags : List Expr) (values : Array 
   install (name ++ `instCoeCode) (← mkAppM ``Coe.mk #[encode])
   let rank ← mkAppOptM ``CLayout.HasType.ty #[some (mkConst kind), none]
   install (name ++ `instHasType) (mkApp2 (mkConst ``CLayout.HasType.mk) ty rank)
+  let identity := mkApp (mkConst ``id [1]) ty
+  let inv ← reflexive ty
+  let stored ← mkAppOptM ``Stored.mk
+    #[some ty, none, none, none, some identity, some inv, some inv, some (← mkEqRefl rank)]
+  install (name ++ `instStored) stored
   if flags then flagsInstance name kind width tags encode table proof
 
 /-- Ignore constructor fields, including dependent and implicit fields. -/
@@ -148,6 +171,7 @@ private def payloadInstance (ind : InductiveVal) (tag : Name) (tags : List Expr)
     let inst ← mkAppM ``pullback #[mkConst (tag ++ `instCEnum), project]
     install (ind.name ++ `instCEnum) inst params ind.levelParams
     install (ind.name ++ `instCoeTag) (← mkAppM ``CoeOut.mk #[project]) params ind.levelParams
+    install (ind.name ++ `instOrdinal) (← mkAppM ``Ordinal.pullback #[project]) params ind.levelParams
 
 private def generate (name : Name) (stx : Syntax) : MetaM Unit := do
   let ind ← getConstInfoInduct name
@@ -169,6 +193,7 @@ private def generate (name : Name) (stx : Syntax) : MetaM Unit := do
   if payload then tagType tag ctors
   let tags := (← getConstInfoInduct tag).ctors.map (mkConst ·)
   tableInstance tag kind tags values width (!stx[5].isNone)
+  ordinalInstance tag ctors tags
   if payload then
     -- A private instance is opaque to the compiler's exported view. Inline
     -- the table so both views reduce the equality arguments to the same tag.

@@ -36,6 +36,15 @@ Each tree uses `SqliteABI.Atom.callback` for function pointers.
 including a SQLite profile that assigns different storage to different
 signatures. The default uses Linux x86-64 System V. No byte codec is needed.
 
+For [typed field and pointer queries](sqlite-abi.md#reflect-typed-fields-and-pointer-occurrences),
+import `Silmaril.Formats.Sqlite.ExtensionABI.Reflection.Thms`.
+`Table.member_type`, `member_direct` and `member_target` identify every
+slot as a direct function pointer with its own signature.
+`Table.reflected_placement` identifies the selected placement with the
+table layout. The [examples](../../../Silmaril/Formats/Sqlite/ExtensionABI/Reflection/Examples.lean)
+check release boundaries, including the absence of `incomplete` in 3.53.4
+and its position at index 277 in 3.54.1.
+
 ## Release boundaries
 
 | Extension namespace | Official archive | Stock slots | SysV byte size |

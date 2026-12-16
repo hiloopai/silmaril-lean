@@ -19,13 +19,16 @@ At the [audited Silmaril revision](checks.md#silmaril-results)
 all **495 pinned Lean topics** are available through
 [`Silmaril.SSA.Krishnaswami.Thms`](../../ssa-krishnaswami.md).
 The notes contain further arguments, alternative models and open
-questions. The checklists track this larger scope.
+questions. The checklists track this larger scope. Additional imports
+give [Krishnaswami’s later proofs](../../ssa-krishnaswami-extensions.md)
+on the original judgments and [new Silmaril results](checks.md#additional-results).
 
 ## Find a result
 
 | To look up | Start here |
 | --- | --- |
 | File, dependency, section or theorem number | [All 545 source paths](files.tsv) · [all 28 notes by line range](sections.tsv) · [selected declarations by topic](declarations.tsv) |
+| A result outside the pinned import | [Selected declarations by claim and public import](extensions.tsv) · [verification](checks.md#additional-results) |
 | λ_iter, λ_lab, EEC†, categories, models, duality, completeness, lexical and ordinary SSA | [Sequential calculi](sequential.md) |
 | Nominal state, computation trees, ghost operations, assertion theories, theory morphisms, two threads, release/acquire (RA) | [Assertions and parallel execution](assertions.md) |
 | The current fork/join calculus, scheduler, separation logic, segments, pool observations, laws, adequacy and fairness | [Concurrent λ_lab](concurrent.md) |
@@ -95,19 +98,47 @@ also reaches `SSA.Conc.TermSim`, `SSA.Conc.MetaRewrite` and
 `SSA.Conc.MetaEtaVal`. These include product η, rewriting of typing
 and precision of newly created locks. Include all four in a release.
 
-## What the complete Lean import leaves to check
+## Results beyond the pin
 
-- [Unbounded pool comparison](concurrent.md#pools) (P7) for safe trees.
-  Neither finite agreement nor the unsafe-tree counterexample settles it.
+- [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
+  cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
+  distinguishes safe representatives from arbitrary supported trees.
+  [Typed contexts](concurrent.md#adequacy) admit a common program
+  on token-independent fillings. Inner equations give equal
+  scheduler outcomes in these contexts, including divergence.
+- [Krishnaswami’s later proofs](concurrent.md#thread-laws) give eight
+  more thread laws, a converse for embedded trees and uniformity
+  for typed thread equality. The adaptations preserve the pinned
+  safety rules. There is also a [revised safety and subtyping
+  interface](../../ssa-krishnaswami-revised.md). A new counterexample
+  rules out the original unrestricted `forkJoin` field.
+- [Certified RA pools](assertions.md#ra) agree with the standard
+  scheduler on exits, faults and divergence. Replacing the abstract
+  locks with private CAS words preserves exits and faults. Repeated
+  failed probes can introduce divergence.
+- [Local spawning regions](assertions.md#parallel) now have a
+  sequential image after closing, even when a loop spawns children.
+  [Historical assertion models](assertions.md#transformers)
+  distinguish validity on the precondition from validity under
+  all frames. See the [flowchart results](assertions.md#morphisms)
+  for the boundary between pure transitions and specified actions.
+- [Native equations](integration.md#let-family) separate historical
+  LetIter and LambdaSSA rules from inherited λ_lab equality.
+  [Pure uniformity](concurrent.md#judgements) can yield an equation
+  underivable in the pinned inner concurrent calculus.
+
+## Outstanding comparisons
+
 - [Full concurrent soundness](concurrent.md#adequacy), especially
-  (T2–T5). Later source counterexamples rule out using unrestricted
+  equations that use thread laws and the operational consequences
+  of each effect. The [inner equations](checks.md#using-the-pool-bridge)
+  can use (P7). Later source counterexamples rule out using unrestricted
   effect preservation for standard pool equality.
 - [Theory morphisms and completeness](assertions.md#morphisms)
   for the one-frame and concurrent calculi, the [heap monad](assertions.md#heaps)
   and earlier [transformer designs](assertions.md#transformers).
-- [Weak-memory refinements](assertions.md#ra), [fairness](concurrent.md#fairness)
-  and implementation of locks. A finite simulation does not determine
-  the behavior of all infinite schedules.
+- [Weak-memory refinements](assertions.md#ra) and
+  [fairness](concurrent.md#fairness) of scheduling and message selection.
 - [General models](sequential.md#models) and the precise relation
   between [lexical SSA](sequential.md#lexical) and the paper calculus.
 
@@ -116,6 +147,20 @@ and precision of newly created locks. Include all four in a release.
 [The comparison](corrections.md#after-the-pin) records later work by
 Krishnaswami on effects, lock precision and thread laws. See the
 [changed paths through dc29232](delta.tsv) and
-[further changes through 6f25f34](delta-later.tsv). The source
-indices and line numbers stay tied to the reference revision. New
-Silmaril results and changes in hypotheses need their own evidence.
+[further changes through 6f25f34](delta-later.tsv).
+The [changes through 2a270df](delta-typing.tsv) include
+[decisions 41–43](corrections.md#preconditions-and-typing) on
+preconditions, unreachable exits and facts passed to fork children, the
+[restricted fork–join proof](corrections.md#restricted-fork-and-join)
+and the
+[proposed ghost calculus](corrections.md#proposed-ghost-calculus).
+The [changes through 98dd29c](delta-uniformity.tsv) cover
+[pool uniformity](corrections.md#pool-uniformity) and
+[decision 44](corrections.md#decision-44), which defers
+relational reasoning and keeps observation and choice.
+The [statement comparison through 28edfc9](delta-fork.tsv) includes
+[the new fork rules and decision 45](corrections.md#fork-preconditions-and-choice).
+See [decision 46 and the repaired aggregate](corrections.md#decision-46)
+for the last seven modified paths through `dd05345`.
+The three indices `files.tsv`, `sections.tsv` and `declarations.tsv`
+stay tied to the reference revision.

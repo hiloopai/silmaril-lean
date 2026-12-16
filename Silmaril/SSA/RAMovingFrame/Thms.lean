@@ -4,6 +4,20 @@ public import Silmaril.SSA.RAMovingFrame.Defs
 import Silmaril.Proofs.SSA.RAMovingFrame.Frozen
 import Silmaril.Proofs.SSA.RAMovingFrame.Nominal
 import Silmaril.Proofs.SSA.RAMovingFrame.Fixed
+import Silmaril.Proofs.SSA.RAMovingFrame.Overwrites
+import Silmaril.Proofs.SSA.RAMovingFrame.Repeat
+import Silmaril.Proofs.SSA.RAMovingFrame.Interrupted
+import Silmaril.Proofs.SSA.RAMovingFrame.Loop
+import Silmaril.Proofs.SSA.RAMovingFrame.Boundary
+import Silmaril.Proofs.SSA.RAMovingFrame.Triple
+import Silmaril.Proofs.SSA.RAMovingFrame.Write
+import Silmaril.Proofs.SSA.RAMovingFrame.Along
+import Silmaril.Proofs.SSA.RAMovingFrame.Replay
+import Silmaril.Proofs.SSA.RAMovingFrame.Frames
+import Silmaril.Proofs.SSA.RAMovingFrame.Names
+import Silmaril.Proofs.SSA.RAMovingFrame.Gap
+import Silmaril.Proofs.SSA.RAMovingFrame.History
+import Silmaril.Proofs.SSA.RAMovingFrame.Order
 
 /-!
 # Refinement with changing frames and iteration
@@ -19,6 +33,8 @@ namespace Silmaril.SSA.RAMovingFrame
 
 open _root_.SSA Nom SepAlg Machine RA
 open scoped Pointwise
+
+section Exact
 
 variable {A V X Y : Type} [DecidableEq A] [Infinite A] [Nominal A V] [Nominal A X] [Nominal A Y]
   {c d : Tree (raSig A V).R X} {h : WStore A V} {s : Finset A}
@@ -91,5 +107,281 @@ theorem refines_dagger (hE : M.Equivariant) (hI : M.NoInvent)
   Proofs.SSA.RAMovingFrame.refines_dagger hE hI hcs hcs' hQ hQI hc hcc x
 
 end Fixed
+
+end Exact
+
+/-! ## Changing timelines and views -/
+
+variable {A V : Type} [DecidableEq A] [Infinite A] [Nominal A V] {C : Clock A}
+  {x τ : A} {H K : Hist A V} {w u w' : Store A V}
+
+/-- Reflexivity for any choice of locations where views may move. -/
+theorem tracks_refl (loose : A → Prop) (w : Store A V) : Tracks (unshifted loose) w w :=
+  Proofs.SSA.RAMovingFrame.tracks_refl loose w
+
+/-- Composing embeddings preserves the vacant-successor and hidden-name conditions. -/
+theorem tracks_trans {D : Clock A} (h : Tracks C w u) (k : Tracks D u w') : Tracks (compose C D) w w' :=
+  Proofs.SSA.RAMovingFrame.tracks_trans h k
+
+/-- Current-heap observations are closed under forward views and message deletion. -/
+theorem tracks_sc (e : Tracks C w u) (wf : WF w) {σ : A → Option V}
+    (sc : SC u τ σ) : SC w τ σ :=
+  Proofs.SSA.RAMovingFrame.tracks_sc e wf sc
+
+/-- Matching read, including the propagated message view. -/
+theorem read_out (e : Tracks C w u) {v : V} (o : Out τ x (readF x) w v w') :
+    ∃ u', Out τ x (readF x) u v u' ∧ Tracks C w' u' :=
+  Proofs.SSA.RAMovingFrame.read_out e o
+
+/-- Any legal write, including writes into holes, has an embedded free timestamp. -/
+theorem write_out (e : Tracks C w u) {v : V} {b : Unit}
+    (o : Out τ x (writeF x v) w b w') :
+    ∃ u', Out τ x (writeF x v) u b u' ∧ Tracks C w' u' :=
+  Proofs.SSA.RAMovingFrame.write_out e o
+
+/-- The successor condition matters only on the successful branch of CAS. -/
+theorem cas_out (e : Tracks C w u) {v v' : V} {b : Bool}
+    (o : Out τ x (casF x v v') w b w') :
+    ∃ u', Out τ x (casF x v v') u b u' ∧ Tracks C w' u' :=
+  Proofs.SSA.RAMovingFrame.cas_out e o
+
+/-- Expand one write into two legal writes. The omitted slot is protected by the
+short log's message at n + 1. Every older view, including those in messages, fits. -/
+theorem expand_write {v b : V} (wf : WF w) (cur : AtLast w τ x)
+    (names : supp (𝔸 := A) b ⊆ insert x (supp v))
+    (step : Out τ x (writeF x v) w () w') :
+    ∃ n u₁ u₂, Out τ x (writeF x b) w () u₁ ∧ Out τ x (writeF x v) u₁ () u₂ ∧
+      Tracks (gap x n) w' u₂ ∧ ∀ H, w.val x = some (.hist H) → ∀ t, H.msg t ≠ none → t ≤ n :=
+  Proofs.SSA.RAMovingFrame.expand_write wf cur names step
+
+/-- No bound name fresh for the implementation can be hidden in an extra message. -/
+theorem tracks_support (e : Tracks C w u) : supp (𝔸 := A) u ⊆ supp w :=
+  Proofs.SSA.RAMovingFrame.tracks_support e
+
+/-- Enabledness depends only on cell kinds in the well-formed machine. -/
+theorem tracks_enabled {w u : WStore A V} (e : Tracks C w.val u.val) (a : (raSig A V).Act) :
+    (raW A V).step a w ≠ none ↔ (raW A V).step a u ≠ none :=
+  Proofs.SSA.RAMovingFrame.tracks_enabled e a
+
+/-- A visible frame still joins and the whole stores track each other. -/
+theorem tracks_join {h k g l : WStore A V} (e : Tracks C h.val k.val)
+    (vis : Visible C g.val) (j : Join h g l) :
+    ∃ m, Join k g m ∧ Tracks C l.val m.val :=
+  Proofs.SSA.RAMovingFrame.tracks_join e vis j
+
+/-! ## Whole-tree simulation -/
+
+variable {X : Type} [Nominal A X] {c d : Tree (raSig A V).R X}
+  {h k l : WStore A V} {B D N : Finset A}
+
+/-- Replay all seven ordinary RA actions with identical replies and private names. -/
+theorem tracks_step (e : Tracks C h.val k.val) (st : (raW A V).Step c h B d l) :
+    ∃ m, (raW A V).Step c k B d m ∧ Tracks C l.val m.val :=
+  Proofs.SSA.RAMovingFrame.tracks_step e st
+
+/-- All finite prefixes have matching reached trees. -/
+theorem tracks_reaches (e : Tracks C h.val k.val) (run : (raW A V).Reaches c h d l) :
+    ∃ m, (raW A V).Reaches c k d m ∧ Tracks C l.val m.val :=
+  Proofs.SSA.RAMovingFrame.tracks_reaches e run
+
+/-- Transport the concrete representative, including its returned value. -/
+theorem tracks_exits {z : X} (e : Tracks C h.val k.val) (run : (raW A V).Exits c h B z l) :
+    ∃ m, (raW A V).Exits c k B z m ∧ Tracks C l.val m.val :=
+  Proofs.SSA.RAMovingFrame.tracks_exits e run
+
+/-- A fault reachable from the implementation is reachable from the specification. -/
+theorem tracks_faults (e : Tracks C h.val k.val) (f : (raW A V).Faults c h) :
+    (raW A V).Faults c k :=
+  Proofs.SSA.RAMovingFrame.tracks_faults e f
+
+/-- The replay has no stuttering steps, so even infinite executions transfer. -/
+theorem tracks_diverges (e : Tracks C h.val k.val) (dv : (raW A V).Diverges c h) :
+    (raW A V).Diverges c k :=
+  Proofs.SSA.RAMovingFrame.tracks_diverges e dv
+
+variable {E : Env A (WStore A V)} {q q' : E.Q}
+
+/-- Replay a prefix beside the very same changing environment, with both sets of private names. -/
+theorem tracks_runs (vis : ∀ q, Visible C (E.frame q).val) (e : Tracks C h.val k.val)
+    (safe : ¬ (raW A V).Faults c h) (run : (raW A V).ARuns E D c h q B N d l q') :
+    ∃ m, (raW A V).ARuns E D c k q B N d m q' ∧ Tracks C l.val m.val ∧
+      ¬ (raW A V).Faults d l :=
+  Proofs.SSA.RAMovingFrame.tracks_runs vis e safe run
+
+/-- Replay the full exit representative beside a visible environment. -/
+theorem tracks_along_exit {z : X} (vis : ∀ q, Visible C (E.frame q).val)
+    (e : Tracks C h.val k.val) (safe : ¬ (raW A V).Faults c h)
+    (run : (raW A V).AExits E D c h q B N z l q') :
+    ∃ m, (raW A V).AExits E D c k q B N z m q' ∧ Tracks C l.val m.val :=
+  Proofs.SSA.RAMovingFrame.tracks_along_exit vis e safe run
+
+/-- Every covered environment state remains reachable. -/
+theorem tracks_covers (vis : ∀ q, Visible C (E.frame q).val) (e : Tracks C h.val k.val)
+    (safe : ¬ (raW A V).Faults c h) (run : (raW A V).ACovers E D c h q q') :
+    (raW A V).ACovers E D c k q q' :=
+  Proofs.SSA.RAMovingFrame.tracks_covers vis e safe run
+
+/-- Divergence at a particular environment state is preserved. -/
+theorem tracks_divAt (vis : ∀ q, Visible C (E.frame q).val) (e : Tracks C h.val k.val)
+    (safe : ¬ (raW A V).Faults c h) (dv : (raW A V).ADivAt E D c h q q') :
+    (raW A V).ADivAt E D c k q q' :=
+  Proofs.SSA.RAMovingFrame.tracks_divAt vis e safe dv
+
+/-- Runs with infinitely many marked environment moves are preserved. -/
+theorem tracks_infs (vis : ∀ q, Visible C (E.frame q).val) (e : Tracks C h.val k.val)
+    (safe : ¬ (raW A V).Faults c h) (inf : (raW A V).AInfs E D c h q) :
+    (raW A V).AInfs E D c k q :=
+  Proofs.SSA.RAMovingFrame.tracks_infs vis e safe inf
+
+/-! ## Eliminating an overwritten write -/
+
+variable {v b : V}
+
+/-- Store simulation gives representative-level program refinement. -/
+theorem tracks_replay {C : Clock A} (e : Tracks C h.val k.val) : Replay c h c k :=
+  Proofs.SSA.RAMovingFrame.tracks_replay e
+
+/-- Even when each run needs a different embedding, replays compose. -/
+theorem replay_trans {f : Tree (raSig A V).R X} (r : Replay c h d k) (s : Replay d k f l) :
+    Replay c h f l :=
+  Proofs.SSA.RAMovingFrame.replay_trans r s
+
+/-- The writer may insert a deleted write just before its retained message.
+Frames referring only to the original history are visible to this clock. -/
+theorem expand_step (hc : Tree.FinSupp A c) (cur : AtLast h.val τ x)
+    (names : supp (𝔸 := A) b ⊆ insert x (supp v))
+    (st : (raW A V).Step (storeThen τ x v c) h B d k) :
+    B = ∅ ∧ d = c ∧ ∃ n k₁ k₂,
+      (raW A V).Step (storeThen τ x b (storeThen τ x v c)) h ∅ (storeThen τ x v c) k₁ ∧
+      (raW A V).Step (storeThen τ x v c) k₁ ∅ c k₂ ∧ Tracks (gap x n) k.val k₂.val ∧
+      ∀ g, SeesOld x h.val g → Visible (gap x n) g :=
+  Proofs.SSA.RAMovingFrame.expand_step hc cur names st
+
+/-- Eliminate an overwritten write before any supported continuation, including a loop. -/
+theorem eliminate_write (hc : Tree.FinSupp A c) (cur : AtLast h.val τ x)
+    (names : supp (𝔸 := A) b ⊆ insert x (supp v)) :
+    Replay (storeThen τ x v c) h (storeThen τ x b (storeThen τ x v c)) h :=
+  Proofs.SSA.RAMovingFrame.eliminate_write hc cur names
+
+omit [Infinite A] in
+/-- Distinct keys suffice for a well-formed current singleton with arbitrary nominal payload. -/
+theorem atLast_nonempty (τ x : A) (ne : τ ≠ x) (v : V) :
+    ∃ h : WStore A V, AtLast h.val τ x :=
+  Proofs.SSA.RAMovingFrame.atLast_nonempty τ x ne v
+
+/-- Exact-store refinement fails even on a current history. A one-write run
+advances the view by one, whereas every two-write exit advances it by at least two. -/
+theorem eliminate_not_exact (cur : AtLast h.val τ x) (b v : V) :
+    ¬ (raW A V).RefAt (storeThen τ x v (Tree.ret ()))
+      (storeThen τ x b (storeThen τ x v (Tree.ret ()))) h :=
+  Proofs.SSA.RAMovingFrame.eliminate_not_exact cur b v
+
+variable {P : Set (WStore A V)} {Q R : Set (X × WStore A V)} {s t : Finset A}
+
+/-- Transport a separation triple from replays on owned parts. The postcondition
+may abstract the log. No visibility restriction on the external fixed frame. -/
+theorem replay_triple (r : ∀ h ∈ P, Replay c h d h)
+    (hq : Supports (↑s : Set A) Q) (hr : Supports (↑t : Set A) R)
+    (post : ∀ C z l m, Tracks C l.val m.val → (z, m) ∈ Q → (z, l) ∈ R)
+    (spec : (raW A V).Triple d P Q) : (raW A V).Triple c P R :=
+  Proofs.SSA.RAMovingFrame.replay_triple r hq hr post spec
+
+/-- Local replay also transports total correctness, including non-divergence. -/
+theorem replay_total (r : ∀ h ∈ P, Replay c h d h)
+    (hq : Supports (↑s : Set A) Q) (hr : Supports (↑t : Set A) R)
+    (post : ∀ C z l m, Tracks C l.val m.val → (z, m) ∈ Q → (z, l) ∈ R)
+    (spec : (raW A V).TripleTotal d P Q) : (raW A V).TripleTotal c P R :=
+  Proofs.SSA.RAMovingFrame.replay_total r hq hr post spec
+
+/-! ## Overwrites in changing frames and guarded loops -/
+
+/-- Stop rewriting after one deleted write. -/
+theorem overwrite_once (hc : Tree.FinSupp A c) (names : supp (𝔸 := A) b ⊆ insert x (supp v)) :
+    Overwrites τ x (storeThen τ x v c) (storeThen τ x b (storeThen τ x v c)) :=
+  Proofs.SSA.RAMovingFrame.overwrite_once hc names
+
+/-- The cut of the next iteration is above the previous one. -/
+theorem last_step (cur : AtLast h.val τ x) (st : (raW A V).Step (storeThen τ x v c) h B d k) :
+    AtLast k.val τ x ∧ ∀ g, SeesOld x h.val g → SeesOld x k.val g :=
+  Proofs.SSA.RAMovingFrame.last_step cur st
+
+/-- One implementation write can always be expanded even after earlier
+iterations have changed the two stores. -/
+theorem expand_related {C : Clock A} (e : Tracks C h.val k.val) (hd : Tree.FinSupp A d)
+    (cur : AtLast h.val τ x) (names : supp (𝔸 := A) b ⊆ insert x (supp v))
+    (out : Out τ x (writeF x v) h.val () l.val) :
+    ∃ F m m', (raW A V).Step (storeThen τ x b (storeThen τ x v d)) k ∅ (storeThen τ x v d) m ∧
+      (raW A V).Step (storeThen τ x v d) m ∅ d m' ∧ Tracks F l.val m'.val ∧
+      ∀ g, SeesOld x h.val g → Visible C g → Visible F g :=
+  Proofs.SSA.RAMovingFrame.expand_related e hd cur names out
+
+/-- Arbitrary supported code can follow a finite or infinite rewrite. -/
+theorem overwrites_bind {Y : Type} [Nominal A Y] {f : X → Tree (raSig A V).R Y}
+    {s : Finset A} (hf : FunSupports (↑s : Set A) f) (p : Overwrites τ x c d) :
+    Overwrites τ x (Tree.bind c f) (Tree.bind d f) :=
+  Proofs.SSA.RAMovingFrame.overwrites_bind hf p
+
+/-- Per-run clocks compose in the very same changing environment. -/
+theorem along_trans {E : Env A (WStore A V)} {f : Tree (raSig A V).R X}
+    (r : AlongReplay E c h d k) (t : AlongReplay E d k f l) : AlongReplay E c h f l :=
+  Proofs.SSA.RAMovingFrame.along_trans r t
+
+/-- Any finite or infinite sequence of overwrite eliminations, followed by
+an arbitrary common subtree, preserves concrete RA observations up to logs. -/
+theorem overwrites_replay (p : Overwrites τ x c d) (cur : AtLast h.val τ x) :
+    Replay c h d h :=
+  Proofs.SSA.RAMovingFrame.overwrites_replay p cur
+
+/-- Finite or infinite overwrite elimination in any moving environment that
+refers only to original timestamps. No equivariance of the environment. -/
+theorem overwrites_along (p : Overwrites τ x c d) (cur : AtLast h.val τ x)
+    (safe : ¬ (raW A V).Faults c h) (old : ∀ q, SeesOld x h.val (E.frame q).val) :
+    AlongReplay E c h d h :=
+  Proofs.SSA.RAMovingFrame.overwrites_along p cur safe old
+
+omit [Infinite A] in
+/-- Initial compatibility implies the frame only refers to old messages of x.
+This criterion also applies pointwise to a changing environment. -/
+theorem join_seesOld (cur : AtLast h.val τ x) (j : Join h k l) : SeesOld x h.val k.val :=
+  Proofs.SSA.RAMovingFrame.join_seesOld cur j
+
+variable {Y : Type} [Nominal A Y] {f g : X → V} {next : X → Y ⊕ X}
+
+/-- Unroll the actual least-fixed-point loops into the coinductive rewrite. -/
+theorem overwrite_dagger (hs : FunSupports (↑s : Set A) (overwriteRound τ x g f next))
+    (names : ∀ z, supp (𝔸 := A) (g z) ⊆ insert x (supp (f z))) (z : X) :
+    Overwrites τ x (Tree.dagger (writeRound τ x f next) z)
+      (Tree.dagger (overwriteRound τ x g f next) z) :=
+  Proofs.SSA.RAMovingFrame.overwrite_dagger hs names z
+
+omit [Nominal A X] in
+/-- The optimized loop cannot fault on its part. -/
+theorem write_loop_safe (cur : AtLast h.val τ x) (z : X) :
+    ¬ (raW A V).Faults (Tree.dagger (writeRound τ x f next) z) h :=
+  Proofs.SSA.RAMovingFrame.write_loop_safe cur z
+
+/-- Rounds that always return a back edge really have an infinite execution. -/
+theorem write_loop_diverges (hs : FunSupports (↑s : Set A) (writeRound τ x f next))
+    (back : ∀ i, ∃ j, next i = .inr j) (cur : AtLast h.val τ x) (z : X) :
+    (raW A V).Diverges (Tree.dagger (writeRound τ x f next) z) h :=
+  Proofs.SSA.RAMovingFrame.write_loop_diverges hs back cur z
+
+/-- Concrete constant-payload loops. Both have infinite executions and the
+implementation also replays beside every environment fitting the initial part. -/
+theorem spin_pair (cur : AtLast h.val τ x) (names : supp (𝔸 := A) b ⊆ insert x (supp v)) :
+    let next := fun _ : Unit => (Sum.inr () : Unit ⊕ Unit)
+    let c := Tree.dagger (writeRound τ x (fun _ => v) next) ()
+    let d := Tree.dagger (overwriteRound τ x (fun _ => b) (fun _ => v) next) ()
+    (raW A V).Diverges c h ∧ (raW A V).Diverges d h ∧
+      ∀ E, (∀ q, E.Fits h q) → AlongReplay E c h d h :=
+  Proofs.SSA.RAMovingFrame.spin_pair cur names
+
+/-- Overwrite elimination in every round of the loop, including infinite runs. -/
+theorem overwrite_loop_along (hs : FunSupports (↑s : Set A) (overwriteRound τ x g f next))
+    (names : ∀ z, supp (𝔸 := A) (g z) ⊆ insert x (supp (f z)))
+    (cur : AtLast h.val τ x) (old : ∀ q, SeesOld x h.val (E.frame q).val) (z : X) :
+    AlongReplay E (Tree.dagger (writeRound τ x f next) z) h
+      (Tree.dagger (overwriteRound τ x g f next) z) h :=
+  overwrites_along (overwrite_dagger hs names z) cur (write_loop_safe cur z) old
 
 end Silmaril.SSA.RAMovingFrame

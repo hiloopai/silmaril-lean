@@ -24,7 +24,7 @@ and the [declaration index](declarations.tsv) to find the source modules.
 | Same, 11–12 | Replacement uses nonblocking. Dead-store elimination requires the premise for arbitrary cell contents under the fixed frame. |
 | `lab-assertions-par.md` §§6–11 | Single-frame agreement can fail beside other threads. A scheduler making only choices can diverge. A release/acquire read can change a view or have multiple replies. See [parallel and RA](assertions.md#parallel). |
 | `lab-assertions-fork.md` §9 and `concurrent/equations.md` §§4.12–4.14 | Preserve the old semantics for its failed laws. Recheck the laws with run tokens, fresh ids, explicit release, totality where required and the revised effect predicates. See [thread laws](concurrent.md#thread-laws). |
-| `concurrent/theorems.md` (S7), (P7), (L2), (L3), (T2–T4) | Use the actual hypotheses and conclusions. The pin contains forward product η even though the root omits it. Finite pool observations and bounded-depth comparisons have proofs. Infinite comparisons and a full model satisfying the thread laws and effect requirements need additional work. |
+| `concurrent/theorems.md` (S7), (P7), (L2), (L3), (T2–T4) | The pin contains forward product η even though the root omits it. Finite pool observations and bounded-depth comparisons have proofs. For the new unbounded proof and a refutation of the original law package, see [pools](concurrent.md#pools) and [thread laws](concurrent.md#thread-laws). |
 
 ## After the pin
 
@@ -130,6 +130,40 @@ redesign would retain choice and fresh names, keep allocation and
 free as real code, and avoid surrendering resources. The source
 has yet to implement that design.
 
+The [Silmaril adaptations to the pin](../../ssa-krishnaswami-extensions.md)
+use the original release and subtyping rules. They include the (P9b)
+converse, the eight subsequent (L2) proofs and uniformity for typed
+thread equality. In this interpretation the generic detach–release law
+and the general uniformity theorem require an extra precision premise.
+
+### Using the revised judgments
+
+Import [KrishnaswamiRevised](../../ssa-krishnaswami-revised.md)
+to use Krishnaswami’s changed safety and subtyping rules through
+`dc29232`. These rules coexist with the pin. Silmaril added the
+following comparisons in `Compatibility`.
+
+- [x] `SafeDRev.toPinned`, `SafeDTORev.toPinned` and
+  `TEqRev.toPinned` transfer partial safety, ordinal-indexed safety
+  and thread equality. Precise formulas suffice for the converse.
+  `releaseThenStop_separates_safety` and
+  `releaseThenStop_separates_tEq` refute unrestricted converses.
+  The revised `TEqRev.unif` needs no global lock precision.
+- [x] `SubDRev.iff_subRev` characterizes the revised label rules
+  given semantic entailment. `SubD.incomplete_zero` refutes
+  completeness of the original rules at an empty argument type.
+  `Der.toRevised` and `DerS.toRevised` retain the base and
+  spawning judgments.
+- [x] The [revised umbrella](../../../../Silmaril/SSA/KrishnaswamiRevised/Thms.lean)
+  includes the later concurrent judgments with `eqMeet`,
+  `eqExLab`, `det` and `fixUnif`. Krishnaswami’s
+  `Std.CEqRev.sound_std_teq` covers all their rules for the
+  standard inner interpretation. For pool equality,
+  `Std.CEqRev.sound_std_inner_noEqEffect` uses
+  `CRuleRev.NoDet`. This also excludes `det` and `fixUnif`.
+  The stronger assumptions of the later general effect
+  interfaces below require a separate comparison.
+
 ## Beyond dc29232
 
 The [second path list](delta-later.tsv) compares `dc29232` to
@@ -144,7 +178,7 @@ no deletions. These later changes are independent of the reference inventory.
 | --- | --- | --- |
 | (P9), (T4) | `lean/SSA/Thread/PoolUnbridgeNode.lean`, `Conc/EqPoolNoEff.lean`, `Std/EqPoolNoEff.lean`. `SSA.Pool.EquivS.not_cut`, `SSA.Std.not_keepsEffAt_poolEq`, `SSA.Std.not_keepsEff_poolEq`. | **Negative** Extending the converse to arbitrary thread nodes fails. Newlock followed by destroy separates read-only and determinism, and acquire followed by release separates nonblocking. An argument requiring the general `KeepsEff` premise for standard pool equality cannot be completed in this model. Compare the typed-thread interpretation separately. |
 | (F4), (F6), (F10) | `lean/SSA/Conc/EffAlg.lean`, `Std/Eff.lean`. Thread generator congruences, `le_env`, `wk_bound`. | Decisions 37–38 become interface laws. Recheck the standard instance and the assumptions of all the affected syntactic results. |
-| Uniformity | `lean/SSA/Thread/PoolUnif.lean`, `SSA.Pool.showsFin_unif_equiv`. | Given `UnifHyp` and pool equivalence of the transported bodies at the first invariant, finite observations match both ways. This leaves infinite observations and the full (P7) question open. |
+| Uniformity | `lean/SSA/Thread/PoolUnif.lean`, `SSA.Pool.showsFin_unif_equiv`. | Given `UnifHyp` and pool equivalence of the transported bodies at the first invariant, finite observations match both ways. (P7) starts from the stronger typed thread equality. |
 | (L2) fork–join | `notes/concurrent/equations.md` §4.12 and `proofs-laws.md`. | The body must not stop its own thread. Children it forks must not return. Check the region interpretation and the scope of the proposed general tree law separately. |
 | (S12), decisions 39–40 | `notes/lab-assertions-fork.md` §9. | The later design drops `new` with inhale, distinguishes real, ghost and specification code, and proposes distinct computational and ghost variables. Both may occur in assertions. Only computational variables may occur in computations. Erasure remains a design and proof obligation. |
 
@@ -156,4 +190,277 @@ imports `SSA.Thread.PoolUnif`. For infinite pool observations,
 the note singles out the direction from the original loop to the
 loop on the mapped states when the map can drop a name. A restarted
 environment may lack that name. Keep this problem separate from
-both the finite theorem and the unrestricted comparison for (P7).
+both the finite theorem and [Silmaril’s unbounded proof of (P7)](../../ssa-pool-bisim.md).
+See [the later proof with a name condition](#pool-uniformity).
+
+## Preconditions and typing
+
+The [third path list](delta-typing.tsv) runs from `6f25f34` to
+`2a270df09a4198d494481f6c0ecb2a50b605ac03`, observed on
+2026-12-16. The net change from the pin spans 54 commits and
+141 paths. Krishnaswami added 26 Lean topics and one note and changed
+107 Lean files and seven notes. No path was deleted. The changes
+to (S7) come in stages.
+
+- **Decision 41** at `d624248a5142e21987e03fb44a89210b6b9cb60c`.
+  In `notes/concurrent/{syntax,equations,theorems}.md` and
+  `notes/lab-assertions-fork.md` the side conditions of exhale,
+  observe, fork and newlock apply at environments where some state
+  satisfies the precondition. For example, exhale requires
+  determinacy there. Fork and newlock require precision there.
+  The old typing counterexamples rely on global side conditions.
+  Recheck substitution, rewriting under the precondition, reverse
+  product η and both directions of sum η on the new rules.
+- **Decision 42** at `5728aa744fb48b4b2819c589ea9debe88ba550fe`.
+  In `notes/concurrent/{syntax,theorems,lean}.md` and
+  `notes/lab-assertions-fork.md` the effect algebra drops (F9)
+  and restores unguarded (F5). A label with an impossible
+  precondition is still above every label of the same shape.
+  `SubD.bot` is a subtyping rule in its own right. Recheck
+  arrow η without universal effect comparison at bottom.
+
+Both decision commits change notes only. At `5728aa7` the implementation
+still has the global side conditions and the `CEffAlg.le_bot`
+and guarded `pred_le` fields in `lean/SSA/Conc/EffAlg.lean`.
+`a07cd4110376371e62c806eceb828d0da7123a3c` implements decision
+42, including the revised proof of `SSA.Ref.CDerOn.arr_eta`.
+`7c4f71df7d2d37d87299cfa0ef091612b0c9bbfd` implements
+decision 41. `SSA.Ref.CDerOn.newlock_precise` now has a
+precondition-dependent conclusion. The Lean tree is unchanged
+at `87442f40a7048075efcd17119ceab49afbf1da04`.
+
+- [ ] **Hand** At `87442f4` Krishnaswami identifies a further
+  obstruction in `notes/concurrent/theorems.md` (S7). At a fork,
+  a pure equality entailed by the parent’s frame may be absent
+  from the child's precondition. Construct the example on the
+  revised rules.
+- [ ] **Decision 43** at `d71a08891a09ff474960431bd13f169013d84ae1`.
+  The child may assume a pure assertion entailed by the full parent
+  precondition. Its transferred resources are unchanged. For the
+  semantic rule the proposed assertion says that some state
+  satisfies the parent precondition at this environment. Derive
+  the rule for expressible pure assertions and recheck (S7),
+  substitution, framing and soundness. At `2a270df` this change
+  is in `notes/concurrent/syntax.md`. The `fork` and
+  `forkTotal` rules in `lean/SSA/Conc/Rules.lean` still give
+  the child only its original annotated precondition.
+  See [the subsequent implementation](#fork-preconditions-and-choice).
+
+### First segments of a revised pool
+
+For Krishnaswami’s independent approach to (P7) on the revised
+calculus, `3d176ca` adds `lean/SSA/Thread/PoolSloppy.lean` and
+`ad3f0d0` adds `lean/SSA/Thread/PoolSloppyBeside.lean`.
+`SSA.Sys.mark_inf_cases`, `SSA.Pool.GInv.move` and
+`SSA.Pool.Env.Named.sloppy` cover marked infinite runs, an
+invariant for exchanges and placing the pool beside an environment.
+`98ff9d0` accounts for moves charged to the budget and
+`daadfb9` adds `SSA.Pool.split_until` in
+`lean/SSA/Thread/PoolSloppySplit.lean`. At `87442f4`
+all three topics lie **outside the root**. At `d2467f2` add
+`lean/SSA/Thread/PoolSloppyMerge.lean` to reach all four.
+`SSA.Pool.merge_sloppy` simulates the marked first segment in
+the pool with exchanges, assuming (W1), persistence and no
+invention. At `a0e82b4`, `SSA.Machine.TEqF.pool_div_seg`
+and `pool_inf_seg` handle runs remaining in the first segment.
+`0e58797` factors out the nominal option instance into
+`lean/SSA/Nom/Option.lean`. From `3c636e9` the four topics
+on exchanges are explicit root imports. Runs traversing
+arbitrarily many segments remain a separate case in this
+source proof. See the [Silmaril bridge for the pin](concurrent.md#pools).
+
+## Restricted fork and join
+
+At `d313f96b7fd926454ca15d676f23000fc438d9ce` Krishnaswami
+changes the (L2) field in `lean/SSA/Conc/EqPoolGoals.lean`
+and proves the changed statement. The [counterexample to the
+pinned field](concurrent.md#thread-laws) still applies to the pin.
+
+| Source topic under `lean/SSA/` | New result and scope |
+| --- | --- |
+| `Thread/ChildStops.lean` | `SSA.Tree.ChildStops c` forbids a return leaf below **any** edge into a fork child. By `SSA.Tree.NoRet.bind_eq`, substituting a continuation cannot change such a subtree. This does not require termination. |
+| `Thread/PoolAheadSim.lean`, `Thread/PoolForkJoin.lean`, `Thread/PoolLawForkJoin.lean` | `SSA.Pool.EquivS.fork_join` combines the two simulations under child non-return, safety, equivariance and (W1). |
+| `Thread/PoolLawGoals.lean`, `Conc/ChildStops.lean` | `SSA.Ref.poolLaw_forkJoin` supplies the restricted field. `SSA.Ref.CTm.den_stops` covers regions and labels. `SSA.Ref.sat_ofPool` uses `SSA.Ref.CTm.den_childStops` for the region in the law. |
+
+The empty stop postcondition in `PoolEqT` already constrains
+the main thread on safe inputs. The new tree hypothesis addresses
+returns in *nested* children. Check both when adapting this proof
+to a term-level interface in Silmaril. At `24b5622` the
+root lists the new topics explicitly. At `53ef5e9` the
+intermediate configuration is generalized to `SSA.Pool.FJThr`,
+for an arbitrary triple of trees.
+
+## Proposed ghost calculus
+
+`notes/concurrent/ghost.md` first appears at `7c2ae0a`. These
+line numbers apply there only. See [decision 44](#decision-44)
+and [decision 45](#fork-preconditions-and-choice) for later designs.
+Krishnaswami proposes replacing
+several rules. At `2a270df` he records a provisional choice of
+havoc without a binder. Keep the original judgments and
+counterexamples available when evaluating the proposal.
+
+- [ ] Lines 1–44. Distinguish real actions, ghost observations
+  and specification code. State atomicity and which steps
+  preserve every frame.
+- [ ] Lines 45–72. Separate computational and ghost variables.
+  Restrict the free variables of code. Give both substitutions
+  and track the binders of formulas and thread annotations.
+- [ ] Lines 73–132. Type functional observation, atomic havoc
+  of a precise part and binary choice (`flip`). A replacement
+  by havoc must fit every frame the old part accepted. Prove
+  nonblocking and check name restrictions. Specify all effect
+  predicates, including `exec`. Choice is excluded from
+  read-only code because duplicating it can change the result.
+- [ ] Lines 133–166. Recheck laws after removing inhale, exhale
+  and ghost name creation. Keep allocation and free as real
+  actions. Prove or refute exact havoc and havoc before a write
+  beside other threads, the choice laws and the derived order.
+- [ ] Lines 167–178. **Open** (S12) Give the exact observation
+  relation for projecting away ghost steps and tokens. Show
+  that erasure removes ghost variables and annotations for
+  executable terms, retaining computational thread operations.
+- [ ] Lines 179–219. **Open** Fix the status of general atomic
+  replacement, choice as a generator, admissible havoc names
+  and the use of decision 41. The note ends with implementation
+  order and references.
+
+### Atomic update
+
+In `notes/concurrent/ghost.md`, `129ed82` provisionally treats
+`flip` as a term former. At `98de6b6` Krishnaswami generalizes
+havoc to atomic `update` with a ghost result. The earlier choice
+of binder-free havoc is now a special case. Line references below
+are at `a71b579`.
+
+- [ ] Lines 73–138. Type replacement of a precise part by a
+  nonempty family of parts with the same footprint. Show
+  compatibility with all frames in both directions, preservation
+  of scheduler tokens, equivariance and nonblocking. Check
+  information flow from the result binder.
+- [ ] Lines 139–175. Validate the update laws and associativity
+  of choice. Compare the original inhale/exhale, including its
+  observable intermediate gap, to the single atomic action.
+- [ ] Lines 176–213. **Open** State and prove the precise
+  invisibility claim beside an arbitrary environment. Contents
+  can become visible when handed off. Check deterministic
+  same-footprint fix simulation and operational erasure separately.
+  Changing which frames fit falls outside the proposed condition.
+- [ ] Lines 214 onward. Track the remaining choices and distinguish
+  them from judgments already defined in Lean.
+
+### Decision 44
+
+At `98dd29c` Krishnaswami defers havoc and atomic replacement.
+The earlier update obligations remain questions for a future
+relational calculus. The reduced proposal in
+`notes/concurrent/ghost.md` still needs the following proofs.
+
+- [ ] Lines 31–118. Give computations and assertions the correct
+  access to each variable class. Prove functionality of
+  `observe` at the precondition and check all five predicates
+  on `observe` and `flip`. Both operations must be nonblocking.
+  Choice can change outcomes and is specification code.
+- [ ] Lines 119–159. Check the proposed choice laws, derived
+  order and determinism rule. Retain real allocation and free.
+  Decision 45 supersedes the choice of a term former.
+- [ ] Lines 160–171. **Open** (S12) Relate runs after erasing
+  observations, annotations and tokens for a term with the
+  `exec` effect. Account for retained forks, locks and infinite
+  executions. Define the observation relation explicitly.
+- [ ] Lines 172 onward. **Deferred** Relational replacement,
+  fix simulation and equality up to an assertion beside threads.
+
+## Pool uniformity
+
+The [fourth path list](delta-uniformity.tsv) runs from `2a270df` to
+`98dd29c346f437db05ab9000fb7c28055bf69a54` on 2026-12-16. The latter is
+65 commits beyond the pin. The net change is 33 new Lean topics,
+one new note, 110 modified Lean files and seven modified notes.
+These are Krishnaswami’s new Lean proofs through
+`a71b579832bf8f7b353cd4e1b8583e1b9f59672a`.
+
+| Topic under `lean/SSA/Thread/` | Result |
+| --- | --- |
+| `PoolFreshSim.lean` | Rename runs away from a finite set with `fresh_sim`. |
+| `PoolSloppyNames.lean`, `PoolSloppyAbsorb.lean` | Rename pools with exchanges and absorb a link into an exchange chain. |
+| `PoolGuess.lean`, `PoolUnif2.lean` | Compare pool iteration with iteration on mapped loop states, including both infinite observations. |
+
+For the latter comparison, let `τ` map the original state to the
+second loop’s state. Both bodies are safe. Compare the first body
+followed by remapping its back edges with the second body at
+`τ a`, on the first invariant. Under `UnifHyp`:
+
+- [x] `SSA.Pool.Le.unif'` lifts inclusion from the mapped loop
+  to the original one. It needs no name retention hypothesis.
+- [x] `SSA.Pool.Le.unif` and `SSA.Pool.Equiv.unif` use a
+  first invariant of the form `namesPost J₀`, stable under
+  permutations fixing the parameters, and `KeepsNames`. Every
+  name supported by the original state occurs in the parameters,
+  the mapped state or the owned part. A supported left inverse
+  suffices by `keepsNames_of_leftInverse`.
+- [ ] **Open** Remove or refute the name condition in the forward
+  direction. These source statements use revised safety. Check
+  transport to the pinned model.
+
+Subsequently `3da96ed` imports the uniformity topics.
+`0d57e4e` gives Krishnaswami’s proof of
+`SSA.Ref.poolLaw_forkFork` with the revised safety rules via
+`Thread/PoolLawForkFork.lean`. See the
+[independent proof on the pin](concurrent.md#thread-laws).
+At `cbe5c35`, `SSA.Machine.TEq.pool_end_link` in
+`Thread/PoolSloppyEnd.lean` covers continuing after a first
+segment in the revised (P7) argument.
+
+## Fork preconditions and choice
+
+The [fifth path list](delta-fork.tsv) runs from `98dd29c` to
+`28edfc9acf0684441d624c08194b6a8cd73782f1`. The three
+intermediate revisions received a statement comparison.
+See [the later build](checks.md#source-results) on the
+repaired aggregate. The net change from the pin now covers
+152 paths, including 34 additional Lean topics.
+
+At `8d5fdbb`, in `lean/SSA/Thread/PoolUnifEq.lean`,
+`SSA.Ref.CEqLab.fixUnif_pool` applies to a **pure**
+comparison map satisfying `CTm.KeepsNames`, with validity of the
+terms and the equation for the loop bodies. It uses a restricted
+`EqSem.UnifN`.
+
+- [ ] At `711cf0c` Krishnaswami implements **decision 43**.
+  The child premise of `fork` and `forkTotal` includes
+  `(P.assn.star F).ceil`. Check `congFork` and the context
+  rules against these premises. `SSA.Ref.CDerOn.fork_pure` and
+  `forkTotal_pure` in `lean/SSA/Conc/MetaDerived.lean` allow
+  an entailed pure fact. Check general rewrite under the
+  precondition and the η rules separately.
+- [ ] **Decision 45** in `notes/concurrent/ghost.md` at
+  `28edfc9`. Choice is a specification action of the signature.
+  Its laws are obligations on instances. `observe` is the only
+  ghost former. `exec` excludes specification code. `real`
+  excludes ghost operations. These predicates need not coincide.
+- [ ] **Open** Can a nondeterministic `flip` count as
+  read-only? Test duplication against two independent choices.
+  Compare adding determinism to the duplication premise with
+  excluding choice from read-only and justifying discard separately.
+  Use the resulting effect rules for (S12).
+
+### Decision 46
+
+Three further commits through
+`dd053451293484c13aa1f3975142c444f40af087` on 2026-12-16
+modify seven paths already in the inventory of changes.
+
+| Changed paths | Result |
+| --- | --- |
+| `lean/SSA/Thread/PoolFreshSim.lean` and `PoolLawForkFork.lean` | At `d6353ec` the result about the whole part becomes `SSA.Pool.Known.supports_whole`. The existing name `supp_whole` denotes the result about memory. |
+| `lean/SSA.lean` | At `fed6c40` the aggregate includes the additional fork, uniformity and first-segment results. |
+| `notes/concurrent/{equations,syntax,theorems}.md` and `notes/lab-assertions-fork.md` | The notes track these proofs and distinguish the scope of the rule from that of the pool interpretation. |
+
+Krishnaswami retains `fixUnif` **without** a name retention
+premise in the derivation system. Typed thread equality has
+unrestricted uniformity. For pool soundness of derivations
+combining uniformity with thread laws, check name retention
+at each use of the rule. The case of losing a name remains
+open. Distinguish the revised rule from
+[derivability in the pinned inner calculus](concurrent.md#judgements).

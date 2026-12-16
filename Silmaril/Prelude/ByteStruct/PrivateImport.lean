@@ -17,4 +17,16 @@ example : (treeOf Entry).layout = Entry.defaultLayout.field := HasLayoutTree.lay
 example {A : Type} (abi : A) [ABI.Aligned abi ScalarABI.CScalar] :
     (treeIn abi Entry).layout = (Entry.layout abi).field := HasLayoutTreeIn.layout_eq
 
+@[c_struct]
+structure Box (T : Type) where
+  item : T
+
+inductive Future
+instance : CLayout.HasType Future := ⟨.leaf .unsignedInt⟩
+
+@[c_struct]
+structure Late (T : Type) where
+  o : Future
+  t : T
+
 end Silmaril.ByteStruct.PrivateImport

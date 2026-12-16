@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Prelude.ByteStruct.Defs
+public import Silmaril.Prelude.ByteStruct.Reflection.Defs
 public import Silmaril.Prelude.LayoutTree.Named.Defs
 public import Silmaril.Prelude.LayoutTree.Normal.Evidence
 public import Silmaril.Prelude.StructLayout.Thms
@@ -18,6 +19,11 @@ variable {P : Type u} (profile : P) {S : Type} {m : Mode} {L : Schema S m}
 -- The selected schema fixes the alignment when a wrapper is nested.
 instance : Alignment profile (Canonical L) := ⟨L.alignment, L.alignment_pos⟩
 instance : Alignment profile (Full L) := ⟨L.alignment, L.alignment_pos⟩
+
+/-- Check the field alignments without reducing the complete placement plan. -/
+theorem padding_of_all_one (l : Static S)
+    (h : l.fields.all (fun f => f.align == 1) = true) : l.plan.padding l.tailPad = [] :=
+  l.padding_of_one () fun f hf => eq_of_beq ((List.all_eq_true.mp h) f hf)
 
 end Silmaril.ByteStruct
 

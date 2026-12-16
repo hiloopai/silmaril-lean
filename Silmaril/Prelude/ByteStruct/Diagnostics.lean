@@ -141,3 +141,32 @@ attribute [bytestruct] SizedFirst
 
 #check_failure SizedFirst.instHasType
 #check_failure SizedFirst.instImage
+
+/-- error: 'ByteProof.valid' is a proof field -/
+#guard_msgs in
+@[bytestruct]
+structure ByteProof : Type where
+  valid : True
+
+/-- error: 'CDependent.item' depends on an earlier field -/
+#guard_msgs in
+@[c_struct]
+structure CDependent where
+  count : UInt8
+  valid : count ≠ 0
+  item : Fin count.toNat
+
+#check_failure CDependent.reflectedFields
+#check_failure WrongWidth.reflectedFields
+
+structure Shaped where
+  x : UInt8
+
+instance : CReflect.StructLike Shaped := ⟨.single "x" UInt8⟩
+
+/-- error: 'Shaped' already has a CReflect.HasShape -/
+#guard_msgs in
+attribute [c_struct] Shaped
+
+#check_failure Shaped.field.x
+#check_failure Shaped.instHasType

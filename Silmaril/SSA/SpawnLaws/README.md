@@ -249,3 +249,78 @@ It does not erase live children from open exits or identify schedules.
 `Machine.out` records possible divergence, faults and nominal exits.
 It has no separate flag for blocking. The proof does not use fairness,
 assume that the child terminates, or cover lock interference.
+
+## Lock interference
+
+Import [LockOrder.Thms](LockOrder/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.LockOrder.Thms`.
+The namespace `LockOrder` instantiates Krishnaswami’s
+`Machine.lockMachine` and `Sched.lock` from `lean/SSA/Par/Lock.lean`
+with two locks guarding the empty resource. The local machine leaves
+the heap unchanged. The global state records availability.
+
+* **The note’s example (§10.12).** Each thread takes both initially
+  free locks and releases them in reverse order. Their first locks
+  differ. `reach_deadlock` reaches the state with both locks held.
+  `both_wait` shows that neither next acquisition has any outcome.
+  `parallel_blocked` and `serial_success` separate reachable
+  blocking from both serial orders.
+* **Additional example.** Blocking has no flag in `Machine.out`.
+  For an actual inequality of outcomes take two initially held locks.
+  Each thread releases its lock and takes the other one. In
+  `exchange_exits` both releases precede the acquisitions. Each
+  serial order stops at its first acquisition. `exchange_out_ne`
+  distinguishes the interleaving from either image without relying
+  on a blocking flag or a fault. This machine tracks availability
+  alone. In the exhibited schedules every release is by the thread
+  assumed to hold that lock.
+
+## Existential preconditions
+
+Import [Weakening.Thms](Weakening/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.Weakening.Thms`.
+This gives a semantic rule for the existential precondition left open
+in §10.11. The syntax follows Krishnaswami’s renaming in
+`lean/SSA/Ref/Ren.lean`. `den_renS` preserves the whole open tree,
+and `serialS_ren` preserves the image under the same change of
+environment. Both handle all binders and arbitrary spawning loops.
+
+An existential witness can mention names outside the original environment.
+`lower_region` removes them from the set reserved for future steps.
+At each step the proof uses a fresh permutation fixing the current
+tree and state. At the main return it transports the postcondition and
+applies `lower_thread` to the returned child. The proof uses
+equivariance and (W1). It needs neither progress nor thread locality.
+
+`valid_exS_iff` identifies validity with an existential precondition
+and validity of the weakened term under the explicit witness.
+`derived_exS` starts from the original `DerS` premise and also gives
+the sequential image under locality and progress. The original
+inductive syntax of derivations is unchanged.
+
+## Heap tests in changing frames
+
+Import [Inhale.Thms](Inhale/Thms.lean) and build with
+`lake build --wfail +Silmaril.SSA.SpawnLaws.Inhale.Thms`.
+This completes §§2.1 and 6.3 on the original trees of
+`lean/SSA/Model/InhalePar.lean`. Neel Krishnaswami's
+`InhalePar.c1_out` proves equality on **every fixed heap**.
+His `par_not_congr` separates the pools by an exit.
+His `seq_no_exit_first` and `seq_no_exit_second` exclude that exit
+in either serial order. The new proofs use his
+`Par/{Agree,Ghost,Interleave}.lean` and the fault correspondence above.
+
+* `Inhale.no_fault_joint` assigns the empty part to the tester and
+  the cell at `l` to the transfer. `Inhale.no_div_joint` rules out
+  divergence. `Inhale.joint_out` proves the full result `some ∅`.
+  The joint test never finds both cells free.
+* `Inhale.separate_out` puts a successful transfer in the actual
+  interleaving's outcome set and excludes divergence.
+  `Inhale.inter_out_ne` refutes congruence of fixed-frame agreement
+  for two inhaling threads. This is a different failure from §6.2,
+  where the hazard is continuing with a child's resource.
+* For reuse, `Returning` permits a return or an action with
+  well-founded continuations. `returning_pool` excludes divergence
+  by nested induction. `returning_inter` transfers this fact to
+  the scheduler. No bound on branching or fairness is needed.
+  Blocking and faults require separate checks.

@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Sqlite.ABI.Layout.Defs
+import Silmaril.Formats.Sqlite.ABI.Reflection.Targets.Defs
 
 /-! Print a few layouts or emit compile-time assertions from the Lean model. -/
 
@@ -73,6 +74,21 @@ private def shape (ty : String) (layout : Nat × Nat) : IO Unit := do
 private def compatible (ty expected : String) : IO Unit :=
   check s!"__builtin_types_compatible_p({ty}, {expected})" s!"type of {ty}"
 
+/-- Compare the reflected data target with the C referent, even for incomplete
+tags. The original pointer check separately preserves pointee qualifiers. -/
+private def dataTarget (atom : Atom) (ref : String) : IO Unit := do
+  let .ptr _ := atom | return
+  let some target := atom.pointee? | throw (IO.userError s!"unresolved target of {ref}")
+  let expected ← match target with
+    | .opaque h => pure h.cName
+    | .publicStruct s => pure s.cName
+    | .internalStruct s => pure s.cName
+    | .typedef a => pure a.cName
+    | .atom a => pure (atomName a)
+    | .foreign name => pure name
+    | .function _ => throw (IO.userError s!"unexpected function target of {ref}")
+  compatible s!"__typeof__(*({ref}))" expected
+
 /-- All asserted geometry and field identities come from the inferred tree. -/
 private def aggregate (t : Tree Atom) : IO Unit := do
   let .named ty (.record kind packed n members) := t
@@ -86,6 +102,10 @@ private def aggregate (t : Tree Atom) : IO Unit := do
     check s!"offsetof({ty}, {name}) == {layout.offset i}" s!"offset of {ty}.{name}"
     compatible s!"__typeof__({ref})" (← memberName m)
     match m with
+    | .leaf a _ => dataTarget a ref
+    | .array (.leaf a _) _ => dataTarget a s!"{ref}[0]"
+    | _ => pure ()
+    match m with
     | .array elem 0 => shape s!"__typeof__({ref}[0])" elem.layout.toPair
     | _ => shape s!"__typeof__({ref})" m.layout.toPair
 
@@ -95,11 +115,13 @@ public def headerChecks : IO Unit := do
     let .named name (.leaf atom f) := treeOf (Stable.Typedef a)
       | throw (IO.userError "expected a named typedef")
     compatible name (atomName atom)
+    dataTarget atom s!"({name})0"
     shape name f.toPair
   for h in handles do
     let .leaf atom f := treeOf (Stable.Pointer h)
       | throw (IO.userError "expected a handle pointer")
     shape (atomName atom) f.toPair
+    dataTarget atom s!"({h.cName} *)0"
     compatible h.cName s!"struct {h.cName}"
     -- A second definition would be a compile error if the header completed the tag.
     IO.println ("struct " ++ h.cName ++ " { int probe_only; };")

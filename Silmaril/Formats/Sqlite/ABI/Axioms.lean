@@ -3,6 +3,7 @@ module
 import all Silmaril.Formats.Sqlite.ABI.Examples
 import all Silmaril.Formats.Sqlite.ABI.Layout.Examples
 import all Silmaril.Formats.Sqlite.ABI.Layout.Normal
+import all Silmaril.Formats.Sqlite.ABI.Reflection.Examples
 import all Silmaril.Formats.Sqlite.ABI.Checks
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms
@@ -12,7 +13,7 @@ meta import Lean.Util.CollectAxioms
 open Lean Elab Command in
 run_cmd do
   let env := (← getEnv).setExporting false
-  let topics := [`Silmaril.Formats.Sqlite.ABI]
+  let topics := [`Silmaril.Formats.Sqlite.ABI, `Silmaril.Proofs.Formats.Sqlite.ABI]
   let allowed := [`propext, `Classical.choice, `Quot.sound]
   let mut checked : Nat := 0
   for (name, _) in env.constants do

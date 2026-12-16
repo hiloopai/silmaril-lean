@@ -14,6 +14,12 @@ is required to build Silmaril.
 | `d1494333cdbf1412c581fc17c0801ef1df2bce21` | `SSA`, `SSA.Thread.PoolUnbridgeOrder` | 503 | 25,993 | 15,811 |
 | `dc2923236a7349a66e9b3a9670d6590f23c112b5` | `SSA`, `SSA.Thread.PoolUnbridgeOrder` | 508 | 26,152 | 15,873 |
 | `f28b28f2346deebf0906de388dd946181c52a194` | Combined import of `SSA`, `SSA.Std.EqPoolNoEff`, `SSA.Thread.PoolUnif` | 512 | 26,214 | 15,932 |
+| `5728aa744fb48b4b2819c589ea9debe88ba550fe` | Combined import of `SSA`, `SSA.Thread.PoolSloppy` | 513 | 26,314 | 15,972 |
+| `7c2ae0a87f4fb7670f38801690d18cbb088e7fb1` | Combined import of `SSA`, `SSA.Thread.PoolSloppyBeside` | 514 | 26,319 | 15,967 |
+| `7c4f71df7d2d37d87299cfa0ef091612b0c9bbfd` | Combined import of `SSA`, `SSA.Thread.PoolSloppySplit` | 515 | 26,346 | 15,985 |
+| `d2467f273b78838ad496e8458f8c073733d0d560` | Combined import of `SSA`, `SSA.Thread.PoolSloppyMerge` | 521 | 26,537 | 16,112 |
+| `2a270df09a4198d494481f6c0ecb2a50b605ac03` | `SSA` | 522 | 26,545 | 16,119 |
+| `dd053451293484c13aa1f3975142c444f40af087` | `SSA` | 530 | 26,736 | 16,250 |
 
 All built under the source lockfile with Lean 4.34.0, with warnings.
 Fresh kernel replay passed. For every constant entry in the indicated
@@ -27,6 +33,35 @@ those at `169a50f`. Building `SSA` and `SSA.Thread.PoolUnif` at
 modules, names, kinds and dependencies on axioms. At `6f25f34`
 the single `SSA` import gave the same result with the same topic
 tree and lockfile.
+
+Two intermediate builds passed a full transitive axiom audit and
+**scoped** fresh replay. At `daadfb9` the replay root was
+`SSA.Thread.PoolSloppySplit`. At `d313f96` it was
+`SSA.Thread.PoolLawGoals`, including the restricted fork–join proof.
+
+At `a71b579` use separate environments for
+`SSA.Thread.PoolFreshSim` and the combined imports of `SSA`,
+`SSA.Thread.PoolSloppyAbsorb` and `SSA.Thread.PoolUnif2`.
+Fresh replay and axiom checks passed in each environment.
+Together they cover all 527 local modules with 26,676 entries
+and 16,205 theorem entries, counting each module once.
+
+At `98dd29c` the full source import `SSA` fails.
+`Thread/PoolBridge.lean` and `Thread/PoolFreshSim.lean`
+both define `SSA.Pool.Known.supp_whole` with **different types**.
+The former bounds the support of the memory component. The
+latter gives support of the whole part. Keep the two statements
+distinct. Separate builds, fresh replays and transitive axiom
+audits passed for `SSA.Thread.PoolLawGoals` and
+`SSA.Thread.PoolSloppyEnd`. The
+[comparison through 28edfc9](corrections.md#fork-preconditions-and-choice)
+uses the statements at those intermediate revisions. The renamed
+result `SSA.Pool.Known.supports_whole` and the original
+`SSA.Pool.Known.supp_whole` coexist at `dd05345`. The repaired
+aggregate reaches all 529 topics. Its successful replay includes
+`SSA.Ref.poolLaw_forkFork`, `SSA.Ref.CEqLab.fixUnif_pool` and
+`SSA.Ref.CDerOn.fork_pure` at that revision.
+
 A projection such as `SSA.Ref.PoolThreadLaws.forkJoin` is classified
 as a theorem by Lean and **takes the law package as a premise**.
 Counting such projections would substantially overstate coverage.
@@ -100,10 +135,164 @@ developments do not add source topics.
   behind its public theorem. `SSA.Rgn.ren_id`, originally in both
   `Ord.RegRen` and `Ord.Strict`, is shared in the port.
 
+All 1,375 local modules of this aggregate, the toolchain, Lake
+configuration and dependency manifest are unchanged at `524346a`.
+
 This audit compares **selected types**. For the wider comparison of
 declarations and definition bodies, see the [port](https://github.com/hiloopai/silmaril-lean/pull/12193).
 The [independent comparisons](integration.md) and claims in the
 notes outside the formal statements need their own checks.
+
+## Additional results
+
+[Selected declarations](extensions.tsv) identify a public import and
+kernel kind for each additional result. `adapted` credits Krishnaswami’s
+later Lean proofs. `new` identifies a Silmaril declaration, including
+new proofs of Krishnaswami’s statements and counterexamples to proposed
+extensions. Rule numbers by themselves refer to the concurrent notes.
+`ideas`, `powerset`, `par` and `fork` refer to the corresponding
+`lab-assertions-*.md` notes. Other entries refer to the
+[Silmaril comparisons](integration.md).
+
+Separate clients resolved all **494 names** through **154 public
+imports** at `524346addd956edf458ef8bf21fa9626776e5c2a`. The
+index contains 489 theorems and five definitions. The last column identifies
+the version of the proofs and dependencies checked by fresh kernel
+replay and transitive axiom collection. All eleven batches passed
+warning-as-error builds and used only the three permitted axioms.
+
+| Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `610948c` | A · Pools, revised judgments, RA, dialects and native comparisons | 40 | 2,352 | 89,079 | 55,785 |
+| `610948c` | B · Purity, powerset heap and spawn | 6 | 379 | 11,736 | 8,189 |
+| `45584be` | C · Revised umbrella, concurrent syntax and safety, SSA, assertion completeness, raw RA and CAS contracts | 17 | 1,958 | 51,925 | 37,231 |
+| `45584be` | D · Determinism, resumptions, substitution and contexts, metalanguage, whole cells and separation logic | 13 | 1,118 | 29,036 | 19,537 |
+| `ff56aab` | E · Ordered pools, context representation, powerset equations, spawn translation, contracts and lock outcomes | 12 | 1,244 | 35,401 | 24,868 |
+| `ff56aab` | F · Sequential equations, multiple spawns, Sail ranges and SQLite mutex | 4 | 970 | 39,715 | 24,886 |
+| `26f95f6` | G · Fork motion, protected allocation and Sail bulk calls | 6 | 760 | 33,626 | 19,999 |
+| `26f95f6` | H · SQLite LLVM views and typed machine entries | 4 | 615 | 55,116 | 29,055 |
+| `dc94879` | I · Strong monads, powerset completeness, pthreads and weak-memory bulk loops | 15 | 819 | 32,712 | 20,038 |
+| `524346a` | J · Inner uniformity, residuals, fixed-specification flowcharts and ghost operations | 6 | 926 | 26,518 | 19,149 |
+| `524346a` | K · Spawning loops, pure transitions, historical assertions, native equations and RA moving frames | 6 | 1,517 | 39,227 | 24,325 |
+
+The first 194 results were checked at
+`610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
+`b99de2d8a811badc06341b3d41d8047ae1c082ee`. The next 113 were
+checked at `45584be641aa49ab4aad5b7355e93a3a74fa8671`, including
+a replay at `db41427714f28ccb77a03f6f437131224660cdb3`. A further
+76 were checked at `ff56aabd502f52c007be037250d79a91b207d661`,
+including a replay at
+`04b153a944d842220f1edf3869586273d6bcd4e8`. Within each pair
+the earlier batch’s modules, toolchain and manifest were unchanged
+at the later revision. Scoped `make check` passed for these sets.
+The next 28 belong to `26f95f6c51878de1c73cc21412a0af9310ee38e0`
+and 34 to `dc94879baa0a97a87789a483cbee55c0d7862d97`.
+Batch H’s modules and lockfile were identical at both revisions.
+Batches J and K at `524346a` add another 49 names. The
+[example below](#using-the-pool-bridge) and the final scoped
+`make check` with 154 public imports passed at that revision.
+The batches overlap and include proof modules and worked examples.
+For native indexed LambdaSSA the replay roots were `SCF.Validation`
+and `Institution.Exact`. The comparisons of instruction sites and
+mapped ELF files in the [SQLite inventory](integration.md#sqlite-shared-library)
+have independent checks in the linked guides.
+The links to subsequent PRs on CSL and SQLite clients describe
+additional results outside these replay batches.
+
+Run this from the repository root to build the indexed headers and
+inspect each type through the specified import alone. For fresh replay
+and a transitive audit use the procedure [below](#checking-a-silmaril-checkout)
+on the imports of interest. Absence of extra axioms does not establish
+that an interpretation meets a theorem's hypotheses.
+
+```sh
+set -eu
+list=docs/projects/compilers/ssa-v2/extensions.tsv
+lake --wfail build $(tail -n +2 "$list" | cut -f3 | sort -u | sed 's/^/+/')
+lake env python3 - "$list" <<'PY'
+import csv
+import subprocess
+import sys
+from collections import defaultdict
+
+groups = defaultdict(list)
+with open(sys.argv[1]) as f:
+    for row in csv.DictReader(f, delimiter="\t"):
+        groups[row["import"]].append(row["declaration"])
+for header, names in groups.items():
+    code = ["module", f"import {header}"]
+    code.extend(f"#check @{name}" for name in names)
+    subprocess.run(["lean", "-DwarningAsError=true", "--stdin"],
+                   input="\n".join(code), text=True, check=True)
+PY
+```
+
+For a combined replay, copy [roots.tsv](roots.tsv) to the root of
+a checkout at the indicated revision. For example the following
+checks batch B. The temporary import root goes outside the checkout.
+
+```sh
+set -eu
+batch=B
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+awk -v b="$batch" '$1 == b {print $3}' roots.tsv > "$tmp/roots"
+test -s "$tmp/roots"
+lake --wfail build $(sed 's/^/+/' "$tmp/roots")
+sed 's/^/import /' "$tmp/roots" | lake env lean --stdin -o "$tmp/SSACheckBatch.olean"
+lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh SSACheckBatch' sh "$tmp"
+```
+
+### Using the pool bridge
+
+For the public result use `SSA.Std.CEq.out_ctx_std_inner` from
+[`ContextHoles.Thms`](../../ssa-context-holes.md).
+This smaller client combines Krishnaswami’s pinned standard context theorem
+and pool adequacy with the new unbounded (P7). In particular the
+conclusion of `SSA.Std.CEq.out_ctx_std_inner_of_depth` holds
+without either truncation hypothesis. The flag `false` on the
+**equation** excludes the laws for threads and locks. The typing
+rules of the **context** and the use of effect transfer are
+unrestricted. No premise about pool equality preserving effects
+is needed. The example introduces no public declaration.
+
+```lean
+module
+import Silmaril.SSA.PoolBisim.Thms
+import Silmaril.SSA.Krishnaswami.Std.EqTEqCtx.Thms
+
+namespace SSA
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+namespace Std
+open Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
+
+variable {Γ' : Ctx sig} {l' : sig.LTy} {L' : LTyR (thr 𝔸).parts Γ' l'}
+  {r r' : CTm (thr 𝔸) Γ' l' .reg} {P' : CAssn (thr 𝔸) Γ'}
+
+example {R R' : CRule → Prop}
+    (h : CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) R (.eqReg false L' r r' P'))
+    {Γ : Ctx sig} {l : sig.LTy} {L : LTyR (thr 𝔸).parts Γ l}
+    {C : CCtx (thr 𝔸) Γ' l' Γ l .reg} {P : CAssn (thr 𝔸) Γ}
+    (hC : CCtxDer (specs 𝔸) (eff 𝔸) (ax 𝔸) R' L' P' (.reg L C P))
+    (γ : (model 𝔸).env Γ) {h₀ g w : Heap 𝔸} {o : Obs}
+    (hp : (((h₀, emp), o) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
+    (model 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r).den γ)))) w =
+        (model 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
+      ¬ (model 𝔸).Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w := by
+  have e := CEq.teqAt_ctx_std_inner h hC
+  have pe : PoolEqAt (C.plug r) (C.plug r') P := by
+    intro x q hq D hx hqD
+    have b := poolBridgeT (thr 𝔸) localAct equivariant noInvent Heap.w1 (e.teq_univ hq hx hqD)
+    exact ⟨b.1.shows, b.2.shows⟩
+  exact pe.out_eq equivariant noInvent Heap.w1 e.valid_left e.valid_right γ hp hj
+
+end Std
+end SSA
+```
 
 ## Checking a Silmaril checkout
 

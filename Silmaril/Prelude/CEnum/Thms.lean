@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Prelude.CEnum.Flags
+public import Silmaril.Prelude.CEnum.Reflection.Thms
 import Silmaril.Proofs.Prelude.CEnum.Flags
 
 /-! # Discriminant laws and code-preserving inclusions -/
@@ -36,6 +37,18 @@ theorem flatten_eq_iff (x y : T) : flatten x = flatten y ↔ project x = project
 theorem closed_iso : Function.LeftInverse (ofClosed (T := T)) toClosed ∧
     Function.RightInverse (ofClosed (T := T)) toClosed :=
   ⟨ofClosed_toClosed, toClosed_ofClosed⟩
+
+/-- Valid integers carry the same vocabulary, even for a source with erased fields. -/
+instance : CEnum (Closed T) :=
+  { (inferInstance : CEnum T) with project := ofClosed }
+
+instance [o : Ordinal T] : Ordinal (Closed T) :=
+  ⟨o.count, o.tagAt, o.index, o.name, o.tagAt_index, o.index_tagAt⟩
+
+instance [CLayout.HasType (Code T)] : Stored (Closed T) :=
+  ⟨toClosed, toClosed_ofClosed, ofClosed_toClosed, rfl⟩
+
+@[simp] theorem flatten_closed (c : Closed T) : flatten c = c.val := encode_ofClosed c
 
 @[simp] theorem coe_closed_code (x : T) : ((x : Closed T) : Code T) = flatten x := rfl
 

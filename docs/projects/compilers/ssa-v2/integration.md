@@ -1,7 +1,7 @@
 # Connecting the calculi to Silmaril
 
 The following inventory includes public headers through
-`bf923c337229665d3a1d4ae925c0933af5584dad`. Its links identify
+`524346addd956edf458ef8bf21fa9626776e5c2a`. Its links identify
 the statements and conditions for further comparisons. Each
 describes its **own** language and observations. The [source audit](README.md)
 separates ports of Neel Krishnaswami's proofs from new Silmaril work.
@@ -39,8 +39,15 @@ provides the following comparisons in `Silmaril.Calculi.SSABridge`.
 - [Parallel tree interpretation](../../../../Silmaril/Calculi/SSABridge/Trees/Thms.lean)
   gives `Parallel.lower_den` for a successful lowering of an
   `SSA.Ref.RTm`. The comparison includes the scheduler and both
-  result binders. Ghost instructions are outside this compiler’s
-  signature. Compare the fork/join calculus separately.
+  result binders. The ordinary signature omits ghost instructions.
+- [Assertion-bearing regions](../../ssa-krishnaswami-bridge.md#assertion-bearing-regions)
+  extend that signature with context-indexed operations. `Parallel.compile`
+  supplies a LetParIter typing derivation for **every** `SSA.Ref.RTm`.
+  `compile_den`, `compile_subst` and `compile_ssubst` identify whole
+  action trees. `holds_iff` preserves and reflects semantic validity
+  of all four refined judgments. Assertions are predicates. Literal
+  commutation with substitution can fail when the predicate captures
+  the context. Dynamic forks use the separate `SSA.Ref.CTm` grammar.
 
 | Interface | Existing evidence | Comparison to establish |
 | --- | --- | --- |
@@ -61,6 +68,14 @@ records to differently bracketed exit tags. See the
 the purity restrictions on reconstruction and the
 [pure MLIR comparison](../mlir-ssa.md) for multi-result operations.
 
+| New comparison | What the equality means |
+| --- | --- |
+| [Lexical and ordinary SSA](../ssa-indexed-regions.md) | `Region.flat_region` and `Flat.region_flat` give round trips by inherited lexical equations. `Provable.graph_eq_valid_iff` compares provable classes using all small categorical backgrounds. The graph comes with its dominance derivation. |
+| [Model morphisms and indexed equations](../ssa-equations.md) | `Freyd.ModelIso.sat_lab` transports satisfaction by a change of representation on a fixed value category. `IndexedAmbient.entails_compile` compares consequence under the specified expansion and signature action. |
+| [Indexed LambdaSSA](../indexed-lambda-ssa.md) | `SCF.validateRegion_sound` checks an expansion by comparing encodings. `Exact.algebraIso` and `relationalIso` use the native LetIter interpretations. |
+| [Regionless MLIR](../ssa-indexed-mlir.md) | `SSA.Indexed.MLIR.valid_iff` uses **all** interpretations of uninterpreted operations. A fixed interpretation can admit more equations. |
+| [Cyclic MLIR CF](../mlir-ssa-cf.md) | `native_returns` identifies completed runs. `diverges_iff` compares exhaustion at every fuel with absence of a finite return. Coinductive divergence is a separate observation. |
+
 The choice of equations matters. [Categorical reflection](../ssa-categorical-reflection.md)
 documents `directAbort_valid_and_not_equiv` for historical LetIter and
 `flatRequest_valid_and_arrow_ne_moved` for standard LambdaSSA. The
@@ -70,8 +85,19 @@ check slot visibility or use the [ambient quotient](../../../../Silmaril/SSA/Iso
 The [writer countermodel](../../../../Silmaril/SSA/Isotope/LetIter/Counterexample/Thms.lean)
 also limits soundness of let-η under weaker model assumptions. In LambdaSSA
 the opt-in complete relation treats instructions as effectful and strictly
-extends the standard relation. To settle *ssa* §5.3, first transport the
-relations and witnesses to the **same** signatures, terms and model class.
+extends the standard relation.
+
+- [x] [Native equations on matching signatures](../ssa-native-equations.md).
+  `NativeEquations.Abort.separation` distinguishes historical
+  LetIter equality from inherited λ_lab for an effectful empty
+  elimination. `Entry.separation` distinguishes native
+  `Region.Paper.Eqv` on moving a let across a two-label table.
+  The extended native relations admit the respective equations.
+  `send_iff` preserves and reflects λ_iter equality when jumping
+  with the result to a fixed exit. `inherited_uniformity`
+  accepts a state map equal to a syntactically pure representative.
+  These examples leave open the converse in *ssa* §5.3 and
+  agreement with extended native relations on general graphs.
 
 - [ ] Check the entire path from each sequential fragment through λ_iter,
   λ_lab and the chosen LambdaSSA relation, including inverse/composition
@@ -108,12 +134,44 @@ already proves `Process.Triple.forkJoin`, `Process.Triple.sound`,
 `Counter.locked_exits`. This is partial correctness for interleaving
 with a shared invariant. Fork/join is structured and waits for two exits.
 
-- [ ] Identify the source resource and its frame algebra in this
-  institution. Compare dynamic ids, stop tokens, detach, total
-  obligations, and equality of pools with more than two threads.
-  Instantiate a theory morphism with an actual implementation and
-  prove that the reduct preserves specifications and the claimed
-  equations. Safety by itself does not imply equality.
+- [x] [Native contract adapters](../ssa-institution-adapters.md)
+  retain the source resource with `Native.sep_star`, stop tokens
+  and total obligations with `thread_iff` and `total_thread_iff`.
+  `Concurrent.sem_iff` interprets the selected equality for each
+  flag. `soundOn` retains the law and effect premises of
+  `CDerOn.sound`. `Dynamic.exits` gives a total detached-child
+  example with two live locks.
+- [x] `ReleaseAcquire.compiled_region` and `compiled_label` handle
+  open inputs with reserved names and multiple exits. For an empty
+  required name set, `runs_iff_standard` identifies an RA contract
+  with standard validity **and** certification at every admissible
+  start, in both modes. Total mode accounts for stuck pools.
+- [x] [CAS contracts](../../../../Silmaril/SSA/SeparationInstitution/ReleaseAcquire/Spin/Thms.lean)
+  express total correctness using **advancing** divergence.
+  `CAS.partial_iff`, `total_iff` and `institution_eq` identify
+  these contracts with the lock-table contracts. For unrestricted
+  divergence, see the [retry counterexample](concurrent.md#fairness).
+- [x] [Whole-cell contracts](../ssa-institution-adapters.md#whole-cell-memory-dialects).
+  `Dialects.institution_eq` compares SC, TSO and RA with no UB,
+  write/write UB or full conflict UB on conflict-free finite words.
+  On canonical starts without auxiliary cells, `full_iff`
+  identifies the contract on **all** words under full conflict UB
+  with the SC contract without UB and `RaceFreeOn` on SC-feasible
+  prefixes. `detached_runs` supplies a completed example. Total
+  validity in the source leaves dialect progress to be proved.
+- [x] [Pthread contracts](../../../../Silmaril/SSA/PthreadCSL/README.md).
+  In SSA `joinDestroy` merges complementary shares on join,
+  checking the order on obligations. `scheduled_total` and
+  `exits` apply to a writer and joiner. In Machine,
+  `critical_triple` is a framed rule for the Sail handler.
+  The direct process and byte handoff comparisons have separate
+  imports. See the [later CSL guide](https://github.com/hiloopai/silmaril-lean/pull/12322)
+  for the distinction between validity of both sides of an
+  equation and equality of their executions.
+- [ ] The native contracts name whole source terms.
+  [Implementation morphisms](assertions.md#morphisms) require
+  substitution through their binders and proofs about effects and
+  equations after replacing the generating instructions.
 
 ## Memory and races
 
@@ -131,6 +189,10 @@ their observations matter even for loop-free programs.
 | [Sail race UB](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB.md) | `detects_iff`, `sc_fault_iff`, `runs_iff_of_no_fault`. A reachable first racing request admits every observation from the given initial state. Choose read/write plus write/write or just write/write conflicts. Plain accesses do not synchronize. The optional protocol supplies spawn/join and mutex edges. |
 | [Nominal RA](../../../../Silmaril/Machine/MemInterface/V2/Sail/NominalRA/README.md) | `of_ra`, `of_tso` and `of_sc` realize Sail words in Krishnaswami’s machine for reserved addresses and thread names. Forward simulation of finite successful one-byte loads and stores with a drained TSO endpoint. |
 | [Sail race policies](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceLadder.md) | `ladder` compares write/write UB on each of SC, TSO and RA. Full conflict UB is common to the three bases. For the separate [whole-cell dialect](../../../../Silmaril/SSA/MemoryDialects/Thms.lean), see `ww_tso_le_ra`, `full_ra_iff`, `Owns.raceFree` and the separation triples. |
+| [Sail and the SSA dialect](../../../../Silmaril/Machine/MemInterface/V2/Sail/DialectBridge.md) | `runs_iff` and `block_iff` compare common successful byte words at mapped non-atomic cells. RA reflection is fence-free. `fence_gap` separates the two RA interpretations of MFENCE. For full conflict UB, check coverage and receptivity of control. |
+| [Source pool as Sail control](../../../../Silmaril/Machine/MemInterface/V2/Sail/SchedulerRA.md) | `SchedulerRA.runs`, `correct_iff` and `exit_post` lift finite data turns to the actual RA scheduler. Correctness of the source gives SC, drained TSO and RA agreement on ordinary one-byte loads and stores. Source completion can leave that fragment. |
+| [Typed pools and whole cells](../../ssa-typed-memory.md) | `derived_region`, `derived_label` and `derived_total` accept standard derivations. `Sound.program` uses SC prefix race freedom. `Sound.owned` uses a single-word certificate. Free writes a tombstone and disallows address reuse. Auxiliary CAS uses reserved cells. The schedule omits ghost steps. |
+| [Mixed synchronization requests](../../../../Silmaril/Machine/MemInterface/V2/Sail/ExtensionSimulation/README.md) | `ww_ladder`, `conflict_iff` and `drf_iff` cover mutex, futex, atomic word and combined clients. TSO to RA requires reservation for futex clients or separation for atomic and combined clients. The examples separate unrestricted waiting and updating. These interpretations have their own protocols. |
 | [Brookes RA](../../../../Silmaril/Semantics/BrookesRA/Coverage.md) | Rational intervals, RMWs, fork/join views and closure of traces. Review the failed closure and unit laws before using this as a monad. |
 | [Isotope undefined behavior](../ssa-ub.md) | Free addition of UB primitives and ordered axioms, literal-unit typed bridges, operational and selected-exit observations. Compiler refinement places the target below the source. |
 
@@ -138,8 +200,8 @@ their observations matter even for loop-free programs.
   states and CAS to a typed byte layout. Prove preservation of reads,
   updates and released views beyond the one-byte simulation. Address
   overlap, fresh allocation and the converse direction explicitly. Test two readers, publication, fences and RMW.
-- [ ] Extend the finite comparison beyond the block language to pools and their
-  completion criteria. For standalone requests,
+- [ ] Extend the source-pool comparison to mixed turns and
+  completion entirely within the target fragment. For standalone requests,
   [`RaceUB.of_ra`](../../../../Silmaril/Machine/MemInterface/V2/Sail/RaceUB/RA/Thms.lean)
   completes **SC ⊆ drained TSO ⊆ RA ⊆ conflict-UB**.
   `Protocol.ra_iff_sc_of_no_fault` gives DRF–SC for explicit
@@ -151,8 +213,29 @@ their observations matter even for loop-free programs.
   protocols. A fault in one
   candidate and a reachable program fault have different quantifiers.
 - [ ] Transfer the CSL invariant to the issued requests and prove
-  race freedom for the chosen conflict policy. Supply progress, liveness
+  race freedom for the chosen conflict policy. For split byte ranges,
+  [`nonalias` and `patch_frame`](../../../../Silmaril/SSA/RangeCSL/README.md)
+  provide local disjointness and update lemmas. Supply progress, liveness
   or [fairness](concurrent.md#fairness) hypotheses separately.
+- [x] [Sail bulk operations](../../../../Silmaril/Machine/MemInterface/V2/Sail/RangeCSL/README.md).
+  `port_rule`, `ssa_rule` and `sc_rule` compare an admitted call
+  and its isolated loop. Require full destination and positive
+  source shares, agreement with memory and the policy check.
+  Overlap is allowed for move. `stable` covers finite sequences
+  of calls owned by the complement, rechecking the policy each time.
+- [x] [Combined Sail handlers](../../../../Silmaril/Machine/MemInterface/V2/Sail/ResourceMix/README.md).
+  For protected bulk calls `CSL.triple`, `ssa_iff` and `sc_replay`
+  relate the framed handler, typed dialect and isolated SC loop.
+  `Calloc.lower_eq` matches allocation followed by guarded zero
+  fill at the endpoint with the monitor, mask and generation
+  conditions. Individual call events remain visible.
+- [x] [Weak-memory bulk loops](../../../../Silmaril/Machine/MemInterface/V2/Sail/BulkWeak/README.md).
+  Peer reads and writes must avoid both spans throughout the loop.
+  `tso_returns` compares the issuer’s overlay and excludes
+  pending peer writes on protected bytes. `tso_drained`
+  compares shared memory with an empty issuer buffer at both
+  endpoints. `ra_returns` compares latest writes when the
+  issuer has seen them on entry. These are endpoint comparisons.
 - [ ] Interpret UB and refinement at the level of terms and contexts.
   Check prefix composition after a race, unselected branches, loops
   without returns, and maps of signatures. Preserve the differences
@@ -183,6 +266,37 @@ Other public interfaces use different input evidence.
 | [Simple profiles](../../../../Silmaril/SSA/SimpleProfiles/Thms.lean) | Interpret typed effect trees, discharge memory and call preconditions and connect each body to the released ABI. |
 | [MachineIR](../../../../Silmaril/Machine/MachineIR/Thms.lean) | `validate_sound` and `run_sound` concern checked instruction slices and interpreter runs. Show fetched bytes, legal decode boundaries, selected functional entry and exit behavior. |
 | [Integer summaries](../../../../Silmaril/Machine/SQLiteInt/Thms.lean) and [SIMD summaries](../../../../Silmaril/Machine/SQLiteSIMD/Thms.lean) | `summarize_sound` requires success on the given operation. A static classification of sites alone cannot establish control flow, termination, concurrent observations or semantic correctness of an entire function. |
+
+### What the counts measure
+
+The GCC `-O2` x86-64 SysV LP64 image has SHA-256
+`fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8`.
+The [image receipt and dispatcher](../../../../tools/sqlite-machine-ir/README.md)
+report **215,082 instruction sites** with a symbolic translation across
+the BIR, integer, SIMD and scalar floating-point lanes. This is a
+decoder sweep. A function theorem needs a path through fetched slices,
+with the required memory and ABI hypotheses.
+
+| Evidence | Scope of the indicated comparison |
+| --- | --- |
+| [Nominal call sites](../../databases/sqlite-ssa-calls.md) | `check_erased`, `erase_bind` and `member_within` keep call identities and checked LP64 layouts until erasure. The caller supplies live objects, type and permissions. |
+| [Clang LLVM fixtures](../../databases/sqlite-llvm-lifting.md) | The shared scalar compiler handles 18 of 19 definitions. `Views.catalog_translated` covers all 19 in typed and void-pointer views by adding the AND request for `sqlite3MemRoundup`. `roundup_tree` verifies its pure expansion. Four nominal profiles have comparisons under shared live-object assumptions. The LLVM and GCC compilations are independent. |
+| [Typed machine entries](../../../../Silmaril/Machine/MachineIR/Typed/Thms.lean) | `version_views`, `length_views` and `size_views` compare x86, nominal SSA, LLVM and MLIR returns at the indicated code, layout, ABI and memory assumptions. `enter_views` compares an open foreign call at the PLT, preserving the lock event. |
+| [Ordered MLIR](../../databases/sqlite-mlir.md) | `ImportLLVM.catalog_coverage` checks all 19 permission tests. `translate_correct` needs defined execution at the input. `roundup_needs_guard` exhibits a spurious return after signed overflow if that guard is dropped. |
+| [MLIR machine proofs](../../../../Silmaril/Machine/MachineIR/MLIRSQLite/Thms.lean) | `version_return`, `length_return` and `size_return` reach return on the stated code and memory assumptions. `mutex_at_plt` ends at a foreign transfer. Keep separate the two mapped-image comparisons in the LLVM guide. |
+| [C2, LLVM and fetched x86](../../databases/sqlite-c-lifting.md) | 11 C definitions have LLVM comparisons. Three returning leaves and one call boundary have fetched x86 comparisons. These overlap the preceding rows. |
+| [Status query in CSL](../../../../Silmaril/SSA/SQLiteCSL/README.md) | `status_fields` uses a selected initialized mutex and whole-word slots. This client models SQLite **3.50.4** at a valid opcode. It has no machine-code or ABI comparison with the 3.54.1 image. |
+| [Sail mutex](../../../../Silmaril/Machine/SQLiteCSL/Mutex/Thms.lean) | `query` and `nested_query` use enter/leave at a dynamic depth. Reentry into a recursive mutex retains one copy of the invariant. `handler_step` projects a successful call and `protocol_step` tracks control for a live issuer. |
+| [Protected allocation](../../../../Silmaril/Machine/SQLiteCSL/Buffer/README.md) | `resize_and_free` handles two clients using one mutex. The unit of ownership is the whole arena. An unsuccessful positive resize retains the saved pointer. Successful resize retires the old generation. The calls are atomic and the client uses the allocation model. |
+
+The [additional checks](checks.md#additional-results) include the
+dialect and fixture theorems. The machine and ELF guides give their
+own replay procedures. Later work covers
+[C body types](https://github.com/hiloopai/silmaril-lean/pull/12314),
+[mixed handlers](https://github.com/hiloopai/silmaril-lean/pull/12335) and
+[try-lock and interfering bulk loops](https://github.com/hiloopai/silmaril-lean/pull/12340).
+These client comparisons still require linking evidence for claims
+about the actual shared library.
 
 - [ ] Pin build, ABI, symbol and version, dependencies, supported
   entry points, failure codes, widths and ownership of buffers and

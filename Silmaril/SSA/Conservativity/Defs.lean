@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.SSA.Krishnaswami.Conc.Embed.Thms
-public import Silmaril.SSA.Krishnaswami.Conc.MetaRules.Thms
+public import Silmaril.SSA.ConcurrentSyntax.Thms
 
 /-!
 # Refined equality and λ_lab
@@ -22,14 +21,35 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
   {I : Model 𝔸 S W} {T : ThrModel I} {Sg : Specs I} {𝓔 : CEffAlg T} {Ax : CAx T}
   {Γ : Ctx S} {l k : S.LTy} {p : S.CTy} {b : Bool}
 
--- Keep the congruences, including their value premises, synchronized with λ_lab.
-derive_rule_set SSA.LEqv as LRule, LEqvOn
+/-- The shared rule names for Krishnaswami's unrefined equality. -/
+abbrev LRule := ConcurrentSyntax.LabRule
 
-deriving instance DecidableEq for LRule
+deriving instance DecidableEq for ConcurrentSyntax.LabRule
+
+/-- Equality derived using just the named rules. -/
+abbrev LEqvOn (R : LRule → Prop) {Γ : Ctx S} {L : S.LTy} {P : S.CTy}
+    (u v : LTm S Γ L P) : Prop := ConcurrentSyntax.LabOn R u v
+
+-- Preserve qualified constructor names for clients of the original header.
+namespace LRule
+export ConcurrentSyntax.LabRule
+  (refl symm trans fst_congr snd_congr pair_congr lam_congr fix_congr app_congr
+   let_congr letpair_congr case_congr abort_congr op_congr slet_congr
+   arr_beta arr_eta fst_pair snd_pair pair_eta top_eta letpair_beta letpair_eta
+   case_beta_l case_beta_r case_eta zero_eta let_beta slet_beta fix_beta fix_nat fix_diag fix_unif)
+end LRule
+
+namespace LEqvOn
+export ConcurrentSyntax.LabOn
+  (refl symm trans fst_congr snd_congr pair_congr lam_congr fix_congr app_congr
+   let_congr letpair_congr case_congr abort_congr op_congr slet_congr
+   arr_beta arr_eta fst_pair snd_pair pair_eta top_eta letpair_beta letpair_eta
+   case_beta_l case_beta_r case_eta zero_eta let_beta slet_beta fix_beta fix_nat fix_diag fix_unif)
+end LEqvOn
 
 /-- All of λ_lab except conditional fixed-point uniformity. -/
 abbrev Conway {Γ : Ctx S} {l : S.LTy} {p : S.CTy} (u v : LTm S Γ l p) : Prop :=
-  LEqvOn (· ≠ .fix_unif) u v
+  ConcurrentSyntax.BasicEq u v
 
 /-- Each action argument admits a ghost instantiation whose precondition holds on the
 empty state in every environment. The postcondition is unrestricted. -/
@@ -130,8 +150,6 @@ noncomputable def result (T : ThrModel I) (Γ : Ctx S) : (p : S.CTy) → Refinem
 /-- A rule fragment that reflects to λ_lab. Typing rules are unrestricted.
 The excluded equation rules can use model facts, impossible preconditions,
 existential hypotheses, termination arguments or additional laws. -/
-def Structural : CRule → Prop
-  | .rewrite | .eqBot | .eqEx | .fixUnique | .law => False
-  | _ => True
+abbrev Structural : CRule → Prop := ConcurrentSyntax.structural
 
 end SSA.Conservativity

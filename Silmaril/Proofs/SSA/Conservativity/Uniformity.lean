@@ -58,6 +58,35 @@ theorem effects : Nonempty (CEffAlg threads) := ⟨Conservativity.Proofs.effects
 theorem equal_lab : LEqv one two :=
   .app_congr (LEqv.fix_dead .top body (.snd (.snd .stoup))).symm (.refl _)
 
+-- Instantiate the proposed single rule over equations of the pinned system.
+-- The square is product β, so it needs no uniformity premise of its own.
+theorem enabled (E : CEffAlg threads) (P : CAssn threads []) :
+    ConcurrentSyntax.Der specs E noAx true
+      (.eqReg false .top (one.emb threads) (two.emb threads) P) := by
+  let a : sig.LTy := .arr .unit
+  let A := plain threads [] a
+  let B := LTyR.prod A A
+  let s : Lbl sig [] .top .top := .top
+  let h : Lbl sig [] (.prod a a) a := .fst .stoup
+  let t : Lbl sig [] (.prod .top (.prod a a)) (.prod a a) :=
+    .pair (LTm.dropR body) (.snd (.snd .stoup))
+  have ty {l k : sig.LTy} (u : Lbl sig [] l k) := Conservativity.Proofs.type_lab
+    (𝓔 := E) (Ax := noAx) free u
+  have sq : CDer specs E noAx (.eqLab false (.prod .top B)
+      ((body.emb threads).ssubst (.pair (.fst .stoup) ((h.emb threads).ssubst (.snd .stoup))))
+      ((h.emb threads).ssubst (t.emb threads)) A) := by
+    have x := CDer.symmLab (b := false)
+      (CDer.andBeta1 (ty (.fst t)) (ty (LTm.dropR (N := a) body)))
+    simpa only [A, B, plain, h, t, LTm.emb, CTm.ssubst, LTm.dropR, LTm.emb_ssubst] using x
+  have loops : ConcurrentSyntax.Der specs E noAx true (.eqLab false .top
+      (.fix (s.emb threads) (body.emb threads))
+      ((h.emb threads).ssubst (.fix (s.emb threads) (t.emb threads))) A) :=
+    .unif rfl (.fst .stoup) (ty s) (ty body) (ty t) (ty h) (ty (.fst (.fix s t))) (.pinned sq)
+  have eq : ConcurrentSyntax.Der specs E noAx true
+      (.eqReg false .top (one.emb threads) (two.emb threads) .top) :=
+    .step (.congApp loops .unit) (fun _ => id)
+  exact .step (.eqConseq eq (fun _ _ _ => trivial)) (fun _ => id)
+
 theorem jumps (E : CEffAlg threads) :
     CDerOn specs E noAx Choice.jumpRules ((plainEq threads Choice.computed Choice.literal).judg false) :=
   Conservativity.Proofs.jumps specs E noAx (by intro γ; simp [Model.val, model])
@@ -114,15 +143,25 @@ private theorem second : test o (two.emb threads) .unit () = loop := by
   change (iter F (.inl .unit)).thenDo _ = _
   rw [e]; rfl
 
+theorem equation_iff (E : CEffAlg threads) (P : CAssn threads []) :
+    CDer specs E noAx (.eqReg false .top (one.emb threads) (two.emb threads) P) ↔
+      P.Entails .bot := by
+  constructor
+  · intro d γ w hw
+    let : Subsingleton (model.base model.loc) := inferInstanceAs (Subsingleton PUnit)
+    have h := test_rules (o := o) (Sg := specs) (𝓔 := E) (Ax := noAx)
+      (fun _ _ _ _ => rfl) (fun _ => id)
+      (fun f v u => not_readonly f (E.ro_act f v u)) (fun _ _ _ _ => id) d
+    have e := (h rfl .unit w hw).2
+    rw [first, second] at e
+    cases e
+  · exact fun h => .eqConseq .eqBot h
+
 theorem separate (E : CEffAlg threads) :
     ¬ CDer specs E noAx (.eqReg false .top (one.emb threads) (two.emb threads) .top) := by
-  intro d
-  let : Subsingleton (model.base model.loc) := inferInstanceAs (Subsingleton PUnit)
-  have h := test_rules (o := o) (Sg := specs) (𝓔 := E) (Ax := noAx) (fun _ _ _ _ => rfl) (fun _ => id)
-    (fun f v u => not_readonly f (E.ro_act f v u)) (fun _ _ _ _ => id) d
   let w := (inferInstance : NomSepAlg ℕ (LPart ℕ PUnit threads.Fml)).emp
-  have e := (h rfl .unit w trivial).2
-  rw [first, second] at e
-  cases e
+  intro h
+  have hu := (equation_iff E .top).mp h
+  exact hu .unit (show w ∈ Set.univ from trivial)
 
 end SSA.Conservativity.Uniformity.Proofs
