@@ -19,7 +19,8 @@ theorem typed (r : P.image S j) :
     r.val.HasType (context j.1).toList (context j.2).toList ∧ r.val.Scoped j.2.length j.1.length := by
   obtain ⟨a, ha⟩ := r.property
   rw [← ha]
-  exact ⟨recordRegion_typed (P.nest a).tr, Isotope.Morphism.SSAIter.decode_scoped _ (recordCode (P.nest a).tr)⟩
+  exact ⟨recordRegion_typed (P.nest a).tr,
+    Isotope.Morphism.SSAIter.decode_scoped _ (recordCode (P.nest a).tr)⟩
 
 /-- No out-of-range exits, no spurious payloads, and every source jump
 appears with its original number. -/
@@ -92,6 +93,23 @@ noncomputable def equations (S : Sig) : Equation P.classes S ≃ Equation P.nati
   left_inv e := congrArg₂ (Equation.mk e.judgment)
     ((P.equiv _).symm_apply_apply e.lhs) ((P.equiv _).symm_apply_apply e.rhs)
   right_inv e := congrArg₂ (Equation.mk e.judgment) (P.compile_read e.lhs) (P.compile_read e.rhs)
+
+def classify : Lowering P.language P.classes := ⟨id, P.classOf⟩
+
+theorem factor (p : Sentence P.language S) :
+    IndexedProducts.sentenceEquiv P.equations S (p.translate P.classify.equation) =
+      p.translate P.compile.equation := rfl
+
+/-- The two operand classes give exactly the kernel on whole linked
+sentences, even when local signatures, links and judgments vary. -/
+theorem classify_eq (p q : Sentence P.language S) :
+    p.translate P.classify.equation = q.translate P.classify.equation ↔
+      p.translate P.compile.equation = q.translate P.compile.equation :=
+  (IndexedProducts.sentenceEquiv P.equations S).injective.eq_iff.symm
+
+theorem classify_iff (M : Model.{u} S) (p : Sentence P.language S) :
+    (P.quotient.room S).Sat M (p.translate P.classify.equation) ↔
+      (P.source.room S).Sat M p := Iff.rfl
 
 theorem read_map (f : S ⟶ T) (p : Sentence P.native S) :
     (IndexedProducts.sentenceEquiv P.equations T).symm (p.map f) =
