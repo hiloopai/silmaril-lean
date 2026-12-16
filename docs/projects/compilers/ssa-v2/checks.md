@@ -253,6 +253,30 @@ sed 's/^/import /' "$tmp/roots" | lake env lean --stdin -o "$tmp/SSACheckBatch.o
 lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh SSACheckBatch' sh "$tmp"
 ```
 
+### Testing both sides of stoup substitution
+
+In (S4) the failed substitution uses an imprecise observation.
+The positive proof for two reads and the failure at both region
+and label types use the **same** standard specifications, effects
+and heap equations. Run this client from the repository root.
+
+```sh
+set -eu
+lake --wfail build +Silmaril.SSA.StoupRead.Standard.Thms
+lake env lean -DwarningAsError=true --stdin <<'LEAN'
+module
+import Silmaril.SSA.StoupRead.Standard.Thms
+
+open SSA SSA.Ref Silmaril.SSA.StoupRead
+
+example : RegionFailure (Std.ax ℕ) ∧ LabelFailure (Std.ax ℕ) :=
+  Standard.failures ℕ
+
+#check @Silmaril.SSA.StoupRead.Standard.twice
+#print axioms Silmaril.SSA.StoupRead.Standard.failures
+LEAN
+```
+
 ### Using the pool bridge
 
 For the public result use `SSA.Std.CEq.out_ctx_std_inner` from

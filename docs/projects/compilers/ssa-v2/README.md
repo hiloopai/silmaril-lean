@@ -47,22 +47,25 @@ for a way to resolve paths against any checkout, including earlier revisions.
 
 ## Reading the checklists
 
-An empty box is an outstanding **comparison or proof obligation in this
-audit**. All the named pinned results in `declarations.tsv` are publicly
-available. Check the entire item only when its precise statement,
-hypotheses, public declarations and checking evidence have been identified.
-Split partially resolved items. Source theorem labels are local to their
-note and model. In particular, (S7) and (T2) have different scopes in
-the base and concurrent calculi.
+A checked box records evidence for the **specified claim and premises**.
+It can record a refutation. An unchecked box asks for work at the
+audited snapshot. Read the labels as follows.
 
-| Mark | Meaning at the reference revision |
+| Work remaining | What would settle it? |
 | --- | --- |
-| Named source result | Start from the indicated Lean definition or theorem. Verify its type before using it for the surrounding claims. |
-| **Hand** | There is a prose proof or argument to formalize. |
-| **Sketch** | The note proposes a design or incomplete argument. |
-| **Gap** | A formal statement, case, instance or comparison still needs evidence. |
-| **Negative** | Test a refutation or limitation. Preserve the counterexample and state the valid restricted result separately. |
-| **Open** | The source leaves the question or choice of formulation unsettled. |
+| **Comparison** (default for an unmarked box) | Compare the stated rule, hypotheses, or construction with the public API. The existence of a declaration alone leaves this step open. The comparison may extend beyond its statement. |
+| **Obligation** | Formalize a specific assertion, complete a case of an argument or discharge a model hypothesis. If it fails, exhibit a counterexample and state the repaired result. |
+| **Conjecture** | Prove or refute the indicated mathematical proposition, keeping its quantifiers and observations fixed. |
+| **Research** | Choose a new syntax, model, observation or generalization. Alternative designs can be incompatible. |
+
+**Hand** and **Sketch** describe the form of the original argument.
+**Open** marks an unresolved question. **Negative** means the
+object of comparison is a failure or limitation. **Gap** identifies
+what a nearby result leaves out. Source numbers are local to the
+note and model. In particular, (S7) and (T2) have different scopes
+in the base and concurrent calculi. Use the
+[stoup substitution example](checks.md#testing-both-sides-of-stoup-substitution)
+to see how to test a failure and a restricted theorem together.
 
 In `sections.tsv`, `note` abbreviates `notes/<note>.md`.
 The 1,009 inclusive, one-based intervals partition the 29,356 lines.
