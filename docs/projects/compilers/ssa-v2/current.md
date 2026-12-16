@@ -9,7 +9,7 @@ For Krishnaswami’s later proofs see the separate
 [revision guide at 97309f8](comparisons/revisions-dec16.md).
 It covers marked terms, erasure, generic safety and separation
 at a view, including the limits of the shared atomic rules.
-It takes precedence over the [dated questions](README.md#outstanding-comparisons)
+This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.
 
@@ -29,12 +29,13 @@ the corresponding open questions in the earlier tables.
 
 ## Changes since the historical matrix
 
-Public main through [`6d8f709180`](https://github.com/hiloopai/silmaril-lean/commit/6d8f709180e675bced8c31259fc0402b3c3c1739),
-16 December 2026, plus the [base record corollaries](release.md#from-weakening-to-record-equations).
+Public main through [`6da08fa53a`](https://github.com/hiloopai/silmaril-lean/commit/6da08fa53a527a4d2b9923b696c8b3192136ebdc),
+16 December 2026, plus the [record corollaries](release.md#from-weakening-to-record-equations)
+and [deterministic unit theorem](comparisons/revisions-dec16.md#one-outcome-for-a-deterministic-unit).
 The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 The cutoff precedes the merge of that guide. The numbered
-[import tests](current-api.tsv) cover 123 merged proof PRs.
+[import tests](current-api.tsv) cover 125 merged proof PRs.
 The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md),
 [400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md),
 [512 names](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md)
@@ -59,6 +60,7 @@ would imply both. Individual proofs can use protected names today.
 | [Base §1.9](release.md#base-19-record-equations) · #12716, #12731, #12736 | [Loop-free real heap labels](../../../../Silmaril/SSA/RecordSaturation/README.md) satisfy both rules. Under the standard table, one entry, one unrestricted exit and four possible witness sorts suffice to test general hiding. A sound [allocator redirection](../../../../Silmaril/SSA/BaseInsertion/Signature/RecordTests/README.md) cannot separate the final equations in sequential data contexts. |
 | [S2 producer test](comparisons/base-isolated-cell.md) · #12741, #12744, #12746–51 | Remove the caller and frame. From one total nonblocking typing, test the equation at one fresh address. [Staged observations](comparisons/stage-isolated-observations.md) and [ghost key checks](comparisons/ghost-key-transfer.md) settle further cases, even when stronger retyping of the producer is impossible. |
 | [§1.9 proof routes](comparisons/revisions-dec16.md#choosing-a-base-proof) · #12740, #12743, #12745, #12752–55 | Returning recursive heap labels satisfy both rules. Other proofs check the intermediate inferences or recover an argument from a witness and temporary cells. The minimal-heap reductions and failure of outcome-only reasoning with choice leave both unrestricted conclusions open. |
+| [Later concurrent proofs](comparisons/revisions-dec16.md) · #12756, #12758 | The [port at 9ba67f0](../../ssa-krishnaswami-9ba.md) covers the atomic machine, four observations beside changing RA frames, erasure and unit predicates. These source files agree at 97309f8. **T5 singleton proved** for the new determinism predicate. Try the [heap split](comparisons/revisions-dec16.md#split-a-current-history-heap) or [scheduler client](comparisons/revisions-dec16.md#one-outcome-for-a-deterministic-unit). |
 | [Sequential H1–H4](comparisons/data-implementation.md) · #12725, #12735 | **Proved with changes of data and logical sorts.** Carry `Der` forward with exact axiom images. Pull back outcomes and equations for sequential code safe in the reduct. [Validate one rewrite](#validate-a-sequential-rewrite-across-signatures) without assuming a source axiom. |
 | [Dead store](../ssa-dead-store-premise.md) · #12723 | **Single-value criterion refuted.** Havoc adds no exit at zero. Writing one loses an exit despite the same final heap. The corrected rule tests every value. |
 | [Threaded S7 and S11](../ssa-thread-s7.md) · #12689 | **All constructors indexed, directions have different answers.** Detach delay holds with inversion. Fork–join can lose typing in both directions. Inner effect transfer needs an already typed target. The outer whole-lock equation refutes unrestricted transfer of each promise. |
@@ -250,6 +252,10 @@ succeeded on the corresponding PR head. The earlier
 In particular [#12595](https://github.com/hiloopai/silmaril-lean/pull/12595)
 has a [later check on 17 unchanged files](https://github.com/hiloopai/silmaril-lean/actions/runs/49723108562/job/153171224249).
 It has no successful ready-state proof job of its own.
+The `embedded-fix` row is also unnumbered.
+[#12742](https://github.com/hiloopai/silmaril-lean/pull/12742) skipped Lean on the PR.
+The identical squash tree passed [Lean](https://github.com/hiloopai/silmaril-lean/actions/runs/49774917791/job/153343124307)
+and [CI](https://github.com/hiloopai/silmaril-lean/actions/runs/49774917791/job/153347896004) after merge.
 
 Run the [status checker](../../../../tests/ssa/krishnaswami/check_current.py)
 from the repository root with Python 3 and the pinned Lean toolchain.
@@ -258,7 +264,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1015 names, 197 individual imports, 73 worked examples**. Set `JOBS` to run
+Expect **1037 names, 206 individual imports, 75 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
@@ -305,7 +311,8 @@ lake env leanchecker --fresh $m
 
 For the [new record corollaries](release.md#from-weakening-to-record-equations)
 use the same commands with `m=Silmaril.SSA.BaseRuleRepair.Protected.Thms`.
-The earlier certificate uses `m=Silmaril.SSA.BaseRuleRepair.Footprints.Thms`.
+For concurrent T5 use `m=Silmaril.SSA.EffectResults.Unit.Thms`.
+The earlier record certificate uses `m=Silmaril.SSA.BaseRuleRepair.Footprints.Thms`.
 [Previous replay commands](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md#check-the-public-imports)
 cover purity, recursive MLIR, havoc and the variant test. For the
 recursive capture example with `#guard` in a `module` file, also

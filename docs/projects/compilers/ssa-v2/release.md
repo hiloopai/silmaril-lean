@@ -5,8 +5,9 @@
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current decisions](current.md) cover public main through
-[`6d8f709180`](https://github.com/hiloopai/silmaril-lean/commit/6d8f709180e675bced8c31259fc0402b3c3c1739)
-on 16 December 2026, plus the [record equation client](#from-weakening-to-record-equations).
+[`6da08fa53a`](https://github.com/hiloopai/silmaril-lean/commit/6da08fa53a527a4d2b9923b696c8b3192136ebdc)
+on 16 December 2026, plus the [record corollaries](#from-weakening-to-record-equations)
+and [T5 singleton theorem](comparisons/revisions-dec16.md#one-outcome-for-a-deterministic-unit).
 For the later **42-note revision** see
 [97309f8 · safety, separation and erasure](comparisons/revisions-dec16.md).
 Its primitive concurrent record rules leave the base claims below unchanged.

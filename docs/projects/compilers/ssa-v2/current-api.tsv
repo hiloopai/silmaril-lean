@@ -225,3 +225,12 @@ embedded-fix	Silmaril.SSA.BasePreservation.FoldLoop.Thms	SSA.BasePreservation.Fo
 12754	Silmaril.SSA.WitnessCuts.Binary.Thms	SSA.WitnessCuts.Binary	Chain.meet meet_unique meet_simulation
 12755	Silmaril.SSA.WitnessPackets.Names.Thms	SSA.WitnessPackets	ex_of_basis supplies_iff_orbits
 base-records	Silmaril.SSA.BaseRuleRepair.Protected.Thms	SSA.BaseRuleRepair	meet_supported ex_supported meet_of_fresh ex_of_fresh
+12756	Silmaril.SSA.Krishnaswami9BA.RA.Atomic.Chain.Thms	SSA.RAV.Atomic	Chain.step no_lost_update
+12756	Silmaril.SSA.Krishnaswami9BA.RA.Atomic.Clauses.Thms	SSA.RAV.Atomic	aSafe_allocAt_iff aSafe_cas_iff aSafe_xchg_iff aSafe_unshare_iff
+12756	Silmaril.SSA.Krishnaswami9BA.Thread.PoolErase.Thms	SSA	PErases.out_eq
+12756	Silmaril.SSA.Krishnaswami9BA.Thread.UnitOut.Thms	SSA.Pool	NbU.out_nonempty RoU.out_one DetU.out_eq
+12758	Silmaril.SSA.Krishnaswami9BA.RA.Along.Thms	SSA.RAV.Over	aExitsTo_iff aCovers_iff aDivAt_iff aInfs_iff
+12758	Silmaril.SSA.Krishnaswami9BA.RA.LawsAlong.Thms	SSA.RAV	along_commute
+12758	Silmaril.SSA.Krishnaswami9BA.RA.PoolAdequacy.Thms	SSA.RAV	safeD_poolTripleV safeD_poolTripleTotalV
+12758	Silmaril.SSA.Krishnaswami9BA.RA.Erase.Thms	SSA.RAV.RErases	outR_eq exitsV_right exitsV_left
+T5-unit	Silmaril.SSA.EffectResults.Unit.Thms	SSA.EffectResults.Unit	solo_one det_one

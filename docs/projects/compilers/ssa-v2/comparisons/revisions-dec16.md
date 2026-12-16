@@ -4,8 +4,10 @@
 concurrent and release/acquire (RA) proofs. This comparison keeps the
 [original library and 28-note checklist](../release.md) at `80df7ea`.
 Source names below refer to **97309f8**. Links identify public Silmaril
-versions and independent proofs. Consult the [port notice][notice] for
-imports. Similar names across revisions can have different types.
+versions and independent proofs. The [9ba67f0 import guide][port]
+covers the new machine and frame results. The [revision check](#revision-check)
+distinguishes those imports from the other source theorems. Similar
+names across revisions can have different types.
 
 | If you want to… | Start here |
 | --- | --- |
@@ -80,7 +82,13 @@ its latest values. At view `V` the new interpretation of an SC
 | `RA/Along` · `ARuns.erase`, `.lift`, `aExitsTo_iff`, `aCovers_iff`, `aDivAt_iff`, `aInfs_iff` | For a current owned part, SC code with no fault there and the `RKnown` bound on environment, tree, view, part and observer state, compare a changing RA frame with its erasure. Match erased exits, coverage, divergence at an observer state and infinite runs. |
 | `RA/LawsAlong` · `agreeAt_of_agreeNom`, `along_commute` | Lift the six heap laws and separate-action exchange from SC. Exchange needs two enabled disjoint parts, name bounds and an equivariant result. The environment is named and starts with a fitting frame. |
 
-This extends the [fixed-frame results at b387723][history]. A redundant
+For a **closed pool**, [`safeD_poolTripleV`][port] preserves the
+initial history frame and gives a final main-thread view at least
+as large as its initial view. It is current for the returned
+main-thread part. It need not be current for every leftover resource.
+The total version also requires the total SC scheduler triple.
+
+The changing-frame result extends the [fixed-frame results at b387723][history]. A redundant
 write can disappear from the erased observation while changing the
 message history. Silmaril's [six raw-store counterexamples](ra.md#the-six-heap-equations-at-exact-stores)
 and [moving-frame comparisons][moving] use that distinction.
@@ -88,6 +96,47 @@ For multiple live threads see [calibrated open pools][pools], for
 locks [the two schedulers](../release.md#lock-claims-in-the-two-schedulers),
 and for compression [the finite schedules](ra-f.md) and [closed programs](ra-programs.md).
 These use different environment or observation hypotheses.
+
+### Split a current history heap
+
+This client of the [418a92e library](../../../ssa-krishnaswami-dec16.md)
+proves the heap case of the separating-conjunction law. The two
+predicates can be arbitrary. The forward implication splits **this
+very memory** into parts with the required last values. The reverse
+combines the currency facts about those parts.
+
+```lean
+module
+import Silmaril.SSA.KrishnaswamiDec16.RA.Cur.Thms
+
+open SSA SSA.RAV
+
+namespace HistoryClient
+
+def atView (V : RA.View ℕ) (P : Set (Heap ℕ)) : Set (Mem ℕ) :=
+  {m | erase m ∈ P ∧ Cur V m}
+
+theorem separate (V : RA.View ℕ) (P Q : Set (Heap ℕ)) :
+    atView V (SepAlg.star P Q) = SepAlg.star (atView V P) (atView V Q) := by
+  ext m
+  constructor
+  · rintro ⟨⟨h, f, hp, fq, split⟩, current⟩
+    obtain ⟨p, q, j, rfl, rfl⟩ := erase_split split
+    obtain ⟨cp, cq⟩ := (cur_join j).mp current
+    exact ⟨p, q, ⟨hp, cp⟩, ⟨fq, cq⟩, j⟩
+  · rintro ⟨p, q, ⟨hp, cp⟩, ⟨fq, cq⟩, j⟩
+    exact ⟨⟨erase p, erase q, hp, fq, erase_join j⟩, (cur_join j).mpr ⟨cp, cq⟩⟩
+
+#print axioms separate
+end HistoryClient
+```
+
+Save as `History.lean`. From the public repository root run
+
+```sh
+lake build --wfail +Silmaril.SSA.KrishnaswamiDec16.RA.Cur.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true History.lean
+```
 
 ## Shared atomic operations
 
@@ -140,8 +189,10 @@ the corresponding laws, determinism and loop uniformity, and
 read-only invariance in both modes. Inner transfer of effects also
 needs `KeepsEff` and `ToSC`. `scSafety` supplies both modes and
 `semIn_sc` recovers SC soundness. The non-atomic RA theorem
-`sound_ra` still goes through SC and gives safety of the endpoints.
-A new atomic model would have to supply its own laws.
+`sound_ra` still goes through SC. For equations it gives partial validity of both
+endpoints. Equality of observations uses a separate adequacy theorem
+(`RA/Adequacy`, RA-E). A new atomic model would have to supply
+its own laws.
 
 ### Ghost variables and erasure
 
@@ -158,13 +209,14 @@ There are two erasures with different conclusions.
   exclude faults in the erased program. Ghost steps must stutter
   without introducing names and have a successor when enabled.
   On RA they also preserve the view. Here **ghost code** is erased.
-  This comparison can keep the RA memory and main view.
+  `outR` keeps the memory. The stronger
+  [exit lemmas][port] also match the main view up to renaming.
 - `CTm.erase` into λ_lab can fail on thread formers.
   Given a typing and a successful erasure, `CDerOn.erase_reg` and
   `.erase_lab` derive an equation with the re-embedded term. See
-  `Conc/EraseEq` for the rule premises. Enable the generating and
-  partial-mode rules and exclude read-only invariance and both
-  effect transfers. Region retyping may lower the mode and returns
+  `Conc/EraseEq` for the rule premises. Enable the generating rules and
+  the partial counterparts of enabled total fix, fork and join.
+  Exclude read-only invariance and both effect transfers. Region retyping may lower the mode and returns
   a grade bounded in the semantic effect order. For the earlier
   calculus use the [S7 table by direction](../../ssa-thread-s7.md).
 
@@ -175,7 +227,8 @@ There are two erasures with different conclusions.
   `NbU.out_nonempty` rules out an empty or faulting outcome set.
   `RoU.out_one` gives one outcome, which may be divergence.
   `DetU.out_eq` compares to a thread-free tree with a determinism
-  certificate. The singleton conclusion for that test is open here.
+  certificate. The source leaves the singleton conclusion open.
+  [Silmaril now derives it](#one-outcome-for-a-deterministic-unit).
   Silmaril [proves all three pinned T5 claims][effects] using the
   original effects, which exclude reachable thread nodes for
   determinism and read-only code.
@@ -194,6 +247,54 @@ There are two erasures with different conclusions.
   `CLe.poolLeAt_std` needs soundness of enabled outer determinism
   and unmeasured uniformity. The [corrected fork laws][fork] still
   have locality, totality and endpoint premises.
+
+### One outcome for a deterministic unit
+
+**New Silmaril proof of T5.** [`EffectResults.Unit.det_one`][one]
+uses exactly the hypotheses of Krishnaswami's `DetU.out_eq`.
+His comparison supplies a supported sequential tree with one
+outcome in the chosen frame. `solo_one` tags its returns and uses
+the earlier scheduler simulation to preserve that property.
+Transfer the singleton set back by outcome equality. This last
+step makes no claim that the original unit is thread-free, that
+every schedule terminates, or that there are no blocked schedules.
+
+Here the standard heap supplies equivariance, no invention and W1.
+Start with no tokens, an empty stop post and known names covering
+both the owned heap and its frame. The input is a semantic `DetU`
+certificate. To obtain it from a derivation in the marked system
+consult `Std/UnitPred`. The direct partial typing route
+`CDerOn.unit_std` excludes both inner effect transfers.
+
+```lean
+module
+import Silmaril.SSA.EffectResults.Unit.Thms
+import Silmaril.SSA.KrishnaswamiDec16.Std.HeapAlongSteps.Thms
+import Silmaril.SSA.KrishnaswamiDec16.Std.Fml.Thms
+
+open SSA SSA.Nom SSA.SepAlg
+open scoped Pointwise ProdAlg
+
+example {A : Type} [DecidableEq A] [Infinite A] {X : Type} [Nominal A X]
+    {D : Finset A} {h g w : Heap A} {c : (Std.thrD16 A).Tr X}
+    (hd : Pool.DetU (Std.modelD16 A).Mt (Std.thrD16 A).sem
+      (fun _ => ∅) D c (h, emp))
+    (hh : supp h ⊆ D) (hg : supp g ⊆ D) (j : Join h g w) :
+    ∃ o, (Std.modelD16 A).Mt.withSched.out (run (St.init (Tree.forget c))) w = some {o} :=
+  EffectResults.Unit.det_one Std.mt_equivariantD16 Std.mt_noInventD16 Heap.w1 hd hh hg j
+
+#print axioms SSA.EffectResults.Unit.det_one
+```
+
+Save as `One.lean`. Run
+
+```sh
+m=Silmaril.SSA.EffectResults.Unit.Thms
+lake build --wfail +$m +Silmaril.SSA.KrishnaswamiDec16.Std.HeapAlongSteps.Thms \
+  +Silmaril.SSA.KrishnaswamiDec16.Std.Fml.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true One.lean
+lake env leanchecker --fresh $m
+```
 
 ### Transport across signatures
 
@@ -224,6 +325,16 @@ have their own source inventories.
 | `b38772309c535fd1b8fd0c80639f50b3617641aa` | 36 | 583 | `cb03061fba5df7825549afbbf3c5ae787220afcf` |
 | `97309f8c929aee0ccab39a114e09bae142cdadc1` | 42 | 628 | `80a6d4d053f55f5a340982478d80ca0caec90b90` |
 
+At the [public cutoff](../current.md#changes-since-the-historical-matrix),
+[#12756](https://github.com/hiloopai/silmaril-lean/pull/12756) and
+[#12758](https://github.com/hiloopai/silmaril-lean/pull/12758)
+import selected topics from `9ba67f0f8893389fba9aa6efa79a30d9ad76d22f`.
+The two subsequent source commits change 11 Lean files, all under
+`Conc/`. The `RA/`, `Thread/` and `Tree/` sources are identical.
+Use [that version's guide][port] for the public names and the
+[notice][notice] for provenance. The note and topic counts above
+measure the source trees.
+
 The last `notes/` tree is `6670587dccaee87bb941db0489927e30c3ab961c`.
 Since `b387723`, 81 commits change 187 paths in the net diff.
 Six notes are new, all under `concurrent/` and discussed above.
@@ -237,8 +348,8 @@ structural proofs move to the safety interface.
 included in the default `master`. Only `pool-table` has a separate
 commit, `1033c760d20fe6fe2449943555bf527dac49464e`. It tracks
 running, detached and stopped entries, adjusts handle ownership and
-removes the old join–join and detach-past refutations. The default uses run tokens.
-The side commit changes 28 Lean paths and no notes. Removing a
+removes the old join–join and detach-past refutations. The default
+uses run tokens. The side commit changes 28 Lean paths and no notes. Removing a
 refutation alone supplies no proof for the alternative table.
 
 To repeat the object comparison in a source checkout with those commits,
@@ -253,6 +364,24 @@ git diff --name-only 80df7ea "$r" -- lean/SSA/Ref/Sound.lean lean/SSA/Ref/Replac
   notes/lab-assertions.md notes/lab-assertions-theory.md notes/lab-assertions-proof.md
 ```
 
+In the **unmodified source** at `97309f8`, Lean 4.34.0 built and
+freshly replayed the aggregate. A transitive audit of 31,121 constants
+in 629 modules, including the aggregate, found only `propext`,
+`Classical.choice` and `Quot.sound`. The original build emits
+deprecation and unused-variable warnings, so `--wfail` fails there.
+To repeat the build and replay, run these in its `lean/` directory.
+
+```sh
+lake build +SSA
+lake env leanchecker --fresh SSA
+```
+
+For **Silmaril** use the [warning-fatal import and axiom tests](../current.md#check-the-public-imports).
+Those tests include both clients above and the
+[record client](../release.md#from-weakening-to-record-equations).
+
+[port]: ../../../ssa-krishnaswami-9ba.md
+[one]: ../../../../../Silmaril/SSA/EffectResults/Unit/Thms.lean
 [notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
 [der]: ../../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean
 [revised]: ../../../../../Silmaril/SSA/KrishnaswamiDec16/Conc/Rules/Thms.lean

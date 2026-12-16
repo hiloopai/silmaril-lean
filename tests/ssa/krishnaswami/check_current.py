@@ -92,13 +92,14 @@ def queries(module, names):
 def examples():
     """Use complete clients as written. Check counts to catch disappearing examples."""
     pages = [
-        ("clients", 3), ("current", 3), ("acceptance", 2), ("release", 3), ("sequential-acceptance", 1),
+        ("clients", 3), ("current", 3), ("acceptance", 2), ("release", 4), ("sequential-acceptance", 1),
         ("../ssa-label-syntax", 1), ("../ssa-region-syntax", 2), ("../ssa-institution-atlas", 8),
         ("../ssa-freyd-action", 1), ("../mlir-ssa-recursive-captures", 3),
         ("comparisons/base-coarse-observe", 1), ("comparisons/base-root-beta", 1),
         ("comparisons/base-endpoints", 1), ("comparisons/heap-ownership", 1), ("comparisons/base-fix-beta", 1),
         ("comparisons/base-insertion", 1), ("comparisons/base-footprints", 1), ("comparisons/base-call-domain", 1),
         ("comparisons/base-address-test", 1),
+        ("comparisons/revisions-dec16", 2),
         ("comparisons/base-extra-action", 1), ("comparisons/base-bind-beta", 1),
         ("comparisons/base-abstraction", 1), ("comparisons/base-discard-name", 1),
         ("comparisons/base-loop-naturality", 1), ("comparisons/data-implementation", 2),
