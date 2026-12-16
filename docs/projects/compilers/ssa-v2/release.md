@@ -6,7 +6,7 @@
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current decisions](current.md) date the Silmaril comparisons.
 The [rule comparisons below](#what-the-rules-claim) supplement them
-through [839d2cf593](https://github.com/hiloopai/silmaril-lean/commit/839d2cf593eb2da2d207f5fa60f3c4f57922e1e6)
+through [24982429bd](https://github.com/hiloopai/silmaril-lean/commit/24982429bd2c9d273e6151fbc8c09e7c7c6ff404)
 on 16 December 2026. This edition also gives a
 [standard-heap client for the two record equations](#base-19-record-equations).
 [Historical checks](checks.md) identify the exact revisions used for
@@ -119,13 +119,15 @@ concern conclusions still lacking a proof or refutation at the written premises.
 - [Historical powerset](coverage/models.md#lab-assertions-ideas-and-lab-assertions-powerset)
   covers the nine cell laws, finite typing inversion and a single
   finite proof lifting any typed simple equation. The full predicate
-  oracle matters. [C1 reflection fails](../ssa-powerset-c1.md).
+  oracle matters. [Frame elimination](../../../../Silmaril/SSA/PowersetFrame/Thms.lean)
+  includes effectful simulation with frame-stable signature leaves.
+  One such simulation refutes reflection. [C1 reflection fails](../ssa-powerset-c1.md).
   The integer-loop lower bound also holds for external may comparison
   with one test accepting the unit reply on some heap. With no such
   test the comparison is trivial. Admissibility of a program for a
   restricted logic is a separate test.
-- **Correction to the thread monad §§2–3.** Four finite-coverage
-  conditions do not force coverage of an infinite wait. Even left
+- **Correction to the thread monad §§2–3.** The four conditions
+  on segments do not force coverage of an infinite wait. Even left
   unit can fail. Compare [the repaired segment monad](comparisons/traces.md)
   and [the bounded resumption model](../ssa-resumption-model.md)
   before using the claimed coproduct.
@@ -152,7 +154,7 @@ concern conclusions still lacking a proof or refutation at the written premises.
   [S7](#s7-and-eliminating-a-typing-premise), [§1.9](#base-19-record-equations),
   [M0–M11](comparisons/actions.md), [H1–H4](comparisons/implementations.md)
   and [C0–C4](assertions.md#morphisms). Exact implementation laws
-  transport whole derivations. Agreement only after a private reset
+  transport whole derivations on shared data sorts. Agreement only after a private reset
   can fail in a client.
 
 ### [Parallel composition, locks and dynamic threads](coverage/parallel.md)
@@ -173,11 +175,13 @@ concern conclusions still lacking a proof or refutation at the written premises.
 - **Threads §§9–10.** Enabling the total clauses of greatest safety
   excludes finite blocking even in frames. A loop can still diverge.
   Closed disjunction and existential rules use an invisible, safe
-  selector. Open comparisons already split by part. Scheduler
+  selector. Functional ghost observation implements it with owned
+  witnesses whose distinct replies remain disjoint after framing.
+  Open comparisons already split by part. Scheduler
   [fairness](../../ssa-fair-pools.md), propagation and eventual legal
   transfer have separate premises.
 
-### [Threaded syntax and laws](concurrent.md)
+### [Threaded syntax and laws](coverage/laws.md)
 
 `concurrent/syntax`, `concurrent/proofs-syntax`,
 `concurrent/equations`, `concurrent/proofs-laws`
@@ -187,6 +191,19 @@ concern conclusions still lacking a proof or refutation at the written premises.
   [L3–L4](comparisons/contexts.md) and [T1, T1′, T2–T5](concurrent.md#adequacy).
   [Total standard S8](../ssa-heap-total.md) works at both flags.
   [Partial inner S8](../ssa-heap-exchanges.md) fails even with all eleven exchanges.
+
+- **Corrections to syntax §§1, 3.** Label meet is a greatest lower
+  bound precisely at equal component grades. A handle is exclusive
+  but a totally typed program can return it unused. A competing
+  thread can take an exhaled cell before refill. Read-only and
+  deterministic programs may contain unreachable thread nodes.
+- **Equations §§4.1, 4.6–9.** Removing determinacy or functionality
+  can break congruence on the unrestricted machine. The concurrent
+  ghost machine rejects the ambiguous cases. The [variant derivation
+  and vector cancellation](coverage/laws.md#equations-4-and-proofs-of-laws)
+  establish, respectively, a syntactic rule and semantic validity.
+  Adding a single constructor for every vector length or showing
+  admissibility over the smaller pinned table is a separate choice.
 
 ### [Machines, safety, segments and pools](concurrent.md)
 
@@ -460,6 +477,18 @@ are in `SSA.BaseRuleRepair`.
 | Arrow extensionality | Equation between the jumps, both jump typings and both label typings. | `eta` constructs both expansions. With standard effects on the heap and an empty region axiom table, `arrow_iff` needs only the label typings given the equation. |
 | Weaken a reset | Precision of `Q`, entailment `Q' ⊢ Q`, the old absorption equation and its two typings, and typing of the new reset. | `ignores_weaken` derives the client's typing at the stronger assertion and uses `absorb_entry` without weakening the client under a binder. [#12694](../../../../Silmaril/SSA/BaseRuleRepair/Reset/Thms.lean) reduces the algebraic hypothesis to preservation of two closed grades under two unit binders. Use `ignores_weaken_units`. Effect substitution suffices via `unit_grades`. Standard effects supply both. |
 
+**Other §1.9 equations.** The [local rewrites](comparisons/rules.md#base-equations-and-soundness)
+include dead read, forwarding across an action, dead block, known
+read, same-value write and allocation/free. For a derivation *from*
+the ghost representations, `alloc_free_via_new` takes the continuation
+typing under a location binder. Allocation/free itself is already
+a heap schema in the text. [Use up to a reset](../../../../Silmaril/SSA/RuleCorrespondence/Reset.lean)
+requires the continuation to absorb that reset. With the endpoint
+typings, stoup lets avoid a typing of the fully inlined receiver.
+The [dead-store rule](../../../../Silmaril/SSA/RuleCorrespondence/Derived.lean)
+takes one equation valid at **all** contents beside the fixed frame.
+An extra check for the correction to its old premise appears below.
+
 ### Base §1.9 record equations
 
 **Unrestricted derivability is open.** Base §4.11 and theory §1.9
@@ -474,6 +503,7 @@ applies a label **equation** under a fresh argument binder.
 | --- | --- |
 | [Transport at the arguments](../../../../Silmaril/SSA/BaseRuleRepair/README.md#equality-at-a-meet-or-an-existential-record) | Supply the typed premises under the argument binders to `meet_entries` or `hide_entries`. No algebraic law is needed. Name-free entry arguments with effect substitution also suffice. `pointwise_failure` and `witness_failure` refute the intermediate jump for a weaker allocation contract. In those examples the **final** equations still follow. |
 | [Separate the two domains](../../../../Silmaril/SSA/BaseRecordEquality/README.md#meet-without-transporting-the-premises) | `meet_covered` routes each input to a side by an equivariant selector. Opposite selections cannot fit inside the same whole. Precision of the union or pointwise comparability suffices. The clients may use every rule. |
+| [Recover the argument](../../../../Silmaril/SSA/BaseRecordEquality/Argument/Thms.lean) | After union or hiding, any two admitted parts of one whole must determine the same entry argument. With effect substitution and a read-only grade, `meet_recoverable` permits crossings and `ex_recoverable` permits arbitrary witness sorts. Neither client needs to be read-only. |
 | [Test a proposed refutation](../../../../Silmaril/SSA/RecordObstruction/README.md) | With effect substitution, failure of meet is equivalent to failure of hiding a **binary** witness for the same labels. A failure requires some path between exclusive inputs, joining parts that fit inside a common whole at fixed environment and argument. A path alone proves no failure. Arbitrary witnesses have not been reduced to binary ones. |
 | [Use certified weakening](../../../../Silmaril/SSA/BaseRuleRepair/Footprints/Thms.lean) | For `Std.specs` and standard effects, the following corollaries use #12695 at the binders of #12690. Entry arguments and witnesses can carry names. No disjointness of entry domains or uniform bound on their size is required. |
 
@@ -631,10 +661,21 @@ can still be underivable. None of these checks asks for new rules.
 | --- | --- |
 | 1. Base §4.11, theory §1.9 (318–339), proof §1.9 | Decide the two [final record equations](#base-19-record-equations) for arbitrary premises satisfying §4.1. Test inputs with name-carrying arguments and replacement. For meet, consider domains joined by a path of compatible parts. For hiding, retain arbitrary witness sorts. |
 | 2. Base §§1.1, 6.1, theory §§1.3, 1.6 | Decide [weakening and receiver-restricted substitution](#base-weakening-insertion-and-sequencing) with the **required** contracts and equation schemas. State separately what follows with `Std.specs` and its empty region table. A proof for the latter needs to handle the [remaining callable inputs](comparisons/base-call-domain.md), or a separator must exclude every derivation. |
-| 3. Powerset §7.1, S2–S5 (1316–1340) | Check weakening, value substitution, stoup substitution and frame elimination for one **finite equation proof** with substitution- and frame-stable signature leaves. [Pointwise structural proofs](../../../../Silmaril/SSA/AssertionPowerset/Structural/Thms.lean) and finite lifting of simple equality do not imply this for arbitrary refined premises. |
-| 4. Threads §10.5 (1274–1285) | Check the **closed contextual** equation between bottom and exhale followed by bottom, for every admitted enclosing program. The [failure with open frames](comparisons/contexts.md#scope-of-414) does not refute it. A test starting with an active diverging thread does not cover holes that may never be entered. |
+| 3. Powerset §7.1, S2–S4 (1316–1332) | Check weakening, value substitution and stoup substitution for one **finite equation proof** with substitution- and frame-stable signature leaves. [Pointwise structural proofs](../../../../Silmaril/SSA/AssertionPowerset/Equations/Thms.lean) do not supply this for arbitrary refined premises. Finite S5 and S8 are settled under the full predicate oracle. |
+| 4. Threads §10.5 (1274–1285) | Check the **closed contextual** equation between bottom and exhale followed by bottom, for every admitted enclosing program. The [failure with open frames](comparisons/contexts.md#scope-of-414) does not refute it. [#12710](coverage/parallel.md) covers a fault-free pool with the thread already active. A context may never reach the hole. General loop simulation is a different question. |
+| 5. Base §7 (2704–2746), theory §§7.1–2 | Extend [sequential implementation maps](../ssa-implementation-maps.md#scope) to the stated images of non-heap data types and logical sorts. Transport binders, assertions, effects, exact axiom images and the safe-input reduct comparison. Keep heap actions and ghost formers fixed. A satisfaction theorem for a different sentence language does not transport a `Der` proof. |
 
-**Two limits on the checklist.** The
+**A separate counterexample to check.** Proof §1.9 (284–292)
+and Base §9 item 12 withdraw the old dead-store premise at a single
+initial cell value. The counterexample restores the cell in both
+branches. Changing the input value removes one possible exit even
+though havoc had added none at the original input. The comparisons include the
+[corrected theorem](../../../../Silmaril/SSA/RuleCorrespondence/Derived.lean)
+but no public check of this particular negative example with both
+its premise and its lost exit. An RA history test or a different
+thread taking ownership would test a different claim.
+
+**Scope of the model evidence.** The
 [thread-monad proposal](coverage/models.md#lab-assertions-monad)
 §§2–3 (44–94, 155–191) bases its nominal resumption, accessibility
 and coproduct assertions on a carrier that fails left unit. The
@@ -699,6 +740,10 @@ observes escaping names. Neither test decides these moving-frame claims.
 - **Future designs.** Divergence-sensitive equality with escaping
   children, an order exposing deadlock, a greatest order for
   overlapping peers, full DKL adequacy, linear value contexts,
-  changing the scheduler or data sorts and a new finitary assertion
-  oracle would change the model, language or test. They are outside
-  the coverage claim for the pinned library.
+  changing the scheduler and a new finitary assertion oracle would
+  change the model, language or test. Powerset §3.2 expects E1–5
+  alone to suffice for syntax, leaving the list provisional. Proofs
+  using all predicates and valid entailments do not settle that
+  expectation. Base §7 already permits changes of sorts. The
+  [sequential task above](#outstanding-statement-checks) supersedes
+  the broader research label in [the earlier index](assertions.md#morphisms).

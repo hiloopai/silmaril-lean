@@ -1,4 +1,8 @@
-"""Check Neel Krishnaswami's SSA-v2 indices and the Silmaril clients in current.md."""
+"""Check Neel Krishnaswami's SSA-v2 indices and the Silmaril clients in current.md.
+
+Run from the repository root via `lake env python3`. The --indices check
+needs only Python (and Git for an optional local checkout of the source).
+"""
 
 import argparse
 import csv
@@ -28,6 +32,7 @@ def rows(name):
 
 
 def check_indices(source):
+    """Check the immutable inventory and the release guide's partition of the notes."""
     notice = Path("NOTICES/KrishnaswamiSSA/README.md").read_text(encoding="utf-8")
     assert PIN in notice and LEAN_TREE in notice
     for name, digest in INDICES.items():
@@ -50,12 +55,19 @@ def check_indices(source):
         last[note] = int(row["last"])
     assert {r["path"] for r in files if r["work"] == "Notes"} == {"notes/" + n + ".md" for n in last}
     assert (len(last), len(intervals), sum(last.values())) == (28, 1009, 29356)
+    # Each linked heading is followed by a paragraph containing just the note keys.
     review = (GUIDE / "release.md").read_text(encoding="utf-8").split("## Claims in the 28 notes")[1]
-    groups = re.findall(r"^### \[.*?\]\(([^)]+)\)\n\n(.*?)\n\n", review.split("### Checks")[0], re.M | re.S)
+    groups = re.findall(
+        r"^### \[[^\n]+\]\(([^)]+)\)\n\n(.*?)\n\n",
+        review.split("### Checks away")[0], re.M | re.S,
+    )
+    assert len(groups) == 6, "expected six note groups"
     keys = []
     for link, inputs in groups:
         assert (GUIDE / link).is_file(), link
-        keys.extend(re.findall(r"`([^`]+)`", inputs))
+        group = re.findall(r"`([^`]+)`", inputs)
+        assert group, link
+        keys.extend(group)
     assert sorted(keys) == sorted(last), keys
     print("Pin, 495 headers, 28 note keys and 1009 intervals OK")
 
@@ -76,6 +88,7 @@ def queries(module, names):
 
 
 def examples():
+    """Use complete clients as written. Check counts to catch disappearing examples."""
     pages = [
         ("clients", 3), ("current", 2), ("acceptance", 2), ("release", 3), ("sequential-acceptance", 1),
         ("../ssa-label-syntax", 1), ("../ssa-region-syntax", 2), ("../ssa-institution-atlas", 8),
@@ -83,7 +96,7 @@ def examples():
         ("comparisons/base-coarse-observe", 1), ("comparisons/base-root-beta", 1),
         ("comparisons/base-endpoints", 1), ("comparisons/heap-ownership", 1), ("comparisons/base-fix-beta", 1),
         ("comparisons/base-insertion", 1), ("comparisons/base-footprints", 1), ("comparisons/base-call-domain", 1),
-        ("coverage/sequential", 1), ("coverage/models", 1), ("coverage/parallel", 1),
+        ("coverage/sequential", 1), ("coverage/models", 1), ("coverage/parallel", 1), ("coverage/laws", 1),
         ("../ssa-havoc-independence", 1), ("../ssa-havoc-outer", 1),
         ("../../../../Silmaril/Calculi/SSABridge/Reflection/README", 1),
         ("../../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README", 1),
@@ -129,8 +142,12 @@ def check(item):
 
 def run_clients(jobs):
     names = defaultdict(list)
-    for row in rows("current-api"):
-        names[row["import"]].extend(row["namespace"] + "." + n for n in row["names"].split())
+    api = rows("current-api")
+    for row in api:
+        module = row["import"]
+        assert module.startswith("Silmaril.") and not module.startswith(("Silmaril.Raw.", "Silmaril.Proofs.")), module
+        assert row["namespace"] and row["names"].split(), row
+        names[module].extend(row["namespace"] + "." + n for n in row["names"].split())
     checks = {}
     for module, ns in names.items():
         assert ns and len(ns) == len(set(ns)), module
@@ -142,7 +159,10 @@ def run_clients(jobs):
     checks.update(clients)
     counts = (sum(map(len, names.values())), len(names), len(clients))
     summary = "%d names, %d individual imports, %d worked examples" % counts
-    assert summary in " ".join((GUIDE / "current.md").read_text(encoding="utf-8").split()), summary
+    guide = " ".join((GUIDE / "current.md").read_text(encoding="utf-8").split())
+    assert summary in guide, summary
+    prs = {r["test"] for r in api if r["test"].isdigit()}
+    assert f"cover {len(prs)} merged proof PRs" in guide, len(prs)
     roots = set(re.findall(r"^(?:public |meta )?import (Silmaril\.\S+)", "\n".join(checks.values()), re.M))
     subprocess.run(["lake", "build", "--wfail", *["+" + m for m in sorted(roots)]], check=True)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
