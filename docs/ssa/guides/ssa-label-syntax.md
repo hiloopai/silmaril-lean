@@ -8,6 +8,8 @@ typing rules.
 
 The [SSA region guide](ssa-region-syntax.md) covers jumps, mutually
 recursive blocks and ordinary SSA programs.
+For MLIR-style `%` operands and typed operations in λ_iter and scalar
+arithmetic, see the [block quotation guide](ssa-block-syntax.md).
 
 ## Write a term
 
