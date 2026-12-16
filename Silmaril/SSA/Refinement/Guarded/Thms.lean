@@ -92,13 +92,18 @@ theorem Equation.inherited (hl : CLaw 𝓔 Ax (CDer Sg 𝓔 Ax) false L x y P)
     Equation Sg 𝓔 Ax (.reg L x y P) :=
   Der.inner (e := .reg L x y P) (CDer.law' hl hx hy)
 
-/-- Apply an outer law with its original side conditions and partial typings.
-Use `Der.base rfl` on local total typings in `forkFirst` and `forkPast`. -/
-theorem Equation.law (hl : CLaw 𝓔 Ax (Der Sg 𝓔 Ax) true L x y P)
+/-- Every premise consulted by a law is a typing. This includes both
+local totality checks and the read-only premises. -/
+theorem liftLaw {b : Bool} (h : CLaw 𝓔 Ax (CDer Sg 𝓔 Ax) b L x y P) :
+    CLaw 𝓔 Ax (Der Sg 𝓔 Ax) b L x y P := by
+  cases h <;> (rule_by_tag SSA.Interpreted.Ref.CLaw <;> first | assumption | exact .base rfl ‹_›)
+
+/-- Apply an outer law with the original side conditions and partial typings. -/
+theorem Equation.law (hl : CLaw 𝓔 Ax (CDer Sg 𝓔 Ax) true L x y P)
     (ok : ¬ ThreadAxioms.Unguarded x y P)
     (hx : CDer Sg 𝓔 Ax (.reg .part L x P ε)) (hy : CDer Sg 𝓔 Ax (.reg .part L y P ε')) :
     Equation Sg 𝓔 Ax (.reg L x y P) :=
-  Der.step (.law hl (fun _ h => h) (.base rfl hx) (.base rfl hy))
+  Der.step (.law (liftLaw hl) (fun _ h => h) (.base rfl hx) (.base rfl hy))
     ⟨rfl, by decide, by decide, fun _ => ok⟩
 
 theorem Equation.swap (v w : Tm S .pure ξ.ctx (.base T.lck)) (r : CTm T Γ ξ l .reg)
