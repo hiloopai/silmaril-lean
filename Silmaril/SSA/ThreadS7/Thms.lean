@@ -8,6 +8,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Labels
 import Silmaril.Proofs.SSA.ThreadS7.Handles
 import Silmaril.Proofs.SSA.ThreadS7.Delay
 import Silmaril.Proofs.SSA.ThreadS7.Fresh
+import Silmaril.Proofs.SSA.ThreadS7.Names
 import Silmaril.Proofs.SSA.ThreadS7.Availability
 import Silmaril.Proofs.SSA.ThreadS7.Cells
 import Silmaril.Proofs.SSA.ThreadS7.Actions
@@ -389,6 +390,28 @@ theorem new_inhale_fails (γ : T.parts.env Γ) (a : T.parts.ty (.base I.loc))
   Arguments.new_inhale_fails γ a overlap
 
 end Fresh
+
+section Names
+
+open Nom SepAlg Ref SSA.Std
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig}
+
+/-- Moving a fresh binder before an independent empty inhale loses
+the guarantee that the two names differ, even in a closed context. -/
+theorem new_comm_inhale_back_fails (γ : (model 𝔸).env Γ) :
+    let L := apartExit (𝔸 := 𝔸) Γ
+    let r : CTm (thr 𝔸) (.base .loc :: .base .loc :: Γ) (.arr (.prod (.base .loc) (.base .loc))) .reg :=
+      .app .stoup (.pair (.var (.s .z)) (.var .z))
+    let s := CTm.new (.inhale (.base SBase.loc) Assn.emp r)
+    let t := CTm.inhale (.base SBase.loc) Assn.emp (.new (r.ren Ren.swap))
+    CLaw (eff 𝔸) (ax 𝔸) (CDer (specs 𝔸) (eff 𝔸) (ax 𝔸)) false L s t .emp ∧
+    CDerOn (specs 𝔸) (eff 𝔸) (ax 𝔸) CRule.NoRoInv (.reg .tot L t .emp Fx.none) ∧
+    ∀ μ ε, ¬ CDer (specs 𝔸) (eff 𝔸) (ax 𝔸) (.reg μ L s .emp ε) :=
+  Arguments.new_comm_inhale_back_fails γ
+
+end Names
 
 section Availability
 

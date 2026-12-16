@@ -27,6 +27,12 @@ Reverse the test for the second column. At a label the grade is part of
 the incoming refinement `M`, including its component predicates.
 The order of operands is the order in the public Lean constructor.
 
+The pinned S7 question is the **partial safety** part of this test.
+For a region, finding any partial output grade suffices to discharge
+the missing typing premise. A failure confined to total mode or to
+the original grade leaves that weaker question intact. See
+[the release checklist][checklist] for the scope of the printed claims.
+
 | Mark | Meaning |
 |---|---|
 | D | All pinned `CDer` rules, both modes, exact input effect or full entry refinement. |
@@ -182,7 +188,7 @@ and functionality below quantify over **every** environment.
 | `inhaleInhale` | N→D | N→D | Independent. `swap_inhales`, `unswap_inhales` infer the required total availability. |
 | `exhaleExhale` | N→D | N→D | Independent, both determinate, `LeEnv`. `exhale_exchange`, `exhale_exchange_back`. |
 | `newCommOp` | ? | ? | Independent action argument. Common-body result below. |
-| `newCommInhale` | N→D | ? | Independent. `delay_new` infers total availability. |
+| `newCommInhale` | N→D | F | Independent. `delay_new` infers total availability. `new_comm_inhale_back_fails` starts at heap grade `none`, even under N. |
 | `newCommExhale` | N→D | ? | Independent and determinate, `LeEnv`. `new_exhale_exchange`. |
 | `newCommObserve` | ? | ? | Independent and functional. Common-body result below. |
 | `newCommNew` | ? | ? | Two fresh binders. Common-body result below. |
@@ -205,6 +211,15 @@ inner transfer. [ConcurrentSyntax][syntax] gives `new_new`,
 typed under the freshness condition, and an independent witness
 and frame for the last two. `swap_fresh` works in either mode
 from such a body. These are weaker tests than the two marked columns.
+
+**Name order.** In the closed heap example `apartExit []` requires
+two distinct locations. Inhaling a location with footprint emp and
+then choosing a fresh one meets this test. In the other order, the
+inhale can choose the same location again. The proof shows that
+*every* typing of that order must admit a diagonal exit on each live
+input, even through framing, existential witnesses and `roInv`.
+This is a separate obstruction from replacing `new` by an empty
+inhale at an environment that already contains a name.
 
 **Availability.** In total mode on live input, a leading fresh inhale
 must satisfy ordinary `Avail` (`fresh_inhale_requires`). The schema
@@ -393,6 +408,7 @@ for title, path, n in [
 ```
 
 [api]: ../../../Silmaril/SSA/ThreadS7/Thms.lean
+[checklist]: ssa-v2/release.md#s7-and-eliminating-a-typing-premise
 [examples]: ../../../Silmaril/SSA/ThreadS7/Examples.lean
 [der]: ../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
 [law]: ../../../Silmaril/SSA/Krishnaswami/Conc/EqLaw/Thms.lean

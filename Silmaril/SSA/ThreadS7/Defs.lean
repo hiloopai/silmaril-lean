@@ -52,4 +52,10 @@ def agree {S : Sig} {W : Type} [NomSepAlg 𝔸 W] {I : Ref.Model 𝔸 S W} (T : 
     {Δ : Ctx S} {A : S.Ty} (u v : Tm S .pure Δ A) : CTm T Δ (.arr .unit) .reg :=
   .observe A ((Assn.eqTop u).or (Assn.eqTop v)) (.app .stoup .unit)
 
+/-- Exit with two locations. The first must be fresh for both the
+incoming environment and the second location. -/
+def apartExit (Γ : Ctx sig) : LTyR (thr 𝔸).parts Γ (.arr (.prod (.base .loc) (.base .loc))) :=
+  .arr _ ((Assn.fresh : CAssn (thr 𝔸) (.base .loc :: .base .loc :: Γ)).map
+    (fun γ => ((γ.1, γ.2.2), γ.2.1)) (fun _ _ => rfl)) Fx.one
+
 end SSA.ThreadS7

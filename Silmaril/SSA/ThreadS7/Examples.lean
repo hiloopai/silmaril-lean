@@ -52,6 +52,15 @@ example (μ : Mode) (ε : Fx) :
     (by change ¬ Disjoint (supp (𝔸 := ℕ) (3 : ℕ)) (supp (𝔸 := ℕ) ((), (3 : ℕ)))
         simp [supp_prod, Nom.supp_name])).2 μ ε
 
+-- Even at the closed, empty input, moving new in front of emp inhale
+-- can introduce a repeated location at the exit.
+example :
+    let t : CTm 𝒯 [.base .loc, .base .loc] (.arr (.prod (.base .loc) (.base .loc))) .reg :=
+      .app .stoup (.pair (.var (.s .z)) (.var .z))
+    N (.reg .tot (apartExit []) (.inhale (.base .loc) Assn.emp (.new (t.ren Ren.swap))) .emp Fx.none) ∧
+    ∀ μ ε, ¬ D (.reg μ (apartExit []) (.new (.inhale (.base .loc) Assn.emp t)) .emp ε) :=
+  (new_comm_inhale_back_fails (𝔸 := ℕ) (Γ := []) ()).2
+
 -- A closed fresh cell meets the schema but fails total expansion.
 example :
     let Q := (pt (𝔸 := ℕ) (.var .z) (numT (Γ := []) 7).wk).wk (A := .unit)
