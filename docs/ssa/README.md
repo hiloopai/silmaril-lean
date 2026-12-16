@@ -16,6 +16,7 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | Write a typed block or test a translation | [Block syntax (`ssa%`)](guides/ssa-block-syntax.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) · [runnable clients](ssa-v2/clients.md) |
 | Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
+| Check possible values and byte-window disjointness | [Forward analysis, call residuals and a looping file-size client](analysis.md) |
 | Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [sequencing open fragments](hoare-fragment.md) · [transport across implementations](hoare-transport.md) · [function contracts and calling conventions](functions.md) |
 | Verify a selected parser against a grammar | [Keyed Hoare judgments and a linked SQLite-style client](hoare-bundles.md) |
 | Specify a C runtime call | [Scalar and nominal call signatures](functions.md#specify-a-fixed-lp64-call) · [allocator caller](../../Silmaril/SSA/CallsABI/Nominal/Tests.lean) |
