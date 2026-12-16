@@ -24,7 +24,7 @@ are relative to `lean/SSA`.
 
 | Krishnaswami's interface | New result and premises |
 | --- | --- |
-| `Generic/Calculus/Ref/Model`, `Generic/Calculus/Conc/Rules` | Both observation constructors ask for functionality and `Interpretation.Observable` wherever the framed precondition is inhabited. [`observe`][observe] proves the safety field when licensed functional families preserve replies after cell erasure. [`observations_of_noCell`][stage] suffices. The default policy `True` alone is unsafe. |
+| `Generic/Calculus/Ref/Model`, `Generic/Calculus/Conc/Rules` | `observe` and `congObserve` ask for functionality and `Interpretation.Observable` wherever the framed precondition is inhabited. [`observe`][observe] proves the safety field when licensed functional families preserve replies after cell erasure. [`observations_of_noCell`][stage] suffices. The default policy `True` alone is unsafe. |
 | `RA/Atomic/Rules`, `Generic/Calculus/Conc/Safety` | [`Compatible`, `safety`][compat] require bijective replies, equivariant protocol application, the observation policy above and [`Fits`][fits] for each instruction. [`opAt`][instr] derives the framed continuation rule. With an injective action map, `instruction_iff` reduces the isolated test to protocol safety without ghost steps. |
 | `Generic/Calculus/Conc/SafetyModes` | [`split`, `arrive`][parts], [`held_loop`][control], [fork and join][threads] and [lock transfer][locks] lift ownership through control flow and publishing views. Both typing modes use the same partial relation. |
 | `Generic/Calculus/Conc/MetaRules`, `SC/Conc/Sound` | [`typing_iff`, `typing_all_iff`][typing] characterize safety of all region and label typings for any supplied moded safety interface. [`region_valid`, `label_valid`][main] instantiate it on the mixed stage. These use Krishnaswami's rule lemmas directly. His `CDerOn.soundIn` also treats effects and equalities and has additional premises. |
@@ -95,6 +95,7 @@ import Silmaril.SSA.MixedDerivations.Examples
 
 open SSA SSA.RAV Silmaril.SSA.MixedDerivations
 open Silmaril.SSA.MixedDerivations.Allocation
+open scoped ProdAlg
 
 example (d : ℕ) (v : Val ℕ) :
     ¬ RPoolFaults (Atomic.machW ℕ Unit)
