@@ -1,0 +1,161 @@
+# Concurrent typing, equations and soundness
+
+**[Neel Krishnaswami][notice]** wrote *ssa-v2*, revision
+`80df7eaef18731316a51ccf036a32b6eb662b033`. This supplement compares
+`notes/concurrent/{syntax,proofs-syntax,equations,proofs-laws}.md`
+with his [pinned calculus][port]. Names in [`SSA.LawsAudit`][api]
+are new Silmaril proofs. The [rule comparison][rules] and
+[release decisions][release] cover the constructor lists and separate
+work on substitution, preservation of typing and sequencing.
+
+**The standard equations have a sound interpretation at both flags.**
+Some informal consequences about freshness, effects and ownership fail.
+Three different tests matter here. `CDer` proves a judgment in the
+calculus. `TEqAt` compares the typed behaviour at successive thread
+nodes. `PoolEqAt` compares what an open pool shows to its environment.
+The last test can identify programs with different possibilities of deadlock.
+
+## Syntax §§1–3 and proofs of syntax
+
+Passage | Evidence and qualifications
+---|---
+Opening examples, §§1.1–2, S1 | `Examples.read` and `fork_write_join` derive the displayed contracts in both modes without equality-based effects. The child has level zero. Shape is intrinsic. [Erasure](../concurrent.md#judgements) can fail on a thread former or a live ghost variable. The generic signature need not include the standard heap. [Pure tests][names] of one name into name-free data are constant, including numeric tests. Binary tests depend only on equality. There is no equivariant strict order or closed name on the infinite set of atoms. This does not prohibit copying names.
+§§1.3–5, 3.1–4 | [Logical tests](../comparisons/resources.md#λ_lab-with-assertions) use finitely supported predicates. Determinacy combines precision of the existential footprint with functionality. Strict exactness implies precision. On finite heaps an upward-closed strictly exact predicate must be **empty** (`Cell.exact_upward_empty`). Entailment and effect order are model premises. The signature types supply the witnesses. Arbitrary logical sorts and the richer effect languages are design parameters.
+§3.4, §4.3 | [`Labels.meet_iff`][labels] gives the greatest lower bound exactly when every corresponding arrow grade agrees. With different grades **at least one** projection fails. Even into a false domain, `bottom_iff` requires the grade inequality. The proposed F9 reading conflicts with unconditional predicate weakening. [Revised F9](../comparisons/rules.md#common-language-and-assumptions) changes the premise. Equation regrading by `CDer.effReg/effLab` is independent of subtyping.
+§§1.6, 3.11–12, S5, S14 | [Token laws][tokens] prove exclusivity of handles and obligations, formula identity and the unit bound on compatible shares, and splitting with at most one held share. [Imprecise release](../comparisons/traces.md#segments-and-typed-equality) can defeat typed reflexivity outside fitting pools. **Exclusivity does not force consumption.** `keep_total` returns a fresh thread id with its handle in the post, without join or detach. `keep_exits` witnesses a scheduler exit beside any heap. [Spawn and parallel composition][derived] use an empty child post for detach and the level test for total join. Join delivers resources without a return value.
+S3, S5–6, S10 | [The threaded rules][rules] form one positive inductive family. Substitution and elimination of frame require the respective closures of signature laws. Generation excludes read-only invariance and equality-based effects and retains the disjunction/existential tree. The child has its own stoup. Framing two obligation tokens makes the input impossible.
+S8–9, S11–12 | [Lifting, reflection and erasure](../concurrent.md#judgements) have different counterexamples. For S8 use [one total standard typing](../../ssa-heap-total.md) at either flag. [Partial inner lifting fails](../../ssa-heap-exchanges.md) even with exchanges. S11 is T4. Successful erasure alone cannot remove a blocking ghost.
+
+### Ghost operations and totality, §§3.8–10
+
+* [Weakest preconditions][ghost]. For partial framed triples with W1 and
+  finitely supported posts, `exhale_iff` and `exhale_test` give the two
+  tests for determinate removal. `observe_iff` requires a functional
+  witness. `admitted` transfers these tests to accepted concurrent steps.
+  **The ordinary inhale wand is sufficient but too strong.**
+  `inhale_iff` tests extensions whose private names avoid the input and
+  a support of the post. In `wand_not_necessary` a fresh location can
+  avoid a specified name even though the wand tests that very name.
+* [Allocation][cell]. Inhaling a location with a cell containing `v`
+  has exactly the allocation step set at heap `w` iff every name in
+  `v` is already a key of `w`. Otherwise it can also return a name
+  from `v` publicly. The §4.8 equation with a separate `new` stands.
+* [Variants][count]. The unbounded initial inhale followed by a pure
+  countdown gives a well-founded back-edge relation with no decreasing
+  natural rank. This checks the ranking argument at the level of entries.
+* [Interference][refill]. The disjunctive competitor in §3.10 is
+  available everywhere and totally typed. Between removal and
+  replacement it can take the named cell and return. The parent's
+  next inhale then blocks. This is a two-thread run. The proposed
+  total refill typing of the parent is absent from `CDer`. The example
+  does not refute totality for a private fresh allocation.
+
+## Equations §4 and proofs of laws
+
+* **§§4.0–6, L4.** [Value laws, structural rules and congruences][laws]
+  distinguish tree identities from comparisons requiring validity.
+  [`CCtxDer.cong_cDer`][ctx] retains the flag under a typed one-hole
+  context with substitution-closed laws. Unfolding, naturality and
+  diagonal hold by tree identity. Uniqueness needs a decreasing variant.
+  [`Variant.simulate_let`][variant] derives simulation from the square,
+  partial typings and equivariant well-founded decrease in the first body.
+  `simulate` uses typed substituted endpoints for the contracted square
+  and conclusion. Neither assumes totality of the mediator.
+* **§§4.7–9, L1.** [Heap and ghost laws][laws] retain the side conditions
+  even when endpoint validity is known. [`Recovery`][recovery] derives
+  known read from read/observe and allocation/free from the two ghost
+  representations, without assuming the target laws. [`Peak.cancel`][peak]
+  validates cancellation with any finite vector of fresh names, a
+  precise part per witness and fresh availability on the whole state.
+  It needs valid endpoints, W1–2, local equivariant actions, no invention
+  and precise locks. The pinned cancellation constructors cover zero or
+  one name. [Havoc exchange and absorption][havoc] have distinct guards
+  and distinct derivability results in the smaller signature.
+* **§§4.9–11, L3–4.** [Derived rules][laws] cover read forwarding,
+  write-back, dead code, branch selection, label extensionality, meet,
+  existential and use up to a reset absorbed by the receiver.
+  Dead-store elimination tests every possible content.
+  [`Branch.havoc_case`][branch] derives distribution into both arms at
+  either flag from branch typings, determinate removal and substitution
+  closure. Read-only duplication and exchange use unit exits. Discard
+  also needs totality. The [determinism extension][det] uses typed
+  refinement, nonblocking on both sides and totality and determinism
+  on the right. The annotation `det` alone need not imply `nb`.
+* **§§4.12–13, L2.** [All 15 typed instances](../concurrent.md#thread-laws)
+  include seven detach exchanges. Raw fork/join fails for unscoped child
+  returns. Fork motion uses total local prefixes, and local commutation
+  also needs a representable precise child input. Reversing two acquires
+  would require opposite strict level tests (`Tokens.incompatible_orders`).
+  [The two-lock scheduler example](../../../ssa-deadlock-outcomes.md)
+  distinguishes possible deadlock. [Negative equations](../concurrent.md#failed-and-deferred-equations)
+  cover temporary loss of ownership, shared locks, thread ids and
+  diverging local prefixes.
+* **T1, T1′, T2–5.** [Standard soundness and adequacy](../concurrent.md#adequacy)
+  include both flags and both modes. Only inner equations transfer
+  effect predicates. Closed total safety with restored obligations
+  excludes faults, blocking and divergence. Partial `nb` ensures
+  nonempty outcomes but permits some blocked runs. `det` gives a
+  singleton, possibly divergence. `ro` preserves the heap on return.
+  Thread nodes are **unreachable** under the last two promises.
+  `Examples.dead_arm` permits arbitrary thread syntax in an untaken
+  branch even with a total unit-grade typing.
+
+### Limits of the comparison
+
+The [threaded feedback counterexamples](../comparisons/contexts.md#scope-of-414)
+supersede the deterministic fix-ignores claim and unrestricted simulation.
+The variant repair is separate from pure uniformity as a tree identity.
+§4.11 defines refinement by ghost choice. A general equivalence with
+open-pool order and a one-way simulation rule are left for investigation
+there. §4.14's broader independence, nonlocal fork motion and
+replacement effect predicates are proposals. See the [release checklist][release]
+for partial outer S8, pool-only determinism and other outstanding tests.
+This supplement supplies no elimination of the vector law in the smaller
+syntax or general independence proof for every side condition.
+
+## Reproduce
+
+Run `lake --wfail build +Silmaril.SSA.LawsAudit.Thms`, save this as
+`Client.lean` and run `lake env lean -DwarningAsError=true Client.lean`.
+
+```lean
+module
+import Silmaril.SSA.LawsAudit.Thms
+
+open SSA SSA.LawsAudit
+
+example (w : Heap ℕ) :
+    (Std.mach ℕ).step ⟨Std.SEOp.alloc, .num 0⟩ w =
+      some (inhaleSet (Cell.atResult (.num 0)) w) := by
+  apply (Cell.alloc_iff _ _).mpr
+  rw [Val.supp_num]
+  exact Finset.empty_subset _
+
+example : (Refill.eitherCell ℕ).Avail := Refill.available
+#check @Tokens.keep_total
+#check @Variant.simulate_let
+#print axioms Ghost.wand_not_necessary
+#print axioms Peak.cancel
+```
+
+[notice]: ../../../../../NOTICES/KrishnaswamiSSA/README.md
+[port]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
+[api]: ../../../../../Silmaril/SSA/LawsAudit/Thms.lean
+[rules]: ../comparisons/rules.md#threaded-judgements
+[release]: ../release.md#release-checklist
+[names]: ../../../../../Silmaril/SSA/LawsAudit/Names/Thms.lean
+[labels]: ../../../../../Silmaril/SSA/LawsAudit/Labels/Thms.lean
+[tokens]: ../../../../../Silmaril/SSA/LawsAudit/Tokens/Thms.lean
+[derived]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/MetaDerived/Thms.lean
+[ghost]: ../../../../../Silmaril/SSA/LawsAudit/Ghost/Thms.lean
+[cell]: ../../../../../Silmaril/SSA/LawsAudit/Cell/Thms.lean
+[count]: ../../../../../Silmaril/SSA/LawsAudit/Countdown/Thms.lean
+[refill]: ../../../../../Silmaril/SSA/LawsAudit/Refill/Thms.lean
+[laws]: ../comparisons/contexts.md#laws
+[ctx]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/CtxTy/Thms.lean
+[variant]: ../../../../../Silmaril/SSA/LawsAudit/Variant/Thms.lean
+[recovery]: ../../../../../Silmaril/SSA/LawsAudit/Recovery/Thms.lean
+[peak]: ../../../../../Silmaril/SSA/LawsAudit/Peak/Thms.lean
+[havoc]: ../release.md#l1-and-the-two-havoc-rules
+[branch]: ../../../../../Silmaril/SSA/LawsAudit/Branch/Thms.lean
+[det]: ../../ssa-deterministic-rule.md
