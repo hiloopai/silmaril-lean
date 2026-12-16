@@ -98,7 +98,14 @@ theorem returns_iff (h : Related D J m) (p : Paired J U V) (hi : Invariant P) :
     exact expand_return hi ex hp h p
   · exact return_of_archive h p
 
-theorem program_agrees (t : Code A X) : Agree t t :=
-  ⟨faults_iff initial paired_init, fun _ hi => returns_iff initial paired_init hi⟩
+theorem safe_iff (h : Related D J m) (p : Paired J U V) :
+    ¬ RPoolFaults (mach A) (σ, V) m ↔ ∀ f K, Reaches D (σ, U) J f K → ¬Fault f K := by
+  rw [faults_iff h p]
+  exact ⟨fun hn _ _ r bad => hn ⟨_, _, r, bad⟩, fun hn ⟨_, _, r, bad⟩ => hn _ _ r bad⟩
+
+theorem outR_none_iff (h : Related D J m) (p : Paired J U V) :
+    outR (mach A) (σ, V) m = none ↔ Faults D (σ, U) J := by
+  rw [← faults_iff h p]
+  by_cases hf : RPoolFaults (mach A) (σ, V) m <;> simp [outR, hf]
 
 end SSA.RAF.Program.Proofs

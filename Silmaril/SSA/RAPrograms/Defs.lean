@@ -105,14 +105,22 @@ structure Paired (J : Archive A) (U V : RAV.Views A) : Prop where
   threads : Tables J U.thr V.thr
   locks : Tables J U.lk V.lk
 
+/-- The divergence convention of `RPoolDiverges`: a bottom thread or
+steps that can continue forever. No fairness or progress is assumed. -/
+def Diverges (D : Finset A) (c : Control A X × RAV.Views A) (J : Archive A) : Prop :=
+  ∃ Q : Finset A → Control A X × RAV.Views A → Archive A → Prop, Q D c J ∧
+    ∀ E f K, Q E f K → (∃ i, f.1.tree i = some ⊥) ∨
+      ∃ B g L, Step E f K B g L ∧ Q (reserve E B f.1) g L
+
 def start (p : Code A X) : Control A X × RAV.Views A := (St.init p, .init .zero)
 
 /-- Agreement at empty memory. Faults are existential. Their absence
 quantifies over every reachable configuration. Exits are tested independently. -/
-def Agree (p q : Code A X) : Prop :=
-  (RAV.RPoolFaults (RAV.mach A) (start p) .empty ↔ Faults ∅ (start q) (fun _ => .empty)) ∧
-  ∀ P, Invariant P →
+structure Agree (p q : Code A X) : Prop where
+  faults : RAV.RPoolFaults (RAV.mach A) (start p) .empty ↔ Faults ∅ (start q) (fun _ => .empty)
+  returns : ∀ P, Invariant P →
     (CompactReturn (start p) .empty P ↔ MayReturn ∅ (start q) (fun _ => .empty) P)
+  diverges : RAV.RPoolDiverges (RAV.mach A) (start p) .empty ↔ Diverges ∅ (start q) (fun _ => .empty)
 
 end
 end SSA.RAF.Program
