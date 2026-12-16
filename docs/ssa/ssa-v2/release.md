@@ -17,6 +17,9 @@ Their primitive concurrent record rules leave the base claims below unchanged.
 For the 45-note revision see [message passing and run validity at
 a2ebf544](comparisons/refinement-a2ebf544.md). The new G and H labels
 there are local to the concurrent proposals.
+[Decision 67 at e62cbca4](comparisons/refinement-e62cbca4.md)
+adopts validity on runs for partial triples. See that comparison
+for the scope of subsumption and the separate deadlock tests.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 
