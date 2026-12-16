@@ -28,14 +28,25 @@ theorem sc_not_faults (h : Starts T f app hb P D V c o g z) :
     ¬ (sc 𝔸 F I.ty).PoolFaults (start T f hb c) (erase z.1.1) :=
   (sc_below F I.ty).not_faults (sc_equivariant F I.ty) h.not_faults
 
-/-- A mixed world for a typed region or label also constrains every
-strong SC exit. The protocol share and current view belong to an
-existential proof witness. The SC state contains neither. -/
+/-- Recover information about the *physical* final memory. The
+main thread owns a subpart of the whole producing this memory.
+The original frame still fits in its complement. -/
+theorem ra_post {B : Finset 𝔸} {x : X} {U : RA.View 𝔸} {n : Mem 𝔸}
+    (h : Starts T f app hb P D V c o g z)
+    (hx : RPoolExitsV (pool 𝔸 F I.ty) (start T f hb c, Views.init V) z.1.1 B x U n) :
+    ∃ (C : Finset 𝔸) (y : X) (W : RA.View 𝔸) (p rest whole : Atomic.APart 𝔸 F T.Fml),
+      Res.mk B (x, U, n) = Res.mk C (y, W, whole.1.1) ∧
+      (y, W, p) ∈ resultSet P o ∧ Join p rest whole ∧ SSA.Sub g rest :=
+  Proofs.SSA.MixedSCBounds.ra_post h hx
+
+/-- Every strong SC exit also satisfies the typed postcondition
+on a holding in the final heap beside the original frame. -/
 theorem sc_post {B : Finset 𝔸} {x : X} {w : Heap 𝔸}
     (h : Starts T f app hb P D V c o g z)
     (hx : (sc 𝔸 F I.ty).PoolExits (start T f hb c) (erase z.1.1) B x w) :
-    ∃ (C : Finset 𝔸) (y : X) (U : RA.View 𝔸) (n : Mem 𝔸) (p : Atomic.APart 𝔸 F T.Fml),
-      Res.mk B (x, w) = Res.mk C (y, erase n) ∧ (y, U, p) ∈ resultSet P o :=
+    ∃ (C : Finset 𝔸) (y : X) (U : RA.View 𝔸) (p rest whole : Atomic.APart 𝔸 F T.Fml),
+      Res.mk B (x, w) = Res.mk C (y, erase whole.1.1) ∧
+      (y, U, p) ∈ resultSet P o ∧ Join p rest whole ∧ SSA.Sub g rest :=
   Proofs.SSA.MixedSCBounds.sc_post h hx
 
 end Silmaril.SSA.MixedSCBounds

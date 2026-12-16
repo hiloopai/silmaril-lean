@@ -28,16 +28,41 @@ variable {S : Sig} {I : SSA.Guarded.Ref.Interpretation 𝔸 S (State 𝔸 F)}
   {app : F → Val 𝔸 → T.Fml} {hb : f.RetBij} {P : Post 𝔸 F T.Fml X} {D : Finset 𝔸}
   {V : RA.View 𝔸} {c : T.Tr X} {g z : Atomic.APart 𝔸 F T.Fml} {o : Obs}
 
-/-- A mixed world for a typed region or label also constrains every
-strong SC exit. The protocol share and current view belong to an
-existential proof witness. The SC state contains neither. -/
+/-- Recover information about the *physical* final memory. The
+main thread owns a subpart of the whole producing this memory.
+The original frame still fits in its complement. -/
+theorem ra_post {B : Finset 𝔸} {x : X} {U : RA.View 𝔸} {n : Mem 𝔸}
+    (h : Starts T f app hb P D V c o g z)
+    (hx : RPoolExitsV (pool 𝔸 F I.ty) (start T f hb c, Views.init V) z.1.1 B x U n) :
+    ∃ (C : Finset 𝔸) (y : X) (W : RA.View 𝔸) (p rest whole : Atomic.APart 𝔸 F T.Fml),
+      Res.mk B (x, U, n) = Res.mk C (y, W, whole.1.1) ∧
+      (y, W, p) ∈ resultSet P o ∧ Join p rest whole ∧ SSA.Sub g rest := by
+  obtain ⟨d, hd⟩ := h
+  let Aux := Finset 𝔸 × WData 𝔸 (signature 𝔸 F I.ty) (Atomic.CMem 𝔸 F) T.Fml X × Atomic.APart 𝔸 F T.Fml
+  let inv (s : St 𝔸 (signature 𝔸 F I.ty) X × Views 𝔸) m (a : Aux) :=
+    AGoodG I.ty (meaning T.sem) app (fun _ => resultSet P o) (fun _ => ∅) g a.1 s.1 s.2 m a.2.1 a.2.2
+  obtain ⟨C, y, m, s, ⟨D', d', w⟩, _, hg, hs, he⟩ :=
+    hx.chain (pool_equivariant I.ty) inv Prod.fst (fun a _ b => a.1 ⊆ b.1)
+      (by
+        intro _ _ _ _ _ _ h₁ h₂ h₃
+        obtain ⟨E, e, p, hE, he⟩ := Good.step Atomic.cmem_w1 (fun _ _ _ => subset_rfl)
+          (fun _ _ _ => subset_rfl) h₁ h₂ h₃
+        exact ⟨(E, e, p), hE, he⟩) (a := (D, d, z)) hd
+  have hm : w.1.1 = m := hg.mem
+  obtain ⟨r, hr, hj⟩ := hg.prod.take (thr_mem_wslots.mpr (St.main_mem_threads s.1))
+  obtain ⟨q, _, hq⟩ := hr.take (Finset.mem_erase.mpr ⟨by simp, env_mem_wslots⟩)
+  exact ⟨C, y, _, _, r, w, hm.symm ▸ he, (hg.done hs).1, hj, q, join_comm hq⟩
+
+/-- Every strong SC exit also satisfies the typed postcondition
+on a holding in the final heap beside the original frame. -/
 theorem sc_post {B : Finset 𝔸} {x : X} {w : Heap 𝔸}
     (h : Starts T f app hb P D V c o g z)
     (hx : (sc 𝔸 F I.ty).PoolExits (start T f hb c) (erase z.1.1) B x w) :
-    ∃ (C : Finset 𝔸) (y : X) (U : RA.View 𝔸) (n : Mem 𝔸) (p : Atomic.APart 𝔸 F T.Fml),
-      Res.mk B (x, w) = Res.mk C (y, erase n) ∧ (y, U, p) ∈ resultSet P o := by
+    ∃ (C : Finset 𝔸) (y : X) (U : RA.View 𝔸) (p rest whole : Atomic.APart 𝔸 F T.Fml),
+      Res.mk B (x, w) = Res.mk C (y, erase whole.1.1) ∧
+      (y, U, p) ∈ resultSet P o ∧ Join p rest whole ∧ SSA.Sub g rest := by
   obtain ⟨C, y, U, n, hr, eq⟩ := (sc_below F I.ty).exits (sc_equivariant F I.ty) h.not_faults hx
-  obtain ⟨K, a, W, m, _, p, he, _, hp⟩ := h.exits hr
-  exact ⟨K, a, W, m, p, eq.trans (erase_result he), hp⟩
+  obtain ⟨K, a, W, p, r, t, he, hp⟩ := ra_post h hr
+  exact ⟨K, a, W, p, r, t, eq.trans (erase_result he), hp⟩
 
 end Silmaril.Proofs.SSA.MixedSCBounds
