@@ -14,6 +14,14 @@ and the [comparison with bed92cca](../../docs/ssa/ssa-v2/comparisons/protocols-1
 for the revised allocation rule, model morphisms and proofs about returning runs.
 The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
+## CAS lock and counter
+
+The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)
+distinguishes Krishnaswami’s resource proofs from Silmaril’s additional
+proofs about retrying a CAS. This revision has Git trees
+`15c6e1290f485ef84b757ab424ad0b77302b1b0a` for `lean/` and
+`7cf196c37679d4e3b32e710cf8ada8ab532354f0` for `notes/`.
+
 ## Original import
 
 The original source revision is
