@@ -155,8 +155,7 @@ private theorem around {r : CTm T Γ l .reg} {Q : Assn I (A :: Γ)}
   refine .exhale (by simp [CRule.NoRoInv]) μ .unit hd ?_
   exact .conseq (CRule.noRoInv_of_isGen _ rfl) _ body (fun _ _ h => h.1)
 
-/-- Reintroduce the available transfer. Unlike contraction, this direction
-does not need the environment restriction on the effect order. -/
+/-- Reintroduce an available transfer without an environment restriction on the effect order. -/
 theorem cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: Γ)}
     (ha : Q.Avail) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
     (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
@@ -216,16 +215,6 @@ private theorem wrap {r : CTm T Γ l .reg} {Q : Assn I Γ} {F : CAssn T Γ}
   refine .conseq (CRule.noRoInv_of_isGen _ rfl) _ (P := F.wk) ?_ (fun _ _ h => h.1)
   exact CDerOn.inhale_mode (by simp [CRule.NoRoInv]) (by simp [CRule.NoRoInv])
     (fun h δ w => ha h δ.1 w) body
-
-/-- Repeat a reset at the same effect. Total mode requires an available refill. -/
-theorem havoc_repeat {r : CTm T Γ l .reg} {Q : Assn I Γ} (env : E.LeEnv)
-    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
-    (ha : μ = .tot → (Q.wk (A := .unit)).Avail)
-    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
-    CDer Sg E Ax (.reg μ L (CTm.havoc Q (CTm.havoc Q r)) P ε) := by
-  obtain ⟨_, h, g⟩ := havoc_body env d
-  exact exactLeft (.havocIdem r hd) d.toCDer
-    (.conseq μ (wrap hd ha (wrap hd ha g)).toCDer h)
 
 /-- Prepend a stronger reset if it can be removed at the input.
 Determinacy identifies its frame with the residual frame for Q. -/

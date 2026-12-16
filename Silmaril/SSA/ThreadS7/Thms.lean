@@ -8,6 +8,7 @@ import Silmaril.Proofs.SSA.ThreadS7.Labels
 import Silmaril.Proofs.SSA.ThreadS7.Handles
 import Silmaril.Proofs.SSA.ThreadS7.Delay
 import Silmaril.Proofs.SSA.ThreadS7.Fresh
+import Silmaril.Proofs.SSA.ThreadS7.Availability
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -49,13 +50,6 @@ theorem new_discard_expand {r : CTm T Γ l .reg}
     CDer Sg E Ax (.reg μ L (.new r.wk) P ε) :=
   Arguments.new_discard_expand d
 
-/-- Exchange two independent inhales. Only total mode asks for availability. -/
-theorem inhale_exchange {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
-    {r : CTm T (B :: A :: Γ) l .reg} (hq : μ = .tot → Q.Avail) (hr : μ = .tot → R.Avail)
-    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.inhale A Q (.inhale B (R.ren Ren.wk.lift) r)) P ε)) :
-    CDer Sg E Ax (.reg μ L (.inhale B R (.inhale A (Q.ren Ren.wk.lift) (r.ren Ren.swap))) P ε) :=
-  Arguments.inhale_exchange hq hr d
-
 /-- Exchange two determinate removals under the environment order hypothesis. -/
 theorem exhale_exchange {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
     {r : CTm T (B :: A :: Γ) l .reg} (env : E.LeEnv)
@@ -64,27 +58,12 @@ theorem exhale_exchange {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
     CDer Sg E Ax (.reg μ L (.exhale B R (.exhale A (Q.ren Ren.wk.lift) (r.ren Ren.swap))) P ε) :=
   Arguments.exhale_exchange env hq hr d
 
-/-- Move a fresh binder after an independent inhale. -/
-theorem new_inhale_exchange {Q : Assn I (A :: Γ)} {r : CTm T (A :: .base I.loc :: Γ) l .reg}
-    (hq : μ = .tot → Q.Avail)
-    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.new (.inhale A (Q.ren Ren.wk.lift) r)) P ε)) :
-    CDer Sg E Ax (.reg μ L (.inhale A Q (.new (r.ren Ren.swap))) P ε) :=
-  Arguments.new_inhale_exchange hq d
-
 /-- Move a fresh binder after an independent, determinate exhale. -/
 theorem new_exhale_exchange {Q : Assn I (A :: Γ)} {r : CTm T (A :: .base I.loc :: Γ) l .reg}
     (env : E.LeEnv) (hq : ∀ γ, (Q.fam γ).Determinate)
     (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.new (.exhale A (Q.ren Ren.wk.lift) r)) P ε)) :
     CDer Sg E Ax (.reg μ L (.exhale A Q (.new (r.ren Ren.swap))) P ε) :=
   Arguments.new_exhale_exchange env hq d
-
-/-- Undo the swap, including the renaming of the body. -/
-theorem inhale_exchange_back {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
-    {r : CTm T (B :: A :: Γ) l .reg} (hq : μ = .tot → Q.Avail) (hr : μ = .tot → R.Avail)
-    (d : CDerOn Sg E Ax CRule.NoRoInv
-      (.reg μ L (.inhale B R (.inhale A (Q.ren Ren.wk.lift) (r.ren Ren.swap))) P ε)) :
-    CDer Sg E Ax (.reg μ L (.inhale A Q (.inhale B (R.ren Ren.wk.lift) r)) P ε) :=
-  Arguments.inhale_exchange_back hq hr d
 
 /-- Undo the swap of the removals and recover the original body. -/
 theorem exhale_exchange_back {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
@@ -95,22 +74,12 @@ theorem exhale_exchange_back {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
     CDer Sg E Ax (.reg μ L (.exhale A Q (.exhale B (R.ren Ren.wk.lift) r)) P ε) :=
   Arguments.exhale_exchange_back env hq hr d
 
-/-- Reintroduce the available transfer. Unlike contraction, this direction
-does not need the environment restriction on the effect order. -/
+/-- Reintroduce an available transfer without an environment restriction on the effect order. -/
 theorem cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: Γ)}
     (ha : Q.Avail) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
     (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
     CDer Sg E Ax (.reg μ L (.inhale A Q (.exhale .unit Q.wk r.wk.wk)) P ε) :=
   Arguments.cancellation_expand ha hd d
-
-/-- Reintroduce a fresh transfer. In total mode the pinned inhale rule
-checks availability in every extended environment. -/
-theorem fresh_cancellation_expand {r : CTm T Γ l .reg} {Q : Assn I (A :: .base I.loc :: Γ)}
-    (ha : Q.AvailNu) (total : μ = .tot → Q.Avail)
-    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
-    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
-    CDer Sg E Ax (.reg μ L (.new (.inhale A Q (.exhale .unit Q.wk r.wk.wk.wk))) P ε) :=
-  Arguments.fresh_cancellation_expand ha total hd d
 
 /-- Factor a havoc typing through a residual frame. The body accepts
 *every* compatible refill, which includes the original removed part. -/
@@ -126,24 +95,6 @@ theorem havoc_contract {Q : Assn I Γ} {r : CTm T Γ l .reg} (env : E.LeEnv)
     (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
     CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε) :=
   Arguments.havoc_contract env d
-
-/-- Repeat a reset at the same effect. Total mode requires an available refill. -/
-theorem havoc_repeat {r : CTm T Γ l .reg} {Q : Assn I Γ} (env : E.LeEnv)
-    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
-    (ha : μ = .tot → (Q.wk (A := .unit)).Avail)
-    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
-    CDer Sg E Ax (.reg μ L (CTm.havoc Q (CTm.havoc Q r)) P ε) :=
-  Arguments.havoc_repeat env hd ha d
-
-/-- Prepend a stronger reset if it can be removed at the input.
-Determinacy identifies its frame with the residual frame for Q. -/
-theorem havoc_prepend {r : CTm T Γ l .reg} {Q Q' : Assn I Γ} (env : E.LeEnv)
-    (ent : Q'.Entails Q) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
-    (ha : μ = .tot → (Q'.wk (A := .unit)).Avail)
-    (owns : P.Entails ((liftA T Q').star .top))
-    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
-    CDer Sg E Ax (.reg μ L (CTm.havoc Q' (CTm.havoc Q r)) P ε) :=
-  Arguments.havoc_prepend env ent hd ha owns d
 
 end Inner
 
@@ -381,5 +332,80 @@ theorem new_inhale_fails (γ : T.parts.env Γ) (a : T.parts.ty (.base I.loc))
   Arguments.new_inhale_fails γ a overlap
 
 end Fresh
+
+section Availability
+
+open Nom SepAlg Ref
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : Ref.Model 𝔸 S W} {T : ThrModel I} {Sg : Specs I} {E : CEffAlg T} {Ax : CAx T}
+  {Γ : Ctx S} {l k : S.LTy} {A B : S.Ty} {μ : Mode} {L : LTyR T.parts Γ l}
+  {P : CAssn T Γ} {ε : E.E Γ}
+
+/-- Exchange independent inhales in either mode. No external availability
+proof is required, even for an empty context sort or impossible input. -/
+theorem swap_inhales {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
+    {r : CTm T (B :: A :: Γ) l .reg}
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.inhale A Q (.inhale B (R.ren Ren.wk.lift) r)) P ε)) :
+    CDer Sg E Ax (.reg μ L (.inhale B R (.inhale A (Q.ren Ren.wk.lift) (r.ren Ren.swap))) P ε) :=
+  Arguments.swap_inhales d
+
+/-- Undo the exchange at exactly the old mode and grade. -/
+theorem unswap_inhales {Q : Assn I (A :: Γ)} {R : Assn I (B :: Γ)}
+    {r : CTm T (B :: A :: Γ) l .reg}
+    (d : CDerOn Sg E Ax CRule.NoRoInv
+      (.reg μ L (.inhale B R (.inhale A (Q.ren Ren.wk.lift) (r.ren Ren.swap))) P ε)) :
+    CDer Sg E Ax (.reg μ L (.inhale A Q (.inhale B (R.ren Ren.wk.lift) r)) P ε) :=
+  Arguments.unswap_inhales d
+
+/-- Move a fresh binder after an independent inhale, inferring availability. -/
+theorem delay_new {Q : Assn I (A :: Γ)} {r : CTm T (A :: .base I.loc :: Γ) l .reg}
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (.new (.inhale A (Q.ren Ren.wk.lift) r)) P ε)) :
+    CDer Sg E Ax (.reg μ L (.inhale A Q (.new (r.ren Ren.swap))) P ε) :=
+  Arguments.delay_new d
+
+/-- A fresh binder does not localize the total availability check in
+the pinned rules. One inhabited input forces global availability. -/
+theorem fresh_inhale_requires {Q : Assn I (A :: .base I.loc :: Γ)}
+    {r : CTm T (A :: .base I.loc :: Γ) l .reg}
+    (d : CDer Sg E Ax (.reg .tot L (.new (.inhale A Q r)) P ε))
+    (h : ∃ γ, (P.sat γ).Nonempty) : Q.Avail :=
+  Arguments.fresh_inhale_requires d h
+
+/-- Exact criterion for expanding a fresh cancellation at the original
+grade. The condition also follows from a typing at *any* grade. -/
+theorem fresh_cancellation_iff {r : CTm T Γ l .reg} {Q : Assn I (A :: .base I.loc :: Γ)}
+    (ha : Q.AvailNu) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε)) :
+    CDer Sg E Ax (.reg μ L (.new (.inhale A Q (.exhale .unit Q.wk r.wk.wk.wk))) P ε) ↔
+      (μ = .tot → (∃ γ, (P.sat γ).Nonempty) → Q.Avail) :=
+  Arguments.fresh_cancellation_iff ha hd d
+
+/-- Necessary even for unrestricted typings at an arbitrary grade. -/
+theorem havoc_requires {Q : Assn I Γ} {r : CTm T Γ l .reg}
+    (d : CDer Sg E Ax (.reg μ L (CTm.havoc Q r) P ε)) :
+    P.Entails ((liftA T Q).star .top) ∧
+      (μ = .tot → (∃ γ, (P.sat γ).Nonempty) → (Q.wk (A := .unit)).Avail) :=
+  Arguments.havoc_requires d
+
+/-- Expand havoc-absorb exactly when the stronger removal is supplied
+and, at a live total input, its refill is globally available. -/
+theorem havoc_absorb_iff {r : CTm T Γ l .reg} {Q Q' : Assn I Γ} (env : E.LeEnv)
+    (ent : Q'.Entails Q) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    CDer Sg E Ax (.reg μ L (CTm.havoc Q' (CTm.havoc Q r)) P ε) ↔
+      P.Entails ((liftA T Q').star .top) ∧
+        (μ = .tot → (∃ γ, (P.sat γ).Nonempty) → (Q'.wk (A := .unit)).Avail) :=
+  Arguments.havoc_absorb_iff env ent hd d
+
+/-- Repetition needs no extra availability proof. -/
+theorem havoc_idem_expand {r : CTm T Γ l .reg} {Q : Assn I Γ} (env : E.LeEnv)
+    (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (d : CDerOn Sg E Ax CRule.NoRoInv (.reg μ L (CTm.havoc Q r) P ε)) :
+    CDer Sg E Ax (.reg μ L (CTm.havoc Q (CTm.havoc Q r)) P ε) :=
+  Arguments.havoc_idem_expand env hd d
+
+end Availability
 
 end SSA.ThreadS7
