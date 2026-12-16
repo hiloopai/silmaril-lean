@@ -192,8 +192,8 @@ model groupoid is empty**, and that condition suffices.
 `Examples.failure_not_surjective` covers the empty signature and any
 number of effectful instructions with profile `1 → 0`. A pure
 instruction with that profile makes the groupoid empty by
-`Examples.impossible_pure`. Failure of essential surjectivity concerns
-backgrounds. It does not by itself separate the equational theories.
+`Examples.impossible_pure`. The obstruction concerns backgrounds. The final section below
+compares the equational theories of these models.
 
 ## Essential surjectivity over an arbitrary base
 
@@ -223,6 +223,53 @@ result.
 Thinness is **not** necessary for one model to be in the image.
 `Examples.adjoint_contrast` proves that the pure functor has a right
 adjoint for relations and has none for stationary sequences of relations.
+
+## Can equations detect membership?
+
+**Over Set, no set of these equations can define the Kleisli image at a
+signature with a model.** This applies separately to each calculus in
+the table above, even with infinitely many premises and arbitrary
+signature links.
+
+For an interpretation over `sequences K`, [point](../../../Silmaril/SSA/CalculusInstitution/KleisliImageObservationDefs.lean)
+evaluates each effectful primitive at the same coordinate.
+`point_restrict` commutes with signature change.
+[point_eval](../../../Silmaril/SSA/CalculusInstitution/KleisliImageObservation.lean)
+projects any direct denotation, including feedback, to the denotation
+of the term in that coordinate. The proof adapts the heterogeneous
+congruence argument of Krishnaswami's `lean/SSA/Model/Transport.lean`
+to projections which need not be invertible. Pure values agree at
+every coordinate. The D translation reduces label equality to direct
+equality, and the result for labels passes to the SSA forms.
+
+Use `iter_pointwise`, `pure_pointwise`, `lab_pointwise`,
+`lexical_pointwise`, `strict_pointwise`, `anf_pointwise` or
+`program_pointwise` with the following results.
+
+* `sat_sequence` identifies the theory of a model with the intersection
+  of the coordinate theories. `sat_constant` identifies the theory of
+  a constant lift with the original theory.
+* [sequence_entails_iff](../../../Silmaril/SSA/CalculusInstitution/KleisliImageTheory.lean)
+  compares **all** interpretations over a fixed background with
+  **all** interpretations over its sequence extension. Consequence
+  agrees for arbitrary premises, even allowing nonconstant primitives.
+* `thin_of_closed` gives a necessary condition over any base.
+  If the image is closed in the institution's Galois connection,
+  each of its members must be thin.
+* `set_closed_iff` characterizes closure over Set, and
+  `set_not_axiomatizable` rules out every proposed defining theory
+  in an inhabited component. The relations background supplies a
+  representable, non-thin member. The constant lift satisfies exactly
+  the same equations and lies outside the image.
+* `Indexed.sequence_entails_iff` and `Indexed.set_not_axiomatizable`
+  apply these results to the indexed presentations. In the packet
+  example, `repeated_outside` and `repeated_same_theory` give an explicit
+  pair of models agreeing on every linked mixed computation equation.
+
+This leaves open whether consequence over **all** categorical backgrounds
+coincides with consequence over all monadic ones on a given base.
+The sequence construction applied to a monadic background cannot
+separate those consequence relations.
 
 ## Checks
 

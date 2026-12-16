@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.CalculusInstitution.KleisliImage
-public import Silmaril.SSA.Krishnaswami.Model.RelMonad.Thms
 
 /-!
 # Two effectful instructions with an ordered result
@@ -17,7 +16,7 @@ namespace Silmaril.SSA.CalculusInstitution.Freyd.KleisliImage.Examples
 open CategoryTheory
 open _root_.SSA (Sig Interp)
 open _root_.SSA.Indexed (Profile Expr institution expressions expansion)
-open _root_.SSA.TypeModel (rel relEquiv powerset)
+open _root_.SSA.TypeModel (rel)
 
 /-- A binary pure instruction returns one bit. Each nullary effect
 returns three bits. All four profiles use the same base sort. -/
@@ -46,7 +45,7 @@ def packetInterp : Interp packetSig rel.{0} where
   eop b _ := {(b, false, !b)}
 
 def packetModel : Image Type packetSig :=
-  ⟨⟨rel, ((ofMonad powerset.toStrongMonad).pull relEquiv).representable⟩, packetInterp⟩
+  ⟨⟨rel, rel_representable⟩, packetInterp⟩
 
 /-- The pure functor into relations has a right adjoint. For stationary
 sequences of relations no right adjoint exists. -/
@@ -106,5 +105,20 @@ theorem no_expansion :
 the Kleisli image. This time the failure concerns the *background*. -/
 theorem packets_not_surjective : ¬ (embed Type packetSig).EssSurj :=
   fun h => ((set_essSurj_iff _).mp h).false ((includeImage Type packetSig).obj packetModel)
+
+/-- Keep the packet instructions unchanged at every coordinate. -/
+def repeated : Categorical Type packetSig :=
+  ⟨sequences rel, constantInterp rel packetInterp⟩
+
+theorem repeated_outside : ¬ (embed Type packetSig).essImage repeated :=
+  fun h => rel_unrepresented ((essImage_iff _).mp h PUnit)
+
+/-- Every linked equation agrees between the nonrepresentable model
+and the reconstructed monadic model, including the false packet claim. -/
+theorem repeated_same_theory (p : Sentence terms.language packetSig) :
+    ((institution .mixed terms ((iter .imp).categoricalIsos Type)).obj packets).Sat repeated p ↔
+      ((institution .mixed terms ((iter .imp).monadicIsos Type)).obj packets).Sat (recover packetModel) p :=
+  (sat_constant (Pointwise.inherited (iter_pointwise Type .imp) (Indexed.lower terms)) packetInterp p).trans
+    (sat_recover (Invariant.inherited (iter_invariant Type .imp) (Indexed.lower terms)) packetModel p).symm
 
 end Silmaril.SSA.CalculusInstitution.Freyd.KleisliImage.Examples
