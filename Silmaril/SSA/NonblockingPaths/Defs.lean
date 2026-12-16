@@ -27,6 +27,10 @@ structure Move (E : Env A W) where
   marked : Bool
   target : E.Q
 
+/-- All names made by the environment, excluding private thread names. -/
+def names [DecidableEq A] {E : Env A W} (path : List (Move E)) : Finset A :=
+  path.foldr (fun e N => e.made ∪ N) ∅
+
 /-- The observer remembers the moves in chronological order. Its frame
 is unchanged. From an empty history only legal paths can be recorded. -/
 def history (E : Env A W) : Env A W where
