@@ -18,7 +18,7 @@ with effect transfer inside the derivation. Neither needs a depth bound.
 | D8–D12, T2/T4 | [Mixed soundness](../../ssa-outer-soundness.md) uses valid specs, signature laws at typed equality, local equivariant actions, no invention, W1, W2 and precise locks. Inner equations allow effect transfer. P7 yields pool equality. Unrestricted outer transfer fails for all three predicates. Embedded trees admit reflection if empty tokens are admissible at each tested heap. |
 | D13(b), T3, pinned grammar | [`pinned_ctxEq`][api] applies P6 to both valid regions and their pool equality. `Pool.Fill.CtxEq` quantifies over safe non-stopping `Pool.Holed` programs with an initially empty token part, known filling, heap and frame names, and compatible heap frame. |
 | T3, typed syntax | [`typed_out`][api] uses [coverage](../../../ssa-context-holes.md) and P5. Any typed region context, admissible environment, heap with empty tokens and an allowed obligation, and compatible frame suffice. Both runs are fault-free and have identical outcomes including divergence. These observations omit deadlock. |
-| P4/T3 representation | **False for exact trees.** [`not_holed`][api] refutes even entry-by-entry representation. [`covered`][api] gives the repair on equivariant, obligation-independent fillings. [`Observed.represents`][observed] gives a pinned representative of the counterexample modulo scheduler outcomes. |
+| P4/T3 representation | **False in general, even for scheduler outcomes.** [`Opaque.no_typed_representation`][opaque] uses one entry and one compatible frame. In the standard heap example [`not_holed`][api] refutes exact representation and [`Observed.represents`][observed] gives an observational representative. Both contexts have exact coverage on obligation-independent fillings. |
 | T5 | [`EffectResults.standard`](../../../ssa-effect-results.md) starts a closed single-exit typing with empty tokens. Nonblocking gives some outcome, determinism a singleton (possibly divergence), read-only an unchanged heap and no bound names on exit. Possible progress allows blocked paths. |
 | Converse of P6 | [`ConcurrentCompleteness.not_complete`](../../../../../Silmaril/SSA/ConcurrentCompleteness/README.md) separates closed observations from open ends recording live lock formulas. Hiding formulas or requiring destruction changes the question. |
 
@@ -92,15 +92,66 @@ the closed tests does not settle representability as an exact tree.
   [Recursive substitution][rec] has its own certificate. Neither proves
   expressibility of every typed context by the pinned inductive formers.
 
-**Remaining question.** Given an arbitrary typed context and admissible
-entry with known names and no thread tokens, does some single pinned
-program match `out` for all valid region terms and all compatible known
-frames? [`Represents`][observed-defs] asks this also for semantic
-fillings, keeping the declared return contract. Typing alone supplies
-a logical witness. It need not identify a token from the return value
-or provide a readable cell. The two-contract equivalence reduces this
-question for the example's hole to the fixed-token contract. It does
-not assert existence for every context at that contract.
+### Uniform representation fails in the parametric calculus
+
+Fix the hole type and an admissible entry with no thread tokens. Can one
+non-stopping `Pool.Holed` program match the plugged context's `out` on
+every valid syntactic region and every known compatible frame?
+**No.** [`Opaque.obstruction`][opaque] allows any known names and
+return postcondition. One frame and three regions of the same partial
+type and effect suffice. [`no_representative`][opaque] also refutes
+[`Observed.Represents`][observed-defs], which tests semantic fillings.
+
+The [model][opaque-defs] has two exclusive nameless resources. Start
+with red, the token `obs ⊤ ∅` and blue as the external frame. The hole
+requires that token on red and `obs ⊤ {0}` on blue. The [pinned
+`postD`][postd] existentially quantifies the exit lockset. On a jump
+back to the loop it therefore permits either piece with the **same
+reply**. Exchanging ownership and frame leaves the whole state
+unchanged. The three substitutions are pure jumps. No actual exchange,
+lock acquisition or new opaque instruction is needed.
+
+| Region bits | First argument (left) | Second argument (right) | Plugged loop's entire closed outcome set |
+| --- | --- | --- | --- |
+| `true true` | Advance to right | Exit | Unit return, unchanged state, no bound names |
+| `true false` | Advance to right | Repeat right | Divergence only |
+| `false true` | Repeat left | Exit if called | Divergence only |
+
+**Why every representative fails.** By [`one_argument`][opaque], if
+the program can return on the first row, agreement at one argument
+with the allowed token keeps a return possible. One of the other rows
+always agrees there. The proof uses only membership of a return in
+the nonfaulting `out` set.
+
+* [`posted`, `no_common_token`][opaque] explain the ambiguity. After
+  one call the continuation must be safe for both splits. [Replay][opaque-split]
+  first keeps calls at the red token fixed, then keeps those at the blue
+  token fixed. The intermediate filling is valid and token-dependent,
+  as permitted by the original `Pool.Fill.Has`. Agreement with plugging
+  is tested only on syntactic regions.
+* [Composition][opaque-query] covers arbitrary binds and all finite
+  loop rounds, including silent ones. The [scheduler proof][opaque-sched]
+  allows ghost steps and fresh names. The frame prevents ownership of
+  the entire thread invariant, so neither fork nor lock creation is
+  available. Initially there are no handle or lock tokens.
+* [`typed_on`, `typed_region`, `valid`, `covered`][opaque] certify the
+  example. The model satisfies W1, W2, locality, equivariance, no
+  invention, valid instruction specifications and precise thread formulas.
+  It uses Krishnaswami's `Model.restate` with scheduler choice as its
+  only enabled base instruction. All concurrent ghost operations remain.
+
+This settles uniform representation over the pinned **parametric**
+models. Existence for every context of the standard heap machine
+alone remains open. A failure to represent three tests jointly gives
+no pair equal in every pinned test and separated by typed syntax.
+Neither P6 nor T3's implication for derivable equations is refuted.
+
+[opaque]: ../../../../../Silmaril/SSA/ContextsComparison/Opaque/Thms.lean
+[opaque-defs]: ../../../../../Silmaril/SSA/ContextsComparison/Opaque/Defs.lean
+[postd]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Valid/Defs.lean
+[opaque-split]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Split.lean
+[opaque-query]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Query.lean
+[opaque-sched]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Opaque/Scheduler.lean
 
 [observed]: ../../../../../Silmaril/SSA/ContextsComparison/Observed/Thms.lean
 [observed-defs]: ../../../../../Silmaril/SSA/ContextsComparison/Observed/Defs.lean
@@ -297,6 +348,35 @@ example : ¬ Pool.Fill.CtxEq (model ℤ).Mt T.sem (regTy (L Δ) Reindex.cells) �
 [defs]: ../../../../../Silmaril/SSA/ContextsComparison/Defs.lean
 [api]: ../../../../../Silmaril/SSA/ContextsComparison/Thms.lean
 [replay]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Replay.lean
+
+For the scheduler refutation, build
+`lake --wfail build +Silmaril.SSA.ContextsComparison.Opaque.Thms`
+and run this client separately.
+
+```lean
+module
+import Silmaril.SSA.ContextsComparison.Opaque.Thms
+
+open SSA SSA.Ref SSA.ContextsComparison.Opaque
+open scoped SSA.ProdAlg
+
+example : CCtxDer specs effects noLaws (fun _ => True) label (input args)
+    (.reg done loop (input [])) := typed_on _ _ _ trivial
+
+example : ContextHoles.Covers label (input args) id (.reg done loop (input [])) :=
+  covered
+
+example : closed ((loop.plug (region true false)).den ()) = some {none} :=
+  out_loop true false
+
+example : ¬ ∃ Φ, SSA.ContextsComparison.Observed.Represents
+    label (input args) loop done () on ∅ red Φ := no_representative ∅
+
+#check one_argument
+#check no_typed_representation specs effects noLaws
+#print axioms obstruction
+#print axioms no_representative
+```
 
 For Laws, build the nine additional headers with `lake --wfail build`
 and a leading `+` on each module name. This example instantiates the
