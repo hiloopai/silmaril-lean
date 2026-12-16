@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Types.Defs
 import Silmaril.Proofs.Dwarf.Types.Correctness
+import Silmaril.Proofs.Dwarf.Types.Projection
 
 /-! # Static layout and independent ABI correspondence -/
 
@@ -55,5 +56,17 @@ theorem Graph.Correct.follow_eq (h : g.Correct root key abi expected) (path : Li
     follow abi expected path = (follow g.lookup root path).map key := by
   rw [← h.2.1]
   exact Proofs.Dwarf.Types.follow_eq h.2.2.1 h.2.2.2 h.1 path
+
+/-- Every successful projection has positive width and fits inside the root. -/
+theorem project?_bounds {table : ABI} {path : List Selector} {result : Span}
+    (hp : project? table root path = some result) :
+    ∃ n, (table root).bind Shape.bytes = some n ∧
+      0 < result.width ∧ result.start + result.width ≤ 8 * n :=
+  Proofs.Dwarf.Types.Selection.bounds hp
+
+/-- Every nested selection agrees on failure or on type, offset, width and bit-field status. -/
+theorem Graph.Correct.project_eq (h : g.Correct root key abi expected) (path : List Selector) :
+    project? abi expected path = (project? g.lookup root path).map (Span.rename key) :=
+  Proofs.Dwarf.Types.Selection.project_eq h path
 
 end Silmaril.Dwarf.Types

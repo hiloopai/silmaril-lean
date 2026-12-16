@@ -44,6 +44,25 @@ what a running machine contains. A structurally consistent layout can still
 disagree with the compiler. In the client, moving `next` from byte 8 to
 byte 4 preserves `Valid` but fails agreement.
 
+## Select a subobject
+
+After validation, use `project? g.lookup root path` to query a range
+relative to the root. An empty path needs a sized root. Select members
+by zero-based ordinal with `.field`, contiguous array elements by
+zero-based index with `.element`, and modifier targets with `.unmodify`.
+Going past a bit field, dereferencing a pointer, selecting the wrong kind
+of node or exceeding an index bound fails. In the client,
+`[.unmodify, .element 1, .field 1]` selects the five flag bits starting
+at bit 131 of a pair of nodes.
+
+`project?_bounds` proves containment even without graph validity.
+`Graph.Correct.project_eq` proves the same selection in compiler IR
+returns the same bit start, width and bit-field marker with the mapped
+type ID, or fails on both sides. A range check alone cannot establish
+target resolution, element stride or layout consistency. Run validation
+before relying on the result. These are bit coordinates, with no memory
+read, address arithmetic or register allocation.
+
 ## Static profile
 
 Section numbers refer to the DWARF Committee's

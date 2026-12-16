@@ -78,3 +78,24 @@ example : valid #[.base .unsigned 4, .enumeration 4 0 [("one", 1)],
 example : valid #[.base .unsigned 4, .arrayType 11 3 0] = false := by decide +kernel
 example : valid #[.base .unsigned 4, .record .unionType 4 [
     ⟨some "x", 0, 0, 32, false⟩, ⟨some "y", 0, 0, 32, false⟩]] = true := by decide +kernel
+
+-- Select flags in the second element of a typedef for a two-node array.
+def batch : Graph := Graph.ofTypes <|
+  (debugNode 8).types ++ #[.arrayType 32 2 0, .modified .typedef (some 32) 4]
+
+def batchIR : ABI
+  | 44 => some (.arrayType 32 2 40)
+  | 45 => some (.modified .typedef (some 32) 44)
+  | i => compiler i
+
+theorem batch_ok : batch.validate 5 key batchIR 45 = .ok () := by decide +kernel
+
+example (path : List Selector) :
+    project? batchIR 45 path = (project? batch.lookup 5 path).map (Span.rename key) :=
+  (Graph.validate_iff.mp batch_ok).project_eq path
+
+example : project? batch.lookup 5 [.unmodify, .element 1, .field 1] =
+    some ⟨1, 131, 5, true⟩ := by decide +kernel
+example : project? batch.lookup 5 [.unmodify, .element 2] = none := by decide +kernel
+example : project? batch.lookup 0 [.field 2, .field 0] = none := by decide +kernel
+example : project? batch.lookup 3 [] = none := by decide +kernel

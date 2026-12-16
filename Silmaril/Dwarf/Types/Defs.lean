@@ -216,4 +216,52 @@ def follow (table : Nat → Option Shape) (i : Nat) : List Nat → Option Nat
 def Graph.Depends (g : Graph) (child parent : Nat) : Prop :=
   ∃ s, g.lookup parent = some s ∧ child ∈ s.dependencies
 
+/-- A member ordinal, zero-based array index, or explicit traversal of a modifier. -/
+inductive Selector where
+  | field (ordinal : Nat)
+  | element (index : Nat)
+  | unmodify
+  deriving DecidableEq, Repr
+
+/-- Bit range relative to the root object. A bit field is a terminal selection. -/
+structure Span where
+  typeId : Nat
+  start : Nat
+  width : Nat
+  bitField : Bool := false
+  deriving DecidableEq, Repr
+
+def Span.rename (key : Nat → Nat) (s : Span) : Span := { s with typeId := key s.typeId }
+
+def Span.shift (base : Nat) (s : Span) : Span := { s with start := base + s.start }
+
+def Member.span (m : Member) : Span := ⟨m.typeId, m.start, m.width, m.bitField⟩
+
+/-- A direct selection in coordinates relative to the enclosing type. -/
+def Shape.select? : Shape → Selector → Option Span
+  | .record _ _ ms, .field i => ms[i]?.map Member.span
+  | .arrayType bytes count elem, .element i =>
+    if i < count then
+      let width := 8 * (bytes / count)
+      some ⟨elem, i * width, width, false⟩
+    else none
+  | .modified _ (some n) t, .unmodify => some ⟨t, 0, 8 * n, false⟩
+  | _, _ => none
+
+/-- Descend only within object storage. This operation never follows a pointer. -/
+def Span.descend? (table : ABI) (outer : Span) : List Selector → Option Span
+  | [] => some outer
+  | sel :: rest => do
+    let shape ← table outer.typeId
+    let child ← shape.select? sel
+    if outer.bitField = true ∨ child.width = 0 ∨ child.start + child.width > outer.width then none
+    else Span.descend? table (child.shift outer.start) rest
+
+/-- Query a validated table. An empty path selects the complete root object. -/
+def project? (table : ABI) (root : Nat) (path : List Selector) : Option Span := do
+  let shape ← table root
+  let size ← shape.bytes
+  if size == 0 then none
+  else Span.descend? table ⟨root, 0, 8 * size, false⟩ path
+
 end Silmaril.Dwarf.Types
