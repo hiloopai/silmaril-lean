@@ -82,6 +82,18 @@ theorem satisfaction (q : SCF.IfWhile.Program O I R) :
   rw [candidate_iff]
   simp only [lower_tree]
 
+/-- Equational certificates suffice even for independent λ_iter syntax. -/
+theorem validate_candidate {t : Program (Instr O) [row I] (row R)} (h : SSA.Eqv t (lower p)) :
+    target M t (input M x) s = native M p x s :=
+  (congrFun ((Traces.free M).interp.sound h) _).trans (lower_tree M p x s)
+
+/-- One distinguishing observation rules out an equational certificate. -/
+theorem reject_candidate (t : Program (Instr O) [row I] (row R)) (o : Observation M (row R))
+    (bad : ¬ (treeObserves (target M t (input M x) s) o ↔ treeObserves (native M p x s) o)) :
+    ¬ SSA.Eqv t (lower p) := by
+  intro h
+  exact bad (by rw [validate_candidate M p x s h])
+
 theorem validate {q : SCF.IfWhile.Program O I R} (h : SSA.Eqv (lower p) (lower q)) :
     native M p x s = native M q x s := by
   rw [← close_eq, ← close_eq, Traces.validate_tree M (c := close p) (d := close q) h]
