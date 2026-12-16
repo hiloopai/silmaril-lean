@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.BasePreservation.Live.Thms
-public import Silmaril.SSA.BasePreservation.Endpoints.Thms
 
 /-!
 # The caller's domain in one-name replacement
@@ -45,5 +44,17 @@ def compare (D : Assn (model N) Δ) : Site.J N :=
 
 /-- The part of the equation that might require a different proof after reindexing. -/
 def remaining : Site.J N := compare s σ ((input s σ).and (changed s σ))
+
+/-- The caller has a compatible frame for every producer input.
+Every successful run leaves a live private name. -/
+def AlwaysLive : Prop :=
+  ∀ γ p, p ∈ s.P.sat γ → (∃ f w, f ∈ s.F.sat γ ∧ SepAlg.Join p f w) ∧ ¬ Live.Unbound s γ p
+
+/-- Restrict the original precondition to live, callable inputs.
+One extra location tests whether the promise ever changes here. -/
+def core : Site N :=
+  { s with
+    P := (s.P.and (enabled (s.P.star s.F))).and (changed s (Subst.ofRen (Ren.wk (A := Addr)))).ex
+    exactPre := fun γ _ h _ k => s.exactPre γ h.1.1 k.1.1 }
 
 end SSA.BasePreservation.CallDomain

@@ -18,7 +18,7 @@ open Nom Ref SSA.Std BaseStructure BaseStructure.Standard Escape SepAlg
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ Δ : Ctx sig}
   {A : sig.Ty} {l : sig.LTy} {L : LTyR (model N) Γ l} {ε : Fx}
 
-private theorem restrictStatement {P T F : Assn (model N) Γ} {Q : Assn (model N) (A :: Addr :: Γ)}
+theorem restrictStatement {P T F : Assn (model N) Γ} {Q : Assn (model N) (A :: Addr :: Γ)}
     {r : RTm (model N) (A :: Γ) l .reg} (h : T.Entails P) (he : HeapTypicality.Exact P)
     (d : Proven (.reg .part L (statement P Q r) (T.star F) ε)) :
     Proven (.reg .part L (statement T Q r) (T.star F) ε) ∧
