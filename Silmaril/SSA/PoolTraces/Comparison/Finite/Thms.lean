@@ -79,15 +79,14 @@ theorem UnifHyp.mono (H : UnifHyp M sem J J' sd c c' τ) {sd' : Finset 𝔸} (h 
     UnifHyp M sem J J' sd' c c' τ :=
   UnifHyp.proof_mono H h
 
-/-- A tree that is safe for `J` at the states after it, with `τ` at those states, is safe for `J'` after
-them. -/
+/-- Mapping the result of a safe round preserves the invariant of its image. -/
 theorem UnifHyp.safe_rmap (H : UnifHyp M sem J J' sd c c' τ) {D : Finset 𝔸}
     {t : Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)} {p : Part 𝔸 W Fml} (hsd : sd ⊆ D)
     (ht : M.SafeD sem (fun D => sumPost Set.univ (J D)) (fun _ => ∅) D t p) :
     M.SafeD sem (fun D => sumPost Set.univ (J' D)) (fun _ => ∅) D (Tree.bind t (Tree.rmap τ)) p :=
   UnifHyp.proof_safe_rmap H hsd ht
 
-/-- `n` rounds of `c`, with `τ` at the states after them, are safe, for `J'` after them. -/
+/-- Safety of the mapped result after finitely many original rounds. -/
 theorem UnifHyp.safe_rounds_rmap (H : UnifHyp M sem J J' sd c c' τ) (n : ℕ) {D : Finset 𝔸}
     {a : A} {p : Part 𝔸 W Fml} (hsd : sd ⊆ D)
     (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) (hm : (a, p) ∈ J D) :
@@ -95,15 +94,14 @@ theorem UnifHyp.safe_rounds_rmap (H : UnifHyp M sem J J' sd c c' τ) (n : ℕ) {
       (Tree.bind (Tree.rounds c n a) (Tree.rmap τ)) p :=
   UnifHyp.proof_safe_rounds_rmap H n hsd ha hm
 
-/-- `n` rounds of `c'` from the image of a state of `J` are safe, for `J'` after them. -/
+/-- Safety of finitely many rounds starting at the image of an entry. -/
 theorem UnifHyp.safe_rounds' (H : UnifHyp M sem J J' sd c c' τ) (n : ℕ) {D : Finset 𝔸}
     {a : A} {p : Part 𝔸 W Fml} (hsd : sd ⊆ D)
     (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) (hm : (a, p) ∈ J D) :
     M.SafeD sem (fun D => sumPost Set.univ (J' D)) (fun _ => ∅) D (Tree.rounds c' n (τ a)) p :=
   UnifHyp.proof_safe_rounds' H n hsd ha hm
 
-/-- **The rounds, one way.**  If a round of `c` with `τ` after is below a round of `c'` from the image of
-the state, at each part of `J`, then so are `n` rounds. -/
+/-- Lift forward inclusion to any finite number of rounds, mapping the final feedback state. -/
 theorem Le.rounds_unif (H : UnifHyp M sem J J' sd c c' τ)
     (hle : ∀ D a p, sd ⊆ D →
       Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) → (a, p) ∈ J D →
@@ -113,8 +111,7 @@ theorem Le.rounds_unif (H : UnifHyp M sem J J' sd c c' τ)
     Le M sem D (Tree.bind (Tree.rounds c n a) (Tree.rmap τ)) (Tree.rounds c' n (τ a)) p :=
   Le.proof_rounds_unif H hle n hsd ha hm
 
-/-- **The rounds, the other way.**  If a round of `c'` from the image of the state is below a round of `c`
-with `τ` after, at each part of `J`, then so are `n` rounds. -/
+/-- Lift reverse inclusion to any finite number of rounds. -/
 theorem Le.rounds_unif' (H : UnifHyp M sem J J' sd c c' τ)
     (hle : ∀ D a p, sd ⊆ D →
       Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) → (a, p) ∈ J D →
@@ -135,9 +132,7 @@ theorem Le.unif_cutOff (H : UnifHyp M sem J J' sd c c' τ)
     Le M sem D (Tree.cutOff c (fun x => Tree.dagger c' (τ x)) n a) (Tree.dagger c' (τ a)) p :=
   Le.proof_unif_cutOff H hle n hsd ha hm
 
-/-- **Uniformity, the finite runs, one way.**  Let a round of `c` with `τ` after be below a round of `c'`
-from the image of the state, at each part of `J`.  Then what the pool of `c† a` shows by a finite run,
-the pool of `c'† (τ a)` shows, at each part of `J`: the clauses `ends` and `covers` of `c† a ≤ c'† (τ a)`. -/
+/-- Lift forward inclusion for termination and finite coverage without name retention. -/
 theorem showsFin_unif (H : UnifHyp M sem J J' sd c c' τ)
     (hle : ∀ D a p, sd ⊆ D →
       Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) → (a, p) ∈ J D →
@@ -215,10 +210,7 @@ theorem Le.unif_cutBot (H : UnifHyp M sem J J' sd c c' τ)
     Le M sem D (Tree.cutOff c' (fun _ => ⊥) n (τ a)) (Tree.cutOff c (fun _ => ⊥) n a) p :=
   Le.proof_unif_cutBot H hle n hsd ha hm
 
-/-- **Uniformity, the finite runs, the other way.**  Let a round of `c'` from the image of the state be
-below a round of `c` with `τ` after, at each part of `J`.  Then what the pool of `c'† (τ a)` shows by a
-finite run, the pool of `c† a` shows, at each part of `J`: the clauses `ends` and `covers` of
-`c'† (τ a) ≤ c† a`. -/
+/-- Lift reverse inclusion for termination and finite coverage without name retention. -/
 theorem showsFin_unif' (H : UnifHyp M sem J J' sd c c' τ)
     (hle : ∀ D a p, sd ⊆ D →
       Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) → (a, p) ∈ J D →
@@ -228,9 +220,7 @@ theorem showsFin_unif' (H : UnifHyp M sem J J' sd c c' τ)
     ShowsFinS M sem (fun _ => ∅) D (Tree.dagger c' (τ a)) (Tree.dagger c a) p :=
   proof_showsFin_unif' H hle hsd ha hm
 
-/-- **Uniformity, the finite runs, for `≃`.**  If a round of `c` with `τ` after and a round of `c'` from the
-image of the state are `≃` at each part of `J`, the pools of `c† a` and of `c'† (τ a)` show the same by finite
-runs. -/
+/-- Both finite observations agree when the transported bodies are equivalent. -/
 theorem showsFin_unif_equiv (H : UnifHyp M sem J J' sd c c' τ)
     (hle : ∀ D a p, sd ⊆ D →
       Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) → (a, p) ∈ J D →

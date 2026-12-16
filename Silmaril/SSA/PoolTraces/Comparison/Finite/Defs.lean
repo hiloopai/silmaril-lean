@@ -34,10 +34,10 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
   {A A' Y : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A]
   [Nominal 𝔸 A'] [Nominal 𝔸 Y] {M : Machine 𝔸 S W}
 
-/-- **The hypotheses of uniformity**, but the premise.  `J` is an invariant of the loop `c` at `A`, and
-`J'` of the loop `c'` at `A'`: each body is safe from each part of its invariant, for the invariant again
-where it does not exit.  `τ` takes the parts of `J` to parts of `J'`.  The machine has (W1), its actions
-are persistent, it is equivariant and invents no name. -/
+/-- Both safe bodies preserve their respective invariants at feedback results.
+The invariants grow with the known names, and `τ` sends the first to the second.
+The machine satisfies W1, persistence, equivariance and no invention. The
+order premise on the two rounds is supplied separately. -/
 structure UnifHyp (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (J : Finset 𝔸 → Set (A × Part 𝔸 W Fml)) (J' : Finset 𝔸 → Set (A' × Part 𝔸 W Fml))
     (sd : Finset 𝔸) (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A))

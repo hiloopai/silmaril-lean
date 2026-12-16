@@ -86,6 +86,28 @@ theorem Le.proof_unif' (H : UnifHyp M sem J J' sd c c' τ)
       (ha.mono (Finset.coe_subset.2 hD)) rfl (H.hJ' D D₁ hD (H.hτJ D a p hm)) (H.hJ D D₁ hD hm)
       hK hF hi
 
+theorem proof_keepsNames_fst_iff (sd : Finset 𝔸) (J₀ : Set ((A × A') × Part 𝔸 W Fml)) :
+    KeepsNames sd J₀ Prod.fst ↔
+      ∀ a b p, ((a, b), p) ∈ J₀ → supp b ⊆ sd ∪ supp a ∪ supp p := by
+  constructor
+  · intro h a b p hm
+    have hab := h (a, b) p hm
+    rw [supp_prod] at hab
+    exact Finset.subset_union_right.trans hab
+  · rintro h ⟨a, b⟩ p hm
+    rw [supp_prod]
+    exact Finset.union_subset (Finset.subset_union_right.trans Finset.subset_union_left) (h a b p hm)
+
+theorem MappedLoopHyp.proof_same {d : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)} (H : LoopHyp M sem J sd c d) :
+    MappedLoopHyp M sem J J Set.univ sd c d id id := by
+  have h : UnifHyp M sem J J sd d c id :=
+    ⟨H.hW, H.hM, H.hE, H.hI, H.hsem, H.hJ, H.hJ, H.hcs', H.hcs,
+      fun _ _ _ => rfl, H.hc', H.hc, fun _ _ _ hm => hm⟩
+  apply h.proof_loopHyp'
+  intro D a p hD ha hm
+  rw [Tree.bind_rmap_id]
+  exact H.hle D a p hD ha hm
+
 section Names
 
 variable {J₀ : Set (A × Part 𝔸 W Fml)}

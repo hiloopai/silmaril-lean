@@ -20,7 +20,7 @@ namespace Sys
 
 variable {St : Type*}
 
-/-- The steps of `U` are steps of `V`, and its moves are moves of `V`, but the moves in `Tk`. -/
+/-- Steps and bottom transfer to `V`. Each move transfers or satisfies `Tk`. -/
 structure AgreeM (U V : Sys St) (Tk : St → Bool → St → Prop) : Prop where
   /-- a step is a step -/
   step : ∀ u u', U.step u u' → V.step u u'
@@ -33,8 +33,7 @@ section XLe
 
 variable {𝔻 P P' P'' Q : Type*}
 
-/-- What `U` shows from `u`, `V` shows from `v`: an infinite run; a finite run, to the same state of
-the environment; and a divergence at one. -/
+/-- Transfer infinite runs, finite coverage and divergence at the same external state. -/
 structure XLe (U : Sys (𝔻 × P × Q)) (V : Sys (𝔻 × P' × Q)) (u : 𝔻 × P × Q) (v : 𝔻 × P' × Q) :
     Prop where
   /-- the infinite runs -/
@@ -68,9 +67,7 @@ def ImgX (μ : A → A') (x : Y ⊕ A) (y : Y ⊕ A') : Prop := y = Sum.map id �
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A] [Nominal 𝔸 A']
   [Nominal 𝔸 X] [Nominal 𝔸 X'] [Nominal 𝔸 Y] [Nominal 𝔸 Z] [Nominal 𝔸 Z'] {M : Machine 𝔸 S W}
 
-/-- A step of a thread of the pool beside `E`, as a move; or a result `z` of the first pool, which
-leaves its outbox: a tree `u` with `Rs z r u`, for the part `r` of the result, is a new thread of the
-pool beside `E`, with that part and the run token of the thread. -/
+/-- A step of a peer thread or a resumption at an outbox result via `Rs`. -/
 inductive GsThr (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E : Env 𝔸 W Fml Y)
     (Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop) :
     Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q → Finset 𝔸 → Finset 𝔸 → MvLbl 𝔸 W Fml Z →
@@ -85,9 +82,8 @@ inductive GsThr (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E 
         ((σ₂.setThr s u r).putTok s o).slots g₁' →
       GsThr M sem E Rs (σ₂, g₁, q) ∅ ∅ (.cont s z r o) ((σ₂.setThr s u r).putTok s o, g₁', q)
 
-/-- The environment `E` with a pool beside it, which takes the results of the first pool: the
-result `z` with the part `r` goes on as a thread `u` of the pool beside `E`, with `Rs z r u`.  The other
-moves are those of `E.resume`. -/
+/-- Equip `E` with a peer pool. When a thread returns, choose its continuation
+using the result, the part it returned and the relation `Rs`. -/
 def Env.guess (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E : Env 𝔸 W Fml Y)
     (Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop) (F : E.Q → Prop) :
     Env 𝔸 W Fml Z where

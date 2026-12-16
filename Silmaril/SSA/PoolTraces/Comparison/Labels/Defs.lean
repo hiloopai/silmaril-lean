@@ -22,9 +22,7 @@ namespace Ref
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
   {I : Model 𝔸 S W} {T : ThrModel I}
 
-/-- What the rule `fix-unif` asks of an equality of thread trees, for the maps `τ` of the states of
-the loops that keep the names of the states of the invariant of the first: it is the semantic uniformity premise, with
-`Pool.KeepsNames sc J₀ τ` among the hypotheses. -/
+/-- Restricted uniformity at maps retaining the names of the source invariant. -/
 def EqSem.UnifN (E : EqSem T) : Prop :=
   ∀ {X Y Z : Type} [Nominal 𝔸 X] [Nominal 𝔸 Y] [Nominal 𝔸 Z]
     {Q₀ : Set (Y × Part 𝔸 W T.Fml)} {J₀ : Set (X × Part 𝔸 W T.Fml)}
@@ -58,9 +56,8 @@ section Rules
 
 variable {Γ : Ctx S} {l k m m' : S.LTy}
 
-/-- **The label term `h` keeps the names of `M`**: at each exit `e` with a part of `M` there, if
-`h` jumps to the exit `e'`, the names of `e` are among those of the environment, of `e'` and of the
-part. -/
+/-- A returning label map retains every name of the input exit in its
+environment, output exit or owned part. -/
 def CTm.KeepsNames (h : CTm T Γ m' (.lab m)) (M : LTyR T.parts Γ m) : Prop :=
   ∀ (γ : I.env Γ) (e : I.lab m) (e' : I.lab m'), ∀ q ∈ M.at γ e, h.den γ e = Tree.ret e' →
     supp (𝔸 := 𝔸) e ⊆ supp γ ∪ supp e' ∪ supp q.1

@@ -24,19 +24,15 @@ namespace Pool
 
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
-  {A A' C X Y Z : Type u}
+  {A A' C Y : Type u}
 
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A] [Nominal 𝔸 A']
-  [Nominal 𝔸 C] [Nominal 𝔸 X] [Nominal 𝔸 Y] [Nominal 𝔸 Z] {M : Machine 𝔸 S W}
+  [Nominal 𝔸 C] [Nominal 𝔸 Y] {M : Machine 𝔸 S W}
 
-/-- **The hypotheses for two loops with states related by maps into a common type.**  The bodies
-`c` and `c'` are safe from each part of their invariants `JL` and `JR`, for the invariants again where
-they do not exit.  A state `a` of the first and a state `b` of the second are related if
-`lam a = rho b`, and at related states, each with the part in its invariant, the rounds of `c` are below
-the rounds of `c'`, seen at the common type (`hle`).  The set `K₀` has the invariant of `c`, without the
-names known (`hJK`); it is where a state of the first loop has no names but those of its image and of
-the part (`hN`), and a state of `K₀` related to a state in the invariant of `c'` is in the invariant
-of `c` (`hKJ`). -/
+/-- Compare a left state `a` and a right state `b` when `lam a = rho b`.
+Both bodies are safe at their invariants. After any number of rounds, their
+mapped results are in the pool order. The auxiliary set `K₀` bounds the
+choices of left states and lets a named environment resume the left loop. -/
 structure MappedLoopHyp (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (JL : Finset 𝔸 → Set (A × Part 𝔸 W Fml)) (JR : Finset 𝔸 → Set (A' × Part 𝔸 W Fml))
     (K₀ : Set (A × Part 𝔸 W Fml)) (sd : Finset 𝔸)
@@ -90,27 +86,8 @@ structure MappedLoopHyp (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W F
     Le M sem D (Tree.bind (Tree.rounds c n a) (Tree.rmap lam))
       (Tree.bind (Tree.rounds c' n b) (Tree.rmap rho)) p
 
-end Pool
-
-end SSA
-
-namespace SSA
-
-open Nom SepAlg
-open scoped Pointwise ProdAlg
-
-namespace Pool
-
-variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
-  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
-  {A A' Y : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A]
-  [Nominal 𝔸 A'] [Nominal 𝔸 Y] {M : Machine 𝔸 S W}
-  {J : Finset 𝔸 → Set (A × Part 𝔸 W Fml)} {J' : Finset 𝔸 → Set (A' × Part 𝔸 W Fml)}
-  {sd : Finset 𝔸} {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
-  {c' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')} {τ : A → A'}
-
-/-- **`τ` keeps the names of the states of `J₀`**: a state of `J₀` has no names but those of its image
-along `τ`, of its part, and of `sd`. -/
+/-- Every name in the entry occurs in the parameters, the image of the entry
+or the owned part. The map itself may forget names. -/
 def KeepsNames (sd : Finset 𝔸) (J₀ : Set (A × Part 𝔸 W Fml)) (τ : A → A') : Prop :=
   ∀ a p, (a, p) ∈ J₀ → supp a ⊆ sd ∪ supp (τ a) ∪ supp p
 

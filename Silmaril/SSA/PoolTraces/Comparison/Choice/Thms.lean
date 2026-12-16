@@ -121,7 +121,7 @@ theorem img_bot {μ : A → A'} {w : Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A] [Nominal 𝔸 A']
   [Nominal 𝔸 X] [Nominal 𝔸 X'] [Nominal 𝔸 Y] [Nominal 𝔸 Z] [Nominal 𝔸 Z'] {M : Machine 𝔸 S W}
 
-/-- A pool whose thread `t` is gone, with no result: its threads do not return. -/
+/-- Once the distinguished thread is gone and its outbox is empty, no results remain possible. -/
 theorem Kept.gone {t : 𝔸} {Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} {D : Finset 𝔸}
     {σ : Cfg 𝔸 S W Fml X} {g : Part 𝔸 W Fml} (h : Kept M sem t Q D σ g)
     (hp : σ.pool.val t = none) (ho : ∀ s, σ.out.val s = none) :
@@ -135,8 +135,7 @@ variable {E : Env 𝔸 W Fml Y} {F : E.Q → Prop}
   {x x' : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q} {B N : Finset 𝔸} {acc : Bool}
 
 omit [Nominal 𝔸 Y] [Nominal 𝔸 Z] in
-/-- A move of the environment that goes on with `d` is a move of the one that chooses, if it may
-choose `d z` at the result `z` of the move. -/
+/-- A fixed continuation may be used whenever the choice relation allows it. -/
 theorem resume_guess {d : Z → Tree (thrSigF 𝔸 Fml S).R Y} {l : MvLbl 𝔸 W Fml Z}
     (h : (E.resume M sem d F).move x B N l acc x')
     (hl : ∀ s z r o, l = MvLbl.cont s z r o → Rs z r (d z)) :
@@ -144,8 +143,7 @@ theorem resume_guess {d : Z → Tree (thrSigF 𝔸 Fml S).R Y} {l : MvLbl 𝔸 W
   proof_resume_guess h hl
 
 omit [Nominal 𝔸 Y] [Nominal 𝔸 Z] in
-/-- A move of the environment that chooses is a move of the one that goes on with `d`, if it chooses
-`d z` at the result `z` of the move. -/
+/-- Recover a fixed continuation when the choice relation forces it. -/
 theorem guess_resume {d : Z → Tree (thrSigF 𝔸 Fml S).R Y} {l : MvLbl 𝔸 W Fml Z}
     (h : (E.guess M sem Rs F).move x B N l acc x')
     (hl : ∀ s z r o u, l = MvLbl.cont s z r o → Rs z r u → u = d z) :
@@ -153,8 +151,7 @@ theorem guess_resume {d : Z → Tree (thrSigF 𝔸 Fml S).R Y} {l : MvLbl 𝔸 W
   proof_guess_resume h hl
 
 omit [Nominal 𝔸 Y] [Nominal 𝔸 Z] [Nominal 𝔸 Z'] in
-/-- A move of the environment that chooses, at a result of another type: what it may choose at a
-result, it may choose at the results in `Rx`. -/
+/-- Change the result type if related results admit the same choices. -/
 theorem guess_map {Rs' : Z' → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop}
     {Rx : Z → Z' → Prop} {l : MvLbl 𝔸 W Fml Z} {l' : MvLbl 𝔸 W Fml Z'}
     (h : (E.guess M sem Rs F).move x B N l acc x') (hl : LRel Rx l l')
@@ -163,8 +160,7 @@ theorem guess_map {Rs' : Z' → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R 
   proof_guess_map h hl hR
 
 omit [Nominal 𝔸 Y] [Nominal 𝔸 Z] in
-/-- A move of the environment that chooses, which takes a result: the tree that it chooses is a new
-thread of the pool beside `E`. -/
+/-- Recover the chosen continuation and the resumed thread from a move. -/
 theorem guess_cont_inv {s : 𝔸} {z : Z} {r : Part 𝔸 W Fml} {o : Option Fml}
     (h : (E.guess M sem Rs F).move x B N (.cont s z r o) acc x') :
     ∃ (u : Tree (thrSigF 𝔸 Fml S).R Y) (g₁' : Part 𝔸 W Fml), Rs z r u ∧ s ∉ x.1.pool.dom ∧
@@ -192,11 +188,8 @@ theorem Env.Named.guess (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE
   Env.Named.proof_guess hW hM hE hI hsem hRs hRs' hN hF
 
 omit [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] [Nominal 𝔸 X'] in
-/-- **Two pools with the same parts, beside two environments whose moves correspond.**  The trees
-of the threads are in `Rt`, which keeps the roots; the states of the environments are in `Rq`; and a
-move of the first environment, from a state in the invariant `I`, with a result that is in the outbox, is
-a move of the second with the label at the other type.  Then a step is a step and a move is a
-move. -/
+/-- Relate pools with matching parts by a simulation. Require related heads and
+bottom, and corresponding environment moves on outbox results in the invariant. -/
 theorem sim_rel {E₁ : Env 𝔸 W Fml X} {E₂ : Env 𝔸 W Fml X'}
     {Rt : Tree (thrSigF 𝔸 Fml S).R X → Tree (thrSigF 𝔸 Fml S).R X' → Prop} {Rx : X → X' → Prop}
     {Rq : E₁.Q → E₂.Q → Prop} {I : Finset 𝔸 × Cfg 𝔸 S W Fml X × E₁.Q → Prop}
@@ -213,9 +206,7 @@ theorem sim_rel {E₁ : Env 𝔸 W Fml X} {E₂ : Env 𝔸 W Fml X'}
   proof_sim_rel hhead hbot hpart hIs hIm hmove
 
 omit [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 A] [Nominal 𝔸 A'] [Nominal 𝔸 Y] in
-/-- **Two pools with the same parts, beside two gates.**  As `sim_rel`, for two environments with a
-gate: the results on the right are results on the right at the other type, and the states of the
-environments are in `Rq₀`, which keeps `ok`, with the same flag. -/
+/-- Extend the simulation to gated environments with matching flags. -/
 theorem gate_sim_rel {E₁ : Env 𝔸 W Fml (Y ⊕ A)} {E₂ : Env 𝔸 W Fml (Y ⊕ A')}
     {ok₁ : E₁.Q → Prop} {ok₂ : E₂.Q → Prop}
     {Rt : Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A) → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A') → Prop}
@@ -241,8 +232,7 @@ section Take
 variable {E : Env 𝔸 W Fml Y}
 
 omit [Nominal 𝔸 A] [Nominal 𝔸 Y] in
-/-- **Beside a gate, the environment that chooses and the one that goes on with `d` agree**, but at
-the moves that take a result on the right, if the first chooses `d` at the results on the left. -/
+/-- The two gated environments agree until the first move taking a feedback result. -/
 theorem guess_agree {Rs : Y ⊕ A → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop}
     {d : Y ⊕ A → Tree (thrSigF 𝔸 Fml S).R Y}
     (hd : ∀ y r u, Rs (Sum.inl y) r u → u = d (Sum.inl y)) (F : E.Q → Prop)
@@ -254,8 +244,7 @@ theorem guess_agree {Rs : Y ⊕ A → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml
       (sys M sem ((E.resume M sem d F).gate ok)) (Take E Rs ok) :=
   proof_guess_agree hd F ok
 
-/-- **Where no result is in the outbox and none comes, the environment that chooses is the one that
-goes on with `d`.** -/
+/-- With no possible results, the choice of continuation has no effect. -/
 theorem guess_sim_gone {Rs : Y ⊕ A → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop}
     {d : Y ⊕ A → Tree (thrSigF 𝔸 Fml S).R Y}
     (hd : ∀ y r u, Rs (Sum.inl y) r u → u = d (Sum.inl y)) (F : E.Q → Prop)

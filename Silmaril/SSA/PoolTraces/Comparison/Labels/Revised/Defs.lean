@@ -23,9 +23,7 @@ namespace Ref
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
   {I : Model 𝔸 S W} {T : ThrModel I}
 
-/-- What the rule `fix-unif` asks of an equality of thread trees, for the maps `τ` of the states of
-the loops that keep the names of the states of the invariant of the first: it is `EqSemRev.Unif`, with
-`Pool.KeepsNames sc J₀ τ` among the hypotheses. -/
+/-- Restricted uniformity at maps retaining the names of the source invariant. -/
 def EqSemRev.UnifN (E : EqSemRev T) : Prop :=
   ∀ {X Y Z : Type} [Nominal 𝔸 X] [Nominal 𝔸 Y] [Nominal 𝔸 Z]
     {Q₀ : Set (Y × Part 𝔸 W T.Fml)} {J₀ : Set (X × Part 𝔸 W T.Fml)}
