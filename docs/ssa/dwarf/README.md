@@ -26,11 +26,11 @@ No claim of full chapter or version conformance follows from recognizing a secti
 | 3 Program scope entries | [Bindings](bindings.md) | Unit kinds, modules, namespaces, imports, subprograms, lexical and inlined scopes, calls, exceptions and entry points. |
 | 4 Data object and object list entries | [Bindings](bindings.md) | Variables, constants, parameters, common blocks, namelists and object lifetime. |
 | 5 Type entries | [Types](types.md) | Base, derived and aggregate types, dimensions, members, variants, generics, signatures and ABI layout. |
-| 6.1 Lookup | — | Name tables and address ranges, hash and index validation against independently selected units and DIEs. |
+| 6.1 Lookup | [Names](names.md) | Name tables and address ranges, hash and index validation against independently selected units and DIEs. |
 | 6.2 Line numbers | [Line](line.md) | Versioned prologues, file tables, opcode machine, sequences and lookup. |
-| 6.3 Macros | — | Definitions, removal, inclusion stack, imported units and string references. |
+| 6.3 Macros | [Macros](macros.md) | Definitions, removal, inclusion stack, imported units and string references. |
 | 6.4 Call frames | [Frame](frame.md) | CIE/FDE linkage, rule machine, CFA computation and caller recovery. |
-| 7 Data representation | [Wire](wire.md) · [Tables](tables.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
+| 7 Data representation | [Wire](wire.md) · [Tables](tables.md) · [Package](package.md) · [Info](info.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
 | Appendices | — | Check attribute applicability, code tables and examples against the relevant topic. Track producer conventions and examples separately. |
 
 Start with bounded contributions, then follow references through units and
@@ -59,3 +59,15 @@ Link each new guide from its numbered row or from an already linked
 topic guide in the same change. Check from the repository root with
 `node tests/ssa/krishnaswami/check_docs.cjs`. This walks the links
 from the SSA index and checks local files and heading targets.
+
+When updating the aggregate, export the topic's public theorem header.
+Runtime consumers can import the topic's definitions separately.
+Include the header in the [axiom audit](../../../tests/dwarf/Axioms.lean)
+so the audit can also inspect proofs behind private imports.
+
+```sh
+lake build --wfail +Silmaril.Dwarf +Silmaril.Wasm.Tools.Dwarf.Wire.Thms
+lake env lean -DwarningAsError=true tests/dwarf/Axioms.lean
+lake env leanchecker --fresh Silmaril.Dwarf
+node tests/ssa/krishnaswami/check_docs.cjs
+```
