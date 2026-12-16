@@ -12,6 +12,18 @@ open TypeModel
 
 variable {M : Schema} {Γ Δ : Ctx M.sig} {R : M.T} (I : Runtime M) (P : Program M Γ R)
 
+theorem runs_unfold {c : Call M I.ground} {v : I.val R} :
+    P.Runs I c v ↔ Sum.inl v ∈ P.next I c ∨
+      ∃ c', Sum.inr c' ∈ P.next I c ∧ P.Runs I c' v := by
+  constructor
+  · intro h
+    cases h with
+    | ret h => exact .inl h
+    | tail h r => exact .inr ⟨_, h, r⟩
+  · rintro (h | ⟨_, h, r⟩)
+    · exact .ret h
+    · exact .tail h r
+
 private theorem run_fwd (δ : I.ctx Δ) {c : Call M I.ground} {v : I.val R} (h : P.Runs I c v) :
     Rel.Run (I.model.interp (dispatch M.sites P.block)) δ c.encode v := by
   induction h with

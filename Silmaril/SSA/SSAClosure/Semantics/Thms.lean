@@ -51,6 +51,11 @@ theorem dispatch_close {k : M.Kind} {E Δ Ξ : Ctx M.sig} (i : M.Site k E)
       z ∈ (P.block i).eval I (I.model.ren ρ δ, a) := by
   rw [P.dispatch_iff, P.next_close]
 
+theorem runs_unfold {c : Call M I.ground} {v : I.val R} :
+    P.Runs I c v ↔ Sum.inl v ∈ P.next I c ∨
+      ∃ c', Sum.inr c' ∈ P.next I c ∧ P.Runs I c' v :=
+  Proofs.runs_unfold I P
+
 theorem run_iff {Δ : Ctx M.sig} (δ : I.ctx Δ) (c : Call M I.ground) (v : I.val R) :
     TypeModel.Rel.Run (I.model.interp (dispatch M.sites P.block)) δ c.encode v ↔ P.Runs I c v :=
   Proofs.run_iff I P δ c v

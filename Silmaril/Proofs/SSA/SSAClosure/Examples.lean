@@ -34,35 +34,23 @@ private theorem unwrap (saved n : Nat) :
     program.next machine (up saved (n + 1)) = {Sum.inr (up saved n)} := by
   cases n <;> rfl'
 
-private theorem runs {c : Call schema machine.ground} {v : machine.val num} :
-    program.Runs machine c v ↔ Sum.inl v ∈ program.next machine c ∨
-      ∃ c', Sum.inr c' ∈ program.next machine c ∧ program.Runs machine c' v := by
-  constructor
-  · intro h
-    cases h with
-    | ret h => exact .inl h
-    | tail h r => exact .inr ⟨_, h, r⟩
-  · rintro (h | ⟨_, h, r⟩)
-    · exact .ret h
-    · exact .tail h r
-
 private theorem runs_up (s n : Nat) (v : machine.val num) :
     program.Runs machine (up s n) v ↔ v = s := by
   induction n with
   | zero =>
-    rw [runs, last]
+    erw [Program.runs_unfold machine program, last]
     constructor
     · rintro (h | ⟨_, h, _⟩)
       · exact Sum.inl.inj h
       · cases h
     · exact fun h => .inl (congrArg Sum.inl h)
-  | succ n ih => rw [runs, unwrap]; simp [ih]
+  | succ n ih => erw [Program.runs_unfold machine program, unwrap]; simp [ih]
 
 private theorem runs_down (s n m : Nat) (v : machine.val num) :
     program.Runs machine (down s n m) v ↔ v = s := by
   induction m generalizing n with
-  | zero => rw [runs, grow_zero]; simp [runs_up]
-  | succ m ih => rw [runs, grow_succ]; simp [ih]
+  | zero => erw [Program.runs_unfold machine program, grow_zero]; simp [runs_up]
+  | succ m ih => erw [Program.runs_unfold machine program, grow_succ]; simp [ih]
 
 theorem saved_value (s n : Nat) : program.results machine (((), s), n) = {s} := by
   ext v
