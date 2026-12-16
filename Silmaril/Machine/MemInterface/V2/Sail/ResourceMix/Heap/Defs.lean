@@ -135,10 +135,27 @@ def bulkHandler (m : Bulk.Mask) (g : Guard T L) :
     Control.Handler (bulkAPI m) T (bulkEvent T) (Heap × L) :=
   fun t c r e s u => e = (c.1, t, c.2.val, r) ∧ (port g c.1).spec t c.2.val s = some (r, u)
 
-/-- Layer the same handler over either reduct, the base alone, or their union. -/
-def withBulk (m : Bulk.Mask) (M : Extension.Model I T E)
-    (h : Control.Handler (bulkAPI m) T (bulkEvent T) M.State) :
-    Extension.Extended I (bulkAPI m) T E (bulkEvent T) := ⟨M, h⟩
+/-- Add bulk after the first API. Keeping the right handler here drops the
+second API and retains bulk. Apply to `swap.obj X` for the other projection. -/
+abbrev stack {A : Interface.{0, 0}} {F : Type} (X : Model I A B T E F G)
+    (m : Bulk.Mask) (h : Control.Handler (bulkAPI m) T (bulkEvent T) X.base.State) :
+    Model (Extension.sum I A) B (bulkAPI m) T (E ⊕ F) G (bulkEvent T) :=
+  ⟨realize.obj (keepLeft.obj X), X.right, h⟩
+
+abbrev withBulk (p : Alloc.Policy) (g : Guard T L)
+    (locks : Control.Handler B T G (Heap × L)) (m : Bulk.Mask) :=
+  layer.obj (stack (protectedHeap p g locks) m (bulkHandler m g))
+
+/-- All pinned references designate live, writable storage. -/
+def Guard.Backed (g : Guard T L) (s : Heap × L) : Prop :=
+  ∀ r ∈ g.pins s.2, (s.1.check r .write 1).isOk
+
+/-- Invariants propagated by a trace, including permanence of prior retirements. -/
+def Guard.Safe (g : Guard T L) (s u : Heap × L) : Prop :=
+  s.1.table.SafeAfter u.1.table ∧ (g.Backed s → g.Backed u)
+
+def KeepsHeap (locks : Control.Handler B T G (Heap × L)) : Prop :=
+  ∀ {t c r e s u}, locks t c r e s u → u.1 = s.1
 
 def narrow {a b : Bulk.Mask} (h : a ≤ b) :
     Extension.Extended I (bulkAPI b) T E (bulkEvent T) ⥤

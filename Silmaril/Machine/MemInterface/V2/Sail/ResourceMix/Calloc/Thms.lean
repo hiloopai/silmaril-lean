@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc.Defs
+public import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Heap.Thms
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.ResourceMix.Calloc
 
 /-! # Isolated lowering preserves the reply and the whole heap -/
@@ -11,6 +12,11 @@ namespace Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc
 
 variable {T L : Type} {m : Bulk.Mask} (enabled : m.set = true) (p : Alloc.Policy)
     (g : Guard T L) (t : T) (s : Alloc.Heap × L) (c : Alloc.Choice) (a : Alloc.ArraySize)
+
+theorem past_of_backed (v : s.1.table.Valid) (h : g.Backed s) : Past g s := by
+  intro r hr
+  obtain ⟨b, live, eq⟩ := pin_live h hr
+  exact eq ▸ (v.1 b live).2
 
 /-- Includes overflow, zero size, allocation failure and excess capacity.
 No assumption of a successful allocation or successful memset is needed. -/
