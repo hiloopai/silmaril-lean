@@ -24,8 +24,8 @@ theorem lift (eq : BasicEq u v) (h : Admits Sg B L (u.emb T) M) :
     CEq Sg 𝓔 Ax b (equation L u v M) := by
   cases p <;> exact extend (derive (𝓔 := 𝓔) (b := b) eq h)
 
-private theorem admit {F : S.EOp → Prop} {c : Check}
-    (inv : R .roInv → ∀ {a : Prop}, a → c.need a)
+theorem admitBy {F : S.EOp → Prop} {c : Check}
+    (inv : Reinforce Sg 𝓔 Ax R c F)
     (eff : R .eqEffectReg ∨ R .eqEffectLab → ∀ {a d : Prop}, c.need a → c.need d)
     (keep : ∀ {Γ} f (v : Tm S .pure Γ (S.esrc f)), F f → c.need (𝓔.pred .ro (𝓔.act f v)) → Unchanged Sg f)
     (hu : Within F u) (h : TypedOn Sg 𝓔 Ax R μ L u M) : ∃ B, Admits Sg B L (u.emb T) M := by
@@ -43,12 +43,12 @@ private theorem admit {F : S.EOp → Prop} {c : Check}
 
 theorem without_inv (no : ¬ R .roInv) (h : TypedOn Sg 𝓔 Ax R μ L u M) :
     ∃ B, Admits Sg B L (u.emb T) M :=
-  admit (c := .off) (fun r => (no r).elim) (fun _ => id) (fun _ _ _ n => n.elim)
+  admitBy (c := .off) (by_gate (fun r => (no r).elim)) (fun _ => id) (fun _ _ _ n => n.elim)
     (ConcurrentSyntax.within_all (fun _ => True) (fun _ => trivial) u) h
 
 theorem graded (no : ¬ (R .eqEffectReg ∨ R .eqEffectLab)) (hu : Within (RespectsRO Sg 𝓔) u)
     (h : TypedOn Sg 𝓔 Ax R μ L u M) : ∃ B, Admits Sg B L (u.emb T) M :=
-  admit (c := .graded) (fun _ => id) (fun r => (no r).elim) (fun _ v hv => hv v) hu h
+  admitBy (c := .graded) (by_gate (fun _ => id)) (fun r => (no r).elim) (fun _ v hv => hv v) hu h
 
 theorem unchanged (hu : Within (Unchanged Sg) u) (h : Typed Sg 𝓔 Ax L u M) :
     ∃ B, Admits Sg B L (u.emb T) M := by
@@ -56,7 +56,7 @@ theorem unchanged (hu : Within (Unchanged Sg) u) (h : Typed Sg 𝓔 Ax L u M) :
     cases p with
     | reg => exact ⟨_, h.choose_spec.toOn⟩
     | lab k => exact h.toOn
-  exact admit (c := .all) (fun _ _ _ => trivial) (fun _ => id) (fun _ _ hv _ => hv) hu d
+  exact admitBy (c := .all) (by_gate (c := .all) (fun _ _ _ => trivial)) (fun _ => id) (fun _ _ hv _ => hv) hu d
 
 theorem within_pure {F : S.EOp → Prop} (h : u.Pure) : Within F u := by
   induction h <;> simp only [Within, *, and_self]

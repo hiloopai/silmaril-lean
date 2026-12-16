@@ -52,8 +52,24 @@ private theorem addFrame {t : CTm T Γ l p} {γ : I.env Γ} {Q R : Family T (I.l
     (h : w ∈ wp Sg B t γ Q x) (k : Framed d Q R) (j : Join w d u) : u ∈ wp Sg B t γ R x :=
   framed t γ k x w u h j
 
+/-- Isolate the one step where a typing can strengthen the exit without an
+equational counterpart. The ordinary guard or concrete machine returns can
+justify this step. -/
+def Reinforce (Sg : Specs I) (𝓔 : CEffAlg T) (Ax : CAx T) (R : CRule → Prop)
+    (c : Check) (F : S.EOp → Prop) :=
+  ∀ {Γ l μ B} {r : CTm T Γ l .reg} {L : LTyR T.parts Γ l} {P H : CAssn T Γ}
+    {ε : 𝓔.E Γ} {γ : I.env Γ} {w : Owned T},
+    R .roInv → CDerOn Sg 𝓔 Ax R (.reg μ L r P ε) → 𝓔.pred .ro ε → enabled F r →
+    w ∈ P.sat γ → w ∈ H.sat γ →
+    w ∈ wp Sg B r γ (gate c L γ w (𝓔.pred .ro ε)) () →
+    w ∈ wp Sg B r γ (gate c (L.and H) γ w (𝓔.pred .ro ε)) ()
+
+theorem by_gate (inv : R .roInv → ∀ {a : Prop}, a → c.need a) : Reinforce Sg 𝓔 Ax R c F := by
+  intro _ _ _ _ _ _ _ _ _ _ _ rule _ ro _ _ hf hw
+  exact weaken hw (gate_and (inv rule ro) hf)
+
 set_option maxHeartbeats 1600000 in
-theorem endpoint (inv : R .roInv → ∀ {a : Prop}, a → c.need a)
+theorem endpoint (inv : Reinforce Sg 𝓔 Ax R c F)
     (eff : R .eqEffectReg ∨ R .eqEffectLab → ∀ {a d : Prop}, c.need a → c.need d)
     (keep : ∀ {Γ} f (v : Tm S .pure Γ (S.esrc f)), F f → c.need (𝓔.pred .ro (𝓔.act f v)) → Unchanged Sg f)
     {j : CJudg T 𝓔} (h : CDerOn Sg 𝓔 Ax R j) : Large I fun B => Holds Sg c F B j := by
@@ -167,10 +183,10 @@ theorem endpoint (inv : R .roInv → ∀ {a : Prop}, a → c.need a)
     rw [LTyR.at_seq] at h
     rw [LTyR.fx_seq_apply]
     exact weaken (s ok γ x w h) (gate_seq _ id)
-  | roInv rule _ _ ro _ _ δ ih =>
+  | roInv rule _ der ro _ _ δ ih =>
     refine ih.map fun _ s ok γ w h => ?_
     obtain ⟨u, d, ⟨hu, hf⟩, hd, hj⟩ := h
-    have g := weaken (s ok γ u hu) (gate_and (inv rule ro) hf)
+    have g := inv rule der ro ok hu hf (s ok γ u hu)
     have v := addFrame g (gate_frame hd hj) hj
     exact weaken v (gate_seq _ (𝓔.pred_seq _ _ _))
   | eqEffectReg rule _ _ _ _ ih _ _ =>
