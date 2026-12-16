@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.BulkWeak.Defs
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.BulkWeak.Buffers
-import Silmaril.Machine.MemInterface.V2.Sail.RA.Simulation.Thms
+public import Silmaril.Machine.MemInterface.V2.Sail.RA.Simulation.Thms
 
 /-! # Lift SC loops and transport drained TSO executions through the numbered FIFO simulation -/
 
@@ -14,7 +14,7 @@ open Silmaril.X86.MemoryModel.Tso V2.X86 RA.Simulation
 
 variable {T : Type} [DecidableEq T] {R : Region} {t : T} {c : Bulk.Call}
 
-private theorem embed {cmd : x86Interface.Cmd} {r : x86Interface.Reply cmd}
+theorem embed {cmd : x86Interface.Cmd} {r : x86Interface.Reply cmd}
     {e : XEvent T} {h u : Mem} (act : Control.sc t cmd r e h u) :
     Control.tso t cmd r e (xembed h) (xembed u) :=
   ⟨act.1, Bridge.sc_to_tso_handler t cmd h u r act.2⟩
@@ -46,7 +46,7 @@ private theorem weaken {p q : RA.State T → RA.State T → Prop} (h : Move s u 
     (f : ∀ x y, p x y → q x y) : Move s u q :=
   compose h stutter (by rintro x y _ hp rfl; exact f x y hp)
 
-private theorem action {cmd : x86Interface.Cmd} {r : x86Interface.Reply cmd}
+theorem action {cmd : x86Interface.Cmd} {r : x86Interface.Reply cmd}
     {e : XEvent T} (act : Control.tso t cmd r e s u) : Move s u (RA.handler t cmd r e) := by
   refine weaken (ordinary (weak act) ?_) (fun _ _ h => ⟨act.1, h⟩)
   cases act.1 <;> simp
