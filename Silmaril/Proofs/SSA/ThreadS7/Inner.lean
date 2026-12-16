@@ -242,4 +242,24 @@ theorem havoc_prepend {r : CTm T Γ l .reg} {Q Q' : Assn I Γ} (env : E.LeEnv)
   exact exactLeft (.havocAbsorb r ent hd) d.toCDer
     (.conseq μ (wrap (Assn.determinate_of_entails ent.wk hd) ha k).toCDer pre)
 
+/-- Reintroduce a terminating read-only computation whose result is
+unused. Read-only invariance carries the original input to the continuation.
+Law closure is used for weakening the unrestricted continuation. -/
+theorem discard_expand {c : CTm T Γ (.arr A) .reg} {Q : CAssn T (A :: Γ)} {δ : E.E Γ}
+    {r : CTm T Γ l .reg} (closed : CLaw.SubstClosed E Ax)
+    (child : CDer Sg E Ax (.reg .tot (.arr A Q Fx.one) c P δ)) (ro : E.pred .ro δ)
+    (d : CDer Sg E Ax (.reg μ L r P ε)) :
+    CDer Sg E Ax (.reg μ L (.slet (.lam r.wk) c) P ε) := by
+  have h := CDer.roInv μ (child.toMode_reg (fun _ => rfl)) ro P .emp ε
+  rw [Std.star_emp] at h
+  have g := CDer.lam μ (d.wk_reg closed A)
+  have bind : CDer Sg E Ax (.lab μ L (.lam r.wk)
+      ((((LTyR.arr A Q Fx.one).and P).star .emp).seq (E.fx ε))) := by
+    refine .subLab _ g (.arr ?_ ?_)
+    · rintro γ w ⟨p, _, ⟨_, hp⟩, rfl, hj⟩
+      rwa [join_func hj (join_emp p)]
+    · rw [E.fx_wk_eq]
+      exact Fx.both_le_right _ _
+  exact exactLeft (.discard r child ro) d (.conseq _ (.sletReg _ bind h) (fun _ _ e => ⟨e, e⟩))
+
 end SSA.ThreadS7.Arguments

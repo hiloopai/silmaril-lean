@@ -100,6 +100,16 @@ theorem havoc_contract {Q : Assn I Γ} {r : CTm T Γ l .reg} (env : E.LeEnv)
     CDerOn Sg E Ax CRule.NoRoInv (.reg μ L r P ε) :=
   Arguments.havoc_contract env d
 
+/-- Reintroduce a terminating read-only computation whose result is
+unused. Read-only invariance carries the original input to the continuation.
+Law closure is used for weakening the unrestricted continuation. -/
+theorem discard_expand {c : CTm T Γ (.arr A) .reg} {Q : CAssn T (A :: Γ)} {δ : E.E Γ}
+    {r : CTm T Γ l .reg} (closed : CLaw.SubstClosed E Ax)
+    (child : CDer Sg E Ax (.reg .tot (.arr A Q Fx.one) c P δ)) (ro : E.pred .ro δ)
+    (d : CDer Sg E Ax (.reg μ L r P ε)) :
+    CDer Sg E Ax (.reg μ L (.slet (.lam r.wk) c) P ε) :=
+  Arguments.discard_expand closed child ro d
+
 end Inner
 
 section Labels
