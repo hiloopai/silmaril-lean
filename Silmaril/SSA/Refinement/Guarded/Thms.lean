@@ -42,6 +42,13 @@ theorem Equation.original (h : Equation Sg 𝓔 Ax e) : CEq Sg 𝓔 Ax true e :=
 theorem base_iff (hf : j.flag = false) : Der Sg 𝓔 Ax j ↔ CDer Sg 𝓔 Ax j :=
   ⟨Der.original, .base hf⟩
 
+/-- Import an existing rule-set derivation unchanged. Outer law leaves,
+when needed, enter separately with their guard. -/
+theorem Der.ofOn {R : Bool → CRuleD16 → Prop}
+    (law : ¬ R true .law) (det : ¬ R true .det) (unif : ¬ R true .fixUnif)
+    (h : CDerOn Sg 𝓔 Ax R j) : Der Sg 𝓔 Ax j :=
+  Proofs.embed law det unif h
+
 variable (H : Conditions I) (inputs : Inputs Sg 𝓔 Ax)
 
 include inputs in

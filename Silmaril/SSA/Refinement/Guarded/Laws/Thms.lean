@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Refinement.Guarded.Laws.Defs
 import Silmaril.Proofs.SSA.Refinement.Guarded.Laws
 import Silmaril.Proofs.SSA.Refinement.Guarded.Uniform
+import Silmaril.Proofs.SSA.Refinement.Guarded.Effects
 
 /-!
 # Guarded SC equations and the inner-to-outer bridge
@@ -65,6 +66,12 @@ theorem swap_iff (v w : Tm S .pure ξ.ctx (.base T.lck)) (r : CTm T Γ ξ l .reg
 /-- Uniformity when the state map retains the necessary names. -/
 theorem unifN : (H.outer T).UnifN :=
   Proofs.unifN T H.equivariant H.noInvent H.support H.localAct
+
+/-- Even adding the fifth observation cannot justify transferring effects
+at the outer flag. A whole-lock round trip is equivalent to returning. -/
+theorem noEffectTransfer (Es : EffSem I) (π : Pred) {R : T.Fml} (hP : Precise T.sem R) :
+    ¬ (H.outer T).KeepsEffAt Es π :=
+  Proofs.noEffectTransfer H Es π hP
 
 end Ref.Guarded
 

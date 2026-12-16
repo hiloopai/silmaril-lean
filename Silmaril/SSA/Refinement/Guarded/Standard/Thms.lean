@@ -43,6 +43,12 @@ theorem sound {e : CEqJ (thr 𝔸)} (h : Equation (specs 𝔸) (eff 𝔸) (ax �
     e.Holds ((conditions 𝔸).outer (thr 𝔸)) :=
   h.sound (conditions 𝔸) (inputs 𝔸)
 
+/-- The outer semantics cannot justify the inner effect-transfer rule
+even for the standard inputs. -/
+theorem noEffectTransfer (π : Pred) :
+    ¬ ((conditions 𝔸).outer (thr 𝔸)).KeepsEffAt (conditions 𝔸).eff π :=
+  Guarded.noEffectTransfer (conditions 𝔸) _ π (SC.Std.thr_precise ⟨.emp, 0⟩)
+
 end Standard
 
 end Ref.Guarded

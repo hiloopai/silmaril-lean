@@ -67,6 +67,18 @@ theorem sound (h : Der Sg 𝓔 Ax j) : j.Sem (fun _ => H.outer T) H.eff := by
     cases e <;> exact base H inputs (j := CEqJ.judg false _) rfl h
   | next hc hs _ ih => exact step H inputs hc (hs.mono ih)
 
+theorem embed {R : Bool → CRuleD16 → Prop}
+    (law : ¬ R true .law) (det : ¬ R true .det) (unif : ¬ R true .fixUnif)
+    (h : CDerOn Sg 𝓔 Ax R j) : Der Sg 𝓔 Ax j := by
+  refine CDerOn.induction_step (motive := Der Sg 𝓔 Ax) ?_ h
+  intro c i hc hs
+  cases hf : i.flag with
+  | false => exact .base hf ((hs.mono (fun _ hi => hi.1)).toOn hc).toCDer
+  | true =>
+    rw [hf] at hc
+    exact .next ⟨hf, fun h => det (h ▸ hc), fun h => unif (h ▸ hc),
+      fun h => (law (h ▸ hc)).elim⟩ hs fun _ hi => hi.2
+
 end Proofs
 
 end Ref.Guarded
