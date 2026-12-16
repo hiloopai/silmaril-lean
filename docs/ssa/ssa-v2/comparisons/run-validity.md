@@ -17,6 +17,9 @@ Names below are in `SSA.Refinement.RunValidity`.
 
 The [bridge to Krishnaswami’s subsequent live stop criterion](run-validity-bridge.md)
 proves agreement for all calculus triples and, under W1, arbitrary indexed posts.
+[Sequencing with live children](run-bind.md) supplies the calculus law
+`SafeRel.Seq` from run premises and explains which fresh names the
+continuation must cover.
 
 ## What a triple guarantees
 
