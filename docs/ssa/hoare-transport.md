@@ -248,17 +248,29 @@ example (F : Frontend (Concurrent.Region T)) (he : I.mach.Equivariant) :
   fun _ => satisfaction _ _ _
 ```
 
+### Fork and join
+
+Import [`Silmaril.SSA.HoareTransport.Examples`](../../Silmaril/SSA/HoareTransport/Examples.lean)
+for an end-to-end application to [Krishnaswami's program](../../Silmaril/SSA/Krishnaswami/Std/Example/Defs.lean).
+The parent allocates a cell, gives it to the child, joins, reads the
+updated value, frees the cell and returns 1. `fork_join_strong` applies
+both scheduler refinements to the contract derived in
+[`TypedHoare.Examples`](../../Silmaril/SSA/TypedHoare/Examples.lean).
+Starting with no owned cells and any outside heap, `fork_join_observations`
+proves that at least one observation exists and all are framed exits
+satisfying that contract.
+
 ## Reproduce
 
 Save the two Lean blocks as `Client.lean` and `SSAClient.lean` and run
 from the repository root.
 
 ```sh
-make check CHECK_TARGETS="+Silmaril.Logic.Hoare.Transport.Thms +Silmaril.SSA.HoareTransport.Thms"
+make check CHECK_TARGETS="+Silmaril.Logic.Hoare.Transport.Thms +Silmaril.SSA.HoareTransport.Examples"
 lake env lean -DwarningAsError=true Client.lean
 lake env lean -DwarningAsError=true SSAClient.lean
 lake env leanchecker --fresh Silmaril.Logic.Hoare.Transport.Thms
-lake env leanchecker --fresh Silmaril.SSA.HoareTransport.Thms
+lake env leanchecker --fresh Silmaril.SSA.HoareTransport.Examples
 ```
 
 For individual dependency checks, add `#print axioms locks_contract` or
