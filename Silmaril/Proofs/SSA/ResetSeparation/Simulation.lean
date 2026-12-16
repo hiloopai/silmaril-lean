@@ -8,7 +8,7 @@ See the public source notice and the port's Ref/Sim and Run/Sim.
 
 @[expose] public noncomputable section
 
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg
 open scoped Pointwise
 
@@ -169,4 +169,4 @@ theorem simulation {m₁ m₂ : Mode} {φ φ' φh : Fx}
   · exact F.stepT_det (fun x r ⟨a,j,p⟩ => (ht x).2.2.1 hd a p f r j)
       fun x r ⟨a,j,p⟩ => ((hu x).2.2.2 hn a p f r j).2.1
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

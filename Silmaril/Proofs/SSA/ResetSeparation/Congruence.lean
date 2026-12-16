@@ -6,7 +6,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Squares
 See NOTICES/KrishnaswamiSSA. -/
 
 @[expose] public noncomputable section
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 open scoped Pointwise
 variable {Γ : Ctx sig} {k k' l : sig.LTy}
@@ -15,10 +15,10 @@ def AR (r s : RTm I Γ l .reg) (P : Assn I Γ) := ∀ γ, agrees (r.den γ) (s.d
 def AL (r s : RTm I Γ l (.lab k)) (M : LTyR I Γ k) :=
   ∀ γ x, agrees (r.den γ x) (s.den γ x) (M.at γ x)
 
-theorem agrees.mono {X : Type} [Nominal ℕ X] {c d : I.T X} {P Q} (h : agrees c d P)
+theorem _root_.SSA.ResetSeparation.agrees.mono {X : Type} [Nominal ℕ X] {c d : I.T X} {P Q} (h : agrees c d P)
     (e : Q ⊆ P) : agrees c d Q := fun g => (h g).mono fun _ ⟨w,r,i,p,j,v⟩ => ⟨w,r,i,e p,j,v⟩
 
-theorem agrees.frame {X : Type} [Nominal ℕ X] {c d : I.T X} {P} (h : agrees c d P)
+theorem _root_.SSA.ResetSeparation.agrees.frame {X : Type} [Nominal ℕ X] {c d : I.T X} {P} (h : agrees c d P)
     (F) : agrees c d (star P F) := by
   rintro g v ⟨w,r,i,⟨a,b,p,_,j⟩,q,e⟩
   obtain ⟨f,_,hj⟩ := join_assoc j q
@@ -140,4 +140,4 @@ theorem AR.new {P : Assn I Γ} {r r' : RTm I (.base I.loc :: Γ) l .reg}
   exact agree_step (X := ℕ) (c := I.new) (P' := P.wk.and Assn.fresh) γ j hj hc hT hr
 
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

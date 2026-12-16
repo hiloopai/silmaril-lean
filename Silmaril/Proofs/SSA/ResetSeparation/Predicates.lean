@@ -6,7 +6,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Replacement
 
 @[expose] public noncomputable section
 
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 open scoped Pointwise
 
@@ -205,4 +205,4 @@ theorem Good.dagger {c : X → I.T (Y ⊕ X)} {K : Set (Y × Token)} {J : Set (X
     rw [k,hr] at eq
     exact ⟨r,(projectRes eq).1⟩
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

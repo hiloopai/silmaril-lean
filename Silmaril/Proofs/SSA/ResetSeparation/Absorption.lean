@@ -6,7 +6,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Ghost
 either subsingleton or precisely the two occupied tokens. -/
 
 @[expose] public noncomputable section
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 variable {Γ : Ctx sig} {l : sig.LTy}
 
@@ -107,4 +107,4 @@ theorem AR.absorb {J : LTyR I Γ l} {P P' R : Assn I Γ} {r : RTm I Γ l .reg}
   rw [e,f]
   exact by_world fun _ _ _ w _ i => double (e ▸ fs _) (f ▸ fs _) w i
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

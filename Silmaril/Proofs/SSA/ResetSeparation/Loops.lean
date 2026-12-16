@@ -6,7 +6,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Congruence
 Adapted from Neel Krishnaswami's Ref/Equal and Ref/Beta. -/
 
 @[expose] public noncomputable section
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 open scoped Pointwise
 variable {Γ : Ctx sig} {k k' l : sig.LTy}
@@ -63,4 +63,4 @@ theorem AL.unique {O : sig.Ty} {K : LTyR I Γ k}
     (fun n => by rw [←low,←supp_cons]; exact support_post g (M.lower ρ hρ) (γ,n))
     hc hu' e n v ⟨a,w,i,hn,hj,hv⟩
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

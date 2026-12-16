@@ -11,68 +11,11 @@ Only a nonempty shadow heap runs. It stores the entire visible heap.
 
 @[expose] public noncomputable section
 
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Silmaril.SSA.FixIgnores
-
-/-- None permits arbitrarily many recursive calls. -/
-abbrev Clock := Option ℕ
-
-inductive World
-  | emp
-  | at (token : Token) (clock : Clock)
-deriving DecidableEq
-
-instance : NomSepAlg ℕ World where
-  toNominal := Nominal.discrete ℕ World
-  emp := .emp
-  Join x y z := (x = .emp ∧ y = z) ∨ (y = .emp ∧ x = z)
-  join_emp _ := .inr ⟨rfl, rfl⟩
-  join_comm := Or.symm
-  join_func := by grind
-  join_cancel := by grind
-  join_assoc := by
-    rintro a b c ab abc (⟨rfl, rfl⟩|⟨rfl, rfl⟩) h
-    · exact ⟨abc, h, .inl ⟨rfl, rfl⟩⟩
-    · exact ⟨c, .inl ⟨rfl, rfl⟩, h⟩
-  join_smul := fun _ _ _ _ h => h
 
 theorem world_supp (w : World) : supp (𝔸 := ℕ) w = ∅ :=
   Finset.subset_empty.mp (supp_subset (fun _ _ => rfl))
-
-abbrev U : sig.Ty := .unit
-abbrev B := I.ty Bit
-abbrev A := I.sig.Act
-
-def erase : A := ⟨.inr (.exhale U), (Q (Γ := [U])).fam .unit⟩
-def fill : A := ⟨.inr (.inhale U), (Q (Γ := [U])).fam .unit⟩
-def select : A := ⟨.inr (.inhale Bit), (Q (Γ := [Bit])).fam .unit⟩
-
-def reset : Clock → Clock → Prop
-  | none, some _ => True
-  | some n, some m => n = m
-  | _, none => False
-
-def back : Clock → Clock → Prop
-  | none, none => True
-  | some n, some m => n = m + 1
-  | _, _ => False
-
-def tick : Clock → B → Clock → Prop
-  | _, .inl _, j => j = some 0
-  | i, .inr _, j => back i j
-
-def act (a : A) (w : Token) (i : Clock) (x : I.sig.R a) (r : Token) (j : Clock) : Prop :=
-  (a = erase ∧ w ≠ .empty ∧ r = .empty ∧ j = i) ∨
-  (a = fill ∧ w = .empty ∧ r ≠ .empty ∧ reset i j) ∨
-  (a = select ∧ w = .empty ∧ r ≠ .empty ∧ ∃ b : B, HEq x b ∧ tick i b j)
-
-/-- All other ghost steps preserve the clock and use the nominal outcomes.
-Missing matches block in this test. -/
-def aux : Machine ℕ I.sig World where
-  step a v := some {o | ∃ w i x r j, v = .at w i ∧
-    ((act a w i x r j ∧ o = Res.mk ∅ (x, World.at r j)) ∨
-      (a ≠ erase ∧ a ≠ fill ∧ a ≠ select ∧ i = j ∧
-        ∃ D O, I.M.step a w = some O ∧ Res.mk D (x,r) ∈ O ∧ o = Res.mk D (x,World.at r j)))}
 
 theorem safe {X} [Nominal ℕ X] (c : I.T X) (v) : ¬ aux.Faults c v := by
   rintro ⟨_,_,_,_,_,_,h⟩
@@ -397,33 +340,6 @@ theorem round_agrees (w : Token) (hw : w ≠ .empty) (i : Clock) :
   change aux.out backTree _ = aux.out (H backTree) _
   simp only [Machine.out, safe, ↓reduceIte, hd, he]
 
-/-- Lift an owned part against a fixed external visible frame. -/
-def pre (g : Token) (P : Set Token) : Set World :=
-  {v | ∃ h w i, h ∈ P ∧ Join h g w ∧ v = .at w i}
-
-/-- Outcomes use the same frame, even when the clock changes. -/
-def post (g : Token) (J : Set (X × Token)) : Set (X × World) :=
-  {z | z.2 ∈ pre g {h | (z.1,h) ∈ J}}
-
-/-- Extra nonblocking invariant needed to transport the replacement law. -/
-def keep (c : I.T X) (P : Set World) : Prop :=
-  ∀ w i, World.at w i ∈ P → ∀ D x v, aux.Exits c (.at w i) D x v → ∃ r, v = .at r i
-
-def valid (m : Mode) (e : Fx) (D : Finset ℕ) (c : I.T X)
-    (P : Set Token) (J : Set (X × Token)) (f : X → Fx) : Prop :=
-  ∀ g, aux.HoldsL m e D c (pre g P) (post g J) f ∧ (e.nb → keep c (pre g P))
-
-def agrees (c k : I.T X) (P : Set Token) : Prop :=
-  ∀ g, aux.Agree c k (pre g P)
-
-def Test (j : Judg I E) : Prop :=
-  match j with
-  | .reg m J r P ε => ∀ γ, valid m (E.fx ε) (supp γ) (r.den γ) (P.sat γ) (J.post γ) J.fx
-  | .lab m J u N => ∀ γ x, valid m (N.fx x) (supp γ ∪ supp x) (u.den γ x)
-      (N.at γ x) (J.post γ) J.fx
-  | .eqReg _ r s P => ∀ γ, agrees (r.den γ) (s.den γ) (P.sat γ)
-  | .eqLab _ u v N => ∀ γ x, agrees (u.den γ x) (v.den γ x) (N.at γ x)
-
 theorem test_premise : Test (.eqLab (R (Γ := [])) (onBack Q t) (hv Q (onBack Q t)) M) := by
   rintro ⟨⟩ ⟨⟩ g v ⟨h,w,i,hh,hj,rfl⟩ f s (⟨e,_⟩ | ⟨_,rfl⟩)
   · cases e
@@ -440,4 +356,4 @@ theorem fails_test : ¬ Test (.eqLab (M (Γ := [])) loop (hv Q loop) M) := by
   rw [Std.emp_star]
   exact Token.noConfusion
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

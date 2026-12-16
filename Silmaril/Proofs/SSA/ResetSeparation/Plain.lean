@@ -6,7 +6,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Projection
 
 @[expose] public noncomputable section
 
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 
 variable {X : Type} [Nominal ℕ X]
@@ -106,4 +106,4 @@ theorem plain_agree {c d : I.T X} (hc : Plain c) (hd : Plain d) {w} (nf : ¬ I.M
   · exact ⟨fun h => hd.div (hv.mp (divergence_projects h)) i,
       fun h => hc.div (hv.mpr (divergence_projects h)) i⟩
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

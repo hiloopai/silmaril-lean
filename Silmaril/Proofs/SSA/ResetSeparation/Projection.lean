@@ -7,7 +7,7 @@ Only the auxiliary machine and the projection are new. -/
 
 @[expose] public noncomputable section
 
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg
 open scoped Pointwise
 
@@ -180,4 +180,4 @@ theorem typed {m : Mode} {c : I.T X} {P J} (h : I.M.TripleM m c P J) (g : Token)
   · exact triple h g
   · exact total h g
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

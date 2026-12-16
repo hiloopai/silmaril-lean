@@ -6,7 +6,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Congruence
 See NOTICES/KrishnaswamiSSA. -/
 
 @[expose] public noncomputable section
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 open scoped Pointwise
 variable {Γ : Ctx sig} {k k' l : sig.LTy}
@@ -183,4 +183,4 @@ theorem AR.det {L : LTyR I Γ l} {P : Assn I Γ} {r r' : RTm I Γ l .reg} {ε ε
   · exact Machine.ExitsTo.diverges_bind hM hd hex (Finset.disjoint_empty_left _)
       (by rw [hdb]; exact hdv)
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

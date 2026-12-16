@@ -6,7 +6,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Congruence
 Availability against a full frame forces an empty-token option. -/
 
 @[expose] public noncomputable section
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 variable {Γ : Ctx sig} {l : sig.LTy} {T : sig.Ty} {X Y : Type} [Nominal ℕ X] [Nominal ℕ Y]
 
@@ -17,12 +17,12 @@ theorem by_world {c d : I.T X} {P : Set Token}
   · cases e
   exact h a hp g w hj i
 
-theorem agrees.prefix {c d : I.T X} {f : X → I.T Y} {s t u : Finset ℕ} {P}
+theorem _root_.SSA.ResetSeparation.agrees.prefix {c d : I.T X} {f : X → I.T Y} {s t u : Finset ℕ} {P}
     (h : agrees c d P) (hc : Supports (↑s : Set ℕ) c) (hd : Supports (↑t : Set ℕ) d)
     (hf : FunSupports (↑u : Set ℕ) f) : agrees (c.bind f) (d.bind f) P :=
   fun g => Agree.prefix aux_equivariant aux_noInvent hc hd hf (h g)
 
-theorem agrees.cancel {c : I.T X} {f : X → I.T Y} {s t u : Finset ℕ} {P x}
+theorem _root_.SSA.ResetSeparation.agrees.cancel {c : I.T X} {f : X → I.T Y} {s t u : Finset ℕ} {P x}
     (p : Plain c) (h : I.M.Agree c (.ret x) P)
     (hc : Supports (↑s : Set ℕ) c) (hd : Supports (↑t : Set ℕ) (Tree.ret x : I.T X))
     (hf : FunSupports (↑u : Set ℕ) f) : agrees (c.bind f) (f x) P := by
@@ -129,4 +129,4 @@ theorem AR.fresh_cancel {P : Assn I (T :: .base I.loc :: Γ)} {F : Assn I Γ}
     exact cancel_available (P := P) (γ,x) v prec (r.wk (A := .base I.loc)) Set.univ g _ ⟨a,w,i,trivial,hj,rfl⟩ _ _ (join_emp _)
   exact fun γ g => ((AR.new e) γ g).trans (AR.newDiscard r F γ g)
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

@@ -6,7 +6,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Plain
 Ref/Replace supplies the unique nominal outcome and the prefix equations. -/
 
 @[expose] public noncomputable section
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 
 variable {Γ : Ctx sig} {l : sig.LTy} {T : sig.Ty} {X : Type} [Nominal ℕ X]
@@ -143,4 +143,4 @@ theorem replacement {P F : Assn I Γ} {R : Assn I (T :: .base I.loc :: Γ)}
   obtain ⟨_,_,_,_,a',b',d',e',rfl⟩ := specOut_canon w1 hnc ((out.2.2 _).mp ho')
   exact spec_unique w1 hnc a b a' b' d e d' e'
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

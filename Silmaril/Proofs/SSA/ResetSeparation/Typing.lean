@@ -5,7 +5,7 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Predicates
 /-! Induction lemmas for effect annotations in Neel Krishnaswami's Ref.Der. -/
 
 @[expose] public noncomputable section
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 variable {Γ : Ctx sig} {k l a : sig.LTy} {T : sig.Ty} {X : Type} [Nominal ℕ X]
   {K : LTyR I Γ k} {J : LTyR I Γ l} {N : LTyR I Γ a} {m : Mode}
@@ -113,4 +113,4 @@ theorem good_new {r : RTm I (.base I.loc :: Γ) l .reg}
     hT (plain_new.good hb) ?_
   exact fun x => hr (γ,j x) π hπ
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

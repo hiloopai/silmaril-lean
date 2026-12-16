@@ -1,18 +1,20 @@
 module
 
 public import Silmaril.SSA.ResetSeparation.Defs
+public import Silmaril.SSA.ResourceLaws.Loop.Thms
+public import Silmaril.SSA.ResourceLaws.Refill.Thms
 
 /-!
 # A separating signature for defined M9
 
 Neel Krishnaswami, ssa-v2 (80df7eaef18731316a51ccf036a32b6eb662b033),
-base §4.9 and theory §3.12. See NOTICES/KrishnaswamiSSA.
+base §4.9 and theory §5.5. See NOTICES/KrishnaswamiSSA.
 New construction. The extra equation concerns only a single finite round.
 -/
 
 @[expose] public section
 
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Silmaril.SSA.FixIgnores
 open scoped Pointwise
 
@@ -122,9 +124,6 @@ theorem equivariant : machine.Equivariant := by
       exact (Finset.notMem_empty a ((res_empty o).subset ha)).elim
     exact congrArg some ((Set.image_id O).symm.trans (congrArg (· '' O) (funext hh).symm))
 
-/-- Use a separate, equation-free signature for the validity check. -/
-def bare : Specs I := { sg with ax := fun _ _ _ _ => False }
-
 theorem bare_sound {j : Judg I E} (d : Der bare E j) : j.Valid :=
   Der.sound (Sg := bare) equivariant noInvent w1 w2 (fun _ _ _ _ h => False.elim h)
     (fun _ _ _ _ h => False.elim h) d
@@ -138,7 +137,7 @@ private theorem valid_body {r : RTm I [.unit] (.prod L L) .reg}
   rw [LTyR.post_wk]
   exact h.typ γ u
 
-private theorem agrees :
+private theorem nominal_round :
     AgreeReg after (RTm.havoc Q (.app (onBack Q t).wk (.var .z))) (Assn.emp.star Q) := by
   rw [Std.emp_star]
   rintro ⟨γ,u⟩
@@ -163,11 +162,11 @@ theorem schema_valid {l : sig.LTy} {J : LTyR I Γ l} {r u : RTm I Γ l .reg} {P 
     (h : Schema J r u P) : EqReg J r u P := by
   cases h
   have d := typed_back bare (Γ := [])
-  exact ⟨valid_body d, valid_body (ResourceLaws.hv_of_typed substEff precise arg d), agrees⟩
+  exact ⟨valid_body d, valid_body (ResourceLaws.hv_of_typed substEff precise arg d), nominal_round⟩
 
 theorem nominal_sound {j : Judg I E} (d : Der sg E j) : j.Valid :=
   Der.sound (Sg := sg) equivariant noInvent w1 w2 (fun _ _ _ _ h => False.elim h)
     (fun _ _ _ _ h => schema_valid h) d
 
 end
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

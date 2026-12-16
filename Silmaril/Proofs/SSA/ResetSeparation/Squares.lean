@@ -7,7 +7,7 @@ Two clock-changing inhales can never be adjacent. -/
 
 @[expose] public noncomputable section
 
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 variable {T V : sig.Ty} {Z : Type} [Nominal ℕ Z]
 
@@ -188,4 +188,4 @@ theorem new_comm
     subst hcx'
     exact Finset.disjoint_left.1 hd'.1.1.1.1.2 (Finset.mem_singleton_self c) hc
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs

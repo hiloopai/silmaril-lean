@@ -6,12 +6,12 @@ public import Silmaril.Proofs.SSA.ResetSeparation.Congruence
 See NOTICES/KrishnaswamiSSA. -/
 
 @[expose] public noncomputable section
-namespace SSA.ResetSeparation
+namespace SSA.ResetSeparation.Proofs
 open Ref Nom SepAlg Machine
 open scoped Pointwise
 variable {Γ : Ctx sig} {k k' l : sig.LTy}
 
-theorem agree_two {lhs rhs : RTm I Γ l .reg} {R : Assn I Γ}  (γ : I.env Γ)
+theorem agree_two {lhs rhs : RTm I Γ l .reg} {R : Assn I Γ} (γ : I.env Γ)
     {Z : Type} [Nominal ℕ Z] {a b : I.sig.Act} {f : I.sig.R a → I.sig.R b → Z}
     (hf : ∀ (π : FinPerm ℕ) x y, π • f x y = f (π • x) (π • y)) {k : Z → I.T (I.lab l)}
     {sk : Finset ℕ} (hk : FunSupports (↑sk : Set ℕ) k)
@@ -26,7 +26,7 @@ theorem agree_two {lhs rhs : RTm I Γ l .reg} {R : Assn I Γ}  (γ : I.env Γ)
     (fun _ _ _ _ _ => safe _ _) hex
 
 theorem AR.inhaleInhale {A B : sig.Ty} {P : Assn I (A :: Γ)}
-    {Q : Assn I (B :: Γ)} {R : Assn I Γ}  {r : RTm I (B :: A :: Γ) l .reg} :
+    {Q : Assn I (B :: Γ)} {R : Assn I Γ} {r : RTm I (B :: A :: Γ) l .reg} :
     AR (.inhale A P (.inhale B (Q.ren Ren.wk.lift) r))
       (.inhale B Q (.inhale A (P.ren Ren.wk.lift) (r.ren Ren.swap))) R := fun γ => by
   refine agree_two (R := R) γ
@@ -55,7 +55,7 @@ theorem AR.inhaleInhale {A B : sig.Ty} {P : Assn I (A :: Γ)}
     exact RTm.den_swap r γ a b
 
 theorem AR.exhaleExhale {A B : sig.Ty} {P : Assn I (A :: Γ)}
-    {Q : Assn I (B :: Γ)} {R : Assn I Γ}  {r : RTm I (B :: A :: Γ) l .reg}
+    {Q : Assn I (B :: Γ)} {R : Assn I Γ} {r : RTm I (B :: A :: Γ) l .reg}
     (hdP : ∀ γ, (P.fam γ).Determinate) (hdQ : ∀ γ, (Q.fam γ).Determinate) :
     AR (.exhale A P (.exhale B (Q.ren Ren.wk.lift) r))
       (.exhale B Q (.exhale A (P.ren Ren.wk.lift) (r.ren Ren.swap))) R := fun γ => by
@@ -84,7 +84,7 @@ theorem AR.exhaleExhale {A B : sig.Ty} {P : Assn I (A :: Γ)}
     funext a
     exact RTm.den_swap r γ a b
 
-theorem agree_new_comm {lhs rhs : RTm I Γ l .reg} {R : Assn I Γ}  (γ : I.env Γ)
+theorem agree_new_comm {lhs rhs : RTm I Γ l .reg} {R : Assn I Γ} (γ : I.env Γ)
     (b : I.sig.Act) {k : ℕ × I.sig.R b → I.T (I.lab l)}
     {sk : Finset ℕ} (hk : FunSupports (↑sk : Set ℕ) k)
     (e₁ : lhs.den γ = Tree.bind (Machine.two (newA ℕ (actSigOf sig I.base) (TyDen I.base) Token) b
@@ -96,7 +96,7 @@ theorem agree_new_comm {lhs rhs : RTm I Γ l .reg} {R : Assn I Γ}  (γ : I.env 
     new_comm b (fun _ _ _ => rfl) w o
 
 theorem AR.newCommOp {f : sig.EOp} {v : Tm sig .pure Γ (sig.esrc f)}
-    {R : Assn I Γ}  {r : RTm I (sig.etrg f :: .base I.loc :: Γ) l .reg} :
+    {R : Assn I Γ} {r : RTm I (sig.etrg f :: .base I.loc :: Γ) l .reg} :
     AR (.new (.op f v.wk r)) (.op f v (.new (r.ren Ren.swap))) R := fun γ => by
   refine agree_new_comm (R := R) γ
     (ActSig.Act.mk (S := I.sig) (.inl f) (I.val v γ))
@@ -116,7 +116,7 @@ theorem AR.newCommOp {f : sig.EOp} {v : Tm sig .pure Γ (sig.esrc f)}
     exact RTm.den_swap r γ (I.ofName x) y
 
 theorem AR.newCommInhale {A : sig.Ty} {P : Assn I (A :: Γ)}
-    {R : Assn I Γ}  {r : RTm I (A :: .base I.loc :: Γ) l .reg} :
+    {R : Assn I Γ} {r : RTm I (A :: .base I.loc :: Γ) l .reg} :
     AR (.new (.inhale A (P.ren Ren.wk.lift) r)) (.inhale A P (.new (r.ren Ren.swap))) R :=
   fun γ => by
   refine agree_new_comm (R := R) γ (inhA (actSigOf sig I.base) A (P.fam γ))
@@ -139,7 +139,7 @@ theorem AR.newCommInhale {A : sig.Ty} {P : Assn I (A :: Γ)}
     exact RTm.den_swap r γ (I.ofName x) y
 
 theorem AR.newCommExhale {A : sig.Ty} {P : Assn I (A :: Γ)}
-    {R : Assn I Γ}  {r : RTm I (A :: .base I.loc :: Γ) l .reg} :
+    {R : Assn I Γ} {r : RTm I (A :: .base I.loc :: Γ) l .reg} :
     AR (.new (.exhale A (P.ren Ren.wk.lift) r)) (.exhale A P (.new (r.ren Ren.swap))) R :=
   fun γ => by
   refine agree_new_comm (R := R) γ (exhA (actSigOf sig I.base) A (P.fam γ))
@@ -162,7 +162,7 @@ theorem AR.newCommExhale {A : sig.Ty} {P : Assn I (A :: Γ)}
     exact RTm.den_swap r γ (I.ofName x) y
 
 theorem AR.newCommObserve {A : sig.Ty} {P : Assn I (A :: Γ)}
-    {R : Assn I Γ}  {r : RTm I (A :: .base I.loc :: Γ) l .reg} :
+    {R : Assn I Γ} {r : RTm I (A :: .base I.loc :: Γ) l .reg} :
     AR (.new (.observe A (P.ren Ren.wk.lift) r)) (.observe A P (.new (r.ren Ren.swap))) R :=
   fun γ => by
   refine agree_new_comm (R := R) γ (obsA (actSigOf sig I.base) A (P.fam γ))
@@ -202,4 +202,4 @@ theorem AR.newCommNew {R : Assn I Γ}
     funext x
     exact RTm.den_swap r γ (I.ofName x) (I.ofName y)
 
-end SSA.ResetSeparation
+end SSA.ResetSeparation.Proofs
