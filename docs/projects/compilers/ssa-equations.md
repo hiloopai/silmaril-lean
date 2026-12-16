@@ -73,7 +73,7 @@ records the permission and the Lean tree hash.
 | `Enriched.values`, `Enriched.computations` | `EEC.Val`, `EEC.Cmp` | `Enriched.allVal`, `Enriched.allCmp` evaluate in enriched Elgot models | `EEC/Sem`, `Cat/Elgot` |
 
 Each [Freyd fragment](../../../Silmaril/SSA/CalculusInstitution/Freyd.lean)
-offers three choices of models.
+offers three choices of discrete model categories.
 
 * `.categorical` includes every indexed Elgot Freyd category in the specified
   universes and every interpretation in it.
@@ -84,13 +84,57 @@ offers three choices of models.
   `Freyd.Fragment.kleisli` and `entails_monadic` transfer consequence to
   these models.
 
-The native instances give interpretations **discrete** model categories.
-This choice leaves the internal morphisms and operations of each semantic
-category intact. `Freyd.restrict` and `Enriched.restrict` evaluate sort
+The EEC† models also form discrete categories. These choices leave the
+internal morphisms and operations of each semantic category intact.
+`Freyd.restrict` and `Enriched.restrict` evaluate sort
 images and transport instructions along equality of their interpreted
 profiles. Reduct fixes the background. In EEC† it transports the direct
 and label effects separately. Both `restrict_comp` theorems prove equality
 of the entire resulting interpretation.
+
+## Isomorphisms between interpretations
+
+Fix one distributive value category `V`. To retain changes of effect
+representation as model morphisms, use a Freyd fragment's
+`.categoricalIsos V`, `.monadicIsos V` or `.withIsos K`. Here `K` is a
+family of indexed Elgot Freyd categories on `V`.
+
+* [ModelIso](../../../Silmaril/SSA/CalculusInstitution/ModelIso.lean)
+  uses Krishnaswami's `IndexedFreyd.Equiv` from `Cat/IndexedFreyd`.
+  A `Freyd.ModelIso I J` retains the bijection at each input and
+  result, preserves parameterized iteration and takes `I` to `J`
+  by `Interp.map` from `Model/Transport`. Identity, composition and
+  inversion give a groupoid. Such arrows fix the base sorts and pure
+  instructions. Effectful instructions are transported by the bijection.
+* [ModelReduct](../../../Silmaril/SSA/CalculusInstitution/ModelReduct.lean)
+  proves `Freyd.map_restrict` by commuting profile casts with the
+  bijection. `reduct_comp` compares entire functors. `groupoids` acts
+  on both interpretations and their isomorphisms. Each reduct is faithful.
+  `Fragment.toDiscrete`
+  keeps the sentences and includes the discrete models in the groupoid.
+  `entails_discrete_iff` proves that the two choices give identical
+  consequence with premises for the same family.
+* `Fragment.kleisliIsos` compares the categorical and monadic choices.
+  `inclusionFullyFaithful` gives an inverse on each set of morphisms.
+  Monads are indexed by `ULift` to align the universes. The comparison
+  uses isomorphisms of their induced Freyd representations. It assumes
+  no reconstruction or equivalence of classes of models.
+* [ModelTransport](../../../Silmaril/SSA/CalculusInstitution/ModelTransport.lean)
+  uses Krishnaswami's transport theorems to prove satisfaction invariant
+  under these morphisms. See `ModelIso.sat_iter`, `sat_pure`, `sat_lab`,
+  `sat_region`, `sat_anf`, `sat_strict` and `sat_program`.
+  `CIsos`, `DIsos` and `lowerIsos` retain the model morphisms during
+  translation. `iterClassicIsos`, `pureClassicIsos` and
+  `labClassicIsos` support the ambient equation presentation below.
+
+`Examples.relToPowerset` uses Krishnaswami's `TypeModel.relEquiv`
+from `Model/RelMonad` as an arrow between interpretations over types.
+`different_models` proves that the two objects are distinct.
+In `reduct_not_full`, identifying two constants makes a model and its
+reduct agree after another restriction. There is no isomorphism between
+them before that restriction because they disagree on a pure equation.
+The groupoid has no arrows changing the value category or using a
+noninvertible effect map.
 
 ## Equations in the ambient signature
 

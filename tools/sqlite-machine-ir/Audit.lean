@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Machine.MachineIR.SQLite
+import Silmaril.Machine.MachineIR.Profiles.Validate
 import Silmaril.Machine.MachineIR.External.Thms
 meta import Lean.Elab.Command
 meta import Lean.Util.CollectAxioms
@@ -18,6 +18,11 @@ run_cmd do
       ``Rewrite.select_sound, ``Rewrite.step_eq, ``Rewrite.run_sound,
       ``SQLite.length_bytes, ``SQLite.length_valid, ``SQLite.length_legacy, ``SQLite.clearEax_eq,
       ``SQLite.mutexEnter_valid, ``SQLite.mutexEnter_eval, ``SQLite.mutexEnter_fetched,
+      ``Leaves.version_valid, ``Leaves.size_valid, ``Leaves.version_returns, ``Leaves.length_returns,
+      ``Leaves.size_returns, ``Leaves.checked_eq, ``Profiles.length_layout, ``Profiles.load_scalar,
+      ``Profiles.store_word, ``Profiles.version_profile, ``Profiles.length_profile,
+      ``Profiles.size_profile, ``Profiles.enter_profile, ``Profiles.site_iff,
+      ``Profiles.version?, ``Profiles.length?, ``Profiles.size?,
       ``External.malloc, ``External.free, ``External.realloc, ``External.admit_spec,
       ``External.take_exclusive, ``External.join_completed, ``External.grant_frame,
       ``External.failed_resize_preserves, ``External.segments_sound] do

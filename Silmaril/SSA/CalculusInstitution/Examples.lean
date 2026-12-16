@@ -1,8 +1,7 @@
 module
 
-public import Silmaril.SSA.CalculusInstitution.Monadic
+public import Silmaril.SSA.CalculusInstitution.ModelTransport
 public import Silmaril.SSA.Krishnaswami.Model.RelMonad.Thms
-public import Silmaril.SSA.Krishnaswami.Model.Transport.Thms
 import Silmaril.Proofs.SSA.CalculusInstitution.Loop
 
 /-! # Equations that distinguish models, names and loop outcomes -/
@@ -55,15 +54,42 @@ theorem no_expansion : ¬ ∃ M, (Freyd.pure.{0, 0, 1}.categorical.reduct collap
   apply separated
   exact h ▸ (Freyd.pure.categorical.satisfaction collapse M _).mp (identified M)
 
-/-- Compare the two interpretations by the iteration-preserving isomorphism
-from relations to powerset Kleisli arrows. -/
+/-- Relational arrows and powerset Kleisli arrows over the same category of types. -/
+def representations : Bool → IndexedElgotFreyd.{u} (Type u)
+  | false => TypeModel.rel
+  | true => TypeModel.powerset.toIndexedElgotFreyd
+
+def relational {S : Sig} (I : Interp S TypeModel.rel.{u}) : Freyd.Model representations S :=
+  ⟨false, I⟩
+
+def kleisli {S : Sig} (I : Interp S TypeModel.rel.{u}) : Freyd.Model representations S :=
+  ⟨true, I.map TypeModel.relEquiv⟩
+
+/-- A morphism between distinct models, built from Krishnaswami's isomorphism. -/
+def relToPowerset {S : Sig} (I : Interp S TypeModel.rel.{u}) :
+    Freyd.ModelIso (relational I) (kleisli I) :=
+  ⟨TypeModel.relEquiv, TypeModel.relEquiv_iter, rfl⟩
+
+theorem different_models : relational bitInterp ≠ kleisli bitInterp :=
+  fun h => Bool.false_ne_true (congrArg Freyd.Model.bg h)
+
+/-- Identifying instructions can create new model isomorphisms in the reduct. -/
+theorem no_iso_to_reduct
+    (e : Freyd.ModelIso (relational bitInterp) ((relational bitInterp).restrict collapse)) :
+    False :=
+  separated ((e.sat_pure constants.native).mp (identified witness))
+
+theorem reduct_not_full : ¬ (Freyd.reduct representations.{0} collapse).Full := by
+  intro hf
+  let h := Freyd.Model.restrict_comp collapse collapse (relational bitInterp)
+  exact no_iso_to_reduct ((Freyd.reduct representations collapse).preimage (eqToHom h))
+
+/-- The model morphism reflects and preserves equality, including at loops. -/
 theorem powerset_iff {S : Sig} (I : Interp S TypeModel.rel.{u})
     {ε : Eff} {Γ : Ctx S} {A : S.Ty} (a b : Tm S ε Γ A) :
     (I.map TypeModel.relEquiv).interp a = (I.map TypeModel.relEquiv).interp b ↔
       I.interp a = I.interp b :=
-  (eq_iff_of_heq (I.map_interp TypeModel.relEquiv TypeModel.relEquiv_iter a)
-    (I.map_interp TypeModel.relEquiv TypeModel.relEquiv_iter b)).trans
-    ⟨TypeModel.relEquiv.fwd_injective, congrArg TypeModel.relEquiv.fwd⟩
+  (relToPowerset I).direct_iff a b
 
 /-- The right injection continues the loop. Both sides have unit result. -/
 def spin : Equation (direct .imp) bits :=

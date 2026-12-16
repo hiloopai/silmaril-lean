@@ -138,3 +138,19 @@ retry, and retention of pages after reset.
 make check CHECK_TARGETS='+Silmaril.Wasm.Execution.ForthEngine.Step.Execution.Examples'
 lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthEngine.Step.Execution.Examples
 ```
+
+### List-machine correspondence
+
+[Step.Correspondence.Thms](Step/Correspondence/Thms.lean) proves both
+directions between the [list machine](Machine/README.md) and ordinary
+memory effects. `basic_effect_iff` ranges over admissible growth choices.
+`basic_deterministic_iff` uses the oracle and the current memory maximum.
+The destination is represented again, with the exact page count, ready
+for a new operation. `basic_query` covers inspections.
+`basic_external_iff` identifies a builtin by the logical fetch, including
+a word whose preflight will fail.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Wasm.Execution.ForthEngine.Step.Correspondence.Thms'
+lake env leanchecker --fresh Silmaril.Wasm.Execution.ForthEngine.Step.Correspondence.Thms
+```

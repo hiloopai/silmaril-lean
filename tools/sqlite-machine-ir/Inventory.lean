@@ -1,8 +1,8 @@
 module
 
-import Silmaril.Machine.MachineIR.SQLite
+import Silmaril.Machine.MachineIR.Leaves.Defs
 import Silmaril.Machine.MachineIR.External.Defs
-meta import Silmaril.Machine.MachineIR.SQLite
+meta import Silmaril.Machine.MachineIR.Leaves.Defs
 meta import Silmaril.Machine.MachineIR.External.Defs
 
 /-! Executable census driver. Each input line gives the length assigned
@@ -28,6 +28,7 @@ public def main : IO Unit := do
   for (pc, sym) in External.plt do
     output.putStrLn s!"plt {pc.toNat} {sym.linkName}"
   for (name, t) in [("sqlite3_str_length", SQLite.lengthTest),
+      ("sqlite3_libversion_number", Leaves.versionTable), ("memjrnlFileSize", Leaves.sizeTable),
       ("pthreadMutexEnter", [(0x15590, SQLite.mutexEnter)])] do
     for (pc, row) in t do
       let raw := String.intercalate " " (row.bytes.map fun b => toString b.toNat)
