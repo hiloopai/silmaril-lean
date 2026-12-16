@@ -23,7 +23,7 @@ private theorem unary_iff (op : Unary) (m : Machine) (x z : Nat) :
 
 theorem arithmetic_iff (op : Arithmetic) (s : Size) (x y z : Nat) :
     op.apply s x y = .ok z ↔ op.Rel s x y z := by
-  cases op <;> simp [Arithmetic.Rel, Arithmetic.apply, fault_ok] <;> grind
+  cases op <;> simp [Arithmetic.Rel, Arithmetic.apply, fault_ok, Int.shiftRight_eq_div_pow] <;> grind
 
 private theorem jump_iff (next : Nat) (d : Int) (stack : List Nat) (t : State)
     (h : 0 ≤ (next : Int) + d) :

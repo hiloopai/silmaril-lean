@@ -31,7 +31,7 @@ def Arithmetic.apply (op : Arithmetic) (size : Size) (x y : Nat) : Except Error 
     if y = 0 then .error .zeroDivisor else .ok (x % y)
   | .shra =>
     if y ≥ size.bits then .error (.fault .invalidWidth)
-    else .ok (size.wrap ((size.asSigned x) / (2 ^ y)))
+    else .ok (size.wrap ((size.asSigned x) >>> y))
 
 /-- The head of the list is the top. Only the terminal stack_value sets value. -/
 structure State where
