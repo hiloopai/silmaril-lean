@@ -22,6 +22,12 @@ variable {A : Type} [DecidableEq A] [Infinite A] {D : Finset A} {l a : A} {R : S
 local notation "M" => Ref.ModelD16.Mt (Std.modelD16 A)
 local notation "sem" => Std.Fml.sem
 
+/-- A standard formula accepting a singleton cell fixes its value or
+admits the entire wildcard at that address. -/
+theorem singleton_or_wildcard {x : Val A} (hx : part l x ∈ sem R) :
+    sem R = {part l x} ∨ sem R = sem (occupied l) :=
+  Proofs.singleton_or_wildcard hx
+
 /-- Any standard formula accepting two distinct values at a singleton
 denotes exactly the wildcard cell, including name-valued cells. -/
 theorem wildcard {x y : Val A} (hne : x ≠ y)

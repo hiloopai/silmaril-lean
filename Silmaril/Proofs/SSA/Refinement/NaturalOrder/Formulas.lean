@@ -47,6 +47,33 @@ private theorem right_emp {f g : Std.Body A} (h : emp ∈ g.sem) :
     rwa [join_func hj (join_emp u)]
   · exact fun hq => ⟨q, emp, hq, h, join_emp q⟩
 
+/-- On a singleton the standard grammar can specify one value or all values. -/
+theorem singleton_or_wildcard {F : Std.Fml A} {x : Val A} (hx : part l x ∈ sem F) :
+    sem F = {part l x} ∨ sem F = sem (occupied l) := by
+  suffices h : ∀ f : Std.Body A, part l x ∈ f.sem →
+      f.sem = {part l x} ∨ f.sem = sem (occupied l) from h F.body hx
+  intro f
+  induction f with
+  | emp | pt | lock | hdl => exact fun h => .inl (congrArg (fun p => ({p} : Set (Resources A))) h.symm)
+  | ptAny i =>
+    rintro ⟨v, h⟩
+    have e := congrArg (fun p : Resources A => p.1.dom) h
+    have eq : l = i := Finset.singleton_inj.mp e
+    subst i
+    exact .inr rfl
+  | star f g ih ih' =>
+    rintro ⟨p, q, hp, hq, hj⟩
+    rcases sub_cell hj with he | he
+    · subst p
+      rw [left_emp (g := g) hp]
+      rw [join_func (join_comm (join_emp q)) hj] at hq
+      exact ih' hq
+    · subst p
+      have eq := join_cancel (join_comm hj) (join_comm (join_emp _))
+      subst q
+      rw [right_emp hq]
+      exact ih hp
+
 /-- Standard formulas have no intermediate range restriction on a
 singleton. Any two distinct accepted values force the wildcard. -/
 theorem wildcard {F : Std.Fml A} {x y : Val A} (hne : x ≠ y)
@@ -55,30 +82,9 @@ theorem wildcard {F : Std.Fml A} {x y : Val A} (hne : x ≠ y)
     intro e
     have eq := congrArg (fun p : Resources A => p.1.val l) e
     exact hne (by simpa [part, Std.statePart, Heap.single_val] using eq)
-  suffices h : ∀ f : Std.Body A, part l x ∈ f.sem → part l y ∈ f.sem → f.sem = sem (occupied l) from
-    h F.body hx hy
-  intro f
-  induction f with
-  | emp | pt | lock | hdl => exact fun h h' => (hn (h.trans h'.symm)).elim
-  | ptAny i =>
-    rintro ⟨v, h⟩ _
-    have e := congrArg (fun p : Resources A => p.1.dom) h
-    have eq : l = i := Finset.singleton_inj.mp e
-    subst i
-    rfl
-  | star f g ih ih' =>
-    intro h h'
-    obtain ⟨p, q, hp, hq, hj⟩ := h
-    rcases sub_cell hj with he | he
-    · subst p
-      have eq := left_emp (g := g) hp
-      rw [eq] at h' ⊢
-      rw [join_func (join_comm (join_emp q)) hj] at hq
-      exact ih' hq h'
-    · subst p
-      have eq := join_cancel (join_comm hj) (join_comm (join_emp _))
-      subst q
-      rw [right_emp hq] at h' ⊢
-      exact ih hp h'
+  rcases singleton_or_wildcard hx with eq | eq
+  · rw [eq] at hy
+    exact (hn (Set.mem_singleton_iff.mp hy).symm).elim
+  · exact eq
 
 end SSA.Refinement.NaturalOrder.N8.Proofs
