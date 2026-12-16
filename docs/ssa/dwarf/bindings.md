@@ -121,3 +121,33 @@ or end-to-end decoding claim follows from these checks.
 lake build --wfail +Silmaril.Dwarf.Bindings.Examples
 lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Examples
 ```
+
+## Machine locations
+
+Import [Local.Defs](../../../Silmaril/Dwarf/Bindings/Local/Defs.lean) or
+[Local.Thms](../../../Silmaril/Dwarf/Bindings/Local/Thms.lean). The optional
+integration uses the [Location](location.md) evaluator and target profile.
+The core Bindings API stays independent of the evaluator.
+
+Supply `validateLocal` with a slice, query, storage map by concrete DIE,
+machine snapshot, optional independent frame base and an observation of
+type `Observation Location.Expected`. The snapshot supplies the PC.
+The reference supplies the identity, logical frames, width, expected bits
+and optional layout. `validateLocal_iff` requires uniqueness of the
+binding, active ancestry and at least one applicable description.
+**Every** simultaneous copy must agree. `locationScope_iff` proves
+that converting the reduced scope preserves coverage.
+
+Multiple local identities can be ambiguous. Overlapping copies of a
+single local are legal (DWARF 4/5 §2.6). A machine fault retains its
+specific cause. A gap gives `unavailable`, an absent piece gives
+`incomplete`, and a comparison of complete but unequal values or
+layouts gives `mismatch`. A supplied frame base must be justified
+independently. Use Location's frame-plan checks to validate its derivation.
+
+Run the [integration client](../../../Silmaril/Dwarf/Bindings/Local/Examples.lean).
+
+```sh
+lake build --wfail +Silmaril.Dwarf.Bindings.Local.Examples
+lake env leanchecker --fresh Silmaril.Dwarf.Bindings.Local.Examples
+```
