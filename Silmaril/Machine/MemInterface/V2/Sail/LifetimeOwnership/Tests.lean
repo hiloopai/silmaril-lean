@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Handoff.Thms
+import Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Workers.Thms
 
 /-! Public clients with a live neighboring allocation and already spent generations. -/
 
@@ -38,6 +38,16 @@ example {g : SSA.Heap Nat} {h : Alloc.Heap} {a : Nat} (ok : Handoff.Compatible g
     ∃ B, (SSA.Std.model Nat).Mt.withSched.Exits (SSA.run (Handoff.initial g).pool) g B (.num 1) g := by
   obtain ⟨_, _, B, _, _, _, _, _, _, _, _, exit⟩ := Handoff.runs ok
   exact ⟨B, exit⟩
+
+private theorem neighbor : Handoff.Compatible frame backing 10 :=
+  ⟨bytes, compatible.valid, by simp [frame, SSA.Heap.supp_single, SSA.Val.supp_num], by decide⟩
+
+example : ∃ i j B d, Path 0 (Workers.initial frame) backing (Workers.word 8 10 7 i j) B d
+    (Handoff.result (Handoff.result backing)) ∧ d.mem.heap = frame ∧ d.pool.Done (.num 1) := by
+  obtain ⟨i, j, _, _, B, d, _, _, _, _, path, eq, done, _⟩ := Workers.runs compatible neighbor (by decide)
+  exact ⟨i, j, B, d, path, eq, done⟩
+
+example : (Handoff.result (Handoff.result backing)).table.next = 9 := rfl
 
 example {X : Type} [SSA.Nom.Nominal Nat X] {root : Nat} {q z : Cut X} {m n : Mem}
     {es : List LifetimeOwnership.Event} {o : MixedScheduler.Rights}

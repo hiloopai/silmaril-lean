@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Proofs.Machine.MemInterface.V2.Sail.LifetimeOwnership.Workers
-import Silmaril.Proofs.Machine.MemInterface.V2.Sail.LifetimeOwnership.Handoff
+public import Silmaril.Proofs.Machine.MemInterface.V2.Sail.LifetimeOwnership.Handoff
 import Silmaril.SSA.MemoryDialects.Typed.Ownership.Thms
 
 public section
@@ -97,6 +97,100 @@ private theorem control (hc : Handoff.Compatible g h c.addr) (avoid : Nat) :
     here, ?_, rfl⟩
   have empty : q.pool.thr.dom = ∅ := rfl
   simp [z, w, v, u, St.thr_dom_setTree, St.thr_dom_dropThr, St.thr_dom_addThr, empty]
+
+private theorem ready (nz : i ≠ 0) (fits : c.addr < 2 ^ 64) :
+    ∃ w, Execution Ready MixedScheduler.parent ((first c i).map Event.action) w ∧
+      w.status 0 = .active ∧ (∀ j, j ≠ 0 → j ≠ i → w.status j = .fresh) := by
+  have addr : ∃ x : BitVec 64, x.toNat = c.addr := ⟨BitVec.ofNat 64 c.addr, Nat.mod_eq_of_lt fits⟩
+  let p := MixedScheduler.parent
+  let u := { p with status := Function.update p.status i .active }
+  let v := { u with status := Function.update u.status i .finished }
+  let w := { v with status := Function.update v.status i .joined }
+  have spawn : Ready p (.sync 0 (.spawn i)) u := by
+    simp [Ready, p, u, MixedScheduler.parent, Protocol.initial, Protocol.next, nz]
+  have active : u.status i = .active := by simp [u]
+  have ack : Ready u (.sync i .finish) v := by simp [Ready, Protocol.next, active, v]
+  have join : Ready v (.sync 0 (.join i)) w := by
+    simp [Ready, Protocol.next, w, v, u, p, MixedScheduler.parent, Protocol.initial, nz.symm]
+  refine ⟨w, .cons spawn (.cons ⟨active, addr, rfl⟩ (.cons ⟨active, addr, rfl⟩
+    (.cons ack (.cons join (.nil _))))), ?_, ?_⟩
+  · simp [w, v, u, p, MixedScheduler.parent, Protocol.initial, nz.symm]
+  · intro j ne other
+    simp [w, v, u, p, MixedScheduler.parent, Protocol.initial, ne, other]
+
+private theorem first_word (ok : Handoff.Compatible g h a) (next : Handoff.Compatible g h b) (ne : a ≠ b) :
+    ∃ i q n, let pre := first ⟨a, h.table.next⟩ i
+      Execution (Offer 0) (entry g h) pre q ∧ Execution Protocol.step h.bytes (pre.map Event.action) n ∧
+      q.ledger.heap n = Handoff.result h ∧ q.world.status 0 = .active ∧
+      (∀ j ∉ q.site.known, q.world.status j = .fresh) ∧ q.site.pool.tree Thr.main = some body ∧
+      q.site.pool.thr.dom = ∅ ∧ b ∉ q.site.known ∧ b ∉ q.ledger.retired := by
+  let c : Cell := ⟨a, h.table.next⟩
+  let l := (entry g h).ledger
+  obtain ⟨i, z, nz, other, path, tree, dom, known⟩ := control (c := c) ok b
+  obtain ⟨w, prot, main, ids⟩ := ready (c := c) nz ok.room.1.2.2.2
+  let k := (l.next (.alloc i c 2)).next (.free i c)
+  have born : l.admits (.alloc i c 2) := ⟨by simp [l, entry], rfl, ok.room⟩
+  have live : (l.next (.alloc i c 2)).admits (.free i c) :=
+    ⟨by simp [Ledger.next, l, entry], installed l i c 2⟩
+  have tab : Execution changeTable l (first c i) k := .cons ⟨trivial, rfl⟩
+    (.cons ⟨born, rfl⟩ (.cons ⟨live, rfl⟩ (.cons ⟨trivial, rfl⟩ (.cons ⟨trivial, rfl⟩ (.nil _)))))
+  let n := writeMem (writeMem h.bytes a [2]) a [0]
+  have mem : Execution Protocol.step h.bytes ((first c i).map Event.action) n :=
+    .cons rfl (.cons (SCStep.store ..) (.cons (SCStep.store ..) (.cons rfl (.cons rfl (.nil _)))))
+  have mask : l.heap h.bytes = h := empty_mask h
+  have empty : (l.heap h.bytes).bytes a = none := by
+    rw [mask]
+    have hn : a ∉ g.dom := fun hx => ok.fresh (Heap.dom_subset_supp _ hx)
+    have eq := ok.bytes a
+    rw [Heap.val_eq_none hn] at eq
+    simpa using eq.symm
+  have out : k.heap n = Handoff.result (l.heap h.bytes) :=
+    unchanged (c := c) (by intro x hx; change x ≠ a at hx; simp [n, one, hx]) empty ok.valid rfl
+  rw [mask] at out
+  change z.known = (insert 0 (supp g) ∪ {i}) ∪ {a} at known
+  refine ⟨i, ⟨z, w, k⟩, n, combine path prot tab, mem, out, main, ?_, tree, dom, ?_, ?_⟩
+  · intro j fresh
+    simp only [known, Finset.mem_union, Finset.mem_insert, Finset.mem_singleton, not_or] at fresh
+    exact ids _ fresh.1.1.1 fresh.1.2
+  · have pos : 0 < b := next.room.1.1
+    simp [known, pos.ne', next.fresh, other.symm, ne.symm]
+  · simp [k, Ledger.next, l, entry, c, ne.symm]
+
+theorem runs (ok : Handoff.Compatible g h a) (next : Handoff.Compatible g h b) (ne : a ≠ b) :
+    ∃ i j z s B d, let es := word a b h.table.next i j
+      Execution (Offer 0) (entry g h) es z ∧
+      Execution Protocol.RAStep (Protocol.RAState.embed (RA.initial h.bytes)) (es.map Event.action) s ∧
+      Execution Buffered (xembed h.bytes) es (xembed (RA.finalMem s.bytes)) ∧
+      z.ledger.heap (RA.finalMem s.bytes) = Handoff.result (Handoff.result h) ∧
+      Path 0 (initial g) h es B d (Handoff.result (Handoff.result h)) ∧
+      d.mem.heap = g ∧ d.pool.Done (.num 1) ∧
+      (Std.model Nat).Mt.withSched.Exits (SSA.run (initial g).pool) g B (.num 1) g := by
+  have cert := certified g
+  have mask : (entry g h).ledger.heap h.bytes = h := empty_mask h
+  have eq : SchedulerRA.agrees ((entry g h).ledger.heap h.bytes).bytes (initial g).mem.heap := by
+    rw [mask]; exact ok.bytes
+  obtain ⟨_, inv⟩ := RangeOwnership.of_certified cert eq
+  obtain ⟨i, q, n, pre, sc, out, live, ids, here, dom, fresh, unused⟩ := first_word ok next ne
+  have calls := (calls_word pre).mpr ⟨n, sc, out.symm⟩
+  rw [mask] at calls
+  have hc : Handoff.Compatible g (Handoff.result h) b :=
+    ⟨next.bytes, (table_safe calls).1 ok.valid, next.fresh, next.room⟩
+  have gen : q.ledger.table.next = h.table.next + 1 := congrArg (fun k : Alloc.Heap => k.table.next) out
+  obtain ⟨s, ra, rfl⟩ := (ra_iff_sc inv pre).mpr sc
+  obtain ⟨j, z, v, B, d, go, all, ending, path, heap, main, peers⟩ :=
+    Handoff.inside_word cert (fresh_start _ _) rfl eq pre ra (out.symm ▸ hc) live ids here fresh unused
+  rw [gen] at go all path
+  rw [out] at ending
+  rw [mask, ending] at path
+  have fifo := (tso_iff_sc inv go).mpr (ra_prefix inv go all).1
+  have done : d.pool.Done (.num 1) := by
+    refine ⟨Option.some.inj main, ?_⟩
+    intro k peer hp
+    have := FMap.mem_dom_of_eq_some hp
+    simp [peers, dom] at this
+  have ex := (exits cert path done).2
+  rw [heap] at ex
+  exact ⟨i, j, z, v, B, d, go, all, fifo, ending, path, heap, done, ex⟩
 
 end
 end Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Workers.Proofs
