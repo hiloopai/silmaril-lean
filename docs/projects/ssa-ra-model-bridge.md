@@ -117,3 +117,77 @@ The standard data signature has no CAS. This scheduler uses abstract locks.
 Its totality theorem concerns those locks and places no fairness assumption
 on the scheduler. The bridge does not equate all racy RA programs with
 sequential consistency or specify a hardware memory model.
+
+## Memory-resident spin locks
+
+The second model implements stage 8 of Neel Krishnaswami's
+*λ_lab with assertions: fork and join — a plan*,
+`notes/lab-assertions-fork.md` §§2, 4, 7, at the revision cited above.
+The model and simulation are new. The control rules follow
+`lean/SSA/Thread/Pool.lean`. The synchronization instructions use
+`RA.casF` and `RA.writeF` from `lean/SSA/Model/RAMachine.lean`.
+
+Import [`Silmaril.SSA.RAModelBridge.Spin.Thms`](../../Silmaril/SSA/RAModelBridge/Spin/Thms.lean).
+The following names are relative to `SSA.RAModelBridge.Spin`.
+
+```sh
+lake build --wfail +Silmaril.SSA.RAModelBridge.Spin.Thms
+```
+
+### The implementation
+
+[The state and rules](../../Silmaril/SSA/RAModelBridge/Spin/Defs.lean)
+keep the upstream thread trees and modes. Each live lock has a private
+Boolean history. `State.pool` computes the table used for comparison
+and nominal freshness from the most recent bits. `encode` initializes
+words for an abstract pool. `decode_encode` recovers the whole pool
+configuration. No lock table is stored in `State`.
+
+- Each word has a local address space. `none` is the synchronization
+  location, and `some x` carries data timestamp `x`. In the two-cell
+  representation, `some q` is the scratch view cell. `word_wf` proves
+  well-formedness at the start of each instruction. `probe_machine` and
+  `put_machine` give biconditionals with the raw machine's CAS and
+  checked write on this store.
+- An acquire node remains pending across failed probes. Each probe
+  starts with the thread's data view and word timestamp zero. CAS
+  compares false (free) and writes true (held). A success commits the
+  merged data view to the thread. A failure updates only the scratch
+  view, which is discarded. It may have read an older held message.
+- Release checks the held bit and writes false with the releasing
+  thread's view at any timestamp greater than the current word clock.
+  Every superseded free message already has a successor written by a
+  successful CAS. Thus a CAS cannot win on an old free message, even
+  when releases leave gaps. See `free_latest`, `probe_true_iff`,
+  `probe_false_iff` and `put_iff`.
+- Word creation starts free and publishes the creator's view. Destruction
+  requires a free word, collects its publication and removes it.
+  The free payload resides in the memory's lock view, so a logical reset
+  also resets that publication. The saved older payloads cannot win.
+
+### Simulation and its limits
+
+| Declaration | Guarantee |
+| --- | --- |
+| `advance_project`, `advance_realize`, `run_iff` | Advancing turns match abstract turns in both directions. Erasing retries preserves the exact decoded endpoint and bound names of a finite run. |
+| `exits_iff`, `fault_iff`, `faults_iff` | Exits and reachable faults agree with the RA table, even for untyped pools. Missing words, invalid releases and invalid destruction fault. A failed comparison can retry. |
+| `standard_exits`, `standard_faults` | Comparison with the original standard scheduler under the same certificate or visibility conditions as above. |
+| `correct`, `completion` | Transfer safety and framed postconditions. With a total table triple, every finite prefix still has a possible exit. |
+| `diverges_iff` | Unfair divergence is exactly table divergence **or** a reachable retry. |
+| `progress_diverges`, `eventually_retries`, `no_fair_path` | Infinitely many advancing turns imply table divergence. If it is excluded, every infinite path eventually stays at one state taking only retries. A total table triple rules out infinite paths if continuously available advancing turns are eventually taken. |
+
+`lock_program` applies the comparison to `Std.prog2`, including possible
+completion after each prefix. `freed_cell_fault` reflects the invalid read
+in the second model. In `poll_diverges`, the history is free, held, free.
+The only thread can win immediately or repeatedly read the older held bit.
+The table cannot diverge there. Scheduling that thread alone cannot force
+the CAS to observe the new message.
+
+This is a scheduler-level implementation with private words, a scratch
+view on failure and checked, increasing release writes. The results do
+not cover arbitrary aliased data and lock locations, persistent acquisition
+of data views on failed probes, unchecked unlock instructions, ISA
+lowering or unrestricted C11 executions. The explicit progress condition
+in `no_fair_path` includes message selection. A derivation from distinct
+hardware memory and scheduler fairness axioms, or a general stage 9
+fairness theorem, is outside this result.

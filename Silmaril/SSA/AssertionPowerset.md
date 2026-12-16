@@ -55,3 +55,41 @@ of typing. No assumption of typing completeness enters these proofs.
 ```sh
 make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Strong.Thms +Silmaril.SSA.AssertionPowerset.Simulation.Thms"
 ```
+
+## Concrete heaps and independence
+
+The [finite partial map](AssertionPowerset/Heap/Defs.lean) allows arbitrary
+location and value types. Krishnaswami’s nominal heap uses a particular
+value language and name restriction. Here the actual address escapes in the
+result, and the allocator chooses any location absent from the **domain**.
+Neither stored values nor previous use reserve an address. The read ghost
+has no operational effect. Missing cells fault. Allocation has no possible
+result when the domain exhausts the address space. Infinitude alone suffices
+for the fresh-address argument, so the results apply to countably infinite
+locations.
+
+| Source | API |
+|---|---|
+| §4.7, M7 | [`Heap.read_known`, `write_same`, `write_write`, `alloc_write`, `alloc_free`, `write_free`](AssertionPowerset/Heap/Thms.lean) |
+| §6.2, I2–3, M7 | [`Heap.Op`](AssertionPowerset/Instructions/Defs.lean), [`Heap.op_valid`, `op_exact`, `op_commutes`, `alloc_free_dependent`](AssertionPowerset/Instructions/Thms.lean) |
+| M8, exactness | [`exact_iff`, `exact_seq`, `noFree_seq`, `noAlloc_seq`, `exact_commutes`](AssertionPowerset/Exact/Thms.lean), [`Heap.grows_iff`, `temporary_returns`, `temporary_not_exact`](AssertionPowerset/Instructions/Thms.lean) |
+| M8, regions | [`Region`](AssertionPowerset/Independence/Defs.lean), [`commutes_iff`, `regions_commute`, `exact_regions_commute`](AssertionPowerset/Independence/Thms.lean) |
+
+`alloc_free` discards the address. In `temporary` it escapes. Both restore
+the heap, but the second returns fewer addresses in a larger heap. Exact
+sequencing is justified when the first computation cannot grow the domain
+or the second cannot shrink it. Then the intermediate heap fits the frame.
+
+Region independence needs no exactness of the composite. Its proof moves
+one primitive through a whole region and then moves the second region
+through the first. It handles invariant-based loops by finite approximants.
+At depth zero the other region must be safe. The test with an arbitrary
+common continuation is equivalent to comparing the two orders with the
+pair of results in the same order. In the exactness corollary the
+allocation/deallocation restrictions are **between** regions. Either
+region may itself allocate and free if the other preserves its domain.
+`Region` describes compositional derivations at a fixed environment.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.SSA.AssertionPowerset.Instructions.Thms +Silmaril.SSA.AssertionPowerset.Independence.Thms"
+```

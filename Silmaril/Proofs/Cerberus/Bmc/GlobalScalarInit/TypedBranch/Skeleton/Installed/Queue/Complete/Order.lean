@@ -49,4 +49,12 @@ theorem instanceProof :
     ⟨reads.active 3,by decide +kernel,reads.guardSource⟩,
     ⟨reads.active 6,by decide +kernel,reads.reloadSource⟩⟩
 
+theorem returnProof :
+    ∃ u s d v w b, project model chosen = some u ∧ Extract.ReturnAdmits s d v w b model ∧
+      Extract.PayloadEquations s d v chosen u ∧ Extract.Decided d v w chosen u ∧
+      Extract.Returned v b model chosen := by
+  obtain ⟨s,d,x,w,b,a⟩ := Extract.returnAdmitted
+  have sat := Extract.restrictReturn Complete.certified.2.2.2.1
+  exact ⟨v,s,d,x,w,b,projected,a,Extract.namedReturn a Extract.returnAttached sat projected⟩
+
 end Silmaril.Cerberus.Bmc.GlobalScalarInit.TypedBranch.Skeleton.Installed.Queue.Complete.Order.Proofs

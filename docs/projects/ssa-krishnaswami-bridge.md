@@ -162,6 +162,79 @@ on `inhale`, `exhale`, `observe` or `new` anywhere in the input.
   case. These results do not identify arbitrary derivations of erased code
   or justify the native symmetric parallel equations for an arbitrary scheduler.
 
+## Assertion-bearing regions
+
+[`Parallel.compile`](../../Silmaril/Calculi/SSABridge/Ghosts/Thms.lean)
+is total on `Ref.RTm`. Its result is a native LetParIter expression with
+both `.term` and `.typing`. The ordinary and extended compilers use the same
+[typed translation](../../Silmaril/Calculi/SSABridge/TypedParallel/Defs.lean).
+`lower_eq_emit` shows that erasing the ordinary compiler’s typing evidence
+recovers `lower`. `ordinary_den` identifies that specific derivation.
+
+The [extended instruction signature](../../Silmaril/Calculi/SSABridge/Ghosts/Defs.lean)
+includes the ordinary instructions via a native signature morphism. Four
+new effectful opcodes carry the source ghost operation and, where applicable,
+its assertion. Their argument is the tuple of the current values, in context
+order. `unpack_tuple` recovers the original environment. Allocation returns
+the source model’s representation of the fresh name. Assertions in this
+signature are mathematical predicates. This translation gives them semantics
+without requiring a decision procedure for them.
+
+- `compile_den`, `compile_region` and `compile_label` equate the native
+  `run` of the generated derivation with the source tree for every input.
+  `compile_lower` and `compile_ofLab` identify the emitted syntax on
+  the smaller languages, up to relabeling instructions.
+- [`compile_subst` and `compile_ssubst`](../../Silmaril/Calculi/SSABridge/Refinement/Thms.lean)
+  compare [source substitution](../../Silmaril/SSA/Krishnaswami/Ref/Subst/Thms.lean)
+  with typed native substitution and label composition. `compile_subst_term`
+  strengthens the comparison to literal syntax on ordinary instructions.
+  In general, source substitution changes the context and predicate stored
+  in an assertion. Native substitution changes the tuple passed to it.
+- `holds_iff` preserves and reflects [semantic validity](../../Silmaril/SSA/Krishnaswami/Ref/Judge/Defs.lean)
+  for region and label typings and both equality judgments. Equality
+  requires partial validity and framed machine agreement. `holds_of_der`
+  transports [Neel’s soundness theorem](../../Silmaril/SSA/Krishnaswami/Ref/Sound/Thms.lean)
+  under exactly its hypotheses on the machine, state algebra, specifications
+  and user equations. This gives no converse from validity to derivability.
+
+## Spawning and residual threads
+
+In Neel’s [`Ref.STm`](../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Defs.lean),
+a computation may leave threads running when it returns. The
+[native translation](../../Silmaril/Calculi/SSABridge/Spawn/Defs.lean)
+uses LetParIter for sequencing, parallel joins, cases and feedback.
+Two instruction forms receive the current context as a tuple.
+
+| Native call | Payload | Interpretation |
+| --- | --- | --- |
+| `Call.region` | Typed ordinary or assertion-bearing code | Run it and attach an empty residual thread. |
+| `Call.start` | A typed unit-valued child block | Close the child’s own threads and schedule the resulting tree as a thread of the parent. |
+
+`Spawn.depth` counts nesting through child blocks. At depth zero the
+child type is empty. Each child carries native code for a smaller depth.
+This makes the interpreter recursive on the code’s static nesting. It puts
+no bound on loop iterations or on how many threads a loop creates.
+Both kinds of call are conservatively marked effectful.
+
+The interpreter uses Neel’s [`seqS` and `iterS`](../../Silmaril/SSA/Krishnaswami/Par/Spawn/Defs.lean)
+and [`joinP`](../../Silmaril/SSA/Krishnaswami/Par/SpawnEquiv/Defs.lean).
+Native sequencing races residual work against the continuation. The
+correspondence uses the source unit laws without assuming associativity
+of this scheduling operation.
+
+- [`Spawn.compile_den`](../../Silmaril/Calculi/SSABridge/Spawn/Thms.lean)
+  gives equality of the entire tree, including the residual thread at
+  every return. `emit_den` allows any sufficient static depth.
+  `close_den` compares results after running the residual work.
+- `Spawn.subst` is a new operation on the source spawning syntax.
+  `depth_subst` and `den_subst` check its effect on nesting and inputs.
+  `compile_subst` compares it with simultaneous native substitution.
+  This comparison is semantic because child blocks capture their inputs.
+- `holds_iff` preserves and reflects safety, including the postcondition
+  on residual work. `close_triple` transports [Neel’s closed-program
+  triple](../../Silmaril/SSA/Krishnaswami/Ref/Spawn/Thms.lean) with the
+  same hypotheses. It does not imply termination.
+
 ## Checks
 
 ```sh
@@ -174,3 +247,8 @@ before returning its captured argument, a λ_lab projection jumping to exit 1,
 and distinct hidden sum annotations that erase to the same code.
 `joinActions_code` and `joinActions_tree` check the generated parallel
 syntax and the exact scheduled tree for two effectful instructions.
+`watch_code` and `watch_tree` check an observation against a captured
+input. `watch_subst_distinct` demonstrates the failure of literal
+commutation when substitution removes an assertion’s only input.
+`background_tree` shows the residual thread of a parent that returns
+unit after spawning a child to perform an action on the captured input.

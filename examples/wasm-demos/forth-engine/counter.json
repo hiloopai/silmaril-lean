@@ -1,0 +1,14 @@
+{
+  "words": [
+    {
+      "name": "tick",
+      "moduleName": "clock",
+      "exportName": "word",
+      "sig": { "inputs": 1, "outputs": 1 }
+    }
+  ],
+  "providers": { "clock": "../forth-linked/counter.wasm" },
+  "bounds": { "code": 1024, "data": 128, "returns": 32 },
+  "registered": true,
+  "maxPages": 1
+}

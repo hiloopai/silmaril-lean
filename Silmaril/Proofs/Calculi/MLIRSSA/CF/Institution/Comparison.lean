@@ -19,19 +19,29 @@ theorem encoded_injective (ev : Eval O) : Function.Injective (encoded (a := a) e
   have he := congrFun (congrFun (congrFun h x) 0) (wordPacket ev y)
   simpa only [encoded, true_and, (wordPacket_injective ev).eq_iff, exists_eq_right] using he
 
-theorem observe_compile (p : Presentation) (M : Model O) (g : Program O a) :
-    p.observe M (p.compile g) = encoded M.eval (returns M.eval g.2) := by
-  cases p with
-  | mlir => rfl
-  | lexical =>
+private theorem observe_binary (t : Indexed.Target) (M : Model O) (g : Program O a) :
+    t.binary.observe M (t.binary.compile g) = encoded M.eval (returns M.eval g.2) := by
+  cases t with
+  | tree =>
     apply congrArg (encoded M.eval)
     exact funext fun x => funext fun y => propext (lexical_iff M.eval g.2 x y)
-  | ordinary =>
+  | flat =>
     apply congrArg (encoded M.eval)
     exact funext fun x => funext fun y => propext (ordinary_iff M.eval g.2 x y)
   | lambdaSSA =>
     funext x l v
     exact propext (native_returns M.eval g.2 x l v)
+
+theorem observe_compile (p : Presentation) (M : Model O) (g : Program O a) :
+    p.observe M (p.compile g) = encoded M.eval (returns M.eval g.2) := by
+  cases p with
+  | mlir => rfl
+  | lexical => exact observe_binary .tree M g
+  | ordinary => exact observe_binary .flat M g
+  | lambdaSSA => exact observe_binary .lambdaSSA M g
+  | forms d t =>
+    rw [t.observe_expand, t.expand_compile]
+    exact observe_binary t M g
 
 theorem class_eq (p : Presentation) (g h : Program O a) :
     p.classOf g = p.classOf h ↔ ∀ ev : Eval O, returns ev g.2 = returns ev h.2 := by
