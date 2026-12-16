@@ -108,4 +108,13 @@ theorem start_on {p : Profile} {info abbr : View} {obj : Nat} {sp : Space}
     Framing.start p .little sec obj sp = .ok m.session :=
   Proofs.Dwarf.Info.Packed.start_on ha hb aa bb ok
 
+theorem checkCodes_iff {v : View} {pos stride count code : Nat} :
+    checkCodes v pos stride count code ↔ Codes v pos stride count code := by
+  simp [checkCodes, Codes, List.all_eq_true]
+
+theorem codes_join {v : View} {pos stride n k code : Nat}
+    (x : Codes v pos stride n code) (y : Codes v (pos + n * stride) stride k code) :
+    Codes v pos stride (n + k) code :=
+  Proofs.Dwarf.Info.Packed.codes_join x y
+
 end Silmaril.Dwarf.Info.Packed

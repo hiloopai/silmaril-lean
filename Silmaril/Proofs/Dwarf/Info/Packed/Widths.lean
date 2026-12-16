@@ -89,4 +89,12 @@ theorem jump {count : Nat} (ready : Framing.Reached m.session ⟨pos, some a⟩)
     have one := step (leaf ok (codes k (by omega)) lt lim)
     exact .next prior (single one (Nat.le_refl _)).1
 
+theorem codes_join {stride k : Nat} (x : Codes v pos stride n code)
+    (y : Codes v (pos + n * stride) stride k code) : Codes v pos stride (n + k) code := by
+  intro i hi
+  by_cases h : i < n
+  · exact x i h
+  · have eq := y (i - n) (by omega)
+    rwa [Nat.add_assoc, ← Nat.add_mul, show n + (i - n) = i by omega] at eq
+
 end Silmaril.Proofs.Dwarf.Info.Packed

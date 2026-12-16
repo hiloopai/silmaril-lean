@@ -35,4 +35,9 @@ including the first and last. -/
 def Codes (v : View) (pos stride count code : Nat) : Prop :=
   ∀ k, k < count → (v.byte (pos + k * stride)).toNat = code
 
+/-- Optional finite check when no algebraic description of the code
+bytes is available. Bounds and declaration checks belong to `jump`. -/
+def checkCodes (v : View) (pos stride count code : Nat) : Bool :=
+  (List.range count).all fun k => (v.byte (pos + k * stride)).toNat == code
+
 end Silmaril.Dwarf.Info.Packed

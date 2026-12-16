@@ -64,3 +64,14 @@ example : query 0 6 13 = some (.answer (some ⟨owner, ⟨13, 15⟩, some 2⟩))
 example : query 0 6 14 = some (.answer none) := by decide +kernel
 example : query 0 6 15 = none := by decide +kernel
 example : query 5 6 13 = none := by decide +kernel
+
+private def codes := View.pages 7 fun _ => 0x02080307020602
+
+-- A single mismatched interior code invalidates a proposed longer run.
+example : Codes codes 0 2 2 2 :=
+  codes_join (n := 1) (k := 1) (checkCodes_iff.mp (by decide +kernel))
+    (checkCodes_iff.mp (by decide +kernel))
+example : checkCodes codes 0 2 4 2 = false := by decide +kernel
+
+private def tu := input [22, 0, 0, 0, 4, 0, 0, 0, 0, 0, 8, 7, 0, 0, 0, 0, 0, 0, 0, 24, 0, 0, 0, 1, 2, 0]
+example : (tu.header ⟨0, .types, 0⟩).map Header.kind = some (.typeUnit 7 24) := by decide +kernel
