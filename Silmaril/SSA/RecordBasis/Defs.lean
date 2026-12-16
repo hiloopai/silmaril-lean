@@ -89,4 +89,21 @@ abbrev EqAt {l : sig.LTy} (L : LTyR (model N) Γ l) (t u : RTm (model N) Γ l (.
     (P : Assn (model N) (A :: Γ)) : Prop :=
   Der (specs N) (HeapTypicality.effects N) (.eqLab L t u (.arr A P .none))
 
+/-- Normal form for the *domains* of a candidate separation.
+Every retained component has a conflicting edge and an ambiguous argument.
+There are no restrictions on the two programs or their proofs. -/
+structure Reduced (P Q : Assn (model N) (A :: Γ)) : Prop where
+  antichain : Antichain (P.or Q)
+  disjoint : ∀ δ, Disjoint (P.sat δ) (Q.sat δ)
+  missing : ∀ δ, ((P.or Q).sat δ).Nonempty → ¬ supp (𝔸 := N) δ.2 ⊆ supp δ.1
+  conflict : (P.or Q).Entails (spread (P.or Q) (boundary P Q))
+  ambiguity : (P.or Q).Entails (spread (P.or Q) (ambiguous (P.or Q)))
+
+/-- Disjoint, witness-free inputs at one entry and one unrestricted exit. -/
+def ReducedFailure (N : Type) [DecidableEq N] [Infinite N] (Γ : Ctx sig) : Prop :=
+  ∃ (C A : sig.Ty) (t u : RTm (model N) Γ (.arr C) (.lab (.arr A)))
+    (P Q : Assn (model N) (A :: Γ)),
+    let L := LTyR.arr (I := model N) (Γ := Γ) C .top .one
+    Reduced P Q ∧ EqAt L t u P ∧ EqAt L t u Q ∧ ¬ EqAt L t u (P.or Q)
+
 end SSA.RecordBasis
