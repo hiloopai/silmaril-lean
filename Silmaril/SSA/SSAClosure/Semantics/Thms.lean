@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.SSA.SSAClosure.Semantics.Defs
-import Silmaril.Proofs.SSA.SSAClosure.Dispatch
+import Silmaril.SSA.Krishnaswami.Lab.Sound.Thms
+import Silmaril.Proofs.SSA.SSAClosure.Run
 
 /-! # Correct execution of typed higher-order SSA by ordinary SSA -/
 
@@ -31,5 +32,39 @@ theorem Program.dispatch_iff (P : Program M Γ R) {Δ : Ctx M.sig} (δ : I.ctx �
     (c : Call M I.ground) (z : Outcome I R) :
     outcomes I R z ∈ I.model.interp (dispatch M.sites P.block) (δ, c.encode) ↔ z ∈ P.next I c :=
   Proofs.dispatch_iff I P δ c z
+
+namespace Program
+
+variable (P : Program M Γ R)
+
+theorem run_iff {Δ : Ctx M.sig} (δ : I.ctx Δ) (c : Call M I.ground) (v : I.val R) :
+    TypeModel.Rel.Run (I.model.interp (dispatch M.sites P.block)) δ c.encode v ↔ P.Runs I c v :=
+  Proofs.run_iff I P δ c v
+
+theorem term_results (γ : I.ctx Γ) : I.model.interp P.term γ = P.results I γ :=
+  Proofs.term_results I P γ
+
+/-- The singleton exit context denotes the coproduct of the empty type
+and the return type, so its injection is the right summand. -/
+theorem lexical_results (γ : I.ctx Γ) :
+    I.model.interpL P.lexical.tr γ = Sum.inr '' P.results I γ :=
+  Proofs.lexical_results I P γ
+
+/-- End-to-end soundness and completeness for returning behaviors. -/
+theorem ordinary_results
+    {D : Ord.TLab P.strict.blocksIface.N → Option (Ord.TLab P.strict.blocksIface.N)}
+    (hD : Ord.Flow.Rooted D)
+    (d : P.strict.blocksIface.Der (fun _ => True) D Γ P.strict.blocksIface.inpName
+      [R] P.strict.blocksIface.exitName none) (γ : I.ctx Γ) :
+    I.model.interpL (d.reg P.ordinary).tr γ = Sum.inr '' P.results I γ := by
+  rw [I.model.sound_lab (P.ordinary_eqv hD d)]
+  exact P.lexical_results I γ
+
+theorem dominator_results (γ : I.ctx Γ) :
+    I.model.interpL P.strict.domRegion.direct γ = Sum.inr '' P.results I γ := by
+  rw [I.model.sound_lab P.dominators]
+  exact P.lexical_results I γ
+
+end Program
 
 end SSA.Closure
