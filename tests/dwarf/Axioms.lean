@@ -17,6 +17,7 @@ import all Silmaril.Dwarf.Frame.Scalar.Thms
 import all Silmaril.Dwarf.Frame.Thms
 import all Silmaril.Dwarf.Info.Thms
 import all Silmaril.Dwarf.Line.Thms
+import all Silmaril.Dwarf.Location.Control.Thms
 import all Silmaril.Dwarf.Location.Thms
 import all Silmaril.Dwarf.Macros.Thms
 import all Silmaril.Dwarf.Names.Thms

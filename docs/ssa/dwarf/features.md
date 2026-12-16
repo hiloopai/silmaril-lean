@@ -6,7 +6,7 @@ profiles, proof assumptions and work still open in the standards.
 
 ## What a successful check means
 
-This review uses the public [Lean tree at be24075efe](https://github.com/hiloopai/silmaril-lean/tree/be24075efe045d692b35a9b2e8c9b96dbab92b85/Silmaril/Dwarf).
+This review uses the public [Lean tree at 97eedd0f35](https://github.com/hiloopai/silmaril-lean/tree/97eedd0f35f5e4edc2b4fa0e23c500dab496c38e/Silmaril/Dwarf).
 Consult the topic guides for additions after that revision.
 DWARF 5 §1.3.12 allows producers to describe different subsets of
 the same program. An absent optional description can be valid DWARF
@@ -37,9 +37,9 @@ an entire chapter.
 
 | DWARF 4 | DWARF 5 | Public contract and tests | Still needed |
 | --- | --- | --- | --- |
-| §§7.2, 7.4, 7.6, 7.25–26 | §§7.2, 7.4, 7.6, 7.30–31, 7.34 | [Wire](wire.md) and [Tables](tables.md) check bounded fields, both byte orders, tagged offsets and contribution framing. [Writer examples](../../../examples/dwarf/Wire.lean) cover range checks and [shortest LEB](wire.md#validate-compact-leb128-output). | Complete section writers, relocation and link correctness at arbitrary alignment. Format agreement for all references of a CU. Segmented targets (§2.12), wider values and address widths beyond the chosen profile. |
+| §§7.2, 7.4, 7.6, 7.25–26 | §§7.2, 7.4, 7.6, 7.30–31, 7.34 | [Wire](wire.md) and [Tables](tables.md) check bounded fields, both byte orders, tagged offsets and contribution framing. [Writer examples](../../../examples/dwarf/Wire.lean) cover range checks and [shortest LEB](wire.md#validate-compact-leb128-output). [Mixed-unit test](tables.sh) checks indexed PCs against symbols. | Complete section writers, relocation and link correctness at arbitrary alignment. Format agreement for all references of a CU. Segmented targets (§2.12), wider values and address widths beyond the chosen profile. |
 | §§2.1–3, 3.1–2, 7.5 | Same, plus §7.26 | [Info](info.md) checks unit headers, forest shape, standard classes, unique reference targets and string sources. [Compiler tests](../../../tests/dwarf/info.sh) compare a limited function signature. | Full abbreviation and payload byte correspondence, legal targets and sibling semantics, tag-specific requirements, imported units, declaration cycles and decoder completeness. |
-| §§2.4–6, 2.16–19, 7.7, 7.24 | §§2.4–6, 2.16–19, 7.7, 7.25, 7.27–29 | [Location](location.md) covers expression and list subsets, simultaneous copies, gaps, pieces and scope comparison at every PC. [Compiler tests](../../../tests/dwarf/location_compilers.py) check selected states. | General stack and control flow, procedures, address spaces, nested entry state, implicit pointers, TLS, dynamic attributes and non-integer typed values. Full list grammar and proof that a direct reference lands on a list boundary. |
+| §§2.4–6, 2.16–19, 7.7, 7.24 | §§2.4–6, 2.16–19, 7.7, 7.25, 7.27–29 | [Location](location.md) covers expression and list subsets, simultaneous copies, gaps, pieces and scope comparison at every PC. [Compiler tests](../../../tests/dwarf/location_compilers.py) check selected states. | Combining general control flow with typed and composite descriptions, procedures, address spaces, nested entry state, implicit pointers, TLS, dynamic attributes and non-integer typed values. Full list grammar and proof that a direct reference lands on a list boundary. |
 | §§2.7–15, 2.20, 2.22, 3.3–7, 4 | §§2.7–15, 2.20, 2.22, 3.3–9, 4 | [Bindings](bindings.md) checks concrete local identity, acyclic origin chains, nearest providers, active scopes, inline ancestry and [v5 transfers](bindings.md#call-time-targets-and-arguments) including ordered arguments and indirect targets. [Constants](bindings.md#concrete-constants) checks concrete numeric and block values at a snapshot. The [section client](../../../examples/dwarf/Bindings.lean) tests lists, gaps and missing evidence. | Full declarations, call data, dynamic callee associations, globals, labels, with/try/catch scopes, common blocks, namelists, object lifetime and proof that the supplied binding slice is complete. |
 | §§2.21, 5, 7.8–18, 7.27 | §§2.21, 2.23–24, 5, 7.8–18, 7.20, 7.32 | [Types](types.md) compares selected decoded layouts and a larger normalized graph with compiler facts. [Signatures](type-signatures.md) checks a static type stream, digest suffix and declaration link. [C probe](types.c) checks field layout. | Broader DIE-to-graph translation, general signature coverage and independent MD5 correctness, all value vocabularies, alignment, variants, inheritance, dynamic bounds and language/ABI rules. |
 | §§6.1, 7.19–20 | §§6.1, 7.19, 7.21, 7.33 | [Names](names.md) checks projected symbols and address ranges as sets. [Fixtures](../../../tests/dwarf/names.sh) exercise v2 public tables and v5 name indexes. | Multi-CU/TU name indexes, parent offsets, type hashes, Unicode folding, DIE linkage and independent reader grammar. |
@@ -79,9 +79,17 @@ In §§2.5–6 distinguish a stack value, a register location, a memory
 address and an unavailable piece. The local tree decoder implements
 only the operators in the [opcode inventory](location.md#byte-coverage).
 Its final stack restriction, expression size cap and integer widths
-are profile choices. The scalar frame interpreter accepts stack
+are profile choices. For a generic scalar local,
+[Control](location-control.md) validates instruction boundaries for
+every branch, even unreachable ones. It relates successful evaluation
+to finite stack execution and checks agreement with an independent
+observation. Running out of fuel leaves termination unresolved.
+It handles signed arithmetic faults explicitly. Neither the tree
+decoder nor the call-frame evaluator acquires branch support this way.
+
+The scalar frame interpreter accepts stack
 copy/drop operations and requires eager register and word reads.
-Neither contract alone proves the other interpreter correct.
+The three evaluators have distinct contracts.
 Branch targets, termination, arithmetic exceptional cases and typed
 stack effects require explicit rules when extending either profile.
 

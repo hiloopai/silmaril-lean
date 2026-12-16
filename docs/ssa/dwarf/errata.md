@@ -43,9 +43,9 @@ profiles, without certifying each correction or any later edits.
 | 6.4.2.4 | 230103.1 | Modeled. [Frame](frame.md) saves and restores the CFA with the register rules. See the [state-stack test](../../../Silmaril/Dwarf/Frame/Tests.lean). |
 | 7.3.1–3, B.2, F.1 | 211102.1 | Partial. Info restricts direct split string pointers. General relocation and split macro references are open. |
 | 7.3.2.2, B.2 | 181003.1, 220708.1 | Partial. Info rejects split `ref_addr`. Full split-file restrictions and expression references remain open. |
-| 7.4 | 210622.1, 180326.1 | Partial. [Wire](wire.md) uses the format's offset width. [Tables](tables.md) checks format agreement for supplied formats. No global discovery of all references of a unit. |
+| 7.4 | 210622.1, 180326.1 | Partial. [Wire](wire.md) uses the format's offset width. [Tables](tables.md) checks format agreement on selected contributions. No global discovery of all references of a unit. |
 | 7.5.3–4 | 180613.1 | Open for general vendor tags and attributes. Unknown values fail in Info's standard profile. |
 | 7.5.3–4 | 221114.1, 171103.1 | Modeled. Repeated indirect selectors, implicit constants and reference-class call origins have [Info tests](../../../Silmaril/Dwarf/Info/Tests.lean). |
-| 7.34 | 230329.1 | Partial. [Tables](tables.md) proves adjacency of supplied extents. Framing alone cannot exclude padding that resembles a valid record. |
+| 7.34 | 230329.1 | Partial. [Tables](tables.md) proves adjacency of scanned length-prefixed contributions or supplied extents. Framing alone cannot exclude padding that resembles a valid record. |
 | A | 211108.1 | Informative. A general applicability check for the artificial attribute is open. |
 | D.2.1, E.3.2 | 241231.1, 171130.1 | Editorial corrections to examples. |
