@@ -24,6 +24,13 @@ theorem disposal : Admits (specs ℕ) .unit done (dispose.emb (thr ℕ)) cell :=
 theorem calculation : BasicEq expanded dispose :=
   Proofs.calculation
 
+theorem no_frame (F : CAssn (thr ℕ) ctx) (hin : cell.Entails (Assn.top.star F)) :
+    ¬ ∀ γ e, (Assn.top.star F).sat γ ⊆ done.at γ e :=
+  Proofs.no_frame F hin
+
+theorem dispose_typed : TypedOn (specs ℕ) (eff ℕ) Axs CRule.NoEqEffect .part done dispose cell :=
+  Proofs.dispose_typed
+
 theorem dispose_eq : CDer (specs ℕ) (eff ℕ) Axs
     (.eqReg b done (dispose.emb (thr ℕ)) (expanded.emb (thr ℕ)) cell) :=
   Proofs.dispose_eq

@@ -35,9 +35,33 @@ theorem calculation : BasicEq expanded dispose := by
   refine .op_congr (by decide) _ (.refl _) (.trans (by decide) (.slet_beta (by decide) _ _) ?_)
   exact .app_congr (by decide) (.fst_pair (by decide) _ _) (.refl _)
 
+theorem no_frame (F : CAssn (thr ℕ) ctx) (hin : cell.Entails (Assn.top.star F)) :
+    ¬ ∀ γ e, (Assn.top.star F).sat γ ⊆ done.at γ e := by
+  intro hout
+  let γ : (model ℕ).env ctx := ((), 0)
+  obtain ⟨w, hw⟩ := live γ
+  have he : w = emp := hout γ () (hin γ hw)
+  have hc : w.1.1 = Heap.single ((model ℕ).val loc γ) ((model ℕ).val zero γ) := hw.1
+  have mem : (model ℕ).val loc γ ∈ w.1.1.dom := by rw [hc]; exact mem_dom_single _ _
+  rw [he] at mem
+  exact Finset.notMem_empty _ mem
+
+theorem dispose_typed : TypedOn (specs ℕ) (eff ℕ) Axs CRule.NoEqEffect .part done dispose cell := by
+  have h : CDerOn (specs ℕ) (eff ℕ) Axs CRule.NoEqEffect
+      (.reg .part done (dispose.emb (thr ℕ))
+        ((liftA (thr ℕ) (((specs ℕ).sp .free).preAt loc .unit)).star .emp)
+        ((eff ℕ).seq ((eff ℕ).act .free loc) (eff ℕ).inhale)) := by
+    refine CDerOn.op (Sg := specs ℕ) (𝓔 := eff ℕ) (L := done) (f := SEOp.free)
+      (ε := (eff ℕ).inhale) (F := .emp) (by decide) .part loc .unit ?_
+    refine .conseq (by decide) _ (.app (L := done.wk) (by decide) _
+      (.stoup (by decide) _) .unit ⟨id, id, id⟩) ?_
+    rintro γ w ⟨u, _, hu, rfl, hj⟩
+    exact (join_func hj (join_emp u)).trans (Prod.ext (Prod.ext hu.1 hu.2.1) hu.2.2)
+  exact ⟨_, .conseq (by decide) _ h fun _ w hw => ⟨w, emp, ⟨⟨_, hw.1⟩, hw.2⟩, rfl, join_emp w⟩⟩
+
 theorem dispose_eq : CDer (specs ℕ) (eff ℕ) Axs
     (.eqReg b done (dispose.emb (thr ℕ)) (expanded.emb (thr ℕ)) cell) :=
-  lift (.symm (by decide) calculation) disposal
+  lift_std (.symm (by decide) calculation) dispose_typed
 
 theorem loose_valid (f : SEOp) : (loose.sp f).Valid (loose.fresh f) := by
   cases f with
