@@ -6,7 +6,7 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Current comparison.** [Public main at `352432de23`](https://github.com/hiloopai/silmaril-lean/commit/352432de23a1bbda397d06f20a77bd4e9f1c17df)
+**Current comparison.** [Public main at `41fc83aaec`](https://github.com/hiloopai/silmaril-lean/commit/41fc83aaec50178794035072dd562d4fb4f4330f)
 includes [Krishnaswami’s R8 and typed CAS proofs](krishnaswami-pool-contexts.md)
 at `9daa368d952fdf2143a269b7e345d5d424755cbb`.
 The [45-note revision at `a441ece4`](#which-pool-equality) has the same
@@ -57,7 +57,7 @@ Signature transport and uniformity concern the concurrent calculus.
 | CAS §6, annotated `flip_cas` | The [erased pool result](comparisons/cas-winners.md) settles the competition. The text also claims the whole block types from empty resources to empty resources. Supply the fork and join derivation and specify how to return the test `x = 1`. The [pure instructions](../../../Silmaril/SSA/Krishnaswami/Std/Sig/Thms.lean) have no equality test on stored values. Contextual equality with primitive choice is a further question. |
 | CAS §7.1, exclusive unlock | [Continuous ownership after acquisition](comparisons/cas-winners.md#cas-unlock-in-71) suffices. The claim for **arbitrary typed owners** still needs a proof that all transfers carry enough of the acquisition view to exclude every older readable 0. The [exchange unlock](comparisons/cas-use-23870e57.md) needs no such argument. |
 | Signature transport, theorems §6.6 | X0 asks for annotated term denotations to commute with renaming. X2 asks that restriction preserve model laws and specification validity. X3 then follows by instantiation. X4 asks for correspondence of steps and reflection as well as preservation of safety, outcomes and pool order. [X5](comparisons/designations-311db28d.md) transports **erased** equations when both designations and axiom images match. |
-| Annotated derivations X1 | **False** with only a generator bound and arbitrary unchanged rules. [One read](comparisons/action-grade-bound.md) separates the requested grades. [Signature transport](signature-transport.md) proves X1 with matching designations, a restricted observation policy and a logic map. Check consequence and effect weakening for inexact contracts and grades, exact predicate summaries where required, and axiom images. [Logic-only transport](annotated-transport.md) keeps the erased signature fixed. |
+| Annotated derivations X1 | [**Strict transport**](signature-restriction.md) keeps every rule selection. Match designations, reindex the observation policy and give a source ghost sort for each mapped action. [Inexact transport](signature-transport.md) checks contract entailments, grade permissions and axiom images. A generator bound alone [fails on a read](comparisons/action-grade-bound.md). With just `stoup` and `app`, [exact effect summaries](signature-transport.md#when-is-reflection-necessary) are necessary given forward predicate preservation. |
 | Outer loop uniformity | **False** as an unrestricted semantic principle even with progress. A pure map can forget private names needed by an infinite observer. [Name preservation suffices](comparisons/outer-uniformity.md). [On the standard heap](comparisons/uniform-derivations.md), given a typed outer square, only forward `DivAt` and `Infs` remain for the four-observation implication. An inner square or a source variant suffices. The history counterexample has no inner proof of the square. |
 
 Two further hand arguments need more precise premises.
@@ -439,7 +439,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1124 names, 232 individual imports, 80 worked examples**. Set `JOBS` to run
+Expect **1127 names, 233 individual imports, 81 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
