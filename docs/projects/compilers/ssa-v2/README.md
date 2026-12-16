@@ -45,6 +45,21 @@ a Silmaril addition. For SSA blocks use
 [region syntax](../ssa-region-syntax.md). See [the header inventory](checks.md#checking-a-silmaril-checkout)
 for a way to resolve paths against any checkout, including earlier revisions.
 
+## Comparisons by topic
+
+Each guide identifies the exact fragment, observations, assumptions
+and public imports for its comparison. See the
+[remaining questions](#outstanding-comparisons) before generalizing
+from a checked example.
+
+| Pinned topic | Detailed comparisons |
+| --- | --- |
+| Categories, models and syntax | [Foundations](comparisons/foundations.md) · [translations](comparisons/translations.md) |
+| SSA and control flow | [Lexical rules](comparisons/lexical.md) · [ordinary blocks](comparisons/ordinary.md) · [finite arities and MLIR](integration.md#finite-arities-and-mlir-regions) |
+| Assertions and one thread | [Owned resources](comparisons/resources.md) · [executions](comparisons/actions.md) · [implementation maps](comparisons/implementations.md) |
+| Two threads and shared memory | [Parallel execution](comparisons/parallel.md) · [release and acquire](comparisons/ra.md) |
+| Dynamic threads | [Safety, segments and pools](comparisons/traces.md) · [equations, contexts and fairness](comparisons/contexts.md) |
+
 ## Reading the checklists
 
 A checked box records evidence for the **specified claim and premises**.
@@ -108,9 +123,10 @@ and replay revision for each selected result. See the
 [build and replay batches](checks.md#additional-results) for the
 review at [`85f8ee1`](https://github.com/hiloopai/silmaril-lean/commit/85f8ee1ee8dac14d677514b908480aaeb21eeccb)
 and the separately checked additions at
-[`f305511`](https://github.com/hiloopai/silmaril-lean/commit/f305511e4870f721cdef301df85d2f4093376bba)
-and [`75f1bf1`](https://github.com/hiloopai/silmaril-lean/commit/75f1bf101953f45ca48c0a5700bc0108986a0070).
-The checklists include all three snapshots. Explicitly marked
+[`f305511`](https://github.com/hiloopai/silmaril-lean/commit/f305511e4870f721cdef301df85d2f4093376bba),
+[`75f1bf1`](https://github.com/hiloopai/silmaril-lean/commit/75f1bf101953f45ca48c0a5700bc0108986a0070)
+and [`d490c20`](https://github.com/hiloopai/silmaril-lean/commit/d490c2024973cc59f4a0d483b8f3f92fe7385cf0).
+The last snapshot checks 1,374 selected public names. Explicitly marked
 later results link to their own evidence outside the replay index.
 
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
@@ -142,6 +158,8 @@ later results link to their own evidence outside the replay index.
   independence](assertions.md#executions) (M12, M8) hold under
   the additional locality hypothesis on specified actions.
   Primitive exchange alone fails to imply either result.
+  Even with (I9), [two typed nonblocking prefixes](checks.md#testing-exchange)
+  refute general derivability of (M8) in the pinned calculus.
 - [Fair scheduling](concurrent.md#fairness) preserves finite exits
   and faults. Divergence can arise inside one turn or along a
   fair infinite path. Thread fairness alone cannot rule out
@@ -162,6 +180,18 @@ later results link to their own evidence outside the replay index.
   [Two-sided lifting](checks.md#testing-two-sided-lifting) can
   fail in the pinned threaded calculus even when the λ_lab
   equation uses no pure uniformity and the two trees coincide.
+  With the **original standard heap**, one typing suffices
+  for that fragment, including allocation at both endpoints.
+- [Implementation maps](assertions.md#morphisms) transport
+  entire threaded derivations under checked generator premises
+  with a fixed scheduler. This gives no cross-runtime pool
+  equality. A lossy reset breaks congruence in the base
+  system. A typed left inverse suffices.
+- [Heap completeness](assertions.md#morphisms). Unrestricted
+  C2 is false even for one allocation. Two derivable
+  endpoint typings give a distinct conjecture, equivalent
+  to its single-exit version. The one-name and vector results
+  have different hypotheses and rule tables.
 
 ## Outstanding comparisons
 
@@ -170,14 +200,15 @@ checklists also include reviews of already exported rules.
 
 | Kind | Question and required evidence |
 | --- | --- |
-| Obligation · [base S2, S7](assertions.md#refinement) | Check weakening through replacement with the original standard allocation contract, or restrict to typings. Test preservation under contexts in each direction. |
-| Conjecture · [S8](concurrent.md#judgements) | For restrictive exits test standard specifications with unrestricted effect transfer, or two total typings. Treat sequential lifting as a separate question. |
-| Conjecture · [M8](assertions.md#executions), [M9](assertions.md#ghosts) | Derive the semantic exchange and loop equations in the original rules under their repaired premises, or separate derivability from validity. |
-| Conjecture · [C1–C4](assertions.md#morphisms) | For C2 require one derivation on the original syntax and all input sizes. Specify the rule table and the surviving private names. For all-partial C3 the remaining effect question concerns algebras without the identity laws. |
-| Obligation · [A4–A5](assertions.md#parallel), [H1–H4](assertions.md#morphisms) | Connect the merge criterion to actual executions. Distinguish step simulation of atomic actions from translating typings and equations under interference. |
-| Conjecture · [lexical SSA §5.3](sequential.md#lexical) | Reflect inherited equality beyond the finite, word and marked decision fragments into the paper rules. |
-| Comparison · [native calculi and memory](integration.md) | Compose the specific interpretations and check which observations survive, including faults, blocking and divergent runs. Identify the executable, ABI and environment for each machine claim. |
-| Research · [concurrent semantics](concurrent.md#adequacy) | Choose what an open end should reveal before proposing a different converse. Stronger orders observing deadlock and fairness of physical lock acquisition need separate semantics. |
+| Obligation · [base S2, S7](assertions.md#refinement) | Test exact allocation with observation or both read-only invariance and effect transfer. Classify non-root preservation and its direction. |
+| Conjecture · [S8](concurrent.md#judgements) | Test two **total** typings with arbitrary valid specifications. Treat restrictive exits for the base calculus separately. |
+| Conjecture · [M9](assertions.md#ghosts) | Derive or separate the nondeterministic reset equation in the original loop rules beyond the decreasing and reset-prefix cases. |
+| Obligation · [L1](concurrent.md#laws) | Lift the two general moving-frame havoc laws to typed threaded equations under the appropriate premises. |
+| Conjecture · [C1–C4](assertions.md#morphisms) | For typed C2 with allocation require one derivation on the original syntax over all input sizes. For all-partial C3 test effect algebras without identity laws. Specify the model class for C1 and the assertion oracle for C4. |
+| Conjecture · [lexical SSA §5.3](sequential.md#lexical) | Prove or refute reflection for a single exit and unary recursive groups. Arbitrary nesting and effectful instructions remain. |
+| Conjecture · [pool uniformity](corrections.md#pool-uniformity) | Under locality, transfer divergence at a specified position across unbounded active feedback that forgets names. The full order already fails on infinite marked interaction. |
+| Comparison · [native languages and memory](integration.md) | Test infinite paths through CFG padding, mixed turns in Sail and race freedom of the translated program. The SQLite comparisons specify separate symbol, ABI and environment premises. |
+| Research · [concurrent semantics](concurrent.md#adequacy) | Choose observations for escaping children, open deadlock and private spins. Treat a changed observer as a new question. |
 
 ## Later revisions
 
@@ -201,5 +232,8 @@ See [decision 46 and the repaired aggregate](corrections.md#decision-46)
 for the seven modifications through `dd05345` and
 [precondition rewriting](corrections.md#rewriting-under-the-precondition)
 for the next eleven paths through `eedafd0`.
+The [16 December 2026 comparison](corrections.md#source-changes-of-16-december-2026)
+identifies later changes to concurrency and the separate RA history
+model, including an import omitted at `418a92e`.
 The three indices `files.tsv`, `sections.tsv` and `declarations.tsv`
 stay tied to the reference revision.
