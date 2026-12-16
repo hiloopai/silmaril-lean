@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Machine.MemInterface.V2.Sail.SQLiteMutex.Models
 public import Silmaril.Machine.MemInterface.V2.Sail.Mutex.Thms
+import Silmaril.Proofs.Machine.MemInterface.V2.Sail.SQLiteMutex.Invariant
 import Silmaril.Proofs.Machine.MemInterface.V2.Sail.SQLiteMutex.Projection
 
 /-! # Restriction, linearization and exclusion for defined SQLite runs -/
@@ -22,6 +23,12 @@ theorem static_lookup (id : Int) (lo : 2 ≤ id) (hi : id ≤ 13) :
     allocate s t true id = .done (some (id.toNat - 2)) .keep := by
   simp [allocate, lo, show ¬ (id < 0 ∨ id > 13) by omega]
 
+theorem initial_valid : (initial : State T).Valid := Proofs.initial_valid
+
+theorem fresh (h : s.Valid) : s.slot s.next = .unused := Proofs.fresh h
+
+theorem valid_edit (d : Edit s t) (h : s.Valid) : d.apply.Valid := Proofs.valid_edit d h
+
 theorem next_mono (d : Edit s t) : s.next ≤ d.apply.next := by
   cases d <;> simp [Edit.apply, State.put]
 
@@ -30,7 +37,25 @@ theorem persists (d : Edit s t) (k : Nat) (h : s.slot k ≠ .unused) :
     d.apply.slot k ≠ .unused := by
   cases d <;> simp [Edit.apply, State.put, Function.update_apply, h] <;> split <;> simp_all
 
+/-- The two race monitors receive identical synchronization and byte events. -/
+theorem actions (es : List (XEvent T ⊕ Event T)) :
+    ExtensionRace.actions Event.sync es =
+      (es.filterMap observe).map (Sum.elim RaceUB.Action.mem Mutex.action) :=
+  Proofs.actions es
+
+theorem initial_owners : (initial : State T).owners = fun _ => none := by
+  funext k
+  by_cases h : k < 12 <;> simp [initial, State.owners, h, Slot.owner]
+
 variable [DecidableEq T]
+
+/-- All feasible prefixes preserve the static, freshness and depth invariants. -/
+theorem valid_run {M : Extension.Model I T E} {vis : Mutex.Visibility T M.State V} {mode : Mode}
+    {P : Control.Program (Extension.sum I api) T Q}
+    {a b : Q × Joint M.State T V} {es : List (E ⊕ Event T)}
+    (run : Visible.Runs (P.run (extend mode M vis).handle (extend mode M vis).base.env) a es b)
+    (start : a.2.2.1.Valid) : b.2.2.1.Valid :=
+  Proofs.valid_run run start
 
 theorem transfer (d : Edit s t) :
     match d.edge with
@@ -75,5 +100,28 @@ theorem exclusion {k : Nat}
     (noRelease : .inr (t, .unlock k) ∉ es.filterMap observe) :
     b.2.2.1.owners k = some t ∧ ∀ u, .inr (u, .lock k) ∉ es.filterMap observe :=
   Mutex.exclusion (Mutex.ownership (projection run)) held noRelease
+
+/-- At issue, every overlapping byte needs protection in the preceding
+projected word and ownership by the issuer now. No drainage assumption. -/
+theorem protected_no_race (policy : RaceUB.Policy) (f : XEvent T)
+    (run : Visible.Runs (P.run (extend mode ⟨S, H, env⟩ vis).handle
+      (extend mode ⟨S, H, env⟩ vis).base.env) a es b)
+    (guard : ∀ x, RaceUB.Covers f x → ∃ k,
+      Mutex.Protected k x (a.2.2.1.owners k) (es.filterMap observe) ∧
+        b.2.2.1.owners k = some f.thread) :
+    RaceUB.detects policy ((ExtensionRace.actions Event.sync es).foldl RaceUB.record [])
+      (.mem f) = false := by
+  rw [actions]
+  exact Mutex.protected_no_race policy f (Mutex.ownership (projection run)) guard
+
+/-- Even under RA, each protected load sees the last issued store to the byte. -/
+theorem ra_publication {m : Mem} {q q' : Q} {k x : Nat} {z : Joint (RA.State T) T Mutex.Views}
+    (run : Visible.Runs (P.run (ra mode).handle (ra mode).base.env)
+      (q, RA.initial m, initial, fun _ _ => 0) es (q', z))
+    (guard : Mutex.Protected k x none (es.filterMap observe)) :
+    Execution (Mutex.ByteStep x) (m x) (es.filterMap observe) (RA.finalMem z.1 x) := by
+  have h := projection run
+  simp only [project, initial_owners] at h
+  exact Mutex.ra_publication h guard
 
 end Silmaril.Machine.MemInterface.V2.Sail.SQLiteMutex

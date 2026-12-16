@@ -70,6 +70,21 @@ structure State (T : Type) where
   next : Nat
   slot : Nat → Slot T
 
+def Kind.placed (k : Nat) : Kind → Prop
+  | .fixed => k < 12
+  | .dynamic _ => 12 ≤ k
+
+def Slot.valid (next k : Nat) : Slot T → Prop
+  | .unused => next ≤ k
+  | .retired => k < next ∧ 12 ≤ k
+  | .idle kind => k < next ∧ kind.placed k
+  | .held kind _ n => k < next ∧ kind.placed k ∧ (n = 0 ∨ kind = .dynamic true)
+
+/-- Static keys are permanent. The cursor partitions used from unused keys.
+Only recursive mutexes can have positive extra depth. -/
+def State.Valid (s : State T) : Prop :=
+  12 ≤ s.next ∧ ∀ k, (s.slot k).valid s.next k
+
 /-- Preexisting keys 0 through 11 correspond to SQLite IDs 2 through 13. -/
 def initial : State T := ⟨12, fun k => if k < 12 then .idle .fixed else .unused⟩
 

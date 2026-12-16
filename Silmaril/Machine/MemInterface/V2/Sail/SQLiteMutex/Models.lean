@@ -63,6 +63,18 @@ abbrev tso [DecidableEq T] (mode : Mode) :=
 abbrev ra [DecidableEq T] (mode : Mode) :=
   extend (T := T) mode ⟨RA.State T, RA.handler, RA.noEnv⟩ Mutex.raSync
 
+/-- The empty-FIFO embedding preserves the exact SQLite event, including
+whether the call transmits an ownership edge. -/
+def scToTso [DecidableEq T] (mode : Mode) : sc (T := T) mode ⟶ tso mode where
+  base := {
+    fn := fun s => (xembed s.1, s.2)
+    handles := fun h => ⟨⟨h.1.1, Bridge.sc_to_tso_handler _ _ _ _ _ h.1.2⟩, h.2⟩
+    steps := fun h => h.1.elim }
+  extra := by
+    rintro t c r e s u ⟨a, d, h, he, hu, hv⟩
+    refine ⟨a, d, h, he, hu, ?_⟩
+    cases h : d.edge <;> simp_all [publish, Mutex.scSync, Mutex.tsoSync, xembed]
+
 /-- A guarded alternative. Test the *request* so UB need not wait for a
 successful reply. A placement may depend on the live set of ghost keys. -/
 abbrev Forbidden (I : Interface.{0, 0}) (T : Type) := State T → I.Cmd → Prop

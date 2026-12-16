@@ -25,6 +25,18 @@ private theorem keep_owners (k : Nat) (v : Slot T) (h : (s.slot k).owner = v.own
   rw [put_owners, ← h]
   exact Function.update_eq_self k s.owners
 
+theorem actions (es : List (XEvent T ⊕ Event T)) :
+    ExtensionRace.actions Event.sync es =
+      (es.filterMap observe).map (Sum.elim RaceUB.Action.mem Mutex.action) := by
+  induction es with
+  | nil => rfl
+  | cons e es ih =>
+    cases e with
+    | inl e => exact congrArg (List.cons (.mem e)) ih
+    | inr e =>
+      cases h : e.edge <;> simp [ExtensionRace.actions, observe, Event.sync, h, Mutex.action] at *
+      all_goals exact ih
+
 variable [DecidableEq T]
 
 theorem transfer (d : Edit s t) :
