@@ -12,9 +12,9 @@ namespace Silmaril.SSA.CompiledInstitution.Image
 
 open CategoryTheory Opposite Logic.Institution _root_.SSA
 
-universe m n
+universe m n s
 
-variable {X Y : Sig ⥤ Type} (q : X ⟶ Y) {S T : Sig}
+variable {X Y : Sig ⥤ Type s} (q : X ⟶ Y) {S T : Sig}
 
 /-- The effect, context and result in a compiled sentence are part of this key. -/
 abbrev Classes (S : Sig) := Quotient (Setoid.ker (q.app S))
@@ -28,7 +28,7 @@ def map (f : S ⟶ T) : Classes q S → Classes q T :=
   Quotient.map (X.map f) (fun a b (h : q.app S a = q.app S b) =>
     (q.naturality_apply f a).trans ((congrArg (Y.map f) h).trans (q.naturality_apply f b).symm))
 
-def sentences : Sig ⥤ Type where
+def sentences : Sig ⥤ Type s where
   obj := Classes q
   map f := ↾(map q f)
   map_id S := by
@@ -63,7 +63,7 @@ theorem read_map (f : S ⟶ T) (y : Y.obj S) :
 
 section Satisfaction
 
-variable (A : ClassicInstitution.{1,0,0,m,n} Sig) (q : A.Sen ⟶ Y)
+variable (A : ClassicInstitution.{1,0,s,m,n} Sig) (q : A.Sen ⟶ Y)
   (test : ∀ S, A.Mod.obj (op S) → Y.obj S → Prop)
   (adequate : ∀ S M e, test S M (q.app S e) ↔ A.Sat S M e)
   (onto : ∀ S, Function.Surjective (q.app S))
