@@ -1,0 +1,149 @@
+module
+
+public import Silmaril.SSA.ControlFlow.Defs
+public import Silmaril.Semantics.Region.Semantic.Thms
+
+public section
+namespace Silmaril.Proofs.SSA.ControlFlow.Driver
+open Silmaril.SSA.ControlFlow
+open Silmaril.SSA.ControlFlow.Driver
+open Silmaril.Semantics.Region
+
+variable {A B L X : Type*} {d : Driver A B L X}
+
+private theorem run_exit {a : A} {b : B} {n} (ok : d.run n a = some b) :
+    FirstExit d.system internal (.inl a) [] (.inr b) := by
+  induction n generalizing a with
+  | zero => cases ok
+  | succ n ih =>
+    simp only [run] at ok
+    split at ok
+    · cases ok
+    · rename_i b' h
+      cases Option.some.inj ok
+      exact .leave trivial ⟨rfl, h⟩ id
+    · rename_i a' h
+      exact .step (es := []) trivial ⟨rfl, h⟩ (ih ok)
+
+private theorem exit_run {s t es} (h : FirstExit d.system internal s es t) :
+    ∃ a b n, s = .inl a ∧ t = .inr b ∧ es = [] ∧ d.run n a = some b := by
+  induction h with
+  | @leave s t es inside edge outside =>
+    cases s with
+    | inr _ => exact inside.elim
+    | inl a =>
+      cases t with
+      | inl _ => exact (outside trivial).elim
+      | inr b => exact ⟨a, b, 1, rfl, rfl, edge.1, by simp [run, edge.2]⟩
+  | @step s t f es rest inside edge tail ih =>
+    obtain ⟨a', b, n, rfl, rfl, rfl, ok⟩ := ih
+    cases s with
+    | inr _ => exact inside.elim
+    | inl a =>
+      exact ⟨a, b, n+1, rfl, rfl, by simp [edge.1], by simp [run, edge.2, ok]⟩
+
+/-- Exact finite behavior, including the trace and final packet. -/
+theorem exit_iff (d : Driver A B L X) (a : A) (es : List Empty) (t : A ⊕ B) :
+    FirstExit d.system internal (.inl a) es t ↔
+      ∃ b n, t = .inr b ∧ es = [] ∧ d.run n a = some b := by
+  constructor
+  · intro h
+    obtain ⟨a', b, n, eq, rest⟩ := exit_run h
+    cases Sum.inl.inj eq
+    exact ⟨b, n, rest⟩
+  · rintro ⟨b, n, rfl, rfl, ok⟩
+    exact run_exit ok
+
+private theorem finish_next {a : A} {u : A ⊕ B} (next : d.next a = some u)
+    (rest : internal (d.system.pc u) → Finishes d.system internal u) :
+    Finishes d.system internal (.inl a) := by
+  constructor
+  · refine Acc.intro _ ?_
+    rintro t ⟨_, ht, es, _, edge⟩
+    cases Option.some.inj (edge.symm.trans next)
+    exact (rest ht).1
+  · intro es t path
+    cases path with
+    | refl => exact .inr ⟨[], u, rfl, next⟩
+    | step _ edge tail =>
+      cases Option.some.inj (edge.2.symm.trans next)
+      have inside : internal (d.system.pc u) := by
+        cases tail <;> assumption
+      exact (rest inside).2 _ _ tail
+
+private theorem run_finishes {a : A} {b : B} {n} (ok : d.run n a = some b) :
+    Finishes d.system internal (.inl a) := by
+  induction n generalizing a with
+  | zero => cases ok
+  | succ n ih =>
+    simp only [run] at ok
+    split at ok
+    · cases ok
+    · rename_i _ h
+      exact finish_next h (fun no => no.elim)
+    · rename_i _ h
+      exact finish_next h (fun _ => ih ok)
+
+private theorem finishes_exit {s} (fin : Finishes d.system internal s)
+    (inside : internal (d.system.pc s)) : ∃ es t, FirstExit d.system internal s es t := by
+  obtain ⟨acc, progress⟩ := fin
+  induction acc with
+  | intro s _ ih =>
+    rcases progress [] s (.refl inside) with ⟨k, _⟩ | ⟨es, t, edge⟩
+    · exact nomatch k
+    · by_cases stay : internal (d.system.pc t)
+      · obtain ⟨fs, u, path⟩ := ih t ⟨inside, stay, es, edge⟩ stay
+          (fun xs v sub => progress _ v (.step inside edge sub))
+        exact ⟨es ++ fs, u, .step inside edge path⟩
+      · exact ⟨es, t, .leave inside edge stay⟩
+
+/-- Determinism and the absence of halts make one finite return
+sufficient for accessibility and progress on all internal paths. -/
+theorem finishes_iff (d : Driver A B L X) (a : A) :
+    Finishes d.system internal (.inl a) ↔ ∃ n b, d.run n a = some b := by
+  constructor
+  · intro h
+    obtain ⟨es, t, path⟩ := finishes_exit h trivial
+    obtain ⟨b, n, _, _, run⟩ := (exit_iff d a es t).mp path
+    exact ⟨n, b, run⟩
+  · rintro ⟨n, b, ok⟩
+    exact run_finishes ok
+
+/-- Without progress, failure at every budget can also mean stuckness. -/
+theorem diverges_iff (d : Driver A B L X) (progress : ∀ a, (d.next a).isSome) (a : A) :
+    Diverges d.system internal (.inl a) ↔ ∀ n, d.run n a = none := by
+  constructor
+  · intro h n
+    cases e : d.run n a with
+    | none => rfl
+    | some b => exact (finishes_not_diverges (run_finishes e) h).elim
+  · intro h
+    let Bad := {a : A // ∀ n, d.run n a = none}
+    have more : ∀ s : Bad, ∃ t : Bad, d.next s.val = some (.inl t.val) := by
+      intro s
+      obtain ⟨u, next⟩ := Option.isSome_iff_exists.mp (progress s.val)
+      cases u with
+      | inr b => simpa [run, next] using s.property 1
+      | inl a' =>
+        have no : ∀ n, d.run n a' = none := fun n => by
+          simpa [run, next] using s.property (n+1)
+        exact ⟨⟨a', no⟩, next⟩
+    let xs : Nat → Bad := Nat.rec ⟨a, h⟩ (fun _ s => Classical.choose (more s))
+    exact ⟨fun n => .inl (xs n).val, fun _ => [], rfl,
+      fun n => ⟨trivial, rfl, Classical.choose_spec (more (xs n))⟩⟩
+
+/-- A representation change that commutes with each deterministic
+step preserves every budget, even at back edges and failed operations. -/
+theorem run_map {C D K Y : Type*} (src : Driver A B L X) (dst : Driver C D K Y)
+    (live : A → C) (out : B → D)
+    (forward : ∀ a, dst.next (live a) = (src.next a).map (Sum.map live out))
+    (n : Nat) (a : A) : dst.run n (live a) = (src.run n a).map out := by
+  induction n generalizing a with
+  | zero => rfl
+  | succ n ih =>
+    simp only [run, forward]
+    cases src.next a with
+    | none => rfl
+    | some u => cases u <;> first | rfl | exact ih _
+
+end Silmaril.Proofs.SSA.ControlFlow.Driver

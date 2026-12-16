@@ -7,8 +7,6 @@ import Silmaril.Proofs.SSA.ControlFlow.Regions
 
 public section
 namespace Silmaril.SSA.ControlFlow.RegionParser
-open Silmaril.SSA.ControlFlow
-open Silmaril.SSA.ControlFlow.RegionParser
 open Silmaril.Semantics.Region
 open Silmaril.Semantics.Region.Tree
 

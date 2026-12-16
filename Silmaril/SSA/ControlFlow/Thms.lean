@@ -1,0 +1,38 @@
+module
+
+public import Silmaril.SSA.ControlFlow.Defs
+public import Silmaril.Semantics.Region.Semantic.Thms
+import Silmaril.Proofs.SSA.ControlFlow.Driver
+
+public section
+namespace Silmaril.SSA.ControlFlow.Driver
+open Silmaril.Semantics.Region
+
+variable {A B L X : Type*} {d : Driver A B L X}
+
+/-- Exact finite behavior, including the trace and final packet. -/
+theorem exit_iff (d : Driver A B L X) (a : A) (es : List Empty) (t : A ⊕ B) :
+    FirstExit d.system internal (.inl a) es t ↔
+      ∃ b n, t = .inr b ∧ es = [] ∧ d.run n a = some b :=
+  Proofs.SSA.ControlFlow.Driver.exit_iff d a es t
+
+/-- Determinism and the absence of halts make one finite return
+sufficient for accessibility and progress on all internal paths. -/
+theorem finishes_iff (d : Driver A B L X) (a : A) :
+    Finishes d.system internal (.inl a) ↔ ∃ n b, d.run n a = some b :=
+  Proofs.SSA.ControlFlow.Driver.finishes_iff d a
+
+/-- Without progress, failure at every budget can also mean stuckness. -/
+theorem diverges_iff (d : Driver A B L X) (progress : ∀ a, (d.next a).isSome) (a : A) :
+    Diverges d.system internal (.inl a) ↔ ∀ n, d.run n a = none :=
+  Proofs.SSA.ControlFlow.Driver.diverges_iff d progress a
+
+/-- A representation change that commutes with each deterministic
+step preserves every budget, even at back edges and failed operations. -/
+theorem run_map {C D K Y : Type*} (src : Driver A B L X) (dst : Driver C D K Y)
+    (live : A → C) (out : B → D)
+    (forward : ∀ a, dst.next (live a) = (src.next a).map (Sum.map live out))
+    (n : Nat) (a : A) : dst.run n (live a) = (src.run n a).map out :=
+  Proofs.SSA.ControlFlow.Driver.run_map src dst live out forward n a
+
+end Silmaril.SSA.ControlFlow.Driver
