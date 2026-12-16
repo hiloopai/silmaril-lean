@@ -95,4 +95,59 @@ def check (es : Edges F) (T : Transfer F A) (x : Assignment A) : Bool :=
   decide (Domain.le (S := F.State) F.start T.seed (x F.start) ∧
     ∀ e ∈ es.all, T.accepts x e)
 
+/-- Finite possibilities or no information. An empty list represents impossibility. -/
+inductive Values (α : Type) where
+  | known (xs : List α)
+  | unknown
+  deriving Repr, DecidableEq
+
+namespace Values
+
+variable {α β : Type}
+
+def allows : Values α → α → Prop
+  | .known xs, a => a ∈ xs
+  | .unknown, _ => True
+
+/-- Decidable with equality on values. No enumeration of the concrete type is needed. -/
+def le : Values α → Values α → Prop
+  | _, .unknown => True
+  | .unknown, .known _ => False
+  | .known xs, .known ys => ∀ x ∈ xs, x ∈ ys
+
+instance [DecidableEq α] (a b : Values α) : Decidable (a.le b) := by
+  cases a <;> cases b <;> unfold le <;> infer_instance
+
+/-- Union at a control-flow join. Order and duplicates have no semantic significance. -/
+def join : Values α → Values α → Values α
+  | .known xs, .known ys => .known (xs ++ ys)
+  | _, _ => .unknown
+
+/-- Abstract a deterministic operation, possibly changing value type. -/
+def map (f : α → β) : Values α → Values β
+  | .known xs => .known (xs.map f)
+  | .unknown => .unknown
+
+end Values
+
+variable {V : P → Type}
+
+/-- Index a fact by the typed observation it describes. Separate observations
+can be checked independently even when their value types coincide. -/
+structure Observed (read : (p : P) → S p → V p) (p : P) where
+  values : Values (V p)
+
+variable {read : (p : P) → S p → V p}
+
+instance : Domain S (Observed read) where
+  le _ a b := a.values.le b.values
+  holds p a s := a.values.allows (read p s)
+
+instance [∀ p, DecidableEq (V p)] (p : P) :
+    DecidableRel (Domain.le (S := S) (A := Observed read) p) :=
+  fun a b => inferInstanceAs (Decidable (a.values.le b.values))
+
+instance : Merge (Observed read) where
+  join _ a b := ⟨a.values.join b.values⟩
+
 end Silmaril.SSA.Analysis

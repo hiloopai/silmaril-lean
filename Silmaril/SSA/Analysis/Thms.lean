@@ -51,4 +51,29 @@ theorem check_sound [OrderSound F.State A] {es : Edges F} (valid : T.Sound)
     (ok : check es T x = true) : Checked F (meaning F x) :=
   ((check_iff es T x).mp ok).checked valid
 
+/-- Return the unchanged proposal with a kernel-checkable certificate, or reject it. -/
+def validate? [OrderSound F.State A] (es : Edges F) (valid : T.Sound) (x : Assignment A) :
+    Option {y : Assignment A // Checked F (meaning F y)} :=
+  if h : check es T x = true then some ⟨x, check_sound valid h⟩ else none
+
+namespace Values
+
+variable {α β : Type} {a b : Values α} {v : α}
+
+theorem weaken (h : a.le b) (hv : a.allows v) : b.allows v := by
+  cases a <;> cases b <;> simp_all [le, allows]
+
+theorem join_allows : (a.join b).allows v ↔ a.allows v ∨ b.allows v := by
+  cases a <;> cases b <;> simp [join, allows]
+
+theorem map_allows (f : α → β) (h : a.allows v) : (a.map f).allows (f v) := by
+  cases a with
+  | unknown => trivial
+  | known xs => exact List.mem_map.mpr ⟨v, h, rfl⟩
+
+end Values
+
+instance {S V : P → Type} {read : (p : P) → S p → V p} : OrderSound S (Observed read) where
+  weaken h hv := Values.weaken h hv
+
 end Silmaril.SSA.Analysis
