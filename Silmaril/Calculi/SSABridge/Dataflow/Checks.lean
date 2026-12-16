@@ -32,6 +32,10 @@ example : LetIter.LocallyNameless.AbortEquiv false .nil .nil
     (SSA.Eqv.D_C_app _) (SSA.Eqv.D_C_app _)).mpr
     ((before.region_iff after).mpr rfl)
 
+example : ¬ ∃ v : SSA.Tm (sig Nat Nat) .pure Γ A, SSA.Eqv request.source v.up := by
+  rw [Plan.source_representative_iff]
+  decide
+
 -- Independent reads need not agree, even at the very same input.
 example : ¬ SSA.Eqv (Plan.share 0 request).source (Plan.node 0 request request).source := by
   rw [Plan.duplicate_iff]

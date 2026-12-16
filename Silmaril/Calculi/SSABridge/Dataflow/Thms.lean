@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Calculi.SSABridge.Dataflow.Readback
+public import Silmaril.Calculi.SSABridge.Dataflow.Purity
 public import Silmaril.Calculi.SSABridge.Dataflow.Counter
 import Silmaril.Proofs.Calculi.SSABridge.Dataflow.Counter
 
