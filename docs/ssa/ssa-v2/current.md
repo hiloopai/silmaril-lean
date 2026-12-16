@@ -15,6 +15,7 @@ This page tracks Silmaril comparisons against that fixed text.
 | A partial triple on whole runs | [Decision 69 and the exact test for strengthening posts](comparisons/partial-locksets.md). The proposed rule requires the added assertion to ignore the lockset. |
 | An SC equation | [Guarded equations](comparisons/guarded-equations.md) preserve all five observations, including joint deadlock. Unrestricted acquisition exchange fails even for typed regions. |
 | A one-way SC comparison | [Frame it or forget names](comparisons/run-order-da1f1f58.md), or [reverse it below a run-total deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. |
+| An RA stage with a memory erasure | [Run refinement and RA erasure at `38a3f6c3`](krishnaswami-erasure.md). Use `xPart` for safety. At the atomic stage, observable assertions must be closed under dropping cells. |
 
 For Krishnaswami’s later proofs use the guides to
 [marked terms and ownership at a view](comparisons/revisions-dec16.md),

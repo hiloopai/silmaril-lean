@@ -53,6 +53,10 @@ separates Krishnaswami’s later proofs from the APIs at this pin.
 For B3′ use [`KrishnaswamiDesignations`](krishnaswami-designations.md)
 at `311db28d`. Its conversions preserve the particular designation,
 machine and observation policy of each earlier model.
+At [`38a3f6c3`](krishnaswami-erasure.md), `KrishnaswamiErasure`
+adds R3–R4, R6, the order-based read-only and subsumption proofs,
+and RA safety through a memory erasure. The parameterized RA relation
+can be used without an SC action machine.
 
 These independent results use the released SC and RA interfaces.
 

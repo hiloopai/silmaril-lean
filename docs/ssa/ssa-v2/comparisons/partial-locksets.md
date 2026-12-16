@@ -19,14 +19,14 @@ lockset passes. Requiring the exact lockset generally fails. The
 | Premise | What follows |
 | --- | --- |
 | **Segment effect** in [K3](../run-invariance.md) | With W1, the segment post puts the exit in `L` at the **entry token**. Both `L` and `F'` may inspect its lockset. |
-| **Order on runs** in [Krishnaswami’s L1](run-order-da1f1f58.md#what-the-later-source-proves) | Given a valid region, W1 and comparison below a return or bottom at each input, `scRuns_roInv_leRet` suffices if either `F'` or every exit of `L` ignores the lockset. Decision 69 chooses the first alternative. |
+| **Order on runs** in [Krishnaswami’s L1][l1] | Given a valid region, W1 and comparison below a return or bottom at each input, `scRuns_roInv_leRet` suffices if either `F'` or every exit of `L` ignores the lockset. Decision 69 chooses the first alternative. |
 | **Unchanged pool part** in [Silmaril’s `Locksets.region`][api] | On inputs in `P ∧ F'`, check that every result restores the part and every reset of the entry lockset satisfies `F'`. With W1 and the original run triple, strengthen by `F'` and add any compatible frame. Runs may return different values or yield no result. |
 
 W1 is the support law for joins. The last two rows give safety on
 runs. They do not derive a segment effect, termination or a typing.
-Krishnaswami’s counterexample is an immediate return. The entry
-assertion fixes one lockset and the exit post fixes another. The
-unstrengthened triple is valid. The conjunction has no witness.
+Krishnaswami’s [counterexample][counter] is an immediate return.
+The entry assertion fixes one lockset and the exit post fixes another.
+The unstrengthened triple is valid. The conjunction has no witness.
 
 ## An exact test at one input
 
@@ -82,13 +82,15 @@ lake env leanchecker --fresh "$m"
 ## Source and release boundaries
 
 The client uses Krishnaswami’s designated calculus at `311db28d`.
-The later [source comparison](run-order-da1f1f58.md) includes L1
-and its counterexample. Through `e1c9a969d8662a7874e43c213ab8629bf233c266`,
+For L1 and its counterexample in `SSA.Designated.Ref`, import
+`Silmaril.SSA.KrishnaswamiErasure.Conc.RoRuns.Thms` from
+[the release at `38a3f6c3`](../krishnaswami-erasure.md).
+Through `e1c9a969d8662a7874e43c213ab8629bf233c266`,
 decision 69 changes the plan. The text of the rule in concurrent
 syntax §3.9 and the Lean constructor are unchanged. No earlier
 typing acquires the new premise.
 
-Three notes change after `da1f1f58`. Besides the plan, the Lean index
+Three notes change after [`da1f1f58`](run-order-da1f1f58.md). Besides the plan, the Lean index
 records six lemmas moved to generic modules. The CAS note §8.2
 records the replacement of eight `rSafeD_*` rules for thread nodes
 by `rSafeX_*` with the empty clause family and `rSafeX_none_iff`.
@@ -99,4 +101,6 @@ Earlier Silmaril imports remain available.
 [designated]: ../krishnaswami-designations.md
 [post]: ../../../../Silmaril/SSA/KrishnaswamiDesignations/Conc/Valid/Defs.lean
 [total]: ../../../../Silmaril/SSA/KrishnaswamiDesignations/Conc/ValidTot/Defs.lean
+[l1]: ../../../../Silmaril/SSA/KrishnaswamiErasure/Conc/RoRuns/Thms.lean
+[counter]: ../../../../tests/ssa/krishnaswami/Erasure.lean
 [api]: ../../../../Silmaril/SSA/Refinement/RunOrder/Locksets/Thms.lean
