@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RAPrograms.Initialization.Defs
+import Silmaril.SSA.RAPrograms.Thms
 import Silmaril.SSA.KrishnaswamiDec16.Std.AxAgree.Thms
 import Silmaril.SSA.KrishnaswamiDec16.Conc.Ren.Thms
 
@@ -240,6 +241,21 @@ theorem eager_archive_diverges (n : ℕ) (r : Initialization.Body A T) :
       rw [hm] at hi
       exact (Tree.bot_ne_node _ _ (Option.some.inj (hi.symm.trans folded_node))).elim
     · exact ⟨B, f, K, st, Q, hf, next⟩
+
+theorem reserved_name (n : ℕ) (r : Initialization.Body A T) (x : A) :
+    Related {x} (fun _ => .empty) .empty ∧
+    (∃ c m, RAV.RPoolStep (RAV.overT A).MR (start (region (folded n r))) .empty {x} c m) ∧
+    ¬∃ c J, Step {x} (start (region (folded n r))) (fun _ => .empty) {x} c J := by
+  have h : Related ∅ (fun _ : A => .empty) .empty := initial
+  refine ⟨⟨h.bound, h.cell, fun _ _ => rfl, h.names.trans (Finset.empty_subset _)⟩, ?_, ?_⟩
+  · have st := (folded_step (B := {x}) (n := n) (r := r)).mpr
+      ⟨x, 1, 2, rfl, by decide, by decide, rfl, rfl⟩
+    obtain ⟨_, _, move, _⟩ := Program.compress_step h Program.paired_init st
+    exact ⟨_, _, move⟩
+  · rintro ⟨_, _, st⟩
+    unfold start at st
+    cases st with
+    | base _ _ hd _ _ | control _ hd => simp at hd
 
 end
 end SSA.RAF.Program.Proofs
