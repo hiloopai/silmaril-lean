@@ -25,6 +25,9 @@ checks the finite capacity of CAS units and explains why the proposed
 race example already fails SC run validity.
 [Pool rules at 865fa836](comparisons/pool-rules-865fa836.md) cover
 J0–J3, the conditions on observation and the revised SC-to-RA claim.
+See [J5 and synchronization](krishnaswami-pool-laws.md) and the
+[comparison at 2920f0f3](comparisons/interpreted-actions-2920f0f3.md)
+for B3, B4a, O1 and the proofs for actions and observations on runs.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 
