@@ -21,9 +21,6 @@ def typeTag (tag : Nat) : Bool :=
   recordTag tag || indirectTag tag ||
     [0x01, 0x04, 0x15, 0x16, 0x21, 0x24, 0x26, 0x35, 0x37].contains tag
 
-/-- All input codes are small. Back-reference indices and block lengths are checked separately. -/
-def code (n : Nat) : List UInt8 := (Wire.unsignedDigits 9 n).bytes
-
 def signed (n : Int) : Result (List UInt8) :=
   if -(2 ^ 63) ≤ n ∧ n < 2 ^ 63 then .ok (0x0d :: (Wire.signedDigits 9 n).bytes)
   else .error (.invalid "signature integer overflow")
@@ -39,19 +36,6 @@ def scalar (c : Context) (t : Info.Target) (a : Info.Attribute) : Result (List U
     if bs.length ≥ 2 ^ 64 then throw (.invalid "signature block overflow")
     return [0x09] ++ code bs.length ++ bs
   | _, _ => throw (.unsupported "signature form" a.form)
-
-/-- Emit enclosing record and namespace names outermost first. -/
-def enclosing (c : Context) (t : Info.Target) : Nat → Result (List UInt8)
-  | 0 => .error (.invalid "parent chain")
-  | fuel + 1 => do
-    let some pos := t.die.parent | throw (.missing "parent")
-    if t.owner.root.pos == pos then return []
-    let d ← Info.select "parent" t.owner.entries (·.pos == pos)
-    unless recordTag d.tag || d.tag == 0x39 do throw (.unsupported "type context" d.tag)
-    if (d.attribute 0x47).isSome then throw (.unsupported "context specification" d.pos)
-    let parent : Info.Target := ⟨t.owner, d⟩
-    let outer ← enclosing c parent fuel
-    return outer ++ [0x43] ++ code d.tag ++ (← c.info.name parent) ++ [0]
 
 /-- Only recursive reference expansion adds a type to the visited list. -/
 inductive Part where

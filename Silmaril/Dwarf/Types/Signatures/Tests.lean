@@ -46,3 +46,29 @@ example : check 82 1 0x13 (.unitRelative 13) = .error (.mismatch "declaration na
   by decide +kernel
 example : check 81 1 0x17 (.unitRelative 13) = .error (.invalid "type declaration") :=
   by decide +kernel
+
+-- A separate CU with the same name inside namespace P. Identical spelling of
+-- the leaf and the same advertised signature cannot substitute for scope.
+private def scopedInput : Info.Sections
+  | .abbrev => some ⟨#[
+      1, 0x11, 1, 0, 0, 2, 0x39, 1, 0x03, 0x08, 0, 0,
+      3, 0x13, 0, 0x03, 0x08, 0x69, 0x20, 0x3c, 0x19, 0, 0, 0]⟩
+  | .info => some ⟨#[
+      25, 0, 0, 0, 5, 0, 1, 8, 0, 0, 0, 0, 1, 2, 80, 0,
+      3, 81, 0, 0x9f, 0xfe, 0x30, 0x48, 0x93, 0x1a, 0x4a, 0xcc, 0, 0]⟩
+  | _ => none
+
+private def scopeCheck : Result Unit := do
+  let [cu] ← Info.decode .standard .little scopedInput 0 .info | throw (.missing "CU")
+  let s := sections 81 1 0x13
+  let [_, tu] ← Info.decode .standard .little s 1 .info | throw (.missing "TU")
+  let ctx : Context := { info := ⟨{ units := [cu, tu] }, fun i => if i == 0 then scopedInput else s,
+    .little⟩ }
+  let d ← ctx.info.catalog.resolve cu.header.id (.unitRelative 16)
+  let t ← ctx.info.catalog.resolve tu.header.id (.signature sig)
+  namesAgree ctx d t
+
+example : scopeCheck = .error (.mismatch "declaration name") := by decide +kernel
+example : signed (-65) = .ok [0x0d, 0xbf, 0x7f] := by decide
+example : signed (2 ^ 63) = .error (.invalid "signature integer overflow") := by decide
+example : code 0x88 = [0x88, 1] := by decide
