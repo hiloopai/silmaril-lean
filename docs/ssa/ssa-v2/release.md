@@ -23,6 +23,8 @@ for the scope of subsumption and the separate deadlock tests.
 [Resource ownership at 5f29657e](comparisons/resource-bounds-5f29657e.md)
 checks the finite capacity of CAS units and explains why the proposed
 race example already fails SC run validity.
+[Pool rules at 865fa836](comparisons/pool-rules-865fa836.md) cover
+J0–J3, the conditions on observation and the revised SC-to-RA claim.
 [Historical checks](checks.md) identify the exact revisions used for
 the larger replays.
 
