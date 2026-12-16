@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.HavocAllocation.Defs
+public import Silmaril.SSA.HavocDerivations.Allocation.Thms
 public import Silmaril.SSA.HavocDerivations.Empty.Thms
 
 /-! # Moving only the name binder through a precise reset -/
@@ -168,5 +169,46 @@ theorem response_test_iff (p : Placement) :
   rw [alloc_preAt, star_emp] at test
   simp only [input, liftA_emp, emp_star] at test
   exact eq.symm.trans test
+
+omit h in
+theorem removal_test_iff :
+    D (.eqReg b (resultType Q SEOp.alloc w .unit)
+      (.exhale .unit Q.wk (CTm.op SEOp.alloc w (supply Q.wk (response Loc))).wk)
+      (.op SEOp.alloc w (.exhale .unit Q.wk.wk (supply Q.wk (response Loc)).wk))
+      (liftA T Q)) ↔
+    ∀ (p : Placement) (F : CAssn T Γ) (k : sig.LTy) (L : LTyR (thr A).parts Γ k)
+      (r : CTm T (Loc :: Γ) k .reg) (ε : Fx),
+      D (.reg .part L.wk r (input Q.wk (post w .unit) F.wk) ε) →
+      D (.eqReg b L (p.region Q SEOp.alloc w r) (Placement.after.region Q SEOp.alloc w r)
+        ((liftA T Q).star F)) := by
+  have ret := response_typed (Q := Q) (w := w)
+  rw [alloc_post] at ret
+  have m := (inhale_alloc (b := b) (L := resultType Q SEOp.alloc w .unit)
+    (Q := Q) (w := w) (F := .emp) ret).wk_eqReg closed .unit
+  have move := CDer.congExhale (L := resultType Q SEOp.alloc w .unit) (F := .emp)
+    (P := Q.wk) .unit hd (m.eqConseq fun _ _ hx => hx.1)
+  change D (.eqReg b _ (.exhale .unit Q.wk (supply Q (.op SEOp.alloc w (response Loc))).wk)
+    (.exhale .unit Q.wk (CTm.op SEOp.alloc w (supply Q.wk (response Loc))).wk)
+    ((liftA T Q).star .emp)) at move
+  rw [star_emp, ← split_reset] at move
+  rw [← split_reset]
+  have test := response_iff (b := b) (p := .before) (t := .after) (f := SEOp.alloc) (v := w)
+    (e := .unit) hd (entails_refl _)
+  rw [alloc_preAt, star_emp] at test
+  simp only [input, liftA_emp, emp_star] at test
+  constructor
+  · intro e p F k L r ε hr
+    have eq := test.mp (move.transReg e) F k L r ε hr
+    cases p with
+    | before => exact eq
+    | after => exact eq.symmReg.transReg eq
+    | both =>
+      rw [input_swap] at hr
+      have t := CDer.op (𝓔 := eff A) (L := L) (F := (liftA T Q).star F)
+        (ε := ε) .part (f := SEOp.alloc) w .unit hr
+      rw [alloc_preAt, liftA_emp, emp_star] at t
+      exact past_of_exchange hd t eq
+  · intro equations
+    exact move.symmReg.transReg (test.mpr (equations .before))
 
 end SSA.HavocAllocation.Proofs

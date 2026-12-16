@@ -82,4 +82,20 @@ theorem response_test_iff (p : Placement) :
         ((liftA T Q).star F)) :=
   Proofs.response_test_iff hd p
 
+omit h in
+/-- Both laws for **all** split suffixes at this flag reduce to moving
+one exhale past allocation with a fixed refill and return. No formula
+for Q, finiteness bound or equation under an exposed address is needed. -/
+theorem removal_test_iff :
+    D (.eqReg b (resultType Q SEOp.alloc w .unit)
+      (.exhale .unit Q.wk (CTm.op SEOp.alloc w (supply Q.wk (response Loc))).wk)
+      (.op SEOp.alloc w (.exhale .unit Q.wk.wk (supply Q.wk (response Loc)).wk))
+      (liftA T Q)) ↔
+    ∀ (p : Placement) (F : CAssn T Γ) (k : sig.LTy) (L : LTyR (thr A).parts Γ k)
+      (r : CTm T (Loc :: Γ) k .reg) (ε : Fx),
+      D (.reg .part L.wk r (input Q.wk (post w .unit) F.wk) ε) →
+      D (.eqReg b L (p.region Q SEOp.alloc w r) (Placement.after.region Q SEOp.alloc w r)
+        ((liftA T Q).star F)) :=
+  Proofs.removal_test_iff hd
+
 end SSA.HavocAllocation
