@@ -9,7 +9,7 @@ namespace Silmaril.MLIR.SQLite.Nominal.Locals.Proofs
 open Silmaril.SSA.SQLite.CallsABI.Nominal (Dialect LocalTy View void_erase void_local)
 open Silmaril.MLIR.Pure (Operands)
 
-private theorem storage_void (t : LocalTy) : storage t.voidPtr = storage t := by
+theorem storage_void (t : LocalTy) : storage t.voidPtr = storage t := by
   cases t with
   | atom t => exact congrArg (fun u => some (width u)) (void_erase t).1
   | i1 | record _ => rfl
