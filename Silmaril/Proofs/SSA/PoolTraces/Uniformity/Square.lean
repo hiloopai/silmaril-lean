@@ -61,9 +61,9 @@ private theorem requestLe (h0 : 0 ∈ D) (ha : canName i a D) (hb : canName i b 
 theorem square (x : ℕ × ℤ) (h0 : 0 ∈ D) (hx : x.2 ∈ D) (hm : (x,p) ∈ Machine.namesPost (entries _) D) :
     Pool.Equiv machine sem D (projected x) (ranked (forgetKey x)) p := by
   have hs : SafeRet machine sem D (projected x) p :=
-    (projectedSafe x h0 hx hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
+    (projectedSafe (Q := fun _ => Set.univ) x h0 hx hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
   have ht : SafeRet machine sem D (ranked x.1) p :=
-    (rankedSafe x.1 h0 hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
+    (rankedSafe (Q := fun _ => Set.univ) x.1 h0 hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
   have ha : canName x.1 (.inr x.2) D := supp_subset (fun π hπ =>
     congrArg (fun k => (⟨some x.1, .inr k⟩ : sig.Act)) (hπ _ hx))
   have hb : canName x.1 (.inl ()) D := supp_subset (fun _ _ => rfl)

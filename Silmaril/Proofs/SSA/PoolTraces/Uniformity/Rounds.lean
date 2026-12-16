@@ -79,9 +79,11 @@ theorem waitSafe {Q Sp} : machine.SafeD sem Q Sp D (waiting : Code X) p :=
   Machine.safeD_base (fun _ _ => renWait) fun _ _ _ =>
     ⟨by simp [machine], fun _ _ _ hs _ => by obtain ⟨_, _, _, he, _⟩ := actInv hs; cases he⟩
 
+variable {Q : Finset ℤ → Set (Unit × Share)}
+
 theorem safeIssue (i a) (f : ℤ → X) (hf : ∀ (π : FinPerm ℤ) k, π • f k = f (π k))
     (h0 : 0 ∈ D) (ha : Supports (↑D : Set ℤ) a) (he : p.1 = emp) (hp : supp p ⊆ D) :
-    machine.SafeD sem (fun D => sumPost (Set.univ : Set (Unit × Share))
+    machine.SafeD sem (fun D => sumPost (Q D)
       (Machine.namesPost (entries X) D)) (fun _ => ∅) D
       (issue i a fun k => Tree.ret (.inr (f k))) p := by
   let r := fun k => (Tree.ret (.inr (f k)) : Code (Unit ⊕ X))
@@ -116,19 +118,19 @@ theorem safeIssue (i a) (f : ℤ → X) (hf : ∀ (π : FinPerm ℤ) k, π • f
 
 theorem linkedSafe (x : ℕ × ℤ) (h0 : 0 ∈ D) (hx : x.2 ∈ D)
     (hm : (x, p) ∈ Machine.namesPost (entries _) D) :
-    machine.SafeD sem (fun D => sumPost Set.univ (Machine.namesPost (entries _) D))
+    machine.SafeD sem (fun D => sumPost (Q D) (Machine.namesPost (entries _) D))
       (fun _ => ∅) D (linked x) p :=
   safeIssue _ _ _ (fun _ _ => rfl) h0 (fun _ hπ => congrArg Sum.inr (hπ _ hx)) hm.1 hm.2
 
 theorem projectedSafe (x : ℕ × ℤ) (h0 : 0 ∈ D) (hx : x.2 ∈ D)
     (hm : (x, p) ∈ Machine.namesPost (entries _) D) :
-    machine.SafeD sem (fun D => sumPost Set.univ (Machine.namesPost (entries _) D))
+    machine.SafeD sem (fun D => sumPost (Q D) (Machine.namesPost (entries _) D))
       (fun _ => ∅) D (projected x) p := by
   rw [projection]
   exact safeIssue _ _ _ (fun _ _ => rfl) h0 (fun _ hπ => congrArg Sum.inr (hπ _ hx)) hm.1 hm.2
 
 theorem rankedSafe (i : ℕ) (h0 : 0 ∈ D) (hm : (i, p) ∈ Machine.namesPost (entries _) D) :
-    machine.SafeD sem (fun D => sumPost Set.univ (Machine.namesPost (entries _) D))
+    machine.SafeD sem (fun D => sumPost (Q D) (Machine.namesPost (entries _) D))
       (fun _ => ∅) D (ranked i) p :=
   safeIssue _ _ _ (fun _ _ => rfl) h0 (fun _ _ => rfl) hm.1 hm.2
 
@@ -146,7 +148,8 @@ theorem linkedLoopSafe (x : ℕ × ℤ) (h0 : 0 ∈ D) (hx : x.2 ∈ D)
     SafeRet machine sem D (Tree.dagger linked x) p :=
   Machine.SafeD.dagger linkedSupp (fun _ x _ h0 hx hm =>
     linkedSafe x (Finset.singleton_subset_iff.1 h0) (keyKnown hx) hm)
-    (Finset.singleton_subset_iff.2 h0) (fun π hp => (Tree.smul_ret π x).trans (congrArg Tree.ret (Prod.ext rfl (hp _ hx)))) hm
+    (Finset.singleton_subset_iff.2 h0)
+    (fun π hp => (Tree.smul_ret π x).trans (congrArg Tree.ret (Prod.ext rfl (hp _ hx)))) hm
 
 theorem rankedLoopSafe (i : ℕ) (h0 : 0 ∈ D) (hm : (i, p) ∈ Machine.namesPost (entries _) D) :
     SafeRet machine sem D (Tree.dagger ranked i) p :=
