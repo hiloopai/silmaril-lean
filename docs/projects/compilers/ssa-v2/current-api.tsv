@@ -141,4 +141,26 @@ ownership	Silmaril.SSA.Krishnaswami.Par.GhostAlongHavoc.Thms	SSA.Machine	agreeNo
 12687	Silmaril.SSA.ReplaceFailure.Thms	SSA.ReplaceFailure	producer caller implementation no_statement no_caller agree
 12688	Silmaril.SSA.HeapDiscard.Thms	Silmaril.SSA.HeapLocal	pure_discard_iff eq_discard totalUnitIso partial_unit_cases relinquish_ne_bottom partial_discard_ne
 F5-F9	Silmaril.SSA.ConcurrentSyntax.Thms	SSA.ConcurrentSyntax	inhale_not_le_one
-variant	Silmaril.SSA.BaseRuleRepair.Ungraded.Thms	SSA.BaseRuleRepair	endpoints_ungraded variant_ungraded_iff
+12691	Silmaril.SSA.BaseRuleRepair.Ungraded.Thms	SSA.BaseRuleRepair	endpoints_ungraded variant_ungraded_iff
+12689	Silmaril.SSA.ThreadS7.Thms	SSA.ThreadS7	inner_right_iff inner_left_iff arrow_beta fix_beta delay_eq detach_join_back_fails fork_expansions_fail fork_join_contract_fails acquire_release_total_fails acquire_release_contract_fails round_trip_iff fresh_cancellation_iff havoc_absorb_iff alloc_free_expand
+S11-T4	Silmaril.SSA.OuterSoundness.Thms	SSA.OuterSoundness	effect_region effect_label region_effects label_effects roundTrip_eq roundTrip_not_inner not_keepsEffAt
+12690	Silmaril.SSA.BaseRuleRepair.Thms	SSA.BaseRuleRepair	inlining_failure meet_entries meet_supported ex_supported meet_at_arguments ex_at_arguments meet_tracked ex_tracked meet_obstruction ex_obstruction pointwise_failure witness_failure pointwise_standard
+12692	Silmaril.SSA.BaseInsertion.Thms	SSA.BaseInsertion	entry_type receiver_type inserted_type needs_both no_region no_label no_region_equation no_label_equation certified_reg certified_lab certified_eqReg certified_eqLab
+12693	Silmaril.SSA.FractionalInhale.Thms	Silmaril.SSA.FractionalInhale	halves_join inhale_iff blocked not_w2
+12693	Silmaril.SSA.SegmentCoverage.Thms	Silmaril.SSA.SegmentCoverage	finiteOnly_conditions left_unit_iff left_unit_fails segPlain_infinite
+12694	Silmaril.SSA.BaseRuleRepair.Thms	SSA.BaseRuleRepair	hide_entries unit_grades absorb_entry_units ignores_weaken_units
+12695	Silmaril.SSA.BaseStructure.Standard.Footprints.Examples.Thms	SSA.BaseStructure.Standard.Footprints	refine_exit WithFootprints.weaken WithFootprints.substitute obstruction issue no_producer no_coarse
+12696	Silmaril.SSA.CalculiTranslations.Reindexing.Thms	SSA.CalculiTranslations.Reindexing	Operations.direct_D Operations.control_C Operations.direct_D_C Operations.control_C_D carry_square ofUniform_original
+12696	Silmaril.SSA.SSASharing.Verbatim.Thms	SSA.Sharing.Verbatim	round_eq round_unit_ne round_abort_ne
+12697	Silmaril.SSA.PowersetLaws.Thms	Silmaril.SSA.PowersetLaws	valid_iff valid_encode valid_iff_bare pi2_hard bare_pi2_hard
+12697	Silmaril.SSA.PowersetLaws.Thms	Silmaril.SSA.AssertionPowerset.Heap	read_read read_write write_read alloc_read read_free
+12698	Silmaril.SSA.BaseInsertion.Thms	SSA.BaseInsertion.Total	inserted_type needs_both no_weakened no_region no_label no_region_equation no_label_equation label_valid region_valid
+12699	Silmaril.SSA.RecordObstruction.Thms	SSA.RecordObstruction	failure_iff split_iff meet_failure_requires_crossing no_crossing ex_failure_requires_crossing
+12700	Silmaril.SSA.PowersetNormal.Thms	Silmaril.SSA.PowersetNormal	finite_iff_normal finite_iff_pointwise op_inversion op_continuation op_empty_iff heap_iff
+12701	Silmaril.SSA.ParallelAudit.Thms	SSA.Machine	SafeT.run_not_blocked Sched.repeat_safeT Sched.repeat_diverges Sched.repeat_not_safeTot Sched.choice_not_ro Sched.choice_not_det Sched.exitsTo_inter_assoc Sched.faults_inter_assoc Sched.diverges_inter_assoc Sched.inter_assoc_ne new_take_known
+12701	Silmaril.SSA.ParallelAudit.Thms	SSA	Std.heldA_split ParallelAudit.Untracked.temporary_agree ParallelAudit.Untracked.bind_out_ne Pool.Fill.equiv_unionPre Pool.Fill.ctxEq_unionPre_iff Pool.Fill.ctxEq_observed_union Pool.Fill.ctxEq_observed_exists
+12702	Silmaril.SSA.BaseRecordEquality.Thms	SSA.BaseRecordEquality	meet_covered cover_of_precise cover_of_comparable
+12703	Silmaril.SSA.BaseObservations.Thms	SSA.BaseObservations	Names.cofinite_emp Names.address_test inhale_iff wand_strict exhale_framed observe_framed Names.frame_witness Names.allocation_iff Names.pointer_exception Names.new_inhale_iff outputs_unique_iff Vector.replace_then Local.represents_iff Local.standard Shape.erase_exists Countdown.no_natural_variant Countdown.drain_simulation Countdown.progress_needed
+12704	Silmaril.SSA.PowersetObservation.Thms	Silmaril.SSA.PowersetObservation	agrees_iff equation_iff pi2_hard observable truth_only_iff
+12705	Silmaril.SSA.BasePreservation.CallDomain.Test.Thms	SSA.BasePreservation.CallDomain	localize changed_iff remaining_iff core_iff core_test reduce weakening_iff failure tighten loosen Test.recovers Test.no_last
+record-certificates	Silmaril.SSA.BaseRuleRepair.Footprints.Thms	SSA.BaseRuleRepair	meet_footprints ex_footprints
