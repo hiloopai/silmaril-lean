@@ -59,13 +59,17 @@ theorem verifyAtPC_iff (scope : List Span) (ls : Locations) (m : Machine)
     verifyAtPC scope ls m fb e = .ok true ↔ AtPCTrue scope ls m fb e :=
   Proofs.Dwarf.Location.verifyAtPC_iff scope ls m fb e
 
+/-- Jointly check all applicable frame and local descriptions at the same PC. -/
+theorem plan_check_iff (p : Plan) (scope : List Span) (m : Machine) (base : Nat)
+    (e : Expected) :
+    p.check scope m base e = .ok true ↔ p.TrueAt scope m base e :=
+  Proofs.Dwarf.Location.plan_check_iff p scope m base e
+
 /-- A pointwise verification rule for a client's reachable-state invariant. -/
 theorem corresponds_iff {State : Type} (live : State → Prop) (machine : State → Machine)
-    (base : State → Nat) (expected : State → Expected) (scope : List Span)
-    (frame : Description) (ls : Locations) :
-    Corresponds live machine base expected scope frame ls ↔
-      ∀ s, live s → frame.frameBase (machine s) = .ok (base s) ∧
-        verifyAtPC scope ls (machine s) (some (base s)) (expected s) = .ok true := by
-  simp only [Corresponds, verifyAtPC_iff]
+    (base : State → Nat) (expected : State → Expected) (scope : List Span) (p : Plan) :
+    Corresponds live machine base expected scope p ↔
+      ∀ s, live s → p.check scope (machine s) (base s) (expected s) = .ok true := by
+  simp only [Corresponds, plan_check_iff]
 
 end Silmaril.Dwarf.Location

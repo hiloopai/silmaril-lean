@@ -13,8 +13,11 @@ verification. Names below are in `Silmaril.Dwarf.Location`.
    of places, widths and offsets. Equal values in different slots then fail.
    Without a layout only the reconstructed bit pattern is compared.
 3. Use `verifyFrameLocal` for a frame description and one local. For PC-indexed
-   copies check `frame.frameBase m = .ok base` and
-   `verifyAtPC scope ls m (some base) expected = .ok true`.
+   claims construct a `Plan` with the target address size and two lists, one
+   for frame bases and one for local locations. Use `Locations.single` for
+   a fixed description. By `plan_check_iff`,
+   `plan.check scope m base expected = .ok true` checks the target width,
+   all applicable frame bases and all local copies. Both lists must cover the PC.
    `corresponds_iff` lifts this obligation to every state satisfying the client's
    live-state invariant. Proving the invariant and covering the intended states
    are separate compiler obligations.

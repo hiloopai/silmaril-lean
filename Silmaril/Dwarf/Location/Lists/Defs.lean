@@ -49,12 +49,12 @@ def AtPCTrue (scope : List Span) (ls : Locations) (m : Machine)
 
 /-- Check every copy. A missing machine input is preserved even if another
 copy already disagrees. -/
-def verifyCopies (m : Machine) (fb : Option Nat) (e : Expected) :
+def verifyCopies (check : Description → Except Fault Bool) :
     List Description → Except Fault Bool
   | [] => .ok true
   | d :: ds => do
-    let here ← verify d m fb e
-    let rest ← verifyCopies m fb e ds
+    let here ← check d
+    let rest ← verifyCopies check ds
     return here && rest
 
 def verifyAtPC (scope : List Span) (ls : Locations) (m : Machine)
@@ -62,15 +62,35 @@ def verifyAtPC (scope : List Span) (ls : Locations) (m : Machine)
   if m.pc ≥ m.size.modulus then .error .addressOverflow
   else if scope.any (fun s => decide (s.Contains m.pc)) then
     let ds := ls.select m.pc
-    if ds.isEmpty then .ok false else verifyCopies m fb e ds
+    if ds.isEmpty then .ok false else verifyCopies (fun d => verify d m fb e) ds
   else .ok false
+
+/-- Frame bases can themselves change with the PC. -/
+structure Plan where
+  size : Size
+  frames : Locations
+  locals : Locations
+
+def Plan.TrueAt (p : Plan) (scope : List Span) (m : Machine) (base : Nat)
+    (e : Expected) : Prop :=
+  p.size = m.size ∧ (∃ f, p.frames.Applies m.pc f) ∧
+    (∀ f, p.frames.Applies m.pc f → f.frameBase m = .ok base) ∧
+    AtPCTrue scope p.locals m (some base) e
+
+def Plan.check (p : Plan) (scope : List Span) (m : Machine) (base : Nat)
+    (e : Expected) : Except Fault Bool := do
+  if p.size != m.size then throw .invalidWidth
+  let frames := p.frames.select m.pc
+  if frames.isEmpty then return false
+  let ok ← verifyCopies (fun f => (f.frameBase m).map (· == base)) frames
+  if !ok then return false
+  verifyAtPC scope p.locals m (some base) e
 
 /-- Uniform semantic contract for a client with its own reachable states and
 independent frame, source value and optional allocation layout. -/
 def Corresponds {State : Type} (live : State → Prop) (machine : State → Machine)
     (base : State → Nat) (expected : State → Expected) (scope : List Span)
-    (frame : Description) (ls : Locations) : Prop :=
-  ∀ s, live s → frame.frameBase (machine s) = .ok (base s) ∧
-    AtPCTrue scope ls (machine s) (some (base s)) (expected s)
+    (p : Plan) : Prop :=
+  ∀ s, live s → p.TrueAt scope (machine s) (base s) (expected s)
 
 end Silmaril.Dwarf.Location

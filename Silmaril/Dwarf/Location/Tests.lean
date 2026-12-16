@@ -20,6 +20,14 @@ private def copies : Locations where
 private def scope : List Span := [⟨10, 40⟩]
 private def source : Expected := ⟨8, 42, none⟩
 
+private def plan : Plan := ⟨.double, .single (.whole (.memory .cfa)), copies⟩
+
+example : Corresponds (fun _ : Bool => True) (fun b => m (if b then 19 else 20))
+    (fun _ => 104) (fun _ => source) scope plan := by
+  apply (corresponds_iff ..).mpr
+  intro b _
+  cases b <;> rfl
+
 example : AtPCTrue scope copies (m 20) (some 104) source := by
   apply (verifyAtPC_iff ..).mp
   rfl
