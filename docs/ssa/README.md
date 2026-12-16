@@ -17,6 +17,7 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
 | Specify partial or total correctness | [Silmaril’s typed Hoare logic](typed-hoare.md) · [sequencing open fragments](hoare-fragment.md) · [transport across implementations](hoare-transport.md) · [function contracts and calling conventions](functions.md) |
 | Specify a pure function, outparameters or clock replies | [Typed contracts and Julian Date clients](call-specs.md) |
+| Verify a selected parser against a grammar | [Keyed Hoare judgments and a linked SQLite-style client](hoare-bundles.md) |
 | Specify a C runtime call | [Scalar and nominal call signatures](functions.md#specify-a-fixed-lp64-call) · [allocator caller](../../Silmaril/SSA/CallsABI/Nominal/Tests.lean) |
 | Reason about shared memory | [Lock programs at `1e57f9a6`](ssa-v2/krishnaswami-protocols.md#two-checked-lock-programs) · [program equality at `bed92cca`](ssa-v2/comparisons/dec16-latest.md) · [thread and pool laws](guides/README.md#threads-and-pools) · [release/acquire](guides/README.md#memory-and-releaseacquire) |
 | Browse by subject | [Topic guides](guides/README.md) · [detailed comparisons](ssa-v2/comparisons/README.md) |
