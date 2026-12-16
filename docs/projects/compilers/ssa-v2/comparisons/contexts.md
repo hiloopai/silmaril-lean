@@ -83,6 +83,21 @@ standard signature. Derivability from the pin alone is undecided.
 | Derivation at either flag | `ActionRules.exchange` and `absorb` build both endpoint typings from one partial suffix typing at Q ∗ Post ∗ F. Input is Q ∗ Pre ∗ F. `ignores_op` propagates a suffix’s absorption equation back across any primitive, including free. The [primitive rules][schemata] also accept arbitrary entailing inputs with separate endpoint typings. |
 | Composition and T3 | `of_pinned` embeds every pinned derivation. `frame_closed`, `subst_closed` preserve the guards. `mixed` checks inner effect transfer at any depth. `region` gives both validities and open equality. `ctxEq` uses the pinned grammar. For typed contexts use `out_of_covers (ActionRules.sound h) (ActionRules.covers hc)` or `Std.covers_std hc` for a pinned context. |
 
+**Why exchange needs the guard.** In the new [typed §4.13
+example][free], havoc restores exactly 1 ↦ 0. Free removes 2 ↦ 5.
+`typed`, `inhabited_input`, `precise` and `independent` discharge
+every other premise. `fixed` computes the same unit exit and heap
+in both orders. `sequential` covers every input and fixed frame.
+Free first leaves both cells absent at the intermediate exhale.
+Havoc first retains at least one throughout. By `reachable_room`,
+open refinement must match the possibility of installing a frame
+holding both cells. `separated` refutes this direction using finite
+coverage and [P9b](../corrections.md#after-the-pin).
+`not_pinned` and `not_derivable` exclude both flags in the two
+signatures. `repeated` derives absorption on exactly this input.
+This argument uses an open observer and needs no alternative heap
+in the havoc assertion.
+
 ### Historical L2 and the earlier parallel calculus
 
 * [Historical][history] reconstructs the removed **absence test** in
@@ -325,3 +340,24 @@ example {Γ : Ctx sig} (f : SEOp) (v : Tm sig .pure Γ (sig.esrc f))
 
 [action]: ../../../../../Silmaril/SSA/ContextsComparison/ActionRules/Thms.lean
 [schemata]: ../../../../../Silmaril/SSA/ContextsComparison/ActionRules/Defs.lean
+
+Build `+Silmaril.SSA.ContextsComparison.FreeGuard.Thms` to compare
+exchange and absorption on the same exact cell.
+
+```lean
+module
+import Silmaril.SSA.ContextsComparison.FreeGuard.Thms
+
+open SSA SSA.Ref SSA.Std SSA.ContextsComparison.FreeGuard
+
+example (b : Bool) :
+    ¬ CDer (specs ℕ) (eff ℕ) (ax ℕ) (.eqReg b target havocFirst freeFirst input) :=
+  not_pinned b
+
+example : PoolEqAt (CTm.havoc footprint freeFirst) freeFirst input :=
+  (ContextsComparison.ActionRules.region (repeated true)).2.2
+
+#print axioms separated
+```
+
+[free]: ../../../../../Silmaril/SSA/ContextsComparison/FreeGuard/Thms.lean
