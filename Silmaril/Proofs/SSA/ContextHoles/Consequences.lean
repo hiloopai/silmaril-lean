@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.ContextHoles.Defs
 public import Silmaril.SSA.Krishnaswami.Std.EqTEqCtx.Thms
 public import Silmaril.SSA.PoolBisim.Thms
+import Silmaril.Proofs.SSA.ContextHoles.Interpretation
 import Silmaril.Proofs.SSA.ContextHoles.Coverage
 import Silmaril.Proofs.SSA.ContextHoles.Substitution
 
@@ -63,36 +64,61 @@ theorem le_iff (hV : ∀ j, CDerOn Sg 𝓔 Ax R j → j.Safe)
   · intro h _ γo D p _ hγ hp hm
     exact h _ .hole γo.1 (p, γo.2) hm D (supp_env_subset hγ) hp
 
-end Proofs
-end SSA.Ref.ContextHoles
+omit hSg
 
-namespace SSA.Ref.ContextHoles
+section Equivalence
 
-open Nom SepAlg
-open scoped Pointwise ProdAlg
+variable {X : Type} [Nominal 𝔸 X] {c : Filling T Γ₀ l₀ → T.Tr X}
+  {Q : Finset 𝔸 → Set (X × Part 𝔸 W T.Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W T.Fml)}
+  {D : Finset 𝔸} {p : Part 𝔸 W T.Fml}
 
-variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
-  {I : Model 𝔸 S W} {T : ThrModel I} {Γ₀ : Ctx S} {l₀ : S.LTy}
+theorem equiv (hr : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r.toFill)
+    (hr' : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r'.toFill)
+    (he : Pool.Fill.Equiv I.Mt T.sem (regTy L P) ∅ r.toFill r'.toFill)
+    (h : Program L P c Q Sp D p) : Pool.EquivS I.Mt T.sem Sp D (c r) (c r') p :=
+  ⟨le hE hW1 hI hL hr hr' (fun k z B u a b d m => (he k z B u a b d m).1) h,
+    le hE hW1 hI hL hr' hr (fun k z B u a b d m => (he k z B u a b d m).2) h⟩
 
-namespace Proofs
+end Equivalence
 
-variable {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l} {P : CAssn T Γ}
-variable [Nonempty T.Fml] (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
-  (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
-include hE hI hW1 hL
+variable [Nonempty T.Fml]
 
-theorem outOfTEqAt {r r' : CTm T Γ l .reg} (h : TEqAt L r r' P) (γ : I.env Γ)
-    {h₀ g w : W} {o : Obs} (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ)
-    (hj : Join h₀ g w) :
-    I.Mt.withSched.out (run (St.init (Tree.forget (r.den γ)))) w =
-        I.Mt.withSched.out (run (St.init (Tree.forget (r'.den γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (r.den γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (r'.den γ)))) w := by
-  have he : PoolEqAt r r' P := fun _ _ hm _ hD hq =>
-    let e := poolBridgeT T hL hE hI hW1 (h.teq_univ hm hD hq)
-    ⟨e.1.shows, e.2.shows⟩
-  exact ⟨(PoolEqAt.out_eq hE hI hW1 h.valid_left h.valid_right he γ hp hj).1,
-    (h.exits_eq hE hI hW1 hL γ hp hj).2⟩
+theorem out_program {X : Type} [Nominal 𝔸 X] {c : Filling T Γ₀ l₀ → T.Tr X}
+    {Q : Finset 𝔸 → Set (X × Part 𝔸 W T.Fml)} {D : Finset 𝔸}
+    {u v : CTm T Γ₀ l₀ .reg} (he : TEqAt L u v P) {h₀ g w : W}
+    (hc : Program L P c Q (fun _ => ∅) D (h₀, emp))
+    (hh : supp h₀ ⊆ D) (hg : supp g ⊆ D) (hj : Join h₀ g w) :
+    I.Mt.withSched.out (run (St.init (Tree.forget (c (Filling.ofTerm u))))) w =
+        I.Mt.withSched.out (run (St.init (Tree.forget (c (Filling.ofTerm v))))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (c (Filling.ofTerm u))))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (c (Filling.ofTerm v))))) w := by
+  have e : Pool.Fill.Equiv I.Mt T.sem (regTy L P) ∅ (regFill u) (regFill v) :=
+    fun _ z _ p _ hγ hp hq =>
+      poolBridgeT T hL hE hI hW1 (he.teq_univ (q := (p, z.2)) hq (supp_env_subset hγ) hp)
+  have h : Pool.Equiv I.Mt T.sem D (c (Filling.ofTerm u)) (c (Filling.ofTerm v)) (h₀, emp) :=
+    equiv hE hI hW1 hL he.valid_left.has he.valid_right.has e hc
+  have h₁ := Pool.Equiv.out_closed (Model.mt_equivariant hE) (Model.mt_noInvent hI hW1) hW1
+    h hh hg hj
+  have h₂ := Pool.Equiv.out_closed (Model.mt_equivariant hE) (Model.mt_noInvent hI hW1) hW1
+    h.symm hh hg hj
+  exact ⟨h₁.1, h₁.2, h₂.2⟩
+
+theorem out_of_covers {Γ : Ctx S} {l : S.LTy} {K : LTyR T.parts Γ l} {F : CAssn T Γ}
+    {u v : CTm T Γ₀ l₀ .reg} (he : TEqAt L u v P) {C : CCtx T Γ₀ l₀ Γ l .reg}
+    (hc : Covers L P id (.reg K C F)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
+    (hm : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ F.sat γ) (hj : Join h₀ g w) :
+    I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug u).den γ)))) w =
+        I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug v).den γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug u).den γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug v).den γ)))) w := by
+  let D : Finset 𝔸 := supp γ ∪ supp h₀ ∪ supp g
+  have hγ : supp γ ⊆ D := Finset.subset_union_left.trans Finset.subset_union_left
+  have hh : supp h₀ ⊆ D := Finset.subset_union_right.trans Finset.subset_union_left
+  have hp : supp (𝔸 := 𝔸) ((h₀, emp) : Part 𝔸 W T.Fml) ⊆ D := by
+    rwa [supp_prod, NomSepAlg.supp_emp, Finset.union_empty]
+  have e := out_program hE hI hW1 hL (c := fun r => eval r.run C γ) he
+    (hc γ _ hm D hγ hp) hh Finset.subset_union_right hj
+  simpa only [Filling.ofTerm, eval_plug] using e
 
 end Proofs
 end SSA.Ref.ContextHoles

@@ -89,8 +89,18 @@ theorem Program.equiv (hr : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r.toFill)
     (hr' : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r'.toFill)
     (he : Pool.Fill.Equiv I.Mt T.sem (regTy L P) ∅ r.toFill r'.toFill)
     (h : Program L P c Q Sp D p) : Pool.EquivS I.Mt T.sem Sp D (c r) (c r') p :=
-  ⟨Program.le hE hI hW1 hL hr hr' (fun k z B u a b d m => (he k z B u a b d m).1) h,
-    Program.le hE hI hW1 hL hr' hr (fun k z B u a b d m => (he k z B u a b d m).2) h⟩
+  Proofs.equiv hE hI hW1 hL hr hr' he h
+
+/-- Unbounded T3 for any generated non-stopping program at the empty table. -/
+theorem Program.out_eq_of_teqAt [Nonempty T.Fml]
+    {u v : CTm T Γ₀ l₀ .reg} (he : TEqAt L u v P) {h₀ g w : W}
+    (hc : Program L P c Q (fun _ => ∅) D (h₀, emp))
+    (hh : supp h₀ ⊆ D) (hg : supp g ⊆ D) (hj : Join h₀ g w) :
+    I.Mt.withSched.out (run (St.init (Tree.forget (c (Filling.ofTerm u))))) w =
+        I.Mt.withSched.out (run (St.init (Tree.forget (c (Filling.ofTerm v))))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (c (Filling.ofTerm u))))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (c (Filling.ofTerm v))))) w :=
+  Proofs.out_program hE hI hW1 hL he hc hh hg hj
 
 variable {Γ' : Ctx S} {l' : S.LTy} {L' : LTyR T.parts Γ' l'} {P' : CAssn T Γ'}
   {Sg : Specs I} {𝓔 : CEffAlg T} {Ax : CAx T} {R : CRule → Prop}
@@ -109,7 +119,7 @@ theorem covers (hV : ∀ j, CDerOn Sg 𝓔 Ax R j → j.Safe)
   covers_comp hE hI hW1 hL hSg hV h id (fun _ _ hm _ hγ hp => Program.call hm hγ hp)
 
 /-- The open-pool order is preserved and reflected by all typed contexts.
-Reflection uses the hole itself, so it is about open pools, not closed tests alone. -/
+Reflection tests the identity context against the same open environments. -/
 theorem le_iff_contextLe (hV : ∀ j, CDerOn Sg 𝓔 Ax R j → j.Safe)
     (hr : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r.toFill)
     (hr' : Pool.Fill.Has I.Mt T.sem (regTy L P) ∅ r'.toFill) :
@@ -136,7 +146,7 @@ include hE hI hW1 hL
 
 variable (hLP : ∀ p : Part 𝔸 W T.Fml, LocksPrecise T.sem p)
   (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
-include hLP hSg
+include hSg
 
 /-- Full scheduler outcomes in a typed context whose other subterms are sound. -/
 theorem CCtxDer.out_eq_of_teqAt_of {R : CRule → Prop}
@@ -148,12 +158,13 @@ theorem CCtxDer.out_eq_of_teqAt_of {R : CRule → Prop}
         I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r').den γ)))) w :=
-  ContextHoles.Proofs.outOfTEqAt hE hI hW1 hL (CCtxDer.teqAt_of hE hI hW1 hL hLP hSg hV he hC) γ hp hj
+  ContextHoles.Proofs.out_of_covers hE hI hW1 hL he
+    (ContextHoles.covers hE hI hW1 hL hSg hV hC) γ hp hj
 
 variable (hW2 : NomSepAlg.W2 𝔸 W)
   (hAx : ∀ {Γ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l} {s s' : CTm T Γ l .reg}
     {P : CAssn T Γ}, Ax L s s' P → CValidReg L s P → CValidReg L s' P → TEqAt L s s' P)
-include hW2 hAx
+include hLP hW2 hAx
 
 /-- Arbitrary context rules, including `eq-effect`. Neither tree needs a depth bound. -/
 theorem CCtxDer.out_eq_of_teqAt {R : CRule → Prop} {r r' : CTm T Γ' l' .reg}
@@ -164,7 +175,10 @@ theorem CCtxDer.out_eq_of_teqAt {R : CRule → Prop} {r r' : CTm T Γ' l' .reg}
         I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r').den γ)))) w :=
-  ContextHoles.Proofs.outOfTEqAt hE hI hW1 hL (CCtxDer.teqAt_plug hE hI hW1 hL hLP hSg hW2 hAx he hC) γ hp hj
+  CCtxDer.out_eq_of_teqAt_of hE hI hW1 hL hSg
+    (fun _ hj => (CDer.valid_std hE hI hW1 hW2 hL hSg (EqSem.ofTEq T hE hI hW1 hLP)
+      (sat_ofTEq_inner hE hI hW1 hL hLP hW2 hAx) (keepsEff_ofTEq hE hI hW1 hL hLP) hj.toCDer).1)
+    he hC γ hp hj
 
 end Ref
 
@@ -197,7 +211,8 @@ theorem CEq.out_ctx_std_inner {R R' : CRule → Prop}
         (model 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
       ¬ (model 𝔸).Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
       ¬ (model 𝔸).Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r').den γ)))) w :=
-  Ref.ContextHoles.Proofs.outOfTEqAt equivariant noInvent Heap.w1 localAct (CEq.teqAt_ctx_std_inner h hC) γ hp hj
+  ContextHoles.Proofs.out_of_covers equivariant noInvent Heap.w1 localAct
+    (CEq.teqAt_std_inner h) (covers_std hC) γ hp hj
 
 /-- Closed T3 with the initial obligation token. -/
 theorem CEq.out_closed_ctx_std_inner {R R' : CRule → Prop}
