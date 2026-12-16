@@ -4,6 +4,7 @@ public import Silmaril.SSA.WitnessPackets.Names.Defs
 public import Silmaril.SSA.WitnessPackets.Thms
 import Silmaril.Proofs.SSA.WitnessPackets.Basis
 import Silmaril.Proofs.SSA.WitnessPackets.Names
+import Silmaril.Proofs.SSA.WitnessPackets.Orbits
 
 /-! # Hiding a witness using one spare address per missing argument name -/
 
@@ -26,6 +27,21 @@ theorem packet_of_spare (h : SpareNames P) : ∃ q : Packet N Γ A A, q.Covers P
 theorem spare_iff_basis :
     SpareNames P ↔ ∀ γ x w, w ∈ (basis (hidden P)).sat (γ, x) → Supplies P γ x w :=
   Proofs.spare_iff_basis
+
+/-- Exact finite list of tests at a fixed input. Only the set of
+external pointers used as keys matters, up to permutation. -/
+theorem supplies_iff_orbits {γ : (model N).env Γ} {x : (model N).ty A} {w : Heap N} :
+    Supplies P γ x w ↔ OrbitTest P γ x w :=
+  Proofs.supplies_iff_orbits
+
+/-- With no external pointers, one admissible witness with enough
+names outside the whole input support suffices, and is necessary for
+this key test. There is no upper bound on the size of the argument. -/
+theorem supplies_iff_count {γ : (model N).env Γ} {x : (model N).ty A} {w : Heap N}
+    (empty : externalNames γ x w = ∅) :
+    Supplies P γ x w ↔ ∃ y, w ∈ P.sat ((γ, y), x) ∧
+      missing γ x ≤ (supp (𝔸 := N) y \ supp ((γ, x), w)).card :=
+  Proofs.supplies_iff_count empty
 
 /-- All terms and derivations of the original five-contract system are allowed. -/
 theorem ex_of_spare (h : SpareNames P)

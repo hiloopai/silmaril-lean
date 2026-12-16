@@ -32,6 +32,20 @@ def Supplies (P : Assn (model N) (A :: Y :: Γ)) (γ : (model N).env Γ) (x : (m
   ∀ K : Finset N, K.card = missing γ x → Disjoint K (supp (γ, x) ∪ w.dom) →
     ∃ y : (model N).ty Y, K ⊆ supp y ∧ w ∈ P.sat ((γ, y), x)
 
+/-- Stored pointers whose targets are neither owned cells nor names of the
+environment or argument. These can coincide with fresh packet cells. -/
+def externalNames (γ : (model N).env Γ) (x : (model N).ty A) (w : Heap N) : Finset N :=
+  supp w \ (supp (γ, x) ∪ w.dom)
+
+/-- A finite list of witness existence tests on one heap. A chosen set
+of external pointers must occur literally. Other names are counted
+outside the entire support of the input. -/
+def OrbitTest (P : Assn (model N) (A :: Y :: Γ)) (γ : (model N).env Γ) (x : (model N).ty A)
+    (w : Heap N) : Prop :=
+  ∀ T ⊆ externalNames γ x w, T.card ≤ missing γ x →
+    ∃ y : (model N).ty Y, w ∈ P.sat ((γ, y), x) ∧ T ⊆ supp y ∧
+      missing γ x - T.card ≤ (supp (𝔸 := N) y \ supp ((γ, x), w)).card
+
 /-- Test only minimal heaps of the hidden entry. At each environment and
 argument, either all such heaps admit visible arguments or all supply keys. -/
 def InputCover (P : Assn (model N) (A :: Y :: Γ)) : Prop :=
