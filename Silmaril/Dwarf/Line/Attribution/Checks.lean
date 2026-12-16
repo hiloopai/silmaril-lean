@@ -85,4 +85,28 @@ theorem pastEnd : (check image 0 obs
 theorem invalidSlot : (check image 0 obs
     { sample with pcs := [⟨0,1⟩] }).isOk = false := by decide +kernel
 
+theorem noV5Override : (check image 0 obs { sample with primary4 := some 0 }).isOk = false :=
+  by decide +kernel
+
+/-- V4 permits an empty header list. DW_LNE_define_file adds the primary
+before the first ordinary row, with directory zero and size seven. -/
+def dynamic : Image := {
+  objectId := 3, endian := .little
+  sections := fun
+    | .abbrev => some ⟨#[1,0x11,0, 3,8, 0x1b,8, 0x10,0x17, 0,0,0]⟩
+    | .info => some ⟨#[16,0,0,0, 4,0, 0,0,0,0,1, 1,97,0,46,0,0,0,0,0]⟩
+    | .line => some ⟨#[32,0,0,0, 4,0,12,0,0,0, 1,1,1,0,1,5,0,1,1,1,0,0,
+                       0,6,3,97,0,0,0,7, 1,2,1,0,1,1]⟩
+    | _ => none }
+
+def v4 (n : Nat) : Bool :=
+  let inputs := { obs with assigned := fun i => if i = 1 then some 19 else none }
+  let request : Samples :=
+    { primary4 := some n, pcs := [⟨0,0⟩], sources := fun _ => [line], points := [] }
+  (check dynamic 0 inputs request).isOk
+
+theorem added : v4 1 = true := by decide +kernel
+theorem missing : v4 2 = false := by decide +kernel
+theorem noV4Zero : v4 0 = false := by decide +kernel
+
 end Silmaril.Dwarf.Line.Attribution.Checks
