@@ -137,7 +137,8 @@ developments do not add source topics.
   `Ord.RegRen` and `Ord.Strict`, is shared in the port.
 
 All 1,375 local modules of this aggregate, the toolchain, Lake
-configuration and dependency manifest are unchanged at `0ade77f`.
+configuration and dependency manifest are unchanged at `85f8ee1`.
+Batch S below includes the umbrella.
 
 This audit compares **selected types**. For the wider comparison of
 declarations and definition bodies, see the [port](https://github.com/hiloopai/silmaril-lean/pull/12193).
@@ -154,16 +155,25 @@ extensions. Rule numbers by themselves refer to the concurrent notes.
 `ideas`, `powerset`, `par` and `fork` refer to the corresponding
 `lab-assertions-*.md` notes. `heap` refers to `heap-monad.md`.
 `decision 45` refers to the [later choice proposal](corrections.md#fork-preconditions-and-choice).
-Other entries refer to the
-[Silmaril comparisons](integration.md).
+`base`, `sigma`, `EEC` and `ssa` refer respectively to the base
+assertion calculus, `lab-sigma.md`, `lambda-iter-and-eec.md` and
+`ssa.md`. Other entries identify [comparisons](integration.md)
+or describe the result. The last column gives a replay revision
+for each row. Earlier dates are retained when rechecking a name.
 
-Separate clients resolved all **614 names** through **196 public
-imports** at `0ade77f823c483c30c2014e41e98a2142d9a6606`. The
-index contains 605 theorems and nine definitions. The last column
-identifies the version of the proofs and dependencies checked by
-fresh kernel replay and transitive axiom collection. All thirteen
-batches passed warning-as-error builds and used only the three
-permitted axioms.
+At [`85f8ee1ee8dac14d677514b908480aaeb21eeccb`](https://github.com/hiloopai/silmaril-lean/commit/85f8ee1ee8dac14d677514b908480aaeb21eeccb),
+clients resolved **883 additional names** through **327 public imports**.
+These include 845 theorems, 37 definitions and one inductive type.
+Together with the 217 names selected from the pin this gives **1,100
+distinct names** through **450** imports, tested one header at a time.
+Batches N–T include all those headers and the pinned umbrella.
+The union covers **5,741 Silmaril modules**. All seven passed
+warning-as-error builds, fresh kernel replay and transitive axiom
+audits. Scoped `make check` passed for 245 build targets, as did
+the [read](#testing-both-sides-of-stoup-substitution) and
+[pool](#using-the-pool-bridge) clients. These are checks of
+selected library APIs. The executable regressions are outside
+this scope.
 
 | Replay version | [Batch of imports](roots.tsv) | Lean roots | Silmaril modules | Constant entries | Theorem entries |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -180,6 +190,13 @@ permitted axioms.
 | `524346a` | K · Spawning loops, pure transitions, historical assertions, native equations and RA moving frames | 6 | 1,517 | 39,227 | 24,325 |
 | `0ade77f` | L · Typed thread laws, effects, fair scheduling, pool traces, substitution, ghost actions and RA histories | 11 | 1,243 | 32,293 | 23,388 |
 | `0ade77f` | M · Local heaps, framed outcomes, program transformations, heap models, higher-order values and cyclic regions | 12 | 1,801 | 51,878 | 32,135 |
+| `85f8ee1` | N · Concurrent judgments, RA histories, scheduler and pool observations | 20 | 1,764 | 40,103 | 28,764 |
+| `85f8ee1` | O · Base assertions, historical models, implementation maps and restrictive exits | 11 | 1,055 | 31,626 | 22,136 |
+| `85f8ee1` | P · Heap algebras, EEC†, effects, institutions and SSA presentations | 14 | 1,701 | 61,754 | 39,438 |
+| `85f8ee1` | Q · Compiled, indexed and native equations | 5 | 2,100 | 67,553 | 41,597 |
+| `85f8ee1` | R · Indexed LambdaSSA | 1 | 1,011 | 41,319 | 21,497 |
+| `85f8ee1` | S · Pinned aggregate and other SSA headers | 39 | 2,594 | 81,605 | 53,259 |
+| `85f8ee1` | T · Native calculi, machine and memory models | 15 | 1,867 | 101,944 | 58,622 |
 
 The first 194 results were checked at
 `610948c2072b4b8e7109baf38331112c738bc41f`, including a replay at
@@ -196,14 +213,16 @@ and 34 to `dc94879baa0a97a87789a483cbee55c0d7862d97`.
 Batch H’s modules and lockfile were identical at both revisions.
 Batches J and K add 49 names at
 `524346addd956edf458ef8bf21fa9626776e5c2a`. Batches L and M
-add 120 at `0ade77f`. The [example below](#using-the-pool-bridge)
+add 120 at `0ade77f823c483c30c2014e41e98a2142d9a6606`.
+Batches N–T add 269 at `85f8ee1` and repeat the checks on the
+previously selected imports. The [example below](#using-the-pool-bridge)
 and scoped `make check` passed with 154 public imports at
-`524346a` and 196 at `0ade77f`. These checks select library
-headers. The full regression suite is outside this audit.
+`524346a` and 196 at `0ade77f`.
 
 The batches overlap and include proof modules and worked examples.
-For native indexed LambdaSSA the replay roots were `SCF.Validation`
-and `Institution.Exact`. The comparisons of instruction sites and
+For native indexed LambdaSSA the earlier replay used `SCF.Validation`
+and `Institution.Exact`. Batch R uses `IndexedLambdaSSA.Checks`
+after the [instance correction](https://github.com/hiloopai/silmaril-lean/pull/12443). The comparisons of instruction sites and
 mapped ELF files in the [SQLite inventory](integration.md#sqlite-shared-library)
 have independent checks in the linked guides.
 The checklists link later pull requests to identify where to find
@@ -239,11 +258,11 @@ PY
 
 For a combined replay, copy [roots.tsv](roots.tsv) to the root of
 a checkout at the indicated revision. For example the following
-checks batch B. The temporary import root goes outside the checkout.
+checks batch N. The temporary import root goes outside the checkout.
 
 ```sh
 set -eu
-batch=B
+batch=N
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 awk -v b="$batch" '$1 == b {print $3}' roots.tsv > "$tmp/roots"

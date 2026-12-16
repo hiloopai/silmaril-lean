@@ -103,10 +103,10 @@ and precision of newly created locks. Include all four in a release.
 
 ## Results beyond the pin
 
-[The index](extensions.tsv) gives the replay revision of each
-selected Silmaril declaration through `0ade77f`. Links to later
-pull requests in the checklists identify further results for
-comparison, outside the replays described here.
+[The index](extensions.tsv) records the public import, exact name
+and replay revision for each selected result. See the
+[build and replay batches](checks.md#additional-results) for the
+review at [`85f8ee1`](https://github.com/hiloopai/silmaril-lean/commit/85f8ee1ee8dac14d677514b908480aaeb21eeccb).
 
 - [Pool equivalence and refinement](concurrent.md#pools) (P7–P8)
   cover **unbounded** typed thread trees. The [interpretation of resumptions](concurrent.md#segments)
