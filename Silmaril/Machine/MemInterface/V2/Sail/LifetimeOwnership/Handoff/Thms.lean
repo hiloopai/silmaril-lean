@@ -24,6 +24,36 @@ theorem inside (q : Cut (Val Nat)) (ok : Compatible g (q.ledger.heap m) a)
       z.site.pool.tree Thr.main = some (SSA.Tree.ret (.num 1)) ∧ z.site.pool.thr.dom = q.site.pool.thr.dom :=
   Proofs.inside q ok live newIds here fresh outside unused
 
+/-- Append the typed handoff to any feasible RA prefix ending at its entry tree.
+Replay the whole word from the original source and restore the intermediate
+frame. RA timestamp choices in the prefix may change. -/
+theorem inside_word {start q : Cut (Val Nat)} {pre : List Event} {s : Protocol.RAState Nat}
+    {src : MixedScheduler.Source (Val Nat)} {g : Heap Nat}
+    (cert : RAModelBridge.Certified 0 src) (hf : FreshClock src)
+    (ctrl : MixedScheduler.site src = start.site) (eq : SchedulerRA.agrees (start.ledger.heap m).bytes src.mem.heap)
+    (prior : Execution (Offer 0) start pre q)
+    (ra : Execution Protocol.RAStep (Protocol.RAState.embed (RA.initial m)) (pre.map Event.action) s)
+    (ok : Compatible g (q.ledger.heap (RA.finalMem s.bytes)) a)
+    (live : q.world.status 0 = .active) (newIds : ∀ j ∉ q.site.known, q.world.status j = .fresh)
+    (here : q.site.pool.tree Thr.main = some (SSA.Tree.forget ((Std.prog1 (𝔸 := Nat)).den PUnit.unit)))
+    (fresh : a ∉ q.site.known) (unused : a ∉ q.ledger.retired) :
+    ∃ j z v B d, let es := pre ++ word ⟨a, q.ledger.table.next⟩ j
+      Execution (Offer 0) start es z ∧
+      Execution Protocol.RAStep (Protocol.RAState.embed (RA.initial m)) (es.map Event.action) v ∧
+      z.ledger.heap (RA.finalMem v.bytes) = result (q.ledger.heap (RA.finalMem s.bytes)) ∧
+      Path 0 src (start.ledger.heap m) es B d (z.ledger.heap (RA.finalMem v.bytes)) ∧
+      d.mem.heap = g ∧ d.pool.tree Thr.main = some (SSA.Tree.ret (.num 1)) ∧ d.pool.thr.dom = q.site.pool.thr.dom :=
+  Proofs.inside_word cert hf ctrl eq prior ra ok live newIds here fresh unused
+
+/-- Every permission path for this word gives the child's cell back at join.
+The split cuts immediately before and after the join turn. -/
+theorem join_permission {o r : MixedScheduler.Rights} {c : Cell} {j : Nat}
+    (go : Execution MixedScheduler.Transfer o ((word c j).map Event.action) r) :
+    ∃ u v, Execution MixedScheduler.Transfer o (((word c j).take 4).map Event.action) u ∧
+      u c.addr = .thread j ∧ MixedScheduler.Transfer u (.sync 0 (.join j)) v ∧
+      v c.addr = .thread 0 ∧ Execution MixedScheduler.Transfer v (((word c j).drop 5).map Event.action) r :=
+  Proofs.join_permission go
+
 /-- A complete word, a checked allocator path, one synchronized RA history
 and a pinned exit returning 1 with precisely the original source frame. -/
 theorem runs (ok : Compatible g h a) :

@@ -160,4 +160,55 @@ theorem retired {h : Alloc.Heap} (valid : h.table.Valid) :
     (result h).table.Dead h.table.next :=
   ⟨Nat.lt_succ_self _, fun b hb => (valid.1 b hb).2.ne⟩
 
+theorem inside_word {start q : Cut (Val Nat)} {pre : List Event} {s : Protocol.RAState Nat}
+    {src : MixedScheduler.Source (Val Nat)} {g : Heap Nat}
+    (cert : RAModelBridge.Certified 0 src) (hf : FreshClock src)
+    (ctrl : MixedScheduler.site src = start.site) (eq : SchedulerRA.agrees (start.ledger.heap m).bytes src.mem.heap)
+    (prior : Execution (Offer 0) start pre q)
+    (ra : Execution Protocol.RAStep (Protocol.RAState.embed (RA.initial m)) (pre.map Event.action) s)
+    (ok : Compatible g (q.ledger.heap (RA.finalMem s.bytes)) a)
+    (live : q.world.status 0 = .active) (newIds : ∀ j ∉ q.site.known, q.world.status j = .fresh)
+    (here : q.site.pool.tree Thr.main = some (SSA.Tree.forget ((Std.prog1 (𝔸 := Nat)).den PUnit.unit)))
+    (fresh : a ∉ q.site.known) (unused : a ∉ q.ledger.retired) :
+    ∃ j z v B d, let es := pre ++ word ⟨a, q.ledger.table.next⟩ j
+      Execution (Offer 0) start es z ∧
+      Execution Protocol.RAStep (Protocol.RAState.embed (RA.initial m)) (es.map Event.action) v ∧
+      z.ledger.heap (RA.finalMem v.bytes) = result (q.ledger.heap (RA.finalMem s.bytes)) ∧
+      Path 0 src (start.ledger.heap m) es B d (z.ledger.heap (RA.finalMem v.bytes)) ∧
+      d.mem.heap = g ∧ d.pool.tree Thr.main = some (SSA.Tree.ret (.num 1)) ∧ d.pool.thr.dom = q.site.pool.thr.dom := by
+  obtain ⟨o, inv⟩ := RangeOwnership.of_certified cert eq
+  rw [ctrl] at inv
+  obtain ⟨sc, _, _, _, out⟩ := ra_prefix inv prior ra
+  have outside : a ∉ supp (𝔸 := Nat) q.site.pool := by
+    obtain ⟨_, _, _, _, _, src, _⟩ := out
+    exact fun h => fresh (src.known (supp_subset src.rel.corr.supports h))
+  obtain ⟨j, z, n, offers, mem, ending, _, _, ret, ids⟩ := inside q ok live newIds here fresh outside unused
+  have all := Silmaril.Memory.Execution.append prior offers
+  have bytes := Silmaril.Memory.Execution.append sc mem
+  rw [← List.map_append] at bytes
+  obtain ⟨v, run, rfl⟩ := (ra_iff_sc inv all).mpr bytes
+  obtain ⟨B, d, path, site, _⟩ := source all bytes cert hf ctrl eq
+  have hp : d.pool = z.site.pool := congrArg MixedScheduler.Site.pool site
+  have represented := (erase path).2.1
+  rw [ending] at represented
+  have heap := Heap.ext_val (funext fun x => (represented x).trans (ok.bytes x).symm)
+  exact ⟨j, z, v, B, d, all, run, ending, path, heap, hp.symm ▸ ret, hp.symm ▸ ids⟩
+
+theorem join_permission {o r : MixedScheduler.Rights} {c : Cell} {j : Nat}
+    (go : Execution MixedScheduler.Transfer o ((word c j).map Event.action) r) :
+    ∃ u v, Execution MixedScheduler.Transfer o (((word c j).take 4).map Event.action) u ∧
+      u c.addr = .thread j ∧ MixedScheduler.Transfer u (.sync 0 (.join j)) v ∧
+      v c.addr = .thread 0 ∧ Execution MixedScheduler.Transfer v (((word c j).drop 5).map Event.action) r := by
+  cases go with | cons born go =>
+  cases go with | cons spawn go =>
+  cases go with | cons put go =>
+  cases go with | cons finish go =>
+  cases go with | cons join go =>
+  refine ⟨_, _, .cons born (.cons spawn (.cons put (.cons finish (.nil _)))), ?_, join, ?_, go⟩
+  · have owner := put.2 c.addr (by simp [RaceUB.Covers, span])
+    rcases finish c.addr with stays | edge
+    · rw [← stays, put.1]; exact owner
+    · exact (congrArg Prod.snd edge).symm
+  · cases go with | cons read _ => exact read.2 c.addr (by simp [RaceUB.Covers, span])
+
 end Silmaril.Machine.MemInterface.V2.Sail.LifetimeOwnership.Proofs
