@@ -98,5 +98,10 @@ def admitted (input : Bool × Inputs slots) (_ : W) : Prop :=
 def comparison (guard : Bool × Inputs slots → W → Prop) :=
   diamond rewriteArm (.binary .xor a b) (.wire id) guard
 
+def inputs (a b : BitVec 8) : Inputs slots := fun i => if i.val = 0 then a else b
+
+def concrete : Model (signature slots) Unit Empty :=
+  model ⟨inputs 0 0, fun _ x => x + 1, fun _ x y => x + (y + y)⟩
+
 end Example
 end Silmaril.SSA.PureEqSimulation

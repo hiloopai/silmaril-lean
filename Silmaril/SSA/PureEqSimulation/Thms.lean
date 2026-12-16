@@ -14,7 +14,6 @@ variable {s : PureEq.Signature} {W E : Type} {ps : List (PureEq.Equation s)}
   {goal : PureEq.Equation s} {c : PureEq.Certificate}
 
 /-- Restoring the original slots recovers the complete premise interpretation. -/
-
 theorem atInput_model (m : PureEq.Model s) :
     atInput (model (W := W) (E := E) m) m.input = m := rfl
 
@@ -61,11 +60,6 @@ example : PureEq.check [] rewriteArm certificate = false := by decide +kernel
 example : PureEq.check [premise] ⟨rewriteArm.rhs, rewriteArm.lhs⟩ certificate = false :=
   by decide +kernel
 
-private def inputs (a b : BitVec 8) : Inputs slots := fun i => if i.val = 0 then a else b
-
-private def concrete : Model (signature slots) Unit Empty :=
-  model ⟨inputs 0 0, fun _ x => x + 1, fun _ x y => x + (y + y)⟩
-
 private def test := comparison (W := Unit) admitted
 
 example : test.guard (false, inputs 3 5) () := fun h => Bool.noConfusion h
@@ -79,7 +73,7 @@ example : (test.target.driver concrete).run 1 ((test.target.enter (true, inputs 
     some ((11, ()), []) := rfl
 
 -- With unequal inputs the right arm can return different values.
-example : ¬ Holds concrete (comparison fun _ _ => True) := by
+theorem guard_needed : ¬ Holds concrete (comparison fun _ _ => True) := by
   intro h
   have bad := (h (true, inputs 3 5) () trivial).exit_eq
     (z := ((15, ()), [])) (y := ((13, ()), [])) ⟨3, rfl⟩ ⟨1, rfl⟩
