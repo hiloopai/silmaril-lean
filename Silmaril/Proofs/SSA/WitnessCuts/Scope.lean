@@ -50,7 +50,7 @@ theorem of_fix {s : RTm (model N) Γ (.prod k j) (.lab j)} (a : Omits (.fix t s)
 
 theorem clients_ren {Δ : Ctx sig} (ρ : Ren Γ Δ) (a : p.clients t) : p.clients (t.ren ρ) := by
   induction p generalizing l k with
-  | leaf => cases t <;> trivial
+  | leaf | independent => cases t <;> trivial
   | fst _ i | snd _ i => cases t <;> first | trivial | exact i a
   | pair _ _ i h => cases t <;> first | trivial | exact ⟨i a.1, h a.2⟩
   | slet _ _ i h | fix _ _ i h =>
@@ -58,7 +58,7 @@ theorem clients_ren {Δ : Ctx sig} (ρ : Ren Γ Δ) (a : p.clients t) : p.client
 
 theorem clients_of_nonallocating (p : Spine) (h : Nonallocating t) : p.clients t := by
   induction p generalizing l k with
-  | leaf => cases t <;> trivial
+  | leaf | independent => cases t <;> trivial
   | fst _ a | snd _ a =>
     obtain ⟨s, ok, rfl⟩ := h
     cases s <;> first | trivial | exact a ⟨_, ok, rfl⟩

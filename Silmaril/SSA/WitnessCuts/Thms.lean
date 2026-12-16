@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.WitnessCuts.Defs
+import Silmaril.Proofs.SSA.WitnessCuts.Ordinary
 import Silmaril.Proofs.SSA.WitnessCuts.Realize
 import Silmaril.Proofs.SSA.WitnessCuts.Congruence
 
@@ -20,6 +21,13 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k : sig.LTy}
 /-- Checking the complete label suffices at any spine. -/
 theorem Nonallocating.clients (h : Nonallocating t) (p : Spine) : p.clients t :=
   Proofs.clients_of_nonallocating p h
+
+/-- Ordinary λ_lab equality (including stoup β and fix laws) gives
+a record leaf from just one partial typing. Allocation is allowed. -/
+theorem record_of_leqv {s r : Lbl sig Γ l k} (e : LEqv s r)
+    (a : Proven (.lab .part L (Conservativity.Sequential.embed (model N) s) (M.set .none))) :
+    Outer RecordRule (.eqLab L (Conservativity.Sequential.embed (model N) s)
+      (Conservativity.Sequential.embed (model N) r) M) := Proofs.ordinary e a
 
 theorem Path.derive (d : Path p L t u M) : Proven (.eqLab L t u M) :=
   Proofs.erase d

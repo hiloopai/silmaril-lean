@@ -14,9 +14,11 @@ open Ref SSA.Std BaseStructure RecordDerivations BasePreservation.Escape
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig}
 
 /-- Congruences exposed across a chain of label equations. At a leaf there
-need be no common syntax, even for the intermediate labels. -/
+need be no common syntax. An independent leaf instead keeps known witness-free
+boundaries and admits all loop rules. -/
 inductive Spine where
   | leaf
+  | independent
   | fst (p : Spine)
   | snd (p : Spine)
   | pair (p q : Spine)
@@ -24,7 +26,7 @@ inductive Spine where
   | fix (p q : Spine)
 
 /-- Inspect only the second operand of each exposed stoup let or fix.
-There is no test on a record leaf or on any intermediate term of a cut. -/
+Apply this test only to the two final endpoints. -/
 def Spine.clients : Spine → {l k : sig.LTy} → RTm (model N) Γ l (.lab k) → Prop
   | .fst p, _, _, .fst t | .snd p, _, _, .snd t => p.clients t
   | .pair p q, _, _, .pair t s => p.clients t ∧ q.clients s
@@ -38,6 +40,7 @@ grades and intermediate programs may vary through transitivity. -/
 inductive Path : Spine → {l k : sig.LTy} → LTyR (model N) Γ l →
     RTm (model N) Γ l (.lab k) → RTm (model N) Γ l (.lab k) → LTyR (model N) Γ k → Prop
   | record {L t u M} : Outer RecordRule (.eqLab L t u M) → Path .leaf L t u M
+  | independent {L t u M} : Omits t → Omits u → Scoped (.eqLab L t u M) → Path .independent L t u M
   | refl {p L t M} : Proven (.lab .part L t M) → Path p L t t M
   | symm {p L t u M} : Path p L t u M → Path p L u t M
   | trans {p L t u v M} : Path p L t u M → Path p L u v M → Path p L t v M

@@ -2,7 +2,6 @@ module
 
 public import Silmaril.Proofs.SSA.WitnessCuts.Normalize
 public import Silmaril.Proofs.SSA.WitnessCuts.Scope
-public import Silmaril.Proofs.SSA.WitnessCuts.Exits
 
 @[expose] public section
 namespace SSA.WitnessCuts.Proofs
@@ -16,6 +15,7 @@ theorem realize (d : Core p t u M) (a : Omits t) (b : Omits u) (f : p.clients t)
   induction d with
   | id h => exact build (.effEqLab (build (.reflLab (.lab h))) rfl (LTyR.set_set ..))
   | record h => exact .record h
+  | independent _ _ e => exact e
   | fst _ i ih => exact limit (build (.congFst (ih (of_fst a) (of_fst b) f g))) i
   | snd _ i ih => exact limit (build (.congSnd (ih (of_snd a) (of_snd b) f g))) i
   | pair _ _ i ih ik =>

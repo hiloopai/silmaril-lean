@@ -1,18 +1,19 @@
 module
 
-public import Silmaril.Proofs.SSA.WitnessCuts.Domains
+public import Silmaril.Proofs.SSA.WitnessCuts.Exits
 
 @[expose] public section
 namespace SSA.WitnessCuts.Proofs
 open Ref SSA.Std BaseStructure BasePreservation.Escape RecordDerivations RecordSaturation
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig}
 
-/-- The term-changing label cuts are confined to record leaves. The price
+/-- The remaining witness-dependent label cuts are confined to record leaves. The price
 is to postpone typing the second operands of lets and loops. -/
 inductive Core : Spine → {l k : sig.LTy} → RTm (model N) Γ l (.lab k) →
     RTm (model N) Γ l (.lab k) → LTyR (model N) Γ k → Prop
   | id {p l t M} : Types (anyExit N Γ l) t M → Core p t t M
   | record {l t u M} : Outer RecordRule (.eqLab (anyExit N Γ l) t u M) → Core .leaf t u M
+  | independent {l t u M} : Omits t → Omits u → Scoped (.eqLab (anyExit N Γ l) t u M) → Core .independent t u M
   | fst {p t u B C M} : Core p t u (.prod B C) → Inc M B → Core (.fst p) (.fst t) (.fst u) M
   | snd {p t u B C M} : Core p t u (.prod B C) → Inc M C → Core (.snd p) (.snd t) (.snd u) M
   | pair {p q t u r s B C M} : Core p t u B → Core q r s C → Inc M (.prod B C) →
@@ -37,6 +38,7 @@ theorem Core.restrict (a : Core p t u V) (h : Inc M V) : Core p t u M := by
       (show Inc M (V.set .none) from fun γ x => by rw [LTyR.at_set]; exact h γ x)
     exact .id (BasePreservation.Endpoints.label (fun _ _ _ _ b => b) e.derive).1
   | record a => exact .record (restrictRecord a h)
+  | independent a b e => exact .independent a b (limit e h)
   | fst a i => exact .fst a (h.comp i)
   | snd a i => exact .snd a (h.comp i)
   | pair a b i => exact .pair a b (h.comp i)
@@ -47,6 +49,7 @@ theorem Core.flip (a : Core p t u M) : Core p u t M := by
   induction a with
   | id d => exact .id d
   | record a => exact .record (Outer.step (.symmLab a) trivial)
+  | independent a b e => exact .independent b a (build (.symmLab e))
   | fst _ i a => exact .fst a i
   | snd _ i a => exact .snd a i
   | pair _ _ i a b => exact .pair a b i
@@ -63,6 +66,10 @@ theorem Core.cut (a : Core p t u M) (b : Core p u v V) : Core p t v (cap M V) :=
     | id => exact (Core.record e).restrict (left _ _)
     | record f =>
       exact .record (Outer.step (.transLab (restrictRecord e (left _ _)) (restrictRecord f (right _ _))) trivial)
+  | independent s t e =>
+    cases b with
+    | id => exact (Core.independent s t e).restrict (left _ _)
+    | independent _ u f => exact .independent s u (.cut t (limit e (left _ _)) (limit f (right _ _)))
   | fst c i a =>
     cases b with
     | id => exact (Core.fst c i).restrict (left _ _)

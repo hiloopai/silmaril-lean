@@ -12,6 +12,7 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k j : sig.LTy
 theorem erase (d : Path p L t u M) : Proven (.eqLab L t u M) := by
   induction d with
   | record a => exact a.derive
+  | independent _ _ e => exact e.derive
   | refl a => exact a.reflLab
   | symm _ a => exact a.symmLab
   | trans _ _ a b => exact a.transLab b
@@ -36,6 +37,7 @@ private theorem grades (h : M.set .none = V.set .none) : Inc V M := by
 
 theorem normalize (d : Path p L t u M) : Core p t u (close M) := by
   induction d with
+  | independent a b e => exact .independent a b (build (.narrowEqLab (build (.frameEqLab e .top)) (permit _)))
   | record d =>
     exact .record (Outer.step (.narrowEqLab (Outer.step (.frameEqLab d .top) trivial) (permit _)) trivial)
   | refl a =>
