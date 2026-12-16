@@ -43,6 +43,18 @@ theorem finite_iff_pointwise (G : Ghosts C) :
   ⟨specialize_typing, fun h =>
     ((normal_iff_need G).mpr (fun i γ x => Spec.der_need (h i γ x))).typing⟩
 
+/-- Every intermediate term of a simple λ_lab equation has the same
+normal typings. No validity hypothesis on the contracts is needed. -/
+theorem normal_eq (G : Ghosts C) {s : LTm S Γ L P} (e : LEqv t s) :
+    Normal C t U Q ↔ Normal C s U Q := by
+  rw [normal_iff_need G, normal_iff_need G]
+  unfold need Spec.need
+  rw [Spec.eval_eq e]
+
+theorem typing_eq (G : Ghosts C) {s : LTm S Γ L P} (e : LEqv t s) :
+    Typing C t U Q ↔ Typing C s U Q := by
+  rw [finite_iff_normal G, finite_iff_normal G, normal_eq G e]
+
 variable (G : Ghosts C) (f : S.EOp) (v : Tm S .pure Γ (S.esrc f))
     (r : Reg S (S.etrg f :: Γ) L)
 
