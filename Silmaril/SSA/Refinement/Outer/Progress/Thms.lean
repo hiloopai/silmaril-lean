@@ -63,4 +63,15 @@ theorem equiv_of_four {Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
   have h := five_of_nb h0 nb le
   ⟨h, reverse hW hE hI hP hsem h0 hp le.safe' det ends nd h⟩
 
+include hW hE hI hP hsem h0 in
+/-- At a return type the deterministic generators permit only returns
+at the end of the cut. Neither machine tree need be syntactically a lift. -/
+theorem runs_of_four {Q Q' : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
+    (hp : supp p.1 ⊆ D) (le : Pool.LeRev M sem D d c p)
+    (nb : M.PiSafeRev sem M.psiNb (thrGen .nb) Q (fun _ => ∅) D d p)
+    (det : M.PiSafeRev sem M.psiDet (thrGen .det) Q' (fun _ => ∅) D c p)
+    (nd : ¬ M.Diverges (Tree.cut c) p.1) :
+    Pool.EquivRet M sem D d c p :=
+  Proofs.runs_of_four hW hE hI hP hsem h0 hp le nb det nd
+
 end SSA.Refinement.Outer

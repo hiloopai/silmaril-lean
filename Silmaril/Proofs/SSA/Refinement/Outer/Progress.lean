@@ -86,6 +86,22 @@ theorem five_of_nb {Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
   rintro _ rfl _ hit
   exact (not_stuck_of_nb h0 le.safe nb sub st ok fit hit).elim
 
+include hW hE hI hP hsem h0 in
+/-- At a return type the deterministic generators permit only returns
+at the end of the cut. Neither machine tree need be syntactically a lift. -/
+theorem runs_of_four {Q Q' : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
+    (hp : supp p.1 ⊆ D) (le : Pool.LeRev M sem D d c p)
+    (nb : M.PiSafeRev sem M.psiNb (thrGen .nb) Q (fun _ => ∅) D d p)
+    (det : M.PiSafeRev sem M.psiDet (thrGen .det) Q' (fun _ => ∅) D c p)
+    (nd : ¬ M.Diverges (Tree.cut c) p.1) :
+    Pool.EquivRet M sem D d c p := by
+  have x := le.safe.validRuns (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
+  have y := le.safe'.validRuns (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
+  have h := five_of_nb h0 nb le
+  have back := reverse hW hE hI hP hsem h0 hp le.safe' det.unfold.seg
+    (Machine.PiSafeRev.ends_exits det fun _ _ _ gen => thrGen_det gen) nd h
+  exact ⟨(RunOrder.leR_iff x y).mpr h, (RunOrder.leR_iff y x).mpr back⟩
+
 end Proofs
 
 end SSA.Refinement.Outer
