@@ -45,8 +45,8 @@ theorem paths {u v : CTm (thr A) Γ ξ l (.lab m)}
     f.shows.infs E D y a T o subset_rfl start ok fit,
     b.shows.infs E D y a T o subset_rfl start ok fit'⟩
 
-theorem histories {u v : CTm (thr A) Γ ξ l (.lab m)}
-    (d : Fixed A (.eqLab true L u v M))
+theorem histories_of_pool {u v : CTm (thr A) Γ ξ l (.lab m)}
+    (d : CEqLab (poolEq A) L u v M)
     {γ : (model A).env Γ} {x : (model A).lab m} {q : LPart A (Heap A) (thr A).Fml}
     (had : q ∈ M.at γ x) {D : Finset A} (env : supp γ ∪ supp x ⊆ D) (hp : supp q.1 ⊆ D)
     {E : Pool.Env A (Heap A) (thr A).Fml ((model A).lab l)} [MulAction (FinPerm A) E.Q]
@@ -57,7 +57,7 @@ theorem histories {u v : CTm (thr A) Γ ξ l (.lab m)}
     let V := Cfg.one T a (v.den γ x) q.1 o
     PoolTraces.History.Inclusion (model A).Mt (thr A).sem E D U V y ∧
       PoolTraces.History.Inclusion (model A).Mt (thr A).sem E D V U y := by
-  obtain ⟨f, b⟩ := (sound_rules (j := .lab L u v M) d γ x q had D env hp).2.2
+  obtain ⟨f, b⟩ := (d γ x q had D env hp).2.2
   have fit' := (fits_one_iff (c' := v.den γ x)).mp fit
   exact ⟨PoolTraces.History.shows_iff_coherent.mp f.shows E D y a T o subset_rfl start ok fit,
     PoolTraces.History.shows_iff_coherent.mp b.shows E D y a T o subset_rfl start ok fit'⟩
