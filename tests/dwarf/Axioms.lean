@@ -2,6 +2,7 @@ module
 
 import all Silmaril.Dwarf
 import all Silmaril.Dwarf.Bindings.Constants.Thms
+import all Silmaril.Dwarf.Bindings.Globals.Thms
 import all Silmaril.Dwarf.Bindings.Graph.Thms
 import all Silmaril.Dwarf.Bindings.Inheritance.Thms
 import all Silmaril.Dwarf.Bindings.Local.Thms
@@ -20,12 +21,14 @@ import all Silmaril.Dwarf.Frame.Thms
 import all Silmaril.Dwarf.Info.Payload.Thms
 import all Silmaril.Dwarf.Info.Thms
 import all Silmaril.Dwarf.Line.Thms
+import all Silmaril.Dwarf.Location.ByteLists.Thms
 import all Silmaril.Dwarf.Location.Control.Thms
 import all Silmaril.Dwarf.Location.Thms
 import all Silmaril.Dwarf.Macros.Thms
 import all Silmaril.Dwarf.Names.Thms
 import all Silmaril.Dwarf.Package.Thms
 import all Silmaril.Dwarf.Tables.Thms
+import all Silmaril.Dwarf.Types.Entries.Layout.Thms
 import all Silmaril.Dwarf.Types.Entries.Thms
 import all Silmaril.Dwarf.Types.Signatures.Thms
 import all Silmaril.Dwarf.Types.Thms
