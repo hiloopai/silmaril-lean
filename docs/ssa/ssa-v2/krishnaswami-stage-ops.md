@@ -114,3 +114,5 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 776 \
   Krishnaswami599 Krishnaswami9BA KrishnaswamiB387 KrishnaswamiDec16 \
   KrishnaswamiRevised KrishnaswamiExtensions Krishnaswami
 ```
+
+For CAS, shared allocation, unsharing and the proof of the SC read-only premise, see [atomic stage and SC safety](krishnaswami-stage-clauses.md).

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Wire.Defs
+public import Silmaril.Dwarf.Macros.Encoding
 
 /-! # DWARF preprocessing information (§6.3) -/
 
@@ -32,64 +32,53 @@ structure MacroUnit where
   ops : List Op
   deriving DecidableEq, Repr
 
-/-- The legacy list takes its file numbering from the CU. -/
-inductive Profile where
-  | macinfo (lineTable : Nat)
-  | dwarf5
-  deriving DecidableEq, Repr
-
 def stringAt (str : Option ByteArray) (off : Nat) : Except Issue (List UInt8) := do
   let c ← (resolve (fun _ => str) ⟨.str, off⟩).mapError Issue.field
   return (← (zbytes c).mapError Issue.field).1
 
+/-- Compatibility projection for callers with a single string section.
+A reference needing another object or CU cannot be silently ignored. -/
+def simpleOperand (strings : Option ByteArray) (operand : Operand) : Except Issue Bytes := do
+  let text ← match operand with
+    | .literal bs => pure bs
+    | .localString off => stringAt strings off
+    | _ => throw (.unsupported "macro string context")
+  if text.isEmpty then throw (.malformed "empty macro operand")
+  return text
+
+def simpleOp (strings : Option ByteArray) (table : Option Nat) : Record → Except Issue Op
+  | .define line arg => do return .event (.define line (← simpleOperand strings arg))
+  | .undefine line arg => do return .event (.undefine line (← simpleOperand strings arg))
+  | .enter line index =>
+    match table with
+    | none => .error (.malformed "start_file without line table")
+    | some off => .ok (.event (.enter line ⟨off, index⟩))
+  | .leave => .ok (.event .leave)
+  | .includeUnit false off => .ok (.includeUnit off)
+  | .includeUnit true _ => .error (.unsupported "supplementary macro unit")
+  | .extension .. => .error (.unsupported "vendor macro semantics")
+
+def Records.simple (u : Records) (strings : Option ByteArray) : Except Issue MacroUnit := do
+  return ⟨u.start, ← u.entries.mapM (simpleOp strings u.header.lineTable)⟩
+
 def entries (e : Endian) (v5 : Bool) (width : Nat) (table : Option Nat)
-    (str : Option ByteArray) : Nat → List Op → Parser (List Op)
-  | 0, _ => throw (.malformed "missing macro terminator")
-  | k + 1, acc => do
-    let op ← field (uint e 1)
-    if op == 0 then return acc.reverse
-    let next ←
-      if op == 1 || op == 2 || (v5 && (op == 5 || op == 6)) then do
-        let line ← field uleb
-        let text ← if op ≤ 2 then field zbytes else do
-          let off ← field (uint e width)
-          liftM (stringAt str off)
-        if text.isEmpty then throw (.malformed "empty macro operand")
-        pure (Op.event (if op == 1 || op == 5 then .define line text else .undefine line text))
-      else if op == 3 then do
-        let some base := table | throw (.malformed "start_file without line table")
-        let line ← field uleb
-        let index ← field uleb
-        pure (.event (.enter line ⟨base, index⟩))
-      else if op == 4 then pure (.event .leave)
-      else if op == 7 && v5 then do
-        let off ← field (uint e width)
-        pure (.includeUnit off)
-      else throw (.unsupported "macro opcode")
-    entries e v5 width table str k (next :: acc)
+    (str : Option ByteArray) (fuel : Nat) (acc : List Op) : Parser (List Op) := do
+  if v5 && width ≠ 4 && width ≠ 8 then throw (.malformed "macro offset width")
+  let fmt := if width = 4 then Format.dwarf32 else .dwarf64
+  let h := Header.mk (if v5 then some fmt else none) table []
+  let rs ← collect (Encoding.record e h).read fuel []
+  return acc.reverse ++ (← liftM (rs.mapM (simpleOp str table)))
 
-/-- One zero-terminated list. The version 5 header has no initial length. -/
+/-- One complete unit for direct and inline strings. -/
 def readUnit (e : Endian) (p : Profile) (str : Option ByteArray) : Parser MacroUnit := do
-  let start := (← get).pos
-  let ops ← match p with
-    | .macinfo base => entries e false 0 (some base) str (← get).remaining []
-    | .dwarf5 => do
-      unless (← field (uint e 2)) == 5 do throw (.unsupported "macro version")
-      let flags ← field (uint e 1)
-      unless flags < 4 do throw (.unsupported "macro flags or operand table")
-      let width := if flags % 2 == 0 then 4 else 8
-      let table ← if flags ≥ 2 then do pure (some (← field (uint e width))) else pure none
-      entries e true width table str (← get).remaining []
-  return ⟨start, ops⟩
+  let unit ← (Encoding.unit e p).read
+  liftM (unit.simple str)
 
-/-- Enumerate complete units so imports can only target a known unit boundary. -/
+/-- Compatibility API. Use scanSection to retain every reference and extension. -/
 def readSection (e : Endian) (p : Profile) (str : Option ByteArray) :
     Parser (List MacroUnit) := do
-  let mut units := []
-  for _ in [0:(← get).remaining] do
-    if (← get).remaining == 0 then break
-    units := (← readUnit e p str) :: units
-  return units.reverse
+  let units ← (Encoding.units e p).read
+  liftM (units.mapM (·.simple str))
 
 /-- Expand imports in place. A global operation budget bounds repeated imports
 and cycles. Unknown targets and exhausting the budget never yield a partial trace. -/
