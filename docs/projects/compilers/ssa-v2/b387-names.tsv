@@ -1,0 +1,10 @@
+source_prefix	public_prefix
+SSA.Pool.ShLe	SSA.Pool.ShLeB387
+SSA.RAV.run_tripleTotal_std	SSA.RAV.run_tripleTotal_stdB387
+SSA.RAV.run_triple_std	SSA.RAV.run_triple_stdB387
+SSA.Ref.CDerOn.run_tripleTotal_ra	SSA.Ref.CDerOnD16.run_tripleTotal_raB387
+SSA.Ref.CDerOn.run_triple_ra	SSA.Ref.CDerOnD16.run_triple_raB387
+SSA.Ref.CValidReg.run_triple_ra	SSA.Ref.CValidRegD16.run_triple_raB387
+SSA.Ref.CValidRegT.run_tripleTotal_ra	SSA.Ref.CValidRegTD16.run_tripleTotal_raB387
+SSA.Ref.RValidReg.run_triple_ra	SSA.Ref.RValidReg.run_triple_raB387
+SSA.Ref.RValidRegT.run_tripleTotal_ra	SSA.Ref.RValidRegT.run_tripleTotal_raB387
