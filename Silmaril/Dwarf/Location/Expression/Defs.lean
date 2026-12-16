@@ -93,7 +93,12 @@ def Machine.load (m : Machine) (a : Nat) : Nat → Except Fault Nat
 
 inductive Binary where
   | plus | minus | mul | and | or | xor | shl | shr
+  | eq | ne | ge | gt | le | lt
   deriving Repr, DecidableEq
+
+/-- Relational comparisons on the generic stack use signed operands. -/
+def Size.asSigned (size : Size) (n : Nat) : Int :=
+  if 2 * n ≥ size.modulus then Int.ofNat n - size.modulus else Int.ofNat n
 
 def Binary.apply (op : Binary) (size : Size) (x y : Nat) : Except Fault Nat := do
   if (op == .shl || op == .shr) && y ≥ size.bits then throw .invalidWidth
@@ -106,6 +111,12 @@ def Binary.apply (op : Binary) (size : Size) (x y : Nat) : Except Fault Nat := d
     | .xor => x ^^^ y
     | .shl => x <<< y
     | .shr => x >>> y
+    | .eq => if x = y then 1 else 0
+    | .ne => if x ≠ y then 1 else 0
+    | .ge => if size.asSigned x ≥ size.asSigned y then 1 else 0
+    | .gt => if size.asSigned x > size.asSigned y then 1 else 0
+    | .le => if size.asSigned x ≤ size.asSigned y then 1 else 0
+    | .lt => if size.asSigned x < size.asSigned y then 1 else 0
   return n % size.modulus
 
 /-- Arithmetic in this profile accepts the generic type only. Typed integer leaves

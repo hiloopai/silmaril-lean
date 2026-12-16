@@ -62,4 +62,6 @@ example : (Expr.convert .generic (.constant signedByte 255)).eval (m 20) none =
 example : (Expr.reinterpret .generic (.constant signedByte 255)).eval (m 20) none =
     .error .invalidWidth := by rfl
 
+example : Binary.lt.apply .word 0xffffffff 1 = .ok 1 := by rfl
+
 end Silmaril.Dwarf.Location.Tests

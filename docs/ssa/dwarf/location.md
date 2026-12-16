@@ -72,6 +72,7 @@ Reads crossing its boundary fail. Objects contain 1–4096 bits.
 
 `Expr ty` distinguishes the generic word from CU-relative signed and unsigned
 integer types of 1, 2, 4 or 8 bytes. Binary operations take generic words.
+Ordering comparisons use signed operands.
 Conversion uses the source signedness and destination width. Reinterpretation
 requires equal widths. Register locations are separate from stack values.
 No floating-point, segmented or alternate address spaces, vendor extensions,
@@ -89,6 +90,8 @@ membership. It leaves the Wasm reader and its filtering policy unchanged.
 ```sh
 lake build --wfail +Silmaril.Dwarf.Location.Tests +Silmaril.Wasm.Tools.Dwarf.Location.Thms
 lake env leanchecker --fresh Silmaril.Dwarf.Location.Tests
+lake env leanchecker --fresh Silmaril.Wasm.Tools.Dwarf.Location.Thms
+lake env lean -DwarningAsError=true tests/dwarf/LocationAxioms.lean
 lake env lean -DwarningAsError=true Silmaril/Dwarf/Location/Tests.lean
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
