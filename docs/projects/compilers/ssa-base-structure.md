@@ -150,7 +150,8 @@ equality of supports. Apply them to `sound` of a closed derivation
 to recover validity of the original weakened judgment. The
 nondeterministic behavior above concerns the modified program.
 
-S2 for the unchanged `Std.specs` remains open here. The typing
+Unrestricted S2 for the unchanged `Std.specs` remains open. See
+[weakening through allocation](#weakening-through-allocation-13-s2) below. The typing
 examples do not rule out weakening with a loss of effect information.
 For the standard effect table, the next results cover inserted typings
 that use `replace` and omit `roInv`.
@@ -324,3 +325,73 @@ example {Γ : Ctx SSA.Std.sig} {l k : SSA.Std.sig.LTy} {L : LTyR (SSA.Std.model 
 
 Build with `lake build --wfail +Silmaril.SSA.BaseStructure.Standard.Thms`
 and replay with `lake env leanchecker --fresh Silmaril.SSA.BaseStructure.Standard.Thms`.
+
+## Weakening through allocation (§1.3, S2)
+
+The same `Standard.Thms` header proves a new positive result for
+**unchanged** `Std.specs`, including the original allocation contract,
+and `HeapTypicality.effects`. It allows all four judgments, exact
+effects, both modes, arbitrary added sorts and simultaneous value
+substitution with no restriction on environment support.
+
+The restriction is local to `replace`. Its first premise types a
+producer that returns to a single exit. `Producer.block` takes its
+ordinary total, nonblocking certificate and evidence that the code
+is a [deterministic heap block](../../../Silmaril/SSA/HeapTypicality/Blocks/Defs.lean).
+The code can branch, bind values, read, write, free and allocate
+arbitrarily many times. There is no one-allocation bound.
+The certificate can use **all 123 rules**, including further replacements.
+
+`WithProducers.replace` takes that certificate and the original
+uniqueness premises and two endpoint typings. `step` admits all
+other base inferences without restriction on their code, including
+read-only invariance, both equality-based effect changes, loops and
+ghost commands. `of_noReplace` embeds the earlier fragment.
+`producer_der`, `producer_wk` and `producer_subst` conclude in the
+original base judgment with its empty set of region axioms.
+
+### Why the old exit can be strengthened
+
+`freshExit Q` is the assertion ∃y. Q(y, result) ∧ y fresh for Γ.
+Substituting into this assertion preserves its reference to the
+**old** environment. Replacement in the new context needs freshness
+for the **new** environment.
+
+* `freshExit_move` adapts the witness swap in Krishnaswami’s
+  `lean/SSA/Ref/Replace.lean`. If the witness collides with a newly
+  visible name absent from the result and returned heap, exchange it
+  with a name outside all their supports. Equivariance preserves Q.
+* `fresh_post` justifies this step on every unframed run with bound
+  names chosen away from the new environment. The unique initial heap
+  is supported by the old environment. The final value and heap use
+  only these names and the names bound by the run. This semantic lemma
+  accepts **arbitrary** producer syntax and even partial typings.
+* `block_producer` applies `HeapTypicality.block_total` to recover a
+  total deterministic, nonblocking typing at the new fresh exit.
+  The block proof reconstructs allocation as a real step with a
+  bound name. A criterion requiring the bound set to be empty would
+  exclude allocation.
+
+To reuse the base substitution induction, the proof temporarily
+collects region equations with a standard derivation for **every**
+substitution. Each replacement contributes one such equation. Each
+use of this auxiliary schema is eliminated by the supplied derivation
+and framing. No equation oracle or validity premise is added to the
+public theorems.
+
+### Allocating a live cell
+
+`allocate_producer` and `allocation_equation` take any pure argument.
+Their certificate identifies both the returned address and the
+contents of its singleton heap. This example extends the closed
+equation by a location variable.
+
+```lean
+import Silmaril.SSA.BaseStructure.Standard.Thms
+
+open SSA SSA.Ref SSA.BaseStructure
+
+example : Der (SSA.Std.specs ℕ) (HeapTypicality.effects ℕ)
+    (wk (.base SSA.Std.SBase.loc) (Standard.allocationEquation (Γ := []) (.pop (SSA.Std.SPOp.num 0) .unit))) :=
+  Standard.producer_wk (Standard.allocation_equation _) _
+```
