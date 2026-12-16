@@ -330,7 +330,9 @@ tree calculus changes the semantics.
   grade with effect transfer but without `roInv`.
   **Negative** `Value.no_typing` defeats value-let expansion
   in both modes at an inhabited input.
-- [ ] **Obligation** Test total stoup expansion with active
+- [x] **Later negative result** With active invariance and
+  ghosts, [one stoup call can lose every typing](README.md#results-published-after-the-replay).
+- [ ] **Obligation** Test embedded total stoup expansion with active
   `roInv`, rewriting inside the two threads of `par` and
   the other §6.1 schemas separately.
 - [x] Base §4, theory §1.9. [Equations and derived rules](comparisons/rules.md#base-equations-and-soundness).
@@ -723,6 +725,8 @@ beside an environment. See the [execution proofs and counterexamples](comparison
   a total deterministic nonblocking typing there.
   `one_iff` settles paths with at most one allocation on
   the left, even with unrestricted right-hand allocation.
+- [x] **Later** [Reservation](README.md#results-published-after-the-replay)
+  moves allocations to the front of each block separately.
 - [ ] **Conjecture** Test mixed blocks with multiple
   allocations, updates and frees on exact inputs.
   Require one derivation for all admitted input sizes.
@@ -1096,7 +1100,12 @@ for the later machine with faulting stale reads.
   enumerates names after release of a view. The example uses
   no messages. `release_separates_orders` still gives the
   loop comparison for named environments.
-- [ ] **Research** Characterize a maximal compositional order.
+- [x] **Later** [Maximality for supported contracts](README.md#results-published-after-the-replay).
+  Separation and safety of the specification on each part
+  suffice for parallel composition. Sharing a history can
+  defeat replacement. The same comparison list includes
+  the converse for a bracketed read tested at all view keys.
+- [ ] **Research** Compare orders for other observations.
   The [comparison with Dvir, Kammar and Lahav](comparisons/ra.md#what-the-orders-compare)
   (§11.3) is explanatory. Adequacy for their finite closed
   traces with interruptions would require a translation

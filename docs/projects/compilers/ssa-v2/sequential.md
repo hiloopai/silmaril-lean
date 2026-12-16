@@ -45,9 +45,17 @@ of a hypothesis. Checked items refer to the stated scope only.
   `set_not_axiomatizable` excludes every theory of linked
   equations defining the image. A constant lift preserves
   the theory while losing representability.
-- [ ] **Research** Compare consequence over all monadic and all
-  categorical backgrounds on a fixed base. Nonmembership in
-  the image alone does not distinguish their consequences.
+- [x] **Later negative result** [Consequence over Set](README.md#results-published-after-the-replay).
+  Even at a finite signature, every strong Elgot monad
+  can satisfy an implication between closed equations
+  that fails in an indexed Elgot Freyd model on the
+  same base. The separating implication needs every
+  one of its countably infinite premises. Pure value
+  consequence agrees on every base. On Set the same
+  holds for computation equality at pure grade.
+- [ ] **Research** For effectful equations over Set,
+  compare consequence with finitely many premises
+  and validity with no premises.
 
 ## Calculi
 

@@ -244,6 +244,9 @@ compares satisfaction at a target model with satisfaction at its
 source reduct. To reflect consequence by `entails_map_iff`, check
 that the source models expand. A proof about a fixed handler, an exact
 compiler image or all representable models has that specific scope.
+In particular, [monadic consequence can fail categorically](README.md#results-published-after-the-replay)
+even on Set with a finite signature. The counterexample needs
+infinitely many premises.
 
 ## Choose a Sail model
 

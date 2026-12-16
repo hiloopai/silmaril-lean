@@ -241,7 +241,7 @@ fix the signature map, the sentence and the model class first.
 | Scope | How to check the claim |
 | --- | --- |
 | Generic translation | A corridor sends sentences forward and models back. `sat` compares the translated sentence with the original in the **reduct**. `entails_map` transports premises and consequence. Reflection by `entails_map_iff` requires expansions of source models. A renaming that identifies two operations can destroy a distinguishing interpretation. |
-| Categorical equality | The [linked tests](../ssa-equations.md) characterize premise-free validity after inlining over all small categorical models. For a fixed base, [`monadic_entails_iff`](../ssa-kleisli-image.md) covers arbitrary premises over the **representable** categorical models. Over Set, `repeated_same_theory` and `repeated_outside` show why failing representability alone cannot separate equation theories. |
+| Categorical equality | The [linked tests](../ssa-equations.md) characterize premise-free validity after inlining over all small categorical models. For a fixed base, [`monadic_entails_iff`](../ssa-kleisli-image.md) covers arbitrary premises over the **representable** categorical models. Over Set, `repeated_same_theory` and `repeated_outside` show why failing representability alone cannot separate equation theories. The [later orbit test](README.md#results-published-after-the-replay) separates consequence over the same Set with countably many premises. |
 | Separation judgments | In the [generic institution](../ssa-separation-institution.md#institutional-reasoning) a signature substitution keeps the chosen resource, world and operators fixed. Its model categories are discrete. [Native adapters](../ssa-institution-adapters.md) name entire terms in concrete models. Satisfying the same triple for two terms does not compare their sets of possible executions. |
 | Concrete compiler images | The [MLIR comparison](#finite-arities-and-mlir-regions) exhibits universal validity without a pointwise reduct for every target. The [RA contracts](#separation-logic) require certification for the SC comparison. The [SQLite contracts](#sqlite-shared-library) cover designated calls with explicit environment hypotheses. |
 
@@ -374,7 +374,7 @@ their observations matter even for loop-free programs.
   stream. Comparing via SC can change timestamps.
 - [ ] **Comparison** Generate a permitted execution from
   arbitrary CSL-typed code. Source completion can leave
-  the byte fragment. It excludes allocation and free.
+  the byte fragment, which excludes allocation and free.
   Source safety alone does not certify control offers.
   The [private CAS implementation](../../ssa-ra-model-bridge.md)
   and the later history machine have different state spaces.
