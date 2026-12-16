@@ -62,4 +62,32 @@ theorem no_interior {s : Input} {kind : ListKind} {ref : ListRef} {d : Directory
   rw [Except.ok.inj same] at sep
   exact sep _ h.2.1
 
+theorem supplied_spec {s : Input} {kind : ListKind} {ref : ListRef} {d : Directory}
+    (h : Boundary s kind ref d) (xs : List Nat) (independent : s.starts = some xs) :
+    d.starts = xs ∧ d.target.pos ∈ xs := by
+  obtain ⟨decl, mem, _⟩ := h
+  have eq : d.starts = xs := by
+    unfold Declared at decl
+    split at decl
+    · obtain ⟨_, _, _, _, _, _, inv⟩ := decl
+      rw [independent] at inv
+      exact inv.1
+    · obtain ⟨_, _, _, _, _, _, _, _, _, _, inv⟩ := decl
+      rw [independent] at inv
+      exact inv.1
+  exact ⟨eq, eq ▸ mem⟩
+
+theorem start_spec {s : Input} {kind : ListKind} {ref : ListRef} {d : Directory}
+    (h : Declared s kind ref d) : listStart s.ctx kind s.src ref = .ok d.target := by
+  cases hv : s.ctx.version with
+  | v4 =>
+    simp only [Declared, hv] at h
+    obtain ⟨off, rfl, id, _, _, target, _⟩ := h
+    simpa [listStart, hv, id] using (seek_iff ..).mpr target
+  | v5 =>
+    simp only [Declared, hv] at h
+    obtain ⟨t, next, _, header, _, _, bounds, target, _⟩ := h
+    simp [listStart, hv, (header_iff ..).mpr header, bind, Except.bind,
+      (resolve_iff ..).mpr ⟨bounds, target⟩]
+
 end Silmaril.Proofs.Dwarf.Location.RangeLists

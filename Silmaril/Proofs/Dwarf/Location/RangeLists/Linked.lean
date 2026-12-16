@@ -52,4 +52,10 @@ theorem check_sound (p : Linked) (actual : List Span) (frames : Locations) (m : 
     exact ⟨scope, (scope m.pc).mpr state.2.2.1, state⟩
   · cases ok
 
+theorem decodeRanges_of_bytes {s : Input} {ref : ListRef} {rs : List Span}
+    (h : RangeBytes s ref rs) : decodeRanges s.ctx s.src ref s.initial = .ok rs := by
+  obtain ⟨valid, _, _, boundary, list⟩ := h
+  simp [decodeRanges, start_spec boundary.1, (readSpans_iff ..).mpr list,
+    (validRanges_iff ..).mpr valid, bind, Except.bind, pure, Except.pure]
+
 end Silmaril.Proofs.Dwarf.Location.RangeLists

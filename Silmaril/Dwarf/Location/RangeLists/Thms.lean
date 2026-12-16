@@ -77,6 +77,12 @@ theorem no_interior {s : Input} {kind : ListKind} {ref : ListRef} {d : Directory
     d.target.pos ≤ c.pos ∨ r.pos ≤ d.target.pos :=
   Proofs.Dwarf.Location.RangeLists.no_interior h mem atStart list
 
+/-- The target belongs to the independent inventory when one is supplied. -/
+theorem supplied_spec {s : Input} {kind : ListKind} {ref : ListRef} {d : Directory}
+    (h : Boundary s kind ref d) (xs : List Nat) (independent : s.starts = some xs) :
+    d.starts = xs ∧ d.target.pos ∈ xs :=
+  Proofs.Dwarf.Location.RangeLists.supplied_spec h xs independent
+
 /-- Structural success requires and suffices for the exact grammar and disjoint spans. -/
 theorem ranges_iff (s : Input) (ref : ListRef) (rs : List Span) :
     ranges s ref = .ok rs ↔ RangeBytes s ref rs :=
@@ -97,6 +103,11 @@ theorem check_sound (p : Linked) (actual : List Span) (frames : Locations) (m : 
     (base fuel : Nat) (e : Expected) (ok : p.check actual frames m base fuel e = .ok true) :
     p.TrueAt actual frames m base fuel e :=
   Proofs.Dwarf.Location.RangeLists.check_sound p actual frames m base fuel e ok
+
+/-- The released range reader accepts any range list certified by this profile. -/
+theorem decodeRanges_of_bytes {s : Input} {ref : ListRef} {rs : List Span}
+    (h : RangeBytes s ref rs) : decodeRanges s.ctx s.src ref s.initial = .ok rs :=
+  Proofs.Dwarf.Location.RangeLists.decodeRanges_of_bytes h
 
 /-- Lift scope and local evidence to an independently chosen set of live states. -/
 theorem linked_verified {State : Type} (live : State → Prop) (machine : State → Machine)

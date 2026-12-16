@@ -87,6 +87,12 @@ example : Encoded old none legacy [⟨10, 14⟩] ⟨legacy.data, 8, 8, by decide
   apply (readSpans_iff ..).mp
   rfl
 
+private def absolute : Wire.Cursor := cur [6, 10, 14, 0]
+
+example : Encoded ctx none absolute [⟨10, 14⟩] ⟨absolute.data, 4, 4, by decide⟩ := by
+  apply (readSpans_iff ..).mp
+  rfl
+
 private def legacyGap : Input :=
   ⟨old, .dwarf32, cur ([0, 0, 77] ++ legacy.bytes), none, some [0, 3]⟩
 
