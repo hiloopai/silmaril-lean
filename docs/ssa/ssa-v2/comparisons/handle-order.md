@@ -49,7 +49,8 @@ source files in `lean/SSA/SC/Thread/` are unchanged in
   of the child precondition identifies the same child part in both
   orders. A pending fork or detach rules out joint deadlock.
 
-See [the other fork laws][fork], [local regions][local] and [the lock
+For region denotations, see [all fifteen thread and lock axioms](thread-axioms.md).
+For trees, see [the other fork laws][fork], [local regions][local] and [the lock
 equations and their counterexamples][locks]. For the run-valid order,
 use [`RunOrder.on_valid`][runs] on each direction or transfer a fixed
 post from one side as below.

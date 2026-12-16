@@ -168,3 +168,6 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 732 \
   KrishnaswamiProtocols KrishnaswamiCAS KrishnaswamiAtomic KrishnaswamiMarked Krishnaswami599 \
   Krishnaswami9BA KrishnaswamiB387 KrishnaswamiDec16 KrishnaswamiRevised KrishnaswamiExtensions Krishnaswami
 ```
+
+The [next release](krishnaswami-run-safety.md) interprets guarded typings
+on pool runs and compares deadlocks through sequencing.
