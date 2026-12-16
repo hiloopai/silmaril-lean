@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiStageOps.Conc.EqTEqSound.Thms
 public import Silmaril.SSA.SignatureRestriction.SC.Thms
 public import Silmaril.SSA.SignatureRestriction.Specification.Thms
 public import Silmaril.SSA.SignatureTransport.Logic.Defs
@@ -69,6 +70,60 @@ theorem valid_in_reduct {Ax : CAx T₀} {R : Bool → SSA.Ref.CRuleD16 → Prop}
       ∀ u : ∀ {Δ : Ctx s}, E.E Δ → G.E (h.ctx Δ), ((a).image u j).Safe := by
   have hv := d.valid_std e₀ i₀ hW l₀ (specs_valid h I hf hl c fr hu)
     (actValid h I hf hl T hr hd hg) nr nl
+  exact ⟨hv, fun u => (judgment_safe_iff h I hf hl T u j).mpr hv.1⟩
+
+local notation "sourceT" => EqSem.ofTEq T₀ e₀ i₀ hW
+local notation "sourceEs" => EffSem.std e₀ i₀ hW l₀
+local notation "targetT" => EqSem.ofTEq T hE hI hW
+local notation "targetEs" => EffSem.std hE hI hW hL
+local notation "mapR" => term h I hf hl T
+local notation "mapL" => label h I hf hl T
+local notation "mapP" => pre h I hf hl T
+
+/-- Exact criterion for all inner laws. Test only the images of user axioms
+with two valid sides. The built-in inner laws follow in the reduct. -/
+theorem innerSat_iff (Ax : CAx T₀) :
+    (sourceT).Sat sourceEs E Ax false ↔
+      ∀ {Δ : Ctx s} {η : Comp Δ} {K : s.LTy} {J : LTyR (T₀).parts Δ K}
+        {r u : CTm T₀ Δ η K .reg} {H : CAssn T₀ Δ}, Ax J r u H →
+        CValidReg (mapL J) (mapR r) (mapP H) → CValidReg (mapL J) (mapR u) (mapP H) →
+        TEqAt (mapL J) (mapR r) (mapR u) (mapP H) := by
+  constructor
+  · intro hs Δ η K J r u H ha hr hu
+    have eq := hs (.ax ha) ((validReg_iff h I hf hl T J r H).mp hr)
+      ((validReg_iff h I hf hl T J u H).mp hu)
+    exact (teqAt_iff h I hf hl T hI hW J r u H).mpr ((ceqReg_ofTEq_iff_teqAt e₀ i₀ hW).mp eq)
+  · intro he
+    apply sat_ofTEq_inner e₀ i₀ hW l₀
+    intro Δ η K J r u H ha hr hu
+    exact (teqAt_iff h I hf hl T hI hW J r u H).mp (he ha
+      ((validReg_iff h I hf hl T J r H).mpr hr) ((validReg_iff h I hf hl T J u H).mpr hu))
+
+/-- The axiom component of X1 suffices for restriction of inner law satisfaction. -/
+theorem innerSat {Ax : CAx T₀} {Ay : CAx T}
+    (images : ∀ {Δ : Ctx s} {η : Comp Δ} {K : s.LTy} {J : LTyR (T₀).parts Δ K}
+      {r u : CTm T₀ Δ η K .reg} {H : CAssn T₀ Δ},
+      Ax J r u H → Ay (mapL J) (mapR r) (mapR u) (mapP H))
+    (sat : (targetT).Sat targetEs G Ay false) :
+    (sourceT).Sat sourceEs E Ax false := by
+  apply (innerSat_iff h I hf hl T hE hI hW hL Ax).mpr
+  intro Δ η K J r u H ha hr hu
+  exact (ceqReg_ofTEq_iff_teqAt hE hI hW).mp (sat (.ax (images ha)) hr hu)
+
+include c fr hu in
+/-- Guarded T1 for arbitrary rules. Use `innerSat_iff` to check the conditional
+axioms in the target. The flag-true laws need no test for typing validity. -/
+theorem valid_of_innerSat {Ax : CAx T₀} {R : Bool → SSA.Ref.CRuleD16 → Prop}
+    (hr : Reports h I hf hl T E G .ro) (hd : Reports h I hf hl T E G .det) (hg : G.ActValid)
+    (laws : R false .law → (sourceT).Sat sourceEs E Ax false)
+    {j : CJudg T₀ E} (d : Lockset.Ref.CDerOn Sg.lift E Ax R j) :
+    j.Valid sourceEs ∧ ∀ u : ∀ {Δ : Ctx s}, E.E Δ → G.E (h.ctx Δ), ((a).image u j).Safe := by
+  have hs := specs_valid h I hf hl c fr hu
+  have he := EffGens.std e₀ i₀ hW l₀ hs E (actValid h I hf hl T hr hd hg)
+  have hv := Lockset.Ref.CDerOn.valid_of e₀ i₀ hW l₀ hs he sourceT laws
+    (fun _ => keepsEff_ofTEq e₀ i₀ hW l₀) (fun _ => EqSem.ofTEq_detSound e₀ i₀ hW l₀)
+    (fun _ => EqSem.ofTEq_unif e₀ i₀ hW)
+    (fun _ => EqSem.Unif.unifN (EqSem.ofTEq_unif e₀ i₀ hW)) d
   exact ⟨hv, fun u => (judgment_safe_iff h I hf hl T u j).mpr hv.1⟩
 
 end SSA.SignatureRestriction.Proofs

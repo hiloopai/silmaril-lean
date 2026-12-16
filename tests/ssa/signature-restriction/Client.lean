@@ -48,3 +48,38 @@ example (w : Heap ℕ) :
   have hf := eq false
   rw [same_image] at hf
   exact hf.trans (eq true).symm
+
+-- A nonempty family of source axioms. There is no uniqueness requirement
+-- on the original opcodes and no assumption on the source effect algebra.
+private def coincident : CAx thr :=
+  fun _ r u _ => (a).term r = (a).term u
+
+example : coincident exits (coin false) (coin true) .emp := same_image
+
+local notation "e₀" => equivariant (B := baseDes) merge heap rfl rfl SSA.Std.equivariantD16
+local notation "i₀" => noInvent (B := baseDes) merge heap rfl rfl SSA.Std.noInventD16
+local notation "l₀" => localActions (B := baseDes) merge heap rfl rfl SSA.Std.localActD16
+
+example (E : CEffAlg thr) :
+    (EqSem.ofTEq thr e₀ i₀ Heap.w1).Sat (EffSem.std e₀ i₀ Heap.w1 l₀) E coincident false := by
+  apply (innerSat_iff (B := baseDes) (N := thrDes) merge heap rfl rfl std
+    SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 coincident).mpr
+  intro Γ ξ L J r u H he hr _
+  change term (B := baseDes) (N := thrDes) merge heap rfl rfl std r =
+    term (B := baseDes) (N := thrDes) merge heap rfl rfl std u at he
+  rw [← he]
+  exact (ceqReg_ofTEq_iff_teqAt SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1).mp
+    (CEqReg.refl SSA.Std.equivariantD16 Heap.w1 hr)
+
+-- The raw fork counterexample becomes safe once zero is known.
+local notation "emptyPart" => (SepAlg.emp (self := NomSepAlg.toSepAlg ℕ) : SSA.Part ℕ (Heap ℕ) (SSA.Std.Fml ℕ))
+
+example : ∃ t : thr.Tr (model.lab (.arr (.sum .unit .unit))),
+    ¬ model.Mt.SafeDRev thr.sem (fun _ => Set.univ) (fun _ => ∅) ∅ t emptyPart ∧
+      model.Mt.SafeDRev thr.sem (fun _ => Set.univ) (fun _ => ∅) {0} t emptyPart := by
+  obtain ⟨t, ht, hn, hm⟩ := root_support_matters
+  refine ⟨t, hn, ?_⟩
+  erw [threadMachine (B := baseDes) merge heap rfl rfl]
+  apply safe_back (actionReplies (B := baseDes) merge heap rfl rfl) ht
+  exact hm.unfold.safe.weaken (Finset.empty_subset _) (fun _ _ _ => subset_rfl)
+    (fun _ _ _ => subset_rfl)

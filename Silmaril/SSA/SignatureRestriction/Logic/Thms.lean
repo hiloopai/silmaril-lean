@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiStageOps.Conc.EqTEqSound.Thms
 public import Silmaril.SSA.SignatureRestriction.SC.Thms
 public import Silmaril.SSA.SignatureRestriction.Specification.Thms
 public import Silmaril.SSA.SignatureTransport.Logic.Defs
@@ -67,5 +68,42 @@ theorem valid_in_reduct {Ax : CAx T₀} {R : Bool → SSA.Ref.CRuleD16 → Prop}
     j.Valid (EffSem.std e₀ i₀ hW l₀) ∧
       ∀ u : ∀ {Δ : Ctx s}, E.E Δ → G.E (h.ctx Δ), ((a).image u j).Safe :=
   Proofs.valid_in_reduct h I hf hl T hE hI hW hL c fr hu hr hd hg nr nl d
+
+local notation "sourceT" => EqSem.ofTEq T₀ e₀ i₀ hW
+local notation "sourceEs" => EffSem.std e₀ i₀ hW l₀
+local notation "targetT" => EqSem.ofTEq T hE hI hW
+local notation "targetEs" => EffSem.std hE hI hW hL
+local notation "mapR" => term h I hf hl T
+local notation "mapL" => label h I hf hl T
+local notation "mapP" => pre h I hf hl T
+
+/-- Exact criterion for all inner laws. Test only the images of user axioms
+with two valid sides. The built-in inner laws follow in the reduct. -/
+theorem innerSat_iff (Ax : CAx T₀) :
+    (sourceT).Sat sourceEs E Ax false ↔
+      ∀ {Δ : Ctx s} {η : Comp Δ} {K : s.LTy} {J : LTyR (T₀).parts Δ K}
+        {r u : CTm T₀ Δ η K .reg} {H : CAssn T₀ Δ}, Ax J r u H →
+        CValidReg (mapL J) (mapR r) (mapP H) → CValidReg (mapL J) (mapR u) (mapP H) →
+        TEqAt (mapL J) (mapR r) (mapR u) (mapP H) :=
+  Proofs.innerSat_iff h I hf hl T hE hI hW hL Ax
+
+/-- The axiom component of X1 suffices for restriction of inner law satisfaction. -/
+theorem innerSat {Ax : CAx T₀} {Ay : CAx T}
+    (images : ∀ {Δ : Ctx s} {η : Comp Δ} {K : s.LTy} {J : LTyR (T₀).parts Δ K}
+      {r u : CTm T₀ Δ η K .reg} {H : CAssn T₀ Δ},
+      Ax J r u H → Ay (mapL J) (mapR r) (mapR u) (mapP H))
+    (sat : (targetT).Sat targetEs G Ay false) :
+    (sourceT).Sat sourceEs E Ax false :=
+  Proofs.innerSat h I hf hl T hE hI hW hL images sat
+
+include c fr hu in
+/-- Guarded T1 for arbitrary rules. Use `innerSat_iff` to check the conditional
+axioms in the target. The flag-true laws need no test for typing validity. -/
+theorem valid_of_innerSat {Ax : CAx T₀} {R : Bool → SSA.Ref.CRuleD16 → Prop}
+    (hr : Reports h I hf hl T E G .ro) (hd : Reports h I hf hl T E G .det) (hg : G.ActValid)
+    (laws : R false .law → (sourceT).Sat sourceEs E Ax false)
+    {j : CJudg T₀ E} (d : Lockset.Ref.CDerOn Sg.lift E Ax R j) :
+    j.Valid sourceEs ∧ ∀ u : ∀ {Δ : Ctx s}, E.E Δ → G.E (h.ctx Δ), ((a).image u j).Safe :=
+  Proofs.valid_of_innerSat h I hf hl T hE hI hW hL c fr hu hr hd hg laws d
 
 end SSA.SignatureRestriction
