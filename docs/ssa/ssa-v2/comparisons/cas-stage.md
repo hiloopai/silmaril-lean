@@ -75,8 +75,8 @@ frame. This does not make same-value CAS a read-only effect. See
 `return_op` constructs a derivation and proves RA validity for the
 term that performs an operation and jumps to the exit with its
 result. `return_alloc` also gives the exit a freshness assertion.
-The [caller client][caller] instantiates these theorems on same-value
-CAS and atomic allocation. The validity proof is at `aPart`. Even a
+The [caller client][caller] constructs these proofs for all four
+operations, including same-value CAS. The validity proof is at `aPart`. Even a
 total-mode typing here gives no RA termination or fairness guarantee.
 
 ## Relating word steps

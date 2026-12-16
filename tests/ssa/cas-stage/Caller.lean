@@ -2,7 +2,7 @@ module
 
 import Silmaril.SSA.CASStage.Thms
 
-/-! Two result-returning programs in Neel Krishnaswami's atomic stage.
+/-! Result-returning programs in Neel Krishnaswami's atomic stage.
 Each has both a derivation and a separate validity proof at the RA relation. -/
 
 namespace SSA.CASStage
@@ -52,5 +52,27 @@ example (st : R false .stoup) (br : R false .app) (fresh : R false .opFresh)
     CDerOn (aSpecs T app ha) E Ax R (.reg .part L r P (E.seq (E.act (.inr .allocAt) v.lg) ε)) ∧
       (aPart T app).ValidReg L r P :=
   return_alloc st br fresh a v .unit precise (alloc_reserved a v.lg .unit F)
+
+-- Exchange deposits the new resource and withdraws the old one. Unshare
+-- needs no deposit and converts the whole atomic cell to heap ownership.
+example (st : R false .stoup) (br : R false .app) (op : R false .op)
+    (a : (xchgSpec T app ha).AnnIn Γ) (v : Tm sig .pure ξ.ctx (src .xchg)) (F : CAssn T Γ) :
+    let B := (OpSpec.postAt a v.lg .unit).star ((OpSpec.takeAt a v.lg .unit).star F.wk)
+    let L : LTyR T.parts Γ (.arr (trg .xchg)) := .arr _ B (E.fx (E.wk (A := trg .xchg) ε))
+    let r : CTm T Γ ξ (.arr (trg .xchg)) .reg := .op (.inr .xchg) v (.app .stoup (.var .z))
+    let P := (OpSpec.preAt a v.lg .unit).star ((xchgReserve a v.lg).star F)
+    CDerOn (aSpecs T app ha) E Ax R (.reg .part L r P (E.seq (E.act (.inr .xchg) v.lg) ε)) ∧
+      (aPart T app).ValidReg L r P :=
+  return_op st br op .xchg a v .unit (fun _ => trivial) (xchg_reserved a v.lg .unit F)
+
+example (st : R false .stoup) (br : R false .app) (op : R false .op)
+    (a : (unshareSpec T app ha).AnnIn Γ) (v : Tm sig .pure ξ.ctx (src .unshare)) (F : CAssn T Γ) :
+    let B := (OpSpec.postAt a v.lg .unit).star ((OpSpec.takeAt a v.lg .unit).star F.wk)
+    let L : LTyR T.parts Γ (.arr (trg .unshare)) := .arr _ B (E.fx (E.wk (A := trg .unshare) ε))
+    let r : CTm T Γ ξ (.arr (trg .unshare)) .reg := .op (.inr .unshare) v (.app .stoup (.var .z))
+    let P := (OpSpec.preAt a v.lg .unit).star F
+    CDerOn (aSpecs T app ha) E Ax R (.reg .part L r P (E.seq (E.act (.inr .unshare) v.lg) ε)) ∧
+      (aPart T app).ValidReg L r P :=
+  return_op st br op .unshare a v .unit (fun _ => trivial) (unshare_recover a v.lg .unit F)
 
 end SSA.CASStage
