@@ -19,11 +19,10 @@ variable {A Fam Fml X : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nomi
 variable [Nominal A X]
   {semR : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
   {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
-  {D : Finset A} {g z : APart A Fam Fml} {σ : St A (gsigW A Fam) X}
-  {vs : Views A} {m m' : Mem A} {d : WData A (gsigW A Fam) (CMem A Fam) Fml X}
-  {r : Reserve A Fam Fml}
+  {D : Finset A} {g z : APart A Fam Fml}
+  {m' : Mem A}
 
-variable {w w' : State A Fam Fml X} {cfg cfg' : St A (gsigW A Fam) X × Views A}
+variable {w w' : State A Fam Fml X} {cfg' : St A (gsigW A Fam) X × Views A}
   {B : Finset A} {V : RA.View A}
 
 /-- Initialize from local safety beside an idle frame. No view premise

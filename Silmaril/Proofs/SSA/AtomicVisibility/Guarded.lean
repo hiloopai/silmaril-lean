@@ -40,7 +40,8 @@ private theorem successor (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t)
     (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (h : AGoodW semR app Qm Spm g D cfg.1 cfg.2 m d z)
     (valid : r.Valid semR app d.x z.1) (hs : RPoolStep (machW A Fam) cfg m B cfg' m')
-    (fresh : Disjoint B D) : Successor (atExtW semR app) semR app Qm Spm g z D cfg.1 cfg.2 d r cfg'.1 cfg'.2 m' := by
+    (fresh : Disjoint B D) :
+    Successor (atExtW semR app) semR app Qm Spm g z D cfg.1 cfg.2 d r cfg'.1 cfg'.2 m' := by
   cases hs with
   | @base σ vs i k v κ m m' B b V' ht ha _ _ =>
     rcases k with k | γ
@@ -87,7 +88,8 @@ theorem reaches (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ 
     (fit : Fits semR app Qm Spm g w) (run : RPoolReaches (machW A Fam) w.cfg w.mem cfg' m') :
     ∃ (π : FinPerm A) (B : Finset A) (u : State A Fam Fml X), Machine.Chain (Linked semR app Qm Spm g) w B u ∧
       u.cfg = π • cfg' ∧ u.mem = π • m' := by
-  refine fresh_chain machW_equivariant Accounting.Assignment.cfg Accounting.Assignment.mem Accounting.Assignment.known (Fits semR app Qm Spm g)
+  refine fresh_chain machW_equivariant Accounting.Assignment.cfg Accounting.Assignment.mem
+    Accounting.Assignment.known (Fits semR app Qm Spm g)
     (Linked semR app Qm Spm g) ?_ fit run
   intro v B c' n fv hs hd
   obtain ⟨u, e, ec, em⟩ := step hQ hSp fv hs hd

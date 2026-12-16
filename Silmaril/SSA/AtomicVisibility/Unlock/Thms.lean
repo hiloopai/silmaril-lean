@@ -27,7 +27,7 @@ variable [Nominal A X]
   {semR : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
   {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
   {g : APart A Fam Fml} {w w' : World A Fam Fml X}
-  {l : A} {t : ℕ} {h : Hist A} {ρ : APart A Fam Fml}
+  {l : A} {t : ℕ} {h : Hist A}
   {B : Finset A} {i : Thr A} {Q : Fam} {n : ℕ} {v : Val A} {U : RA.View A}
   {J : VAssn A Fam Fml} {q : ℚ} {p : APart A Fam Fml}
 

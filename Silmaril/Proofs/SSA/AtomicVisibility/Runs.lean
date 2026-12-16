@@ -47,7 +47,8 @@ private theorem successor (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t)
     (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (h : Protocols.AGood semR app Qm Spm g D cfg.1 cfg.2 m d z)
     (valid : r.Valid semR app d.x z.1) (hs : RPoolStep (Atomic.mach A) cfg m B cfg' m')
-    (fresh : Disjoint B D) : Successor (Protocols.atExt semR app) semR app Qm Spm g z D cfg.1 cfg.2 d r cfg'.1 cfg'.2 m' := by
+    (fresh : Disjoint B D) :
+    Successor (Protocols.atExt semR app) semR app Qm Spm g z D cfg.1 cfg.2 d r cfg'.1 cfg'.2 m' := by
   cases hs with
   | base ht ha _ _ =>
     refine step_base hQ hSp h valid ht ha fresh (fun _ => rfl) rfl
@@ -154,7 +155,8 @@ Freshen steps as necessary. The endpoint is a finite permutation of the
 given pool (including all views) and memory. -/
 theorem linked_reaches (hQ : ∀ s t, s ⊆ t → Qm s ⊆ Qm t) (hSp : ∀ s t, s ⊆ t → Spm s ⊆ Spm t)
     (fit : Fits semR app Qm Spm g w) (run : RPoolReaches (Atomic.mach A) w.cfg w.mem cfg' m') :
-    ∃ (π : FinPerm A) (B : Finset A) (u : World A Fam Fml X), Machine.Chain (Accounting.Linked semR app Qm Spm g) w B u ∧
+    ∃ (π : FinPerm A) (B : Finset A) (u : World A Fam Fml X),
+      Machine.Chain (Accounting.Linked semR app Qm Spm g) w B u ∧
       u.cfg = π • cfg' ∧ u.mem = π • m' := by
   refine fresh_chain Atomic.equivariant World.cfg World.mem World.known (Fits semR app Qm Spm g)
     (Accounting.Linked semR app Qm Spm g) ?_ fit run

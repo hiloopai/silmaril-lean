@@ -18,7 +18,7 @@ variable {A Fam Fml X : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nomi
 variable [Nominal A X]
   {semR : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
   {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
-  {D B : Finset A} {g z : APart A Fam Fml} {V : RA.View A} {m' : Mem A}
+  {B : Finset A} {g : APart A Fam Fml} {V : RA.View A} {m' : Mem A}
   {w w' : World A Fam Fml X} {cfg' : St A (Atomic.asig A) X × Views A}
 
 /-- Use the prior visibility and other pool results on exactly this chain. -/

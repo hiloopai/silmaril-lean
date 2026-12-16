@@ -243,7 +243,8 @@ theorem extra_cas {a : 𝔸 × Val 𝔸 × Val 𝔸} {K : XCont 𝔸 (CMem 𝔸 
     obtain ⟨x', Gx', hx', hp', r', ch, hI'⟩ :=
       append hl hrest hI hok hcell h7 h10 hE hjp h9 hq hpQ''
     refine ⟨D ∪ supp ρ ∪ supp h.lastVw, p', x', Gx', (_, z.1.2),
-      Finset.subset_union_left.trans Finset.subset_union_left, hK, hx', hp', rfl, fun _ _ _ => rfl, ⟨r', .inr ch, hI'⟩, ?_,
+      Finset.subset_union_left.trans Finset.subset_union_left, hK, hx', hp', rfl, fun _ _ _ => rfl,
+      ⟨r', .inr ch, hI'⟩, ?_,
       hn2.trans (Finset.subset_union_left.trans Finset.subset_union_left)⟩
     rw [supp_cmem]
     exact (Finset.union_subset hn1 hz1).trans
@@ -317,7 +318,8 @@ theorem extra_unshare {l : 𝔸} {K : XCont 𝔸 (CMem 𝔸 Fam) Fml (Val 𝔸)}
     fun a _ live => FMap.val_erase_of_ne _ (show a ≠ l from fun eq =>
       live (eq ▸ FMap.val_erase_self _ _)),
     ⟨⟨r.locs.erase l, r.part⟩, .inr (.retire hl hok.join hjp s1 s7
-      ((RA.View.le_sup_right V h.lastVw).trans (RA.View.le_set hlt.le))), hrest, fun l' hl' => ?_, fun l' hl' => ?_⟩, ?_,
+      ((RA.View.le_sup_right V h.lastVw).trans (RA.View.le_set hlt.le))),
+      hrest, fun l' hl' => ?_, fun l' hl' => ?_⟩, ?_,
     hn2.trans ((Finset.subset_union_left.trans Finset.subset_union_left).trans
       Finset.subset_union_left)⟩
   · obtain ⟨hne, hl''⟩ := Finset.mem_erase.1 hl'
