@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Types.Entries.Defs
 public import Silmaril.Dwarf.Types.Thms
 public import Silmaril.Dwarf.Types.Entries.Layout.Thms
+public import Silmaril.Dwarf.Types.Entries.Closure.Thms
 import Silmaril.Proofs.Dwarf.Types.Entries.Bridge
 
 /-! # Correspondence of resolved type entries and memory observations -/

@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.Dwarf.Types.Entries.Closure.Defs
+public import Silmaril.Dwarf.Types.Entries.Layout.Thms
+public import Silmaril.Dwarf.Info.Payload.Defs
+import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Check
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Reach
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Order
 import Silmaril.Proofs.Dwarf.Types.Entries.Closure.Plan
@@ -40,5 +43,43 @@ theorem plan_complete {rank : Target → Nat} (hr : ∀ z ∈ roots, z ∈ catal
     (h : ∀ z, Reach cat roots z → ∀ y ∈ needs cat z, rank y < rank z) :
     ∃ ds, plan cat roots = some ds ∧ ∀ y, y ∈ ds ↔ Reach cat roots y :=
   Proofs.Dwarf.Types.Entries.Closure.complete_plan hr h
+
+variable {info : Info.Context} {o : BitOrigin} {p : Info.Profile} {t : Table}
+  {rs : Requests} {key : Nat → Nat} {ir : Compiler} {i expected : Nat}
+
+/-- Root selection from a member or variable requires a real reference and unique target. -/
+theorem typeOf_sound (h : typeOf cat d = .ok x) :
+    d ∈ catalogEntries cat ∧ ∃ a ref, d.die.attribute 0x49 = some a ∧
+      a.reference? = some ref ∧ Info.Resolved cat d.owner.header.id ref x :=
+  Proofs.Dwarf.Types.Entries.Closure.type_of h
+
+/-- Exact reachability, structural compliance and storage consistency. -/
+theorem extract_sound (h : extract info roots o p = .ok t) : t.Complies info roots o p :=
+  Proofs.Dwarf.Types.Entries.Closure.extraction h
+
+/-- Independent compiler agreement is necessary and sufficient for comparison. -/
+theorem Table.compare_iff :
+    t.compare rs key ir = .ok () ↔ t.Binds rs key ∧ t.Agrees key ir :=
+  Proofs.Dwarf.Types.Entries.Closure.comparison
+
+/-- Roots, exact closure, checked layout and independent compiler observations. -/
+theorem verify_sound {f : Table → Nat → Nat} (h : verify info rs o f ir p = .ok t) :
+    t.Complies info (rs.map Prod.fst) o p ∧ t.Binds rs (f t) ∧ t.Agrees (f t) ir :=
+  Proofs.Dwarf.Types.Entries.Closure.verification h
+
+/-- Every requested root supports the original graph projection and traversal theorems. -/
+theorem Table.Complies.root (hs : t.Complies info roots o p) (hb : t.Binds rs key) (ha : t.Agrees key ir)
+    (hr : (d, expected) ∈ rs) :
+    ∃ j, t.targets[j]? = some d ∧ t.graph.Correct j key ir.shapes expected :=
+  Proofs.Dwarf.Types.Entries.Closure.root hs hb ha hr
+
+/-- For a single decoded space every selected DIE belongs to a unit with exact
+attribute payloads in the original section and a terminated abbreviation table. -/
+theorem Table.Complies.bytes {sections : Info.Sections} {obj : Nat} {space : Info.Space}
+    (h : t.Complies info roots o p)
+    (decoded : Info.decode p info.endian sections obj space = .ok info.catalog.units) :
+    ∃ data, sections space.sectionId = some data ∧ ∀ d ∈ t.targets.toList,
+      d.die ∈ d.owner.entries ∧ Info.Payload.UnitBytes sections info.endian data d.owner :=
+  Proofs.Dwarf.Types.Entries.Closure.bytes h decoded
 
 end Silmaril.Dwarf.Types.Entries.Closure
