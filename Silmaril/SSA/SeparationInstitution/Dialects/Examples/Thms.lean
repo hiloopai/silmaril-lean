@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.SeparationInstitution.Dialects.Examples.Defs
+public import Silmaril.SSA.SeparationInstitution.Dialects.Programs
+public import Silmaril.SSA.MemoryDialects.Typed.Examples.Thms
 import Silmaril.Proofs.SSA.SeparationInstitution.Dialects.Examples
 
 /-! # Finite observations in each base and each UB policy -/
@@ -36,6 +38,17 @@ theorem protected_contract :
 theorem joined_contract :
     Contract b p regionPool Std.prog1 (fun _ => {emp}) (fun _ => Machine.plus (exitPostT Std.post1)) :=
   transfer fun _ => (Native.runs_iff ..).mpr Std.prog1_total.1
+
+/-- The direct tree checks discharge SC prefix race freedom for every
+initial whole heap. Neither program needs supplied log certificates. -/
+theorem joined_program :
+    Program b p regionPool Std.prog1 (fun _ => {emp}) (fun _ => Machine.plus (exitPostT Std.post1)) :=
+  (joined_contract b p).all_words (fun _ _ _ _ w _ => Typed.Examples.passing_drf w)
+
+theorem protected_program :
+    Program b p regionPool Std.prog2 (fun γ => entry ((obsA T [] ⊤ ∅).sat γ))
+      (fun _ => Machine.plus (exitPostT Std.post2)) :=
+  (protected_contract b p).all_words (fun _ _ _ _ w _ => Typed.Examples.locking_drf w)
 
 /-- Every observed, completed, ownership-certified execution of
 Krishnaswami's allocate/fork/write/join/read/free program returns one. -/

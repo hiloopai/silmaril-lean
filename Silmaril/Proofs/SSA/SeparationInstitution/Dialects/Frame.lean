@@ -19,11 +19,10 @@ open scoped Pointwise
 variable {X : Type} [Nominal Nat X] {σ : State X} {h f hf : Store} {Q : Set (X × Store)}
   {F : Set Store} {sF : Finset Nat}
 
-theorem framed_sound (hs : Sound σ h Q) (hj : Join h f hf) (hfF : f ∈ F)
-    (hF : Supports (↑sF : Set Nat) F) : Sound σ hf (starPost Q F) := by
-  intro g w aux s es σ' w' s' b p hw eq log obs clean
-  obtain ⟨fg, hjfg, hjw⟩ := join_assoc hj hw
-  have out := hs hjw eq log obs clean
+theorem guarantee_frame {g w fg w' : Store} {aux : Nat → Bool} {s' : World Slot}
+    {es : List (Event Slot)} {σ' : State X}
+    (out : Guarantee σ w fg Q aux es σ' w' s') (hjfg : Join f g fg) (hfF : f ∈ F)
+    (hF : Supports (↑sF : Set Nat) F) : Guarantee σ w g (starPost Q F) aux es σ' w' s' := by
   refine ⟨out.heap, out.replies, out.reaches, out.safe, out.exits, ?_⟩
   intro x hx
   obtain ⟨B, y, u, v, e, fresh, ⟨sQ, sup, disj⟩, split, mem⟩ := out.post x hx
@@ -43,5 +42,11 @@ theorem framed_sound (hs : Sound σ h Q) (hj : Join h f hf) (hfF : f ∈ F)
     right, π • u, f, hm, hfF, left⟩
   rw [Finset.coe_union]
   exact supports_starPost sup hF
+
+theorem framed_sound (hs : Sound σ h Q) (hj : Join h f hf) (hfF : f ∈ F)
+    (hF : Supports (↑sF : Set Nat) F) : Sound σ hf (starPost Q F) := by
+  intro g w aux s es σ' w' s' b p hw eq log obs clean
+  obtain ⟨fg, hjfg, hjw⟩ := join_assoc hj hw
+  exact guarantee_frame (hs hjw eq log obs clean) hjfg hfF hF
 
 end Silmaril.Proofs.SSA.SeparationInstitution.Dialects
