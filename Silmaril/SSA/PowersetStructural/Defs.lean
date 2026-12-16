@@ -31,4 +31,11 @@ def SubstClosed (C : Spec H S) (Ax : Leaves.{u} C) : Prop :=
   ∀ {I Γ Δ L} (σ : Subst Γ Δ) (r s : Reg S Γ L) (U : Pred C I Γ .reg) Q,
     Ax r s U Q → Ax (r.subst σ) (s.subst σ) (pull σ U) (pull σ Q)
 
+/-- The printed §4.7 signature rule. Choose one declared axiom and one
+pure substitution for the entire leaf, independently of the input.
+Both endpoint typings are still required by `Proof.given`. -/
+inductive Instances (C : Spec H S) (Ax : Leaves.{u} C) : Leaves.{u} C
+  | atSubst {I Γ Δ L} {r s : Reg S Γ L} {U : Pred C I Γ .reg} {Q : Pred C I Γ (.lab L)}
+      (σ : Subst Γ Δ) : Ax r s U Q → Instances C Ax (r.subst σ) (s.subst σ) (pull σ U) (pull σ Q)
+
 end Silmaril.SSA.PowersetStructural

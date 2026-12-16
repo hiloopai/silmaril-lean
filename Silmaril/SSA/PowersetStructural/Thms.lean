@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.PowersetStructural.Defs
+public import Silmaril.SSA.PowersetC1.HeapLaws
+import Silmaril.Proofs.SSA.PowersetStructural.Leaves
 import Silmaril.Proofs.SSA.PowersetStructural.Stoup
 import Silmaril.Proofs.SSA.PowersetStructural.Data
 
@@ -106,6 +108,57 @@ theorem proof_subst₁ (closed : SubstClosed C Ax) (v : Tm S .pure Γ A) (e : Pr
   simpa only [LTm.subst₁, pull_one] using proof_subst closed ((Subst.id Γ).cons v) e
 
 end Data
+
+section Leaves
+
+open HeapTheory Relation
+
+universe v
+variable {H : Type} [SepAlg H] {S : Sig} {C : Spec H S} {I : Type v} {Γ : Ctx S} {L : S.LTy}
+    {r s : Reg S Γ L} {U : Pred C I Γ .reg} {Q : Pred C I Γ (.lab L)} {Ax : Leaves.{v} C}
+
+/-! ## Signature and heap equations (§4.7) -/
+
+theorem declared (e : Ax r s U Q) : Instances C Ax r s U Q :=
+  Proofs.declared e
+
+/-- Composing substitutions instantiates the same declared axiom. -/
+theorem instances_closed (C : Spec H S) (Ax : Leaves.{v} C) :
+    SubstClosed C (Instances C Ax) :=
+  Proofs.instances_closed C Ax
+
+theorem instances_iff (closed : SubstClosed C Ax) : Instances C Ax r s U Q ↔ Ax r s U Q :=
+  Proofs.instances_iff closed
+
+/-- Pointwise footprint schemas can also be used as leaves. A change
+of specialized endpoint must preserve the same footprint. -/
+theorem schemas_closed (A : C.Schemas)
+    (change : ∀ {L} {p q p' q' : C.Point L} {F},
+      Spec.Step p' p → Spec.Step q' q → A p q F → A p' q' F) :
+    SubstClosed C (fromSchemas.{v} C A) :=
+  Proofs.schemas_closed A change
+
+variable (D : Data) [DecidableEq D.Loc] {L : D.sig.LTy} {p q p' q' : D.spec.Point L}
+    {F : Set D.State}
+
+/-- Each of the six heap equations and independent action exchange
+survives changes of specialization of both endpoints. -/
+theorem heap_change (l : Law D p q F) (r : EqvGen Spec.Step p' p) (s : EqvGen Spec.Step q' q) :
+    Law D p' q' F :=
+  Proofs.heap_change D l r s
+
+/-- Together with `PowersetFrame.schemas_stable`, this discharges
+the two closure conditions for the heap. -/
+theorem heap_closed : SubstClosed D.spec (fromSchemas.{v} D.spec (Law D)) :=
+  Proofs.heap_closed D
+
+/-- The larger leaf family used to separate the guarded system from
+finite powerset equality is also closed under substitution. -/
+theorem uniform_closed (c : PowersetC1.Call D) :
+    SubstClosed (PowersetC1.spec D c) (fromSchemas.{v} (PowersetC1.spec D c) (PowersetC1.uniform D c)) :=
+  Proofs.uniform_closed D c
+
+end Leaves
 
 variable {H : Type} [SepAlg H] {S : Sig} {C : Spec H S} {I : Type}
     {Γ : Ctx S} {L M : S.LTy} {P : S.CTy} {r s : LTm S Γ M P} {u v : Lbl S Γ L M}
