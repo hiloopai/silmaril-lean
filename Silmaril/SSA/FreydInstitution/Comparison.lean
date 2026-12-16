@@ -18,11 +18,13 @@ variable (B : Models b)
 
 /-- Quotient both endpoints, then inline the local link in the target vocabulary. -/
 def projectDirect : (B.sem (Freyd.iter .imp)).inst.CoHom B.directInst :=
-  (Semantics.comorphism (B.sem (Freyd.iter .imp)) (B.sem directSem) (fun _ => quoteDirect) (𝟙 _) (fun _ _ _ => Iff.rfl)).comp
+  (Semantics.comorphism (B.sem (Freyd.iter .imp)) (B.sem directSem)
+    (fun _ => quoteDirect) (𝟙 _) (fun _ _ _ => Iff.rfl)).comp
     (directAction.comorphism (B.sem directSem) B.direct_inline)
 
 def projectLabel : (B.sem Freyd.lab).inst.CoHom B.labelInst :=
-  (Semantics.comorphism (B.sem Freyd.lab) (B.sem labelSem) (fun _ => quoteLabel) (𝟙 _) (fun _ _ _ => Iff.rfl)).comp
+  (Semantics.comorphism (B.sem Freyd.lab) (B.sem labelSem)
+    (fun _ => quoteLabel) (𝟙 _) (fun _ _ _ => Iff.rfl)).comp
     (labelAction.comorphism (B.sem labelSem) B.label_inline)
 
 end Models
