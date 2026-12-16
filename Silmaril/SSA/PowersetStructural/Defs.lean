@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.PowersetFrame.Thms
+public import Silmaril.SSA.Krishnaswami.Lab.SubstLemmas.Thms
 
 /-! # Structural rules for Neel Krishnaswami’s historical powerset calculus
 
@@ -15,7 +16,8 @@ namespace Silmaril.SSA.PowersetStructural
 
 open _root_.SSA AssertionPowerset PowersetC1.Finite
 
-variable {H : Type} [SepAlg H] {S : Sig} {C : Spec H S} {I : Type}
+universe u
+variable {H : Type} [SepAlg H] {S : Sig} {C : Spec H S} {I : Type u}
     {Γ Δ : Ctx S} {P : S.CTy}
 
 /-- Reindex the data environment in an entry or exit refinement.
@@ -25,7 +27,7 @@ noncomputable def pull (σ : Subst Γ Δ) (U : Pred C I Γ P) : Pred C I Δ P :=
 
 /-- Closure of the signature leaves, including the stoup refinement.
 The judgement and its structural rules are not part of this hypothesis. -/
-def SubstClosed (C : Spec H S) (Ax : Leaves.{0} C) : Prop :=
+def SubstClosed (C : Spec H S) (Ax : Leaves.{u} C) : Prop :=
   ∀ {I Γ Δ L} (σ : Subst Γ Δ) (r s : Reg S Γ L) (U : Pred C I Γ .reg) Q,
     Ax r s U Q → Ax (r.subst σ) (s.subst σ) (pull σ U) (pull σ Q)
 
