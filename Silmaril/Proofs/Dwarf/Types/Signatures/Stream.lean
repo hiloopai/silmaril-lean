@@ -28,22 +28,20 @@ theorem emitted {c : Context} {k : Nat} {vs : List Info.Target} {work : List Par
         obtain ⟨parts, he, ht⟩ := extract h
         exact .entry he (ih ht)
       | reference a t =>
-        simp only [emit] at h
+        obtain ⟨tag, hc, h⟩ := extract h
         split at h
         next hin =>
-          split at h
-          · cases h
-          next fits =>
-            obtain ⟨tail, ht, he⟩ := extract h
-            cases Except.ok.inj he
-            have hr := List.idxOf_lt_length_of_mem hin
-            have hit : vs[vs.idxOf t]? = some t := by
-              rw [List.getElem?_eq_getElem hr, List.getElem_idxOf hr]
-            exact .repeated hit (by omega) (ih ht)
+          obtain ⟨index, hi, h⟩ := extract h
+          obtain ⟨tail, ht, he⟩ := extract h
+          cases Except.ok.inj he
+          have hr := List.idxOf_lt_length_of_mem hin
+          have hit : vs[vs.idxOf t]? = some t := by
+            rw [List.getElem?_eq_getElem hr, List.getElem_idxOf hr]
+          exact .repeated hit hc hi (ih ht)
         next fresh =>
           obtain ⟨tail, ht, he⟩ := extract h
           cases Except.ok.inj he
-          exact .fresh fresh (ih ht)
+          exact .fresh fresh hc (ih ht)
 
 theorem enough {c : Context} {vs : List Info.Target} {work : List Part} {bs : List UInt8}
     (h : Derives c vs work bs) (nodup : vs.Nodup) :
@@ -62,7 +60,7 @@ theorem enough {c : Context} {vs : List Info.Target} {work : List Part} {bs : Li
     cases fuel with
     | zero => omega
     | succ n => simp [emit, he, hk n (by omega), bind, Except.bind]
-  | @repeated vs i t a rest bytes hit fits _ ih =>
+  | @repeated vs i t a tag index rest bytes hit hc hiCode _ ih =>
     have mem := List.mem_of_getElem? hit
     obtain ⟨hi, hv⟩ := List.getElem?_eq_some_iff.mp hit
     have idx : vs.idxOf t = i := by rw [← hv]; exact nodup.idxOf_getElem i hi
@@ -70,13 +68,13 @@ theorem enough {c : Context} {vs : List Info.Target} {work : List Part} {bs : Li
     refine ⟨k + 1, fun fuel hf => ?_⟩
     cases fuel with
     | zero => omega
-    | succ n => simp [emit, mem, idx, Nat.not_le.mpr fits, hk n (by omega), bind, Except.bind]; rfl
-  | fresh hn _ ih =>
+    | succ n => simp [emit, mem, idx, hc, hiCode, hk n (by omega), bind, Except.bind]; rfl
+  | fresh hn hc _ ih =>
     obtain ⟨k, hk⟩ := ih (by simp [List.nodup_append, nodup]; grind)
     refine ⟨k + 1, fun fuel hf => ?_⟩
     cases fuel with
     | zero => omega
-    | succ n => simp [emit, hn, hk n (by omega), bind, Except.bind]; rfl
+    | succ n => simp [emit, hn, hc, hk n (by omega), bind, Except.bind]; rfl
 
 theorem unique {c : Context} {t : Info.Target} {xs ys : List UInt8}
     (hx : Derives c [t] [.entry t true] xs) (hy : Derives c [t] [.entry t true] ys) :

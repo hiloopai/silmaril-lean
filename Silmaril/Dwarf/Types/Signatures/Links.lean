@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Info.Defs
+public import Silmaril.Dwarf.Wire.Writer.Defs
 
 /-! # Type-unit declaration links (DWARF 4 §5.5, DWARF 5 §5.7) -/
 
@@ -26,8 +27,12 @@ def declaration (c : Context) (d : Info.Die) : Bool :=
   | some a => [0x0c, 0x19].contains a.form && a.value == .unsigned 1
   | none => c.gccProxies && d.attrs.map Info.Attribute.name == [0x69]
 
-/-- All input codes are small. Back-reference indices and block lengths are checked separately. -/
-def code (n : Nat) : List UInt8 := (Wire.unsignedDigits 9 n).bytes
+/-- Tags, attributes, lengths and indices use Wire's checked unsigned LEB128 writer. -/
+def code (n : Nat) : Result (List UInt8) :=
+  (Wire.Writer.uleb n).mapError fun _ => .invalid "signature code overflow"
+
+def terminated (bs : List UInt8) : Result (List UInt8) :=
+  (Wire.Writer.zbytes bs).mapError fun _ => .invalid "embedded zero"
 
 /-- Emit enclosing record and namespace names outermost first. -/
 def enclosing (c : Context) (t : Info.Target) : Nat → Result (List UInt8)
@@ -40,7 +45,7 @@ def enclosing (c : Context) (t : Info.Target) : Nat → Result (List UInt8)
     if (d.attribute 0x47).isSome then throw (.unsupported "context specification" d.pos)
     let parent : Info.Target := ⟨t.owner, d⟩
     let outer ← enclosing c parent fuel
-    return outer ++ [0x43] ++ code d.tag ++ (← c.info.name parent) ++ [0]
+    return outer ++ [0x43] ++ (← code d.tag) ++ (← terminated (← c.info.name parent))
 
 /-- Compare names including their enclosing contexts when a declaration supplies a name. -/
 def namesAgree (c : Context) (decl target : Info.Target) : Result Unit := do

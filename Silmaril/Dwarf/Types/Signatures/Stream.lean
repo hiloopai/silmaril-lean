@@ -21,20 +21,20 @@ def typeTag (tag : Nat) : Bool :=
   recordTag tag || indirectTag tag ||
     [0x01, 0x04, 0x15, 0x16, 0x21, 0x24, 0x26, 0x35, 0x37].contains tag
 
-def signed (n : Int) : Result (List UInt8) :=
-  if -(2 ^ 63) ≤ n ∧ n < 2 ^ 63 then .ok (0x0d :: (Wire.signedDigits 9 n).bytes)
-  else .error (.invalid "signature integer overflow")
+def signed (n : Int) : Result (List UInt8) := do
+  let bytes ← (Wire.Writer.sleb n).mapError fun _ =>
+    Info.Error.invalid "signature integer overflow"
+  return 0x0d :: bytes
 
 /-- Canonical form and payload, independent of the abbreviation's form. -/
 def scalar (c : Context) (t : Info.Target) (a : Info.Attribute) : Result (List UInt8) := do
   match Info.attributeClass c.profile t.owner.header.version a.name a.form, a.value with
-  | some .string, _ => return [0x08] ++ (← c.info.string t.owner a) ++ [0]
+  | some .string, _ => return [0x08] ++ (← terminated (← c.info.string t.owner a))
   | some .constant, .unsigned n => signed n
   | some .constant, .signed n => signed n
   | some .flag, .unsigned n => return [0x0c, if n == 0 then 0 else 1]
   | some .block, .octets bs =>
-    if bs.length ≥ 2 ^ 64 then throw (.invalid "signature block overflow")
-    return [0x09] ++ code bs.length ++ bs
+    return [0x09] ++ (← code bs.length) ++ bs
   | _, _ => throw (.unsupported "signature form" a.form)
 
 /-- Only recursive reference expansion adds a type to the visited list. -/
@@ -52,15 +52,16 @@ def fieldPart (c : Context) (t : Info.Target) (a : Info.Attribute) : Result Part
     if (target.die.attribute 0x47).isSome then throw (.unsupported "specification" 0x47)
     if a.name == 0x49 && indirectTag t.die.tag && (target.die.attribute 0x03).isSome then
       let scope ← enclosing c target target.owner.entries.length
-      return .literal ([0x4e] ++ code a.name ++ scope ++ [0x45] ++ (← c.info.name target) ++ [0])
+      let name ← terminated (← c.info.name target)
+      return .literal ([0x4e] ++ (← code a.name) ++ scope ++ [0x45] ++ name)
     return .reference a.name target
-  return .literal ([0x41] ++ code a.name ++ (← scalar c t a))
+  return .literal ([0x41] ++ (← code a.name) ++ (← scalar c t a))
 
 def child (c : Context) (parent : Info.Target) (d : Info.Die) : Result Part := do
   let t : Info.Target := ⟨parent.owner, d⟩
   if recordTag parent.die.tag && (typeTag d.tag || d.tag == 0x2e) &&
       (d.attribute 0x03).isSome then
-    return .literal ([0x53] ++ code d.tag ++ (← c.info.name t) ++ [0])
+    return .literal ([0x53] ++ (← code d.tag) ++ (← terminated (← c.info.name t)))
   return .entry t false
 
 /-- Expand one entry in canonical order, preserving child order and emitting a final zero.
@@ -76,7 +77,7 @@ def describe (c : Context) (t : Info.Target) (withContext : Bool) : Result (List
   let scope ← if withContext then enclosing c t t.owner.entries.length else pure []
   let attrs ← (order.filterMap d.attribute).mapM (fieldPart c t)
   let children ← t.children.mapM (child c t)
-  return [.literal (scope ++ [0x44] ++ code d.tag)] ++ attrs ++ children ++ [.literal [0]]
+  return [.literal (scope ++ [0x44] ++ (← code d.tag))] ++ attrs ++ children ++ [.literal [0]]
 
 /-- Bounded traversal. The first visit to a referenced type precedes its recursive description. -/
 def emit (c : Context) : Nat → List Info.Target → List Part → Result (List UInt8)
@@ -86,12 +87,12 @@ def emit (c : Context) : Nat → List Info.Target → List Part → Result (List
   | k + 1, vs, .entry t top :: rest => do
     emit c k vs ((← describe c t top) ++ rest)
   | k + 1, vs, .reference a t :: rest => do
+    let tag ← code a
     if t ∈ vs then
-      let i := vs.idxOf t + 1
-      if i ≥ 2 ^ 64 then throw (.invalid "signature index overflow")
-      return [0x52] ++ code a ++ code i ++ (← emit c k vs rest)
+      let index ← code (vs.idxOf t + 1)
+      return [0x52] ++ tag ++ index ++ (← emit c k vs rest)
     else
-      return [0x54] ++ code a ++ (← emit c k (vs ++ [t]) (.entry t true :: rest))
+      return [0x54] ++ tag ++ (← emit c k (vs ++ [t]) (.entry t true :: rest))
 
 /-- Unbounded grammar for expansion. A repeated reference must designate the indexed type. -/
 inductive Derives (c : Context) : List Info.Target → List Part → List UInt8 → Prop
@@ -101,12 +102,12 @@ inductive Derives (c : Context) : List Info.Target → List Part → List UInt8 
   | entry {vs t top parts rest bytes} (expansion : describe c t top = .ok parts)
       (tail : Derives c vs (parts ++ rest) bytes) :
       Derives c vs (.entry t top :: rest) bytes
-  | repeated {vs : List Info.Target} {i : Nat} {t a rest bytes} (hit : vs[i]? = some t)
-      (fits : i + 1 < 2 ^ 64)
+  | repeated {vs : List Info.Target} {i : Nat} {t a tag index rest bytes}
+      (hit : vs[i]? = some t) (hc : code a = .ok tag) (hi : code (i + 1) = .ok index)
       (tail : Derives c vs rest bytes) :
-      Derives c vs (.reference a t :: rest) ([0x52] ++ code a ++ code (i + 1) ++ bytes)
-  | fresh {vs t a rest bytes} (newType : t ∉ vs)
+      Derives c vs (.reference a t :: rest) ([0x52] ++ tag ++ index ++ bytes)
+  | fresh {vs t a tag rest bytes} (newType : t ∉ vs) (hc : code a = .ok tag)
       (tail : Derives c (vs ++ [t]) (.entry t true :: rest) bytes) :
-      Derives c vs (.reference a t :: rest) ([0x54] ++ code a ++ bytes)
+      Derives c vs (.reference a t :: rest) ([0x54] ++ tag ++ bytes)
 
 end Silmaril.Dwarf.Types.Signatures

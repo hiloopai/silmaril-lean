@@ -62,7 +62,8 @@ private def scopeCheck : Result Unit := do
   let [cu] ← Info.decode .standard .little scopedInput 0 .info | throw (.missing "CU")
   let s := sections 81 1 0x13
   let [_, tu] ← Info.decode .standard .little s 1 .info | throw (.missing "TU")
-  let ctx : Context := { info := ⟨{ units := [cu, tu] }, fun i => if i == 0 then scopedInput else s,
+  let files := fun i : Nat => if i == 0 then scopedInput else s
+  let ctx : Context := { info := ⟨{ units := [cu, tu] }, files,
     .little⟩ }
   let d ← ctx.info.catalog.resolve cu.header.id (.unitRelative 16)
   let t ← ctx.info.catalog.resolve tu.header.id (.signature sig)
@@ -71,4 +72,4 @@ private def scopeCheck : Result Unit := do
 example : scopeCheck = .error (.mismatch "declaration name") := by decide +kernel
 example : signed (-65) = .ok [0x0d, 0xbf, 0x7f] := by decide
 example : signed (2 ^ 63) = .error (.invalid "signature integer overflow") := by decide
-example : code 0x88 = [0x88, 1] := by decide
+example : code 0x88 = .ok [0x88, 1] := by decide
