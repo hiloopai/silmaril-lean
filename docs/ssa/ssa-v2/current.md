@@ -12,8 +12,9 @@ This page tracks Silmaril comparisons against that fixed text.
 | --- | --- |
 | A model with designated choice, location, thread and lock types | [Indexed signatures at `311db28d`](krishnaswami-designations.md) and conversions from the [earlier calculus](krishnaswami-run-safety.md). |
 | A read-only effect on the first segment | [K3](run-invariance.md) retains the entry token. Both assertions may inspect its lockset. [Direct typing](run-typing.md) includes inner equation-to-effect transfer. |
-| A partial triple on whole runs | [Decision 69 and the exact test for strengthening posts](comparisons/partial-locksets.md). The proposed rule requires the added assertion to ignore the lockset. |
-| An SC equation | [Guarded equations](comparisons/guarded-equations.md) preserve all five observations, including joint deadlock. Unrestricted acquisition exchange fails even for typed regions. |
+| A partial triple on whole runs | [Decision 69 and the exact test for strengthening posts](comparisons/partial-locksets.md). At `e12336bd` the partial rule requires the added assertion to ignore the lockset. |
+| A typed SC context and an inner equation or a proof of run equality | [Scheduler outcomes, including blocking](comparisons/scheduled-contexts.md), with [lifted operation specifications](krishnaswami-op-specs.md). No restriction on the context’s rule set. |
+| An outer SC equation | [Guarded equations](comparisons/guarded-equations.md) preserve all five observations, including joint deadlock. The [determinacy extension](comparisons/outer-equations.md) includes outer `det`. Unrestricted acquisition exchange fails even for typed regions. |
 | A one-way SC comparison | [Frame it or forget names](comparisons/run-order-da1f1f58.md), or [reverse it below a run-total deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. |
 | An RA stage with a memory erasure | [Run refinement and RA erasure at `38a3f6c3`](krishnaswami-erasure.md). Use `xPart` for safety. At the atomic stage, observable assertions must be closed under dropping cells. |
 

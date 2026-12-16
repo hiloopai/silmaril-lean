@@ -58,11 +58,24 @@ adds R3–R4, R6, the order-based read-only and subsumption proofs,
 and RA safety through a memory erasure. The parameterized RA relation
 can be used without an SC action machine.
 
+Use [`KrishnaswamiOpSpecs`](krishnaswami-op-specs.md) at `db2bf41d`
+for annotated exchanges, lifted ordinary specifications and
+`EqSem.poolR`. In the eight commits through
+`e12336bd2bf1086fc0c25a4b0fdf748215ba19a5`, Krishnaswami adds the
+machine-independent typing proof (B5a, excluding read-only invariance
+and both effect transfers), the atomic exchange clause and the
+[decision 69 premise](comparisons/partial-locksets.md).
+His R7 proofs now include the [join and detach laws](comparisons/handle-order.md)
+and [fork–fork and fork–join](comparisons/thread-order.md).
+Those two links give Silmaril’s independent proofs on the fault-free
+domain. Use the earlier `db2bf41d` API for the client below.
+
 These independent results use the released SC and RA interfaces.
 
 | Question | Result and limit |
 | --- | --- |
 | [Does SC fault freedom give run validity?](comparisons/run-domain.md) | Yes for region denotations under W1 with universal return post and empty principal stop post. The scheduler counterexample needs a child that returns into the outbox. No region denotes that tree. |
+| [Does a typed SC context preserve blocking as well as exits and divergence?](comparisons/scheduled-contexts.md) | Yes from run equality or a derived standard inner equation. With I0, a one-way comparison of complete regions gives outcome inclusion. The [outer determinacy theorem](comparisons/outer-equations.md) discharges `det`. Unrestricted outer `fixUnif` for the standard heap remains open. |
 | [Can I use a fault-free comparison in `Pool.LeR`?](comparisons/run-order-da1f1f58.md) | With a fixed stop post, validity of the upper tree suffices. For `LeRet` under W1 and formula equivariance it suffices to exclude returns from its children. R5 framing and forgetting apply directly to the released order. |
 | [Does the K3 read-only rule hold on runs?](run-invariance.md) | Yes with W1 and the segment premise, even for assertions that inspect the lockset. [Direct typing](run-typing.md) includes both inner effect rules. For standard segment effects, check the machine and specification laws, `ActValid` and equality at the type for SC-valid input axioms. |
 | [Does preserving the pool part suffice for the same conclusion?](comparisons/partial-locksets.md) | No. Two valid exit assertions can require different locksets. Decision 69 requires the added assertion to ignore the lockset in partial mode. For uniform strengthening, it suffices to check every reset at each reachable result. |
