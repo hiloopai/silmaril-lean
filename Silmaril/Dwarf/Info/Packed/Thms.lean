@@ -5,6 +5,7 @@ import Silmaril.Proofs.Dwarf.Info.Packed.Bytes
 import Silmaril.Proofs.Dwarf.Info.Packed.Start
 import Silmaril.Proofs.Dwarf.Info.Packed.Payload
 import Silmaril.Proofs.Dwarf.Info.Packed.Header
+import Silmaril.Proofs.Dwarf.Info.Packed.Step
 
 /-! # Packed little-endian framing contracts -/
 
@@ -47,5 +48,10 @@ theorem replay {h : Header} {e : Wire.Endian} {c : Wire.Cursor}
     ∃ body rest r, Read.field (Wire.contribution e) c = .ok ((h.format, body), rest) ∧
       Read.header e h.format h.id body = .ok (h, r) ∧ r.pos = h.first :=
   Proofs.Dwarf.Info.Packed.replay a raw enc pos lim
+
+/-- A successful check implies a released reader step unconditionally. -/
+theorem step {m : Machine} {st next : Framing.State} {x : Framing.Mark}
+    (ok : m.step st = some (x, next)) : m.session.step st = .ok (x, next) :=
+  Proofs.Dwarf.Info.Packed.step ok
 
 end Silmaril.Dwarf.Info.Packed
