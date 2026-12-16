@@ -1,7 +1,7 @@
 # Neel Krishnaswami’s marked SSA calculus
 
 Use [`Silmaril.SSA.KrishnaswamiMarked.Thms`](../../Silmaril/SSA/KrishnaswamiMarked/Thms.lean)
-for the default *ssa-v2* revision `97309f8c929aee0ccab39a114e09bae142cdadc1`
+for *ssa-v2* revision `97309f8c929aee0ccab39a114e09bae142cdadc1`
 (16 December 2026). [Neel Krishnaswami](../../NOTICES/KrishnaswamiSSA/README.md)
 wrote the calculus and its proofs. Silmaril publishes them with his
 permission and supplies the names and clients below. The
@@ -30,7 +30,7 @@ example (g : Heap ℤ) :
   (Marked.Std.prog2_runs g).2.2
 ```
 
-The default umbrella gives all 2,025 source declarations with a
+This umbrella gives all 2,025 source declarations with a
 `9BA` component suffix their source spellings under `SSA.Marked`.
 It also exports shared parameters such as `Marked.Ref.CRule` and
 `Marked.Std.model`. Common types such as `SSA.Ctx` and `SSA.ETm`
@@ -48,8 +48,9 @@ and printed types. Narrow topic imports still use the historical names.
 
 See the [separation-logic comparison](compilers/ssa-v2/comparisons/revisions-dec16.md)
 for the distinction between base and concurrent judgments.
-The [later extension](ssa-krishnaswami-599.md) is opt-in. It strengthens
-the atomic allocation premise and adds a fault-freedom theorem.
+The [default import at `d0f1526`](ssa-krishnaswami-atomic.md) includes
+these names and the [atomic fault-freedom theorem](ssa-krishnaswami-599.md).
+That theorem uses a stronger allocation premise.
 
 ## Source identity and checks
 
@@ -57,7 +58,7 @@ The Git tree for `lean/` is `80a6d4d053f55f5a340982478d80ca0caec90b90`.
 Apply the [file delta](compilers/ssa-v2/delta-marked.tsv) to the
 [preceding tables](ssa-krishnaswami-9ba.md#finding-names-and-checking-the-port).
 Eleven Lean files and four notes changed. The source umbrella is
-unchanged, so its new default header is marked `header-only`. The
+unchanged, so its new header is marked `header-only`. The
 source removed three helpers from `Conc/ValidTot`. Earlier clients
 still have `Ref.postT_wkD16`, `Ref.postT_set_subsetD16` and
 `Ref.supports_postTD16`.
