@@ -68,6 +68,15 @@ here interprets outer equations, licenses unrestricted lock exchange,
 or infers effect transfer from observations. In particular the library
 has a [counterexample to effect preservation by pool equality](../../../Silmaril/SSA/KrishnaswamiGuarded/Std/EqPoolNoEff/Thms.lean).
 
+In the earlier interpreted calculus, the [guarded equation
+proof](comparisons/guarded-equations.md) uses a share condition for
+exchange and compares five observations. The transfer criterion here
+concerns the inner equations of the guarded calculus.
+
+The [designated calculus](designated-runs.md) has its own typing
+judgement indexed by the chosen signature names. The same criterion
+applies there, with a characterization of read-only returns.
+
 ## Reproduce
 
 ```sh

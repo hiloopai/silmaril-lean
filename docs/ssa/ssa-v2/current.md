@@ -6,15 +6,16 @@ wrote *ssa-v2*. The reference stays at
 For the earlier λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 This page tracks Silmaril comparisons against that fixed text.
 
-**Working with concurrent programs?** Start with
-[safety and refinement on runs at `1df3cb17`](krishnaswami-run-safety.md).
-For [K3 with read-only invariant strengthening](run-invariance.md),
-import `Silmaril.SSA.RunInvariance.Thms`. The segment effect
-retains the original obligation token, including its lockset.
-For independent frame and name laws on `SSA.Pool.LeRet`, use
-[`Silmaril.SSA.Refinement.RunOrder.Pool.Thms`](comparisons/run-order-da1f1f58.md).
-The guide also compares Krishnaswami’s later loop, fork, read-only
-and atomic-stage proofs through `da1f1f58`.
+**Working with concurrent programs?** Choose the premise you have.
+
+| Starting point | Guide and result |
+| --- | --- |
+| A model with designated choice, location, thread and lock types | [Indexed signatures at `311db28d`](krishnaswami-designations.md) and conversions from the [earlier calculus](krishnaswami-run-safety.md). |
+| A read-only effect on the first segment | [K3](run-invariance.md) retains the entry token. Both assertions may inspect its lockset. [Direct typing](run-typing.md) includes inner equation-to-effect transfer. |
+| A partial triple on whole runs | [Decision 69 and the exact test for strengthening posts](comparisons/partial-locksets.md). The proposed rule requires the added assertion to ignore the lockset. |
+| An SC equation | [Guarded equations](comparisons/guarded-equations.md) preserve all five observations, including joint deadlock. Unrestricted acquisition exchange fails even for typed regions. |
+| A one-way SC comparison | [Frame it or forget names](comparisons/run-order-da1f1f58.md), or [reverse it below a run-total deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. |
+| An RA stage with a memory erasure | [Run refinement and RA erasure at `38a3f6c3`](krishnaswami-erasure.md). Use `xPart` for safety. At the atomic stage, observable assertions must be closed under dropping cells. |
 
 For Krishnaswami’s later proofs use the guides to
 [marked terms and ownership at a view](comparisons/revisions-dec16.md),
@@ -58,7 +59,9 @@ needs a guard to preserve joint deadlock.
 [When fault freedom gives run validity](comparisons/run-domain.md)
 explains the role of child returns and the separate
 [three-thread obstruction to replacement](comparisons/intermediate-fault.md).
-For the atomic RA pool, use [partial safety from guarded typings](comparisons/mixed-derivations.md).
+For atomic RA pool safety, choose [guarded](comparisons/mixed-derivations.md)
+or [designated typings](comparisons/mixed-designations.md). The latter
+allows independent base and thread designations. Both give partial safety.
 For [moving equations across signatures](comparisons/designations-311db28d.md),
 use `Silmaril.SSA.Designations.Thms`. The guide compares the signature
 parameters at `311db28d` and [two ways to obtain a run triple](comparisons/designations-311db28d.md#what-changed-for-concurrent-programs)
