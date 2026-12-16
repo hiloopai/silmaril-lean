@@ -52,11 +52,7 @@ where
       | .inl result => pure result
       | .inr next => go n next
 
-def stringBytes : Parser (List UInt8) :=
-  scan (fun (bs : List UInt8) => do
-    let b ← field (Wire.uint .little 1)
-    if b == 0 then return .inl bs.reverse
-    return .inr (UInt8.ofNat b :: bs)) []
+def stringBytes : Parser (List UInt8) := field Wire.zbytes
 
 /-- Zero is only legal as the paired (name, form) terminator. -/
 def specs (p : Profile) (v : Version) : Parser (List Spec) :=
@@ -119,31 +115,61 @@ def actualForm (form : Nat) : Parser Nat := do
     let f ← field Wire.uleb
     return if f == 0x16 then .inr () else .inl f) ()
 
-def value (e : Wire.Endian) (h : Header) (form : Nat) (ic : Option Int) : Parser Value := do
-  let fixed := fun n => Value.unsigned <$> field (Wire.uint e n)
-  let block := fun n => Value.octets <$> (Wire.Cursor.bytes <$> field (Wire.take n))
+end Read
+
+/-- Payload after the actual form has been selected. A block has a
+fixed-width length or, for `none`, an unsigned LEB128 length. -/
+inductive Layout where
+  | fixed (width : Nat) | address (width : Nat)
+  | unsignedLeb | signedLeb | string | block (lengthWidth : Option Nat)
+  | empty (value : Value)
+  deriving DecidableEq, Repr
+
+/-- DWARF 4/5 §7.5. A direct implicit constant is supplied by the
+abbreviation. An indirectly selected constant occupies a signed LEB128
+field in the DIE. Version restrictions are imposed by `formClasses`. -/
+def layout (h : Header) (form : Nat) (ic : Option Int) : Option Layout :=
   match form with
-  | 0x01 => Value.unsigned <$> field (Wire.address e h.addressSize)
-  | 0x03 => block (← field (Wire.uint e 2))
-  | 0x04 => block (← field (Wire.uint e 4))
-  | 0x05 | 0x12 | 0x26 | 0x2a => fixed 2
-  | 0x06 | 0x13 | 0x1c | 0x28 | 0x2c => fixed 4
-  | 0x07 | 0x14 | 0x20 | 0x24 => fixed 8
-  | 0x08 => Value.octets <$> stringBytes
-  | 0x09 | 0x18 => block (← field Wire.uleb)
-  | 0x0a => block (← field (Wire.uint e 1))
-  | 0x0b | 0x0c | 0x11 | 0x25 | 0x29 => fixed 1
-  | 0x0d => Value.signed <$> field Wire.sleb
-  | 0x0e | 0x10 | 0x17 | 0x1d | 0x1f => fixed h.format.offsetSize
-  | 0x0f | 0x15 | 0x1a | 0x1b | 0x22 | 0x23 => Value.unsigned <$> field Wire.uleb
-  | 0x19 => pure (.unsigned 1)
-  | 0x1e => fixed 16
-  | 0x21 =>
-    match ic with
-    | some n => pure (.signed n)
-    | none => Value.signed <$> field Wire.sleb
-  | 0x27 | 0x2b => fixed 3
-  | _ => throw (.unsupported "form" form)
+  | 0x01 => some (.address h.addressSize)
+  | 0x03 => some (.block (some 2))
+  | 0x04 => some (.block (some 4))
+  | 0x05 | 0x12 | 0x26 | 0x2a => some (.fixed 2)
+  | 0x06 | 0x13 | 0x1c | 0x28 | 0x2c => some (.fixed 4)
+  | 0x07 | 0x14 | 0x20 | 0x24 => some (.fixed 8)
+  | 0x08 => some .string
+  | 0x09 | 0x18 => some (.block none)
+  | 0x0a => some (.block (some 1))
+  | 0x0b | 0x0c | 0x11 | 0x25 | 0x29 => some (.fixed 1)
+  | 0x0d => some .signedLeb
+  | 0x0e | 0x10 | 0x17 | 0x1d | 0x1f => some (.fixed h.format.offsetSize)
+  | 0x0f | 0x15 | 0x1a | 0x1b | 0x22 | 0x23 => some .unsignedLeb
+  | 0x19 => some (.empty (.unsigned 1))
+  | 0x1e => some (.fixed 16)
+  | 0x21 => some (match ic with | some n => .empty (.signed n) | none => .signedLeb)
+  | 0x27 | 0x2b => some (.fixed 3)
+  | _ => none
+
+namespace Read
+
+def blockLength (e : Wire.Endian) : Option Nat → Parser Nat
+  | some w => field (Wire.uint e w)
+  | none => field Wire.uleb
+
+def payload (e : Wire.Endian) : Layout → Parser Value
+  | .fixed w => Value.unsigned <$> field (Wire.uint e w)
+  | .address w => Value.unsigned <$> field (Wire.address e w)
+  | .unsignedLeb => Value.unsigned <$> field Wire.uleb
+  | .signedLeb => Value.signed <$> field Wire.sleb
+  | .string => Value.octets <$> stringBytes
+  | .block w => do
+    let n ← blockLength e w
+    return .octets (← field (Wire.take n)).bytes
+  | .empty v => pure v
+
+def value (e : Wire.Endian) (h : Header) (form : Nat) (ic : Option Int) : Parser Value :=
+  match layout h form ic with
+  | some l => payload e l
+  | none => throw (.unsupported "form" form)
 
 def readAttribute (e : Wire.Endian) (h : Header) (s : Spec) : Parser Attribute := do
   let f ← actualForm s.form
