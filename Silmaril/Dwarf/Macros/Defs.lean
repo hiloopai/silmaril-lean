@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Wire.Defs
+public import Silmaril.Dwarf.Macros.Grammar
 
 /-! # DWARF preprocessing information (§6.3) -/
 
