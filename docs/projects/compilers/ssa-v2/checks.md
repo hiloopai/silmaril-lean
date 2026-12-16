@@ -296,6 +296,38 @@ example : RegionFailure (Std.ax ℕ) ∧ LabelFailure (Std.ax ℕ) :=
 LEAN
 ```
 
+### Testing two-sided lifting
+
+For (S8) in the threaded calculus, changing just the exit
+assertion changes derivability even though the trees coincide.
+This client of the [counterexample](../ssa-restrictive-exits.md#counterexample-to-two-sided-lifting)
+uses the later snapshot in batch U.
+
+```sh
+set -eu
+lake --wfail build +Silmaril.SSA.RestrictiveExits.Counterexample
+lake env lean -DwarningAsError=true --stdin <<'LEAN'
+module
+import Silmaril.SSA.RestrictiveExits.Counterexample
+
+open SSA SSA.Ref Silmaril.SSA.RestrictiveExits.Witness
+open scoped ProdAlg
+
+example (T : ThrModel model) :
+    (direct.emb T).den () = (bound.emb T).den () := same_tree T ()
+
+example (b : Bool) :
+    CDer specs (effects outer) (noAx outer)
+      (.eqReg b (wide outer) (direct.emb outer) (bound.emb outer) (input outer)) ∧
+    ¬ CDer specs (effects outer) (noAx outer)
+      (.eqReg b (tight outer) (direct.emb outer) (bound.emb outer) (input outer)) :=
+  ⟨wide_eq outer b, separate b _⟩
+
+#check @Silmaril.SSA.RestrictiveExits.Witness.both_on
+#print axioms Silmaril.SSA.RestrictiveExits.Witness.not_lifting
+LEAN
+```
+
 ### Using the pool bridge
 
 For the public result use `SSA.Std.CEq.out_ctx_std_inner` from

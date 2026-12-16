@@ -24,6 +24,8 @@ and the [declaration index](declarations.tsv) to find the source modules.
 | Same, 11–12 | Replacement uses nonblocking. Dead-store elimination requires the premise for arbitrary cell contents under the fixed frame. |
 | `lab-assertions-par.md` §§6–11 | Single-frame agreement can fail beside other threads. A scheduler making only choices can diverge. A release/acquire read can change a view or have multiple replies. See [parallel and RA](assertions.md#parallel). |
 | `lab-assertions-fork.md` §9 and `concurrent/equations.md` §§4.12–4.14 | Preserve the old semantics for its failed laws. Recheck the laws with run tokens, fresh ids, explicit release, totality where required and the revised effect predicates. See [thread laws](concurrent.md#thread-laws). |
+| Base and concurrent (S4), (S8) | Active read-only invariance defeats stoup substitution even for standard reads. Two full typings cannot lift general λ_lab equality in the threaded calculus, even omitting pure uniformity. See [base cases](assertions.md#refinement) and [threaded cases](concurrent.md#judgements). |
+| `concurrent/theorems.md` §6.4, converse of (P6) | Open pool ends retain lock formulas erased by the closed scheduler. See the [refutations for three context grammars](concurrent.md#adequacy). |
 | `concurrent/theorems.md` (S7), (P7), (L2), (L3), (T2–T4) | The pin contains forward product η even though the root omits it. Finite pool observations and bounded-depth comparisons have proofs. For the new unbounded proof and a refutation of the original law package, see [pools](concurrent.md#pools) and [thread laws](concurrent.md#thread-laws). |
 
 ## After the pin
@@ -427,10 +429,20 @@ followed by remapping its back edges with the second body at
   recovers both finite tests and all four in reverse.
   `dagger_of_preserved` suffices for full equality at an entry
   whose supported invariant accounts for the discarded names.
-- [ ] **Conjecture** Settle name loss under local actions and in
-  the typed label language. The example above separates
-  divergence and makes no separate claim about infinitely many
-  marked moves.
+- [x] **Negative** [Local actions and closed labels](../../ssa-local-pool-uniformity.md).
+  `SSA.LocalPoolUniformity.Labels.counterexample` drops a name
+  by a pure map to unit. The four validity premises and full round
+  equation hold. Both feedback terms are valid. The restricted
+  machine has only local actions and the labels use real instructions.
+  `finiteAgreement`, `divAtAgreement` and `reverseLe` hold at
+  every entry. In one observer both loops reach every finite
+  checkpoint but only the source admits a single run with infinitely
+  many marks (`linkedInfs`, `rankedNoInfs`). `Labels.notUnif`
+  also excludes the revised rule. These are semantic label results.
+- [ ] **Conjecture** Under locality and the round equation alone,
+  does the forward inclusion for divergence at a position hold?
+  The first model violates locality. The second separates only
+  infinite interaction.
 
 Subsequently `3da96ed` imports the uniformity topics.
 `0d57e4e` gives Krishnaswami’s proof of

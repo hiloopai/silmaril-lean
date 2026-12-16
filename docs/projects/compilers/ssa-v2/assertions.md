@@ -68,6 +68,20 @@ including the partial case.
   `Cell.double_twice` executes a stored procedure on an owned cell.
   **Negative** `no_total_iter` rules out such general iteration
   for the total commands with an inhabited resource interface.
+- [x] §6. [Powers and copowers](../../../../Silmaril/SSA/HeapLocal/Structural/Thms.lean).
+  For a discrete parameter set, `structuralCopower` identifies
+  the structural copower with separating tensor by free values.
+  `structuralPower` uses the internal hom. `feedbackCopower`
+  and `feedbackPower` exchange the constructions in the opposite
+  component. [Linearity in the stoup](../ssa-higher-eec.md#how-the-structural-interpretation-uses-separating-closure)
+  characterizes a unique family of algebra maps (`linearRight_iff`).
+  `section_apply` computes the resource action and `heapSections_reidx`
+  proves compatibility with parameter substitution.
+- [x] §6. [Accessibility](../ssa-heap-accessible.md).
+  `HeapAccessible.preservesFiltered` and `finitary` cover
+  both local monads and small filtered diagrams in universe zero.
+  `reaches_support` and `restriction_lifts` account for bound
+  names when comparing representatives at later stages.
 - [ ] **Research** Extend the interpretation to contexts that
   themselves contain linear resources. The current value context
   is duplicable.
@@ -213,6 +227,13 @@ tree calculus changes the semantics.
   `ssubst_reg`, `ssubst_lab`, `ssubst_eqReg` and `ssubst_eqLab`
   exclude `roInv` on the active stoup and `replace` in the
   inserted typing. The region effect already includes the exit.
+- [x] (S4) **Negative** [Base standard read](../../../../Silmaril/SSA/BaseStructure/Read/Thms.lean).
+  In `SSA.BaseStructure.Read`, `region_failure` and `label_failure`
+  refute unrestricted substitution even with total premises.
+  The substituted region has no typing at any effect.
+  `active_invariant_needed` rules out another derivation avoiding
+  `roInv` on the active stoup. Compare the
+  [threaded read counterexample](concurrent.md#judgements).
 - [ ] **Obligation** (S2). Prove or delimit weakening through
   `replace` when the extra variable carries names.
   `fresh₂_not_preserved` refutes preservation of the intermediate
@@ -253,9 +274,9 @@ tree calculus changes the semantics.
   in [concurrent (S12)](concurrent.md#judgements).
 - [ ] **Conjecture** Issues (`lab-assertions-issues.md`) §§1–2.
   Lifting at restrictive exits from endpoint typings alone and
-  criteria for erasure with general continuations. See also the
-  [post-snapshot base S4 counterexample](https://github.com/hiloopai/silmaril-lean/pull/12468)
-  to effectful substitution through active read-only invariance.
+  criteria for erasure with general continuations. The
+  [threaded (S8) refutation](concurrent.md#judgements) uses
+  a rule induction that does not cover `Ref.Der`.
 - [ ] **Research** Issues §§3–4. Compare one- and two-argument fix and
   alternative policies on names available to inhale. Keep the
   unadopted designs distinct.
@@ -298,8 +319,16 @@ beside an environment.
   heap. `m8` exchanges two `nb` prefixes with separate resources
   before a common continuation. `block_diverge` separates the
   orders when a local prefix has no outcome.
-- [ ] **Conjecture** Syntactic derivability of (M8), sufficiency of
-  (I3) alone for (M12) and (M8).
+- [x] **Negative** [Primitive exchange](../../../../Silmaril/SSA/PrimitiveExchange/README.md).
+  (I3) alone gives neither (M12) nor (M8). `i3` allows arbitrary
+  supported continuations. In `tick_not_framed` adding a frame
+  removes a possible exit. In `not_exchange` a loop can diverge
+  before a seal, but sealing first picks a finite budget.
+  The well-typed orders are fault-free. `not_derivable` rules
+  out that equation in the pinned sequential calculus.
+- [ ] **Conjecture** Can (M8) be derived syntactically under (I9)?
+  For (I3) alone, test exchange with total or finitely branching
+  prefixes. The counterexample uses unbounded nondeterminism.
 - [ ] **Research** Find a locality criterion for inhale and other
   models satisfying (W2), which excludes the proposed fractional heap.
 
@@ -360,9 +389,24 @@ beside an environment.
   the read-only and determinism requirements under coverage.
 - [ ] **Conjecture** Extend (H2) to arbitrary syntactic derivations
   using axioms valid only after havoc.
-- [ ] **Obligation** For a concurrent analogue of (H1–H4),
-  account for interference between steps of one expanded action,
-  including a comparison of both equation flags.
+- [x] [Concurrent atomic implementations](../../../../Silmaril/SSA/ConcurrentMorphisms/README.md).
+  `Reduces.replay` uses a well-founded matching of steps, with
+  paired steps binding the same names. It transports all four
+  observations along changing frames. `Implements.ctxLe`
+  separately requires safety of both fillings. For finite paths
+  with deterministic updates in every frame and the stated
+  compatibility or name bounds, `reduct_action_iff` compares
+  the atomic interpretation. `Splits.ctxEq` gives closed
+  contextual equality in a common runtime.
+- [x] **Negative** `Gap.peer_exit` and `Gap.no_peer_exit`
+  separate a completed concurrent run even when fixed-frame
+  outcomes agree. The peer takes and returns a token between
+  two steps of the implementation. The atomic step holds it
+  throughout. Reacquisition can block in a changing frame.
+- [ ] **Obligation** For syntactic concurrent (H1–H4), give a
+  translation of typing and both equation flags with hypotheses
+  on specifications, effects and thread laws. The step results
+  above concern semantic implementation of actions.
 - [ ] **Research** Allow translations between different sorts.
 - [x] (C0) [Non-enumerability](../../../../Silmaril/SSA/AssertionCompleteness/README.md)
   for a schematic theory with three uninterpreted symbols
@@ -394,8 +438,25 @@ beside an environment.
   Any number of allocated names may survive. It uses arbitrary
   equivariant predicates, semantic entailment and the extended table.
   `conservative` recovers the original one-live-name fragment.
-- [ ] **Conjecture** (C2) Remove the input bound, admit multiple
-  exits or normalize using real instructions alone.
+- [x] (C2) [Dispatch form](../../../../Silmaril/SSA/FootprintCompleteness/README.md).
+  `routed_iff` admits arbitrary finite trees of exits and bounded
+  inputs in the vector table. For unbounded inputs use
+  `routed_based_iff` with bounded minimal inputs and upward
+  exit assertions, or `routed_cover_iff` with bounded safe
+  cores and a frame compatible with the posts. For the pinned
+  table, `pinned_routed_iff` and `pinned_complete` restrict
+  the private names surviving in the left result and heap to at
+  most one on the small inputs or cores.
+- [x] (C2) On arbitrary real loop-free heap regions `bare_iff`
+  characterizes **semantic validity**. `represented_sizes` gives
+  a derivation for fixed real representatives **at each size**.
+  `allocate_case` has two reachable exits and no bounded admissible
+  basis. `tag_observable` separates equal payloads at different
+  labels. `cutoff_invalid` excludes a program-only size bound.
+- [ ] **Conjecture** (C2) Obtain **one derivation between the two
+  original terms** in the pinned rule table over all admitted
+  input sizes. Tree equality with dispatch representatives and
+  separate derivations at each size leave both steps open.
 - [x] (C3) [Varying actions and tests](../../../../Silmaril/SSA/AssertionFlowcharts/README.md).
   **Negative** `ActiveLoop.not_C3` separates a loop that acts forever
   from silent divergence when the action always has an outcome.

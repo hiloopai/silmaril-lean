@@ -121,11 +121,26 @@ a separate interpretation of that relation.
   `lift_unchanged` also permits those effects when every action of
   the typed endpoint preserves the input. These give a derivation
   at either flag with the original exit refinements.
-- [ ] **Conjecture** (S8). Do two arbitrary full typings suffice for
-  `BasicEq`? Include state-changing actions together with `roInv`
-  and effect transfer. `Cell.peek_not_admitted` defeats the proposed
-  admission test for loose specifications, but `Cell.peek_beta`
-  proves the example equation.
+- [x] (S8) **Negative** [Two full typings](../ssa-restrictive-exits.md#counterexample-to-two-sided-lifting).
+  `Cell.peek_not_admitted` defeats a sufficient test for an
+  imprecise specification, but `Cell.peek_beta` still proves
+  the equation. The stronger result is `Witness.not_lifting`.
+  One stoup β under a deterministic read gives `BasicEq` and
+  identical denotation trees. Both regions have the same partial
+  typing and unit effect without equality-based effect transfer.
+  Both require `roInv`. Widening the exit gives `wide_eq`.
+- [x] At the restrictive exit `separate_inner` excludes the inner
+  equation for every thread model over this machine, with no region
+  axioms. `separate` excludes both flags in a model with inhabited
+  formulas but no equivariant formula family over an inhabited
+  context. `separate_det` also permits the determinism rule.
+  These are failures of derivability. See the
+  [public client](checks.md#testing-two-sided-lifting).
+- [ ] **Conjecture** (S8) Test two total typings, or the standard
+  heap specifications and axioms with state-changing instructions,
+  `roInv` and effect transfer. The witness uses a valid but
+  imprecise read specification and a potentially diverging branch.
+  The [base calculus](assertions.md#refinement) has additional rules.
 - [x] (S9) **Negative** `Choice.nonconservative` uses two
   interpretations of a pure choice symbol. No custom region axiom
   is required. `reflect_region` and `reflect_label` exclude
@@ -470,10 +485,19 @@ apply even when the child blocks, diverges or forks.
   All eight closed programs have only divergence as an outcome.
   Beside an environment, one order can diverge after the cell
   is claimed. The other cannot even cover that environment state.
-- [ ] **Obligation** §4.13. Separate shared acquire–release
-  when the lock is held elsewhere and test thread ids in a
-  signature that can compare them. Give both typings and
-  distinguish possible blocking from inequality of outcomes.
+- [x] **Negative** [Shared acquire–release](../../ssa-thread-counterexamples.md).
+  The parent holds the lock and waits on the child, which has
+  a half share. In `shared_counterexample` keeping the pair
+  gives only deadlock, hence an empty outcome set. Removing
+  the pair permits a unit exit. The context uses a partial
+  join. The whole-lock axiom and the one-way share law stand.
+- [x] **Negative** §4.13. `ids_counterexample` separates using
+  a fresh relay to join a thread from using the original id.
+  Both closed programs have total typings. The equality of
+  the two returned ids is observable even under renaming,
+  without adding an instruction to compare ids.
+  `borrower_not_derivable` and `relay_not_derivable` exclude
+  both flags in the standard model.
 - [ ] **Comparison** Relate the earlier [two-thread inhale
   and havoc/free examples](assertions.md#parallel) to the
   exact equations and premises in the threaded calculus.
@@ -567,9 +591,14 @@ before composing them.
   syntactic contexts respectively. Even a stationary open end
   sees the formula in the final table. `poolEqAt_iff` requires
   equal levels.
-- [ ] **Obligation** Check the same separation for
-  `Pool.Fill.CtxEq` in the pinned higher-order `Pool.Holed`
-  relation. Its continuations are specified only on certain inputs.
+- [x] **Negative** [Original observer](https://github.com/hiloopai/silmaril-lean/pull/12471).
+  `SSA.ConcurrentCompleteness.not_complete` refutes the converse
+  with both validity premises and the unchanged `Pool.Fill.CtxEq`.
+  `ctxEq_of_marker` uses two equivariant formula maps agreeing
+  with the identity on satisfiable invariants. This handles the
+  pinned `Pool.Holed` continuations even where erasure alone
+  does not justify them. `region_returns` witnesses a scheduler
+  exit from the empty heap. The allocated lock remains live.
 - [ ] **Research** Decide which converse to seek if open ends
   hide formulas or all locks must be destroyed. See also
   [theory morphisms and completeness](assertions.md#morphisms).
