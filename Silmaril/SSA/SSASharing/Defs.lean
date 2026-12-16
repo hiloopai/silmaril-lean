@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.Krishnaswami.Ord.RegNames.Thms
 public import Silmaril.SSA.Krishnaswami.Ord.Strict.Thms
 public import Silmaril.SSA.Krishnaswami.Lex.Back.Thms
 
@@ -103,6 +104,48 @@ def route : {Γ : Ctx S} → (L : S.LTy) → Ren (leaves L) K → ARgn S (L.eras
 with a tag parameter, independent of which leaf will be entered. -/
 def back {L : S.LTy} {P : S.CTy} (u : LTm S Γ L P) : ARgn S (P.ext Γ) (leaves L) :=
   bindId (lower u) (route L (Ren.id _))
+
+/-! ## Multiple lexical entries to a single body -/
+
+/-- Two nonrecursive forwarders. Each adds just one injection to the tag. -/
+def forkBlocks {B : S.Ty} (i : Var K (.sum A B)) :
+    ∀ ⦃C⦄, Var [A, B] C → ARgn S (C :: Γ) K
+  | _, .z => .br i (.inl (.var .z))
+  | _, .s .z => .br i (.inr (.var .z))
+
+/-- Introduce both child labels of an erased product. -/
+def fork {B : S.Ty} (i : Var K (.sum A B)) (b : ARgn S Γ (A :: B :: K)) : ARgn S Γ K :=
+  .wh [A, B] b fun _ x => (forkBlocks i x).lren (Ren.appR [A, B])
+
+/-- The client can still jump to the old labels, and can jump to every leaf
+of `M`. The two renamings locate them in the extended scope. -/
+abbrev Client (Γ K : Ctx S) (M : S.LTy) :=
+  (J : Ctx S) → Ren K J → Ren (leaves M) J → ARgn S Γ J
+
+/-- Share tag construction along common paths. At a product the client
+occurs once, inside both sets of forwarders. At an arrow reuse its label. -/
+def withEntries : {K : Ctx S} → (M : S.LTy) → Var K M.erase → Client Γ K M → ARgn S Γ K
+  | K, .arr _, i, f => f K (Ren.id K) (consCh i (fun _ x => nomatch x))
+  | K, .top, _, f => f K (Ren.id K) (fun _ x => nomatch x)
+  | _, .prod L M, i, f =>
+      fork i (withEntries L .z fun _ ρ μ =>
+        withEntries M (ρ (.s .z)) fun J σ ν =>
+          f J (((Ren.appR [L.erase, M.erase]).comp ρ).comp σ) (catCh ν (μ.comp σ)))
+
+/-- Link the caller to one tagged block, with an entry for every leaf. -/
+def link {M : S.LTy} (q : ARgn S (M.erase :: Γ) K) (b : ARgn S Γ (leaves M)) : ARgn S Γ K :=
+  join q (withEntries M .z fun _ _ μ => b.lren μ)
+
+/-- Observe one entry, with its payload bound as a fresh value. For many
+entries in one program use `link` once with the whole caller. -/
+def enter {M : S.LTy} (q : ARgn S (M.erase :: Γ) K) (m : Var (leaves M) A) :
+    ARgn S (A :: Γ) K :=
+  link (M := M) (q.ren Ren.wk.lift) (.br m (.var .z))
+
+/-- Number of product nodes that require a pair of forwarders. -/
+def forks : S.LTy → Nat
+  | .arr _ | .top => 0
+  | .prod L M => 1 + forks L + forks M
 
 /-! ## Syntax size
 

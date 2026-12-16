@@ -84,4 +84,36 @@ theorem normalize_size (r : Rgn S Γ K) : rgnSize (normalize r).rgn ≤ 8 * rgnS
       ARgn.rgn_ren, rgnSize_ren]
     omega
 
+private theorem fork_size {B : S.Ty} (i : Var K (.sum A B)) (b : ARgn S Γ (A :: B :: K)) :
+    rgnSize (fork i b).rgn = 9 + rgnSize b.rgn := by
+  simp only [fork, ARgn.rgn, rgnSize, blockSum, ARgn.rgn_lren, rgnSize_lren,
+    forkBlocks, Val.tm, tmSize]
+  omega
+
+theorem withEntries_size (M : S.LTy) (i : Var K M.erase) (f : Client Γ K M) (n : Nat)
+    (hf : ∀ J ρ μ, rgnSize (f J ρ μ).rgn = n) :
+    rgnSize (withEntries M i f).rgn = 9 * forks M + n := by
+  induction M generalizing K n with
+  | arr _ | top =>
+    simp only [withEntries, forks, Nat.mul_zero, Nat.zero_add]
+    exact hf _ _ _
+  | prod L M ihL ihM =>
+    simp only [withEntries, fork_size, forks]
+    rw [ihL _ _ (9 * forks M + n)]
+    · omega
+    · intro J ρ μ
+      exact ihM _ _ n (fun _ _ _ => hf _ _ _)
+
+theorem link_size {M : S.LTy} (q : ARgn S (M.erase :: Γ) K) (b : ARgn S Γ (leaves M)) :
+    rgnSize (link (M := M) q b).rgn = 2 + 9 * forks M + rgnSize b.rgn + rgnSize q.rgn := by
+  rw [link, join_size, withEntries_size M _ _ (rgnSize b.rgn)]
+  · omega
+  · intro J ρ μ
+    rw [ARgn.rgn_lren, rgnSize_lren]
+
+theorem enter_size {M : S.LTy} (q : ARgn S (M.erase :: Γ) K) (m : Var (leaves M) A) :
+    rgnSize (enter (M := M) q m).rgn = 4 + 9 * forks M + rgnSize q.rgn := by
+  simp only [enter, link_size, ARgn.rgn_ren, rgnSize_ren, ARgn.rgn, rgnSize, Val.tm, tmSize]
+  omega
+
 end SSA.Sharing.Proofs

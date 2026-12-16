@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.SSASharing.Defs
 import Silmaril.Proofs.SSA.SSASharing.Normalize
+import Silmaril.Proofs.SSA.SSASharing.Entries
 import Silmaril.Proofs.SSA.SSASharing.RoundTrip
 import Silmaril.Proofs.SSA.SSASharing.Size
 
@@ -97,5 +98,56 @@ number of entries of a label term appears here. -/
 theorem back_size (u : LTm S Γ L P) :
     rgnSize (back u).rgn ≤ 24 * labSize u + 6 * interfaceSize L :=
   Proofs.back_size u
+
+/-! ## Linking one body at multiple lexical entries -/
+
+/-- Any implementation of packed dispatch works behind the lexical entries. -/
+theorem tr_link {T : S.LTy} (q : ARgn S (M.erase :: Γ) K) (b : ARgn S Γ (leaves M))
+    (θ : Lbl S Γ T (lty K)) (t : Lbl S Γ T M)
+    (h : LEqv (q.rgn.tr.ssubst θ.wk) (LTm.dispatch M (.var .z) t.wk)) :
+    LEqv ((link (M := M) q b).rgn.tr.ssubst θ) (b.rgn.tr.ssubst ((LTm.flat M).ssubst t)) :=
+  Proofs.tr_link q b θ t h
+
+/-- For compiled bodies the dispatch hypothesis is discharged. -/
+theorem tr_link_back (t : Lbl S Γ L M) (b : ARgn S Γ (leaves M)) :
+    LEqv ((link (M := M) (back t) b).rgn.tr.ssubst (LTm.flat L))
+      (b.rgn.tr.ssubst ((LTm.flat M).ssubst t)) :=
+  Proofs.tr_link_back t b
+
+/-- Agreement with the entire original where-group, for arbitrary ANF callers. -/
+theorem link_eqv (t : Lbl S Γ L M) (b : ARgn S Γ (leaves M)) :
+    Rgn.Eqv (link (M := M) (back t) b).rgn (Rgn.sletWh (leaves M) t.fam b.rgn) :=
+  Proofs.link_eqv t b
+
+/-- Agreement also for lexical callers containing arbitrary expressions. -/
+theorem link_normalize_eqv (t : Lbl S Γ L M) (b : Rgn S Γ (leaves M)) :
+    Rgn.Eqv (link (M := M) (back t) (normalize b)).rgn (Rgn.sletWh (leaves M) t.fam b) :=
+  Proofs.link_normalize_eqv t b
+
+/-- The pointwise form of (B2). -/
+theorem tr_enter (t : Lbl S Γ L M) (m : Var (leaves M) A) :
+    LEqv (.lam ((enter (M := M) (back t) m).rgn.tr.ssubst (LTm.flat L))) (LTm.leaf m t) :=
+  Proofs.tr_enter t m
+
+theorem enter_eqv (t : Lbl S Γ L M) (m : Var (leaves M) A) :
+    Rgn.Eqv (enter (M := M) (back t) m).rgn (t.fam m) :=
+  Proofs.enter_eqv t m
+
+/-- One copy of the caller and one of the body. Each product of the entry
+interface costs nine constructors including both block declarations. -/
+theorem link_size (q : ARgn S (M.erase :: Γ) K) (b : ARgn S Γ (leaves M)) :
+    rgnSize (link (M := M) q b).rgn = 2 + 9 * forks M + rgnSize b.rgn + rgnSize q.rgn :=
+  Proofs.link_size q b
+
+theorem enter_size (q : ARgn S (M.erase :: Γ) K) (m : Var (leaves M) A) :
+    rgnSize (enter (M := M) q m).rgn = 4 + 9 * forks M + rgnSize q.rgn :=
+  Proofs.enter_size q m
+
+/-- End-to-end linear bound for both kinds of sharing in a single program. -/
+theorem link_normalize_size (t : Lbl S Γ L M) (b : Rgn S Γ (leaves M)) :
+    rgnSize (link (M := M) (back t) (normalize b)).rgn ≤
+      2 + 9 * forks M + 8 * rgnSize b + (24 * labSize t + 6 * interfaceSize L) := by
+  rw [link_size]
+  exact Nat.add_le_add (Nat.add_le_add_left (normalize_size b) _) (back_size t)
 
 end SSA.Sharing
