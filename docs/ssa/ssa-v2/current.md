@@ -44,6 +44,10 @@ On the two-sided fault-free domain, use
 [the fifteen thread axioms on regions](comparisons/thread-axioms.md).
 Fourteen axioms retain their original premises. Exchanging acquisitions
 needs a guard to preserve joint deadlock.
+[When fault freedom gives run validity](comparisons/run-domain.md)
+explains the role of child returns and the separate
+[three-thread obstruction to replacement](comparisons/intermediate-fault.md).
+For the atomic RA pool, use [partial safety from guarded typings](comparisons/mixed-derivations.md).
 For [moving equations across signatures](comparisons/designations-311db28d.md),
 use `Silmaril.SSA.Designations.Thms`. The guide compares the signature
 parameters at `311db28d` and [two ways to obtain a run triple](comparisons/designations-311db28d.md#what-changed-for-concurrent-programs)
