@@ -132,6 +132,24 @@ theorem variable_rel (v : Var Γ A) (h : w.env Γ γ δ) :
   | z => exact h.2
   | s _ ih => exact ih h.1
 
+private theorem pure_aux {e : Eff} (v : Tm sig e Γ A) (he : e = .pure) (h : w.env Γ γ δ) :
+    w.ty A ((model 𝔸).val (he ▸ v) γ) ((model 𝔸).val (he ▸ v) δ) := by
+  induction v <;> cases he <;> simp only [Model.val]
+  case var x => exact variable_rel x h
+  case unit => exact trivial
+  case pop f a ih => cases f <;> first | rfl | exact ih rfl h
+  case let_ _ _ ih ik => exact ik rfl ⟨h, ih rfl h⟩
+  case pair _ _ ih ik => exact ⟨ih rfl h, ik rfl h⟩
+  case letpair _ _ ih ik => exact ik rfl ⟨⟨h, (ih rfl h).1⟩, (ih rfl h).2⟩
+  case inl _ ih | inr _ ih => exact ih rfl h
+  case case a _ _ ih il ir =>
+    have hv := ih rfl h
+    cases e : (model 𝔸).val a γ <;> cases f : (model 𝔸).val a δ <;>
+      rw [e, f] at hv <;> first | exact il rfl ⟨h, hv⟩ | exact ir rfl ⟨h, hv⟩ | exact hv.elim
+  case abort a _ => exact ((model 𝔸).val a γ).elim
+
+theorem pure_rel (v : Tm sig .pure Γ A) (h : w.env Γ γ δ) :
+    w.ty A ((model 𝔸).val v γ) ((model 𝔸).val v δ) := pure_aux v rfl h
 
 end World
 end Silmaril.SSA.RestrictiveExits.Proofs.Allocation
