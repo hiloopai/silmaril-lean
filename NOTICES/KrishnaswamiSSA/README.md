@@ -5,12 +5,14 @@ text in *ssa-v2*. This adaptation is published with his permission.
 
 ## Default import
 
-Use [`Silmaril.SSA.KrishnaswamiAtomic.Thms`](../../Silmaril/SSA/KrishnaswamiAtomic/Thms.lean)
-for revision `d0f15269497719d2a8091ced09a7ffb75c61d348`, with Git tree
-`1ba8b370686382b0b6b6dd7f6d757c5d9137a9db` for `lean/`. The
-[import guide](../../docs/projects/ssa-krishnaswami-atomic.md) explains
-atomic pool safety, contextual equality and the changes since `97309f8`.
-It includes a source index, examples and commands to check the proofs.
+Use [`Silmaril.SSA.KrishnaswamiProtocols.Thms`](../../Silmaril/SSA/KrishnaswamiProtocols/Thms.lean)
+for revision `1e57f9a6d08ccf249e943f48566cb0243248574f`. Its Git trees
+are `821785e04716d86cf02a6ec233e5cd948d5efe7a` for `lean/` and
+`3e5ccb31adcdafe22a0b302b8a5941b300a4058c` for `notes/`.
+See the [public imports](../../docs/ssa/ssa-v2/krishnaswami-protocols.md)
+and the [comparison with bed92cca](../../docs/ssa/ssa-v2/comparisons/protocols-1e57f9a6.md)
+for the revised allocation rule, model morphisms and proofs about returning runs.
+The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
 ## Original import
 
@@ -21,28 +23,30 @@ The original source revision is
 Import `Silmaril.SSA.Krishnaswami.Thms` for that version. Its
 declaration namespace is `SSA`. For `lean/SSA/X/Y.lean`, the public import is
 `Silmaril.SSA.Krishnaswami.X.Y.Thms`.
-The [original guide](../../docs/projects/ssa-krishnaswami.md) identifies the public
+The [original guide](../../docs/ssa/guides/ssa-krishnaswami.md) identifies the public
 results, their assumptions, Silmaril's changes and further references.
 
 ## Other versions and attribution
 
 | Revision | Guides |
 | --- | --- |
-| `dc29232` | [Proofs for the original calculus](../../docs/projects/ssa-krishnaswami-extensions.md) and [revised calculus](../../docs/projects/ssa-krishnaswami-revised.md) |
-| `418a92e` | [Release/acquire histories, scheduler and total laws](../../docs/projects/ssa-krishnaswami-dec16.md) |
-| `b387723` | [Thread and lock laws](../../docs/projects/ssa-krishnaswami-b387.md) |
-| `9ba67f0` | [Marked terms, safety and erasure](../../docs/projects/ssa-krishnaswami-9ba.md) |
-| `97309f8` | [Marked calculus and descriptive names](../../docs/projects/ssa-krishnaswami-marked.md) and [separation-logic comparison](../../docs/projects/compilers/ssa-v2/comparisons/revisions-dec16.md) |
-| `59941fd` | [Atomic fault freedom and erased equations](../../docs/projects/ssa-krishnaswami-599.md), with the same Lean sources as `d0f1526` |
+| `dc29232` | [Proofs for the original calculus](../../docs/ssa/guides/ssa-krishnaswami-extensions.md) and [revised calculus](../../docs/ssa/guides/ssa-krishnaswami-revised.md) |
+| `418a92e` | [Release/acquire histories, scheduler and total laws](../../docs/ssa/guides/ssa-krishnaswami-dec16.md) |
+| `b387723` | [Thread and lock laws](../../docs/ssa/guides/ssa-krishnaswami-b387.md) |
+| `9ba67f0` | [Marked terms, safety and erasure](../../docs/ssa/guides/ssa-krishnaswami-9ba.md) |
+| `97309f8` | [Marked calculus and descriptive names](../../docs/ssa/guides/ssa-krishnaswami-marked.md) and [separation-logic comparison](../../docs/ssa/ssa-v2/comparisons/revisions-dec16.md) |
+| `59941fd` | [Atomic fault freedom and erased equations](../../docs/ssa/guides/ssa-krishnaswami-599.md), with the same Lean sources as `d0f1526` |
+| `d0f15269497719d2a8091ced09a7ffb75c61d348` | [Named atomic safety and erasure results](../../docs/ssa/guides/ssa-krishnaswami-atomic.md). Git tree of `lean/` is `1ba8b370686382b0b6b6dd7f6d757c5d9137a9db`. |
+| `bed92cca65c5cd18f093585f182c6932944f0ddc` | [CAS rules and the erased-program interpretation](../../docs/ssa/ssa-v2/krishnaswami-cas.md). Git tree of `lean/` is `798557a305b8138503670f087c194d870403b53a`. |
 
 Silmaril contributors adapted the imports, names and proof layout for
 Silmaril's Lean and Mathlib versions. The
-[bridges](../../docs/projects/ssa-krishnaswami-bridge.md) and
-[corrections](../../docs/projects/compilers/ssa-v2/corrections.md)
+[bridges](../../docs/ssa/guides/ssa-krishnaswami-bridge.md) and
+[corrections](../../docs/ssa/ssa-v2/corrections.md)
 distinguish independent results from Krishnaswami's proofs.
 
 The original pinned repository contains no license file. We do not infer a
 separate upstream license or claim authorship of the original work. Citations
 refer to the accompanying `notes/` and their
-[references](../../docs/projects/compilers/ssa-v2/papers.md).
+[references](../../docs/ssa/ssa-v2/papers.md).
 Third-party works retain their own attribution and terms. No paper files are included.

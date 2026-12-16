@@ -5,10 +5,11 @@ wrote *ssa-v2*. The reference stays at
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For the earlier λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 This page tracks Silmaril comparisons against that fixed text.
-For Krishnaswami’s later proofs see the separate
-[revision guide at 97309f8](comparisons/revisions-dec16.md).
-It covers marked terms, erasure, generic safety and separation
-at a view, including the limits of the shared atomic rules.
+For Krishnaswami’s later proofs use the guides to
+[marked terms and ownership at a view](comparisons/revisions-dec16.md),
+[shared CAS and erased equations](comparisons/dec16-latest.md) and
+[the revised atomic protocols](comparisons/protocols-1e57f9a6.md).
+The last guide shows how to reuse an earlier atomic triple.
 This page takes precedence over the [dated questions](README.md#outstanding-comparisons)
 where the two differ. The [source indices](README.md#find-a-result)
 and [kernel replay totals](checks.md) retain their original cutoffs.
