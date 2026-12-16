@@ -42,7 +42,7 @@ def check_errata(path):
     issues = set(re.findall(r"issues/(\d{6}\.\d+)\.html", raw.decode()))
     listed = set(re.findall(r"\b\d{6}\.\d+\b", guide))
     if not issues or issues != listed:
-        raise SystemExit(f"Errata mismatch. Missing {sorted(issues-listed)}, extra {sorted(listed-issues)}")
+        raise SystemExit(f"Errata mismatch. Missing {sorted(issues - listed)}, extra {sorted(listed - issues)}")
     print(f"Inventory matches all {len(issues)} distinct IDs in the pinned snapshot.")
 
 

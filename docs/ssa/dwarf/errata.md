@@ -15,34 +15,37 @@ These are the artifacts used for the [coverage inventory](README.md).
 
 ## Feature inventory
 
-Issue numbers refer to entries on the committee's page. Each row names
-the affected feature and the topic responsible for checking it.
-An assignment is **open** unless the topic guide identifies a
-corresponding result. Editorial changes can require no code.
-Later additions to the live page require a new inventory.
+The [feature review](features.md) identifies the public baseline.
+These 35 issue IDs come from the January snapshot. **Modeled** means
+that the stated rule appears in the named profile. **Partial** gives
+the limit of that coverage. **Open** means there is no result here
+covering the correction. **Editorial** covers wording or examples.
+An issue can affect several sections. The tests linked below exercise
+profiles, without certifying each correction or any later edits.
 
-| Sections | Issue numbers | Feature to check |
+| Sections | Issues | Disposition in the reviewed profiles |
 | --- | --- | --- |
-| 1 | 200505.1 | Introduction, editorial |
-| 2.5.1.5, 2.6.1.1.4, 7.5.5 | 230120.1 | Location and Info, module boundary for calls and implicit pointers |
-| 2.5.1.7, D.1.3 | 230808.1 | Location, state at entry and example interpretation |
-| 2.6.1.2 | 181205.1 | Location, unavailable pieces |
-| 2.17 | 211022.1 | Location, empty ranges |
-| 3.1.1, 6.2.4 | 210628.1 | Info and Line, relative path bases |
-| 3.1.2–3, 7.5.5 | 200709.1, 250311.1, 221203.1 | Info and Location, ownership of split table bases and offsets |
-| 3.2.5 | 181019.1 | Info, target entry of a unit import |
-| 3.4 | 211103.1 | Bindings, tail calls and recursion |
-| 3.9 | 200505.7, 241231.2 | Bindings and Location, range-limited scope |
-| 5.7.10 | 180517.1 | Types, variant without discriminant |
-| 6.1.1, 6.1.1.4.1 | 200505.2, 200505.4 | [Names](names.md), per-module indexes and augmented header bytes |
-| 6.1.1.4.5, 6.1.1.4.7 | 210218.1, 250131.1 | Names, folding and parent offsets relative to entry pool |
-| 6.2, 6.2.2, 6.2.4 | 240320.2, 200505.6, 180914.1 | Line, matrix compression, register wording and directory count |
-| 6.3.1, 6.3.3.1, 7.3.2.2 | 200602.1 | [Macros](macros.md) and Line, split file table |
-| 6.4.2.4 | 230103.1 | Frame, save and restore CFA rule with register rules |
-| 7.3.1–3, B.2, F.1 | 211102.1 | Macros and Info, relocation and indirect split strings |
-| 7.3.2.2, B.2 | 181003.1, 220708.1 | Info and Location, split references and CU restriction |
-| 7.4 | 210622.1, 180326.1 | [Wire](wire.md) format widths and [Tables](tables.md) consistency for a supplied set of references |
-| 7.5.3–4 | 180613.1, 221114.1, 171103.1 | Info, user ranges, indirect and implicit forms, call-origin class |
-| 7.34 | 230329.1 | [Tables](tables.md) contiguity of independently delimited tables |
-| A | 211108.1 | Info, applicability of artificial attribute |
-| D.2.1, E.3.2 | 241231.1, 171130.1 | Editorial corrections to examples |
+| 1 | 200505.1 | Editorial. |
+| 2.5.1.5, 2.6.1.1.4, 7.5.5 | 230120.1 | Partial. [Info](info.md) confines section-relative DIE references to one object. Expression calls and implicit pointers still need the same boundary. |
+| 2.5.1.7, D.1.3 | 230808.1 | Partial. [Location](location.md) uses entry registers for a single register description. General entry expressions are open. |
+| 2.6.1.2 | 181205.1 | Modeled. A piece without a description is unavailable. See `hole_unavailable`. |
+| 2.17 | 211022.1 | Modeled. Equal endpoints cover no PC. See the [list tests](../../../Silmaril/Dwarf/Location/SectionTests.lean). |
+| 3.1.1, 6.2.4 | 210628.1 | Partial. [Line](line.md) retains path components. Resolving them against the linked image remains external. |
+| 3.1.2–3, 7.5.5 | 200709.1, 250311.1, 221203.1 | Partial. Split units use local indexed strings. General selection must distinguish the skeleton's address base from local string and list bases, and account for contribution-relative offsets. |
+| 3.2.5 | 181019.1 | Open. A resolved link alone does not check the root kind of an imported unit. |
+| 3.4 | 211103.1 | Partial. [Bindings](bindings.md) allows a missing return PC. This alone cannot identify recursion or an optimized-out call. |
+| 3.9 | 200505.7, 241231.2 | Modeled for supported reduced scopes. See the [bindings examples](../../../Silmaril/Dwarf/Bindings/Examples.lean) for the first bounded interval and explicit ranges. |
+| 5.7.10 | 180517.1 | Open. [Types](types.md) excludes variants without a discriminant. |
+| 6.1.1, 6.1.1.4.1 | 200505.2, 200505.4 | Partial. [Names](names.md) uses an explicit object and augmentation bytes, with only the empty and opt-in LLVM0700 cases. |
+| 6.1.1.4.5, 6.1.1.4.7 | 210218.1, 250131.1 | Partial. Folding is ASCII-only. Numeric parents relative to the entry pool are open. |
+| 6.2, 6.2.2, 6.2.4 | 240320.2, 200505.6, 180914.1 | Modeled in the reader. Matrix events retain flags and discriminators. The v5 directory table has a count. See the [line tests](../../../Silmaril/Dwarf/Line/Checks.lean). Producer compression is open. |
+| 6.3.1, 6.3.3.1, 7.3.2.2 | 200602.1 | Open. [Macros](macros.md) excludes split file tables. |
+| 6.4.2.4 | 230103.1 | Modeled. [Frame](frame.md) saves and restores the CFA with the register rules. See the [state-stack test](../../../Silmaril/Dwarf/Frame/Tests.lean). |
+| 7.3.1–3, B.2, F.1 | 211102.1 | Partial. Info restricts direct split string pointers. General relocation and split macro references are open. |
+| 7.3.2.2, B.2 | 181003.1, 220708.1 | Partial. Info rejects split `ref_addr`. Full split-file restrictions and expression references remain open. |
+| 7.4 | 210622.1, 180326.1 | Partial. [Wire](wire.md) uses the format's offset width. [Tables](tables.md) checks format agreement for supplied formats. No global discovery of all references of a unit. |
+| 7.5.3–4 | 180613.1 | Open for general vendor tags and attributes. Unknown values fail in Info's standard profile. |
+| 7.5.3–4 | 221114.1, 171103.1 | Modeled. Repeated indirect selectors, implicit constants and reference-class call origins have [Info tests](../../../Silmaril/Dwarf/Info/Tests.lean). |
+| 7.34 | 230329.1 | Partial. [Tables](tables.md) proves adjacency of supplied extents. Framing alone cannot exclude padding that resembles a valid record. |
+| A | 211108.1 | Informative. A general applicability check for the artificial attribute is open. |
+| D.2.1, E.3.2 | 241231.1, 171130.1 | Editorial corrections to examples. |

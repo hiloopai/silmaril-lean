@@ -1,11 +1,105 @@
-# DWARF 5 feature map
+# DWARF 4 and 5 feature review
 
 Use this map with the [topic guides](README.md) and
-[errata inventory](errata.md). Numbers refer to DWARF 5. A topic name
-assigns work. Only the linked guides' explicit profiles and theorem
-statements describe released support.
+[errata inventory](errata.md). The review distinguishes implemented
+profiles, proof assumptions and work still open in the standards.
+
+## What a successful check means
+
+This review uses the public [Lean tree at 132305cb30](https://github.com/hiloopai/silmaril-lean/tree/132305cb3009ac85620cfba3cd5c79fec32e8b39/Silmaril/Dwarf).
+Consult the topic guides for additions after that revision.
+DWARF 5 §1.3.12 allows producers to describe different subsets of
+the same program. An absent optional description can be valid DWARF
+and still fail a compiler's requirement to recover a particular value.
+A rejected input may use a standard feature outside a reader's profile.
+
+1. **Representation.** Does the bounded byte slice satisfy the grammar
+   of this version? Check the actual reference coordinate, required
+   format, permitted form and target kind. A cursor in bounds can point
+   inside an unrelated record.
+2. **Interpretation.** Which rows, entries, locations or rules do those
+   bytes describe? A checked projection may discard fields. Agreement
+   on that projection alone gives no guarantee for the discarded fields.
+3. **Truth.** Compare the result with independent evidence for the
+   same instruction, object and activation. A compiler IR specification
+   must say which states and facts require coverage. Reusing decoded
+   data for the expected value makes the comparison circular.
+4. **Production.** A field roundtrip prevents truncation and preserves
+   the suffix. A producer of a section must also satisfy its grammar,
+   fix up links, handle relocations and establish the intended meaning.
+
+## Released profiles and remaining standard work
+
+The columns cross-reference the two editions. The tests are reproducible
+examples for a subset of each row. The last column includes optional
+features of the **standard** as well as missing proofs. No row certifies
+an entire chapter.
+
+| DWARF 4 | DWARF 5 | Public contract and tests | Still needed |
+| --- | --- | --- | --- |
+| §§7.2, 7.4, 7.6, 7.25–26 | §§7.2, 7.4, 7.6, 7.30–31, 7.34 | [Wire](wire.md) and [Tables](tables.md) check bounded fields, both byte orders, tagged offsets and contribution framing. [Writer examples](../../../examples/dwarf/Wire.lean) cover range checks and LEB limits. | Complete section writers, relocation and link correctness at arbitrary alignment. Format agreement for all references of a CU. Segmented targets (§2.12), wider values and address widths beyond the chosen profile. |
+| §§2.1–3, 3.1–2, 7.5 | Same, plus §7.26 | [Info](info.md) checks unit headers, forest shape, standard classes, unique reference targets and string sources. [Compiler tests](../../../tests/dwarf/info.sh) compare a limited function signature. | Full abbreviation and payload byte correspondence, legal targets and sibling semantics, tag-specific requirements, imported units, declaration cycles and decoder completeness. |
+| §§2.4–6, 2.16–19, 7.7, 7.24 | §§2.4–6, 2.16–19, 7.7, 7.25, 7.27–29 | [Location](location.md) covers expression and list subsets, simultaneous copies, gaps, pieces and scope comparison at every PC. [Compiler tests](../../../tests/dwarf/location_compilers.py) check selected states. | General stack and control flow, procedures, address spaces, nested entry state, implicit pointers, TLS, dynamic attributes and non-integer typed values. Full list grammar and proof that a direct reference lands on a list boundary. |
+| §§2.7–15, 2.20, 2.22, 3.3–7, 4 | §§2.7–15, 2.20, 2.22, 3.3–9, 4 | [Bindings](bindings.md) checks concrete local identity, acyclic origin chains, nearest providers, active scopes, inline ancestry and selected v5 call facts. The [section client](../../../examples/dwarf/Bindings.lean) tests lists, gaps and missing evidence. | Full declaration and call parameter interpretation, globals, labels, with/try/catch scopes, common blocks, namelists, object lifetime and proof that the supplied binding slice is complete. |
+| §§2.21, 5, 7.8–18, 7.27 | §§2.21, 2.23–24, 5, 7.8–18, 7.20, 7.32 | [Types](types.md) compares selected decoded layouts and a larger normalized graph with compiler facts. [C probe](types.c) checks field layout. | Broader DIE-to-graph translation, signature computation across type families, all value vocabularies, alignment, variants, inheritance, dynamic bounds and language/ABI rules. |
+| §§6.1, 7.19–20 | §§6.1, 7.19, 7.21, 7.33 | [Names](names.md) checks projected symbols and address ranges as sets. [Fixtures](../../../tests/dwarf/names.sh) exercise v2 public tables and v5 name indexes. | Multi-CU/TU name indexes, parent offsets, type hashes, Unicode folding, DIE linkage and independent reader grammar. |
+| §§6.2, 7.21 | §§6.2, 7.22 | [Line](line.md) relates decoding to a grammar, execution to a matrix and lookup to a supplied source relation. [LLVM comparison](../../../tests/dwarf/line_oracle.py) checks rows. | Full file metadata, split strings, extension skipping, path resolution and independent CU/file linkage. A second decoder cannot establish source truth. |
+| §§6.3, 7.22 | §§6.3, 7.23 | [Macros](macros.md) checks import expansion, file nesting and exact event agreement. [Fixtures](../../../tests/dwarf/macros.sh) exercise producer histories. | Byte grammar, v5 operand tables, indexed and supplementary operands, split file indexes and actual directive semantics. |
+| §§6.4, 7.23 | §§6.4, 7.24 | [Frame](frame.md) links CIEs and FDEs, compiles rows, and checks caller recovery. [Expression tests](../../../Silmaril/Dwarf/Frame/Scalar/Tests.lean) cover the three expression rules. | Complete operand and expression grammar, arbitrary register layouts, ABI defaults, interpreting the end of unwinding and relating caller evidence to the call instruction. |
+| §7.3 | §§3.1, 7.3 | [Package](package.md) checks selected cells and probes. [Tests](../../../tests/dwarf/package.sh) compare original and packaged bytes. Info pairs supplied split and supplementary identities. | Required columns, overlap and global probe validity, partition-relative reference translation, skeleton inheritance, object discovery and checksum verification. |
+
+### Expression and unwind obligations
+
+In §§2.5–6 distinguish a stack value, a register location, a memory
+address and an unavailable piece. The local tree decoder implements
+only the operators in the [opcode inventory](location.md#byte-coverage).
+Its final stack restriction, expression size cap and integer widths
+are profile choices. The scalar frame interpreter accepts stack
+copy/drop operations and requires eager register and word reads.
+Neither contract alone proves the other interpreter correct.
+Branch targets, termination, arithmetic exceptional cases and typed
+stack effects require explicit rules when extending either profile.
+
+Under §6.4.2, start a CFA expression with an empty stack and a
+register expression with the CFA. Load through the result of
+`DW_CFA_expression`. Use the result of `DW_CFA_val_expression`
+directly. The restrictions on references into other debug sections,
+object context and recursive CFA evaluation apply even to blocks on
+unrequested columns. Checking recovery at a PC exercises only the
+requested rules. A whole-program syntax check must examine the other
+blocks as well. Under §6.4.4 an undefined return column can end
+unwinding. A recovered return address need not identify the call site.
+
+The [joint checker](validation.md) compares every selected local copy
+and the requested caller columns on the same snapshot. Its default
+unwind evaluator excludes expressions. The
+[mutation tests](../../../Silmaril/Dwarf/Validation/Tests.lean) change
+machine and reference inputs separately. Correctness throughout an
+execution additionally needs complete independent state coverage or
+a proved invariant.
+
+### Compatibility choices
+
+V4 type units, public tables and legacy lists belong to the v4 standard.
+V5 split units, packages, supplementary objects and segmented
+addressing are standard features even where support is partial.
+Keep the following options separate from those obligations.
+
+* Info's three GNU flags, the LLVM0700 name-index projection and
+  Bindings' producer convention for file zero have explicit opt-ins.
+* GNU v4 split units, location views, GNU macro and public-name
+  variants and platform `.eh_frame` encodings have separate semantics.
+* Legacy CIE version 1 or 3 header compatibility requires an external
+  target width. It does not establish DWARF 2/3 conformance.
+* The caller supplies decompressed and relocated section bytes.
+  ELF, Mach-O and Wasm container rules are separate from DWARF.
+  Unaligned address and section-offset relocation remains a standard
+  toolchain obligation (v4 §7.25, v5 §7.30).
 
 ## Information and meaning
+
+The following work map uses DWARF 5 section numbers. A topic names
+the place to extend the contract, even if the feature is still open.
 
 | Sections | Validation obligation | Topic |
 | --- | --- | --- |
@@ -37,7 +131,7 @@ statements describe released support.
 | 7.19, 7.21, 7.33 | Index attributes, addresses and name hashing. | Names |
 | 7.22–7.24 | Line, macro and unwind instructions. | Line, Macros, Frame |
 | 7.26 | Indexed string offsets and base ownership. | Info |
-| 7.30, 7.34 | Cross-section dependencies and contiguous table layout. | Info, Tables |
+| 7.30, 7.34 | Unaligned production and relocation, and contiguous tables. | Wire, object adapters, Tables |
 | 7.32 | Compute and check type signatures. | Types, Package |
 
 Appendices A and B help cross-check attribute applicability and

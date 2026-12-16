@@ -10,13 +10,14 @@ compatibility profile and a [checked reader adapter](wire.md#wasm).
 
 ## Coverage and work order
 
-The [feature map](features.md) assigns work by section. A link below
+The [feature review](features.md) cross-references v4 and v5 sections,
+released profiles, tests and outstanding obligations. A link below
 points to an independently released topic. Its public headers can be
 imported directly, even before the aggregate includes them.
 Each topic guide separates the executable profile, the proved contract,
 test evidence and omissions. An entry in the work column is a goal.
-The [pinned errata inventory](errata.md) assigns the corrections by
-feature. Implementation and review of individual entries remain open.
+The [pinned errata inventory](errata.md) distinguishes the corrections
+modeled in these profiles from partial coverage, open work and editorial changes.
 No claim of full chapter or version conformance follows from recognizing a section or reading a field.
 
 | DWARF 5 division | Public results | Work by feature |
@@ -33,12 +34,12 @@ No claim of full chapter or version conformance follows from recognizing a secti
 | 7 Data representation | [Wire](wire.md) · [Tables](tables.md) · [Package](package.md) · [Info](info.md) | Unit and abbreviation headers, form classes, opcode tables, indexed offsets, supplementary files, split units and package indexes. |
 | Appendices | — | Check attribute applicability, code tables and examples against the relevant topic. Track producer conventions and examples separately. |
 
-Start with bounded contributions, then follow references through units and
-tables. For DWARF 4 add type units, legacy location/range lists, line and
-macro records, and public name/type tables. Keep GNU forms, GNU split DWARF,
-compressed object sections, relocations, segmented addresses and ABI-specific
-`.eh_frame` separate from the base profiles. Test ordinary linked compiler
-output and adversarial mutations before widening each profile.
+For compiler output, start with [bounded reads and checked writes](wire.md)
+and [table layout](tables.md), then follow references through units.
+V4 type units, legacy lists and public tables have separate profiles.
+Segmented addresses and v5 split and supplementary objects are standard
+features. The [compatibility review](features.md#compatibility-choices)
+separates these from producer extensions and object-format conventions.
 
 ## Two distinct obligations
 
@@ -64,10 +65,16 @@ When updating the aggregate, export the topic's public theorem header.
 Runtime consumers can import the topic's definitions separately.
 Include the header in the [axiom audit](../../../tests/dwarf/Axioms.lean)
 so the audit can also inspect proofs behind private imports.
+At integration time run the [catalog check](../../../tests/dwarf/catalog.py)
+to find missing public or audit imports. It follows the repository's
+one-module-per-line import convention. Pass `--errata FILE` to also
+verify the uncompressed HTML digest and compare the listed issue IDs.
+This optional offline check does not assess the content of a correction.
 
 ```sh
 lake build --wfail +Silmaril.Dwarf +Silmaril.Wasm.Tools.Dwarf.Wire.Thms
 lake env lean -DwarningAsError=true tests/dwarf/Axioms.lean
 lake env leanchecker --fresh Silmaril.Dwarf
 node tests/ssa/krishnaswami/check_docs.cjs
+python3 tests/dwarf/catalog.py
 ```
