@@ -9,13 +9,13 @@ Adapted from `tests/ssa/sail-rav-scheduler/Audit.lean`. -/
 open Lean
 
 run_cmd do
-  let root := `Silmaril.SSA.BaseS7.Thms
-  let env ← importModules #[{ module := root }] {} (level := .private)
+  let roots := #[`Silmaril.SSA.BaseS7.Thms, `Silmaril.SSA.BaseS7.Commute.Thms]
+  let env ← importModules (roots.map fun root => { module := root }) {} (level := .private)
   let topics := [`Silmaril.SSA.BaseS7, `Silmaril.Proofs.SSA.BaseS7]
   for topic in topics do
     forEachModuleInDir (topic.toString.replace "." "/") fun suffix => do
       unless (env.getModuleIdx? (topic ++ suffix)).isSome do
-        throwError "Missing {topic ++ suffix} from {root}"
+        throwError "Missing {topic ++ suffix} from BaseS7 headers"
   let doc ← IO.FS.readFile "docs/projects/compilers/ssa-v2/comparisons/base-s7.md"
   for (tag, ind, count) in [("D", `SSA.Ref.Der, 123), ("H", `SSA.RuleCorrespondence.HeapRule, 14)] do
     let some (.inductInfo info) := env.find? ind | throwError "Missing {ind}"
