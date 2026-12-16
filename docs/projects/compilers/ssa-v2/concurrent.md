@@ -172,16 +172,18 @@ including (M6′), and (A1–A6) see [executions](assertions.md#executions),
 [ghosts](assertions.md#ghosts) and [parallel execution](assertions.md#parallel).
 (M4, M6, M8–M12) are comparisons with the one-frame theory.
 
-- [ ] (K1) Tokens, partial joins, cancellation, obligations, support and
-  (W1) for parts. Compare `Thread.Tok`, `Thread.Obs`, `part_W1` and
-  `lpart_W1` with the [existing CSL](integration.md#separation-logic).
+- [x] (K1) Tokens, partial joins, cancellation, obligations, support and
+  (W1) for parts. [Ownership comparison](comparisons/traces.md#safety).
+  W1 on the base lifts to both parts. The [process CSL](integration.md#separation-logic)
+  invariant alone supplies neither lock shares nor wait levels.
 - [x] (K2) [Scheduler and pool](../../../../Silmaril/SSA/Krishnaswami/Thread/Pool/Thms.lean).
   Under equivariance, `exitsTo_run_iff`, `faults_run_iff`,
   `blocked_run_iff` and `diverges_run_iff` match the four
   possibilities separately. Exit comparison uses nominal restriction.
-- [ ] (K3a–e,g) Safety under return, bind, frame, consequence and
-  invariant/variant loops. Total implies partial. Distinguish the
-  greatest and least safety predicates and chosen and determined splits.
+- [x] (K3a–e,g) Safety under return, bind, frame, consequence and
+  invariant/variant loops. Total implies partial. Partial safety
+  uses the greatest relation, total safety the least. Erasure
+  forgets the annotated choice of split.
 - [x] (K3f,h,i) [Total tree embedding and hidden names](../../ssa-closed-pool-safety.md).
   `triple_embed_total` covers supported base trees with local
   actions. `partial_smul` and `total_smul` cover equivariant
@@ -230,14 +232,20 @@ Model §§5.8–5.9 and monad proofs (`concurrent/proofs-monad.md`). Preserve ex
 a position, positions covered and infinite interaction with the environment.
 Combining the three non-exit observations can invalidate nonblocking.
 
-- [ ] (G1–G2) Plain and nominal segments, waiting, monotone bind,
-  iteration and the four complete Elgot laws. Compare supported maps to
-  the plain-set interface and discharge strength.
+- [x] (G1–G2) Plain and nominal segments, waiting, monotone bind,
+  iteration and the four complete Elgot laws. [The admissible maps](comparisons/traces.md#segments-and-typed-equality)
+  are arbitrary on plain segments. For nominal segments one
+  finite support must work in both input and position.
+  `dagger_strength` carries parameters through feedback.
+  Codiagonal needs preservation of the divergence label
+  at motionless inner feedback.
 - [x] (G3) `Machine.seg`, `agreeNom_iff_segFam` and `refNom_iff_le`.
   Use fitting environments with names and keep the size hypothesis in
   the reverse comparison.
-- [ ] (G4) First-segment bisimulation, uniformity, quotient of supported
+- [x] (G4) First-segment bisimulation, uniformity, quotient of supported
   trees, `toRes`, `resLift`, `bisim_iff_segFam_cutCls` and `Bisim.tEq`.
+  `factors_toRes_iff` gives unique factorization through
+  the quotient. A nominal coproduct would require more.
 - [x] (G4) [Bounded finality](../ssa-resumption-model.md).
   `exists_image` identifies the quotient with the image of tree
   denotations for a small separating family of tests.
@@ -264,10 +272,13 @@ Combining the three non-exit observations can invalidate nonblocking.
   unrestricted quotient in general. Its two trees are unsafe.
   The check can step on the whole while faulting on the child's
   own part. This violates `LocalEnabled`.
-- [ ] (G5) Typed thread equality `TEq`, including reflexivity on safe
+- [x] (G5) Typed thread equality `TEq`, including reflexivity on safe
   trees, frame, transitivity, sequencing, nodes and loops. The pin
-  uses lock-precision hypotheses. Check discharge via the standard
-  formula grammar separately from the [revised general release rule](corrections.md#after-the-pin).
+  uses lock-precision hypotheses. `Std.precise` supplies both
+  owned-part and formula-part precision. **Negative**
+  `ReleaseTest.not_reflexive` drops the first premise and
+  fails even with total safety. This part cannot fit a pool.
+  Compare the [revised general release rule](corrections.md#after-the-pin).
 - [x] (G5) [Krishnaswami’s loop uniformity](../../ssa-krishnaswami-extensions.md)
   `Machine.TEq.unif` works with safe bodies at both invariants, a
   supported state map and the body equation on the first invariant.
@@ -284,10 +295,13 @@ Model §5.10 and pool proofs (`concurrent/proofs-pools.md`). Decision 28 adds a 
 by stop, and requires fresh ids from the environment. A refutation for
 the former table-only semantics does not settle a law in this model.
 
-- [ ] (P0) Fit, outbox and tables, good pools, preservation by steps
+- [x] (P0) Fit, outbox and tables, good pools, preservation by steps
   and environment moves, and no fault on finite runs.
-- [ ] (P1–P3) Compare frame and unframe simulations and
-  replacement of one thread to the statements in the notes.
+- [x] (P1–P3) [Frame and replacement](comparisons/traces.md#pools).
+  `FrRel` compares all four observations. Add the frame
+  back on return until collection. `LeS.replace` requires
+  the source pool good and known, matching thread and stop
+  token, W1, persistence, equivariance and no invention.
 - [x] (P1) [Trace tests](../../ssa-pool-traces.md).
   `PoolTraces.equiv_iff` uses named words for the four observations.
   `History.le_iff` and `History.equiv_iff` admit literal histories
@@ -343,8 +357,12 @@ the former table-only semantics does not settle a law in this model.
   of (P7) above. The preorder proofs also use precision and
   monotonicity. `PoolBisim.strict_fork` separates the directions
   of `TRef` without asserting strict inclusion for the pools.
-- [ ] (P8) Identify exactly which frame, replacement, congruence
-  and segment rules hold for the chosen order.
+- [x] (P8) [Order congruences](comparisons/traces.md#pools).
+  Right bind uses monotone posts. Left bind needs non-stopping
+  prefixes and two safe composites. Fork compares both
+  continuations and feedback needs a common monotone invariant.
+  `LeS.of_segFam` compares actual continuations at ends,
+  with known part names and a common universe.
 - [x] (P9a) [First segments](../../../../Silmaril/SSA/Krishnaswami/Thread/PoolBridgeCut/Thms.lean).
   `Pool.LeS.of_cut` and `Pool.EquivS.of_cut` lift nominal
   refinement and agreement on cuts of supported safe trees.

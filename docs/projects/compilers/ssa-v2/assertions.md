@@ -310,29 +310,35 @@ tree calculus changes the semantics.
 
 The (M·) entries also index the concurrent machine proofs (`concurrent/proofs-machine.md`).
 Their single-frame conclusions have a different meaning from agreement
-beside an environment.
+beside an environment. See the [execution proofs and counterexamples](comparisons/actions.md).
 
-- [ ] (M0) Theory §§2.1, 2.5, 3.2–3.3. Equivariance, support, avoiding
+- [x] (M0) Theory §§2.1, 2.5, 3.2–3.3. Equivariance, support, avoiding
   names and outcomes modulo restriction. In the shallow assertion
-  interface equivariance is a hypothesis.
-- [ ] (M1) §§2.2–2.4. Ordered trees, bottom, fixed-point induction and
+  interface equivariance is a hypothesis. `Names.history`
+  avoids the constructed history even along infinite paths.
+- [x] (M1) §§2.2–2.4. Ordered trees, bottom, fixed-point induction and
   fusion, continuous monads and `Tree.indexedElgotFreyd`.
 - [x] (M1) [Freeness on sets](../ssa-resumption-model.md).
   `freeInstances` gives the unique iteration-preserving monad
   morphism interpreting the actions in a complete Elgot monad.
   `preserves_strength` covers the canonical strength. For the
   named quotient, see [(G4)](concurrent.md#segments).
-- [ ] (M2) §§3.1, 3.4–3.5. Compose exits, faults and divergence with
+- [x] (M2) §§3.1, 3.4–3.5. Compose exits, faults and divergence with
   bound names. **Negative** With unrestricted inhale, allocation followed
-  by free can become observable after stoup substitution.
-- [ ] (M3–M4) §§3.6–3.7. `Triple.bind`, `Triple.frame`, `Agree.bind`.
+  by free can become observable after stoup substitution
+  (`Inhale.observable`). For equivariant steps and supported
+  inputs, `out_bind` uses no invention and closes exits under
+  prefix binders.
+- [x] (M3–M4) §§3.6–3.7. `Triple.bind`, `Triple.frame`, `Agree.bind`.
   Retain the triple for the prefix.
-- [ ] (M5, M5↓, M6′) §§3.8–3.10. Invariant, total variant with pure
+- [x] (M5, M5↓, M6′) §§3.8–3.10. Invariant, total variant with pure
   well-founded order and uniqueness under decrease (`Agree.dagger_unique`).
-- [ ] (M6) §§3.11–3.12. `SimHyp.out_eq`. Require deterministic simulation,
+- [x] (M6) §§3.11–3.12. `SimHyp.out_eq`. Require deterministic simulation,
   or a deterministic first loop and nonblocking second loop. **Negative**
-  A nondeterministic bound chosen by inhale can lose divergence.
-- [ ] (M10–M11) §4. Invariance, sequencing, iteration and generators
+  `Choice.lost_divergence` uses a bound chosen by inhale.
+  The repaired `simulate` also needs total simulation,
+  invariant triples and the one-round square.
+- [x] (M10–M11) §4. Invariance, sequencing, iteration and generators
   for read-only, deterministic and nonblocking effects. **Negative**
   One witness tree need not work over a disjunction or existential.
 - [x] (M8, M12) §§6.4–6.5, 8.2 [Local outcomes](../../../../Silmaril/SSA/LocalOutcomes/README.md).
@@ -351,9 +357,16 @@ beside an environment.
   before a seal, but sealing first picks a finite budget.
   The well-typed orders are fault-free. `not_derivable` rules
   out that equation in the pinned sequential calculus.
-- [ ] **Conjecture** Can (M8) be derived syntactically under (I9)?
-  For (I3) alone, test exchange with total or finitely branching
-  prefixes. The counterexample uses unbounded nondeterminism.
+- [x] (M8) **Negative for derivability** [Two interpretations](comparisons/actions.md#m8-and-the-boundary-of-the-refutation).
+  In the local machine `Exchange.holds` proves the equation
+  with I9, two nonblocking grades and separately typed inputs.
+  The common theory registers primitive swaps but admits a
+  second interpretation where divergence separates the orders.
+  `underivable` excludes every derivation in that theory.
+  A richer table of signature laws may change derivability.
+- [ ] **Conjecture** Does I3 suffice for semantic exchange of
+  total or finitely branching nonblocking prefixes? The
+  seal counterexample uses unbounded nondeterminism.
 - [ ] **Research** Find a locality criterion for inhale and other
   models satisfying (W2), which excludes the proposed fractional heap.
 

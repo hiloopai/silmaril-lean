@@ -444,7 +444,15 @@ followed by remapping its back edges with the second body at
   prefix and divergence with no more environment moves. W1,
   locality and a good, known pool suffice. The frame can vary
   with a fixed table, outbox and live children.
-- [ ] **Conjecture** Under locality and the round equation alone,
+- [x] [Feedback prefixes](comparisons/traces.md#feedback-that-drops-names).
+  Under `UnifHyp` and forward round inclusion,
+  `unif_divAt_of_reach_bot` handles any reachable thread
+  at bottom. `unif_divAt` handles infinite tails inside
+  finitely many rounds. Neither needs locality or retention.
+  `liveBoundary_of_failure` requires any remaining failure
+  to reach a live feedback boundary at every depth, retaining
+  possible divergence there. The witnesses can vary with depth.
+- [ ] **Conjecture** Under locality and the round equation,
   does the forward inclusion for divergence at a position hold?
   The first model violates locality. The second separates only
   infinite interaction.
