@@ -75,8 +75,8 @@ theorem joinDestroy {a : Tm S .pure Γ (.base T.tid)}
   have h : Region .tot L (.destroy v r)
       (((obsA T Γ m O).star Q.assn).star ((permit x v R).star F)) := by
     rw [returns]
-    convert hd using 1 <;> ac_rfl
+    convert hd using 1; ac_rfl
   unfold outside
-  convert join_tot (v := a) hw order h using 1 <;> ac_rfl
+  convert join_tot (v := a) hw order h using 1; ac_rfl
 
 end Silmaril.SSA.PthreadCSL.Proofs

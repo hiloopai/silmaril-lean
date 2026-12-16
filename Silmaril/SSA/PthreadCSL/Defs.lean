@@ -25,6 +25,8 @@ structure Share where
 def whole : Share := ⟨1, one_pos, le_refl 1⟩
 def half : Share := ⟨1 / 2, Std.half_pos', Std.half_le_one⟩
 
+noncomputable section
+
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
   {I : Ref.Model 𝔸 S W} {T : ThrModel I} {Γ : Ctx S}
 
@@ -44,5 +46,7 @@ def guard (x : Share) (v : Tm S .pure Γ (.base T.lck)) (R : FmlIn T Γ)
 def inside (x : Share) (v : Tm S .pure Γ (.base T.lck)) (R : FmlIn T Γ)
     (m : WithTop ℕ) (O : Finset ℕ) (F : CAssn T Γ) : CAssn T Γ :=
   R.assn.star (guard x v R m O F)
+
+end
 
 end Silmaril.SSA.PthreadCSL

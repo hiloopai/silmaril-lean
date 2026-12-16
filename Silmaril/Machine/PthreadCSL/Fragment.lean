@@ -34,4 +34,10 @@ def Projects {T : Type} [DecidableEq T] (a : Futex.Addr) (m : Mem) (zs : List (T
   (∃ w, Execution Mutex.OwnerStep (fun _ => none) (zs.flatMap emit) w ∧ Represents a q w) ∧
     ∀ x, x < a.val ∨ a.val + 4 ≤ x → n x = m x
 
+abbrev Waiting (T : Type) := RA.State T × Futex.Slots T
+
+/-- Only actual futex calls may occur between the two linearization points. -/
+def parking {T : Type} [DecidableEq T] (s u : Waiting T) : Prop :=
+  ∃ t c r e, Futex.handler RA.finalMem t c r e s u
+
 end Silmaril.Machine.PthreadCSL
