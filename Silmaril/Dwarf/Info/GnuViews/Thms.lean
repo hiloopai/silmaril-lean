@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Info.GnuViews.Defs
 import Silmaril.Proofs.Dwarf.Info.GnuViews.Forms
+import Silmaril.Proofs.Dwarf.Info.GnuViews.Pairs
 
 /-! # Exact forms and scope of the GNU view profile -/
 
@@ -36,5 +37,28 @@ theorem raw (trace : Traversal.Complete p e src obj sp idx) (hu : u ∈ idx.unit
     p = .gnuViews ∧ u.header.version = .v5 ∧ a.reference? = none ∧
       ∃ n, a = ⟨0x2137, 0x17, .unsigned n⟩ ∨ a = ⟨0x2138, 0x0b, .unsigned n⟩ :=
   Proofs.Dwarf.Info.GnuViews.raw trace hu hd ha name
+
+variable {h : Header} {x : Pair} {us : List DebugUnit}
+
+theorem project_iff : project h d a = some x ↔ Applies h d a x :=
+  Proofs.Dwarf.Info.GnuViews.project_iff
+
+theorem pair_members (ok : Applies h d a x) :
+    x.source ∈ d.attrs ∧ x.companion ∈ d.attrs ∧
+      x.source.reference? = none ∧ x.companion.reference? = none :=
+  Proofs.Dwarf.Info.GnuViews.pair_members ok
+
+theorem check_iff : check us ↔ Applicable us :=
+  Proofs.Dwarf.Info.GnuViews.check_iff
+
+theorem decode_iff : GnuViews.decode e src obj sp = .ok idx ↔
+    Traversal.decode .gnuViews e src obj sp = .ok idx ∧ Applicable idx.units :=
+  Proofs.Dwarf.Info.GnuViews.decode_iff
+
+/-- Covers all DIEs, even in a separately obtained complete interpretation. -/
+theorem complete (ok : GnuViews.decode e src obj sp = .ok idx) :
+    Traversal.Complete .gnuViews e src obj sp idx ∧
+      ∀ alt, Traversal.Complete .gnuViews e src obj sp alt → Applicable alt.units :=
+  Proofs.Dwarf.Info.GnuViews.complete ok
 
 end Silmaril.Dwarf.Info.GnuViews
