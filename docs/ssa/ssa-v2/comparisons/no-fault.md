@@ -120,9 +120,12 @@ with the universal post. In `Examples.stop_gap` there are no returns.
 The only token formula accepts every part and the post accepts only the
 empty part. `stop_run` exhibits an actual detached stop depositing a
 nonempty part. This refutes deriving the stop bound from (R-f) and
-(R-r) alone. It leaves general stop transfer along an order comparison
-open. The indexed-post example below refutes general return transfer
-even under five-clause equality.
+(R-r) alone. For a [fixed pool state](pool-rules-865fa836.md#what-does-the-union-of-two-pools-guarantee),
+the missing test is inclusion of the principal’s reachable stop parts
+in the post at each knowledge set. [Across an order comparison](stop-transfer.md),
+fixed stop guarantees transfer. Growth of an indexed stop post alone
+does not suffice. The indexed-post example below refutes general
+return transfer even under five-clause equality.
 
 ## What changes at e62cbca4
 
@@ -148,6 +151,7 @@ bound. `GoodQRev` only checks the live threads and fit.
 | Restriction to one unit | [`Free.beside`, `FreeQ.beside`][union] merge runs using W1 and persistent actions. The post version takes monotonicity because the merged run may know fewer names. The result concerns this sibling observer. |
 | P4 fork | [`Domain.fork`, `LeS.fork`][fork] use the P3 machine laws. Compare the continuations at every allowed split and fresh child id, with the child’s stop formula and the parent’s handle. Supply the two composite domains, or derive them using support, precision and an available split. |
 | O3 law proofs | [`poolOrder_of_sreach`][laws] transfers every `Observations.Test` when the upper pool steps to the lower one, under W1, equivariance and known starts. [`poolOrder_of_isim`][laws] and [`poolOrder_of_until`][fork] expose the extra matching obligation on related states. |
+| O3 fork-past at `865fa836` | [`Reorder.fork_past`](reorder.md) moves a total local prefix of the parent before the fork, preserving all five observations. Locality alone can lose a child result. |
 | Temporary lock | [`EquivS.newlock_destroy`][laws] proves both directions for domain members under W1 and equivariance. [`Domain.newlock_destroy`][laws] constructs the longer side from support, a precise available split and membership of the continuation. |
 
 Two details explain why these proofs work.

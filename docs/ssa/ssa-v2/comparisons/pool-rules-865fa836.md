@@ -53,15 +53,17 @@ before any step deposits the part. The empty run counts.
 - `initial_token` bounds every such part by the original run token
   if the id was known initially and the runs are fault-free.
   By `okAt_iff_of_token`, it suffices that this token’s meaning lies
-  in the stop post at every larger knowledge set. An absent token
-  rules out a live stop altogether.
+  in the stop post at every larger knowledge set. Eligibility
+  (`StopOk`) gives the reverse inclusion. An absent token rules
+  out a live stop altogether.
 - `okAt_iff_univ` needs no knowledge premise. An unrestricted stop
   post makes the two checks equivalent at this state.
 
 These are independent Silmaril proofs. They need neither monotonicity
 nor the support law W1. Keep the state fixed when using them.
 Under W1, at a known, fitting state with a named observer,
-`Sound.of_known` supplies the extra fit and support checks in J0.
+[`Sound.of_known`](../../../../tests/ssa/krishnaswami/RunsCompatibility.lean)
+supplies the extra fit and support checks in J0.
 In a tree triple, changing `Sp` can change the eligible starts.
 
 For two different programs see [transfer of stop guarantees](stop-transfer.md).
@@ -143,7 +145,7 @@ closed scheduler adequacy belong to the proposed change of order.
 For the separate Silmaril results use these comparisons.
 
 - [Graded run judgments](graded-run-validity.md) keep the action laws
-  and equality-rule restrictions explicit. [H3](resource-bounds-5f29657e.md#what-the-six-source-commits-prove)
+  and equality-rule restrictions explicit. [Krishnaswami’s H3](../krishnaswami-runs.md#validity-and-the-pool-order)
   uses safety below the comparison. [Transfer on the no-fault
   domain](stop-transfer.md) works for fixed posts. Under W1, an
   independent return post and a reflecting stop post also suffice.
@@ -151,6 +153,53 @@ For the separate Silmaril results use these comparisons.
 - [G4](open-lock.md) gives exact share conditions for the two lock
   comparisons. [N7 and N8](natural-order.md) distinguish divergence,
   run-valid results and the posts attainable by reannotation.
+
+### Continue after reordering a fork
+
+Silmaril proves [fork-past](reorder.md) and [J4 with live children](run-bind.md)
+independently. To combine them, take `early` with the fork first
+and `late` with the parent’s local prefix first. Check totality
+of the prefix on the parent part of **every** admissible split
+and fault freedom and support of both composites. Under the
+machine laws above, `Reorder.fork_past` gives `order` below.
+
+Use the direction `late ≤ early` to recover the fixed intermediate
+post. Then extend the initial reservation by the names of both
+the returned value and its part to check the continuation. The final post may
+depend on knowledge. This gives a triple for the rewritten sequence
+without claiming a general congruence for bind.
+
+Save the example for the token machine as `Continue.lean`.
+
+```sh
+lake build --wfail +Silmaril.SSA.Refinement.RunBind.Thms \
+  +Silmaril.SSA.Refinement.StopTransfer.Thms \
+  +Silmaril.SSA.Refinement.Observations.Examples.Thms
+lake env lean -DwarningAsError=true Continue.lean
+```
+
+```lean
+module
+import Silmaril.SSA.Refinement.RunBind.Thms
+import Silmaril.SSA.Refinement.StopTransfer.Thms
+import Silmaril.SSA.Refinement.Observations.Examples.Thms
+
+open SSA SSA.Refinement Nom Pool Machine.DetCounter Observations.Examples
+attribute [local instance] parts tokens
+
+-- For fork-past, use the two comparisons returned by Reorder.fork_past.
+example {early late : Program} {D : Finset ℕ} {k : PUnit → Program}
+    {Mid : Set (PUnit × Part ℕ World PUnit)}
+    {Post : Finset ℕ → Set (PUnit × Part ℕ World PUnit)}
+    (order : NoFault.EquivS (mach ℕ) sem (fun _ => ∅) D early late owned)
+    (start : ValidRuns (mach ℕ) sem (fun _ => Mid) (fun _ => ∅) D early owned)
+    (hk : FunSupports (↑D : Set ℕ) k)
+    (next : ∀ x r, (x, r) ∈ Mid →
+      ValidRuns (mach ℕ) sem Post (fun _ => ∅) (D ∪ supp x ∪ supp r) (k x) r) :
+    ValidRuns (mach ℕ) sem Post (fun _ => ∅) D (late.bind k) owned :=
+  RunBind.bind_fixed tok_w1 mach_persAct mach_equivariant mach_noInvent
+    sem_equivariant hk (StopTransfer.fixed_down order.2 start) next
+```
 
 ## Check the difference at a live stop
 
