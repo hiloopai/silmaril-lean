@@ -4,6 +4,7 @@ public import Silmaril.SSA.RepresentationHavoc.Defs
 
 import Silmaril.Proofs.SSA.RepresentationHavoc.Transport
 import Silmaril.Proofs.SSA.RepresentationHavoc.Sequence
+import Silmaril.Proofs.SSA.RepresentationHavoc.Laws
 
 /-! New semantic H2 results for Neel Krishnaswami’s λ_lab. See
 [the guide](../../../docs/projects/compilers/ssa-representation-havoc.md). -/
@@ -123,5 +124,18 @@ theorem simulates_bind {P Q : Set W} {R F : X → Set W} {D : LTyR I Γ l} {γ :
     (st : Tracks I P Q R F s t) (cd : ∀ x, Simulates (R x) (F x) D γ (c x) (d x)) :
     Simulates P Q D γ (Tree.bind s c) (Tree.bind t d) :=
   Proofs.simulates_bind hE hI hW hs ht hc hd st cd
+
+variable (hW2 : NomSepAlg.W2 𝔸 W)
+include hW2
+
+/-- At the unrestricted effect every run of the stoup terminates without fault or blocking. -/
+theorem eta_total (L D : LTyR I Γ l) (prec : Precise D) :
+    ValidLab .tot (represented L D) (eta D) ((represented L D).set Fx.none) :=
+  Proofs.eta_total hE hI hW hW2 L D prec
+
+/-- A second reset at a represented exit is observationally redundant. -/
+theorem eta_idem (L D : LTyR I Γ l) (prec : Precise D) :
+    EqLab (represented L D) ((eta D).ssubst (eta D)) (eta D) (represented L D) :=
+  Proofs.eta_idem hE hI hW hW2 L D prec
 
 end SSA.Ref.RepresentationHavoc
