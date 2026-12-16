@@ -29,7 +29,7 @@ limit. It is a separate premise, `hmax`, of the read-back theorems only. No fuel
    signed writer (`sleb`), so they are generally not the minimal `u32` encoding (64 is written
    `[0xC0, 0x00]`). The grammar's `U32` is not just a length bound. It also requires the encoding
    to terminate within five bytes, with the final byte's unused high bits zero, and to denote the
-   index. The proof module's `sleb_U32` proves all of this for the signed writer on every
+   index. `Binary.sleb_U32` in `CoreGrammar.IndexThms` derives these facts from `S33.u32` for
    `n < 2 ^ 32`.
 3. **Read-back** (`decode_shell`, `decode_moduleBytes_shell`): the certified Core decoder returns
    exactly `m` on those bytes, and therefore on whatever `Binary.moduleBytes P` returns.

@@ -18,70 +18,71 @@ section Native
 
 set_option backward.isDefEq.respectTransparency false
 
+variable {Φ : Type} [HasTy Φ (Ty S.Base)] (J : InstructionModel (Ty.denote I.base) Φ I.T)
 variable {n : Nat} {β : BoundCtx (Ty S.Base) n} {X Y Z : Ty S.Base}
-  {a b : Code S n} {c d : Code S (n + 1)} {e : Code S (n + 2)}
+  {a b : Tm Empty Φ n} {c d : Tm Empty Φ (n + 1)} {e : Tm Empty Φ (n + 2)}
   (ρ : BoundEnv (Ty.denote I.base) β)
 
-theorem eval_bv (i : Fin n) : evaluate I (.bv (i := i)) ρ = Tree.ret (ρ i) :=
-  eval_bv_cast I i rfl ρ
+theorem eval_bv (i : Fin n) : evalWith I J (.bv (i := i)) ρ = Tree.ret (ρ i) :=
+  eval_bv_cast I J i rfl ρ
 
-theorem eval_op (f : Op S) (da : Derivation (Op S) .nil β a (instrSrc f)) :
-    evaluate I (.op (f := f) da) ρ = Tree.bind (evaluate I da ρ) ((instructions I).eval f) := by
-  rw [evaluate, Derivation.denote]
+theorem eval_op (f : Φ) (da : Derivation Φ .nil β a (instrSrc f)) :
+    evalWith I J (.op (f := f) da) ρ = Tree.bind (evalWith I J da ρ) (J.eval f) := by
+  rw [evalWith, Derivation.denote]
   rfl
 
-theorem eval_let (da : Derivation (Op S) .nil β a X)
-    (dc : Derivation (Op S) .nil (.snoc β X) c Y) :
-    evaluate I (.let₁ da dc) ρ = Tree.bind (evaluate I da ρ) (fun x => evaluate I dc (ρ.snoc x)) := by
-  rw [evaluate, Derivation.denote]
+theorem eval_let (da : Derivation Φ .nil β a X)
+    (dc : Derivation Φ .nil (.snoc β X) c Y) :
+    evalWith I J (.let₁ da dc) ρ = Tree.bind (evalWith I J da ρ) (fun x => evalWith I J dc (ρ.snoc x)) := by
+  rw [evalWith, Derivation.denote]
   rfl
 
-theorem eval_pair (da : Derivation (Op S) .nil β a X) (db : Derivation (Op S) .nil β b Y) :
-    evaluate I (.pair da db) ρ = Tree.bind (evaluate I da ρ) (fun x =>
-      Tree.bind (evaluate I db ρ) (fun y => Tree.ret (x, y))) := by
-  rw [evaluate, Derivation.denote]
+theorem eval_pair (da : Derivation Φ .nil β a X) (db : Derivation Φ .nil β b Y) :
+    evalWith I J (.pair da db) ρ = Tree.bind (evalWith I J da ρ) (fun x =>
+      Tree.bind (evalWith I J db ρ) (fun y => Tree.ret (x, y))) := by
+  rw [evalWith, Derivation.denote]
   rfl
 
-theorem eval_split (da : Derivation (Op S) .nil β a (.product X Y))
-    (de : Derivation (Op S) .nil (.snoc (.snoc β X) Y) e Z) :
-    evaluate I (.let₂ da de) ρ =
-      Tree.bind (evaluate I da ρ) (fun p => evaluate I de ((ρ.snoc p.1).snoc p.2)) := by
-  rw [evaluate, Derivation.denote]
+theorem eval_split (da : Derivation Φ .nil β a (.product X Y))
+    (de : Derivation Φ .nil (.snoc (.snoc β X) Y) e Z) :
+    evalWith I J (.let₂ da de) ρ =
+      Tree.bind (evalWith I J da ρ) (fun p => evalWith I J de ((ρ.snoc p.1).snoc p.2)) := by
+  rw [evalWith, Derivation.denote]
   rfl
 
-theorem eval_inl (da : Derivation (Op S) .nil β a X) :
-    evaluate I (.inl (h := hasCase) (B := Y) da) ρ =
-      Tree.bind (evaluate I da ρ) (fun x => Tree.ret (.inl x)) := by
-  rw [evaluate, Derivation.denote]
+theorem eval_inl (da : Derivation Φ .nil β a X) :
+    evalWith I J (.inl (h := hasCase) (B := Y) da) ρ =
+      Tree.bind (evalWith I J da ρ) (fun x => Tree.ret (.inl x)) := by
+  rw [evalWith, Derivation.denote]
   rfl
 
-theorem eval_inr (db : Derivation (Op S) .nil β b Y) :
-    evaluate I (.inr (h := hasCase) (A := X) db) ρ =
-      Tree.bind (evaluate I db ρ) (fun y => Tree.ret (.inr y)) := by
-  rw [evaluate, Derivation.denote]
+theorem eval_inr (db : Derivation Φ .nil β b Y) :
+    evalWith I J (.inr (h := hasCase) (A := X) db) ρ =
+      Tree.bind (evalWith I J db ρ) (fun y => Tree.ret (.inr y)) := by
+  rw [evalWith, Derivation.denote]
   rfl
 
-theorem eval_case (da : Derivation (Op S) .nil β a (.coprod X Y))
-    (dc : Derivation (Op S) .nil (.snoc β X) c Z) (dd : Derivation (Op S) .nil (.snoc β Y) d Z) :
-    evaluate I (.case (h := hasCase) da dc dd) ρ =
-      Tree.bind (evaluate I da ρ) (Sum.elim (fun x => evaluate I dc (ρ.snoc x))
-        (fun y => evaluate I dd (ρ.snoc y))) := by
-  rw [evaluate, Derivation.denote]
-  refine congrArg (Tree.bind (evaluate I da ρ)) ?_
+theorem eval_case (da : Derivation Φ .nil β a (.coprod X Y))
+    (dc : Derivation Φ .nil (.snoc β X) c Z) (dd : Derivation Φ .nil (.snoc β Y) d Z) :
+    evalWith I J (.case (h := hasCase) da dc dd) ρ =
+      Tree.bind (evalWith I J da ρ) (Sum.elim (fun x => evalWith I J dc (ρ.snoc x))
+        (fun y => evalWith I J dd (ρ.snoc y))) := by
+  rw [evalWith, Derivation.denote]
+  refine congrArg (Tree.bind (evalWith I J da ρ)) ?_
   funext e
   cases e <;> rfl
 
-theorem eval_iter (da : Derivation (Op S) .nil β a X)
-    (dc : Derivation (Op S) .nil (.snoc β X) c (.coprod Y X)) :
-    evaluate I (.iter (h := rfl) da dc) ρ =
-      Tree.bind (evaluate I da ρ) (Tree.dagger (fun x => evaluate I dc (ρ.snoc x))) := by
-  rw [evaluate, Derivation.denote]
-  change Tree.bind (evaluate I da ρ) (Tree.dagger (fun x => Tree.bind (evaluate I dc (ρ.snoc x)) Tree.ret)) = _
+theorem eval_iter (da : Derivation Φ .nil β a X)
+    (dc : Derivation Φ .nil (.snoc β X) c (.coprod Y X)) :
+    evalWith I J (.iter (h := rfl) da dc) ρ =
+      Tree.bind (evalWith I J da ρ) (Tree.dagger (fun x => evalWith I J dc (ρ.snoc x))) := by
+  rw [evalWith, Derivation.denote]
+  change Tree.bind (evalWith I J da ρ) (Tree.dagger (fun x => Tree.bind (evalWith I J dc (ρ.snoc x)) Tree.ret)) = _
   simp only [Tree.bind_ret]
 
-theorem eval_par (da : Derivation (Op S) .nil β a X) (db : Derivation (Op S) .nil β b Y) :
-    evaluate I (.par da db) ρ = I.sch.inter (evaluate I da ρ) (evaluate I db ρ) := by
-  rw [evaluate, Derivation.denote]
+theorem eval_par (da : Derivation Φ .nil β a X) (db : Derivation Φ .nil β b Y) :
+    evalWith I J (.par da db) ρ = I.sch.inter (evalWith I J da ρ) (evalWith I J db ρ) := by
+  rw [evalWith, Derivation.denote]
   exact Tree.bind_ret _
 
 end Native
@@ -148,14 +149,14 @@ set_option backward.isDefEq.respectTransparency false in
 theorem evaluate_value (v : SSA.Tm S .pure Γ A) (γ : I.env Γ) :
     evaluate I (parDerivation v) (environment I γ) = Tree.ret (pack I (I.val v γ)) := by
   induction Γ, A, v using SSA.Tm.up.induct <;>
-    simp only [parDerivation, SSABridge.derivation, Isotope.LetParIter.derivation, SSA.Ref.Model.val] at *
+    simp only [evaluate, parDerivation, SSABridge.derivation, Isotope.LetParIter.derivation, SSA.Ref.Model.val] at *
   · rw [derive_var, eval_bv_cast, read_index]
   · rename_i _ _ _ ih
     rw [eval_op, ih, Tree.ret_bind, eval_pure]
   · rename_i _ _ ih ik
     rw [eval_let, ih, Tree.ret_bind]
     exact ik (_, _)
-  · rw [evaluate, Derivation.denote]
+  · rw [evalWith, Derivation.denote]
     rfl
   · rename_i _ _ ih ik
     rw [eval_pair, ih, ik, Tree.ret_bind, Tree.ret_bind, pack_pair]

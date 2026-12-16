@@ -23,10 +23,12 @@ theorem decisionCoverage (link : attachedDecision rs = true) :
   have profile := (Bool.and_eq_true_iff.mp old).1
   have labels := (of_decide_eq_true (Bool.and_eq_true_iff.mp profile).2).1
   have exactSlots : (selectDecision rs).map Prod.fst = decisionSlots := by
-    simp only [selectDecision,selectLimits,List.map_append,List.map_take,List.map_drop,labels]
+    simp only [selectDecision,decisionWith,List.append_nil,selectLimits,
+      List.map_append,List.map_take,List.map_drop,labels]
     resolve_refl
   refine ⟨exactSlots,?_,?_⟩
-  · simp only [decisionSlots,List.pairwise_append,List.mem_append,List.mem_range'_1,
+  · simp only [decisionSlots,decisionSlotsWith,List.append_nil]
+    simp only [List.pairwise_append,List.mem_append,List.mem_range'_1,
       List.mem_cons,List.not_mem_nil,or_false]
     repeat' first
       | apply And.intro
@@ -39,7 +41,7 @@ theorem decisionCoverage (link : attachedDecision rs = true) :
 theorem restrictDecision (sat : Satisfied fs c rs) : Satisfied fs c (selectDecision rs) := by
   intro r hr
   apply sat
-  simp only [selectDecision,selectLimits,List.mem_append] at hr
+  simp only [selectDecision,decisionWith,List.append_nil,selectLimits,List.mem_append] at hr
   repeat' first | exact List.mem_of_mem_drop (List.mem_of_mem_take hr) | rcases hr with hr|hr
 
 theorem decisionSupports (link : attachedDecision rs = true)
@@ -47,8 +49,18 @@ theorem decisionSupports (link : attachedDecision rs = true)
     Satisfied fs c (selectOperands rs) ∧ Satisfied fs c decisionRows := by
   rw [← of_decide_eq_true (Bool.and_eq_true_iff.mp link).2]
   constructor <;> intro r hr <;> apply sat <;>
-    simp only [selectDecision,selectOperands,decisionCuts,Nat.sub_zero,List.mem_append] at hr ⊢ <;>
+    simp only [selectDecision,decisionWith,List.append_nil,selectOperands,
+      decisionCuts,Nat.sub_zero,List.mem_append] at hr ⊢ <;>
     grind only
+
+theorem operandLimits {v : OperandBodies} (a : OperandAdmits s d v fs)
+    (ol : attachedOperands rs = true) (old : Satisfied fs c (selectOperands rs)) :
+    s.lower.eval c e0 e0 = -2147483648 ∧ s.upper.eval c e0 e0 = 2147483647 := by
+  have vs := (supports (operandSupports ol old).1).2
+  have vl := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ol).1).1
+  have bs : Satisfied fs c (selectLimits rs) := fun r hr => vs r (List.mem_append_left _ hr)
+  rw [of_decide_eq_true (Bool.and_eq_true_iff.mp vl).2] at bs
+  exact limitsAt a.profile.order bs
 
 /-- First derive the primitive read from the 487 rows without knowing
 which arm is enabled. Only then use the seven comparison rows. -/
@@ -59,11 +71,7 @@ theorem decision {v : OperandBodies} {w : DecisionBodies} (a : DecisionAdmits s 
   have ol := (Bool.and_eq_true_iff.mp link).1
   obtain ⟨eq,reads⟩ := operands a.operands ol old p
   have first := eq.first.symm.trans reads.guardRead
-  have vs := (supports (operandSupports ol old).1).2
-  have vl := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ol).1).1
-  have bs : Satisfied fs c (selectLimits rs) := fun r hr => vs r (List.mem_append_left _ hr)
-  rw [of_decide_eq_true (Bool.and_eq_true_iff.mp vl).2] at bs
-  obtain ⟨lo,hi⟩ := limitsAt a.operands.profile.order bs
+  obtain ⟨lo,hi⟩ := operandLimits a.operands ol old
   obtain ⟨inner,tested,num,flag⟩ := comparison a extra lo hi first
   change d.branch.eval c e0 e0 = false at flag
   rw [flag] at reads

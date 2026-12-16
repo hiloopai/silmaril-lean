@@ -1,0 +1,89 @@
+module
+
+public import Silmaril.SSA.Krishnaswami.Thread.TEqSmul.Thms
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.TEqLaws.Thms
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/TEqSmul.lean
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+
+public section
+
+universe u
+
+namespace SSA
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [NomSepAlg 𝔸 W]
+  {Fml : Type u} [Nominal 𝔸 Fml] {X : Type u} [Nominal 𝔸 X]
+
+namespace Machine
+
+variable {M : Machine 𝔸 S W} {sem : Fml → Set (Part 𝔸 W Fml)}
+  {Q Q' : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} {Sp Sp' : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+  {D : Finset 𝔸} {c c' : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+theorem TEqRev.proof_smul (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (π : FinPerm 𝔸)
+    (hQ : ∀ D₁ y, y ∈ Q D₁ → π • y ∈ Q' (D₁.map π.toEmbedding))
+    (hSp : ∀ D₁ y, y ∈ Sp D₁ → π • y ∈ Sp' (D₁.map π.toEmbedding))
+    (h : M.TEqRev sem Q Sp D c c' p) :
+    M.TEqRev sem Q' Sp' (D.map π.toEmbedding) (π • c) (π • c') (π • p) := by
+  refine TEqRev.coind (fun Q' Sp' D' c₁ c₁' p₁ => ∃ (Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml))
+      (Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)),
+      (∀ D₁ y, y ∈ Q D₁ → π • y ∈ Q' (D₁.map π.toEmbedding)) ∧
+      (∀ D₁ y, y ∈ Sp D₁ → π • y ∈ Sp' (D₁.map π.toEmbedding)) ∧
+      M.TEqRev sem Q Sp (D'.map π⁻¹.toEmbedding) (π⁻¹ • c₁) (π⁻¹ • c₁') (π⁻¹ • p₁)) ?_
+    ⟨Q, Sp, hQ, hSp, by rwa [FinPerm.map_map_inv, inv_smul_smul, inv_smul_smul, inv_smul_smul]⟩
+  clear h hQ hSp
+  rintro Q' Sp' D' c₁ c₁' p₁ ⟨Q, Sp, hQ, hSp, h⟩
+  have hF := h.unfold
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · have := Finset.map_subset_map (f := π.toEmbedding).2 hF.part
+    rwa [map_supp, smul_inv_smul, FinPerm.map_inv_map] at this
+  · exact (hF.safe.smul hE hsem π hQ hSp).cast (FinPerm.map_inv_map π D') (smul_inv_smul π c₁)
+      (smul_inv_smul π p₁)
+  · exact (hF.safe'.smul hE hsem π hQ hSp).cast (FinPerm.map_inv_map π D') (smul_inv_smul π c₁')
+      (smul_inv_smul π p₁)
+  · have h1 := hF.seg.smul hE π
+    rw [FinPerm.map_inv_map, Tree.smul_cut, Tree.smul_cut, smul_inv_smul, smul_inv_smul] at h1
+    have h2 : π • (π⁻¹ • p₁).1 = p₁.1 := smul_inv_smul π p₁.1
+    rw [h2] at h1
+    refine h1.mono subset_rfl fun G e e' h' he => ?_
+    have h3 := he.smul (R' := fun Q Sp D c c' p => (∃ (Q₀ : Finset 𝔸 → Set (X × Part 𝔸 W Fml))
+        (Sp₀ : Finset 𝔸 → Set (Part 𝔸 W Fml)),
+        (∀ D₁ y, y ∈ Q₀ D₁ → π • y ∈ Q (D₁.map π.toEmbedding)) ∧
+        (∀ D₁ y, y ∈ Sp₀ D₁ → π • y ∈ Sp (D₁.map π.toEmbedding)) ∧
+        M.TEqRev sem Q₀ Sp₀ (D.map π⁻¹.toEmbedding) (π⁻¹ • c) (π⁻¹ • c') (π⁻¹ • p)) ∨
+        M.TEqRev sem Q Sp D c c' p) (Q' := Q') (Sp' := Sp') hsem π
+      fun m G' c c' p' hr => Or.inl ⟨_, _, m.post_perm π hQ, m.stop_perm hsem π hSp, by
+        rwa [FinPerm.map_map_inv, inv_smul_smul, inv_smul_smul, inv_smul_smul]⟩
+    rw [FinPerm.map_inv_map, smul_inv_smul, smul_inv_smul] at h3
+    have h4 : π • ((π⁻¹ • h', (π⁻¹ • p₁).2) : Part 𝔸 W Fml) = (h', p₁.2) := by
+      show (π • π⁻¹ • h', π • π⁻¹ • p₁.2) = _
+      rw [smul_inv_smul, smul_inv_smul]
+    rwa [h4] at h3
+
+theorem TEqRev.proof_smul_image (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (π : FinPerm 𝔸) (h : M.TEqRev sem Q Sp D c c' p) :
+    M.TEqRev sem (fun D' => π • Q (D'.map π⁻¹.toEmbedding))
+      (fun D' => π • Sp (D'.map π⁻¹.toEmbedding)) (D.map π.toEmbedding) (π • c) (π • c')
+      (π • p) :=
+  h.proof_smul hE hsem π
+    (fun D₁ y hy => by
+      show π • y ∈ π • Q ((D₁.map π.toEmbedding).map π⁻¹.toEmbedding)
+      rw [FinPerm.map_map_inv]
+      exact Set.smul_mem_smul_set hy)
+    (fun D₁ y hy => by
+      show π • y ∈ π • Sp ((D₁.map π.toEmbedding).map π⁻¹.toEmbedding)
+      rw [FinPerm.map_map_inv]
+      exact Set.smul_mem_smul_set hy)
+
+end Machine
+
+end SSA

@@ -93,6 +93,63 @@ matching finite prefix implies neither fairness nor an infinite simulation.
 Linux refinement, SSA translation validation and glibc verification remain
 outside these results.
 
+## Race policies and defined executions
+
+Import [Race.Thms](Race/Thms.lean) for the four namespaces above.
+The profiles, race policies and reverse replay come from
+[ExtensionRace](../ExtensionRace/README.md). The proofs use the same
+control, mixed word, initial memory and observed heap throughout.
+
+| Declaration in each namespace | What it gives |
+| --- | --- |
+| `sc_tso_replay` | SC → TSO for either policy, unconditionally |
+| `tso_ra_replay` | TSO → RA for either policy, with the client discipline below |
+| `ww_ladder` | SC with write/write UB ⊆ TSO with write/write UB ⊆ RA with write/write UB ⊆ SC with full-conflict UB |
+| `conflict_iff` | With full-conflict UB, all three profiles admit exactly the same observations |
+| `drf_iff` | If SC cannot reach a full conflict from the given start, all three have exactly the same **defined** observations |
+
+The last four rows use these hypotheses on the control graph.
+
+* **Mutex** requires no separation. `Mutex.protected_iff` discharges
+  the SC safety hypothesis of `drf_iff` with
+  `ExtensionRace.Mutex.ProtectedOffers .sc P q m`.
+* **Futex** uses `Futex.Reserved words P`. Use `Futex.separated_reserved`
+  if the client supplies `ExtensionRace.Futex.Separated words P`.
+  `Futex.sc_ra_replay` and `Futex.ra_conflict_iff` are unconditional.
+* **AtomicWord** and **WithFutex** use their respective
+  `ExtensionRace` profiles' `Separated words P`. This checks every
+  possible ordinary **read or write**, as well as the reserved keys of
+  API offers. `separated_events` establishes the forward word condition
+  on actual TSO runs. The reverse simulation relies on separation of
+  ordinary data from atomic publication.
+
+Given `sep : ExtensionRace.WithFutex.Separated words P` and an
+observation `h : ExtensionRace.WithFutex.Checked .tso p P q q' m es u`,
+the Lean term `ExtensionRace.checked_mono (WithFutex.tso_ra_replay sep) h`
+gives `ExtensionRace.WithFutex.Checked .ra p P q q' m es u`.
+`ExtensionRace.fault_mono` uses the same replay for faults. An undrained
+prefix can end at the first ready racing offer, before validating its
+tentative reply. Equality of waiter slots preserves readiness. After a
+reachable fault the policy admits arbitrary observations, so one must
+apply `separated_events` to the witness prefix. The queried word after
+UB may have no execution.
+
+Every defined run embeds into either checked interpretation by
+`ExtensionRace.base_to_checked`. For the final diagonal only
+**full-conflict-clean** prefixes need replay on SC. The full check may
+already fault on a read/write pair before the first write/write conflict.
+Only explicit mutex handoffs and ordered word operations create
+cross-thread monitor edges in these profiles. Neither MFENCE nor a
+plain RA load, failed CAS or futex wake supplies such an edge.
+
+For the [word-only lock fragment](../AtomicWord/WithFutex/Defs.lean),
+`WithFutex.fragment_separated` and `fragment_safe` hold for any thread
+type with decidable equality. `fragment_iff` identifies all six checked
+interpretations with the defined SC observations, even from intermediate
+program counters. The initial memory model state still has idle slots
+and empty buffers. The fragment has **no ordinary payload offers**.
+Clients adding payload accesses must establish their own safety.
+
 ## Checked examples
 
 [Litmus.Thms](Litmus/Thms.lean) provides three tests.
@@ -106,7 +163,20 @@ outside these results.
 * `handoff` transfers the existing two-thread contended word/futex
   execution, including its parking table and final heap.
 
+[Race.Litmus.Thms](Race/Litmus/Thms.lean) adds four checks.
+
+* `wait_checked_gap` and `update_checked_gap` exhibit the same failures
+  under either UB policy. `single_safe` excludes faults in single-thread
+  clients by thread order alone.
+* `checked_handoff` finds a **single** heap for the contended schedule
+  under all three models and both policies.
+* `pending_prefix` and `mixed_fault` give a [mixed client](Race/Litmus/Defs.lean)
+  with a disjoint payload store, successful CAS and parking wait.
+  The first writer parks with its FIFO still nonempty. The second
+  writer is ready to issue a conflicting store. There was no release
+  from the first writer. This TSO write/write fault replays on RA.
+
 ```sh
-lake build --wfail +Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Litmus.Thms
-lake env leanchecker --fresh Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Litmus.Thms
+lake build --wfail +Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Litmus.Thms
+lake env leanchecker --fresh Silmaril.Machine.MemInterface.V2.Sail.ExtensionSimulation.Race.Litmus.Thms
 ```

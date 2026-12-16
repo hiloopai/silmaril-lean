@@ -1,0 +1,89 @@
+module
+
+public import Silmaril.SSA.Krishnaswami.Conc.MetaEtaVal.Thms
+public import Silmaril.SSA.KrishnaswamiRevised.Conc.MetaRewrite.Thms
+public import Silmaril.SSA.KrishnaswamiRevised.Conc.MetaBeta.Thms
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/MetaEtaVal.lean
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+
+public section
+
+namespace SSA
+
+open Nom SepAlg
+
+open scoped Pointwise ProdAlg
+
+namespace Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [NomSepAlg 𝔸 W]
+  {I : Model 𝔸 S W} {T : ThrModel I} {𝓔 : CEffAlgRev T} {Sg : Specs I} {Ax : CAx T} {Γ : Ctx S}
+
+variable {R : CRuleRev → Prop} {μ : Mode} {l : S.LTy} {L : LTyR T.parts Γ l} {P : CAssn T Γ}
+  {ε : 𝓔.E Γ}
+
+theorem GenRegRev.proof_newlock_precise_aux {t : CTm T Γ l .reg}
+    (h : GenRegRev Sg Ax R (CDerOnRev Sg 𝓔 Ax R) μ L t P ε) :
+    ∀ (R₀ : FmlIn T Γ) (r : CTm T (.base T.lck :: Γ) l .reg), t = .newlock R₀ r →
+      (∀ γ, Precise T.sem (R₀.at γ)) ∨ P.Entails .bot := by
+  induction h with
+  | rule c hR hc hs hμ hL hP hle =>
+    intro R₀ r ht
+    subst ht
+    obtain ⟨_, _, _, _, hpr, _, _⟩ := CStepRev.newlock_inv hc hs
+    exact .inl hpr
+  | or _ _ hP ih₁ ih₂ =>
+    intro R₀ r ht
+    rcases ih₁ R₀ r ht with h₁ | h₁
+    · exact .inl h₁
+    rcases ih₂ R₀ r ht with h₂ | h₂
+    · exact .inl h₂
+    exact .inr fun γ w hw => (hP γ hw).elim (fun h => h₁ γ h) fun h => h₂ γ h
+  | @ex Γ l μ L t A P P₀ ε _ hP ih =>
+    intro R₀ r ht
+    subst ht
+    rcases ih (R₀.ren Ren.wk) (r.ren Ren.wk.lift) rfl with h₁ | h₁
+    · by_cases hA : Nonempty (I.ty A)
+      · obtain ⟨a⟩ := hA
+        refine .inl fun γ => ?_
+        have := h₁ ((γ, a) : I.env (A :: Γ))
+        rwa [show (R₀.ren Ren.wk).at ((γ, a) : I.env (A :: Γ)) = R₀.at γ from
+          congrArg R₀.at (I.renEnv_wk γ a)] at this
+      · exact .inr fun γ w hw => by
+          obtain ⟨a, _⟩ := hP γ hw
+          exact (hA ⟨a⟩).elim
+    · exact .inr fun γ w hw => by
+        obtain ⟨a, ha⟩ := hP γ hw
+        exact h₁ _ ha
+  | bot hP =>
+    intro _ _ _
+    exact .inr hP
+
+variable (hC : 𝓔.ThreadCongr) (hS : ∀ c, c.isGen = true → R c) (hI : ¬ R .roInv)
+  (hE : ¬ R .eqEffectReg) (hE' : ¬ R .eqEffectLab)
+
+include hC hS hI hE hE'
+
+theorem CDerOnRev.proof_prod_eta {A B : S.Ty} {v : Tm S .pure Γ (.prod A B)}
+    {r : CTm T (.prod A B :: Γ) l .reg}
+    (h : CDerOnRev Sg 𝓔 Ax R (.reg μ L (.letpair v (r.subst Subst.pair)) P ε)) :
+    CDerOnRev Sg 𝓔 Ax R (.reg μ L (r.subst₁ v) P ε) := by
+  have h₁ := (h.letpair_inv hS hI hE hE').subst_typing (hS _ rfl) hE hE' trivial
+    (((Subst.id Γ).cons (.letpair v (.var (.s .z)))).cons (.letpair v (.var .z)))
+  simp only [CJudgRev.subst] at h₁
+  rw [LTyR.substS_wk_cons, LTyR.substS_wk_cons, LTyR.substS_id, CEffAlgRev.subst_wk_cons,
+    CEffAlgRev.subst_wk_cons, 𝓔.subst_id, CTm.subst_subst] at h₁
+  have h₂ := h₁.sim hC (hS _ rfl) hE hE'
+    ((CTm.Sim.refl r).subst (Model.substEnv_pair_proj v))
+  refine .conseq (hS _ rfl) _ h₂ fun γ w hw => ⟨?_, ?_⟩
+  · show w ∈ P.sat (T.parts.substEnv (Subst.id Γ) γ)
+    rwa [T.parts.substEnv_id]
+  · show T.parts.val v (T.parts.substEnv (Subst.id Γ) γ) =
+      (T.parts.val (.letpair v (.var (.s .z))) γ, T.parts.val (.letpair v (.var .z)) γ)
+    rw [T.parts.substEnv_id]
+    simp only [Model.val, Model.var]
+
+end Ref
+
+end SSA

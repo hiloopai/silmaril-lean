@@ -98,6 +98,8 @@ def inventory(out):
                     + "\n" for _, _, pos, bs, _ in rows)
     imports, funcs = symbols()
     checked_symbols = collections.defaultdict(list)
+    read("lake", "build", "--wfail", "+Silmaril.Machine.MachineIR.Dispatch.Defs",
+         "+Silmaril.Machine.MachineIR.External.Defs", "+Silmaril.Machine.MachineIR.Leaves.Defs")
     tags = []
     for line in read("lake", "env", "lean", "-DwarningAsError=true", "--run",
                      HERE / "Inventory.lean", input=stdin).splitlines():
@@ -110,8 +112,12 @@ def inventory(out):
             _, name, pc, *raw = line.split()
             checked_symbols[name].append((int(pc), bytes(map(int, raw))))
         else:
-            tags.append(line)
-    paths = {row[3]: tag for row, tag in zip(rows, tags, strict=True)}
+            path, lane = line.split()
+            tags.append((path, lane))
+    paths = {}
+    for row, tag in zip(rows, tags, strict=True):
+        if paths.setdefault(row[3], tag) != tag:
+            raise ValueError(f"inconsistent translation at {row[1]:x}")
     for name, slices in checked_symbols.items():
         start = slices[0][0]
         end = start + sum(len(bs) for _, bs in slices)
@@ -120,18 +126,22 @@ def inventory(out):
         if slices != [(pc, bs) for _, pc, _, bs, _ in rows if start <= pc < end]:
             raise ValueError(f"instruction slice mismatch for {name}")
     counts = collections.Counter()
+    lanes = collections.Counter()
+    crosswalk = collections.defaultdict(collections.Counter)
     opcodes = collections.defaultdict(collections.Counter)
     per_section = collections.defaultdict(collections.Counter)
     branches = collections.Counter()
     starts = {}
     with (out / "instructions.csv").open("w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["section", "va", "offset", "bytes", "assembly", "path"])
+        writer.writerow(["section", "va", "offset", "bytes", "assembly", "path", "lane"])
         for section, pc, file, bs, asm in rows:
-            path = paths[bs]
-            starts[pc] = (pc + len(bs), path)
-            writer.writerow([section, hex(pc), hex(file), bs.hex(), asm, path])
+            path, lane = paths[bs]
+            starts[pc] = (pc + len(bs), lane)
+            writer.writerow([section, hex(pc), hex(file), bs.hex(), asm, path, lane])
             counts[path] += 1
+            lanes[lane] += 1
+            crosswalk[path][lane] += 1
             per_section[section][path] += 1
             words = asm.split()
             op = words[0]
@@ -148,10 +158,12 @@ def inventory(out):
                     key = "direct_calls" if op == "call" else "direct_jumps"
                     imports[target[1]][key] += 1
 
-    def covered(pc, size):
+    def covered(pc, size, *, symbolic):
         end = pc + size
         while pc < end:
-            if pc not in starts or starts[pc][1] == "unsupported":
+            if pc not in starts or starts[pc][1] == "undecoded":
+                return False
+            if symbolic and starts[pc][1] == "concrete":
                 return False
             pc = starts[pc][0]
         return pc == end
@@ -163,13 +175,17 @@ def inventory(out):
                   checked_symbols=sorted(checked_symbols),
                   checked_sites=sum(map(len, checked_symbols.values())),
                   legacy_sites=sum(counts[k] for k in ("bir", "integer", "simd")),
-                  paths=counts, unique_slices=len(paths), unique_paths=collections.Counter(paths.values()),
+                  paths=counts, lanes=lanes, lanes_by_path=crosswalk, unique_slices=len(paths),
+                  unique_paths=collections.Counter(path for path, _ in paths.values()),
+                  unique_lanes=collections.Counter(lane for _, lane in paths.values()),
                   sections=per_section, mnemonics=opcodes, branches=branches, imports=imports,
                   function_rows=len(funcs), nonempty_extents=len(extents),
-                  fully_classified_extents=sum(covered(*ext) for ext in extents))
+                  fully_classified_extents=sum(covered(*ext, symbolic=False) for ext in extents),
+                  fully_symbolic_extents=sum(covered(*ext, symbolic=True) for ext in extents))
     (out / "report.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
     print(f"{len(rows)} sites, {len(extents)} distinct nonempty function extents")
-    print(dict(counts))
+    print('Decode paths', dict(counts))
+    print('Summary lanes', dict(lanes))
 
 
 if __name__ == "__main__":

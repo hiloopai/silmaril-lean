@@ -2,6 +2,8 @@ module
 
 import Silmaril.Machine.MachineIR.Profiles.Validate
 import Silmaril.Machine.MachineIR.External.Thms
+import Silmaril.Machine.MachineIR.Dispatch.Thms
+meta import Silmaril.Machine.MachineIR.Dispatch.Defs
 meta import Silmaril.Machine.MachineIR.Profiles.Validate
 meta import Silmaril.Machine.MachineIR.External.Defs
 
@@ -64,6 +66,31 @@ private def check (bytes : List Byte) (s : State) (test : State → Bool) : Bool
 private def vectors (x y : BitVec 128) : State :=
   let s := fixture 0
   { s with cpu := (s.cpu.writeX .xmm0 x).writeX .xmm1 y }
+
+-- A synthetic mixed-lane test using real SQLite instruction encodings.
+-- The input includes an exact 2.0 in XMM1. PXOR clears the old contents
+-- of XMM0 before ADDSD. RET reads the saved return slot.
+private def mixed (changed : Bool) : Option Bool := do
+  let slices := [[0x31, 0xc0], [0xf6, 0xd8], [0x66, 0x0f, 0xef, 0xc0],
+    [0xf2, 0x0f, 0x58, 0xc1], [0xc3]]
+  let t ← assemble 0x10060 slices
+  let s := mapped slices.flatten 0x10060 0
+  let cpu := (s.cpu.writeX .xmm0 0xffffffffffffffff).writeX .xmm1 0x4000000000000000
+  let m ← if changed then s.memory.writeBytes 0x1006b [0xc2] else some s.memory
+  match run (Dispatch.step t) 5 ⟨cpu, m⟩ with
+  | .ok (.ok r) =>
+    return !changed && r.cpu.core.rip == 0x6000 && r.cpu.core.read .rax == 0 &&
+      r.cpu.readX .xmm0 == 0x4000000000000000
+  | .error .changed => return changed
+  | _ => none
+
+#guard mixed false == some true
+#guard mixed true == some true
+
+example : (Dispatch.fromBytes [0xf2, 0x0f]).isNone = true := by decide +kernel
+example (d : X86.XReg) (src : X86.Features.SsePacked.Src) (n : Nat) (s : State) :
+    Rewrite.select [Dispatch.backend] (.prim (.packed (.approx .rcpps d src)) n) s =
+      .error .outsideModel := rfl
 
 -- ADDSD (0x12c54), UCOMISD (0x11c32), PADDD (0x25f12).
 #guard check [0xf2, 0x0f, 0x58, 0xc1] (vectors 0xabcd3ff0000000000000 0x4000000000000000)

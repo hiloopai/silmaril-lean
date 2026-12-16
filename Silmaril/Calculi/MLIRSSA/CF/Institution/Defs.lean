@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Calculi.MLIRSSA.CF.Thms
-public import Silmaril.SSA.IndexedProducts.Institution
+public import Silmaril.SSA.MLIRSSA.CF.Indexed.Thms
+public import Silmaril.SSA.IndexedLambdaSSA.Expansion.Thms
 
 /-! Finite-return equations over typed CF operation signatures. -/
 
@@ -38,11 +39,22 @@ structure Interface where
 abbrev Program (O : OpSignature) (a : Interface) :=
   Σ D, Graph O D a.inputs a.outputs
 
+inductive Indexed.Target
+  | tree
+  | flat
+  | lambdaSSA
+
 inductive Presentation
   | mlir
   | lexical
   | ordinary
   | lambdaSSA
+  | forms (d : SSA.Indexed.Dialect) (t : Indexed.Target)
+
+def Indexed.Target.binary : Indexed.Target → Presentation
+  | .tree => .lexical
+  | .flat => .ordinary
+  | .lambdaSSA => .lambdaSSA
 
 namespace Presentation
 
@@ -52,6 +64,9 @@ def Code (p : Presentation) (O : OpSignature) (a : Interface) : Type :=
   | .lexical => SSA.Rgn (vocab O) [layout a.inputs] [layout a.outputs]
   | .ordinary => SSA.Ord.WfProg (vocab O) [layout a.inputs] [layout a.outputs]
   | .lambdaSSA => Native O
+  | .forms d .tree => SSA.Indexed.Region d (vocab O) [layout a.inputs] [layout a.outputs]
+  | .forms d .flat => SSA.Indexed.Flat d (vocab O) [layout a.inputs] [layout a.outputs]
+  | .forms d .lambdaSSA => SSA.IndexedLambdaSSA.Region d (Calculi.SSABridge.Op (vocab O))
 
 variable {a : Interface}
 
@@ -61,6 +76,9 @@ noncomputable def compile (p : Presentation) (g : Program O a) : p.Code O a :=
   | .lexical => CF.lexical g.2
   | .ordinary => CF.ordinary g.2
   | .lambdaSSA => native g.2
+  | .forms d .tree => Indexed.tree d g.2
+  | .forms d .flat => Indexed.flat d g.2
+  | .forms d .lambdaSSA => SSA.IndexedLambdaSSA.Region.quote d (native g.2)
 
 /-- The whole native exit relation, so a spurious label or malformed output is observable. -/
 abbrev Outcome (a : Interface) := Env a.inputs → Nat → Isotope.Value MLIR.Arith.Atom → Prop
@@ -77,6 +95,9 @@ def observe (p : Presentation) (M : Model O) : p.Code O a → Outcome a :=
   | .lexical => lexicalOutcome M.eval
   | .ordinary => fun g => lexicalOutcome M.eval (g.der.reg g.prog)
   | .lambdaSSA => fun r => jumps M.eval r
+  | .forms _ .tree => fun r => lexicalOutcome M.eval r.expand
+  | .forms _ .flat => fun g => lexicalOutcome M.eval (g.expand.der.reg g.expand.prog)
+  | .forms _ .lambdaSSA => fun r => jumps M.eval r.expand
 
 variable (p : Presentation)
 
@@ -104,4 +125,28 @@ def normalizedSemantics : Semantics p.normalized where
   eval M _ c := c.val M.as
 
 end Presentation
+
+namespace Indexed.Target
+
+variable (t : Indexed.Target) (d : SSA.Indexed.Dialect) {a : Interface}
+
+/-- Expansion has a section on the complete raw target language. -/
+def split : SSA.IndexedProducts.Split ((Presentation.forms d t).Code O a) (t.binary.Code O a) :=
+  match t with
+  | .tree => SSA.Indexed.Region.split d
+  | .flat => SSA.Indexed.Flat.split d
+  | .lambdaSSA => SSA.IndexedLambdaSSA.Region.presentation d
+
+theorem expand_compile (g : Program O a) :
+    (t.split d).expand ((Presentation.forms d t).compile g) = t.binary.compile g := by
+  cases t
+  · exact Indexed.tree_expand d g.2
+  · exact Indexed.flat_expand d g.2
+  · exact SSA.IndexedLambdaSSA.Region.expand_quote d _
+
+theorem observe_expand (M : Model O) (x : (Presentation.forms d t).Code O a) :
+    (Presentation.forms d t).observe M x = t.binary.observe M ((t.split d).expand x) := by
+  cases t <;> rfl
+
+end Indexed.Target
 end Silmaril.MLIRSSA.CF
