@@ -101,7 +101,7 @@ private theorem project (hw : NomSepAlg.W1 A W) (hk : Known E u.1 u.2.1 u.2.2)
             .mk sp' side fit' (Finset.Subset.refl _) ?_, rfl, fun _ h => .inl h⟩
           exact hi.trans (Finset.subset_union_left.trans Finset.subset_union_left)
         · have nf : ¬ LocalOutcomes.ThreadFault M sem D (σ.tok.val s) c p :=
-            fun bad => hf (localFault_iff_lFault.mp ⟨s, c, p, ht, bad⟩)
+            fun bad => hf (LocalOutcomes.lfault_iff.mpr ⟨s, c, p, ht, bad⟩)
           obtain ⟨σ₂', g₁', _, σ₁', b, side', move, sp'⟩ :=
             split_right hw hs sp side hF (Cfg.supports_thr hk.pool ht).2.1 nf
               (hd.mono_right Finset.subset_union_left) r

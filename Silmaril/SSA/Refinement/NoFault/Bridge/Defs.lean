@@ -1,11 +1,10 @@
 module
 
 public import Silmaril.SSA.Refinement.NoFault.Thms
-public import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolFault.Thms
-public import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolStuck.Thms
+public import Silmaril.SSA.Refinement.LocalOutcomes.Compatibility.Thms
 
 /-!
-# Local faults, stuck observations and the result invariant
+# Local faults and the result invariant
 
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §§4.11–4.12
 and `notes/concurrent/invariant-safety.md` §§1.6, 3.2, revision
