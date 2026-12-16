@@ -43,7 +43,9 @@ guarantees can first be widened to a common one by `ValidRuns.conseq`.
 
 Neither program needs a threadwise safety derivation. There is no
 monotonicity, support or private-name independence condition on
-`Mid`, `Post` or `Sp` in `bind`. A frame **in the post** belongs to
+`Mid`, `Post` or `Sp` in `bind`. [Transfer across refinement](stop-transfer.md)
+has different conditions because matching runs may know different names.
+A frame **in the post** belongs to
 the next program. Resources of the other threads instead contribute
 to its observer part. Introducing a new frame on a triple is a
 separate rule (J1).
