@@ -36,7 +36,7 @@ private def result {ε α : Type} [Repr ε] (name : String) : Except ε α → I
   | .ok x => pure x
 
 public def main (args : List String) : IO Unit := do
-  let [_dir, cc, v, start, stop, _low, frame, types, regs] := args.take 9
+  let [dir, cc, v, start, stop, low, frame, types, regs] := args.take 9
     | throw (IO.userError "expected CU, function, frame, types and registers")
   let version ← match v with
     | "4" => pure Version.v4
@@ -54,11 +54,21 @@ public def main (args : List String) : IO Unit := do
   let base := if cc == "gcc" then sp + 8 else sp
   let frames := Locations.single (← result "frame" (decodeExpression ctx (← bytes frame)))
   for row in args.drop 9 do
-    let [name, a, b, _ref, text] := row.splitOn ";" | throw (IO.userError "bad pair")
+    let [name, a, b, ref, text] := row.splitOn ";" | throw (IO.userError "bad pair")
     let x ← number a
     let y ← number b
     let block ← bytes text
-    let ls : Pieces.Locals := ⟨ctx, [], some (Wire.Cursor.ofBytes ⟨block.toArray⟩)⟩
+    let mut ls : Pieces.Locals := ⟨ctx, [], some (Wire.Cursor.ofBytes ⟨block.toArray⟩)⟩
+    if ref != "-" then
+      let src := Wire.Cursor.ofBytes (← IO.FS.readBinFile (System.FilePath.mk dir / "locations"))
+      let sectionId := ListKind.locations.sectionId version
+      let target ← match ref.splitOn "," with
+        | [off] => pure (ListRef.direct ⟨sectionId, ← number off⟩)
+        | [off, index] => pure (ListRef.indexed ⟨sectionId, ← number off⟩ (← number index))
+        | _ => throw (IO.userError "invalid list reference")
+      ls ← result name (Pieces.readList ctx src target (some (← number low)))
+      unless (ls.select m.pc).map Wire.Cursor.bytes == [block] do
+        throw (IO.userError s!"{name} disagrees with independent list selection")
     let hole := cc == "clang" && name == "values"
     let places : List Place := if name == "nums" then [.register 5, .register 4]
       else [if hole then .absent else .value, .value]

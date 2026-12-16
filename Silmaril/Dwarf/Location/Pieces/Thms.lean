@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Dwarf.Location.Pieces.Defs
 public import Silmaril.Dwarf.Location.Control.Thms
+public import Silmaril.Dwarf.Location.ByteLists.Thms
 import Silmaril.Proofs.Dwarf.Location.Pieces.Values
 import Silmaril.Proofs.Dwarf.Location.Pieces.Observation
 import Silmaril.Proofs.Dwarf.Location.Pieces.Model
@@ -77,5 +78,23 @@ theorem observes_iff (d : Description) (m : Machine) (fb : Option Nat) (bits : N
 theorem suffix_iff (s : Suffix) (m : Machine) (fb : Option Nat) (x y : Nat) :
     (s.term x).eval m fb = .ok y ↔ s.Rel m x y :=
   Proofs.Dwarf.Location.Pieces.suffix_iff s m fb x y
+
+/-- The local blocks and fallback originate at a checked list boundary. -/
+theorem readList_spec (ctx : Context) (src : Cursor) (ref : ListRef) (initial : Option Nat)
+    (ls : Locals) (h : readList ctx src ref initial = .ok ls) :
+    FromList ctx src ref initial ls := by
+  simp only [readList, Proofs.Dwarf.Location.Pieces.bind_ok, pure, Except.pure, Except.ok.injEq] at h
+  obtain ⟨l, hl, bs, hb, rfl⟩ := h
+  exact ⟨rfl, l, ByteLists.lookup_spec _ _ _ _ hl, (ByteLists.rows_iff ..).mp hb, rfl⟩
+
+/-- Sufficient verification rule for a compiler invariant. The client must
+establish the check on every reachable live state. -/
+theorem list_corresponds {State : Type} (live : State → Prop) (machine : State → Machine)
+    (base : State → Nat) (expected : State → Expected) (scope : List Span)
+    (frames : Locations) (ls : Locals) (fuel : Nat) (ctx : Context) (src : Cursor)
+    (ref : ListRef) (initial : Option Nat) (read : readList ctx src ref initial = .ok ls)
+    (h : ∀ s, live s → checkAtPC ls frames scope (machine s) (base s) fuel (expected s) = .ok true) :
+    FromList ctx src ref initial ls ∧ Corresponds live machine base expected scope frames ls fuel :=
+  ⟨readList_spec _ _ _ _ _ read, fun s hs => checkAtPC_sound _ _ _ _ _ _ _ (h s hs)⟩
 
 end Silmaril.Dwarf.Location.Pieces
