@@ -33,6 +33,27 @@ theorem size_packet (ctx : PtrContext Nat) (file : DataPtr Nat "void") (journal 
     sizeVoid ctx file journal out g h = (sizePacket ctx file journal out g h).map encode :=
   Proofs.size_packet ctx file journal out g h
 
+private theorem encoded (r : Option (BitVec 32 × Heap)) (v : BitVec 32 × Heap) :
+    r.map encode = some (encode v) ↔ r = some v := by
+  cases r with
+  | none => simp
+  | some x => cases x; cases v; constructor <;> intro eq <;> cases eq <;> rfl
+
+open Silmaril.MLIR.SQLite.Nominal.Functions (lengthVoid length_packet) in
+/-- Rewrite the packet result in CLifting.Views.length_fetched. -/
+theorem length_return (ctx : PtrContext Nat) (p : DataPtr Nat "void") (g : Grants)
+    (h : Heap) (r : BitVec 32 × Heap) :
+    lengthVoid ctx p g h = some (encode r) ↔ Nominal.lengthPacket ctx p g h = some r := by
+  rw [length_packet]
+  exact encoded _ r
+
+/-- Rewrite the packet result in CLifting.Views.size_fetched. -/
+theorem size_return (ctx : PtrContext Nat) (file : DataPtr Nat "void") (journal : PtrSpec)
+    (out : DataPtr Nat "void") (g : Grants) (h : Heap) (r : BitVec 32 × Heap) :
+    sizeVoid ctx file journal out g h = some (encode r) ↔
+      sizePacket ctx file journal out g h = some r := by
+  rw [size_packet, encoded]
+
 /-- Equality of the entire finite-return relation. No successful
 binding, lock acquisition or particular return code is assumed. -/
 theorem enter_packet {W E} (ctx : W → PtrContext Nat) (m : Model W E)
