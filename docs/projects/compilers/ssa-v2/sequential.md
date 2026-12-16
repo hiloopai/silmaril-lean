@@ -17,12 +17,14 @@ of a hypothesis. Checked items refer to the stated scope only.
 
 ## Categories
 
-- [ ] §§1.1–1.2. Distributive base, indexed composition, coproducts, reindexing,
-  case extension and pure projections. Match (F1)–(F6) against
-  `Cat.Distributive` and `Cat.IndexedFreyd`.
-- [ ] §§1.3–1.6. Freyd composition and action, central pure maps, parameter
-  retention (`dagger_tilde`) and transport of iteration to the indexed
-  structure. Check strength and the chosen coproducts.
+- [x] §§1.1–1.2. [Categories](comparisons/foundations.md#categories)
+  match (F1–F6) to `IndexedFreyd`. Over a cartesian distributive
+  base the fibre has composition by parameterized bind. Reindexing
+  is functorial. `sumColimit` and `zeroInitial` use pure injections.
+- [x] §§1.3–1.6. Centrality concerns the pure maps. The native
+  Freyd action recovers sequencing and strength. `nativeStrong`
+  transports the iterator to the chosen sums. `hat` keeps the
+  parameter on feedback, `dagger_tilde` also at the exit.
 - [x] §1.7. Krishnaswami’s [inverse constructions](../../../../Silmaril/SSA/Krishnaswami/Cat/FreydEquiv/Thms.lean)
   `freydEquivIndexed` and `elgotFreydEquivIndexed` recover
   both structures over a **fixed** cartesian distributive base.
@@ -35,54 +37,66 @@ of a hypothesis. Checked items refer to the stated scope only.
 
 ## Calculi
 
-- [ ] λ_iter §1, proofs §§0.1–0.3, 2.1. Two effects, typed variables,
-  instructions, products, sums, initial type, let and feedback. Compare
-  `Iter.Syntax`, `Iter.Eqv` and `Iter.Derived` rule by rule. Equations are
-  at the impure effect, with subsumption for pure terms. Include the added
-  `let-pair-assoc` conversion and binding of pure instructions.
-- [ ] λ_iter §§2–3.1. EEC† value/computation types, optional stoup, explicit
-  thunk/force, linear application, tensors, sums, iter and fix. Separate data
-  from types involving `U`. Check the two interpretations of each effectful
-  instruction and the purity test excluding linear application.
-- [ ] λ_iter §§3.2, 6, proofs §2.2. `Lab.Syntax`, `Lab.Eqv` and
-  `Lab.Derived`. Label products, abstraction, application, stoup binding,
-  regions, fix and pure uniformity. Preserve the restriction against
-  storing a label as data or capturing the stoup in a thunk.
-- [ ] §§0.4, 2.1–2.2, 3.1–3.4. Renaming, simultaneous pure substitution,
-  stoup substitution, congruence, strong η, dispatch/tabulation and
-  pack/unpack. Compare `Interp.interpP`, `interp`, `interpL`, pure
-  interpretation, substitution and `Interp.sound` in indexed models.
+The [rule comparison](comparisons/translations.md#calculi) distinguishes
+the effect on a term from the effect at which an equation is derived.
+
+- [x] λ_iter §1, proofs §§0.1–0.3, 2.1. Equations at the impure
+  effect include sequencing, pure subsumption, binding of pure
+  instructions and Krishnaswami’s added pair-let associativity.
+  `effectFree_iff` characterizes literal retyping by subsumption.
+- [x] λ_iter §§2–3.1. EEC† computations have at most one stoup.
+  Thunk takes the empty stoup. Linear application can be impure.
+  `isData_iff` characterizes the first-order grammar. Instructions
+  have separate direct and label interpretations.
+- [x] λ_iter §§3.2, 6, proofs §2.2. λ_lab uses first-order pure
+  values, a label stoup, products and arrows. Labels cannot
+  escape as data. `decode_loop` and `label_loop` compare
+  tagged feedback without assuming termination.
+- [x] §§0.4, 2.1–2.2, 3.1–3.4. Renaming, pure and stoup
+  substitution, record dispatch and η agree with the indexed
+  interpretation at the indicated judgments. **Negative**
+  `substitution_breaks_purity` excludes literal preservation
+  of the EEC† purity test under arbitrary value substitution.
 
 ## Translations
 
-- [ ] §§4.1–4.3. Intrinsic typing of the embedding `Tm.E`, continuation
-  translation `Tm.C` via `Cren`, and decoding `LTm.D` including purity.
+- [x] §§4.1–4.3. [Translations](comparisons/translations.md#translations)
+  track the indices in `Tm.E`, `Tm.C` and `LTm.D`.
+  `embedding_purity` reflects the purity test.
+  `Cren_affine` and `Cren_size` bound syntactic duplication
+  of the continuation. Abort can omit it.
 - [x] §§5.1–5.4. Krishnaswami proves both
   [semantic round trips](../../../../Silmaril/SSA/Krishnaswami/Trans/Denot/Thms.lean)
   (`Interp.interp_D_C`, `Interp.interpL_C_D`).
   The [institution comparison](../ssa-freyd-institution.md)
   retains the judgment index and dispatch for general exits.
-- [ ] §§6.1–6.4. Continuation congruence and substitution, translation of
-  pure terms, and decoding of a stoup substitution as a let.
+- [x] §§6.1–6.4. Stoup substitution in `Cren` is literal
+  with weakening. `Tm.C_pure` and `Tm.C_subst` use label
+  equations. Decoding a stoup substitution sequences the body
+  before the replacement label.
 - [x] §§6.5–6.9. [Equation equivalences](#completeness) for
   impure terms, regions and labels use `Eqv.D_C` and
   `RoundTrip.C_D`. The former decodes CPS with an
   arbitrary continuation to a let. The latter substitutes a
   tabulated continuation for the stoup. `Interp.sound_lab` gives direct label soundness.
   Retain the continuations and exit shape in the inverse.
-- [ ] §§7.1–7.5. EEC† duality on types, contexts and terms, substitution and
-  equation preservation. Record stability under renaming of the uniformity
-  side condition and the relation between the two side conditions.
+- [x] §§7.1–7.5. EEC† duality exchanges stoup and result.
+  Substitution of equals uses stability of the side condition
+  under renaming. Duality requires transport of admissible maps
+  in both directions. Syntactic purity meets both requirements.
+  **Negative** `double_dual_not_literal` rules out syntactic
+  identity even with a stoup. The involution is equational.
 - [x] §§7.6–7.7. `dc_dc_stoup`, `dc_dc_empty`, `dc_iff_pure`,
   `Tm.C_eq_E_dc` and `LEqv.toCEq_pure`. Retain transports along type
   equalities and the extra unit elimination in the empty-stoup case.
 
 ## Models
 
-- [ ] §§8.1–8.3. Enriched hom in context, powers, copowers, products,
-  coproducts, two indexed calculi `Model.Kd` and `Model.Kl`, Elgot structure
-  and its dual. Compare the chosen tensors and indexing functors
-  with the corresponding [native presentations](integration.md#let-family).
+- [x] §§8.1–8.3. [Enrichment and models](comparisons/foundations.md#models).
+  `homComp_unique` characterizes enriched composition.
+  `realizeFullyFaithful` and `realize_pull` identify fibre arrows
+  with contextual arrows on copowers of the direct unit and,
+  dually, powers of the answer object.
 - [x] §8.2, §10(2). [Strong indexed monads](../../../../Silmaril/SSA/StrongIndexed/README.md).
   The adjunction uses copowers of the unit and hom from the unit.
   `directElgot_eq` and `labelElgot_eq` recover the entire
@@ -90,17 +104,14 @@ of a hypothesis. Checked items refer to the stated scope only.
   `monadIso_strength` and `monadIso_dagger` give the
   compatibility of the induced isomorphism, the latter assuming
   preservation of the indexed iterators.
-- [ ] §§8.4–8.9. Typed interpretation, both substitutions, Kleisli forms,
-  soundness (`EEC.Interp.sound_val`, `EEC.Interp.sound_cmp`) with the
-  uniformity hypothesis, dual interpretation and agreement of
-  the direct and label fragments. Check heterogeneous equalities.
-- [ ] §§8.10, 11.3. `Model.Alg`, `Model.KleisliModel`,
-  `Model.KleisliFragments`. `KleisliModel.exists_elgotModel` supplies two
-  Kleisli equivalences preserving iteration. Check quotients of free
-  algebras, product with the dual, strength uniqueness and fragment
-  interpretation (`KleisliModel.interp_direct`, `KleisliModel.interp_label_reg`,
-  `KleisliModel.interp_label_lbl`). The identifications of powers and copowers are
-  isomorphisms.
+- [x] §§8.4–8.9. The [interpretation comparison](comparisons/foundations.md#models)
+  treats both substitutions, the two Kleisli forms, duality and
+  fragment agreement including type transports. EEC† soundness
+  requires validation of both uniformity rules.
+- [x] §§8.10, 11.3. In types, quotient presentations give
+  algebras and pairing with the dual gives both Kleisli
+  comparisons preserving iteration. Powers and copowers
+  agree up to isomorphism. Strength on Set is unique.
 - [x] §10(1, 3). `StrongIndexed.Closed.exists_elgotModel`
   supplies a model for a strong Elgot monad over a cartesian
   distributive closed base with equalizers and algebra coequalizers.
@@ -135,20 +146,22 @@ of a hypothesis. Checked items refer to the stated scope only.
   thunk in the relational model. In a signature with no pure
   instructions this term, which uses no primitive or loop,
   has no provably equal syntactically pure representative.
-- [ ] §11.1 additions. Relations with reachability, powerset equivalence,
-  relational EEC and model transport (`TypeModel.relEquiv_iter`). Preserve `not_inl_eqv_inr` and
-  `not_inl_ceq_inr` under their signature restrictions. The EEC
-  separation proof uses `Side.none`. Silmaril’s
-  [relational uniformity](../../../../Silmaril/SSA/ModelPurity/Uniformity/Thms.lean)
-  extends the EEC separation argument to a theory with uniformity.
+- [x] §11.1. `TypeModel.relEquiv_iter` identifies relational
+  and powerset **finite** reachability. The [separation proof](comparisons/foundations.md#models)
+  extends the pinned EEC† result from `Side.none` to pure
+  uniformity given a relational interpretation. **Negative**
+  `inconsistent_injections` uses a pure unit-to-zero
+  instruction. Separation requires a restriction on the signature.
 
 ## Completeness
 
 - [x] §§9.1–9.2. `Eqv.iff_C`, `LEqv.iff_D_reg`, `LEqv.iff_D_lbl` and
   `complete_iff`. The [equivalences](../../../../Silmaril/SSA/Krishnaswami/Trans/Equivalence/Thms.lean) give both directions.
-- [ ] §§9.3–9.4. Pure syntax quotient and computation quotient, Freyd laws,
-  encoding/decoding inverses, interpretation of generators and
-  `Syn.interp_eq`. Loop-state encoding requires uniformity.
+- [x] §§9.3–9.4. [Syntax quotient](comparisons/foundations.md#completeness).
+  `interpP_iff` reflects pure equations. `typeIso_eq`
+  identifies the object maps with equality transport.
+  `interp_packed` recovers the packed term. The loop case
+  uses uniformity for the pure state encoder.
 - [x] §9.5. `Eqv.iff_interp`, `LEqv.iff_interp` and the ordinary Freyd
   variants (`Eqv.iff_interp_elgotFreyd` and `LEqv.iff_interp_elgotFreyd`). The [indexed](../../../../Silmaril/SSA/Krishnaswami/Complete/Complete/Thms.lean)
   and [ordinary](../../../../Silmaril/SSA/Krishnaswami/Complete/Freyd/Thms.lean)
@@ -176,24 +189,35 @@ of a hypothesis. Checked items refer to the stated scope only.
 
 ## Lexical
 
-- [ ] §§1–2.1. Distinguish the Ghalayini–Krishnaswami paper calculus
-  from the two-effect lexical presentation. Upstream Lean admits `iter`
-  in expressions and drops effect annotations on variables.
-- [ ] §§2.2–2.4. (Rec), (E1), (W1–W3), (E2a–c), inherited congruence and
-  semantic characterization. Check `Rgn.tr`, records, restrictions,
-  concatenation, value/label substitutions and label renaming.
-- [ ] §§2.5–2.6. Dead fix, Bekić, dinaturality, then (U), (NR), (Pres),
-  (Dist), (Perm), (BW), (BW-rec), (DW), (Fuse a,b) and (DC1). Compare
-  list rebracketing and precise non-jump hypotheses.
+- [x] §§1–2.1. [Paper fragment](comparisons/lexical.md#scope-and-translation).
+  Identify nonbottom effects, take variable slots at bottom
+  and fix instruction endpoints. `paper_iff_no_iter`
+  characterizes the restriction on expressions.
+- [x] §§2.2–2.4. (Rec), (E1), (W1–W3), (E2a–c) and inherited
+  congruence use pure value substitution, lifted records and
+  contravariant restriction of exits. **Negative**
+  `Examples.projection_not_pure` refutes unconditional purity.
+  The record operations preserve purity of their inputs.
+- [x] §2.4. **Negative** `Examples.twoLabels_depths` gives two
+  loop occurrences from one group in literal decoding.
+  [Shared lowering](comparisons/lexical.md#one-loop-per-where)
+  preserves equality on the port grammar. `lower_depths`
+  preserves the list of syntactic depths on paper inputs.
+- [x] §§2.5–2.6. [Fix and where laws](comparisons/lexical.md#fix-and-where-laws)
+  cover Dead, Bekić, Dinat, U, NR, Pres, Dist, Perm, BW and
+  BW-rec. Pres requires a pure state map. For DW, Fuse and DC1,
+  `targets_iff` checks every jump including unused blocks.
+  Rebracket label lists under nested groups.
 - [x] [Additional lexical derivations](../ssa-reorder.md).
   `Rgn.tr_lren_of_lsubst` specializes (E2b) to (E2c).
   `Rgn.wh_fuse_b'` proves (Fuse b′) with the inner group outside
   the distinguished parameter’s scope. `Rgn.wh_dc1_of_dead` proves
   (DC1) by splitting a joint fix and removing dead blocks.
-- [ ] §2.7. (E3) expression and region rules separately. `Lex.Rules`,
-  `Lex.RulesFix`, `Lex.RulesUni` give region equations including CFG β/η,
-  codiagonal, uniformity and dinaturality. See the [rule and
-  substitution comparison](../ssa-lex-equations.md).
+- [x] §2.7. [Forward E3](comparisons/lexical.md#forward-rules-and-the-converse).
+  `LexEquations.ExprEq.sound` maps expression rules to λ_iter.
+  `RegionEq.sound` maps region rules to inherited equality.
+  Paper codiagonal is singleton, port codiagonal group-sized.
+  Uniformity needs a pure map and an equation in the same theory.
 - [ ] **Conjecture** §5.3. Does inherited equality reflect into
   the paper theory for general lexical regions?
 - [x] §5.3. `reflection_iff` reduces that converse to two
