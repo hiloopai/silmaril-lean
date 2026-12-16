@@ -29,4 +29,17 @@ def relay (w : Tm sig .pure Γ (.base .tid)) : FmlIn (thr 𝔸) Γ :=
 def input (v w : Tm sig .pure Γ (.base .tid)) : CAssn (thr 𝔸) Γ :=
   (Ref.obsA (thr 𝔸) Γ ⊤ ∅).star (handle v (relay w))
 
+/-- `Delay v s t` indexes the seven outer exchanges with left side
+`detach v; s` and right side `t`. Fork moves the detach into the
+parent continuation. The two allocating prefixes weaken its argument. -/
+inductive Delay {l : sig.LTy} (v : Tm sig .pure Γ (.base .tid)) :
+    CTm (thr 𝔸) Γ l .reg → CTm (thr 𝔸) Γ l .reg → Prop
+  | fork P Q c r : Delay v (.fork P Q c r) (.fork P Q c (.detach v.wk r))
+  | join w r : Delay v (.join w r) (.join w (.detach v r))
+  | detach w r : Delay v (.detach w r) (.detach w (.detach v r))
+  | newlock R r : Delay v (.newlock R r) (.newlock R (.detach v.wk r))
+  | acquire w r : Delay v (.acquire w r) (.acquire w (.detach v r))
+  | release w r : Delay v (.release w r) (.release w (.detach v r))
+  | destroy w r : Delay v (.destroy w r) (.destroy w (.detach v r))
+
 end SSA.ThreadS7

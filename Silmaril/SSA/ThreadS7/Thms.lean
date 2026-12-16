@@ -6,6 +6,7 @@ public import Silmaril.SSA.OuterSoundness.Thms
 import Silmaril.Proofs.SSA.ThreadS7.Inner
 import Silmaril.Proofs.SSA.ThreadS7.Labels
 import Silmaril.Proofs.SSA.ThreadS7.Handles
+import Silmaril.Proofs.SSA.ThreadS7.Delay
 
 /-! # Directional preservation in Neel Krishnaswami's threaded SSA
 
@@ -185,5 +186,33 @@ theorem detach_join_back_fails (γ : (model 𝔸).env Γ) (ne : (model 𝔸).val
   Arguments.detach_join_back_fails γ ne
 
 end Handles
+
+section Delay
+
+open Nom SepAlg Ref SSA.Std
+open scoped ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l : sig.LTy}
+  {Sg : Specs (model 𝔸)} {Ax : CAx (thr 𝔸)} {μ : Mode}
+  {L : LTyR (thr 𝔸).parts Γ l} {P : CAssn (thr 𝔸) Γ} {ε : Fx}
+  {v : Tm sig .pure Γ (.base .tid)} {s t : CTm (thr 𝔸) Γ l .reg}
+
+/-- Postpone a detach past any of the seven prefixes at the original
+mode, grade and rule selection. Only the left endpoint is needed. -/
+theorem delay (i : Delay v s t) (d : CDerOn Sg (eff 𝔸) Ax CRule.NoRoInv (.reg μ L (.detach v s) P ε)) :
+    CDerOn Sg (eff 𝔸) Ax CRule.NoRoInv (.reg μ L t P ε) :=
+  Arguments.delay i d
+
+/-- The exchange is precisely a permitted pinned outer law. -/
+theorem delay_law (i : Delay v s t) :
+    CLaw (eff 𝔸) Ax (CDer Sg (eff 𝔸) Ax) true L (.detach v s) t P :=
+  Arguments.delay_law i
+
+/-- A single typing also suffices to derive the outer equation. -/
+theorem delay_eq (i : Delay v s t) (d : CDerOn Sg (eff 𝔸) Ax CRule.NoRoInv (.reg μ L (.detach v s) P ε)) :
+    CDer Sg (eff 𝔸) Ax (.eqReg true L (.detach v s) t P) :=
+  Arguments.delay_eq i d
+
+end Delay
 
 end SSA.ThreadS7
