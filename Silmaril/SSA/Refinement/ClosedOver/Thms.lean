@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.SSA.Refinement.ClosedOver.Safety
+public import Silmaril.SSA.Refinement.ClosedOutcomes.Thms
 import Silmaril.Proofs.SSA.Refinement.ClosedOver.Framed
+import Silmaril.Proofs.SSA.Refinement.ClosedOver.Comparison
 
 /-!
 # Framed exits from local SC validity
@@ -64,5 +66,20 @@ theorem poolTripleF {sQ : Finset 𝔸} (hQ : Supports (↑sQ : Set 𝔸) Q)
     (hv : ∀ h ∈ P, ∃ s, ValidRuns M sem (fun _ => Q) (fun _ => ∅) s c (h, emp)) :
     R.PoolTripleF (St.init (Tree.forget c)) P (Machine.plus Q) :=
   (poolTripleV (R := R) hv).poolTripleF_plus hQ
+
+variable {d : Tree (thrSigF 𝔸 Fml S).R X} {h : W}
+
+/-- Mutual refinement in the five-clause SC order implies agreement after
+RA erasure, including the separate deadlock test. The SC comparison uses I0. -/
+theorem equiv (h0 : ∀ a w, M.step a w ≠ some ∅)
+    (eq : NoFault.EquivS M sem (fun _ => ∅) s c d (h, emp))
+    (hv : ValidRuns M sem Post (fun _ => ∅) s d (h, emp)) (hc : R.CurAt V h m) :
+    let a := (St.init (Tree.forget c), Views.init V)
+    let b := (St.init (Tree.forget d), Views.init V)
+    ¬ RPoolFaults R.MR a m ∧ ¬ RPoolFaults R.MR b m ∧
+      (outR R.MR a m).map (fun O => Option.map R.eraseRun '' O) =
+        (outR R.MR b m).map (fun O => Option.map R.eraseRun '' O) ∧
+      (RPoolDeadlocks9BA R.MR a m ↔ RPoolDeadlocks9BA R.MR b m) :=
+  Proofs.equiv h0 eq hv hc
 
 end SSA.Refinement.ClosedOver

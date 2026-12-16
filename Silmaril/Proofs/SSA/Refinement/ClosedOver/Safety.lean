@@ -39,14 +39,8 @@ theorem start (hv : ValidRuns M sem Post (fun _ => ∅) s c (R.erase p, emp))
     (hj : Join p f m) (hc : R.Cur V p) (t : 𝔸) :
     ∃ D, s ⊆ D ∧ Linked R sem Post t (R.erase f, emp) D
       (St.init (Tree.forget c), Views.init V) m (Cfg.closed t c (R.erase p, emp)) := by
-  let k : Part 𝔸 W Fml := (R.erase p, emp)
-  let g : Part 𝔸 W Fml := (R.erase f, emp)
-  let D := insert t (s ∪ supp k ∪ supp g)
-  have hsub : s ⊆ D := by intro a ha; simp [D, ha]
-  have hk : supp k ⊆ D := by intro a ha; simp [D, ha]
-  have hg : supp g ⊆ D := by intro a ha; simp [D, ha]
-  refine ⟨D, hsub, init hv hsub (start_still hg (Finset.mem_insert_self ..) hk)
-    (fitsAt_closed ⟨R.erase_join hj, join_emp emp⟩) ?_⟩
+  obtain ⟨D, sub, _, hs, _⟩ := ClosedOutcomes.Related.joined R.sc_w1 hv (R.erase_join hj) t
+  refine ⟨D, sub, init hv sub hs (fitsAt_closed ⟨R.erase_join hj, join_emp emp⟩) ?_⟩
   exact ⟨p, ⟨f, join_comm hj⟩, rfl, hc⟩
 
 theorem not_faults {h : W} (hv : ValidRuns M sem Post (fun _ => ∅) s c (h, emp))
