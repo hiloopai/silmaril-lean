@@ -34,17 +34,22 @@ syntax "{" &"requires" term ";" term ";" &"ensures" term "}" : ssaTriple
 syntax &"using" term:max "{" "^" ident "(" ssaParam,* ")" ":" term "=>"
   &"requires" ssaOp ";" ssaBody ";" &"ensures" ssaOp "}" : ssaTriple
 
+/-- Expand a contract into its input assertion, program and output assertion.
+Alternative judgments can reuse the two surface forms and their scope rules. -/
+def expandTriple (t : TSyntax `ssaTriple) : MacroM (Term × Term × Term) :=
+  match t with
+  | `(ssaTriple| { requires $p; $c; ensures $q }) => pure (p, c, q)
+  | `(ssaTriple| using $b { ^$label:ident ($ps:ssaParam,*) : $R =>
+        requires $p:ssaOp; $body:ssaBody; ensures $q:ssaOp }) => do
+    let pre ← `(ssa_refs%[$b] ($ps,*) { $p })
+    let code ← `(ssa%[$b] { ^$label:ident ($ps,*) : $R => $body })
+    let post ← `(ssa_refs%[$b] ($ps,*) { $q })
+    pure (pre, code, post)
+  | _ => Macro.throwUnsupported
+
 private def triple (judgment : Term) (l : TSyntax `ssaLogic) (t : TSyntax `ssaTriple) :
     MacroM Term := do
-  let (p, c, q) ← match t with
-    | `(ssaTriple| { requires $p; $c; ensures $q }) => pure (p, c, q)
-    | `(ssaTriple| using $b { ^$label:ident ($ps:ssaParam,*) : $R =>
-          requires $p:ssaOp; $body:ssaBody; ensures $q:ssaOp }) => do
-      let pre ← `(ssa_refs%[$b] ($ps,*) { $p })
-      let code ← `(ssa%[$b] { ^$label:ident ($ps,*) : $R => $body })
-      let post ← `(ssa_refs%[$b] ($ps,*) { $q })
-      pure (pre, code, post)
-    | _ => Macro.throwUnsupported
+  let (p, c, q) ← expandTriple t
   match l with
   | `(ssaLogic| [$L]) => `($judgment $L $p $c $q)
   | `(ssaLogic| [$L, $i, $o]) => `($judgment $L (i := $i) (o := $o) $p $c $q)

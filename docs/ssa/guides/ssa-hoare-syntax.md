@@ -100,11 +100,43 @@ for both assertions and `ssa%` for the program.
   capturing child region with a unit exit. See the
   [thread and lock builders](../../../Silmaril/SSA/BlockSyntax/Concurrent.lean).
 
+## Join an existing worker
+
+Use `csl_open_partial%` or `csl_open_total%` for a thread that may already
+own tokens. Both support the named and ordinary forms. They construct
+`CValidReg post code pre` and `CValidRegT post code pre`, respectively.
+
+```lean
+import Silmaril.SSA.BlockSyntax.Open
+open Silmaril.SSA.BlockSyntax
+open SSA SSA.Nom SSA.Ref
+open scoped ProdAlg
+
+example {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type}
+    [NomSepAlg 𝔸 W] {I : Model 𝔸 S W} (T : ThrModel I)
+    (hw : NomSepAlg.W1 𝔸 W) (A : S.Ty)
+    (Q : FmlIn T [.base T.tid, A]) (F : CAssn T [.base T.tid, A]) :
+    csl_open_partial% using (Concurrent.backend T) {
+      ^wait(%worker : .base T.tid, %saved : A) : A =>
+        requires (fun t => csl%{handle (.var t) Q, F})(%worker);
+        () = Concurrent.join(%worker);
+        yield %saved;
+        ensures (fun v => csl_return%[Fx.one] { returns .var v; owns Q.assn, F })(%saved)
+    } :=
+  Concurrent.join_yield hw .z (.s .z) Q F Fx.one
+```
+
 An open thread may own a handle. [Concurrent.join_yield](../../../Silmaril/SSA/BlockSyntax/Concurrent/Thms.lean)
 consumes that handle, obtains the child's promised resource and preserves
 the caller's frame. `join_yield_total` also requires an obligation token
 and `Below` for the child's level relative to the caller and every held
 lock level. Both use the resource support law `NomSepAlg.W1`.
+
+Keep the open and scheduled judgments separate. The open total judgment
+checks the obligations on exit against the postcondition. The
+[open logic](../../../Silmaril/SSA/TypedHoare/Open/Thms.lean)
+proves in `no_post_independent_must` that even an immediate return
+can distinguish this from a post-independent termination test.
 
 A [scheduled root](../../../Silmaril/SSA/TypedHoare/Concurrent/Thms.lean)
 starts with no handles and obligation token `obs(⊤, ∅)`. In particular,

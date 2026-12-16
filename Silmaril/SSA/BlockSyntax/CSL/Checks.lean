@@ -20,6 +20,18 @@ example : csl%{P} = P := rfl
 example : csl%{P, Q, F} = (P.star Q).star F := rfl
 example : csl%{P, csl%{Q, F}} = P.star (Q.star F) := rfl
 
+-- An open thread has the worker handle before it joins.
+example (hw : NomSepAlg.W1 𝔸 W) (Q : FmlIn T [.base T.tid, A])
+    (F : CAssn T [.base T.tid, A]) :
+    csl_open_partial% using (Concurrent.backend T) {
+      ^wait(%worker : .base T.tid, %saved : A) : A =>
+        requires (fun t => csl%{handle (.var t) Q, F})(%worker);
+        () = Concurrent.join(%worker);
+        yield %saved;
+        ensures (fun v => csl_return%[Fx.one] { returns .var v; owns Q.assn, F })(%saved)
+    } :=
+  Concurrent.join_yield hw .z (.s .z) Q F Fx.one
+
 -- The empty resource owns no obligation token. The root requires one.
 example : (entry (csl%{} : CAssn T [A])) = ∅ := by
   ext s

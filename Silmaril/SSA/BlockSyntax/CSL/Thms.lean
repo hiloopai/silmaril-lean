@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.SSA.BlockSyntax.CSL.Defs
-public import Silmaril.SSA.BlockSyntax.Concurrent.Thms
-public import Silmaril.SSA.BlockSyntax.Hoare
+public import Silmaril.SSA.BlockSyntax.Open
 public import Silmaril.SSA.TypedHoare.Examples
 
 /-! # From native open CSL to a scheduled Hoare triple -/
@@ -21,7 +20,7 @@ variable (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸]
 theorem program_eq : program 𝔸 = Std.prog1 := rfl
 
 /-- Reuse the source derivation without adding equations to the proof system. -/
-theorem open_valid : CValidRegT (after 𝔸) (program 𝔸) (before 𝔸) :=
+theorem open_valid : csl_open_total% { requires before 𝔸; program 𝔸; ensures after 𝔸 } :=
   (CDerOn.valid_std equivariant noInvent Heap.w1 w2 localAct specs_valid
     (fun h => h.1 rfl) (fun h => h.2 rfl) (prog1_der (Ax := TypedHoare.Examples.noEquations 𝔸) .tot)).1
 
@@ -51,7 +50,7 @@ theorem total_ra :
 theorem has_exit (g : Heap 𝔸) :
     ∃ B x w, (model 𝔸).Mt.withSched.Exits (TypedHoare.Concurrent.scheduled (program 𝔸) .unit)
       g B x w :=
-  TypedHoare.Concurrent.total_exit _ noInvent Heap.w1 (total 𝔸) (initial 𝔸)
+  TypedHoare.Concurrent.total_exit _ (total 𝔸) (initial 𝔸)
     (SepAlg.join_comm (SepAlg.join_emp g))
 
 /-- A well-typed annotation can still be false, even in partial mode. -/
