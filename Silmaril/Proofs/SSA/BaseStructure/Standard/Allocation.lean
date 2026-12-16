@@ -65,6 +65,20 @@ theorem forward_type
   exact .lam (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.one) ok
     (.conseq ok (.app ok (.stoup ok) (.var .z) (Fx.one_le _)) (fun _ _ _ => trivial))
 
+local macro "both" : term => `(by unfold NoInv NoReplace; decide)
+
+theorem statement_type (Q : Assn (Std.model 𝔸) (A :: .base .loc :: Γ)) :
+    On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (fun c => NoInv c ∧ NoReplace c)
+      (.reg .part (.arr A .top .one) (statement .emp Q (.app .stoup (.var .z)))
+        (.star .emp .emp) (Fx.detNb.both (Fx.detNb.both (Fx.none.both Fx.one)))) := by
+  refine .exhale (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.detNb.both (Fx.none.both Fx.one))
+    both .unit ?_ ?_
+  · rintro γ w w₁ p₁ w₂ p₂ a b h₁ h₂ rfl rfl
+    exact ⟨Subsingleton.elim a b, (join_func (join_emp _) h₁).trans (join_func h₂ (join_emp _))⟩
+  · refine .new (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.none.both Fx.one) both ?_
+    refine .inhale (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.one) both ?_
+    exact .conseq both (.app both (.stoup both) (.var .z) (Fx.one_le _)) (fun _ _ _ => trivial)
+
 theorem forward_eq (hb : Producer Q c .emp) (hq : NoChoice Q)
     (h : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoReplace (.reg .tot (.arr A (freshExit Q) .one) c .emp ε)) :
     WithProducers (𝔸 := 𝔸) (.eqReg (.arr A .top .one)
@@ -72,18 +86,8 @@ theorem forward_eq (hb : Producer Q c .emp) (hq : NoChoice Q)
   have hp : HeapTypicality.Exact (Assn.emp (I := Std.model 𝔸) (Γ := Γ)) := fun _ _ h _ h' => h.trans h'.symm
   have hl := On.forgetReg (rules := NoReplace) ok (forward_type h)
   rw [← Std.star_emp (Assn.emp (I := Std.model 𝔸) (Γ := Γ))] at hl
-  have hr : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoReplace
-      (.reg .part (.arr A .top .one) (statement .emp Q (.app .stoup (.var .z)))
-        (.star .emp .emp) (Fx.detNb.both (Fx.detNb.both (Fx.none.both Fx.one)))) := by
-    refine .exhale (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.detNb.both (Fx.none.both Fx.one))
-      ok .unit ?_ ?_
-    · rintro γ w w₁ p₁ w₂ p₂ a b h₁ h₂ rfl rfl
-      exact ⟨Subsingleton.elim a b, (join_func (join_emp _) h₁).trans (join_func h₂ (join_emp _))⟩
-    · refine .new (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.none.both Fx.one) ok ?_
-      refine .inhale (𝓔 := HeapTypicality.effects 𝔸) (ε := Fx.one) ok ?_
-      exact .conseq ok (.app ok (.stoup ok) (.var .z) (Fx.one_le _)) (fun _ _ _ => trivial)
   have e := WithProducers.replace (.app .stoup (.var .z)) hb hp hq
-    (of_noReplace hl) (of_noReplace hr)
+    (of_noReplace hl) (of_noReplace (mono (statement_type Q) (fun _ h => h.2)))
   rwa [Std.star_emp] at e
 
 /-- One application of replacement, with the resulting cell live at the exit. -/

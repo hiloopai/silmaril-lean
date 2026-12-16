@@ -11,6 +11,8 @@ import Silmaril.Proofs.SSA.BaseStructure.Standard.Allocation
 import Silmaril.Proofs.SSA.BaseStructure.Standard.Refine
 import Silmaril.Proofs.SSA.BaseStructure.Standard.Nonblocking
 import Silmaril.Proofs.SSA.BaseStructure.Standard.Contract
+import Silmaril.Proofs.SSA.BaseStructure.Standard.Last
+import Silmaril.Proofs.SSA.BaseStructure.Standard.Ghost
 
 /-!
 # Structural rules for the standard heap
@@ -283,6 +285,97 @@ theorem stored_weakened (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] (B : St
     Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (wk B (Weakening.regionTyping 𝔸 .tot Fx.detNb)) ∧
     Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (wk B (Weakening.labelTyping 𝔸 .tot Fx.detNb)) :=
   Proofs.stored_weakened 𝔸 B
+
+end
+
+/-! ## Reapplying replacement for heap code -/
+
+section
+
+variable {Δ : Ctx Std.sig} {l : Std.sig.LTy} {L : LTyR (Std.model 𝔸) Γ l} {A : Std.sig.Ty}
+  {P F : Assn (Std.model 𝔸) Γ} {Q : Assn (Std.model 𝔸) (A :: .base .loc :: Γ)}
+  {r : RTm (Std.model 𝔸) (A :: Γ) l .reg} {c : RTm (Std.model 𝔸) Γ (.arr A) .reg}
+  {ε ε' : Fx}
+
+/-- Arbitrary nested replacements are harmless when the conclusion requires
+only a typing of a region, with its original mode and stoup but no effect guarantee. -/
+theorem loose_reg {m : Mode} {s : RTm (Std.model 𝔸) Γ l .reg}
+    (h : On Sg (HeapTypicality.effects 𝔸) NoInv (.reg m L s P ε)) :
+    On Sg (HeapTypicality.effects 𝔸) NoReplace (.reg m L s P Fx.none) :=
+  Proofs.loose_reg h
+
+/-- Preserve replacement itself under simultaneous substitution. The endpoint
+typings can use arbitrary replacement producers as long as they omit `roInv`. -/
+theorem last_subst (σ : Subst Γ Δ) (hc : Producer Q c P) (hp : HeapTypicality.Exact P) (hq : NoChoice Q)
+    (hl : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoInv (.reg .part L (.slet (.lam r) c) (P.star F) ε))
+    (hr : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoInv (.reg .part L (statement P Q r) (P.star F) ε')) :
+    Step (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸)) .replace
+      (subst (heapSubst 𝔸) (.eqReg L (.slet (.lam r) c) (statement P Q r) (P.star F)) σ) :=
+  Proofs.last_subst σ hc hp hq hl hr
+
+/-- For a heap-code producer, only `roInv` is excluded in the three typings.
+The weakened equation can end in the original replacement rule. -/
+theorem heap_last_replace (B : Std.sig.Ty) (hc : HeapCode c) (hp : HeapTypicality.Exact P)
+    (hq : NoChoice Q) {ε₀ : Fx}
+    (h : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoInv (.reg .tot (.arr A (freshExit Q) .one) c P ε₀))
+    (hl : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoInv (.reg .part L (.slet (.lam r) c) (P.star F) ε))
+    (hr : On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoInv (.reg .part L (statement P Q r) (P.star F) ε')) :
+    Step (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸)) .replace
+      (wk B (.eqReg L (.slet (.lam r) c) (statement P Q r) (P.star F))) :=
+  Proofs.heap_last_replace B hc hp hq h hl hr
+
+end
+
+/-! ## The same producer need not admit a stronger fresh exit -/
+
+section
+
+/-- In a context extended by a location, no proof in the full system can
+certify the same producer at the fresh exit required by replacement. -/
+theorem ghost_no_fresh (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] (m : Mode) (ε : Fx) :
+    let σ := Subst.ofRen (Ren.wk (S := Std.sig) (Γ := []) (A := .base Std.SBase.loc))
+    ¬ Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸)
+      (.reg m (.arr (.base Std.SBase.loc) (freshExit ((returnedName 𝔸 []).substS σ.lift.lift)) .one)
+        ((ghostProducer 𝔸 []).wk (A := .base Std.SBase.loc)) .emp ε) :=
+  Proofs.ghost_no_fresh 𝔸 m ε
+
+/-- No certificate for reapplying replacement with this very producer is possible. -/
+theorem ghost_not_producer (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] :
+    ¬ Producer (returnedName 𝔸 []) (ghostProducer 𝔸 []) .emp :=
+  Proofs.ghost_not_producer 𝔸
+
+/-- The closed allocating ghost producer has a total deterministic and nonblocking
+typing. No read-only invariance or replacement occurs in its certificate. -/
+theorem ghost_closed (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] :
+    On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (fun c => NoInv c ∧ NoReplace c)
+      (.reg .tot (.arr (.base Std.SBase.loc) (freshExit (returnedName 𝔸 [])) .one)
+        (ghostProducer 𝔸 []) .emp Fx.detNb) :=
+  Proofs.ghost_closed 𝔸
+
+/-- The comparison itself can still be weakened. First replace a name generator
+and transport the equation through the equivalence with the empty-heap inhale. -/
+theorem ghost_equation (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] :
+    WithProducers (ghostEquation 𝔸) :=
+  Proofs.ghost_equation 𝔸
+
+/-- In the empty context the equation can end in the original replacement rule. -/
+theorem ghost_last_noInv (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] :
+    Step (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (On (Std.specs 𝔸) (HeapTypicality.effects 𝔸) NoInv)
+      .replace (ghostEquation 𝔸) :=
+  Proofs.ghost_last_noInv 𝔸
+
+/-- The closed inference with ordinary base derivations for all premises. -/
+theorem ghost_last_replace (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] :
+    Step (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸))
+      .replace (ghostEquation 𝔸) :=
+  Proofs.ghost_last_replace 𝔸
+
+/-- No derivation of the weakened equation can end in replacement, even with
+different hidden assertions or unrestricted derivations of its premises. -/
+theorem ghost_no_last_replace (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] :
+    ¬ Step (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸))
+      .replace (wk (.base Std.SBase.loc) (ghostEquation 𝔸)) :=
+  Proofs.ghost_no_last_replace 𝔸
 
 end
 

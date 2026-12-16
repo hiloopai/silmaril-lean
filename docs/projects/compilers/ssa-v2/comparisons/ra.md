@@ -42,6 +42,31 @@ live final heap. `lock_returns`, `spin_returns` exclude all other values
 even in a frame. These results give no equivalence of arbitrary named
 families with aliased lock and data words.
 
+## Sharing an unlocked history
+
+For §§9.4(e), 11.5 the new [`SeparationComparison.History`][history]
+uses `raW` directly. Each private part owns a view. The whole history
+at x is shared. `Messages x P` requires each message to carry an
+allowed payload and a view stamped at that message's timestamp at x.
+
+- `read_safe`, `write_safe` and `cas_safe` restore the invariant in
+  **one atomic step**, with all view coordinates nondecreasing. Writes
+  and successful CAS advance strictly at x. Failed CAS witnesses a
+  permitted mismatch. The external frame remains intact.
+- `thread_safe`, `threads_safe` allow arbitrary supported trees whose
+  actions are accesses to x through the designated views, or scheduler
+  choices. All potential writes publish allowed values. `threads_triple`
+  gives framed partial correctness when the set of allowed values has
+  finite support. Both threads may write. No currency assumption is needed.
+- With distinct view keys and location, `initial` splits into two zero
+  views and a shared history. `pair_bound` excludes reachable faults
+  and all replies except the old and new numbers in any compatible frame.
+  `after_write` witnesses both reads **from the same state after the
+  write**. `pair_values` gives the exact scheduled returns.
+
+This settles a one-location protocol. It gives no latest-value guarantee,
+termination, or general rule for invariants coupling several histories.
+
 ## What the orders compare
 
 Claim | Evidence and qualification
@@ -58,7 +83,7 @@ locations. Here a peer changes a compatible frame, exits bind fresh names
 and observe the store, and faults and infinite runs matter. The numeric
 successor constraint and `Tracks` address some of the same atomic-update
 and optimization questions. **Open** are an adequacy or translation theorem
-between those orders, maximality, general shared-history protocols and an
+between those orders, maximality, general multi-location protocols and an
 equation theory for dynamic lock families. [Other memory models](../integration.md#memory-and-races)
 have separate race and fence hypotheses.
 
@@ -80,6 +105,22 @@ example (root : ℕ) :
   (spin_values root (.num 1)).2 (.inr rfl)
 ```
 
+The shared-history example uses the separate public import
+`lake build --wfail +Silmaril.SSA.SeparationComparison.History.Thms`.
+
+```lean
+import Silmaril.SSA.SeparationComparison.History.Thms
+open SSA SSA.SeparationComparison.History
+#check after_write
+#print axioms threads_triple
+example :
+    ∃ w, (raW ℕ (Val ℕ)).Exits (pair 0 1 2 (.num 9)) (initial 0 1 2 7)
+      ∅ ((), .num 7) w :=
+  (pair_values (τ := 0) (ρ := 1) (x := 2) (by decide) (by decide) (by decide)
+    7 9 (SepAlg.join_emp _) _).2 (.inl rfl)
+```
+
+[history]: ../../../../../Silmaril/SSA/SeparationComparison/History/Thms.lean
 [port]: ../../../../../Silmaril/SSA/Krishnaswami/Model
 [api]: ../../../../../Silmaril/SSA/SeparationComparison/Thms.lean
 [machine]: ../../../../../Silmaril/SSA/Krishnaswami/Model/RAMachine/Defs.lean

@@ -8,6 +8,8 @@ See the [status key](README.md#reading-the-checklists).
 
 ## Heaps
 
+See the [comparison of the heap monads and their limitations](comparisons/resources.md).
+
 Neel Krishnaswami’s *A commutative state monad over heaps*
 (`heap-monad.md`) shares nominal infrastructure with his tree
 model. Silmaril supplies independent proofs of the construction,
@@ -239,17 +241,29 @@ tree calculus changes the semantics.
   `active_invariant_needed` rules out another derivation avoiding
   `roInv` on the active stoup. Compare the
   [threaded read counterexample](concurrent.md#judgements).
-- [x] (S2) **Negative** `fresh₂_not_preserved` refutes
-  preservation of the intermediate freshness promise in
-  `replace` when the extra variable carries names.
-  [After batch X](https://github.com/hiloopai/silmaril-lean/pull/12479),
-  `SSA.BaseStructure.Weakening.open_equation_underivable`
-  refutes admissibility for equations under a valid weakening of
-  the allocation postcondition. The closed derivation requires
-  replacement. Adding a location variable preserves semantic
-  validity. This later result is outside the replay index.
-- [ ] **Obligation** (S2) Check weakening through replacement
-  with the original standard specifications and for typings alone.
+- [x] (S2) **Negative** [Weakening through replacement](../ssa-base-structure.md).
+  With a valid but weaker allocation post, adding one location
+  variable preserves semantic validity (`valid_wk`). It loses
+  both region and label equation derivability
+  (`open_equation_underivable`, `open_label_equation_underivable`).
+  `no_region_det` and `no_label_det` exclude every typing
+  promising determinism, even from closed total examples.
+- [x] (S2) **Restricted** With the original heap contracts and
+  effect table, `Standard.producer_wk` and `producer_subst`
+  preserve all four judgments if each replacement producer
+  is a deterministic single-exit heap block. Its certificate
+  can use all rules. There is no fixed allocation bound.
+- [x] (S2) [Loops and choice](../ssa-base-structure.md#loops-and-scheduler-choice).
+  `Producer.heap` uses a total nonblocking derivation
+  without inhale, observation, parallel composition or
+  effect transfer. `code_producer` excludes the first three
+  from the code and needs a total typing without `roInv`.
+  `stored_weakened` recovers all four weakened judgments
+  of the counterexample under the exact allocation contract.
+- [ ] **Obligation** (S2) Test a replacement producer using
+  observation or needing both `roInv` and effect transfer
+  with the original allocation contract. With weaker contracts
+  distinguish losing determinism from losing all typings.
 - [x] (S6–S7) `regular_iff_gen` allows the structural block
   and excludes `roInv` and the two effect-transfer rules.
   `op_generation` gives a finite cover by instruction instances.
@@ -258,6 +272,13 @@ tree calculus changes the semantics.
   requested predicates. `arr_beta_exact` needs an order bound.
   `fix_beta_total` proves one total unfolding under the
   structural laws with no extra transitivity of the variant.
+- [x] (S4, S7) **Restricted** [Exact heap effects](../../../../Silmaril/SSA/BaseStructure/Standard/Thms.lean).
+  With `HeapTypicality.effects`, allow replacement and effect
+  transfer. Stoup substitution excludes `roInv` in the inserted
+  typing and on the receiving active stoup. For a redex typed
+  without `roInv`, `Standard.reg_beta`, `lab_beta` and
+  `arr_beta` give the original mode and grade and a derived
+  equation. The contract and axiom tables may vary.
 - [ ] **Obligation** (S7). Classify preservation outside root
   contractions for `Ref.Der`, including expansion under a
   context. The [concurrent rules](concurrent.md#judgements)
@@ -297,29 +318,35 @@ tree calculus changes the semantics.
 
 The (M·) entries also index the concurrent machine proofs (`concurrent/proofs-machine.md`).
 Their single-frame conclusions have a different meaning from agreement
-beside an environment.
+beside an environment. See the [execution proofs and counterexamples](comparisons/actions.md).
 
-- [ ] (M0) Theory §§2.1, 2.5, 3.2–3.3. Equivariance, support, avoiding
+- [x] (M0) Theory §§2.1, 2.5, 3.2–3.3. Equivariance, support, avoiding
   names and outcomes modulo restriction. In the shallow assertion
-  interface equivariance is a hypothesis.
-- [ ] (M1) §§2.2–2.4. Ordered trees, bottom, fixed-point induction and
+  interface equivariance is a hypothesis. `Names.history`
+  avoids the constructed history even along infinite paths.
+- [x] (M1) §§2.2–2.4. Ordered trees, bottom, fixed-point induction and
   fusion, continuous monads and `Tree.indexedElgotFreyd`.
 - [x] (M1) [Freeness on sets](../ssa-resumption-model.md).
   `freeInstances` gives the unique iteration-preserving monad
   morphism interpreting the actions in a complete Elgot monad.
   `preserves_strength` covers the canonical strength. For the
   named quotient, see [(G4)](concurrent.md#segments).
-- [ ] (M2) §§3.1, 3.4–3.5. Compose exits, faults and divergence with
+- [x] (M2) §§3.1, 3.4–3.5. Compose exits, faults and divergence with
   bound names. **Negative** With unrestricted inhale, allocation followed
-  by free can become observable after stoup substitution.
-- [ ] (M3–M4) §§3.6–3.7. `Triple.bind`, `Triple.frame`, `Agree.bind`.
+  by free can become observable after stoup substitution
+  (`Inhale.observable`). For equivariant steps and supported
+  inputs, `out_bind` uses no invention and closes exits under
+  prefix binders.
+- [x] (M3–M4) §§3.6–3.7. `Triple.bind`, `Triple.frame`, `Agree.bind`.
   Retain the triple for the prefix.
-- [ ] (M5, M5↓, M6′) §§3.8–3.10. Invariant, total variant with pure
+- [x] (M5, M5↓, M6′) §§3.8–3.10. Invariant, total variant with pure
   well-founded order and uniqueness under decrease (`Agree.dagger_unique`).
-- [ ] (M6) §§3.11–3.12. `SimHyp.out_eq`. Require deterministic simulation,
+- [x] (M6) §§3.11–3.12. `SimHyp.out_eq`. Require deterministic simulation,
   or a deterministic first loop and nonblocking second loop. **Negative**
-  A nondeterministic bound chosen by inhale can lose divergence.
-- [ ] (M10–M11) §4. Invariance, sequencing, iteration and generators
+  `Choice.lost_divergence` uses a bound chosen by inhale.
+  The repaired `simulate` also needs total simulation,
+  invariant triples and the one-round square.
+- [x] (M10–M11) §4. Invariance, sequencing, iteration and generators
   for read-only, deterministic and nonblocking effects. **Negative**
   One witness tree need not work over a disjunction or existential.
 - [x] (M8, M12) §§6.4–6.5, 8.2 [Local outcomes](../../../../Silmaril/SSA/LocalOutcomes/README.md).
@@ -338,23 +365,37 @@ beside an environment.
   before a seal, but sealing first picks a finite budget.
   The well-typed orders are fault-free. `not_derivable` rules
   out that equation in the pinned sequential calculus.
-- [ ] **Conjecture** Can (M8) be derived syntactically under (I9)?
-  For (I3) alone, test exchange with total or finitely branching
-  prefixes. The counterexample uses unbounded nondeterminism.
+- [x] (M8) **Negative for derivability** [Two interpretations](comparisons/actions.md#m8-and-the-boundary-of-the-refutation).
+  In the local machine `Exchange.holds` proves the equation
+  with I9, two nonblocking grades and separately typed inputs.
+  The common theory registers primitive swaps but admits a
+  second interpretation where divergence separates the orders.
+  `underivable` excludes every derivation in that theory.
+  A richer table of signature laws may change derivability.
+- [ ] **Conjecture** Does I3 suffice for semantic exchange of
+  total or finitely branching nonblocking prefixes? The
+  seal counterexample uses unbounded nondeterminism.
 - [ ] **Research** Find a locality criterion for inhale and other
   models satisfying (W2), which excludes the proposed fractional heap.
 
 ## Ghosts
 
-- [ ] (M7) Theory §§5.1–5.4. Ghost families, steps and both kinds of
-  triples (`triple_exhale`, `triple_inhale`, `triple_new`, `triple_observe`). Check determinacy of exhale, functionality of observe,
-  precision of havoc, availability and room. Fresh private names must
-  stay private. Test both the original and corrected claims of §0.2.
-- [ ] (M7, M9) Base §§4.7–4.9, theory §§5.3–5.5. Heap allocation, read,
-  write and free, ghost commutations, idempotence, absorption, passing
-  havoc and ignoring a stoup. **Negative** Commuting havoc past free
-  can change available space. Check the general blocking criterion
-  for havoc and the inhale/exhale law (theory §8.4).
+- [x] (M7) [Ghost steps and heap equations](comparisons/resources.md).
+  In the fixed-frame model exhale faults on failed removal,
+  observe requires a witness and inhale can block. Functionality
+  and determinacy give the respective unique successes. W2
+  allows total introduction to avoid forbidden names.
+  `inhaleSet_supp` prevents invention of a free pointer.
+- [x] (M7) **Restricted** For a precise footprint, `room_iff`
+  checks for a compatible refill at every remainder.
+  `discard_refill` deletes a refill followed by a weaker exhale
+  with precision and room. `past_op` moves havoc past an
+  independent local action, retaining the second havoc.
+  `exchange_op` drops it when the step reflects compatibility.
+  Read, write, choice and allocation pass this test.
+  **Negative** Free can create space (`havoc_free`).
+  Even idempotence fails for an imprecise part with both triples
+  (`Balance.counterexample`).
 - [x] §5.5 (M9). [Ignoring havoc at loop entry](../../../../Silmaril/SSA/FixIgnores.md).
   `fix_ignores_det` formalizes Krishnaswami’s argument.
   `fix_ignores` drops determinism: each refill of the precise
@@ -364,6 +405,12 @@ beside an environment.
   the coarse effect lacks that predicate. The equation includes
   possible divergence in every frame. `HeapExample.two_rounds`
   uses the standard heap. `no_det` excludes the old premise.
+- [x] **Restricted** [Derived loop rules](comparisons/resources.md#m9-and-the-rule-for-loops).
+  For name-free arguments and substitution-compatible effects,
+  `fix_sim` uses the original effect test. `fix_decreasing` and
+  `fix_prefix` use cut typings and respectively a decreasing
+  variant or an existing reset prefix. `cell_loop` derives the
+  equation for a nondeterministic two-round example.
 - [ ] **Conjecture** Derive the general (M9) equation in
   `Ref.Der`. Semantic agreement does not supply a proof in that system.
 - [x] §§3.10, 4.10. [Vector replacement](../../../../Silmaril/SSA/VectorTypicality/README.md).
@@ -371,8 +418,9 @@ beside an environment.
   input and a functional post indexed by fresh names. The
   continuation can diverge. `derive` uses the extended rule table
   and requires the original typings. See (C2) below.
-- [ ] **Comparison** Recheck fresh-inhale and refill in the base
-  syntax. Compare the [lost concurrent rules](concurrent.md#laws).
+- [x] (M7) `derive_new_inhale` needs a typing at **all**
+  arguments. `cell_room` supplies the local room premise for
+  total refill. Compare the [lost concurrent rules](concurrent.md#laws).
 
 ## Morphisms
 
@@ -399,8 +447,18 @@ beside an environment.
   `unblocked_of_noInhale` uses primitive progress and excludes
   inhale in implementation bodies. `typed_attributes` discharges
   the read-only and determinism requirements under coverage.
-- [ ] **Conjecture** Extend (H2) to arbitrary syntactic derivations
-  using axioms valid only after havoc.
+- [x] (H2) **Negative** [Private cache reset](comparisons/implementations.md#equations-after-a-private-reset).
+  `ImplementationReset.not_derivable` rules out transporting
+  arbitrary derivations with axiom images only after havoc.
+  Here the raw source axiom fails in the heap. Within the
+  sound target alone, `not_congruent` shows that a total
+  reader can distinguish a stale cached value before the
+  final reset.
+- [x] **Repair** `Recovery.cancel` uses a typed left inverse
+  at the exit and raw and reset endpoint typings. `preserve`
+  then transports any base derivation. `no_recovery` excludes
+  this repair for the cache. With a lossy reset, check an
+  absorption premise on the client (`sletAfter`).
 - [x] [Concurrent atomic implementations](../../../../Silmaril/SSA/ConcurrentMorphisms/README.md).
   `Reduces.replay` uses a well-founded matching of steps, with
   paired steps binding the same names. It transports all four
@@ -416,10 +474,16 @@ beside an environment.
   outcomes agree. The peer takes and returns a token between
   two steps of the implementation. The atomic step holds it
   throughout. Reacquisition can block in a changing frame.
-- [ ] **Obligation** For syntactic concurrent (H1–H4), give a
-  translation of typing and both equation flags with hypotheses
-  on specifications, effects and thread laws. The step results
-  above concern semantic implementation of actions.
+- [x] (H1–H4) [Whole threaded derivations](comparisons/implementations.md).
+  `Rules.preserve` covers all 116 pinned `CDer` constructors,
+  including both equation flags. Fix sorts, formulas, levels
+  and resource predicates. Keep scheduler and fresh actions,
+  match effects, use local implementations with total contracts,
+  preserve fresh-name exchange and supply exact axiom images.
+  `fromReduct_term` identifies the expansion with that of the
+  sequential map. `Rules.sound` interprets the target judgment.
+  There is no cross-runtime pool equality conclusion.
+  Atomic execution still needs a simulation.
 - [ ] **Research** Allow translations between different sorts.
 - [x] (C0) [Non-enumerability](../../../../Silmaril/SSA/AssertionCompleteness/README.md)
   for a schematic theory with three uninterpreted symbols
@@ -466,10 +530,38 @@ beside an environment.
   `allocate_case` has two reachable exits and no bounded admissible
   basis. `tag_observable` separates equal payloads at different
   labels. `cutoff_invalid` excludes a program-only size bound.
-- [ ] **Conjecture** (C2) Obtain **one derivation between the two
-  original terms** in the pinned rule table over all admitted
-  input sizes. Tree equality with dispatch representatives and
-  separate derivations at each size leave both steps open.
+- [x] (C2) **Negative** [One allocation](../../../../Silmaril/SSA/AllocationFreshness/README.md).
+  `SSA.AllocationFreshness.not_C2` refutes unrestricted
+  completeness for the pinned heap rules at every effect
+  algebra. The direct program and its dispatch have the same
+  tree. The exit forbids any stored pointer to the allocated
+  address. Operational freshness avoids the heap’s entire
+  support. A derivation at that exit would have to cover all
+  addresses outside the domain and a uniformly bounded set.
+  The number of distinct dangling pointers is unbounded.
+  Even typing fails here. `every_size` derives the same equation
+  at each bound. `not_vector_C2` also excludes the extended
+  table and `not_fixed_C1` excludes the fixed-heap variant.
+- [x] **Reduction** [Typed C2](../../../../Silmaril/SSA/TypedCompleteness/README.md)
+  assumes two derivable partial typings at the requested
+  refinement. `encode_iff` preserves and reflects the equation
+  by packing the exit tag with its payload. In the pinned
+  table `typedC2_iff_singleExit` reduces the question to a
+  single outer arrow, with internal labels and stoup lets.
+- [x] (C2) **Later** [All existing-cell programs](../../../../Silmaril/SSA/TypedCompleteness/Existing/README.md).
+  `Existing.equation_iff` proves the original criterion for
+  loop-free reads, writes and frees including stoup lets.
+  Common successful returns on owned heaps with the
+  specified post suffice. The proof derives both typings
+  and uses a bound on visited cells, without bounding
+  input size. `failure_iff` reduces failure of typed C2
+  to a pair at one identity-effect exit, two derivable
+  partial typings and common nominal outcomes on owned
+  inputs. The left term contains allocation syntactically.
+- [ ] **Conjecture** (typed C2) Prove or separate single-exit
+  completeness with allocation. Require one derivation on
+  the original typed terms for arbitrary admitted input sizes.
+  Flattening to a block with the same tree alone is insufficient.
 - [x] (C3) [Varying actions and tests](../../../../Silmaril/SSA/AssertionFlowcharts/README.md).
   **Negative** `ActiveLoop.not_C3` separates a loop that acts forever
   from silent divergence when the action always has an outcome.
@@ -520,18 +612,25 @@ beside an environment.
 Use the two-thread note (`lab-assertions-par.md`) with its original section numbering and
 the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
 
-- [ ] §§1–2, 6.1–6.5. Compare the `par` and `spawn` readings and
-  the scope of `par_seq_fails`, `par_not_congr` and `not_roInv_spawn`.
+- [x] §§1–2, 6.1–6.5. [Joining versus spawning](comparisons/parallel.md).
+  The scheduler tests paired exits, possible divergence and
+  reachable faults. Spawning retains a residual child.
+  `par_seq_fails` refutes serialization and `par_not_congr`
+  refutes congruence from equality on fixed frames.
 - [x] **Negative** §§1.5, 6.2, 10.11. A [new typed reader and
   spawner](../../../../Silmaril/SSA/SpawnLaws/README.md#terms-and-effects)
   give `heap_counterexample` and `not_valid_inv`. The main
   thread owns the empty part after transferring the cell.
   The unsafe continuation uses the invalid stronger postcondition.
   Derivability of the component terms does not type this composition.
-- [ ] §§7.1–7.4 (A1–A3). Movability, locality, projection/reconstruction
-  for two threads, `par_congr_nom`, `AgreeNom.bind` and
-  `AgreeNom.dagger`. **Gap** Connect branching environments to
-  sequences of frames and compare observations with the same known names.
+- [x] §§7.1–7.4 (A1–A3). [Branch and sequence tests](comparisons/parallel.md#moving-frames).
+  `runs_branch_iff` preserves the residual and both fresh
+  sets. For infinite interaction require one branch with
+  infinitely many marks. Rigid lines can miss a fresh move.
+  `agreeNom_iff_orbits` closes edges under permutations
+  fixing the initial names and matches adjacent actual states.
+  Bind needs agreement after each exit. Feedback restores
+  the invariant on every left back edge.
 - [x] §§7.4(c,d) [Two-thread replacement](../../ssa-fixed-frame.md).
   `par_congr_at` tests equality on the initial combined world.
   Both alternatives need local, never-blocked invariants. The
@@ -539,9 +638,28 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   compares scheduler outcomes. `Token.strict` proves that
   agreement in moving frames is strictly stronger than the
   two-thread outcome tests.
-- [ ] **Obligation** §§7.5–7.6 (A4–A5). Merge criterion for steps, temporary release
-  of resources, ghost equations along moving frames, heap equations
-  in the standard model. Connect the list criterion to runs.
+- [x] §§7.5–7.6 (A4–A5). [Executable paths](../../ssa-merge-runs.md).
+  `trace_iff` and `runs_iff` connect the room test to actual
+  paths using mobility, an invariant, knowledge, freshness,
+  no invention and (W1). Monotone replacement must preserve
+  residual tree, part and total private names. The criteria
+  distinguish all four observations and reachable faults.
+- [x] **Restricted** `Atom.pool` and `Atom.inter` compare
+  a two-step path with a shortcut for nonfaulting name-free
+  atoms with fixed residuals, the room and support tests and
+  a persistent peer. The suffix may fault or diverge.
+  `write_free_pool` deletes an overwritten write before free.
+  **Negative** In `refill_ne_write` a peer takes and gives
+  back a cell during temporary release. Refill can exit,
+  whereas atomic write stalls. This is a completed-run test.
+- [x] (A5) [Equations with fresh replies](comparisons/parallel.md).
+  `commute_havoc` and `havoc_past` cover an enabled,
+  separate local nonblocking action, determinate ownership
+  and a supported tail. Single exchange needs `NoRelease`.
+  Repeated havoc absorbs even across release under W2.
+  `alloc_cross_havoc` returns the fresh address. General
+  shortcut replacement still requires a matching execution
+  and compatible name totals.
 - [x] §§8.4–8.8. [Names retained after release](../../../../Silmaril/SSA/RetainedNames/README.md).
   `project_step` reads shared transfers locally. `pool_reaches`
   and `pool_exits` require local triples for **every** initial
@@ -564,11 +682,16 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   monotonicity in each argument. Two bottoms give a choice node.
   Replacing one by a return skips the choice and gives bottom.
   Thus Scott continuity in this order fails.
-- [ ] §§10.6–10.11. Residual child, sequencing, nested interleaving,
-  simulation up to scheduler choices, safety and `DerS.sound`.
-  **Negative** A choice-only infinite path can be simulated without
-  preserving divergence. `spawn_ro` covers the leaf transferring
-  the child. **Gap** A general equation theory for escaping children.
+- [x] §§10.6–10.11. [Escaping children](comparisons/parallel.md#open-regions-and-limits).
+  `race` stops on the right return. `race_bind` resumes
+  the left residual. `seqS_assoc` compares results and
+  residuals by mutual simulation. `DerS.close_triple`
+  gives partial correctness after joining. **Negative**
+  `choice_divergence` separates simulation from divergence
+  preservation. `escape_out_ne` distinguishes open and
+  closed results.
+- [ ] **Research** Find a divergence-sensitive equation theory
+  for a program that returns with live children.
 - [x] [Open regions and iteration](../../../../Silmaril/SSA/SpawnLaws/README.md#iteration-and-open-regions).
   `le_dagger` lifts scheduler simulation through least iteration
   when immediate returns match both ways. `equivalent_safe`,
@@ -626,31 +749,48 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
 
 ## RA
 
-- [ ] Parallel §§9.1–9.3. `Model.RAState`, `Model.RAStep`,
-  `Model.RAMachine`. Histories, thread views, messages, reads, writes,
-  CAS, allocation and view copy/merge. Check footprint, equivariance,
-  locality and non-invention. `read_not_det` and `read_not_ro` are
-  step counterexamples.
-- [ ] §9.4(a–c). `RA.WF`, `RA.WStore`, `RA.Current`, `RA.SC` and
-  `raW_triple_read` through `raW_triple_unsync`. Composition requires
-  a well-formed union.
+This section concerns the pinned models and comparisons on their
+terms. See the [dated source comparison](corrections.md#source-changes-of-16-december-2026)
+for the later machine with faulting stale reads.
+
+- [x] §§9.1–9.3. [Raw memory actions](comparisons/ra.md#what-a-memory-action-guarantees).
+  Write may insert at a vacant later time. Matching CAS
+  needs a vacant immediate successor. Fresh steps avoid
+  payload support. With equal message values `read_effects`
+  still refutes determinism and read-only. View fork and join
+  are deterministic on owned cells modulo renaming.
+- [x] §9.4(a–c). `wf_join_iff` checks cross references
+  both ways. **Negative** `not_wstore_w2` refutes W2
+  on arbitrary well-formed stores. **Repair** `initialized_w2`
+  uses a zero message at every history. Current is per view
+  (`write_other_not_current`). With one current view and
+  exactly the represented histories, `raW_triple_read` through
+  `raW_triple_unsync` give the heap rules and view split/merge.
 - [x] [Raw tree transport](../../../../Silmaril/SSA/RARawTriples/README.md).
   With current views, `heap_triple_exact` and `heap_par_exact`
   preserve exact postconditions if there is no free. The view key
   must be outside the heap domain. Parallel rules require supported
   trees and posts. With free, `heap_triple` and `heap_par` allow
   retired zero histories. `free_not_exact` demonstrates why.
-- [ ] §9.4(d–e). `raLock_triple_withLock`, `raLock_write_read`,
-  `raLock_safe_par`. Compare locks represented in memory below.
+- [x] §9.4(d–e). [Lock comparisons](comparisons/ra.md#three-lock-interfaces).
+  `raLock_triple_withLock` restores fixed-domain ownership
+  but changes the thread’s view key. `raLock_safe_par` gives
+  step safety. `lock_values` and `spin_values` realize both
+  0 and 1 for the allocating, forking standard client. Exit
+  values exclude every other answer, even with a frame.
+  Physical spins can add divergent executions.
 - [x] `raLocks_par` and `cells_par_start` cover named lock families
   with an injective registry, determined replies and a common finite
   support bound on registered families and take/exhale arguments
   throughout the trees. `dynamicRelease_not_par` refutes dropping
   the restriction on the arguments.
-- [ ] §9.5(c,d). `Par.Refine` and `Model.RARefine` give sequencing
-  and parallel monotonicity with the specification second
-  (`raW_refines_bind`, `raW_par_mono`, `raW_par_mono_along`). Check
-  the hypotheses on the other thread, names and locality.
+- [x] §9.5(c,d). [Composition with the specification second](comparisons/ra.md#what-the-orders-compare).
+  A reachable specification fault gives top. Fixed parallel
+  comparison needs peer locality, the moving one persistence.
+  `raW_inter_both` changes both slots with a common name
+  bound, a well-formed split and safe specifications.
+  **Negative** `shared_overwrite` hides a transient violation
+  of a shared invariant from the outcome test.
 - [x] §§9.5–9.6. [Exact moving-frame observations](../../../../Silmaril/SSA/RAMovingFrame/README.md).
   `nominal_bind` and `nominal_dagger` preserve refinement
   beside equivariant environments respecting the name bounds.
@@ -695,7 +835,10 @@ the machine theorems (`concurrent/proofs-machine.md`) (A1–A6).
   no messages. `release_separates_orders` still gives the
   loop comparison for named environments.
 - [ ] **Research** Characterize a maximal compositional order.
-  **Comparison** Relate the observations to Dvir–Kammar–Lahav (§11.3).
+  The [comparison with Dvir, Kammar and Lahav](comparisons/ra.md#what-the-orders-compare)
+  (§11.3) is explanatory. Adequacy for their finite closed
+  traces with interruptions would require a translation
+  specifying the treatment of allocation, faults and divergence.
 - [x] Fork plan (`lab-assertions-fork.md`) §§5, 7 stage 7.
   In Silmaril’s [new scheduler](../../ssa-ra-model-bridge.md),
   `RAModelBridge.publish_fork` copies the view and `collect_join`

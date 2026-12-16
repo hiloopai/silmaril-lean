@@ -94,4 +94,27 @@ noncomputable def allocationEquation (v : Tm Std.sig .pure Γ (.base .val)) :
   .eqReg (.arr (.base Std.SBase.loc) .top .one) (.slet (.lam (.app .stoup (.var .z))) (allocate v))
     (statement .emp (allocationPost v) (.app .stoup (.var .z))) .emp
 
+/-- Allocate a temporary cell containing the newest pointer, free it,
+and return the pointer. -/
+def temporary (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] (Γ : Ctx Std.sig) :
+    RTm (Std.model 𝔸) (.base .loc :: Γ) (.arr (.base .loc)) .reg :=
+  .op .alloc (.pop Std.SPOp.ptr (.var .z)) (.op .free (.var .z) (.app .stoup (.var (.s (.s .z)))))
+
+/-- The location comes from an empty-heap inhale. -/
+noncomputable def ghostProducer (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] (Γ : Ctx Std.sig) :
+    RTm (Std.model 𝔸) Γ (.arr (.base .loc)) .reg :=
+  .inhale (.base .loc) .emp (temporary 𝔸 Γ)
+
+/-- Return the witness itself on the empty heap. -/
+noncomputable def returnedName (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] (Γ : Ctx Std.sig) :
+    Assn (Std.model 𝔸) (.base .loc :: .base .loc :: Γ) :=
+  (Assn.eqTop (.var .z)).and .emp
+
+/-- Replacement equation whose closed producer uses an empty-heap inhale. -/
+noncomputable def ghostEquation (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] :
+    Judg (Std.model 𝔸) (HeapTypicality.effects 𝔸) :=
+  .eqReg (.arr (.base Std.SBase.loc) .top .one)
+    (.slet (.lam (.app .stoup (.var .z))) (ghostProducer 𝔸 []))
+    (statement .emp (returnedName 𝔸 []) (.app .stoup (.var .z))) .emp
+
 end SSA.BaseStructure.Standard

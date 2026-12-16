@@ -463,3 +463,69 @@ generality. For instance an arbitrary producer may use ghost
 observation, or may need both read-only invariance and equality to
 change effects. The action and heap specifications in these positive
 theorems are Krishnaswami’s original ones.
+
+### Weakening can require a different final rule
+
+With a `HeapCode` producer, `heap_last_replace` keeps `replace` as
+the final inference when adding a variable of any sort. Each of
+the three typings need only omit `roInv`. Arbitrary nested
+replacements are allowed. The producer can recover nonblocking
+by `code_producer`. The endpoint effects are immaterial to the
+equation, so `loose_reg` forgets their guarantees while retaining
+the original stoup. `last_subst` uses either kind of producer
+certificate and permits simultaneous substitution.
+
+Here is a limit on that argument with **unchanged** `Std.specs`. `ghostProducer`
+inhales a location with the empty heap, allocates a temporary cell
+containing that pointer, frees the cell and returns the location.
+`returnedName` identifies the return value with the witness and
+requires the empty heap.
+
+`ghost_closed` types the closed producer at the fresh exit with
+totality, determinism and nonblocking. It uses neither `replace` nor
+`roInv`. The empty environment has no names. Krishnaswami’s
+`newInhale` equation transfers the effect of explicit name generation
+to the inhale. `ghost_last_replace` proves that the resulting
+`ghostEquation` can end in the original replacement rule.
+`ghost_last_noInv` proves that every premise can omit `roInv`.
+
+Now add an unused location variable. `ghost_no_fresh` excludes every
+typing of the weakened producer at the **new** fresh exit, in either
+mode and at any effect. The proof uses a necessary condition derived
+by induction over all 123 rules. The inhale rule must accept every
+ghost value allowed by its assertion. Choose the added location.
+The continuation can return it on any input heap, leaving the heap
+unchanged and choosing its allocation away from any finite set. This
+follows by soundness and renaming an exiting run of the continuation.
+The condition survives framing and read-only invariance because the
+heap is unchanged. The returned value forces the only possible
+witness to be the added location, which is already in the environment.
+
+Consequently `ghost_not_producer` excludes the certificates above for
+this producer. `ghost_no_last_replace` also rules out **every**
+replacement instance with the weakened equation as its conclusion.
+The two program terms determine the producer and both assertions.
+The unused unit argument in the statement can be filled to recover
+the original assertions from their renamings.
+
+The equation itself **does weaken**. `ghost_equation` first replaces
+the explicit name generator and then uses the equivalence with inhale
+and stoup-let congruence. The example refutes a rule-by-rule proof
+of S2 that preserves the final replacement inference. It leaves
+unrestricted derivability of weakened judgments open.
+
+```lean
+import Silmaril.SSA.BaseStructure.Standard.Thms
+
+open SSA SSA.Ref SSA.BaseStructure
+
+example :
+    let S := SSA.Std.specs ℕ
+    let E := HeapTypicality.effects ℕ
+    let j := Standard.ghostEquation ℕ
+    let j' := wk (.base SSA.Std.SBase.loc) j
+    Step S E (Der S E) .replace j ∧
+    ¬ Step S E (Der S E) .replace j' ∧ Der S E j' :=
+  ⟨Standard.ghost_last_replace ℕ, Standard.ghost_no_last_replace ℕ,
+    Standard.producer_wk (Standard.ghost_equation ℕ) _⟩
+```

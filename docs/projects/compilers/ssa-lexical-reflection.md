@@ -34,6 +34,29 @@ do not identify labels. Empty groups can use an empty tag and the
 port’s abort encoding. These transformations make no code-size or
 operational cost claim.
 
+## Quoting λ_iter
+
+[`quote`][quote] turns any λ_iter computation of type `A` into a
+paper region with one exit of type `A`. It sequences computations
+by substituting a continuation at that exit. Iteration becomes a
+where with one label. A left result returns and a right result recurs.
+
+* [`quote_pure`, `quote_bind`, `quote_subst`][expressions] reduce
+  the quotation of values to returns, recover direct binding of
+  iteration-free expressions, and commute quotation with value substitution.
+* [`loop_uniform`][feedback] derives a pure change of state from
+  lexical uniformity. [`quote_uniform`][iteration] translates the
+  commuting premise by changing the input on one side and redirecting
+  feedback on the other. The state map is still a pure expression.
+* [`quote_eqv`][preservation] takes **any** λ_iter equation to
+  `RegionEq` by induction, including nested uses of uniformity.
+  The derivation uses the singleton codiagonal rule and derives
+  naturality from substitution through the where.
+
+Preservation leaves a round trip to check. For an original region
+`r`, one must recover the same exit and argument from `quote r.tr.D`
+in the independent paper theory.
+
 ## Public client
 
 ```lean
@@ -61,3 +84,8 @@ find Silmaril/{,Proofs/}SSA/LexicalReflection -name '*.lean' |
 [packing]: ../../../Silmaril/SSA/LexicalReflection/Packing/Thms.lean
 [dead]: ../../../Silmaril/SSA/LexicalComparison/Paper/Thms.lean
 [examples]: ../../../Silmaril/SSA/LexicalReflection/Examples.lean
+[quote]: ../../../Silmaril/SSA/LexicalReflection/Quotation/Defs.lean
+[expressions]: ../../../Silmaril/SSA/LexicalReflection/Expressions/Thms.lean
+[feedback]: ../../../Silmaril/SSA/LexicalReflection/Feedback/Thms.lean
+[iteration]: ../../../Silmaril/SSA/LexicalReflection/Iteration/Thms.lean
+[preservation]: ../../../Silmaril/SSA/LexicalReflection/Preservation/Thms.lean

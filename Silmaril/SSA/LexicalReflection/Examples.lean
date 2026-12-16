@@ -23,4 +23,12 @@ theorem cycle_unary (S : Sig) :
     Unary (unary (cycle S)) ∧ RegionEq (unary (cycle S)) (cycle S) :=
   ⟨unary_shape _, unary_eq _ (cycle_paper S)⟩
 
+/-- The quoting theorem lets a λ_iter computation unfold once using
+only lexical region rules, even if the body itself contains loops. -/
+example {S : Sig} {Γ : Ctx S} {A B : S.Ty}
+    (a : Tm S .imp Γ A) (b : Tm S .imp (A :: Γ) (.sum B A)) :
+    RegionEq (quote (.iter a b))
+      (quote (.let_ a (.case b (.var .z) (.iter (.var .z) b.wk₁₂)))) :=
+  quote_eqv (.iter_beta a b)
+
 end SSA.LexicalReflection.Examples

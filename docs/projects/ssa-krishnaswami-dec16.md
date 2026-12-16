@@ -77,3 +77,35 @@ action. `Std.SEOpD16`, `Std.sigD16`, `Std.machD16` and
 `Ref.ModelD16` keep that change separate from the pinned signature.
 `RA.SafeTotLaws` is present on disk at this revision even though
 `lean/SSA.lean` does not import it.
+
+## Thread equality and pools
+
+The following results correspond to `notes/concurrent/{equations,theorems}.md`
+and `lean/SSA/Thread/`. They use the existing `Rev` thread and pool relations.
+Keep the distinction between an equality of pools and a derivation of a
+judgment about source terms.
+
+| Header | Result | Restrictions |
+| --- | --- | --- |
+| [PoolSloppyInf](../../Silmaril/SSA/KrishnaswamiDec16/Thread/PoolSloppyInf/Thms.lean) | `Machine.TEqRev.equivS` closes P7, including the infinite observations. | W1, persistent actions, machine and formula equivariance, no invention of names, monotone return and stop posts. No separate infinite-bridge premise. |
+| PoolUnbridgeNode | `Pool.EquivSRev.not_piSafe` | Creating and destroying a lock can preserve pool equality while failing a node effect other than nonblocking. Pool equality need not transfer that effect. |
+| PoolLawForkJoin, PoolLawForkFork | `Pool.EquivSRev.fork_join`, `.fork_fork` | Both sides must be return-safe. Joining immediately also requires `Tree.ChildStops`, meaning no return leaf below a child edge. |
+| [PoolLawForkFirst](../../Silmaril/SSA/KrishnaswamiDec16/Thread/PoolLawForkFirst/Thms.lean) | `Pool.EquivSRev.fork_first` moves a local child before the parent’s work. | Child totality on **every** admissible split, local child actions, `ChildStops` for the parent body, both typings and the displayed machine laws. |
+| PoolUnif2 | `Pool.LeRev.unif'`, `.unif`, `Pool.EquivRev.unif` | The reverse inclusion allows name loss. The forward one needs a supported invariant and `KeepsNames`. See the [counterexample](ssa-pool-uniformity.md). |
+| FlipRo, `../Par/Flip` | `Machine.Sched.not_psiRo`, `.not_duplicate` | Two independent choices may disagree. Preserving the store alone does not justify identifying the two results. |
+
+`ThreadLaws` supplies `Tree.ChildStops` and the fork and stop
+continuations. `PoolTraces.Comparison` supplies the matching choice
+and uniformity API, including `UnifHypRev`. The later loop proof uses
+`LoopHypD16` and `BdryD16` for its own state relation and loop boundaries.
+
+```lean
+module
+import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolSloppyInf.Thms
+import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLawForkFirst.Thms
+import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnif2.Thms
+
+#check SSA.Machine.TEqRev.equivS
+#check SSA.Pool.EquivSRev.fork_first
+#check SSA.Pool.EquivRev.unif
+```
