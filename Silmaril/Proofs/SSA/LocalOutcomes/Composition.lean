@@ -32,6 +32,15 @@ theorem Proofs.local_bot (h : W) : LocalAt M (⊥ : Tree S.R X) h := by
   rintro _ _ _ _ _ _ _ ⟨_, _, _, he, _⟩
   exact (M.not_exits_bot he).elim
 
+/-- A successful primitive step has exactly the given nominal exits and
+no divergence. An empty step set remains empty. -/
+theorem Proofs.out_op {a : S.Act} {w : W} {O : Set (Res 𝔸 (S.R a × W))}
+    (st : M.step a w = some O) : M.out (Tree.op a) w = some (some '' O) := by
+  refine out_set.mpr ⟨?_, iff_of_false (by simp) not_diverges_op, fun o => ?_⟩
+  · exact fun hf => Option.some_ne_none _ (st.symm.trans (faults_op_iff.mp hf))
+  · rw [exitsTo_op_iff, st]
+    simp
+
 /-- The port's step-level locality suffices wherever the action does not fault. -/
 theorem Proofs.of_localAct (hE : M.Equivariant) {a : S.Act} {h : W}
     (ha : M.LocalAct a) (hf : M.step a h ≠ none) : LocalAt M (Tree.op a) h := by
@@ -43,16 +52,6 @@ theorem Proofs.of_localAct (hE : M.Equivariant) {a : S.Act} {h : W}
   obtain ⟨t, O', jt, st', hm'⟩ := ha.move hf j st hm hb da dw jp l
     (hd.mono_right Finset.subset_union_right)
   exact ⟨B, x, p, u, t, eq, hd, jp, jt, exitsTo_op_iff.mpr ⟨O', st', hm'⟩⟩
-
-/-- A diverging continuation after a nominal exit. The exit need only
-be represented by the specified binders, value and state. -/
-theorem Proofs.div_after (hE : M.Equivariant) {c : Tree S.R X} {d : X → Tree S.R Y}
-    {sd B : Finset 𝔸} {w u : W} {x : X} (hd : FunSupports (↑sd : Set 𝔸) d)
-    (he : M.ExitsTo c w (Res.mk B (x, u))) (hb : Disjoint B sd) (hv : M.Diverges (d x) u) :
-    M.Diverges (c.bind d) w := by
-  obtain ⟨_, _, _, hx, eq⟩ := he
-  obtain ⟨C, y, v, hy, eq', hc⟩ := hx.exists_rep_disjoint hE sd
-  exact Diverges.bind_right hd hy hc (hv.transport hE hd (eq.trans eq') hb hc)
 
 /-- Sequencing preserves locality. The postcondition connects the owned parts
 even when a run has fresh names and there are several possible successors. -/
@@ -92,6 +91,6 @@ theorem Proofs.local_bind (hE : M.Equivariant) (hI : M.NoInvent) (hW : NomSepAlg
     rcases hv.of_bind hE hs (supp g ∪ supp k ∪ sQ ∪ sd) with hv | ⟨B, x, u, hx, hb, hv⟩
     · exact (L.div j l hv).bind_left hE hd
     · obtain ⟨p, t, ju, jt, he', L'⟩ := next j l hx (hb.mono_right Finset.subset_union_left)
-      exact Proofs.div_after hE hd he' (hb.mono_right Finset.subset_union_right) (L'.div ju jt hv)
+      exact he'.diverges_bind hE hd (hb.mono_right Finset.subset_union_right) (L'.div ju jt hv)
 
 end SSA.LocalOutcomes

@@ -20,20 +20,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {W : Type} [
 private theorem out_act {f : S.EOp} {a : I.ty (S.esrc f)} {w : W}
     {O : Set (Res 𝔸 (I.ty (S.etrg f) × W))} (st : I.mach.step ⟨f, a⟩ w = some O) :
     I.M.out (I.act f a) w = some (some '' O) := by
-  let a' : I.sig.Act := ⟨.inl f, a⟩
-  have hs : I.M.step a' w = some O := st
-  refine out_set.mpr ⟨fun hf => ?_, ?_, fun o => ?_⟩
-  · have h := (faults_op_iff (a := a')).mp hf
-    rw [hs] at h
-    contradiction
-  · exact iff_of_false (by simp) (not_diverges_op (a := a'))
-  · change some o ∈ some '' O ↔ I.M.ExitsTo (Tree.op a') w o
-    constructor
-    · rintro ⟨z, hz, eq⟩
-      exact (exitsTo_op_iff (a := a')).mpr ⟨O, hs, Option.some.inj eq ▸ hz⟩
-    · intro he
-      obtain ⟨O', eq, hm⟩ := (exitsTo_op_iff (a := a')).mp he
-      exact ⟨o, Option.some.inj (eq.symm.trans hs) ▸ hm, rfl⟩
+  exact out_op (M := I.M) (a := ⟨.inl f, a⟩) st
 
 /-- Turn the primitive specification law into locality in the ghost-extended machine. -/
 theorem Proofs.local_action (hW : NomSepAlg.W1 𝔸 W) (h9 : I9 Sg) (f : S.EOp)

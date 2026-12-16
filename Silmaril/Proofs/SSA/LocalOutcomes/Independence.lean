@@ -49,14 +49,6 @@ private theorem swap_exits (hI : M.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
   rw [join_cancel ju'' ju] at jv''
   exact ⟨byq.mono_right Finset.subset_union_left, u', ey', join_func jv'' (join_comm jv) ▸ ex'⟩
 
-private theorem fault_after (hE : M.Equivariant) {c : Tree S.R X} {d : X → Tree S.R Y}
-    {sd B : Finset 𝔸} {w u : W} {x : X} (hd : FunSupports (↑sd : Set 𝔸) d)
-    (he : M.ExitsTo c w (Res.mk B (x, u))) (hb : Disjoint B sd) (hf : M.Faults (d x) u) :
-    M.Faults (c.bind d) w := by
-  obtain ⟨_, _, _, hx, eq⟩ := he
-  obtain ⟨C, y, v, hy, eq', hc⟩ := hx.exists_rep_disjoint hE sd
-  exact Halts.bind_right hd hy hc (Halts.transport hE hE.fault hd (eq.trans eq') hb hc hf)
-
 private theorem order (hE : M.Equivariant) (hI : M.NoInvent) (hW : NomSepAlg.W1 𝔸 W)
     {c : Tree S.R X} {d : Tree S.R Y} {r : X → Y → Tree S.R Z} {p q w : W}
     {s t a : Finset 𝔸} (hs : Supports (↑s : Set 𝔸) c) (ht : Supports (↑t : Set 𝔸) d)
@@ -101,7 +93,7 @@ private theorem order (hE : M.Equivariant) (hI : M.NoInvent) (hW : NomSepAlg.W1 
     rcases Halts.of_bind hE hE.fault ht h (F u B) with h | ⟨C, y, v, ey, hf, h⟩
     · exact (hd.safe ju h).elim
     obtain ⟨hy, hf', _, ey', ex'⟩ := swap ex hb ey hf
-    exact fault_after hE outer ey' hf' (fault_after hE (inner y) ex' hy h)
+    exact ey'.halts_bind hE hE.fault outer hf' (ex'.halts_bind hE hE.fault (inner y) hy h)
   · rintro o ⟨_, _, _, he, rfl⟩
     obtain ⟨B, x, u, _, _, _, ex, he, hb, eq⟩ := he.of_bind hE hs D
     obtain ⟨C, y, v, G, z, z', ey, ez, hf, eq'⟩ := he.of_bind hE ht (F u B)
@@ -123,7 +115,7 @@ private theorem order (hE : M.Equivariant) (hI : M.NoInvent) (hW : NomSepAlg.W1 
     rcases hv.of_bind hE ht (F u B) with hv | ⟨C, y, v, ey, hf, hv⟩
     · exact (hd.div ju (join_comm j) hv).bind_left hE outer
     obtain ⟨hy, hf', _, ey', ex'⟩ := swap ex hb ey hf
-    exact div_after hE outer ey' hf' (div_after hE (inner y) ex' hy hv)
+    exact ey'.diverges_bind hE outer hf' (ex'.diverges_bind hE (inner y) hy hv)
 
 /-- Semantic M8 for independently owned, local prefixes. Progress
 is needed only on each owned state. The common continuation is arbitrary
