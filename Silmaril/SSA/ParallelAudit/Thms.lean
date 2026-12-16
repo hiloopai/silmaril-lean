@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Krishnaswami.Thread.Total.Thms
+public import Silmaril.SSA.ParallelAudit.Choice.Thms
 import Silmaril.Proofs.SSA.ParallelAudit.Progress
 
 /-! **Neel Krishnaswami**, *ssa-v2*, `notes/lab-assertions-threads.md` §§9.1–9.4.
