@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.HeapInterference.Defs
+public import Silmaril.SSA.ContextsComparison.Calculus.Defs
 
 /-!
 # Changing ownership before a silent back edge
@@ -36,7 +37,7 @@ abbrev loop : Label U := .fix .stoup body
 
 /-- The source's hv on a unit label. -/
 def hv {l : sig.LTy} (t : Label l) : Label l :=
-  .lam (CTm.havoc Q.wk (.app t.wk (.var .z)))
+  Calculus.hv Q.wk t
 
 /-- The modified body of fix-ignores. -/
 def masked : Label (.prod U U) :=

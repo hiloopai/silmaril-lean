@@ -4,6 +4,7 @@ public import Silmaril.SSA.Krishnaswami.Std.MetaAx.Thms
 public import Silmaril.SSA.Krishnaswami.Conc.Eq.Thms
 public import Silmaril.SSA.Krishnaswami.Std.Fml.Thms
 public import Silmaril.SSA.ContextsComparison.UpTo.Thms
+import Silmaril.SSA.ConcurrentSyntax.Thms
 
 /-! # Derived heap equations in Neel Krishnaswami’s concurrent §4.11 -/
 
@@ -25,17 +26,10 @@ local notation "ValT" => Ty.base SBase.val
 variable {Γ : Ctx sig} {k : sig.LTy} {L : LTyR (thr 𝔸).parts Γ k}
   {F : CAssn (thr 𝔸) Γ} {l : Tm sig .pure Γ LocT} {w : Tm sig .pure Γ ValT} {b : Bool}
 
-private theorem formula_id (p : FmlIn T Γ) : p.subst (Subst.id Γ) = p := by
-  cases p
-  simp [FmlIn.subst, FmlIn.map, Model.substEnv_id]
-
-private theorem term_id {K : sig.CTy} (t : CTm T Γ k K) : t.subst (Subst.id Γ) = t := by
-  induction t <;> simp_all [CTm.subst, Subst.lift_id, Tm.subst_id, Assn.substS_id, formula_id]
-
 private theorem subst_drop {A : sig.Ty} (r : CTm T Γ k .reg) (v : Tm sig .pure Γ A) :
     r.wk.subst₁ v = r := by
   rw [CTm.subst₁, CTm.wk_eq_subst, CTm.subst_subst, Subst.wk_comp_cons]
-  exact term_id r
+  exact ConcurrentSyntax.subst_id r
 
 private theorem havoc_wk {A : sig.Ty} (r : CTm T Γ k .reg) :
     (CTm.havoc (ptAny l) r).wk (A := A) = CTm.havoc (ptAny l.wk) r.wk := by

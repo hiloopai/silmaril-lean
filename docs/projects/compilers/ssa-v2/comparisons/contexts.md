@@ -55,13 +55,14 @@ concern the **outer** flag only. The other laws work at either flag.
 | --- | --- |
 | L4 §§4.1–4.3 | [`VEqv.val_eq`][embed] interprets the pure congruences and β/η rules. A signature value equation needs equality in the model. `Model.val_subst` then gives every instance. `CDer.rewrite` only tests inhabited inputs. `CEqReg` and `CEqLab` in `Conc.EqSem` give equivalence on valid terms, narrowing and framing. Region consequence restricts the input, disjunction takes its union, false permits any pair, and `ex` forgets the witness names. Label subtyping is contravariant on entry conditions. |
 | L4 §§4.4–4.6 | [SameTree][identities] proves projection, pairing, top and function η, application, value and stoup substitution β, product and sum β/η, empty elimination, unfolding, naturality and diagonal **as tree identities**. `CEqReg.of_eq` or `CEqLab.of_eq` needs one valid endpoint. `EqSem` supplies bind, frame, iteration and thread congruence. `Conc.EqSem` and `Conc.EqCong` also handle binders, both case arms, fresh and ordinary operations, ghosts and all thread continuations. `OuterSoundness.mixed` interprets every constructor. `EqSem.ofSafe` alone compares no observations. |
-| L4 §§4.6, 4.11 | `CEqLab.fixUnique` needs a valid base, body valid at strictly lower recursive entries for an equivariant well-founded relation, and an unfolding equation. [Derived][derived] proves `variant` from the commuting square and partial validity of the second body. No totality premise on the mediator. `meet`, `exists_label`, `branch` and `dead_block` are semantic rules. `extensional` constructs a derivation given both η typings. |
+| L4 §§4.6, 4.11 | `CEqLab.fixUnique` needs a valid base, body valid at strictly lower recursive entries for an equivariant well-founded relation, and an unfolding equation. [Derived][derived] proves `variant` from the commuting square and partial validity of the second body. No totality premise on the mediator. Its other semantic rules work without substitution closure. |
+| L4 §4.11 label and branch derivations | [Calculus][calculus] uses substitution-closed laws. `extensional` derives both η expansions by weakening the effects. `meet` and `exists_label` work at any label shape given partial endpoint typings at the target (use `CDer.meet` or `exLab`). `dead_block` needs no typing for the unreachable labels. `branch` takes only a live-arm typing and a known left injection wherever the input is inhabited. |
 | L4 §4.11 reads | [Stores][stores] gives derivations in the pinned calculus. `forward` consumes two partial suffix typings. Use `read_cell` for read–read, `write_cell` for write–read, `alloc_cell` for allocation–read or `frame_cell` for an arbitrary primitive. `write_back` drops a write of the value just read. |
-| L4 §4.11 dead code | `dead_read` hides the value witness and needs only the suffix typing at arbitrary contents. `dead_store` also requires the suffix equation with havoc at **all** contents. `dead_before_havoc` discharges that equation by idempotence, including for a jump following the havoc. It never moves a write after havoc. |
+| L4 §4.11 dead code | `dead_read` hides the value witness and needs only the suffix typing at arbitrary contents. `dead_store` also requires the suffix equation with havoc at **all** contents. `dead_before_havoc` discharges that equation by idempotence, including for a jump following the havoc. `Calculus.dead_up_to` substitutes a transformed receiver in both programs. The original receiver need not ignore the cell. `havoc_case` distributes the prefix over a pure case split by tree identity. |
 | L1 §§4.7–4.8 | [Heap laws][heap] use `Std.agreeAt_ax` then `teqAt_ax` or `poolEqAt_ax`. Read and writing the same value need the known cell. Repeated writes, allocation then write or free, write then free, allocation as fresh inhale, free as exhale, read as observation, write then havoc and havoc then free of the **same** cell need valid endpoints. |
 | L1 action exchange | `Std.ax.commute` separates both instantiated spec preconditions within the input, weakens arguments and swaps the continuation. `Machine.agreeNom_commute_local` uses equivariance, no invention, W1, support of arguments and heap, equivariant result pairing, both local actions fault-free on their own parts and **nonempty** results wherever defined. The standard heap discharges these conditions. |
 | L1 §4.8 | [Ghost laws][ghost] use `AgreeAt.poolEqAt` (P9a) after moving-frame agreement. Observe requires functionality and a witness, weaker exhale must determine the split, exchanges require independent binders, determinate exhales and functional observations. Fresh generation discards or commutes with each step. Fresh generation by inhale needs surjectivity onto locations. Cancelling a peak needs availability (fresh availability after new) and a determined split. Havoc absorption uses implication and determinacy of the larger footprint. |
-| L1 §4.9 | [UpTo][upto] proves partial typing, congruence, idempotence and weakening of ignores for a determinate footprint with substitution-closed laws. Introduction uses typed substitution. Elimination uses absorption by the receiver. Both work for regions and labels with explicit endpoint typings, without assuming unrestricted stoup substitution. |
+| L1 §4.9 | [UpTo][upto] proves partial typing, congruence, idempotence and weakening of ignores for a determinate footprint with substitution-closed laws. [`Calculus.hv_idem`, `ignores_weaken`, `hv_app` and `ignores_app`][calculus] derive the arrow laws even for footprints depending on the argument. Introduction uses typed substitution. Elimination uses absorption by the receiver. Both work for regions and labels with explicit endpoint typings, without assuming unrestricted stoup substitution. |
 | L3a,e §4.10 | `segLaws_ro/det/nb` cover return, frame, bind and iteration. `EffGens.std` checks primitive generators under valid specs, local equivariant actions, no invention and W1. `PiSafe` checks segments, thread generators and continuations, including the fork child. `thrGen` forbids acquire and join for every predicate. Fork, detach, newlock, release and destroy admit only nonblocking. Stop is unrestricted. |
 | L3a names | `psiDet` requires one outcome per fixed frame. `psiRo` requires moving-frame agreement with bottom or one return. `psiNb` requires fault freedom and possible completion or divergence at each reached observer position. [`nb_base`, `exit_names`][names] recover the missing bound on names from support, persistence, W1 and no invention. Projection needs safety on the owned part. The bound excludes names fresh only for the observer. |
 | L3b,c,d | `EffAt.ro_ends`, `CEffReg.roInv` preserve the part including the obligation. `poolRoLaws` allows duplicate and commute on partial read-only prefixes with unit exit effect. Discard additionally needs total typing. [Determinism](../../ssa-deterministic-rule.md) needs both nonblocking, right total and deterministic, and typed refinement. |
@@ -120,14 +121,14 @@ assert syntactic derivability in the standard typed signature.
 [Pure pool simulation](../corrections.md#after-the-pin) works with name
 retention. [Dropping a name](../../../ssa-local-pool-uniformity.md)
 can preserve finite agreement yet lose infinite interaction. A square
-at pool equality does not imply a tree identity. In particular, preserving resources alone does not suffice for
-general pool simulation if the mediator can erase names.
+at pool equality does not imply a tree identity. Preserving resources
+alone does not suffice if the mediator can erase names.
 
 | Deferred equation | [New typed results][feedback] |
 | --- | --- |
 | §§4.6, 4.14 fix-sim | **False** even in the standard heap. Both rounds immediately take the back edge. `give_typed` exhales an exact cell in total mode with deterministic and nonblocking effect. `simulation_square` derives the square by projection β. `simulation_fails` refutes the conclusion at pool equality. [`variant`][derived] repairs it with a decreasing first loop. |
 | §4.9 fix-ignores | **False** even for a deterministic original loop. `ignores_premise` derives absorption for the body with havoc before the back edge, by projection β, application β and idempotence. `masked_typed` checks both sides. `ignores_fails` refutes absorption by the original loop. This does not affect [sequential M9](resources.md). |
-| §4.9 repair | `ignores_variant` applies to any valid transformer of the invariant in any `EqSem`, with equivariance and W1. Require a valid base, the modified body's absorption equation and a well-founded equivariant variant on the **original** body. Unfolding the modified loop proves that it absorbs the transformer. Variant simulation identifies the loops. No idempotence, totality or second variant is needed. |
+| §4.9 repair | `ignores_variant` applies to any valid transformer of the invariant in any `EqSem`, with equivariance and W1. Require a valid base, the modified body's absorption equation and a well-founded equivariant variant on the **original** body. Unfolding the modified loop proves that it absorbs the transformer. Variant simulation identifies the loops. No idempotence, totality or second variant is needed. `havoc_variant` instantiates the rule for an arrow with a determinate footprint and proves validity of the transformer. |
 
 Both counterexamples start with **1 ↦ 0**. The original silent loop
 never gives this cell up. Exhale or havoc before the loop lets a
@@ -184,7 +185,7 @@ example : SSA.Ref.ContextHoles.Covers (L Δ) pre id (.reg (L Γ) context initial
 [api]: ../../../../../Silmaril/SSA/ContextsComparison/Thms.lean
 [replay]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Replay.lean
 
-For Laws, build the eight additional headers with `lake --wfail build`
+For Laws, build the nine additional headers with `lake --wfail build`
 and a leading `+` on each module name. This example instantiates the
 historical observer with a satisfiable formula.
 
@@ -194,6 +195,7 @@ import Silmaril.SSA.ContextsComparison.Thms
 import Silmaril.SSA.ContextsComparison.Laws.Thms
 import Silmaril.SSA.ContextsComparison.UpTo.Thms
 import Silmaril.SSA.ContextsComparison.Derived.Thms
+import Silmaril.SSA.ContextsComparison.Calculus.Thms
 import Silmaril.SSA.ContextsComparison.Feedback.Thms
 import Silmaril.SSA.ContextsComparison.Historical.Thms
 import Silmaril.SSA.ContextsComparison.Parallel.Thms
@@ -204,7 +206,8 @@ open SSA SSA.Nom SSA.SepAlg SSA.ContextsComparison
 open scoped ProdAlg
 
 #check Derived.variant
-#check Feedback.ignores_variant
+#check Calculus.exists_label
+#check Feedback.havoc_variant
 #check Feedback.ignores_premise true Fx.none
 #check Feedback.give_typed
 #check Feedback.simulation_square false
@@ -237,6 +240,7 @@ local instance : SepAlg (SSA.Part ℕ (Heap ℕ) Unit) :=
 [ownership]: ../../../../../Silmaril/Proofs/SSA/ContextsComparison/Feedback/Ownership.lean
 [embed]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Embed/Thms.lean
 [identities]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/SameTree/Thms.lean
+[calculus]: ../../../../../Silmaril/SSA/ContextsComparison/Calculus/Thms.lean
 [rules]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/Rules/Thms.lean
 [heap]: ../../../../../Silmaril/SSA/Krishnaswami/Std/AxAgree/Defs.lean
 [ghost]: ../../../../../Silmaril/SSA/Krishnaswami/Conc/LawAgree/Thms.lean
@@ -247,12 +251,14 @@ local instance : SepAlg (SSA.Part ℕ (Heap ℕ) Unit) :=
 [par]: ../../../../../Silmaril/SSA/ContextsComparison/Parallel/Thms.lean
 [stores]: ../../../../../Silmaril/SSA/ContextsComparison/Stores/Thms.lean
 
-The following client obtains a **derivation** usable in an outer
-equation or an inner effect transfer.
+The last client derives a dead read and removes a store before a
+transformed exit. The latter example uses the receiver itself and
+returns through the original stoup.
 
 ```lean
 module
 import Silmaril.SSA.ContextsComparison.Stores.Thms
+import Silmaril.SSA.ContextsComparison.Calculus.Thms
 
 open SSA SSA.Ref SSA.Std SSA.ContextsComparison
 open scoped SSA.ProdAlg
@@ -266,6 +272,15 @@ example (h : CDer (specs ℕ) (eff ℕ) (ax ℕ)
     CDer (specs ℕ) (eff ℕ) (ax ℕ) (.eqReg false L (.op SEOp.read l r.wk) r
       ((liftA (thr ℕ) (ptAny l)).star F)) :=
   Stores.dead_read h
+
+example (w : Tm sig .pure Γ (.base .val)) :
+    let M := LTyR.arr .unit ((liftA (thr ℕ) (ptAny l).wk).star F.wk) Fx.one
+    let j : CTm (thr ℕ) Γ (.arr .unit) .reg := .app .stoup .unit
+    let η := Calculus.hv (ptAny l).wk (.stoup : CTm (thr ℕ) Γ (.arr .unit) (.lab (.arr .unit)))
+    CDer (specs ℕ) (eff ℕ) (ax ℕ)
+      (.eqReg true M ((CTm.op SEOp.write (.pair l w) j.wk).ssubst η) (j.ssubst η)
+        ((liftA (thr ℕ) (ptAny l)).star F)) :=
+  Calculus.dead_up_to w .unit (.stoup .part)
 ```
 
 [motion]: ../../../../../Silmaril/SSA/ContextsComparison/Motion/Thms.lean

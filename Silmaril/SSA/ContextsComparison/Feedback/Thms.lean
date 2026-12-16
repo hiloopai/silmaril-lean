@@ -37,6 +37,21 @@ theorem ignores_variant (hE : I.mach.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
     CEqLab E L (.fix s f) (z.ssubst (.fix s f)) J.ex :=
   Proofs.ignores_variant hE hW ρ eqv wf hs hf hz absorbs
 
+/-- The literal fix-ignores schema with a variant on the original loop.
+Determination of the split gives validity of the entry transformer. -/
+theorem havoc_variant (hE : I.mach.Equivariant) (hW : NomSepAlg.W1 𝔸 W)
+    {B : S.Ty} {M : LTyR T.parts (A :: Γ) (.arr B)}
+    {s : CTm T Γ l (.lab k)} {f : CTm T Γ (.prod k (.arr B)) (.lab (.arr B))}
+    {Q : Assn I (B :: Γ)} {P : CAssn T (B :: Γ)} {φ : Fx}
+    (inv : M.ex = .arr B ((liftA T Q).star P) φ) (hd : ∀ γ, ((Q.wk (A := .unit)).fam γ).Determinate)
+    (ρ : T.parts.ty A → T.parts.ty A → Prop)
+    (eqv : ∀ (π : FinPerm 𝔸) x y, ρ x y → ρ (π • x) (π • y)) (wf : WellFounded ρ)
+    (hs : CValidLab L s K) (hf : CValidLab (.prod K.wk (M.lower ρ eqv)) f.wk M)
+    (absorbs : let g := f.ssubst (.pair (.fst .stoup) (Calculus.hv Q (.snd .stoup)))
+      CEqLab E (.prod K M.ex) g (Calculus.hv Q g) M.ex) :
+    CEqLab E L (.fix s f) (Calculus.hv Q (.fix s f)) M.ex :=
+  Proofs.havoc_variant hE hW inv hd ρ eqv wf hs hf absorbs
+
 end Variant
 
 section Standard
