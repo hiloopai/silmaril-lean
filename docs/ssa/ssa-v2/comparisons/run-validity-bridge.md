@@ -91,6 +91,8 @@ or claim about the next step of a fixed scheduler.
 The [earlier soundness theorem](run-validity.md) uses an effect algebra
 carrying its action proofs. B2′ separates those obligations as
 `CEffAlg.ActValid` in `lean/SSA/Generic/Calculus/Conc/EffGen.lean`.
+The [graded judgment adapter](graded-run-validity.md) proves soundness
+with this premise and agreement with the earlier bundled judgments.
 The notes correction at `6e048a65` records that premise. Equality of
 triple readings does not prove action validity, O4 laws for run-only
 premises, new total rules, or adequacy for the erased or RA scheduler.

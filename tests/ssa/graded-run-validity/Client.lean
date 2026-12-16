@@ -46,4 +46,19 @@ example (t : A) :
   exact ⟨.refl _, h.runs E _ _ _ _ _ (Finset.Subset.refl _) he
     (by simp [StopOk]) ⟨_, fitsAt_one (join_emp _)⟩⟩
 
+/-- Project the numerical exit and absence of owned resources. The
+outbox does not describe the environment's heap. -/
+example {t i : A} {K : Finset A} {σ : Cfg A (Std.modelD16 A).sig (Heap A) (Std.Fml A) (Val A)}
+    {x : Val A} {r : Part A (Heap A) (Std.Fml A)}
+    (h : Pool.OkAt M sem (fun _ => Q) (fun _ => ∅) t K σ)
+    (hi : σ.out.val i = some (x, r)) : i = t ∧ x = Val.num 1 ∧ r = emp := by
+  obtain ⟨ht, _, a, b, ha, hb, hj⟩ := h.out i x r hi
+  have hv : b.1.1 ∈ (Std.isNumD16 (.var .z) 1).sat
+      ((PUnit.unit, x) : (Std.modelD16 A).env [Ty.base Std.SBase.val]) := hb.1
+  rw [Std.mem_isNumD16, Std.val_var_zD16] at hv
+  have hpart : Join a.1 b.1 r := hj.1
+  have hb' : b.1 = emp := Prod.ext hv.2 hb.2.1
+  rw [ha.1, hb'] at hpart
+  exact ⟨ht, hv.1, join_func hpart (join_emp _)⟩
+
 end SSA.Refinement.GradedRunValidity
