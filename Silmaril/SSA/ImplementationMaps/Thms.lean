@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.ImplementationMaps.Defs
 public import Silmaril.SSA.ImplementationMaps.Computations.Thms
+public import Silmaril.SSA.ImplementationMaps.Names.Thms
 public import Silmaril.SSA.SeparationInstitution.Native.Refined
 import Silmaril.Proofs.SSA.ImplementationMaps.Examples
 

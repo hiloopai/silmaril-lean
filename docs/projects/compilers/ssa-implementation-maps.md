@@ -109,11 +109,12 @@ blocking at inhale.
 | Source claim | Proof interface |
 | --- | --- |
 | §7.2, (I0), (I8) | `pull_nonempty`, `pull_equivariant`, `pull_noInvent`, `reduct_equivariant`, `reduct_noInvent` |
-| (I2), fresh result in (I7) | `contract_valid` |
+| (I2), including the fresh result support bound | `contract_valid` |
 | §7.2, infinite trees | `expand_le`, `expand_node`, `expand_bind`, `expand_dagger`, `pull_out`, `reduct_out` |
 | §7.2, denotations | `region_den`, `label_den`, `region_out`, `label_out` |
-| (I3)–(I5), expressed by region axioms | `axiom_image`, `reflect_equation`, `reduct_valid`, `rules_model` |
+| Equations of (I3)–(I5) included as region axioms | `axiom_image`, `reflect_equation`, `reduct_valid`, `rules_model` |
 | (I6), deterministic part of (I7) | `reduct_readOnly`, `reduct_deterministic`, `typed_readOnly`, `typed_deterministic` |
+| (I5), (I7) name restrictions | `unbound_iff`, `unbound_of_acts`, `retained_unbound`, `retained_allocation` |
 | (I9) on specified states | `implementation_local`, `reduct_i9` |
 | Institutional reflection | `reflect_native` |
 
@@ -169,6 +170,17 @@ distinguishes several obligations.
   every such input and the corresponding predicate at the open instance.
   `computed_step` and `computed_attributes` show that `returning p`
   has exactly one exit and leaves the state unchanged for every input.
+* The [name restrictions](../../../Silmaril/SSA/ImplementationMaps/Names/Thms.lean)
+  in §0.5 are separate from the region axioms. For a nonfresh instance,
+  `unbound_iff` checks every exit on accepted inputs. A private name
+  can be discarded exactly when it occurs in neither the returned
+  value nor the final state. `unbound_of_acts` gives a sufficient test
+  on primitive steps. `retained_some` characterizes retained operations
+  even when the target can block. `retained_eq` gives equality under (I0).
+  In particular a retained allocator preserves the target’s single bound
+  name and returns its location. The client supplies the location map and
+  the allocator’s target outcome shape. Neither the singleton shape nor
+  absence of private names follows just from `ValidModel`.
 * `theory` packages the represented specifications and axioms.
   `reduct_valid` accepts semantic validity of the target axiom images
   and safety of their sequential source sides on the framed preconditions.
