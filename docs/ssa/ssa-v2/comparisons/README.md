@@ -8,8 +8,12 @@ a model. For example, S7 in the base rules asks about preservation of typing
 for an equation. The [threaded S7](../../guides/ssa-thread-s7.md) has its own
 rules and hypotheses. Use the [section index](../sections.tsv) to locate
 the original statement, then the comparisons below for exact scope and
-public proof names. The [later comparison at `97309f8`](revisions-dec16.md)
-also covers safety and erasure.
+public proof names.
+
+For later revisions, start with [shared memory and program equality at
+`bed92cca`](dec16-latest.md). It compares the ownership, erasure and
+safety results with the [earlier account at `97309f8`](revisions-dec16.md)
+and identifies the [open questions in the base calculus](dec16-latest.md#what-stays-open-in-the-base-calculus).
 
 ## Calculi and implementations
 
@@ -75,6 +79,6 @@ distinguish a premise required by a rule from one recovered from the equation.
 - [History compression](ra-f.md), [program agreement](ra-programs.md),
   [release writes](ra-release.md), [alternating reads and writes](ra-sequence.md)
   and [write–write elimination](ra-overwrite.md).
-- [Compare-and-swap outcomes](cas-outcomes.md), including a mismatch
-  that reads a stale value and acquires an update. Compare these
-  machine steps with [Krishnaswami’s resource triples at `bed92cca`](../krishnaswami-cas.md).
+- [Compare-and-swap outcomes](cas-outcomes.md) and
+  [why an ignored CAS can change a later reply (§8.1)](cas-discard.md).
+  Compare these machine steps with [Krishnaswami’s resource triples](../krishnaswami-cas.md#compare-and-swap).
