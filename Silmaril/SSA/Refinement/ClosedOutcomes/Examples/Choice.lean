@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.Refinement.ClosedOutcomes.Examples.Defs
+public import Silmaril.SSA.Refinement.ClosedOutcomes.Thms
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.TEqLaws.Thms
 import Silmaril.Proofs.SSA.Refinement.ClosedOutcomes.Examples.Choice
 
 /-!
@@ -47,9 +49,9 @@ theorem segments (D : Finset ℕ) (h : World) :
     machine.AgreeNom D (Tree.cut (branch.thrF : Program)) (Tree.cut (zero.thrF : Program)) h :=
   Proofs.segments D h
 
-/-- Equality at the type for the empty part and the empty main stop post. -/
+/-- Typed equality with the exact post that returns zero and the empty resource. -/
 theorem typed (D : Finset ℕ) :
-    machine.TEqRev sem (fun _ => Set.univ) (fun _ => ∅) D branch.thrF zero.thrF emp :=
+    machine.TEqRev sem (fun _ => {(Val.num 0, emp)}) (fun _ => ∅) D branch.thrF zero.thrF emp :=
   Proofs.typed D
 
 /-- The safety-based four-clause pool order agrees in both directions. -/
@@ -67,6 +69,13 @@ theorem zero_not_dead : ¬ StuckAt machine sem idle D (initial zero.thrF) .unit 
 /-- The five-clause comparison fails even on the no-fault domain. -/
 theorem not_le (s : Finset ℕ) : ¬ NoFault.LeS machine sem (fun _ => ∅) s branch.thrF zero.thrF emp :=
   Proofs.not_le s
+
+/-- Both schedulers can exit with numeral zero and the original empty world. -/
+theorem common_exit :
+    let o : Res ℕ (Val ℕ × World) := Res.mk ∅ (Val.num 0, .absent)
+    .exit o ∈ observed machine (branch.thrF : Program) .absent ∧
+      .exit o ∈ observed machine (zero.thrF : Program) .absent :=
+  Proofs.common_exit
 
 /-- Only the choice can block in the closed scheduler. -/
 theorem distinguishes :

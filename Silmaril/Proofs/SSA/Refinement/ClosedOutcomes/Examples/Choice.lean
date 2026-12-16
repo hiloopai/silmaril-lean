@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.SSA.Refinement.ClosedOutcomes.Examples.Defs
+public import Silmaril.SSA.Refinement.ClosedOutcomes.Thms
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.TEqLaws.Thms
+import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolBridgeCut.Thms
 
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §§4.4, 4.6,
@@ -189,12 +192,14 @@ theorem safe_blocked : machine.SafeDRev sem Post Sp D blocked.thrF p := by
   exact Machine.safeD_baseRev hs fun _ _ _ =>
     ⟨Option.some_ne_none _, fun _ _ _ act _ => (wait_no act).elim⟩
 
-theorem safe_zero : SafeRetRev machine sem D zero.thrF p := by
+private theorem return_zero (ok : (Val.num 0, p) ∈ Post D) :
+    machine.SafeDRev sem Post Sp D zero.thrF p := by
   have hs := Tree.thrF_supports (Fml := PUnit) (sup_zero (D := D))
   rw [zero, Tree.thrF_ret] at hs ⊢
-  exact Machine.safeD_retRev hs (Set.mem_univ _)
+  exact Machine.safeD_retRev hs ok
 
-theorem safe_branch : SafeRetRev machine sem D branch.thrF p := by
+private theorem return_branch (ok : ∀ K, (Val.num 0, p) ∈ Post K) :
+    machine.SafeDRev sem Post Sp D branch.thrF p := by
   have hs := Tree.thrF_supports (Fml := PUnit) (sup_branch (D := D))
   rw [branch, Tree.thrF_node] at hs ⊢
   apply Machine.safeD_baseRev hs
@@ -205,12 +210,19 @@ theorem safe_branch : SafeRetRev machine sem D branch.thrF p := by
   refine ⟨p.1, hj, ?_⟩
   cases b with
   | inl _ => exact safe_blocked
-  | inr _ => exact safe_zero
+  | inr _ => exact return_zero (ok _)
+
+private theorem safe_branch : SafeRetRev machine sem D branch.thrF p :=
+  return_branch (fun _ => Set.mem_univ _)
+
+private theorem safe_zero : SafeRetRev machine sem D zero.thrF p :=
+  return_zero (Set.mem_univ _)
 
 theorem typed (D : Finset ℕ) :
-    machine.TEqRev sem (fun _ => Set.univ) (fun _ => ∅) D branch.thrF zero.thrF emp := by
-  exact Machine.TEqRev.thrF equivariant noInvent Machine.DetCounter.tok_w1 (by simp [supp_emp])
-    sup_branch sup_zero safe_branch safe_zero ((agree _).agreeNom D)
+    machine.TEqRev sem (fun _ => {(Val.num 0, emp)}) (fun _ => ∅) D branch.thrF zero.thrF emp :=
+  Machine.TEqRev.thrF equivariant noInvent Machine.DetCounter.tok_w1 (by simp [supp_emp])
+    sup_branch sup_zero (return_branch (fun _ => Set.mem_singleton _)) (return_zero (Set.mem_singleton _))
+    ((agree _).agreeNom D)
 
 theorem four (D : Finset ℕ) : EquivRev machine sem D branch.thrF zero.thrF emp :=
   EquivRev.of_agreeNom Machine.DetCounter.tok_w1 equivariant noInvent Observations.Examples.sem_equivariant
@@ -280,17 +292,30 @@ theorem segments (D : Finset ℕ) (h : World) :
     (by simp [Machine.DetCounter.supp_tok]) (Tree.funSupports_ret_inl _) (Tree.funSupports_ret_inl _)
     ((agree h).agreeNom D) (fun _ _ _ => Machine.AgreeNom.refl ..)
 
+private theorem zero_done : (St.init (Tree.forget (zero.thrF : Program))).Done (.num 0) := by
+  have e := St.tree_init_main ⟨∅, Tree.forget_supports (Tree.thrF_supports (Fml := PUnit) sup_zero)⟩
+  refine ⟨(Option.some.inj e).trans ?_, fun _ _ h => nomatch h⟩
+  rw [zero, Tree.thrF_ret, Tree.forget_ret]
+
+theorem common_exit :
+    let o : Res ℕ (Val ℕ × World) := Res.mk ∅ (Val.num 0, .absent)
+    .exit o ∈ observed machine (branch.thrF : Program) .absent ∧
+      .exit o ∈ observed machine (zero.thrF : Program) .absent := by
+  intro o
+  have h : machine.withSched.ExitsTo (run (St.init (Tree.forget (zero.thrF : Program)))) .absent o := by
+    rw [run_done zero_done]
+    exact ⟨∅, _, _, .ret .., rfl⟩
+  have he : supp (𝔸 := ℕ) (emp : Part ℕ World PUnit) ⊆ {0} := by simp [supp_emp]
+  exact ⟨LeSRev.exitsTo_closed equivariant noInvent (four {0}).2 (fit zero.thrF)
+    (Finset.mem_singleton_self 0) he he h, h⟩
+
 theorem distinguishes :
     .deadlock ∈ observed machine (branch.thrF : Program) .absent ∧
       .deadlock ∉ observed machine (zero.thrF : Program) .absent := by
   have hd := Finset.mem_singleton_self 0
   refine ⟨(Related.blocked_iff equivariant (related hd safe_branch)).mpr (.inl (dead hd)), ?_⟩
-  have hr : (St.init (Tree.forget (zero.thrF : Program))).Done (.num 0) := by
-    have e := St.tree_init_main ⟨∅, Tree.forget_supports (Tree.thrF_supports (Fml := PUnit) sup_zero)⟩
-    refine ⟨(Option.some.inj e).trans ?_, fun _ _ h => nomatch h⟩
-    rw [zero, Tree.thrF_ret, Tree.forget_ret]
   change ¬ machine.withSched.Blocked (run (St.init (Tree.forget (zero.thrF : Program)))) .absent
-  rw [run_done hr]
+  rw [run_done zero_done]
   exact Machine.not_blocked_ret'
 
 end Proofs

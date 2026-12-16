@@ -1,11 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.ClosedOutcomes.Thms
 public import Silmaril.SSA.Refinement.Observations.Examples.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.TEqLaws.Thms
-public import Silmaril.SSA.KrishnaswamiRuns.Thread.PoolTrich.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolFork.Thms
-public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolBridgeCut.Thms
 public import Silmaril.SSA.Krishnaswami.Model.Heap.Thms
 
 /-!
