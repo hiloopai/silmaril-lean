@@ -426,8 +426,18 @@ beside an environment.
   `unblocked_of_noInhale` uses primitive progress and excludes
   inhale in implementation bodies. `typed_attributes` discharges
   the read-only and determinism requirements under coverage.
-- [ ] **Conjecture** Extend (H2) to arbitrary syntactic derivations
-  using axioms valid only after havoc.
+- [x] (H2) **Negative** [Private cache reset](comparisons/implementations.md#equations-after-a-private-reset).
+  `ImplementationReset.not_derivable` rules out transporting
+  arbitrary derivations with axiom images only after havoc.
+  Here the raw source axiom fails in the heap. Within the
+  sound target alone, `not_congruent` shows that a total
+  reader can distinguish a stale cached value before the
+  final reset.
+- [x] **Repair** `Recovery.cancel` uses a typed left inverse
+  at the exit and raw and reset endpoint typings. `preserve`
+  then transports any base derivation. `no_recovery` excludes
+  this repair for the cache. With a lossy reset, check an
+  absorption premise on the client (`sletAfter`).
 - [x] [Concurrent atomic implementations](../../../../Silmaril/SSA/ConcurrentMorphisms/README.md).
   `Reduces.replay` uses a well-founded matching of steps, with
   paired steps binding the same names. It transports all four
@@ -451,7 +461,8 @@ beside an environment.
   preserve fresh-name exchange and supply exact axiom images.
   `fromReduct_term` identifies the expansion with that of the
   sequential map. `Rules.sound` interprets the target judgment.
-  Pool equality with atomic execution still needs a simulation.
+  There is no cross-runtime pool equality conclusion.
+  Atomic execution still needs a simulation.
 - [ ] **Research** Allow translations between different sorts.
 - [x] (C0) [Non-enumerability](../../../../Silmaril/SSA/AssertionCompleteness/README.md)
   for a schematic theory with three uninterpreted symbols

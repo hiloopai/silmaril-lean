@@ -35,6 +35,20 @@ of a hypothesis. Checked items refer to the stated scope only.
   the parameterized operations. Strength is explicit.
   No commutativity premise is needed.
 
+- [x] **Image** [Reconstructing categorical models](../ssa-kleisli-image.md).
+  At fixed value category the monad inclusion is fully faithful.
+  Membership up to isomorphism requires a generic computation
+  at **every** result object, natural in the context. Essential
+  surjectivity holds exactly when every admitted background
+  has at most one computation at each profile.
+  **Negative** Over Set, in any inhabited component,
+  `set_not_axiomatizable` excludes every theory of linked
+  equations defining the image. A constant lift preserves
+  the theory while losing representability.
+- [ ] **Research** Compare consequence over all monadic and all
+  categorical backgrounds on a fixed base. Nonmembership in
+  the image alone does not distinguish their consequences.
+
 ## Calculi
 
 The [rule comparison](comparisons/translations.md#calculi) distinguishes
@@ -237,23 +251,29 @@ the effect on a term from the effect at which an equation is derived.
 
 ## Ordinary
 
-- [ ] §§3.1–3.5. Blocks, scope, typed interface, derivation, non-flat example,
-  (D1) domination and (D2) immediate-dominator tree. Keep the distinction
-  between permitted successors and actual jumps.
-- [ ] **Hand** §3.6. Compare Leißa–Griebler nesting with dominance.
-  Check (P), (N-dom), (N1–N4), (N2′), (H1) and the nesting tree.
-  Krishnaswami gives a hand proof. The [new nesting
-  proofs](../ssa-nesting.md) supply `Flow.derives_iff_nesting`,
-  `Flow.ancestry_bounds` and `Flow.hoist_nestingTree`, among others.
-  Retain reachability and local freshness. See the higher-order
-  comparison below.
-- [ ] §§4.1–4.2. (R1) `reg_isStrict`, (R2) `strict_eqv`, (R4) `reg_der`,
-  (R5) `reg_fv`, `reg_shrinkJ` and `exact_exact`. Match the actual
-  normalization algorithm and typing to the paper's ANF and SSA algorithms,
-  including the unstated accumulator equations.
-- [ ] §4.3. (S1–S3), (H2–H3), sink and hoist, reachable (R3) and
-  `reg_eqv_general`. `SRgn.eqv_of_reorder` assumes a typed
-  `Prog.Reorder` of the shrunk erasures.
+- [x] §§3.1–3.5 (D1–2). [Blocks and scope](comparisons/ordinary.md#blocks-scope-and-trees).
+  `exact_jump` identifies occurrences. Unused permissions
+  can create extra paths. `checkDominance_iff` and
+  `findIdom_iff` decide the reachable criterion. All-path
+  dominance at a dead block is vacuous.
+- [x] §3.6 (P, N-dom, N1–4, N2′, H1). The [nesting
+  proofs](../ssa-nesting.md) establish Krishnaswami’s hand
+  argument with consistency, reachability and local freshness.
+  **Negative** `freshness_needed`, `unreachable_fork` and
+  `invalid_intermediate` show why the hypotheses and jump
+  visibility matter.
+- [x] §§4.1–4.2 (R1–2, R4–5). [The printed algorithms](comparisons/ordinary.md#conversion-and-equality)
+  agree with the port up to inherited equality. `Collect.basic`
+  uses a normal body and basic accumulator. `case_overlap`
+  exhibits different equal-meaning outputs, `needs_anf`
+  refutes sufficiency of atomicity alone. Erasure on the
+  retained tree recovers the region literally. Rebuilding
+  on reachable dominators can drop dead labels.
+- [x] §4.3 (S1–3, H2–3, R3). Sink and hoist preserve meaning
+  with the jump visibility test. On a finite reachable graph
+  the dominator tree bounds the added ancestor pairs.
+  `reg_eqv_general` prunes first. The alternative single-loop
+  argument is outside the comparison.
 - [x] [Constructing the witness](../ssa-reorder.md).
   `SRgn.sameBlocks_iff_reorder` tests agreement of the unshrunk
   blocks after matching labels and binding types.
@@ -261,8 +281,11 @@ the effect on a term from the effect at which an equation is derived.
   across different nestings. `changed_eqv` and
   `changed_no_reorder` show that inherited equality alone
   does not give a reordering.
-- [ ] §4.4. Compare restricted derivations, unreachable blocks
-  (DC2), dead pure bindings and thinning (DC3) to the paper.
+- [x] §4.4 (DC2–3). Restrict to a parent-preserving subtree
+  with a derivation. `Der.thin_below` constructs a consistent
+  global thinning if the remaining instructions and strict
+  descendants need none of the removed definitions. Keep
+  effectful operations.
 - [x] §§5.7–8 [Parameters and infeasible edges](../ssa-parameters.md).
   `drop_iff` detects syntactic weakening. `eliminate_eqv` proves
   equality for the whole recursive group. `prune_sound` allows
@@ -277,6 +300,8 @@ the effect on a term from the effect at which an equation is derived.
 - [ ] **Research** Extend the finite encoding to a general typed
   closure conversion. Static nesting alone does not account for
   dynamic call edges.
-- [ ] §5.6. Record which choices change the comparison with flat SSA
-  (nested values, payload binders, abort, exact label sets, minimal scopes
-  and the distinguished entry).
+- [x] [§5 item 6](comparisons/ordinary.md#scope-of-the-comparison).
+  Ordinary blocks allow nested values, bind payloads and end
+  at abort. Exact labels and minimal scopes eliminate unused
+  permissions. Reorderings fix main, which has neither a
+  parameter nor a target label.
