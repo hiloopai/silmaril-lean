@@ -7,6 +7,7 @@ import all Silmaril.Dwarf.Bindings.Local.Thms
 import all Silmaril.Dwarf.Bindings.Projection.Thms
 import all Silmaril.Dwarf.Bindings.Sections.Thms
 import all Silmaril.Dwarf.Bindings.Thms
+import all Silmaril.Dwarf.Bindings.Transfer.Thms
 import all Silmaril.Dwarf.Frame.Decoder.Thms
 import all Silmaril.Dwarf.Frame.Expression.Thms
 import all Silmaril.Dwarf.Frame.Grammar.Thms

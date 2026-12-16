@@ -18,6 +18,7 @@ public import Silmaril.Dwarf.Bindings.Sections.Thms
 public import Silmaril.Dwarf.Types.Entries.Thms
 public import Silmaril.Dwarf.Bindings.Constants.Thms
 public import Silmaril.Dwarf.Types.Signatures.Thms
+public import Silmaril.Dwarf.Bindings.Transfer.Thms
 
 /-!
 # DWARF 4 and 5

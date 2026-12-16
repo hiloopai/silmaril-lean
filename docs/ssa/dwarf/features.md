@@ -6,7 +6,7 @@ profiles, proof assumptions and work still open in the standards.
 
 ## What a successful check means
 
-This review uses the public [Lean tree at f476da5379](https://github.com/hiloopai/silmaril-lean/tree/f476da5379a0e5b489c79fa94d267600e7953e19/Silmaril/Dwarf).
+This review uses the public [Lean tree at be24075efe](https://github.com/hiloopai/silmaril-lean/tree/be24075efe045d692b35a9b2e8c9b96dbab92b85/Silmaril/Dwarf).
 Consult the topic guides for additions after that revision.
 DWARF 5 §1.3.12 allows producers to describe different subsets of
 the same program. An absent optional description can be valid DWARF
@@ -40,7 +40,7 @@ an entire chapter.
 | §§7.2, 7.4, 7.6, 7.25–26 | §§7.2, 7.4, 7.6, 7.30–31, 7.34 | [Wire](wire.md) and [Tables](tables.md) check bounded fields, both byte orders, tagged offsets and contribution framing. [Writer examples](../../../examples/dwarf/Wire.lean) cover range checks and [shortest LEB](wire.md#validate-compact-leb128-output). | Complete section writers, relocation and link correctness at arbitrary alignment. Format agreement for all references of a CU. Segmented targets (§2.12), wider values and address widths beyond the chosen profile. |
 | §§2.1–3, 3.1–2, 7.5 | Same, plus §7.26 | [Info](info.md) checks unit headers, forest shape, standard classes, unique reference targets and string sources. [Compiler tests](../../../tests/dwarf/info.sh) compare a limited function signature. | Full abbreviation and payload byte correspondence, legal targets and sibling semantics, tag-specific requirements, imported units, declaration cycles and decoder completeness. |
 | §§2.4–6, 2.16–19, 7.7, 7.24 | §§2.4–6, 2.16–19, 7.7, 7.25, 7.27–29 | [Location](location.md) covers expression and list subsets, simultaneous copies, gaps, pieces and scope comparison at every PC. [Compiler tests](../../../tests/dwarf/location_compilers.py) check selected states. | General stack and control flow, procedures, address spaces, nested entry state, implicit pointers, TLS, dynamic attributes and non-integer typed values. Full list grammar and proof that a direct reference lands on a list boundary. |
-| §§2.7–15, 2.20, 2.22, 3.3–7, 4 | §§2.7–15, 2.20, 2.22, 3.3–9, 4 | [Bindings](bindings.md) checks concrete local identity, acyclic origin chains, nearest providers, active scopes, inline ancestry and selected v5 call facts. [Constants](bindings.md#concrete-constants) checks concrete numeric and block values at a snapshot. The [section client](../../../examples/dwarf/Bindings.lean) tests lists, gaps and missing evidence. | Full declaration and call parameter interpretation, globals, labels, with/try/catch scopes, common blocks, namelists, object lifetime and proof that the supplied binding slice is complete. |
+| §§2.7–15, 2.20, 2.22, 3.3–7, 4 | §§2.7–15, 2.20, 2.22, 3.3–9, 4 | [Bindings](bindings.md) checks concrete local identity, acyclic origin chains, nearest providers, active scopes, inline ancestry and [v5 transfers](bindings.md#call-time-targets-and-arguments) including ordered arguments and indirect targets. [Constants](bindings.md#concrete-constants) checks concrete numeric and block values at a snapshot. The [section client](../../../examples/dwarf/Bindings.lean) tests lists, gaps and missing evidence. | Full declarations, call data, dynamic callee associations, globals, labels, with/try/catch scopes, common blocks, namelists, object lifetime and proof that the supplied binding slice is complete. |
 | §§2.21, 5, 7.8–18, 7.27 | §§2.21, 2.23–24, 5, 7.8–18, 7.20, 7.32 | [Types](types.md) compares selected decoded layouts and a larger normalized graph with compiler facts. [Signatures](type-signatures.md) checks a static type stream, digest suffix and declaration link. [C probe](types.c) checks field layout. | Broader DIE-to-graph translation, general signature coverage and independent MD5 correctness, all value vocabularies, alignment, variants, inheritance, dynamic bounds and language/ABI rules. |
 | §§6.1, 7.19–20 | §§6.1, 7.19, 7.21, 7.33 | [Names](names.md) checks projected symbols and address ranges as sets. [Fixtures](../../../tests/dwarf/names.sh) exercise v2 public tables and v5 name indexes. | Multi-CU/TU name indexes, parent offsets, type hashes, Unicode folding, DIE linkage and independent reader grammar. |
 | §§6.2, 7.21 | §§6.2, 7.22 | [Line](line.md) relates decoding to a grammar, execution to a matrix and lookup to a supplied source relation. [LLVM comparison](../../../tests/dwarf/line_oracle.py) checks rows. | Full file metadata, split strings, extension skipping, path resolution and independent CU/file linkage. A second decoder cannot establish source truth. |
@@ -115,7 +115,7 @@ addressing are standard features even where support is partial.
 Keep the following options separate from those obligations.
 
 * Info's three GNU flags, the LLVM0700 name-index projection and
-  Bindings' producer convention for file zero have explicit opt-ins.
+  Bindings' conventions for file zero and register-valued call targets have explicit opt-ins.
 * GNU v4 split units, location views, GNU macro and public-name
   variants and platform `.eh_frame` encodings have separate semantics.
 * Legacy CIE version 1 or 3 header compatibility requires an external
