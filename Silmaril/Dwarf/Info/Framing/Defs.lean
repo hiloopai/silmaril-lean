@@ -160,4 +160,27 @@ def Checkpoint.advance {s : Session} (cp : Checkpoint s) (count goal : Nat) :
   | .error err => .error err
   | .ok (ms, last) => .ok (ms, ⟨last, .next cp.checked ok⟩)
 
+/-- Exhausting a budget is different from proving absence. -/
+inductive Result where
+  | pending
+  | answer (mark : Option Mark)
+  deriving DecidableEq, Repr
+
+/-- Reuse the returned checkpoint on pending. A backwards query would
+require earlier marks or a saved earlier checkpoint. -/
+def Checkpoint.probe {s : Session} (cp : Checkpoint s) (count goal : Nat) :
+    Except Error (Result × Checkpoint s) :=
+  if goal < cp.state.pos then .error (.invalid "goal precedes checkpoint")
+  else match cp.advance count goal with
+    | .error err => .error err
+    | .ok (ms, next) =>
+      if goal < next.state.pos || s.finished next.state then
+        .ok (.answer (atStart ms goal), next)
+      else .ok (.pending, next)
+
+/-- An answer justified by a prefix alone. No premise about the unread
+suffix and no arbitrary starting offset or candidate list. -/
+def Answered (s : Session) (goal : Nat) (result : Option Mark) : Prop :=
+  ∃ ms last, Path s initial ms last ∧ (goal < last.pos ∨ s.finished last) ∧ atStart ms goal = result
+
 end Silmaril.Dwarf.Info.Framing

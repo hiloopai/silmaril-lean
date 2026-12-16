@@ -3,6 +3,7 @@ module
 public import Silmaril.Dwarf.Info.Framing.Defs
 import Silmaril.Proofs.Dwarf.Info.Framing.Path
 import Silmaril.Proofs.Dwarf.Info.Framing.Bridge
+import Silmaril.Proofs.Dwarf.Info.Framing.Probe
 
 /-! # Checked prefixes in the original section coordinates -/
 
@@ -48,5 +49,45 @@ theorem strict_scan {idx : Traversal.Index} (ok : Traversal.decode p e sec obj s
 theorem lookup_map (idx : Traversal.Index) (n : Nat) :
     atStart (idx.records.map project) n = (idx.atStart n).map project :=
   Proofs.Dwarf.Info.Framing.lookup_map idx n
+
+variable {cp next : Checkpoint s} {ans : Option Mark}
+
+/-- Can also be applied to hand-checked finite chunk equations. -/
+theorem chunk_answer (ready : Reached s st) (ok : s.chunk st n g = .ok (xs, last))
+    (lo : st.pos ≤ g) (hi : g < last.pos ∨ s.finished last) :
+    Answered s g (atStart xs g) :=
+  Proofs.Dwarf.Info.Framing.chunk_answer ready ok lo hi
+
+theorem advance_chunk (ok : cp.advance n g = .ok (xs, next)) :
+    s.chunk cp.state n g = .ok (xs, next.state) :=
+  Proofs.Dwarf.Info.Framing.advance_chunk ok
+
+theorem probe_answer (ok : cp.probe n g = .ok (.answer ans, next)) : Answered s g ans :=
+  Proofs.Dwarf.Info.Framing.probe_answer ok
+
+/-- Positive budgets guarantee progress when a query needs another chunk. -/
+theorem probe_pending (ok : cp.probe n g = .ok (.pending, next)) :
+    cp.state.pos + n ≤ next.state.pos ∧ next.state.pos ≤ g ∧ s.finished next.state = false :=
+  Proofs.Dwarf.Info.Framing.probe_pending ok
+
+/-- Two checked prefixes agree even if the remaining bytes are malformed. -/
+theorem answer_unique {a b : Option Mark} (x : Answered s g a) (y : Answered s g b) : a = b :=
+  Proofs.Dwarf.Info.Framing.answer_unique x y
+
+theorem answer_scan (answer : Answered s g ans) (ok : s.scan = .ok (xs, last)) :
+    ans = atStart xs g :=
+  Proofs.Dwarf.Info.Framing.answer_scan answer ok
+
+/-- Restart at any certified position when the whole section is readable. -/
+theorem chunk_total (ready : Reached s st) (ok : s.scan = .ok (xs, last)) (count goal : Nat) :
+    ∃ marks next, s.chunk st count goal = .ok (marks, next) :=
+  Proofs.Dwarf.Info.Framing.chunk_total ready ok count goal
+
+/-- A positive or negative prefix answer agrees with strict start lookup.
+This implication makes no assertion about semantic validity of opaque names. -/
+theorem answer_strict {idx : Traversal.Index} (origin : start p e sec obj sp = .ok s)
+    (answer : Answered s g ans) (ok : Traversal.decode p e sec obj sp = .ok idx) :
+    ans = (idx.atStart g).map project :=
+  Proofs.Dwarf.Info.Framing.answer_strict origin answer ok
 
 end Silmaril.Dwarf.Info.Framing
