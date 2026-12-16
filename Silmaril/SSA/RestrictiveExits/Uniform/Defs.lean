@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.SSA.RestrictiveExits.Allocating
+public import Silmaril.SSA.Krishnaswami.Lab.Fix.Thms
+public import Silmaril.SSA.Krishnaswami.Conc.CtxTy.Thms
+public import Silmaril.SSA.Krishnaswami.Std.MetaAx.Thms
 
 /-! Threaded S8 and its loop instance in Neel Krishnaswami's pinned calculus. -/
 
@@ -40,4 +43,20 @@ def LoopS8 (Sg : Specs I) (E : CEffAlg T) (Ax : CAx T) (b : Bool) : Prop :=
     CDer Sg E Ax (.eqLab b K ((LTm.fix .stoup t).emb T)
       ((h.ssubst (.fix .stoup u)).emb T) M)
 
+namespace Scheduler
+
+open _root_.SSA.Std
+
+/-- A choice whose two results both go back to the same entry. -/
+def body : Lbl sig [] (.prod .top (.arr .unit)) (.arr .unit) :=
+  .lam (.op .ch .unit (.app (.snd .stoup) .unit))
+
+/-- The single-entry loop. -/
+def one : Reg sig [] .top := .app (.fix .top body) .unit
+
+/-- Add a dead recursive component to the loop and call the live one. -/
+def two : Reg sig [] .top :=
+  .app (.fst (.fix .top (.pair (LTm.dropR (N := .arr .unit) body) (.snd (.snd .stoup))))) .unit
+
+end Scheduler
 end Silmaril.SSA.RestrictiveExits.Uniform
