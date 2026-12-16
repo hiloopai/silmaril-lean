@@ -2,6 +2,9 @@ module
 
 public import Silmaril.Dwarf.Frame.Decoder.Defs
 public import Silmaril.Dwarf.Frame.Program.Thms
+public import Silmaril.Dwarf.Frame.Grammar.Thms
+public import Silmaril.Dwarf.Frame.Expression.Thms
+import Silmaril.Proofs.Dwarf.Frame.Instructions
 import Silmaril.Dwarf.Wire.Thms
 import Silmaril.Proofs.Dwarf.Frame.Decoder
 
@@ -10,6 +13,26 @@ import Silmaril.Proofs.Dwarf.Frame.Decoder
 public section
 
 namespace Silmaril.Dwarf.Frame
+
+/-- Independent byte fields for all standard primary and extended CFI opcodes. -/
+theorem Decode.rawInstruction_iff (e : Wire.Endian) (w : Width) (factor : Int)
+    (c : Wire.Cursor) (op : Instr) (rest : Wire.Cursor) :
+    Decode.rawInstruction e w factor c = .ok (op, rest) ↔ Grammar.Encodes e w factor c op rest :=
+  Silmaril.Proofs.Dwarf.Frame.raw_iff e w factor c op rest
+
+/-- The installed reader additionally requires a permitted scalar expression. -/
+theorem Decode.instruction_iff (e : Wire.Endian) (w : Width) (factor : Int)
+    (c : Wire.Cursor) (op : Instr) (rest : Wire.Cursor) :
+    Decode.instruction e w factor c = .ok (op, rest) ↔
+      Grammar.Encodes e w factor c op rest ∧ Expression.Allowed e w op :=
+  Silmaril.Proofs.Dwarf.Frame.instruction_iff e w factor c op rest
+
+/-- The grammar covers the entire bounded stream. The reader's fuel cannot
+truncate an admissible program. -/
+theorem Decode.program_iff (e : Wire.Endian) (w : Width) (factor : Int) (c : Wire.Cursor)
+    (ops : List Instr) : Decode.stream (Decode.instruction e w factor) c = .ok ops ↔
+      Decode.ProgramBytes e w factor c ops :=
+  Silmaril.Proofs.Dwarf.Frame.program_iff e w factor c ops
 
 theorem Decode.entry_iff (e : Wire.Endian) (c : Wire.Cursor) (item : Decode.Entry)
     (rest : Wire.Cursor) :

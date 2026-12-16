@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Dwarf.Wire.Defs
-public import Silmaril.Dwarf.Frame.Program.Defs
+public import Silmaril.Dwarf.Frame.Expression.Defs
 
 /-! # Read a relocated, uncompressed DWARF 4/5 `.debug_frame` section -/
 
@@ -21,6 +20,7 @@ inductive DecodeError where
   | badCiePointer (entryOffset target : Nat)
   | program (entryOffset : Nat) (cause : ProgramError)
   | exhausted (atByte : Nat)
+  | expression (instructionOffset : Nat) (cause : Expression.Fault)
   deriving DecidableEq, Repr
 
 /-- Resolved FDE with its section-relative offsets and compiled interval table. -/
@@ -73,42 +73,33 @@ def block : Read (List UInt8) := do
   let size ← read Wire.uleb
   return (← read (Wire.take size)).bytes
 
-/-- DWARF 5 Table 7.29 and DWARF 4 Figure 40. Factoring is performed exactly
-once for data operands. The interpreter factors code advances. -/
-def instruction (e : Wire.Endian) (w : Width) (factor : Int) : Read Instr := do
-  let pos := (← get).pos
-  let op ← read (Wire.uint e 1)
-  let u := read Wire.uleb
-  let unsigned : Read Int := do return Int.ofNat (← u) * factor
-  let signed : Read Int := do return (← read Wire.sleb) * factor
-  if 0xc0 ≤ op then return .restore (op - 0xc0)
-  if 0x80 ≤ op then return .edit (.column (op - 0x80) (.offset (← unsigned)))
-  if 0x40 ≤ op then return .advance (op - 0x40)
-  match op with
-  | 0x00 => return .edit .nop
-  | 0x01 => return .setLoc (← read (Wire.address e w.bytes))
-  | 0x02 => return .advance (← read (Wire.uint e 1))
-  | 0x03 => return .advance (← read (Wire.uint e 2))
-  | 0x04 => return .advance (← read (Wire.uint e 4))
-  | 0x05 => return .edit (.column (← u) (.offset (← unsigned)))
-  | 0x06 => return .restore (← u)
-  | 0x07 => return .edit (.column (← u) .undefined)
-  | 0x08 => return .edit (.column (← u) .sameValue)
-  | 0x09 => return .edit (.column (← u) (.register (← u)))
-  | 0x0a => return .rememberState
-  | 0x0b => return .restoreState
-  | 0x0c => return .edit (.cfa (.base (← u) (Int.ofNat (← u))))
-  | 0x0d => return .edit (.cfaRegister (← u))
-  | 0x0e => return .edit (.cfaOffset (Int.ofNat (← u)))
-  | 0x0f => return .edit (.cfa (.expression (← block)))
-  | 0x10 => return .edit (.column (← u) (.expression (← block)))
-  | 0x11 => return .edit (.column (← u) (.offset (← signed)))
-  | 0x12 => return .edit (.cfa (.base (← u) (← signed)))
-  | 0x13 => return .edit (.cfaOffset (← signed))
-  | 0x14 => return .edit (.column (← u) (.valOffset (← unsigned)))
-  | 0x15 => return .edit (.column (← u) (.valOffset (← signed)))
-  | 0x16 => return .edit (.column (← u) (.valExpression (← block)))
-  | _ => throw (.unsupportedOpcode pos op)
+/-- Decode one complete instruction, including the length of any expression.
+The raw grammar treats block contents as opaque. -/
+def rawInstruction (e : Wire.Endian) (w : Width) (factor : Int) : Read Instr := fun c =>
+  Grammar.field DecodeError.wire (Wire.uint e 1) (fun code mid =>
+    match Grammar.opcode w factor code with
+    | none => .error (.unsupportedOpcode c.pos code)
+    | some pattern => pattern.read DecodeError.wire e mid) c
+
+/-- Check expressions before returning the instruction, even when its rule
+will be overwritten or its column will never be requested. -/
+def instruction (e : Wire.Endian) (w : Width) (factor : Int) : Read Instr := fun c =>
+  (rawInstruction e w factor c).bind fun (op, rest) =>
+    match Expression.operand op with
+    | none => .ok (op, rest)
+    | some (depth, bs) =>
+      match Expression.check e w depth bs with
+      | .error why => .error (.expression c.pos why)
+      | .ok () => .ok (op, rest)
+
+/-- Exact instruction grammar from a cursor to the end of its contribution. -/
+inductive ProgramBytes (e : Wire.Endian) (w : Width) (factor : Int) :
+    Wire.Cursor → List Instr → Prop where
+  | done {c : Wire.Cursor} (atEnd : c.pos = c.limit) : ProgramBytes e w factor c []
+  | next {c rest : Wire.Cursor} {op : Instr} {ops : List Instr}
+      (head : Grammar.Encodes e w factor c op rest)
+      (allowed : Expression.Allowed e w op)
+      (tail : ProgramBytes e w factor rest ops) : ProgramBytes e w factor c (op :: ops)
 
 /-- Every item must consume bytes. Exhaustion before the end of the bounded
 cursor is an error even if the already decoded prefix would suffice. -/
