@@ -94,4 +94,13 @@ theorem full_iff :
     Program b (some .conflicts) lower t P Q ↔ Program .sc none lower t P Q ∧ RaceFreeOn (lower t) P :=
   ⟨fun ht => ⟨ht.sc, ht.raceFree⟩, fun ⟨ht, hd⟩ => (program_iff_sc hd).mpr ht⟩
 
+/-- With the full conflict policy the base can also be changed in
+arbitrary linked sentences and premises, without assuming race freedom. -/
+theorem full_institution_eq (b b' : Base) :
+    Native.institution (programs (G := G) (X := X) b (some .conflicts)) =
+      Native.institution (programs b' (some .conflicts)) := by
+  unfold programs
+  rw [Proofs.SSA.SeparationInstitution.Dialects.full_observation_eq b,
+    Proofs.SSA.SeparationInstitution.Dialects.full_observation_eq b']
+
 end Silmaril.SSA.SeparationInstitution.Dialects

@@ -24,6 +24,14 @@ theorem execution_iff (b : Base) (p : Option RacePolicy) (pool : G → State X)
   · intro ht h hh g w aux s es σ' w' s' split decode log obs ok
     exact ht h hh split decode log obs ok
 
+theorem full_observation_eq (b : Base) :
+    b.observe (some .conflicts) = Base.sc.observe (some .conflicts) := by
+  funext s es z
+  cases b with
+  | sc => rfl
+  | tso => exact propext full_tso_iff
+  | ra => exact propext full_ra_iff
+
 private theorem feasible_prefix {s z : World Slot} {es : List (Event Slot)}
     (path : (sc Slot).Path s es z) (xs ys : List (Event Slot)) (eq : es = xs ++ ys) :
     (scObs s).feasible xs := by
@@ -52,10 +60,8 @@ theorem drf_of_heap (b : Base) (σ : State X) (w : Store)
   have hit : (scObs (start w)).triggers .conflicts es :=
     ⟨pre, e, e, tail, eq, .exact e, feasible_prefix path _ tail (by simpa using eq), first⟩
   have any (z : World Slot) : b.observe (some .conflicts) (start w) es z := by
-    cases b with
-    | sc => exact .inr hit
-    | tso => exact full_tso_iff.mpr (.inr hit)
-    | ra => exact full_ra_iff.mpr (.inr hit)
+    rw [full_observation_eq]
+    exact .inr hit
   let empty : World Slot := World.initial (fun _ => none)
   let filled : World Slot := World.initial (fun _ => some (some (.num 0)))
   have eqHeap := (ok _ _ _ empty log (any empty)).symm.trans (ok _ _ _ filled log (any filled))
