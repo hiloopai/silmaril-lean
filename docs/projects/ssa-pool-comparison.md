@@ -115,7 +115,16 @@ example are new proofs.
 
 ```sh
 lake build --wfail +Silmaril.SSA.PoolTraces.Comparison.Labels.Revised.Thms +Silmaril.SSA.PoolTraces.Comparison.Examples.Thms
-lake env leanchecker Silmaril.SSA.PoolTraces.Comparison Silmaril.Proofs.SSA.PoolTraces.Comparison
+```
+
+For kernel replay, use the repository's [driver](../../tools/compiler-explorer/Replay.lean)
+in a separate process for each module. This replays each module's declarations
+over its compiled imports.
+
+```sh
+git ls-files 'Silmaril/SSA/PoolTraces/Comparison/*.lean' 'Silmaril/Proofs/SSA/PoolTraces/Comparison/*.lean' |
+  sed -e 's/\.lean$//' -e 's|/|.|g' |
+  LEAN_NUM_THREADS=1 lake env xargs -I% env SILMARIL_REPLAY_MODULE=% lean tools/compiler-explorer/Replay.lean
 ```
 
 After importing the two headers, inspect transitive dependencies with
