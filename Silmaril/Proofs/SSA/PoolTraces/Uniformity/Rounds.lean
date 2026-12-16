@@ -33,7 +33,7 @@ theorem bindIssue (f : ℤ → Code X) (d : X → Code Y) (i a) :
     simp only [Tree.bot_bind]
 
 theorem projection (x : ℕ × ℤ) :
-    projected x = issue x.1 (.inr x.2) (fun _ => Tree.ret (.inr (x.1+1))) := by
+    projected x = issue x.1 (.inr x.2) (fun _ => Tree.ret (.inr (x.1 + 1))) := by
   unfold projected linked
   rw [bindIssue]
   simp only [Tree.ret_bind, Sum.elim_inr, forgetKey]
@@ -103,7 +103,7 @@ theorem safeIssue (i a) (f : ℤ → X) (hf : ∀ (π : FinPerm ℤ) k, π • f
   have hpark : Supports (↑U : Set ℤ) (park k (r k)) := by
     intro π hπ
     rw [renPark (hπ 0 (hD h0)), hr, hπ k hk]
-  have jpart : Join (ticket k (j,v), emp) p (ticket k (j,v), p.2) :=
+  have jpart : Join (ticket k (j, v), emp) p (ticket k (j, v), p.2) :=
     ⟨he ▸ join_emp _, join_comm (join_emp _)⟩
   refine ⟨_, hJ, Machine.safeD_fork hpark (precise k) ⟨_, rfl⟩ jpart ?_⟩
   intro b _

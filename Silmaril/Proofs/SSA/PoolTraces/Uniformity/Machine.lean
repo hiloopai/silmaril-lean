@@ -129,7 +129,7 @@ theorem actInv (h : machine.ActStep a w B k w') :
       exact congrArg Sum.inr (fix b
         (by rw [w1 _ _ _ hJ]; exact Finset.mem_union_left _ prevSupp) (fun e => hl (e ▸ hd)))
   have hj' := NomSepAlg.join_smul π hJ
-  rw [fw, hz, renameTicket, hlk, show π • (j,u) = (j,u) from congrArg (Prod.mk j) fu] at hj'
+  rw [fw, hz, renameTicket, hlk, show π • (j, u) = (j, u) from congrArg (Prod.mk j) fu] at hj'
   exact hj'
 
 theorem persistent (a : sig.Act) : machine.PersAct a where

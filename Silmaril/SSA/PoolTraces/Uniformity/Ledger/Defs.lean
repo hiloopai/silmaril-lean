@@ -42,6 +42,6 @@ abbrev Ledger := FMap ℤ (Excl Credit)
 
 /-- The compatibility condition is hereditary under taking a submap. -/
 def Valid (m : Ledger) : Prop :=
-  ∀ a b i x y, m.val a = some ⟨(i, x)⟩ → m.val b = some ⟨(i+1, y)⟩ → permits a x y
+  ∀ a b i x y, m.val a = some ⟨(i, x)⟩ → m.val b = some ⟨(i + 1, y)⟩ → permits a x y
 
 end SSA.Pool.PoolTraces.Uniformity

@@ -20,8 +20,8 @@ variable {X : Type} {t b k : ℤ} {σ τ : Config X} {c : Code X} {p g z : Share
 
 /-- Only one thread can act. All others are at blocking nodes. -/
 structure Active (σ : Config X) (t : ℤ) (c : Code X) (p : Share) : Prop where
-  here : σ.pool.val t = some (c,p)
-  rest : ∀ b ≠ t, ∀ d r, σ.pool.val b = some (d,r) → d = waiting
+  here : σ.pool.val t = some (c, p)
+  rest : ∀ b ≠ t, ∀ d r, σ.pool.val b = some (d, r) → d = waiting
 
 theorem Active.one {T : Tbl ℤ World ℤ} {o} : Active (Cfg.one T t c p o) t c p :=
   ⟨FMap.val_single_self _ _, fun _ h _ _ he => by
@@ -52,16 +52,16 @@ theorem Active.noBot (h : Active σ t c p) (hc : c ≠ ⊥) : ¬ σ.AtBot := by
     exact hc (Prod.mk.inj (Option.some.inj (h.here.symm.trans hr))).1
   · exact Tree.bot_ne_node _ _ (h.rest b he _ _ hr)
 
-theorem frameAt (hf : FitsAt sem σ g z) (ht : σ.pool.val t = some (c,p)) :
+theorem frameAt (hf : FitsAt sem σ g z) (ht : σ.pool.val t = some (c, p)) :
     ∃ e, BigJoin (σ.part g) (σ.slots.erase (.thr t)) e ∧ Join p e z := by
   obtain ⟨e, he, hj⟩ := hf.prod.take (Cfg.thr_mem_slots.2 (FMap.mem_dom_of_eq_some ht))
   exact ⟨e, he, hf.thr_join ht he⟩
 
 theorem issueInv (h : Active σ t (issue i a f) p) (he : p.1 = emp)
     (hf : FitsAt sem σ g z) (hs : Step machine sem σ g b B N τ) :
-    ∃ k v w, B = {k} ∧ N = supp z.1 ∪ supp (k,w) ∧ allowed a v ∧
-      Join (ticket k (i,v)) z.1 w ∧
-      τ = σ.setThr t (park k (f k)) (ticket k (i,v),p.2) ∧ FitsAt sem τ g (w,z.2) := by
+    ∃ k v w, B = {k} ∧ N = supp z.1 ∪ supp (k, w) ∧ allowed a v ∧
+      Join (ticket k (i, v)) z.1 w ∧
+      τ = σ.setThr t (park k (f k)) (ticket k (i, v), p.2) ∧ FitsAt sem τ g (w, z.2) := by
   obtain rfl : b = t := h.only hs
   obtain ⟨e, z', k, w, r, hf', hj, ha, hJ, rfl, rfl⟩ := hs.base_inv h.here
   obtain ⟨rfl, hfit⟩ := fitsAt_base hf h.here hf' hj hJ (park k (f k))
@@ -73,23 +73,23 @@ theorem issueInv (h : Active σ t (issue i a f) p) (he : p.1 = emp)
   exact ⟨_, _, _, rfl, rfl, hv, hw, rfl, hfit⟩
 
 theorem issueStep (h : Active σ t (issue i a f) p) (he : p.1 = emp)
-    (hf : FitsAt sem σ g z) {v w} (hv : allowed a v) (hk : k ∉ supp (⟨some i,a⟩ : sig.Act))
-    (hu : k ∉ supp z.1) (hw : Join (ticket k (i,v)) z.1 w) :
-    Step machine sem σ g t {k} (supp z.1 ∪ supp (k,w))
-      (σ.setThr t (park k (f k)) (ticket k (i,v),p.2)) := by
+    (hf : FitsAt sem σ g z) {v w} (hv : allowed a v) (hk : k ∉ supp (⟨some i, a⟩ : sig.Act))
+    (hu : k ∉ supp z.1) (hw : Join (ticket k (i, v)) z.1 w) :
+    Step machine sem σ g t {k} (supp z.1 ∪ supp (k, w))
+      (σ.setThr t (park k (f k)) (ticket k (i, v), p.2)) := by
   obtain ⟨e, he', hj⟩ := frameAt hf h.here
   have heq := join_func (he ▸ hj.1) (join_comm (join_emp e.1))
   exact Step.base h.here he' hj (act hw rfl hv hk hu) (heq ▸ hw)
 
-abbrev parentPart (p : Share) : Share := (emp,p.2)
+abbrev parentPart (p : Share) : Share := (emp, p.2)
 
 noncomputable def spawned (σ : Config X) (t b : ℤ) (child : Share) (c : Code X) (p : Share) :=
-  ((((σ.setThr b waiting child).withTbl (σ.toTbl.thIns b (0,.running))).setThr t c p).setTok b 0)
+  ((((σ.setThr b waiting child).withTbl (σ.toTbl.thIns b (0, .running))).setThr t c p).setTok b 0)
 
 theorem Active.spawn (h : Active σ t (park k c) p) (pc pp : Share) :
     Active (spawned σ t b pc c pp) t c pp := by
   refine ⟨FMap.val_insert_self _ _ _, fun s ht u r he => ?_⟩
-  change ((σ.pool.insert b (waiting,pc)).insert t (c,pp)).val s = _ at he
+  change ((σ.pool.insert b (waiting, pc)).insert t (c, pp)).val s = _ at he
   rw [FMap.val_insert_of_ne _ ht] at he
   by_cases hb : s = b
   · subst s
@@ -102,31 +102,31 @@ theorem parkInv (h : Active σ t (park k c) p) (hp : p.1 = ticket k v)
     (hf : FitsAt sem σ g z) (hs : Step machine sem σ g b B N τ) :
     ∃ s pp z', B = {s} ∧ N = {s} ∧ s ∉ σ.pool.dom ∧ s ∉ σ.out.dom ∧ σ.th.val s = none ∧
       s ∉ z.2.2.2.dom ∧ Join (parentPart p) (hdl World s 0) pp ∧
-      τ = spawned σ t s (ticket k v,emp) c pp ∧ FitsAt sem τ g z' ∧ z'.1 = z.1 := by
+      τ = spawned σ t s (ticket k v, emp) c pp ∧ FitsAt sem τ g z' ∧ z'.1 = z.1 := by
   obtain rfl : b = t := h.only hs
   obtain ⟨z', hfit, he⟩ := hs.fitsAt_fst hf (fun k v κ p hh => by
     have e := Tree.node_kind_eq (Prod.mk.inj (Option.some.inj (h.here.symm.trans hh))).1
     cases e)
   obtain ⟨pc, pp, pp', u, s, T, rfl, rfl, _, hc, hj, hp₁, hp₂, ht, hu, hz, hτ⟩ := hs.fork_inv h.here
   obtain ⟨hth, hdl, rfl⟩ := ht.fork_inv
-  have hh : Join (ticket k v,emp) (parentPart p) p := ⟨hp.symm ▸ join_emp _, join_comm (join_emp _)⟩
-  have eq := precise k _ _ _ hc ⟨v,rfl⟩ ⟨_,join_comm hj⟩ ⟨_,join_comm hh⟩
+  have hh : Join (ticket k v, emp) (parentPart p) p := ⟨hp.symm ▸ join_emp _, join_comm (join_emp _)⟩
+  have eq := precise k _ _ _ hc ⟨v, rfl⟩ ⟨_, join_comm hj⟩ ⟨_, join_comm hh⟩
   subst pc
   have eq := join_cancel (join_comm hj) (join_comm hh)
   subst pp
   obtain rfl := hu.func hf.prod
-  exact ⟨_,_,_,rfl,rfl,hp₁,hp₂,hth,hz,hdl,hτ,hfit,he⟩
+  exact ⟨_, _, _, rfl, rfl, hp₁, hp₂, hth, hz, hdl, hτ, hfit, he⟩
 
 theorem parkStep (h : Active σ t (park k c) p) (hp : p.1 = ticket k v)
     (hf : FitsAt sem σ g z) (hb : b ∉ σ.pool.dom) (ho : b ∉ σ.out.dom) (ht : σ.th.val b = none)
     (hz : b ∉ z.2.2.2.dom) {pp} (hj : Join (parentPart p) (hdl World b 0) pp) :
-    Step machine sem σ g t {b} {b} (spawned σ t b (ticket k v,emp) c pp) := by
-  have hh : Join (ticket k v,emp) (parentPart p) p := ⟨hp.symm ▸ join_emp _, join_comm (join_emp _)⟩
-  exact Step.fork h.here (precise k) ⟨v,rfl⟩ hh hb ho (.fork _ _ ht hj) hf.prod hz
+    Step machine sem σ g t {b} {b} (spawned σ t b (ticket k v, emp) c pp) := by
+  have hh : Join (ticket k v, emp) (parentPart p) p := ⟨hp.symm ▸ join_emp _, join_comm (join_emp _)⟩
+  exact Step.fork h.here (precise k) ⟨v, rfl⟩ hh hb ho (.fork _ _ ht hj) hf.prod hz
 
 theorem fitsIssue (h : Active σ t (issue i a f) p) (he : p.1 = emp)
-    (hf : FitsAt sem σ g z) {v w} (hw : Join (ticket k (i,v)) z.1 w) :
-    FitsAt sem (σ.setThr t (park k (f k)) (ticket k (i,v),p.2)) g (w,z.2) := by
+    (hf : FitsAt sem σ g z) {v w} (hw : Join (ticket k (i, v)) z.1 w) :
+    FitsAt sem (σ.setThr t (park k (f k)) (ticket k (i, v), p.2)) g (w, z.2) := by
   obtain ⟨e, he', hj⟩ := frameAt hf h.here
   have heq := join_func (he ▸ hj.1) (join_comm (join_emp e.1))
   exact (fitsAt_base hf h.here he' hj (heq ▸ hw) _).2

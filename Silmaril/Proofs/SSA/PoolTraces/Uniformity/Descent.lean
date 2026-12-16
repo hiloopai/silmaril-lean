@@ -18,15 +18,15 @@ abbrev closed := sys machine sem still
 variable {s : State still} {i : ℕ} {p z : Share}
 
 theorem rankedFix (i : ℕ) :
-    Tree.dagger ranked i = issue i (.inl ()) (fun _ => Tree.dagger ranked (i+1)) := by
+    Tree.dagger ranked i = issue i (.inl ()) (fun _ => Tree.dagger ranked (i + 1)) := by
   rw [Tree.dagger_fix, ranked, bindIssue]
   simp only [Tree.ret_bind, Sum.elim_inr]
 
 private theorem advance {s : State still} (hf : FitsAt sem s.2.1 emp z)
     (h : Active s.2.1 0 (Tree.dagger ranked i) p) (he : p.1 = emp) (hd : closed.Div s) :
     ∃ (s' : State still) (pp z' : Share) (k : ℤ) (r : Rank),
-      FitsAt sem s'.2.1 emp z' ∧ Active s'.2.1 0 (Tree.dagger ranked (i+1)) pp ∧
-      pp.1 = emp ∧ Join (ticket k (i,.inl r)) z.1 z'.1 ∧ closed.Div s' := by
+      FitsAt sem s'.2.1 emp z' ∧ Active s'.2.1 0 (Tree.dagger ranked (i + 1)) pp ∧
+      pp.1 = emp ∧ Join (ticket k (i, .inl r)) z.1 z'.1 ∧ closed.Div s' := by
   rw [rankedFix] at h
   obtain ⟨u, hs, hu⟩ := hd.unfold.resolve_left (h.noBot (Ne.symm (Tree.bot_ne_node _ _)))
   cases hs with
@@ -35,7 +35,7 @@ private theorem advance {s : State still} (hf : FitsAt sem s.2.1 emp z)
     cases v with
     | inr _ => cases hv
     | inl r =>
-      have hh := h.set (park k (Tree.dagger ranked (i+1))) (ticket k (i,.inl r),p.2)
+      have hh := h.set (park k (Tree.dagger ranked (i + 1))) (ticket k (i, .inl r), p.2)
       obtain ⟨u, hs, hd⟩ := hu.unfold.resolve_left (hh.noBot (Ne.symm (Tree.bot_ne_node _ _)))
       cases hs with
       | mk _ hs _ =>
@@ -43,14 +43,14 @@ private theorem advance {s : State still} (hf : FitsAt sem s.2.1 emp z)
         exact ⟨_, pp, z', k, r, hz, hh.spawn _ _, emptyParent hpp, eq.symm ▸ hj, hd⟩
 
 private theorem descent (r : Rank) {k : ℤ} (hf : FitsAt sem s.2.1 emp z)
-    (h : Active s.2.1 0 (Tree.dagger ranked (i+1)) p) (he : p.1 = emp)
-    (hr : z.1.val.val k = some ⟨(i,.inl r)⟩) : ¬ closed.Div s := by
+    (h : Active s.2.1 0 (Tree.dagger ranked (i + 1)) p) (he : p.1 = emp)
+    (hr : z.1.val.val k = some ⟨(i, .inl r)⟩) : ¬ closed.Div s := by
   have wf : WellFounded Rank.child := by
     constructor
     intro x
     induction x with
     | leaf => exact ⟨_, fun _ h => h.elim⟩
-    | branch f ih => exact ⟨_, fun _ ⟨j,h⟩ => h ▸ ih j⟩
+    | branch f ih => exact ⟨_, fun _ ⟨j, h⟩ => h ▸ ih j⟩
   induction r using wf.induction generalizing i k s p z with
   | h r ih =>
     intro hd

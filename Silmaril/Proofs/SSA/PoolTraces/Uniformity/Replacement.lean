@@ -12,11 +12,11 @@ open SSA Nom SepAlg SSA.Pool
 open scoped Pointwise ProdAlg
 
 def Bounds (r : Rank) (w : World) : Prop :=
-  ∀ k i b, w.val.val k = some ⟨(i,.inl b)⟩ → b.child r
+  ∀ k i b, w.val.val k = some ⟨(i, .inl b)⟩ → b.child r
 
 theorem changeLink {k l : ℤ} {i : ℕ} {w z : World} {r : Rank}
-    (hj : Join (ticket k (i,.inr l)) w z) (hk : k ∉ supp (𝔸 := ℤ) w) (hr : Bounds r z) :
-    ∃ z', Join (ticket k (i,.inl r)) w z' := by
+    (hj : Join (ticket k (i, .inr l)) w z) (hk : k ∉ supp (𝔸 := ℤ) w) (hr : Bounds r z) :
+    ∃ z', Join (ticket k (i, .inl r)) w z' := by
   rw [validInv.supp_val] at hk
   apply newTicket (fun h => hk (FMap.dom_subset_supp _ h))
   intro a b j u v ha hb
@@ -66,7 +66,7 @@ noncomputable def clean (σ : ConfigO) (t : ℤ) (p : Share) :=
 
 noncomputable def patched (σ : ConfigO) (t : ℤ) (c : Code Output) (p : Share)
     (k : ℤ) (i : ℕ) (r : Rank) :=
-  σ.setThr t c (ticket k (i,.inl r),p.2)
+  σ.setThr t c (ticket k (i, .inl r), p.2)
 
 variable {E : Obs} [MulAction (FinPerm ℤ) E.Q] {q : E.Q} {D : Finset ℤ}
     {σ : ConfigO} {c : Code Output} {t k l : ℤ} {p z : Share} {i : ℕ} {r : Rank}
@@ -75,30 +75,30 @@ variable {E : Obs} [MulAction (FinPerm ℤ) E.Q] {q : E.Q} {D : Finset ℤ}
 support of the configuration and the environment. -/
 structure Private (E : Obs) [MulAction (FinPerm ℤ) E.Q] (D : Finset ℤ)
     (σ : ConfigO) (q : E.Q) (t : ℤ) (c : Code Output) (p : Share) (k l : ℤ) (i : ℕ) : Prop where
-  here : σ.pool.val t = some (c,p)
-  held : p.1 = ticket k (i,.inr l)
+  here : σ.pool.val t = some (c, p)
+  held : p.1 = ticket k (i, .inr l)
   key : k ∈ D
   prev : l ∈ D
   zero : 0 ∈ D.erase k
   known : Known E (D.erase k) (clean σ t p) q
 
-theorem suppLink : supp (𝔸 := ℤ) (ticket k (i,.inr l)) ⊆ {k,l} := by
+theorem suppLink : supp (𝔸 := ℤ) (ticket k (i, .inr l)) ⊆ {k, l} := by
   apply supp_subset
   intro π h
   rw [renameTicket, h k (by simp)]
-  exact congrArg (fun v => ticket k (i,.inr v)) (h l (by simp))
+  exact congrArg (fun v => ticket k (i, .inr v)) (h l (by simp))
 
 theorem Private.fit (h : Private E D σ q t c p k l i)
     (hf : FitsAt sem σ (E.part q) z) (hr : Bounds r z.1) :
-    ∃ w, FitsAt sem (patched σ t c p k i r) (E.part q) (w,z.2) ∧
+    ∃ w, FitsAt sem (patched σ t c p k i r) (E.part q) (w, z.2) ∧
       supp (𝔸 := ℤ) z.1 ⊆ D ∧ supp (𝔸 := ℤ) w ⊆ D := by
   obtain ⟨e, he, hj⟩ := frameAt hf h.here
-  have hclean : FitsAt sem (clean σ t p) (E.part q) (e.1,z.2) :=
+  have hclean : FitsAt sem (clean σ t p) (E.part q) (e.1, z.2) :=
     (fitsAt_base hf h.here he hj (join_comm (join_emp _)) _).2
   have hfree := h.known.supp_whole hclean
   have hk : k ∉ supp (𝔸 := ℤ) e.1 := fun hh => (Finset.mem_erase.1 (hfree hh)).1 rfl
   have hJ := h.held ▸ hj.1
-  obtain ⟨w,hw⟩ := changeLink hJ hk hr
+  obtain ⟨w, hw⟩ := changeLink hJ hk hr
   have hsmall := hfree.trans (Finset.erase_subset k D)
   refine ⟨w, (fitsAt_base hf h.here he hj hw _).2, ?_, ?_⟩
   · rw [w1 _ _ _ hJ]

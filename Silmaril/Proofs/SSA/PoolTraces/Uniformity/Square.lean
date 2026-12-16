@@ -14,29 +14,29 @@ open scoped Pointwise ProdAlg
 variable {E : Obs} [MulAction (FinPerm ℤ) E.Q] {q : E.Q} {D : Finset ℤ} {σ τ : ConfigO}
     {p : Share} {i : ℕ} {a b : Unit ⊕ ℤ}
 
-private theorem showsRun (hc : ∀ r, Compare E r (D,σ,q) (D,τ,q)) :
+private theorem showsRun (hc : ∀ r, Compare E r (D, σ, q) (D, τ, q)) :
     PoolLe machine sem E D σ τ q where
   ends σ' q' h := by
     obtain ⟨he, _, hr⟩ := h
-    obtain ⟨r,hr⟩ := boundReach hr
-    obtain ⟨⟨B,_,_⟩,hu,h⟩ := compareSim.reach (hc r) hr
-    obtain ⟨rfl,hp⟩ := h.observations
+    obtain ⟨r, hr⟩ := boundReach hr
+    obtain ⟨⟨B, _, _⟩, hu, h⟩ := compareSim.reach (hc r) hr
+    obtain ⟨rfl, hp⟩ := h.observations
     obtain rfl := hp he
-    exact ⟨he,B,hu⟩
+    exact ⟨he, B, hu⟩
   covers q' h := by
-    obtain ⟨_,_,hr⟩ := h
-    obtain ⟨r,hr⟩ := boundReach hr
-    obtain ⟨⟨B,σ',_⟩,hu,h⟩ := compareSim.reach (hc r) hr
+    obtain ⟨_, _, hr⟩ := h
+    obtain ⟨r, hr⟩ := boundReach hr
+    obtain ⟨⟨B, σ', _⟩, hu, h⟩ := compareSim.reach (hc r) hr
     obtain rfl := h.observations.1
-    exact ⟨B,σ',hu⟩
+    exact ⟨B, σ', hu⟩
   divAt q' h := by
-    obtain ⟨_,_,hr,hd⟩ := h
-    obtain ⟨r,hr,hd⟩ := boundDiv hr hd
-    obtain ⟨⟨B,σ',_⟩,hu,h⟩ := compareSim.reach (hc r) hr
+    obtain ⟨_, _, hr, hd⟩ := h
+    obtain ⟨r, hr, hd⟩ := boundDiv hr hd
+    obtain ⟨⟨B, σ', _⟩, hu, h⟩ := compareSim.reach (hc r) hr
     obtain rfl := h.observations.1
-    exact ⟨B,σ',hu,compareSim.div h hd⟩
+    exact ⟨B, σ', hu, compareSim.div h hd⟩
   infs hi := by
-    obtain ⟨r,hi⟩ := boundInf hi
+    obtain ⟨r, hi⟩ := boundInf hi
     exact compareSim.inf (hc r) hi
 
 private theorem requestLe (h0 : 0 ∈ D) (ha : canName i a D) (hb : canName i b D)
@@ -52,13 +52,13 @@ private theorem requestLe (h0 : 0 ∈ D) (ha : canName i a D) (hb : canName i b 
     have h := Compare.before (r := r) (hD h0) (ha.trans hD) (hb.trans hD) he Active.one hk
     simp only [Cfg.one, Cfg.setThr, fmap_single_insert] at h
     exact h
-  exact ⟨hs,ht,
+  exact ⟨hs, ht,
     fun E _ G q t T o hD hK _ _ => (h E G q t T o hD hK).ends,
     fun E _ G q t T o hD hK _ _ => (h E G q t T o hD hK).covers,
     fun E _ G q t T o hD hK _ _ => (h E G q t T o hD hK).divAt,
     fun E _ G q t T o hD hK _ _ => (h E G q t T o hD hK).infs⟩
 
-theorem square (x : ℕ × ℤ) (h0 : 0 ∈ D) (hx : x.2 ∈ D) (hm : (x,p) ∈ Machine.namesPost (entries _) D) :
+theorem square (x : ℕ × ℤ) (h0 : 0 ∈ D) (hx : x.2 ∈ D) (hm : (x, p) ∈ Machine.namesPost (entries _) D) :
     Pool.Equiv machine sem D (projected x) (ranked (forgetKey x)) p := by
   have hs : SafeRet machine sem D (projected x) p :=
     (projectedSafe (Q := fun _ => Set.univ) x h0 hx hm).conseq (fun _ _ _ => trivial) (fun _ => subset_rfl)
