@@ -6,7 +6,7 @@ public import Silmaril.SSA.RADKL.Abstract.Thms
 # Observing release writes in Neel Krishnaswami's RA model
 
 New comparison for *ssa-v2* §9.5, built on the read-only correspondence
-with Dvir, Kammar and Lahav. See [the guide](../../../docs/projects/compilers/ssa-v2/comparisons/ra-release.md).
+with Dvir, Kammar and Lahav. See [the guide](../../../docs/ssa/ssa-v2/comparisons/ra-release.md).
 -/
 
 @[expose] public section

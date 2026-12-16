@@ -10,7 +10,7 @@ meta import Lean.Elab.Command
 The Lean source of `ssa-v2` at `d0f15269497719d2a8091ced09a7ffb75c61d348`
 is identical to the source at `59941fd`. This import keeps the earlier
 marked names and adds exports for the new safety and context results.
-See `docs/projects/ssa-krishnaswami-atomic.md` for hypotheses and examples.
+See `docs/ssa/guides/ssa-krishnaswami-atomic.md` for hypotheses and examples.
 -/
 
 -- Export the changed declarations without creating new kernel constants.

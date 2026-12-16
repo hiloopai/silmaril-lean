@@ -15,6 +15,48 @@ extend [typed Hoare logic][typed], [fragments][fragments] and
 [transport][transport] without depending on a particular SSA calculus
 or instruction set.
 
+## Specify a fixed LP64 call
+
+For a C runtime or allocator, start with
+[`Silmaril.SSA.CallsABI.Nominal.Defs`](../../Silmaril/SSA/CallsABI/Nominal/Defs.lean).
+It imports only the [scalar interface](../../Silmaril/SSA/CallsABI/Defs.lean)
+and Lean's `Init`. For example, `malloc` takes a 64-bit size and returns
+a pointer. Its signature doesn't guarantee that the allocation succeeds.
+
+```lean
+import Silmaril.SSA.CallsABI.Nominal.Defs
+
+open Silmaril.SSA.CallsABI.Nominal
+
+def malloc : Decl :=
+  ⟨.foreign "malloc", .sysv64, ⟨[.i64], some (.ptr "void")⟩⟩
+```
+
+List the caller's permitted types, entry declaration and callees in
+`Body`. Check each observed declaration with `check?` before erasing
+its pointer tags. Two different nominal prototypes can erase to the
+same register types. The [allocator example](../../Silmaril/SSA/CallsABI/Nominal/Tests.lean)
+rejects a changed result tag and uses `erase_bind` to preserve the
+handler's returned value, trace and state under a continuation.
+
+| Import under `Silmaril.SSA.CallsABI` | Use |
+| --- | --- |
+| `Defs` or `Thms` | Scalar contracts or finite-return rules such as `inline_call` and `frames_bind` |
+| `Nominal.Layout` | Record extents, member offsets and live allocation identities |
+| `Nominal.Thms` | `check_erased`, `erase_bind` and `member_within` |
+| `Nominal.Views.Pointers` or `Nominal.Views.Thms` | Check original metadata and current permissions with `reconstruct?`, or rewrite with `use_void` |
+| `Nominal.Erase` or `Nominal.Views.Syntax` | Project Neel Krishnaswami's λ_iter terms to scalar or void-pointer types |
+
+These modules require no SQLite or machine backend. The scalar checker
+admits fixed SysV and Linux prototypes with at most six register
+arguments. Clients supply the callee contract and justify binding,
+defined inputs, memory access and any claim of progress.
+
+The [SQLite call headers](../projects/databases/sqlite-ssa-calls.md)
+re-export the same constants under `Silmaril.SSA.SQLite.CallsABI` and
+add the pthread callback. For metaprograms that construct raw Lean
+names, use `Silmaril.SSA.CallsABI` for shared declarations.
+
 ## Define a callable language
 
 Import [`Silmaril.Logic.Hoare.Function.Thms`][functions]. In the

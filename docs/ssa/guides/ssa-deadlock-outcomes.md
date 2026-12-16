@@ -8,6 +8,9 @@ nominal results and separation logic in *ssa-v2*, revision
 proofs here develop decision 30 of `notes/lab-assertions-fork.md` §9.
 The original definitions, equations and proofs remain unchanged.
 
+For the open-pool order, see [thread replacement and return rigidity](../ssa-v2/comparisons/observations.md).
+The test there asks whether the pool and its environment are jointly blocked.
+
 ## Why record a blocked run?
 
 Two threads take two locks. In both versions each thread releases the second

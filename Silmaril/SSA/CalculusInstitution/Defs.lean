@@ -7,7 +7,7 @@ public import Silmaril.Logic.Institution.Morphism
 
 New institution constructions for Neel Krishnaswami's calculi. The local terms
 may contain binders or typing derivations. Signature change composes the map
-out of their common local signature. See `docs/projects/compilers/ssa-equations.md`.
+out of their common local signature. See `docs/ssa/guides/ssa-equations.md`.
 -/
 
 @[expose] public section

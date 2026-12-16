@@ -7,7 +7,7 @@ public import Silmaril.SSA.ClosedPoolSafety.Conflict.Thms
 # Progress of institutional contracts in Neel Krishnaswami’s standard heap
 
 These proofs adapt `ClosedPoolSafety.Standard` to semantic premises. See
-`docs/projects/ssa-closed-pool-safety.md` for the source claim, proof of
+`docs/ssa/guides/ssa-closed-pool-safety.md` for the source claim, proof of
 the conflicting inhales, and attribution.
 -/
 

@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.BasePreservation.BindBeta.Rewrite
 # Introducing value binders with active read-only invariance
 
 New S7 proofs for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-bind-beta.md`.
+`docs/ssa/ssa-v2/comparisons/base-bind-beta.md`.
 -/
 
 public section

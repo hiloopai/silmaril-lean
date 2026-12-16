@@ -187,4 +187,4 @@ lake env leanchecker --fresh Silmaril.SSA.RecordBasis.Example.Thms
 [witness]: Witness/Thms.lean
 [orbits]: ../../Proofs/SSA/RecordBasis/Orbits.lean
 [hide]: ../../Proofs/SSA/RecordBasis/Hiding.lean
-[powerset]: ../../../docs/projects/compilers/ssa-powerset-structural.md
+[powerset]: ../../../docs/ssa/guides/ssa-powerset-structural.md

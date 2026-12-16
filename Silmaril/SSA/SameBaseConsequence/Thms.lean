@@ -9,5 +9,5 @@ public import Silmaril.SSA.SameBaseConsequence.Transfer
 
 `Orbit.separation` distinguishes the two unrestricted model classes
 by closed equations on Set. `pure_entails_iff` and `grade_entails_iff`
-give positive results. See `docs/projects/compilers/ssa-same-base-consequence.md`.
+give positive results. See `docs/ssa/guides/ssa-same-base-consequence.md`.
 -/

@@ -1,0 +1,55 @@
+{
+  "mode": "withMemory",
+  "layout": {
+    "buffer": 16,
+    "result": 32,
+    "rsp": 64
+  },
+  "guest": {
+    "rax": 0,
+    "rcx": 0,
+    "rdx": 0,
+    "rsp": 64,
+    "rsi": 32,
+    "rdi": 16,
+    "r8": 0,
+    "r9": 0,
+    "ccOp": 0,
+    "ccDep1": 0,
+    "ccDep2": 0,
+    "ccNdep": 0,
+    "rip": 0
+  },
+  "state": {
+    "base": 16,
+    "bytes": [
+      254,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "events": []
+  },
+  "pc": 0,
+  "fuel": 3
+}

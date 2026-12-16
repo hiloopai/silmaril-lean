@@ -6,7 +6,7 @@ import Silmaril.Proofs.SSA.BasePreservation.ExitGuard.Grades
 /-! # Recover base typing effects after restricting exits
 
 New proofs for Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA`
-and `docs/projects/compilers/ssa-v2/comparisons/base-exit-guard.md`.
+and `docs/ssa/ssa-v2/comparisons/base-exit-guard.md`.
 -/
 
 public section

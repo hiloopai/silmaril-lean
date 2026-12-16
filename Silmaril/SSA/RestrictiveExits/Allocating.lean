@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Allocating
 # S8 without uniformity on the entire pinned standard heap signature
 
 New lifting proofs for Neel Krishnaswami's threaded calculus. Both endpoints
-and all intermediates may allocate. See `docs/projects/compilers/ssa-allocating-exits.md`.
+and all intermediates may allocate. See `docs/ssa/guides/ssa-allocating-exits.md`.
 -/
 
 @[expose] public section

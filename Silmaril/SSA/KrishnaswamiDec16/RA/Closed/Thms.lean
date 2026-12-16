@@ -7,7 +7,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolAdequacy.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.RA.Closed
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Closed.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # A safe closed program has no race ((RA-K), (RA-S); notes/concurrent/ra/sc.md S3)

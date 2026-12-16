@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.StandardReset.Triangle
 
 New results for the fixed standard heap. The local removal equation is
 underivable in general. The test proving this cannot refute the loop rule.
-See the [comparison](../../../docs/projects/compilers/ssa-v2/comparisons/standard-reset.md).
+See the [comparison](../../../docs/ssa/ssa-v2/comparisons/standard-reset.md).
 -/
 
 public section

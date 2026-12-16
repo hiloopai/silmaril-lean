@@ -8,7 +8,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolFrameRun.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiRevised.Thread.PoolLawJoin
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolLawJoin.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 /-!
 # `join-join` (equations.md 4.12; theorems.md (L2))

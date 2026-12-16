@@ -11,5 +11,5 @@ public import Silmaril.SSA.CalculiTranslations.Loop
 # Sequential calculi and translations
 
 Extensions of Neel Krishnaswami's *ssa-v2*. For the correspondence with
-the notes, see `docs/projects/compilers/ssa-v2/comparisons/translations.md`.
+the notes, see `docs/ssa/ssa-v2/comparisons/translations.md`.
 -/

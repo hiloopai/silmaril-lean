@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Sequential.Bridge
 # Sequential S8 in Neel Krishnaswami's pinned assertion calculus
 
 The unrefined equation is full `LEqv`, including pure uniformity.
-See `docs/projects/compilers/ssa-sequential-exits.md`.
+See `docs/ssa/guides/ssa-sequential-exits.md`.
 -/
 
 @[expose] public section

@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Machine.SQLite.GlobalState.Store.Allocator.Defs
 public import Silmaril.Machine.SQLite.GlobalState.Store.Thms
-import Std.Data.ExtHashMap.Lemmas
+public import Silmaril.Machine.Allocation.Thms
 
 public section
 
@@ -14,23 +14,8 @@ variable {ObjectId : Type u} [BEq ObjectId] [Hashable ObjectId] [LawfulBEq Objec
 variable {AllocId : Type v} [BEq AllocId] [Hashable AllocId] [LawfulBEq AllocId]
 variable {Payload : ObjectKind → Type p} {Live : Type l} {Tombstone : Type t}
 
-namespace AllocationHistory
-
-@[simp] theorem lookup_empty (id : AllocId) :
-    AllocationHistory.lookup (∅ : AllocationHistory AllocId Live Tombstone) id = none :=
-  Std.ExtHashMap.getElem?_empty
-
-@[simp] theorem lookup_insert_self (history : AllocationHistory AllocId Live Tombstone)
-    (id : AllocId) (entry : AllocationEntry Live Tombstone) :
-    AllocationHistory.lookup (history.insert id entry) id = some entry :=
-  Std.ExtHashMap.getElem?_insert_self (m := history)
-
-theorem lookup_insert_of_ne (history : AllocationHistory AllocId Live Tombstone) {id query : AllocId}
-    (other : query ≠ id) (entry : AllocationEntry Live Tombstone) :
-    AllocationHistory.lookup (history.insert id entry) query = history.lookup query :=
-  (Std.ExtHashMap.getElem?_insert (m := history)).trans (ite_eq_right (by simpa using Ne.symm other))
-
-end AllocationHistory
+export Silmaril.Machine.Allocation
+  (AllocationHistory.lookup_empty AllocationHistory.lookup_insert_self AllocationHistory.lookup_insert_of_ne)
 
 namespace AllocatorStore
 

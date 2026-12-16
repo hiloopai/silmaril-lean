@@ -13,8 +13,8 @@ LLVM result always supplies a completed MLIR return.
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Tagged
 
-open CallsABI (Model)
-open CallsABI.Nominal (Val)
+open SQLite.CallsABI (Model)
+open SQLite.CallsABI.Nominal (Val)
 open SimpleProfiles (Span Grants Heap Tree memory)
 open Silmaril.MLIR.SQLite (run strLength fileSize mutexEnter)
 

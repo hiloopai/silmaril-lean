@@ -7,7 +7,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLoopCong7.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiRevised.Conc.EqPoolRoCutLaw
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/EqPoolRoCutLaw.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 @[expose] public section
 

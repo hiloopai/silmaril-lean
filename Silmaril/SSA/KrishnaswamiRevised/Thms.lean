@@ -184,5 +184,5 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.TEqUnif.Thms
 # Neel Krishnaswami’s revised SSA calculus
 
 This import covers the 507 topics at `dc2923236a7349a66e9b3a9670d6590f23c112b5`.
-See `docs/projects/ssa-krishnaswami-revised.md` for the names and their hypotheses.
+See `docs/ssa/guides/ssa-krishnaswami-revised.md` for the names and their hypotheses.
 -/

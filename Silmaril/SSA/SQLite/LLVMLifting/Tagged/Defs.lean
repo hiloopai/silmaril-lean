@@ -14,7 +14,7 @@ the C prototypes and required views separately from the Clang spelling.
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Tagged
 
-open CallsABI
+open SQLite.CallsABI
 
 def foreignMutex (c : Mutex) : Nominal.Decl :=
   { Nominal.Examples.lock with target := .foreign c.symbol }

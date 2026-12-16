@@ -4,7 +4,7 @@
 `notes/lab-assertions.md` §6.4 at revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [attribution and permission notice](../../../../NOTICES/KrishnaswamiSSA/README.md)
-and the [public port](../../../../docs/projects/ssa-krishnaswami.md).
+and the [public port](../../../../docs/ssa/guides/ssa-krishnaswami.md).
 The completeness proofs here are new Silmaril results. They leave
 the source calculus and its five iteration rules unchanged.
 

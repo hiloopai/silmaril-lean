@@ -500,5 +500,5 @@ public import Silmaril.SSA.Krishnaswami.Tree.MapSig.Thms
 # Neel Krishnaswami’s SSA development
 
 The public headers cover every module under `lean/SSA/` in ssa-v2.
-See `docs/projects/ssa-krishnaswami.md` for the source revision, guide and assumptions.
+See `docs/ssa/guides/ssa-krishnaswami.md` for the source revision, guide and assumptions.
 -/

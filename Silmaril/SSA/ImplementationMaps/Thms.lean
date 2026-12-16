@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.ImplementationMaps.Examples
 # Neel Krishnaswami's theory morphisms
 
 New transport proofs for *ssa-v2*. See NOTICES/KrishnaswamiSSA and
-docs/projects/compilers/ssa-implementation-maps.md.
+docs/ssa/guides/ssa-implementation-maps.md.
 -/
 
 @[expose] public section

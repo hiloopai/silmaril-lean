@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolSloppyElim.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.PoolSloppyInf
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolSloppyInf.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # (P7): `≈_T` gives the clauses `divAt` and `infs`, and so `≃`

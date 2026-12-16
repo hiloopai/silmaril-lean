@@ -7,7 +7,7 @@ public section
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Views
 
-open CallsABI.Nominal (View Dialect DataPtr PtrContext reconstruct?)
+open SQLite.CallsABI.Nominal (View Dialect DataPtr PtrContext reconstruct?)
 
 variable {f : Fixture} {text : String} {d : Dialect}
 

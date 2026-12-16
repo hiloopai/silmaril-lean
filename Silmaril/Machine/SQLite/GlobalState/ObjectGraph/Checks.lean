@@ -71,7 +71,7 @@ private def mainPointer : Pointer Nat .file := ⟨.heap 20, 48, ⟨2096⟩⟩
 
 -- Compute the finite lookups using the stores' public insertion laws.
 local macro "hash_lookup" : tactic => `(tactic|
-  simp (disch := decide) only [graph, before, empty, add, History.lookup, History.empty,
+  simp (disch := decide) only [graph, before, empty, add, AllocatorStore.objectHistory, History.lookup, History.empty,
     Allocator.State.lookupAllocation, Allocator.State.writeAllocation, AllocationHistory.lookup,
     Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_empty, Std.ExtHashMap.getElem?_insert,
     beq_iff_eq, ite_eq_left, ite_eq_right])

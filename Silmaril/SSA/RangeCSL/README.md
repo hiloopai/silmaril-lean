@@ -3,7 +3,7 @@
 Neel Krishnaswami authored *ssa-v2* at
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
 [source notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
-[concurrent coverage ledger](../../../docs/projects/compilers/ssa-v2/concurrent.md).
+[concurrent coverage ledger](../../../docs/ssa/ssa-v2/concurrent.md).
 The interval model and proofs here are new Silmaril extensions.
 They leave the reference port and its claims unchanged.
 

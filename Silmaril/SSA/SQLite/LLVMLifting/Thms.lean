@@ -9,7 +9,7 @@ public section
 
 namespace Silmaril.SSA.SQLite.LLVMLifting
 
-open CallsABI SimpleProfiles
+open SQLite.CallsABI SimpleProfiles
 
 theorem Fixture.accepts_iff (f : Fixture) (text : String) :
     f.accepts text = true ↔ f.body.render f.name = text := by

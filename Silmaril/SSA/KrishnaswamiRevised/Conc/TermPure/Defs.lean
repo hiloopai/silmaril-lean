@@ -8,7 +8,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Ref.Valid.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.SafeDLaws.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/TermPure.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 /-!
 # The ghost choice of two regions, and pure label terms (notes/concurrent/equations.md 4.6, 4.11)

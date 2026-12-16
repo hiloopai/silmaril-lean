@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Outer.Strict
 
 New Silmaril results on *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See
-`NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-heap-exchanges.md`.
+`NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-heap-exchanges.md`.
 The four cancellation laws are the exact boundary of this test.
 Unrestricted outer S8 for partially typed regions remains open.
  -/

@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolSloppyEnd.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.PoolSloppyPush
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolSloppyPush.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # The push: a link of `≈_T` in front of an infinite run of the pool with exchanges

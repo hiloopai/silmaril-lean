@@ -4,6 +4,8 @@ import Silmaril.Machine.MachineIR.Profiles.Validate
 import Silmaril.Machine.MachineIR.External.Thms
 import Silmaril.Machine.MachineIR.Dispatch.Thms
 import Silmaril.Machine.MachineIR.Typed.Thms
+import Silmaril.Machine.Allocation.Thms
+import Silmaril.Machine.SQLite.Allocator.Defs
 meta import Silmaril.Machine.MachineIR.Typed.Packets
 meta import Silmaril.Machine.MachineIR.Dispatch.Defs
 meta import Silmaril.Machine.MachineIR.Profiles.Validate
@@ -295,6 +297,22 @@ private def threads : Option Bool := do
   let (.fork 2 _ _, w) ← w.fork 98 0x1200 0 | none
   return (w.finish 98 1 9).isNone
 #guard threads == some true
+
+-- Attach any SQLite object history to the neutral grant. The tables, call
+-- and reply are unchanged, with the same bound on positive requests.
+example : requestCeiling = Silmaril.Machine.SQLite.Allocator.maxAllocationSize := rfl
+
+example {h : Heap} (g : Grant h) (objects : Silmaril.Machine.SQLite.GlobalState.StateHistory Nat) :
+    Silmaril.Machine.SQLite.Allocator.Step scope g.call
+      (h.history.reframe objects) g.reply (g.after.history.reframe objects) :=
+  g.step.reframe objects
+
+example {before after : Silmaril.Machine.SQLite.Allocator.State Nat Nat (fun _ => Unit) Unit Unit}
+    {c : Allocation.Call Nat} {r : Allocation.Reply Nat} :
+    Silmaril.Machine.SQLite.Allocator.Step scope c before r after ↔
+      after.objectHistory = before.objectHistory ∧
+      Allocation.Step scope c (Allocation.State.reframe before ()) r (Allocation.State.reframe after ()) :=
+  Allocation.reframe_iff ()
 
 private def allocs : Option Bool := do
   let first ← malloc {} 1 32 0x4000

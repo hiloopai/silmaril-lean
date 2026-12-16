@@ -12,7 +12,7 @@ Neel Krishnaswami states these fields in *ssa-v2*,
 `Silmaril.SSA.ThreadLaws` proves exchange and gives a counterexample
 to unrestricted fork–join for the model at `80df7ea`. The new proofs
 below transfer both results to `dc29232`. The step relation and
-observations are the same. See `docs/projects/ssa-krishnaswami-revised.md`.
+observations are the same. See `docs/ssa/guides/ssa-krishnaswami-revised.md`.
 -/
 
 public section

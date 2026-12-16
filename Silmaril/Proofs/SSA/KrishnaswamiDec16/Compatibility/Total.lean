@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiDec16.RA.PoolAdequacy.Thms
 
 /-! New Silmaril proofs for Neel Krishnaswami’s history scheduler.
-See `docs/projects/ssa-krishnaswami-dec16.md`. -/
+See `docs/ssa/guides/ssa-krishnaswami-dec16.md`. -/
 
 public section
 

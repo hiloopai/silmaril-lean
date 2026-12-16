@@ -11,7 +11,7 @@ New Silmaril constructions following **Jad Ghalayini and Neel Krishnaswami**,
 *The Denotational Semantics of SSA*, and **Neel Krishnaswami**,
 *λ_SSA, ordinary SSA, and the label calculus*.
 
-See `docs/projects/compilers/indexed-lambda-ssa-flat.md` for the precise
+See `docs/ssa/guides/indexed-lambda-ssa-flat.md` for the precise
 relation to the native ordered entry institution and the role of the quotient.
 -/
 

@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.SSAClosurePaths.Registers
 # Infinite paths of the ordinary closure compiler
 
 The register machine executes the emitted `Ord.Prog` directly by global names.
-See `docs/projects/compilers/ssa-closure-paths.md` for the observation model.
+See `docs/ssa/guides/ssa-closure-paths.md` for the observation model.
 -/
 
 public section

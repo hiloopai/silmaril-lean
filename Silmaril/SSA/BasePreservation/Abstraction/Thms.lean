@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Abstraction.Example
 # Base weakening and inversion of lambda judgments
 
 New results for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-abstraction.md`.
+`docs/ssa/ssa-v2/comparisons/base-abstraction.md`.
 -/
 
 public section

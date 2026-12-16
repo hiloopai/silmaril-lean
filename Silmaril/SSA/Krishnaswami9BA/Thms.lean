@@ -22,6 +22,6 @@ public import Silmaril.SSA.Krishnaswami9BA.Std.UnitDeadlock.Thms
 # Neel Krishnaswami’s SSA calculus at 9ba67f0
 
 All 628 topics at `9ba67f0f8893389fba9aa6efa79a30d9ad76d22f` and
-the earlier calculi. See `docs/projects/ssa-krishnaswami-9ba.md` for
+the earlier calculi. See `docs/ssa/guides/ssa-krishnaswami-9ba.md` for
 the corresponding source files, public names and assumptions.
 -/

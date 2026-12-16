@@ -3,7 +3,7 @@
 Neel Krishnaswami posed RA-O in *ssa-v2*, `notes/concurrent/ra/proofs.md`,
 `logic.md` and `sc.md` at `b38772309c535fd1b8fd0c80639f50b3617641aa`.
 See the [notice and original pin](../../../NOTICES/KrishnaswamiSSA/README.md)
-and [source version](../../../docs/projects/ssa-krishnaswami-b387.md).
+and [source version](../../../docs/ssa/guides/ssa-krishnaswami-b387.md).
 The environment design and comparison proofs here are new. They reuse
 Krishnaswami's `lean/SSA/RA/{Over,Cons}.lean` and
 `lean/SSA/Thread/{PoolParts,PoolEnv,PoolLawRelease}.lean`.

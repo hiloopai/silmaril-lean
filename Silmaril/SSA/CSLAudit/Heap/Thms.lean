@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.CSLAudit.Heap.Progress
 # Progress of institutional contracts in Neel Krishnaswami’s standard heap
 
 These proofs adapt `ClosedPoolSafety.Standard` to semantic premises. See
-`docs/projects/ssa-closed-pool-safety.md` for the source claim, proof of
+`docs/ssa/guides/ssa-closed-pool-safety.md` for the source claim, proof of
 the conflicting inhales, and attribution.
 -/
 

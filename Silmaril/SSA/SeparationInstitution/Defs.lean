@@ -7,7 +7,7 @@ public import Silmaril.Logic.Separation.Laws
 
 Inspired by Neel Krishnaswami's λ_lab, in particular the moving frames and
 partial safety of `ssa-v2` (concurrent §§5.7–5.8). These are new constructions.
-See `docs/projects/compilers/ssa-separation-institution.md` for the scope and source pin.
+See `docs/ssa/guides/ssa-separation-institution.md` for the scope and source pin.
 -/
 
 @[expose] public section

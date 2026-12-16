@@ -4,7 +4,7 @@ import Silmaril.SSA.SQLite.LLVMLifting.Tagged.Thms
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Tagged
 
-open CallsABI
+open SQLite.CallsABI
 
 private def length := Examples.sqlite3_str_length
 private def enter := Examples.pthreadMutexEnter

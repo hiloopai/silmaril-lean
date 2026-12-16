@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLoopCong4.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.PoolLoopCong5
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolLoopCong5.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 @[expose] public section
 

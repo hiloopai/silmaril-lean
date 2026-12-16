@@ -10,7 +10,7 @@ public import Silmaril.SSA.NominalResumptions.Strength
 
 New comparison for **Neel Krishnaswami**, *ssa-v2*,
 `notes/lab-assertions-monad.md` §§2–3. See `NOTICES/KrishnaswamiSSA`
-and `docs/projects/compilers/ssa-nominal-resumptions.md`.
+and `docs/ssa/guides/ssa-nominal-resumptions.md`.
 
 `Early.accessible` and `Early.final` apply to the restricted-outcome
 frame proposal. `no_bounded_base` refutes the claimed monad premise.

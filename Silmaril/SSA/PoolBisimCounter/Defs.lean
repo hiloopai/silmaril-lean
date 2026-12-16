@@ -7,7 +7,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.Parts.Thms
 
 New example for Neel Krishnaswami's *ssa-v2*, concurrent model §§5.8–5.10.
 The names are integers with their usual permutation action. The resource is
-a natural number with the discrete action. See `docs/projects/compilers/ssa-pool-bisim.md`.
+a natural number with the discrete action. See `docs/ssa/guides/ssa-pool-bisim-counter.md`.
 -/
 
 @[expose] public section

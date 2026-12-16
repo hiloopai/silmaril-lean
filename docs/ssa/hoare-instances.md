@@ -64,10 +64,20 @@ Use `Sequential.embed I` or `Concurrent.embed T` for `embed` below.
 | Ordinary SSA blocks | `Frontend.ordinary embed d`, with entry dominance derivation `d` |
 
 Use `Sequential.logic F`, `Concurrent.logic F` or
-`ReleaseAcquire.logic F` explicitly. For keyed lookup use
-`logicFor F.program F` for the first two, or the corresponding
-`model F` as key for any of the three. When specifying the program
-family separately, prefer the model key, as in `Examples.sequential`.
+`ReleaseAcquire.logic F` explicitly. For sequential or unrestricted
+concurrent execution, `logicFor F.program F` also works with a
+concrete frontend such as `Concurrent.refined (Std.thr ℕ)`.
+Lean looks up the instance by the frontend and checks that the
+program matches `F.program`.
+
+When naming the program separately, use the **model as key**.
+For example, `logicFor (Program.of (Concurrent.Region T))
+(Concurrent.model (Concurrent.refined T))` selects the same logic.
+Instance search with the frontend alone can fail here even though
+the two program expressions are definitionally equal. The
+[public clients][examples] check both forms by `rfl`. To select
+release/acquire, use `ReleaseAcquire.model F` as the key.
+
 The ordinary SSA frontend has unit indices, for which the generic
 `Plain` judgments supply both arguments. All guarantees concern the
 selected lowering. See also [composition and transport][transport].

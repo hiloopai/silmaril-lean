@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiDec16.RA.Sched.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Out.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # `out` of the RA pool and `out` of the SC pool ((RA-R), notes/concurrent/ra/sc.md S2)

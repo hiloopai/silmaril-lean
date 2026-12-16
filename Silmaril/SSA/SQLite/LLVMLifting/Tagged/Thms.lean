@@ -7,7 +7,7 @@ public section
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Tagged
 
-open CallsABI
+open SQLite.CallsABI
 open SimpleProfiles (Span Grants Heap byteCount)
 
 variable {f : Fixture} {text : String} {b : Nominal.Body}

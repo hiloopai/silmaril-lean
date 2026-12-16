@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.RefinedConcurrent.Fork
 
 Extends Neel Krishnaswami's *ssa-v2*, §6.1 of `notes/concurrent/theorems.md`.
 Adapts `Conc/MetaSubst` and `Conc/MetaAssn` at `711cf0c`.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-refined-concurrent.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-refined-concurrent.md`.
 -/
 
 public section

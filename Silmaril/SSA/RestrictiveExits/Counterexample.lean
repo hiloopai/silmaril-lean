@@ -11,7 +11,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Formula
 
 New counterexample for the unmodified rules at the revision in
 `NOTICES/KrishnaswamiSSA`. The calculation uses stoup β inside one action.
-See `docs/projects/compilers/ssa-restrictive-exits.md`.
+See `docs/ssa/guides/ssa-restrictive-exits.md`.
 -/
 
 public section

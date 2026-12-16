@@ -7,7 +7,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed2.Thms
 
 Stage 9 of *ssa-v2*, `notes/lab-assertions-fork.md` §§4, 7.
 The deadlines below are a new variant of Olderog and Apt's priority
-scheduler. See `docs/projects/ssa-fair-pools.md` for the distinction.
+scheduler. See `docs/ssa/guides/ssa-fair-pools.md` for the distinction.
 -/
 
 @[expose] public section

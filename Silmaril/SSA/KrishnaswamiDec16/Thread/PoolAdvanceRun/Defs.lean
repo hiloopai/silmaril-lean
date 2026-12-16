@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolFreshSim.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolResume.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolAdvanceRun.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # A run after the step of a local thread (theorems.md (A6), for a pool)

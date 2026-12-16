@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Tightening.Consequences
 # S2 and S7 for embedded λ_lab, with unrestricted base proofs
 
 New results on Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA`
-and `docs/projects/compilers/ssa-v2/comparisons/base-total-exits.md`.
+and `docs/ssa/ssa-v2/comparisons/base-total-exits.md`.
 -/
 
 public section

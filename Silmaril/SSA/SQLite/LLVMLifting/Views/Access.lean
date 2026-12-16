@@ -12,7 +12,7 @@ All projections keep the allocation and must pass in the same snapshot.
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Views
 
-open CallsABI.Nominal (PtrSpec Extent PtrContext Dialect DataPtr View reconstruct?)
+open SQLite.CallsABI.Nominal (PtrSpec Extent PtrContext Dialect DataPtr View reconstruct?)
 open SimpleProfiles (Span)
 
 /-- All pointers in these templates inhabit LLVM address space zero. -/

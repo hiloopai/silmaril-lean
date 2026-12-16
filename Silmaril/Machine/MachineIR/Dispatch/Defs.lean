@@ -1,10 +1,11 @@
 module
 
-public import Silmaril.Machine.SQLiteInt.Defs
-public import Silmaril.Machine.SQLiteSIMD.Defs
-public import Silmaril.Machine.SQLiteFP.Defs
+public import Silmaril.Machine.MachineIR.Plan.Integer.Defs
+public import Silmaril.Machine.MachineIR.Plan.Vector.Defs
+public import Silmaril.Machine.MachineIR.Plan.Scalar.Defs
+public import Silmaril.Machine.MachineIR.Rewrite.Defs
 
-/-! Combined symbolic translation for the pinned SQLite instruction profile.
+/-! Combined symbolic translation for the MachineIR instruction set.
 The successful result carries an executable summary in the selected lane. -/
 
 @[expose] public section
@@ -12,9 +13,9 @@ namespace Silmaril.Machine.MachineIR.Dispatch
 
 inductive Summary where
   | bir (block : X86.Bir9.Block)
-  | integer (plan : SQLiteInt.Summary)
-  | simd (plan : SQLiteSIMD.Summary)
-  | scalar (plan : SQLiteFP.Summary)
+  | integer (plan : Plan.Integer.Summary)
+  | simd (plan : Plan.Vector.Summary)
+  | scalar (plan : Plan.Scalar.Summary)
 
 def Summary.eval : Summary → State → Result
   | .bir b => (Op.bir b).eval
@@ -27,12 +28,12 @@ Only translation failure can try another lane. A runtime stop is terminal. -/
 def summarize : Op → Option Summary
   | .bir b => some (.bir b)
   | op =>
-    match SQLiteInt.summarize op with
+    match Plan.Integer.summarize op with
     | some p => some (.integer p)
     | none =>
-      match SQLiteSIMD.summarize op with
+      match Plan.Vector.summarize op with
       | some p => some (.simd p)
-      | none => (SQLiteFP.summarize? op).map .scalar
+      | none => (Plan.Scalar.summarize? op).map .scalar
 
 /-- Strict symbolic translation. A missing summary is explicit. -/
 def fromBytes (bytes : List X86.Byte) : Option Summary :=

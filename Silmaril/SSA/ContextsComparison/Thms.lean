@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.ContextsComparison.Separation
 # The boundary of (P4)/(T3) in Neel Krishnaswami's concurrent calculus
 
 These new proofs use the unchanged standard model and both existing
-context grammars. See `docs/projects/compilers/ssa-v2/comparisons/contexts.md`.
+context grammars. See `docs/ssa/ssa-v2/comparisons/contexts.md`.
 -/
 
 public section

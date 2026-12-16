@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.BaseStructure.Weakening.Failure
 # Weakening can lose determinism
 
 New proof for Neel Krishnaswami's *ssa-v2*, `notes/lab-assertions-theory.md` §1.3.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-base-structure.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-base-structure.md`.
 -/
 
 @[expose] public section

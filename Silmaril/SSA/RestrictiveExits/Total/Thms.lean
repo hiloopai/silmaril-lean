@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Total.Effects
 # Threaded S8 fails even with two total typings
 
 New separation result for Neel Krishnaswami's pinned rules.
-See NOTICES/KrishnaswamiSSA and docs/projects/compilers/ssa-total-exits.md.
+See NOTICES/KrishnaswamiSSA and docs/ssa/guides/ssa-total-exits.md.
 -/
 
 public section

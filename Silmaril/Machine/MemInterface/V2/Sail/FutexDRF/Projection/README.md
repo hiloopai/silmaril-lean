@@ -11,7 +11,7 @@ calculus and lock examples, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`
 ([public notice](../../../../../../../NOTICES/KrishnaswamiSSA/README.md)).
 These are new Silmaril comparisons between Sail handlers. They address
-the [integration question](../../../../../../../docs/projects/compilers/ssa-v2/integration.md)
+the [integration question](../../../../../../../docs/ssa/ssa-v2/integration.md)
 without modifying the pinned calculus or claiming compilation of a
 source program.
 

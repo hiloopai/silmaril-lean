@@ -9,6 +9,6 @@ public import Silmaril.SSA.IndexedLambdaSSA.Flat.Infinite.Effects.Thms
 
 New Silmaril results for **Neel Krishnaswami**'s *λ_SSA, ordinary SSA,
 and the label calculus* and the calculus of **Jad Ghalayini and
-Neel Krishnaswami**. See `docs/projects/compilers/indexed-lambda-ssa-flat-infinite.md`
+Neel Krishnaswami**. See `docs/ssa/guides/indexed-lambda-ssa-flat-infinite.md`
 for the observation model and public examples.
 -/

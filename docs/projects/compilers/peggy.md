@@ -241,7 +241,7 @@ for the current priorities.
    A one-way compiler theorem supplies simulation or refinement. Exact
    satisfaction and consequence reflection require separate proofs,
    with model expansiveness for reflection. [RVSDG–MLIR model bridge](rvsdg/mlir/rvsdg-mlir-regionless.md) ·
-   [SSA and machine boundaries](ssa.md)
+   [SSA and machine boundaries](../../ssa/guides/ssa.md)
 6. **Paper view and Java profile**. Add a leaf under
    `Silmaril.Papers.TateSteppTatlockLerner2011` once the reusable theorems
    exist. Register proved institutional edges in the logic graph. Develop

@@ -11,7 +11,7 @@ import Silmaril.Proofs.SSA.LocalDivergence.Relay.Retention
 
 **Neel Krishnaswami** designed the pool calculus of *ssa-v2*.
 This new counterexample uses his pinned steps, safety, locality and
-observations. See NOTICES/KrishnaswamiSSA and docs/projects/ssa-local-divergence.md.
+observations. See NOTICES/KrishnaswamiSSA and docs/ssa/guides/ssa-local-divergence.md.
 
 The projected rounds are equivalent at every admissible entry. At the initial
 entry the source loop takes infinitely many steps with a growing chain of

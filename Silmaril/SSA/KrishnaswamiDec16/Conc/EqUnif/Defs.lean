@@ -6,7 +6,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Conc.TermPure.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Conc.ValidTot.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/EqUnif.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # What the rules `det`, `eq-meet`, `eq-∃` and `fix-unif` ask of an equality of thread trees

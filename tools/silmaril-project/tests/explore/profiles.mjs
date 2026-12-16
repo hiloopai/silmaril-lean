@@ -265,9 +265,8 @@ with sqlite3.connect(db) as c:
     await settle(desktop, "docs");
     assert.equal(await desktop.evaluate(() => location.hash), "#/docs/ssa/README.md");
   }
-  // Follow a previously shared section link to the canonical SSA guide.
-  await open(desktop, "docs/projects/compilers/ssa.md#the-calculi-and-translations", "docs");
-  await desktop.locator("#doc-content").getByRole("link", { name: "The calculi and translations", exact: true }).click();
+  // The SSA index links directly to the translation diagram.
+  await desktop.locator("#doc-content").getByRole("link", { name: "Translation diagram", exact: true }).click();
   await settle(desktop, "docs");
   assert.equal(await desktop.evaluate(() => location.hash), "#/docs/ssa/guides/ssa.md#the-calculi-and-translations");
   // Real document with parallel Mermaid edges (`ssa.md`): local Mermaid 11.17.2 renders distinct non-overlapping paths

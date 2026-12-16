@@ -13,7 +13,7 @@ public section
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Examples
 
-open CallsABI
+open SQLite.CallsABI
 open SimpleProfiles (Span Heap Grants)
 
 /-- An independent allowlist, keyed by the caller. The other functions

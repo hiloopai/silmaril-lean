@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolFrameRun.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawDetach.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolSwap.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # A step of the parent, in the pool that has forked and in the other pool (theorems.md (L2))

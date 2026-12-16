@@ -12,7 +12,7 @@ import Silmaril.Proofs.SSA.ContextHoles.Substitution
 
 New proofs for *ssa-v2*, concurrent notes P4 and T3.
 The outcome statements extend `Conc/EqTEqCtx.lean` and `Std/EqTEqCtx.lean`.
-See `docs/projects/ssa-context-holes.md` for the source pin and scope.
+See `docs/ssa/guides/ssa-context-holes.md` for the source pin and scope.
 -/
 
 public section

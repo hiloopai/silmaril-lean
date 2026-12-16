@@ -6,7 +6,7 @@ import Silmaril.Proofs.SSA.BasePreservation.AllocationKeys.Coverage
 /-! # Proving isolated-cell comparisons by preserving heap keys
 
 New results for Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA`
-and `docs/projects/compilers/ssa-v2/comparisons/isolated-allocation-keys.md`.
+and `docs/ssa/ssa-v2/comparisons/isolated-allocation-keys.md`.
 -/
 
 public section

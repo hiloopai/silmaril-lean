@@ -9,7 +9,7 @@ public import Silmaril.SSA.Krishnaswami.Conc.MetaRules.Thms
 Extension of the four judgements at revision 80df7eaef18731316a51ccf036a32b6eb662b033.
 The premises of `Der.det` follow Krishnaswami's later `CDer.det` in
 `lean/SSA/Conc/Rules.lean` at eecd29cc429be8559cd029a8b8d588ac55e7327a.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-deterministic-rule.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-deterministic-rule.md`.
 -/
 
 @[expose] public section

@@ -7,7 +7,7 @@ import Lean.Util.FoldConsts
 # Check Neel Krishnaswami's SSA proof closure
 
 Run with `lake env lean --run` after building the umbrella. See
-`docs/projects/ssa-krishnaswami-9ba.md` for the topic count and module names.
+`docs/ssa/guides/ssa-krishnaswami-9ba.md` for the topic count and module names.
 -/
 
 open Lean

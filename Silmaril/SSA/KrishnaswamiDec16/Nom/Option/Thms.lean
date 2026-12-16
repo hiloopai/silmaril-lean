@@ -6,5 +6,5 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolNom.Thms
 
 The declaration moved in the source at 418a92e2115fbe42c3517ba368f32d789c8cb00f.
 The earlier public header supplies the same declaration. See
-`docs/projects/ssa-krishnaswami-dec16.md`.
+`docs/ssa/guides/ssa-krishnaswami-dec16.md`.
 -/

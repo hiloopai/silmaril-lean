@@ -4,7 +4,7 @@
 the Elgot operators, the Set model and the proofs of interpretation used
 here. The source revision is `80df7eaef18731316a51ccf036a32b6eb662b033`.
 See the [source notice](../../../NOTICES/KrishnaswamiSSA/README.md) and
-[sequential coverage ledger](../../../docs/projects/compilers/ssa-v2/sequential.md).
+[sequential coverage ledger](../../../docs/ssa/ssa-v2/sequential.md).
 
 This topic adds proofs of the questions in `notes/proofs.md` §10 items
 1–2 and the Set algebra facts in item 3. The pinned development remains

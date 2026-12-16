@@ -7,7 +7,7 @@ public import Silmaril.SSA.RADKL.Thms
 
 Dvir, Kammar and Lahav, ESOP 2024 (full version), §§6.6 and 7.1.
 We use the characterization in Lemma 7.4. See the
-[guide](../../../../docs/projects/compilers/ssa-v2/comparisons/ra-dkl.md).
+[guide](../../../../docs/ssa/ssa-v2/comparisons/ra-dkl.md).
 -/
 
 @[expose] public section

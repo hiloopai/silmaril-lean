@@ -9,7 +9,7 @@ public import Silmaril.SSA.Krishnaswami.Lex.Back.Thms
 
 New notation for Neel Krishnaswami's *ssa-v2*, `notes/ssa.md` §§1–2.
 A where-block introduces all its labels at once. Its parameters are local
-to their respective bodies. See `docs/projects/compilers/ssa-label-syntax.md`.
+to their respective bodies. See `docs/ssa/guides/ssa-label-syntax.md`.
 -/
 
 public meta section

@@ -104,7 +104,7 @@ For this program pair and arbitrary input `P` and exit post `U`,
   `⊤` already has a basis of size zero and the exit assertion is
   not upward closed. Passing *all* size tests therefore need not
   produce a single unrestricted derivation.
-* `class_valid` uses [fixed-heap typicality](../../../docs/projects/ssa-heap-typicality.md).
+* `class_valid` uses [fixed-heap typicality](../../../docs/ssa/guides/ssa-heap-typicality.md).
   All specified implementations with the same data, finite heap algebra
   and singleton points-to agree here. `not_fixed_C1` is limited to that
   class and its semantic assertion language.

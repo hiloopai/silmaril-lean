@@ -17,7 +17,7 @@ import Silmaril.Proofs.SSA.ThreadCounterexamples.Equations
 New proofs for *ssa-v2*, `notes/concurrent/equations.md` §4.13.
 The pool calculations apply to both standard ghost machines. The
 `output` results use the original scheduler of the full model.
-See `docs/projects/ssa-thread-counterexamples.md` for public client examples.
+See `docs/ssa/guides/ssa-thread-counterexamples.md` for public client examples.
 -/
 
 public section

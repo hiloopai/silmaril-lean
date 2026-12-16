@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLawForkFirst.Thms
 public import Silmaril.SSA.KrishnaswamiB387.Thread.PoolShows.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolLawForkFirst.lean
-   Revision b38772309c535fd1b8fd0c80639f50b3617641aa. See docs/projects/ssa-krishnaswami-b387.md. -/
+   Revision b38772309c535fd1b8fd0c80639f50b3617641aa. See docs/ssa/guides/ssa-krishnaswami-b387.md. -/
 
 @[expose] public section
 

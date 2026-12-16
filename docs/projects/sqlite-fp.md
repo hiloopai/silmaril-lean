@@ -1,6 +1,6 @@
 # Floating-point summaries for SQLite machine SSA
 
-**Neel Krishnaswami** wrote [*ssa-v2*](compilers/ssa-v2/README.md).
+**Neel Krishnaswami** wrote [*ssa-v2*](../ssa/ssa-v2/README.md).
 This application uses revision `80df7eaef18731316a51ccf036a32b6eb662b033`.
 [MachineIR](../../tools/sqlite-machine-ir/README.md) uses his
 [intrinsically typed λ_iter syntax](../../Silmaril/SSA/Krishnaswami/Iter/Syntax/Defs.lean),
@@ -12,7 +12,7 @@ new Silmaril work. They make no corrections to Krishnaswami's calculus.
 
 Import [`Silmaril.Machine.SQLiteFP.Thms`](../../Silmaril/Machine/SQLiteFP/Thms.lean).
 Names below are in `Silmaril.Machine.SQLiteFP`. The
-[definitions](../../Silmaril/Machine/SQLiteFP/Defs.lean) depend only on the
+[scalar definitions](../../Silmaril/Machine/MachineIR/Plan/Scalar/Defs.lean) depend only on the
 MachineIR definitions and can be used without proof imports.
 
 * `summarize? op` returns a first-order `Summary` for each `prim (.scalar i) n`
@@ -42,7 +42,7 @@ MachineIR definitions and can be used without proof imports.
 
 ## Semantic boundary
 
-The [soundness proofs](../../Silmaril/Proofs/Machine/SQLiteFP/Sound.lean)
+The [soundness proofs](../../Silmaril/Proofs/Machine/MachineIR/Plan/Scalar/Sound.lean)
 compare the summaries with the typed [scalar ISA](../../Silmaril/X86/Float/Semantics.lean)
 and [RIP-relative adapter](../../Silmaril/Machine/MachineIR/Operands.lean).
 The right-hand sides contain no calls to either instruction executor.

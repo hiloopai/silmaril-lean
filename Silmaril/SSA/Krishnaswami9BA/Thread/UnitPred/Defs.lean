@@ -7,7 +7,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PsiNb.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.Gen.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/UnitPred.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # The predicates of a unit, read on what the pool shows (notes/concurrent/hiding.md 1.5, (c1), (d))

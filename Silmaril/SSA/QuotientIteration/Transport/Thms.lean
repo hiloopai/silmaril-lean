@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.QuotientIteration.Transport
 /-!
 # Uniformity on safe pool classes under name retention
 
-These new results use Neel Krishnaswami's [pool comparisons](../../../../docs/projects/ssa-pool-comparison.md)
+These new results use Neel Krishnaswami's [pool comparisons](../../../../docs/ssa/guides/ssa-pool-comparison.md)
 in *SSA v2*. The premises compare actual classes, independently of the chosen representatives.
 -/
 

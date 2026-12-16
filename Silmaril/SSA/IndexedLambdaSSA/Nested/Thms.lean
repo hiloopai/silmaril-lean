@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.IndexedLambdaSSA.Nested.Boundary
 
 New Silmaril results for **Neel Krishnaswami**'s *λ_SSA, ordinary
 SSA, and the label calculus* and the semantics of **Jad Ghalayini and
-Neel Krishnaswami**. See `docs/projects/compilers/indexed-lambda-ssa-nested.md`.
+Neel Krishnaswami**. See `docs/ssa/guides/indexed-lambda-ssa-nested.md`.
 -/
 
 @[expose] public section

@@ -18,7 +18,7 @@ public import Silmaril.SSA.Isotope.Refinement.Models.Initiality.Thms
 # Quantitative refinement calculus, its operation models and categorical denotation
 
 Re-exports the Raw quantitative refinement development and its categorical theorems; see
-`docs/projects/ssa.md`.
+`docs/ssa/guides/ssa.md`.
 Checked results, by name (namespace `Silmaril.Isotope.Refinement`):
 
 * Quantitative typing (`HasType` over `QCtx`, fragments `Fragment` for seq/case/iter), refinement

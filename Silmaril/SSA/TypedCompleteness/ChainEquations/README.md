@@ -51,7 +51,7 @@ arbitrary assertions.
 | Pinned source | New proof |
 | --- | --- |
 | `lean/SSA/Nom/Restriction.lean`, `Run/Defs.lean` | [Align](../../../Proofs/SSA/TypedCompleteness/ChainEquations/Outcomes.lean) concrete outcomes by a permutation fixing the parameters and input. Cancel the preserved heap. |
-| `lean/SSA/Ref/Sound.lean`, `Lab/Eqv.lean` | [Factor](../../../Proofs/SSA/TypedCompleteness/ChainEquations/Congruence.lean) an allocation through a label with a fresh post, apply congruence there and use [S8](../../../../docs/projects/compilers/ssa-sequential-exits.md) to inline. Ordinary action congruence alone lacks the freshness premise. |
+| `lean/SSA/Ref/Sound.lean`, `Lab/Eqv.lean` | [Factor](../../../Proofs/SSA/TypedCompleteness/ChainEquations/Congruence.lean) an allocation through a label with a fresh post, apply congruence there and use [S8](../../../../docs/ssa/guides/ssa-sequential-exits.md) to inline. Ordinary action congruence alone lacks the freshness premise. |
 | `lean/SSA/Std/Specs.lean`, `Model/Heap.lean` | [Select](../../../Proofs/SSA/TypedCompleteness/ChainEquations/Select.lean) the cell of the right chain corresponding to the first allocation of the left. The singleton determines its contents and its complement uniquely. |
 | `lean/SSA/Ref/{Replace,GhostComm,Sim}.lean` | [Move](../../../Proofs/SSA/TypedCompleteness/ChainEquations/Branch.lean) that allocation to the front, [compare](../../../Proofs/SSA/TypedCompleteness/ChainEquations/Compare.lean) the tails and restore the contract. |
 

@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Cycles.Separate
 
 New independence proof for the original *ssa-v2* rules at
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See
-`NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-heap-cycles.md`.
+`NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-heap-cycles.md`.
 The two scheduler programs and the reduction are in `Uniform`.
 -/
 

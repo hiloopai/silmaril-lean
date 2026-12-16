@@ -4,7 +4,7 @@ public import Silmaril.SSA.RADKL.Defs
 import Silmaril.Proofs.SSA.RADKL.Context
 
 /-! New read-only comparison for Neel Krishnaswami's *ssa-v2*, §9.5.
-See [the guide](../../../docs/projects/compilers/ssa-v2/comparisons/ra-dkl.md). -/
+See [the guide](../../../docs/ssa/ssa-v2/comparisons/ra-dkl.md). -/
 
 @[expose] public section
 

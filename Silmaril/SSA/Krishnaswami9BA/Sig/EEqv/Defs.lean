@@ -5,7 +5,7 @@ public import Silmaril.SSA.Krishnaswami.Lab.Derived.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Ref.Flip.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Sig/EEqv.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # The equality of erased terms (notes/concurrent/equations.md 4.15; plan decision 53)

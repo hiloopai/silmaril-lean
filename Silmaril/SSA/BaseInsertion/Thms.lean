@@ -12,7 +12,7 @@ import Silmaril.Proofs.SSA.BaseInsertion.Failure
 New counterexamples for Neel Krishnaswami's *ssa-v2*, theory and proof §1.6,
 in his pinned base judgment. The only changed contract is allocation.
 Its validity is `SSA.BaseStructure.Weakening.specs_valid`.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-v2/comparisons/base-insertion.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/comparisons/base-insertion.md`.
 -/
 
 public section

@@ -14,7 +14,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolNom.Thms
 
 The terms, continuations, checks, histories and views are Krishnaswami's.
 The scheduler-indexed memory, deallocation and visibility invariant are new.
-See [the bridge guide](../../../docs/projects/ssa-ra-model-bridge.md).
+See [the bridge guide](../../../docs/ssa/guides/ssa-ra-model-bridge.md).
 -/
 
 namespace SSA.RAModelBridge

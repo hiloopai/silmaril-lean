@@ -7,7 +7,7 @@ public import Silmaril.SSA.PoolTraces.Uniformity.Thms
 /-!
 # Name loss on safe pool classes
 
-Lift the existing [pool counterexample](../../../../docs/projects/ssa-pool-uniformity.md)
+Lift the existing [pool counterexample](../../../../docs/ssa/guides/ssa-pool-uniformity.md)
 for **Neel Krishnaswami**'s *SSA v2* to the all-parts quotient.
 -/
 

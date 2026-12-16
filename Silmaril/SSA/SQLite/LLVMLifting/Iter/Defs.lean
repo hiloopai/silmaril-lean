@@ -13,7 +13,7 @@ It can be used on every argument satisfying the LLVM erasure conditions.
 
 namespace Silmaril.SSA.SQLite.LLVMLifting
 
-open CallsABI (Env Site)
+open SQLite.CallsABI (Env Site)
 open SimpleProfiles (scalar memory wrappers literal loadAt storeAt Local acyclic)
 
 def Kind.effect : Kind → _root_.SSA.Eff

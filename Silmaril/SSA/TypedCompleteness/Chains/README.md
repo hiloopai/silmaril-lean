@@ -48,7 +48,7 @@ loops, ghost code and effect transfer. For sufficiency, [a fixed ghost
 sort](../../../Proofs/SSA/TypedCompleteness/Chains/Guard.lean) names each
 exception set at the step where it is needed.
 
-The [general sequential S8 result](../../../../docs/projects/compilers/ssa-sequential-exits.md)
+The [general sequential S8 result](../../../../docs/ssa/guides/ssa-sequential-exits.md)
 characterizes partial typings by a backwards calculation at a ghost sort.
 The chain test gives a numerical criterion and also covers totality and
 equations. It measures the proof obligations of the action rules. The

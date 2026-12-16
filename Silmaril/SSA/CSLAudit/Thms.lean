@@ -30,5 +30,5 @@ This import includes the entire pinned direct API. For a smaller import,
 use `CSLAudit.Rules` for λ_lab, `CSLAudit.Heap.Thms` for progress, or
 `CSLAudit.Process.Thms` for abstract interleaving. The alternative
 revised judgment families must be imported separately. See
-`docs/projects/compilers/ssa-csl-audit.md` for attribution and scope.
+`docs/ssa/guides/ssa-csl-audit.md` for attribution and scope.
 -/

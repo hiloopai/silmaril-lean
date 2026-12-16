@@ -14,7 +14,7 @@ and partial record descriptions are separate, checked C annotations.
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Views
 
-open CallsABI.Nominal (View LocalTy Dialect Record LayoutEnv)
+open SQLite.CallsABI.Nominal (View LocalTy Dialect Record LayoutEnv)
 
 def backup : Record :=
   ⟨"sqlite3_backup", ⟨80, 8⟩, [⟨"nRemaining", 60, .scalar .i32⟩, ⟨"nPagecount", 64, .scalar .i32⟩]⟩

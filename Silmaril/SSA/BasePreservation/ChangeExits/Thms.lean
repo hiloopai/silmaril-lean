@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.BasePreservation.ChangeExits.Weakening
 # Change refined exits and transport base equations through active invariance
 
 New proofs for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-change-exits.md`.
+`docs/ssa/ssa-v2/comparisons/base-change-exits.md`.
 -/
 
 public section

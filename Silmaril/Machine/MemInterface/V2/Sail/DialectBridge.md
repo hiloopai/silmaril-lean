@@ -2,7 +2,7 @@
 
 **Neel Krishnaswami** authored *ssa-v2*, revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. See the
-[SSA dialect guide](../../../../../docs/projects/ssa-memory-dialects.md) for
+[SSA dialect guide](../../../../../docs/ssa/guides/ssa-memory-dialects.md) for
 the source correspondence, including the concurrent scheduler and the history
 model, and the provenance of the lock and FIFO models. The correspondences
 and counterexamples here are new Silmaril proofs. They make no correction to

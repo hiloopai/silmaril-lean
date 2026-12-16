@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.Krishnaswami599.RA.Atomic.World.Defs
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Atomic/World.lean
-   Revision 59941fd89ed929b22063cc40433ed7d1e2c1b3ea. See docs/projects/ssa-krishnaswami-599.md. -/
+   Revision 59941fd89ed929b22063cc40433ed7d1e2c1b3ea. See docs/ssa/guides/ssa-krishnaswami-599.md. -/
 
 public section
 

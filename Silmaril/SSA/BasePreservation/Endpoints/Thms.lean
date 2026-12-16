@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Endpoints.Unit
 # Syntactic presupposition for Krishnaswami's base equations
 
 See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/comparisons/base-endpoints.md`.
+`docs/ssa/ssa-v2/comparisons/base-endpoints.md`.
 These new proofs use standard heap effects. The typing results assume an empty region axiom table.
 -/
 

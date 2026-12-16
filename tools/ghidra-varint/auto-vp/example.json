@@ -1,0 +1,332 @@
+{
+  "blocks": [
+    {
+      "address": 0,
+      "types": [
+        8
+      ],
+      "statements": [
+        {
+          "store": {
+            "endian": "le",
+            "addr": {
+              "const": {
+                "width": 64,
+                "value": 16
+              }
+            },
+            "value": {
+              "const": {
+                "width": 64,
+                "value": 33023
+              }
+            }
+          }
+        },
+        {
+          "wrTmp": {
+            "id": 0,
+            "value": {
+              "ite": {
+                "cond": {
+                  "const": {
+                    "width": 1,
+                    "value": 0
+                  }
+                },
+                "ifTrue": {
+                  "load": {
+                    "endian": "le",
+                    "width": 8,
+                    "addr": {
+                      "const": {
+                        "width": 64,
+                        "value": 16
+                      }
+                    }
+                  }
+                },
+                "ifFalse": {
+                  "load": {
+                    "endian": "le",
+                    "width": 8,
+                    "addr": {
+                      "const": {
+                        "width": 64,
+                        "value": 17
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "put": {
+            "offset": 16,
+            "value": {
+              "op": {
+                "name": "Iop_8Sto64",
+                "args": [
+                  {
+                    "tmp": {
+                      "id": 0
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "put": {
+            "offset": 24,
+            "value": {
+              "ccall": {
+                "callee": "amd64g_calculate_condition",
+                "retWidth": 64,
+                "args": [
+                  {
+                    "const": {
+                      "width": 64,
+                      "value": 8
+                    }
+                  },
+                  {
+                    "const": {
+                      "width": 64,
+                      "value": 8
+                    }
+                  },
+                  {
+                    "get": {
+                      "offset": 16,
+                      "width": 64
+                    }
+                  },
+                  {
+                    "const": {
+                      "width": 64,
+                      "value": 1
+                    }
+                  },
+                  {
+                    "const": {
+                      "width": 64,
+                      "value": 0
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "exit": {
+            "guard": {
+              "op": {
+                "name": "Iop_64to1",
+                "args": [
+                  {
+                    "get": {
+                      "offset": 24,
+                      "width": 64
+                    }
+                  }
+                ]
+              }
+            },
+            "target": 1,
+            "jumpKind": "Ijk_Boring",
+            "ipOffset": 184
+          }
+        }
+      ],
+      "next": {
+        "const": {
+          "width": 64,
+          "value": 99
+        }
+      },
+      "jumpKind": "Ijk_Boring",
+      "ipOffset": 184
+    },
+    {
+      "address": 1,
+      "types": [
+        64,
+        64,
+        64,
+        64
+      ],
+      "statements": [
+        {
+          "mark": {
+            "address": 1,
+            "length": 1,
+            "delta": 0
+          }
+        },
+        {
+          "wrTmp": {
+            "id": 0,
+            "value": {
+              "get": {
+                "offset": 48,
+                "width": 64
+              }
+            }
+          }
+        },
+        {
+          "wrTmp": {
+            "id": 1,
+            "value": {
+              "load": {
+                "endian": "le",
+                "width": 64,
+                "addr": {
+                  "tmp": {
+                    "id": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "wrTmp": {
+            "id": 2,
+            "value": {
+              "op": {
+                "name": "Iop_Add64",
+                "args": [
+                  {
+                    "tmp": {
+                      "id": 0
+                    }
+                  },
+                  {
+                    "const": {
+                      "width": 64,
+                      "value": 8
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "put": {
+            "offset": 48,
+            "value": {
+              "tmp": {
+                "id": 2
+              }
+            }
+          }
+        },
+        {
+          "wrTmp": {
+            "id": 3,
+            "value": {
+              "op": {
+                "name": "Iop_Sub64",
+                "args": [
+                  {
+                    "tmp": {
+                      "id": 2
+                    }
+                  },
+                  {
+                    "const": {
+                      "width": 64,
+                      "value": 128
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "abiHint": {
+            "base": {
+              "tmp": {
+                "id": 3
+              }
+            },
+            "len": 128,
+            "nia": {
+              "tmp": {
+                "id": 1
+              }
+            }
+          }
+        }
+      ],
+      "next": {
+        "tmp": {
+          "id": 1
+        }
+      },
+      "jumpKind": "Ijk_Ret",
+      "ipOffset": 184
+    }
+  ],
+  "mode": "withMemory",
+  "layout": {
+    "buffer": 16,
+    "result": 32,
+    "rsp": 64
+  },
+  "guest": {
+    "rax": 0,
+    "rcx": 0,
+    "rdx": 0,
+    "rsp": 0,
+    "rsi": 0,
+    "rdi": 0,
+    "r8": 0,
+    "r9": 0,
+    "ccOp": 0,
+    "ccDep1": 0,
+    "ccDep2": 0,
+    "ccNdep": 0,
+    "rip": 0
+  },
+  "state": {
+    "base": 16,
+    "bytes": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "events": []
+  },
+  "pc": 0,
+  "fuel": 3
+}

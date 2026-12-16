@@ -6,7 +6,7 @@ import Silmaril.Proofs.SSA.BasePreservation.GhostKeyTransfer.Donors
 /-! # Reserve heap keys through both modes and both effect transfers
 
 New proofs for Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/comparisons/ghost-key-transfer.md`.
+`docs/ssa/ssa-v2/comparisons/ghost-key-transfer.md`.
 -/
 
 public section

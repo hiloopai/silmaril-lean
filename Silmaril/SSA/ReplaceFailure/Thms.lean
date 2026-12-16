@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.ReplaceFailure.Failure
 
 New results for Neel Krishnaswami's *ssa-v2* (§§4.1, 4.10 and S7).
 The model and grades are standard. The allocation contract is weaker.
-See the [appendix](../../../docs/projects/compilers/ssa-v2/comparisons/replace-failure.md).
+See the [appendix](../../../docs/ssa/ssa-v2/comparisons/replace-failure.md).
 -/
 
 public section

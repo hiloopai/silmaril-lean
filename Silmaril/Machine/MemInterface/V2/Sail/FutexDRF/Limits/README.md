@@ -4,7 +4,7 @@
 calculus. The [public notice](../../../../../../../NOTICES/KrishnaswamiSSA/README.md)
 records the pin `80df7eaef18731316a51ccf036a32b6eb662b033`.
 These are new Silmaril theorems and counterexamples for the
-[Sail integration question](../../../../../../../docs/projects/compilers/ssa-v2/integration.md).
+[Sail integration question](../../../../../../../docs/ssa/ssa-v2/integration.md).
 All examples run the existing combined atomic-word and futex handlers.
 They do not change the language, its instruction replies or the definition
 of a program fault.

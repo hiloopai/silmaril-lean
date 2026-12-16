@@ -3,7 +3,7 @@
 **Neel Krishnaswami** developed the source λ_lab calculus in *ssa-v2*,
 commit `80df7eaef18731316a51ccf036a32b6eb662b033`,
 `notes/concurrent/model.md` §§5.7–5.8 and `notes/concurrent/proofs-safety.md`.
-See the [coverage ledger](../../../docs/projects/compilers/ssa-v2/concurrent.md).
+See the [coverage ledger](../../../docs/ssa/ssa-v2/concurrent.md).
 The SQLite models and proofs here are new Silmaril applications of the
 [process separation institution](../SeparationInstitution/Thms.lean).
 They leave the pinned calculus and its claims unchanged.

@@ -14,7 +14,7 @@ expands to a pure result, without a handler, memory or external calls.
 namespace Silmaril.SSA.SQLite.LLVMLifting.Views
 
 open SimpleProfiles (Tree literal binary acyclic)
-open CallsABI.Nominal (Dialect View PtrContext)
+open SQLite.CallsABI.Nominal (Dialect View PtrContext)
 
 def and32 : SimpleProfiles.Dialect := ⟨Unit, fun _ => ⟨[.i32, .i32], some .i32⟩⟩
 

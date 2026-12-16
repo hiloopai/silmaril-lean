@@ -17,5 +17,5 @@ public import Silmaril.SSA.LawsAudit.Variant.Thms
 
 New proofs and corrections at the original *ssa-v2* revision.
 See `NOTICES/KrishnaswamiSSA` and
-`docs/projects/compilers/ssa-v2/coverage/laws.md`.
+`docs/ssa/ssa-v2/coverage/laws.md`.
 -/

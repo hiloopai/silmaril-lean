@@ -4,7 +4,7 @@ public import Silmaril.SSA.RADKL.Bridge.Defs
 import Silmaril.Proofs.SSA.RADKL.Order
 
 /-! New comparison of Neel Krishnaswami's pinned RA orders with closed
-read-only inclusion. See [the guide](../../../../docs/projects/compilers/ssa-v2/comparisons/ra-dkl.md). -/
+read-only inclusion. See [the guide](../../../../docs/ssa/ssa-v2/comparisons/ra-dkl.md). -/
 
 @[expose] public section
 

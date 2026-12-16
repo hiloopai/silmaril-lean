@@ -7,7 +7,7 @@ public import Silmaril.Proofs.SSA.PoolTraces.Comparison.Divergence
 
 Adapted from **Neel Krishnaswami**, *ssa-v2*,
 `lean/SSA/Thread/PoolUnif2.lean` at
-`a71b579832bf8f7b353cd4e1b8583e1b9f59672a`. See `docs/projects/ssa-pool-comparison.md`. -/
+`a71b579832bf8f7b353cd4e1b8583e1b9f59672a`. See `docs/ssa/guides/ssa-pool-comparison.md`. -/
 
 @[expose] public section
 

@@ -8,7 +8,7 @@ public import Silmaril.SSA.Krishnaswami.Conc.EqPoolHoles.Thms
 
 Extends *ssa-v2*, concurrent notes P4 and T3. The interpreter adapts
 `Conc/Term.lean` and `Conc/Ctx.lean`. The rules adapt `Thread/PoolHoles.lean`.
-See `docs/projects/ssa-context-holes.md` for the source pin and scope.
+See `docs/ssa/guides/ssa-context-holes.md` for the source pin and scope.
 -/
 
 @[expose] public section

@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.TEqRefl.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiRevised.Thread.TEqUnif
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/TEqUnif.lean
-   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/projects/ssa-krishnaswami-revised.md. -/
+   Revision dc2923236a7349a66e9b3a9670d6590f23c112b5. See docs/ssa/guides/ssa-krishnaswami-revised.md. -/
 
 /-!
 # Equality at a type is closed under the rule of uniformity ((G5) of notes/concurrent/theorems.md)

@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.RefinedConcurrent.Transport
 Extends Neel Krishnaswami's *ssa-v2*, §6.1 of `notes/concurrent/theorems.md`.
 New counterexamples to the unguarded statements. The two-element
 observation is based on Silmaril’s `SSA.ConcurrentSyntax` examples.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-refined-concurrent.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-refined-concurrent.md`.
 -/
 
 public section

@@ -10,7 +10,7 @@ public import Silmaril.SSA.ResetSeparation.Thms
 New consequences of the two-color token example for the sequential
 calculus, base §4.9 and theory §5.5. See the
 [notice](../../../../NOTICES/KrishnaswamiSSA) and the
-[comparison](../../../../docs/projects/compilers/ssa-v2/comparisons/resources.md#m9-and-the-rule-for-loops).
+[comparison](../../../../docs/ssa/ssa-v2/comparisons/resources.md#m9-and-the-rule-for-loops).
 -/
 
 public section

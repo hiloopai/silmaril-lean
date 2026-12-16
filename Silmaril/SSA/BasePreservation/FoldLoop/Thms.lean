@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.BasePreservation.FoldLoop.Context
 # S7 · Fold a loop and reverse contextual β
 
 New proofs for Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-fold-loop.md` and
+`docs/ssa/ssa-v2/comparisons/base-fold-loop.md` and
 `NOTICES/KrishnaswamiSSA`.
 -/
 

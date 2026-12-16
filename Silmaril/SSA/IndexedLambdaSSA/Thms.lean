@@ -13,6 +13,6 @@ New constructions for the existing Isotope calculi following **Jad Ghalayini
 and Neel Krishnaswami**, *The Denotational Semantics of SSA*, and **Neel
 Krishnaswami**, *λ_SSA, ordinary SSA, and the label calculus*.
 
-See `docs/projects/compilers/indexed-lambda-ssa.md` for the source
+See `docs/ssa/guides/indexed-lambda-ssa.md` for the source
 correspondence, the two quotient relations and the scope of the SCF checks.
 -/

@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.RA.Closed.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolHolesAdequacy.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/PoolAdequacy.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # What the RA pool has of the SC scheduler: triples, and equality by programs with holes

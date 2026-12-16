@@ -28,7 +28,7 @@ the SSA port or the Sail models.
 See `notes/concurrent/syntax.md` §§3.11–3.12, `lean/SSA/Conc/Thread.lean`,
 `Conc/ThreadTot.lean`, `Thread/Tok.lean`, `Std/Assn.lean` and
 `Std/ExampleLock.lean` under the same Lean root. The
-[concurrent coverage ledger](../../../docs/projects/compilers/ssa-v2/concurrent.md)
+[concurrent coverage ledger](../../../docs/ssa/ssa-v2/concurrent.md)
 separates safety, effects, equations and adequacy.
 
 * `permit x v R` is a positive share of the source lock cell. It allows

@@ -8,7 +8,7 @@ public import Silmaril.SSA.IndexedKrishnaswami.RegionElimination
 # Indexed lexical regions and ordinary SSA programs
 
 The exact-expansion comparison and the coarser nesting comparison are
-different institutions. See `docs/projects/compilers/ssa-indexed-regions.md`.
+different institutions. See `docs/ssa/guides/ssa-indexed-regions.md`.
 -/
 
 public section

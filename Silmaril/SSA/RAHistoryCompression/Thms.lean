@@ -10,7 +10,7 @@ import Silmaril.Proofs.SSA.RAHistoryCompression.Invariant
 
 Silmaril's proofs for a specialization of RA-F. Start with
 `trace_iff` and `reachesFault_iff`. See
-`docs/projects/compilers/ssa-v2/comparisons/ra-f.md` for the observation,
+`docs/ssa/ssa-v2/comparisons/ra-f.md` for the observation,
 the relation to iGPS and the limits of the result.
 -/
 

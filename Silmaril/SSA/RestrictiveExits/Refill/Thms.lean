@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Refill.Separate
 # Which §4.8 response equations follow without thread laws?
 
 New separation results about Neel Krishnaswami's *ssa-v2*.
-See [the guide](../../../../docs/projects/compilers/ssa-havoc-independence.md)
+See [the guide](../../../../docs/ssa/guides/ssa-havoc-independence.md)
 for the pinned claims, proof method and limits.
 -/
 

@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.RefillOuter.Separate
 # Necessary outer laws for the standard havoc equations
 
 Neel Krishnaswami's *ssa-v2*, concurrent equations §4.8.
-See [the guide](../../../../docs/projects/compilers/ssa-havoc-outer.md).
+See [the guide](../../../../docs/ssa/guides/ssa-havoc-outer.md).
 -/
 
 public section

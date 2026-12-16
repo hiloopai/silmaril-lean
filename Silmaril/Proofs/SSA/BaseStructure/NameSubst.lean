@@ -6,7 +6,7 @@ public import Silmaril.SSA.BaseStructure.Defs
 # Substitution and freshness
 
 Extends Neel Krishnaswami's *ssa-v2*, §§1 and 6.6 of `notes/lab-assertions-theory.md`.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/compilers/ssa-base-structure.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/guides/ssa-base-structure.md`.
 -/
 
 public section

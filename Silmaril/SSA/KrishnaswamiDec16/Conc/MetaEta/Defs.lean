@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Conc.MetaEta.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Conc.MetaEtaLab.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Conc/MetaEta.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 @[expose] public section
 

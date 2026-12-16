@@ -7,7 +7,7 @@ import Silmaril.Proofs.SSA.RARelease.Sequence.Soundness
 /-!
 # Comparing exact outcomes across arbitrary alternation
 
-See [the guide](../../../../docs/projects/compilers/ssa-v2/comparisons/ra-sequence.md).
+See [the guide](../../../../docs/ssa/ssa-v2/comparisons/ra-sequence.md).
 -/
 
 @[expose] public section

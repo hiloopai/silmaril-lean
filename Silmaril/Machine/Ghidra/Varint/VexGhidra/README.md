@@ -1,5 +1,8 @@
 # From overlapping VEX blocks to p-code
 
+For arbitrary modeled instructions or blocks, see [Automatic translation](Auto/README.md).
+The guide separates proved profiles from physical exporters.
+
 Start with [Hom.Integration](Hom/Integration.lean). Its theorems compare
 the outcomes reachable with some finite fuel before and after translation.
 Block splitting can change the number of steps. The result sets include

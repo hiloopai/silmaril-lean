@@ -22,7 +22,7 @@ Signatures are instruction alphabets (`Sig`, with renamings as morphisms). For a
 `R = Eq` gives equivalence-in-context; a preorder (e.g. an order on `M`) gives
 refinement-in-context. Models form the *discrete* category on `Model F M α` at this stage;
 model morphisms (value homomorphisms, Freyd/Elgot functors) are later stages
-(`docs/projects/ssa.md`).
+(`docs/ssa/guides/ssa.md`).
 
 `ssaToRTL R : Inst.CoHom (ssa R) (rtlObs R)` is the comorphism that reads an SSA judgement as an
 RTL judgement (identity on signatures and models). Its satisfaction condition is the agreement

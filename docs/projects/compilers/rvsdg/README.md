@@ -73,4 +73,4 @@ model.
 - [Serial cuts between checked RVSDG and flat LambdaSSA regions](composition/rvsdg-serial-cuts.md)
 - [Recognizing numbered serial RVSDG graphs](composition/rvsdg-serial-recognition.md)
 
-See also the [SSA guide](../ssa.md) and [Sea of Nodes guides](../sea-of-nodes/README.md).
+See also the [SSA guide](../../../ssa/guides/ssa.md) and [Sea of Nodes guides](../sea-of-nodes/README.md).

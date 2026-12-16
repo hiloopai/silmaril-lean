@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.Krishnaswami9BA.RA.Atomic.Chain.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Atomic/Passive.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # A machine beside a component that no step reads (notes/concurrent/ra/cas.md 9)

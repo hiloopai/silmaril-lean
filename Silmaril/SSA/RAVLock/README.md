@@ -3,7 +3,7 @@
 Neel Krishnaswami posed RA-V in *ssa-v2*, `notes/concurrent/ra/proofs.md`
 and `logic.md` (R6), at `b38772309c535fd1b8fd0c80639f50b3617641aa`.
 See the [notice and original pin](../../../NOTICES/KrishnaswamiSSA/README.md)
-and [versioned API](../../../docs/projects/ssa-krishnaswami-b387.md).
+and [versioned API](../../../docs/ssa/guides/ssa-krishnaswami-b387.md).
 The invariant, its preservation and the counterexample here are Silmaril
 extensions. The scheduler proof follows Krishnaswami's
 `lean/SSA/RA/Forward.lean`.

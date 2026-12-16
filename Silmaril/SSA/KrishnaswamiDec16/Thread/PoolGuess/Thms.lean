@@ -8,7 +8,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolLoopCong4.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiDec16.Thread.PoolGuess
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolGuess.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # An environment that goes on with a tree that it chooses (for (P4), loops, and uniformity)

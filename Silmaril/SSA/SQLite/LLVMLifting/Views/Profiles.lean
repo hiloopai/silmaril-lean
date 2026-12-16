@@ -17,7 +17,7 @@ namespace Silmaril.SSA.SQLite.LLVMLifting.Views
 
 open SimpleProfiles.Nominal (Objects versionProgram lengthProgram fileProgram enterProgram
   nChar endpoint sizeOut mutex runMemory runHelpers)
-open CallsABI.Nominal (Dialect PtrContext)
+open SQLite.CallsABI.Nominal (Dialect PtrContext)
 
 variable {d : Dialect} {ctx : PtrContext Nat} {os : Objects} {ps : Pointers Nat}
 variable {p out : BitVec 64}

@@ -6,7 +6,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Conc.Closed.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Conc.EqPoolHolesT3.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Adequacy.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # A typed closed program and the equations, on the RA machine ((RA-T1′), (RA-E))

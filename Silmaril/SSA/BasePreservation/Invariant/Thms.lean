@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Invariant.Failure
 # Reverse stoup β can fail at the root, even in partial mode
 
 New results for Neel Krishnaswami's *ssa-v2* (S7). See
-`docs/projects/compilers/ssa-v2/comparisons/base-invariant.md`.
+`docs/ssa/ssa-v2/comparisons/base-invariant.md`.
 -/
 
 public section

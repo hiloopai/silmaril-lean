@@ -9,7 +9,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.TEq.Thms
 # Typed refinement and open-pool observations of Neel Krishnaswami’s resumptions
 
 New results for Neel Krishnaswami’s *ssa-v2*, concurrent notes P7, P8, G6 and G4.
-See `docs/projects/ssa-pool-bisim.md` for hypotheses, attribution and source correspondences.
+See `docs/ssa/guides/ssa-pool-bisim.md` for hypotheses, attribution and source correspondences.
 -/
 
 @[expose] public section

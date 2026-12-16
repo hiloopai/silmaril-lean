@@ -10,5 +10,5 @@ public import Silmaril.SSA.HavocAllocation.Open.Thms
 
 For the distinction between the equations of §4.8, validity at L1
 and derivability in the standard signature, see
-`docs/projects/compilers/ssa-v2/comparisons/havoc-allocation.md`.
+`docs/ssa/ssa-v2/comparisons/havoc-allocation.md`.
 -/

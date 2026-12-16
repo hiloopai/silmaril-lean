@@ -126,26 +126,8 @@ theorem realloc_success_lookup {old new : Id}
       .inr ⟨fresh, (lookup_write_of_ne _ different _).trans (lookup_write_self ..)⟩⟩
 
 theorem lookup_preserved {input : Call Id} (step : Step scope input before reply after) :
-    ∀ key, key ∉ writes input reply → after.lookupAllocation key = before.lookupAllocation key := by
-  induction step with
-  | mallocNonpositive | mallocFailure | freeNull | reallocFailure => intros; rfl
-  | mallocSuccess =>
-    intro key outside
-    exact lookup_write_of_ne _ (by simpa [writes] using outside) _
-  | freeLive =>
-    intro key outside
-    exact lookup_write_of_ne _ (by simpa [writes] using outside) _
-  | reallocNull _ ih => exact ih
-  | reallocNonpositive nonpositive =>
-    intro key outside
-    exact lookup_write_of_ne _ (by simpa [writes, nonpositive] using outside) _
-  | reallocInPlace =>
-    intro key outside
-    exact lookup_write_of_ne _ (by simpa [writes] using outside) _
-  | reallocMoved =>
-    intro key outside
-    simp only [writes, List.mem_cons, List.not_mem_nil, or_false, not_or] at outside
-    exact (lookup_write_of_ne _ outside.2 _).trans (lookup_write_of_ne _ outside.1 _)
+    ∀ key, key ∉ writes input reply → after.lookupAllocation key = before.lookupAllocation key :=
+  Silmaril.Machine.Allocation.lookup_preserved step
 
 theorem objects_preserved {input : Call Id} (step : Step scope input before reply after) :
     after.objectHistory = before.objectHistory := by

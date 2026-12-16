@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Std.Specs.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Conc.EffGen.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Spec.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 /-!
 # The specifications of the actions, in the RA machine (notes/concurrent/ra/proofs.md (RA-H))

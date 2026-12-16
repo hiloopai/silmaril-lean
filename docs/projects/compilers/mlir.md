@@ -114,7 +114,7 @@ arithmetic blocks above. [Pure MLIR institutions](mlir-institutions.md)
    the checked lowering and prove naturality under signature change before
    asking for an equivalence. Effectful or iterative regions will require
    explicit laws of the chosen model, with the existing distributive Freyd
-   and Elgot developments as candidates. [SSA categorical results](ssa.md)
+   and Elgot developments as candidates. [SSA categorical results](../../ssa/guides/ssa.md)
 4. **Compilation.** A lowering may implement an operation by a typed target
    block with formal operands and, for region-bearing operations, translated
    scoped bodies. Composition then substitutes blocks for operations.

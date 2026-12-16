@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.Krishnaswami9BA.RA.Atomic.Hist.Defs
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Atomic/Hist.lean
-   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/projects/ssa-krishnaswami-9ba.md. -/
+   Revision 9ba67f0f8893389fba9aa6efa79a30d9ad76d22f. See docs/ssa/guides/ssa-krishnaswami-9ba.md. -/
 
 public section
 

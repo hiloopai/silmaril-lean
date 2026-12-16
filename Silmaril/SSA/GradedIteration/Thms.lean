@@ -7,6 +7,6 @@ public import Silmaril.SSA.GradedIteration.Sharpness
 /-!
 # Graded iteration in Neel Krishnaswami's direct and label calculi
 
-See `docs/projects/compilers/ssa-graded-iteration.md` for the source
+See `docs/ssa/guides/ssa-graded-iteration.md` for the source
 correspondence, grading hypotheses and countermodels.
 -/

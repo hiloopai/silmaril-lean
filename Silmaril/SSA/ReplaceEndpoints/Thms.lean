@@ -4,7 +4,7 @@ public import Silmaril.SSA.ReplaceEndpoints.Defs
 import Silmaril.Proofs.SSA.ReplaceEndpoints.Statement
 
 /-! New S7 results for the written replacement rule of Neel Krishnaswami.
-See NOTICES/KrishnaswamiSSA and the [appendix](../../../docs/projects/compilers/ssa-v2/comparisons/replace-endpoints.md). -/
+See NOTICES/KrishnaswamiSSA and the [appendix](../../../docs/ssa/ssa-v2/comparisons/replace-endpoints.md). -/
 
 public section
 namespace SSA.ReplaceEndpoints

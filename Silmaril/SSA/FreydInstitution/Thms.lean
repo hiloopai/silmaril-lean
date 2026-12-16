@@ -9,5 +9,5 @@ public import Silmaril.SSA.FreydInstitution.Validity
 
 New Silmaril proofs over the port of *ssa-v2*. See
 `NOTICES/KrishnaswamiSSA/README.md` and
-`docs/projects/compilers/ssa-freyd-institution.md`.
+`docs/ssa/guides/ssa-freyd-institution.md`.
 -/

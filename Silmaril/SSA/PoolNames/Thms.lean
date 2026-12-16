@@ -4,7 +4,7 @@ public import Silmaril.SSA.PoolNames.Defs
 import Silmaril.Proofs.SSA.PoolNames.Twice
 
 /-! New witnesses for the bound-name qualification of Neel Krishnaswami's K2.
-See the [comparison and clients](../../../docs/projects/compilers/ssa-pool-names.md). -/
+See the [comparison and clients](../../../docs/ssa/guides/ssa-pool-names.md). -/
 
 @[expose] public section
 namespace SSA.PoolNames

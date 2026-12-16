@@ -7,7 +7,7 @@ public import Silmaril.SSA.ContextHoles.Defs
 
 Adapts Neel Krishnaswami’s *ssa-v2*, `Thread/PoolHoles.lean` and
 `Conc/EqPool.lean`. The embedding and extension to ghost witnesses are new.
-See `docs/projects/ssa-context-holes.md` for the source pin and scope.
+See `docs/ssa/guides/ssa-context-holes.md` for the source pin and scope.
 -/
 
 public section

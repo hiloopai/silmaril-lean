@@ -8,7 +8,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.Compatibility.Total.Thms
 # History frames in sequentially consistent triples
 
 New Silmaril consequences of Neel Krishnaswami's `lean/SSA/RA/PoolAdequacy.lean`
-and `RA/Adequacy.lean`. See `docs/projects/ssa-krishnaswami-b387.md`.
+and `RA/Adequacy.lean`. See `docs/ssa/guides/ssa-krishnaswami-b387.md`.
 -/
 
 public section

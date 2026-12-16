@@ -8,7 +8,7 @@ meta import Lean.Elab.Command
 
 The default source is `ssa-v2` at `97309f8c929aee0ccab39a114e09bae142cdadc1`.
 All its public statements and definitions already have checked implementations
-in the preceding umbrella. See `docs/projects/ssa-krishnaswami-marked.md`.
+in the preceding umbrella. See `docs/ssa/guides/ssa-krishnaswami-marked.md`.
 
 The Silmaril namespace `SSA.Marked` gives the changed declarations their
 source spellings. For example, `SSA.Marked.Ref.CTm` is the marked inductive

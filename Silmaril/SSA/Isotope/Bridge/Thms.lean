@@ -20,7 +20,7 @@ Checked results (proofs in `Silmaril.Proofs.SSA.Isotope.Bridge.*`), relating leg
   algebra validity, obtained from *both* completeness theorems plus `equiv_iff`; no model
   translation is constructed.
 
-Status table: `docs/projects/ssa.md`.
+Status table: `docs/ssa/guides/ssa.md`.
 -/
 
 @[expose] public section

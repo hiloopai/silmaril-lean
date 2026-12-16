@@ -8,7 +8,7 @@ public import Silmaril.SSA.KrishnaswamiB387.RA.Act.Thms
 New definitions for the memory actions in `ssa-v2` at `b387723`.
 The compact side is `RAV.mach`. The other side specializes the
 non-atomic rules of Kaiser et al., ECOOP 2017, Fig. 2 and p. 17:25.
-See `docs/projects/compilers/ssa-v2/comparisons/ra-f.md`.
+See `docs/ssa/ssa-v2/comparisons/ra-f.md`.
 -/
 
 @[expose] public section

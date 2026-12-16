@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.BasePreservation.RootBeta.Parallel
 # Root value and projection β with unrestricted derivations
 
 New results on Neel Krishnaswami's *ssa-v2*. See
-`docs/projects/compilers/ssa-v2/comparisons/base-root-beta.md`.
+`docs/ssa/ssa-v2/comparisons/base-root-beta.md`.
 -/
 
 public section

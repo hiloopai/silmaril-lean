@@ -6,7 +6,7 @@ import Silmaril.SSA.SQLite.LLVMLifting.Views.Translation
 
 namespace Silmaril.SSA.SQLite.LLVMLifting.Views
 
-open CallsABI.Nominal (View DataPtr PtrContext PtrSpec Dialect)
+open SQLite.CallsABI.Nominal (View DataPtr PtrContext PtrSpec Dialect)
 open Examples (sqlite3_str_length pthreadMutexEnter memjrnlFileSize)
 
 private def str := required sqlite3_str_length

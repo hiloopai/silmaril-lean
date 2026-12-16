@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.BasePreservation.Parallel.Separation
 # S7 inside base parallel composition
 
 New results for Neel Krishnaswami's *ssa-v2*. See `NOTICES/KrishnaswamiSSA`
-and `docs/projects/compilers/ssa-v2/comparisons/base-par-beta.md`.
+and `docs/ssa/ssa-v2/comparisons/base-par-beta.md`.
 -/
 
 public section

@@ -9,7 +9,7 @@ import Silmaril.Proofs.SSA.RestrictiveExits.Uniform.Stages
 /-!
 # Pure uniformity and threaded S8 on Neel Krishnaswami's standard heap
 
-See `docs/projects/compilers/ssa-uniform-exits.md` for scope and examples.
+See `docs/ssa/guides/ssa-uniform-exits.md` for scope and examples.
 -/
 
 @[expose] public section

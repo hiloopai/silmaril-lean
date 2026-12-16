@@ -163,7 +163,7 @@ return observations in LambdaSSA and LetIter. [Observational quotient and compar
 A binder interpretation outside `Type` needs a representation of region
 functions and coherence laws. A categorical comparison with LambdaSSA or
 LetIter also needs a target observation category and a composition-preserving
-map of contexts and arrows. [SSA categorical results](ssa.md)
+map of contexts and arrows. [SSA categorical results](../../ssa/guides/ssa.md)
 
 This expression syntax treats SSA sharing as unobservable. Coverage is pure
 total operations with isolated region bodies. It excludes captures, multiblock

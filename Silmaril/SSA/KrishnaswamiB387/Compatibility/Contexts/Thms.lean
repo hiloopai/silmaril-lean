@@ -8,7 +8,7 @@ public import Silmaril.SSA.KrishnaswamiDec16.RA.Adequacy.Thms
 
 New Silmaril consequences of Neel Krishnaswami's proofs in `ssa-v2`,
 `lean/SSA/Thread/PoolShows.lean`, `Std/EqPoolThr.lean` and `RA/PoolAdequacy.lean`.
-See `docs/projects/ssa-krishnaswami-b387.md`.
+See `docs/ssa/guides/ssa-krishnaswami-b387.md`.
 -/
 
 public section

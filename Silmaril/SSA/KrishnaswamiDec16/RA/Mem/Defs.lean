@@ -6,7 +6,7 @@ public import Silmaril.SSA.Krishnaswami.Model.HeapMachine.Thms
 public import Silmaril.SSA.Krishnaswami.Ghost.Total.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/Mem.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # Memories (notes/concurrent/ra/model.md R2)

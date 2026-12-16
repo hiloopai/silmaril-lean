@@ -14,7 +14,7 @@ Neel Krishnaswami's *ssa-v2*, `lean/SSA/Thread/PoolUnif2.lean` at
 `a71b579832bf8f7b353cd4e1b8583e1b9f59672a`, proves forward inclusion
 under name retention. This new example on the pinned pool model satisfies
 the other hypotheses, including equivalence of the rounds at every entry.
-See the [guide](../../../../docs/projects/ssa-pool-uniformity.md).
+See the [guide](../../../../docs/ssa/guides/ssa-pool-uniformity.md).
 -/
 
 public section

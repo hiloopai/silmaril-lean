@@ -14,6 +14,24 @@ open scoped ProdAlg Pointwise
 
 noncomputable section
 
+section Lookup
+
+variable {A : Type} [DecidableEq A] [Infinite A] {S : Sig} {W : Type} [NomSepAlg A W]
+    {I : Ref.Model A S W} (T : ThrModel I)
+
+-- Keep the concrete frontend in both arguments. Testing an abstract F
+-- alone would miss failures when Lean reduces the program projection.
+example : logicFor (Concurrent.refined T).program (Concurrent.refined T) =
+    logicFor (Program.of (Concurrent.Region T)) (Concurrent.model (Concurrent.refined T)) := rfl
+
+example : logicFor (Concurrent.lexical T).program (Concurrent.lexical T) =
+    logicFor (Program.of (Rgn S)) (Concurrent.model (Concurrent.lexical T)) := rfl
+
+example : logicFor (Sequential.lexical I).program (Sequential.lexical I) =
+    logicFor (Program.of (Rgn S)) (Sequential.model (Sequential.lexical I)) := rfl
+
+end Lookup
+
 variable (A : Type) [DecidableEq A] [Infinite A]
 
 def pass (a : Std.sig.Ty) : Rgn Std.sig [a] [a] := .br .z (.var .z)
@@ -58,6 +76,10 @@ theorem fork_join_deriv :
 theorem fork_join :
     TotalCorrectness (scheduler A) (start A) Std.prog1 (Concurrent.exit (result A)) :=
   Sound.total_sound (fork_join_deriv A)
+
+example : TotalCorrectness
+    (logicFor (Concurrent.refined (Std.thr ℕ)).program (Concurrent.refined (Std.thr ℕ)))
+    (start ℕ) Std.prog1 (Concurrent.exit (result ℕ)) := fork_join ℕ
 
 theorem fork_join_ra :
     start A ≤ wp (ra A) Std.prog1 (Concurrent.exit (result A)) :=

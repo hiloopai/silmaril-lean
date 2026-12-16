@@ -9,7 +9,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Conc.EqUnif.Thms
 
 Adapted from **Neel Krishnaswami**, *ssa-v2*,
 `lean/SSA/Thread/PoolUnifEq.lean` at
-`8d5fdbb09a099ed47c9c1ea9c8b8d451248764c4`. See `docs/projects/ssa-pool-comparison.md`. -/
+`8d5fdbb09a099ed47c9c1ea9c8b8d451248764c4`. See `docs/ssa/guides/ssa-pool-comparison.md`. -/
 
 @[expose] public section
 

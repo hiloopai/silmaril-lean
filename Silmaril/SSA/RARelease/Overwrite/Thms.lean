@@ -6,7 +6,7 @@ import Silmaril.Proofs.SSA.RARelease.Overwrite.Separation
 /-!
 # Overwrite elimination requires Absorb
 
-See [the comparison](../../../../docs/projects/compilers/ssa-v2/comparisons/ra-overwrite.md).
+See [the comparison](../../../../docs/ssa/ssa-v2/comparisons/ra-overwrite.md).
 -/
 
 @[expose] public section

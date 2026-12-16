@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawDetach.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolThSet.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/Thread/PoolAheadSim.lean
-   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/projects/ssa-krishnaswami-dec16.md. -/
+   Revision 418a92e2115fbe42c3517ba368f32d789c8cb00f. See docs/ssa/guides/ssa-krishnaswami-dec16.md. -/
 
 /-!
 # A pool that is behind by a `join` or a `detach`, with other threads

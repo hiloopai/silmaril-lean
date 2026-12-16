@@ -16,7 +16,7 @@ Clients establish provenance, initialization and compatibility with TBAA.
 
 namespace Silmaril.SSA.SQLite.LLVMLifting
 
-open CallsABI SimpleProfiles
+open SQLite.CallsABI SimpleProfiles
 open Silmaril.MLIR
 
 def i32 : Arith.Width := ⟨32, by decide⟩

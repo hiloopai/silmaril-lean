@@ -7,7 +7,7 @@ single permutation, with no changes to register names, instruction order or
 block order. The permutation must preserve `view` on every label. Each block
 pair induced by a CFG isomorphism belongs to `blockIso`. `regionImage` transports
 these inclusions to the image of the existing `CFG.toRegion` embedding.
-[Forward CFG and dominator-tree semantics](ssa.md)
+[Forward CFG and dominator-tree semantics](../../ssa/guides/ssa.md)
 
 The one rewrite contracts an entry `br k x` into the first block `k(x)`.
 Passing `x` to its own parameter leaves the store unchanged. The rewrite keeps
