@@ -30,6 +30,21 @@ theorem PreservesWand.comp (f : PreservesWand S T p) (g : PreservesWand T U q) :
     PreservesWand S U (p ∘ q) :=
   fun P Q => (congrArg (Set.preimage q) (f P Q)).trans (g _ _)
 
+/-- Transport a *framed* contract through a semantics-preserving translation.
+Fix the code and the mode of the two judgments, and write each postcondition
+as a family indexed by return values. This works even when weakening requires
+side conditions. It does not infer locality or a frame rule from join laws. -/
+theorem PreservesSep.framed (h : PreservesSep S T p) {X Y : Type*} (ret : Y → X)
+    {J : Set S.carrier → (X → Set S.carrier) → Prop}
+    {K : Set T.carrier → (Y → Set T.carrier) → Prop}
+    (transport : ∀ P Q, J P Q → K (p ⁻¹' P) (fun y => p ⁻¹' Q (ret y)))
+    {P F : Set S.carrier} {Q : X → Set S.carrier}
+    (valid : J (S.sep P F) (fun x => S.sep (Q x) F)) :
+    K (T.sep (p ⁻¹' P) (p ⁻¹' F))
+      (fun y => T.sep (p ⁻¹' Q (ret y)) (p ⁻¹' F)) := by
+  have ht := transport _ _ valid
+  simpa only [show ∀ a b, p ⁻¹' S.sep a b = T.sep (p ⁻¹' a) (p ⁻¹' b) from h] using ht
+
 /-- Reuse the forward join law of an existing separation model morphism. -/
 theorem hom_preservesSep_iff {A : Signature} {M N : Model A} (f : Model.Hom N M) :
     PreservesSep M.resource N.resource f.map ↔ LiftsSplit M.resource N.resource f.map :=
