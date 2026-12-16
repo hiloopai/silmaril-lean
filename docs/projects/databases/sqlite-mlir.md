@@ -82,6 +82,25 @@ slot in place of its `pthread_mutex_t` member. `lock_projection` uses
 the [shared layout](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Examples.lean)
 and a live, aligned allocation to justify the member at the same address.
 
+For a scope containing MLIR branch predicates, use
+[Nominal.Locals](../../../Silmaril/SSA/MLIR/SQLite/Nominal/Locals/Thms.lean)
+with the [shared local dialect](../../../Silmaril/SSA/SQLite/CallsABI/Nominal/Views/Defs.lean).
+`emit_iff` checks the body and layouts, allowed sorts including `allowI1`,
+slot widths and selected operand tags. By-value records have no scalar
+slot. Pointers to records do. `emit_tree` gives the request and every
+reply continuation. `emit_request` embeds the atom-only API above.
+
+Use `emit?` in the typed view first. `emit_project` proves that projecting
+data pointers to `void*` produces the same lowered block. The original
+callee and function-pointer prototypes survive. A projected check alone
+cannot validate source tags. `lock_views` exhibits this failure in a
+synthetic scope containing an i1 and both pointer slots. To replay it,
+run `lake build --wfail +Silmaril.SSA.MLIR.SQLite.Nominal.Locals.Thms`.
+For `Dialect.voidTerm`, `void_call` and the SysV and Linux packet
+comparisons, see the [shared view proofs](sqlite-ssa-call-views.md).
+To recover a typed data pointer, `reconstruct?` needs the original
+`PtrSpec` and a live `PtrContext`. Slot width cannot supply this evidence.
+
 `specialize_run` uses [blockwise CF validation](../../../Silmaril/SSA/MLIRSSA/CF/Thms.lean)
 to resolve a pure entry branch at one fixed input, at every fuel.
 `version_ssa`, `strLength_ssa`, `fileSize_ssa` and `mutexEnter_ssa`
