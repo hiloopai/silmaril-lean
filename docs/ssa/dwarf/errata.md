@@ -34,7 +34,7 @@ Later additions to the live page require a new inventory.
 | 3.4 | 211103.1 | Bindings, tail calls and recursion |
 | 3.9 | 200505.7, 241231.2 | Bindings and Location, range-limited scope |
 | 5.7.10 | 180517.1 | Types, variant without discriminant |
-| 6.1.1, 6.1.1.4.1 | 200505.2, 200505.4 | Names, per-module indexes and augmented header bytes |
+| 6.1.1, 6.1.1.4.1 | 200505.2, 200505.4 | [Names](names.md), per-module indexes and augmented header bytes |
 | 6.1.1.4.5, 6.1.1.4.7 | 210218.1, 250131.1 | Names, folding and parent offsets relative to entry pool |
 | 6.2, 6.2.2, 6.2.4 | 240320.2, 200505.6, 180914.1 | Line, matrix compression, register wording and directory count |
 | 6.3.1, 6.3.3.1, 7.3.2.2 | 200602.1 | Macros and Line, split file table |
