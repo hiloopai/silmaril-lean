@@ -172,6 +172,9 @@ F5-F9	Silmaril.SSA.ConcurrentSyntax.Thms	SSA.ConcurrentSyntax	inhale_not_le_one
 12714	Silmaril.SSA.BaseInsertion.Signature.Thms	SSA.BaseInsertion.Signature	contract_builtin specs_valid HeapRule.valid WithHeap.sound no_weakened receiver_type inserted_type needs_both no_label no_region no_label_equation no_region_equation region_valid thenLaws represents
 12715	Silmaril.SSA.ParallelAudit.Thms	SSA	Pool.Fill.ctxEq_exhale_bot ContextsComparison.Feedback.simulation_ctxEq ContextsComparison.Feedback.simulation_not_equiv
 12717	Silmaril.SSA.ConcurrentAudit.Thms	SSA.ConcurrentAudit	bind_order_iff bind_order Ordered.prefixes Ordered.bind_fails
+12718	Silmaril.SSA.BaseInsertion.Signature.Thms	SSA.BaseInsertion.Signature	localActions HavocRule.inst HavocRule.agree WithHeap.toActions WithActions.sound WithActions.no_weakened WithActions.no_region Total.inserted_type Total.needs_both Total.no_weakened Total.no_region Total.no_label Total.no_region_equation Total.no_label_equation Total.region_valid Total.label_valid
+12719	Silmaril.SSA.BasePreservation.BindBeta.Thms	SSA.BasePreservation.BindBeta	alias_section pair_section Insert.step Insert.expand change_arg ThroughPar.reverse ThroughPar.iff
+12720	Silmaril.SSA.FiniteFeedback.Thms	SSA.FiniteFeedback	ExitsAt exits_let exits standard
 H1-H4	Silmaril.SSA.ImplementationMaps.Thms	SSA.Ref.ImplementationMaps	preserve Rules.region Rules.regionEq Rules.sound reduct_out reduct_i9 rules_model
 S11-T4	Silmaril.SSA.OuterSoundness.Thms	SSA.OuterSoundness	effect_region effect_label region_effects label_effects roundTrip_eq roundTrip_not_inner not_keepsEffAt
 S13	Silmaril.SSA.BaseStructure.Thms	SSA.BaseStructure	thenOK der_iff_noThen heap_then heap_represents

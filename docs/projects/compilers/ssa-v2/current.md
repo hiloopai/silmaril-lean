@@ -24,12 +24,12 @@ the corresponding open questions in the earlier tables.
 
 ## Changes since the historical matrix
 
-Public main through [`2a81f1bb08`](https://github.com/hiloopai/silmaril-lean/commit/2a81f1bb08b9936f331b875280c66359d1ce9cbe),
+Public main through [`2a956e2d63`](https://github.com/hiloopai/silmaril-lean/commit/2a956e2d63e9152f2791a1e5f8a7ffed0a8ed5ab),
 16 December 2026, plus the record corollaries and client below.
 The starting point is the **evidence cutoff**
 `bb9e1c6` in [#12621](https://github.com/hiloopai/silmaril-lean/pull/12621).
 The cutoff precedes the merge of that guide. The numbered
-[import tests](current-api.tsv) cover 86 merged proof PRs.
+[import tests](current-api.tsv) cover 89 merged proof PRs.
 The earlier checks of [360 names](https://github.com/hiloopai/silmaril-lean/blob/d8f664f9c0474645416b137479ac83f52fdd1fc3/docs/projects/compilers/ssa-v2/current.md),
 [400 names](https://github.com/hiloopai/silmaril-lean/blob/a74a59c11938f2dadd8fac6ca927e70c3ce40fa1/docs/projects/compilers/ssa-v2/current.md)
 and [512 names](https://github.com/hiloopai/silmaril-lean/blob/bb55b36f3311cd5135f8f317391a08d2fff109e9/docs/projects/compilers/ssa-v2/current.md)
@@ -39,14 +39,14 @@ are reproducible at their own revisions.
 
 | Test | Result at this revision |
 | --- | --- |
-| [Base S4 and S13](release.md#base-weakening-insertion-and-sequencing) · #12692, #12698, #12714 | **S4 refuted for general valid contracts**, even with total insertion and total restricted receiver. No partial typing or equation survives at the specified assertions. That test changes allocation. A **partial** insertion refutes S2 and S4 with exact built-ins, typed heap equations and one extra action. S13 uses sequencing laws and, for arbitrary label grades, representability. |
+| [Base S4 and S13](release.md#base-weakening-insertion-and-sequencing) · #12692, #12698, #12714, #12718 | **S4 refuted even with two total premises.** The first test weakens allocation. The second retains the exact built-ins, adds one allocator and admits the 14 typed heap and two havoc rules. Even with a restricted receiver, no partial typing or equation survives at the specified assertions. Weakening (S2) also fails there. S13 uses sequencing laws and, for arbitrary label grades, representability. |
 | [Base S2](comparisons/base-address-test.md) · #12695, #12705, #12713 | **Restricted proof, standard-only signature open.** Checked footprints permit nested replacements. One added location fresh for the old environment suffices to test all sorts and judgments. Restrict to callable inputs with a private name surviving every execution. |
 | [Base §1.9](release.md#base-19-record-equations) · #12690, #12694, #12699, #12702, #12708 | **Final meet and existential equations open.** Entry transport suffices. An observable choice of side suffices for meet. Recovering the argument at the final entry suffices for both with effect substitution and a read-only grade. With effect substitution a meet failure requires crossing between the two domains and is equivalent to a binary hiding failure. New [public corollaries and client](release.md#base-19-record-equations) compose the entry tests with footprint certificates. |
 | [Threaded S7 and S11](../ssa-thread-s7.md) · #12689 | **All constructors indexed, directions have different answers.** Detach delay holds with inversion. Fork–join can lose typing in both directions. Inner effect transfer needs an already typed target. The outer whole-lock equation refutes unrestricted transfer of each promise. |
 | [Sequential](coverage/sequential.md) · #12696 | Parameter reindexing suffices for the two denotation translations. Unit and abort refute the literal atomic round trip. Recovery up to equations holds. |
 | [Models](coverage/models.md) · #12693, #12697, #12700, #12704, #12707, #12711 | Early segment conditions fail left unit. Fractional inhale can block. The integer-loop Π⁰₂ lower bound survives one observable return. Finite inversion and lifting of simple equations use all predicates. Frame elimination needs frame-stable leaves. Reflection fails even in finite proofs. |
 | [Parallel and fork](coverage/parallel.md) · #12701, #12710, #12715 | Rebracketing preserves specified observations, including divergence, under the machine hypotheses. Literal associativity fails. Greatest safety with total clauses excludes blocking but permits divergence. Functional ghost observation implements the closed case split. Even in an enclosing program, exhale before divergence preserves closed outcomes under the adequacy premises. An open observer sees the release. |
-| [Threaded laws](coverage/laws.md) · #12709 | Equal arrow grades characterize label meet as a greatest lower bound. Handle uniqueness allows a returned live handle. A refill can block under interference. Cancellation with a finite vector is valid under precision and availability. Measured simulation has a derivation. |
+| [Threaded laws](coverage/laws.md) · #12709, #12720 | Equal arrow grades characterize label meet as a greatest lower bound. Handle uniqueness allows a returned live handle. A refill can block under interference. Cancellation with a finite vector is valid under precision and availability. Measured simulation has a derivation. The one-round square suffices for equality of completed open-pool exits without a variant. It can still lose finite coverage. |
 | [Concurrent machine](coverage/concurrency.md) · #12712, #12717 | At empty tokens, open equivalence of embedded trees gives fixed-frame agreement under the stated model laws. Removing the support bound can invalidate witness hiding. D9 needs safety of the right composite. Literal fork–join defeats outer transfer of every effect promise. |
 | [Base semantics](coverage/base.md) · #12703 | Precise framed tests correct the informal ghost preconditions. Finite-vector replacement is valid. M12 identifies a unique total local result at one owned input. An unbounded countdown needs more than a natural rank. |
 
@@ -64,7 +64,7 @@ For the printed hypotheses and remaining conclusions see the
 | Claim | Decision and public clients |
 | --- | --- |
 | Base §1.9 · #12677, #12681, #12686 | [Branch selection, arrow extensionality and reset weakening](release.md#base-19-branch-arrow-and-reset) account for the intermediate terms. For reset weakening, two unit-grade laws suffice (#12694). [Variant simulation](release.md#base-19-simulation-with-a-decreasing-variant) avoids both inlined typings, which can fail simultaneously (#12690). On the standard heap with standard effects and an empty region axiom table, the square provides its own typings. Use `variant_iff` or `variant_ungraded_iff` to check the right endpoint. |
-| Base S7 · #12669, #12670, #12676, #12684 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. [Fix β](comparisons/base-fix-beta.md) can lose all typings in either direction with active read-only invariance. |
+| Base S7 · #12669, #12670, #12676, #12684, #12719 | [One-sided typing](release.md#s7-and-eliminating-a-typing-premise) holds for the five root value contractions and four forward heap representations in the stated tables. [Introducing value binders](comparisons/base-bind-beta.md) works by substitution with a left inverse. [Fix β](comparisons/base-fix-beta.md) can lose all typings in either direction with active read-only invariance. |
 | Base S7 independence · #12679, #12685, #12687 | **Decided for general contracts.** Both [exchange typings](comparisons/base-s7.md#independence-of-the-two-commute-typings) are independent. For [replacement](comparisons/replace-failure.md), the specification typing is independent. The printed caller premise and producer typing imply the implementation typing. |
 | Concurrent L1 · #12672, #12673, #12678, #12683 | [All five primitives](release.md#l1-and-the-two-havoc-rules) satisfy absorption. Exactly free can fail exchange. [Independence](release.md#independence-over-the-smaller-lean-table) tests a smaller signature and does not retract validity. |
 | A5 · #12680 | [All three ownership tests](release.md#ownership-tests-in-the-standard-heap) refute nominal process refinement without the relevant owned part. Whole-heap equality can miss this failure. |
@@ -190,8 +190,10 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **814 names, 156 individual imports, 56 worked examples**. Set `JOBS` to run
-several Lean processes concurrently. The checks run in three stages.
+Expect **841 names, 158 individual imports, 58 worked examples**. Set `JOBS` to run
+several Lean processes concurrently. The example count is for this
+revision. If a linked page gains clients, the checker also runs those.
+The checks run in three stages.
 
 1. Verifies the notice, index digests, source paths represented by
    public headers, the 28 keys in the release guide and the 1,009

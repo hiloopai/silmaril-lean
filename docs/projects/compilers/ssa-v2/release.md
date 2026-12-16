@@ -6,7 +6,7 @@
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 The [current decisions](current.md) date the Silmaril comparisons.
 The [rule comparisons below](#what-the-rules-claim) supplement them
-through [2a81f1bb08](https://github.com/hiloopai/silmaril-lean/commit/2a81f1bb08b9936f331b875280c66359d1ce9cbe)
+through [2a956e2d63](https://github.com/hiloopai/silmaril-lean/commit/2a956e2d63e9152f2791a1e5f8a7ffed0a8ed5ab)
 on 16 December 2026. This edition also gives a
 [standard-heap client for the two record equations](#base-19-record-equations).
 [Historical checks](checks.md) identify the exact revisions used for
@@ -216,6 +216,13 @@ concern conclusions still lacking a proof or refutation at the written premises.
   establish, respectively, a syntactic rule and semantic validity.
   Adding a single constructor for every vector length or showing
   admissibility over the smaller pinned table is a separate choice.
+- **Feedback §§4.6, 4.14.** [#12720](coverage/laws.md#414-finite-exits-under-simulation)
+  proves equality of completed open-pool exits from the full one-round
+  pool equation and partial safety under W1 and the machine laws.
+  In the standard heap use `FiniteFeedback.standard` with either
+  equation flag and a total mediator before the second loop. No
+  decreasing variant is needed. Finite coverage can differ.
+  Divergence and infinite interaction require separate checks.
 
 ### [Machines, safety, segments and pools](coverage/concurrency.md)
 
@@ -416,8 +423,8 @@ axioms fixed during each test.
 | [Parameterized base judgment](comparisons/base-insertion.md), theory §§1.3, 1.6 | **S2 and S4 false in general.** Use the standard machine and grades, a valid weaker allocation postcondition and no region axioms. Both receiver and insertion can type totally. Only the insertion needs *both* replacement and read-only invariance. Even partial typing of the substituted region or label fails at every grade at the specified assertions. Reflexive premises suffice to defeat equation substitution too. Semantic substitution remains valid. |
 | [Exact five contracts, standard effects, empty axiom table](comparisons/base-footprints.md) | **Restricted S2.** `WithFootprints.weaken` and `.substitute` cover all four judgments, allowing nested replacement. Check the producer’s input and bounds on names observed or inhaled, or use an earlier certificate. This permits active invariance and effect transfer. |
 | [The same table, arbitrary derivations](comparisons/base-call-domain.md) | **S2 open.** `weakening_iff` reduces it to actual calls with compatible frames, newly visible names and a surviving private name on every run. [One bare location](comparisons/base-address-test.md) fresh for the old environment suffices to test all sorts. It can occur in the frame. Failure to finish by replacement alone is insufficient. [S4 holds](comparisons/base-insertion.md#sufficient-additional-conditions) for restricted receivers and insertions certified by `WithProducers`. |
-| [Exact built-ins with one extra action](comparisons/base-extra-action.md), Base §1.1 | **S2 and receiver-only S4 fail** with the four mandatory contracts and all 14 `HeapRule` schemas at derivably typed endpoints. A second allocator `reserve` promises less. The receiver is total. The insertion in this test is **partial**. `no_weakened` defeats weakening and both forms of typing and equality fail after insertion. The [standard read counterexample](../ssa-base-structure.md#why-the-local-restriction-matters) instead drops the receiver condition. |
-| Limits of the refutation | `WithHeap` has the three pinned effect predicates and one-name replacement. It allows arbitrary continuations and recursively checked typings. Its syntactic premise differs from the semantic one in `baseSpecs`. Extra equations identifying the allocators, more general action laws or extra effect predicates would need a separate check. |
+| [Exact built-ins with one extra action](comparisons/base-extra-action.md), Base §1.1 | **S2 and S4 fail even with a total restricted receiver and a total insertion.** Keep all built-ins. Add a second allocator `reserve` with a weaker postcondition. In #12714 the insertion is partial. In #12718 it is total. `Total.no_weakened` refutes weakening. `Total.no_region` and `Total.no_label` exclude even partial typing at any grade after insertion. Substitution of two reflexive equations also fails, despite `Total.region_valid` and `Total.label_valid`. The [standard read counterexample](../ssa-base-structure.md#why-the-local-restriction-matters) instead drops the receiver condition. |
+| Limits of the refutation | `WithActions` adds both general havoc rules to the 14 typed schemas of `WithHeap`. It permits all base rules, arbitrary nesting and continuations, three effect predicates and one-name replacement. Both endpoint typings must be derivable. Semantic premises as in `baseSpecs`, extra equations identifying the allocators or extra effect predicates would need a separate check. |
 | [S13](comparisons/base-insertion.md#s13--effect-assumptions-and-supplied-laws), theory §6.6 | Use `ThenLaws`. Eliminating `thenLab` at an arbitrary triple of predicates also uses `Represents`. Standard heap grades supply both. An algebra in which every read-only effect is deterministic cannot represent every triple. The minimal soundness interface alone does not supply the laws of the prose. |
 
 ### S7 and eliminating a typing premise
@@ -438,6 +445,14 @@ already requires both cannot decide that question.
   grade. Unguarded total exhale-to-free fails. In the standard heap
   with an empty region axiom table, [#12677](comparisons/base-endpoints.md)
   recovers partial typings from a derivable equation.
+- **Introducing value binders.** [#12719](comparisons/base-bind-beta.md)
+  recovers all five reverse steps for a body obtained by substitution
+  throughout the original region, including ghost assertions. Plugging
+  in the actuals must undo that substitution. This includes aliases and
+  unused arguments. With `Std.specs` and standard effects, `Insert.expand`
+  gives the root equation and preserves the exact typing. In nested
+  parallel nodes `ThroughPar.iff` transfers typing in both directions.
+  It supplies no equation congruence for the parallel head.
 - **Fix β.** [#12684](comparisons/base-fix-beta.md) refutes both
   unrestricted directions with active read-only invariance, even
   under `Std.specs`. A total typing on one side can coexist with
