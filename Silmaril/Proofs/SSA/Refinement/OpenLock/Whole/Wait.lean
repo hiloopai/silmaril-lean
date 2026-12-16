@@ -19,9 +19,9 @@ open scoped ProdAlg
 variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal A F]
   {S : ActSig.{u}} [∀ k, Nominal A (S.Ret k)]
   {M : Machine A S W} {sem : F → Set (Part A W F)}
-  {D : Finset A} {ℓ m t : A} {R R' : F} {p a b : Part A W F}
+  {D : Finset A} {ℓ m t : A} {R : F} {p a : Part A W F}
   {E : Pool.Env A W F X} {q : E.Q}
-  {c d r : Tree (thrSigF A F S).R X} {σ : Cfg A S W F X}
+  {c d r : Tree (thrSigF A F S).R X}
 
 variable {T : Tbl A W F} {tk : FMap A F} {out : FMap A (X × Part A W F)}
   {rest p' v : Part A W F}
@@ -30,6 +30,17 @@ theorem must_free {U : Tbl A W F}
     (h : TAct sem T p (.acquire ℓ v) U p') : ∃ φ, T.lk.val ℓ = some (φ, .free v) := by
   cases h with
   | acquire _ _ _ _ _ tab _ _ => exact ⟨_, tab⟩
+
+theorem step_free {w}
+    (step : (sys M sem E).step
+      (D, ⟨T, FMap.single t (acquireN m r, p), tk, out, rest⟩, q) w) :
+    ∃ φ x, T.lk.val m = some (φ, .free x) := by
+  cases step with
+  | mk _ st _ =>
+    rw [Finset.mem_singleton.mp st.mem_pool] at st
+    obtain ⟨_, _, _, _, _, act, _⟩ := st.acquire_inv (FMap.val_single_self ..)
+    obtain ⟨_, tab⟩ := must_free act
+    exact ⟨_, _, tab⟩
 
 /-- At the same lock, a dead wait transfers if the table entry agrees
 and each enabled environment mark on the target is enabled on the source. -/
@@ -40,18 +51,13 @@ theorem wait {U : Tbl A W F}
     (∀ b, (∃ w, (sys M sem E).move (D, dst, q) b w) →
       ∃ w, (sys M sem E).move (D, src, q) b w) →
     Fits sem src (E.part q) → ¬ LocalOutcomes.LocalFault M sem D src →
-    (sys M sem E).Dead (D, src, q) →
-      (sys M sem E).Dead (D, dst, q) := by
+    (sys M sem E).Dead (D, src, q) → (sys M sem E).Dead (D, dst, q) := by
   intro src dst env valid ok dead
   refine ⟨one_not_atBot, ?_⟩
   rintro w (step | ⟨b, mv⟩)
-  · cases step with
-    | mk _ st _ =>
-      rw [Finset.mem_singleton.mp st.mem_pool] at st
-      obtain ⟨_, _, _, _, _, act, _⟩ := st.acquire_inv (FMap.val_single_self ..)
-      obtain ⟨_, avail⟩ := must_free act
-      obtain ⟨_, hs⟩ := acquire_steps valid ok (FMap.val_single_self ..) (tab.symm.trans avail)
-      exact dead.2 _ (.inl hs)
+  · obtain ⟨_, _, avail⟩ := step_free step
+    obtain ⟨_, hs⟩ := acquire_steps valid ok (FMap.val_single_self ..) (tab.symm.trans avail)
+    exact dead.2 _ (.inl hs)
   · obtain ⟨_, hm⟩ := env b ⟨w, mv⟩
     exact dead.2 _ (.inr ⟨b, hm⟩)
 

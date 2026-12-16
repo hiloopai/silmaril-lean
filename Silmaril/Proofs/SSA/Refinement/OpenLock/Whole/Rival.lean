@@ -42,13 +42,8 @@ private theorem frozen (held : T.lk.val m = some (R', .held)) {w} :
     intro q
     rcases tr with st | ⟨_, mv⟩
     · rw [ih (by cases st; exact q)] at st
-      dsimp only [u] at st
-      cases st with
-      | mk _ step _ =>
-        rw [Finset.mem_singleton.mp step.mem_pool] at step
-        obtain ⟨_, _, _, _, _, act, _⟩ := step.acquire_inv (FMap.val_single_self ..)
-        obtain ⟨_, tab⟩ := must_free act
-        simp [Cfg.one, held] at tab
+      obtain ⟨_, _, tab⟩ := step_free st
+      simp [held] at tab
     · cases mv with
       | mk _ offer _ _ _ => cases offer.2.1.symm.trans (congrArg ULift.down q)
 

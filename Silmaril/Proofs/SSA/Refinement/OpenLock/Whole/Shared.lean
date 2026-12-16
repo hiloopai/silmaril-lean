@@ -20,7 +20,7 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nomina
   {S : ActSig.{u}} {sem : F → Set (Part A W F)} {D : Finset A} {ℓ m : A}
   {cl cm : LCell F} [Nominal A X]
 
-private theorem named (R R' : F) (p g g' : Part A W F) :
+theorem named (R R' : F) (p g g' : Part A W F) :
     ∃ B, D ⊆ B ∧ Start (Pool.Env.acq X ℓ g g') B (tbl2 ℓ R m R') ℓ p none ⟨false⟩ := by
   let B := insert ℓ (insert m (D ∪ supp R ∪ supp R' ∪ supp p ∪ supp g ∪ supp g'))
   have l : ℓ ∈ B := by simp [B]

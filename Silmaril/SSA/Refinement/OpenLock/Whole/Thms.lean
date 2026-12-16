@@ -6,11 +6,12 @@ import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Progress
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Cycle
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Shift
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Commute
-import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Forward
+import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Release
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Repartition
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Rival
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Proper
 import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Shared
+import Silmaril.Proofs.SSA.Refinement.OpenLock.Whole.Mixed
 
 /-!
 # Whole locks in the five-clause SC order
@@ -103,6 +104,20 @@ theorem proper_pair (ne : ℓ ≠ m) (pr : Precise sem cl.fml) (pr' : Precise se
     (lt : cl.q < 1) (lt' : cm.q < 1) :
     ¬ ShowsStuckS M sem (fun _ => ∅) D (pair ℓ m r) (pair m ℓ r) (cell2 W ℓ cl m cm) :=
   Proofs.proper_pair ne pr pr' ok l k lt lt'
+
+/-- One lock is whole and the other shared. Both orders can be stuck beside
+the same stationary partner. Observing the table at deadlock separates them. -/
+theorem mixed_test (ne : ℓ ≠ m) (pr : Precise sem R) (pr' : Precise sem cm.fml)
+    (ok : emp ∈ sem R) (k : cm.held = false) (lt : cm.q < 1) :
+    let p := cell2 W ℓ (LCell.full false R) m cm
+    let T := tbl2 (W := W) ℓ R m cm.fml
+    let x := Cfg.one T ℓ (pair ℓ m r) p none
+    let y := Cfg.one T ℓ (pair m ℓ r) p none
+    ∃ B g, let E := Pool.Env.still X g
+      D ⊆ B ∧ Start E B T ℓ p none .unit ∧ Fits sem x g ∧
+      Pool.StuckAt M sem E B x .unit .unit ∧ Pool.StuckAt M sem E B y .unit .unit ∧
+      ¬ Observations.PoolOrder M sem Observations.byTable E B x y .unit :=
+  Proofs.mixed_test ne pr pr' ok k lt
 
 end Refutations
 

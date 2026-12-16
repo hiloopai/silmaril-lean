@@ -20,9 +20,9 @@ open scoped ProdAlg
 variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal A F]
   {S : ActSig.{u}} [∀ k, Nominal A (S.Ret k)]
   {M : Machine A S W} {sem : F → Set (Part A W F)}
-  {D : Finset A} {ℓ m t : A} {R R' : F} {p a b : Part A W F}
+  {D : Finset A} {ℓ m t : A} {R R' : F} {p a : Part A W F}
   {E : Pool.Env A W F X} {q : E.Q}
-  {c d r : Tree (thrSigF A F S).R X} {σ : Cfg A S W F X}
+  {r : Tree (thrSigF A F S).R X}
 
 variable [∀ k, Nominal A (S.Arg k)] [Nominal A X]
   {Sp : Finset A → Set (Part A W F)} {s : Finset A}

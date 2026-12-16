@@ -16,9 +16,9 @@ open scoped ProdAlg
 variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal A F]
   {S : ActSig.{u}} [∀ k, Nominal A (S.Ret k)]
   {M : Machine A S W} {sem : F → Set (Part A W F)}
-  {D : Finset A} {ℓ m t : A} {R R' : F} {p a b : Part A W F}
+  {D : Finset A} {ℓ t : A} {R : F} {p a : Part A W F}
   {E : Pool.Env A W F X} {q : E.Q}
-  {c d r : Tree (thrSigF A F S).R X} {σ : Cfg A S W F X}
+  {c r : Tree (thrSigF A F S).R X} {σ : Cfg A S W F X}
 
 omit [∀ k, Nominal A (S.Ret k)] in
 theorem free {g : Part A W F} (fit : Fits sem σ g) (val : σ.pool.val t = some (c, p))
