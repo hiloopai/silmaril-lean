@@ -25,12 +25,9 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   [Nominal A X] {M : Machine A S W} {sem : F → Set (Part A W F)}
   {s D : Finset A} {p : Part A W F} {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
   {t : A} {q : E.Q} {T : Tbl A W F} {o : Option F}
-  {Sp : Finset A → Set (Part A W F)}
-  {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
+  {b : Tree S.R X}
 
-variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivariant)
-  (hI : M.NoInvent)
-  (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
+variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b)
 
 variable {u v : State S E}
 
@@ -73,7 +70,8 @@ theorem residual (known : Known E D (Cfg.one T t (Tree.thrF b) p o) q)
       · exact (empty_step he st).elim
       · exact .inl ((congrArg FMap.dom (move_pool mv)).trans he)
     rcases tr with st | ⟨_, mv⟩
-    · rcases project hW (ClosedPoolSafety.acts_of_reaches hM reach) (Known.reach hW pre known) safe st with he | ⟨_, e, h', step, eq⟩
+    · have acts := ClosedPoolSafety.acts_of_reaches hM reach
+      rcases project hW acts (Known.reach hW pre known) safe st with he | ⟨_, e, h', step, eq⟩
       · exact .inl he
       exact .inr ⟨U, e, h', eq, reach.tail step, fun f => safe (Machine.Halts.step step f)⟩
     · cases mv with
@@ -112,6 +110,7 @@ theorem diverges_alone (known : Known E D (Cfg.one T t (Tree.thrF b) p o) q)
   obtain ⟨K, σ, run, div⟩ := dv
   rcases residual hW hM known nf run with he | ⟨U, d, h, rfl, reach, safe⟩
   · exact (empty_no_div he div).elim
-  exact reach.diverges (project_div hW (ClosedPoolSafety.acts_of_reaches hM reach) (Known.reach hW run known) safe div)
+  have acts := ClosedPoolSafety.acts_of_reaches hM reach
+  exact reach.diverges (project_div hW acts (Known.reach hW run known) safe div)
 
 end SSA.Refinement.DeterministicPools.Proofs

@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Proofs.SSA.Refinement.DeterministicPools.Alone
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.PiSafeTEq.Thms
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.TEqRo.Thms
 
 /-!
 # From termination on the owned state to totality on runs
@@ -26,11 +28,10 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   {s D : Finset A} {p : Part A W F} {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
   {t : A} {q : E.Q} {T : Tbl A W F} {o : Option F}
   {Sp : Finset A → Set (Part A W F)}
-  {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
+  {b : Tree S.R X}
 
 variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivariant)
   (hI : M.NoInvent)
-  (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
 open SepAlg LocalOutcomes
 
@@ -109,5 +110,22 @@ theorem total_of_local (loc : Machine.Acts M.LocalAct b) (hb : Supports (↑s : 
     (fresh.mono_right Finset.subset_union_right)
   rw [Option.some.inj (eq'.symm.trans empty)] at hit'
   exact hit'
+
+include hW hM hE hI in
+/-- Total-mode safety of the lifted base tree implies totality on runs
+under I0. This does not extend total-mode safety to arbitrary open waits. -/
+theorem total_of_typed {lvl : F → ℕ} {Q : PostT A W F X} {P : PostP A W F}
+    {m : WithTop ℕ} {O : Finset ℕ}
+    (h0 : ∀ a w, M.step a w ≠ some ∅) (safe : M.SafeDTotRev True sem lvl Q P s (Tree.thrF b) p m O) :
+    NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p := by
+  have cont : FunSupports (↑s : Set A) (fun x : X => (Tree.ret (.inl x) : Tree S.R (Tree.End A F S X))) :=
+    fun π _ x => Tree.smul_ret π _
+  have nf := safe.safeD.not_faults_cut hE hI (join_emp p.1)
+  have nd := safe.not_diverges_cut hE hI trivial _ _ (join_emp p.1)
+  rw [Tree.cut_thrF] at nf nd
+  refine total_of_progress hW hM h0 (supports_base safe.supports) ?_ (fun h => nd (h.bind_left hE cont))
+  intro bad
+  apply nf
+  exact Machine.Halts.bind_left hE (fun π a w e => by rw [hE, e]; rfl) cont bad
 
 end SSA.Refinement.DeterministicPools.Proofs

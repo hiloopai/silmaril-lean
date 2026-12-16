@@ -44,7 +44,7 @@ theorem supports_base (hs : Supports (↑s : Set A) (Tree.thrF (𝔸 := A) (Fml 
     Supports (↑s : Set A) b := Proofs.supports_base hs
 
 include hW hM in
-/-- An owned fault-free base program lies in the no-fault domain. -/
+/-- If the base program cannot fault on the owned state, its lift lies in the no-fault domain. -/
 theorem domain (hb : Supports (↑s : Set A) b) (nf : ¬ M.Faults b p.1) :
     NoFault.Domain M sem Sp s (Tree.thrF b) p :=
   Proofs.domain hW hM hb nf
@@ -72,6 +72,15 @@ theorem total_of_local (loc : Machine.Acts M.LocalAct b) (hb : Supports (↑s : 
     (nf : ¬ M.Faults b p.1) (nb : ¬ M.Blocked b p.1) (nd : ¬ M.Diverges b p.1) :
     NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p :=
   Proofs.total_of_local hW loc hb nf nb nd
+
+include hW hM hE hI in
+/-- Total-mode safety of the lifted base tree implies totality on runs
+under I0. This does not extend total-mode safety to arbitrary open waits. -/
+theorem total_of_typed {lvl : F → ℕ} {Q : PostT A W F X} {P : PostP A W F}
+    {m : WithTop ℕ} {O : Finset ℕ}
+    (h0 : ∀ a w, M.step a w ≠ some ∅) (safe : M.SafeDTotRev True sem lvl Q P s (Tree.thrF b) p m O) :
+    NoFault.RunTotal M sem Set.univ Sp s (Tree.thrF b) p :=
+  Proofs.total_of_typed hW hM hE hI h0 safe
 
 include hW hM hI hsem in
 /-- A common concrete result before the observer moves. The upper

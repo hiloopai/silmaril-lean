@@ -26,10 +26,9 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   [Nominal A X] {M : Machine A S W} {sem : F → Set (Part A W F)}
   {s D : Finset A} {p : Part A W F} {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
   {t : A} {q : E.Q} {T : Tbl A W F} {o : Option F}
-  {Sp : Finset A → Set (Part A W F)}
-  {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
+  {b : Tree S.R X}
 
-variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b) (hE : M.Equivariant)
+variable (hW : NomSepAlg.W1 A W) (hM : Machine.Acts M.PersAct b)
   (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
@@ -108,7 +107,8 @@ theorem Output.align {U : Tbl A W F} {r : E.Q} {B G B' G' H : Finset A} {x y : X
     (fresh.mono_right Finset.subset_union_left)
   refine ⟨π, ρ, π • x, fix, fix', rfl, he, ?_⟩
   rw [← map_supp]
-  refine (Finset.disjoint_union_right.mpr ⟨apart, (fresh.mono_right Finset.subset_union_right).symm⟩).mono_right ?_
+  have dis := (fresh.mono_right Finset.subset_union_right).symm
+  refine (Finset.disjoint_union_right.mpr ⟨apart, dis⟩).mono_right ?_
   rw [← FinPerm.map_eq_of_fixes (fun a ha => fix a (left.sub ha)), ← Finset.map_union]
   exact Finset.map_subset_map.mpr left.names
 

@@ -24,11 +24,9 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   [Nominal A X] {M : Machine A S W} {sem : F → Set (Part A W F)}
   {s D : Finset A} {p : Part A W F} {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
   {t : A} {q : E.Q} {T : Tbl A W F} {o : Option F}
-  {Sp : Finset A → Set (Part A W F)}
-  {c : Tree (thrSigF A F S).R X} {b : Tree S.R X}
+  {b : Tree S.R X}
 
-variable (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
-  (hI : M.NoInvent)
+variable (hW : NomSepAlg.W1 A W) (hE : M.Equivariant)
   (hsem : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
 /-- The same data up to a permutation fixing the names of the start. -/
