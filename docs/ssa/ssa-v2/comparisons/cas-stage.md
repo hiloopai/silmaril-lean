@@ -5,6 +5,8 @@ is `notes/concurrent/ra/cas.md` §§1–3 and §8.2 item 5, table (8), at
 `e12336bd2bf1086fc0c25a4b0fdf748215ba19a5`. See the
 [original pin and third-party credits](../../../../NOTICES/KrishnaswamiSSA/README.md).
 The [caller rules][callers] and [word comparison][word] are new to Silmaril.
+For the two contenders and exclusive unlock in §§6 and 7.1, see
+[When must compare-and-swap write?](cas-winners.md).
 
 ## Four operations on one shared location
 
