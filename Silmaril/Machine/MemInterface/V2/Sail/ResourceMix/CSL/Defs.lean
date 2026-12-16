@@ -17,6 +17,9 @@ open _root_.SSA.SepAlg (emp)
 
 abbrev Shares := Silmaril.SSA.RangeCSL.Heap (Option (BitVec 8))
 abbrev resource := Native.resource Shares
+/-- An owned cell (even an unwritten one) must lie inside live capacity. -/
+def Supported (w : Shares) (s : Alloc.Heap) : Prop :=
+  ∀ x v, w.get x = some v → ∃ b ∈ s.table.live, Silmaril.SSA.RangeCSL.In b.base b.capacity x
 
 variable {T L : Type} {m : Bulk.Mask}
 

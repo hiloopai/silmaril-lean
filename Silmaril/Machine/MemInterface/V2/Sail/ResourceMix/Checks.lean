@@ -5,6 +5,9 @@ import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Calloc.Thms
 import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Dialect.Thms
 import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Institution.Masks
 import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.Outcome.Defs
+import Silmaril.Machine.MemInterface.V2.Sail.ResourceMix.CSL.Lifetime
+meta import Lean.Elab.Command
+meta import Lean.Util.CollectAxioms
 
 /-! # Executable and kernel-checked resource schedules -/
 
@@ -105,5 +108,33 @@ example : ¬ Dialect.runs machine (Dialect.compile (Γ := []) [allocStep])
   intro h
   obtain ⟨_, step, _⟩ := (Dialect.compile_iff ..).mp h
   exact Bool.noConfusion step.1
+
+-- The two requested bytes are owned exclusively. The padding can be framed.
+open Silmaril.SSA.RangeCSL (slice whole)
+
+private def destination := slice whole 8 2 allocated.bytes
+
+private theorem admitted : CSL.allowed guard 0 cmd (allocated, held, ()) :=
+  ((Bulk.spec_ok (port guard cmd.1) 0 cmd.2.val (allocated, held, ()) (painted, held, ()) 8).mp
+    set_ok.2).1
+
+example : (CSL.process guard 0 cmd).Triple (CSL.bank (allocated, held, ()))
+    {destination} (fun _ => {CSL.post cmd destination}) :=
+  CSL.triple admitted (RangeCSL.memset some 8 2 0 allocated.bytes).1
+
+example (w : CSL.Shares) : ¬ _root_.SSA.SepAlg.Join destination destination w := by
+  intro j
+  have h := (Silmaril.SSA.RangeCSL.exclusive j (x := 8) (a := allocated.bytes 8) rfl).1
+  cases h
+
+run_cmd do
+  for name in [``forget_square, ``step_square, ``perform_square, ``left_image, ``skip_handle,
+      ``Institution.square, ``Institution.masks, ``Institution.valid_widen, ``Dialect.compile_iff,
+      ``Dialect.valid_left, ``Dialect.valid_right, ``path_safe, ``no_free, ``bulk_owned,
+      ``Calloc.past_of_backed, ``Calloc.lower_eq, ``Calloc.success_path, ``CSL.triple,
+      ``CSL.realized, ``CSL.ssa_iff, ``CSL.install, ``CSL.release, ``CSL.calloc_frame] do
+    for ax in ← Lean.collectAxioms name do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{name} depends on {ax}"
 
 end Silmaril.Machine.MemInterface.V2.Sail.ResourceMix
