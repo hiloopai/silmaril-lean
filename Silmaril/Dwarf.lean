@@ -7,6 +7,7 @@ public import Silmaril.Dwarf.Bindings.Sections.Thms
 public import Silmaril.Dwarf.Bindings.Transfer.Thms
 public import Silmaril.Dwarf.Frame.Thms
 public import Silmaril.Dwarf.Info.Framing.Thms
+public import Silmaril.Dwarf.Info.GnuViews.Thms
 public import Silmaril.Dwarf.Info.Legality.Thms
 public import Silmaril.Dwarf.Info.Packed.Thms
 public import Silmaril.Dwarf.Info.Thms
