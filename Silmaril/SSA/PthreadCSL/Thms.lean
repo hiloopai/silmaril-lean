@@ -21,6 +21,21 @@ theorem split (h : z.amount = x.amount + y.amount) :
     permit z v R = (permit x v R).star (permit y v R) :=
   Proofs.split h
 
+/-- Aliased cells must agree on the formula and fit in one whole
+permission. At most one share can have the held bit. -/
+theorem compatible {v' : Tm S .pure Γ (.base T.lck)} {γ : I.env Γ} {a b : Bool}
+    {p : LPart 𝔸 W T.Fml} (same : T.lckN.nm (I.val v γ) = T.lckN.nm (I.val v' γ))
+    (h : p ∈ ((cellA x.amount x.pos x.bound a v R).star
+      (cellA y.amount y.pos y.bound b v' Q)).sat γ) :
+    R.at γ = Q.at γ ∧ x.amount + y.amount ≤ 1 ∧ ¬ (a = true ∧ b = true) :=
+  Proofs.compatible same h
+
+/-- A destroy permission excludes even a differently named alias. -/
+theorem destroy_exclusive {v' : Tm S .pure Γ (.base T.lck)} {γ : I.env Γ} {b : Bool}
+    (same : T.lckN.nm (I.val v γ) = T.lckN.nm (I.val v' γ)) :
+    ((permit whole v R).star (cellA y.amount y.pos y.bound b v' Q)).sat γ = ∅ :=
+  Proofs.destroy_exclusive same
+
 theorem guard_wk {A : S.Ty} (a : Var Γ (.base T.lck)) :
     (guard x (.var a) R m O F).wk (A := A) = guard x (.var (.s a)) R.wk m O F.wk :=
   Proofs.guard_wk a

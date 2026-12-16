@@ -20,6 +20,32 @@ theorem split (h : z.amount = x.amount + y.amount) :
     permit z v R = (permit x v R).star (permit y v R) := by
   exact Std.cellA_split x.pos y.pos z.bound h v R
 
+/-- Aliased cells must agree on the formula and fit in one whole
+permission. At most one share can have the held bit. -/
+theorem compatible {v' : Tm S .pure Γ (.base T.lck)} {γ : I.env Γ} {a b : Bool}
+    {p : LPart 𝔸 W T.Fml} (same : T.lckN.nm (I.val v γ) = T.lckN.nm (I.val v' γ))
+    (h : p ∈ ((cellA x.amount x.pos x.bound a v R).star
+      (cellA y.amount y.pos y.bound b v' Q)).sat γ) :
+    R.at γ = Q.at γ ∧ x.amount + y.amount ≤ 1 ∧ ¬ (a = true ∧ b = true) := by
+  obtain ⟨l, r, hl, hr, join⟩ := h
+  have edge := join.1.2.2.1 (T.lckN.nm (I.val v γ))
+  rw [hl.1, hr.1] at edge
+  unfold cellAt at edge
+  rw [← same] at edge
+  change OJoin ((FMap.single _ _).val _) ((FMap.single _ _).val _) _ at edge
+  rw [FMap.val_single_self, FMap.val_single_self] at edge
+  obtain ⟨c, eq, _⟩ := OJoin.some_some_iff.mp edge
+  exact ⟨eq.1, eq.2.2.1 ▸ c.le, eq.2.2.2.1⟩
+
+/-- A destroy permission excludes even a differently named alias. -/
+theorem destroy_exclusive {v' : Tm S .pure Γ (.base T.lck)} {γ : I.env Γ} {b : Bool}
+    (same : T.lckN.nm (I.val v γ) = T.lckN.nm (I.val v' γ)) :
+    ((permit whole v R).star (cellA y.amount y.pos y.bound b v' Q)).sat γ = ∅ := by
+  apply Set.eq_empty_iff_forall_notMem.mpr
+  intro p h
+  have bound := (compatible (x := whole) (y := y) same h).2.1
+  exact (not_le_of_gt (lt_add_of_pos_right 1 y.pos)) bound
+
 theorem guard_wk {A : S.Ty} (a : Var Γ (.base T.lck)) :
     (guard x (.var a) R m O F).wk (A := A) = guard x (.var (.s a)) R.wk m O F.wk := by
   unfold guard
