@@ -64,6 +64,10 @@ already owning it. Stoup β and ghost cancellation still prove the
 partial equation. This illustrates promotion on a producer whose
 comparison also has an earlier proof.
 
+The [pointer and witness test](base-pointer-flow.md) constructs the
+partial typing for a class of unbounded ghost witnesses and variable
+footprints. Only the components used by the continuation must be in scope.
+
 The theorem does **not** construct a partial representative from
 the trial alone. In particular the reachability lemma bounds the
 witness on the actual heap. It does not bound every other footprint
