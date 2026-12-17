@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `0a1ffca3e3`](https://github.com/hiloopai/silmaril-lean/commit/0a1ffca3e32a849206d4b5397d26fba1fe2dd659).
+[public releases through `e69e28391f`](https://github.com/hiloopai/silmaril-lean/commit/e69e28391f670186c2b569a276244a33802e1774).
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
 [source comparison at `34af3519`](#later-source-results-at-34af3519)
@@ -294,6 +294,14 @@ For `EqSemRuns.Sat` at the concrete pool, the all-frame agreement
 proofs of observe-discard and write-write ask for safety on the part
 alone. Run validity guarantees fault freedom at fitting starts.
 This gap in the proof leaves the laws themselves open.
+
+**Separate release after `34af3519`.** Krishnaswami’s
+[inner-equation comparisons](comparisons/krishnaswami-eq-false-order.md)
+at `6b336683` supply the receiver-to-donor order for regions
+and labels at flag `false`. Silmaril’s `leRet_eqReg_inner`
+and `leRet_eqLab_inner` dispense with the outer rule hypotheses.
+They retain the model laws, I0, valid specifications and action effects,
+and equality at the type for valid primitive axiom instances.
 
 ### Changing signatures
 
@@ -656,7 +664,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1245 names, 257 individual imports, 106 worked examples**. Set `JOBS` to run
+Expect **1245 names, 257 individual imports, 108 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
