@@ -23,6 +23,10 @@ to `Silmaril.SSA.RunCong.Interface`.
 with return post `Q` and principal stop post `Sp`. It also requires
 `Pool.EquivR`, both directions of the [five-observation order][order].
 That order alone leaves returns unrestricted.
+For example, the [SC thread laws](run-cong-thread-laws.md) give
+two-way comparisons from valid endpoints. To interpret such a
+comparison as `PoolRelRuns`, retain the two endpoint proofs at
+the requested posts.
 
 In the [abstract interface][semdefs], **`safe` and `safe'` mean
 validity on runs**. D8 gives symmetry, transitivity and reflexivity
