@@ -56,7 +56,8 @@ theorem Batch.supported (e : Entry sc J d τ v) (hc : FunSupports (↑sc : Set A
         ih.mono (Finset.coe_subset.mpr (w.seen_mono v.names (Nat.le_succ i)))
       have thread : Supports (↑D : Set A) (r.side (i+1)).1 := by
         rw [pool]
-        exact Cfg.supports_putTok (Cfg.supports_setThr (fun π fix => congrArg Prod.fst (old π fix)) id (publicTree i t x p o eq)
+        have threads : Supports (↑D : Set A) (r.side i).1 := fun π fix => congrArg Prod.fst (old π fix)
+        exact Cfg.supports_putTok (Cfg.supports_setThr threads id (publicTree i t x p o eq)
           (supports_iff_supp.mpr part)) id (supports_iff_supp.mpr tok)
       have q : Supports (↑D : Set A) (r.side (i+1)).2.2 := by
         rw [state]; exact fun π fix => congrArg (·.2.2) (old π fix)

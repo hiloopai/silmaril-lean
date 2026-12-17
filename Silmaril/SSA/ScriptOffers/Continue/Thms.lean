@@ -22,7 +22,6 @@ variable {E : Pool.Env A (Heap A) (thr A).Fml Y} [MulAction (FinPerm A) E.Q]
   {Q : Set (Y × Owned A)} {J : Set (X × Owned A)} {J' : Set (Z × Owned A)} {sc : Finset A}
   {c : X → (thr A).Tr (Y ⊕ X)} {d : Z → (thr A).Tr (Y ⊕ Z)} {τ : X → Z}
 
-open _root_.SSA.Std (localActD16 equivariantD16)
 variable {v : Site E X} {n i : ℕ} {x : X} {p : Owned A} {o : Option (thr A).Fml}
   (r : Batch v c n) {vis : PoolScripts.Visible (r.script τ) v.names}
   (sq : Square (poolEqRuns A) Q J J' sc c d τ) (e : Entry sc J d τ v)

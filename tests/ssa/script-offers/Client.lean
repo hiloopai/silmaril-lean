@@ -18,6 +18,15 @@ variable {A : Type} [DecidableEq A] [Infinite A] {X Y Z : Type}
   (sq : Square (poolEqRuns A) Q J J' sc c d τ)
 
 include sq in
+/-- The original condition on the entire input implies the static
+condition on its continuation. See `Detached` for a strict separation. -/
+theorem of_kept_names (keep : KeepsNames sc J τ) {x : X} {p : Owned A} (mem : (x, p) ∈ J) :
+    Supports (↑(sc ∪ supp (τ x) ∪ supp p) : Set A) (Tree.dagger c x) := by
+  intro π fix
+  have base : ∀ i ∈ sc, π i = i := fun i hi => fix i (Finset.mem_union_left _ (Finset.mem_union_left _ hi))
+  rw [sq.left.dagger π base, (supports_iff_supp.mpr (keep x p mem)) π fix]
+
+include sq in
 /-- Check just the publicly exposed inputs on traces using a
 prescribed infinite set for new names. -/
 theorem from_disclosures {U : Set A} (many : U.Infinite)

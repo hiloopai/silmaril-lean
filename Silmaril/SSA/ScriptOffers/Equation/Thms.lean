@@ -20,7 +20,6 @@ variable {E : Pool.Env A (Heap A) (thr A).Fml Y} [MulAction (FinPerm A) E.Q]
   {Q : Set (Y × Owned A)} {J : Set (X × Owned A)} {J' : Set (Z × Owned A)} {sc : Finset A}
   {c : X → (thr A).Tr (Y ⊕ X)} {d : Z → (thr A).Tr (Y ⊕ Z)} {τ : X → Z}
 
-open _root_.SSA.Std (equivariantD16 noInventD16 localActD16)
 variable {D : Finset A} {x y : X} {p : Owned A}
   (sq : Square (poolEqRuns A) Q J J' sc c d τ)
 
