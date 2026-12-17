@@ -2,7 +2,7 @@ module
 
 import Silmaril.SSA.SignatureRestriction.RunOrder.Strict.Thms
 import Silmaril.SSA.SignatureRestriction.Example.Thms
-import Silmaril.SSA.SignatureRestriction.RunOrder.Contexts.Thms
+import Silmaril.SSA.SignatureRestriction.RunOrder.ContextsPlus.Thms
 import Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Standard.Thms
 
 /-! The revised outer law creating and destroying a fresh lock, under a contraction. -/
@@ -85,5 +85,14 @@ example : (Viewed.restricted p (RAV.overT ℕ)).CtxEq thr.sem (regTy result preL
     (RAV.overT ℕ).CtxEq std.sem (regTy ((a).label result) ((a).assn preL)) ∅
       (regFill ((a).term roundTrip)) (regFill ((a).term (done (ξ := .nil)))) :=
   Revised.ra_contexts (N := thrDes) p std (RAV.overT ℕ) sound.1 sound.2.1 sound.2.2.1
+
+-- With I0 on the target, neither language can distinguish possible deadlock either.
+open Refinement.ClosedOverPlus in
+example : CtxEq (Viewed.restricted p (RAV.overT ℕ)) thr.sem (regTy result preL) ∅
+      (regFill roundTrip) (regFill (done (ξ := .nil))) ∧
+    CtxEq (RAV.overT ℕ) std.sem (regTy ((a).label result) ((a).assn preL)) ∅
+      (regFill ((a).term roundTrip)) (regFill ((a).term (done (ξ := .nil)))) :=
+  Revised.ra_contexts_eq_plus (N := thrDes) p std (RAV.overT ℕ) Designated.SC.Std.not_blocked
+    sound.1 sound.2.1 sound.2.2.1
 
 end
