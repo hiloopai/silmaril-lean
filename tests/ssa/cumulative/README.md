@@ -34,35 +34,36 @@ m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
 lake build --wfail "+$m"
 lake env lean -DwarningAsError=true -DautoImplicit=false -c "$out/check.c" "$t/Declarations.lean"
 lake env leanc -O2 -o "$out/check" "$out/check.c"
-lake env "$out/check" report "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
+lake env "$out/check" verify "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
 python3 "$t/check.py" "$out/results.tsv" "$out/deps.tsv"
 ```
 
-`check.py` compares the result with the published exceptions,
-detecting added **and removed** entries. It checks fingerprints of
-the source locations and the dependency lists of all 36,703
-declaration occurrences. Both comparison modes reject a translation
-that maps two distinct names to one target. For strict
-comparison use `verify` in place of `report`. It exits with failure
-while any type or definition value mismatch remains. The columns
+Both checks must pass. `verify` requires a distinct public kernel
+name and a matching type for each source name. For definitions
+it also compares values. `check.py` checks fingerprints of the
+source locations and dependencies, including generated helpers.
+It rejects missing rows, reused names and mismatches.
+
+For diagnostics, use `report` instead of `verify` to write the same
+table without requiring every comparison to succeed. The columns
 give the source module, line, source name, Silmaril module, kernel
-name, type result and definition value result. Theorem bodies are outside
-this comparison. `same` ignores local names and metadata. `defeq` uses
-the Lean kernel after checking the translated expression. `different`
-means the comparison failed. `untyped` means the translated expression
-did not typecheck. Neither failure proves that no adapter exists.
+name, type result and definition value result. Theorem bodies are
+outside this comparison. `same` ignores local names and metadata.
+`defeq` uses the Lean kernel after checking the translated expression.
+`different` means the comparison failed. `untyped` means the
+translated expression did not typecheck. Neither failure proves
+that no adapter exists.
 
 The export expands source-generated helpers in definition bodies.
 It includes constructor lists, indices, parameter counts and field
-counts. The comparison checks exported names, kinds, universe arities
-and the implicit or explicit status of outer arguments. See the
-[definition comparisons](../../../docs/ssa/ssa-v2/2cf150ea-values.tsv).
-For `parser`, the checker verifies and renames the syntax node tag of
+counts. The comparison checks exported names, kinds, universe
+arities and the implicit or explicit status of outer arguments.
+For `parser`, it checks and renames the quoted syntax tag of
 `lg_simp` before comparing the rest of its descriptor. For the two
-model records it checks the grouped fields and constructors, then uses
-the existing flat presentations in applications. The transitive
-dependency check follows types, constructor lists and definition values
-in the source, including generated helpers on those paths.
+model records it checks the grouped fields and constructors, then
+uses the existing flat presentations in applications. The source
+dependency graph follows types, constructor lists and definition
+values. The separate axiom audit follows proofs as well.
 
 ## Check a new adapter
 
@@ -76,7 +77,5 @@ projections unless they already have more specific rows.
 Build the additional public headers. Pass the new map and append the
 extra module names after `"$m"` on the `verify` command line. A
 declaration with the right type can still depend on a changed
-inductive or definition. Consult the [direct type comparisons](../../../docs/ssa/ssa-v2/2cf150ea-gaps.tsv)
-and [dependent declarations](../../../docs/ssa/ssa-v2/2cf150ea-dependent.tsv).
-In particular, recheck `CCtxDer`, `GenReg`, `GenLab`, `CJudg.Gen`
-and `CJudg.Follows` together.
+inductive or definition. For instance, recheck `CCtxDer`,
+`GenReg`, `GenLab`, `CJudg.Gen` and `CJudg.Follows` together.
