@@ -109,4 +109,32 @@ inductive Checked : Site.J N → Prop
   | finite (s : Site N) {d n} : HeapTypicality.Observed.Path s.A d n s.c →
       WithHeap s.produce → Checked s.left → Checked s.right → Checked s.equation
 
+/-! ## A variable cell before a recursive choice -/
+
+noncomputable section
+namespace Example
+
+variable (N : Type) [DecidableEq N] [Infinite N]
+
+/-- The old address is public. The stored word may contain any name. -/
+def input : Assn (model N) [Addr] := ptAny (.var .z)
+
+/-- Free the old cell. Run the two-block recursive choice from
+`HeapWeakening`, with its observation passed to a label. -/
+def body : RTm (model N) [Addr] (.arr .unit) .reg :=
+  .op .free (.var .z) (relay true (HeapWeakening.Example.code N).c).wk
+
+/-- First release the cell and acquire arbitrary new contents. -/
+def program : RTm (model N) [Addr] (.arr .unit) .reg := RTm.havoc (input N) (body N)
+
+/-- An exact slice for use at an ordinary replacement site.
+The private output is an isolated cell, never returned as a value. -/
+def code : Parameters.Code N [Addr] :=
+  { HeapWeakening.Example.code N with
+    c := program N
+    P := pt (.var .z) (numT 0)
+    exactPre := fun _ _ a _ b => a.trans b.symm }
+
+end Example
+end
 end SSA.HeapGhostLowering

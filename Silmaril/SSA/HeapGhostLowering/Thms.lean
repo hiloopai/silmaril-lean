@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.HeapGhostLowering.Defs
-import Silmaril.Proofs.SSA.HeapGhostLowering.Contexts
+import Silmaril.Proofs.SSA.HeapGhostLowering.Example
 
 /-! # Ghost acquisitions and weakening in the standard heap
 
@@ -35,7 +35,7 @@ theorem Blockable.of_key (key : ∀ γ, ∃ k, ∀ a p, p ∈ Q.sat (γ, a) → 
   Proofs.of_key key
 
 /-- No inhabited standalone acquisition of a blockable resource admits
-total mode or any of the three grades, even through equation transfer. -/
+total mode or any of the three flags, even through equation transfer. -/
 theorem Blockable.flags (ok : Blockable Q) (d : WithHeap (.reg m L (.inhale A Q r) P ε))
     {γ : (model N).env Γ} (h : (P.sat γ).Nonempty) : m = .part ∧ ¬ ε.ro ∧ ¬ ε.det ∧ ¬ ε.nb :=
   Proofs.flags ok d h
@@ -45,6 +45,8 @@ theorem Blockable.peel (ok : Blockable (U.wk (A := .unit)))
     (d : WithHeap (.reg m L (.inhale .unit U.wk t.wk) P ε)) :
     WithHeap (.reg m L t (U.star P) Fx.none) :=
   Proofs.peel ok d
+
+/-! ## Reductions under region and label binders -/
 
 /-- Change a region in place. No precondition uniqueness, exit
 restriction, side typing, or restriction on inference rules. -/
@@ -75,6 +77,8 @@ theorem Pass.wk (z : Pass u v) (A : sig.Ty) : Pass (u.wk (A := A)) v.wk :=
 /-- No support or injectivity condition is required on the substitution. -/
 theorem Lowers.subst (z : Lowers u v) (σ : Subst Γ Δ) : Lowers (u.subst σ) (v.subst σ) :=
   Proofs.lowersSubst z σ
+
+/-! ## Exact replacement and S2 -/
 
 open BaseStructure Standard Escape ObservationRelay
 
@@ -117,7 +121,7 @@ theorem site (s : Site N) (σ : Subst s.Γ Δ)
 
 /-- Any S2 failure forces a replacement with three transportable typings
 and a collision. Every permitted lowering of the producer fails the relay test. -/
-theorem failure {j : Site.J N} (d : WithHeap j) (A : sig.Ty) (bad : ¬ WithHeap (wk A j)) :
+theorem failure (d : WithHeap j) (A : sig.Ty) (bad : ¬ WithHeap (wk A j)) :
     ∃ (s : Site N) (Θ : Ctx sig) (σ : Subst s.Γ Θ),
       (∀ {Ξ} (τ : Subst s.Γ Ξ), WithHeap (subst (heapSubst N) s.produce τ) ∧
         WithHeap (subst (heapSubst N) s.left τ) ∧ WithHeap (subst (heapSubst N) s.right τ)) ∧
@@ -139,4 +143,97 @@ theorem Checked.substitute (d : Checked j) (σ : Subst (ctx j) Δ) : WithHeap (s
 theorem Checked.weaken (d : Checked j) (B : sig.Ty) : WithHeap (wk B j) :=
   wk_subst j B ▸ d.substitute (Subst.ofRen (Ren.wk (A := B)))
 
+/-! ## Beyond exact input -/
+
+section Inputs
+open Silmaril.SSA.SpawnLaws (NoInhale)
+
+variable {B : sig.Ty} {Q : Assn (model N) (A :: Addr :: Γ)}
+  {c v : RTm (model N) Γ (.arr A) .reg}
+
+/-- Construct a total nonblocking implementation fresh for the whole
+caller after eliminating inhales. Bound input names by the original
+parameters. Neither exact input nor
+`NoChoice` is needed. Compare the programs at the old exit. -/
+theorem strong (σ : Subst Γ Δ) {U : Assn (model N) Δ}
+    (names : ∀ δ heap, heap ∈ U.sat δ → Nom.supp (𝔸 := N) heap ⊆ Nom.supp ((model N).substEnv σ δ))
+    (z : Lowers c v) (h : NoInhale v)
+    (d : WithHeap (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) U ε)) :
+    WithHeap (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one)
+      (relay true (v.subst σ)) U Fx.nbOnly) ∧
+    WithHeap (.eqReg (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (relay true (v.subst σ)) U) :=
+  Proofs.strong σ names z h d
+
+/-- Compare on a possibly infinite union of exact input slices.
+Give a total typing at the substituted exit that still counts the
+selector among the source parameters. The selector can carry names. -/
+theorem indexed (σ : Subst Γ Δ) {H : Assn (model N) (B :: Γ)}
+    (cover : H.ex = P) (each : HeapTypicality.Exact H)
+    (precise : ∀ γ, ((P.wk (A := .unit)).fam γ).Determinate) (hq : NoChoice Q)
+    (z : Lowers c v) (h : NoInhale v)
+    (d : WithHeap (.reg .tot (.arr A ((freshExit (Q.ren (Ren.wk (A := B)).lift.lift)).substS σ.lift.lift) .one)
+      (c.subst σ).wk (H.substS σ.lift) ε)) :
+    WithHeap (.eqReg (.arr A .top .one) (c.subst σ)
+      (RTm.specTm (P.substS σ) (Q.substS σ.lift.lift)) (P.substS σ)) :=
+  Proofs.indexed σ cover each precise hq z h d
+
+/-- One checked typing before substitution suffices for every caller.
+The exhale on the union must be determinate, and the post must satisfy
+the original `NoChoice` condition. No selector survives in the equation. -/
+theorem indexed_substitute (σ : Subst Γ Δ) {H : Assn (model N) (B :: Γ)}
+    (cover : H.ex = P) (each : HeapTypicality.Exact H)
+    (precise : ∀ γ, ((P.wk (A := .unit)).fam γ).Determinate) (hq : NoChoice Q)
+    (z : Lowers c v) (h : NoInhale v)
+    (d : Checked (.reg .tot (.arr A (freshExit (Q.ren (Ren.wk (A := B)).lift.lift)) .one) c.wk H ε)) :
+    WithHeap (.eqReg (.arr A .top .one) (c.subst σ)
+      (RTm.specTm (P.substS σ) (Q.substS σ.lift.lift)) (P.substS σ)) :=
+  Proofs.indexed_substitute σ cover each precise hq z h d
+
+end Inputs
+
+/-! ## Havoc before recursive choice -/
+
+namespace Example
+
+variable (N : Type) [DecidableEq N] [Infinite N]
+
+/-- Refill with an arbitrary word, then immediately free that address. -/
+theorem reduction : Lowers (program N) (body N) := Proofs.reduction N
+
+/-- The isolated cell in the post need not be visible. -/
+theorem eligible : Eligible (code N) :=
+  Eligible.of_noInhale (reduction N) (Proofs.plain N)
+
+/-- The earlier relay test rejects the program even on the exact slice. -/
+theorem rejected : ¬ Ready (code N) (relay true (program N)) :=
+  Proofs.rejected N
+
+/-- The entire input includes different heaps in the same environment. -/
+theorem not_exact : ¬ HeapTypicality.Exact (input N) :=
+  Proofs.not_exact N
+
+/-- The acquired word can point outside the local environment. -/
+theorem unconfined : ¬ Footprints.Known (((input N).wk (A := .unit)).wk (A := .unit)) :=
+  Proofs.unconfined N
+
+/-- On the whole input the program is total and nonblocking at
+the caller-fresh exit, for any substitution. -/
+theorem typed (σ : Subst [Addr] Δ) :
+    WithHeap (.reg .tot (.arr .unit (freshExit ((code N).Q.substS σ.lift.lift)) .one)
+      ((program N).subst σ) ((input N).substS σ) Fx.nbOnly) :=
+  Proofs.typed N σ
+
+/-- On all stored words, including pointers, derive the equation
+of the original program and the specification with the whole input. -/
+theorem comparison (σ : Subst [Addr] Δ) :
+    WithHeap (.eqReg (.arr .unit .top .one) ((program N).subst σ)
+      (RTm.specTm ((input N).substS σ) ((code N).Q.substS σ.lift.lift)) ((input N).substS σ)) :=
+  Proofs.comparison N σ
+
+/-- Recover the usual exact-slice equation with the original ghost syntax. -/
+theorem exact_comparison (σ : Subst [Addr] Δ) :
+    WithHeap (subst (heapSubst N) (ProducerTest.equation (code N)) σ) :=
+  equation σ (eligible N) (Proofs.sliceTyping N σ)
+
+end Example
 end SSA.HeapGhostLowering
