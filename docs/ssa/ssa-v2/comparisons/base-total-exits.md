@@ -16,7 +16,7 @@ sequential code. Every rule is available in the starting derivation.
 | S7, left to right | `contract_reg`, `contract_lab` preserve mode, exit, all entry assertions and effects. They also give the equation. Includes value and stoup β, projections, total fix unfolding and changes in subterms via [`Contract`][contract]. |
 | S7, right to left for stoup β | `expand_reg`, `expand_lab` have the same guarantees for [`Extract`][extract], including multiple uses and disjoint expansions under binders. Supply only the expanded program as an embedding. |
 | S2, unrestricted proof of an embedded replacement producer | `producer` gives a certificate from **any** total typing at the one-name exit. `Standard.producer_exit` then gives a nonblocking proof of the stronger exit after **any** substitution for an exact input. The witness may escape. |
-| S2, arbitrary judgment | `obstruction` excludes every embedded producer at the failing site of [`Escape.obstruction_of_failure`](base-escape.md). Unrestricted S2 with the original contracts remains open. |
+| S2, arbitrary judgment | `obstruction` excludes every embedded producer at the failing site of [`Escape.obstruction_of_failure`](base-escape.md). An [inline producer](inline-independence.md) refutes unrestricted S2. |
 
 ## Why a partial check can retain totality
 

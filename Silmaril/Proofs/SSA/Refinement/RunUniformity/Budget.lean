@@ -79,7 +79,7 @@ private theorem transfer_prefix {R : Z → Z → Prop} (sim : U.Sim U R)
     obtain ⟨v, hv, r⟩ := transfer_gap sim m rel
     exact ⟨v, hv, ih r h⟩
 
-private def Often (P : ℕ → Prop) : Prop := ∀ j, ∃ n, j ≤ n ∧ P n
+@[expose] def Often (P : ℕ → Prop) : Prop := ∀ j, ∃ n, j ≤ n ∧ P n
 
 private theorem often_or {P Q : ℕ → Prop} (h : Often (fun n => P n ∨ Q n)) : Often P ∨ Often Q := by
   by_cases hP : Often P
@@ -104,7 +104,7 @@ private theorem finite_choice {P : Z → ℕ → Prop} (F : Finset Z)
     · obtain ⟨y, hy, p⟩ := ih q
       exact ⟨y, Finset.mem_insert_of_mem hy, p⟩
 
-private theorem select {edge : Z → Prop} (rep : FiniteReps U edge) {P : Z → ℕ → Prop}
+theorem select {edge : Z → Prop} (rep : FiniteReps U edge) {P : Z → ℕ → Prop}
     (pres : ∀ {R x y n}, U.Sim U R → R x y → P x n → P y n)
     (h : Often (fun n => ∃ x, edge x ∧ P x n)) : ∃ x, edge x ∧ Often (P x) := by
   obtain ⟨F, cover⟩ := rep
@@ -176,7 +176,7 @@ theorem can_le {j} (c : Can U n s) (le : j ≤ n) : Can U j s := by
     | zero => exact .zero
     | succ j => exact .more m (ih (Nat.le_of_succ_le_succ le))
 
-private theorem can_transfer {R : Z → Z → Prop} (sim : U.Sim U R)
+theorem can_transfer {R : Z → Z → Prop} (sim : U.Sim U R)
     (rel : R s t) (c : Can U n s) : Can U n t := by
   induction c generalizing t with
   | zero => exact .zero
@@ -253,7 +253,7 @@ private theorem next_many (h : Many U s) (rep : FiniteReps U (U.tr s)) :
 
 /-- In a failing test the coinduction on states with arbitrarily
 many marks must get trapped before its next marked move. -/
-private theorem trap (h : Many U s) (no : ¬ U.Inf s) :
+theorem trap (h : Many U s) (no : ¬ U.Inf s) :
     ∃ t, U.Reach s t ∧ Many U t ∧ ∀ v w, U.Reach t v → U.move v true w → ¬ Many U w := by
   by_contra! fail
   apply no

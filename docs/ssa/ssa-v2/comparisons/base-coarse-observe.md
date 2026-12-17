@@ -52,7 +52,7 @@ with the observation still present. This differs from the
 [imprecise allocation example](../../guides/ssa-base-structure.md#counterexample-to-general-weakening-13),
 where the allocation contract changes and the equation itself fails.
 
-Unrestricted S2 with these five contracts remains open.
+A different [inline observation](inline-independence.md) refutes S2 with these five contracts.
 The S7 theorem eliminates a **head** observation. The continuation
 may contain parallel code. It supplies no equation congruence for
 [rewriting inside either thread](base-par-beta.md).

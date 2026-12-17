@@ -12,7 +12,7 @@ type with decidable equality.
 that contained it.** Passing an observation witness to a label lets
 the proof track such pointers through recursive calls. This proves
 more instances of the [one-address test][test] for weakening (S2)
-and of both entry record equations. The unrestricted questions remain open.
+and of both entry record equations. An [isolated cell](inline-independence.md) refutes unrestricted S2.
 
 ## Applying the results
 

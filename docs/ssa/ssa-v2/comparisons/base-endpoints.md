@@ -47,9 +47,9 @@ specification table. Repeated single steps suffice for a product.
 on any of the other judgments. `unit_iff` reflects the comparison
 by applying both labels to unit and contracting both jumps.
 
-**The universal one-slot test remains open.** These equivalences
-quantify over all original contexts. They neither reduce to closed
-programs nor assert that adding a bare location is sufficient.
+The [one-address reduction](base-address-test.md) also suffices.
+The [inline counterexample](inline-independence.md) falsifies all
+three equivalent universal statements.
 [A failed final replacement](base-coarse-observe.md) is insufficient
 as evidence of a failed equation.
 

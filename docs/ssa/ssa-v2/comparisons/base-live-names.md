@@ -9,8 +9,8 @@ Compare `notes/lab-assertions.md` §§4.10, 6.1,
 **One successful outcome with no surviving private name suffices at
 each input.** This gives syntactic weakening through replacement even
 for ghost producers that require effect transfer. The criterion also
-works with nested replacements. General S2 under the original five
-contracts remains open.
+works with nested replacements. An [inline producer](inline-independence.md)
+refutes unrestricted S2 under the original five contracts.
 
 ## Comparison and proof index
 

@@ -26,17 +26,18 @@ private def checkAxioms (env : Environment) (roots : Array ConstantInfo) : IO Un
         todo := todo.push info
   IO.println s!"Transitive axioms are {allowed.filter seen.contains}."
 
-/-- Visit the exact library and proof modules through the model header. -/
+/-- Visit the exact library and proof modules through the model and compatibility headers. -/
 public def main : IO Unit := do
   initSearchPath (← findSysroot)
   let api := `Silmaril.SSA.DeterministicThrough
   let impl := `Silmaril.Proofs.SSA.DeterministicThrough
-  let stems := [`Base, `Clean, `Order, `Reservation, `Witness]
-  let modules := [api ++ `Defs, api ++ `Thms, api ++ `Model.Thms,
+  let stems := [`Base, `Clean, `Order, `Reservation, `Witness, `Inductive]
+  let modules := [api ++ `Defs, api ++ `Thms, api ++ `Model.Thms, api ++ `Compatibility.Thms,
     `Silmaril.SSA.Refinement.DeterministicPools.Through.Thms,
     `Silmaril.Proofs.SSA.Refinement.DeterministicPools.Through] ++
     stems.flatMap fun k => [api ++ k ++ `Thms, impl ++ k]
-  let env ← importModules #[{module := api ++ `Model.Thms}] {} (level := .private)
+  let imports : Array Import := #[{module := api ++ `Model.Thms}, {module := api ++ `Compatibility.Thms}]
+  let env ← importModules imports {} (level := .private)
   let mut roots : Array ConstantInfo := #[]
   for name in modules do
     let some i := env.getModuleIdx? name | throw <| IO.userError s!"Missing {name}"

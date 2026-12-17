@@ -47,7 +47,8 @@ partial parallel inferences. No threaded judgment is involved.
 ## Exact remaining question
 
 [`residual_iff` and `failure`][reduction] prove that unrestricted
-S2 is equivalent to the following **open** implication.
+S2 is equivalent to the following implication. The
+[inline counterexample](inline-independence.md) satisfies steps 1–2 and refutes step 3.
 
 1. Take a [producer][caller] with an inhabited exact input and unique
    result and heap per witness. On enabled parameters each private

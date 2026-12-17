@@ -150,7 +150,8 @@ equality of supports. Apply them to `sound` of a closed derivation
 to recover validity of the original weakened judgment. The
 nondeterministic behavior above concerns the modified program.
 
-Unrestricted S2 for the unchanged `Std.specs` remains open. See
+An [inline producer](../ssa-v2/comparisons/inline-independence.md)
+refutes all four forms even for the unchanged `Std.specs`. For positive results see
 [weakening through allocation](#weakening-through-allocation-13-s2) below. The typing
 examples do not rule out weakening with a loss of effect information.
 For the standard effect table, the next results cover inserted typings
@@ -458,8 +459,8 @@ example :
   ⟨(Standard.stored_weakened ℕ _).2.2.1, Weakening.no_region_det ℕ .tot .detNb trivial⟩
 ```
 
-The block argument and the two certificates leave open S2 in full
-generality. For instance an arbitrary producer may use ghost
+The block argument and the two certificates give sufficient conditions.
+An arbitrary producer may use ghost
 observation, or may need both read-only invariance and equality to
 change effects. The action and heap specifications in these positive
 theorems are Krishnaswami’s original ones.
@@ -511,8 +512,9 @@ the original assertions from their renamings.
 The equation itself **does weaken**. `ghost_equation` first replaces
 the explicit name generator and then uses the equivalence with inhale
 and stoup-let congruence. The example refutes a rule-by-rule proof
-of S2 that preserves the final replacement inference. It leaves
-unrestricted derivability of weakened judgments open.
+of S2 that preserves the final replacement inference. A separate
+[interpretation](../ssa-v2/comparisons/inline-independence.md) rules out
+every derivation of the shifted equation for the inline isolated-cell producer.
 
 ```lean
 import Silmaril.SSA.BaseStructure.Standard.Thms
