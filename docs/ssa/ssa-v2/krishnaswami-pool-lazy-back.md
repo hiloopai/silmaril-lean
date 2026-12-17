@@ -123,6 +123,10 @@ revision. In particular, a binding can introduce a name outside
 the *preceding* known set, so preservation of `seenD` at a binding
 needs attention. The two proved cases do not discharge `hU`.
 
+In the [thirteenth pass](krishnaswami-pool-lazy-back13.md), Krishnaswami
+proves the sequence prediction, binding on the relation, the heap
+equation and the model-action case under revised invariants.
+
 ## Reproduce the checks
 
 The [nine-path delta][delta] is relative to parent
