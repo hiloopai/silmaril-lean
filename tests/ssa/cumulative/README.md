@@ -216,6 +216,27 @@ the preceding calculus. The equivalence `iff_previous` assumes
 `¬ R false .roInv`. Neither adapter replaces the comparison of
 the predicate and its users under the chosen rule table.
 
+To test this distinction on **`2cf150ea`**, change just the
+predicate’s target. Give its children explicit entries so that
+they keep their targets. Run this after the trace above.
+
+```bash
+test "${pin:0:8}" = 2cf150ea
+awk -F '\t' '$1 != "SSA.SC.CtxEqAt"' "$t/names.tsv" > "$out/older.tsv"
+printf 'SSA.SC.CtxEqAt\tSSA.Vff77e904.SC.CtxEqAt\n' >> "$out/older.tsv"
+awk -F '\t' '$3 ~ /^SSA[.]SC[.]CtxEqAt[.]/ {print $3 "\t" $5}' \
+  "$out/CtxEqAt.tsv" >> "$out/older.tsv"
+if lake env "$out/check" verify "$out/source.jsonl" "$out/older.tsv" "$m" \
+    > "$out/older-results.tsv" 2> "$out/error"; then exit 1; fi
+grep -F '9 mismatches among 20919 occurrences' "$out/error"
+diff <(tail -n +2 "$out/CtxEqAt.tsv" | cut -f3 | sort) \
+     <(awk -F '\t' '$6 == "different" || $7 == "different" {print $3}' \
+         "$out/older-results.tsv" | sort)
+```
+
+The predicate still has the same type. Its body and the types of
+all eight users fail the comparison.
+
 ## Compare a later source revision
 
 Reuse the exporter, comparison of expressions and regression fixture.

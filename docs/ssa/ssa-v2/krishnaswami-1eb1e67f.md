@@ -73,6 +73,25 @@ also exclude that rule. The [equation-to-effect rules](krishnaswami-eq-effect.md
 use the **equation’s** flag in both editions. The older segment
 proofs have separate exclusions.
 
+### Which contexts does the equation test?
+
+`SC.CtxEqAt` compares both plugs in every region context admitted
+by `Ref.CCtxDer`. It requires equal scheduler outcomes and no
+faults on either side, for each admitted input and compatible
+frame. The context’s side derivations use the selected rule
+table. A change there can change the predicate’s **body** even
+when its arguments are unchanged.
+
+Use `SSA.V2cf150ea.SC.CtxEqAt` at `2cf150ea` and
+`SSA.Va743ddf4.SC.CtxEqAt` from `a743ddf4` through `f103e7f4`.
+Silmaril’s [earlier adapter](../../../Silmaril/SSA/KrishnaswamiLift/SC/Conc/EraseLayers/Defs.lean)
+transfers equality from the preceding calculus. The reverse transfer
+assumes `¬ R false .roInv`. The
+[dependency check](../../../tests/ssa/cumulative/README.md#which-statements-depend-on-a-changed-context-rule)
+shows why the adapter cannot stand in for a versioned name.
+It also checks the separate standard and RA results concerning
+pools with holes, whose statements need not use `CtxEqAt`.
+
 ## Closed programs
 
 ### Two corollaries in the 112-rule calculus
