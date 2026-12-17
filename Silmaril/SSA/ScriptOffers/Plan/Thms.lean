@@ -35,6 +35,14 @@ theorem contacts_of_late (late : ∀ v : Site E X, Entry sc J d τ v → Pending
   Proofs.contacts_of_late sq late
 
 include sq in
+/-- Parameters, the projected value and the returned part are
+already visible at a feedback. -/
+theorem Batch.exposed_of_support (r : Batch v c n) (e : Entry sc J d τ v)
+    (hc : ∀ x p, (x, p) ∈ J → Supports (↑(sc ∪ supp (τ x) ∪ supp p) : Set A) (Tree.dagger c x)) :
+    r.exposed τ :=
+  Proofs.Batch.exposed_of_support sq r e hc
+
+include sq in
 /-- A sufficient static test on the *source tree*. The returned
 part also reveals names. No support bound on the input is required. -/
 theorem contacts_of_support

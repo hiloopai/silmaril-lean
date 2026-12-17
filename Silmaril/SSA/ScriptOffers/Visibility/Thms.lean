@@ -44,4 +44,11 @@ theorem Batch.visible (e : Entry sc J d τ v) (hc : FunSupports (↑sc : Set A) 
     PoolScripts.Visible (r.script τ) v.names :=
   Proofs.Batch.visible r e hc hd publicTree
 
+/-- Exact condition for carrying the entire original peer sequence
+by cursor agreement. Visibility by itself only tests parts and labels. -/
+theorem Batch.exposed_iff (e : Entry sc J d τ v) (hc : FunSupports (↑sc : Set A) c)
+    (hd : FunSupports (↑sc : Set A) d) :
+    r.exposed τ ↔ ∀ i, Supports (↑((r.script τ).seen v.names i) : Set A) (r.side i) :=
+  Proofs.Batch.exposed_iff r e hc hd
+
 end SSA.Designated.SC.Std.ScriptOffers

@@ -22,13 +22,14 @@ private def groups : List (Name × Name × List Name) := [
   (standard, `Batch.Thms, [`batch_support, `observer_named, `observer_start, `extract]),
   (standard, `Contact.Thms, [`Batch.contact, `Batch.unique]),
   (standard, `Backing.Thms, [`Batch.next, `Batch.return_side, `Batch.offered, `Batch.reading]),
-  (standard, `Visibility.Thms, [`Batch.exposed_of_input, `Batch.supported, `Batch.visible]),
+  (standard, `Visibility.Thms, [`Batch.exposed_of_input, `Batch.supported, `Batch.visible, `Batch.exposed_iff]),
   (standard, `Suffix.Thms, [`reply_names, `synchronized, `suffix]),
   (standard, `Landing.Thms, [`landing_known, `reattach, `landing_child]),
   (standard, `Continue.Thms, [`Batch.cut]),
   (standard, `Delayed.Thms, [`extract_delayed]),
   (standard, `Plan.Defs, [`Pending, `Contacts]),
-  (standard, `Plan.Thms, [`contacts_of_late, `contacts_of_support, `Batch.advance, `Contacts.plan]),
+  (standard, `Plan.Thms, [`contacts_of_late, `Batch.exposed_of_support, `contacts_of_support,
+    `Batch.advance, `Contacts.plan]),
   (standard, `Equation.Thms, [`Contacts.same_image, `equation, `equation_of_support])
 ]
 

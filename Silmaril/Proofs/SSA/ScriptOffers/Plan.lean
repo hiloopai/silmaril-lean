@@ -38,14 +38,12 @@ theorem contacts_of_late (late : ∀ v : Site E X, Entry sc J d τ v → Pending
   exact ⟨m, r, mark, test r mark names⟩
 
 include sq in
-/-- A sufficient static test on the *source tree*. The returned
-part also reveals names. No support bound on the input is required. -/
-theorem contacts_of_support
+/-- Parameters, the projected value and the returned part are
+already visible at a feedback. -/
+theorem Batch.exposed_of_support (r : Batch v c n) (e : Entry sc J d τ v)
     (hc : ∀ x p, (x, p) ∈ J → Supports (↑(sc ∪ supp (τ x) ∪ supp p) : Set A) (Tree.dagger c x)) :
-    Contacts E sc J c d τ := by
-  apply contacts_of_late sq
-  intro v e _ n
-  refine ⟨n, le_rfl, Set.univ, Set.infinite_univ, fun r _ _ i t x p o label => ?_⟩
+    r.exposed τ := by
+  intro i t x p o label
   let D := (r.script τ).seen v.names (i+1)
   have base : sc ⊆ D := e.base.trans ((r.script τ).seen_mono v.names (Nat.zero_le _))
   have ret : supp (Sum.inr (τ x) : Y ⊕ Z) ∪ (supp p ∪ supp o) ⊆ D := by
@@ -57,6 +55,16 @@ theorem contacts_of_support
   have part : supp p ⊆ D := Finset.subset_union_left.trans (Finset.subset_union_right.trans ret)
   exact (hc _ _ (r.contact sq e label).2).mono
     (Finset.coe_subset.mpr (Finset.union_subset (Finset.union_subset base val) part))
+
+include sq in
+/-- A sufficient static test on the *source tree*. The returned
+part also reveals names. No support bound on the input is required. -/
+theorem contacts_of_support
+    (hc : ∀ x p, (x, p) ∈ J → Supports (↑(sc ∪ supp (τ x) ∪ supp p) : Set A) (Tree.dagger c x)) :
+    Contacts E sc J c d τ := by
+  apply contacts_of_late sq
+  intro v e _ n
+  exact ⟨n, le_rfl, Set.univ, Set.infinite_univ, fun r _ _ => Batch.exposed_of_support sq r e hc⟩
 
 include sq in
 /-- A delayed exposed trace supplies the actual offer and discharges

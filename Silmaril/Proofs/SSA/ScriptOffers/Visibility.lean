@@ -91,4 +91,18 @@ theorem Batch.visible (e : Entry sc J d τ v) (hc : FunSupports (↑sc : Set A) 
   exact ((observer_named e hd).made _ _ _ _ _ _ _
     ((r.script τ).seen_mono v.names (Nat.zero_le _)) (peer i) (r.next h)).2
 
+/-- Exact condition for carrying the entire original peer sequence
+by cursor agreement. Visibility by itself only tests parts and labels. -/
+theorem Batch.exposed_iff (e : Entry sc J d τ v) (hc : FunSupports (↑sc : Set A) c)
+    (hd : FunSupports (↑sc : Set A) d) :
+    r.exposed τ ↔ ∀ i, Supports (↑((r.script τ).seen v.names i) : Set A) (r.side i) := by
+  refine ⟨Batch.supported r e hc hd, ?_⟩
+  intro all i t x p o eq
+  have peer : Supports (↑((r.script τ).seen v.names (i+1)) : Set A) (r.side (i+1)).1 :=
+    fun π fix => congrArg Prod.fst (all (i+1) π fix)
+  have head : (r.side (i+1)).1.pool.val t = some (Tree.dagger c x, p) := by
+    rw [(r.return_side eq).2.1]
+    cases o <;> exact FMap.val_insert_self _ _ _
+  exact (Cfg.supports_thr peer head).2.1
+
 end SSA.Designated.SC.Std.ScriptOffers.Proofs
