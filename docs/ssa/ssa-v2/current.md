@@ -17,14 +17,19 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger includes [public releases through `13e05771b3`](https://github.com/hiloopai/silmaril-lean/commit/13e05771b312f692f32a543106b450e98f840a34)
-on 17 December 2026 and Silmaril’s [proofs of P1 and P2 for total
+This ledger includes [public releases through `dde5cb743f`](https://github.com/hiloopai/silmaril-lean/commit/dde5cb743f8348e17bcc211c1123d447416a1452)
+on 17 December 2026, including [P1 and P2 for total
 runs](comparisons/total-runs.md). The source pin for the 46 notes and
 874 Lean modules is `b0560279ae0041ad8f793478473b08c933f2d774`.
 Krishnaswami [completes the revised proof of deterministic reversal](#two-definitions-of-determinacy)
 and [removes the last premise on his closed heap example](#getting-the-joint-conclusion-from-a-standard-derivation).
 His [proposal for total triples](#total-triples-on-runs) leaves the
 calculus unchanged.
+
+**In the base calculus, S2 fails with the five contracts and no
+region axioms.** [The printed heap table and the two record equations](#remaining-proof-questions)
+require separate tests. This concerns finite derivations.
+The original weakening theorem for semantic validity still holds.
 
 The [nine-row comparison](comparisons/runs-5681a2c5.md) covers §4.15
 at `5681a2c5` with a [source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
@@ -54,9 +59,31 @@ is a finite derivation in the original calculus from arbitrary proofs.
 | --- | --- |
 | Meet | From `eqLab L t u M` and `eqLab L t u N`, derive `eqLab L t u (M.meet N)`. Meet takes the **union** of entry domains at an arrow. [Disjoint minimal heaps](../../../Silmaril/SSA/RecordBasis/README.md) suffice to test failure. |
 | Existential | From `eqLab L.wk t.wk u.wk B` in the witness context, derive `eqLab L t u B.ex` outside it. [One entry and one unrestricted exit](release.md#outstanding-statement-checks) suffice. The remaining witness sorts are location, value, thread id and lock. |
-| S2, a sufficient route to **both** | For every context and escaping producer `p` satisfying `IsolatedCell.Remaining p`, derive `Proven (ProducerTest.fresh p)` from `Proven (ProtectedNames.trial p)`. This [one fresh address test](comparisons/base-isolated-cell.md#exact-remaining-implication) is equivalent to weakening all four judgments. [Apply it to the two records](release.md#from-weakening-to-record-equations). |
 
-These reductions fix `Std.specs` (read, write, allocate, free, scheduler
+**The general weakening route fails with an empty equation table.**
+[Silmaril’s S2 counterexample](comparisons/inline-independence.md)
+uses an isolated allocation. Its unshifted equation is derivable.
+After adding one unused address both endpoints still typecheck and
+their meanings agree. At fresh inputs no derivation compares
+them at any unit-return exit. `SSA.BasePreservation.InlineModel`
+also gives separate failures for label equations and for both
+typings, which lose determinacy. Parameterized replacement is
+a sound strict extension at this table.
+
+Krishnaswami’s **printed** signature in §1.1 also requires the
+heap equations of §§4.7–4.8. S2 with those equations remains
+open. In the empty-table instance the negative result settles
+the [fresh-address test](comparisons/base-isolated-cell.md).
+It refutes **neither** record rule. For exact smaller targets,
+use [`RecordBasis.all_failure_iff`](../../../Silmaril/SSA/RecordBasis/Witness/Thms.lean).
+Existential hiding fails in some context iff binary meet fails
+on disjoint minimal heaps or hiding fails the narrower
+[`AmbiguousFailure`](../../../Silmaril/SSA/RecordBasis/Witness/Defs.lean)
+test at a base witness sort. In that test no witness accounts
+for all argument names and every admitted input allows another
+argument on a compatible heap.
+
+The empty-table results fix `Std.specs` (read, write, allocate, free, scheduler
 choice), `HeapTypicality.effects`, an empty region axiom table and
 all 123 base rules on an infinite name type with decidable equality.
 A [weaker allocator](comparisons/base-insertion.md) or an
@@ -67,6 +94,23 @@ The [S2 reduction at `c0daf590`](https://github.com/hiloopai/silmaril-lean/blob/
 and [record corollaries at `77d14af9`](https://github.com/hiloopai/silmaril-lean/blob/77d14af9c8d888a964919257fd48093f1f2d4aa5/Silmaril/SSA/BaseRuleRepair/Protected/Thms.lean)
 give no converse from the records to S2. The threaded calculus
 takes the record equations as rules.
+
+**What happens under an unused generator?** The
+[worked client](../../../tests/ssa/InlineOpening.lean) uses
+`DiscardName.close_eq` with the two shifted typings. Both regions
+with unused generators are provably equal. Open the generators
+at a fresh location and their bodies have no derivable equation.
+For the physical choice of implementations, `DiscardName.of_wk`
+recovers the original **total, deterministic, nonblocking** grade
+under an unused generator. It needs only total nonblocking typing
+of the weakened body. That body has no derivable deterministic
+grade at its ordinary weakened entry, even in partial mode.
+
+```sh
+p=Silmaril.SSA.BasePreservation
+lake build --wfail +$p.DiscardName.Thms +$p.InlineModel.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/InlineOpening.lean
+```
 
 Use the [record checklist](release.md#base-19-record-equations) to
 choose between input conditions and tests on the premise proof.
@@ -90,7 +134,8 @@ choose between input conditions and tests on the premise proof.
   [inline spelling](comparisons/inline-loss.md), **no total
   continuation** can restore the one-name replacement premise
   at the stronger exit. The shifted equation remains semantically
-  valid. This excludes one proof method.
+  valid. The [independence proof](comparisons/inline-independence.md)
+  excludes **all** derivations of that equation.
 - [When every live fresh address is visible](comparisons/base-visible-addresses.md)
   in the reply or at an old key, use `Visibility.fresh`. Given the
   ordinary total nonblocking trial, it suffices to find an equivalent
@@ -142,6 +187,14 @@ endpoint, even in a known, sound pool with peers. For all five
 comparisons it suffices that arbitrarily late batches of source
 rounds join all children before returning or stopping. In particular,
 a fork-free source works even if the target and exit fork.
+
+Children may also stay live forever. On the standard heap,
+[recurrence up to renaming](comparisons/recurrence.md) suffices.
+`Std.unif_of_recurrent` checks the projected loop. For
+`Std.infs_same_image_of_recurrent`, either receiving pool
+can supply recurrence. From every reachable position, each
+infinite internal path must revisit an orbit of the whole
+configuration arbitrarily late. The reservation may still grow.
 
 At `8f748f17` Krishnaswami proposes a new argument in refinement
 §4.15. Record the rest of a run as a script of observer moves
@@ -223,6 +276,11 @@ hypotheses from the general refutations.
 | [Base M9](comparisons/standard-reset.md) | Decide loop elimination of a precise reset under the five standard contracts and the empty equation table. Local removal fails, but its separating observer accepts loops with derivable round premises. |
 | [Threaded S8](../guides/ssa-heap-exchanges.md) | Decide lifting of full λ_lab equality with only partial endpoint typings at the outer flag on the standard heap. [One total typing suffices](../guides/ssa-heap-total.md). |
 | [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes, choice and absorption across free separately. Exchange across free fails. |
+
+For directional S7 tests, the [constructor matrix](../guides/ssa-thread-s7.md#cder)
+distinguishes the open typing questions for fork-fork, fork-past and
+total forward fork-join. Equations requiring two well-typed
+endpoints do not supply a missing typing at the original grade.
 
 **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
 still needs a premise on which resources the other operation uses.
@@ -1035,12 +1093,13 @@ are semantically valid. The [remaining test](release.md#outstanding-statement-ch
 concerns syntactic derivability. The later concurrent calculus
 takes both as rules. For the base calculus with the five standard
 contracts, [one fresh-address comparison](release.md#from-weakening-to-record-equations)
-would imply both. Individual proofs can use protected names today.
+would imply both. Its universal premise is false with an empty
+region axiom table. Individual proofs can use protected names.
 
 | Test | Result at this revision |
 | --- | --- |
 | [Base S4 and S13](release.md#base-weakening-insertion-and-sequencing) · #12692, #12698, #12714, #12718 | **S4 refuted even with two total premises.** The first test weakens allocation. The second retains the exact built-ins, adds one allocator and admits the 14 typed heap and two havoc rules. Even with a restricted receiver, no partial typing or equation survives at the specified assertions. Weakening (S2) also fails there. S13 uses sequencing laws and, for arbitrary label grades, representability. |
-| [Base S2](comparisons/base-address-test.md) · #12695, #12705, #12713, #12733, #12737 | **Open for the five standard contracts**, standard effects and empty region axiom table. Weakening all four judgments is equivalent to opening an equation of [constant labels](comparisons/base-abstraction.md) or [unused generators](comparisons/base-discard-name.md) at one fresh location. The negative reflection test changes allocation. |
+| [Base S2](comparisons/base-address-test.md) · #12695, #12705, #12713, #12733, #12737 | **[Refuted separately for all four judgments](comparisons/inline-independence.md)** with the five contracts, standard effects and empty equation table. The printed axioms give a different question. Weakening all four judgments is equivalent to opening an equation of [constant labels](comparisons/base-abstraction.md) or [unused generators](comparisons/base-discard-name.md) at one fresh location. The earlier negative reflection test changes allocation. |
 | [Base §1.9](release.md#base-19-record-equations) · #12716, #12731, #12736 | [Loop-free real heap labels](../../../Silmaril/SSA/RecordSaturation/README.md) satisfy both rules. Under the standard table, one entry, one unrestricted exit and four possible witness sorts suffice to test general hiding. A sound [allocator redirection](../../../Silmaril/SSA/BaseInsertion/Signature/RecordTests/README.md) cannot separate the final equations in sequential data contexts. |
 | [S2 producer test](comparisons/base-isolated-cell.md) · #12741, #12744, #12746–51 | Remove the caller and frame. From one total nonblocking typing, test the equation at one fresh address. [Staged observations](comparisons/stage-isolated-observations.md) and [ghost key checks](comparisons/ghost-key-transfer.md) settle further cases, even when stronger retyping of the producer is impossible. |
 | [§1.9 proof routes](comparisons/revisions-dec16.md#choosing-a-base-proof) · #12740, #12743, #12745, #12752–55 | Returning recursive heap labels satisfy both rules. Other proofs check the intermediate inferences or recover an argument from a witness and temporary cells. The minimal-heap reductions and failure of outcome-only reasoning with choice leave both unrestricted conclusions open. |
@@ -1082,7 +1141,7 @@ For the printed hypotheses and remaining conclusions see the
 | --- | --- | --- |
 | [Native LetIter · #12662](../../../Silmaril/Calculi/SSABridge/Reflection/README.md) | **Equivalence at the translated signature.** The native abort extension preserves and reflects all intrinsic λ_iter equations for open terms and both endpoint bounds. It also tests λ_lab equality through `D`. | The historical test needs abort sequencing on both sides. The [worked examples](acceptance.md) combine the result with recursive MLIR (#12661) and total heap S8 (#12652). The partial separation (#12659) still applies. |
 | [Sail lifetimes · #12663](../../../Silmaril/Machine/MemInterface/V2/Sail/LifetimeOwnership/README.md) | **Proved for finite admissible words.** CSL supplies exclusive byte permissions even across allocation and free. SC, synchronized RA and drained FIFO TSO agree on replies and the final heap. Both race checks pass. | Numeric single-byte tickets, successful fresh allocations and no reuse within the word. Replay gives a pinned path. It does not characterize all source schedules. |
-| [Base S2, S7 at an observation · #12665](comparisons/base-coarse-observe.md) | **Directional.** Under functionality and the required resource, eliminating a head observation preserves the exact typing and yields an equation. Insertion can lose every typing even for a unit reply. | In the forwarding example, replacement as a last rule requires all caller environments to have empty name support. A different derivation preserves the equation. This leaves S2 open. |
+| [Base S2, S7 at an observation · #12665](comparisons/base-coarse-observe.md) | **Directional.** Under functionality and the required resource, eliminating a head observation preserves the exact typing and yields an equation. Insertion can lose every typing even for a unit reply. | In the forwarding example, replacement as a last rule requires all caller environments to have empty name support. A different derivation preserves the equation. It does not separate the shifted endpoints. |
 | [Parallel §§8.1, 9.4(d) · #12666](../../../Silmaril/SSA/RALockRegistry/README.md) | **Obstruction to a proposed extension.** A free lock's view key and guarded domain at exit must be public in the restricted outcome. Registering all legal keys can make the parallel post unsupported, excluding every exit. | The free flags carry the discrete action. The key-indexed family itself can respect permutations. The finite lock context of §8.1 excludes creation and hiding. See [the checklist](release.md#questions-distinct-from-these-obligations) for the later dynamic table. |
 
 ### Judgments and observations in the notes
@@ -1090,7 +1149,7 @@ For the printed hypotheses and remaining conclusions see the
 | Claim and public proof | Decision | Boundary |
 | --- | --- | --- |
 | [Base S2, S7 · #12626](comparisons/base-total-exits.md) | **Proved on embedded λ_lab.** `producer` recovers a stronger fresh exit even when the private name escapes. Contextual stoup β in either direction preserves mode, contract, grade and the equation, even with total loops and active read-only invariance. | The producer certificate uses a total typing at the one-name exit. Ghost terms have [counterexamples](comparisons/base-invariant.md). |
-| [Base S2, live names · #12649](comparisons/base-live-names.md) | **Restricted weakening.** At a one-name replacement site, a private name may survive in the result or the heap. For each inhabited input either preserve visible names under substitution or exhibit one unbound exit. Together with producer certificates this covers nested replacements. | Unrestricted weakening in the fixed standard table is open. A failure would need a non-read-only ghost producer with one bound name live on every run at a newly exposed input. Failure to reapply replacement need not preclude another derivation. |
+| [Base S2, live names · #12649](comparisons/base-live-names.md) | **Restricted weakening.** At a one-name replacement site, a private name may survive in the result or the heap. For each inhabited input either preserve visible names under substitution or exhibit one unbound exit. Together with producer certificates this covers nested replacements. | The [isolated inline producer](comparisons/inline-independence.md) meets the necessary live-name condition. The extra interpretation respects all 123 rules and separates the endpoints. |
 | [Base S2, S7 at a ghost binder · #12660](comparisons/base-inhale-new.md) | **Directional.** From an empty-heap location inhale derive generation at the same mode, exit and grade. The reverse can lose every typing. Recoding the producer can recover replacement equations even with live names. | Given ordinary transport of caller typings, final replacement is possible exactly when the original producer has a stronger total nonblocking typing. `Test.parallel` recovers a comparison by a different proof. |
 | [Base S7 at a parallel head · #12635](comparisons/base-par-beta.md) | **Typing holds for embedded rewrites.** Either thread can change by any λ_lab equation. **Congruence fails.** Four typable spellings of one tree have four distinct equation classes. | Standard contracts, empty base table. On inhabited inputs the head forces partial mode and no effect promises. Ghost stoup β can lose all typings in either direction on either side. |
 | [Threaded S8 · #12652](../guides/ssa-heap-total.md) | **Proved with one total typing on the standard heap.** Full λ_lab equality, either flag, region or label. Retains the contract and effects. | [Two partial typings fail for the inner flag](../guides/ssa-heap-cycles.md). Even [all eleven exchanges · #12659](../guides/ssa-heap-exchanges.md) fail. At least one of four cancellation laws is necessary. The full partial outer case is open. [Two total typings can fail with other contracts](../guides/ssa-total-exits.md). |
