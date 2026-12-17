@@ -1,25 +1,12 @@
 module
 
 public import Silmaril.SSA.RunCong.ThreadLaws.Defs
-public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawNewlockR.Thms
-public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawReleaseR.Thms
-public import Silmaril.SSA.KrishnaswamiRuns.Thread.PoolUnframe.Thms
-public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawDetachR.Thms
-public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawForkForkR.Thms
-public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawForkJoinR.Thms
-public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawJoinR.Thms
-public import Silmaril.SSA.KrishnaswamiStageSound.Thread.PoolLawForkFirstR.Thms
-public import Silmaril.SSA.KrishnaswamiStageSound.Thread.PoolLawForkPastR.Thms
-import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Locks
-import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Detach
-import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkFork
-import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkJoin
-import Silmaril.Proofs.SSA.RunCong.ThreadLaws.JoinFork
-import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkPast
-import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkFirst
+public import Silmaril.SSA.RunCong.ThreadLaws.Trees.Thms
+public import Silmaril.SSA.KrishnaswamiRunTriples.Thread.PoolLawGoalsR.Thms
+import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Regions
 
 /-!
-Laws of the SC order on runs.
+Individual SC thread laws and the assembled interface on runs.
 
 Neel Krishnaswami, *ssa-v2*, notes/concurrent/refinement.md §4.15, row 9,
 at 212a869c4e9041f8e76f2ae708ad5dfabe25f039. New Silmaril proofs, 17 December 2026.
@@ -27,330 +14,132 @@ at 212a869c4e9041f8e76f2ae708ad5dfabe25f039. New Silmaril proofs, 17 December 20
 
 @[expose] public section
 
-universe u
+namespace SSA.Designated
 
-namespace SSA.Pool
+open _root_.SSA.Ref
+open _root_.SSA.Designated.SC
 
 open Nom SepAlg
+
 open scoped Pointwise ProdAlg
 
-variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
-  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
-  {X : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
-  {M : Machine 𝔸 S W} {E : Env 𝔸 W Fml X}
+namespace Ref
 
-section Pools
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type}
+  [NomSepAlg 𝔸 W]
+  {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
 
-variable {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} {D : Finset 𝔸}
-  {c c' : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+/-- Use a tree law at every admitted region entry with the given return post. -/
+theorem poolEqAt_of_runs {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l}
+    {s s' : CTm T Γ ξ l .reg} {P : CAssn T Γ}
+    (hv : (scRuns T).ValidReg L s P) (hv' : (scRuns T).ValidReg L s' P)
+    (h : ∀ γ, PoolEqTRuns T (s.den γ) (s'.den γ)) : PoolEqAtR s s' P :=
+  RunLaw.poolEqAt_of_runs hv hv' h
 
-/-- Compare pools at valid starts to prove refinement. -/
-theorem LeR.of_valid_pools (hW : NomSepAlg.W1 𝔸 W)
-    (hc : ValidRuns M sem (fun _ => Set.univ) Sp D c p)
-    (hc' : ValidRuns M sem (fun _ => Set.univ) Sp D c' p)
-    (h : ValidPools M sem Sp D c c' p) : LeR M sem Sp D c c' p :=
-  RunLaw.of_valid_pools hW hc hc' h
+theorem poolLaw_newlockDestroy_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X : Type}
+    [Nominal 𝔸 X] (R : T.Fml) (r : T.Tr X) :
+    PoolEqTRuns T (newlockT T R fun ℓ => destroyT T ℓ r) r :=
+  RunLaw.poolLaw_newlockDestroy_runs hE hW1 R r
 
-end Pools
+theorem poolLaw_acquireRelease_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {Γ : Ctx S}
+    {ξ : Comp Γ}
+    {l : S.LTy} {L : LTyR T.parts Γ l} {F : CAssn T Γ} {m : WithTop ℕ} {O : Finset ℕ}
+    (R : FmlIn T Γ) (v : Tm S .pure ξ.ctx (.base T.lck)) (r : CTm T Γ ξ l .reg)
+    (hv : (scRuns T).ValidReg L (.acquire v (.release v r))
+      (((obsA T Γ m O).star (lockA 1 one_pos (le_refl 1) v.lg R)).star F))
+    (hv' : (scRuns T).ValidReg L r (((obsA T Γ m O).star (lockA 1 one_pos (le_refl 1) v.lg R)).star F)) :
+    PoolEqAtR (.acquire v (.release v r)) r
+      (((obsA T Γ m O).star (lockA 1 one_pos (le_refl 1) v.lg R)).star F) :=
+  RunLaw.poolLaw_acquireRelease_runs hE hW1 R v r hv hv'
 
-section Locks
+theorem poolLaw_joinJoin_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X : Type}
+    [Nominal 𝔸 X] (a b : 𝔸) (r : T.Tr X) :
+    PoolEqTRuns T (joinT T a (joinT T b r)) (joinT T b (joinT T a r)) :=
+  RunLaw.poolLaw_joinJoin_runs hE hW1 a b r
 
-variable {t a b ℓ : 𝔸} {R : Fml} {r : Tree (thrSigF 𝔸 Fml S).R X}
-  {p : Part 𝔸 W Fml}
+theorem poolLaw_detachJoin_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X : Type}
+    [Nominal 𝔸 X] (a b : 𝔸) (r : T.Tr X) :
+    PoolEqTRuns T (detachT T a (joinT T b r)) (joinT T b (detachT T a r)) :=
+  RunLaw.poolLaw_detachJoin_runs hE hW1 a b r
 
+theorem poolLaw_detachDetach_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X : Type}
+    [Nominal 𝔸 X] (a b : 𝔸) (r : T.Tr X) :
+    PoolEqTRuns T (detachT T a (detachT T b r)) (detachT T b (detachT T a r)) :=
+  RunLaw.poolLaw_detachDetach_runs hE hW1 a b r
 
-/-- Acquiring then releasing a whole unlocked cell has no observable effect. -/
-theorem EquivR.acquire_release_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
-    {D : Finset 𝔸} {R : Fml} {p₀ : Part 𝔸 W Fml}
-    (hfull : Join p₀ (cell W ℓ (LCell.full false R)) p)
-    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (acquireN ℓ (releaseN ℓ r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D r p) :
-    EquivR M sem Sp D (acquireN ℓ (releaseN ℓ r)) r p :=
-  RunLaw.acquire_release hW hE hsem hfull hs hs'
+theorem poolLaw_detachNewlock_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X : Type}
+    [Nominal 𝔸 X] (a : 𝔸) (R : T.Fml) (r : 𝔸 → T.Tr X) :
+    PoolEqTRuns T (detachT T a (newlockT T R r)) (newlockT T R fun ℓ => detachT T a (r ℓ)) :=
+  RunLaw.poolLaw_detachNewlock_runs hE hW1 a R r
 
-/-- Creating and destroying a fresh lock has no observable effect. -/
-theorem EquivR.newlock_destroy_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
-    {D : Finset 𝔸}
-    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (newlockN R fun ℓ => destroyN ℓ r) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D r p) :
-    EquivR M sem Sp D (newlockN R fun ℓ => destroyN ℓ r) r p :=
-  RunLaw.newlock_destroy hW hE hsem hs hs'
+theorem poolLaw_detachAcquire_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X : Type}
+    [Nominal 𝔸 X] (a ℓ : 𝔸) (r : T.Tr X) :
+    PoolEqTRuns T (detachT T a (acquireT T ℓ r)) (acquireT T ℓ (detachT T a r)) :=
+  RunLaw.poolLaw_detachAcquire_runs hE hW1 a ℓ r
 
-/-- Two successive joins can be scheduled in the opposite order. -/
-theorem LeR.join_join_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
-    {D : Finset 𝔸}
-    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (joinN a (joinN b r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D (joinN b (joinN a r)) p) :
-    LeR M sem Sp D (joinN a (joinN b r)) (joinN b (joinN a r)) p :=
-  RunLaw.join_join hW hE hsem hs hs'
+theorem poolLaw_detachRelease_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X : Type}
+    [Nominal 𝔸 X] (a ℓ : 𝔸) (r : T.Tr X) :
+    PoolEqTRuns T (detachT T a (releaseT T ℓ r)) (releaseT T ℓ (detachT T a r)) :=
+  RunLaw.poolLaw_detachRelease_runs hE hW1 a ℓ r
 
-/-- Commuting joins at any stop post, in both directions. -/
-theorem EquivR.join_join_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
-    {D : Finset 𝔸}
-    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (joinN a (joinN b r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D (joinN b (joinN a r)) p) :
-    EquivR M sem Sp D (joinN a (joinN b r)) (joinN b (joinN a r)) p :=
-  ⟨LeR.join_join_runs hW hE hsem hs hs', LeR.join_join_runs hW hE hsem hs' hs⟩
+theorem poolLaw_detachDestroy_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X : Type}
+    [Nominal 𝔸 X] (a ℓ : 𝔸) (r : T.Tr X) :
+    PoolEqTRuns T (detachT T a (destroyT T ℓ r)) (destroyT T ℓ (detachT T a r)) :=
+  RunLaw.poolLaw_detachDestroy_runs hE hW1 a ℓ r
 
-end Locks
+theorem poolLaw_detachFork_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X Z : Type}
+    [Nominal 𝔸 X] [Nominal 𝔸 Z] (a : 𝔸) (P Q : T.Fml) (c : T.Tr Z) (r : 𝔸 → T.Tr X) :
+    PoolEqTRuns T (detachT T a (forkT T P Q c r)) (forkT T P Q c fun b => detachT T a (r b)) :=
+  RunLaw.poolLaw_detachFork_runs hE hW1 a P Q c r
 
-section Detach
+theorem poolLaw_forkJoin_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X Z : Type}
+    [Nominal 𝔸 X] [Nominal 𝔸 Z] (P Q : T.Fml) (c : T.Tr Z) (r : T.Tr X) (hc : Tree.ChildStops c) :
+    PoolEqTRuns T (forkT T P Q c fun a => joinT T a r) (Tree.bind c fun _ => r) :=
+  RunLaw.poolLaw_forkJoin_runs hE hW1 P Q c r hc
 
-variable {t a : 𝔸}
+theorem poolLaw_forkFork_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W) {X Z₁ Z₂ : Type}
+    [Nominal 𝔸 X] [Nominal 𝔸 Z₁] [Nominal 𝔸 Z₂] (P₁ Q₁ P₂ Q₂ : T.Fml) (c₁ : T.Tr Z₁)
+    (c₂ : T.Tr Z₂) (r : 𝔸 → 𝔸 → T.Tr X) :
+    PoolEqTRuns T (forkT T P₁ Q₁ c₁ fun a => forkT T P₂ Q₂ c₂ fun b => r a b)
+      (forkT T P₂ Q₂ c₂ fun b => forkT T P₁ Q₁ c₁ fun a => r a b) :=
+  RunLaw.poolLaw_forkFork_runs hE hW1 P₁ Q₁ P₂ Q₂ c₁ c₂ r
 
-section Node
+theorem poolLaw_forkFirst_runs (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅) {Es : EffSem I} {𝓔 : CEffAlg T}
+    {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {P₀ Φ : CAssn T Γ} {A : S.Ty}
+    (P Q : FmlIn T Γ) {c : CTm T Γ ξ (.arr .unit) .reg} {φ : Fx} {εc : 𝓔.E Γ}
+    (d : CTm T Γ ξ (.arr A) .reg) (r : CTm T (A :: Γ) ξ.c l .reg) (hc : c.Local)
+    (hΦ : Φ.IsPure) (hent : P₀.Entails Φ)
+    (hct : (CJudg.reg .tot (.arr .unit ((obsA T (.unit :: Γ) Q.lv ∅).star Q.wk.assn) φ) c
+      (((obsA T Γ Q.lv ∅).star P.assn).and Φ) εc).Valid Es)
+    (hv : (scRuns T).ValidReg L
+      (.fork P Q c (.slet (.lam (.join (.var (.s .z)) (r.ren MRen.wkC.liftC))) d.wk)) P₀)
+    (hv' : (scRuns T).ValidReg L (.slet (.lam (CTm.wk (.slet (.lam r) d))) c) P₀) :
+    PoolEqAtR (.fork P Q c (.slet (.lam (.join (.var (.s .z)) (r.ren MRen.wkC.liftC))) d.wk))
+      (.slet (.lam (CTm.wk (.slet (.lam r) d))) c) P₀ :=
+  RunLaw.poolLaw_forkFirst_runs hE hI hW1 hL hnb P Q d r hc hΦ hent hct hv hv'
 
-variable {k : ThrKind.{u}} {v : (thrSigF 𝔸 Fml S).Arg (.inr k)}
-  {κ κ' : (thrSigF 𝔸 Fml S).R ⟨.inr k, v⟩ → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+theorem poolLaw_forkPast_runs (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅) {Es : EffSem I} {𝓔 : CEffAlg T}
+    {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {F : CAssn T Γ} {A : S.Ty}
+    (P Q : FmlIn T Γ) (c : CTm T Γ ξ (.arr .unit) .reg) {d : CTm T Γ ξ (.arr A) .reg}
+    {Ld : LTyR T.parts Γ (.arr A)} {εd : 𝓔.E Γ} (r : CTm T (A :: .base T.tid :: Γ) ξ.c.c l .reg)
+    (hd : d.Local) (hdt : (CJudg.reg .tot Ld d F εd).Valid Es)
+    (hv : (scRuns T).ValidReg L (.fork P Q c (.slet (.lam r) d.wk)) (P.assn.star F))
+    (hv' : (scRuns T).ValidReg L (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap9BA))) d)
+      (P.assn.star F)) :
+    PoolEqAtR (.fork P Q c (.slet (.lam r) d.wk))
+      (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap9BA))) d) (P.assn.star F) :=
+  RunLaw.poolLaw_forkPast_runs hE hI hW1 hL hnb P Q c r hd hdt hv hv'
 
-/-- Detach commutes with each of the six non-fork, non-stop thread nodes. -/
-theorem EquivR.detach_past_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
-    {D : Finset 𝔸} (hk : k ≠ .fork) (hk' : k ≠ .stop)
-    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (detachN a (Tree.node ⟨.inr k, v⟩ κ)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D
-      (Tree.node ⟨.inr k, v⟩ fun x => detachN a (κ x)) p) :
-    EquivR M sem Sp D (detachN a (Tree.node ⟨.inr k, v⟩ κ))
-      (Tree.node ⟨.inr k, v⟩ fun x => detachN a (κ x)) p :=
-  RunLaw.detach_past hW hE hsem hk hk' hs hs'
+theorem poolThreadLaws_runs (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅) (Es : EffSem I) (𝓔 : CEffAlg T) :
+    PoolThreadLawsRuns T Es 𝓔 :=
+  RunLaw.poolThreadLaws_runs hE hI hW1 hL hnb Es 𝓔
 
-end Node
+end Ref
 
-section Fork
-
-variable {P Qf : Fml}
-  {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .fork, (P, Qf)⟩ → Tree (thrSigF 𝔸 Fml S).R X}
-  {p : Part 𝔸 W Fml}
-
-/-- Detach commutes with a fork, moving only into the parent branch. -/
-theorem EquivR.detach_fork_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
-    {D : Finset 𝔸}
-    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D
-      (detachN a (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D
-      (Tree.node ⟨.inr .fork, (P, Qf)⟩ (detachK a κ)) p) :
-    EquivR M sem Sp D (detachN a (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ))
-      (Tree.node ⟨.inr .fork, (P, Qf)⟩ (detachK a κ)) p :=
-  RunLaw.detach_fork hW hE hsem hs hs'
-
-end Fork
-
-end Detach
-
-section ForkFork
-
-variable {P₁ Q₁ P₂ Q₂ : Fml} {k₁ k₂ : Tree (thrSigF 𝔸 Fml S).R X}
-  {r : 𝔸 → 𝔸 → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
-
-/-- Schedule two forks in the opposite order, preserving the association of their ids. -/
-theorem LeR.fork_fork_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {D : Finset 𝔸}
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (forkN P₁ Q₁ k₁ fun a => forkN P₂ Q₂ k₂ fun b => r a b) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (forkN P₂ Q₂ k₂ fun b => forkN P₁ Q₁ k₁ fun a => r a b) p) :
-    LeR M sem (fun _ => ∅) D (forkN P₁ Q₁ k₁ fun a => forkN P₂ Q₂ k₂ fun b => r a b)
-      (forkN P₂ Q₂ k₂ fun b => forkN P₁ Q₁ k₁ fun a => r a b) p :=
-  RunLaw.fork_fork hW hE hsem hs hs'
-
-/-- Swapping two successive forks preserves all five observations. -/
-theorem EquivR.fork_fork_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {D : Finset 𝔸}
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (forkN P₁ Q₁ k₁ fun a => forkN P₂ Q₂ k₂ fun b => r a b) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (forkN P₂ Q₂ k₂ fun b => forkN P₁ Q₁ k₁ fun a => r a b) p) :
-    EquivR M sem (fun _ => ∅) D (forkN P₁ Q₁ k₁ fun a => forkN P₂ Q₂ k₂ fun b => r a b)
-      (forkN P₂ Q₂ k₂ fun b => forkN P₁ Q₁ k₁ fun a => r a b) p :=
-  ⟨LeR.fork_fork_runs hW hE hsem hs hs',
-    LeR.fork_fork_runs (r := fun b a => r a b) hW hE hsem hs' hs⟩
-
-end ForkFork
-
-section ForkJoin
-
-variable {t : 𝔸} {P Q : Fml}
-  {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
-  {Z : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Z} {r : Tree (thrSigF 𝔸 Fml S).R X}
-  {p : Part 𝔸 W Fml}
-
-/-- A fork immediately followed by a join refines sequential execution. -/
-theorem LeR.fork_join_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {D : Finset 𝔸} (hc : Tree.ChildStops c)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind c fun _ => r) p) :
-    LeR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r))
-      (Tree.bind c fun _ => r) p :=
-  RunLaw.fork_join hW hE hsem hc hs hs'
-
-end ForkJoin
-
-section JoinFork
-
-variable {t : 𝔸} {P Q : Fml}
-  {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
-  {Z : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Z} {r : Tree (thrSigF 𝔸 Fml S).R X}
-  {p : Part 𝔸 W Fml}
-
-/-- Sequential execution refines a fork followed immediately by its join. -/
-theorem LeR.join_fork_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {D : Finset 𝔸} (hc : Tree.ChildStops c)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind c fun _ => r) p) :
-    LeR M sem (fun _ => ∅) D (Tree.bind c fun _ => r)
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r)) p :=
-  RunLaw.join_fork hW hE hsem hc hs hs'
-
-/-- Fork-join at two run-valid endpoints. Nested children must not return. -/
-theorem EquivR.fork_join_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    {D : Finset 𝔸} (hc : Tree.ChildStops c)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind c fun _ => r) p) :
-    EquivR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r))
-      (Tree.bind c fun _ => r) p :=
-  ⟨LeR.fork_join_runs hW hE hsem hc hs hs', LeR.join_fork_runs hW hE hsem hc hs hs'⟩
-
-end JoinFork
-
-section ForkPast
-
-variable {t : 𝔸} {P Q : Fml}
-  {cc : Tree (thrSigF 𝔸 Fml S).R X} {Zd : Type u} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
-  {r : 𝔸 → Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
-
-/-- Move a fork past a total local region of the parent. -/
-theorem LeR.fork_past_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
-    {D : Finset 𝔸} (hloc : Machine.Acts (M.LocalNode Fml) d)
-    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
-      ∃ (lvl : Fml → ℕ) (Qd : PostT 𝔸 W Fml Zd) (Sd : PostP 𝔸 W Fml) (m : WithTop ℕ)
-        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qd Sd D d pp m O)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p) :
-    LeR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r))
-      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p :=
-  RunLaw.fork_past hW hE hI hP hsem hnb hloc htot hs hs'
-
-/-- Perform the fork before a total local region of the parent. -/
-theorem LeR.past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
-    {D : Finset 𝔸} (hloc : Machine.Acts (M.LocalNode Fml) d)
-    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
-      ∃ (lvl : Fml → ℕ) (Qd : PostT 𝔸 W Fml Zd) (Sd : PostP 𝔸 W Fml) (m : WithTop ℕ)
-        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qd Sd D d pp m O)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p) :
-    LeR M sem (fun _ => ∅) D
-      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x))
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p :=
-  RunLaw.past_fork hW hE hI hP hsem hnb hloc htot hs hs'
-
-/-- Fork-past holds on runs when the moved parent region is local and total. -/
-theorem EquivR.fork_past_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
-    {D : Finset 𝔸} (hloc : Machine.Acts (M.LocalNode Fml) d)
-    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
-      ∃ (lvl : Fml → ℕ) (Qd : PostT 𝔸 W Fml Zd) (Sd : PostP 𝔸 W Fml) (m : WithTop ℕ)
-        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qd Sd D d pp m O)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p) :
-    EquivR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r))
-      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p :=
-  ⟨LeR.fork_past_runs hW hE hI hP hsem hnb hloc htot hs hs',
-    LeR.past_fork_runs hW hE hI hP hsem hnb hloc htot hs hs'⟩
-
-end ForkPast
-
-section ForkFirst
-
-variable {t : 𝔸} {P Q : Fml}
-  {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
-  {Zc Zd : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Zc} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
-  {r : Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
-
-/-- Run the local total child first, then the parent and the continuation. -/
-theorem LeR.fork_first_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
-    {D : Finset 𝔸} (hd : Tree.ChildStops d) (hloc : Machine.Acts (M.LocalNode Fml) c)
-    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
-      ∃ (lvl : Fml → ℕ) (Qc : PostT 𝔸 W Fml Zc) (Sc : PostP 𝔸 W Fml) (m : WithTop ℕ)
-        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qc Sc D c pc m O)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.bind c fun _ => Tree.bind d r) p) :
-    LeR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r))
-      (Tree.bind c fun _ => Tree.bind d r) p :=
-  RunLaw.fork_first hW hE hI hP hsem hnb hd hloc htot hs hs'
-
-/-- Simulate sequential execution with the child spawned and joined. -/
-theorem LeR.first_fork_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
-    {D : Finset 𝔸} (hd : Tree.ChildStops d) (hloc : Machine.Acts (M.LocalNode Fml) c)
-    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
-      ∃ (lvl : Fml → ℕ) (Qc : PostT 𝔸 W Fml Zc) (Sc : PostP 𝔸 W Fml) (m : WithTop ℕ)
-        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qc Sc D c pc m O)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.bind c fun _ => Tree.bind d r) p) :
-    LeR M sem (fun _ => ∅) D (Tree.bind c fun _ => Tree.bind d r)
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p :=
-  RunLaw.first_fork hW hE hI hP hsem hnb hd hloc htot hs hs'
-
-/-- Fork-first holds on runs with the original local total child and nested-child condition. -/
-theorem EquivR.fork_first_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
-    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
-    {D : Finset 𝔸} (hd : Tree.ChildStops d) (hloc : Machine.Acts (M.LocalNode Fml) c)
-    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
-      ∃ (lvl : Fml → ℕ) (Qc : PostT 𝔸 W Fml Zc) (Sc : PostP 𝔸 W Fml) (m : WithTop ℕ)
-        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qc Sc D c pc m O)
-    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p)
-    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
-      (Tree.bind c fun _ => Tree.bind d r) p) :
-    EquivR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r))
-      (Tree.bind c fun _ => Tree.bind d r) p :=
-  ⟨LeR.fork_first_runs hW hE hI hP hsem hnb hd hloc htot hs hs',
-    LeR.first_fork_runs hW hE hI hP hsem hnb hd hloc htot hs hs'⟩
-
-end ForkFirst
-
-end SSA.Pool
+end SSA.Designated

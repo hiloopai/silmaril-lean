@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RunCong.ThreadLaws.Defs
+public import Silmaril.SSA.RunCong.ThreadLaws.Trees.Defs
 
 /-!
 Building the order from valid pool comparisons.
