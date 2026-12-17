@@ -101,4 +101,33 @@ example (h : (EqSemRuns.ofPool T he hi hw hl hinf).Reg L r r' P) :
     RunEffects.RegLe r' r P :=
   PoolRelRuns.Reg.le h.symm
 
+-- The new instance supplies both infinite observations with no loop premise.
+example : (SSA.SC.EqSemRuns.pool T he hi hw hl).Reg L r r' P ↔ PoolRelRuns.Reg L r r' P :=
+  Iff.rfl
+
+example : (EqSemRuns.pool T he hi hw hl).Lab L t t' K ↔ PoolRelRuns.Lab L t t' K :=
+  Iff.rfl
+
+-- Projecting the two observations from the full order gives the same instance.
+example : EqSemRuns.ofPool T he hi hw hl
+    (RunCong.Iter.inf (RunCong.iter (T := T) hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
+      (Model.mt_noInvent hi hw))) = EqSemRuns.pool T he hi hw hl := rfl
+
+example {L' : LTyR T.parts Γ l} {δ : Fx}
+    (h : (EqSemRuns.pool T he hi hw hl).Reg L r r' P) :
+    RunEffects.Reg .part L' r P δ ↔ RunEffects.Reg .part L' r' P δ :=
+  PoolRelRuns.Reg.partial_iff h hw L' δ
+
+-- Total subsumption retains a separate triple for the lower endpoint.
+-- Its requested exit stoup need not be the stoup of the equation.
+example {L' : LTyR T.parts Γ l} {δ : Fx}
+    (h : (EqSemRuns.pool T he hi hw hl).Reg L r r' P) (lower : (scTot T).ValidReg L' r P)
+    (upper : RunEffects.EffReg L' r' P δ) : RunEffects.Reg .tot L' r P δ :=
+  RunEffects.Reg.subTotal hw (PoolRelRuns.Reg.le h) lower upper
+
+example {L' : LTyR T.parts Γ l}
+    (h : (EqSemRuns.pool T he hi hw hl).Lab L t t' K) (lower : (scTot T).ValidLab L' t K)
+    (upper : RunEffects.EffLab L' t' K) : RunEffects.Lab .tot L' t K :=
+  RunEffects.Lab.subTotal hw (PoolRelRuns.Lab.le h) lower upper
+
 end SSA.Designated.SC
