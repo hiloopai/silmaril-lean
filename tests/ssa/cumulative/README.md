@@ -8,8 +8,8 @@ at one of the commits below. Set `SSA_V2` to its absolute path.
 Run both blocks from the Silmaril root in the same Bash session with
 both toolchains available through elan. Each source pin has a separate
 inventory. The [historical import](../../../docs/ssa/ssa-v2/krishnaswami-2cf150ea.md)
-and [later import](../../../docs/ssa/ssa-v2/krishnaswami-1eb1e67f.md)
-each cover two pins.
+covers two pins. The [later import](../../../docs/ssa/ssa-v2/krishnaswami-1eb1e67f.md)
+covers three, including the source immediately before F0.
 
 ## Export under the source toolchain
 
@@ -26,13 +26,15 @@ maps=("$t/names.tsv")
 case "$pin" in
   2cf150eaba886f3be0bd3ebb420418dd3dac3aef) suffix='' ;;
   1d6c8bd434038c55485d537832a945dc6a7d673c) ;;
-  f103e7f4d8610c940e6caaf04c34d377ca9d05e1|1eb1e67f1527e94652b69e5cc936b85c4a3e0011)
+  f103e7f4d8610c940e6caaf04c34d377ca9d05e1|\
+  dc3d317947fdbd82d63c40be66322a379f4c297c|\
+  1eb1e67f1527e94652b69e5cc936b85c4a3e0011)
     m=Silmaril.SSA.Krishnaswami1eb1e67f.Thms
     audit=joint-1eb1e67f
     maps+=("$t/f103e7f4.tsv")
-    if [[ $suffix == -1eb1e67f ]]; then
+    if [[ $suffix != -f103e7f4 ]]; then
       maps+=("$t/1eb1e67f.tsv")
-      exporter=export-1eb1e67f
+      exporter=export-113
     fi ;;
   *) echo "Unknown source pin" >&2; exit 1 ;;
 esac
@@ -74,7 +76,7 @@ distinct kernel names.
 1. Non-internal names with compiler ranges in SSA modules. Repeated
    names are checked at each source location.
 2. `CDerOn`, `CStep` and their constructors. Each has 112 through
-   `f103e7f4` and 113 at `1eb1e67f`.
+   `f103e7f4` and 113 at `dc3d3179` and `1eb1e67f`.
 3. Every other SSA constant still referenced by the exported types
    and definition values, recursively. This includes projection
    parents, constructors and the right-hand sides of recursor rules.

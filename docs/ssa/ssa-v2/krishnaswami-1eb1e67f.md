@@ -127,22 +127,23 @@ divergence cases, remains open at this pin. See the
 
 ## Declaration coverage
 
-| Source inventory | `f103e7f4` | `1eb1e67f` |
-| --- | ---: | ---: |
-| SSA modules | 916 | 927 |
-| Distinct public names with source ranges | 20,386 | 20,637 |
-| Definition values among those names | 3,226 | 3,277 |
-| Indexed derivations, steps and their constructors | 226 | 228 |
-| Further dependencies after expansion | 384 | 386 |
+| Source inventory | `f103e7f4` | `dc3d3179` | `1eb1e67f` |
+| --- | ---: | ---: | ---: |
+| SSA modules | 916 | 926 | 927 |
+| Distinct public names with source ranges | 20,386 | 20,625 | 20,637 |
+| Definition values among those names | 3,226 | 3,276 | 3,277 |
+| Indexed derivations, steps and their constructors | 226 | 228 | 228 |
+| Further dependencies after expansion | 384 | 386 | 386 |
 
-Between the two pins, 161 ranged signatures and 16 ranged
+From `f103e7f4` to `1eb1e67f`, 161 ranged signatures and 16 ranged
 definition values change. There are 270 new spellings and 19
 retired ones. These are structural differences in expanded
 expressions. A change of name need not change a proposition.
 Inserting `roInvTot` also changes constructor order and the
 generated eliminators of `CRule`. The lazy state adds
-`LzSt.casesOn` and `LzSt.rec`. F0 adds 12 declarations after
-`dc3d3179`. The [audit][audit] specifies the kernel comparison,
+`LzSt.casesOn` and `LzSt.rec`. The separate inventory for
+`dc3d317947fdbd82d63c40be66322a379f4c297c` excludes the definition
+and 11 theorems added for F0. The [audit][audit] specifies the kernel comparison,
 the separate proof checks and the limits on elaborator and
 external library names.
 

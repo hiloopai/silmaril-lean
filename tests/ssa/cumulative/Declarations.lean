@@ -343,13 +343,15 @@ public def main (args : List String) : IO Unit := do
   let source := importModules #[{module := `SSA}] {} (level := .private)
   match args with
   | ["export"] => (writeAll (← source) (some 112)).run' {}
-  | ["export-1eb1e67f"] => (writeAll (← source) (some 113)).run' {}
+  | ["export-113"] | ["export-1eb1e67f"] => (writeAll (← source) (some 113)).run' {}
   | ["export-fixture"] => (writeAll (← source) none).run' {}
   | ["dependencies"] => dependencies (← source)
   | "verify" :: path :: base :: roots => verify true path [base] roots
   | "verify-1d6c8bd4" :: path :: base :: roots => verify true path [base] roots (899, 20826, 20833)
   | "verify-f103e7f4" :: path :: base :: first :: roots =>
     verify true path [base, first] roots (916, 20996, 21004)
+  | "verify-dc3d3179" :: path :: base :: first :: last :: roots =>
+    verify true path [base, first, last] roots (926, 21239, 21247)
   | "verify-1eb1e67f" :: path :: base :: first :: last :: roots =>
     verify true path [base, first, last] roots (927, 21251, 21259)
   | ["verify-fixture", path, base, root] => verify true path [base] [root] (1, 8, 8)

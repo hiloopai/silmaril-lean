@@ -69,6 +69,7 @@ public def main (args : List String) : IO Unit := do
     | ["source-1d6c8bd4"] => pure (`SSA, 899, 36591, 22932)
     | ["source"] => pure (`SSA, 911, 36703, 23021)
     | ["source-f103e7f4"] => pure (`SSA, 916, 36794, 23090)
+    | ["source-dc3d3179"] => pure (`SSA, 926, 37205, 23318)
     | ["source-1eb1e67f"] => pure (`SSA, 927, 37217, 23329)
     | ["joint"] => pure (`Silmaril.SSA.Krishnaswami2cf150ea.Thms, 7082, 129513, 92508)
     | ["joint-1eb1e67f"] => pure (`Silmaril.SSA.Krishnaswami1eb1e67f.Thms, 7406, 133511, 94700)
