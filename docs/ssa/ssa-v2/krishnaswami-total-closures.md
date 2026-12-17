@@ -72,6 +72,8 @@ frame `F` needs this restriction. The witness after strengthening
 is an immediate return at the input holding. The client
 `strengthenBoth` obtains both closure judgements from ordinary
 total safety under these hypotheses.
+For exits that inspect the lockset see [Silmaril’s held-lock test and
+counterexample](comparisons/total-closure-bounds.md).
 
 When the premise itself is only hereditary, use
 `scTotCl_roInv_of_ends`. It requires a return bound at each
