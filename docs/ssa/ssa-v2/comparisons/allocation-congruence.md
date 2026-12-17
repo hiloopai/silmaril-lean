@@ -3,7 +3,10 @@
 **The printed allocation equation restores all four [inline judgments][old].**
 More generally, the heap table admits congruence under allocation from an
 equation on **fresh replies only**. The empty equation table admits no
-such general rule. Unrestricted S2 for the richer table remains undecided.
+such general rule. With just the five standard actions, unrestricted S2
+for the richer table remains undecided here. A [signature with one
+additional action](signature-weakening.md) refutes S2 even with typed
+heap equations and vector replacement.
 
 [Neel Krishnaswami][notice] wrote *ssa-v2*, the calculus, heap schemas and
 semantic proofs. See revision `80df7eaef18731316a51ccf036a32b6eb662b033`,
