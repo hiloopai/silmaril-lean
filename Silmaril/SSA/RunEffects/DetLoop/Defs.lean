@@ -36,4 +36,11 @@ noncomputable def freeThenBot {A : Type} [DecidableEq A] [Infinite A] (Y : Type)
   | [] => ⊥
   | l :: ls => Tree.node (Designated.SC.Std.freeA l) fun _ => freeThenBot Y ls
 
+/-- Example body. Allocate a cell containing the previous address.
+Feed the fresh address back (true), or return it as the result (false). -/
+noncomputable def allocBody {A : Type} [DecidableEq A] [Infinite A] (feedback : Bool) (x : A) :
+    Tree (Designated.SC.Std.model A).sig.R (A ⊕ A) :=
+  (Tree.op (Designated.SC.Std.allocA (.name x))).bind fun y =>
+    Tree.ret (if feedback then Sum.inr y else Sum.inl y)
+
 end SSA.RunEffects.DetLoop
