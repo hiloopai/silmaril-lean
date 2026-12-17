@@ -64,8 +64,8 @@ private theorem overlap {z v r : Heap N} (π : FinPerm N)
 
 /-- In a successful identity round trip, suppose the intermediate heap
 consists of an environment-supported part and a part with no ambient keys.
-Then a hidden input name entails a hidden name in the intermediate value.
-No type, mode or syntactic restriction is needed here. -/
+If the input carries a name outside the environment, so does the
+intermediate value. These names can differ. -/
 theorem payload_support {w v r : Heap N} {y : Y} {B E : Finset N}
     {send : (model N).T Y} {recv : Y → (model N).T X}
     (hx : ¬ supp (𝔸 := N) x ⊆ G) (scope : FunSupports (↑G : Set N) recv)

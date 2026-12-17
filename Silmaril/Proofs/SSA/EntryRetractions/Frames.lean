@@ -146,7 +146,7 @@ theorem frame_step (h : (model N).M.Step c w B c' u)
     exact sub.trans Finset.subset_union_left
   · rw [Heap.w1 _ _ _ j, Finset.disjoint_union_right]; exact ⟨dw, d⟩
 
-/-- It suffices to avoid the *keys* allocated along the run. Only the
+/-- The finite set can contain just the keys in the intermediate heaps. Only the
 names bound by the run must also be absent from stored pointers. -/
 theorem frame_run (r : (model N).M.Exits c w B x u) :
     ∃ H : Finset N, ∀ f w' u', Disjoint H f.dom → Disjoint B (supp f) →
