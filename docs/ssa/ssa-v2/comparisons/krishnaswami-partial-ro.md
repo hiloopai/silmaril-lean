@@ -55,6 +55,13 @@ See the [author notice][notice], `notes/concurrent/invariant-safety.md`
 are from `65c6efbd780080efc293bff9c46334581a70db0b`. Total closures at
 the former pin are outside this import.
 
+Comparing the same 21 modules with
+`ff77e9047eafd3ef8dc127ac841d28152639861d` on Lean 4.34.0 gives
+[47 changed types and 20 changed values at unchanged types][changes].
+The index uses names relative to `SSA.V60339516` and modules relative
+to `Silmaril.SSA.KrishnaswamiPartialRo`. These are direct changes in
+the elaborated expressions. More declarations depend on the new rules.
+
 In a comparison with the author's Lean 4.34.0 build, the public kernel
 accepted 643 constants at the transported source types. This includes
 571 names from the 21 files, 70 from supporting modules and the two
@@ -105,6 +112,7 @@ make check CHECK_TARGETS="+$m"
 [unif]: krishnaswami-fix-unif-runs.md
 [token]: same-token-union.md
 [inv]: ../../../../tests/ssa/partial-ro/60339516.tsv
+[changes]: ../../../../tests/ssa/partial-ro/changes.tsv
 [later]: ../../../../tests/ssa/partial-ro/65c6efbd.tsv
 [client]: ../../../../tests/ssa/partial-ro/Client.lean
 [compare]: ../../../../tests/ssa/krishnaswami/Step2Audit.lean

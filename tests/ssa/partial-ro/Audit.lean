@@ -66,6 +66,19 @@ run_cmd do
           throwError "Missing export {c.name}"
   unless forwarded == 48 && owned.size == 696 do
     throwError "Incomplete inventory of versioned constants or proof headers"
+  let delta ← IO.FS.lines "tests/ssa/partial-ro/changes.tsv"
+  let mut names : NameHashSet := {}
+  let mut signatures := 0
+  for line in delta.toList.tail do
+    let [name, kind, mod] := line.splitOn "\t" | throwError "Invalid delta entry"
+    let n := revision ++ name.toName
+    unless owned.contains n && !names.contains n &&
+        env.getModuleIdxFor? n == env.getModuleIdx? (api ++ mod.toName) do
+      throwError "Invalid delta owner for {n}"
+    names := names.insert n
+    if kind == "signature" then signatures := signatures + 1
+    else unless kind == "value" do throwError "Invalid delta kind for {n}"
+  unless names.size == 67 && signatures == 47 do throwError "Incomplete decision 74 delta"
   let families := [`CDer, `CDerOn, `CStep]
   for family in families do
     let old := `SSA.Vff77e904.Ref ++ family
