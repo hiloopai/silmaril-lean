@@ -28,6 +28,10 @@ on the original judgments and [new Silmaril results](checks.md#additional-result
 ## Find a result
 
 See [**current coverage**](current.md) for the latest decisions on the pinned claims.
+For later proofs under one import, see [the joint release through
+`2cf150ea`](krishnaswami-2cf150ea.md). It checks the declarations at both
+`1d6c8bd4` and `2cf150ea` against the same public import.
+
 Start with [three runnable clients](clients.md) to generate typed terms,
 validate a native translation, use either separation logic API, or
 connect a guarded allocation to a futex word.

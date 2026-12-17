@@ -18,6 +18,9 @@ private def root := `SSA.Va743ddf4
 private def publicMod := `Silmaril.SSA.KrishnaswamiEqEffect
 private def proofMod := `Silmaril.Proofs.SSA.KrishnaswamiEqEffect
 
+private def endNames :=
+  [`SSA.RAV.run_triple_std_noUnif, `SSA.SC.Std.CDerOn.run_tripleTotal_below_std_noUnif]
+
 private def strip (s : String) (suf : String) :=
   if s.endsWith suf then (s.dropEnd suf.length).toString else s
 
@@ -236,7 +239,7 @@ private def checkPort (env : Environment) : IO (Array ConstantInfo) := do
   let exported ← importModules #[{module := publicMod ++ `Thms}] {} (level := .exported)
   for c in port do
     unless exported.contains c.name do throw <| IO.userError s!"Missing public export {c.name}"
-  unless port.size == 1221 && forwards == 267 do throw <| IO.userError "Incorrect API coverage"
+  unless port.size == 1223 && forwards == 267 do throw <| IO.userError "Incorrect API coverage"
   IO.println s!"Unique declarations: {port.size} in headers, {forwards} forwarded theorems."
   return port
 
@@ -294,7 +297,8 @@ private def traceSource (path : String) : IO Unit := do
   let mut names : NameHashSet := {}
   for row in ← IO.FS.lines path do
     let [src, dst] := row.splitOn "\t" | throw <| IO.userError "Invalid map row"
-    if ends.isPrefixOf dst.toName then continue
+    -- The original first-pin build has neither of the later endpoints.
+    if endNames.contains src.toName && dst.toName == src.toName.replacePrefix `SSA root then continue
     let n := rename dst.toName
     unless root.isPrefixOf dst.toName && n.toString == src &&
           !names.contains n do throw <| IO.userError s!"Invalid target for {src}"
@@ -500,12 +504,10 @@ private def checkParsers (env src : Environment) : IO Unit := do
     throw <| IO.userError "Incorrect rule command metadata"
   IO.println "Rule-set descriptor and step grammar checked."
 
-private def endNames :=
-  [`SSA.RAV.run_triple_std_noUnif, `SSA.SC.Std.CDerOn.run_tripleTotal_below_std_noUnif]
-
-private def checkEnds (env : Environment) : IO (Array ConstantInfo) := do
+-- Keep the published V48b69ab8 spellings as exact theorem aliases.
+private def checkEnds (env : Environment) : IO Unit := do
   let visible ← importModules #[{module := endMod ++ `Thms}] {} (level := .exported)
-  let mut port := #[]
+  let mut seen : NameHashSet := {}
   for m in env.header.modules, d in env.header.moduleData do
     for c in d.constants do
       if isPrivateName c.name || generated c.name then continue
@@ -514,9 +516,16 @@ private def checkEnds (env : Environment) : IO (Array ConstantInfo) := do
       unless ends.isPrefixOf c.name do continue
       unless endNames.contains (rename c.name) && visible.contains c.name do
         throw <| IO.userError s!"Unexpected endpoint {c.name}"
-      port := port.push c
-  unless port.size == 2 do throw <| IO.userError "Missing endpoints"
-  return port
+      let n := c.name.replacePrefix ends root
+      let some h := env.find? n | throw <| IO.userError s!"Missing endpoint {n}"
+      let target := mkConst n (h.levelParams.map mkLevelParam)
+      unless !seen.contains n && owner env n == m.module.replacePrefix endMod publicMod &&
+          c.isTheorem && h.isTheorem && c.levelParams == h.levelParams &&
+          c.type == h.type && binders c.type == binders h.type &&
+          (c.value? true).any (forwardsTo target 0) do
+        throw <| IO.userError s!"Invalid compatibility alias {c.name}"
+      seen := seen.insert n
+  unless seen.size == 2 do throw <| IO.userError "Missing compatibility aliases"
 
 public def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
@@ -526,20 +535,24 @@ public def main (args : List String) : IO Unit := do
   let env ← importModules #[{module := publicMod ++ `Thms}, {module := endMod ++ `Thms}] {}
     (level := .private)
   closure env [publicMod, proofMod, endMod]
-  let port ← checkPort env
-  let tips ← checkEnds env
+  let all ← checkPort env
+  checkEnds env
+  let tips := all.filter fun c => endNames.contains (rename c.name)
+  let port := all.filter fun c => !endNames.contains (rename c.name)
+  unless tips.size == 2 && port.size == 1221 do throw <| IO.userError "Incorrect revision split"
   match args with
   | [] => pure ()
   | ["map", out] =>
-    let lines := (port ++ tips).map fun c => s!"{rename c.name}\t{c.name}\n"
+    let lines := all.map fun c => s!"{rename c.name}\t{c.name}\n"
     IO.FS.writeFile out (String.join (lines.qsort (· < ·)).toList)
   | ["ends", dir] =>
     let src ← reference dir "ends"
     let prev ← reference dir "after"
     let mut seen : NameHashSet := {}
+    let mut removed : NameHashSet := {}
     for row in ← table "delta-no-unif-ends" do
       let mod := (((row[0]!.drop 5).dropEnd 5).toString.replace "/" ".").toName
-      unless row[2]!.toName == mod.replacePrefix `SSA endMod ++ `Thms do
+      unless row[2]!.toName == mod.replacePrefix `SSA publicMod ++ `Thms do
         throw <| IO.userError s!"Incorrect endpoint header for {mod}"
       let constants (e : Environment) := e.header.moduleData[(e.getModuleIdx? mod).get!.toNat]!.constants
       for c in constants src do
@@ -550,9 +563,10 @@ public def main (args : List String) : IO Unit := do
         else seen := seen.insert c.name
       for c in constants prev do
         if generated c.name || src.contains c.name then continue
-        unless endNames.contains (c.name.toString.replace "_noRo" "_noUnif").toName do
-          throw <| IO.userError s!"Removed {c.name}"
-    unless seen.size == 2 do throw <| IO.userError "Incorrect endpoint delta"
+        removed := removed.insert c.name
+    unless seen.size == 2 && removed.size == 2 && endNames.all (fun n =>
+        seen.contains n && removed.contains (n.toString.replace "_noUnif" "_noRo").toName) do
+      throw <| IO.userError "Incorrect endpoint delta"
     comparePort env src tips seen
   | [dir] =>
     let src ← reference dir "after"

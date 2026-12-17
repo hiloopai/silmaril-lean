@@ -6,8 +6,7 @@ import Silmaril.SSA.KrishnaswamiEqEffect.Thms
 # Clients of Neel Krishnaswami's selectable effect transfer
 
 The index example distinguishes two flags. It makes no semantic
-unsoundness claim. The last clients use the same derivation for both
-SC and RA, and keep the hypotheses of the two context observations.
+unsoundness claim. The closed clients at `48b69ab8` exclude only full uniformity.
 -/
 
 namespace SSA.Va743ddf4.Client
@@ -115,6 +114,46 @@ theorem lockSeparation :
   SC.Std.lockL_le_pool_not_teq
 
 end
+
+section Closed
+
+open scoped Pointwise
+
+/-- Leave every rule except full uniformity enabled at both flags. -/
+def allowed (_ : Bool) (rule : SSA.Ref.CRuleD16) : Prop := rule ≠ .fixUnif
+
+theorem allowedAt (b : Bool) :
+    allowed b .roInv ∧ allowed b .eqEffectReg ∧ allowed b .eqEffectLab ∧ allowed b .fixUnifN :=
+  by simp [allowed]
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
+  {A : SSA.Std.sigD16.Ty} {Q : CAssn (thr 𝔸) [A]} {φ : Fx} {P : CAssn (thr 𝔸) []}
+  {r r' : CTm (thr 𝔸) [] .nil (.arr A) .reg} {ε : (Vff77e904.SC.Std.eff 𝔸).E []}
+  {Pre : Set (Heap 𝔸)}
+
+open Designated.RAV SSA.RAV in
+theorem partialRA
+    (h : Ref.CDerOn (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) allowed
+      (.reg .part (.arr A Q φ) r P ε))
+    (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈
+      P.sat (PUnit.unit : (model 𝔸).env [])) :
+    (overT 𝔸).PoolTripleV (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env []))))
+      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).toErasure.upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
+  RAV.run_triple_std_noUnif (fun _ h => h rfl) h hPre
+
+theorem totalSC {b : Bool} {L : LTyR (thr 𝔸).parts [] (.arr A)}
+    (heq : Ref.CDerOn (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) allowed (.eqReg b L r r' P))
+    (ht : Ref.CDerOn (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) allowed
+      (.reg .tot (.arr A ((Designated.Ref.obsA (thr 𝔸) [A] ⊤ ∅).star Q) φ) r' P ε))
+    (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈
+      P.sat (PUnit.unit : (model 𝔸).env [])) :
+    (model 𝔸).Mt.withSched.TripleTotal
+      (SSA.run (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env [])))))
+      Pre (Machine.plus (exitPostT Q)) :=
+  SC.Std.CDerOn.run_tripleTotal_below_std_noUnif (fun _ h => h rfl) heq ht hPre
+
+end Closed
+
 end SSA.Va743ddf4.Client
 
 public section

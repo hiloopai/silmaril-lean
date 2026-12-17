@@ -27,6 +27,7 @@ public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.UnitDeadlock.Thms
 # Selectable equality premises in concurrent SSA
 
 Neel Krishnaswami, *ssa-v2*, `a743ddf418004dd17b504a146be59e99a84b64d5`.
-Import this header for `SSA.Va743ddf4`. See
+Import this header for `SSA.Va743ddf4`, including both closed corollaries
+from `48b69ab84aa82be441c36f6c24e1a5456d05460a` and their earlier forms. See
 `docs/ssa/ssa-v2/krishnaswami-eq-effect.md` and `NOTICES/KrishnaswamiSSA`.
 -/

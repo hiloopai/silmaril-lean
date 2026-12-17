@@ -6,17 +6,24 @@ the [SSA guide](README.md), and the preceding
 [whole-lock switch](krishnaswami-step2.md). The versioned headers, compiler
 comparisons and clients are Silmaril adaptations.
 
-| Author revision | Import | Namespace |
-| --- | --- | --- |
-| [70 changed Lean files](delta-eq-effect.tsv), `a743ddf418004dd17b504a146be59e99a84b64d5` | [`Silmaril.SSA.KrishnaswamiEqEffect.Thms`][api] | `SSA.Va743ddf4` |
-| [Two revised endpoints](delta-no-unif-ends.tsv), `48b69ab84aa82be441c36f6c24e1a5456d05460a` | [`Silmaril.SSA.KrishnaswamiNoUnifEnds.Thms`][ends] | `SSA.V48b69ab8` |
+Import [`Silmaril.SSA.KrishnaswamiEqEffect.Thms`][api] for both
+revisions in `SSA.Va743ddf4`. The two source changes are checked separately.
+
+| Author revision | Scope |
+| --- | --- |
+| `a743ddf418004dd17b504a146be59e99a84b64d5` | [70 changed Lean files](delta-eq-effect.tsv) |
+| `48b69ab84aa82be441c36f6c24e1a5456d05460a` | [Two revised closed results](delta-no-unif-ends.tsv) |
 
 Each inventory gives the author file path, SHA-256 of its original bytes and
 public theorem header. The first revision follows
 `2cf150eaba886f3be0bd3ebb420418dd3dac3aef`. The rule is described in
 `notes/concurrent/syntax.md` §3.9 at the first pin. The second revision
-updates the closed results in `lean/SSA/SC/Std/ClosedBelow.lean` and
-`lean/SSA/RA/AdequacyRuns.lean`.
+updates [`lean/SSA/SC/Std/ClosedBelow.lean`][closed] and
+[`lean/SSA/RA/AdequacyRuns.lean`][adequacy]. Krishnaswami also describes
+these results in `notes/concurrent/lean.md` and
+`notes/concurrent/total-runs.md` at
+`855e16a92b3a718e5f7d7d28972118c2f2ec1ad8`. The `lean/` tree there
+is identical to the tree at the second revision.
 
 ## Which flag does a rule use?
 
@@ -84,16 +91,25 @@ statements depend on the changed inductive. The same applies to
 join][fork], and [standard substitution][subst]. The new derivations
 reuse the preceding effect and law lemmas at `SSA.V2cf150ea`.
 
-In `SSA.V48b69ab8`, `RAV.run_triple_std_noUnif` concludes a **partial**
+## Closed programs
+
+In `SSA.Va743ddf4`, `RAV.run_triple_std_noUnif` concludes a **partial**
 triple for the erased program under the standard RA machine.
 `SC.Std.CDerOn.run_tripleTotal_below_std_noUnif` transfers a **total**
 scheduler triple from the typed right program to the left program of a
-derived equation. Both [clients][endclient] retain the initial heap
+derived equation. Both [clients][client] retain the initial heap
 premise. The SC theorem also retains the total exit observation on the
 right. Each proof discharges the earlier implication from `.fixUnif` by
 excluding the rule at both flags. Neither excludes `.roInv` or
-`.fixUnifN`. The second source pin replaces the two `_noRo` names.
-The earlier API keeps them and their unused hypothesis.
+`.fixUnifN`. The clients enable every rule except `.fixUnif`.
+
+The second author revision replaces the two `_noRo` declarations.
+Silmaril retains `RAV.run_triple_std_noRo` and
+`SC.Std.CDerOn.run_tripleTotal_below_std_noRo` in the same namespace
+with their original explicit `_hRo` argument after `hU`. The
+[compatibility import][ends] keeps the previously published
+`SSA.V48b69ab8` names as theorem aliases, exercised by the
+[earlier clients][endclient].
 
 ## Reproduce the checks
 
@@ -121,7 +137,10 @@ The [audit][audit] checks reachability, exports, proof forwarding, ownership
 and transitive axioms. It allows repeated generated equation theorems only
 at the same type. The two-column overlay maps author names to kernel
 names. Replace exact keys in an earlier name map before using longest-prefix
-lookup. For the first pin omit targets in `SSA.V48b69ab8`.
+lookup. All targets are in `SSA.Va743ddf4`. For the first pin omit the two
+closed `_noUnif` rows. For the second omit their two `_noRo` counterparts.
+The audit checks the aliases separately, including binder names,
+explicitness, public reachability and forwarding to the canonical proofs.
 
 With a local author checkout containing the three commits, run
 `lake env python3 -B tests/ssa/krishnaswami/check_eq_effect.py "$SSA_V2"`.
@@ -176,6 +195,8 @@ to the first version. This checks the scope of the rule change across
 unchanged files. It makes no claim about unrelated SSA declarations.
 
 [api]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/Thms.lean
+[closed]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Std/ClosedBelow/Thms.lean
+[adequacy]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/RA/AdequacyRuns/Thms.lean
 [ends]: ../../../Silmaril/SSA/KrishnaswamiNoUnifEnds/Thms.lean
 [rules]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/Generic/Calculus/Conc/Rules/Defs.lean
 [meta]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/Generic/Calculus/Conc/MetaRules/Defs.lean
