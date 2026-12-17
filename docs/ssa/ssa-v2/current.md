@@ -17,7 +17,7 @@ derivation** at that interface. [Choose the law table and the equality
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger covers [public releases through `fc00e9dfbe`](https://github.com/hiloopai/silmaril-lean/commit/fc00e9dfbee303a61bfd4bcc1602fcfd4a6e2f3a)
+This ledger covers [public releases through `226e66b5e3`](https://github.com/hiloopai/silmaril-lean/commit/226e66b5e37bd7ac30979c2b4568c0f593b723af)
 on 17 December 2026. The source cutoff for notes and Lean is
 `990f4482dfe327f5a27021e26ae4f34469b577f9`. The next commit,
 `64f20713c8112010468463a5306e49e4acf802cb`, changes links in
@@ -402,9 +402,14 @@ have different answers.
 Import `Silmaril.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Thms`
 for [the twelve declarations of step 1](comparisons/krishnaswami-pool-total.md).
 Krishnaswami’s `SSA.Machine.SafeDTot.not_divAt` uses the revised
-total predicate `SafeDTotRev True`. At the public cutoff, step 2
-and his three tree laws at `af4f7fae` are **source results**.
-Together they supply both read-only premises of `satOrder_std_ofTrees`.
+total predicate `SafeDTotRev True`. For his return and bottom
+converses and three tree laws at `af4f7fae`, import
+[`Silmaril.SSA.KrishnaswamiPoolRunsRo.Thms`](comparisons/krishnaswami-pool-runs-ro.md).
+Use `SSA.SC.Std.poolRoLawsTrees_std` for the tree argument of
+`satOrder_std_ofTrees`. The region theorem supplying the other
+read-only argument, `RoEndsTot` in step 2, is a **source result**
+at this public cutoff.
+
 Import [`Silmaril.SSA.KrishnaswamiPoolRunsLaw.Thms`](comparisons/krishnaswami-pool-runs-law.md)
 for the conditional assembly at `09a15d4c`. The superseded discard
 test at `3e4adae7` excludes divergence only in the **first segment**.
