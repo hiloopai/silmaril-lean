@@ -18,7 +18,7 @@ namespace SSA.Sys.MarkRank
 
 variable {Z Z' : Type u}
 
-/-- Both runs have every finite mark count but neither has an
+/-- Both starts admit every finite mark count but neither has an
 infinite marked run. A well-founded test still separates them. -/
 structure Gap (U : Sys Z) (s : Z) (V : Sys Z') (t : Z') : Prop where
   sourceFinite : ∀ n, Pass U (count n) s

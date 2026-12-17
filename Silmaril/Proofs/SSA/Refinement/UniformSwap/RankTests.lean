@@ -119,12 +119,6 @@ theorem within_of_all {P : Test.{u} → Prop} (h : ∀ k, P k) (k : Test) : With
   | more _ ih => exact ⟨h _, ih⟩
   | all _ _ ih => exact ⟨h _, ih⟩
 
-theorem within_mono {P Q : Test.{u} → Prop} (h : ∀ k, P k → Q k)
-    (k : Test) (p : Within P k) : Within Q k := by
-  induction k with
-  | more _ ih => exact ⟨h _ p.1, ih p.2⟩
-  | all _ _ ih => exact ⟨h _ p.1, fun i => ih i (p.2 i)⟩
-
 end Proofs
 
 end SSA.Sys.MarkRank

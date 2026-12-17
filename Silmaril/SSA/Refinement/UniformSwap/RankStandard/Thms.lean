@@ -86,8 +86,8 @@ theorem bodyGap_of_fixUnif_failure (no : ¬ CEqLab (poolEq A) L (.fix s t) (h.ss
     (validLabel_of_der dt') (validLabel_of_der dh) (square_runs eq)).mp
     (fun h => no (fixUnif_of_bodyRank pure ds dt dt' dh eq h))
 
-/-- The only additional check is a rank inequality at well-founded
-observers of the single-round premise with unbounded target rank. -/
+/-- The only additional check is an inequality at accessible
+starts of the premise terms where the target rank is at least `ω`. -/
 theorem fixUnif_of_noRankDrop
     (rank : NoRankDrop M (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup)))) (h.ssubst t')) :
     CEqLab (poolEq A) L (.fix s t) (h.ssubst (.fix s t')) M :=
