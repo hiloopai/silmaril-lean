@@ -78,6 +78,8 @@ distinguish a premise required by a rule from one recovered from the equation.
 - [Equality of SC thread trees on valid runs (§4.15, row 4)](run-cong-interface.md).
   The [typed rules](eqsem-runs-rules.md) derive sequencing and feedback
   congruences for regions and labels from any such equality.
+- [A waiting child and the original T4–T5 rules](deterministic-through-bind.md)
+  explains why a parent return need not give an autonomous end of the pool.
 - [Read-only observations at a join (N5)](join-invariant.md). A pool
   can behave like a return even when the handle formula is too weak
   to prove that the initial heap value is preserved.

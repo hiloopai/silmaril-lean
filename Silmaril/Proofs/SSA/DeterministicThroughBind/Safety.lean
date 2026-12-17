@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.DeterministicThroughBind.Defs
+import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolStuckLaw.Thms
 
 /-! Validity at every fitting start of the lock example in Neel Krishnaswami’s heap.
 See `NOTICES/KrishnaswamiSSA`. -/
@@ -19,14 +20,8 @@ local notation "mach" => Ref.ModelD16.Mt (Std.modelD16 A)
 local notation "sem" => Std.Fml.sem
 local notation "R" => Standard.emptyInv A
 
-theorem halves (ℓ : A) : Join (share ℓ false) (share ℓ true) (whole ℓ) := by
-  refine part_join_iff.mpr ⟨join_emp _, join_emp _, FMap.join_iff.mpr ?_, join_emp _⟩
-  intro a
-  by_cases eq : a = ℓ
-  · subst a
-    simp only [share, whole, cell, FMap.val_single_self, OJoin.some_iff, LCell.cjoin_iff]
-    norm_num [half, LCell.full]
-  · simp [share, whole, cell, eq, OJoin]
+theorem halves (ℓ : A) : Join (share ℓ false) (share ℓ true) (whole ℓ) :=
+  join_comm (join_cell (cjoin_half R))
 
 private theorem finish_safe :
     (mach).SafeDRev sem (fun _ => ∅) (fun _ => sem (ticket ℓ)) D (finish A X) (share ℓ false) := by
