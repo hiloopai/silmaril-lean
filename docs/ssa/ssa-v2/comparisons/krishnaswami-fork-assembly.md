@@ -72,7 +72,8 @@ order laws live under `SSA.V4b3f8f5b` with aliases in `SSA.Ref` and
 `SSA.SC.Std`. The date of the proof and the version of the judgment
 are distinct. Use the qualified `SSA.V4b3f8f5b.SC.EqSemRuns.SatOrder`
 and `SSA.V4b3f8f5b.Ref.CJudg.ValidOrder` for these laws. The earlier
-single-witness interpretation is unchanged.
+[single-witness judgment](standard-pool-assembly.md) has its own theorem,
+`SSA.SC.Std.satOrder_std_single b`.
 
 The immediate-fault predicate belongs to `SSA.Machine`. Threadwise
 safety in the source uses the library spelling `SafeDRev`.
