@@ -2,7 +2,7 @@
 
 **[Neel Krishnaswami][notice]** proves that the [pool interpretation](run-cong-interface.md)
 satisfies the concurrent laws on the order, given explicit laws for
-fork, read-only regions and the model. The [corrected source][new]
+fork, read-only regions and the model. The corrected source
 requires a return witness to discard a read-only tree.
 
 Import [`Silmaril.SSA.KrishnaswamiPoolRunsLaw.Thms`][api] for both
@@ -55,7 +55,7 @@ still use `Pool.RoR`.
 
 The [earlier record][old-defs] asked for `RoR` and nondivergence
 of the first cut. Krishnaswami explains the failure in
-[refinement.md §4.15][note]. A tree can allocate and destroy a lock
+`notes/concurrent/refinement.md` §4.15. A tree can allocate and destroy a lock
 and then diverge. Its first cut need not diverge, and the whole tree
 can refine bottom. Removing it can therefore change the result.
 
@@ -72,13 +72,15 @@ construct the remaining law records, or discharge `RoEndsTot`.
 
 ## Provenance and verification
 
-Krishnaswami wrote the definitions and proofs in `lean/SSA/SC`.
+Krishnaswami wrote the definitions and proofs in `lean/SSA/SC` at
+`3e4adae77e3afa317270ccc6437a6a327a5cf402` and corrected discard at
+`09a15d4ccecb905ab16935211bb858940ddeeda6`.
 Silmaril adapted them on 2026-12-17, split the [longer proofs][proofs]
 from the headers and used the historical `S.BaseDes`, `MRen.swap9BA`
 and `D16` model names. Four standard declarations already released
 at `91606423` keep their existing owners.
 
-| Source file | [3e4adae][old] Git blob | [09a15d4c][new] Git blob |
+| Source file | `3e4adae` Git blob | `09a15d4c` Git blob |
 | --- | --- | --- |
 | `Conc/EqPoolRunsLaw.lean` | `4d0fdc6207d87fc374b9612c34a61eb1b7c376e2` | `637c7370f3aae03cb90f52556d9865a164346051` |
 | `Std/SoundRunsOrder.lean` | `5dd8312af7d98ce3626eca5d2c8507bac9054d3b` | `4091ef8077ba7783caee605b1be16c83b8a719d1` |
@@ -99,9 +101,6 @@ lake env leanchecker --fresh "$m"
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
-[new]: https://github.com/neel-krishnaswami/ssa-v2/tree/09a15d4ccecb905ab16935211bb858940ddeeda6/lean/SSA/SC
-[old]: https://github.com/neel-krishnaswami/ssa-v2/tree/3e4adae77e3afa317270ccc6437a6a327a5cf402/lean/SSA/SC
-[note]: https://github.com/neel-krishnaswami/ssa-v2/blob/09a15d4ccecb905ab16935211bb858940ddeeda6/notes/concurrent/refinement.md
 [api]: ../../../../Silmaril/SSA/KrishnaswamiPoolRunsLaw/Thms.lean
 [defs]: ../../../../Silmaril/SSA/KrishnaswamiPoolRunsLaw/Conc/EqPoolRunsLaw/Defs.lean
 [rules]: ../../../../Silmaril/SSA/KrishnaswamiPoolRunsLaw/Conc/EqPoolRunsLaw/Thms.lean
