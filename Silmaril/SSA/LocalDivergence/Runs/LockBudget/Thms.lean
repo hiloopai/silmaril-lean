@@ -14,6 +14,7 @@ import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildValidity
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildStart
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildTurns
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildPath
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildSquare
 
 /-!
 # Independence of the infinitely marked clause on the standard heap
@@ -252,6 +253,25 @@ theorem unlimited : scheduled.Inf (names, entry .extra, ⟨.wait, [], 0⟩) :=
 theorem separated :
     system.Inf (names, entry .extra, .wait) ∧ ¬ system.Inf (names, entry (.count 0), .wait) :=
   ⟨(replay named word).inf rfl unlimited, noncompact.2⟩
+
+variable {Z : Type} [Nominal ℕ Z] {Q : Set (Unit × Owned)}
+  {J : Set (Input ℕ × Owned)} {J' : Set (Z × Owned)} {sc D : Finset ℕ}
+  {d : Z → (thr ℕ).Tr (Unit ⊕ Z)} {τ : Input ℕ → Z} {x : Input ℕ} {p : Owned}
+
+/-- Every semantic square on this source gives the full open
+equation, even for other maps, bodies and invariants. -/
+theorem unif (sq : Square (poolEqRuns ℕ) Q J J' sc source d τ)
+    (base : sc ⊆ D) (arg : supp x ⊆ D) (mem : (x, p) ∈ Machine.namesPost J D) :
+    (poolEqRuns ℕ).Rel (Machine.namesPost Q) (fun _ => ∅) D
+      (Tree.dagger source x) (Tree.dagger d (τ x)) p :=
+  Proofs.child_unif sq base arg mem
+
+/-- No genuine square on the parent can identify both service
+modes when both initial entries are admitted. -/
+theorem distinct_images (sq : Square (poolEqRuns ℕ) Q J J' sc source d τ)
+    (a : (.inl .extra, share false) ∈ J) (b : (.inl (.count 0), share false) ∈ J) :
+    τ (.inl .extra) ≠ τ (.inl (.count 0)) :=
+  Proofs.child_distinct_images sq a b
 
 end Child
 end
