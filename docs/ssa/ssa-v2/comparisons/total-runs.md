@@ -15,6 +15,11 @@ The following independent Silmaril proofs use his SC pool, scheduler
 and ordinal ranks. They leave the five observations and the typing
 rules unchanged.
 
+See [Krishnaswami’s X4 at `95e9c8ce`](krishnaswami-pool-levels.md)
+for two trees equal on runs that differ in threadwise total safety.
+The worked heap example returns with both locks restored even though
+the second acquisition violates the level rule.
+
 Import [`Silmaril.SSA.TotalRuns.Thms`][api]. All names below are in
 `SSA.TotalRuns`.
 
