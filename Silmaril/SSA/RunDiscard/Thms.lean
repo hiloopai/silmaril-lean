@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RunDiscard.Defs
+public import Silmaril.SSA.RunDiscard.Criterion.Thms
 public import Silmaril.SSA.KrishnaswamiPoolRunsLaw.Historical.Discard.Defs
 public import Silmaril.SSA.RunCong.Closed.Thms
 import Silmaril.Proofs.SSA.RunDiscard.Counterexample
