@@ -33,8 +33,8 @@ theorem author_iff (ty : j.IsTy) : Meaning j ↔ j.SafeRuns ∧ j.EffR := by
 there would omit the required comparison of the two denotations. -/
 theorem author (h : Meaning j) : j.SafeRuns ∧ j.EffR := by
   cases j with
-  | reg => exact (author_iff trivial).mp h
-  | lab => exact (author_iff trivial).mp h
+  | reg μ L r P ε => exact (author_iff (j := .reg μ L r P ε) trivial).mp h
+  | lab μ L t N => exact (author_iff (j := .lab μ L t N) trivial).mp h
   | eqReg => exact ⟨⟨PoolRelRuns.Reg.valid h, PoolRelRuns.Reg.valid (PoolRelRuns.Reg.symm h)⟩, trivial⟩
   | eqLab => exact ⟨⟨PoolRelRuns.Lab.valid h, PoolRelRuns.Lab.valid (PoolRelRuns.Lab.symm h)⟩, trivial⟩
 

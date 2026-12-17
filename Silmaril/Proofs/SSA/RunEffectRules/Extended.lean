@@ -40,6 +40,8 @@ thread and feedback rules. The original CStep is left intact. -/
 theorem sound_extended (d : ExtendedOn Sg 𝓔 Ax R a) : Meaning a := by
   induction d with
   | node _ check step _ ih => exact sound_step he hi hw hl h0 spec act step check ih
+  | subReg _ _ _ eq donor => exact (reg_iff hw eq).mpr donor
+  | subLab _ _ _ eq donor => exact (lab_iff hw eq).mpr donor
   | eqEffectReg _ _ _ _ src eq donor =>
     exact ⟨src.1, (effReg_iff hw eq).mpr donor.2⟩
   | eqEffectLab _ _ same _ _ src eq donor =>

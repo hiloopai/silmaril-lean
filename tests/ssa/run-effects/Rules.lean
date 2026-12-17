@@ -159,13 +159,29 @@ private theorem extraValid {a : CJudg T (eff ℕ)} (h : Extra a) : Meaning a :=
 -- Use the outer equation as a premise of an additional typing rule,
 -- then use the recovered effect under an ordinary sequencing rule.
 private theorem followed : Extra (.reg .part out (.slet (.lam ret.wk) par) pre Fx.one) := by
-  have got := ExtendedOn.eqEffectReg trivial (extend (fromDer parallel)) (extend equation) (extend sequential)
+  have got := ExtendedOn.subReg trivial (extend equation) (extend sequential)
   have next : Der (.lab .part out (.lam (ret (ξ := .nil)).wk) out) :=
     .lam (𝓔 := eff ℕ) (ε := Fx.one) (fun _ => trivial) .part (pureRet .top)
   exact .node (c := .sletReg) (X := Extra) trivial (Or.inl trivial)
     (.sletReg .part (extend (fromDer next)) got) (fun _ x => x)
 
 example : Reserved.Reg .part out (.slet (.lam ret.wk) par) pre Fx.one := extraValid followed
+
+-- Partial subsumption takes the donor's output assertion. The equation
+-- used top at exit. Here the serial term preserves the input itself.
+private def same : LTyR T.parts [] k := .arr .unit pre.wk Fx.one
+
+private theorem preserves : LocalDer (.reg .part same serial pre Fx.one) := by
+  have exit : Der (.lab .part same (.lam (ret (ξ := .nil)).wk) same) :=
+    .lam (𝓔 := eff ℕ) (ε := Fx.one) (fun _ => trivial) .part
+      (.app (fun _ => trivial) .part (.stoup (fun _ => trivial) .part) .unit (Fx.le_refl _))
+  have entry : Der (.reg .part same (ret (ξ := .nil)) pre Fx.one) :=
+    .app (fun _ => trivial) .part (.stoup (fun _ => trivial) .part) .unit (Fx.le_refl _)
+  exact .node (c := .sletReg) (X := Der) trivial (Or.inl trivial)
+    (.sletReg .part exit entry) (fun _ => fromDer)
+
+example : Reserved.Reg .part same par pre Fx.one :=
+  extraValid (.subReg trivial (extend equation) (extend preserves))
 
 -- Use the total invariant rule on a first segment ending at the initial world.
 private theorem totalInv : LocalDer (.reg .tot (((out.and .emp).star .emp).seq Fx.one)

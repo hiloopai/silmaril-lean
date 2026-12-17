@@ -16,7 +16,7 @@ each step, including when its premises were obtained by new rules.
 
 [Neel Krishnaswami][credit] designed *ssa-v2* and wrote the original
 calculi, models and proofs. See `notes/concurrent/theorems.md` T4 and
-`notes/concurrent/invariant-safety.md` §§7.1, 7.3, 7.9–7.10. The
+`notes/concurrent/invariant-safety.md` §6 (M3) and §§7.1, 7.3, 7.9–7.10. The
 [revised rules][syntax] are at `aec6fb553e800aebde68380dab7b86ef6da49fba`.
 We use his [run effects][effects], typing and equality rules, including
 `SC/Conc/EqCongRuns` and [`SC/Thread/PoolUnifEqRuns`][uniform].
@@ -27,15 +27,23 @@ At `85c8a51549491e30ec0193ed6b5333229ba071b8`, Krishnaswami's
 for derivable inner equations when effect transfer is enabled.
 His `EffOrderGen` and `EffOrderFix` supply generator and loop rules.
 At `da05da6f8d7475cbe0d10f7d96104f91d302e04c` he also proves
-`NbR.acquireFull` for the tree. His `SC/Conc/EqFalseOrder` at
+`NbR.acquireFull` for the tree. His [inner comparison proof](krishnaswami-eq-false-order.md) at
 `6b3366834d34a53b474adca390c61f152ba427fc` supplies the two inner
 comparisons under the earlier calculus's soundness assumptions.
 At `16966ba38a52ddd4a18bec18a22e764e6636092a`, his
 `CDerOn.soundInRuns` uses validity and equality on runs with the
 segment effects `Es`. Its transfer cases require `KeepsEff Es`.
 
+**Krishnaswami proves simultaneous soundness** at
+`91606423ed9193770e48350c67aa21fd6071f21c` in
+`SC/Conc/SoundRunsOrder` (refinement §4.15). His proof is
+parametric in the safety and equality models. At SC pools it asks
+for model-wide `DetSeq` and `DetLoop`. Enabled rules also require
+satisfaction of the laws, deterministic choice soundness,
+unrestricted uniformity or total invariant preservation.
+
 Silmaril's [simultaneous induction][der] and [additional rules][extra]
-date from 17 December 2026. They adapt Krishnaswami's `soundIn`,
+date from 17 December 2026. They specialize to SC and check individual applications, adapting `soundIn`,
 keeping `RunOrder.Ref.CStep` and the exchange of frames in the
 lifted operation specifications. They never recover thread-by-thread
 safety from partial validity. [`author_iff`][bridge] identifies the
@@ -73,13 +81,17 @@ returned part's support in the invariant.
   permitted instances with derivable premises pass the tests.
 - `sound_checked` checks only the instances in one proof. `erase`
   removes the checks and gives the original `CDerOn`.
-- `extend` embeds such a proof in `ExtendedOn`. This local extension
-  permits the corresponding typing rules to use an equation with
-  flag `true` or advertise nonblocking at a whole lock. The receiving
-  term still supplies its own mode. Label input sets must still agree
-  after removing tags. Whole acquisition keeps the level check for
-  total mode and intersects the generator with the continuation.
-  `sound_extended` validates arbitrary nesting of these rules.
+- `extend` embeds such a proof in `ExtendedOn`. The added
+  `subReg` and `subLab` implement §6 (M3) in partial mode.
+  Supply an equation at either flag and the donor's type. The donor
+  may have a different output stoup. No prior typing of the receiver
+  is required.
+- The added `eqEffectReg` and `eqEffectLab` with flag `true` in
+  **total** mode keep the receiver's own total typing. Label input
+  sets must agree after removing tags. The whole-lock rule keeps
+  the total level check and intersects the nonblocking generator
+  with the continuation. `sound_extended` validates arbitrary
+  nesting of these rules.
 
 In each case the equation conclusion supplies [T4 and contextual
 transfer][standard]. There is no assumed preservation of segment
@@ -91,11 +103,12 @@ determinacy composition or unrestricted semantic uniformity.
 ## Check the examples
 
 The [client][client] recovers all three predicates at fork/join and
-then sequences the program. It also derives nonblocking fork/detach
+uses them at a different output stoup, then sequences the program. It also derives nonblocking fork/detach
 and whole acquisition, uses a read with a weakened residual frame,
 and checks both invariant modes. At a label it imports the donor’s
-tags while retaining the receiver’s total mode. A nonblocking feedback loop denotes
-bottom. Nonblocking alone does not guarantee a return.
+tags while retaining the receiver’s total mode. A nonblocking
+feedback loop denotes bottom. Nonblocking alone does not
+guarantee a return.
 
 ```lean
 module
