@@ -36,7 +36,9 @@ For the three region laws (discard, duplicate and commute), apply
 [`SSA.Ref.poolRoLawsTrees hE hI hW1 hL`][trees]. Equivariance,
 no invention, W1 and locality enter through the tree laws. The
 [standard client][g1client] supplies both inputs with no additional
-hypotheses.
+hypotheses. Krishnaswami gives this application the name
+`poolRoLawsOrder_std` in `lean/SSA/SC/Std/SoundRunsOrderLaws.lean`
+at `8692d8922d19844b1b1c580133001f0ab39d079a`.
 
 ## Exclude autonomous divergence
 

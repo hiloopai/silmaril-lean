@@ -25,6 +25,7 @@ example {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
     SSA.Ref.PoolRoLawsOrder U 𝓔 :=
   SSA.Ref.poolRoLawsOrder SSA.Ref.roEndsTot (SSA.Ref.poolRoLawsTrees hE hI hW hL)
 
+-- Krishnaswami names this application poolRoLawsOrder_std at 8692d892.
 example {A : Type} [DecidableEq A] [Infinite A] : SSA.Ref.PoolRoLawsOrder (thr A) (eff A) :=
   SSA.Ref.poolRoLawsOrder SSA.SC.Std.roEndsTot_std SSA.SC.Std.poolRoLawsTrees_std
 
