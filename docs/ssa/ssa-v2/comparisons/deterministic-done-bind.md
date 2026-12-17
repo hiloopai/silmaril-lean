@@ -21,20 +21,22 @@ Import [`Silmaril.SSA.DeterministicDoneBind.Thms`][api]. In `SSA.Pool` or
 start, **(a)** an interactive empty endpoint implies a solo return with
 the starting table, thread id and run token. **(b)** every specified such
 solo return reproduces the start's observations with the original observer.
-The [clients][client] extract (a) for a sequence and recover replay at
-an arbitrary solo empty endpoint for a loop.
+The [clients][client] extract (a) for a sequence, recover replay at an
+arbitrary solo empty loop endpoint and apply (T5) to an entry and a
+body function provably unsupported by the starting names.
 
 | Rule | Hypotheses specific to the program |
 | --- | --- |
-| [(T4) `DetThruDone.seq`][seq] | Run validity of the prefix for `Mid` and of the bind, through-replay for the prefix and for each supported result and part in `Mid K` at `K ⊇ D`. No support assumption on the continuation function. |
-| [(T5) `DetThruDone.dagger`][loop] | A body function supported by `sd ⊆ D`, a supported entry in `J D`, and run validity and through-replay at supported entries of `J K` for `K ⊇ sd`. The right branch reestablishes `J`. Loop validity follows. |
+| [(T4) `DetThruDone.seq`][seq] | Run validity of the prefix for `Mid` and of the bind. The prefix and the continuation at each supported result and part in `Mid K` for `K ⊇ D` satisfy `DetThruDone`. No support assumption on the continuation function. |
+| [(T5) `DetThruDone.loop`][direct] | An entry in `J D` and run validity of the initial loop. At every entry of `J K` for `K ⊇ D`, the body is valid and satisfies `DetThruDone`. No support assumption on the entry index or body function. |
+| [(T5) `DetThruDone.dagger`][loop] | A body function supported by `sd ⊆ D` and a supported entry in `J D`. Check the body premises at supported indices of `J K` for `K ⊇ sd`, as in [`DetR.loop`][det]. Loop validity follows. |
 
-Both use W1 for the separation algebra, persistence of base actions,
+All three use W1 for the separation algebra, persistence of base actions,
 equivariance of the machine and assertion semantics, and no invention.
-The stop post is empty. Neither rule needs I0, totality, a monotone
-invariant or deterministic action results. The loop support assumptions
-are those of [`DetR.loop`][det]. This loop proof does not cover an
-arbitrary body function given only validity of the initial loop.
+The stop post is empty. The loop body may exit on the left and must
+reestablish `J` on the right. Run validity includes support of the
+individual tree being checked. None of these rules needs I0, totality,
+a monotone invariant or deterministic action results.
 
 ## Where the argument changes
 
@@ -56,6 +58,24 @@ arbitrary body function given only validity of the initial loop.
   return. Only the finite witness decreases. Both comparisons, including
   infinite runs, are for the full loop.
 
+### Arbitrary body functions
+
+Finite round unfoldings need not come with support at the start.
+[`of_depth_end`][direct] instead bounds the action depth of an ending
+run. [`finite_depth`][depth] generalizes Krishnaswami's finite pool
+simulation to count **every** action, including base actions, in each
+thread. `Tree.dagger_ne_bot` skips finitely many immediate right returns.
+Each one reestablishes the invariant by the return postcondition.
+
+At an active round, `end_bounded_tail` moves a bound of `n + 1`
+to the continuation with a bound of `n`. `sound_bounded_tail`
+preserves soundness at that start. An ending continuation cannot be
+one of the orbits replaced by bottom by `localize`. The proof thus
+recovers the original continuation and recurses on the smaller bound.
+[`advance_sound`][advance] carries soundness and both comparisons along
+the **unbounded** run. No validity premise for loops at later entries is
+needed.
+
 ## Reproduce
 
 ```sh
@@ -76,6 +96,8 @@ extension has none. It checks all public and proof modules under the root.
 [api]: ../../../../Silmaril/SSA/DeterministicDoneBind/Thms.lean
 [seq]: ../../../../Silmaril/SSA/DeterministicDoneBind/Localize/Thms.lean
 [loop]: ../../../../Silmaril/SSA/DeterministicDoneBind/Iter/Thms.lean
+[direct]: ../../../../Silmaril/SSA/DeterministicDoneBind/Loop/Thms.lean
+[depth]: ../../../../Silmaril/SSA/DeterministicDoneBind/Depth/Thms.lean
 [det]: ../../../../Silmaril/SSA/KrishnaswamiDetRuns/Thread/EffR/Defs.lean
 [client]: ../../../../tests/ssa/krishnaswami/DeterministicDoneBind.lean
 [prefix]: ../../../../Silmaril/SSA/DeterministicDoneBind/Prefix/Thms.lean
