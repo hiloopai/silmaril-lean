@@ -40,6 +40,7 @@ connect a guarded allocation to a futex word.
 | λ_iter, λ_lab, EEC†, categories, models, duality, completeness, lexical and ordinary SSA | [Sequential calculi](sequential.md) |
 | Nominal state, computation trees, ghost operations, assertion theories, theory morphisms, two threads, release/acquire (RA) | [Assertions and parallel execution](assertions.md) |
 | Erased programs on the standard RA machine, including total correctness | [Krishnaswami’s erasure results at `b386361f`](krishnaswami-relabel-sound.md) |
+| Which equality flag controls effect transfer, and which soundness results allow it? | [Selectable effect transfer and closed SC and RA results](krishnaswami-eq-effect.md) |
 | The current fork/join calculus, scheduler, separation logic, segments, pool observations, laws, adequacy and fairness | [Concurrent λ_lab](concurrent.md) |
 | Native LetSeq, LetCase, LetIter, LetPar, LetParCase, LetParIter, LambdaSSA, memory models, race UB and the SQLite dialect | [Silmaril interfaces and outstanding comparisons](integration.md) |
 | Which results changed, had counterexamples or gained hypotheses? | [Corrections](corrections.md) |

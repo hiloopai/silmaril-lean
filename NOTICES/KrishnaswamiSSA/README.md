@@ -27,6 +27,16 @@ pool invariant](../../docs/ssa/ssa-v2/krishnaswami-pool-sides.md)
 at `efc4d371` and [renaming for infinite runs](../../docs/ssa/ssa-v2/krishnaswami-rename-run.md)
 at `4a624ed5`. The guides give the full revisions and public imports.
 
+## Selectable equality premises
+
+Neel Krishnaswami introduced the selectable equality premise for region
+and label effect transfer at `a743ddf418004dd17b504a146be59e99a84b64d5`.
+He revised the closed SC and RA results at
+`48b69ab84aa82be441c36f6c24e1a5456d05460a`. The
+[effect-transfer guide](../../docs/ssa/ssa-v2/krishnaswami-eq-effect.md)
+identifies his source files, rules and proofs and the Silmaril clients
+and compiler checks.
+
 ## Equality of SC thread trees on valid runs
 
 At `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,

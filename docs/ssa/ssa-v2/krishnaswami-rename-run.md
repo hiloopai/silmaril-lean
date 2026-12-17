@@ -41,6 +41,7 @@ next marked move. Divergence needs only a single step or bottom.
 **The witnesses are statewise.** There is no input trace in `Sys.Inf`.
 The result does not specify a particular schedule, a single original
 infinite trace, or one finite permutation for the entire run.
+See [infinite marked runs as sequences](krishnaswami-sys-seq.md) for the positionwise form.
 
 ## Pool hypotheses and the script observer
 

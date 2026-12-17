@@ -97,6 +97,8 @@ It supplies no syntactic derivation of the premises and leaves
 [Equational `Unif`](krishnaswami-fix-unif-runs.md) compares loops
 along a change of feedback state. The failure to select a total upper
 tree here has no bearing on that equality law.
+Krishnaswami’s [decision 74](krishnaswami-partial-ro.md) retains the
+conditional uniformity premise and restricts read-only framing to partial typings.
 
 ## Reproduce
 
