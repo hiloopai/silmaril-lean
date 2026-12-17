@@ -21,7 +21,7 @@ public theorem data_names : supp dataPart = {4, 2} := by
   change supp (Heap.single 4 (.name 2), (emp : Tok Nat Formula)) = _
   simp [supp_prod, Heap.supp_single, NomSepAlg.supp_emp, Val.supp_eq, Val.names]
 
-private theorem key_names : supp keyPart = {2} := by
+public theorem key_names : supp keyPart = {2} := by
   have h : supp emptyPost = ∅ := Finset.subset_empty.mp (names emptyPost)
   rw [keyPart, supp_cell, show (LCell.full false emptyPost).fml = emptyPost from rfl, h]
   rfl
