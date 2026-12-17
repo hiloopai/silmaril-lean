@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundDisclosure.Defs
+public import Silmaril.SSA.RoundDisclosure.Chain.Defs
 public import Silmaril.SSA.RoundNames.PayloadSwap.Defs
 
 /-! Who last put a transferable payload in Neel Krishnaswami's SC table?
@@ -69,5 +70,15 @@ def Output (w : A) (K : Set (Slot A)) (T : Table A) (l : MvLbl A (Heap A) (Std.F
     | .quiet => False
     | .cont .. => True
     | .node m => ∃ i Q r, readSlot m = some i ∧ i ∈ K ∧ Holds T i Q r ∧ w ∉ supp Q
+
+/-- Everything a fitting observer could take now, without a further
+pool step. A chain ending in a private holding can contain w only
+if the formula and the observer's current tokens already mention w. -/
+structure Protected (w : A) (K : Set (Slot A)) (σ : Cfg A S (Heap A) (Std.Fml A) X)
+    (g : Payload A) : Prop where
+  move : ∀ {l σ' g'}, Move Std.Fml.sem σ g l σ' g' → Fits Std.Fml.sem σ' g' → ¬ Output w K σ.toTbl l
+  chain : ∀ {i r}, RoundDisclosure.Takes Std.Fml.sem σ.toTbl g i r →
+    ∃ Q, Holds σ.toTbl i Q r ∧ supp (𝔸 := A) Q ⊆ supp g.2 ∧
+      (i ∈ K → w ∈ supp r → w ∈ supp Q)
 
 end SSA.Pool.OfferNI
