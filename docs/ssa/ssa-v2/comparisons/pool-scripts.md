@@ -104,6 +104,54 @@ larger and is recorded separately.
    exposed names, without requiring one finite permutation for an
    infinite execution.
 
+## Exact histories at a finite prefix
+
+The [history API][hist] returns Krishnaswami pool executions in
+Silmaril's [`Pool.PoolTraces.History.Along`][along] relation. Two
+different words are available at a cut after `n` reads.
+
+| Observer | Word | Contents |
+| --- | --- | --- |
+| Selected pool's script test | `w.history D allow n` | All projected labels, each with mark `true`, made names and two script cursors. For the named test, `allow π` means that `π` fixes `D`. |
+| Whole pool's original observer | `ambientHistory events n` | Only ambient moves in the first `n` positions, with original marks, labels, made names and observer endpoints. A sibling result collected by the observer appears here as a continuation. |
+
+In both cases the actual transition witnesses still carry the learnt
+sets and scheduler updates. The visible words omit the learnt sets.
+For a finite test of potential receipt, use `Recording.along` with
+the selected stretch up to the instant of interest. Apply
+`Script.mem_history` to turn a deposit in this word into a projected
+label at some index `i < n`. For a whole-pool test, use
+`Recording.along_ambient` and `mem_ambientHistory`. A sibling's own
+release can appear in the selected history without appearing in the
+ambient one.
+
+Three ways to recover the word of a **different** run are useful.
+
+- **Only a reachable cursor.** For a visible script, `history_eq`
+  shows that every path to `π • w.atPos D n` has the history of the
+  first `n` templates renamed throughout by `π`. Use
+  `reach_history_iff` or `reach_literal_iff` to obtain `Along`
+  with the exact selected endpoint, including any trailing steps.
+- **Only finite coverage.** `assemble_prefix` and `assemble_literal`
+  rejoin at that cursor with a supported backing and an initial
+  `JRel`. The proof disables all positions from `n` onwards and
+  recovers a finite play. No continuation beyond the reached cursor
+  is necessary. The [standard heap client][coverage] obtains both
+  literal words from a single `Covers` witness. With `PoolLeR`,
+  `replace_history` also transfers the chosen `Finish` observation.
+- **One play for all prefixes.** `Play.along` gives the projected
+  words. `replay_history` produces **one** whole schedule with an
+  `Along` witness at each reached prefix. `Prescribed.history_image`
+  proves that its ambient word is renamed throughout by any
+  permutation representing the final cursor of that prefix. The
+  proof uses support of the side states to recover labels hidden
+  by the projection. At a literal cursor the identity permutation
+  gives the original word.
+
+These histories let a receipt test inspect earlier labels. They give
+no permission to take a resource from a lock or change its payload.
+Such a test still needs its own access and validity premises.
+
 **Scope.** These are operational composition results. In particular
 the support of a sibling start at the *whole pool's* known names does
 not establish separation at the smaller names of a later feedback
@@ -142,3 +190,6 @@ declarations and their transitive axioms, including private proofs.
 [fork]: ../../../../tests/ssa/pool-scripts/Fork.lean
 [stream]: ../../../../tests/ssa/pool-scripts/Stream.lean
 [replacement]: ../../../../tests/ssa/pool-scripts/Replacement.lean
+[hist]: ../../../../Silmaril/SSA/PoolScripts/History/Thms.lean
+[along]: ../../../../Silmaril/SSA/PoolTraces/History/Defs.lean
+[coverage]: ../../../../tests/ssa/pool-scripts/History.lean

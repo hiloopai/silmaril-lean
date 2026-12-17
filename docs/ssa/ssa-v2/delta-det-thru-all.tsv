@@ -1,0 +1,7 @@
+source_path	change_since_54a6cc9d	sha256_at_b0560279	new_or_changed	reused	header_for_delta
+lean/SSA/SC/Std/DetConv.lean	added	83baf0324dc6654c57a11fae31103d190584e9d9b6b3128feb8b351d5dd2499e	5	0	Silmaril.SSA.KrishnaswamiDetThruAll.Std.DetConv.Thms
+lean/SSA/SC/Thread/DetThruAll.lean	added	262009df87f8e2aa0e203d986462d814baccf92d89d044864a63fe3cc99e7d54	6	0	Silmaril.SSA.KrishnaswamiDetThruAll.Thread.DetThruAll.Thms
+lean/SSA/SC/Thread/DetThruLoop.lean	added	53984454f08b8c2a34a862b6da098d13145d4c78c90c6188a529ac320bbb7a2a	4	0	Silmaril.SSA.KrishnaswamiDetThruAll.Thread.DetThruLoop.Thms
+lean/SSA/SC/Thread/DetThruOrder.lean	modified	06c5a032a2b02fed32f87917a90493489bf9af6326eafa00da41c8bd372a259d	1	19	Silmaril.SSA.KrishnaswamiDetThruAll.Thread.DetThruOrder.Thms
+lean/SSA/SC/Thread/DetThruSeq.lean	added	6ccb5cc3b81bcce957256b6c11e4b975a29b12f1c23cae10adc891ecff2062d6	23	0	Silmaril.SSA.KrishnaswamiDetThruAll.Thread.DetThruSeq.Thms
+lean/SSA/SC/Thread/DetThruThr.lean	modified	0f104fad010f56c1bf5c5f30d5906d8faa232a8ebd52e1303a3999c6d19bb3c1	1	12	Silmaril.SSA.KrishnaswamiDetThruAll.Thread.DetThruThr.Thms

@@ -11,6 +11,9 @@ the scheduler tree has an exit with binder set `{0}`, result `0` and the same
 empty heap. The pool has no such exit. It can return a different private name
 with exactly the same nominal outcome.
 
+For the separate question of when a known name can leave a pool round,
+see [name flow, disclosure and repair through free locks](ssa-round-names.md).
+
 ## The source claim
 
 - `notes/concurrent/theorems.md`, K2, assumes an equivariant machine and

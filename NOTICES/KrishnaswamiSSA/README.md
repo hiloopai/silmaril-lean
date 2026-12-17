@@ -98,6 +98,12 @@ results of §7.14. The [replay guide](../../docs/ssa/ssa-v2/krishnaswami-det-thr
 indexes his four files under `lean/SSA/SC/Thread/` and separates his
 proofs from the independent Silmaril development and clients.
 
+At `b0560279ae0041ad8f793478473b08c933f2d774`, **Neel Krishnaswami**
+proves revised sequencing, iteration, the inductive replay theorem and
+the deterministic converse under locality. The [release guide](../../docs/ssa/ssa-v2/krishnaswami-det-thru-all.md)
+identifies his five thread modules and standard heap soundness module
+under `lean/SSA/SC/`, and compares them with Silmaril's independent proofs.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)

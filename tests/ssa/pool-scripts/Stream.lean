@@ -29,17 +29,33 @@ private theorem pass :
   change {0} = {0} ∪ ∅ ∪ supp (emp : Heap ℕ)
   rw [supp_emp, Finset.union_empty, Finset.union_empty]
 
+private abbrev fixes := fun π : FinPerm ℕ => ∀ a ∈ ({0} : Finset ℕ), π a = a
+
+private theorem play : Play M sem quiet {0} fixes (fun _ => ({0}, pool)) (fun _ => 1) := by
+  refine ⟨rfl, fun _ _ _ _ => rfl, fun _ _ => rfl, ?_⟩
+  intro i _
+  simpa [quiet, Line.rename] using pass
+
 example : Infs M sem (quiet.test {0}) {0} pool (quiet.atPos {0} 0) ∧ ¬quiet.marked := by
-  constructor
-  · have hp : Play M sem quiet {0} (fun π => ∀ a ∈ ({0} : Finset ℕ), π a = a)
-        (fun _ => ({0}, pool)) (fun _ => 1) := by
-      refine ⟨rfl, fun _ _ _ _ => rfl, fun _ _ => rfl, ?_⟩
-      intro i _
-      simpa [quiet, Line.rename] using pass
-    exact hp.inf (fun _ => trivial)
-  · intro h
-    obtain ⟨_, _, _, hm⟩ := h 0
-    cases hm
+  refine ⟨play.inf (fun _ => trivial), fun h => ?_⟩
+  obtain ⟨_, _, _, hm⟩ := h 0
+  cases hm
+
+/-- Each finite prefix consists of marked reads of the test, even if the
+recorded environment never emits a progress mark. -/
+example (n : ℕ) :
+    PoolTraces.History.Along M sem (quiet.test {0}) (quiet.history {0} fixes n)
+      ({0}, pool, quiet.atPos {0} 0) ({0}, pool, quiet.atPos {0} n) ∧
+    ∀ e ∈ quiet.history {0} fixes n, e.mark = true := by
+  have hv : Visible quiet {0} :=
+    ⟨fun π _ => NomSepAlg.smul_emp π, fun _ _ => Finset.Subset.refl _,
+      fun _ _ => Finset.Subset.refl _, fun _ _ π _ => NomSepAlg.smul_emp π,
+      fun _ _ π _ => MvLbl.smul_quiet π⟩
+  have hr := play.reach (n := n) (fun _ _ => trivial)
+  rw [one_smul] at hr
+  refine ⟨(reach_literal_iff hv).mp hr, fun e he => ?_⟩
+  obtain ⟨_, _, rfl⟩ := Script.mem_history.mp he
+  rfl
 
 end
 

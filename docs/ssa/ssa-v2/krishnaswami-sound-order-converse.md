@@ -16,6 +16,11 @@ are independent. Enabling one rule imposes no obligation for the other.
 | `hU` for `R b .fixUnif` | `(poolEqRuns A).Unif`, the full change-of-feedback rule. The [name-preserving rule](comparisons/krishnaswami-fix-unif-runs.md) alone does not supply this premise. |
 | `hRoT` for `R b .roInv` | `SSA.V4b3f8f5b.Ref.SafeRel.RoInvAtR (scTot (thr A)) .tot`, the total-mode invariance property with the revised run effects. A partial-mode theorem does not supply it. |
 
+For a rule set that keeps read-only strengthening in partial mode only,
+see [progress and partial invariance on runs](comparisons/total-run-rules.md).
+It removes the total invariance hypothesis and gives weaker premises for
+deterministic choice, discard and the two fork movements.
+
 ## Author statements and Silmaril specializations
 
 **Neel Krishnaswami** adds two theorems in *ssa-v2*,

@@ -17,7 +17,8 @@ replacement rule and semantic soundness proofs. See revision
 The interpretation and independence proof here are new. The printed
 signature in §1.1 requires heap equations from §§4.7–4.8. The result
 concerns **Lean's empty-table instance** and leaves S2 with those
-additional equations undecided.
+additional equations undecided. [Typed allocation expansion](allocation-congruence.md)
+restores all four examples here, even under arbitrary pure substitutions.
 
 ## Exact judgment
 
