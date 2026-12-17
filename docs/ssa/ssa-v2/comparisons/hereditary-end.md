@@ -112,7 +112,8 @@ exit assertion insensitive to the lockset. Both the invariant and
 the separating frame may inspect that lockset.
 Supply `HasStart` once per physical part. A start for the empty
 reservation already gives one for every finite reservation by
-`Pool.HasStart.any`.
+`Pool.HasStart.any`. For inputs without a fitting start, see the
+[standard-heap counterexample and conditional total rule](no-start-ro.md).
 
 Save this client as `Example.lean`. It uses the [effect on runs][eff]
 on the standard SC heap to discharge the pointwise read-only premise.
