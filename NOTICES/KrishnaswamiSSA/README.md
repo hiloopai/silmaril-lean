@@ -14,6 +14,16 @@ and the [comparison with bed92cca](../../docs/ssa/ssa-v2/comparisons/protocols-1
 for the revised allocation rule, model morphisms and proofs about returning runs.
 The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
+## Effects on SC runs
+
+The [SC effect guide](../../docs/ssa/ssa-v2/krishnaswami-run-effects.md)
+indexes Neel Krishnaswami’s eight effect modules at
+`8534662a670c931932688fa01a0e2080c3c3ea1b`. The Git trees are
+`e2f9baa90b9ce8ebb9ccbc5750efceea175dee02` for `lean/` and
+`b510a33a7292d7c911201232dda04f4e37b17ee9` for `notes/`.
+Silmaril supplies the comparison with its earlier implementation
+of §7, the heap-lock threshold and the clients.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)

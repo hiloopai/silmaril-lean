@@ -1,0 +1,92 @@
+# Neel Krishnaswami’s effects on SC runs
+
+Import [`Silmaril.SSA.KrishnaswamiRunEffects.Thms`][api] to use
+`SSA.SC.CEffRegR` and `SSA.SC.CEffLabR`. Each promise checks both
+the program and the destination of every return.
+
+**[Neel Krishnaswami][notice]** wrote the eight Lean modules and proofs
+from *ssa-v2*, `notes/concurrent/invariant-safety.md` §7, at
+`8534662a670c931932688fa01a0e2080c3c3ea1b` (17 December 2026).
+The first three files in the [source manifest](delta-run-effects.tsv)
+are unchanged from `4b7f6b5085ac930ff26a10957c82338f8e0799eb`.
+The [name table](run-effects-names.tsv) maps all 131 source declarations
+to kernel constants. Each original name is also exported by its header.
+
+Silmaril supplies the imports, [compatibility proofs][compat] and
+[client][client]. The [original port][notice], [segment effects](krishnaswami-run-order.md),
+[decision 71](run-effects.md) and [independent §7 implementation](reserved-effects.md)
+remain available. This is a release of the SC **effect modules** at this pin.
+The source derivation system still uses its earlier effect clause.
+
+## Which claims transfer?
+
+Write `c ≤ d` for [`Pool.LeRet`](krishnaswami-pool-orders.md) at a part
+and a finite name set `D`. It tests all five observations with no
+principal stop. Below, pool names belong to `SSA.SC.Pool` and term
+names to `SSA.SC`, unless qualified.
+
+| Source module | Claim, entry point and premises |
+| --- | --- |
+| [EffR][pool] | `RoR` bounds the tree by a **single** return or by bottom. `DetR` uses a deterministic base tree lifted by `thrF`. Its support and the comparison may use `D ∪ s` for a finite witness `s`. `NbR` compares joint deadlock with bottom at the specified stop post. `UnitR.of_le` makes each tag a lower set. `nbR_iff` alone guarantees neither validity nor termination. |
+| [EffREnd][end] | `LeRet.exists_end` reaches the exact return beside a quiet observer at a fitting start. `ret_unique`, `not_bot` and `mem_post` in the same namespace require `HasStart`. Without it, distinct returns can bound the same tree. `RoR.forget` uses support for the part and code. |
+| [EffRSeq][seq] | `RoR.bind` needs a supported continuation, read-only behavior at an admitted return and validity of the composite. `NbR.fork` checks validity and nonblocking for each legal split and fresh ID, with the handle in the parent’s part. Both use W1, persistence, equivariance and no invention. |
+| [EffRSeg][seg] | `RoR.of_piSafe`, `DetR.of_piSafe` and `NbR.of_piSafe` migrate segment promises. I0 excludes machine steps returning `some ∅`. |
+| [EffRFrame][frame] | `RoR.frame` and `DetR.frame` use W1 and formula equivariance. `NbR.frame` also needs run validity with empty stop post. |
+| [EffOrder][terms] | `ExitsAt` checks validity for the requested destination tag at **D**. `EffAtR` conjoins it with `UnitR`. `CEffRegR.of_le` and `CEffLabR.of_le` transfer each promise **to the lower term**, using W1. `CEffReg.toRuns` and `CEffLab.toRuns` require the segment safety and standard effect premises, including I0. |
+| [EffOrderRules][rules] | Application, abstraction, products, framing and `of_eq` preserve the new clauses. `EffAtR.bind` and the two `slet` rules prove the read-only case. For other promised tags they take the **composite pool predicate** as a premise. |
+| [Std/EffOrder][std] | `Std.CDerOn.effR_std` and `effLabR_std` migrate partial derivations excluding both `eqEffect` rules at flag `false`. `Std.effR_forkJoin_of_der` gives an immediate fork/join the sequential effect when **both** forms have such derivations. |
+
+W1 is the support-union law for joined resources. W1, machine and
+formula equivariance, I0 and support of the program by `D` suffice
+for Silmaril’s `SSA.RunEffects.Reserved.nb_of_author_det`. This conclusion
+is about the pool. A typing with an extra `nb` promise also needs the
+destination check. An outcome count alone cannot detect a blocked branch.
+
+## Use a whole or shared lock
+
+The [bridge][compat] proves `Admits.iff_hasStart`, `EffAtR.author_iff`,
+`Reg.author_iff` and `Lab.author_iff` in `SSA.RunEffects.Reserved`.
+No machine law is needed to identify these predicates. In either mode
+the complete typing keeps its own safety triple.
+
+```lean
+module
+
+import Silmaril.SSA.KrishnaswamiRunEffects.Thms
+
+open SSA SSA.RunEffects.Example
+
+example (x : ℚ) (hx : 0 < x) (hu : x ≤ 1) :
+    SSA.SC.CEffRegR (after (A := ℕ) x hx hu) takeLock (before x hx hu) Fx.nbOnly ↔ x = 1 :=
+  RunEffects.Reserved.Example.author_nb_iff x hx hu
+```
+
+Every legal fraction satisfies the partial safety triple. For a proper
+share, a stationary observer can hold the complement.
+`Example.author_share_iff` permits exactly the effects with no tags.
+The [client][client] also checks a derived write and a two-exit label
+that forks and joins before returning through the right exit.
+
+```sh
+lake build --wfail +Silmaril.SSA.KrishnaswamiRunEffects.Thms \
+  +Silmaril.SSA.KrishnaswamiRunOrder.Std.Example.Thms \
+  +Silmaril.SSA.Refinement.UniformSwap.Example.Thms
+lake env lean -DwarningAsError=true tests/ssa/krishnaswami/AuthorEffects.lean
+lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiRunEffects.Thms
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 8 KrishnaswamiRunEffects
+make check CHECK_TARGETS='+Silmaril.SSA.KrishnaswamiRunEffects.Thms'
+node tests/ssa/krishnaswami/check_docs.cjs
+```
+
+[notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
+[api]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thms.lean
+[compat]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Compatibility/Thms.lean
+[client]: ../../../tests/ssa/krishnaswami/AuthorEffects.lean
+[pool]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thread/EffR/Thms.lean
+[end]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thread/EffREnd/Thms.lean
+[seq]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thread/EffRSeq/Thms.lean
+[seg]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thread/EffRSeg/Thms.lean
+[frame]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thread/EffRFrame/Thms.lean
+[terms]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Conc/EffOrder/Thms.lean
+[rules]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Conc/EffOrderRules/Thms.lean
+[std]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Std/EffOrder/Thms.lean
