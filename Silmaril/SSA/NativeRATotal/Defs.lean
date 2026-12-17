@@ -66,4 +66,23 @@ theorem pointwise_hereditary (h : (raTotBelow R T).ValidAt Post D c P) :
     (raTotCl R T).ValidAt Post D c P :=
   (hereditary_iff R).2 (SSA.Ref.scTotBelow_validAt_cl ((pointwise_iff R).1 h))
 
+variable {Γ : Ctx S} {ξ : Comp Γ} {k : S.LTy} {L : LTyR T.parts Γ l} {M : LTyR T.parts Γ k}
+  {r : CTm T Γ ξ l .reg} {t : CTm T Γ ξ l (.lab k)} {G : CAssn T Γ}
+
+theorem hereditary_region_iff :
+    (raTotCl R T).ValidReg L r G ↔ (SSA.Ref.scTotCl T).ValidReg L r G :=
+  forall_congr' fun _ => hereditary_iff R
+
+theorem hereditary_label_iff :
+    (raTotCl R T).ValidLab L t M ↔ (SSA.Ref.scTotCl T).ValidLab L t M :=
+  forall_congr' fun _ => forall_congr' fun _ => hereditary_iff R
+
+theorem pointwise_region_iff :
+    (raTotBelow R T).ValidReg L r G ↔ (SSA.Ref.scTotBelow T).ValidReg L r G :=
+  forall_congr' fun _ => pointwise_iff R
+
+theorem pointwise_label_iff :
+    (raTotBelow R T).ValidLab L t M ↔ (SSA.Ref.scTotBelow T).ValidLab L t M :=
+  forall_congr' fun _ => forall_congr' fun _ => pointwise_iff R
+
 end SSA.NativeRATotal

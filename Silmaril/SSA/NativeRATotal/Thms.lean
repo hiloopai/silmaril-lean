@@ -4,6 +4,7 @@ public import Silmaril.SSA.NativeRATotal.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.Closed.Defs
 public import Silmaril.SSA.KrishnaswamiRuns.RA.RelabelPool.Thms
 import Silmaril.Proofs.SSA.NativeRATotal.Region
+import Silmaril.Proofs.SSA.NativeRATotal.Transfer
 
 /-!
 # Native RA total correctness from either SC lower closure
@@ -57,6 +58,32 @@ theorem total (nb : ∀ a w, M.step a w ≠ some ∅)
     RPoolTripleTotalV R.MR (St.init (Tree.forget c)) (R.upPre Pre)
       (plusR (R.upQ (fun _ => Q) ∅)) :=
   Proofs.total R he nb h
+
+variable {d : Tree (thrSigF A F S).R X}
+
+/-- Every possible divergence of the lower program is possible for the
+upper program at the very same RA start. No I0 premise is needed. -/
+theorem diverges_mono (le : LeRet M sem D c d (w, emp)) (cur : R.CurAt V w m) :
+    RPoolDiverges R.MR (St.init c.forget, Views.init V) m →
+    RPoolDiverges R.MR (St.init d.forget, Views.init V) m :=
+  (Proofs.progress_le R le cur).1
+
+/-- Under I0 the same direction holds for possible native deadlock. -/
+theorem deadlocks_mono (nb : ∀ a w, M.step a w ≠ some ∅)
+    (le : LeRet M sem D c d (w, emp)) (cur : R.CurAt V w m) :
+    RPoolDeadlocks9BA R.MR (St.init c.forget, Views.init V) m →
+    RPoolDeadlocks9BA R.MR (St.init d.forget, Views.init V) m :=
+  (Proofs.progress_le R le cur).2 nb
+
+/-- A native total triple with a lifted SC post descends along SC order
+when the upper program is SC run-valid for that post. Order and validity
+are needed only at one reservation per admitted SC world. -/
+theorem total_of_le (nb : ∀ a w, M.step a w ≠ some ∅)
+    (h : ∀ w ∈ Pre, ∃ D, LeRet M sem D c d (w, emp) ∧
+      ValidRuns M sem (fun _ => Q) (fun _ => ∅) D d (w, emp))
+    (upper : RPoolTripleTotalV R.MR (St.init d.forget) (R.upPre Pre) (plusR (R.upQ (fun _ => Q) ∅))) :
+    RPoolTripleTotalV R.MR (St.init c.forget) (R.upPre Pre) (plusR (R.upQ (fun _ => Q) ∅)) :=
+  Proofs.total_of_le R nb h upper
 
 end Scheduling
 
