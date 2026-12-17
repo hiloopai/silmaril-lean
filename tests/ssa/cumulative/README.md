@@ -4,21 +4,50 @@ The compiler of each checkout reads its own object files. The interchange
 file contains expression nodes, source positions and declaration kinds.
 Keep it in a temporary directory. You need a clean checkout of
 [Krishnaswami’s development](../../../NOTICES/KrishnaswamiSSA/README.md)
-at one of the two commits below. Set `SSA_V2` to its absolute path.
+at one of the commits below. Set `SSA_V2` to its absolute path.
 Run both blocks from the Silmaril root in the same Bash session with
 both toolchains available through elan. Each source pin has a separate
-inventory. Both use the same Silmaril import and name map.
+inventory. The [historical import](../../../docs/ssa/ssa-v2/krishnaswami-2cf150ea.md)
+covers two pins. The [later import](../../../docs/ssa/ssa-v2/krishnaswami-1eb1e67f.md)
+covers five. They include both revisions of the closed results
+after the change to effect transfer and the source immediately
+before F0.
 
 ## Export under the source toolchain
 
-```sh
-set -eu
+```bash
+set -euo pipefail
 t="$PWD/tests/ssa/cumulative"
 out=$(mktemp -d)
 pin=$(git -C "$SSA_V2" rev-parse HEAD)
+if [[ $pin == 855e16a92b3a718e5f7d7d28972118c2f2ec1ad8 ]]; then
+  # The note corrections use the Lean inventory at 48b69ab8.
+  test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = b5b6c2dc354af79eeb77af39dae18db9411387ba
+  pin=48b69ab84aa82be441c36f6c24e1a5456d05460a
+fi
+suffix=-${pin:0:8}
+exporter=export
+m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
+audit=joint
+maps=("$t/names.tsv")
 case "$pin" in
   2cf150eaba886f3be0bd3ebb420418dd3dac3aef) suffix='' ;;
-  1d6c8bd434038c55485d537832a945dc6a7d673c) suffix=-1d6c8bd4 ;;
+  1d6c8bd434038c55485d537832a945dc6a7d673c) ;;
+  a743ddf418004dd17b504a146be59e99a84b64d5|\
+  48b69ab84aa82be441c36f6c24e1a5456d05460a)
+    m=Silmaril.SSA.Krishnaswami1eb1e67f.Thms
+    audit=joint-1eb1e67f
+    maps+=("$t/f103e7f4.tsv" "$t/eq-effect.tsv") ;;
+  f103e7f4d8610c940e6caaf04c34d377ca9d05e1|\
+  dc3d317947fdbd82d63c40be66322a379f4c297c|\
+  1eb1e67f1527e94652b69e5cc936b85c4a3e0011)
+    m=Silmaril.SSA.Krishnaswami1eb1e67f.Thms
+    audit=joint-1eb1e67f
+    maps+=("$t/f103e7f4.tsv")
+    if [[ $suffix != -f103e7f4 ]]; then
+      maps+=("$t/1eb1e67f.tsv")
+      exporter=export-113
+    fi ;;
   *) echo "Unknown source pin" >&2; exit 1 ;;
 esac
 (
@@ -28,27 +57,29 @@ esac
   lake env lean --run "$t/Closure.lean" "source$suffix"
   lake env lean -DwarningAsError=true -DautoImplicit=false -R "$t" -c "$out/export.c" "$t/Declarations.lean"
   lake env leanc -O2 -o "$out/export" "$out/export.c"
-  lake env "$out/export" export > "$out/source.jsonl"
+  lake env "$out/export" "$exporter" > "$out/source.jsonl"
   lake env "$out/export" dependencies > "$out/deps.tsv"
 )
 ```
 
 ## Compare under the Silmaril toolchain
 
-```sh
-m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
+```bash
 lake build --wfail "+$m"
-lake env lean -DwarningAsError=true -DautoImplicit=false --run "$t/Closure.lean" joint
+lake env lean -DwarningAsError=true -DautoImplicit=false --run "$t/Closure.lean" "$audit"
 lake env lean -DwarningAsError=true -DautoImplicit=false -c "$out/check.c" "$t/Declarations.lean"
 lake env leanc -O2 -o "$out/check" "$out/check.c"
 lake env python3 "$t/regression.py" "$out/check"
-lake env "$out/check" "verify$suffix" "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
+lake env "$out/check" "verify$suffix" "$out/source.jsonl" "${maps[@]}" "$m" > "$out/results.tsv"
 python3 "$t/check.py" --pin "${pin:0:8}" "$out/results.tsv" "$out/deps.tsv"
+lake env leanchecker --fresh "$m"
 ```
 
 All commands must pass. [Closure.lean](Closure.lean) requires the
-[79 families](families.txt) and checks that the joint import publicly
-exports all 2,924 theorem headers in their directories. It checks the
+[79 historical families](families.txt) and checks all 2,924 of their
+theorem headers. For the later import it also requires the
+[additional families](families-1eb1e67f.txt). Every theorem header in
+these directories must be publicly imported. It checks the
 module and declaration counts and follows private proof dependencies
 for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
 declarations in a single pass. Distinct source names must map to
@@ -56,7 +87,8 @@ distinct kernel names.
 
 1. Non-internal names with compiler ranges in SSA modules. Repeated
    names are checked at each source location.
-2. `CDerOn`, `CStep` and the 112 constructors of each.
+2. `CDerOn`, `CStep` and their constructors. Each has 112 through
+   `f103e7f4` and 113 at `dc3d3179` and `1eb1e67f`.
 3. Every other SSA constant still referenced by the exported types
    and definition values, recursively. This includes projection
    parents, constructors and the right-hand sides of recursor rules.
@@ -84,6 +116,10 @@ pattern (`some 0` to `some 1`), and a definition reached through a
 second generated definition. Neither of the latter two definitions
 has a source range.
 
+The fixture also exercises the lookup of layered names. It checks a
+new family prefix, an exception for one constructor, an unrelated
+entry in the original map and rejection of a duplicate key.
+
 ### Reading the results
 
 For diagnostics at `2cf150ea`, use `report` instead of `verify` to write the same
@@ -106,7 +142,11 @@ matching parent lists, parameters, indices, motives, minor premises,
 K reduction flag and ordered constructor rules including field counts
 and right-hand sides.
 For `parser`, it checks and renames the quoted syntax tag of
-`lg_simp` before comparing the rest of its descriptor. For the two
+`lg_simp` before comparing the rest of its descriptor. From
+`a743ddf4`, the `derive_rule_set` descriptor maps to
+[`SSA.Va743ddf4.Ref.ruleSetSyntax`](../../../Silmaril/SSA/KrishnaswamiEqEffect/Generic/Calculus/Conc/MetaRules/Defs.lean).
+The check compares the original optional `with` clause as data.
+Silmaril registers the two command forms separately. For the two
 model records it checks the grouped fields and constructors, then
 uses the existing flat presentations in applications.
 
@@ -128,23 +168,83 @@ The axiom audit and fresh kernel replay are separate proof checks.
 
 ## Check a new adapter
 
-Copy [names.tsv](names.tsv) outside the checkout. Each row is a source
-and a kernel name, separated by a tab. The longest prefix ending at a
-name component wins. Unmatched names keep their spelling. To change one
-entry, replace its row or insert a more specific name. Avoid duplicate
-keys. Substituting a family prefix also affects its constructors and
-projections unless they already have more specific rows.
+Each row in `maps` gives a source and a target, separated by a tab.
+**Look in the last file first.** Within a file the longest matching
+prefix ending at a name component wins. Append the unmatched suffix
+to the target. If no file mentions the name or a prefix, the name
+keeps its spelling.
+Duplicate keys in one file are errors. A new family prefix affects
+even a constructor or projection with its own entry in an older map.
+The two grouped model records receive the extra translation above.
 
-Build the additional public headers. Pass the new map and append the
-extra module names after `"$m"` on the `verify` command line. A
+The two effect-transfer revisions share [the 112-rule map](f103e7f4.tsv).
+[Seven entries](eq-effect.tsv) select earlier soundness and determinacy
+theorems and the two names ending in `_noRo`. The source inventories
+have the same size but different fingerprints. They check the
+`_noRo` signatures at `a743ddf4` and the `_noUnif` signatures at
+`48b69ab8`, all in `SSA.Va743ddf4`. The manuscript revision
+`855e16a9` has the same Lean tree as `48b69ab8`.
+
+Copy the last map outside the checkout, edit the copy and use it in
+place of the original. Build the additional public headers and append
+their module names after `"$m"` on the comparison command line. A
 declaration with the right type can still depend on a changed
 inductive or definition. For instance, recheck `CCtxDer`,
 `GenReg`, `GenLab`, `CJudg.Gen` and `CJudg.Follows` together.
 
+### Which statements depend on a changed context rule?
+
+After the two blocks above, run
+
+```bash
+for name in SSA.Ref.CCtxDer SSA.SC.CtxEqAt; do
+  python3 "$t/check.py" --pin "${pin:0:8}" --trace "$name" \
+    "$out/results.tsv" "$out/deps.tsv" > "$out/${name##*.}.tsv"
+done
+```
+
+Each table includes the named declaration, its direct and indirect
+users, their public targets and one shortest path back to the name.
+The paths follow the source graph of types, inductive constructors
+and definition values. They can cross declarations without ranges.
+The graph omits theorem proofs. The command checks the **whole**
+report before printing any rows, including the standard and RA
+declarations outside the paths.
+
+For example, `SSA.Ref.CDerOn.ctxEqAt_thr` uses `SSA.SC.CtxEqAt`,
+whose body quantifies over `SSA.Ref.CCtxDer`. Inspect the predicate’s
+**value** as well as its type. In the
+[earlier interface](../../../Silmaril/SSA/KrishnaswamiLift/SC/Conc/EraseLayers/Defs.lean),
+`SSA.V2cf150ea.SC.CtxEqAt.ofPrevious` transports equality from
+the preceding calculus. The equivalence `iff_previous` assumes
+`¬ R false .roInv`. Neither adapter replaces the comparison of
+the predicate and its users under the chosen rule table.
+
+To test this distinction on **`2cf150ea`**, change just the
+predicate’s target. Give its children explicit entries so that
+they keep their targets. Run this after the trace above.
+
+```bash
+test "${pin:0:8}" = 2cf150ea
+awk -F '\t' '$1 != "SSA.SC.CtxEqAt"' "$t/names.tsv" > "$out/older.tsv"
+printf 'SSA.SC.CtxEqAt\tSSA.Vff77e904.SC.CtxEqAt\n' >> "$out/older.tsv"
+awk -F '\t' '$3 ~ /^SSA[.]SC[.]CtxEqAt[.]/ {print $3 "\t" $5}' \
+  "$out/CtxEqAt.tsv" >> "$out/older.tsv"
+if lake env "$out/check" verify "$out/source.jsonl" "$out/older.tsv" "$m" \
+    > "$out/older-results.tsv" 2> "$out/error"; then exit 1; fi
+grep -F '9 mismatches among 20919 occurrences' "$out/error"
+diff <(tail -n +2 "$out/CtxEqAt.tsv" | cut -f3 | sort) \
+     <(awk -F '\t' '$6 == "different" || $7 == "different" {print $3}' \
+         "$out/older-results.tsv" | sort)
+```
+
+The predicate still has the same type. Its body and the types of
+all eight users fail the comparison.
+
 ## Compare a later source revision
 
 Reuse the exporter, comparison of expressions and regression fixture.
-Keep the two inventory checks above intact. For a new revision,
+Keep the frozen inventory checks above intact. For a new revision,
 record its commit, Lean tree, compiler and library versions. Make
 a separate name map, list of public families and joint import.
 Check the source rule enumeration and the generator in `MetaRules`

@@ -32,18 +32,22 @@ private def includeModule (source : Bool) (m : Name) : Bool :=
   else (`Silmaril.SSA).isPrefixOf m || (`Silmaril.Proofs.SSA).isPrefixOf m
 
 /-- Include every theorem header of each imported author family. -/
-private def checkExports (env : Environment) : IO Unit := do
+private def checkExports (env : Environment) (additions : List String)
+    (nFamilies nHeaders : Nat) : IO Unit := do
+  let mut expected ← IO.FS.lines "tests/ssa/cumulative/families.txt"
+  for pin in additions do
+    expected := expected ++ (← IO.FS.lines s!"tests/ssa/cumulative/families-{pin}.txt")
+  let roots := expected.foldl (fun (s : NameHashSet) p => s.insert p.toName) {}
   let mut families : NameHashSet := {}
   for m in env.header.modules do
     if let .str (.str `Silmaril.SSA topic) "Thms" := m.module then
       if topic.startsWith "Krishnaswami" then
         families := families.insert m.module.getPrefix
-  families := families.insert `Silmaril.SSA.RunCong.Interface
-  for suffix in [`Generic, `SC.Conc, `SC.Std, `RA] do
-    families := families.insert (`Silmaril.SSA.KrishnaswamiLift ++ suffix)
-  let expected ← IO.FS.lines "tests/ssa/cumulative/families.txt"
+    -- Some revisions have separate generic, SC and RA roots.
+    if let .str parent "Thms" := m.module then
+      if roots.contains parent then families := families.insert parent
   let actual := (families.toList.map (·.toString)).toArray.qsort (· < ·)
-  unless actual == expected && families.size == 79 do
+  unless actual == expected.qsort (· < ·) && families.size == nFamilies do
     throw <| IO.userError "Public families differ from the frozen inventory"
   let headers ← IO.mkRef 0
   for family in families.toList do
@@ -57,18 +61,27 @@ private def checkExports (env : Environment) : IO Unit := do
           throw <| IO.userError s!"Header is not publicly imported: {m}"
         headers.modify (· + 1)
   let count ← headers.get
-  unless count == 2924 do throw <| IO.userError s!"Unexpected number of theorem headers: {count}"
+  unless count == nHeaders do throw <| IO.userError s!"Unexpected number of theorem headers: {count}"
   IO.println s!"Checked {count} theorem headers of {families.size} families."
 
 public def main (args : List String) : IO Unit := do
-  let earlier := args == ["source-1d6c8bd4"]
-  let source := earlier || args == ["source"]
-  unless source || args == ["joint"] do
-    throw <| IO.userError "Expected source, source-1d6c8bd4 or joint"
+  let (root, expected) : Name × (Nat × Nat × Nat) ← match args with
+    | ["source-1d6c8bd4"] => pure (`SSA, 899, 36591, 22932)
+    | ["source"] => pure (`SSA, 911, 36703, 23021)
+    | ["source-a743ddf4"] | ["source-48b69ab8"] => pure (`SSA, 911, 36710, 23025)
+    | ["source-f103e7f4"] => pure (`SSA, 916, 36794, 23090)
+    | ["source-dc3d3179"] => pure (`SSA, 926, 37205, 23318)
+    | ["source-1eb1e67f"] => pure (`SSA, 927, 37217, 23329)
+    | ["joint"] => pure (`Silmaril.SSA.Krishnaswami2cf150ea.Thms, 7082, 129513, 92508)
+    | ["joint-1eb1e67f"] => pure (`Silmaril.SSA.Krishnaswami1eb1e67f.Thms, 7604, 134538, 95600)
+    | _ => throw <| IO.userError "Unknown audit command. See tests/ssa/cumulative/README.md."
+  let source := root == `SSA
   initSearchPath (← findSysroot)
-  let root := if source then `SSA else `Silmaril.SSA.Krishnaswami2cf150ea.Thms
   let inputs : Array Import := #[{module := root}]
-  unless source do checkExports (← importModules inputs {} (level := .exported))
+  unless source do
+    let env ← importModules inputs {} (level := .exported)
+    if args == ["joint"] then checkExports env [] 79 2924
+    else checkExports env ["1eb1e67f"] 100 3201
   let env ← importModules inputs {} (level := .private)
   let mut seen : NameHashSet := {}
   let mut count := 0
@@ -87,10 +100,6 @@ public def main (args : List String) : IO Unit := do
       count := count + 1
       if c.isTheorem then thms := thms + 1
   IO.println s!"Audited {count} constants ({thms} theorems) in {files} modules."
-  let expected :=
-    if earlier then (899, 36591, 22932)
-    else if source then (911, 36703, 23021)
-    else (7082, 129513, 92508)
   unless (files, count, thms) == expected do
     throw <| IO.userError "Unexpected audit inventory"
   IO.println s!"Transitive axioms are {allowed.filter seen.contains}."

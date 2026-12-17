@@ -3,7 +3,7 @@ module
 public import Lean
 
 /-!
-Compare the public declarations in Neel Krishnaswami's SSA-v2 through 2cf150ea
+Compare the public declarations in pinned revisions of Neel Krishnaswami's SSA-v2
 with a single import in Silmaril. Each checkout uses its own Lean compiler.
 Compare closed types, definition values and kernel reduction rules.
 -/
@@ -136,12 +136,12 @@ private def writeDecls (env : Environment) : Write Unit := do
       writeConstant env c line
 
 /-- These two generated inductives and their constructors have no compiler source range. -/
-private def writeRules (env : Environment) : Write Unit := do
+private def writeRules (env : Environment) (expected : Nat) : Write Unit := do
   let owner := `SSA.Generic.Calculus.Conc.MetaRules
   emit (.sourceFile owner.toString)
   for name in [`SSA.Ref.CDerOn, `SSA.Ref.CStep] do
     let some (.inductInfo d) := env.find? name | throw <| IO.userError s!"Expected inductive {name}"
-    unless d.ctors.length == 112 do throw <| IO.userError s!"Rule count changed for {name}"
+    unless d.ctors.length == expected do throw <| IO.userError s!"Rule count changed for {name}"
     for n in name :: d.ctors do
       let some c := env.find? n | throw <| IO.userError s!"Missing {n}"
       unless env.getModuleIdxFor? n == env.getModuleIdx? owner do
@@ -150,9 +150,9 @@ private def writeRules (env : Environment) : Write Unit := do
 
 /-- Close the comparison over SSA references left after expansion, including projections.
 An unexpected kind is an error. Constants supplied by Lean and its libraries are external. -/
-private def writeAll (env : Environment) (fixture : Bool) : Write Unit := do
+private def writeAll (env : Environment) (rules : Option Nat) : Write Unit := do
   writeDecls env
-  unless fixture do writeRules env
+  if let some expected := rules then writeRules env expected
   repeat
     let refs := (← get).refs
     if refs.isEmpty then break
@@ -175,13 +175,14 @@ private def parseName (s : String) : Name :=
     | some i => .num acc i
     | none => .str acc ((part.dropPrefix "«").dropSuffix "»").toString) .anonymous
 
-private def rename (names : Renames) (n : Name) : Name :=
+/-- Use the longest component prefix in the newest layer that mentions a name. -/
+private def rename? (names : Renames) (n : Name) : Option Name :=
   match names[n]? with
-  | some m => m
+  | some m => some m
   | none => match n with
-    | .anonymous => .anonymous
-    | .num p i => .num (rename names p) i
-    | .str p s => .str (rename names p) s
+    | .anonymous => none
+    | .num p i => (rename? names p).map (Name.num · i)
+    | .str p s => (rename? names p).map (Name.str · s)
 
 private def loadNames (path : String) : IO Renames := do
   let mut names : Renames := {}
@@ -289,13 +290,15 @@ private def checkDecl (env visible : Environment) (get : String → Name)
   return (n, ["same", "defeq"].contains test &&
     ["-", "same", "defeq", "parser", "recursor"].contains body)
 
-private def verify (strict : Bool) (path map : String) (roots : List String)
+private def verify (strict : Bool) (path : String) (maps roots : List String)
     (counts : Nat × Nat × Nat := (911, 20911, 20919)) : IO Unit := do
   let inputs := roots.toArray.map fun r => ({module := r.toName} : Import)
   let env ← importModules inputs {} (level := .private)
   let visible ← importModules inputs {} (level := .exported)
-  let names ← loadNames map
-  let get := fun s => rename names (parseName s)
+  let names ← maps.reverse.mapM loadNames
+  let get := fun s =>
+    let n := parseName s
+    (names.findSome? (fun m => rename? m n)).getD n
   let mut nodes : Array Expr := #[]
   let mut file := ""
   let mut files : NameHashSet := {}
@@ -339,11 +342,22 @@ public def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   let source := importModules #[{module := `SSA}] {} (level := .private)
   match args with
-  | ["export"] => (writeAll (← source) false).run' {}
-  | ["export-fixture"] => (writeAll (← source) true).run' {}
+  | ["export"] => (writeAll (← source) (some 112)).run' {}
+  | ["export-113"] | ["export-1eb1e67f"] => (writeAll (← source) (some 113)).run' {}
+  | ["export-fixture"] => (writeAll (← source) none).run' {}
   | ["dependencies"] => dependencies (← source)
-  | "verify" :: path :: map :: roots => verify true path map roots
-  | "verify-1d6c8bd4" :: path :: map :: roots => verify true path map roots (899, 20826, 20833)
-  | "verify-fixture" :: path :: map :: root :: [] => verify true path map [root] (1, 8, 8)
-  | "report" :: path :: map :: roots => verify false path map roots
+  | "verify" :: path :: base :: roots => verify true path [base] roots
+  | "verify-1d6c8bd4" :: path :: base :: roots => verify true path [base] roots (899, 20826, 20833)
+  | "verify-a743ddf4" :: path :: base :: shared :: early :: roots
+  | "verify-48b69ab8" :: path :: base :: shared :: early :: roots =>
+    verify true path [base, shared, early] roots (911, 20918, 20926)
+  | "verify-f103e7f4" :: path :: base :: first :: roots =>
+    verify true path [base, first] roots (916, 20996, 21004)
+  | "verify-dc3d3179" :: path :: base :: first :: last :: roots =>
+    verify true path [base, first, last] roots (926, 21239, 21247)
+  | "verify-1eb1e67f" :: path :: base :: first :: last :: roots =>
+    verify true path [base, first, last] roots (927, 21251, 21259)
+  | ["verify-fixture", path, base, root] => verify true path [base] [root] (1, 8, 8)
+  | ["verify-fixture", path, base, next, root] => verify true path [base, next] [root] (1, 8, 8)
+  | "report" :: path :: base :: roots => verify false path [base] roots
   | _ => throw <| IO.userError "Unknown comparison command. See tests/ssa/cumulative/README.md."

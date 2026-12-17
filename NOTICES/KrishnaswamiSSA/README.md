@@ -5,6 +5,13 @@ text in *ssa-v2*. This adaptation is published with his permission.
 
 ## Default import
 
+Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean)
+for the current collection. The [edition through `1eb1e67f`](../../docs/ssa/ssa-v2/krishnaswami-1eb1e67f.md)
+identifies Krishnaswami's source revisions, their Lean and manuscript trees,
+the rule tables and Silmaril's declaration checks.
+
+## Historical protocols import
+
 Use [`Silmaril.SSA.KrishnaswamiProtocols.Thms`](../../Silmaril/SSA/KrishnaswamiProtocols/Thms.lean)
 for revision `1e57f9a6d08ccf249e943f48566cb0243248574f`. Its Git trees
 are `821785e04716d86cf02a6ec233e5cd948d5efe7a` for `lean/` and

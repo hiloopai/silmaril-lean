@@ -8,8 +8,11 @@ Semantics of SSA* is joint work by **Jad Ghalayini and Neel Krishnaswami**.
 The comparisons with existing Silmaril languages, new models and additional
 proofs are attributed separately below.
 
-The reference revision is `80df7eaef18731316a51ccf036a32b6eb662b033`
-on the history of `master`. This guide answers three questions independently.
+Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-1eb1e67f.md)
+for the cumulative import and the choice of soundness theorem.
+The historical file and note index in this guide uses
+`80df7eaef18731316a51ccf036a32b6eb662b033`.
+It answers three questions independently.
 
 1. Where is the result stated in the notes?
 2. What does the pinned Lean development actually prove?
@@ -28,7 +31,8 @@ on the original judgments and [new Silmaril results](checks.md#additional-result
 ## Find a result
 
 See [**current coverage**](current.md) for the latest decisions on the pinned claims.
-For later proofs under one import, see [the joint release through
+The [version guide through `1eb1e67f`](krishnaswami-1eb1e67f.md)
+compares the 112- and 113-rule calculi. For earlier clients, see [the joint release through
 `2cf150ea`](krishnaswami-2cf150ea.md). It checks the declarations at both
 `1d6c8bd4` and `2cf150ea` against the same public import.
 

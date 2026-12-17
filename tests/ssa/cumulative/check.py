@@ -1,9 +1,14 @@
 """Check a complete, injective comparison against a frozen SSA-v2 inventory."""
 
 import argparse
+from collections import defaultdict, deque
 from hashlib import sha256
 from pathlib import Path
+import sys
 from typing import NamedTuple
+
+
+HELPERS = "b5eb0852210541e12603a8a1b15216a9d6053f2d950986d90223aebb80069852"
 
 
 class Inventory(NamedTuple):
@@ -12,6 +17,8 @@ class Inventory(NamedTuple):
     constants: int
     occurrences: str
     dependencies: str
+    tags: int = 112
+    helpers: str = HELPERS
 
 
 PINS = {
@@ -25,10 +32,35 @@ PINS = {
         "2efe45782d5ca243c780eed431e1f417f48ed0c4115dcb5c9014cd5e3370b788",
         "c6bc60d7be2a044fd9ca474436c916418b8b0524f8744a2cda5f472e02ba3d2a",
     ),
+    "a743ddf4": Inventory(
+        20308, 3214, 36059,
+        "f39baa84b594fef821c27a883cf2b77ddcceccc109a0310d3faa07bfa25d62ec",
+        "526ac4b0e775e0a1ff1cd636ef28de20149dc050b694921d2008bfbddadb638b",
+    ),
+    "48b69ab8": Inventory(
+        20308, 3214, 36059,
+        "941af164c5ac89e0dc9c0979e6cf37f5ed0950a84f89ceeda70052307d9d553d",
+        "df88e4e6afa2828c303ceec1166805d2b0990efee2cd0db06c49d8f5032ae011",
+    ),
+    "f103e7f4": Inventory(
+        20386, 3226, 36143,
+        "278211948295368335e577468b79fd4da32761f091379a4b2369e81823cbe46d",
+        "1d88807aac19a1aee9db8422677b7ecaa39f14b5dc049117e5963c11a3718665",
+    ),
+    "dc3d3179": Inventory(
+        20625, 3276, 36551,
+        "e55cc417c0c11ee51a17cfadffe738a2a5cefd5e4dc3e94826b54d599cd67193",
+        "96741feb4cd92596e6a7641609797315c754441f47cdf68ad00bc1925ed3f6ca",
+        tags=113, helpers="1743a14ae90f9db749ced08c3271863e6db7ae3062d2c225a94304f87fbe8ed2",
+    ),
+    "1eb1e67f": Inventory(
+        20637, 3277, 36563,
+        "80db3d1b41ed6445ec3e1a527cf783bed5e03712809a38a8bf7ce8a83b47f239",
+        "78cd522e745e84e533fbb2ca3f97d456cce4b355389913eb700de19485265f99",
+        tags=113, helpers="1743a14ae90f9db749ced08c3271863e6db7ae3062d2c225a94304f87fbe8ed2",
+    ),
 }
 EQUAL = {"same", "defeq"}
-# Both pins have the same transitive inventory of additional generated helpers.
-HELPERS = "b5eb0852210541e12603a8a1b15216a9d6053f2d950986d90223aebb80069852"
 PROOF_HELPERS = {"SSA.Alg.presAct.eq_1", "SSA.Tm.up.eq_1", "SSA.Tm.up.eq_7", "SSA.Tm.up.eq_8"}
 
 
@@ -42,7 +74,27 @@ def fingerprint(lines):
     return sha256("".join(sorted(lines)).encode()).hexdigest()
 
 
-def check(report_path, dependencies_path, pin):
+def trace_dependents(root, report, users):
+    """Print one shortest source path from each affected declaration to root."""
+    if root not in {row[2] for row in report}:
+        raise ValueError(f"Not a compared source name: {root}")
+    # Traverse through unpositioned names as well as the reported names.
+    paths = {root: (root,)}
+    todo = deque([root])
+    while todo:
+        dep = todo.popleft()
+        for name in sorted(users[dep]):
+            if name not in paths:
+                paths[name] = (name, *paths[dep])
+                todo.append(name)
+    print("source_module", "line", "source", "public_module", "target",
+          "type", "value", "path", sep="\t")
+    for row in report:
+        if row[2] in paths:
+            print(*row, " -> ".join(paths[row[2]]), sep="\t")
+
+
+def check(report_path, dependencies_path, pin, trace=None):
     report, generated = [], []
     for row in rows(report_path):
         (generated if row[1] == "0" else report).append(row)
@@ -71,8 +123,12 @@ def check(report_path, dependencies_path, pin):
     # of each inductive, even when the inductive's own type is unchanged.
     names, edges = set(), []
     tags = set()
+    users = defaultdict(set)
     for name, *refs in rows(dependencies_path):
         names.add(name)
+        if trace is not None:
+            for ref in refs:
+                users[ref].add(name)
         if name == "SSA.Ref.CRule":
             tags.update(ref.removeprefix("SSA.Ref.CRule.") for ref in refs
                         if ref.startswith("SSA.Ref.CRule."))
@@ -88,7 +144,7 @@ def check(report_path, dependencies_path, pin):
     expected = roots | {family + "." + tag for family in roots for tag in tags}
     rules = [row for row in generated if row[2] in expected]
     actual = {row[2] for row in rules}
-    if len(tags) != 112 or actual != expected or len(rules) != len(expected):
+    if len(tags) != pin.tags or actual != expected or len(rules) != len(expected):
         raise ValueError("Generated constructors do not match the rule enumeration")
     if actual & targets.keys() or actual - names:
         raise ValueError("Expected additional declarations in the source dependency graph")
@@ -110,13 +166,16 @@ def check(report_path, dependencies_path, pin):
         kind = "definition" if val in EQUAL else ("theoremDecl" if val == "-" else val)
         helpers.append(f"{src}\t{name}\t{kind}\n")
         targets[name] = dst
-    if fingerprint(helpers) != HELPERS:
+    if fingerprint(helpers) != pin.helpers:
         raise ValueError("Incomplete or changed transitive helper comparison")
     if len(set(targets.values())) != len(targets):
         raise ValueError("Reused kernel name in generated declarations")
+    if trace is not None:
+        trace_dependents(trace, report + generated, users)
     print(f"{len(report)} occurrences, {pin.names} public names, "
           f"{len(definitions)} definition values, {len(rules)} generated rule declarations, "
-          f"{len(helpers)} further helpers, no mismatches")
+          f"{len(helpers)} further helpers, no mismatches",
+          file=sys.stderr if trace is not None else sys.stdout)
 
 
 if __name__ == "__main__":
@@ -124,5 +183,7 @@ if __name__ == "__main__":
     parser.add_argument("report", type=Path)
     parser.add_argument("dependencies", type=Path)
     parser.add_argument("--pin", choices=PINS, default="2cf150ea")
+    parser.add_argument("--trace", metavar="NAME",
+                        help="after the full check, write a TSV of dependents of this source name")
     args = parser.parse_args()
-    check(args.report, args.dependencies, PINS[args.pin])
+    check(args.report, args.dependencies, PINS[args.pin], args.trace)
