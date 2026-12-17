@@ -84,6 +84,7 @@ Thus commuting a cut inside both operands can fail already **before**
 witness elimination. Arbitrary changes of shape across cuts and
 effectful bodies with uncovered interfaces still need another proof.
 This counterexample decides neither [general record equation nor S2][open].
+For the binary equation, see the [meet test on rooted heaps](rooted-meet.md).
 
 ## Run the examples
 
