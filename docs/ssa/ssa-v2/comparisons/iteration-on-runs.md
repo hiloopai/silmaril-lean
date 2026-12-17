@@ -26,6 +26,12 @@ premise. The new theorem has the same arguments through invariant
 membership and discharges both infinite clauses. The first client
 below constructs exactly that premise.
 
+Krishnaswami’s later §4.15 at
+`4b7f6b5085ac930ff26a10957c82338f8e0799eb` proposes putting the
+more general `LoopHyp` on runs. The independent proof here works
+directly at a common feedback value. It leaves comparisons between
+different state representations to separate rules.
+
 In the [body proof][body], `Iter.BodyLe.rounds` changes the first
 round by `LeRet.bind_left` and the tail by `LeR.bind_right_runs`.
 Taking equal counts in the rule below proves the loop comparison.
