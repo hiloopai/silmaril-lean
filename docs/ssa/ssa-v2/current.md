@@ -18,7 +18,7 @@ together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
 The manuscript comparison uses the [46 notes at `d92c7ea6`](#which-source-files-changed).
-The [public baseline at `6c3a5f78a5`](https://github.com/hiloopai/silmaril-lean/commit/6c3a5f78a5901cb480ce2461f054cb02786bf287)
+The [public baseline at `065555c4cb`](https://github.com/hiloopai/silmaril-lean/commit/065555c4cb3933025dc24be5fca7ac2a4b8fb940)
 includes the [SC totality proofs](krishnaswami-total-runs.md) and the
 [lock-level counterexample](comparisons/krishnaswami-pool-levels.md). The
 [RA-R1 release](krishnaswami-ra-erased-runs.md) adds Krishnaswami’s
@@ -1031,8 +1031,17 @@ semantic premises.
   lockset or is absent. See the [partial lockset rule](comparisons/partial-locksets.md)
   for the different test in partial mode.
 
-Open for compatible entries are uniform iteration and uniform
-strengthening when the returned value can vary. General pointwise
+**[A sufficient condition for uniform iteration](comparisons/total-variant-loop.md)**
+is `VariantLoop.Cover`. At each argument, cover the initial
+union by one variant slice. At each possible feedback value,
+cover the union over strictly smaller variants by one smaller
+slice when that union is inhabited. The covering indices use
+only names from the environment. `fix_std` constructs a
+supported upper tree by well-founded recursion on these
+indices. The body witnesses can depend on the ghost.
+
+On compatible entries, uniform iteration without such a cover
+and uniform strengthening with varying results remain open. General pointwise
 iteration and the separation of the two readings on **derivable**
 programs are also distinct questions.
 
