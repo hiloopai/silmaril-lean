@@ -101,4 +101,16 @@ example (h : (EqSemRuns.ofPool T he hi hw hl hinf).Reg L r r' P) :
     RunEffects.RegLe r' r P :=
   PoolRelRuns.Reg.le h.symm
 
+-- Total subsumption retains a separate triple for the lower endpoint.
+-- Its requested exit stoup need not be the stoup of the equation.
+example {L' : LTyR T.parts Γ l} {δ : Fx} (w : NomSepAlg.W1 A W)
+    (h : PoolRelRuns.Reg L r r' P) (lower : (scTot T).ValidReg L' r P)
+    (upper : RunEffects.EffReg L' r' P δ) : RunEffects.Reg .tot L' r P δ :=
+  RunEffects.Reg.subTotal w h.le lower upper
+
+example {L' : LTyR T.parts Γ l} (w : NomSepAlg.W1 A W)
+    (h : PoolRelRuns.Lab L t t' K) (lower : (scTot T).ValidLab L' t K)
+    (upper : RunEffects.EffLab L' t' K) : RunEffects.Lab .tot L' t K :=
+  RunEffects.Lab.subTotal w h.le lower upper
+
 end SSA.Designated.SC
