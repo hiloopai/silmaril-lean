@@ -2,6 +2,7 @@ module
 
 import Silmaril.Dwarf.Location.Thms
 import Silmaril.Dwarf.Location.RangeLists.Tests
+import Silmaril.Dwarf.Location.GnuViews.Tests
 meta import Silmaril.Dwarf.Location.Defs
 
 /-! # Executable regressions for bounded tables, opcode lowering and CFA expressions -/
