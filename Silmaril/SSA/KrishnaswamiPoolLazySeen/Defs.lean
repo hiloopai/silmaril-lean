@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiPoolLazySeen.Thread.PoolLazy.Defs
+public import Silmaril.SSA.KrishnaswamiPoolLazySeen.Comparison.Defs
 
-/- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Thread/PoolLazy.lean
-   Revision 93091d3d380baefbd3b15e7991c3e9470559925d. See NOTICES/KrishnaswamiSSA. -/
+/- Independent Silmaril comparison of Neel Krishnaswami's lazy observer
+   at dc3d3179 and 93091d3d. See NOTICES/KrishnaswamiSSA. -/
