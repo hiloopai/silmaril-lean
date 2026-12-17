@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.CASWorldBridge.Defs
 import Silmaril.Proofs.SSA.CASWorldBridge.Product
 import Silmaril.Proofs.SSA.CASWorldBridge.World
+import Silmaril.Proofs.SSA.CASWorldBridge.Rename
 
 public section
 namespace SSA.CASWorldBridge
@@ -57,5 +58,21 @@ theorem good (h : RInv R sem t g D (s, V) m σ) (hm : MainPost M sem Q Sp t D σ
     ∃ τ p, FitsAt sem σ g (R.erase m, τ) ∧ Decomposition R t g s σ (m, τ) p ∧
       World R sem Q Sp (p .env) (D ∪ supp V ∪ supp (m, τ)) s V m (data t σ f p) (m, τ) :=
   Proofs.good h hm hd
+
+/-- Equivariance of the step-one relation, including its pool correspondence and currency. -/
+theorem rename (hs : ∀ (π : FinPerm A) q p, p ∈ sem q → π • p ∈ sem (π • q))
+    (π : FinPerm A) (h : RInv R sem t g D (s, V) m σ) :
+    RInv R sem (π t) (π • g) (D.map π.toEmbedding) (π • s, π • V) (π • m) (π • σ) :=
+  Proofs.rename hs π h
+
+/-- Move hidden pool names away from an allocation. This fixes the scheduler,
+all views, the memory and the specified physical frame. -/
+theorem Framed.freshen {Q : Set (X × Part A W F)} {G : B}
+    (hs : ∀ (π : FinPerm A) q p, p ∈ sem q → π • p ∈ sem (π • q))
+    (hq : ∀ (π : FinPerm A) y, y ∈ Q → π • y ∈ Q)
+    (h : Framed R sem Q G t D (s, V) m σ τ) {U : Finset A}
+    (hu : Disjoint U (supp s ∪ supp V ∪ supp m)) :
+    ∃ t' D' σ' τ', Framed R sem Q G t' D' (s, V) m σ' τ' ∧ Disjoint U D' :=
+  Proofs.freshen hs hq h hu
 
 end SSA.CASWorldBridge

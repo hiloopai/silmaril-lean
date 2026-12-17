@@ -4,6 +4,7 @@ public import Silmaril.SSA.Krishnaswami599.RA.Atomic.WorldStep.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.RA.Cons.Thms
 public import Silmaril.SSA.Krishnaswami9BA.RA.Forward.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.TEq.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolNom.Thms
 
 /-!
 # From the erased pool to the native RA world
@@ -81,5 +82,25 @@ structure MainPost (M : Machine A S W) (sem : F → Set (Part A W F))
     M.SafeDRev sem (fun _ => Q) (fun _ => Sp) D c p
   returned : ∀ x p, t ∉ σ.pool.dom → σ.out.val t = some (x, p) → (x, emp) ∈ Q
   stopped : t ∉ σ.pool.dom → t ∉ σ.out.dom → emp ∈ Sp
+
+/-- Extra facts kept in the SC witness along a program run. The main
+thread remains in the pool without a run token, so it cannot stop. -/
+structure Framed (R : Over M B) (sem : F → Set (Part A W F)) (Q : Set (X × Part A W F))
+    (G : B) (t : A) (D : Finset A) (c : St A S X × Views A) (m : B)
+    (σ : Cfg A S W F X) (τ : Tok A F) : Prop where
+  inv : RInv R sem t (R.erase G, emp) D c m σ
+  fits : FitsAt sem σ (R.erase G, emp) (R.erase m, τ)
+  post : GoodQRev M sem (fun _ _ => Q) D σ (R.erase G, emp)
+  main : t ∈ σ.pool.dom
+  noRun : t ∉ τ.2.2.dom
+  frame : Sub G m
+
+/-- Both invariants at the *same* names, physical endpoint and environment.
+Only the SC pool, its main identifier and the logical decomposition are hidden. -/
+def Paired (R : Over M B) (sem : F → Set (Part A W F)) (Q : Set (X × Part A W F))
+    (f : F) (G : B) (c : St A S X × Views A) (m : B) : Prop :=
+  ∃ t D σ τ p, Framed R sem Q G t D c m σ τ ∧
+    Decomposition R t (R.erase G, emp) c.1 σ (m, τ) p ∧ p .env = (G, emp) ∧
+    World R sem Q ∅ (G, emp) D c.1 c.2 m (data t σ f p) (m, τ)
 
 end SSA.CASWorldBridge
