@@ -26,10 +26,9 @@ esac
   test -z "$(git status --porcelain -- .)"
   lake build SSA
   lake env lean --run "$t/Closure.lean" "source$suffix"
-  lake env lean -R "$t" -c "$out/export.c" "$t/Declarations.lean"
+  lake env lean -DwarningAsError=true -DautoImplicit=false -R "$t" -c "$out/export.c" "$t/Declarations.lean"
   lake env leanc -O2 -o "$out/export" "$out/export.c"
   lake env "$out/export" export > "$out/source.jsonl"
-  lake env "$out/export" export-rules > "$out/rules.jsonl"
   lake env "$out/export" dependencies > "$out/deps.tsv"
 )
 ```
@@ -39,21 +38,47 @@ esac
 ```sh
 m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
 lake build --wfail "+$m"
+lake env lean -DwarningAsError=true -DautoImplicit=false --run "$t/Closure.lean" joint
 lake env lean -DwarningAsError=true -DautoImplicit=false -c "$out/check.c" "$t/Declarations.lean"
 lake env leanc -O2 -o "$out/check" "$out/check.c"
+lake env python3 "$t/regression.py" "$out/check"
 lake env "$out/check" "verify$suffix" "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
-lake env "$out/check" verify-rules "$out/rules.jsonl" "$t/names.tsv" "$m" > "$out/rules.tsv"
-python3 "$t/check.py" --pin "${pin:0:8}" "$out/results.tsv" "$out/deps.tsv" "$out/rules.tsv"
+python3 "$t/check.py" --pin "${pin:0:8}" "$out/results.tsv" "$out/deps.tsv"
 ```
 
-All three checks must pass. `verify` requires a distinct public kernel
-name and a matching type for each source name. For definitions
-it also compares values. `check.py` checks fingerprints of the
-source locations and dependencies, including generated helpers.
-It rejects missing rows, reused names and mismatches. `verify-rules`
-separately checks `CDerOn`, `CStep` and the 112 constructors of each.
-The source compiler gives these generated declarations no range.
-Their line number in the separate report is zero.
+All commands must pass. [Closure.lean](Closure.lean) checks the joint
+header's exports and follows private proof dependencies for the axiom
+audit. [Declarations.lean](Declarations.lean) compares the following
+declarations in a single pass. Each distinct source name must map to
+a distinct public kernel name.
+
+1. Non-internal names with compiler ranges in SSA modules. Repeated
+   names are checked at each source location.
+2. `CDerOn`, `CStep` and the 112 constructors of each.
+3. Every other SSA constant still referenced by the exported types
+   and definition values, recursively. This includes projection
+   parents, constructors and the right-hand sides of recursor rules.
+   Missing names and unsupported declaration kinds fail the check.
+
+The second and third groups have line number zero.
+[check.py](check.py) fingerprints the locations, the unexpanded
+source dependency graph and the additional helper inventory. It checks
+the generated tables against the source rule enumeration. Fingerprints
+check completeness. The Lean comparison checks the target expressions.
+
+### Negative controls
+
+The [regressions](regression.py) also run with just Silmaril installed.
+Set `t="$PWD/tests/ssa/cumulative"` and `out=$(mktemp -d)`, then run
+the three commands above that compile `check.c`, link `check` and run
+`regression.py`. An unchanged fixture must pass. Each of five variants
+must fail at precisely the changed row. They change a constructor field,
+an implicit argument, a private bound used in a proposition, a match
+pattern (`some 0` to `some 1`), and a definition reached through a
+second generated definition. Neither of the latter two definitions
+has a source range.
+
+### Reading the results
 
 For diagnostics at `2cf150ea`, use `report` instead of `verify` to write the same
 table without requiring every comparison to succeed. The columns
@@ -65,16 +90,35 @@ outside this comparison. `same` ignores local names and metadata.
 translated expression did not typecheck. Neither failure proves
 that no adapter exists.
 
-The export expands source-generated helpers in definition bodies.
-It includes constructor lists, indices, parameter counts and field
-counts. The comparison checks exported names, kinds, universe
-arities and the implicit or explicit status of outer arguments.
+Before encoding types and values, the exporter recursively substitutes
+the bodies of internal SSA constants and matchers where available.
+Thus a reused matcher name cannot hide a change in the cases of a
+proposition. The comparison checks kinds, universe arities, the
+implicit or explicit status of outer arguments, constructor order,
+indices, parameter counts and field counts. `recursor` indicates
+matching parent lists, parameters, indices, motives, minor premises,
+K reduction flag and ordered constructor rules including field counts
+and right-hand sides.
 For `parser`, it checks and renames the quoted syntax tag of
 `lg_simp` before comparing the rest of its descriptor. For the two
 model records it checks the grouped fields and constructors, then
-uses the existing flat presentations in applications. The source
-dependency graph follows types, constructor lists and definition
-values. The separate axiom audit follows proofs as well.
+uses the existing flat presentations in applications.
+
+### Limits
+
+The check compares expressions in Silmaril's kernel after translation.
+It trusts the two pinned compilers and their external libraries. For
+intersection and union it uses `Min.min` and `Max.max` and the
+corresponding `Set` and `Finset` instances. The function-space
+instance becomes `Pi.instOmegaCompletePartialOrder`. These seven
+external aliases and all unchanged external constants are outside the
+recursive SSA comparison.
+
+There is no requirement for identical proofs, local binder names,
+attributes, elaboration, macro expansion, native code or unrelated
+generated and private names. Internal proof terms embedded in exported
+values may be unfolded. The comparison uses Lean proof irrelevance.
+The axiom audit and fresh kernel replay are separate proof checks.
 
 ## Check a new adapter
 

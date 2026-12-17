@@ -5,7 +5,7 @@ public import Lean
 /-!
 Compare the public declarations in Neel Krishnaswami's SSA-v2 through 2cf150ea
 with a single import in Silmaril. Each checkout uses its own Lean compiler.
-Only closed types and definition values cross the version boundary.
+Compare closed types, definition values and kernel reduction rules.
 -/
 
 open Lean
@@ -19,6 +19,8 @@ private inductive Kind where
   | theoremDecl
   | inductiveDecl (params indices : Nat) (ctors : List String)
   | ctor (parent : String) (index params fields : Nat)
+  | recursor (parents : List String) (params indices motives minors : Nat)
+      (k : Bool) (rules : List (String × Nat))
   deriving BEq, ToJson, FromJson
 
 private def kind (c : ConstantInfo) : IO Kind :=
@@ -27,6 +29,8 @@ private def kind (c : ConstantInfo) : IO Kind :=
   | .thmInfo _ => pure .theoremDecl
   | .inductInfo d => pure (.inductiveDecl d.numParams d.numIndices (d.ctors.map (·.toString)))
   | .ctorInfo d => pure (.ctor d.induct.toString d.cidx d.numParams d.numFields)
+  | .recInfo d => pure (.recursor (d.all.map (·.toString)) d.numParams d.numIndices
+      d.numMotives d.numMinors d.k (d.rules.map fun r => (r.ctor.toString, r.nfields)))
   | _ => throw <| IO.userError s!"Unexpected kind of {c.name}"
 
 /-- A node references only earlier nodes. Local names and metadata are immaterial. -/
@@ -49,6 +53,7 @@ private structure Decl where
   levels : List Name
   sig : Nat
   value : Option Nat
+  reductions : List Nat
   deriving ToJson, FromJson
 
 private inductive Row where
@@ -59,15 +64,23 @@ private inductive Row where
 
 private def emit (row : Row) : IO Unit := IO.println (toJson row).compress
 
-private abbrev Write := StateT (Std.HashMap ExprStructEq Nat) IO
+private structure ExportState where
+  nodes : Std.HashMap ExprStructEq Nat := {}
+  written : NameHashSet := {}
+  refs : NameHashSet := {}
+
+private abbrev Write := StateT ExportState IO
+
+private def refer (n : Name) : Write Unit :=
+  modify fun s => { s with refs := s.refs.insert n }
 
 private partial def encode (e : Expr) : Write Nat := do
   if let .mdata _ x := e then return ← encode x
-  if let some i := (← get)[ExprStructEq.mk e]? then return i
+  if let some i := (← get).nodes[ExprStructEq.mk e]? then return i
   let node : Node ← match e with
     | .bvar i => pure (.var i)
-    | .const n us => pure (.const n.toString us)
-    | .proj n i x => pure (.proj n.toString i (← encode x))
+    | .const n us => do refer n; pure (.const n.toString us)
+    | .proj n i x => do refer n; pure (.proj n.toString i (← encode x))
     | .sort u => pure (.sort u)
     | .lit v => pure (.lit v)
     | .app f x => pure (.app (← encode f) (← encode x))
@@ -75,9 +88,9 @@ private partial def encode (e : Expr) : Write Nat := do
     | .lam _ t b k => pure (.lam (← encode t) (← encode b) k)
     | .letE _ t v b k => pure (.letE (← encode t) (← encode v) (← encode b) k)
     | _ => throw <| IO.userError "Open expression"
-  let i := (← get).size
+  let i := (← get).nodes.size
   emit (.node node)
-  modify (·.insert (ExprStructEq.mk e) i)
+  modify fun s => { s with nodes := s.nodes.insert (ExprStructEq.mk e) i }
   return i
 
 -- Generated helpers can move or change arity between Lean versions.
@@ -92,7 +105,24 @@ private partial def expand (env : Environment) (e : Expr) : Expr :=
     let v := body.instantiateLevelParams c.levelParams us
     some (expand env (mkAppN v x.getAppArgs).headBeta)
 
-/-- Look up ranges in the declaring file. Eight theorem names occur in two files each. -/
+private def writeConstant (env : Environment) (c : ConstantInfo) (line : Nat) : Write Unit := do
+  let sig ← encode (expand env c.type)
+  let mut reductions := []
+  let mut value := none
+  match c with
+  | .defnInfo d => value := some (← encode (expand env d.value))
+  | .inductInfo d => d.ctors.forM refer
+  | .ctorInfo d => refer d.induct
+  | .recInfo d =>
+    d.all.forM refer
+    reductions ← d.rules.mapM fun r => do
+      refer r.ctor
+      encode (expand env r.rhs)
+  | _ => pure ()
+  emit (.decl ⟨c.name.toString, line, ← kind c, c.levelParams, sig, value, reductions⟩)
+  modify fun s => { s with written := s.written.insert c.name }
+
+/-- Look up ranges in the declaring file. Some theorem names occur in two files. -/
 private def writeDecls (env : Environment) : Write Unit := do
   for m in env.header.modules, data in env.header.moduleData do
     unless m.module.getRoot == `SSA do continue
@@ -103,9 +133,7 @@ private def writeDecls (env : Environment) : Write Unit := do
       if !n.isInternal then lines := lines.insert n loc.selectionRange.pos.line
     for c in data.constants do
       let some line := lines.find? c.name | continue
-      let sig ← encode (expand env c.type)
-      let value ← if c.isDefinition then c.value?.mapM (fun v => encode (expand env v)) else pure none
-      emit (.decl ⟨c.name.toString, line, ← kind c, c.levelParams, sig, value⟩)
+      writeConstant env c line
 
 /-- These two generated inductives and their constructors have no compiler source range. -/
 private def writeRules (env : Environment) : Write Unit := do
@@ -118,7 +146,25 @@ private def writeRules (env : Environment) : Write Unit := do
       let some c := env.find? n | throw <| IO.userError s!"Missing {n}"
       unless env.getModuleIdxFor? n == env.getModuleIdx? owner do
         throw <| IO.userError s!"Unexpected module for {n}"
-      emit (.decl ⟨n.toString, 0, ← kind c, c.levelParams, ← encode (expand env c.type), none⟩)
+      writeConstant env c 0
+
+/-- Close the comparison over SSA references left after expansion, including projections.
+An unexpected kind is an error. Constants supplied by Lean and its libraries are external. -/
+private def writeAll (env : Environment) (fixture : Bool) : Write Unit := do
+  writeDecls env
+  unless fixture do writeRules env
+  repeat
+    let refs := (← get).refs
+    if refs.isEmpty then break
+    modify fun s => { s with refs := {} }
+    for n in refs.toList do
+      if (← get).written.contains n then continue
+      let some i := env.getModuleIdxFor? n | throw <| IO.userError s!"No module for {n}"
+      let mod := env.header.moduleNames[i.toNat]!
+      unless mod.getRoot == `SSA do continue
+      let some c := env.find? n | throw <| IO.userError s!"Missing dependency {n}"
+      emit (.sourceFile mod.toString)
+      writeConstant env c 0
 
 private abbrev Renames := Std.HashMap Name Name
 
@@ -160,6 +206,9 @@ private def decode (get : String → Name) (nodes : Array Expr) : Node → Expr
 private def translateKind (get : String → Name) : Kind → Kind
   | .inductiveDecl p i cs => .inductiveDecl p i (cs.map (fun n => (get n).toString))
   | .ctor n i p f => .ctor (get n).toString i p f
+  | .recursor ns p i m a k rs =>
+    .recursor (ns.map fun n => (get n).toString) p i m a k
+      (rs.map fun (n, f) => ((get n).toString, f))
   | k => k
 
 /-- Records and their projections have parent fields. Consumers keep the earlier flat types. -/
@@ -227,12 +276,17 @@ private def checkDecl (env visible : Environment) (get : String → Name)
         else "different"
       else compareExpr env x v
     | some _, none => "missing"
-    | none, _ => "-"
+    | none, _ =>
+      if let .recInfo r := c then
+        if d.reductions.map (fun i => inst nodes[i]!) == r.rules.map (·.rhs) then "recursor"
+        else "reductions"
+      else if c.isDefinition then "missing" else "-"
   IO.println s!"{file}\t{d.line}\t{d.name}\t{mod}\t{n}\t{test}\t{body}"
-  return (n, ["same", "defeq"].contains test && ["-", "same", "defeq", "parser"].contains body)
+  return (n, ["same", "defeq"].contains test &&
+    ["-", "same", "defeq", "parser", "recursor"].contains body)
 
 private def verify (strict : Bool) (path map : String) (roots : List String)
-    (counts : Nat × Nat × Nat := (911, 20301, 20309)) : IO Unit := do
+    (counts : Nat × Nat × Nat := (911, 20911, 20919)) : IO Unit := do
   let inputs := roots.toArray.map fun r => ({module := r.toName} : Import)
   let env ← importModules inputs {} (level := .private)
   let visible ← importModules inputs {} (level := .exported)
@@ -281,12 +335,11 @@ public def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   let source := importModules #[{module := `SSA}] {} (level := .private)
   match args with
-  | ["export"] => (writeDecls (← source)).run' {}
-  | ["export-rules"] => (writeRules (← source)).run' {}
+  | ["export"] => (writeAll (← source) false).run' {}
+  | ["export-fixture"] => (writeAll (← source) true).run' {}
   | ["dependencies"] => dependencies (← source)
   | "verify" :: path :: map :: roots => verify true path map roots
-  | "verify-1d6c8bd4" :: path :: map :: roots => verify true path map roots (899, 20216, 20223)
-  | "verify-rules" :: path :: map :: roots => verify true path map roots (1, 226, 226)
-  | "verify-fixture" :: path :: map :: root :: [] => verify true path map [root] (1, 5, 5)
+  | "verify-1d6c8bd4" :: path :: map :: roots => verify true path map roots (899, 20826, 20833)
+  | "verify-fixture" :: path :: map :: root :: [] => verify true path map [root] (1, 8, 8)
   | "report" :: path :: map :: roots => verify false path map roots
   | _ => throw <| IO.userError "Unknown comparison command. See tests/ssa/cumulative/README.md."

@@ -27,6 +27,8 @@ PINS = {
     ),
 }
 EQUAL = {"same", "defeq"}
+# Both pins have the same transitive inventory of additional generated helpers.
+HELPERS = "b5eb0852210541e12603a8a1b15216a9d6053f2d950986d90223aebb80069852"
 
 
 def rows(path):
@@ -39,8 +41,10 @@ def fingerprint(lines):
     return sha256("".join(sorted(lines)).encode()).hexdigest()
 
 
-def check(report_path, dependencies_path, rules_path, pin):
-    report = list(rows(report_path))
+def check(report_path, dependencies_path, pin):
+    report, generated = [], []
+    for row in rows(report_path):
+        (generated if row[1] == "0" else report).append(row)
     locs = ("\t".join(row[:3]) + "\n" for row in report)
     if fingerprint(locs) != pin.occurrences:
         raise ValueError("Source declarations or locations changed")
@@ -79,9 +83,9 @@ def check(report_path, dependencies_path, rules_path, pin):
 
     # Check the generated tables against the source rule enumeration.
     # They have no source ranges and must map to additional public names.
-    rules = list(rows(rules_path))
     roots = {"SSA.Ref.CDerOn", "SSA.Ref.CStep"}
     expected = roots | {family + "." + tag for family in roots for tag in tags}
+    rules = [row for row in generated if row[2] in expected]
     actual = {row[2] for row in rules}
     if len(tags) != 112 or actual != expected or len(rules) != len(expected):
         raise ValueError("Generated constructors do not match the rule enumeration")
@@ -92,18 +96,31 @@ def check(report_path, dependencies_path, rules_path, pin):
                 or not mod.startswith("Silmaril.SSA.") or sig not in EQUAL or val != "-"):
             raise ValueError(f"Rule mismatch at {name}")
         targets[name] = dst
+    # Lean compares these recursively, including recursor reduction rules.
+    # Pin the resulting inventory separately from the raw source graph.
+    helpers = []
+    for src, _, name, mod, dst, sig, val in generated:
+        if name in expected:
+            continue
+        if (name in targets or name not in names or not mod.startswith("Silmaril.SSA.")
+                or sig not in EQUAL or val not in EQUAL | {"-", "recursor"}):
+            raise ValueError(f"Helper mismatch at {name} ({sig}, {val})")
+        kind = "definition" if val in EQUAL else ("theoremDecl" if val == "-" else val)
+        helpers.append(f"{src}\t{name}\t{kind}\n")
+        targets[name] = dst
+    if fingerprint(helpers) != HELPERS:
+        raise ValueError("Incomplete or changed transitive helper comparison")
     if len(set(targets.values())) != len(targets):
-        raise ValueError("Reused kernel name in rule tables")
+        raise ValueError("Reused kernel name in generated declarations")
     print(f"{len(report)} occurrences, {pin.names} public names, "
           f"{len(definitions)} definition values, {len(rules)} generated rule declarations, "
-          "no mismatches")
+          f"{len(helpers)} further helpers, no mismatches")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument("dependencies", type=Path)
-    parser.add_argument("rules", type=Path)
     parser.add_argument("--pin", choices=PINS, default="2cf150ea")
     args = parser.parse_args()
-    check(args.report, args.dependencies, args.rules, PINS[args.pin])
+    check(args.report, args.dependencies, PINS[args.pin])

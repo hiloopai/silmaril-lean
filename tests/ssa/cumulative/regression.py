@@ -14,6 +14,14 @@ private def bound : Nat := 3
 theorem bounded : 2 < bound := by decide
 theorem matched (x : Option Nat) :
     0 < (match x with | some 0 => 3 | _ => 10) := by split <;> decide
+-- Generated definitions without source ranges. Only the second occurs
+-- in the public type, and neither name is private or a matcher.
+open Lean in
+run_cmd Elab.Command.liftCoreM do
+  for (n, v) in [(`SSA.seed, mkNatLit 5), (`SSA.limit, mkConst `SSA.seed)] do
+    addDecl (.defnDecl { name := n, levelParams := [], type := mkConst `Nat,
+                         value := v, hints := .abbrev, safety := .safe })
+theorem positive : 0 < limit := by decide
 end SSA
 """
 
@@ -22,6 +30,7 @@ CASES = [
     ("SSA.identity", "{x : Nat}", "(x : Nat)", "binders"),
     ("SSA.bounded", "bound : Nat := 3", "bound : Nat := 10", "different"),
     ("SSA.matched", "some 0", "some 1", "different"),
+    ("SSA.seed", "mkNatLit 5", "mkNatLit 6", "value"),
 ]
 
 
@@ -39,17 +48,17 @@ def test(checker, folder):
             check=True, env=env,
         )
 
-    compile_fixture("SSA", FIXTURE)
+    compile_fixture("SSA", "import Lean\n" + FIXTURE)
     data = folder / "source.jsonl"
     with data.open("w") as f:
-        subprocess.run([checker, "export"], check=True, env=env, stdout=f)
+        subprocess.run([checker, "export-fixture"], check=True, env=env, stdout=f)
     names = folder / "names.tsv"
     # Even a translation carrying the private helper to its namesake must
     # detect a change in the proposition. The matcher already shares a name.
     names.write_text("_private.SSA.0.SSA.bound\tSSA.bound\n")
 
     def compare(source):
-        compile_fixture(target, "module\n@[expose] public section\n" + source.replace("private def", "def"))
+        compile_fixture(target, "module\npublic meta import Lean\n@[expose] public section\n" + source.replace("private def", "def"))
         return subprocess.run(
             [checker, "verify-fixture", data, names, target],
             env=env, capture_output=True, text=True,
@@ -58,12 +67,16 @@ def test(checker, folder):
     plain = compare(FIXTURE)
     if plain.returncode:
         raise RuntimeError(f"Unchanged fixture failed: {plain.stderr}\n{plain.stdout}")
+    extras = {r[2] for r in (s.split("\t") for s in plain.stdout.splitlines()) if r[1] == "0"}
+    if extras != {"SSA.seed", "SSA.limit"}:
+        raise RuntimeError(f"Expected two unpositioned dependencies, got {extras}")
     for name, before, after, expected in CASES:
         changed = compare(FIXTURE.replace(before, after))
         rows = [line.split("\t") for line in changed.stdout.splitlines()]
         failures = {r[2]: r[5] for r in rows if r[5] not in ("same", "defeq")}
-        if (not changed.returncode or len(rows) != 5 or failures != {name: expected}
-                or "1 mismatches among 5" not in changed.stderr):
+        failures.update({r[2]: "value" for r in rows if r[6] == "different"})
+        if (not changed.returncode or len(rows) != 8 or failures != {name: expected}
+                or "1 mismatches among 8" not in changed.stderr):
             raise RuntimeError(f"Unexpected result for {name}: {changed.stderr}\n{changed.stdout}")
         print(f"Correctly rejected {name} ({expected})")
 
