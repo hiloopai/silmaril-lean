@@ -6,11 +6,11 @@ public import Silmaril.SSA.KrishnaswamiHereditaryLaws.Conc.TotClSafety.Defs
 /-!
 # Hereditary total safety on RA holdings
 
-[**Neel Krishnaswami**](../../../../../NOTICES/KrishnaswamiSSA/README.md),
+[**Neel Krishnaswami**](../../../../NOTICES/KrishnaswamiSSA/README.md),
 *ssa-v2*, `lean/SSA/RA/SafetyRunsTotCl.lean` at
 `1fa142a65bbc71a2af6027c6ee2c1b26ea4eb172`.
 Both modes read SC relations through erasure. See the
-[guide](../../../../../docs/ssa/ssa-v2/krishnaswami-ra-total-mode.md).
+[guide](../../../../docs/ssa/ssa-v2/krishnaswami-ra-total-mode.md).
 -/
 
 @[expose] public section
@@ -61,7 +61,7 @@ noncomputable def raRunsTotClSafety : Specified.Ref.Safety.Moded T Sg.lift where
     raRuns_validAt_iff.2 (scTotCl_validAt_runs
       (raTotCl_validAt_iff.1 (show (raTotCl R T).ValidAt Post s c A from h)))
 
-variable {Γ : Ctx S} {ξ : Comp Γ} {k : S.LTy} {L : LTyR T.parts Γ l}
+variable {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {L : LTyR T.parts Γ l}
 
 /-- Compare regions at all environments. -/
 theorem raTotCl_validReg_sc {r : CTm T Γ ξ l .reg} {P : CAssn T Γ} :
