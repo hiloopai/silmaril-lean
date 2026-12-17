@@ -1,9 +1,9 @@
 module
-public import Silmaril.SSA.BasePreservation.InlineModel.Thms
-public import Silmaril.SSA.RuleCorrespondence.Labels
-import Silmaril.Proofs.SSA.RecordObstruction.Inline.Hiding
 
-/-! # Record equations in the interpretation that refutes weakening
+public import Silmaril.SSA.BasePreservation.VisibleModel.Thms
+public import Silmaril.SSA.RuleCorrespondence.Labels
+
+/-! # Opening a hidden address in a label equation
 
 Independent results for Neel Krishnaswami's *ssa-v2*, base theory §1.9.
 See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/current.md`.
@@ -12,7 +12,9 @@ See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/current.md`.
 public section
 
 namespace SSA.RecordObstruction.Inline
+
 open Ref SSA.Std BasePreservation BasePreservation.InlineModel Escape
+
 variable {N : Type} [DecidableEq N] [Infinite N]
   {Γ : Ctx sig} {A : sig.Ty} {l k : sig.LTy} {L : LTyR (model N) Γ l}
   {K M : LTyR (model N) Γ k} {B : LTyR (model N) (A :: Γ) k}
@@ -24,22 +26,26 @@ theorem meet_iff :
       Interpreted (.eqLab L t u K) ∧ Interpreted (.eqLab L t u M) := by
   simp only [Interpreted, LTyR.meet_star, RuleCorrespondence.label_meet_iff, forall_and]
 
-/-- A hidden entry checks exactly the tests whose three key expressions come
-from the outer context. This allows witnesses of any sort. -/
+/-- For any witness sort, the exact test after hiding uses translations and
+frames chosen before the witness enters scope. -/
 theorem hide_iff :
     Interpreted (.eqLab L t u B.ex) ↔ ∀ a : Keys Γ,
-      EqLab (L.wk.star (a.wk.cells none)) (instrument a.wk t.wk)
-        (instrument a.wk u.wk) (B.star (a.wk.cells none)) :=
-  Proofs.hide_iff
+      EqLab (L.star (a.cells none)).wk (instrument a t).wk
+        (instrument a u).wk (B.star (a.cells none).wk) := by
+  simp only [Interpreted, LTyR.ex_star, RuleCorrespondence.label_ex_iff]
 
-/-- The interpretation cannot refute a meet of two derivable equations. -/
-theorem meet (h : Proven (.eqLab L t u K)) (g : Proven (.eqLab L t u M)) :
-    Interpreted (.eqLab L t u (K.meet M)) :=
-  meet_iff.mpr ⟨InlineModel.sound h, InlineModel.sound g⟩
+open JointExits ObservedBlock.Example
 
-/-- A derivation in the witness context passes all tests from the outer one.
-This gives interpreted equality after hiding. It asserts no derivability there. -/
-theorem hide (h : Proven (.eqLab L.wk t.wk u.wk B)) :
-    Interpreted (.eqLab L t u B.ex) :=
-  hide_iff.mpr (fun a => InlineModel.sound h a.wk)
+/-- The converse of existential hiding for *derivations* fails. Even when
+the entry ignores the extra address, the equation at the hidden entry can
+be proved while the equation in the witness context cannot. -/
+theorem opening_fails (N : Type) [DecidableEq N] [Infinite N] (n : ℕ) (φ : Fx) :
+    let L : LTyR (model N) Params (.arr .unit) := .arr .unit .top .one
+    let t := RTm.lam (A := Addr) (inlined N n).c.wk
+    let u := RTm.lam (A := Addr) (RTm.specTm (input N) (output N n)).wk
+    let B := (LTyR.arr Addr (input N).wk φ).wk (A := Addr)
+    Proven (.eqLab L t u B.ex) ∧ ¬ Proven (.eqLab L.wk t.wk u.wk B) := by
+  obtain ⟨h, _, no⟩ := label_counterexample N n φ
+  exact ⟨h.subEq (.arr (fun _ _ ⟨_, ok⟩ => ok) (Fx.le_refl _)), no⟩
+
 end SSA.RecordObstruction.Inline

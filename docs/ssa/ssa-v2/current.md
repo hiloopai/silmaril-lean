@@ -17,7 +17,7 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger includes [public releases through `34143bec26`](https://github.com/hiloopai/silmaril-lean/commit/34143bec269ed59047c51c365d3d8c2bf7370149)
+This ledger includes [public releases through `f955624d93`](https://github.com/hiloopai/silmaril-lean/commit/f955624d938a31a2b2e5ca49b56ed99c7e368ca4)
 on 17 December 2026. The [46 notes](#which-source-files-changed)
 are at `8d7296f6e6caf7c4f5494abec892f67037e99179`. All 874 Lean
 modules reachable from `SSA` match `b0560279ae0041ad8f793478473b08c933f2d774`.
@@ -92,16 +92,22 @@ open. In the empty-table instance the negative result settles
 the [fresh-address test](comparisons/base-isolated-cell.md).
 Both record rules remain open.
 
-**Why can't the same interpretation refute §1.9?**
-In [`SSA.RecordObstruction.Inline`](../../../Silmaril/SSA/RecordObstruction/Inline/Thms.lean),
-`meet_iff` splits the interpreted equation into the two premise
-tests. `hide_iff` tests the weakened labels with the three key
-expressions from the original context. The witness-context
-premise passes every such test, for **any** witness sort.
-Weakening goes the other way and can introduce new keys.
-Thus `meet` and `hide` prove that this interpretation accepts
-both conclusions whenever their premises are derivable.
-Acceptance supplies no finite derivation.
+**Which direction fails?** [`VisibleModel.meet` and `.ex`](comparisons/base-visible-model.md)
+show that the interpretation refuting S2 validates both record
+rules. It also rules out the same distinguishing write at every
+uniformly visible trial. In
+[`SSA.RecordObstruction.Inline`](../../../Silmaril/SSA/RecordObstruction/Inline/Thms.lean),
+`meet_iff` splits the interpreted equation into two tests.
+`hide_iff` uses exactly the translations and frames chosen
+before the witness enters scope. The premise passes every such
+test, for **any** witness sort. Acceptance supplies no derivation.
+
+**The converse of the printed hiding rule is false.** At the
+empty table `opening_fails` derives `eqLab L t u B.ex` and
+excludes every proof of `eqLab L.wk t.wk u.wk B`, even though
+`B` ignores the extra address. Opening can introduce new key
+expressions. This explains why proving the semantic equivalence
+in both directions does not prove a syntactic equivalence.
 
 For exact smaller targets,
 use [`RecordBasis.all_failure_iff`](../../../Silmaril/SSA/RecordBasis/Witness/Thms.lean).
@@ -245,7 +251,11 @@ that a forgotten name cannot escape to the script, including
 through a lock, and that the chosen parts continue to fit.
 At `8d7296f6`, equations §4.11 and the concurrent overview
 identify this as a hand proof with two unchecked steps.
-The source theorem still takes `hU`.
+Silmaril proves [recording, cutting and replay (T1–T3)](comparisons/pool-scripts.md).
+It joins a compatible reading to the recorded siblings, retaining
+the observer's original marks. Non-interference from coverage
+(T4) and joining successive round replacements (T5) still
+need proofs. The source theorem takes `hU`.
 
 What would a failure on the standard heap require?
 
@@ -766,10 +776,10 @@ initial part need not be supported at the minimum reservation.
 identifies Krishnaswami’s revised test with `DetThruDone`.
 A deterministic single witness is unnecessary.
 
-**Krishnaswami’s proofs at `b0560279`.** These are source
-declarations in `lean/SSA/SC/`. The public results above
-have independent proofs. Compare the hypotheses before
-substituting one rule for another.
+**[Krishnaswami’s proofs at `b0560279`](krishnaswami-det-thru-all.md).**
+Import `Silmaril.SSA.KrishnaswamiDetThruAll.Thms` and use
+`SSA.Vb0560279.SC.Pool` and `SSA.Vb0560279.SC.Std`.
+Compare the hypotheses with the independent proofs above.
 
 | Source module | Conclusion and comparison |
 | --- | --- |
