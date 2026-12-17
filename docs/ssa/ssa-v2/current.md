@@ -17,7 +17,7 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger includes [public releases through `993b3a2c1a`](https://github.com/hiloopai/silmaril-lean/commit/993b3a2c1a2bddf26c0bf7cfff351c4680a334ec)
+This ledger includes [public releases through `246ff695ac`](https://github.com/hiloopai/silmaril-lean/commit/246ff695ace731a210115c6693977b4a9bd335c6)
 on 17 December 2026 and Silmaril’s [proofs of P1 and P2 for total
 runs](comparisons/total-runs.md). The source pin for the 46 notes and
 870 Lean modules is `014e1d3abdbd796da37553646f2c993516745ff8`.
@@ -532,10 +532,14 @@ the effect of the corresponding sequence (E5). The table still
 with Krishnaswami’s conditional choice theorem and the standard
 converse. Use `SSA.V4b3f8f5b.SC.Std.detSoundOrder`.
 
-At `990f4482` the source also gives `CDerOn.soundOrder_std_laws_ofConv`
-and `CEq.sound_std_order_laws_ofConv` in `SSA.SC.Std`. These take
+[Krishnaswami’s supplement at `990f4482`](krishnaswami-sound-order-converse.md)
+gives `CDerOn.soundOrder_std_laws_ofConv`
+and `CEq.sound_std_order_laws_ofConv` under `SSA.V4b3f8f5b.SC.Std`. These take
 the tree reversal premise `Pool.DetConv` **unconditionally** and
-check `Unif` and total `roInv` only for enabled rules. The root
+check `Unif` and total `roInv` only for enabled rules. Silmaril’s
+`CDerOn.soundOrder_std_ofUnif_ofRoInv` and
+`CEq.sound_std_order_ofUnif_ofRoInv` take only those two checks.
+The source root
 reaches 866 Lean modules (tree `6f3bb770daa9763c29d761b19701a7cebc10ff17`).
 The 45 notes at that revision have tree
 `4adfbba777e2c874d6894b3e183aeba18b76940d`.
@@ -644,7 +648,12 @@ a lock. The two versions have different composition laws.
 | [Original at `7b691110`](comparisons/deterministic-through-bind.md) | T4 and T5 are **false** even on the heap. The prefix has no solo empty endpoint. A sequence and a two-round loop can both finish and diverge. Replay from the empty endpoint loses the divergence. |
 | [Krishnaswami at `54a6cc9d`](krishnaswami-det-thru.md) | T1–T3 and T7–T9. If interaction can empty the pool, require a solo return with the original table and token. Replay from **every** such return. Import `Silmaril.SSA.KrishnaswamiDetThru.Thms` and qualify `SSA.V54a6cc9d.SC.Pool.DetThru`. |
 | [Silmaril’s two predicates](comparisons/deterministic-through.md) | `SSA.Pool.DetThru` is the **original** test. `DetThruDone` is the revised test. `clean` identifies the shape of any solo empty endpoint. T1 uses persistence of the actions in the tree. |
-| [Revised composition](comparisons/deterministic-done-bind.md) | `DetThruDone.seq` and `.dagger` prove T4 and T5 for the induction on `DetR`. They use validity, W1, equivariance, persistence and no invention. The loop uses support of the body function and entry. Neither theorem needs I0. |
+| [Revised composition](comparisons/deterministic-done-bind.md) | `DetThruDone.seq` and `.dagger` prove T4 and T5 for the induction on `DetR`. They use validity, W1, equivariance, persistence and no invention. Use `.loop` instead of `.dagger` to omit support of the body function and entry. Supply validity of the loop and check **all** invariant entries. None of these rules needs I0. |
+
+[Silmaril’s T2, T3 and T7](comparisons/deterministic-through.md#refinement-and-auxiliary-names)
+cover both endpoint predicates. `.reverse_of_quiet` tests upper
+nondivergence only at fitting quiet starts. For T6, `.of_single`
+uses a base bound and `.standard` obtains one on the heap.
 
 At this cutoff the remaining general step is T6, obtaining revised
 replay for every supported inductively deterministic thread. T7 then
