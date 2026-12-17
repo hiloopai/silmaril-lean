@@ -123,7 +123,8 @@ theorem feedback_iff_infs :
         let old := Cfg.one U i ((CTm.fix e t).den γ x) p.1 o
         let new := Cfg.one U i ((h.ssubst (.fix e u)).den γ x) p.1 o
         p ∈ J.at γ x → supp γ ∪ supp x ⊆ D → Start E D U i p.1 o q → Fits (thr A).sem old (E.part q) →
-        (∀ n, Divergence.LiveFeedback (model A).Mt (thr A).sem ((UniformDer.withExit e t).den γ) E D U i x p.1 o q n) →
+        (∀ n, Divergence.LiveFeedback (model A).Mt (thr A).sem
+          ((UniformDer.withExit e t).den γ) E D U i x p.1 o q n) →
         Infs (model A).Mt (thr A).sem E D old q → Infs (model A).Mt (thr A).sem E D new q := by
   constructor
   · intro eq γ x p D E _ U i o q old new mem hx hs fit _

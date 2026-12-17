@@ -46,7 +46,8 @@ theorem at_entry (had : q ∈ J.at γ x) (env : supp γ ∪ supp x ⊆ D) (hp : 
     let new := (h.ssubst (.fix e u)).den γ x
     (Ordered J (h.ssubst u) (t.ssubst (Labels.edge h)) → LeRet (model A).Mt (thr A).sem D new old q.1) ∧
     (Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u) → Single J h →
-      ((∀ x p, (x, p) ∈ P → ∀ y v, Ex (base h γ x) p.1 y v → supp x ∪ supp p.1 ⊆ s ∪ supp y ∪ supp (v, p.2)) ∨
+      ((∀ x p, (x, p) ∈ P → ∀ y v, Ex (base h γ x) p.1 y v →
+          supp x ∪ supp p.1 ⊆ s ∪ supp y ∪ supp (v, p.2)) ∨
         ∀ x, Pool.UniformSwap.Joined ∅ (t.den γ x)) →
       LeRet (model A).Mt (thr A).sem D old new q.1) := by
   let a := convert ph vh endH hg sub

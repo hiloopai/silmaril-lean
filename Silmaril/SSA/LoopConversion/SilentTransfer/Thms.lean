@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.LoopConversion.SilentTransfer.Defs
 public import Silmaril.SSA.LocalDivergence.Runs.Observer.Joined.Thms
-import Silmaril.Proofs.SSA.LoopConversion.SilentTransfer.Rule
+import Silmaril.Proofs.SSA.LoopConversion.SilentTransfer.Representatives
 
 /-!
 # Loop simulation with terminating private conversions
@@ -98,8 +98,48 @@ theorem feedback_iff_infs :
         let old := Cfg.one U i ((CTm.fix e t).den γ x) p.1 o
         let new := Cfg.one U i ((h.ssubst (.fix e u)).den γ x) p.1 o
         p ∈ J.at γ x → supp γ ∪ supp x ⊆ D → Start E D U i p.1 o q → Fits (thr A).sem old (E.part q) →
-        (∀ n, Divergence.LiveFeedback (model A).Mt (thr A).sem ((UniformDer.withExit e t).den γ) E D U i x p.1 o q n) →
+        (∀ n, Divergence.LiveFeedback (model A).Mt (thr A).sem
+          ((UniformDer.withExit e t).den γ) E D U i x p.1 o q n) →
         Infs (model A).Mt (thr A).sem E D old q → Infs (model A).Mt (thr A).sem E D new q :=
   Proofs.feedback_iff_infs ve vt vu vh ph endH sq
+
+omit vh ph endH sq
+variable {h₀ : CTm (thr A) Γ ξ m' (.lab m)}
+  (ch : CEqLab (PoolOrders.SC.Std.poolEq A) J' h h₀ J) (pr : Private h₀) (ends : Terminates J h₀)
+include ch pr ends
+
+/-- Transfer the forward order if the conversion has a private terminating
+representative. The square compares the actual programs. -/
+theorem forward_of_eq (cmp : Ordered J (h.ssubst u) (t.ssubst (Labels.edge h))) :
+    Ordered J (h.ssubst (.fix e u)) (.fix e t) :=
+  Proofs.forward_of_eq ve (CEqLab.refl equivariantD16 Heap.w1 vt)
+    (CEqLab.refl equivariantD16 Heap.w1 vu) ch pr ends cmp
+
+/-- A private terminating representative of the conversion suffices
+for agreement after interaction. -/
+theorem divAt_iff_of_eq (sq : UniformDer.Square (PoolOrders.SC.Std.poolEq A) K J J' t u h)
+    {E : Pool.Env A (Heap A) (thr A).Fml ((model A).lab l)} [MulAction (FinPerm A) E.Q]
+    {γ : (model A).env Γ} {x : (model A).lab m} {p : LPart A (Heap A) (thr A).Fml}
+    {D : Finset A} {U : Tbl A (Heap A) (thr A).Fml} {i : A} {o : Option (thr A).Fml} {q r : E.Q}
+    (had : p ∈ J.at γ x) (env : supp γ ∪ supp x ⊆ D) (st : Start E D U i p.1 o q)
+    (fit : Fits (thr A).sem (Cfg.one U i ((CTm.fix e t).den γ x) p.1 o) (E.part q)) :
+    DivAt (model A).Mt (thr A).sem E D (Cfg.one U i ((CTm.fix e t).den γ x) p.1 o) q r ↔
+      DivAt (model A).Mt (thr A).sem E D (Cfg.one U i ((h.ssubst (.fix e u)).den γ x) p.1 o) q r :=
+  Proofs.divAt_iff_of_eq ve (CEqLab.refl equivariantD16 Heap.w1 vt)
+    (CEqLab.refl equivariantD16 Heap.w1 vu) ch pr ends sq had env st fit
+
+omit vt vu
+
+/-- Check the structural restrictions on equivalent representatives of
+the conversion and both rounds. No loop equation is required of them. -/
+theorem simulation_of_eq
+    {t₀ : CTm (thr A) Γ ξ (.prod k m) (.lab m)} {u₀ : CTm (thr A) Γ ξ (.prod k m') (.lab m')}
+    (ct : CEqLab (PoolOrders.SC.Std.poolEq A) (.prod K J) t t₀ J)
+    (cu : CEqLab (PoolOrders.SC.Std.poolEq A) (.prod K J') u u₀ J')
+    (sq : UniformDer.Square (PoolOrders.SC.Std.poolEq A) K J J' t u h)
+    (ok : u₀.Local ∨ (Single J h₀ ∧
+      (Retains J h₀ ∨ FeedbackWithin J t₀ ∨ ∀ γ x, Pool.UniformSwap.Joined ∅ (t₀.den γ x)))) :
+    CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) (h.ssubst (.fix e u)) J :=
+  Proofs.simulation_of_eq ve ct cu ch pr ends sq ok
 
 end SSA.LoopConversion.SilentTransfer

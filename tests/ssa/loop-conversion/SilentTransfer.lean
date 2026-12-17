@@ -96,7 +96,8 @@ private abbrev f (x : ℕ) := (UniformReserve.nothing (Γ := [.base .loc])).at (
 private theorem den (x : ℕ) :
     renew.den () x = Tree.node (⟨.inr .fork, (f x, f x)⟩ : (thrSigF ℕ (thr ℕ).Fml (model ℕ).sig).Act)
       (Sum.elim (waitFor x) fun _ => Tree.stopT) := by
-  let back : CTm (thr ℕ) [.base .tid, .base .loc] (Comp.all9BA ([.base .tid, .base .loc] : Ctx sigD16)) (.prod done key) .reg :=
+  let back : CTm (thr ℕ) [.base .tid, .base .loc]
+      (Comp.all9BA ([.base .tid, .base .loc] : Ctx sigD16)) (.prod done key) .reg :=
     .app (.snd .stoup) (.pair (.var (.s .z)) (.var .z))
   change (UniformReserve.forkThen back).den ((), x) = _
   unfold UniformReserve.forkThen
@@ -160,6 +161,14 @@ private def original : Label (A := ℕ) (.prod done key) key :=
 
 private def converted : Label (A := ℕ) (.prod done loc) loc :=
   .slet (Labels.edge changeKey) renew
+
+example : ¬ changeKey.Pure ∧ ¬ original.Local ∧ ¬ converted.Local :=
+  ⟨by
+    intro pure
+    obtain ⟨_, eq, _⟩ := pure.exists_map ()
+    have bad := eq (0, 1)
+    rw [convert, put_den, Store.write, Tree.thrF_node] at bad
+    exact Tree.ret_ne_node _ _ _ bad.symm, fun loc => loc.1.1, fun loc => loc.2⟩
 
 private theorem allJoined (γ : (model ℕ).env []) (x : (model ℕ).lab key) : Joined ∅ (original.den γ x) := by
   cases γ

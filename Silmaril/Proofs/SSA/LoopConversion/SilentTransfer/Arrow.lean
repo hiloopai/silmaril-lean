@@ -56,7 +56,8 @@ def edge (a : Arrow s P Q) : Arrow s (branch V P) (branch V Q) :=
     rintro D (x|x) p sub hx h
     · exact safeD_retRev (supports_ret_inl.mpr (supports_ret_inl.mp hx)) trivial
     exact SafeDRev.bind (sd := s) (fun π _ y => Tree.smul_ret π _) sub
-      (a.safe D x p sub (supports_ret_inr.mp hx) h) (fun _ _ _ _ hy mem => safeD_retRev (supports_ret_inr.mpr hy) mem)⟩
+      (a.safe D x p sub (supports_ret_inr.mp hx) h)
+      (fun _ _ _ _ hy mem => safeD_retRev (supports_ret_inr.mpr hy) mem)⟩
 
 def loop (a : Arrow s P (branch Y P)) : Arrow s P (anyPost A Y) :=
   ⟨Tree.dagger a.run, a.sup.dagger, fun _ _ _ hs hx mem => SafeDRev.dagger a.sup a.safe hs hx mem⟩
@@ -186,7 +187,8 @@ auxiliary backedge using names or absence of live children. -/
 theorem backward {R₀ : Set (Z × State A)}
     (adm : ∀ D z p, (z, p) ∈ known R₀ D → (f z, p) ∈ Q D)
     (save : Arrow s P (known R₀)) (restore : Arrow s (known R₀) P)
-    (stable : ∀ π : FinPerm A, (∀ i ∈ s, π i = i) → ∀ z p, (z, p) ∈ R₀ → (π • z, π • p) ∈ R₀)
+    (stable : ∀ π : FinPerm A, (∀ i ∈ s, π i = i) → ∀ z p,
+      (z, p) ∈ R₀ → (π • z, π • p) ∈ R₀)
     (guard : KeepsNames s R₀ f ∨ ∀ x, Pool.UniformSwap.Joined ∅ (((restore.seq c).seq save.edge).run x))
     (undo : Below (ident s P) (save.seq restore))
     (project : Below (save.seq (projection f hs adm)) h)
