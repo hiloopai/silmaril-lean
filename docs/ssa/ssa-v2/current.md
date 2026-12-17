@@ -13,13 +13,14 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `ca461f4c11`](https://github.com/hiloopai/silmaril-lean/commit/ca461f4c1197478740e3a0e5ee6a6b2e47c4ad61)
+[public releases through `cdc187d079`](https://github.com/hiloopai/silmaril-lean/commit/cdc187d079edf627c458f4f9626d7faca5c256a7)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
 [soundness comparison](comparisons/soundness-26b65f27.md)
 covers §4.15 and §7 through `26b65f27`, with the correction to
-read-only discard at `09a15d4c`.
+read-only discard at `09a15d4c` and Krishnaswami’s proof of the
+corrected tree laws at `af4f7fae` (notes through `bef25974`).
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -100,8 +101,8 @@ settle the original base rules.
 | Outer loop uniformity | On the revised standard heap, [`fixUnif_runs`](comparisons/ranked-derivations.md) takes four partial typings and a **derived** square for a pure map. No name guard is needed. For arbitrary **semantic** squares, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
 | Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. This direction also admits [finite choices of stores](comparisons/loop-alternatives.md). The single-store converse checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
 
-**Changing the judgement.** Krishnaswami now proves one induction
-for safety, equations and effects on runs. See the
+**Changing the judgement.** Krishnaswami’s [joint induction](comparisons/krishnaswami-sound-runs.md)
+covers safety, equations and effects on runs. See the
 [premises at the standard heap](comparisons/soundness-26b65f27.md#the-standard-heap).
 In particular, [guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md)
 is proved. Unrestricted semantic `Unif` and `DetSoundOrder` at
@@ -328,6 +329,44 @@ invariance holds on runs. The outer equation transfers the semantic
 effect. Neither a read-only total typing nor the inner equation is
 derivable in the published calculus. This explains why its all-rules
 soundness theorem above can hold.
+
+### Getting the joint conclusion from a standard derivation
+
+Krishnaswami’s [`CDerOn.soundOrder_std` at `91606423`](comparisons/krishnaswami-sound-runs.md)
+takes six model or rule hypotheses. For a derivation in this **fixed
+standard calculus**, use the following Silmaril client. It gives the
+same `SemOrder` conclusion for **any selection of rules**, including
+both effect transfers, `roInv` and `fixUnif`. It uses the segment
+theorem for derivations and proves none of the six hypotheses about
+arbitrary semantic inputs. In particular it cannot license a change
+to the premises or flags of a rule.
+
+Save as `Derived.lean`.
+
+```lean
+module
+import Silmaril.SSA.KrishnaswamiSoundRuns.Thms
+import Silmaril.SSA.KrishnaswamiRunEffects.Thms
+import Silmaril.SSA.RunEffectSound.Thms
+
+open SSA SSA.Designated SSA.Designated.Ref SSA.Designated.SC.Std
+open scoped ProdAlg
+
+example {A : Type} [DecidableEq A] [Infinite A] {R : Bool → SSA.Ref.CRuleD16 → Prop}
+    {j : CJudg (thr A) (eff A)} (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R j) :
+    j.SemOrder (fun _ => poolEqRuns A) := by
+  have h := RunEffects.Judgment.standard d
+  cases j with
+  | reg μ _ _ _ _ => cases μ <;> exact RunEffects.Reserved.Reg.author_iff.mp h
+  | lab μ _ _ _ => cases μ <;> exact RunEffects.Reserved.Lab.author_iff.mp h
+  | eqReg => exact h
+  | eqLab => exact h
+```
+
+```sh
+lake build --wfail +Silmaril.SSA.KrishnaswamiSoundRuns.Thms +Silmaril.SSA.KrishnaswamiRunEffects.Thms +Silmaril.SSA.RunEffectSound.Thms
+lake env lean -DwarningAsError=true Derived.lean
+```
 
 ### Changing signatures
 
@@ -690,7 +729,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1245 names, 257 individual imports, 108 worked examples**. Set `JOBS` to run
+Expect **1245 names, 257 individual imports, 109 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.

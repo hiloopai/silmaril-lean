@@ -8,17 +8,22 @@ semantic inputs remain open, and unrestricted total read-only
 invariance is false.**
 
 For a derivation in the published standard heap calculus, Silmaril
-already proves [soundness with all rules](run-effect-sound.md). That
-proof uses the segment interpretation inside the derivation. It need
+already proves [soundness with all rules](run-effect-sound.md).
+[Get the exact `SemOrder` judgement](../current.md#getting-the-joint-conclusion-from-a-standard-derivation)
+with three imports and no extra hypothesis. The proof uses the segment interpretation inside the derivation. It need
 only handle premises supplied by subderivations. This distinction
 matters for both loop uniformity and read-only invariance.
 
 This comparison covers `invariant-safety.md` §§7.10–7.12 at
-`26b65f27` and two changes through `09a15d4c`. The
+`26b65f27`, the correction at `09a15d4c` and its proof through
+`bef25974`. The
 [public cutoff][cut] is separate. The links below select released
 imports. See the [living ledger](../current.md) for later proofs.
 
 ## Which soundness theorem?
+
+Import `Silmaril.SSA.KrishnaswamiSoundRuns.Thms` for the
+[two SC and RA inductions](krishnaswami-sound-runs.md).
 
 | Krishnaswami’s theorem | Meaning and use |
 | --- | --- |
@@ -47,7 +52,7 @@ six remaining arguments in the **source statement**.
 | `DetSeq` | **Proved by Silmaril.** [`RunEffects.DetSeq.standard`](../deterministic-sequencing.md) replays one path and transports a continuation along permutations. The intermediate return may hide a fresh address. |
 | `DetLoop` | Requires one deterministic base tree above the whole loop. Witnesses for separate rounds can reserve different extra names. See [§7.11](#deterministic-witnesses) for the general-machine question. |
 | `.law` → `SatOrder` | [Four groups of laws](#laws-and-the-discard-correction). Validity of both endpoints and all semantic typing premises is required. |
-| `.det` → `DetSoundOrder` | Given `r ⊕ s = s`, recover `r = s` when `r` is partially valid and nonblocking and `s` is total, deterministic and nonblocking. The [segment theorem](run-determinacy.md) and [common-exit test for base trees](common-exit.md) have different premises. |
+| `.det` → `DetSoundOrder` | Given `r ⊕ s = s`, recover `r = s` when `r` is partially valid and nonblocking and `s` is total, deterministic and nonblocking. [Reversal below a deterministic base tree](deterministic-pools.md) needs an exit or run totality of the upper tree. The [segment theorem](run-determinacy.md) has different premises. |
 | `.fixUnif` → `Unif` | Open for general semantic squares at the standard heap. [The guarded rule](krishnaswami-fix-unif-runs.md) needs no external start premise. For a [derived square](ranked-derivations.md), no name guard is needed. |
 | `.roInv` → total `RoInvAtR` | **False** even for a lockset-free invariant. [Krishnaswami’s G1, formalized by Silmaril](total-invariant-on-runs.md), separates the outer equation from the inner one. Partial SC invariance uses the lockset-free premise. |
 
@@ -96,6 +101,15 @@ as well as the three tree laws. At parts admitting a start,
 typing and read-only effect. Where no start fits, the two comparisons
 hold vacuously. Duplicate and commute still take all of `RoR`.
 
+**The three corrected tree laws are proved** in Krishnaswami’s
+source at `af4f7fae8de3cde1d5b65c66a659fa9fb9e8be50` (§7.10 L23).
+The comparisons with a return and with bottom each reverse (E3).
+`poolRoLawsTrees` uses equivariance, no invention, W1 and locality.
+`poolRoLawsTrees_std` supplies exactly the corrected tree argument
+of `satOrder_std_ofTrees`. **`RoEndsTot` remains a separate
+premise.** The source theorem settles the tree question still listed
+in the §4.15 plan at `bef25974`.
+
 ## Deterministic witnesses
 
 Section 7.11 retains `DetR`. At each input part it asks for a
@@ -142,19 +156,20 @@ The [previous nine-row comparison](runs-5681a2c5.md) ends at
 then. The [base §1.9 equations](../current.md#remaining-proof-questions)
 and the [RA and CAS claims](../current.md#releaseacquire-and-cas)
 are unchanged. Counting the root, `SSA` reaches all 844 source Lean
-modules at `26b65f27` and 846 at `09a15d4c`.
+modules at `26b65f27`, 846 at `09a15d4c` and 850 at `bef25974`.
+The last revision has the same Lean tree as `af4f7fae`.
 
 | Revision | Lean tree | Notes tree |
 | --- | --- | --- |
 | `26b65f27bbb41acd9277548fd81c824699bcaaa2` | `54125fa415efddd272c1596c302b88f1e2c19a9d` | `36f74436e4bfdb2c4d055c1038ddcada149fc9a6` |
 | `09a15d4ccecb905ab16935211bb858940ddeeda6` | `35e7dfe4be68d504a53e8c4c0b0b0709cf3b3c3d` | `990a2c61c16b3fd3a03da19e8b3cecad2a939a19` |
+| `bef25974ce89a5123aee1447c4e3eadfb9337926` | `c12c0fba2cb31b90f417b62923528c43ceef85cd` | `f0be1b6219f774e0d18c535b4994bea4d5901234` |
 
-At the [public cutoff][cut], the six soundness modules through
-`91606423`, the law assembly, the two L22 modules and
-`SC/Thread/EffRSmul` are **source results**. For permutation of the
+At the [public cutoff][cut], the law assembly, the two L22 modules,
+L23 and `SC/Thread/EffRSmul` are **source results**. For permutation of the
 open order, Silmaril’s [independent `LeRet.perm_iff`](run-equivariance.md)
 needs machine and formula equivariance. Krishnaswami’s `LeR.smul`
 also allows a change of stop post by inclusion.
 
 [credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
-[cut]: https://github.com/hiloopai/silmaril-lean/commit/ca461f4c1197478740e3a0e5ee6a6b2e47c4ad61
+[cut]: https://github.com/hiloopai/silmaril-lean/commit/cdc187d079edf627c458f4f9626d7faca5c256a7
