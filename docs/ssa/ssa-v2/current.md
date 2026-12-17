@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `cdc187d079`](https://github.com/hiloopai/silmaril-lean/commit/cdc187d079edf627c458f4f9626d7faca5c256a7)
+[public releases through `de50189afc`](https://github.com/hiloopai/silmaril-lean/commit/de50189afc69406b955c7ec82dee789d4d3e9b98)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
@@ -98,7 +98,7 @@ settle the original base rules.
 
 | Question | Exact remaining test |
 | --- | --- |
-| Outer loop uniformity | On the revised standard heap, [`fixUnif_runs`](comparisons/ranked-derivations.md) takes four partial typings and a **derived** square for a pure map. No name guard is needed. For arbitrary **semantic** squares, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
+| Outer loop uniformity | On the revised standard heap, [`fixUnif_runs`](comparisons/ranked-derivations.md) takes four partial typings and a **derived** square for a pure map. No name guard is needed. For arbitrary **semantic** squares, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [stronger recurrence test](comparisons/observer-contact.md) needs **one fitting start** with forced exposure of a private name after every sufficiently long batch of rounds. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
 | Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. This direction also admits [finite choices of stores](comparisons/loop-alternatives.md). The single-store converse checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
 
 **Changing the judgement.** Krishnaswami’s [joint induction](comparisons/krishnaswami-sound-runs.md)
@@ -367,6 +367,20 @@ example {A : Type} [DecidableEq A] [Infinite A] {R : Bool → SSA.Ref.CRuleD16 �
 lake build --wfail +Silmaril.SSA.KrishnaswamiSoundRuns.Thms +Silmaril.SSA.KrishnaswamiRunEffects.Thms +Silmaril.SSA.RunEffectSound.Thms
 lake env lean -DwarningAsError=true Derived.lean
 ```
+
+For `d` a region equation at **either** flag, import
+`Silmaril.SSA.RunContexts.Thms` and pass
+`RunEffects.Judgment.standard d` to [`RunContexts.regionEq`](comparisons/run-contexts.md).
+This gives equal, fault-free scheduler outcomes including possible
+blocking in every run-typed closing SC program, in every compatible
+frame. Recovering the earlier contextual **relation** also requires
+threadwise types for the fillings.
+
+For rules with **semantic** premises, use Silmaril’s
+[checks on individual applications](comparisons/run-effect-rules.md).
+These permit outer effect transfer, whole-lock acquisition from the
+continuation’s effect clause alone, and total invariance with a
+first-segment test. The extended rules can occur inside proofs.
 
 ### Changing signatures
 

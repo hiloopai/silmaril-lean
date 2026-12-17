@@ -63,6 +63,13 @@ to partial SC, allowing outer effect transfer and changing the
 whole-lock generator from `Fx.none` to `Fx.nbOnly` are **proposals**
 in §7.12. No rule table or earlier theorem is retired.
 
+Silmaril’s [additional rules](run-effect-rules.md) implement both
+outer transfers and the whole-lock clause with checks on individual
+applications. For total invariance, every first-segment end on a
+subpart of an admitted input must return with the world unchanged.
+For deterministic choice, locality of the upper region or exclusion
+of autonomous divergence at every reachable observer state suffices.
+
 ## Laws and the discard correction
 
 At `f281fc06`, `satOrder_std` asks for the following four groups.
@@ -144,8 +151,8 @@ names. The following distinctions matter when generalizing the
 | Rows | Released results |
 | --- | --- |
 | 1–4 | Krishnaswami’s [bind and nodes](run-cong-bind.md), [loops including infinite runs](krishnaswami-loop-runs.md), [frame](frame-8126df13.md) and [concrete interface](run-cong-interface.md). Silmaril’s [one-round test](iteration-on-runs.md) dispenses with growth of the invariant. |
-| 5 | [Tree uniformity](krishnaswami-unif-runs.md) and [typed pure maps](krishnaswami-fix-unif-runs.md). The forward tree comparison checks preservation of known names. |
-| 6–7 | Silmaril proves [substitution into typed semantic holes](run-cong-holed.md) and [closed outcome comparison](run-cong-closed.md). Possible blocking needs I0 in general. At a specified reservation check that a start fits. Representation of [arbitrary syntactic contexts](contexts.md) is a separate question. |
+| 5 | [Tree uniformity](krishnaswami-unif-runs.md) and [typed pure maps](krishnaswami-fix-unif-runs.md). The forward tree comparison checks preservation of known names. For semantic squares see the [recurring exposure condition](observer-contact.md). |
+| 6–7 | Silmaril proves [substitution into typed semantic holes](run-cong-holed.md) and [closed outcome comparison](run-cong-closed.md). [`RunContexts.regionEq`](run-contexts.md) carries a pool equation to all run-typed closing tests. Possible blocking needs I0 in general. At a specified reservation check that a start fits. Representation of [arbitrary syntactic contexts](contexts.md) is a separate question. |
 | 8–9 | [Choice and first-segment agreement](run-cong-choice.md), the [thread laws](run-cong-thread-laws.md) and [Krishnaswami’s fork swap with any stop post](krishnaswami-fork-runs.md). See the four groups above for the precise law-satisfaction problem. |
 
 ## Source pins and imports
@@ -172,4 +179,4 @@ needs machine and formula equivariance. Krishnaswami’s `LeR.smul`
 also allows a change of stop post by inclusion.
 
 [credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
-[cut]: https://github.com/hiloopai/silmaril-lean/commit/cdc187d079edf627c458f4f9626d7faca5c256a7
+[cut]: https://github.com/hiloopai/silmaril-lean/commit/de50189afc69406b955c7ec82dee789d4d3e9b98
