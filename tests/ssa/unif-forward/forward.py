@@ -10,6 +10,7 @@ from counting import DOC, POOL, path, proof, proof_name, render, statement, tabl
 
 BASE = counting.PIN
 MID = "5da8f37b4476efb6f8698b5d7f752c82c8b15273"
+NOTE = "881d8dc1d7208e4164854152986eaf3fd746c6de"
 PIN = "c314fd3e43d75001809225c02af0b151f555c373"
 ROOT = "Silmaril.SSA.KrishnaswamiUnifForward"
 PROOFS = "Silmaril.Proofs.SSA.KrishnaswamiUnifForward"
@@ -77,6 +78,11 @@ def split(inputs):
         prev = {}
         for full, kind, ctx, mods, text in cmds(src):
             n = full.removeprefix(POOL)
+            if n == "FwdStartOk":
+                # The later file of the same edition proves this particular obligation.
+                mods = [m.replace("A proposition: it is not proved.",
+                                  "For the proof see `fwdStartOk` in `PoolLazyFwdStart`.")
+                        for m in mods]
             if n == "SSA.Sys.Sim.live":
                 n = "_root_." + VERSION + ".Sys.Sim.live"
             if kind == "theorem":

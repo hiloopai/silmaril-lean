@@ -189,7 +189,7 @@ environment that goes on, with no thread of the rest, and the pool of the round 
 the lazy environment at the state with no thread of the rest, are in the relation, if the lazy state
 has what the first state of the way back asks, read with no stand-in of the liberal environment that
 is not made; the old threads, the state of `E`, the tokens of the part shown and the names had for
-good have none; and the names of the two sides are known.  A proposition: it is not proved. -/
+good have none; and the names of the two sides are known.  For the proof see `fwdStartOk` in `PoolLazyFwdStart`. -/
 def FwdStartOk (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E : SSA.Pool.Env 𝔸 W Fml Y)
     [MulAction (FinPerm 𝔸) E.Q] (own : W → Finset 𝔸) (G : Finset 𝔸)
     (Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop) (F : E.Q → Prop)
