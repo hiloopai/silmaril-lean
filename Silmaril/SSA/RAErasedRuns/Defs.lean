@@ -50,4 +50,19 @@ noncomputable def safety : Specified.Ref.Safety.Moded T Sg.lift where
     | .tot => Specified.Ref.raSafetyTot R hs
   forget := fun h => (validAt_iff R).mpr (scPart_validAt_runs (scTot_forget (raTot_validAt_iff.mp h)))
 
+variable
+  {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {L : LTyR T.parts Γ l} {M : LTyR T.parts Γ k}
+  {r u : CTm T Γ ξ l .reg} {t v : CTm T Γ ξ l (.lab k)} {P : CAssn T Γ}
+
+/-- At each admitted environment, SC validity on runs characterizes the
+partial RA interpretation exactly. -/
+theorem region_iff :
+    (raRuns R T).ValidReg L r P ↔ (scRuns T).ValidReg L r P :=
+  forall_congr' fun _ => validAt_iff R
+
+/-- For a label the name bound also includes the incoming value. -/
+theorem label_iff :
+    (raRuns R T).ValidLab L t M ↔ (scRuns T).ValidLab L t M :=
+  forall_congr' fun _ => forall_congr' fun _ => validAt_iff R
+
 end SSA.RAErasedRuns
