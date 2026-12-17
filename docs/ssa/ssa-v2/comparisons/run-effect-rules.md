@@ -110,6 +110,22 @@ within the induction. Only `law`, `det` and `fixUnif` at flag
 `true` need per-instance tests. The shortcut relies on derivability
 in the original syntax. It does not apply to `ExtendedOn`.
 
+## Labels inside a program
+
+The [region rule][standard] uses Krishnaswami’s `regHoles`.
+For labels, Silmaril’s [adapter][labdefs] passes the environment,
+incoming value and obligation token to a single kind of hole.
+Only the environment and incoming value can carry names.
+[`Label.valid_iff` and `Label.le_iff`][lab] identify validity and
+order for the fillings with the pointwise conditions on the label.
+
+`Label.holed` substitutes a label equation throughout any
+`Pool.HoledRuns` program with those hole types, preserving both
+program posts. With an empty stop post, `Label.context_iff` transfers
+the entire program’s exit tags and tree predicate. For an arbitrary
+stop post, `Label.context_nb_iff` transfers nonblocking at that post.
+The result concerns the typed hole grammar.
+
 ## Check the examples
 
 The [client][client] recovers all three predicates at fork/join and
@@ -160,4 +176,6 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [uniform]: krishnaswami-fix-unif-runs.md
 [simple]: ../../../../Silmaril/SSA/RunEffectRules/Guards/Thms.lean
 [laws]: ../../../../Silmaril/SSA/RunEffectRules/Nonblocking/Thms.lean
+[labdefs]: ../../../../Silmaril/SSA/RunEffectRules/LabelContext/Defs.lean
+[lab]: ../../../../Silmaril/SSA/RunEffectRules/LabelContext/Thms.lean
 [client]: ../../../../tests/ssa/run-effects/Rules.lean

@@ -278,6 +278,30 @@ private theorem strongerLab : Extra (.lab .tot out lamPair out) := by
 
 example : Reserved.Lab .tot out lamPair out := extraValid strongerLab
 
+-- The incoming value of the label may itself contain names. The
+-- program may call the hole repeatedly, at different inputs.
+private abbrev left {l : SSA.Std.sigD16.LTy} : CTm T Γ ξ l (.lab l) :=
+  .fst (.pair .stoup .stoup)
+
+private theorem project {l : SSA.Std.sigD16.LTy} (L : LTyR T.parts Γ l) :
+    Der (.eqLab false L (left (ξ := ξ)) .stoup L) := by
+  have identity : Der (.lab .part L (CTm.stoup (ξ := ξ)) L) := .stoup (fun _ => trivial) .part
+  exact .andBeta1 (fun _ => trivial)
+    (.fst (fun _ => trivial) .part (.pair (fun _ => trivial) .part identity identity)) identity
+
+example {l : SSA.Std.sigD16.LTy} (L : LTyR T.parts Γ l) : Extra (.lab .part L (left (ξ := ξ)) L) :=
+  .subLab trivial (extend (fromDer (project L))) (extend (fromDer (.stoup (fun _ => trivial) .part)))
+
+example {l : SSA.Std.sigD16.LTy} (L : LTyR T.parts Γ l)
+    {Φ : Pool.Fill ℕ (model ℕ).sig T.Fml (Label.holes (model ℕ) Γ l l) → T.Tr ((model ℕ).lab k)}
+    {Q : Finset ℕ → Set ((model ℕ).lab k × Part ℕ (Heap ℕ) T.Fml)}
+    {D : Finset ℕ} {q : LPart ℕ (Heap ℕ) T.Fml}
+    (h : Pool.HoledRuns (model ℕ).Mt T.sem (Label.ty L L) Φ Q (fun _ => ∅) D q.1) (π : Pred) :
+    Reserved.EffAtR π out D (Φ (Label.fill (left (ξ := ξ)))) q ↔
+      Reserved.EffAtR π out D (Φ (Label.fill (CTm.stoup (ξ := ξ)))) q :=
+  Label.context_iff SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16
+    (valid (project L)) h out π
+
 -- The frozen calculus supplies the segment proof for inner derivations
 -- even when no test for a particular composition has been provided.
 example {ok : Bool → SSA.Ref.CRuleD16 → Prop} {j : CJudg T (eff ℕ)}
