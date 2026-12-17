@@ -33,6 +33,12 @@ def replay():
     code = driver("Replay", "fb55a3882b6952d61b9593d8a1b5719d7b759ce7f884aa6b4a847303d026c6fd")
     code = code.replace("ns := `SSA.Ve2a996fe", "ns := `SSA.Vf590ad4c")
     code = code.replace("«free-shown»", "«split-s3»")
+    # Replay the two released observer clients alongside the new witnesses.
+    code = code.replace("private def cases :=", """private def oldCases := `tests.ssa.«free-shown».Cases
+private def oldClients := `tests.ssa.«free-shown».Clients
+private def cases :=""")
+    code = code.replace("{module := clients}]", "{module := clients}, {module := oldCases}, {module := oldClients}]")
+    code = code.replace("[cases, clients].contains", "[cases, clients, oldCases, oldClients].contains")
     code = code.replace("97 && expected.toList.length == 358", "9 && expected.toList.length == 92")
     start, end = code.index("  for (s, owner)"), code.index("    unless roots.toList.any")
     code = code[:start] + """  for (s, owner) in [(`Tests.entryStrong, cases), (`Tests.entryWeak, cases),

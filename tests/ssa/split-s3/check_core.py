@@ -1,6 +1,7 @@
 """Compare Neel Krishnaswami's split S3 core. Source inputs are optional and local."""
 
 import argparse
+from functools import lru_cache
 from hashlib import sha1
 import json
 from pathlib import Path
@@ -12,6 +13,10 @@ from split import API, BASE, BODIES, HERE, INPUTS, MAP, NS, PIN, POOL, STEMS, pr
 
 EARLIER = [*prior.EARLIER, prior.ROOT + ".Thms"]
 ORDERS = [EARLIER + [API + ".Thms"], [API + ".Thms"] + EARLIER[::-1]]
+FIXTURES = [Path("tests/ssa") / (n + ".lean") for n in [
+    "lazy-back-start/Examples", "unif-forward/History", "unif-forward/Examples", "forward-guard/Return",
+]]
+CLIENTS = [d / (n + ".lean") for d in [HERE, prior.HERE] for n in ["Cases", "Clients"]]
 RECORD = "7d0181cf5d5f3d751461b2debf26be2f9c400906f8f2faa21105d1564f12b627"
 LIBRARY = "aa5521021813fae7423a7bedaceb68a59793154dd0ebe6a65cd82832ef4f0f03"
 require, run = prior.require, prior.run
@@ -68,8 +73,24 @@ def source(repo, directory, files):
     require(b"version 4.34.0," in run("lake", "env", "lean", "--version", cwd=directory), "Wrong compiler")
 
 
-def lean(tmp, *args, cwd="."):
-    return run("lake", "env", "lean", *prior.FLAGS, "-R", tmp, *args, cwd=cwd)
+@lru_cache(maxsize=1)
+def search_path():
+    return run("lake", "env", "printenv", "LEAN_PATH").decode().strip()
+
+
+def lean(tmp, *args, cwd=".", root=None):
+    # Lake prepends its build directories. A stale tests/ tree in any of
+    # them must never take precedence over the clients we just compiled.
+    path = ["env", f"LEAN_PATH={tmp}:{search_path()}"] if cwd == "." else []
+    return run("lake", "env", *path, "lean", *prior.FLAGS, "-R", root or tmp, *args, cwd=cwd)
+
+
+def compile_clients(tmp):
+    for path in FIXTURES + CLIENTS:
+        src = path.resolve().relative_to(Path.cwd())
+        output = tmp / src.with_suffix(".olean")
+        output.parent.mkdir(exist_ok=True, parents=True)
+        lean(tmp, "-o", output, src, root=".")
 
 
 def compare(tmp, mode, imports, directory="."):
@@ -106,11 +127,12 @@ def verify(opts, tmp):
         compare(tmp, "source", ["SSA"], directory)
         print("Regenerated all 20 split modules and verified impact and the original Lean 4.34 export.")
 
+    compile_clients(tmp)
     checks = "".join("#check @" + prior.lookup(n, layers) + "\n" for _, n, _ in entries)
     for order in ORDERS:
         compare(tmp, "port", order)
         imports = "module\n" + "".join("import " + m + "\n" for m in order)
-        for path in [HERE / "Cases.lean", HERE / "Clients.lean", prior.HERE / "Clients.lean"]:
+        for path in CLIENTS:
             content = path.read_text().removeprefix("module\n")
             if path == HERE / "Cases.lean":
                 content += "\n" + checks
