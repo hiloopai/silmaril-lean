@@ -88,6 +88,10 @@ pass) also calls out construction of the initial target for the
 list chosen from the run. This release establishes no
 unconditional `Unif` result.
 
+An [independent construction](lazy-target.md) now supplies the initial
+target for the chosen list under explicit conditions on the handoff
+and the peers. The source release retains its hypotheses.
+
 ## Source inventory
 
 The [nine-path delta][delta] is relative to

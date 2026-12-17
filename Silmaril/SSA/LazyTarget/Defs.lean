@@ -12,11 +12,11 @@ public import Silmaril.SSA.KrishnaswamiPoolLazyInv.Thread.PoolLazyBack.Defs
 namespace SSA.V4648594c.SC.Pool.Entry
 
 open _root_.SSA.Pool Nom SepAlg
-open _root_.SSA.SC.Pool (stripTok stripTok_empty markHeld_empty LibSt)
+open _root_.SSA.SC.Pool (stripTok LibSt)
 open scoped Pointwise ProdAlg
 
 universe u
-variable {𝔸 : Type u} [DecidableEq 𝔸] {S : ActSig.{u}} {W Fml X Y Z : Type u}
+variable {𝔸 : Type u} [DecidableEq 𝔸] {S : ActSig.{u}} {W Fml Y : Type u}
 
 variable [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]
 

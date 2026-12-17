@@ -59,9 +59,12 @@ private theorem supports_product {ι : Type u} [DecidableEq ι] {f : ι → Part
     rw [h₁ π hπ, h₂ π hπ] at h'
     exact join_func h' hj
 
-variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]
+variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]
   {E : SSA.Pool.Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q]
+  {x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)}
   {σ : Cfg 𝔸 S W Fml Z} {M : Machine 𝔸 S W} {sem : Fml → Set (Part 𝔸 W Fml)}
+
+variable [Nominal 𝔸 Z]
   {G : Finset 𝔸} {Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop}
   {o : LibSt 𝔸 S W Fml Y E.Q}
   {sn B N : Finset 𝔸} {t : 𝔸} {v : Z} {p : Part 𝔸 W Fml} {k : Option Fml}
@@ -158,7 +161,7 @@ theorem of_known {σ₀ : Cfg 𝔸 S W Fml Z} {D₀ D : Finset 𝔸}
   have hs : Supports (↑D₀ : Set 𝔸) (stripTok o.priv o.prod) := by
     intro π hπ
     have he := Sum.inl.inj (known.state π hπ)
-    exact congrArg (fun x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q) => x.prod) he
+    exact congrArg (fun s : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q) => s.prod) he
   cases move with
   | mk hf per hm _ fresh =>
     cases hm with
@@ -168,7 +171,7 @@ theorem of_known {σ₀ : Cfg 𝔸 S W Fml Z} {D₀ D : Finset 𝔸}
       exact ⟨he, henv, Finset.union_subset hk
         ((known.supp_whole hf).trans (Finset.subset_union_left.trans hk)), hr⟩
 
-variable {x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)} {D : Finset 𝔸}
+variable {D : Finset 𝔸}
   {f : ℕ → (Finset 𝔸 × Cfg 𝔸 S W Fml Z × (Env.lazyOf M sem E G Rs).Q) × BkGh 𝔸}
 
 /-- Choose the final list from the run, then construct a target for it.
