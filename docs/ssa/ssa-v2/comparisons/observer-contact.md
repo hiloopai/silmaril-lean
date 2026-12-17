@@ -15,6 +15,10 @@ with `KeepsNames`. The unrestricted premise is still separate at
 The following independent extension adapts his SC loop, observer and
 renaming arguments. It uses the released relations unchanged.
 
+The [extension to validity on runs](run-limit.md) proves the full equation
+under the same contact guard. Comparing unprojected batches at inputs
+that differ by a single private swap can suffice even if contacts recur.
+
 ## Choose the result
 
 Write `c† x` for the loop and `τ` for the change of feedback state.
