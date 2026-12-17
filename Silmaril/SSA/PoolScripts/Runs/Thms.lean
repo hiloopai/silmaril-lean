@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.PoolScripts.Defs
 import Silmaril.Proofs.SSA.PoolScripts.Names
+import Silmaril.Proofs.SSA.PoolScripts.Literal
 import Silmaril.Proofs.SSA.PoolScripts.Pass
 import Silmaril.Proofs.SSA.PoolScripts.Recover
 import Silmaril.Proofs.SSA.PoolScripts.Cut
@@ -34,6 +35,13 @@ theorem Read.literal {allow : FinPerm A → Prop} (ok : allow 1) (h : w.active i
     Read w D allow (w.atPos D i) (w.line i).made (w.line i).learnt
       (w.line i).label true (w.atPos D (i+1)) :=
   Proofs.read_id ok h
+
+/-- Every live literal cursor has exactly the prescribed move. Off the path there are no moves. -/
+theorem literal_move_iff {x y : Cursor A W F} {B N : Finset A} {l : MvLbl A W F X} {b : Bool} :
+    (w.literal D).move x B N l b y ↔
+      w.active x.pos ∧ x = w.atPos D x.pos ∧ B = (w.line x.pos).made ∧
+      N = (w.line x.pos).learnt ∧ l = (w.line x.pos).label ∧ b = true ∧ y = w.atPos D (x.pos+1) :=
+  Proofs.literal_move_iff
 
 /-- Two readings at the same cursor agree pointwise on the visible names. -/
 theorem agrees (h : π • w.atPos D i = ρ • w.atPos D i) :
@@ -120,6 +128,19 @@ theorem inf_iff :
 variable [∀ k, Nominal A (S.Arg k)]
 
 variable {v v' : Apart S E} {u₀ u₁ : Whole S E}
+
+/-- Reading a complete literal word, including its selected tail, is equivalent to running
+beside the specified siblings. No support or name-separation premise is needed. -/
+theorem Backing.word_iff (back : Backing M sem E w q) {n : ℕ} (len : ∀ i, w.active i ↔ i < n) :
+    (sys M sem (w.literal D)).Reach (s.withEnv (w.atPos D 0)) (t.withEnv (w.atPos D n)) ↔
+      Word M sem E (s.withEnv (q 0)) (t.withEnv (q n)) w n :=
+  Proofs.literal_word back len
+
+/-- Infinitely many literal reads are equivalent to one whole stream beside the siblings.
+The original marks must be checked separately. -/
+theorem Backing.stream_iff (back : Backing M sem E w q) :
+    (sys M sem (w.literal D)).Inf (s.withEnv (w.atPos D 0)) ↔ Stream M sem E (s.withEnv (q 0)) w :=
+  Proofs.literal_stream back
 
 /-- Cut a finite, sound whole-pool run. The endpoint retains the exact scheduler knowledge. -/
 theorem cut_word (hw : NomSepAlg.W1 A W) (hs : Sound M sem E u₀)
