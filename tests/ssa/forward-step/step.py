@@ -15,7 +15,8 @@ PINS = [BASE, NOTE, PIN]
 ROOT = "Silmaril.SSA.KrishnaswamiForwardStep"
 PROOFS = "Silmaril.Proofs.SSA.KrishnaswamiForwardStep"
 GROUP = {PIN: "Thread"}
-HISTORY = [*guard.HISTORY, DOC / "forward-guard-4e6bef02-names.tsv", Path("tests/ssa/free-shown/e2a996fe.tsv")]
+SHOWN = Path("tests/ssa/free-shown/e2a996fe.tsv")
+HISTORY = [*guard.HISTORY, DOC / "forward-guard-4e6bef02-names.tsv", SHOWN]
 STEMS = tuple("PoolLazyFwd" + k for k in (
     "Step", "StepAcq", "StepAct", "StepDes", "StepDetach", "StepFork",
     "StepHeap", "StepJoin", "StepLem", "StepNew", "StepRel", "StepRet",
@@ -29,6 +30,29 @@ DEPS = {
     "PoolLazyBackInvStep": PRIOR + "PoolLazyBackInvStep.Thms",
     "PoolLazyPreKeep": PRIOR + "PoolLazyPreKeep.Thms",
 }
+
+
+def prior_rows(file):
+    """Expand the two-column free-copy delta for the shared compiler exporter."""
+    if file != SHOWN:
+        for line in file.read_text().splitlines()[1:]:
+            yield tuple(line.split("\t")[:4])
+        return
+    prior = {n: (s, p, k) for f in HISTORY[:-1] for s, n, p, k in prior_rows(f)}
+    moved = dict(line.split("\t") for line in SHOWN.read_text().splitlines())
+    new = {POOL + "LzSt." + k for k in ("shown_start", "shown_cell_nf", "shown_cell_val")}
+    if moved.keys() - prior.keys() != new:
+        raise ValueError("Unexpected new declaration in the free-copy edition")
+    for n, p in moved.items():
+        s, _, k = prior.get(n, ("PoolLazy", "", "theorem"))
+        yield s, n, p, k
+        if k not in {"structure", "inductive"}:
+            continue
+        # Reindex the generated family only. Named theorems about a
+        # carrier keep their individual owners in the explicit maps.
+        for key, (stem, _, kind) in prior.items():
+            if key.startswith(n + ".") and kind in {"ctor", "rec", "projection", "helper", "derived"}:
+                yield stem, key, p + key[len(n):], kind
 
 
 def dependencies(inputs):
