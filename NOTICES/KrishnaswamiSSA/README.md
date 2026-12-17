@@ -70,6 +70,16 @@ The Git trees are `eda557a566eec93a8d2698f1cdb5fd3a3962fce3` for
 The [guide](../../docs/ssa/ssa-v2/comparisons/run-cong-bind.md)
 identifies his proofs and Silmaril’s import, name exports and worked example.
 
+## Loop uniformity on valid runs
+
+Neel Krishnaswami proves the SC pool rules of *ssa-v2*,
+`notes/concurrent/refinement.md` §4.15, row 5, at
+`e71045f52a7cb656dc32970dc2fde64ac5a110ec`.
+The Git trees are `f30ffd8b76f05b34ab8eb94345f0ae6f1ca0a3d7` for
+`lean/` and `a529062cc91b051bb96b30e7056c28d32a00b2b9` for `notes/`.
+The [guide](../../docs/ssa/ssa-v2/comparisons/krishnaswami-unif-runs.md)
+identifies his two source modules, the versioned names and Silmaril’s client.
+
 ## Original import
 
 The original source revision is
@@ -81,6 +91,13 @@ declaration namespace is `SSA`. For `lean/SSA/X/Y.lean`, the public import is
 `Silmaril.SSA.Krishnaswami.X.Y.Thms`.
 The [original guide](../../docs/ssa/guides/ssa-krishnaswami.md) identifies the public
 results, their assumptions, Silmaril's changes and further references.
+
+## Abstract SC equality rules on runs
+
+At `dd6c851bb38845ae472ca052188a7c475d60ca92`, Krishnaswami derives
+the typed equality rules from the abstract run interface. The
+[guide](../../docs/ssa/ssa-v2/comparisons/eqsem-runs-rules.md)
+identifies his proofs, the source blob and Silmaril’s two bridges.
 
 ## Other versions and attribution
 
