@@ -44,7 +44,7 @@ theorem retains_iff : Retains M u h ↔ ¬ IsolatedInput M u h :=
 
 include he hw in
 /-- Any finite nominal support of the source tree bounds the
-critical set. This test doesn't require a typing or a square. -/
+critical set. This bound requires neither a typing nor a square. -/
 theorem critical_subset (C : Finset A) (hC : Supports (↑C : Set A) (u.den γ x)) :
     critical u γ x p ⊆ C := Proofs.critical_subset he hw C hC
 

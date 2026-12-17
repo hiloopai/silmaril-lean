@@ -34,8 +34,8 @@ variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop
 
 namespace Proofs
 
-/-- Inspect just the first right take of a winning run. If it occurs,
-choose scratch names outside the *entire* prefix, and rekey the entry
+/-- Inspect the first resumption at a backedge. If it occurs,
+reserve names outside the entire prefix and swap the entry
 in the merged pool before splitting off the siblings again. -/
 theorem reserve (H : Square M sem J J' sd c c' τ) (fresh : NoIsolation M sem J sd c τ)
     (hB : BdryD16 M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)

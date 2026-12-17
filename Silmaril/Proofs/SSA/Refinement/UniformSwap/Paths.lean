@@ -86,7 +86,8 @@ private theorem swap_keys {γ : I.env Γ} {x : I.lab m} {q : LPart A W T.Fml} {y
     rw [hy] at this
     exact supp_of_supports_ret this
   have fixed : ∀ i ∈ supp γ ∪ supp y ∪ supp q.1, π i = i := fun _ hi =>
-    FinPerm.swap_apply_of_ne_of_ne (fun h => ha (h ▸ hi)) (fun h => hb (h ▸ Finset.union_subset (Finset.union_subset g z) p hi))
+    FinPerm.swap_apply_of_ne_of_ne (fun h => ha (h ▸ hi))
+      (fun h => hb (h ▸ Finset.union_subset (Finset.union_subset g z) p hi))
   have gg : π • γ = γ := smul_eq_of_fixes_supp fun _ h => fixed _ (by simp [h])
   have yy : π • y = y := smul_eq_of_fixes_supp fun _ h => fixed _ (by simp [h])
   have pp : π • q.1 = q.1 := smul_eq_of_fixes_supp fun _ h => fixed _ (by simp [h])

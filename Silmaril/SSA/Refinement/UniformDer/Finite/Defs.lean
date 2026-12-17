@@ -22,7 +22,6 @@ variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
   {I : Model A B W} {T : ThrModel I.toInterpretation N}
   {Γ : Ctx S} {ξ : Comp Γ} {l k m m' : S.LTy}
 
--- Move the common exit inside the body so that we compare full feedback terms.
 /-- Route the exit through s and pass backedges unchanged. -/
 def afterExit (s : CTm T Γ ξ l (.lab k)) (m : S.LTy) :
     CTm T Γ ξ (.prod l m) (.lab (.prod k m)) :=

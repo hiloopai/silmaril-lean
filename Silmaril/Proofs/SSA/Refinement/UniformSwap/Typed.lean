@@ -104,8 +104,7 @@ theorem feedback (ok : ¬ IsolatedInput M (.fix s t) h) :
 theorem finite_fiber {γ : I.env Γ} {x y : I.lab m} {q : LPart A W T.Fml}
     (hx : q ∈ M.at γ x) (hy : q ∈ M.at γ y) (same : h.den γ x = h.den γ y)
     {D : Finset A} (dx : supp γ ∪ supp x ⊆ D) (dy : supp γ ∪ supp y ⊆ D) (dp : supp q.1 ⊆ D) :
-    ShowsFinS I.Mt T.sem (fun _ => ∅) D ((CTm.fix s t).den γ x) ((CTm.fix s t).den γ y) q.1
-    := by
+    ShowsFinS I.Mt T.sem (fun _ => ∅) D ((CTm.fix s t).den γ x) ((CTm.fix s t).den γ y) q.1 := by
   have left := (feedback_partial he hi hw hl pure hs ht ht' hh eq γ x q hx D dx dp).1
   have right := (feedback_partial he hi hw hl pure hs ht ht' hh eq γ y q hy D dy dp).2.shows
   rw [CTm.den_ssubst_lab, same, ← CTm.den_ssubst_lab] at left

@@ -59,8 +59,8 @@ theorem fixUnif_iff_retains :
     CEqLab (poolEq A) L (.fix s t) (h.ssubst (.fix s t')) M ↔ Retains M (.fix s t) h :=
   (fixUnif_iff_no_isolation pure ds dt dt' dh eq).trans retains_iff.symm
 
-/-- Every divergence observation agrees, without a retention, variant,
-absence-of-choice or bound on scheduling assumption. -/
+/-- Every divergence observation agrees. The map may forget names,
+and the programs may use choice and unbounded feedback. -/
 theorem fixUnif_divAt
     {γ : (model A).env Γ} {x : (model A).lab m} {q : LPart A (Heap A) (thr A).Fml} (hx : q ∈ M.at γ x)
     {D : Finset A} (dx : supp γ ∪ supp x ⊆ D)

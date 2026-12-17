@@ -32,8 +32,8 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   {t' : CTm T Γ ξ (.prod k m') (.lab m')}
 
 /-- The input atoms outside the parameters and owned part that
-some good context can isolate. Independent of *both* projections
-and target bodies. Membership need not be decidable effectively. -/
+some good context can isolate. The set is independent of the
+projection and the target body. No decision procedure is supplied. -/
 noncomputable def critical (u : CTm T Γ ξ l (.lab m)) (γ : I.env Γ) (x : I.lab m)
     (p : Part A W T.Fml) : Finset A :=
   letI := Classical.decPred (Pool.UniformSwap.Isolates I.Mt T.sem (u.den γ) (supp γ) x p)

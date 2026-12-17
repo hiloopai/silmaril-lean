@@ -59,7 +59,7 @@ and image. This requires neither uniformity nor non-isolation. -/
 theorem finite_fiber {γ : I.env Γ} {x y : I.lab m} {q : LPart A W T.Fml}
     (hx : q ∈ M.at γ x) (hy : q ∈ M.at γ y) (same : h.den γ x = h.den γ y)
     {D : Finset A} (dx : supp γ ∪ supp x ⊆ D) (dy : supp γ ∪ supp y ⊆ D) (dp : supp q.1 ⊆ D) :
-    ShowsFinS I.Mt T.sem (fun _ => ∅) D ((CTm.fix s t).den γ x) ((CTm.fix s t).den γ y) q.1
-    := Proofs.finite_fiber he hi hw hl pure hs ht ht' hh eq hx hy same dx dy dp
+    ShowsFinS I.Mt T.sem (fun _ => ∅) D ((CTm.fix s t).den γ x) ((CTm.fix s t).den γ y) q.1 :=
+  Proofs.finite_fiber he hi hw hl pure hs ht ht' hh eq hx hy same dx dy dp
 
 end SSA.Designated.Ref.UniformSwap
