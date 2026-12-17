@@ -99,6 +99,10 @@ omitted table entries and stand-ins, and prove the bounds and fits at
 the chosen round. The results here do not supply (E2), the fresh-name
 reservation of (D4), the amended join, the loop limit or full `Unif`.
 
+Krishnaswami later [proved (D4) for systems and SC pools](../krishnaswami-rename-run.md)
+at `4a624ed5`. The `script_within` client there applies his theorem
+to this observer at a supported renamed cursor.
+
 ## Run the examples
 
 ```lean

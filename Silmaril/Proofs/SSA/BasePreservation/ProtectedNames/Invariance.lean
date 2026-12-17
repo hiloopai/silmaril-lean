@@ -41,13 +41,14 @@ private theorem narrow (G F : Assn (model N) Γ) :
     rintro ⟨γ, a⟩ _ ⟨p, f, ⟨⟨hp, e⟩, hg, _, hs⟩, ⟨hf, _, ht⟩, j⟩
     exact ⟨⟨p, f, ⟨hp, hg⟩, hf, j⟩, e, (H.join _ j).mpr ⟨hs, ht⟩⟩
 
-theorem invariant {P : Assn (model N) Γ} {r : RTm (model N) Γ l .reg} {ε : Fx}
-    (d : Proven (.reg m L r P ε)) (ro : ε.ro) (G F : Assn (model N) Γ) (δ : Fx)
-    (h : Proven (.reg m (g.lab nb L) r (g.cut P) (grade nb))) :
-    Proven (.reg m (g.lab nb (((L.and G).star F).seq δ)) r (g.cut ((P.and G).star F)) (grade nb)) := by
+theorem invariant {S : Specs (model N)} {P : Assn (model N) Γ} {r : RTm (model N) Γ l .reg} {ε : Fx}
+    (d : Der S (HeapTypicality.effects N) (.reg m L r P ε)) (ro : ε.ro) (G F : Assn (model N) Γ) (δ : Fx)
+    (h : Der S (HeapTypicality.effects N) (.reg m (g.lab nb L) r (g.cut P) (grade nb))) :
+    Der S (HeapTypicality.effects N) (.reg m (g.lab nb (((L.and G).star F).seq δ))
+      r (g.cut ((P.and G).star F)) (grade nb)) := by
   have a := Der.narrowReg h (g.widen nb L)
   have b := Der.conseq (P' := g.cut P) (readOnly L d ro) (fun _ _ hw => hw.1)
-  have c := ExitGuard.region (g.restricts L) a b
+  have c := ExitGuard.region_of (g.restricts L) a b
   have u := Der.roInv c trivial (g.cut G) (g.cut F) (grade nb)
   rw [g.seq, g.star]
   refine .subEffectReg (.conseq (.narrowReg u (g.narrow nb L G F)) ?_) ?_

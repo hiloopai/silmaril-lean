@@ -12,7 +12,7 @@ open Ref SSA.Std BaseStructure Escape
 
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ Δ : Ctx sig} {l k j : sig.LTy}
   {A Y : sig.Ty} {L K : LTyR (model N) Γ l} {M U : LTyR (model N) Γ k}
-  {t : RTm (model N) Γ l (.lab k)} {b : Bool}
+  {t : RTm (model N) Γ l (.lab k)} {b : Bool} {S : Specs (model N)}
 
 theorem reindex {i : sig.CTy} (b : Bool) (t : RTm (model N) Γ l i) (σ : Subst Γ Δ) :
     relay b (t.subst σ) = (relay b t).subst σ := by
@@ -46,7 +46,7 @@ theorem sub (a : Incl L K) : SubD (K.set .one) L := by
   | prod _ _ s t => cases L; exact .prod (s (fun γ x => a γ (.inl x))) (t (fun γ x => a γ (.inr x)))
 
 theorem mono {r s : RTm (model N) Γ l .reg} {P : Assn (model N) Γ} (a : Incl L K)
-    (e : Proven (.eqReg L r s P)) : Proven (.eqReg K r s P) :=
+    (e : Der S (HeapTypicality.effects N) (.eqReg L r s P)) : Der S (HeapTypicality.effects N) (.eqReg K r s P) :=
   (e.narrowEq a.sub).effEq (LTyR.set_set ..)
 
 theorem wk (a : Incl L K) : Incl (L.wk (A := A)) K.wk :=
@@ -76,32 +76,32 @@ theorem ex {X Z : LTyR (model N) (Y :: Γ) k} (a : Incl X Z) : Incl X.ex Z.ex :=
 end Incl
 
 /-- Keep the loop invariant even if the final entry domain was decreased. -/
-inductive Aligned (b : Bool) : {Γ : Ctx sig} → {l k : sig.LTy} →
+inductive Aligned (S : Specs (model N)) (b : Bool) : {Γ : Ctx sig} → {l k : sig.LTy} →
     LTyR (model N) Γ l → RTm (model N) Γ l (.lab k) → LTyR (model N) Γ k → Prop
-  | stoup {Γ : Ctx sig} {l : sig.LTy} {L K : LTyR (model N) Γ l} : Incl K L → Aligned b L .stoup K
-  | top {Γ : Ctx sig} {l : sig.LTy} {L : LTyR (model N) Γ l} : Aligned b L .top .top
+  | stoup {Γ : Ctx sig} {l : sig.LTy} {L K : LTyR (model N) Γ l} : Incl K L → Aligned S b L .stoup K
+  | top {Γ : Ctx sig} {l : sig.LTy} {L : LTyR (model N) Γ l} : Aligned S b L .top .top
   | fst {Γ : Ctx sig} {l k j : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k}
       {u : RTm (model N) Γ l (.lab (.prod k j))} {X : LTyR (model N) Γ j} :
-      Aligned b L u (.prod M X) → Aligned b L (.fst u) M
+      Aligned S b L u (.prod M X) → Aligned S b L (.fst u) M
   | snd {Γ : Ctx sig} {l k j : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k}
       {u : RTm (model N) Γ l (.lab (.prod j k))} {X : LTyR (model N) Γ j} :
-      Aligned b L u (.prod X M) → Aligned b L (.snd u) M
+      Aligned S b L u (.prod X M) → Aligned S b L (.snd u) M
   | pair {Γ : Ctx sig} {l k j : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k}
       {t : RTm (model N) Γ l (.lab k)} {u : RTm (model N) Γ l (.lab j)} {X : LTyR (model N) Γ j} :
-      Aligned b L t M → Aligned b L u X → Aligned b L (.pair t u) (.prod M X)
+      Aligned S b L t M → Aligned S b L u X → Aligned S b L (.pair t u) (.prod M X)
   | lam {Γ : Ctx sig} {l : sig.LTy} {L : LTyR (model N) Γ l} {A : sig.Ty}
       {r : RTm (model N) (A :: Γ) l .reg} {P : Assn (model N) (A :: Γ)} {φ : Fx} :
-      Proven (.eqReg L.wk r (relay b r) P) → Aligned b L (.lam r) (.arr A P φ)
+      Der S (HeapTypicality.effects N) (.eqReg L.wk r (relay b r) P) → Aligned S b L (.lam r) (.arr A P φ)
   | fix {Γ : Ctx sig} {l k j : sig.LTy} {L : LTyR (model N) Γ l} {M U : LTyR (model N) Γ k}
       {s : RTm (model N) Γ l (.lab j)} {u : RTm (model N) Γ (.prod j k) (.lab k)} {X : LTyR (model N) Γ j} :
-      Aligned b L s X → Aligned b (.prod X U) u U → Incl M U → Aligned b L (.fix s u) M
+      Aligned S b L s X → Aligned S b (.prod X U) u U → Incl M U → Aligned S b L (.fix s u) M
   | slet {Γ : Ctx sig} {l k j : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k}
       {s : RTm (model N) Γ l (.lab j)} {u : RTm (model N) Γ j (.lab k)} {X : LTyR (model N) Γ j} :
-      Aligned b L s X → Aligned b X u M → Aligned b L (.slet s u) M
+      Aligned S b L s X → Aligned S b X u M → Aligned S b L (.slet s u) M
 
 namespace Aligned
 
-theorem derive (a : Aligned b L t M) : Proven (.eqLab L t (relay b t) M) := by
+theorem derive (a : Aligned S b L t M) : Der S (HeapTypicality.effects N) (.eqLab L t (relay b t) M) := by
   induction a with
   | stoup e => exact ((Der.reflLab (.subLab .stoup e.sub)).effEqLab (LTyR.set_set ..) rfl)
   | top => exact .reflLab .top
@@ -113,7 +113,7 @@ theorem derive (a : Aligned b L t M) : Proven (.eqLab L t (relay b t) M) := by
     exact .subEq ((Der.congFix h g).effEqLab rfl (LTyR.set_set ..).symm) e.sub
   | slet _ _ h g => exact .congSletLab h g
 
-theorem mono (a : Aligned b L t M) (h : Incl L K) (g : Incl U M) : Aligned b K t U := by
+theorem mono (a : Aligned S b L t M) (h : Incl L K) (g : Incl U M) : Aligned S b K t U := by
   induction a with
   | stoup e => exact .stoup ((g.trans e).trans h)
   | top => cases U; exact .top
@@ -128,7 +128,7 @@ theorem mono (a : Aligned b L t M) (h : Incl L K) (g : Incl U M) : Aligned b K t
   | fix _ e f p _ => exact .fix (p h (.refl _)) e (g.trans f)
   | slet _ _ p q => exact .slet (p h (.refl _)) (q (.refl _) g)
 
-theorem frame (a : Aligned b L t M) (F : Assn (model N) Γ) : Aligned b (L.star F) t (M.star F) := by
+theorem frame (a : Aligned S b L t M) (F : Assn (model N) Γ) : Aligned S b (L.star F) t (M.star F) := by
   induction a with
   | stoup e => exact .stoup (e.frame F)
   | top => exact .top
@@ -143,8 +143,8 @@ theorem frame (a : Aligned b L t M) (F : Assn (model N) Γ) : Aligned b (L.star 
   | fix _ _ f p q => exact .fix p q (f.frame F)
   | slet _ _ p q => exact .slet p q
 
-theorem merge (a : Aligned b L t M) (c : Aligned b K t U) :
-    Aligned b (L.meet K) t (M.meet U) := by
+theorem merge (a : Aligned S b L t M) (c : Aligned S b K t U) :
+    Aligned S b (L.meet K) t (M.meet U) := by
   induction a with
   | stoup e => cases c with | stoup f => exact .stoup (e.meet f)
   | top => cases c; exact .top

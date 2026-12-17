@@ -16,15 +16,15 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ Δ : Ctx sig} {l : sig.LTy}
 
 local notation "E" => HeapTypicality.effects N
 
-theorem atWitness (e : Tm sig .pure Γ A) (hf : ∀ γ, (Q.fam γ).Functional)
-    (d : Proven (.reg m L.wk r (((Q.subst e).star F).wk.and (Assn.eqTop e)) ε)) :
-    Proven (.reg m L (bind Q r) ((Q.subst e).star F) (Fx.one.both ε)) ∧
-      Proven (.eqReg L (.observe A Q r) (bind Q r) ((Q.subst e).star F)) := by
+theorem atWitness {S : Specs (model N)} (e : Tm sig .pure Γ A) (hf : ∀ γ, (Q.fam γ).Functional)
+    (d : Der S E (.reg m L.wk r (((Q.subst e).star F).wk.and (Assn.eqTop e)) ε)) :
+    Der S E (.reg m L (bind Q r) ((Q.subst e).star F) (Fx.one.both ε)) ∧
+      Der S E (.eqReg L (.observe A Q r) (bind Q r) ((Q.subst e).star F)) := by
   let R := (Q.subst e).star F
   let T := R.wk.and (Assn.eqTop e)
   let K := LTyR.arr A T ε
-  have label : Proven (.lab m L (.lam r) K) := .lam (𝓔 := E) d
-  have jump : Proven (.reg m K.wk (.app .stoup (.var .z)) T ε) := by
+  have label : Der S E (.lab m L (.lam r) K) := .lam (𝓔 := E) d
+  have jump : Der S E (.reg m K.wk (.app .stoup (.var .z)) T ε) := by
     refine .conseq (.app .stoup (.var .z) (Fx.le_refl _)) ?_
     rintro ⟨γ, a⟩ w h
     change w ∈ T.sat (γ, (model N).val (.var .z) (γ, a))
@@ -33,16 +33,18 @@ theorem atWitness (e : Tm sig .pure Γ A) (hf : ∀ γ, (Q.fam γ).Functional)
   have direct := Der.observe (𝓔 := E) (ε := ε) e hf d
   have enabled : R.Entails (Coarse.enabled Q e) :=
     fun _ _ ⟨p, f, hp, _, j⟩ => ⟨p, f, hp, trivial, j⟩
-  obtain ⟨_, u⟩ := Coarse.contract hf enabled direct
-  obtain ⟨a, v⟩ := Coarse.contract hf enabled relay
-  have call : Proven (.reg m L (.app (.lam r) e) R ε) :=
+  have call : Der S E (.reg m L (.app (.lam r) e) R ε) :=
     .conseq (.app label e (Fx.le_refl _)) (fun _ _ h => ⟨h, rfl⟩)
   have p := toMode_lab label (Mode.Below.part _)
-  simp only [RTm.subst₁, RTm.subst, Tm.subst, Subst.cons, Tm.up_pure] at a v
-  have t := Der.congSletReg p.reflLab v
-  have b := Der.stoupBetaReg (Der.sletReg p (toMode_reg a (Mode.Below.part _)))
-    (toMode_reg call (Mode.Below.part _))
-  have k := (RootBeta.ValueStep.contract (.arrow r e) call).2
+  obtain ⟨body, k⟩ := RootBeta.ValueStep.contract (.arrow r e) (toMode_reg call (Mode.Below.part _))
+  have u := Der.observeLaw e r hf enabled (toMode_reg direct (Mode.Below.part _)) body
+  have a : Der S E (.reg .part K (.app .stoup e) R ε) :=
+    .conseq (.app .stoup e (Fx.le_refl _)) (fun _ _ h => ⟨h, rfl⟩)
+  have v := Der.observeLaw (𝓔 := E) (ε' := ε) e (.app .stoup (.var .z)) hf enabled
+    (toMode_reg relay (Mode.Below.part _))
+  simp only [RTm.subst₁, RTm.subst, Tm.subst, Subst.cons, Tm.up_pure] at v
+  have t := Der.congSletReg p.reflLab (v a)
+  have b := Der.stoupBetaReg (Der.sletReg p a) (toMode_reg call (Mode.Below.part _))
   exact ⟨.sletReg label relay, .transReg u (.symmReg (.transReg t (.transReg b k)))⟩
 
 theorem reindex {i : sig.CTy} (b : Bool) (t : RTm (model N) Γ l i) (σ : Subst Γ Δ) :

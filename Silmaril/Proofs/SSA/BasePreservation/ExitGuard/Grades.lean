@@ -18,9 +18,10 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l k : sig.LTy}
 private theorem identity {i : sig.CTy} (u : RTm (model N) Γ l i) : u.ssubst .stoup = u := by
   induction u <;> simp only [RTm.ssubst, RTm.wk, RTm.ren, *]
 
-theorem region (h : Restricts K L) (d : Proven (.reg m K r P δ)) (e : Proven (.reg n L r P ε)) :
-    Proven (.reg m K r P ε) := by
-  obtain ⟨u, du, eu⟩ := adapter h
+theorem region {S : Specs (model N)} (h : Restricts K L) (d : Der S (HeapTypicality.effects N) (.reg m K r P δ))
+    (e : Der S (HeapTypicality.effects N) (.reg n L r P ε)) :
+    Der S (HeapTypicality.effects N) (.reg m K r P ε) := by
+  obtain ⟨u, du, eu⟩ := adapter (S := S) h
   have p := toMode_reg d (Mode.Below.part _)
   have eq := Der.stoupBetaReg (Der.sletReg .stoup p) ((identity r).symm ▸ p)
   rw [identity] at eq
@@ -29,7 +30,7 @@ theorem region (h : Restricts K L) (d : Proven (.reg m K r P δ)) (e : Proven (.
 
 theorem label (h : Restricts K L) (d : Proven (.lab m K t X)) (e : Proven (.lab n L t Y))
     (same : X.set .none = Y.set .none) : Proven (.lab m K t Y) := by
-  obtain ⟨u, du, eu⟩ := adapter h
+  obtain ⟨u, du, eu⟩ := adapter (S := specs N) h
   have p := toMode_lab d (Mode.Below.part _)
   have eq := Der.stoupBetaLab (Der.sletLab .stoup p) ((identity t).symm ▸ p)
   rw [identity] at eq
