@@ -40,6 +40,12 @@ theorem heldCopy : (LzSt.shown (sample .held ∅)).2.2.1.val 1 = some c := by
   rw [← eq]
   rfl
 
+/-- A missing table entry leaves an existing product cell alone. -/
+theorem absent (x : RestState) (n : ℕ) (hx : x.pool.lk.val n = none) (hp : n ∉ x.priv) :
+    (LzSt.shown x).2.2.1.val n = x.prod.2.2.1.val n :=
+  LzSt.shown_cell_nf x (by simp [hx]) hp
+
+/-- Generalized field notation on the shared state still selects the historical observer. -/
 theorem different : LzSt.shown (sample .held ∅) ≠ (sample .held ∅).shown := by
   intro eq
   have bad := congrArg (fun v : Resource => v.2.2.1.val 1) eq
