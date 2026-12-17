@@ -18,6 +18,8 @@ They use Krishnaswami’s SC pools, observations, machine predicates and
 typing syntax. His plan in `notes/concurrent/invariant-safety.md` §6
 (M3, M5, M6) and `notes/concurrent/refinement.md` §§4.5(ii), 4.14
 leaves the treatment of multiple exits open.
+The later [§7 interpretation](reserved-effects.md) settles that choice,
+separates destination tags and allows extra names for deterministic witnesses.
 
 ## Read the order at one entry
 
