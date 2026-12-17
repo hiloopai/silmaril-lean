@@ -83,4 +83,49 @@ theorem named (h : Visible w D) : (observer w D).Named ∅ := by
       rw [MvLbl.made_smul]
       exact Finset.map_subset_map.mpr (h.fresh i live)
 
+/-- Exactly one move template up to renaming at each live cursor. All
+earlier images must agree. Unseen names use one common permutation across
+the new cursor, both sets and the label. A disabled position has no move. -/
+theorem move_iff (h : Visible w D) (live : ∀ k < i, w.active k)
+    {B N : Finset A} {l : MvLbl A W F X} {b : Bool} {y : Cursor A W F} :
+    (observer w D).move (π • w.atPos D i) B N l b y ↔
+      w.active i ∧ b = true ∧ ∃ ρ : FinPerm A,
+        (∀ a ∈ w.seen D i, π a = ρ a) ∧ B = (w.line i).made.map ρ.toEmbedding ∧
+        N = (w.line i).learnt.map ρ.toEmbedding ∧ l = ρ • (w.line i).label ∧
+        y = ρ • w.atPos D (i+1) := by
+  constructor
+  · intro m
+    generalize hx : (π • w.atPos D i) = x at m
+    cases m with
+    | mk j ρ hi _ =>
+      have ij : i = j := congrArg Cursor.pos hx
+      subst j
+      exact ⟨hi, rfl, ρ, agrees hx, rfl, rfl, rfl, rfl⟩
+  · rintro ⟨hi, rfl, ρ, same, rfl, rfl, rfl, rfl⟩
+    rw [(cursor_eq_iff h live).mpr same]
+    exact Read.mk i ρ hi trivial
+
+/-- In any named environment, a move making a name outside a finite
+support containing the permanent names has another spelling from the
+same state. Literal uniqueness of the made set would rule this out. -/
+theorem alternative {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
+    {x y : E.Q} {B N : Finset A} {l : MvLbl A W F X} {b : Bool}
+    (h : E.Named D) (sub : D ⊆ H) (hx : Supports (↑H : Set A) x)
+    (m : E.move x B N l b y) (newName : ¬ B ⊆ H) :
+    ∃ τ : FinPerm A, (∀ a ∈ H, τ a = a) ∧ B.map τ.toEmbedding ≠ B ∧
+      E.move x (B.map τ.toEmbedding) (N.map τ.toEmbedding) (τ • l) b (τ • y) := by
+  obtain ⟨a, ha, na⟩ := Finset.not_subset.mp newName
+  obtain ⟨c, nc⟩ := Infinite.exists_notMem_finset (B ∪ H)
+  let τ := FinPerm.swap a c
+  have fix : ∀ d ∈ H, τ d = d := fun d hd =>
+    FinPerm.swap_apply_of_ne_of_ne (fun e => na (e ▸ hd))
+      (fun e => nc (Finset.mem_union_right _ (e ▸ hd)))
+  have alt := h.move τ (fun d hd => fix d (sub hd)) _ _ _ _ _ _ m
+  rw [hx τ fix] at alt
+  refine ⟨τ, fix, ?_, alt⟩
+  intro eq
+  have hc : c ∈ B.map τ.toEmbedding :=
+    Finset.mem_map.mpr ⟨a, ha, FinPerm.swap_apply_left a c⟩
+  exact nc (Finset.mem_union_left _ (eq ▸ hc))
+
 end SSA.NamedRunScripts.Proofs

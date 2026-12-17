@@ -45,4 +45,27 @@ finite permutation. No bound on the union of the names of the script is needed. 
 theorem named (h : Visible w D) : (observer w D).Named ∅ :=
   Proofs.named h
 
+/-- Exactly one move template up to renaming at each live cursor. All
+earlier images must agree. Unseen names use one common permutation across
+the new cursor, both sets and the label. A disabled position has no move. -/
+theorem move_iff (h : Visible w D) (live : ∀ k < i, w.active k)
+    {B N : Finset A} {l : MvLbl A W F X} {b : Bool} {y : Cursor A W F} :
+    (observer w D).move (π • w.atPos D i) B N l b y ↔
+      w.active i ∧ b = true ∧ ∃ ρ : FinPerm A,
+        (∀ a ∈ w.seen D i, π a = ρ a) ∧ B = (w.line i).made.map ρ.toEmbedding ∧
+        N = (w.line i).learnt.map ρ.toEmbedding ∧ l = ρ • (w.line i).label ∧
+        y = ρ • w.atPos D (i+1) :=
+  Proofs.move_iff h live
+
+/-- In any named environment, a move making a name outside a finite
+support containing the permanent names has another spelling from the
+same state. Literal uniqueness of the made set would rule this out. -/
+theorem alternative {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
+    {x y : E.Q} {B N : Finset A} {l : MvLbl A W F X} {b : Bool}
+    (h : E.Named D) (sub : D ⊆ H) (hx : Supports (↑H : Set A) x)
+    (m : E.move x B N l b y) (newName : ¬ B ⊆ H) :
+    ∃ τ : FinPerm A, (∀ a ∈ H, τ a = a) ∧ B.map τ.toEmbedding ≠ B ∧
+      E.move x (B.map τ.toEmbedding) (N.map τ.toEmbedding) (τ • l) b (τ • y) :=
+  Proofs.alternative h sub hx m newName
+
 end SSA.NamedRunScripts
