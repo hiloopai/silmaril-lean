@@ -1,16 +1,59 @@
 module
 
-import Silmaril.SSA.KrishnaswamiUnifRuns.Thread.PoolUnifRuns.Finite.Thms
+import Silmaril.SSA.KrishnaswamiUnifRuns.Thms
 import Silmaril.SSA.KrishnaswamiDec16.Std.HeapAlongSteps.Thms
 import Silmaril.SSA.KrishnaswamiDec16.Std.Thr.Thms
 import Silmaril.SSA.KrishnaswamiDec16.Conc.Mach.Thms
 import Silmaril.SSA.Krishnaswami.Run.Sim.Thms
+meta import Lean.Elab.Command
 
 /-!
 # Neel Krishnaswami's loop uniformity rules on runs
 
 Silmaril client, 2026-12-17. See `docs/ssa/ssa-v2/comparisons/krishnaswami-unif-runs.md`.
 -/
+
+-- Check the source spellings, the owner of each declaration and the unchanged stage 1 types.
+open Lean in
+run_cmd do
+  let env ← getEnv
+  let rows ← IO.FS.lines "docs/ssa/ssa-v2/unif-runs-names.tsv"
+  unless rows.size == 27 do throwError "Expected 26 public declarations"
+  let moved := `Silmaril.SSA.KrishnaswamiPoolContexts.Thread.PoolUnifR.Thms
+  let root := `Silmaril.SSA.KrishnaswamiUnifRuns.Thread
+  let owner (n : Name) := (env.getModuleIdxFor? n).map fun idx => env.header.moduleNames[idx.toNat]!
+  let mut seen : NameHashSet := {}
+  for row in rows[1:] do
+    let [source, target, change, mod] := row.splitOn "\t" | throwError "Malformed row"
+    let n := target.toName
+    let actual ← Elab.Command.liftCoreM <| realizeGlobalConstNoOverload (mkIdent source.toName)
+    unless actual == n && !seen.contains n do throwError "Wrong or repeated target for {source}"
+    seen := seen.insert n
+    let file := if change == "reproved" then `PoolUnifR else `PoolUnifRuns
+    unless mod.toName == `SSA.SC.Thread ++ file do throwError "Wrong source file for {source}"
+    match change with
+    | "moved" =>
+      unless n == `SSA.Pool.stuck_botCut && owner n == some moved do throwError "Wrong move"
+    | "reproved" =>
+      let old := source.toName.replacePrefix `SSA.SC `SSA
+      let before ← getConstInfo old
+      let after ← getConstInfo n
+      unless owner old == some moved && owner n == some (root ++ file ++ `Thms) &&
+          before.levelParams == after.levelParams && before.type == after.type do
+        throwError "Changed stage 1 signature or owner for {n}"
+    | "added" =>
+      let .str _ short := n | throwError "Expected a named declaration"
+      let suffix :=
+        if n == `SSA.Pool.UnifHypR then `Defs
+        else if [`loopHyp, `loopHyp', `unif_runs, `unif'_runs].contains short.toName then `Thms
+        else `Finite.Thms
+      unless owner n == some (root ++ file ++ suffix) do throwError "Wrong owner for {n}"
+    | _ => throwError "Unknown change for {n}"
+  let h := `SSA.Pool.UnifHypR
+  for field in [`mk, `rec] ++ (getStructureFields env h).toList do
+    let src := `SSA.SC.Pool.UnifHypR ++ field
+    let n ← Elab.Command.liftCoreM <| realizeGlobalConstNoOverload (mkIdent src)
+    unless n == h ++ field && owner n == owner h do throwError "Wrong target or owner for {src}"
 
 namespace SSA.Std.UnifRunsExample
 
@@ -88,6 +131,13 @@ example (a : N) :
     ShowsFinS (modelD16 N).Mt (thrD16 N).sem (fun _ => ∅) {a}
       (Tree.dagger (tick N) (.inl a)) (Tree.dagger (tick One) (.inl .unit)) emp :=
   showsFin_unif_runs hyp (fun D x p _ _ _ => (body_order D x p).1)
+    (Finset.empty_subset _) (entry a) trivial
+
+-- In the reverse direction all five observations transfer at the same entry.
+example (a : N) :
+    LeRet (modelD16 N).Mt (thrD16 N).sem {a}
+      (Tree.dagger (tick One) (.inl .unit)) (Tree.dagger (tick N) (.inl a)) emp :=
+  LeRet.unif'_runs hyp (fun D x p _ _ _ => (body_order D x p).2)
     (Finset.empty_subset _) (entry a) trivial
 
 -- The map genuinely drops a name at the empty part.
