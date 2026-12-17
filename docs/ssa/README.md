@@ -16,7 +16,7 @@ identify Silmaril’s additional translations, proofs and counterexamples.
 | Trace handle reordering in Neel Krishnaswami’s SSA | [Joins and detaches in an open SC pool](ssa-v2/comparisons/handle-order.md) |
 | Write a typed block or test a translation | [Block syntax (`ssa%`)](guides/ssa-block-syntax.md) · [named labels](guides/ssa-label-syntax.md) · [regions](guides/ssa-region-syntax.md) · [runnable clients](ssa-v2/clients.md) |
 | Quote a Clang getter and run its SSA translation | [Textual LLVM IR (`llvm%`)](llvm-text.md) · [checked clients](../../Silmaril/SSA/LLVMText/Examples.lean) |
-| Trace a claim to a public theorem or an open question | [Coverage at the original pin](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
+| Trace a claim to a public theorem or an open question | [Current coverage](ssa-v2/current.md) · [note and section index](ssa-v2/release.md#claims-in-the-28-notes) · [corrections](ssa-v2/corrections.md) |
 | Compare independently selected CFGs | [Algebraic simulation](algebraic-simulation.md) · [ranked certificates and progress](algebraic-simulation.md#lift-local-matches) |
 | Choose a calculus or a notion of equivalence | [Translation diagram](guides/ssa.md#the-calculi-and-translations) · [institutions](guides/ssa-institution-atlas.md) · [native and inherited equations](guides/ssa-native-equations.md) |
 | Check possible values and byte-window disjointness | [Forward analysis, call residuals and a looping file-size client](analysis.md) |
@@ -37,6 +37,7 @@ imports, name translations and checks. Earlier headers remain available.
 
 | Source revision | Guide | Public import under `Silmaril.SSA` |
 | --- | --- | --- |
+| `2cf150ea` | [Joint import, hereditary scheduler triple and declaration comparison](ssa-v2/krishnaswami-2cf150ea.md) | `Krishnaswami2cf150ea.Thms` |
 | `1e57f9a6` | [Atomic protocols, lock programs and nominal models](ssa-v2/krishnaswami-protocols.md) | `KrishnaswamiProtocols.Thms` |
 | `bed92cca` | [Atomic triples, erased equations and release/acquire soundness](ssa-v2/krishnaswami-cas.md) | `KrishnaswamiCAS.Thms` |
 | `d0f1526` | [Named atomic safety and erasure results](guides/ssa-krishnaswami-atomic.md) | `KrishnaswamiAtomic.Thms` |
