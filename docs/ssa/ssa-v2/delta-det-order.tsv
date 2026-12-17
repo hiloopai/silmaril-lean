@@ -1,0 +1,4 @@
+path	since_e04d168	sha256_at_990f448	header
+lean/SSA/SC/Conc/DetOrder.lean	added	43d18ada59b6495e021609487ae72fae67b0388329d78f3761618f675939a113	Silmaril.SSA.KrishnaswamiClosedRuns.Conc.DetOrder.Thms
+lean/SSA/SC/Std/DetOrder.lean	added	fa51d36c971a2dffbb7c748658a776fcfcb77e9b7f8d5d96582c2a8c2ff9bbb8	Silmaril.SSA.KrishnaswamiClosedRuns.Std.DetOrder.Thms
+lean/SSA/SC/Thread/EffRConv.lean	modified	c576def5257b9f5e02b3a0427cce8cb42014c4ad3f1e4e0ac36872346322b233	Silmaril.SSA.KrishnaswamiClosedRuns.Thread.EffRConv.Thms
