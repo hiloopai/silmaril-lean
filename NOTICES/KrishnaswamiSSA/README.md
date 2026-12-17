@@ -40,6 +40,17 @@ identifies his results and Silmaril's independent tests.
 The Git trees are `6cfcc5f1568ca74968d48025a48e051115ff4b04`
 for `lean/` and `6210aceb35ecb174903efe93e8195f5bc4e43b6a` for `notes/`.
 
+## Erasure on the standard RA machine
+
+In *ssa-v2* at `b386361f1474bef0a1fa8e1767dde391a16f02b7`,
+Neel Krishnaswami proves partial and total triples for erased programs on
+the standard release/acquire machine without ghost steps. The Git trees
+are `0ed937bc61cfd7c8980bd703327f07ff17863439` for `lean/` and
+`d46176aeaf48237a15e46d14b5746f1810ada482` for `notes/`.
+The [version guide](../../docs/ssa/ssa-v2/krishnaswami-relabel-sound.md)
+distinguishes his general comparison and typed results from Silmaril’s
+compatibility equations, exports and client.
+
 ## Original import
 
 The original source revision is
