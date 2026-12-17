@@ -23,13 +23,10 @@ variable {𝔸 W F X : Type u} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg �
 variable {Q : Finset 𝔸 → Set (X × Part 𝔸 W F)} {Sp : Finset 𝔸 → Set (Part 𝔸 W F)}
   {D : Finset 𝔸} {c d : Tree (thrSigF 𝔸 F S).R X} {p : Part 𝔸 W F}
 
-theorem safe (h : (M.restrict f).SafeDRev sem Q Sp D c p) :
-    M.SafeDRev sem Q Sp D (Tree.relabel f hf c) p := by
-  let R : SafeRelD 𝔸 U W F X := fun Q Sp D d p =>
-    ∃ c, (M.restrict f).SafeDRev sem Q Sp D c p ∧ Tree.relabel f hf c = d
-  refine ⟨R, ⟨c, h, rfl⟩, ?_⟩
-  rintro Q Sp D _ p ⟨c, hs, rfl⟩
-  have H := hs.unfold
+/-- One unfolding, shared by ordinary safety and the effect clause. -/
+theorem mapSafeF {R : SafeRelD 𝔸 S W F X} (H : (M.restrict f).SafeDFRev sem R Q Sp D c p) :
+    M.SafeDFRev sem (fun Q Sp D d p => ∃ c, R Q Sp D c p ∧ Tree.relabel f hf c = d)
+      Q Sp D (Tree.relabel f hf c) p := by
   refine ⟨Tree.relabel_supports H.sup, fun x e => H.ret x (Tree.relabel_eq_ret.mp e), ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro κ he
@@ -76,6 +73,14 @@ theorem safe (h : (M.restrict f).SafeDRev sem Q Sp D c p) :
     obtain ⟨η, e, rfl⟩ := Tree.relabel_eq_thr he
     obtain ⟨r, p₀, hj, hb⟩ := H.destroy a η e
     exact ⟨r, p₀, hj, fun _ h _ h' => ⟨_, hb _ h _ h', rfl⟩⟩
+
+theorem safe (h : (M.restrict f).SafeDRev sem Q Sp D c p) :
+    M.SafeDRev sem Q Sp D (Tree.relabel f hf c) p := by
+  let R : SafeRelD 𝔸 U W F X := fun Q Sp D d p =>
+    ∃ c, (M.restrict f).SafeDRev sem Q Sp D c p ∧ Tree.relabel f hf c = d
+  refine ⟨R, ⟨c, h, rfl⟩, ?_⟩
+  rintro Q Sp D _ p ⟨c, hs, rfl⟩
+  exact mapSafeF hf hs.unfold
 
 theorem safe_back (hc : Supports (↑D : Set 𝔸) c)
     (h : M.SafeDRev sem Q Sp D (Tree.relabel f hf c) p) :

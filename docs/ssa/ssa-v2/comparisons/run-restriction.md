@@ -39,6 +39,47 @@ safety naturality, including contractions and private names, see
 [the viewed machine](ra-restriction.md). The context theorem uses
 ordinary outputs and makes no claim about RA `out⁺`.
 
+## Transport from semantics alone
+
+The second route in Krishnaswami’s `theorems.md` §6.6 starts with the
+**meaning of the source judgment**. Use [`Revised.sem`][meaning] with
+equality at the type for inner equations and the run order for outer
+equations. For just the two typing modes use `Revised.valid`.
+Require the same four SC model laws as above. Every effect predicate
+promised by an image grade must already be promised by the source grade.
+This direction uses no target derivation, operation contract or law table.
+
+* On [supported first segments][seg], `psiNb` transfers completion
+  beside the same named observer, `psiRo` transfers agreement with
+  bottom or a return, and `psiDet` maps the unique bound outcome.
+  Even if two suspended continuations merge, the image of one outcome
+  is still unique. The target machine must be equivariant and invent
+  no names, the separation algebra must satisfy W1, and replies must
+  map bijectively.
+* `segEnd_back` recovers an end with the same known names and part.
+  [`piSafe`][pi] uses this fact at every thread node, for any
+  segment predicates with the forward implication on supported cuts.
+  [`effAt`, `effReg`, `effLab`][effects] apply it to the standard
+  effects at typed exits.
+
+This gives a second way to pull **satisfaction** back from a target.
+Choose according to what is known about the model and the grades.
+
+| Available evidence | Result |
+| --- | --- |
+| Source (I0), arbitrary effects | `Revised.outerSat_iff` tests just the images of user axioms. |
+| Target satisfaction, axiom inclusion and a `Grades` map with the semantic bound above | [`Revised.outerSat_of_grades`][meaning] needs no (I0). The map takes the law and its valid typing premises forward, then X4 reflects the equation. |
+| Literal restriction of effects and axioms | [`Revised.strict_outerSat`][meaning] needs only target satisfaction in addition to the model laws. Under this premise the historical table holds on runs in the reduct **iff** the reduct passes `ValidSwaps`. Use `historical_iff_swaps` or `strict_historical` if the target satisfies the historical table. |
+| Target `DetSound` for equality on runs | [`Revised.detSound`][meaning] pulls back this condition without an effect algebra or (I0). See [outer determinacy](run-determinacy.md) for a way to establish it. |
+
+The [effect client][effclient] proves that the two-coin restriction
+satisfies the revised table but fails the historical one. It reuses
+the two-lock witness. It also drops read-only and determinacy promises,
+retaining nonblocking. No `Grades` map can do this on every grade
+because it must preserve the unit. Semantic transport still applies.
+These results give a forward implication for effects and leave the
+separate unrestricted uniformity condition unchanged.
+
 ## Example
 
 The [lock client][client] derives creation followed by destruction of a
@@ -78,6 +119,7 @@ example (E : CEffAlg thr) :
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SignatureRestriction.Thms +Silmaril.SSA.SignatureTransport.Thms +Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Standard.Thms'
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/signature-restriction/RunOrder.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/signature-restriction/Effects.lean
 lake env lean -DwarningAsError=true tests/ssa/signature-restriction/Audit.lean
 lake env lean -DwarningAsError=true tests/ssa/signature-transport/Audit.lean
 lake env leanchecker --fresh Silmaril.SSA.SignatureRestriction.Thms
@@ -91,3 +133,8 @@ lake env leanchecker --fresh Silmaril.SSA.SignatureRestriction.Thms
 [sc]: ../../../../Silmaril/SSA/SignatureRestriction/SC/Thms.lean
 [ctx]: ../../../../Silmaril/SSA/SignatureRestriction/RunOrder/Contexts/Thms.lean
 [client]: ../../../../tests/ssa/signature-restriction/RunOrder.lean
+[meaning]: ../../../../Silmaril/SSA/SignatureRestriction/RunOrder/Meaning/Thms.lean
+[seg]: ../../../../Silmaril/SSA/SignatureRestriction/Effects/Segment/Thms.lean
+[pi]: ../../../../Silmaril/SSA/SignatureRestriction/Effects/Safety/Thms.lean
+[effects]: ../../../../Silmaril/SSA/SignatureRestriction/Effects/Typed/Thms.lean
+[effclient]: ../../../../tests/ssa/signature-restriction/Effects.lean
