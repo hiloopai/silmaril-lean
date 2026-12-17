@@ -14,7 +14,7 @@ open scoped ProdAlg
 noncomputable section
 variable {A : Type} [DecidableEq A] [Infinite A]
 
-private abbrev code (n : ℕ) (l : A) := Store.write l (.num n) l
+private abbrev code (v : Val A) (l : A) := Store.write l v l
 
 private theorem lift_op (a : (model A).sig.Act) (l : A) :
     (Tree.bind (Tree.thrF (Tree.op a)) (fun _ => Tree.ret l) : (thr A).Tr A) =
@@ -35,18 +35,24 @@ theorem put_den (n : ℕ) (γ : (model A).env []) (l : A) :
   change (Tree.bind (Tree.thrF (Tree.op (writeA l (.num n)))) (fun _ => Tree.ret l) : (thr A).Tr A) = _
   exact lift_op _ _
 
-private theorem converter (n : ℕ) (D : Finset A) :
-    Conversion (model A).Mt D (fun l w => l ∈ w.dom) (fun l w => l ∈ w.dom) (code n) := by
-  refine ⟨fun π _ x => Store.smul_write π x _ x,
+private theorem converter (v : Val A) (D : Finset A) (hv : supp v ⊆ D) :
+    Conversion (model A).Mt D (fun l w => l ∈ w.dom) (fun l w => l ∈ w.dom) (code v) := by
+  have hs : FunSupports (↑D : Set A) (code v) := by
+    intro π hπ x
+    unfold code
+    rw [Store.smul_write, supp_supports v π (fun a h => hπ a (hv h))]
+    rfl
+  refine ⟨hs,
     fun _ => Machine.Acts.node_intro (Store.write_stable _ _) (fun _ => Machine.Acts.ret _ _),
     fun _ _ h => (Store.write_confined h).2, fun _ _ _ => Store.write_ends, ?_⟩
   intro x w z r h ex
   obtain ⟨rfl, rfl⟩ := (Store.write_exit h).mp ex
   simp
 
-theorem put_total (i j : ℕ) : CValidLabT (holds (A := A) j) (put j) (holds i) := by
+theorem put_owned {M : LTyR (thr A).parts [] loc} (j : ℕ)
+    (hm : HasCell M) : CValidLabT (holds j) (put j) M := by
   intro γ x q hq D hn hp m O ha
-  have own := Heap.mem_dom_of_eq_some (show q.1.1.val x = some (.num i) from hq)
+  have own := hm γ x q hq
   have hx : supp (𝔸 := A) x ⊆ D := Finset.subset_union_right.trans hn
   have hs := (put (A := A) j).funSupports_den γ |>.apply x
   have known := hs.mono (Finset.coe_subset.mpr hn)
@@ -72,14 +78,17 @@ theorem put_total (i j : ℕ) : CValidLabT (holds (A := A) j) (put j) (holds i) 
   · change (q.1.1.set x (.num j)).val x = _
     simp [Heap.set_val]
 
-private theorem back {w : Heap A} {l : A} {D : Finset A} {i : ℕ} (j : ℕ)
-    (val : w.val l = some (.num i)) (hx : supp (𝔸 := A) l ⊆ D) (hw : supp (𝔸 := A) w ⊆ D)
+theorem put_total (i j : ℕ) : CValidLabT (holds (A := A) j) (put j) (holds i) :=
+  put_owned j fun _ _ _ h => Heap.mem_dom_of_eq_some h
+
+theorem write_restore {w : Heap A} {l : A} {D : Finset A} {i : Val A} (j : Val A) (hj : supp j ⊆ D)
+    (val : w.val l = some i) (hx : supp (𝔸 := A) l ⊆ D) (hw : supp (𝔸 := A) w ⊆ D)
     (τ : Tok A (thr A).Fml) :
-    Pool.EquivRet (model A).Mt (thr A).sem D (Tree.thrF (Tree.bind (code j l) (code i)))
+    Pool.EquivRet (model A).Mt (thr A).sem D (Tree.thrF (Tree.bind (Store.write l j l) fun a => Store.write a i a))
       (Tree.ret l) (w, τ) := by
   have own := Heap.mem_dom_of_eq_some val
-  have k := converter j D
-  have q := converter i D
+  have k := converter j D hj
+  have q := converter i D ((Heap.supp_val_subset val).trans hw)
   let f (a : A) := Tree.bind (code j a) (code i)
   let g (a : A) : (model A).T A := Tree.ret a
   have sf : FunSupports (↑D : Set A) f := support_bind k.support q.support
@@ -91,8 +100,8 @@ private theorem back {w : Heap A} {l : A} {D : Finset A} {i : ℕ} (j : ℕ)
       (model A).Mt.Exits (g l) w ∅ z v := by
     rw [show f l = Tree.bind (code j l) (code i) from rfl,
       bind_exit mt_equivariant (k.support.apply l) q.support (k.actions l) q.actions]
-    have orig : (w.set l (.num j)).set l (.num i) = w := (set_set ..).trans (set_eq_self val)
-    have own' : l ∈ (w.set l (.num j)).dom := by simp
+    have orig : (w.set l j).set l i = w := (set_set ..).trans (set_eq_self val)
+    have own' : l ∈ (w.set l j).dom := by simp
     simp only [code, Store.write_exit own, g, Machine.exits_ret_iff]
     simp [Store.write_exit own', orig]
   have ends : ¬ (model A).Mt.Diverges (f l) w := by
@@ -122,10 +131,11 @@ theorem undo (i j : ℕ) :
   have id : CEqLab (PoolOrders.SC.Std.poolEq A) (holds i) (.stoup : Label loc loc) .stoup (holds i) :=
     CEqLab.refl equivariantD16 Heap.w1 (SafeRel.ValidLab.stoup (R := Ref.scPart (thr A)) Ref.scPart_ret _)
   refine ⟨(e γ x p hp D hn hD).1, (id γ x p hp D hn hD).1, ?_⟩
-  have pden : (put (A := A) i).den γ = fun l => Tree.thrF (code i l) := funext (put_den i γ)
+  have pden : (put (A := A) i).den γ = fun l => Tree.thrF (code (.num i) l) := funext (put_den i γ)
   rw [put_den, pden, ← Tree.thrF_bind]
   rw [supp_prod] at hD
-  exact back j hp (Finset.subset_union_right.trans hn) (Finset.subset_union_left.trans hD) p.1.2
+  exact write_restore (.num j) (supp_subset fun _ _ => rfl) hp
+    (Finset.subset_union_right.trans hn) (Finset.subset_union_left.trans hD) p.1.2
 
 theorem no_pure {i j : ℕ} (hne : i ≠ j) (p : Label (A := A) loc loc) (pure : p.Pure) :
     ¬ CValidLab (holds j) p (holds i) := by
@@ -154,7 +164,7 @@ theorem put_base (n : ℕ) (γ : (model A).env []) (l : A) :
 theorem put_private (n : ℕ) : Labels.Private (put (A := A) n) := by
   refine ⟨trivial, fun γ l => ?_⟩
   rw [put_base]
-  exact (converter n ∅).actions l
+  exact (converter (.num n) ∅ (supp_subset fun _ _ => rfl)).actions l
 
 theorem put_single (i j : ℕ) : Labels.Single (holds (A := A) i) (put j) := by
   rintro γ l w ⟨_, _, hv⟩

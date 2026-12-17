@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.LoopConversion.Reset.Defs
 
 /-!
-# Overwriting an owned cell of unknown numeric value
+# Overwriting an owned cell of unknown value
 
 Case (c) of Neel Krishnaswami's *ssa-v2*, `notes/concurrent/ghost.md`,
 lines 315–331 at `40205948d21147ae5b2b42aff969102051e0c930`.
@@ -47,6 +47,21 @@ def restore : Label (A := A) loc backup :=
 /-- Keep only the address. -/
 def dropValue : Label (A := A) loc backup :=
   .lam (.letpair (.var .z) (.app .stoup (.var (.s .z))))
+
+/-- After the store, replacing the new number by the saved value restores
+an admitted part, with the same thread tokens and obligations. -/
+def snapshot (M : LTyR (thr A).parts [] loc) (j : ℕ) : LTyR (thr A).parts [] backup :=
+  .arr _ ⟨fun γ => {q | q.1.1.val γ.2.1 = some (.num j) ∧
+    ((q.1.1.set γ.2.1 γ.2.2, q.1.2), q.2) ∈ M.at γ.1 γ.2.1}, fun π γ q ⟨h, e⟩ => by
+      refine ⟨by change (π • q.1.1).val (π γ.2.1) = _; simp [h], ?_⟩
+      change ((((π • q.1.1).set (π γ.2.1) (π • γ.2.2)), π • q.1.2), π • q.2) ∈ _
+      rw [← Heap.smul_set]
+      exact Ref.LTyR.at_smul_mem π M _ _ _ e⟩ Fx.none
+
+/-- No name in the old value disappears from the part after the overwrite. -/
+def Retained (M : LTyR (thr A).parts [] loc) (j : ℕ) : Prop :=
+  ∀ γ x q, q ∈ M.at γ x → ∀ v, q.1.1.val x = some v →
+    supp (𝔸 := A) v ⊆ supp (𝔸 := A) (q.1.1.set x (.num j), q.1.2)
 
 end
 end SSA.Designated.SC.Std.PrivateStore
