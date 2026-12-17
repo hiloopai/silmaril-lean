@@ -90,7 +90,10 @@ theorem pair_update (s u v : Stage) :
   Cfg.setThr_setThr ((pair s).pool.withTbl table) ..
 
 theorem pair_live (s u : Stage) : Live ((pair s).ready u) u := by
-  refine ⟨FMap.val_insert_self _ _ _, ?_, FMap.val_insert_self _ _ _, rfl⟩
+  refine ⟨FMap.val_insert_self _ _ _, ?_, FMap.val_insert_self _ _ _, rfl, ?_⟩
+  swap
+  · change insert 3 (insert 2 (insert 2 (insert 3 {2}))) = ({2, 3} : Finset ℕ)
+    decide
   change (((both s).pool.insert 3 _).val 2) = _
   rw [FMap.val_insert_of_ne _ (by decide)]
   exact FMap.val_insert_self _ _ _

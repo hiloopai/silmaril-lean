@@ -9,6 +9,11 @@ import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Limit
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Word
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Order
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Separation
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildTrees
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildValidity
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildStart
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildTurns
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildPath
 
 /-!
 # Independence of the infinitely marked clause on the standard heap
@@ -172,5 +177,82 @@ theorem distinct_images {Z : Type} [Nominal ℕ Z] {Q : Set (Unit × Owned)}
     τ .extra ≠ τ (.count 0) :=
   Proofs.distinct_images sq a b
 
+namespace Child
+
+/-- This square holds for every invariant entry, including the
+parent's first backedge after detachment. -/
+theorem square : Square (poolEqRuns ℕ) ∅ (invariant ℕ) (invariant Unit) names source target erase :=
+  Proofs.square
+
+/-- Here uniformity follows directly, even though the name, join
+and recurrence checks all fail. -/
+theorem same_tree (x : Input ℕ) : Tree.dagger source x = Tree.dagger target (erase x) :=
+  Proofs.same_tree x
+
+theorem forgets : ¬ KeepsNames names (invariant ℕ) erase := Proofs.forgets
+
+theorem not_joined : ¬ JoinedBatches (invariant ℕ) source := Proofs.not_joined
+
+theorem valid_entry (s : Stage) : ValidRuns (model ℕ).Mt (thr ℕ).sem
+    (Machine.namesPost ∅) (fun _ => ∅) names (Tree.dagger target (.inl s)) (share false) :=
+  Proofs.valid_entry s
+
+theorem known (s : Stage) : Known observer names (entry s) .wait :=
+  start.known (valid_entry s).sup
+
+theorem sound (s : Stage) : Sound (model ℕ).Mt (thr ℕ).sem observer (names, entry s, .wait) :=
+  ((valid_entry s).valid Heap.w1 subset_rfl start (stopOk_empty _) (fits_one_iff.mp fits)).sound
+
+/-- A turn of a specified actor is an internal step. -/
+theorem Turn.step {D V : Finset ℕ} {σ ρ : Config} {i : ℕ} (h : Turn D σ i V ρ) :
+    system.step (D, σ, .wait) (V, ρ, .wait) :=
+  Proofs.turn_system h
+
+/-- One path from either mode keeps both actors live and retains
+unbounded demand at every counting position. -/
+theorem counting {s : Stage} (mode : s = .count 0 ∨ s = .extra) : ∃ D x, Counting s D x :=
+  Proofs.counting mode
+
+theorem not_recurrent {s : Stage} (mode : s = .count 0 ∨ s = .extra) :
+    ¬ Pool.RunLimit.RecurrentAt (model ℕ).Mt (thr ℕ).sem names (Tree.dagger target (.inl s)) (share false) :=
+  Proofs.child_not_recurrent mode
+
+/-- After n full marked cycles both actors can still run forever
+in alternation and no observer move is enabled. -/
+theorem completed (n : ℕ) :
+    ∃ V σ, scheduled.Reach (names, entry (.count 0), ⟨.wait, [], 0⟩) (V, σ, ⟨.wait, [], n⟩) ∧
+      Live σ (.spend 0) ∧ Turn V σ 2 V σ ∧ Turn V σ 3 V σ ∧ ∀ b t, ¬ system.move (V, σ, .wait) b t :=
+  Proofs.child_completed n
+
+/-- The upper bound includes every choice of child ID and all
+interleavings, even those that delay detachment indefinitely. -/
+theorem after_mark {D : Finset ℕ} {s t : Finset ℕ × Config × Phase}
+    (r : system.Reach (D, entry (.count 0), .wait) s) (mv : system.move s true t) :
+    ∃ n, ∀ k, Can system k t → k ≤ n :=
+  Proofs.child_after_mark r mv
+
+/-- One receiving loop of a genuine square fails compactness.
+The unbounded demands use a *single* named word. -/
+theorem noncompact : Many scheduled (names, entry (.count 0), ⟨.wait, [], 0⟩) ∧
+    ¬ system.Inf (names, entry (.count 0), .wait) :=
+  ⟨Proofs.child_many, Proofs.child_no_infs names⟩
+
+/-- A repeatable block with a parent turn and a real mark. -/
+theorem service_cycle :
+    ∃ K σ, scheduled.SReach (names, entry .extra, ⟨.wait, [], 0⟩) (K, σ, ⟨.wait, [], 0⟩) ∧
+      Live σ .serve ∧ ∀ V ⊇ K, ∀ i, Turn V σ 2 V σ ∧
+        ∃ W a b, V ⊆ W ∧ scheduled.SReach (V, σ, ⟨.wait, [], i⟩) a ∧ scheduled.move a true b ∧
+          scheduled.Reach b (W, σ, ⟨.wait, [], i + 1⟩) :=
+  Proofs.service_cycle
+
+theorem unlimited : scheduled.Inf (names, entry .extra, ⟨.wait, [], 0⟩) :=
+  Proofs.child_unlimited
+
+/-- The two modes have different images under the square. -/
+theorem separated :
+    system.Inf (names, entry .extra, .wait) ∧ ¬ system.Inf (names, entry (.count 0), .wait) :=
+  ⟨(replay named word).inf rfl unlimited, noncompact.2⟩
+
+end Child
 end
 end SSA.Designated.SC.Std.LockBudget

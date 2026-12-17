@@ -309,6 +309,21 @@ theorem child_after_mark {D : Finset ℕ} (r : system.Reach (D, entry (.count 0)
 theorem child_no_infs (D : Finset ℕ) : ¬ system.Inf (D, entry (.count 0), .wait) :=
   forbidden child_after_mark
 
+theorem counting_no_infs (D : Finset ℕ) (live : Live σ (.count n)) (e : σ.toTbl = table) :
+    ¬ system.Inf (D, σ, .wait) := by
+  have init : Waiting (D, σ, .wait) := by
+    have value : σ.lk.val 0 = some (predicate, .free (data (.num 0))) := by
+      rw [e]
+      exact FMap.val_insert_self _ _ _
+    refine ⟨3, n, .inl ?_, rfl, blank value⟩
+    intro j d p ht
+    have mem : j ∈ σ.pool.dom := FMap.mem_dom_of_eq_some ht
+    rw [live.2.2.2.2, Finset.mem_insert, Finset.mem_singleton] at mem
+    rcases mem with rfl | rfl
+    · exact .inr ⟨by decide, .inl (Prod.mk.inj (Option.some.inj (ht.symm.trans live.2.1))).1⟩
+    · exact .inl ⟨rfl, (Prod.mk.inj (Option.some.inj (ht.symm.trans live.1))).1⟩
+  exact forbidden (tail_bound init)
+
 end Proofs
 end
 end SSA.Designated.SC.Std.LockBudget

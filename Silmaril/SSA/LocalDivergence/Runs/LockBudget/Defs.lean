@@ -145,13 +145,26 @@ def entry (s : Stage) : Config := Cfg.one table 2 (Tree.dagger target (.inl s)) 
 token. Its parent owns nothing and can always take another turn. -/
 def Live (σ : Config) (s : Stage) : Prop :=
   σ.pool.val 3 = some (run s, share false) ∧ σ.pool.val 2 = some (run (.spend 0), emp) ∧
-    σ.tok.val 3 = some SplitJoin.emptyPost ∧ σ.th.val 3 = none
+    σ.tok.val 3 = some SplitJoin.emptyPost ∧ σ.th.val 3 = none ∧ σ.pool.dom = {2, 3}
 
 /-- An actual turn of actor `i` with the observer waiting,
 including the reservation update. -/
 def Turn (D : Finset ℕ) (σ : Config) (i : ℕ) (V : Finset ℕ) (ρ : Config) : Prop :=
   ∃ z N, FitsAt (thr ℕ).sem σ (share false) z ∧ Step (model ℕ).Mt (thr ℕ).sem σ (share false) i ∅ N ρ ∧
     V = D ∪ N ∪ supp z.1
+
+/-- One infinite execution after fork and detach. Both threads can
+take turns at each position. Every budget is still possible, but no
+marked infinite run is. Permutations act on the whole configuration. -/
+structure Counting (s : Stage) (D : Finset ℕ) (x : ℕ → Config) : Prop where
+  reach : system.SReach (names, entry s, .wait) (D, x 0, .wait)
+  live : ∀ i, Live (x i) (.count i)
+  parent : ∀ i, Turn D (x i) 2 D (x i)
+  child : ∀ i, Turn D (x i) 3 D (x (i + 1))
+  disabled : ∀ i b t, ¬ system.move (D, x i, .wait) b t
+  many : ∀ i, Sys.MarkBudget.Many scheduled (D, x i, ⟨.wait, [], 0⟩)
+  no : ∀ i, ¬ system.Inf (D, x i, .wait)
+  leaves : ∀ i, ∃ m, ∀ j ≥ m, ∀ π : FinPerm ℕ, π • x j ≠ x i
 
 end Child
 
