@@ -16,8 +16,6 @@ namespace SSA
 open Nom SepAlg Pool
 open scoped Pointwise ProdAlg
 
-namespace Ve04d168e.SC.Pool
-
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
   {X : Type u}
@@ -32,6 +30,8 @@ variable {a t : 𝔸} {Q : Fml}
   {Zd : Type u} {r : Zd → Tree (thrSigF 𝔸 Fml S).R X} {x : Tree (thrSigF 𝔸 Fml S).R Zd}
   {pp pp' pq ps : Part 𝔸 W Fml} {σ τ : Cfg 𝔸 S W Fml X} {g z' : Part 𝔸 W Fml}
   {ca : Tree (thrSigF 𝔸 Fml S).R X} {k k' : Zd → Tree (thrSigF 𝔸 Fml S).R X}
+
+namespace Ve04d168e.SC.Pool
 
 /-- A safe next action of the combined thread cannot join the hidden child. -/
 theorem FJThr.not_join {ct : Tree (thrSigF 𝔸 Fml S).R X}
@@ -53,7 +53,11 @@ theorem FJThr.not_detach {ct : Tree (thrSigF 𝔸 Fml S).R X}
     (hx : x = Tree.node ⟨.inr .detach, b⟩ κ) : b ≠ a :=
   Proofs.FJThr.not_detach h hF hsafe hx
 
+end Ve04d168e.SC.Pool
+
 variable {B N : Finset 𝔸} {τ' : Cfg 𝔸 S W Fml X}
+
+namespace Ve04d168e.SC.Pool
 
 /-- Transfer a step other than the child's while the parent runs the body before joining. -/
 theorem FJThr.step_down_body
@@ -68,6 +72,8 @@ theorem FJThr.step_down_body
         Tree.ChildStops x' :=
   Proofs.FJThr.step_down_body h hx hsafe hF hs hsa haB hd hret
 
+end Ve04d168e.SC.Pool
+
 end Body
 
 section ChildRun
@@ -75,8 +81,10 @@ section ChildRun
 variable {a t : 𝔸} {Q : Fml} {pp pp' : Part 𝔸 W Fml} {ct : Tree (thrSigF 𝔸 Fml S).R X}
   {Zc : Type u} {k k' : Zc → Tree (thrSigF 𝔸 Fml S).R X}
 
+namespace V4b3f8f5b.SC.Pool
+
 /-- Replay the child's returning run in the sound combined pool. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.trun_down_sound {x : Tree (thrSigF 𝔸 Fml S).R Zc}
+theorem FJThr.trun_down_sound {x : Tree (thrSigF 𝔸 Fml S).R Zc}
     {u u' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} {y : Zc} (h : TRun M sem E a k' x u y u') :
     ∀ {σ : Cfg 𝔸 S W Fml X} {D' : Finset 𝔸} {px ps : Part 𝔸 W Fml},
       FJThr a t Q (x.bind k) ct (x.bind k') pp pp' px ps σ u.2.1 → D' ⊆ u.1 →
@@ -84,10 +92,10 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.trun_down_sound {x : Tree (thrSigF �
       ∃ (D₁' : Finset 𝔸) (σ₁ : Cfg 𝔸 S W Fml X) (px₁ ps₁ : Part 𝔸 W Fml), D₁' ⊆ u'.1 ∧
         TRun M sem E t k x (D', σ, u.2.2) y (D₁', σ₁, u.2.2) ∧ u'.2.2 = u.2.2 ∧
         FJThr a t Q (k y) ct (k' y) pp pp' px₁ ps₁ σ₁ u'.2.1 :=
-  Proofs.FJThr.trun_down_sound h
+  Ve04d168e.SC.Pool.Proofs.FJThr.trun_down_sound h
 
 /-- Replay a returning run as child steps when the split pool is sound and the id is fresh. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.trun_up_sound {x : Tree (thrSigF 𝔸 Fml S).R Zc}
+theorem FJThr.trun_up_sound {x : Tree (thrSigF 𝔸 Fml S).R Zc}
     {u u' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} {y : Zc} (h : TRun M sem E t k x u y u') :
     ∀ {τ : Cfg 𝔸 S W Fml X} {Dτ : Finset 𝔸} {px ps : Part 𝔸 W Fml}, a ∉ u'.1 →
       FJThr a t Q (x.bind k) ct (x.bind k') pp pp' px ps u.2.1 τ → u.1 ⊆ Dτ →
@@ -96,7 +104,9 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.trun_up_sound {x : Tree (thrSigF 𝔸
         Dτ₁ ⊆ insert a u'.1 ∧ u'.2.2 = u.2.2 ∧
         (sys M sem E).Reach (Dτ, τ, u.2.2) (Dτ₁, τ₁, u.2.2) ∧
         FJThr a t Q (k y) ct (k' y) pp pp' px₁ ps₁ u'.2.1 τ₁ ∧ Fits sem τ₁ (E.part u.2.2) :=
-  Proofs.FJThr.trun_up_sound h
+  Ve04d168e.SC.Pool.Proofs.FJThr.trun_up_sound h
+
+end V4b3f8f5b.SC.Pool
 
 end ChildRun
 
@@ -105,6 +115,8 @@ section Sim
 variable {t : 𝔸} {Q : Fml}
   {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
   {Zd : Type u} {r : Zd → Tree (thrSigF 𝔸 Fml S).R X}
+
+namespace Ve04d168e.SC.Pool
 
 /-- Simulate the split pool against the serial parent body using the index of `FSRel`. -/
 theorem fs_isim (hfr : ∀ q B N l acc q', E.move q B N l acc q' → l.made ⊆ B) :
@@ -128,6 +140,8 @@ theorem BFRel.same [MulAction (FinPerm 𝔸) E.Q] {n : ℕ}
     w.2.2 = u.2.2 ∧ (u.2.1.pool.dom = ∅ → w.2.1 = u.2.1) :=
   Proofs.BFRel.same h
 
+end Ve04d168e.SC.Pool
+
 end Sim
 
 section Law
@@ -136,6 +150,8 @@ variable [MulAction (FinPerm 𝔸) E.Q] {t : 𝔸} {P Q : Fml}
   {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
   {Zc Zd : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Zc} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
   {r : Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+namespace Ve04d168e.SC.Pool
 
 /-- Follow observer moves on both sides until a thread step establishes the supplied relation. -/
 theorem oneLd_lead {α : (thrSigF 𝔸 Fml S).Act}
@@ -209,8 +225,12 @@ theorem fork_first_switch [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.E
       (D', ⟨T, FMap.single t (Tree.bind c fun _ => Tree.bind d r, p), tk, out, rest⟩, q) :=
   Proofs.fork_first_switch hW hE hI hP hsem hd hloc htot hV' hD hD₀ hGD hK hG hstep
 
+end Ve04d168e.SC.Pool
+
+namespace V4b3f8f5b.SC.Pool
+
 /-- Compare the fork with the child-first sequence at a singleton pool. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.PoolLe.fork_first
+theorem PoolLe.fork_first
     [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -227,7 +247,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.PoolLe.fork_first
       (D₁, Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o, q)) :
     PoolLe M sem E D₁ (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p o)
       (Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o) q :=
-  Proofs.PoolLe.fork_first hW hE hI hP hsem hd hloc htot hD hKL hKR hGL hVR
+  Ve04d168e.SC.Pool.Proofs.PoolLe.fork_first hW hE hI hP hsem hd hloc htot hD hKL hKR hGL hVR
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 /-- Compare the fork with the child-first sequence in the threadwise order. -/
 theorem LeS.fork_first [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
@@ -274,8 +298,12 @@ theorem first_fork_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equ
             (Dτ₁, τ₁, q) :=
   Proofs.first_fork_runs hW hE hI hP hsem hd hloc htot hVL hD hKL hKR hSR
 
+end Ve04d168e.SC.Pool
+
+namespace V4b3f8f5b.SC.Pool
+
 /-- Compare the child-first sequence with the fork at a singleton pool. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.PoolLe.first_fork
+theorem PoolLe.first_fork
     [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -291,7 +319,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.PoolLe.first_fork
     (hSR : Sound M sem E (D₁, Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o, q)) :
     PoolLe M sem E D₁ (Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o)
       (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p o) q :=
-  Proofs.PoolLe.first_fork hW hE hI hP hsem hd hloc htot hD hKL hKR hVL hSR
+  Ve04d168e.SC.Pool.Proofs.PoolLe.first_fork hW hE hI hP hsem hd hloc htot hD hKL hKR hVL hSR
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 /-- Compare the child-first sequence with the fork in the threadwise order. -/
 theorem LeS.first_fork [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
@@ -309,9 +341,9 @@ theorem LeS.first_fork [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
       (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p :=
   Proofs.LeS.first_fork hW hE hI hP hsem hd hloc htot hs hs'
 
-end Law
-
 end Ve04d168e.SC.Pool
+
+end Law
 
 end SSA
 

@@ -18,8 +18,6 @@ namespace SSA
 open Nom SepAlg Pool
 open scoped Pointwise ProdAlg
 
-namespace Ve04d168e.SC.Pool
-
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
   {X : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
@@ -29,6 +27,8 @@ variable [MulAction (FinPerm 𝔸) E.Q] {t : 𝔸} {P Q : Fml}
   {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
   {Zc Zd : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Zc} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
   {r : Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+namespace Ve04d168e.SC.Pool
 
 /-- Match a deadlock with a nonempty pool after finitely many autonomous target steps. -/
 theorem FSRel.dead (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
@@ -76,9 +76,13 @@ theorem fork_first_stuck [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Eq
       (D', ⟨T, FMap.single t (Tree.bind c fun _ => Tree.bind d r, p), tk, out, rest⟩, q) :=
   Proofs.fork_first_stuck hW hE hI hP hsem hnb hd hloc htot hVR hD hD₀ hGD hK hG hstep hKR
 
+end Ve04d168e.SC.Pool
+
+namespace V4b3f8f5b.SC.Pool
+
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Compare the fork with the child-first sequence on valid runs, including possible deadlock. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.LeR.fork_first_runs
+theorem LeR.fork_first_runs
     [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -93,11 +97,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.LeR.fork_first_runs
       (Tree.bind c fun _ => Tree.bind d r) p) :
     LeR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r))
       (Tree.bind c fun _ => Tree.bind d r) p :=
-  Proofs.LeR.fork_first_runs hW hE hI hP hsem hnb hd hloc htot hv hv'
+  Ve04d168e.SC.Pool.Proofs.LeR.fork_first_runs hW hE hI hP hsem hnb hd hloc htot hv hv'
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Compare the child-first sequence with the fork on valid runs, including possible deadlock. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.LeR.first_fork_runs
+theorem LeR.first_fork_runs
     [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -112,12 +116,12 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.LeR.first_fork_runs
       (Tree.bind c fun _ => Tree.bind d r) p) :
     LeR M sem (fun _ => ∅) D (Tree.bind c fun _ => Tree.bind d r)
       (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p :=
-  Proofs.LeR.first_fork_runs hW hE hI hP hsem hnb hd hloc htot hv hv'
+  Ve04d168e.SC.Pool.Proofs.LeR.first_fork_runs hW hE hI hP hsem hnb hd hloc htot hv hv'
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Serialize a local, total child before the parent body. Both trees must be valid with an empty
 parent stop post. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.EquivR.fork_first_runs
+theorem EquivR.fork_first_runs
     [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -132,8 +136,12 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.EquivR.fork_first_runs
       (Tree.bind c fun _ => Tree.bind d r) p) :
     EquivR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r))
       (Tree.bind c fun _ => Tree.bind d r) p :=
-  ⟨V4b3f8f5b.SC.Pool.LeR.fork_first_runs hW hE hI hP hsem hnb hd hloc htot hv hv',
-    V4b3f8f5b.SC.Pool.LeR.first_fork_runs hW hE hI hP hsem hnb hd hloc htot hv hv'⟩
+  ⟨LeR.fork_first_runs hW hE hI hP hsem hnb hd hloc htot hv hv',
+    LeR.first_fork_runs hW hE hI hP hsem hnb hd hloc htot hv hv'⟩
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Apply the run order to the fork given threadwise safety of both trees. -/

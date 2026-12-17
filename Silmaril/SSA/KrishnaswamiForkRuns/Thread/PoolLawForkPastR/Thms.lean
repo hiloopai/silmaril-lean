@@ -18,8 +18,6 @@ namespace SSA
 open Nom SepAlg Pool
 open scoped Pointwise ProdAlg
 
-namespace Ve04d168e.SC.Pool
-
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
   {X : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
@@ -28,6 +26,8 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
 variable [MulAction (FinPerm 𝔸) E.Q] {t : 𝔸} {P Q : Fml}
   {cc : Tree (thrSigF 𝔸 Fml S).R X} {Zd : Type u} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
   {r : 𝔸 → Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+namespace Ve04d168e.SC.Pool
 
 /-- Transfer possible joint deadlock from the early fork to the delayed fork. -/
 theorem fork_past_stuck [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
@@ -57,9 +57,13 @@ theorem fork_past_stuck [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equ
         Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x), p), tk, out, rest⟩, q) :=
   Proofs.fork_past_stuck hW hE hI hP hsem hnb hloc htot hsup' hD hD₀ hGD hK hG hstep hKR
 
+end Ve04d168e.SC.Pool
+
+namespace V4b3f8f5b.SC.Pool
+
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Compare the early fork with the delayed fork on valid runs, including possible deadlock. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.LeR.fork_past_runs
+theorem LeR.fork_past_runs
     [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -74,11 +78,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.LeR.fork_past_runs
       (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p) :
     LeR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r))
       (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p :=
-  Proofs.LeR.fork_past_runs hW hE hI hP hsem hnb hloc htot hv hv'
+  Ve04d168e.SC.Pool.Proofs.LeR.fork_past_runs hW hE hI hP hsem hnb hloc htot hv hv'
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Compare the delayed fork with the early fork on valid runs, including possible deadlock. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.LeR.past_fork_runs
+theorem LeR.past_fork_runs
     [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -94,12 +98,12 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.LeR.past_fork_runs
     LeR M sem (fun _ => ∅) D
       (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x))
       (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p :=
-  Proofs.LeR.past_fork_runs hW hE hI hP hsem hnb hloc htot hv hv'
+  Ve04d168e.SC.Pool.Proofs.LeR.past_fork_runs hW hE hI hP hsem hnb hloc htot hv hv'
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Move a fork across a local prefix total on the parent's share. Both orders must be valid with
 an empty parent stop post. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.EquivR.fork_past_runs
+theorem EquivR.fork_past_runs
     [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -114,8 +118,12 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.EquivR.fork_past_runs
       (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p) :
     EquivR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r))
       (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p :=
-  ⟨V4b3f8f5b.SC.Pool.LeR.fork_past_runs hW hE hI hP hsem hnb hloc htot hv hv',
-    V4b3f8f5b.SC.Pool.LeR.past_fork_runs hW hE hI hP hsem hnb hloc htot hv hv'⟩
+  ⟨LeR.fork_past_runs hW hE hI hP hsem hnb hloc htot hv hv',
+    LeR.past_fork_runs hW hE hI hP hsem hnb hloc htot hv hv'⟩
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Apply the run order to the early fork given threadwise safety of both trees. -/

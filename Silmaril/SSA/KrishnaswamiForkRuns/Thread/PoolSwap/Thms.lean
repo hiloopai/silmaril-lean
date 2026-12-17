@@ -17,8 +17,6 @@ namespace SSA
 open Nom SepAlg Pool
 open scoped Pointwise ProdAlg
 
-namespace Ve04d168e.SC.Pool
-
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
   {X : Type u}
@@ -35,8 +33,10 @@ variable {g z' : Part 𝔸 W Fml} {B N : Finset 𝔸} {τ' σ' : Cfg 𝔸 S W Fm
 
 variable {c : Tree (thrSigF 𝔸 Fml S).R X} {psh : Part 𝔸 W Fml} {υ υ' : Cfg 𝔸 S W Fml X}
 
+namespace V4b3f8f5b.SC.Pool
+
 /-- Transfer a split-pool step using one unfolding of safety on the combined side. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.step_down_all_of (h : FJThr a t Q c c ca ps psh emp ps σ υ)
+theorem FJThr.step_down_all_of (h : FJThr a t Q c c ca ps psh emp ps σ υ)
     (hF : FitsAt sem υ g z') (hs : Step M sem υ g t B N υ') (haB : a ∉ B)
     {Rel : SafeRelD 𝔸 S W Fml X}
     {Qr : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
@@ -45,7 +45,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.step_down_all_of (h : FJThr a t Q c c
     ∃ (σ' : Cfg 𝔸 S W Fml X) (c' : Tree (thrSigF 𝔸 Fml S).R X) (ps' psh' z : Part 𝔸 W Fml),
       FitsAt sem σ g z ∧ z.1 = z'.1 ∧ Step M sem σ g t B N σ' ∧
       FJThr a t Q c' c' ca ps' psh' emp ps' σ' υ' ∧ Rel Qr Sp (D₀ ∪ N) c' ps' :=
-  Proofs.FJThr.step_down_all_of h hF hs haB hsafe hd hnr hns
+  Ve04d168e.SC.Pool.Proofs.FJThr.step_down_all_of h hF hs haB hsafe hd hnr hns
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 /-- Specialize step transfer to threadwise safety of the combined tree. -/
 theorem FJThr.step_down_all (h : FJThr a t Q c c ca ps psh emp ps σ υ)
@@ -58,10 +62,14 @@ theorem FJThr.step_down_all (h : FJThr a t Q c c ca ps psh emp ps σ υ)
       FJThr a t Q c' c' ca ps' psh' emp ps' σ' υ' ∧ M.SafeDRev sem Qr Sp (D₀ ∪ N) c' ps' :=
   V4b3f8f5b.SC.Pool.FJThr.step_down_all_of h hF hs haB hsafe.unfold hd hnr hns
 
+end Ve04d168e.SC.Pool
+
 variable {Z : Type u} {x : Tree (thrSigF 𝔸 Fml S).R Z} {k k' : Z → Tree (thrSigF 𝔸 Fml S).R X}
 
+namespace V4b3f8f5b.SC.Pool
+
 /-- Match a step in the parent prefix on the combined side. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.step_par_down_of
+theorem FJThr.step_par_down_of
     (h : FJThr a t Q (Tree.bind x k) (Tree.bind x k') ca pp pp' px ps σ τ)
     (hx : Tree.ChildStops x) (hnr : ∀ v, x ≠ Tree.ret v)
     (hns : ∀ κ, x ≠ Tree.node ⟨.inr .stop, PUnit.unit⟩ κ)
@@ -76,7 +84,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.step_par_down_of
         Step M sem σ g t B N σ' ∧
         FJThr a t Q (Tree.bind (κ b) k) (Tree.bind (κ b) k') ca pp₁ pp₁' px ps₁ σ' τ' ∧
         Rel Qr Sp (D₀ ∪ N) (Tree.bind (κ b) k) ps₁ :=
-  Proofs.FJThr.step_par_down_of h hx hnr hns hF hs haB hsafe hd
+  Ve04d168e.SC.Pool.Proofs.FJThr.step_par_down_of h hx hnr hns hF hs haB hsafe hd
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 /-- Use threadwise safety of the combined thread to match a parent step. -/
 theorem FJThr.step_par_down
@@ -94,8 +106,12 @@ theorem FJThr.step_par_down
         M.SafeDRev sem Qr Sp (D₀ ∪ N) (Tree.bind (κ b) k) ps₁ :=
   V4b3f8f5b.SC.Pool.FJThr.step_par_down_of h hx hnr hns hF hs haB hsafe.unfold hd
 
+end Ve04d168e.SC.Pool
+
+namespace V4b3f8f5b.SC.Pool
+
 /-- Match a step of the combined thread in the parent prefix on the split side. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.step_par_up_of
+theorem FJThr.step_par_up_of
     (h : FJThr a t Q (Tree.bind x k) (Tree.bind x k') ca pp pp' px ps σ τ)
     (hx : Tree.ChildStops x) (hnr : ∀ v, x ≠ Tree.ret v)
     (hns : ∀ κ, x ≠ Tree.node ⟨.inr .stop, PUnit.unit⟩ κ)
@@ -109,7 +125,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJThr.step_par_up_of
       (pp₁ pp₁' ps₁ : Part 𝔸 W Fml), x = Tree.node α κ ∧ Step M sem τ g t B N τ' ∧
         FJThr a t Q (Tree.bind (κ b) k) (Tree.bind (κ b) k') ca pp₁ pp₁' px ps₁ σ' τ' ∧
         Rel Qr Sp (D₀ ∪ N) (Tree.bind (κ b) k') pp₁' :=
-  Proofs.FJThr.step_par_up_of h hx hnr hns hF hs haB hsafe hd
+  Ve04d168e.SC.Pool.Proofs.FJThr.step_par_up_of h hx hnr hns hF hs haB hsafe hd
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 /-- Use threadwise safety of the parent to match a combined step. -/
 theorem FJThr.step_par_up
@@ -126,9 +146,9 @@ theorem FJThr.step_par_up
         M.SafeDRev sem Qr Sp (D₀ ∪ N) (Tree.bind (κ b) k') pp₁' :=
   V4b3f8f5b.SC.Pool.FJThr.step_par_up_of h hx hnr hns hF hs haB hsafe.unfold hd
 
-end Par
-
 end Ve04d168e.SC.Pool
+
+end Par
 
 end SSA
 

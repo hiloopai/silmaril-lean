@@ -17,8 +17,6 @@ namespace SSA
 open Nom SepAlg Pool
 open scoped Pointwise ProdAlg
 
-namespace Ve04d168e.SC.Pool
-
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
   {X : Type u}
@@ -30,6 +28,8 @@ section Run
 
 variable [MulAction (FinPerm 𝔸) E.Q] {a t : 𝔸} {Q : Fml} {px : Part 𝔸 W Fml}
   {ca : Tree (thrSigF 𝔸 Fml S).R X} {Zd : Type u} {k k' : Zd → Tree (thrSigF 𝔸 Fml S).R X}
+
+namespace Ve04d168e.SC.Pool
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Replay a return of the combined thread as a parent run in a sound split pool. -/
@@ -45,6 +45,8 @@ theorem FJThr.trun_par_up {x : Tree (thrSigF 𝔸 Fml S).R Zd}
         Fits sem τ₁ (E.part u.2.2) :=
   Proofs.FJThr.trun_par_up h
 
+end Ve04d168e.SC.Pool
+
 end Run
 
 section Law
@@ -52,6 +54,8 @@ section Law
 variable [MulAction (FinPerm 𝔸) E.Q] {t : 𝔸} {P Q : Fml}
   {cc : Tree (thrSigF 𝔸 Fml S).R X} {Zd : Type u} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
   {r : 𝔸 → Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+namespace Ve04d168e.SC.Pool
 
 /-- Run the local parent prefix first in the split pool and match its returns before the delayed
 fork. -/
@@ -111,8 +115,12 @@ theorem fork_past_switch [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Eq
         Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x), p), tk, out, rest⟩, q) :=
   Proofs.fork_past_switch hW hE hI hP hsem hloc htot hsup' hD hD₀ hGD hK hG hstep
 
+end Ve04d168e.SC.Pool
+
+namespace V4b3f8f5b.SC.Pool
+
 /-- Compare the early fork with the delayed fork at a singleton pool. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.PoolLe.fork_past
+theorem PoolLe.fork_past
     [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -133,7 +141,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.PoolLe.fork_past
         q)) :
     PoolLe M sem E D₁ (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o)
       (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q :=
-  Proofs.PoolLe.fork_past hW hE hI hP hsem hloc htot hsup' hD hKL hKR hGL hVR
+  Ve04d168e.SC.Pool.Proofs.PoolLe.fork_past hW hE hI hP hsem hloc htot hsup' hD hKL hKR hGL hVR
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 /-- Compare the early fork with the delayed fork in the threadwise order. -/
 theorem LeS.fork_past [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
@@ -186,8 +198,12 @@ theorem past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
             (Dτ₁, τ₁, q) :=
   Proofs.past_fork_runs hW hE hI hP hsem hloc htot hVL hD hKL hKR hSR
 
+end Ve04d168e.SC.Pool
+
+namespace V4b3f8f5b.SC.Pool
+
 /-- Compare the delayed fork with the early fork at a singleton pool. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.PoolLe.past_fork
+theorem PoolLe.past_fork
     [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -207,7 +223,11 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.PoolLe.past_fork
     PoolLe M sem E D₁
       (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o)
       (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o) q :=
-  Proofs.PoolLe.past_fork hW hE hI hP hsem hloc htot hD hKL hKR hVL hSR
+  Ve04d168e.SC.Pool.Proofs.PoolLe.past_fork hW hE hI hP hsem hloc htot hD hKL hKR hVL hSR
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 /-- Compare the delayed fork with the early fork in the threadwise order. -/
 theorem LeS.past_fork [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
@@ -226,9 +246,9 @@ theorem LeS.past_fork [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equiv
       (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p :=
   Proofs.LeS.past_fork hW hE hI hP hsem hloc htot hs hs'
 
-end Law
-
 end Ve04d168e.SC.Pool
+
+end Law
 
 end SSA
 

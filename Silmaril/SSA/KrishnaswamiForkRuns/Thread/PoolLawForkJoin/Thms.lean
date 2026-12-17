@@ -16,8 +16,6 @@ namespace SSA
 open Nom SepAlg Pool
 open scoped Pointwise ProdAlg
 
-namespace Ve04d168e.SC.Pool
-
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
   {X : Type u}
@@ -25,8 +23,10 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
   {M : Machine 𝔸 S W} {E : SSA.Pool.Env 𝔸 W Fml X}
 
+namespace V4b3f8f5b.SC.Pool
+
 /-- Obtain the singleton pool invariant from threadwise safety at a fitting start. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.Valid.of_safeD
+theorem Valid.of_safeD
     [MulAction (FinPerm 𝔸) E.Q] {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
     (hSp : ∀ D₁ D₂, D₁ ⊆ D₂ → Sp D₁ ⊆ Sp D₂) {D D₁ : Finset 𝔸}
     {c : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml} {q : E.Q} {T : Tbl 𝔸 W Fml} {t : 𝔸}
@@ -34,39 +34,41 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.Valid.of_safeD
     (hK : Start E D₁ T t p o q) (hSo : StopOk sem Sp o)
     (hF : Fits sem (Cfg.one T t c p o) (E.part q)) :
     Valid M sem E (fun _ => Set.univ) Sp t (D₁, Cfg.one T t c p o, q) :=
-  Proofs.Valid.of_safeD hSp hs hD hK hSo hF
+  Ve04d168e.SC.Pool.Proofs.Valid.of_safeD hSp hs hD hK hSo hF
 
 /-- Enlarge the known names when both indexed postconditions grow with them. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.Valid.mono {Post : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
+theorem Valid.mono {Post : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
     {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} (hQ : ∀ D₁ D₂, D₁ ⊆ D₂ → Post D₁ ⊆ Post D₂)
     (hSp : ∀ D₁ D₂, D₁ ⊆ D₂ → Sp D₁ ⊆ Sp D₂) {t : 𝔸} {D D' : Finset 𝔸}
     {σ : Cfg 𝔸 S W Fml X} {q : E.Q} (h : Valid M sem E Post Sp t (D, σ, q)) (hD : D ⊆ D') :
     Valid M sem E Post Sp t (D', σ, q) :=
-  Proofs.Valid.mono hQ hSp h hD
+  Ve04d168e.SC.Pool.Proofs.Valid.mono hQ hSp h hD
 
 /-- Recover a single unfolding of safety at any live thread. Successors and both posts are
 unrestricted. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.Sound.safeDF {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml X} {q : E.Q}
+theorem Sound.safeDF {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml X} {q : E.Q}
     (h : Sound M sem E (D, σ, q)) {s : 𝔸} {c : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
     (hs : σ.pool.val s = some (c, p)) :
     M.SafeDFRev sem (fun _ _ _ _ _ => True) (fun _ => Set.univ) (fun _ => Set.univ) D c p :=
-  Proofs.Sound.safeDF h hs
+  Ve04d168e.SC.Pool.Proofs.Sound.safeDF h hs
 
 /-- Recover a single unfolding for the distinguished thread, retaining its stop post. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.Valid.safeDF
+theorem Valid.safeDF
     {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} {t : 𝔸} {D : Finset 𝔸}
     {σ : Cfg 𝔸 S W Fml X} {q : E.Q} (h : Valid M sem E (fun _ => Set.univ) Sp t (D, σ, q))
     {c : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml} (ht : σ.pool.val t = some (c, p)) :
     M.SafeDFRev sem (fun _ _ _ _ _ => True) (fun _ => Set.univ) Sp D c p :=
-  Proofs.Valid.safeDF h ht
+  Ve04d168e.SC.Pool.Proofs.Valid.safeDF h ht
 
 /-- Soundness and the child's token place its part in the promised post at stop. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.FJ.stop_mem
+theorem FJ.stop_mem
     {a t : 𝔸} {Q : Fml} {σ τ : Cfg 𝔸 S W Fml X} (h : FJ a t Q σ τ)
     {D : Finset 𝔸} {q : E.Q} (hG : Sound M sem E (D, τ, q))
     {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {px : Part 𝔸 W Fml} (hta : τ.pool.val a = some (stopN κs, px)) : px ∈ sem Q :=
-  Proofs.FJ.stop_mem h hG hta
+  Ve04d168e.SC.Pool.Proofs.FJ.stop_mem h hG hta
+
+end V4b3f8f5b.SC.Pool
 
 section Sim
 
@@ -74,6 +76,8 @@ variable {t : 𝔸} {P Q : Fml}
   {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
   {Z : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Z} {r : Tree (thrSigF 𝔸 Fml S).R X}
   {p : Part 𝔸 W Fml}
+
+namespace Ve04d168e.SC.Pool
 
 /-- Simulate the fork and immediate join against the serial body using the index of `FJRel`. -/
 theorem fj_isim (hc : Tree.ChildStops c) :
@@ -106,8 +110,12 @@ theorem JFRel.same [MulAction (FinPerm 𝔸) E.Q] {n : ℕ}
     w.2.2 = u.2.2 ∧ (u.2.1.pool.dom = ∅ → w.2.1 = u.2.1) :=
   Proofs.JFRel.same h
 
+end Ve04d168e.SC.Pool
+
+namespace V4b3f8f5b.SC.Pool
+
 /-- Take the first fork step and establish the reverse simulation from the two pool invariants. -/
-theorem _root_.SSA.V4b3f8f5b.SC.Pool.jf_start
+theorem jf_start
     [MulAction (FinPerm 𝔸) E.Q] (hc : Tree.ChildStops c) {D₁ : Finset 𝔸}
     {T : Tbl 𝔸 W Fml} {o : Option Fml} {q : E.Q}
     (hK : Known E D₁ (Cfg.one T t (Tree.bind c fun _ => r) p o) q)
@@ -118,8 +126,12 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.jf_start
     ∃ (D₂ : Finset 𝔸) (τ : Cfg 𝔸 S W Fml X), D₁ ⊆ D₂ ∧
       (sys M sem E).step
         (D₁, Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r)) p o, q) (D₂, τ, q) ∧
-      JFRel M sem E t Q κs Z r 0 (D₂, Cfg.one T t (Tree.bind c fun _ => r) p o, q) (D₂, τ, q) :=
-  Proofs.jf_start hc hK hV hG'
+      Ve04d168e.SC.Pool.JFRel M sem E t Q κs Z r 0 (D₂, Cfg.one T t (Tree.bind c fun _ => r) p o, q) (D₂, τ, q) :=
+  Ve04d168e.SC.Pool.Proofs.jf_start hc hK hV hG'
+
+end V4b3f8f5b.SC.Pool
+
+namespace Ve04d168e.SC.Pool
 
 /-- Compare the inline body with the immediate join in the threadwise order. -/
 theorem LeS.join_fork (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
@@ -132,9 +144,9 @@ theorem LeS.join_fork (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
       (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r)) p :=
   Proofs.LeS.join_fork hW hE hsem hc hs hs'
 
-end Sim
-
 end Ve04d168e.SC.Pool
+
+end Sim
 
 end SSA
 
