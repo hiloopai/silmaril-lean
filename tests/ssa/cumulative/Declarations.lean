@@ -3,7 +3,7 @@ module
 public import Lean
 
 /-!
-Compare the public declarations in Neel Krishnaswami's SSA-v2 at 2cf150ea
+Compare the public declarations in Neel Krishnaswami's SSA-v2 through 2cf150ea
 with a single import in Silmaril. Each checkout uses its own Lean compiler.
 Only closed types and definition values cross the version boundary.
 -/
@@ -106,6 +106,19 @@ private def writeDecls (env : Environment) : Write Unit := do
       let sig ← encode c.type
       let value ← if c.isDefinition then c.value?.mapM (fun v => encode (expand env v)) else pure none
       emit (.decl ⟨c.name.toString, line, ← kind c, c.levelParams, sig, value⟩)
+
+/-- These two generated inductives and their constructors have no compiler source range. -/
+private def writeRules (env : Environment) : Write Unit := do
+  let owner := `SSA.Generic.Calculus.Conc.MetaRules
+  emit (.sourceFile owner.toString)
+  for name in [`SSA.Ref.CDerOn, `SSA.Ref.CStep] do
+    let some (.inductInfo d) := env.find? name | throw <| IO.userError s!"Expected inductive {name}"
+    unless d.ctors.length == 112 do throw <| IO.userError s!"Rule count changed for {name}"
+    for n in name :: d.ctors do
+      let some c := env.find? n | throw <| IO.userError s!"Missing {n}"
+      unless env.getModuleIdxFor? n == env.getModuleIdx? owner do
+        throw <| IO.userError s!"Unexpected module for {n}"
+      emit (.decl ⟨n.toString, 0, ← kind c, c.levelParams, ← encode c.type, none⟩)
 
 private abbrev Renames := Std.HashMap Name Name
 
@@ -218,7 +231,8 @@ private def checkDecl (env visible : Environment) (get : String → Name)
   IO.println s!"{file}\t{d.line}\t{d.name}\t{mod}\t{n}\t{test}\t{body}"
   return (n, ["same", "defeq"].contains test && ["-", "same", "defeq", "parser"].contains body)
 
-private def verify (strict : Bool) (path map : String) (roots : List String) : IO Unit := do
+private def verify (strict : Bool) (path map : String) (roots : List String)
+    (counts : Nat × Nat × Nat := (911, 20301, 20309)) : IO Unit := do
   let inputs := roots.toArray.map fun r => ({module := r.toName} : Import)
   let env ← importModules inputs {} (level := .private)
   let visible ← importModules inputs {} (level := .exported)
@@ -247,7 +261,7 @@ private def verify (strict : Bool) (path map : String) (roots : List String) : I
         unless other == d.name do throw <| IO.userError s!"{other} and {d.name} both map to {n}"
       targets := targets.insert n d.name
       unless ok do errors := errors + 1
-  unless files.size == 911 && decls.size == 20301 && count == 20309 && (!strict || errors == 0) do
+  unless (files.size, decls.size, count) == counts && (!strict || errors == 0) do
     throw <| IO.userError s!"{errors} mismatches among {count} occurrences of {decls.size} names in {files.size} modules"
 
 /-- Trace references through signatures, constructors and definition bodies.
@@ -268,7 +282,10 @@ public def main (args : List String) : IO Unit := do
   let source := importModules #[{module := `SSA}] {} (level := .private)
   match args with
   | ["export"] => (writeDecls (← source)).run' {}
+  | ["export-rules"] => (writeRules (← source)).run' {}
   | ["dependencies"] => dependencies (← source)
   | "verify" :: path :: map :: roots => verify true path map roots
+  | "verify-1d6c8bd4" :: path :: map :: roots => verify true path map roots (899, 20216, 20223)
+  | "verify-rules" :: path :: map :: roots => verify true path map roots (1, 226, 226)
   | "report" :: path :: map :: roots => verify false path map roots
-  | _ => throw <| IO.userError "Expected export, dependencies, or (report|verify) <data> <names> <imports>"
+  | _ => throw <| IO.userError "Unknown comparison command. See tests/ssa/cumulative/README.md."

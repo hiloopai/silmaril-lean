@@ -175,6 +175,13 @@ The default `CJudg.Sem` still uses threadwise total safety.
 In `total-runs.md`, §10.7 (P6) reflects this proof.
 Section 9 still lists the older extra premise.
 
+At `cb95f52ceb86e61b691bc53e65c265988910891c`,
+`invariant-safety.md` §7.12 proposes reserving `SafeLvl`,
+`ValidLvl`, `SemLvl` and the suffix `_lvl` for the threadwise
+reading after the switch. This is a **manuscript plan**.
+The notes tree is `eae6b3daa204b1cb46197c9eafa8858257e245e6`.
+The Lean tree is still that of [`488dd80e`](#uniformity-and-loop-simulation).
+
 ### How the author chose the total mode
 
 **Decision 76** · `f8ab18d15403a6456758b9c69c5b62401c00c94d`
@@ -295,7 +302,7 @@ and `SC/Std/TokNamed` to the SC root. Import
 from [#13154](https://github.com/hiloopai/silmaril-lean/pull/13154)
 for all seven declarations. The source Lean tree is
 `a78f4c0ee3d5accdd93d6d7d599a0c3f19bacc8a` with 884 source modules.
-This increment leaves the RA files unchanged. Through `aa55df56`
+This increment leaves the RA files unchanged. Through `488dd80e`
 the only edit to either new SC file is the addition of
 [three token-key theorems](krishnaswami-pool-sides.md) at `efc4d371`.
 
@@ -309,7 +316,7 @@ root reaches 882 modules. The [RA layer](krishnaswami-ra-end-runs.md)
 covers the 111 imports of `SSA.RA`. The revised notes record
 the proof in §5.2 of `total-runs.md`, the RA and concurrent
 overviews, the Lean guide and the theorem list. Of the six RA
-proof files, only `AdequacyRuns` differs at `aa55df56`. See
+proof files, only `AdequacyRuns` differs at `488dd80e`. See
 [the changed hypotheses](#ra-validity-and-open-observers).
 
 **Earlier RA plan** ·

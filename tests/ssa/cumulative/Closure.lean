@@ -39,7 +39,9 @@ private def checkExports (env : Environment) : IO Unit := do
       if topic.startsWith "Krishnaswami" then
         families := families.insert m.module.getPrefix
   families := families.insert `Silmaril.SSA.RunCong.Interface
-  unless families.size == 75 do throw <| IO.userError s!"Found {families.size} public families"
+  for suffix in [`Generic, `SC.Conc, `SC.Std, `RA] do
+    families := families.insert (`Silmaril.SSA.KrishnaswamiLift ++ suffix)
+  unless families.size == 79 do throw <| IO.userError s!"Found {families.size} public families"
   for family in families.toList do
     forEachModuleInDir (family.toString.replace "." "/") fun suffix => do
       if suffix.getString! == "Thms" then
@@ -49,8 +51,10 @@ private def checkExports (env : Environment) : IO Unit := do
   IO.println s!"Checked theorem headers of {families.size} families."
 
 public def main (args : List String) : IO Unit := do
-  let source := args == ["source"]
-  unless source || args == ["joint"] do throw <| IO.userError "Expected source or joint"
+  let earlier := args == ["source-1d6c8bd4"]
+  let source := earlier || args == ["source"]
+  unless source || args == ["joint"] do
+    throw <| IO.userError "Expected source, source-1d6c8bd4 or joint"
   initSearchPath (← findSysroot)
   let root := if source then `SSA else `Silmaril.SSA.Krishnaswami2cf150ea.Thms
   let inputs : Array Import := #[{module := root}]
@@ -72,7 +76,8 @@ public def main (args : List String) : IO Unit := do
       seen ← visit env c seen
       count := count + 1
       if c.isTheorem then thms := thms + 1
-  if source && (files != 911 || count != 36703 || thms != 23021) then
+  let expected := if earlier then (899, 36591, 22932) else (911, 36703, 23021)
+  if source && (files, count, thms) != expected then
     throw <| IO.userError "Unexpected source inventory"
   IO.println s!"Audited {count} constants ({thms} theorems) in {files} modules."
   IO.println s!"Transitive axioms are {allowed.filter seen.contains}."

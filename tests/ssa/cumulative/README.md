@@ -4,9 +4,10 @@ The compiler of each checkout reads its own object files. The interchange
 file contains expression nodes, source positions and declaration kinds.
 Keep it in a temporary directory. You need a clean checkout of
 [Krishnaswami’s development](../../../NOTICES/KrishnaswamiSSA/README.md)
-at `2cf150eaba886f3be0bd3ebb420418dd3dac3aef`. Set `SSA_V2` to its
-absolute path. Run from the Silmaril root in Bash with both toolchains
-available through elan.
+at one of the two commits below. Set `SSA_V2` to its absolute path.
+Run both blocks from the Silmaril root in the same Bash session with
+both toolchains available through elan. Each source pin has a separate
+inventory. Both use the same Silmaril import and name map.
 
 ## Export under the source toolchain
 
@@ -14,15 +15,21 @@ available through elan.
 set -eu
 t="$PWD/tests/ssa/cumulative"
 out=$(mktemp -d)
+pin=$(git -C "$SSA_V2" rev-parse HEAD)
+case "$pin" in
+  2cf150eaba886f3be0bd3ebb420418dd3dac3aef) suffix='' ;;
+  1d6c8bd434038c55485d537832a945dc6a7d673c) suffix=-1d6c8bd4 ;;
+  *) echo "Unknown source pin" >&2; exit 1 ;;
+esac
 (
   cd "$SSA_V2/lean"
-  test "$(git rev-parse HEAD)" = 2cf150eaba886f3be0bd3ebb420418dd3dac3aef
   test -z "$(git status --porcelain -- .)"
   lake build SSA
-  lake env lean --run "$t/Closure.lean" source
+  lake env lean --run "$t/Closure.lean" "source$suffix"
   lake env lean -R "$t" -c "$out/export.c" "$t/Declarations.lean"
   lake env leanc -O2 -o "$out/export" "$out/export.c"
   lake env "$out/export" export > "$out/source.jsonl"
+  lake env "$out/export" export-rules > "$out/rules.jsonl"
   lake env "$out/export" dependencies > "$out/deps.tsv"
 )
 ```
@@ -34,17 +41,21 @@ m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
 lake build --wfail "+$m"
 lake env lean -DwarningAsError=true -DautoImplicit=false -c "$out/check.c" "$t/Declarations.lean"
 lake env leanc -O2 -o "$out/check" "$out/check.c"
-lake env "$out/check" verify "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
-python3 "$t/check.py" "$out/results.tsv" "$out/deps.tsv"
+lake env "$out/check" "verify$suffix" "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
+lake env "$out/check" verify-rules "$out/rules.jsonl" "$t/names.tsv" "$m" > "$out/rules.tsv"
+python3 "$t/check.py" --pin "${pin:0:8}" "$out/results.tsv" "$out/deps.tsv" "$out/rules.tsv"
 ```
 
-Both checks must pass. `verify` requires a distinct public kernel
+All three checks must pass. `verify` requires a distinct public kernel
 name and a matching type for each source name. For definitions
 it also compares values. `check.py` checks fingerprints of the
 source locations and dependencies, including generated helpers.
-It rejects missing rows, reused names and mismatches.
+It rejects missing rows, reused names and mismatches. `verify-rules`
+separately checks `CDerOn`, `CStep` and the 112 constructors of each.
+The source compiler gives these generated declarations no range.
+Their line number in the separate report is zero.
 
-For diagnostics, use `report` instead of `verify` to write the same
+For diagnostics at `2cf150ea`, use `report` instead of `verify` to write the same
 table without requiring every comparison to succeed. The columns
 give the source module, line, source name, Silmaril module, kernel
 name, type result and definition value result. Theorem bodies are
