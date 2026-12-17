@@ -1,7 +1,8 @@
 # Changing a loop’s representation with a pure map back
 
 **Case (b) is derivable with the typing convention of equations §4.1.**
-Given the typed premises and the common exit, exactly one check remains.
+For substitution-closed laws, given the typed premises and the common
+exit, exactly one check remains.
 Can the new loop be substituted into the forward map at the old entry?
 Silmaril proves the equivalence for both law tables. **The displayed
 premises alone do not suffice.** One cell gives a counterexample even
@@ -27,7 +28,7 @@ map back. In `h.ssubst π`, execution starts with `h`. Let `t` and
 2. At `M'`, run `u` and apply `π` to its backedge only. This must
    equal applying `π` first and running `t`.
 
-Then the old loop `x = fix s t` equals `h` followed by the new
+With the right endpoint typed, the old loop `x = fix s t` equals `h` followed by the new
 loop `y = fix s u`. Uniformity first gives `y = π.ssubst x`.
 Putting `h` in front cancels the round trip. There is no requirement
 that `π` followed by `h` be the identity.
