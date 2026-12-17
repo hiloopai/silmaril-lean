@@ -1,8 +1,8 @@
 module
 
-public import Silmaril.SSA.RunEffects.Forget.Thms
 public import Silmaril.SSA.RunEffects.ReservedLock.Thms
 public import Silmaril.SSA.RunEffects.SegmentBridge.Thms
+public import Silmaril.SSA.RunEffects.Structural.Thms
 
 /-!
 # Run effects with destination tags and reserved witness names
