@@ -27,7 +27,6 @@ open _root_.SSA.Designated.Ref.RunUniformity
 
 variable {A : Type} [DecidableEq A] [Infinite A] {R : Bool → CRuleD16 → Prop}
 
-
 /-- The finer model compares all five run observations and well-founded
 mark tests. It validates feedback for any square in that model. -/
 theorem ranked_unif : (rankedEq A).Unif :=
@@ -59,6 +58,21 @@ premise. Applies to both equations and typings. -/
 theorem sound_derivation {j : CJudg (thr A) (eff A)} (d : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) j) :
     j.Sem (fun _ => poolEq A) (effSem A) :=
   sound_runs _ d.toOn
+
+/-- T2 for regions and labels at either flag, with no restrictions
+on the rule selector. -/
+theorem CEq.holds_runs {b : Bool} {j : CEqJ (thr A)}
+    (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (j.judg b)) :
+    j.Holds (poolEq A) := by
+  cases j <;> exact sound_runs _ d
+
+/-- T3 in typed SC pool contexts, including both stuckness tests. -/
+theorem CEq.ctxEqR_runs {Γ : Ctx sigD16} {ξ : Comp Γ} {l : sigD16.LTy}
+    {L : LTyR (thr A).parts Γ l} {r t : CTm (thr A) Γ ξ l .reg} {P : CAssn (thr A) Γ} {b : Bool}
+    (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (.eqReg b L r t P)) :
+    Pool.Fill.CtxEqR (model A).Mt (thr A).sem (regTy L P) ∅ (regFill r) (regFill t) := by
+  obtain ⟨vr, vt, eq⟩ := ceqReg_poolEq_iff.mp (sound_runs _ d)
+  exact PoolEqAtR.ctxEqR equivariantD16 noInventD16 Heap.w1 not_blocked localActD16 vr vt eq
 
 /-- Every enabled derivable square transfers a budget for a fixed
 observer schedule. The target may use different delay bounds. -/

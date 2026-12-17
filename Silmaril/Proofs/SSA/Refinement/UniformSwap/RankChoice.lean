@@ -19,7 +19,6 @@ namespace SSA.Designated
 
 open _root_.SSA.Ref (Three)
 
-
 open _root_.SSA.Designated.SC
 
 open Nom SepAlg

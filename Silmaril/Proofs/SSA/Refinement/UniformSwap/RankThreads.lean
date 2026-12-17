@@ -25,7 +25,6 @@ variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
   (he : I.mach.Equivariant) (hi : I.mach.NoInvent) (hw : NomSepAlg.W1 A W)
   (hl : ∀ a, I.mach.LocalAct a)
 
-
 open Pool.UniformSwap.Proofs
 
 theorem MarkProofs.detachFork {X Z : Type} [Nominal A X] (v : A) (F G : T.Fml)

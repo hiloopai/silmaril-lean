@@ -55,10 +55,10 @@ theorem ranked_std
   refine hd.sound _ equivariantD16 noInventD16 Heap.w1 localActD16 specs_valid
     (EffGens.std equivariantD16 noInventD16 Heap.w1 localActD16 specs_valid (eff A) (eff_actValid A))
     ?_ (fun _ => keepsEff_teqEq) ?_ (fun b _ => u b) (fun b _ => EqSem.Unif.unifN (u b))
-  · rintro (_ | _) h
+  · rintro (_ | _) _
     · exact sat_teqEq_inner
     · exact ranked_laws
-  · rintro (_ | _) h
+  · rintro (_ | _) _
     · exact detSound_teqEq
     · exact ranked_det
 

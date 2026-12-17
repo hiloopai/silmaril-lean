@@ -319,7 +319,6 @@ theorem compose_right_stop (k : Test.{u}) (post : Within (PostDemand M sem Sp sd
     ⟨br, dst, start.known sb.supports, one.known head.supports, base, kept⟩
     (of_wsim (resume_splitRev hW) (fr good) k yes)
 
-
 theorem compose_right (k : Test.{u}) (post : Within (RankPost M sem sd Q d e) k)
     (mono : ∀ D V, D ⊆ V → Q D ⊆ Q V) (ds : FunSupports (↑sd : Set 𝔸) d) (base : sd ⊆ D)
     (head : M.SafeDRev sem Q (fun _ => ∅) D a p)
