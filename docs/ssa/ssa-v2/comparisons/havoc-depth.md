@@ -100,7 +100,9 @@ contribution cannot hide the difference. The test need never name
 the fresh address at entry.
 
 This is an invariant of **inner proofs**. The counters are absent
-from the real heap. The [outer problem](havoc-allocation.md#limits-of-a-countermodel)
+from the real heap. [Two outer tests](havoc-outer.md) prove that
+moving allocation past a larger reset requires both fork cancellation
+and fork motion on a token-free input. The [outer problem](havoc-allocation.md#limits-of-a-countermodel)
 asks for one derivation on unbounded inputs. The test cannot refute it.
 Changing writes and scheduler choice remain separate questions.
 [Free absorption](havoc-derivations.md#free-absorption-is-independent)
