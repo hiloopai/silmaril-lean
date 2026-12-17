@@ -95,8 +95,18 @@ All names below are in `SSA.RunEffects.DetLoop`.
   single part. The model theorem `of_release` assumes W1, persistent
   actions, equivariance, no invention of names, no blocking action,
   `DetSeq` and a supported deterministic nonreturning release program
-  at each part. Whether all such models without release programs satisfy
-  `DetLoop` is open here. The exiting-cutoff argument needs no release.
+  at each part. The exiting-cutoff argument needs no release.
+- In §7.11 (D6) at `26b65f27bbb41acd9277548fd81c824699bcaaa2`,
+  Krishnaswami describes a possible obstruction to an unrestricted
+  model theorem. In his example, each round can relinquish a smaller
+  share using more distinct names. An observer can demand the accumulated
+  shares. A base program with fixed finite support and nameless action
+  results would eventually run out of names. The author leaves the
+  model laws and the comparison for each round unchecked. This topic
+  neither formalizes that counterexample nor assumes the fresh-name
+  generator proposed in (D7). On the standard heap, a single program
+  can release the entire base part before any observer move. This avoids
+  having to reproduce the different rounds with one supply of names.
 - The clients of `lean/SSA/SC/Std/SoundOrder.lean` exclude `roInv` in
   both settings of the rule flag and `eqEffectReg`, `eqEffectLab` at
   flag false. These exclusions concern the clients. Neither limits the
