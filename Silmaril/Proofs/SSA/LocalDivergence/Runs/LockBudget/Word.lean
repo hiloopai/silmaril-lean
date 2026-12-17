@@ -93,7 +93,9 @@ private theorem spend (n : ℕ) (D : Finset ℕ) (i : ℕ) :
 theorem spend_marks (n : ℕ) (D : Finset ℕ) : Can scheduled n (D, atStage (.spend n), ⟨.wait, [], 0⟩) :=
   spend n D 0
 
-theorem many (D : Finset ℕ) (n : ℕ) : Many scheduled (D, atStage (.count n), ⟨.wait, [], 0⟩) := by
+private theorem choose_budget (D : Finset ℕ) (n k : ℕ) :
+    ∃ V, scheduled.SReach (D, atStage (.count n), ⟨.wait, [], 0⟩)
+      (V, atStage (.spend (n + k)), ⟨.wait, [], 0⟩) := by
   have path : ∀ k, ∃ V, scheduled.SReach (D, atStage (.count n), ⟨.wait, [], 0⟩)
       (V, atStage (.count (n + k)), ⟨.wait, [], 0⟩) := by
     intro k
@@ -103,12 +105,33 @@ theorem many (D : Finset ℕ) (n : ℕ) : Many scheduled (D, atStage (.count n),
       obtain ⟨V, p⟩ := ih
       obtain ⟨K, go⟩ := select (count_eq (n + k)) V true
       exact ⟨K, p.tail (wait_step go 0)⟩
-  intro k
   obtain ⟨V, p⟩ := path k
   obtain ⟨A, test⟩ := select (count_eq (n + k)) V false
   obtain ⟨U, commit⟩ := select (trial_eq (n + k)) A true
-  have committed := Sys.SReach.reach ((p.tail (wait_step test 0)).tail (wait_step commit 0))
-  exact prepend committed (can_le (spend_marks (n + k) U) (by omega))
+  exact ⟨U, (p.tail (wait_step test 0)).tail (wait_step commit 0)⟩
+
+theorem many (D : Finset ℕ) (n : ℕ) : Many scheduled (D, atStage (.count n), ⟨.wait, [], 0⟩) := by
+  intro k
+  obtain ⟨U, p⟩ := choose_budget D n k
+  exact prepend p.reach (can_le (spend_marks (n + k) U) (by omega))
+
+theorem finish (n : ℕ) :
+    ∃ V, scheduled.Reach (names, initial, ⟨.wait, [], 0⟩) (V, atStage (.spend 0), ⟨.wait, [], n⟩) := by
+  have walk : ∀ m D i, ∃ U, scheduled.Reach (D, atStage (.spend m), ⟨.wait, [], i⟩)
+      (U, atStage (.spend 0), ⟨.wait, [], i + m⟩) := by
+    intro m
+    induction m with
+    | zero => exact fun D _ => ⟨D, .refl _⟩
+    | succ m ih =>
+      intro D i
+      obtain ⟨K, _, _, a, mark, b⟩ := block (spend_eq m) D i
+      obtain ⟨U, p⟩ := ih K (i + 1)
+      rw [show i + 1 + m = i + (m + 1) by omega] at p
+      exact ⟨U, a.reach.trans ((Sys.Reach.move mark).trans (b.trans p))⟩
+  obtain ⟨D, p⟩ := choose_budget names 0 n
+  obtain ⟨U, path⟩ := walk n D 0
+  rw [Nat.zero_add] at p path
+  exact ⟨U, p.reach.trans path⟩
 
 theorem unlimited (D : Finset ℕ) : scheduled.Inf (D, atStage .extra, ⟨.wait, [], 0⟩) := by
   obtain ⟨V, first⟩ := select extra_eq D true

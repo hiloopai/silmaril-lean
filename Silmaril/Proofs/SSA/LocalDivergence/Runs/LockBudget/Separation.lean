@@ -61,7 +61,15 @@ theorem counting_path (i : ℕ) :
     system.step (names, atStage (.count i), .wait) (names, atStage (.count (i + 1)), .wait) ∧
     (∀ b t, ¬ system.move (names, atStage (.count i), .wait) b t) ∧
     Many scheduled (names, atStage (.count i), ⟨.wait, [], 0⟩) :=
-  ⟨advance subset_rfl start fits (count_eq i) true, disabled names i, many names i⟩
+  ⟨advance subset_rfl start fits (count_eq i) true, disabled names (.count i), many names i⟩
+
+theorem completed (n : ℕ) :
+    ∃ V, scheduled.Reach (names, initial, ⟨.wait, [], 0⟩) (V, atStage (.spend 0), ⟨.wait, [], n⟩) ∧
+      system.step (V, atStage (.spend 0), .wait) (V, atStage (.spend 0), .wait) ∧
+      ∀ b t, ¬ system.move (V, atStage (.spend 0), .wait) b t := by
+  obtain ⟨V, p⟩ := finish n
+  have inc : names ⊆ V := reach_names p
+  exact ⟨V, p, advance inc (start.mono inc) fits idle_eq true, disabled V _⟩
 
 theorem order :
     LeRet (model ℕ).Mt (thr ℕ).sem names (run (.count 0)) (run .extra) (share false) ∧

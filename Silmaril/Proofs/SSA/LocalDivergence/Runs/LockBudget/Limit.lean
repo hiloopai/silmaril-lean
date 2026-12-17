@@ -160,9 +160,11 @@ private theorem no_move (a : Waiting s) (h : system.move s b t) : False := by
   obtain ⟨_, yes, _, b⟩ := progress h
   exact no (yes (b wait)).1
 
-theorem disabled (D : Finset ℕ) (n : ℕ) (b : Bool) (t : Finset ℕ × Config × Phase) :
-    ¬ system.move (D, Cfg.one table 2 (run (.count n)) (share false) none, .wait) b t :=
-  no_move ⟨n, .inl (alone _), rfl, blank (R := predicate) (FMap.val_insert_self _ _ _)⟩
+theorem disabled (D : Finset ℕ) (u : Stage) (b : Bool) (t : Finset ℕ × Config × Phase) :
+    ¬ system.move (D, atStage u, .wait) b t := by
+  intro h
+  obtain ⟨_, yes, _, wait⟩ := progress h
+  exact blank (R := predicate) (FMap.val_insert_self _ _ _) (yes (wait rfl)).1
 
 private theorem transition (h : system.tr s t) (a : Waiting s) :
     Waiting t ∨ ∃ n, Reserve t.2.1 n := by
