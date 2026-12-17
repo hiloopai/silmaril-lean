@@ -9,6 +9,7 @@ revision `95e9c8ce9ffb4a0ef2b90529e09df2e79f50fad2`.
 Independent Silmaril extension to a common ceiling. See `NOTICES/KrishnaswamiSSA`. -/
 
 public section
+
 universe u
 
 namespace SSA.Pool.EqualCeiling
