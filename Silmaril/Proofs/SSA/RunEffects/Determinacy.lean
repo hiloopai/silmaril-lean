@@ -30,7 +30,7 @@ theorem Proofs.rigid (det : Det M sem Sp D d p) (total : NoFault.RunTotal M sem 
     (le : LeR M sem Sp D c d p) : EquivR M sem Sp D c d p := by
   obtain ⟨b, hb, hdet, bound⟩ := det
   have pers : Machine.Acts M.PersAct b :=
-    ⟨fun _ => True, trivial, fun _ a _ _ _ => ⟨hp a, fun _ => trivial⟩⟩
+    Machine.Acts.mono (fun a _ => hp a) (Machine.acts_true _)
   have one := hdet _ rfl _ _ (SepAlg.join_emp p.1)
   have done : NoFault.RunTotal M sem Set.univ Sp D b.thrF p := by
     by_cases hx : ∃ B x w, M.Exits b p.1 B x w

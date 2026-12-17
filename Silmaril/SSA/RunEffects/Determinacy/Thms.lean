@@ -27,6 +27,22 @@ variable {A F W X : Type u} [DecidableEq A] [Infinite A] [Nominal A F] {S : ActS
 variable (hw : NomSepAlg.W1 A W) (he : M.Equivariant) (hi : M.NoInvent)
   (hp : ∀ a, M.PersAct a) (h0 : ∀ a w, M.step a w ≠ some ∅)
   (hs : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
+
+include hw hs in
+/-- A supported persistent deterministic machine tree supplies its own run domain. -/
+theorem Det.base {b : Tree S.R X} (hb : Supports (↑D : Set A) b)
+    (pers : Machine.Acts M.PersAct b) (det : M.Det b {p.1}) :
+    Det M sem (fun _ => ∅) D b.thrF p :=
+  let nf := (det _ rfl _ _ (SepAlg.join_emp p.1)).1
+  ⟨b, hb, det, .refl ((Refinement.RunOrder.childStops_iff hw hs (Tree.childStops_thrF b)).mpr
+    (DeterministicPools.domain hw pers hb nf))⟩
+
+include hw hs in
+theorem Det.frame {f pf : Part A W F} (h : Det M sem (fun _ => ∅) D c p) (hj : SepAlg.Join p f pf) :
+    Det M sem (fun _ => ∅) D c pf :=
+  let ⟨b, hb, det, le⟩ := h
+  ⟨b, hb, Machine.psiDet_frame (D := D) det hj.1, Refinement.RunOrder.frame hw hs le hj⟩
+
 include hw he hi hp h0 hs
 
 theorem Det.rigid (det : Det M sem Sp D d p) (total : NoFault.RunTotal M sem Set.univ Sp D d p)

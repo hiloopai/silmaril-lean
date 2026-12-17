@@ -30,10 +30,10 @@ variable {A F W X : Type u} [DecidableEq A] [Infinite A] [Nominal A F] {S : ActS
   {c d : Tree (thrSigF A F S).R X} {p : Part A W F}
 
 theorem Ro.lower (le : LeR M sem Sp D c d p) (h : Ro M sem Sp D d p) : Ro M sem Sp D c p :=
-  h.imp (fun ⟨x,hx⟩ => ⟨x, le.trans hx⟩) le.trans
+  h.imp (fun ⟨x, hx⟩ => ⟨x, le.trans hx⟩) le.trans
 
 theorem Det.lower (le : LeR M sem Sp D c d p) (h : Det M sem Sp D d p) : Det M sem Sp D c p :=
-  let ⟨b,hb,hd,h⟩ := h
+  let ⟨b, hb, hd, h⟩ := h
   ⟨b, hb, hd, le.trans h⟩
 
 theorem Nb.lower (le : LeR M sem Sp D c d p) (h : Nb M sem Sp D d p) : Nb M sem Sp D c p :=
@@ -46,6 +46,12 @@ theorem Holds.lower {π : Pred} (le : LeR M sem Sp D c d p) (h : Holds M sem Sp 
 theorem Holds.congr (eq : EquivR M sem Sp D c d p) (π : Pred) :
     Holds M sem Sp D c p π ↔ Holds M sem Sp D d p π :=
   ⟨lower eq.2, lower eq.1⟩
+
+/-- Both read-only bounds are rigid for the five observations. -/
+theorem Ro.equiv_iff (hw : NomSepAlg.W1 A W) (he : M.Equivariant)
+    (hs : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ)) :
+    Ro M sem Sp D c p ↔ (∃ x, EquivR M sem Sp D c (Tree.ret x) p) ∨ EquivR M sem Sp D c ⊥ p :=
+  Proofs.equiv_iff hw he hs
 
 theorem Ro.ret {x : X} (hx : Supports (↑D : Set A) (Tree.ret x : Tree (thrSigF A F S).R X)) :
     Ro M sem Sp D (Tree.ret x) p :=
@@ -75,7 +81,7 @@ theorem Ro.holds (h : Ro M sem Sp D c p) (π : Pred) : Holds M sem Sp D c p π :
 /-- Under (I0) every valid base bound is nonblocking, even one that diverges. -/
 theorem Det.nb (h0 : ∀ a w, M.step a w ≠ some ∅) (h : Det M sem Sp D c p) :
     Nb M sem Sp D c p :=
-  let ⟨_,_,_,le⟩ := h
+  let ⟨_, _, _, le⟩ := h
   Nb.lower le (BaseProgress.avoids h0 (Refinement.RunOrder.domain le.valid'))
 
 end SSA.RunEffects
