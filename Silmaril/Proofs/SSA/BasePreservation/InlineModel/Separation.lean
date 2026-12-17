@@ -140,15 +140,22 @@ theorem inhabited_entry : ∃ γ, (((entry N).star (keys.cells (some 0))).sat γ
   · rw [Keys.mem_cells, keys_val]
     exact ⟨0, Or.inr rfl, j⟩
 
+theorem rejects (k : ℕ) {K M : LTyR Md (Addr :: Params) (.arr .unit)}
+    {u : RTm Md (Addr :: Params) (.arr .unit) .reg} {H : Assn Md (Addr :: Params)}
+    (p : (entry N).Entails H) (d : ValidReg .part M u H ε) (e : instrument keys u = u) :
+    ¬ Interpreted (.eqReg K (inlined N k).c.wk u H) := by
+  intro h
+  obtain ⟨γ, a⟩ := inhabited_entry (N := N)
+  have eq := (h keys).2.2
+  rw [e] at eq
+  have v := ValidReg.frame Heap.w1 (d.conseq p) (keys.cells (some 0))
+  exact distinguish keys (changed k) v a
+    (eq.conseq (fun γ _ ⟨x, y, b, c, j⟩ => ⟨x, y, p γ b, c, j⟩))
+
 theorem not_at (k : ℕ) (K : LTyR Md (Addr :: Params) (.arr .unit)) :
     ¬ Proven (.eqReg K (inlined N k).c.wk (RTm.specTm (input N) (output N k)).wk
-      ((input N).wk.and .fresh)) := by
-  intro h
-  obtain ⟨γ, p⟩ := inhabited_entry (N := N)
-  have e := (sound h keys).2.2
-  have b := ValidReg.frame Heap.w1 (valid h).2.1 (keys.cells (some 0))
-  rw [instrument_spec] at e
-  exact distinguish keys (changed k) b p e
+      ((input N).wk.and .fresh)) :=
+  fun h => rejects k (fun _ _ v => v) (valid h).2.1 (instrument_spec k) (sound h)
 
 theorem endpoints (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
     let L : LTyR (model N) Params (.arr .unit) := .arr .unit .top .one

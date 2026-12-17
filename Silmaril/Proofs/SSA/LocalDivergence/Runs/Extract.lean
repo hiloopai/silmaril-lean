@@ -36,9 +36,11 @@ open Pool.UniformSwap.Contact
 variable (hf : Pool.RunLimit.FiniteOutcomes I.Mt) (h : Square (EqSemRuns.pool T he hi hw hl) Q J J' sc c c' τ)
   (no : ¬ SourceTest T J sc c τ)
 
-include hf h no in
-private theorem compare_swap {i j : 𝔸} (sub : sc ∪ supp x ⊆ D) (add : j ∈ D)
-    (mem : (x, p) ∈ Machine.namesPost (admitted T J) D) (ok : PrivateSwap sc τ x p i j) :
+include hf h in
+/-- Isolate the witness for this particular ordered pair of names. -/
+theorem compare_swap {i j : 𝔸} (sub : sc ∪ supp x ⊆ D) (add : j ∈ D)
+    (mem : (x, p) ∈ Machine.namesPost (admitted T J) D) (ok : PrivateSwap sc τ x p i j)
+    (same : ¬ SwapWitness T J sc c τ D x p i j) :
     LeRet I.Mt T.sem D (Tree.dagger c x) (Tree.dagger c (FinPerm.swap i j • x)) p := by
   obtain ⟨eq, other, sy, _⟩ := swap_data (restrict_square he hi hw hl h) sub add mem ok
   obtain ⟨base, sx⟩ := Finset.union_subset_iff.mp sub
@@ -48,8 +50,8 @@ private theorem compare_swap {i j : 𝔸} (sub : sc ∪ supp x ⊆ D) (add : j �
   rw [eq] at back
   apply complete he hi hw hl h base ax mem hf back
   intro test
-  apply no
-  refine ⟨D, x, p, i, j, sub, add, ⟨mem.1.1, mem.2⟩, ok, sy, ⟨other.1.1, other.2⟩, eq, ?_, test,
+  apply same
+  refine ⟨sub, add, ⟨mem.1.1, mem.2⟩, ok, sy, ⟨other.1.1, other.2⟩, eq, ?_, test,
     batch_test he hi hw hl h.left sub (reverse he hi hw hl h base ax mem).valid' test⟩
   intro n
   have a := batches he hi hw hl h base ax mem n
@@ -60,11 +62,11 @@ private theorem compare_swap {i j : 𝔸} (sub : sc ∪ supp x ⊆ D) (add : j �
 include hf h no in
 private theorem swaps : SwapInvariant I.Mt T.sem (admitted T J) sc c τ := by
   intro D x p i j sub add mem ok
-  refine ⟨compare_swap he hi hw hl hf h no sub add mem ok, ?_⟩
+  refine ⟨compare_swap he hi hw hl hf h sub add mem ok (fun w => no ⟨_, _, _, _, _, w⟩), ?_⟩
   obtain ⟨_, my, sy, inv⟩ := swap_data (restrict_square he hi hw hl h) sub add mem ok
   have iy := sub (Finset.mem_union_right _ (Finset.mem_sdiff.mp ok.1).1)
-  have cmp := compare_swap he hi hw hl hf h no (Finset.union_subset (Finset.subset_union_left.trans sub) sy)
-    iy my inv
+  have cmp := compare_swap he hi hw hl hf h (Finset.union_subset (Finset.subset_union_left.trans sub) sy)
+    iy my inv (fun w => no ⟨_, _, _, _, _, w⟩)
   have exchange : FinPerm.swap j i = (FinPerm.swap i j)⁻¹ := by
     rw [FinPerm.swap_inv]
     apply FinPerm.ext

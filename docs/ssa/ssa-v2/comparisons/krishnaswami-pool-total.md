@@ -16,6 +16,8 @@ names and added the clients on 17 December 2026.
 
 For the related question of replay from a prescribed solo return, see
 [sequencing and iteration in §7.14](deterministic-done-bind.md).
+For upper trees shared by multiple holdings, see
+[total witnesses for loops and read-only invariants](uniform-total.md).
 
 ## Get the return bound
 

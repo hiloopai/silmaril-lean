@@ -15,6 +15,11 @@ The following independent Silmaril proofs use his SC pool, scheduler
 and ordinal ranks. They leave the five observations and the typing
 rules unchanged.
 
+See [Krishnaswami’s X4 at `95e9c8ce`](krishnaswami-pool-levels.md)
+for two trees equal on runs that differ in threadwise total safety.
+The worked heap example returns with both locks restored even though
+the second acquisition violates the level rule.
+
 Import [`Silmaril.SSA.TotalRuns.Thms`][api]. All names below are in
 `SSA.TotalRuns`.
 
@@ -80,7 +85,9 @@ initial pool back to itself. It can repeat forever, leaving even an
 immediate return unscheduled. The pool satisfies both `FiniteSteps`
 and `Sys.Inf`. P2 gives neither fairness nor freedom from deadlock.
 See [O1 and O2](../current.md#total-triples-on-runs) for the
-separate questions about composing total witnesses.
+separate questions about composing total witnesses. The
+[O1 loop rule](total-variant-loop.md) constructs a common tree from
+uniform round bounds and tests both initial and feedback coverage.
 
 ## Reproduce
 

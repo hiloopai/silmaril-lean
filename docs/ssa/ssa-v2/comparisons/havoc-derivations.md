@@ -5,6 +5,8 @@
 See the [notice](../../../../NOTICES/KrishnaswamiSSA) for provenance.
 The results in [HavocDerivations](../../../../Silmaril/SSA/HavocDerivations/Thms.lean)
 are new proofs using the original concurrent calculus.
+[HavocResponse](#free-absorption-is-independent) proves that the
+unrestricted havoc-past rule cannot be derived from its standard table.
 
 ## What L1 establishes
 
@@ -77,6 +79,86 @@ two original-signature results.
 | --- | --- |
 | §4.8 `cell_past` | Move just the removal of the second reset to the left of the primitive. The first reset is now immediately followed by removal. Cancel it by `havocFree` and move removal back. The suffix can use the primitive response and the restored cell. |
 | §4.11 `cell_commute_of_ignores` | If the suffix satisfies the ignores equation at the split postcondition, insert the second reset by congruence and use `cell_past`. This includes free. The suffix premise matters on the separating example above. |
+
+## Free absorption is independent
+
+**A precise part of at most three cells suffices.** In the original
+semantics, `H free H r` and `free H r` agree. For the
+[response test below](../../../../Silmaril/SSA/HavocResponse/Free/Defs.lean),
+neither flag of `CDer Std.specs Std.eff Std.ax` derives their equation.
+This answers the free-absorption question in the
+[L1 addendum](../concurrent.md#havoc-in-the-original-concurrent-table).
+The text gives havoc-past as a rule. Its validity and the rule itself
+are unaffected. The question here is whether the constructors in
+`lean/SSA/Conc/Rules.lean`, `Conc/EqLaw.lean` and `Std/AxAgree.lean`
+at the above revision suffice without adding that rule.
+
+Take locations `x, y, l`. Free acts on `l`, with ghost argument unit.
+Let `Q` be the disjunction of these separating products.
+
+* `x ↦ 1 ∗ y ↦ −`
+* `x ↦ − ∗ y ↦ 1`
+* `x ↦ 0 ∗ y ↦ 0 ∗ l ↦ 0`
+
+Here `−` allows any value. In a common heap the values at `x, y`
+determine the entire part, even where the first two alternatives overlap.
+Aliasing eliminates alternatives that require two copies of one key.
+The input is exactly `liftA (Q ∗ Pre)`. The suffix sends free's
+response straight to the exit requiring `liftA (Q.wk ∗ Post)`.
+
+### Why the original rules cannot prove it
+
+The new [interpretation](../../../../Silmaril/SSA/HavocResponse/Defs.lean)
+changes only the predicate of unit inhales. It can restrict a refill to
+all-zero parts when the predicate has such a member, requires two
+distinct keys and contains the full first two alternatives above.
+For distinct keys in this example, the only selected part is the triple.
+Start with `x ↦ 1 ∗ y ↦ 1` beside `l ↦ 0`. The first reset of
+`H free H r` cannot refill while `l` is occupied. In `free H r`
+the cell is gone by then, so the refill can run and the program can
+exit. The [pool comparison](../../../../Silmaril/Proofs/SSA/HavocResponse/Comparison.lean)
+uses Krishnaswami's converse bridge for token-free trees
+(`lean/SSA/Thread/PoolUnbridgeOrder.lean`, revision
+`dc2923236a7349a66e9b3a9670d6590f23c112b5`) to recover a matching
+exit from any alleged interpreted pool equality.
+
+The crucial step is [soundness for every original judgment](../../../../Silmaril/SSA/HavocResponse/Sound/Thms.lean).
+Selection fixes single-cell and available inhales. Two mandatory keys
+also prevent selection at a fresh argument where availability is required.
+A precise enlargement retains both keys and the same unique zeroed
+member. Otherwise a missing key would allow extension by a compatible
+two-cell member, violating precision. This gives the
+[moving-frame comparison](../../../../Silmaril/SSA/HavocResponse/Peak/Thms.lean)
+for successive resets. In the proof, a target table accepts only
+semantically verified prefix agreements. Every original table entry is
+preserved, and the induction includes effect transfer, recursive labels
+and the outer thread laws.
+
+In [`SSA.HavocResponse.Free`](../../../../Silmaril/SSA/HavocResponse/Thms.lean),
+`precise`, `bound`, `entry_inhabited` and `typed` check the example.
+`standard` proves the original typed-tree and pool comparisons.
+`separated` distinguishes the interpreted pools. `not_derivable`
+excludes the original response equation for every infinite name type
+and both flags. By `response_iff`, `not_universal` excludes the law
+quantified over all frames, exits and typed suffixes. `obstruction`
+applies the same argument to other predicates whose selected refills
+all require the freed key.
+
+The [client](../../../../tests/ssa/HavocResponse.lean) expands the
+response equation and derives it with `ActionRules.Laws.absorb`.
+Thus the extension strictly enlarges derivability. The
+[base S2 separation](https://github.com/hiloopai/silmaril-lean/pull/13123)
+uses an empty equation table. This concurrent result uses the full
+standard table and makes no claim about weakening or label equations.
+
+Additional checks from the repository root follow.
+
+```sh
+lake build --wfail +Silmaril.SSA.HavocResponse.Thms +Silmaril.SSA.ContextsComparison.ActionRules.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/HavocResponse.lean
+lake env leanchecker --fresh Silmaril.SSA.HavocResponse.Thms
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 HavocResponse
+```
 
 ## Allocation and changes of footprint
 
@@ -160,7 +242,8 @@ does not infer a single derivation by an infinitary rule.
 For a named cell, exchange across changing writes and choice with
 an arbitrary suffix remains open here. For general precise
 predicates these proofs do not settle either placement across
-changing writes or choice, or absorption across free. For allocation
+changing writes or choice. The free separation uses release of
+an address, so it does not settle those questions. For [allocation](havoc-allocation.md)
 the remaining cases concern larger incoming parts at flag `false`
 and inputs with no uniform size bound at flag `true`. Finiteness of
 each individual heap does not supply a bound for an entire predicate.

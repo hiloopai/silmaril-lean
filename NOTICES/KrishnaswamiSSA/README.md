@@ -104,6 +104,27 @@ the deterministic converse under locality. The [release guide](../../docs/ssa/ss
 identifies his five thread modules and standard heap soundness module
 under `lean/SSA/SC/`, and compares them with Silmaril's independent proofs.
 
+## Total triples on runs
+
+At `2a6dc9b04c26ee5d743c6330178da0673a4bf605`, **Neel Krishnaswami**
+proves closed totality below a witness and finiteness of internal work
+on each run. The [SC guide](../../docs/ssa/ssa-v2/krishnaswami-total-runs.md)
+indexes the five new modules and distinguishes them from Silmaril's
+independent theorems and client. The Git trees are
+`f189e6361bb3357d7e0f69e3785e448b591d71d6` for `lean/` and
+`a6bf01a2ff7ade2a9371f1425b30beff02c89a71` for `notes/`.
+
+At `63e9a0d7f722db5903860cc7a6fef1b6679a1658`, Krishnaswami
+proves soundness in the partial RA relation on erased SC runs.
+The [RA guide](../../docs/ssa/ssa-v2/krishnaswami-ra-erased-runs.md)
+indexes `lean/SSA/RA/SafetyRunsErase.lean`. The Git trees are
+`f2f94bd295d834ffe5219031088d6866490daa55` for `lean/` and
+`0f2c1ec239ad0ab1a80d76dc8425fa73dbeb6e5f` for `notes/`.
+At `d92c7ea60350d4e818fe68f39d23bc43f1a14b41` he proposes
+three native end theorems in `total-runs.md` §5.2. Silmaril
+supplies the comparison and the clients using its independent
+closed scheduler proofs.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)
@@ -129,6 +150,16 @@ atomic relabelling and counter. The [decision 67 comparison](../../docs/ssa/ssa-
 identifies his results and Silmaril's independent tests.
 The Git trees are `6cfcc5f1568ca74968d48025a48e051115ff4b04`
 for `lean/` and `6210aceb35ecb174903efe93e8195f5bc4e43b6a` for `notes/`.
+
+## Lock levels and equality on SC runs
+
+**Neel Krishnaswami** wrote `lean/SSA/SC/Thread/PoolTotLevels.lean`
+in *ssa-v2* at `95e9c8ce9ffb4a0ef2b90529e09df2e79f50fad2`.
+The Git trees are `9a64cc33849163d464f71b0592f054e428125813`
+for `lean/` and `52cc0fddef2f5288a65551e182b2fa1b71490ad8` for `notes/`.
+The [X4 guide](../../docs/ssa/ssa-v2/comparisons/krishnaswami-pool-levels.md)
+indexes his proofs for the four operations in `notes/concurrent/total-runs.md`
+§3.3 and distinguishes Silmaril’s clients on strict decrease and the standard heap.
 
 ## Erasure on the standard RA machine
 
@@ -168,6 +199,18 @@ At `49fd2e6a887431e970d0ac7d1bf321a7ff42da72`, Krishnaswami makes
 records the two revised source files. The Git trees are
 `35b3c77e5dc921030de8b38a919f1d8f0723614d` for `lean/` and
 `422b9d1b6d09d8b8eb7d94fb6b324d3bf8961302` for `notes/`.
+
+## Token support and heap renaming
+
+**Neel Krishnaswami** wrote the definitions and proofs in
+`lean/SSA/SC/Thread/PoolTokNamed.lean` and `lean/SSA/SC/Std/TokNamed.lean`
+in *ssa-v2* at `cd7d3314710bc0bb2a140bbb4a6c12b79718d731`.
+The Git trees are `a78f4c0ee3d5accdd93d6d7d599a0c3f19bacc8a` for `lean/`
+and `e06ca2687eb5f1aee50d850de96ef7bc9739a46d` for `notes/`.
+The [file table](../../docs/ssa/ssa-v2/delta-tok-named.tsv) includes
+both new imports in `lean/SSA/SC.lean`. The [comparison](../../docs/ssa/ssa-v2/krishnaswami-tok-named.md)
+covers (F) and (V) in `notes/concurrent/refinement.md` §4.15
+and Silmaril’s application to lock repair.
 
 ## Loop uniformity on valid runs
 

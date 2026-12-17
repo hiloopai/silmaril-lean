@@ -38,7 +38,9 @@ determinacy check.
 
 **Total read-only invariance fails** in the standard model with
 natural-number names (`StandardClosedRuns.not_total_roInv`). The
-last row therefore cannot establish the result there. Use
+last row therefore cannot establish the result there.
+[Krishnaswami’s later proof](krishnaswami-shared-contexts.md)
+uses fewer rules and needs no invariant premise. Alternatively, use
 `StandardClosedRuns.prog3_context` to obtain the same conclusion
 from the derivation. `prog3_outPlus` computes the sole scheduler
 result in every heap.
