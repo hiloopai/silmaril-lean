@@ -72,7 +72,7 @@ theorem no_typing (μ : Mode) : ¬ Lockset.Ref.CDer Sg E Ax (.lab μ K ((h A).ss
 theorem no_typingRun (μ : Mode) : ¬ RunOrder.Ref.CDer Sg E Ax (.lab μ K ((h A).ssubst (loop A)) (M A)) :=
   fun d => no_typing μ d.toHistorical
 
-/-- Refutes the source conclusion for `y = loop A`, even with all
+/-- Excludes the conclusion for `y = loop A`, even with all
 historical rules available. Independent of the table of user axioms. -/
 theorem no_equation (b : Bool) : ¬ Lockset.Ref.CDer Sg E Ax (.eqLab b K y ((h A).ssubst (loop A)) (M A)) :=
   fun d => fails (necessary d).2
@@ -80,6 +80,24 @@ theorem no_equation (b : Bool) : ¬ Lockset.Ref.CDer Sg E Ax (.eqLab b K y ((h A
 /-- No derivation with the revised laws either. -/
 theorem no_equationRun (b : Bool) : ¬ RunOrder.Ref.CDer Sg E Ax (.eqLab b K y ((h A).ssubst (loop A)) (M A)) :=
   fun d => no_equation b d.toHistorical
+
+/-- Allowing independent effects in the §4.1 presupposition does not help. -/
+theorem no_endpoint : ¬ Endpoint (Lockset.Ref.CDer Sg E Ax) K ((h A).ssubst (loop A)) (M A) := by
+  rintro ⟨_, _, _, he, d⟩
+  exact fails fun γ x w hw => necessary d γ x w (by rwa [LTyR.at_eq_of_set_eq he])
+
+theorem no_endpointRun : ¬ Endpoint (RunOrder.Ref.CDer Sg E Ax) K ((h A).ssubst (loop A)) (M A) := by
+  rintro ⟨u, v, hu, hv, d⟩
+  exact no_endpoint (Sg := Sg) (E := E) (Ax := Ax) ⟨u, v, hu, hv, d.toHistorical⟩
+
+/-- With substitution-closed laws the entering map needs read-only
+invariance. Otherwise S4 would type the impossible target. -/
+theorem needs_invariance (laws : Designated.Ref.CLaw.SubstClosed (eff A) Ax)
+    {R : Bool → SSA.Ref.CRuleD16 → Prop}
+    (d : Lockset.Ref.CDerOn Sg (eff A) Ax R (.lab .part (M A) (h A) (M A))) : R false .roInv := by
+  by_contra no
+  have dx := (premises (Sg := Sg) (Ax := Ax) false).projected.toCDer
+  exact no_typing .part (d.ssubst_lab_of_noRoInv laws no id dx)
 
 /-- The two terms are semantically equal on all five SC observations. -/
 theorem semantic : Designated.SC.CEqLab (RunOrder.SC.Std.poolEq A) (L A) (loop A)

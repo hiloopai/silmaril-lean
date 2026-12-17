@@ -83,13 +83,14 @@ private theorem back (b : Bool) :
 private abbrev J (A : Type) [DecidableEq A] [Infinite A] := LTyR.prod (L A) (M A)
 private abbrev H : Comp (.unit :: G) := (Comp.c .nil).g
 
-private theorem body : D Sg Ax (.lab .tot (J A) (t A) (M A)) := by
+private theorem bodyAt {w : CTm (thr A) (.unit :: G) H (.prod U U) (.lab (.prod U U))}
+    (st : D Sg Ax (.lab .tot (J A).wk.wk w (J A).wk.wk)) :
+    D Sg Ax (.lab .tot (J A) (.lam (.observe .unit (cell A {0}) (.app (.fst w) (.var .z)))) (M A)) := by
   refine .lam (𝓔 := eff A) (ε := Fx.one) trivial .tot ?_
   refine .subEffectReg trivial .tot ?_ combine
   refine .conseq trivial .tot ?_ (covers (Set.mem_singleton 0))
   refine .observe (𝓔 := eff A) (ε := Fx.one) trivial .tot .unit (fun γ _ => functional _ γ)
     (fun _ _ => trivial) ?_
-  have st : D Sg Ax (.lab (ξ := H) .tot (J A).wk.wk .stoup (J A).wk.wk) := .stoup trivial .tot
   have d := RunOrder.Ref.CDerOn.app (𝓔 := eff A) (ε := Fx.one) trivial .tot
     (.fst trivial .tot st) (.var .z) (Fx.le_refl _)
   exact .conseq trivial .tot d (fun _ _ _ => trivial)
@@ -109,16 +110,18 @@ private theorem round (b : Bool) : D Sg Ax (.eqLab b (J A)
 theorem premisesRun (b : Bool) : Premises A (RunOrder.Ref.CDerOn Sg (eff A) Ax Rules) b := by
   have de : D Sg Ax (.lab .tot (M A) (h A) (M A)) :=
     .lam (𝓔 := eff A) trivial .tot typedEnter
-  refine ⟨.stoup trivial .tot, body, de, .stoup trivial .tot, .stoup, ?_, back b, round b,
+  have st : D Sg Ax (.lab (ξ := H) .tot (J A).wk.wk .stoup (J A).wk.wk) := .stoup trivial .tot
+  have body : D Sg Ax (.lab .tot (J A) (t A) (M A)) := bodyAt st
+  refine ⟨.stoup trivial .tot, body, de, .stoup trivial .tot, .stoup, ?_, back b,
+    bodyAt (.pair trivial .tot (.fst trivial .tot st) (.snd trivial .tot st)), round b,
     .forgetLab trivial de, .fix trivial (.stoup trivial .part) (.forgetLab trivial body)⟩
   intro γ x y q _ _
   cases x; cases y
   exact Finset.subset_union_right.trans Finset.subset_union_left
 
-
 theorem premises (b : Bool) : Premises A (Lockset.Ref.CDerOn Sg (eff A) Ax Rules) b := by
-  obtain ⟨ex, bt, dh, dp, pure, names, back, sq, hr, dx⟩ := premisesRun (Sg := Sg) (Ax := Ax) b
+  obtain ⟨ex, bt, dh, dp, pure, names, back, typed, sq, hr, dx⟩ := premisesRun (Sg := Sg) (Ax := Ax) b
   exact ⟨ex.toHistorical, bt.toHistorical, dh.toHistorical, dp.toHistorical, pure, names,
-    back.toHistorical, sq.toHistorical, hr.toHistorical, dx.toHistorical⟩
+    back.toHistorical, typed.toHistorical, sq.toHistorical, hr.toHistorical, dx.toHistorical⟩
 
 end SSA.LoopRetraction.Observation.Example.Proofs

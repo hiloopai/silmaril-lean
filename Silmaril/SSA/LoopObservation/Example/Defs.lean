@@ -68,6 +68,8 @@ structure Premises (D : CJudg (thr A) (eff A) → Prop) (b : Bool) : Prop where
   pure : (π A).Pure
   names : (π A).KeepsNames (M A)
   back : D (.eqLab b (M A) ((h A).ssubst (π A)) .stoup (M A))
+  roundTyped : D (.lab .tot (.prod (L A) (M A))
+    ((t A).ssubst (.pair (.fst .stoup) ((π A).ssubst (.snd .stoup)))) (M A))
   round : D (.eqLab b (.prod (L A) (M A))
     ((t A).ssubst (.pair (.fst .stoup) ((π A).ssubst (.snd .stoup))))
     ((π A).ssubst (t A)) (M A))
