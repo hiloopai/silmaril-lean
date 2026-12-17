@@ -246,26 +246,34 @@ witnesses (QT2), restrict the rule (Q) and choose inductive
 **Third reading of uniformity** · `6c4d10a5469c7167da77163bcb62081540d55578`,
 notes tree `0d9db3b3d807fe41590e2dd2ce5a57618ba27627`.
 Only `concurrent/refinement.md` §4.15 changed from `cd7d3314`.
-Both manuscript updates preserve the entire Lean tree below.
+Both `6c4d10a5` and `8f8ab9a1` keep the Lean tree at `cd7d3314`.
 
 **SC release** · `cd7d3314710bc0bb2a140bbb4a6c12b79718d731`,
 notes tree `e06ca2687eb5f1aee50d850de96ef7bc9739a46d`.
 Krishnaswami revises refinement §4.15, equations §4.11, the
-concurrent overview and the Lean guide. The [SC release](krishnaswami-tok-named.md)
-provides both new modules imported by the SC umbrella. At this revision
-the source Lean tree is
+concurrent overview and the Lean guide. The [SC delta from
+`ccc6d3b1`](delta-tok-named.tsv) adds `SC/Thread/PoolTokNamed`
+and `SC/Std/TokNamed` to the SC root. Import
+[`Silmaril.SSA.KrishnaswamiTokNamed.Thms`](krishnaswami-tok-named.md)
+from [#13154](https://github.com/hiloopai/silmaril-lean/pull/13154)
+for all seven declarations. The source Lean tree is
 `a78f4c0ee3d5accdd93d6d7d599a0c3f19bacc8a` with 884 source modules.
-The RA files are unchanged.
+This increment leaves the RA files unchanged. Through `aa55df56`
+the only edit to either new SC file is the addition of
+[three token-key theorems](krishnaswami-pool-sides.md) at `efc4d371`.
 
 **RA release** · `ccc6d3b1faa9648dbc227b94780c371d2d76cc27`,
 Lean tree `7c636dd34babce1e6022a6b21e57425b943d95f6`,
 notes tree `133765e72bc84fde2b97951b9ee97e6d2de2d4de`.
-The [13 changed paths](delta-ra-end-runs.tsv) include the new
+The [RA delta from `d92c7ea6`](delta-ra-end-runs.tsv) covers
+13 paths, including the new
 `RA/AdequacyRuns` and five reworked proof modules. The `SSA`
 root reaches 882 modules. The [RA layer](krishnaswami-ra-end-runs.md)
 covers the 111 imports of `SSA.RA`. The revised notes record
 the proof in §5.2 of `total-runs.md`, the RA and concurrent
-overviews, the Lean guide and the theorem list.
+overviews, the Lean guide and the theorem list. Of the six RA
+proof files, only `AdequacyRuns` differs at `aa55df56`. See
+[the changed hypotheses](#ra-validity-and-open-observers).
 
 **Earlier RA plan** ·
 `d92c7ea60350d4e818fe68f39d23bc43f1a14b41`, notes tree
@@ -649,13 +657,18 @@ The source theorem retains `hU`. The proposed generalization
 with (F), (F⁺) and (V) leaves the requirements on `own` in (V)
 unspecified.
 
-A [well-founded rank on inputs and parts](comparisons/contact-descent.md)
-gives another full comparison on the standard heap. Track a
-finite set of available names covering the private input names.
-The rank cannot increase on a return or a renaming fixing the
-parameters. It must decrease when a return adds a tracked name.
-`Std.unif_of_founded` permits live children and arbitrarily
-many intervening rounds without a decrease.
+**Independent sufficient condition in
+[#13151](https://github.com/hiloopai/silmaril-lean/pull/13151).**
+Given the standard heap body equation, [a well-founded rank on
+inputs and parts](comparisons/contact-descent.md) can establish
+`Founded` at the initial entry. Track a finite set covering the
+private input names. The rank cannot increase on a return or a
+renaming fixing the parameters. It must decrease when a return
+adds a tracked name. In `SSA.Designated.SC.Std`, use
+`founded_of_contactRank` and then `unif_of_founded` for all five
+observations, including infinitely many marks on **one run**.
+Children may stay live indefinitely. The laws (F) and (V) supply
+no such rank. **Unrestricted standard pool uniformity remains open.**
 
 **Observer histories.** Silmaril proves [when a round must receive
 a name before disclosing it](../guides/ssa-offer-ni.md), including
