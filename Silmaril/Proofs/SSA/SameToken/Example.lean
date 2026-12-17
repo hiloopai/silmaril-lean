@@ -59,7 +59,8 @@ private theorem exposed (ℓ a : ℕ) (o : Obs) (v : Val ℕ) :
     rw [mem] at h
     cases h
 
-private theorem names (cover : supp (input ℓ a o (.num i)).1 ⊆ D) : ℓ ∈ D ∧ a ∈ D := by
+/-- A reservation supporting the holding covers both addresses. -/
+theorem names (cover : supp (input ℓ a o (.num i)).1 ⊆ D) : ℓ ∈ D ∧ a ∈ D := by
   change supp (cell (Heap ℕ) ℓ (LCell.full false (protects a (.num i)))) ⊆ D at cover
   rw [supp_cell, Finset.insert_subset_iff] at cover
   refine ⟨cover.1, ?_⟩

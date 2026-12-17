@@ -33,6 +33,10 @@ theorem entry (ℓ a : ℕ) (o : Obs) (v : Val ℕ) (D : Finset ℕ) :
       HasStart (model ℕ).sig ((model ℕ).lab K) T.sem D (input ℓ a o v).1 :=
   Proofs.entry ℓ a o v D
 
+/-- A reservation supporting the holding covers both addresses. -/
+theorem names (cover : supp (input ℓ a o (.num i)).1 ⊆ D) : ℓ ∈ D ∧ a ∈ D :=
+  Proofs.names cover
+
 /-- Bare return uniformly bounds the probe on one input, for any token. -/
 theorem singleton (ℓ a i : ℕ) (o : Obs) (s : Finset ℕ) :
     Uniform (post ℓ a o) s (probe ℓ a) {input ℓ a o (.num i)} :=
