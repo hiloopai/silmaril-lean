@@ -60,11 +60,16 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
-**Later source result** · `efc4d371f26243b144b542219110dfae3b6fc4c4`,
+**Infinite runs** · [Krishnaswami’s D4 at `4a624ed5`](krishnaswami-rename-run.md)
+reserves names from any infinite set without losing infinite
+marks or divergence. See `Silmaril.SSA.KrishnaswamiRenameRun.Thms`.
+
+**Token separation** · `efc4d371f26243b144b542219110dfae3b6fc4c4`,
 Lean tree `662b297f931367bdcbcf13463ee7fd9a5637e4da`.
-Krishnaswami proves [symmetric token separation and (F⁺)](#uniformity-and-loop-simulation).
+Import [`Silmaril.SSA.KrishnaswamiPoolSides.Thms`](krishnaswami-pool-sides.md)
+for his symmetric invariant and (F⁺).
 The link edit at `cbfc68dadb4d29cbc0319a55f3455b379d714530`
-preserves this tree. Neither change is part of the name release.
+preserves this tree.
 
 **Change of Lean names** · `945d621412185caf8742b5dff0f7ac512a6180b3`,
 Lean tree `c59a364a5df12d0a459d32b953497abd1130f7a8`.
@@ -420,7 +425,7 @@ The table in the third reading says the symmetric case is in
 Lean. The closing proposal says it is pending. Neither
 `6c4d10a5` nor `945d6214` contains `PoolSides.lean`.
 
-**Krishnaswami proves the symmetric case and standard (F⁺)**
+**Krishnaswami proves [the symmetric case and standard (F⁺)](krishnaswami-pool-sides.md)**
 at `efc4d371`. In his `SC/Thread/PoolSides.lean`, `Sides.reach`
 takes (F), W1 and an initial sides invariant. It requires **every**
 thread at a return leaf in **every** reachable state to have an
@@ -430,11 +435,21 @@ proves equality of the token key sets (`Pool.TokSame`).
 One-way separation across a result remains a separate claim
 at that source revision.
 
+[Silmaril’s path proof](comparisons/round-sides.md) traces the
+actual creators on each side. It proves both exclusions up to a
+selected return and one-way exclusion through returns in valid
+rounds. An arbitrary pool needs a condition on receipts by
+children. For a standard formula, `tokens_equal` identifies
+the entire token component of two satisfying parts.
+
 For the earlier scripts, Silmaril proves [recording, cutting and replay (T1–T3)](comparisons/pool-scripts.md).
 It joins a compatible reading to the recorded siblings, retaining
 the observer's original marks. At each reached cursor it
 [recovers both finite histories](comparisons/pool-scripts.md#exact-histories-at-a-finite-prefix),
 including sibling moves visible only to the selected pool.
+[Named finite and infinite scripts](comparisons/named-run-scripts.md)
+are realizable exactly when the initial names, those the observer
+makes and those it receives suffice at every position.
 
 For [T4 on the standard heap](../guides/ssa-round-names.md),
 a known name missing from the target round can reach the outside
@@ -448,6 +463,21 @@ removes the supplies and preserves the observable publication.
 `repair_path` restores a payload given a share and a route
 through free locks. These tests alone do not supply a timely
 repair at every change of access.
+
+[Literal E2 fails](../guides/ssa-round-disclosure.md) even with
+identical projected rounds. The source can unlock access to an
+old payload before returning or receiving the forgotten name.
+[Removing cached supplies](../guides/ssa-payload-swap.md) from
+a good, finitely supported table requires covering every copy
+and preserving the immutable formulas. Realizing that edit
+during an execution needs additional permissions.
+
+[Krishnaswami’s D4](krishnaswami-rename-run.md) restricts all
+newly known names to an arbitrary infinite set. The successive
+finite renamings agree on earlier known names. The theorem
+preserves existence of infinitely many marks or divergence.
+It needs neither no-invention nor disjointness of the infinite
+set from the initial reservation.
 
 At `efc4d371`, Krishnaswami revises E2 by changing prior
 supplies first. He argues that on a tail of silent returns the
@@ -467,7 +497,14 @@ parameters. It must decrease when a return adds a tracked name.
 `Std.unif_of_founded` permits live children and arbitrarily
 many intervening rounds without a decrease.
 
-What would a failure on the standard heap require?
+**An equivalent one-atom test.** In
+[`ObserverWorld.criterion`](comparisons/observer-world.md),
+transport the observer **and the shared table** while reserving
+one fresh name. A failure at some invariant entry rejects every
+fresh choice there. A lock example refutes the test that keeps
+the table fixed. The loop equation holds in that example.
+
+What else would a failure on the standard heap require?
 
 - An [infinite chain of separating tests](comparisons/contact-descent.md),
   each distinguishing one private swap at feedback with live descendants.

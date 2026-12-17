@@ -22,6 +22,11 @@ interpretation of SC judgements. The
 refer to his earlier predicates and proofs. Silmaril supplies the
 namespace, name map, compatibility checks and client.
 
+Krishnaswami also proves [separation of token keys and the symmetric
+pool invariant](../../docs/ssa/ssa-v2/krishnaswami-pool-sides.md)
+at `efc4d371` and [renaming for infinite runs](../../docs/ssa/ssa-v2/krishnaswami-rename-run.md)
+at `4a624ed5`. The guides give the full revisions and public imports.
+
 ## Equality of SC thread trees on valid runs
 
 At `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,
