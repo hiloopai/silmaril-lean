@@ -17,6 +17,10 @@ defines the question. The new proofs use his pool system and adapt
 rule open. The results below concern the four observations of `poolEq`.
 They do not assert the additional joint-deadlock test of `poolEqR`.
 
+The [comparison on runs](run-uniformity.md) treats the revised law table,
+proves transfer of joint deadlock and reduces the marked-run question
+to delay bounds on finite schedules.
+
 ## Fixed premises and results
 
 Import [`Silmaril.SSA.Refinement.UniformSwap.Standard.Thms`][std].
