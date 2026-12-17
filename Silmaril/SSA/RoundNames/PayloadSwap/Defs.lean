@@ -68,4 +68,13 @@ noncomputable def table (w v : A) (K : Finset (Slot A)) (T : Table A) : Table A 
     | (Q, .stopped r) => (Q, .stopped (atSlot w v K (.ent a) r))
     | (Q, .running) => (Q, .running)) T.th
 
+/-- Read permission for a transferable payload. An outside lock share
+can be obtained by opening guards. A thread handle must be in the
+outside part itself. Use together with `Holds` and pool fit. -/
+def Readable (T : Table A) (g : Payload A) (i : Slot A) : Prop :=
+  match i with
+  | .lock a => LockPath Std.Fml.sem a T g
+  | .ent a => a ∈ g.2.1.dom
+  | _ => False
+
 end SSA.Pool.RoundNames.PayloadSwap

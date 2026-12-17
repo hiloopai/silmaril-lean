@@ -30,6 +30,29 @@ private theorem fixes_swap {w v : A} {D : Finset A} (hw : w ∉ D) (hv : v ∉ D
     ∀ a ∈ D, FinPerm.swap w v a = a :=
   fun _ h => FinPerm.swap_apply_of_ne_of_ne (fun e => hw (e ▸ h)) (fun e => hv (e ▸ h))
 
+omit [Infinite A] in
+private theorem names_perm (π : FinPerm A) (φ : Std.Body A) :
+    (π • φ).names = φ.names.map π.toEmbedding := by
+  induction φ with
+  | pt a v => cases v <;> simp [Std.Body.names]
+  | emp | ptAny => simp [Std.Body.names]
+  | star _ _ left right => simp [Std.Body.names, left, right, Finset.map_union]
+  | lock _ _ _ _ _ _ ih | hdl _ _ _ ih => simp [Std.Body.names, ih]
+
+public theorem formula_names (Q : Std.Fml A) : supp Q = Q.body.names := by
+  have sub : supp Q ⊆ Q.body.names :=
+    supp_subset fun _ fix => Std.Fml.ext (Std.Body.smul_eq_self _ fix) rfl
+  refine Finset.Subset.antisymm sub ?_
+  intro a ha
+  by_contra off
+  obtain ⟨v, hv⟩ := Infinite.exists_notMem_finset Q.body.names
+  let π := FinPerm.swap a v
+  have same : π • Q.body = Q.body :=
+    congrArg Std.Fml.body (supp_supports Q π (fixes_swap off (fun h => hv (sub h))))
+  apply hv
+  rw [← same, names_perm]
+  exact Finset.mem_map.mpr ⟨a, ha, FinPerm.swap_apply_left _ _⟩
+
 /-- On the standard formula grammar, owned heap addresses are named by Q. -/
 public theorem domain_support (h : r ∈ Q.sem) : r.1.dom ⊆ supp Q := by
   intro a ha
@@ -84,6 +107,19 @@ private theorem fixes_body (π : FinPerm A) (φ : Std.Body A)
 public theorem formula_support (sat : r ∈ Q.sem) : supp (𝔸 := A) Q ⊆ supp r :=
   supp_subset fun π fix => Std.Fml.ext (fixes_body π Q.body sat fix) rfl
 
+public theorem payload_support (sat : r ∈ Q.sem) : supp r = supp Q ∪ r.1.rng := by
+  apply Finset.Subset.antisymm
+  · rw [supp_prod, Heap.supp_eq]
+    exact Finset.union_subset (Finset.union_subset_union_left (domain_support sat))
+      ((Std.tokNamed A Q r sat).trans Finset.subset_union_left)
+  · refine Finset.union_subset (formula_support sat) ?_
+    rw [supp_prod, Heap.supp_eq]
+    exact Finset.subset_union_right.trans Finset.subset_union_left
+
+public theorem value_iff (sat : r ∈ Q.sem) (off : w ∉ supp Q) :
+    w ∈ supp r ↔ ∃ a, r.1.val a = some (.name w) := by
+  rw [payload_support sat, Finset.mem_union, or_iff_right off, Heap.mem_rng]
+
 public theorem permute (sat : r ∈ Q.sem) (π : FinPerm A) (fix : ∀ a ∈ supp Q, π a = a) :
     SameLayout r (π • r) ∧ π • r ∈ Q.sem ∧
       ∀ h z : Heap A, Join h r.1 z → ∃ z', Join h (π • r.1) z' := by
@@ -126,6 +162,40 @@ public theorem replace_bound (w v : A) (r : Payload A) :
     exact Finset.mem_insert_of_mem hb
   · rw [replace, ite_eq_right h]; exact Finset.subset_insert _ _
 
+public theorem replace_val (sat : r ∈ Q.sem) (ok : Admissible w v Q r) (a : A) :
+    (replace w v r).1.val a = (r.1.val a).map (fun x => if x = .name w then .name v else x) := by
+  have contained {b : A} (e : r.1.val a = some (.name b)) : b ∈ supp r := by
+    rw [payload_support sat]
+    exact Finset.mem_union_right _ (Heap.mem_rng.mpr ⟨a, e⟩)
+  by_cases dom : a ∈ r.1.dom
+  swap
+  · have no : a ∉ (replace w v r).1.dom := (replace_spec sat ok).1.1.symm ▸ dom
+    rw [Heap.val_eq_none no, Heap.val_eq_none dom]; rfl
+  by_cases hit : w ∈ supp r
+  · obtain ⟨off, fresh⟩ := ok hit
+    let π := FinPerm.swap w v
+    have fix : π a = a := fixes_swap off (fun hv => fresh (formula_support sat hv)) a (domain_support sat dom)
+    have inv : π⁻¹ a = a := (congrArg π⁻¹.toPerm fix).symm.trans (FinPerm.inv_apply_self _ _)
+    rw [replace, ite_eq_left hit]
+    change (π • r.1).val a = _
+    rw [Heap.smul_val, inv]
+    cases h : r.1.val a with
+    | none => rfl
+    | some x =>
+      cases x with
+      | num _ => simp
+      | name b =>
+        have ne : b ≠ v := fun eq => fresh (eq ▸ contained h)
+        by_cases hw : b = w
+        · simp [π, hw]
+        · simp [π, hw, FinPerm.swap_apply_of_ne_of_ne hw ne]
+  · rw [replace, ite_eq_right hit]
+    cases h : r.1.val a with
+    | none => rfl
+    | some x =>
+      have ne : x ≠ .name w := fun eq => hit (contained (eq ▸ h))
+      simp [ne]
+
 public theorem removable_iff (sat : r ∈ Q.sem) :
     (∃ p : Payload A, SameLayout r p ∧ p ∈ Q.sem ∧ w ∉ supp p) ↔ w ∉ supp Q := by
   constructor
@@ -136,6 +206,13 @@ public theorem removable_iff (sat : r ∈ Q.sem) :
     exact ⟨replace w v r, replace_spec sat (fun _ => ⟨off, fresh⟩)⟩
 
 variable {ι : Type*} [DecidableEq ι] {s : Finset ι} {parts : ι → Payload A} {z : Payload A}
+
+omit [DecidableEq ι] in
+public theorem fresh_family {qs : ι → Std.Fml A} (off : ∀ i ∈ s, w ∉ supp (qs i)) (avoid : Finset A) :
+    ∃ v ∉ avoid, ∀ i ∈ s, Admissible w v (qs i) (parts i) := by
+  obtain ⟨v, hv⟩ := Infinite.exists_notMem_finset (avoid ∪ s.biUnion (fun i => supp (parts i)))
+  rw [Finset.mem_union, not_or] at hv
+  exact ⟨v, hv.1, fun i hi _ => ⟨off i hi, fun mem => hv.2 (Finset.mem_biUnion.mpr ⟨i, hi, mem⟩)⟩⟩
 
 private theorem product_clear (j : BigJoin parts s z) (off : ∀ i ∈ s, w ∉ supp (parts i)) : w ∉ supp z := by
   induction j with
