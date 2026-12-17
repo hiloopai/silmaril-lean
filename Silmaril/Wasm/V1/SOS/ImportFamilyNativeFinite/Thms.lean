@@ -16,6 +16,17 @@ open ImportFamily Silmaril.Wasm.Execution Silmaril.Wasm.Execution.Runtime
 open V1.Execution
 
 
+theorem generic_pending_step_iff {H : Type} (host : HostSemantics H) (s : Store H) (f : Frame)
+    (p : Values) (tail : List Admin) (a : FuncAddr) (fn : H)
+    (hf : s.funcs[a.value]? = some (.host ⟨[], []⟩ fn)) (d : V1.Execution.Config H) :
+    Step host ⟨s, f, [.frame 0 f [.label 0 [] (values p ++ .invoke a :: tail)]]⟩ d ↔
+      (∃ t q, host fn s [] (.returned t (.values q)) ∧
+        d = ⟨t, f, [.frame 0 f [.label 0 [] (values (p ++ q) ++ tail)]]⟩) ∨
+      (∃ t, host fn s [] (.returned t .trap) ∧
+        d = ⟨t, f, [.frame 0 f [.label 0 [] (values p ++ .trap :: tail)]]⟩) ∨
+      (host fn s [] .diverged ∧ d = ⟨s, f, [.frame 0 f [.label 0 [] (values p ++ .invoke a :: tail)]]⟩) :=
+  Proofs.generic_pending_step_iff host s f p tail a fn hf d
+
 theorem pending_callout {k : Nat} (hk : Bound k) (i : Fin k) (remaining : List (Fin k))
     (p : Values) (s : NativeStore k) (hf : s.funcs[i.val]? = some (.host ⟨[], []⟩ i)) :
     CalloutAt (parked hk i remaining p s) (callout hk i remaining p) :=
