@@ -101,8 +101,20 @@ His `SHist`, `Env.script` and `Script.replay`, and the
 `LeR.given_apart` result with initial support exclusions, appear in
 §4.15, “Unif: in Lean”. The tests here retain Silmaril’s
 `PoolScripts.Pass` and `Play`. The additional exposure premise is
-local to this proof. Unrestricted loop uniformity remains outside
-the theorem.
+local to this proof.
+
+The sixth reading at `f8ab18d15403a6456758b9c69c5b62401c00c94d`
+distinguishes the forgotten input names at collection from the
+subsequent problems of joining parts (R1), reconciling tables (R2)
+and controlling disclosure across rounds (R3). The bound here can
+leave an infinite complement as requested in (S0). Our recording
+keeps move boundaries and finite step witnesses for **one batch**
+at a time. It gives no global assignment of threads to rounds.
+Under exposure, full parts and table moves already work without
+inserting records. The criterion concerns `PoolScripts` peer
+support and makes no necessity claim about Krishnaswami’s
+`Script.Ok`. The general (S0)–(S4) construction and unrestricted
+uniformity remain outside the theorem.
 
 ## Try the public API
 
