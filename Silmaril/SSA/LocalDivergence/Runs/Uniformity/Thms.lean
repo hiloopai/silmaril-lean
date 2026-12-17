@@ -51,6 +51,18 @@ theorem BatchTest.ne {y : X} (test : BatchTest T D c x y p) (n m : ℕ) :
     Tree.rounds c n x ≠ Tree.rounds c m y :=
   Proofs.unequal test n m
 
+/-- It suffices to compare some unprojected batches in the forward
+order, with lengths chosen separately for each swap and reservation. -/
+theorem not_sourceTest_of_batches
+    (cmp : ∀ D x p i j, sc ∪ supp x ⊆ D → j ∈ D → (x, p) ∈ Machine.namesPost J D →
+      PrivateSwap sc τ x p i j → (FinPerm.swap i j • x, p) ∈ Machine.namesPost J D →
+      τ (FinPerm.swap i j • x) = τ x → ∃ n m,
+        LeRet I.Mt T.sem D (Tree.rounds c n x) (Tree.rounds c m (FinPerm.swap i j • x)) p) :
+    ¬ SourceTest T J sc c τ := by
+  rintro ⟨D, x, p, i, j, w⟩
+  obtain ⟨n, m, le⟩ := cmp D x p i j w.bound w.reserved w.entry w.swap w.other w.image
+  exact w.unprojected.not_le n m le
+
 /-- Use the original return post. The first marked comparison is
 at this very entry. The source-only witnesses may use other entries. -/
 theorem alternative (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
