@@ -52,7 +52,8 @@ Each fixed result refines the choice. Replay would relate the two
 distinct results by a permutation, which fixes both. The start premise
 rules out a vacuous replay test. This refutes replay **for flip**.
 This pin contains no T4–6 proofs for sequencing, loops or the general
-implication from inductive `DetR` to replay.
+implication from inductive `DetR` to replay. Krishnaswami proves
+all three in the [later release at `b0560279`](krishnaswami-det-thru-all.md).
 
 ## Try the standard heap
 
