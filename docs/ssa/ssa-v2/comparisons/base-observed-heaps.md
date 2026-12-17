@@ -16,6 +16,10 @@ test](base-witness-programs.md) directly in the caller context.
 No external witness, alternate proof, pure selector or visibility
 assumption is needed.
 
+With [separately typed allocation expansion](base-observation-congruence.md),
+one partial typing at the original fresh exit suffices for every caller
+substitution. That result removes the alias test for these finite producers.
+
 ## Which heaps must pass?
 
 In [`SSA.HeapTypicality.Observed`][api], [`Path A d n`][defs] allows
