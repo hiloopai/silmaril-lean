@@ -24,10 +24,7 @@ variable {Fml : Type} [Nominal 𝔸 Fml] {X : Type} [Nominal 𝔸 X]
   {sem : Fml → Set (Part 𝔸 W Fml)} {t₀ : 𝔸} {g : Part 𝔸 W Fml} {D : Finset 𝔸}
   {σs : St 𝔸 S X} {σ : Cfg 𝔸 S W Fml X}
 
-/-- **The invariant of the RA pool, on runs**: `RInv` with the relation on runs (`Pool.RelRuns`)
-for `Pool.RelRev`: no state that the pool with its parts reaches beside `g` has a fault, where `RInv`
-has that each thread is safe with its part.  `RInv` gives it (`RInv.toRuns`), and the lemmas of the
-runs of the RA pool are proved of it. -/
+/-- The erased pool has no reachable fault beside the frame, and the RA views are current. -/
 structure RInvRuns (R : Over M Mem) (sem : Fml → Set (Part 𝔸 W Fml)) (t₀ : 𝔸) (g : Part 𝔸 W Fml)
     (D : Finset 𝔸) (c : St 𝔸 S X × Views 𝔸) (m : Mem) (σ : Cfg 𝔸 S W Fml X) : Prop where
   /-- the erased configuration and the pool are related on runs -/
@@ -37,7 +34,7 @@ structure RInvRuns (R : Over M Mem) (sem : Fml → Set (Part 𝔸 W Fml)) (t₀ 
 
 variable {R : Over M Mem}
 
-/-- **(S) gives (R)**: the invariant gives the invariant on runs (`Pool.RelRev.toRuns`). -/
+/-- From per-thread safety to the invariant on runs. -/
 theorem RInv.toRuns {c : St 𝔸 S X × Views 𝔸} {m : Mem} (hI : RInv R sem t₀ g D c m σ) :
     RInvRuns R sem t₀ g D c m σ :=
   ⟨hI.rel.toRuns, hI.cur⟩

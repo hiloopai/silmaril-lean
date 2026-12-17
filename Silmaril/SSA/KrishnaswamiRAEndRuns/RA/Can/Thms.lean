@@ -31,6 +31,7 @@ variable {σ : Cfg 𝔸 S W Fml X} {g z : Part 𝔸 W Fml} {t : 𝔸}
   {o : Option Fml}
 
 omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
+/-- Project a fresh base step onto the acting thread and retain the other slots. -/
 theorem step_base_parts {k : S.Kind} {v : S.Arg k}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inl k, v⟩ → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
     (hF : FitsAt sem σ g z) (ht : σ.pool.val t = some (Tree.node ⟨.inl k, v⟩ κ, p))
@@ -44,6 +45,7 @@ theorem step_base_parts {k : S.Kind} {v : S.Arg k}
   proof_step_base_parts hF ht hs
 
 omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
+/-- Split off the child and add its handle to the parent at the given fresh name. -/
 theorem step_fork_parts {P Qf : Fml}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .fork, (P, Qf)⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p : Part 𝔸 W Fml} {a : 𝔸} (hF : FitsAt sem σ g z)
@@ -58,6 +60,7 @@ theorem step_fork_parts {P Qf : Fml}
   proof_step_fork_parts hF ht hs hap hao hath haz
 
 omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
+/-- Trade the handle for the part left by the stopped thread. -/
 theorem step_join_parts {a : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .join, a⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p pq : Part 𝔸 W Fml} {Qa : Fml} (hF : FitsAt sem σ g z)
@@ -70,6 +73,7 @@ theorem step_join_parts {a : 𝔸}
   proof_step_join_parts hF ht hs hth
 
 omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
+/-- Account for the handle when detaching the child. -/
 theorem step_detach_parts {a : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .detach, a⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p : Part 𝔸 W Fml} {Qa : Fml} {e : ThrE (Part 𝔸 W Fml)} (hF : FitsAt sem σ g z)
@@ -81,6 +85,7 @@ theorem step_detach_parts {a : 𝔸}
   proof_step_detach_parts hF ht hs hth
 
 omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
+/-- Construct the lock-table step at a fresh name. -/
 theorem step_newlock_parts {R : Fml}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .newlock, R⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p : Part 𝔸 W Fml} {ℓ : 𝔸} (hF : FitsAt sem σ g z)
@@ -93,6 +98,7 @@ theorem step_newlock_parts {R : Fml}
   proof_step_newlock_parts hF ht hs hl
 
 omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
+/-- Move the part of a free lock to the acquiring thread. -/
 theorem step_acquire_parts {ℓ : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .acquire, ℓ⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p r : Part 𝔸 W Fml} {R : Fml} (hF : FitsAt sem σ g z)
@@ -106,6 +112,7 @@ theorem step_acquire_parts {ℓ : 𝔸}
   proof_step_acquire_parts hF ht hs hl
 
 omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
+/-- Split off the released part for the lock. -/
 theorem step_release_parts {ℓ : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .release, ℓ⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p : Part 𝔸 W Fml} {R : Fml} (hF : FitsAt sem σ g z)
@@ -119,6 +126,7 @@ theorem step_release_parts {ℓ : 𝔸}
   proof_step_release_parts hF ht hs hl
 
 omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] in
+/-- Recover the part of the destroyed free lock. -/
 theorem step_destroy_parts {ℓ : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .destroy, ℓ⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p r : Part 𝔸 W Fml} {R : Fml} (hF : FitsAt sem σ g z)
@@ -130,12 +138,15 @@ theorem step_destroy_parts {ℓ : 𝔸}
         ((σ.withTbl (σ.toTbl.lkDel ℓ)).setThr t (κ PUnit.unit) p') :=
   proof_step_destroy_parts hF ht hs hl
 
+/-- Thread safety excludes an immediate fault. -/
 theorem not_thrFault_of_safeD {c : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
     {o : Option Fml} (hs : M.SafeDRev sem Q Sp D c p)
     (hns : ∀ κ, c ≠ Tree.node ⟨.inr .stop, PUnit.unit⟩ κ) : ¬ ThrFault M sem D c p o :=
   proof_not_thrFault_of_safeD hs hns
 
-theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_base_parts {k : S.Kind} {v : S.Arg k}
+/-- Recover `can_base_parts` from the immediate fault test. -/
+theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_base_parts
+    {k : S.Kind} {v : S.Arg k}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inl k, v⟩ → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
     (hF : FitsAt sem σ g z) (ht : σ.pool.val t = some (Tree.node ⟨.inl k, v⟩ κ, p))
     (hs : M.SafeDRev sem Q Sp D (Tree.node ⟨.inl k, v⟩ κ) p) :
@@ -147,7 +158,9 @@ theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_base_parts {k : S.Kind} {v : S.Arg k}
             FitsAt sem (σ.setThr t (κ b) (h', p.2)) g (w', z.2) :=
   step_base_parts hF ht (not_thrFault_of_safeD (o := none) hs fun _ e => by cases Tree.node_act_inj e)
 
-theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_fork_parts {P Qf : Fml}
+/-- Recover `can_fork_parts` from the immediate fault test. -/
+theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_fork_parts
+    {P Qf : Fml}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .fork, (P, Qf)⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p : Part 𝔸 W Fml} {a : 𝔸} (hF : FitsAt sem σ g z)
     (ht : σ.pool.val t = some (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ, p))
@@ -160,7 +173,9 @@ theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_fork_parts {P Qf : Fml}
           (σ.toTbl.thIns a (Qf, .running))).setThr t (κ (Sum.inl a)) pp').setTok a Qf) :=
   step_fork_parts hF ht (not_thrFault_of_safeD (o := none) hs fun _ e => by cases Tree.node_act_inj e) hap hao hath haz
 
-theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_join_parts {a : 𝔸}
+/-- Recover `can_join_parts` from the immediate fault test. -/
+theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_join_parts
+    {a : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .join, a⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p pq : Part 𝔸 W Fml} {Qa : Fml} (hF : FitsAt sem σ g z)
     (ht : σ.pool.val t = some (Tree.node ⟨.inr .join, a⟩ κ, p))
@@ -171,7 +186,9 @@ theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_join_parts {a : 𝔸}
         ((σ.withTbl (σ.toTbl.thDel a)).setThr t (κ PUnit.unit) p') :=
   step_join_parts hF ht (not_thrFault_of_safeD (o := none) hs fun _ e => by cases Tree.node_act_inj e) hth
 
-theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_detach_parts {a : 𝔸}
+/-- Recover `can_detach_parts` from the immediate fault test. -/
+theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_detach_parts
+    {a : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .detach, a⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p : Part 𝔸 W Fml} {Qa : Fml} {e : ThrE (Part 𝔸 W Fml)} (hF : FitsAt sem σ g z)
     (ht : σ.pool.val t = some (Tree.node ⟨.inr .detach, a⟩ κ, p))
@@ -181,7 +198,9 @@ theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_detach_parts {a : 𝔸}
       ((σ.withTbl (σ.toTbl.thDel a)).setThr t (κ PUnit.unit) p') :=
   step_detach_parts hF ht (not_thrFault_of_safeD (o := none) hs fun _ e => by cases Tree.node_act_inj e) hth
 
-theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_newlock_parts {R : Fml}
+/-- Recover `can_newlock_parts` from the immediate fault test. -/
+theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_newlock_parts
+    {R : Fml}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .newlock, R⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p : Part 𝔸 W Fml} {ℓ : 𝔸} (hF : FitsAt sem σ g z)
     (ht : σ.pool.val t = some (Tree.node ⟨.inr .newlock, R⟩ κ, p))
@@ -192,7 +211,9 @@ theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_newlock_parts {R : Fml}
         ((σ.withTbl (σ.toTbl.lkIns ℓ (R, .free r))).setThr t (κ ℓ) p') :=
   step_newlock_parts hF ht (not_thrFault_of_safeD (o := none) hs fun _ e => by cases Tree.node_act_inj e) hl
 
-theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_acquire_parts {ℓ : 𝔸}
+/-- Recover `can_acquire_parts` from the immediate fault test. -/
+theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_acquire_parts
+    {ℓ : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .acquire, ℓ⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p r : Part 𝔸 W Fml} {R : Fml} (hF : FitsAt sem σ g z)
     (ht : σ.pool.val t = some (Tree.node ⟨.inr .acquire, ℓ⟩ κ, p))
@@ -204,7 +225,9 @@ theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_acquire_parts {ℓ : 𝔸}
         ((σ.withTbl (σ.toTbl.lkIns ℓ (R, .held))).setThr t (κ PUnit.unit) p') :=
   step_acquire_parts hF ht (not_thrFault_of_safeD (o := none) hs fun _ e => by cases Tree.node_act_inj e) hl
 
-theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_release_parts {ℓ : 𝔸}
+/-- Recover `can_release_parts` from the immediate fault test. -/
+theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_release_parts
+    {ℓ : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .release, ℓ⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p : Part 𝔸 W Fml} {R : Fml} (hF : FitsAt sem σ g z)
     (ht : σ.pool.val t = some (Tree.node ⟨.inr .release, ℓ⟩ κ, p))
@@ -216,7 +239,9 @@ theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_release_parts {ℓ : 𝔸}
         ((σ.withTbl (σ.toTbl.lkIns ℓ (R, .free r))).setThr t (κ PUnit.unit) p') :=
   step_release_parts hF ht (not_thrFault_of_safeD (o := none) hs fun _ e => by cases Tree.node_act_inj e) hl
 
-theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_destroy_parts {ℓ : 𝔸}
+/-- Recover `can_destroy_parts` from the immediate fault test. -/
+theorem _root_.SSA.Vccc6d3b1.SC.Pool.can_destroy_parts
+    {ℓ : 𝔸}
     {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .destroy, ℓ⟩ → Tree (thrSigF 𝔸 Fml S).R X}
     {p r : Part 𝔸 W Fml} {R : Fml} (hF : FitsAt sem σ g z)
     (ht : σ.pool.val t = some (Tree.node ⟨.inr .destroy, ℓ⟩ κ, p))

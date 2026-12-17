@@ -26,6 +26,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{0}}
   [Nominal 𝔸 X] {R : Over M Mem} {sem : Fml → Set (Part 𝔸 W Fml)} {t₀ : 𝔸} {g : Part 𝔸 W Fml}
   {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml X}
 
+/-- The returned main thread owns a current part disjoint from each framed submemory. -/
 def RDone (R : Over M Mem) (sem : Fml → Set (Part 𝔸 W Fml)) (g : Part 𝔸 W Fml) (t₀ : 𝔸)
     (σ : Cfg 𝔸 S W Fml X) (x : X) (V : RA.View 𝔸) (m : Mem) : Prop :=
   ∃ (pm f : Mem) (τ τz : Tok 𝔸 Fml), FitsAt sem σ g (R.erase m, τz) ∧

@@ -26,12 +26,15 @@ variable {Fml : Type} [Nominal 𝔸 Fml] {X : Type} [Nominal 𝔸 X]
 variable {R : Over M Mem}
 
 omit [Nominal 𝔸 X] in
+/-- The initial view is current throughout the closed configuration. -/
 theorem CurAll.init {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml} {m : Mem}
     {V : RA.View 𝔸} (hc : R.CurAt V k.1 m) :
     CurAll R t₀ (Views.init V) (Cfg.closed t₀ c k : Cfg 𝔸 S W Fml X) m :=
   CurAll.proof_init hc
 
-theorem _root_.SSA.Vccc6d3b1.RAV.RInv.init {Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
+/-- The per-thread version of `RInvRuns.init`. -/
+theorem _root_.SSA.Vccc6d3b1.RAV.RInv.init
+    {Q : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
     {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml} {τ : Tok 𝔸 Fml} {m : Mem}
     {V : RA.View 𝔸} (hs : M.SafeDRev sem Q (fun _ => ∅) D c k)
     (hF : FitsAt sem (Cfg.closed t₀ c k) g (R.erase m, τ)) (hτ : τ.2.2.dom ⊆ D) (ht₀ : t₀ ∈ D)
@@ -39,6 +42,7 @@ theorem _root_.SSA.Vccc6d3b1.RAV.RInv.init {Q : Finset 𝔸 → Set (X × Part �
     RInv R sem t₀ g D (St.init (Tree.forget c), Views.init V) m (Cfg.closed t₀ c k) :=
   ⟨RelRev.init hs hF hτ ht₀, CurAll.init hc⟩
 
+/-- Initialize the invariant from validity beside a fixed frame. -/
 theorem RInvRuns.init {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml} {τ : Tok 𝔸 Fml}
     {m : Mem} {V : RA.View 𝔸}
     (hv : Valid M sem (Pool.Env.still X g) (fun _ => Set.univ) (fun _ => Set.univ) t₀
@@ -48,11 +52,14 @@ theorem RInvRuns.init {c : Tree (thrSigF 𝔸 Fml S).R X} {k : Part 𝔸 W Fml} 
     RInvRuns R sem t₀ g D (St.init (Tree.forget c), Views.init V) m (Cfg.closed t₀ c k) :=
   RInvRuns.proof_init hv hF hτ ht₀ hc
 
+/-- The current configuration cannot fault. -/
 theorem RInvRuns.not_fault {c : St 𝔸 S X × Views 𝔸} {m : Mem}
     (hI : RInvRuns R sem t₀ g D c m σ) : ¬ RPoolFault R.MR c m :=
   RInvRuns.proof_not_fault hI
 
-theorem _root_.SSA.Vccc6d3b1.RAV.RInv.not_fault {c : St 𝔸 S X × Views 𝔸} {m : Mem}
+/-- The per-thread version of `RInvRuns.not_fault`. -/
+theorem _root_.SSA.Vccc6d3b1.RAV.RInv.not_fault
+    {c : St 𝔸 S X × Views 𝔸} {m : Mem}
     (hI : RInv R sem t₀ g D c m σ) (hsc : ¬ M.PoolFault c.1 (R.erase m)) :
     ¬ RPoolFault R.MR c m := by
   have _ := hsc

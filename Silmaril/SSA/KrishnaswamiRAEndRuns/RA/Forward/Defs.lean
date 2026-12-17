@@ -25,6 +25,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{0}}
   [Nominal 𝔸 X] {R : Over M Mem} {sem : Fml → Set (Part 𝔸 W Fml)} {t₀ : 𝔸} {g : Part 𝔸 W Fml}
   {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml X}
 
+/-- Preserve goodness through a single step beside the frame. -/
 theorem GoodKept.of_gstep {D' : Finset 𝔸} {σ' : Cfg 𝔸 S W Fml X} {B : Finset 𝔸}
     (h : GStep M sem g D σ B D' σ') : GoodKept M sem g D σ D' σ' := by
   cases h with
@@ -37,10 +38,7 @@ theorem GoodKept.of_runG {D' : Finset 𝔸} {σ' : Cfg 𝔸 S W Fml X} {B : Fins
   | refl => exact fun _ _ h => h
   | step hs _ ih => exact fun Qr hm hG => ih Qr hm (GoodKept.of_gstep hs Qr hm hG)
 
-/-- **The pool with its parts follows a step of the RA pool**: it comes from `σ`, knowing `D`, to
-`σ'`, knowing `D'`, by a run beside `g`, and the main thread stays in it.  A run keeps what is true
-of every state that the pool reaches: that it is good (`PoolFollows.keeps`), and that it is valid
-on runs (`PoolFollows.valid`). -/
+/-- An SC run beside the frame that preserves membership of the main thread. -/
 structure PoolFollows (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (g : Part 𝔸 W Fml)
     (t₀ : 𝔸) (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml X) (D' : Finset 𝔸) (σ' : Cfg 𝔸 S W Fml X) :
     Prop where
@@ -77,8 +75,7 @@ theorem keeps (h : PoolFollows M sem g t₀ D σ D₁ σ₁) : PoolKeeps M sem g
   obtain ⟨⟨B, hr⟩, hm⟩ := h
   exact ⟨.of_runG hr, hm⟩
 
-/-- The pool stays valid on runs beside `g`: the state after the run is one that the pool
-reaches. -/
+/-- Validity beside a fixed frame persists along the run. -/
 theorem valid {Post : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
     {t : 𝔸} (h : PoolFollows M sem g t₀ D σ D₁ σ₁)
     (hv : Valid M sem (Pool.Env.still X g) Post Sp t (D, σ, PUnit.unit)) :

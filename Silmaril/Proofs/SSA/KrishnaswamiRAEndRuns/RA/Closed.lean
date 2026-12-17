@@ -161,7 +161,8 @@ theorem RInvRuns.proof_exitsN_avoid (F : Finset 𝔸) :
       rw [← hfix, Res.smul_mk, Finset.map_union, ← Res.nu_mk, ← Res.nu_mk]
       exact congrArg (Res.nu (B.map ρ.toEmbedding)) heq
 
-theorem _root_.SSA.Vccc6d3b1.RAV.RInv.proof_exitsN_avoid (F : Finset 𝔸) :
+theorem _root_.SSA.Vccc6d3b1.RAV.RInv.proof_exitsN_avoid
+    (F : Finset 𝔸) :
     ∀ (n : ℕ) (D : Finset 𝔸) (c : St 𝔸 S X × Views 𝔸) (m : Mem) (σ : Cfg 𝔸 S W Fml X)
       (B : Finset 𝔸) (x : X) (V : RA.View 𝔸) (m' : Mem),
       RInv R sem t₀ g D c m σ → RPoolExitsN9BA R.MR n c m B x V m' →
@@ -202,7 +203,8 @@ theorem RInvRuns.proof_exits_avoid {c : St 𝔸 S X × Views 𝔸} {m m' : Mem} 
     RInvRuns.proof_exitsN_avoid F n D c m σ B x V m' hI hn
   exact ⟨B₁, x₁, V₁, m₁, heq, hex, hd, fun q hq hg => (hsub q hq hg).1, hend⟩
 
-theorem _root_.SSA.Vccc6d3b1.RAV.RInv.proof_exits_avoid {c : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸} {x : X}
+theorem _root_.SSA.Vccc6d3b1.RAV.RInv.proof_exits_avoid
+    {c : St 𝔸 S X × Views 𝔸} {m m' : Mem} {B : Finset 𝔸} {x : X}
     {V : RA.View 𝔸} (hI : RInv R sem t₀ g D c m σ) (h : RPoolExitsV R.MR c m B x V m')
     (F : Finset 𝔸) :
     ∃ B₁ x₁ V₁ m₁, Res.mk B (x, V, m') = Res.mk B₁ (x₁, V₁, m₁) ∧

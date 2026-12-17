@@ -25,6 +25,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{0}}
 variable {Fml : Type} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
   {c : Tree (thrSigF 𝔸 Fml S).R X} {𝒬 : Set (X × Part 𝔸 W Fml)}
 
+/-- Closed SC validity gives a native partial RA triple at every current view and frame. -/
 theorem validRuns_poolTripleV
     (hs : ∀ h ∈ P, ∃ D, supp h ⊆ D ∧
       ValidRuns M sem (fun _ => 𝒬) (fun _ => ∅) D c ((h, emp) : Part 𝔸 W Fml)) :
