@@ -53,6 +53,9 @@ reserving one new spelling. The [feedback proof][advance] advances
 to an actual mark before using coinduction. It imposes no join,
 recurrence, scheduling fairness or bound on the number of rounds.
 
+For the [marked-run construction from compatible scripts](feedback-mark-limit.md),
+see §4.15 (T5), including a test with a detached child.
+
 ## Why holding the table fixed fails
 
 In the [lock test][example], lock 0 protects location 1 with formula
