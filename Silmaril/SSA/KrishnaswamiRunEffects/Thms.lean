@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.KrishnaswamiRunEffects.Std.EffOrder.Thms
 public import Silmaril.SSA.KrishnaswamiRunEffects.Compatibility.Thms
+public import Silmaril.SSA.KrishnaswamiRunEffects.Blocking.Thms
 
 /-!
 # Neel Krishnaswami’s effects on SC runs

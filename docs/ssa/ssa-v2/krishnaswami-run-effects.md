@@ -30,7 +30,7 @@ names to `SSA.SC`, unless qualified.
 | [EffR][pool] | `RoR` bounds the tree by a **single** return or by bottom. `DetR` uses a deterministic base tree lifted by `thrF`. Its support and the comparison may use `D ∪ s` for a finite witness `s`. `NbR` compares joint deadlock with bottom at the specified stop post. `UnitR.of_le` makes each tag a lower set. `nbR_iff` alone guarantees neither validity nor termination. |
 | [EffREnd][end] | `LeRet.exists_end` reaches the exact return beside a quiet observer at a fitting start. `ret_unique`, `not_bot` and `mem_post` in the same namespace require `HasStart`. Without it, distinct returns can bound the same tree. `RoR.forget` uses support for the part and code. |
 | [EffRSeq][seq] | `RoR.bind` needs a supported continuation, read-only behavior at an admitted return and validity of the composite. `NbR.fork` checks validity and nonblocking for each legal split and fresh ID, with the handle in the parent’s part. Both use W1, persistence, equivariance and no invention. |
-| [EffRSeg][seg] | `RoR.of_piSafe`, `DetR.of_piSafe` and `NbR.of_piSafe` migrate segment promises. I0 excludes machine steps returning `some ∅`. |
+| [EffRSeg][seg] | `RoR.of_piSafe`, `DetR.of_piSafe` and `NbR.of_piSafe` migrate segment promises. All use segment safety and I0, which excludes machine steps returning `some ∅`. The first two also use the machine laws of `RoR.bind` and support of the owned state. The last needs a monotone stop post. |
 | [EffRFrame][frame] | `RoR.frame` and `DetR.frame` use W1 and formula equivariance. `NbR.frame` also needs run validity with empty stop post. |
 | [EffOrder][terms] | `ExitsAt` checks validity for the requested destination tag at **D**. `EffAtR` conjoins it with `UnitR`. `CEffRegR.of_le` and `CEffLabR.of_le` transfer each promise **to the lower term**, using W1. `CEffReg.toRuns` and `CEffLab.toRuns` require the segment safety and standard effect premises, including I0. |
 | [EffOrderRules][rules] | Application, abstraction, products, framing and `of_eq` preserve the new clauses. `EffAtR.bind` and the two `slet` rules prove the read-only case. For other promised tags they take the **composite pool predicate** as a premise. |
@@ -41,6 +41,23 @@ formula equivariance, I0 and support of the program by `D` suffice
 for Silmaril’s `SSA.RunEffects.Reserved.nb_of_author_det`. This conclusion
 is about the pool. A typing with an extra `nb` promise also needs the
 destination check. An outcome count alone cannot detect a blocked branch.
+
+## Why I0 matters
+
+Krishnaswami identified a blocked branch in §7.10 (L10) at
+`3568018a128efd93f37f645baf815da429f49370`, a notes-only update.
+Silmaril’s [formal counterexample][blocked] uses his predicates.
+Two custom heap actions choose a branch and wait, respectively.
+
+- The left branch returns without changing the heap. The right branch
+  has no next step. `SSA.RunEffects.Blocking.oneOut_blocked` proves
+  **one outcome and a blocked run** in every heap.
+- `valid` gives run validity at every part and reservation.
+  `det_not_nb` proves `DetR ∧ ¬ NbR` on the empty part for **every**
+  reservation. A stationary observer witnesses deadlock after one step.
+- The machine is equivariant, invents no names and satisfies locality.
+  W1 holds on the heap. The empty formula semantics is equivariant.
+  `wait_blocks` exhibits the failure of I0.
 
 ## Use a whole or shared lock
 
@@ -78,6 +95,7 @@ make check CHECK_TARGETS='+Silmaril.SSA.KrishnaswamiRunEffects.Thms'
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
 
+[blocked]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Blocking/Thms.lean
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [api]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thms.lean
 [compat]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Compatibility/Thms.lean

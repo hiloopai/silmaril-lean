@@ -39,6 +39,17 @@ example {Γ : Ctx SSA.Std.sigD16} {l : SSA.Std.sigD16.LTy} (L : LTyR (thr ℕ).p
   ⟨tag, RunEffects.Reserved.nb_of_author_det Heap.w1 (Model.mt_equivariant SSA.Std.equivariantD16)
     mt_not_blocked (thr ℕ).sem_smul tag.sup h.2⟩
 
+-- All assumptions of nb_of_author_det other than I0 hold in this model.
+open RunEffects.Blocking in
+example (D : Finset ℕ) :
+    NomSepAlg.W1 ℕ (Heap ℕ) ∧ machine.Equivariant ∧
+    (∀ π : FinPerm ℕ, ∀ φ p, p ∈ sem φ → π • p ∈ sem (π • φ)) ∧
+    Supports (↑D : Set ℕ) thread ∧
+    SSA.SC.Pool.DetR machine sem D thread emptyPart ∧
+    ¬ SSA.SC.Pool.NbR machine sem (fun _ => ∅) D thread emptyPart :=
+  ⟨Heap.w1, RunEffects.Blocking.equivariant, fun _ _ _ h => h.elim,
+    (RunEffects.Blocking.valid D emptyPart).sup, det_not_nb D⟩
+
 -- Although the type has two exits, the return bound picks the right one.
 -- The lower program forks, joins and discards the fresh thread ID.
 open Designated.SC.Std.UniformReserve.Fresh in

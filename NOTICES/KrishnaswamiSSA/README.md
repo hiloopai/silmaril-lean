@@ -31,7 +31,10 @@ indexes Neel Krishnaswami’s eight effect modules at
 `e2f9baa90b9ce8ebb9ccbc5750efceea175dee02` for `lean/` and
 `b510a33a7292d7c911201232dda04f4e37b17ee9` for `notes/`.
 Silmaril supplies the comparison with its earlier implementation
-of §7, the heap-lock threshold and the clients.
+of §7, the heap-lock threshold and the clients. It also formalizes
+Krishnaswami’s example in §7.10 (L10) at
+`3568018a128efd93f37f645baf815da429f49370` (same Lean tree,
+notes tree `e5752e55c3eb8ba13ca14422215f6f352242f59f`).
 
 ## CAS lock and counter
 
