@@ -51,6 +51,12 @@ observations and the reverse comparison come from the existing
 [feedback result][limit]. The entry still needs `sc ⊆ D`, input
 support in `D` and membership in `Machine.namesPost J D`.
 
+Three small headers expose existing Silmaril proofs without changing
+their owners. [`infinite_sequence`][sequence] enumerates the moves,
+[`Square.onStarts`][starts] restricts the square to parts admitting
+a fitting start, and [`RunSquare.ready`][ready] applies the gate.
+The current entry supplies the start locally.
+
 ## Why the suffix fits
 
 1. [Record][trace] the source with its continuation running among the
@@ -103,7 +109,7 @@ His `SHist`, `Env.script` and `Script.replay`, and the
 `PoolScripts.Pass` and `Play`. The additional exposure premise is
 local to this proof.
 
-The sixth reading at `f8ab18d15403a6456758b9c69c5b62401c00c94d`
+The sixth pass at `f8ab18d15403a6456758b9c69c5b62401c00c94d`
 distinguishes the forgotten input names at collection from the
 subsequent problems of joining parts (R1), reconciling tables (R2)
 and controlling disclosure across rounds (R3). The bound here can
@@ -199,3 +205,6 @@ imports and the transitive axioms of all local constants.
 [client]: ../../../../tests/ssa/script-offers/Client.lean
 [detached]: ../../../../tests/ssa/script-offers/Detached.lean
 [audit]: ../../../../tests/ssa/script-offers/Audit.lean
+[sequence]: ../../../../Silmaril/SSA/PoolScripts/Sequence/Thms.lean
+[starts]: ../../../../Silmaril/SSA/LocalDivergence/Runs/Uniformity/Restriction/Thms.lean
+[ready]: ../../../../Silmaril/SSA/Refinement/UniformSwap/Contact/Round/Thms.lean
