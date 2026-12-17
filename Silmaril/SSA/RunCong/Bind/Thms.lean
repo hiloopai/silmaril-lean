@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RunCong.Bind.Defs
 import Silmaril.Proofs.SSA.RunCong.Bind.Merge
+import Silmaril.Proofs.SSA.RunCong.Bind.Until
 
 /-!
 # Right congruence of sequencing on valid runs
@@ -41,3 +42,26 @@ theorem rmerge_move (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) {b : Bool}
   Proofs.rmerge_move hW hM read hm
 
 end SSA.RunCong.Bind
+
+namespace SSA.Pool
+
+open Nom RunCong.Bind
+
+variable {A W F Y : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal A F]
+  {S : ActSig.{u}} [∀ k, Nominal A (S.Ret k)] {M : Machine A S W} {sem : F → Set (Part A W F)}
+  {E : Pool.Env A W F Y} {D K : Finset A} {σ τ : Cfg A S W F Y} {q : E.Q}
+
+/-- Transfer the four observations through an until relation. At the switch
+the target may know fewer names. The pool order there uses the source reservation. -/
+theorem PoolLe.of_until_sub {R Sw : State S E → State S E → Prop}
+    (h : (sys M sem E).Until (sys M sem E) R Sw)
+    (hq : ∀ u v, R u v → v.2.2 = u.2.2 ∧ (u.2.1.pool.dom = ∅ → v.2.1 = u.2.1))
+    (sw : ∀ u v, Sw u v → v.1 ⊆ u.1 ∧ v.2.2 = u.2.2 ∧ PoolLe M sem E u.1 u.2.1 v.2.1 u.2.2)
+    (start : R (D, σ, q) (K, τ, q)) :
+    (∀ ρ r, Ends M sem E D σ q ρ r → Ends M sem E K τ q ρ r) ∧
+    (∀ r, Covers M sem E D σ q r → Covers M sem E K τ q r) ∧
+    (∀ r, DivAt M sem E D σ q r → DivAt M sem E K τ q r) ∧
+    (Infs M sem E D σ q → Infs M sem E K τ q) :=
+  RunCong.Bind.Proofs.of_until_sub h hq sw start
+
+end SSA.Pool
