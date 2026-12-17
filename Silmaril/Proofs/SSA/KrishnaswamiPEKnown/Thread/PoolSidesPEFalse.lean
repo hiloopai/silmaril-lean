@@ -132,7 +132,7 @@ theorem proof_peOk_false {own : W → Finset 𝔸} (hP : PEHyp M sem own) : ¬ P
       · exact absurd (congrArg (fun x : SHist 𝔸 W Fml X => x.recs.length) hm) (by simp [hh₀, SHist.snoc])
       · obtain ⟨-, rfl⟩ := SHist.snoc_inj hm
         show MvLbl.made (MvLbl.quiet : MvLbl 𝔸 W Fml X) ⊆ _
-        simp [MvLbl.made]
+        exact Finset.empty_subset _
     · rcases hm with hm | hm
       · exact absurd (congrArg (fun x : SHist 𝔸 W Fml X => x.recs.length) hm) (by simp [hh₀, SHist.snoc])
       · obtain ⟨-, rfl⟩ := SHist.snoc_inj hm

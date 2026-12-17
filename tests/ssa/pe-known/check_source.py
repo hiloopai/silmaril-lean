@@ -80,7 +80,7 @@ def inventory(sources):
         raise ValueError("Source declaration inventory differs")
 
 
-def reference(text):
+def reference(mod, text):
     # Keep the original section variables and proof scripts. Resolve imported
     # pool types and methods where their Silmaril namespaces differ.
     text = re.sub(r"^import SSA\.SC\.Thread\.(\w+)$",
@@ -102,6 +102,13 @@ open _root_.SSA.SC.Pool.Script (Mv)
         ("hS.env.script_conj", "Env.Named.script_conj hS.env"),
     ]:
         text = text.replace(old, new)
+    # The quiet label makes nothing by reduction. Avoid generating conflicting
+    # equations for an earlier edition's MvLbl.made in the counterexample.
+    if mod == "PoolSidesPEFalse":
+        before = "        simp [MvLbl.made]\n"
+        if text.count(before) != 1:
+            raise ValueError("Expected one quiet-label simplification")
+        text = text.replace(before, "        exact Finset.empty_subset _\n")
     return "module\n" + text
 
 
@@ -113,7 +120,7 @@ def main(root):
         lean = ["lean", "-DautoImplicit=false", "-DwarningAsError=true"]
         for mod, name in SOURCES.items():
             file = Path(tmp, name + ".lean")
-            file.write_text(reference(sources[mod]), encoding="utf-8")
+            file.write_text(reference(mod, sources[mod]), encoding="utf-8")
             subprocess.run([*lean, "-R", tmp, "-o", file.with_suffix(".olean"), file],
                            env=env, check=True)
         subprocess.run([*lean, "--run", TEST / "Audit.lean", "--compare"], env=env, check=True)

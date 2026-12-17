@@ -81,6 +81,10 @@ The other changes update the SC import list and layout counts.
 Krishnaswami wrote the definition, all 24 proofs and their source
 comments. Silmaril split the proofs from the headers, retained
 instance arguments and qualified names from earlier imports.
+One local proof in `peOk_false` uses `Finset.empty_subset` directly.
+The quiet label makes the empty set by definition. Simplifying
+`MvLbl.made` here would regenerate equations with different proofs
+from the earlier `PoolLazyPreKeep` module.
 
 Silmaril's independent [heap client][heap] supplies all nine model
 hypotheses for the standard SC machine and applies both the negative
@@ -95,7 +99,7 @@ set -eu
 m=Silmaril.SSA.KrishnaswamiPEKnown.Thms
 t=tests/ssa/pe-known
 deps=$(awk '/^import Silmaril\./ {print "+" $2}' "$t"/{Heap,Script}.lean | sort -u | xargs)
-make check CHECK_TARGETS="$deps"
+make check CHECK_TARGETS="$deps +Silmaril.SSA.KrishnaswamiUnifForward.Thms"
 node tests/ssa/krishnaswami/check_docs.cjs
 lake env lean -DautoImplicit=false -DwarningAsError=true --run \
   tests/ssa/krishnaswami/ClosureAudit.lean 3 KrishnaswamiPEKnown
@@ -124,13 +128,17 @@ lake env python3 tests/ssa/pe-known/check_source.py "$SSA_SOURCE"
 The checker verifies the parent, paths, byte hashes and command
 inventory. It compiles unsplit references with **Silmaril's** Lean
 and released dependencies, adapting imports and name resolution.
+It also makes the single quiet-label proof substitution above,
+checking the original line occurs exactly once. This avoids ten
+generated declarations and preserves every named source declaration.
 The [audit][audit] checks types, universes, signature binder names,
-visibility and values for 70 records, including generated and
+visibility and values for 60 records, including generated and
 private declarations. It accounts for the 24 theorem forwarders,
 two renumbered private simp lemmas and an identical second copy of
 `SHist.snoc.eq_1`. It checks owners and allowed axioms transitively
-through hidden proofs. This comparison does not rebuild the original
-upstream project with its own compiler.
+through hidden proofs, both alone and with the whole previous
+edition in either import order. This comparison does not rebuild
+the original upstream project with its own compiler.
 
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [old]: ../../../Silmaril/SSA/KrishnaswamiUnifForward/Thread/PoolSidesPE/Defs.lean

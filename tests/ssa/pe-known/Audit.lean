@@ -179,7 +179,7 @@ private def compare (env : Environment) (inv : Inventory) : IO Unit := do
       unless equal do throw <| IO.userError s!"Value or kind mismatch at {n}"
       checked := checked + 1
     unless missing.isEmpty do throw <| IO.userError s!"Missing source constants for {topic}"
-  unless checked == 70 do throw <| IO.userError "Incomplete source comparison"
+  unless checked == 60 do throw <| IO.userError "Incomplete source comparison"
   IO.println s!"Compared {checked} source records, including generated declarations."
 
 public def main (args : List String) : IO Unit := do
@@ -187,7 +187,9 @@ public def main (args : List String) : IO Unit := do
   let env ← importModules #[{module := api ++ `Thms}] {} (level := .private)
   let inv ← inventory env
   let roots := records env [api, impl]
-  unless roots.size == 95 do throw <| IO.userError s!"Unexpected release size {roots.size}"
+  unless roots.size == 85 do throw <| IO.userError s!"Unexpected release size {roots.size}"
+  if roots.any (fun c => (`SSA.Pool.MvLbl.made).isPrefixOf (user c.name)) then
+    throw <| IO.userError "Unexpected redeclaration under MvLbl.made"
   owners env inv (roots.map (·.name))
   match args with
   | [] => pure ()
@@ -197,4 +199,12 @@ public def main (args : List String) : IO Unit := do
     let both ← importModules #[{module := tests ++ `Heap}, {module := tests ++ `Script}] {}
       (level := .private)
     owners both inv ((records both [api, impl, tests]).map (·.name))
+    -- Import the whole previous edition, including PoolLazyPreKeep, in either order.
+    let prior := `Silmaril.SSA.KrishnaswamiUnifForward
+    for order in [[api, prior], [prior, api]] do
+      let modules := order.map (· ++ `Thms) ++ [tests ++ `Heap, tests ++ `Script]
+      let joint ← importModules (modules.map fun m => ({module := m} : Import)).toArray {}
+        (level := .private)
+      let prefixes := [api, impl, prior, `Silmaril.Proofs.SSA.KrishnaswamiUnifForward, tests]
+      owners joint inv ((records joint prefixes).map (·.name))
   | _ => throw <| IO.userError "Expected no arguments, --clients or --compare"
