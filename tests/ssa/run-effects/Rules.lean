@@ -278,5 +278,26 @@ private theorem strongerLab : Extra (.lab .tot out lamPair out) := by
 
 example : Reserved.Lab .tot out lamPair out := extraValid strongerLab
 
+-- The frozen calculus supplies the segment proof for inner derivations
+-- even when no test for a particular composition has been provided.
+example {ok : Bool → SSA.Ref.CRuleD16 → Prop} {j : CJudg T (eff ℕ)}
+    (d : RunOrder.Ref.CDerOn (specs ℕ).lift (eff ℕ) Ax ok j) (flag : j.flag = false) : Meaning j :=
+  sound_inner SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 not_blocked
+    specs_valid (eff_actValid ℕ) (fun h => h.elim) d flag
+
+-- These are exactly the two comparisons required by Krishnaswami's
+-- earlier effect induction when the original transfer rules are enabled.
+example {ok : Bool → SSA.Ref.CRuleD16 → Prop} {j : CJudg T (eff ℕ)}
+    (seq : SSA.SC.DetSeq T) (loop : SSA.SC.DetLoop T) (ro : ∀ b, ¬ ok b .roInv)
+    (d : RunOrder.Ref.CDerOn (specs ℕ).lift (eff ℕ) Ax ok j) : j.EffR :=
+  (RunOrder.Ref.CDerOn.effR SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16
+    specs_valid (eff_actValid ℕ) not_blocked seq loop ro
+    (fun _ _ _ _ _ _ _ _ h => RunOrder.Ref.CDerOn.leRet_eqReg_inner
+      SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 not_blocked SSA.Std.localActD16
+      specs_valid (eff_actValid ℕ) (fun impossible => impossible.elim) h)
+    (fun _ _ _ _ _ _ _ _ _ h => RunOrder.Ref.CDerOn.leRet_eqLab_inner
+      SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 not_blocked SSA.Std.localActD16
+      specs_valid (eff_actValid ℕ) (fun impossible => impossible.elim) h) d).2
+
 end
 end SSA.RunEffects.Judgment.Client

@@ -22,7 +22,7 @@ We use his [run effects][effects], typing and equality rules, including
 `SC/Conc/EqCongRuns` and [`SC/Thread/PoolUnifEqRuns`][uniform].
 
 At `85c8a51549491e30ec0193ed6b5333229ba071b8`, Krishnaswami's
-`SC/Conc/SoundOrder` proves the effect clause of typings given
+[`SC/Conc/SoundOrder`](krishnaswami-effect-gen.md) proves the effect clause of typings given
 `DetSeq`, `DetLoop`, exclusion of `roInv` and one-way comparison
 for derivable inner equations when effect transfer is enabled.
 His `EffOrderGen` and `EffOrderFix` supply generator and loop rules.
@@ -100,6 +100,16 @@ cuts. The extension does not claim derivability in the frozen syntax.
 The tests above are sufficient. The theorem does not assert model-wide
 determinacy composition or unrestricted semantic uniformity.
 
+### A shortcut for the frozen syntax
+
+If primitive axioms hold at a type on valid endpoints,
+[`sound_inner`][inner] gives every typing and every flag-false
+equation with **no** rule-specific conditions. It uses the original
+segment interpretation and (E5). `sound_of_inner` uses this result
+within the induction. Only `law`, `det` and `fixUnif` at flag
+`true` need per-instance tests. The shortcut relies on derivability
+in the original syntax. It does not apply to `ExtendedOn`.
+
 ## Check the examples
 
 The [client][client] recovers all three predicates at fork/join and
@@ -116,8 +126,8 @@ import Silmaril.SSA.RunEffectRules.Thms
 
 open SSA SSA.Designated.Ref SSA.Designated.SC.Std SSA.RunEffects.Judgment
 
-example {j : CJudg (thr ℕ) (eff ℕ)}
-    (d : ExtendedOn (specs ℕ) (eff ℕ) (ax ℕ) (fun _ _ => True) j) :
+example {Ax : CAx (thr ℕ)} {j : CJudg (thr ℕ) (eff ℕ)}
+    (d : ExtendedOn (specs ℕ) (eff ℕ) Ax (fun _ _ => True) j) :
     j.SafeRuns ∧ j.EffR :=
   author (sound_extended SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1
     SSA.Std.localActD16 not_blocked specs_valid (eff_actValid ℕ) d)
@@ -138,6 +148,7 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [syntax]: ../krishnaswami-run-order.md
 [effects]: ../krishnaswami-run-effects.md
 [der]: ../../../../Silmaril/SSA/RunEffectRules/Derivation/Thms.lean
+[inner]: ../../../../Silmaril/SSA/RunEffectRules/Inner/Thms.lean
 [guards]: ../../../../Silmaril/SSA/RunEffectRules/Derivation/Defs.lean
 [bridge]: ../../../../Silmaril/SSA/RunEffectRules/Author/Thms.lean
 [meaning]: ../../../../Silmaril/SSA/RunEffectSound/Defs.lean
