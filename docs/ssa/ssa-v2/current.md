@@ -13,10 +13,11 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `e69e28391f`](https://github.com/hiloopai/silmaril-lean/commit/e69e28391f670186c2b569a276244a33802e1774).
+[public releases through `a984d18d81`](https://github.com/hiloopai/silmaril-lean/commit/a984d18d819c54960b01f3bb8a443590c6f4ef9f)
+on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
-[source comparison at `34af3519`](#later-source-results-at-34af3519)
+[source comparison at `34af3519`](#source-and-public-imports-at-34af3519)
 records additional proofs and open premises.
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -270,20 +271,23 @@ lake build --wfail +Silmaril.SSA.KrishnaswamiRunEffects.Thms +Silmaril.SSA.RunEf
 lake env lean -DwarningAsError=true Client.lean
 ```
 
-### Later source results at `34af3519`
+### Source and public imports at `34af3519`
 
 The following comparison uses Krishnaswami’s *ssa-v2* at
 `34af351999ebc09302b5b98103b3078a7c7ba77e`, in
 `notes/concurrent/refinement.md` §4.15 and `invariant-safety.md` §7.10.
-The last column distinguishes public imports from proofs present
-only in the source at the public cutoff.
+Import `Silmaril.SSA.KrishnaswamiEffectGen.Thms` for the
+[six additional effect modules](comparisons/krishnaswami-effect-gen.md).
+In `SSA.SC.CEffRegR`, `forkOf` takes any child post that supplies
+the promised resource. `fork` and `forkObs` specialize it to the
+partial and total rules’ posts.
 
 | Source revision | Coverage and premises |
 | --- | --- |
-| `49fd2e6a` · equations | **Source only.** `CJudg.ValidRuns` changes partial safety and retains the segment effect clause. `EqSemRuns.ofValid` identifies any two valid trees. Its `Sat`, `DetSound` and unrestricted `Unif` proofs apply to that relation. Behavioral pool equality has five additional tests. |
+| `49fd2e6a` · equations | The five judgement modules are **outside the public cutoff above**. `CJudg.ValidRuns` changes partial safety and retains the segment effect clause. `EqSemRuns.ofValid` identifies any two valid trees. Its `Sat`, `DetSound` and unrestricted `Unif` proofs apply to that relation. Behavioral pool equality also compares five observations. |
 | `0112d1bc` · rows 8–9 | [Released at `85c8a515`](comparisons/krishnaswami-law-runs.md). `PoolLawRuns` gives ten thread laws, three laws with **segment** read-only premises and the base-tree bridge. Silmaril also covers [the four fork laws](comparisons/run-cong-thread-laws.md), [choice and lifted base prefixes](comparisons/run-cong-choice.md), [typed holes](comparisons/run-cong-holed.md) and [closed outcomes](comparisons/run-cong-closed.md). |
-| `d3fc7e26` and `85c8a515` · effects | **Source only.** `NbR.dagger` and `RoR.dagger` prove loop closure. The direct `CDerOn.effR` induction works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs false-flag refinement from receiver to donor. The effect clause of an equation is `True`. |
-| `34af3519` · whole locks | **Source only.** `NbR.acquireFull` needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) blocks at every proper share. |
+| `d3fc7e26` and `85c8a515` · effects | `NbR.dagger` and `RoR.dagger` prove loop closure. The [direct `CDerOn.effR` induction](comparisons/krishnaswami-effect-gen.md#from-a-pool-promise-to-a-typing) works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs refinement from receiver to donor at flag `false`. The effect clause of an equation is `True`. |
+| `34af3519` · whole locks | [`NbR.acquireFull`](comparisons/krishnaswami-effect-gen.md#pool-guarantees) needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) can block at every proper share. |
 
 For the proposed change of judgement, `DetSeq` and `DetLoop` remain
 assumptions. Composing deterministic witnesses for `DetSeq` requires
