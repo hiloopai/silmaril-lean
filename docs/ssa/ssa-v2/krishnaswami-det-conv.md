@@ -14,6 +14,9 @@ and the [single-witness theorem][thread] (17 December 2026).
 The [earlier return and bottom converses](comparisons/krishnaswami-pool-runs-ro.md)
 retain their original owners.
 
+The [determinacy rule for pool equality](krishnaswami-det-order.md)
+applies this result to choice absorption at the standard model.
+
 ## Exact premises and a weaker test
 
 The names below are in `SSA.V4b3f8f5b.SC.Pool`.

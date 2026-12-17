@@ -10,6 +10,9 @@ These are [Neel Krishnaswami’s][credit] proofs of (P4) and (P6) in
 4.15 (rows 6–7), at `990f4482dfe327f5a27021e26ae4f34469b577f9`.
 They use his [closed scheduler theorems](krishnaswami-closed-runs.md).
 
+For equations derived in the standard heap calculus, see the
+[region and label clients](standard-closed-runs.md).
+
 ## Choose an entry point
 
 Import [`Thread.PoolAdequacyR.Thms`][closed]. In
