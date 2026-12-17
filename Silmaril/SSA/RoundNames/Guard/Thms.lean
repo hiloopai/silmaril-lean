@@ -57,4 +57,19 @@ theorem path_access {w : 𝔸} (path : LockPath sem a T g) (fit : Fits sem σ g)
     Access sem w T g :=
   Proofs.path_access path fit tbl free has
 
+omit [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
+/-- Use absence of potential disclosure to separate a free entry
+from *every* share reachable by the outside, including its own. -/
+theorem separated_lock {w : 𝔸} (fit : Fits sem σ g) (absent : ¬ Access sem w σ.toTbl g)
+    (free : σ.lk.val a = some (Q, .free r)) (has : w ∈ supp r) :
+    a ∉ g.2.2.1.dom ∧ ∀ b ∈ g.2.2.1.dom, ¬ Relation.ReflTransGen (Guards σ.toTbl) b a :=
+  Proofs.separated_lock fit absent free has
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
+/-- A stopped thread containing the name has no outside handle. -/
+theorem separated_thread {w : 𝔸} (fit : Fits sem σ g) (absent : ¬ Access sem w σ.toTbl g)
+    (stopped : σ.th.val a = some (Q, .stopped r)) (has : w ∈ supp r) :
+    a ∉ g.2.1.dom :=
+  Proofs.separated_thread fit absent stopped has
+
 end SSA.Pool.RoundNames

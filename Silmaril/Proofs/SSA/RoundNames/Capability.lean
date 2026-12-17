@@ -67,6 +67,11 @@ theorem acquire_requires (h : TAct sem T g (.acquire a r) T' g') : a ∈ g.2.2.1
   obtain ⟨_, eq, _⟩ := cell_sub (Sub.of_join_right j)
   exact FMap.mem_dom_of_eq_some eq
 
+/-- Destruction also requires a share, in fact the whole cell. -/
+theorem destroy_requires (h : TAct sem T g (.destroy a r) T' g') : a ∈ g.2.2.1.dom := by
+  obtain ⟨_, _, j, _⟩ := h.destroy_inv
+  exact FMap.mem_dom_of_eq_some (cell_full_sub (Sub.of_join_right j))
+
 /-- At the instant of a deposit the acting part does keep a share. -/
 theorem deposit_share (h : TAct sem T g (.release a r) T' g' ∨
     ∃ R, TAct sem T g (.newlock a R r) T' g') : a ∈ g'.2.2.1.dom := by

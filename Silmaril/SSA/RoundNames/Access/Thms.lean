@@ -38,6 +38,10 @@ variable {T T' : Tbl 𝔸 W Fml} {g' : Part 𝔸 W Fml}
 theorem acquire_requires (h : TAct sem T g (.acquire a r) T' g') : a ∈ g.2.2.1.dom :=
   Proofs.acquire_requires h
 
+/-- Destruction also requires a share, in fact the whole cell. -/
+theorem destroy_requires (h : TAct sem T g (.destroy a r) T' g') : a ∈ g.2.2.1.dom :=
+  Proofs.destroy_requires h
+
 /-- At the instant of a deposit the acting part does keep a share. -/
 theorem deposit_share (h : TAct sem T g (.release a r) T' g' ∨
     ∃ R, TAct sem T g (.newlock a R r) T' g') : a ∈ g'.2.2.1.dom :=

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RoundNames.Guard.Defs
 import Silmaril.SSA.RoundNames.Repair.Thms
+import Silmaril.Proofs.SSA.RoundNames.Routes
 import Silmaril.SSA.Krishnaswami.Thread.PoolLawHeld.Thms
 
 namespace SSA.Pool.RoundNames.Proofs
@@ -178,5 +179,24 @@ public theorem path_access {w : 𝔸} (path : LockPath sem a T g) (fit : Fits se
     have next := take.fitsAt_env trivial fit.choose_spec
     have same := (take.lkSet (ℓ := a) (by simpa [Lbl.lockOf] using ne) none).2
     exact .more .lock take (ih next rfl (same.trans free))
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
+/-- Use absence of potential disclosure to separate a free entry
+from *every* share reachable by the outside, including its own. -/
+public theorem separated_lock {w : 𝔸} (fit : Fits sem σ g) (absent : ¬ Access sem w σ.toTbl g)
+    (free : σ.lk.val a = some (Q, .free r)) (has : w ∈ supp r) :
+    a ∉ g.2.2.1.dom ∧ ∀ b ∈ g.2.2.1.dom, ¬ Relation.ReflTransGen (Guards σ.toTbl) b a := by
+  have off : ¬ LockPath sem a σ.toTbl g := fun h => absent (path_access h fit rfl free has)
+  exact ⟨fun share => off (.here share),
+    fun b root path => off ((lockPath_iff fit).mpr ⟨b, root, path⟩)⟩
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
+/-- A stopped thread containing the name has no outside handle. -/
+public theorem separated_thread {w : 𝔸} (fit : Fits sem σ g) (absent : ¬ Access sem w σ.toTbl g)
+    (stopped : σ.th.val a = some (Q, .stopped r)) (has : w ∈ supp r) :
+    a ∉ g.2.1.dom := by
+  intro handle
+  obtain ⟨_, take⟩ := can_join fit stopped handle
+  exact absent (.hit .thread take has)
 
 end SSA.Pool.RoundNames.Proofs
