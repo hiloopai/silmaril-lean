@@ -95,4 +95,71 @@ structure Reply (w : Query v Z) (d : Z → (thr A).Tr (Y ⊕ Z)) (τ : X → Z) 
   final : ∀ n, (∀ i, w.word.active i ↔ i < n) →
     perms n • w.word.atPos v.names n = w.word.atPos v.names n
 
+variable {w : Query v Z}
+
+/-- Replay the side of a test up to a cut, or forever. Siblings
+can step and the observer can move. Outside marks are those of E.
+A resumed tree must be the target continuation. -/
+structure Reading (w : Query v Z) (d : Z → (thr A).Tr (Y ⊕ Z))
+    (live : ℕ → Prop) (side : ℕ → Peers E) : Prop where
+  initial : side 0 = (v.pool.sansD16 v.root, w.word.frame 0, v.state)
+  active : ∀ i, live i → w.word.active i
+  frame : ∀ i, live i → (side (i+1)).2.1 = w.word.frame (i+1)
+  next : ∀ i, live i →
+    let l := w.word.line i
+    (E.resume (model A).Mt (thr A).sem (Tree.go d) fun _ => False).move
+      (side i) l.made l.learnt l.label (l.outside.getD false) (side (i+1))
+
+/-- A static reconstruction of the pool just before the root result
+is collected. Undo that collection, undo each pending return, bind
+the selected trees, and reunite them with the other threads. -/
+def Reply.landing (a : Reply w d τ) (k : ℕ) (side : Peers E) (z : Z) (p : Owned A)
+    (o : Option (thr A).Fml) (σ : Cfg A (model A).sig (Heap A) (thr A).Fml Y) : Prop :=
+  ∃ before pending selected,
+    before.out.val v.root = some (.inr z, p) ∧ before.tok.val v.root = o ∧
+    (before.dropOut v.root).dropTok v.root = (a.cores (k+1)).2 ∧
+    Unret before.out.dom before pending ∧ PRel (Cont (Tree.go d)) NoRes pending selected ∧
+    Split σ selected side.1
+
+/-- The last line collects a projected result. It is evidence of a
+return, never an external mark. Only the earlier lines need backing. -/
+structure Cut (a : Reply w d τ) where
+  pos : ℕ
+  side : ℕ → Peers E
+  reading : Reading w d (· < pos) side
+  live : w.word.active pos
+  image : Z
+  part : Owned A
+  token : Option (thr A).Fml
+  result : ((w.word.line pos).rename (a.perms (pos+1))).label = .cont v.root (.inr image) part token
+
+variable {a : Reply w d τ}
+
+noncomputable def Cut.peers (k : Cut a) : Peers E := a.perms k.pos • k.side k.pos
+
+def Cut.marked (k : Cut a) : Prop := ∃ i < k.pos, (w.word.line i).outside = some true
+
+/-- Check the next invariant on the reassembled resources and
+threads. The source input may contain additional private names. -/
+def Cut.continues (k : Cut a) (J : Set (X × Owned A)) (P : Site E X → Prop) : Prop :=
+  ∀ σ, a.landing k.pos k.peers k.image k.part k.token σ →
+    ∃ U x, v.names ∪ (a.cores (k.pos+1)).1 ∪ supp x ⊆ U ∧
+      τ x = k.image ∧ (x, k.part) ∈ J ∧ P ⟨U, σ, k.peers.2.2, v.root, x, k.part⟩
+
+/-- A finite path containing an actual marked move. -/
+def ThroughMark {U : Type} (S : Sys U) (s t : U) : Prop :=
+  ∃ u v, S.Reach s u ∧ S.move u true v ∧ S.Reach v t
+
+/-- Positions can count rounds, batches or events of a source
+schedule. Crossing a scheduled mark requires an actual outside
+mark. Unmarked cuts may stutter in the whole pool. -/
+structure Plan (sc : Finset A) (J : Set (X × Owned A))
+    (c : X → (thr A).Tr (Y ⊕ X)) (d : Z → (thr A).Tr (Y ⊕ Z)) (τ : X → Z)
+    (due : ℕ → Prop) (P : ℕ → Site E X → Prop) : Prop where
+  often : ∀ i, ∃ j ≥ i, due j
+  test : ∀ i v, P i v → Entry sc J d τ v → ∃ w : Query v Z, w.offered c τ ∧
+    ∀ a : Reply w d τ, (∃ side, Reading w d (fun _ => True) side ∧ w.word.marked) ∨
+      ∃ (k : Cut a) (j : ℕ), i < j ∧ (∀ m, i ≤ m → m < j → due m → k.marked) ∧
+        k.continues J (P j)
+
 end SSA.Designated.SC.Std.ScriptLimit
