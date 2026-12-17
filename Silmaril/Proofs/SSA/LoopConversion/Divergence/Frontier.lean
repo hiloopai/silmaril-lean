@@ -30,6 +30,28 @@ variable {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q] {q q' : E.Q} {p : Pa
 
 variable {l r : Y → Tree (thrSigF A F S).R X} {ρ : Cfg A S W F (X ⊕ Y)}
 
+omit [MulAction (FinPerm A) E.Q] in
+theorem no_feedback_of_leftPost {U : Tbl A W F} {o : Option F} {n : ℕ}
+    (ok : M.SafeD sem leftPost (fun _ => ∅) D (Tree.rounds c n a) p)
+    (fit : Fits sem (Cfg.one U t (Tree.rounds c n a) p o) (E.part q)) :
+    ¬ LiveFeedback M sem c E D U t a p o q n := by
+  rintro ⟨V, σ, b, y, w, path, back, _⟩
+  let d := Tree.rounds c n a
+  have init : Kept M sem t leftPost D (Cfg.one U t d p o) (E.part q) := by
+    refine ⟨⟨fit, ?_⟩, fun _ _ _ h => by cases h⟩
+    intro s v r hs
+    change (FMap.single t (d, p)).val s = _ at hs
+    by_cases eq : s = t
+    · subst s
+      rw [FMap.val_single_self] at hs
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs)
+      exact ok.conseq (fun _ _ h => ⟨rfl, h⟩) (fun _ => Set.empty_subset _)
+    rw [FMap.val_single_of_ne eq] at hs
+    cases hs
+  have final := Kept.reach (Q := leftPost) (fun _ _ _ => subset_rfl) path init
+  obtain ⟨_, z, eq⟩ := (final.good.safe t _ _ back).unfold.ret _ rfl
+  cases eq
+
 private inductive Traced (M : Machine A S W) (sem : F → Set (Part A W F))
     (E : Pool.Env A W F X) [MulAction (FinPerm A) E.Q] (origin : St S (roundObserver Y E))
     (l r : Y → Tree (thrSigF A F S).R X) (t : A) (J : Finset A → Set (Y × Part A W F))
