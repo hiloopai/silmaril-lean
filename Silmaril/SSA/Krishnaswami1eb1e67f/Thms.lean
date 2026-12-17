@@ -12,6 +12,7 @@ public import Silmaril.SSA.KrishnaswamiStartedTotal.Thms
 public import Silmaril.SSA.KrishnaswamiSysSeq.Thms
 public import Silmaril.SSA.KrishnaswamiTotalMode.SC.Thms
 public import Silmaril.SSA.KrishnaswamiUnifLeft.Thms
+public import Silmaril.SSA.KrishnaswamiUnifPrefix.Thms
 
 /-!
 Neel Krishnaswami's SSA-v2 calculi. Each revision retains its own rule

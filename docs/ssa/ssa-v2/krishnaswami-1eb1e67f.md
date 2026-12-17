@@ -133,6 +133,21 @@ equating the two schedulers’ sets of observations.
 
 ## What F0 proves about uniformity
 
+At [`dc3d3179`](krishnaswami-unif-prefix.md), Krishnaswami
+proves a bound on disclosure by one round. If the pool gives a
+reserved name outside a support of the initial target pool,
+an earlier label must have named it without giving it. For the
+next contact, that label occurs in the chosen history. For the
+last record of an admissible probe sequence, it can also occur
+among the preceding probes. One history works for all these
+tests. An untouched table entry can already contain the
+name and put it outside the scope of the bound. This **S2 in
+refinement §4.15** is distinct from
+[S2 on weakening in the base calculus](current.md#remaining-proof-questions).
+The same release defines a lazy observer, proves naming and
+confinement results, and assembles an infinite marked run from
+suitable finite segments.
+
 The [F0 statements and examples](krishnaswami-unif-left.md) are
 in `SSA.SC.Pool`. Consider a loop whose feedback value is mapped by `τ`. Assume
 `UnifHypR`, forward refinement of each related body after mapping
