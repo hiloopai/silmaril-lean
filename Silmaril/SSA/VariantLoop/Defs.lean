@@ -45,6 +45,11 @@ noncomputable def tree : ι → I.lab k → T.Tr (I.lab l) := by
   exact p.wf.fix fun n rec x => (p.body n x).bind
     (Sum.elim Tree.ret fun y => if h : p.less (p.next n y) n then rec (p.next n y) h y else ⊥)
 
+open Classical in
+/-- Continue after a feedback value. Only decreasing edges are used. -/
+noncomputable def follow (n : ι) (x : I.lab k) : T.Tr (I.lab l) :=
+  if p.less (p.next n x) n then p.tree (p.next n x) x else ⊥
+
 /-- Every potentially smaller slice at this value is contained in
 one smaller slice. This allows overlap and inexact variants. -/
 def Covers (J : ι → PostL T k) : Prop :=
