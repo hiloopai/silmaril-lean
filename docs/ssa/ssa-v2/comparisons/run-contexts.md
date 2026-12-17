@@ -18,6 +18,7 @@ proved [substitution (P4)](run-cong-holed.md) and
 [closed adequacy (P5–P6)](run-cong-closed.md).
 Krishnaswami’s later [closed scheduler proofs](krishnaswami-closed-runs.md)
 at `990f4482` have a separate public API.
+For his run-typed grammar, see the [comparison and RA adequacy](ra-run-contexts.md).
 
 ## What a test observes
 
