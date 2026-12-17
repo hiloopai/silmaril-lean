@@ -1,11 +1,13 @@
 module
 
 public import Silmaril.SSA.CASWorldBridge.Defs
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.Valid.Thms
 import Silmaril.Proofs.SSA.CASWorldBridge.Product
 import Silmaril.Proofs.SSA.CASWorldBridge.World
 import Silmaril.Proofs.SSA.CASWorldBridge.Rename
 import Silmaril.Proofs.SSA.CASWorldBridge.Runs
 import Silmaril.Proofs.SSA.CASWorldBridge.Step
+import Silmaril.Proofs.SSA.CASWorldBridge.Typed
 
 public section
 namespace SSA.CASWorldBridge
@@ -122,5 +124,22 @@ theorem closed {r : Tree (thrSigF A F S).R X} {k : B} {v : RA.View A}
     (hr : RPoolReaches R.MR (St.init (Tree.forget r), Views.init v) m c' n) :
     Paired R sem Q f G c' n :=
   Proofs.closed hs hq he safe hj hv hr
+
+open _root_.SSA.Designated.SC _root_.SSA.Designated.Ref
+
+variable {L : Sig} {Δ : L.BaseDes} {N : L.ThrDes}
+  {I : Model A Δ W} {T : ThrModel I.toInterpretation N}
+  {l : L.LTy}
+
+/-- A closed resource typing supplies both equivariances and the safety premise.
+The native world retains the designated exit assertion with the input obligation. -/
+theorem typed_closed (R : Over I.Mt B) {r : CTm T [] .nil l .reg} {K : LTyR T.parts [] l}
+    {P : CAssn T []} (valid : CValidReg K r P) {f : T.Fml} (he : emp ∈ T.sem f)
+    {k G m n : B} {v : RA.View A} {o : Obs}
+    (pre : (((R.erase k, emp), o) : LPart A W T.Fml) ∈ P.sat PUnit.unit)
+    (hj : Join k G m) (hv : R.Cur v k) {c : St A I.sig (I.lab l) × Views A}
+    (hr : RPoolReaches R.MR (St.init (Tree.forget (r.den PUnit.unit)), Views.init v) m c n) :
+    Paired R T.sem (postD K PUnit.unit o) f G c n :=
+  Proofs.typed_closed R valid he pre hj hv hr
 
 end SSA.CASWorldBridge
