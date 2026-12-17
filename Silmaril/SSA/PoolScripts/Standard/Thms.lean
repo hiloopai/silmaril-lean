@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.PoolScripts.Thms
+public import Silmaril.SSA.PoolScripts.Runs.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlongSteps.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.Thr.Thms
 
