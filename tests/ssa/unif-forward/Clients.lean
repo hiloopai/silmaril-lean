@@ -93,5 +93,17 @@ theorem moveThenStep (w1 : NomSepAlg.W1 𝔸 W) (fresh : M.NoInvent)
   exact ⟨(PreStart.step_of_free w1 fresh hp guard st).2,
     PreOut.step hp (PreOut.move pre out mv rfl) st⟩
 
+omit [∀ k, Nominal 𝔸 (S.Arg k)] in
+/-- Removing an output whose value the permutation changes is excluded
+even if the tables are untouched. This uses the cut itself, without PE. -/
+theorem cutRejectsCollection {L : SSA.Pool.Env 𝔸 W Fml Z} {π : FinPerm 𝔸}
+    {v w : LazyReach.State S L × Finset 𝔸 × Finset 𝔸} {b : Bool}
+    {t : 𝔸} {z : Z} {p : Part 𝔸 W Fml}
+    (old : v.1.2.1.out.val t = some (z, p)) (gone : w.1.2.1.out.val t = none)
+    (moves : π • z ≠ z) :
+    ¬ (sdCut M sem L π).move v b w := by
+  rintro ⟨_, _, _, fixed⟩
+  exact moves (fixed t z p old gone).2.1
+
 end
 end SSA.Vc314fd3e.SC.Pool.Clients
