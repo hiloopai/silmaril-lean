@@ -92,8 +92,10 @@ body equation survives this and every other admissible test.
 **Scope.** (N) concerns what the pool gives. Here the outside takes a
 payload the selected pool never gave. The example does not model an
 earlier loop round creating a fresh secret or show that a round deposited
-the secret. It leaves the narrower source-deposit (NI), the construction
-of compatible loop scripts and unrestricted Unif open. The chain
+the secret. For pool-written parts and results, the [disclosure criterion
+at a cut](ssa-offer-ni.md) infers an actual external input or identifies
+a name already in the observer's token. The construction of compatible
+loop scripts and unrestricted Unif remain open. The chain
 theorems concern finite sequences of acquisitions and joins. The
 second-start argument does not guarantee a suitable edit for every cut.
 

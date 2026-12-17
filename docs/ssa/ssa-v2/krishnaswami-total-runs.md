@@ -100,6 +100,8 @@ This source revision adds no total typing rule. It leaves the
 witness proposals P3–P4, O1–O2 and validity beside native RA
 observers undecided. See [current coverage](current.md#total-triples-on-runs)
 for subsequent results.
+Krishnaswami’s [two total closures](krishnaswami-total-closures.md)
+address sequencing, variant loops and read-only strengthening.
 
 ```sh
 m=Silmaril.SSA.KrishnaswamiTotalRuns.Thms

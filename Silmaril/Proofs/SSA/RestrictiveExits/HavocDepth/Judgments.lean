@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Proofs.SSA.RestrictiveExits.HavocDepth.Evaluation
+public import Silmaril.Proofs.SSA.RestrictiveExits.HavocDepth.Frame
 public import Silmaril.Proofs.SSA.RestrictiveExits.Cycles.Structural
 
 /-! Equations match the entire instrumented answer. Read-only returns preserve depth. -/
@@ -14,32 +14,33 @@ open scoped ProdAlg
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l k m : sig.LTy} {p : sig.CTy}
 local notation "I" => model 𝔸
 local notation "T" => thr 𝔸
+variable {σ : Schedule}
 
 
-def land (L : LTyR (T).parts Γ l) (γ : (I).env Γ) (z : Box 𝔸) (e : Exit 𝔸 l) :=
+def land (L : LTyR (T).parts Γ l) (γ : (I).env Γ) (z : Frame 𝔸 σ) (e : Exit 𝔸 l) :=
   arrive L γ z (reply e)
 
 def unchanged (L : LTyR (T).parts Γ l) (n : Meter 𝔸) (x : Exit 𝔸 l) :=
   promise L (reply x) ∧ depth x = n
 
-abbrev Valid (L : LTyR (T).parts Γ l) (γ : (I).env Γ) (z : Box 𝔸) (n : Meter 𝔸) (a b : Prop) :=
+abbrev Valid (L : LTyR (T).parts Γ l) (γ : (I).env Γ) (z : Frame 𝔸 σ) (n : Meter 𝔸) (a b : Prop) :=
   Good a b (land L γ z) (unchanged L n)
 
-def Equal (L : LTyR (T).parts Γ l) (γ : (I).env Γ) (z : Box 𝔸) (s : State 𝔸)
+def Equal (L : LTyR (T).parts Γ l) (γ : (I).env Γ) (z : Frame 𝔸 σ) (s : State 𝔸)
     (f g : Cmd 𝔸 (Exit 𝔸 l)) := Safe (land L γ z) s f ∧ f s = g s
 
 /-- Only inner equations are premises of effect transfer. All typings are
 tested, including typings of programs containing thread operations. -/
-def Holds : CJudg T (eff 𝔸) → Prop
-  | .reg μ L u P ε => ∀ γ z n s, Here γ z (P.sat γ) s → Valid L γ z n (total μ) ε.ro s (test u γ n)
-  | .lab μ L u M => ∀ γ z x s, land M γ z x s →
-      Valid L γ z (depth x) (total μ) (promise M (reply x)) s (test u γ x)
-  | .eqReg b L u v P => b = false → ∀ γ z n s, Here γ z (P.sat γ) s →
-      Equal L γ z s (test u γ n) (test v γ n)
-  | .eqLab b L u v M => b = false → ∀ γ z x s, land M γ z x s →
-      Equal L γ z s (test u γ x) (test v γ x)
+def Holds (σ : Schedule) : CJudg T (eff 𝔸) → Prop
+  | .reg μ L u P ε => ∀ γ (z : Frame 𝔸 σ) n s, Start γ z (P.sat γ) s → Valid L γ z n (total μ) ε.ro s (test σ u γ n)
+  | .lab μ L u M => ∀ γ (z : Frame 𝔸 σ) x s, land M γ z x s →
+      Valid L γ z (depth x) (total μ) (promise M (reply x)) s (test σ u γ x)
+  | .eqReg b L u v P => b = false → ∀ γ (z : Frame 𝔸 σ) n s, Start γ z (P.sat γ) s →
+      Equal L γ z s (test σ u γ n) (test σ v γ n)
+  | .eqLab b L u v M => b = false → ∀ γ (z : Frame 𝔸 σ) x s, land M γ z x s →
+      Equal L γ z s (test σ u γ x) (test σ v γ x)
 
-variable {γ : (model 𝔸).env Γ} {z : Box 𝔸} {s : State 𝔸} {A : sig.Ty}
+variable {γ : (model 𝔸).env Γ} {z : Frame 𝔸 σ} {s : State 𝔸} {A : sig.Ty}
   {L N : LTyR (thr 𝔸).parts Γ l} {K : LTyR (thr 𝔸).parts Γ k} {F : CAssn (thr 𝔸) Γ}
   {x : Exit 𝔸 l} {a b : Prop} {n : Meter 𝔸} {f g : Cmd 𝔸 (Exit 𝔸 l)}
 
@@ -76,7 +77,7 @@ theorem Equal.bind {u v : Cmd 𝔸 (Exit 𝔸 k)} (h : Equal K γ z s u v)
   ⟨h.1.seq (fun x t i => (j x t i).1),
     (h.1.cong (fun x t i => (j x t i).2)).trans (by simp only [seq, h.2])⟩
 
-theorem Equal.map {z'} (h : Equal L γ z s f g)
+theorem Equal.map {z' : Frame 𝔸 σ} (h : Equal L γ z s f g)
     (i : ∀ x t, land L γ z x t → land N γ z' x t) : Equal N γ z' s f g :=
   ⟨fun _ _ _ j => i _ _ (h.1 _ _ _ j), h.2⟩
 
@@ -106,7 +107,7 @@ theorem stoup (h : land L γ z x s) : Valid L γ z (depth x) a (promise L (reply
 
 theorem stopped : Valid L γ z n a False s signal := ⟨fun _ _ _ => False.elim, fun _ => .inl trivial, False.elim⟩
 
-theorem Valid.inv (h : Valid L γ z n a b s f) (ro : b) (i : Here γ z (F.sat γ) s) :
+theorem Valid.inv {z : Frame 𝔸 .stopped} (h : Valid L γ z n a b s f) (ro : b) (i : Start γ z (F.sat γ) s) :
     Valid (L.and F) γ z n a b s f := by
   obtain ⟨v, e, p⟩ := h.read ro
   have out (x) (k : v = some x) : land (L.and F) γ z x s ∧ unchanged (L.and F) n x := by
@@ -124,5 +125,27 @@ theorem Valid.inv (h : Valid L γ z n a b s f) (ro : b) (i : Here γ z (F.sat γ
   | some y =>
     obtain ⟨_, l, rfl, k⟩ := pure_out.mp j
     exact arrive.up (out _ rfl).1 ⟨l.1, k.symm⟩
+
+/-- Read-only code has a quiet answer even when every thread former
+signals. Reuse that answer with its *same* box to restore an invariant. -/
+theorem readonly {r : CTm T Γ l .reg} {eager : Bool} {u : Frame 𝔸 .stopped}
+    {v : Frame 𝔸 (.live eager)} (j : Locks.Covers v u)
+    (h : Valid L γ u n a b s (test .stopped r γ n)) (hb : b) :
+    Valid L γ v n a b s (test (.live eager) r γ n) := by
+  obtain ⟨x, e, k⟩ := h.read hb
+  have eq : Same s (test .stopped r γ n) (test (.live eager) r γ n) := by
+    intro t i
+    apply preserved
+    rw [e t i]
+    cases x <;> exact id
+  refine ⟨?_, ?_, fun _ => ⟨x, fun t i => (eq t i).symm.trans (e t i),
+    fun y m => ⟨Locks.arrive.of_here j (k y m).1, (k y m).2⟩⟩⟩
+  · intro c y t o
+    rw [← eq _ .self] at o
+    exact Locks.arrive.of_here j (h.safe c y t o)
+  · intro i
+    unfold Has
+    rw [← eq _ .self]
+    exact h.has i
 
 end SSA.HeapTest.Depth
