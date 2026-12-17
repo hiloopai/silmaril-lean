@@ -6,6 +6,8 @@ over any owned value. Equality follows if all names of the old
 value still occur in the updated part. When a name disappears,
 there is an exact test for equality using the original
 body, the common exit and infinitely many marked observer moves.
+[Equality also holds when the converted round is local](loop-heap-coverage.md),
+even if each round loses a different private name.
 
 [Neel Krishnaswami][notice], *ssa-v2*, `notes/concurrent/ghost.md`,
 lines 237–283 and case (c), lines 315–331 at
@@ -94,8 +96,9 @@ whole infinite run.
 
 **Open boundary.** We do not derive the auxiliary equations for
 every silent, terminating, single-outcome conversion without thread
-formers. Even for a standard overwrite that erases a private
-name, we do not discharge or refute the isolation test in general.
+formers. For a standard overwrite that erases a private name,
+the isolation test remains open here for arbitrary threaded
+converted rounds without a local representative.
 
 ## Run the client
 
