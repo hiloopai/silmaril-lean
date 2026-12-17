@@ -17,7 +17,7 @@ derivation** at that interface. [Choose the law table and the equality
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger covers [public releases through `cbf89a33db`](https://github.com/hiloopai/silmaril-lean/commit/cbf89a33dbe8f240479e088405a27d1dfc1906e4)
+This ledger covers [public releases through `d585e4a8e9`](https://github.com/hiloopai/silmaril-lean/commit/d585e4a8e92c2c052b5a5ed1f255ac5320577d24)
 on 17 December 2026. The Lean pin is
 `990f4482dfe327f5a27021e26ae4f34469b577f9`. The [manuscript
 through `eeb02c8d`](comparisons/replay-eeb02c8d.md) corrects an
@@ -120,31 +120,74 @@ choose between input conditions and tests on the premise proof.
   cannot always reduce the remaining inputs to this case. Only the
   auxiliary round trip at the bare stoup is ruled out.
 
-**Concurrent questions.** Neither the switch nor the new names
-settle the original base rules.
+### Uniformity and loop simulation
 
-| Question | Exact remaining test |
+**Pure map.** On the revised standard heap,
+[`fixUnif_runs`](comparisons/ranked-derivations.md) takes four partial
+typings and a **derived** commuting square. No name guard is needed.
+For a **semantic** square, Krishnaswami proves
+[guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md).
+Without that guard, a child may outlive a round and hold a name
+that the map drops. The only open test is forward inclusion of
+infinitely many marked observer moves. Autonomous divergence
+transfers at every endpoint.
+
+What would a failure on the standard heap require?
+
+- [Unbounded delay](comparisons/run-uniformity.md),
+  [recurring overlap of private names](comparisons/mark-uniformity.md)
+  and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md).
+  The three witnesses may use different observers.
+- [One private swap and one named observer](comparisons/run-limit.md)
+  distinguishing every pair of unprojected batch lengths.
+- [One fitting start](comparisons/observer-contact.md) with forced
+  exposure of a private name after every sufficiently long batch.
+
+The [historical four tests](comparisons/uniform-swap.md) have a separate
+theorem. [General SC uniformity is false](comparisons/outer-uniformity.md).
+
+**Effectful conversion.** See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map)
+and [case (b)](comparisons/loop-retraction.md). In case (c), the
+square and silence give [all three finite observations](comparisons/loop-cuts.md)
+for arbitrary valid threaded bodies. On the standard heap,
+[initial autonomous divergence agrees](comparisons/loop-divergence.md).
+After interaction, the converted loop still matches divergence
+of the original at each observer state. Could it **add** divergence
+there? Could either loop admit infinitely many marked moves that
+the other cannot match? Any separating observer lets the original
+reach live feedback at every finite depth.
+
+- [Confined bodies](comparisons/loop-conversion.md),
+  [reversible conversions](comparisons/loop-factor.md) and
+  [overwriting an unknown number](comparisons/loop-backup.md)
+  satisfy all five tests.
+- For a [store passing on the parameter](comparisons/loop-flush.md),
+  the converted loop refines the original given that direction
+  on rounds. [Finite choices of stores](comparisons/loop-alternatives.md)
+  work in this direction too. The single-store converse checks
+  retention of names.
+- With a [fixed numeric store over a pointer](comparisons/loop-pointer.md),
+  a two-way semantic square leaves only marked inclusion if a name
+  disappears. General simulation remains open even for conversions
+  with one outcome.
+
+### Other proof questions
+
+[Rule checks on semantic premises](#satisfaction-of-the-revised-laws)
+include uniformity. Arbitrary semantic premises can [invalidate total
+read-only invariance](comparisons/total-invariant-on-runs.md).
+For [deterministic reversal](#two-definitions-of-determinacy)
+the standard heap is settled. See [§7.14](comparisons/replay-eeb02c8d.md)
+for the general machine question.
+
+**Earlier rule tables.** Three smaller problems have different
+hypotheses from the general refutations.
+
+| Question | What is still missing |
 | --- | --- |
-| Outer loop uniformity | On the revised standard heap, [`fixUnif_runs`](comparisons/ranked-derivations.md) takes four partial typings and a **derived** square for a pure map. No name guard is needed. For arbitrary **semantic** squares, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [stronger recurrence test](comparisons/observer-contact.md) needs **one fitting start** with forced exposure of a private name after every sufficiently long batch of rounds. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
-| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. On the standard heap, [initial autonomous divergence agrees](comparisons/loop-divergence.md). The converted loop also matches divergence of the original at each observer state. Only the reverse inclusion there and **both** directions for infinitely many marked moves remain. Any separating observer admits live feedback of the original at every finite depth. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. This direction also admits [finite choices of stores](comparisons/loop-alternatives.md). The single-store converse checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
-
-**Changing the judgement.** Krishnaswami’s [joint induction](comparisons/krishnaswami-sound-runs.md)
-covers safety, equations and effects on runs. See the
-[six original premises](comparisons/soundness-26b65f27.md#the-standard-heap)
-and the [three that remain in the new source theorem](#satisfaction-of-the-revised-laws).
-In particular, [guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md)
-is proved. The proposed argument for unrestricted semantic `Unif`
-in §4.15 at `7b667207` still needs infinite behaviour to agree
-for states with the same image under the loop map. A child that
-outlives its round may still hold a name the map drops.
-Silmaril’s [`unif_obstruction`](comparisons/run-limit.md)
-narrows any failure on the standard heap to **one private swap
-and one named observer** that distinguishes every pair of
-unprojected batch lengths. Autonomous divergence transfers at
-every endpoint. The remaining test concerns infinitely many
-marked moves. [Determinacy](#two-definitions-of-determinacy) is separate. Enabling
-[total read-only invariance](comparisons/total-invariant-on-runs.md)
-with arbitrary semantic premises is unsound.
+| [Base M9](comparisons/standard-reset.md) | Decide loop elimination of a precise reset under the five standard contracts and the empty equation table. Local removal fails, but its separating observer accepts loops with derivable round premises. |
+| [Threaded S8](../guides/ssa-heap-exchanges.md) | Decide lifting of full λ_lab equality with only partial endpoint typings at the outer flag on the standard heap. [One total typing suffices](../guides/ssa-heap-total.md). |
+| [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes, choice and absorption across free separately. Exchange across free fails. |
 
 **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
 still needs a premise on which resources the other operation uses.
@@ -473,6 +516,12 @@ It uses Silmaril’s [independent tree laws](comparisons/run-cong-thread-laws.md
 The generic `forkLaws` takes the five model laws in the table
 above and works with any effect algebra.
 
+For the **single-witness** judgement, import
+[`Silmaril.SSA.RunCong.StandardAssembly.Thms`](comparisons/standard-pool-assembly.md).
+`SSA.SC.Std.satOrder_std_single b` gives the entire revised law
+family at either flag. This combines Krishnaswami’s corrected
+read-only proofs with Silmaril’s heap and fork laws.
+
 ### Two definitions of determinacy
 
 | Revision of Krishnaswami's *ssa-v2* | Meaning of `DetR` |
@@ -559,9 +608,11 @@ The standard heap proof avoids this induction.
 ### Getting the joint conclusion from a standard derivation
 
 Krishnaswami’s [`CDerOn.soundOrder_std` at `91606423`](comparisons/krishnaswami-sound-runs.md)
-takes six model or rule hypotheses. `RunEffects.DetChoice.soundOrder`
-discharges the three about determinacy, leaving law satisfaction,
-uniformity and total read-only invariance where enabled.
+takes [six model or rule hypotheses](comparisons/soundness-26b65f27.md#the-standard-heap).
+`RunEffects.DetChoice.soundOrder` discharges the three about
+determinacy. Supply `fun b _ => satOrder_std_single b` for the laws.
+Two semantic rule checks remain where enabled, uniformity and
+total read-only invariance.
 For **any** standard heap derivation
 `d`, use [`SSA.RunEffects.Judgment.standard_semOrder d`](comparisons/standard-semorder.md).
 It gives the exact `SemOrder` conclusion even with both effect

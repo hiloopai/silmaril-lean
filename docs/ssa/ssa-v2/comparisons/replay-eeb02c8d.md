@@ -85,10 +85,21 @@ whose premise excludes initial divergence beside **all** environments.
 This route does not require the seven-step replay argument.
 
 The [earlier composition laws](../determinacy-closure.md) are
-additional hypotheses on other models. In §7.11, (D1) argues that a
-private reservation can be necessary. (D6) concerns failure of loop
-closure for the **single-witness** predicate. Neither hand example
-refutes inductive loop closure or reversal under the stated model laws.
+additional hypotheses on other models. Two [hand examples in
+§7.11](soundness-26b65f27.md#deterministic-witnesses) need a simulation
+that lets the continuation use the **name of a destroyed lock**.
+
+- (D1) argues that a private reservation can be necessary. The
+  proposed stamp does nothing if the owned cell is missing. Adding
+  that cell as a frame can then change the frame. A local version of
+  the example must address this case.
+- (D6) proposes a loop with no **single** finitely supported bound.
+  Each round releases a fraction of a resource and needs more
+  distinct names to do so. The model laws and the round comparison
+  still need formal proofs. Inductive determinacy allows the bound
+  and its reservation to vary by round.
+
+Neither example refutes reversal under the stated model laws.
 
 ## A test that needs no converse
 
