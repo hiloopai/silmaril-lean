@@ -36,6 +36,10 @@ frame. `promote` preserves totality and grade even without exactness or
 nonblocking, provided one witness per enabled environment works for
 every input heap there.
 
+For [finite heap blocks with observations](base-observed-heaps.md),
+a backward safety check supplies both the comparison and a total
+implementation, even when every trial proof needs fresh allocation.
+
 ## How the witness disappears
 
 The [program][defs] inhales the empty footprint with **any** witness
@@ -72,8 +76,8 @@ program inhales a location `y` and returns it. The alternate observes
 
 The construction still needs a comparison and a partially typed
 implementation in the witness context. The trial alone has not
-supplied them in general. This leaves unrestricted visible S2, the
-isolated alternative and both [general record equations][records] open.
+supplied them in general. The visible case and both [record equations][records]
+are separate from the [isolated counterexample](inline-independence.md).
 
 Run the [public clients][client] from the project root.
 

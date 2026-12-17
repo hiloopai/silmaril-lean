@@ -53,7 +53,7 @@ behind a necessary fresh allocation can still fail the key test.
 [Passing witnesses to recursive labels](base-observation-relays.md)
 also handles observations inside labels and pointers in returned
 values or stored words, even when the private cell is absent.
-Unrestricted S2 remains open.
+An [inline observation after allocation](inline-independence.md) refutes unrestricted S2.
 
 ## Public client
 

@@ -5,8 +5,8 @@ Neel Krishnaswami’s *ssa-v2*, [notice](../../../../NOTICES/KrishnaswamiSSA/REA
 `notes/lab-assertions.md` §§4.10, 6.1 and
 `notes/lab-assertions-theory.md` §1.3.
 
-**Proposed rule change.** The [pinned S2 question](base-escape.md)
-remains open for the original heap contracts. This separate calculus
+**Proposed rule change.** The [isolated-cell counterexample](inline-independence.md)
+refutes the [pinned S2 law](base-escape.md) for the original heap contracts. This separate calculus
 supports unrestricted syntactic weakening with the same contracts,
 empty equation table, syntax, effects and semantic judgments.
 It changes where the one-name replacement rule checks its producer.
@@ -17,7 +17,7 @@ It changes where the one-name replacement rule checks its producer.
 | Every original rule and derivation remains available | `Checked.inference`, `Checked.of_base` |
 | Weakening preserves every judgment, mode and grade | `Checked.weaken`, `Checked.substitute` |
 | Replacement can remain the final inference after substitution | `last_subst`, `Last.checked`, `ghost_last` |
-| Eliminate the new inference in the pinned system | `Call.base_of_producer`, `Call.base_of_avoids` give sufficient conditions. General elimination is open. |
+| Eliminate the new inference in the pinned system | `Call.base_of_producer`, `Call.base_of_avoids` give sufficient conditions. [`InlineModel.strict_extension`](inline-independence.md) rules out general elimination. |
 
 ## What gets checked
 

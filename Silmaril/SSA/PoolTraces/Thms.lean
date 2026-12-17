@@ -41,6 +41,12 @@ theorem consumes {v v' : Cursor E} {B N l b} {more : Tail E} (h : Read D more v 
 theorem named (hn : E.Named D) (more : Tail E) : (along D more).Named D :=
   Proofs.named hn more
 
+/-- Erasing the cursor gives actual steps and moves beside the
+original observer, with the same pool and reservation. -/
+theorem replay (hn : E.Named D) (more : Tail E) :
+    Sys.Sim (sys M sem (along D more)) (sys M sem E) (fun v s => (v.1, v.2.1, v.2.2.state) = s) :=
+  Proofs.replay hn more
+
 /-- Termination at the given pool and environment state. -/
 theorem ends_iff (hn : E.Named D) :
     Ends M sem E A σ q τ q' ↔ ∃ w : List (Letter E),

@@ -10,7 +10,7 @@ Compare `notes/lab-assertions.md` §§4.10 and 6.1,
 **Unrestricted weakening is equivalent to preserving one class of
 unframed producer equations when adding a single location.**
 No continuation, caller frame or restrictive exit occurs in this test.
-Whether every producer passes it remains open.
+The [inline producer](inline-independence.md) fails even on fresh entries.
 
 | Question | [Public API in `SSA.BasePreservation.ProducerTest`][api] |
 | --- | --- |

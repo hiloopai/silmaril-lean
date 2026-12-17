@@ -46,7 +46,7 @@ if the left endpoint admits a proof without `roInv` and the right
 has a `Live.Tracked` proof. For `call`, check the left endpoint
 without `roInv` in the caller context.
 
-**Unrestricted S2 remains open.** At the [remaining live site](base-live-names.md),
+[Unrestricted S2 fails](inline-independence.md). At the [remaining live site](base-live-names.md),
 `obstruction` excludes every certified `Generate` alternative if
 there is a left endpoint proof without invariance. Neither agreement
 of denotations alone nor the two caller typings alone supply the

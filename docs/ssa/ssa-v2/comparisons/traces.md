@@ -77,6 +77,11 @@ does not supply an open congruence with obligations.
 
 ## Feedback that drops names
 
+[Scripts of SC pool runs](pool-scripts.md) develop (T1)–(T3) of
+Krishnaswami's later Unif proposal in `refinement.md` §4.15. They
+cut at any initial thread selection and replay the ambient trace
+when replacing the selected run.
+
 **New** [`Pool.RoundPrefix`][api] uses Krishnaswami's [later finite and
 mapped comparisons][mapped]. Assume `UnifHyp` and forward inclusion
 of the source round with feedback mapped by `τ` in the target round
