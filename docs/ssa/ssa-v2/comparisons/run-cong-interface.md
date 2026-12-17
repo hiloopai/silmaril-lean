@@ -52,6 +52,11 @@ fit the reservation. The [premise][pooldefs] `SSA.Ref.PoolDaggerInf T`
 quantifies the two infinite clauses over those data. It is also
 exported in `SSA.SC` and `SSA.Designated.SC`.
 
+The [iteration guide](iteration-on-runs.md) explains how comparisons
+of arbitrarily many rounds suffice for the full loop order. Its
+`LeRet.dagger_of_rounds_runs` allows different round counts on the
+two sides. Here `LeRet.rounds_runs` compares equal counts.
+
 ## Build the pool interpretation
 
 `EqSemRuns.ofPool T hE hI hW1 hL hdag` uses machine equivariance,
