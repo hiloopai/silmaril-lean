@@ -92,6 +92,17 @@ shows why the adapter cannot stand in for a versioned name.
 It also checks the separate standard and RA results concerning
 pools with holes, whose statements need not use `CtxEqAt`.
 
+For example, `Ref.CDerOn.ctxEqAt_thr` takes a region equation at
+`true` derived with rules `R` and tests contexts derived with
+rules `R'`. Compare the [earlier signature][ctxBefore] with
+[Krishnaswami’s revision][ctxAfter]. Once the equation flag is
+available to the effect rules, this theorem excludes both
+`eqEffectReg` and `eqEffectLab` at `true` **in both sets of
+rules**. Each set has its own `acquire1` premise. The conditional
+law, determinacy and uniformity premises at `true` concern `R`.
+These restrictions belong to this route to typed contextual
+equality. The standard scheduler theorem below has its own premises.
+
 ## Closed programs
 
 ### Two corollaries in the 112-rule calculus
@@ -254,3 +265,5 @@ Lean `nightly-2026-11-05` and Mathlib
 [pin]: ../../../Silmaril/SSA/Krishnaswami1eb1e67f/Thms.lean
 [audit]: ../../../tests/ssa/cumulative/README.md
 [client]: ../../../tests/ssa/cumulative/Current.lean
+[ctxBefore]: ../../../Silmaril/SSA/KrishnaswamiLift/SC/Conc/EqTEqCtxR/Thms.lean
+[ctxAfter]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Conc/EqTEqCtxR/Thms.lean
