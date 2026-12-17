@@ -51,6 +51,12 @@ with no fairness restriction.
   suffice for equality of the erased `outR` and scheduler `out`
   (nominal exits and divergence), and separately of possible deadlock.
   Necessity is local to the CAS reply. A continuation may discard it.
+- [**Whole ownership at CAS**](mixed-whole-cas.md) gives a typing rule
+  that derives agreement at every reachable CAS and excludes faults.
+  Shares can split across a fork and recombine at join. Only the
+  histories used by atomic operations need to be consecutive, and
+  the protocol invariant supplies this fact. The typed theorem
+  permits gaps in the input and frame.
 
 ## From the stage to physical memory
 
