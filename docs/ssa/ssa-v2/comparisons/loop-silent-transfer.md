@@ -8,6 +8,8 @@ semantic round equation, partial label validity and a terminating
 infinitely marked runs. With a single conversion outcome, **joining
 children in the original round suffices for the full loop equation**.
 Both rounds can use thread operations and the set of names can grow.
+If children stay live as names disappear, see [loss of fresh names
+with live children][loss] for a rank test on the original round.
 
 [**Neel Krishnaswami**][notice], *ssa-v2*, `notes/concurrent/ghost.md`,
 lines 237–283 and 315–331 at
@@ -120,8 +122,9 @@ original-to-converted `DivAt` without any of these tests.
   test under the square. At any one fitting observer with live
   original feedback possible at every finite depth, must an
   infinitely marked original run have an infinitely marked
-  converted counterpart? The single-outcome case with lost names
-  and unjoined children remains open in general. Separate runs for
+  converted counterpart? With one outcome, [failure][loss] would
+  refute pure-map uniformity and force infinitely many stages
+  introducing names the conversion erases. Separate runs for
   each finite prefix would not prove this inclusion.
 
 These results establish semantic comparisons. They assert neither
@@ -186,6 +189,7 @@ lake env leanchecker --fresh "$m"
 [cuts]: loop-cuts.md
 [coverage]: loop-heap-coverage.md
 [div]: loop-divergence.md
+[loss]: loop-loss-descent.md
 [factor]: loop-factor.md
 [unif]: ../../../../Silmaril/SSA/KrishnaswamiPoolContexts/Thread/PoolUnifR/Thms.lean
 [joined]: ../../../../Silmaril/SSA/Refinement/UniformSwap/Joined/Defs.lean
