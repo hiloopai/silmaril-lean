@@ -42,4 +42,26 @@ theorem RunLaw.of_valid_pools (hW : NomSepAlg.W1 𝔸 W)
     (atStart E D₁ q t T o hD hs ho hf).le, fun E _ D₁ q t T o hD hs ho hf =>
     (atStart E D₁ q t T o hD hs ho hf).stuck⟩
 
+/-- More known names restrict executions. Compare actual reached configurations
+so that the distinguished thread's stop condition is preserved too. -/
+theorem RunLaw.valid_more {t : 𝔸} {σ : Cfg 𝔸 S W Fml X} {q : E.Q} {D' : Finset 𝔸}
+    (h : Valid M sem E (fun _ => Set.univ) (fun _ => ∅) t (D, σ, q)) (hD : D ⊆ D') :
+    Valid M sem E (fun _ => Set.univ) (fun _ => ∅) t (D', σ, q) := by
+  intro u hr
+  have hok := (h.sound.mono hD) u hr
+  obtain ⟨v, hr', _, he⟩ := (fewer_sim (M := M) (sem := sem) (E := E)).reach
+    (u := (D', σ, q)) (v := (D, σ, q)) ⟨hD, rfl⟩ hr
+  have hv := h.okAt hr'
+  rw [he] at hv
+  exact ⟨hok, hok.nofault, hv.out, hv.stop⟩
+
+/-- In a sound pool a child about to stop owns its token's promised part. -/
+theorem RunLaw.child_stop {a : 𝔸} {σ : Cfg 𝔸 S W Fml X} {q : E.Q} {Q : Fml}
+    {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
+    (h : Sound M sem E (D, σ, q)) (ht : σ.pool.val a = some (Tree.node ⟨.inr .stop, PUnit.unit⟩ κ, p))
+    (ho : σ.tok.val a = some Q) : p ∈ sem Q := by
+  obtain ⟨R, hr, hm⟩ := not_thrFault_stop (h.thread ht).1
+  obtain rfl := Option.some.inj (hr.symm.trans ho)
+  exact hm
+
 end SSA.Pool
