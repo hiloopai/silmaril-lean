@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.UniformSwap.Contact.Loop.Defs
 import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Progress
+import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Criteria
 
 /-!
 # Uniformity of infinitely marked runs up to recurring public contact
@@ -44,5 +45,14 @@ theorem infs_of_not_recurs (H : RunSquare M sem J J' sd c c' τ)
     (yes : Infs M sem E D (Cfg.one T t (Tree.dagger c a) p o) q) :
     Infs M sem E D (Cfg.one T t (Tree.dagger c' (τ a)) p o) q :=
   Proofs.infs_of_not_recurs H no hd hx st fit yes
+
+/-- Enlarging the invariant preserves the obstruction. -/
+theorem Recurs.mono {V : Set (A × Part 𝔸 W Fml)} (bad : Recurs M sem J sd c τ) (sub : J ⊆ V) :
+    Recurs M sem V sd c τ :=
+  Proofs.recurs_mono bad sub
+
+/-- Krishnaswami’s guard already rules out the contact test. -/
+theorem not_recurs_of_keepsNames (h : KeepsNames sd J τ) : ¬ Recurs M sem J sd c τ :=
+  Proofs.not_recurs_of_keepsNames h
 
 end SSA.Pool.UniformSwap.Contact
