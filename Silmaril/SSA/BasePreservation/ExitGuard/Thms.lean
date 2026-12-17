@@ -34,6 +34,13 @@ theorem region (h : Restricts K L) (d : Proven (.reg m K r P δ)) (e : Proven (.
     Proven (.reg m K r P ε) :=
   Proofs.region h d e
 
+/-- Grade recovery uses no action contracts or region axioms in the adapter. -/
+theorem region_of {S : Specs (model N)} (h : Restricts K L)
+    (d : Der S (HeapTypicality.effects N) (.reg m K r P δ))
+    (e : Der S (HeapTypicality.effects N) (.reg n L r P ε)) :
+    Der S (HeapTypicality.effects N) (.reg m K r P ε) :=
+  Proofs.region h d e
+
 /-- At unchanged entry assertions, recover all the entry grades of the broader typing. -/
 theorem label (h : Restricts K L) (d : Proven (.lab m K t X)) (e : Proven (.lab n L t Y))
     (same : X.set .none = Y.set .none) : Proven (.lab m K t Y) :=

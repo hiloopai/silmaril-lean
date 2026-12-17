@@ -24,6 +24,14 @@ theorem at_witness {A : sig.Ty} {Q : Assn (model N) (A :: Γ)} {t : RTm (model N
       Proven (.eqReg L (.observe A Q t) (bind Q t) ((Q.subst e).star P)) :=
   Proofs.atWitness e hf d
 
+/-- The witness proof uses only standard effects, for arbitrary contracts and equations. -/
+theorem at_witness_of {S : Specs (model N)} {A : sig.Ty} {Q : Assn (model N) (A :: Γ)} {t : RTm (model N) (A :: Γ) l .reg}
+    (e : Tm sig .pure Γ A) (hf : ∀ γ, (Q.fam γ).Functional)
+    (d : Der S (HeapTypicality.effects N) (.reg m L.wk t (((Q.subst e).star P).wk.and (Assn.eqTop e)) ε)) :
+    Der S (HeapTypicality.effects N) (.reg m L (bind Q t) ((Q.subst e).star P) (Fx.one.both ε)) ∧
+      Der S (HeapTypicality.effects N) (.eqReg L (.observe A Q t) (bind Q t) ((Q.subst e).star P)) :=
+  Proofs.atWitness e hf d
+
 /-- No free or bound witness is captured by the new label. -/
 theorem stage_subst (b : Bool) (t : RTm (model N) Γ l i) (σ : Subst Γ Δ) :
     stage b (t.subst σ) = (stage b t).subst σ :=

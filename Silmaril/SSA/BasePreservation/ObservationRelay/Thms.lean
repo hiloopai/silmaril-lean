@@ -48,6 +48,21 @@ theorem label_through (no : ¬ R .opFresh) (d : On (specs N) (HeapTypicality.eff
     Proven (.lab m L (relay true t) M) ∧ Proven (.eqLab L t (relay true t) M) :=
   Proofs.label (fun h => (no h).elim) d
 
+/-- Cross every allocation, including fresh-action typing, in a table
+with fresh-reply congruence. Parallel subterms stay intact. -/
+theorem region_all {S : Specs (model N)} (h : FreshCongruence S)
+    (d : Der S (HeapTypicality.effects N) (.reg m L r P ε)) :
+    Der S (HeapTypicality.effects N) (.reg m L (relay true r) P ε) ∧
+      Der S (HeapTypicality.effects N) (.eqReg L r (relay true r) P) :=
+  Proofs.regionAll h d
+
+/-- Preserve recursive label typings and derive label equations through fresh actions. -/
+theorem label_all {S : Specs (model N)} (h : FreshCongruence S)
+    (d : Der S (HeapTypicality.effects N) (.lab m L t M)) :
+    Der S (HeapTypicality.effects N) (.lab m L (relay true t) M) ∧
+      Der S (HeapTypicality.effects N) (.eqLab L t (relay true t) M) :=
+  Proofs.labelAll h d
+
 /-! ## The producer test -/
 
 variable {p : Code N Γ} {v : RTm (model N) Γ (.arr p.A) .reg}

@@ -40,6 +40,15 @@ noncomputable def relay (crossAlloc : Bool) : {Γ : Ctx sig} → {l : sig.LTy} �
   | _, _, _, .inhale B P r => .inhale B P (relay crossAlloc r)
   | _, _, _, .exhale B P r => .exhale B P (relay crossAlloc r)
 
+/-- Congruence on fresh replies for actions declared fresh. This is a property
+of the derivable equations. The full heap table supplies it by allocation expansion. -/
+def FreshCongruence (S : Specs (model N)) : Prop :=
+  ∀ {Γ : Ctx sig} {l : sig.LTy} {L : LTyR (model N) Γ l} {f : SEOp}
+    (v : Tm sig .pure Γ (sig.esrc f)) (e : Tm sig .pure Γ (S.sp f).G)
+    {F : Assn (model N) Γ} {r t : RTm (model N) (sig.etrg f :: Γ) l .reg},
+    S.fresh f → Der S (HeapTypicality.effects N) (.eqReg L.wk r t ((((S.sp f).postAt v e).star F.wk).and .fresh)) →
+    Der S (HeapTypicality.effects N) (.eqReg L (.op f v r) (.op f v t) (((S.sp f).preAt v e).star F))
+
 open Ref SSA.Std BaseStructure Escape Parameters
 
 variable {Γ : Ctx sig}
