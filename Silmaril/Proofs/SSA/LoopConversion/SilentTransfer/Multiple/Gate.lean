@@ -44,7 +44,7 @@ include gd
 
 theorem ready (hx : Supports (↑D : Set A) (Tree.ret x : (thr A).Tr X)) (m : (x, p) ∈ P D)
     (yes : (system E).Inf (D, σ.setThr t (c.loop.run x) p, q)) :
-    ∃ n, (system (gate E c.run)).Inf (beginAt E D σ t ((batches c n).run x) p g q) := by
+    ∃ N, ∀ n ≥ N, (system (gate E c.run)).Inf (beginAt E D σ t ((batches c n).run x) p g q) := by
   obtain ⟨u, v, hr, mark, tail⟩ := yes.unfold
   have good := gd.setThr ht (c.loop.safe D x p sub hx m) subset_rfl (stopOk_empty _)
   let F := fun _ : E.Q => False
@@ -63,8 +63,10 @@ theorem ready (hx : Supports (↑D : Set A) (Tree.ret x : (thr A).Tr X)) (m : (x
   have paths := loop_prefix_runs Heap.w1 (σ₁ := Cfg.one σ.toTbl t (Tree.ret (Sum.inr x)) p (σ.tok.val t))
     (x := (σ.sansD16 t, g, q)) (FMap.val_single_self ..) fr F (by rw [Cfg.setThr_oneD16]; exact init) false hr
   simp only [Cfg.setThr_oneD16] at paths
-  obtain ⟨n, hn⟩ := paths
-  obtain ⟨D₁, τ, y, flag, pre, rel⟩ := hn n le_rfl
+  obtain ⟨N, hn⟩ := paths
+  refine ⟨N, ?_⟩
+  intro n large
+  obtain ⟨D₁, τ, y, flag, pre, rel⟩ := hn n large
   obtain ⟨bit, ⟨U, ρ, z⟩, edge, real, rel'⟩ := (resume_split_sound Heap.w1).move _ _ _ _ rel mark
   obtain rfl : bit = true := real rfl
   have hit := gate_m (M := (model A).Mt) (sem := (thr A).sem) (d := Tree.go c.run)
@@ -72,7 +74,7 @@ theorem ready (hx : Supports (↑D : Set A) (Tree.ret x : (thr A).Tr X)) (m : (x
   rw [Bool.or_true] at hit
   have inf : (system (E.resume (model A).Mt (thr A).sem (Tree.go c.run) F)).Inf (U, ρ, z) :=
     inf_resume_iff.mpr (Sys3.inf_apart_false_iff.mpr ((resume_split_sound Heap.w1).inf rel' tail))
-  exact ⟨n, Sys.Inf.of_reach pre (Sys.Inf.of_move hit ((gate_open _).inf rfl inf))⟩
+  exact Sys.Inf.of_reach pre (Sys.Inf.of_move hit ((gate_open _).inf rfl inf))
 
 omit sub ht kn side gd [Nominal A X] [Nominal A Y] [MulAction (FinPerm A) E.Q] in
 theorem unflag {d : Y ⊕ X → (thr A).Tr Y} {v : GState E X} {u : Finset A × Scene A Y × E.Q}
