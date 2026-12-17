@@ -21,6 +21,7 @@ STEMS = tuple("PoolLazyFwd" + k for k in (
     "StepHeap", "StepJoin", "StepLem", "StepNew", "StepRel", "StepRet",
     "StepSel", "StepSkel", "StepStop", "StepTbl",
     "Env", "EnvLem", "EnvQ", "Thr", "ThrLem"))
+CONTRACTS = ("PoolLazyFwd", "PoolLazyS4")
 PRIOR = "Silmaril.SSA.KrishnaswamiFreeShown.Thread."
 DEPS = {
     "PoolLazyFwd": PRIOR + "PoolLazyFwd.Thms",
@@ -76,7 +77,10 @@ def adapt(text):
 
 
 def split(inputs, previous, pin):
-    if previous or pin != PIN or set(inputs) != set(STEMS):
+    if set(previous) != set(CONTRACTS) or any(inputs[s] != previous[s] for s in CONTRACTS):
+        raise ValueError("Changed forward or run hypotheses")
+    inputs = {s: text for s, text in inputs.items() if s not in previous}
+    if pin != PIN or set(inputs) != set(STEMS):
         raise ValueError("Expected just the 21 new SC thread modules")
     rows = [(stem, n, n.replace(POOL, "SSA.V15c66f83.SC.Pool.", 1), kind)
             for stem, src in inputs.items() for n, kind, *_ in chain.cmds(src)]
