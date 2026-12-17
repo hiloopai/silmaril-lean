@@ -9,6 +9,10 @@ thread rules, typing and soundness theorems. Their common prefix is
 `80df7eaef18731316a51ccf036a32b6eb662b033` and the
 [single-witness effects](krishnaswami-run-effects.md) retain their meanings.
 
+For the converse of return refinement, see Krishnaswami’s
+[replay criterion and flip counterexample](krishnaswami-det-thru.md)
+at `54a6cc9d`.
+
 ## What changed?
 
 In `notes/concurrent/invariant-safety.md` §§7.10 and 7.13, (F) is the
