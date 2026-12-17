@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformSwap.Contact.Watch.Thms
+public import Silmaril.SSA.KrishnaswamiUnifRuns.Thread.PoolUnifRuns.Thms
 public import Silmaril.SSA.Refinement.UniformSwap.Checkpoint.Thms
 
 /-!
@@ -83,5 +84,17 @@ def Recurs (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     sd ∪ supp a ⊆ D ∧ (a, p) ∈ J ∧ Start (E.loop M sem c fun _ => False) D T t p o (q, false) ∧
     Fits sem (Cfg.one T t (c a) p o) q.2.1 ∧
     ∃ n, ∀ m ≥ n, Incident M sem J c τ E D T t a p o q m
+
+/-- The forward premises of Krishnaswami’s uniformity rule on runs,
+without the requirement that the projection preserve names. -/
+structure RunSquare (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (J : Set (A × Part 𝔸 W Fml)) (J' : Finset 𝔸 → Set (A' × Part 𝔸 W Fml))
+    (sd : Finset 𝔸) (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A))
+    (c' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')) (τ : A → A') : Prop
+    extends UnifHypR M sem (Machine.namesPost J) J' sd c c' τ where
+  stable : ∀ π : FinPerm 𝔸, (∀ i ∈ sd, π i = i) → ∀ x p, (x, p) ∈ J → (π • x, π • p) ∈ J
+  round : ∀ D x p, sd ⊆ D →
+    Supports (↑D : Set 𝔸) (Tree.ret x : Tree (thrSigF 𝔸 Fml S).R A) → (x, p) ∈ Machine.namesPost J D →
+    LeRet M sem D (Tree.bind (c x) (Tree.rmap τ)) (c' (τ x)) p
 
 end SSA.Pool.UniformSwap.Contact
