@@ -13,6 +13,10 @@ The [context that separates full histories](cas-choice.md) also types
 there. The [worked client][client] checks the typings with no region axioms
 and shows exactly which observation distinguishes the programs.
 
+The [typed context comparison](cas-typed-context.md) proves projected
+agreement at the initial main-thread obligation, classifies the child
+positions and removes ghost instructions under both typings.
+
 ## The judgment
 
 Import [`Silmaril.SSA.CASChoiceTyping.Thms`][api]. In
