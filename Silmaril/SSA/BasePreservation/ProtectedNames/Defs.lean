@@ -51,6 +51,15 @@ def Relayed (nb : Bool) : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
 open BaseStructure Standard Escape Parameters
 variable {Γ Δ : Ctx sig} {A : sig.Ty}
 
+/-- Region equations for the standard model. -/
+abbrev Table (N : Type) [DecidableEq N] [Infinite N] :=
+  {Γ : Ctx sig} → {l : sig.LTy} → LTyR (model N) Γ l →
+    RTm (model N) Γ l .reg → RTm (model N) Γ l .reg → Assn (model N) Γ → Prop
+
+/-- Change only the equation table. Keep all five actions, their freshness
+declarations, the effects and the inference rules. -/
+abbrev WithTable (ax : Table N) := Der { specs N with ax := ax } (HeapTypicality.effects N)
+
 /-- Either rebuild nonblocking directly, or restore it by a test at the exit. -/
 def Eligible (c : RTm (model N) Γ (.arr A) .reg) (Q : Assn (model N) (A :: Addr :: Γ))
     (σ : Subst Γ Δ) : Prop :=

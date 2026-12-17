@@ -12,6 +12,7 @@ namespace SSA.BasePreservation.ProtectedNames.Proofs
 open Ref SSA.Std Escape
 
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l : sig.LTy} {A : sig.Ty}
+variable {S : Specs (model N)}
 local notation "E" => HeapTypicality.effects N
 
 private def copy (φ : Fx) : Fx := ⟨φ.ro, φ.ro, φ.ro⟩
@@ -66,12 +67,12 @@ private theorem all_one : SubD (L.set .one) (record L) := by
 private theorem action (f : SEOp) (ε : Fx) : ((actFx f).both (copy ε)).le (copy ((actFx f).both ε)) := by
   cases f <;> exact ⟨id, fun h => ⟨by first | trivial | exact h.1.elim, h.2⟩, fun h => ⟨trivial, h.2⟩⟩
 
-private def Lift : Site.J N → Prop
-  | .reg m L r P ε => Proven (.reg m (record L) r P (copy ε))
-  | .lab m L t M => Proven (.lab m (record L) t (record M))
+private def Lift (S : Specs (model N)) : Site.J N → Prop
+  | .reg m L r P ε => Der S E (.reg m (record L) r P (copy ε))
+  | .lab m L t M => Der S E (.lab m (record L) t (record M))
   | .eqReg .. | .eqLab .. => True
 
-private theorem copied {j : Site.J N} (h : Proven j) : Lift j := by
+private theorem copied {j : Site.J N} (h : Der S E j) : Lift S j := by
   induction h with
   | eqEffectReg _ e _ a _ b => exact .eqEffectReg a (.effEq e (same _).symm) b
   | eqEffectLab _ g e _ a _ b =>
@@ -136,7 +137,7 @@ private theorem copied {j : Site.J N} (h : Proven j) : Lift j := by
   | _ => first | exact trivial | simp only [Lift, record, wk] at *; rule_by_tag SSA.Ref.Der <;> assumption
 
 theorem readOnly {m : Mode} {r : RTm (model N) Γ l .reg} {P : Assn (model N) Γ} {ε : Fx}
-    (h : Proven (.reg m L r P ε)) (hr : ε.ro) : Proven (.reg m (L.set .one) r P Fx.one) :=
+    (h : Der S E (.reg m L r P ε)) (hr : ε.ro) : Der S E (.reg m (L.set .one) r P Fx.one) :=
   .subEffectReg (.narrowReg (copied h) (all_one L)) ⟨fun _ => hr, fun _ => hr, fun _ => hr⟩
 
 end SSA.BasePreservation.ProtectedNames.Proofs

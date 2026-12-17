@@ -41,6 +41,18 @@ variable (σ : Subst Γ Δ)
 theorem Check.relayed {nb : Bool} {u : RTm (model N) Γ l i} (h : Check nb u) : Relayed nb u :=
   Proofs.relayed u h
 
+/-- Tighten the fresh exit of relayed code on any domain of inputs using
+only the parameter names. In a sound table, typing a direct jump gives an
+entailment at its actual argument. This is the only use of soundness. -/
+theorem tighten {ax : Table N} {nb : Bool} {R : Assn (model N) Δ}
+    (sound : ∀ {j : Site.J N}, WithTable ax j → j.Valid)
+    (hp : ∀ δ w, w ∈ R.sat δ → Nom.supp (𝔸 := N) w ⊆ Nom.supp ((model N).substEnv σ δ))
+    (h : Relayed nb c)
+    (d : WithTable ax (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) R ε)) :
+    WithTable ax (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one)
+      (c.subst σ) R (if nb then Fx.nbOnly else Fx.none)) :=
+  Proofs.tighten σ sound hp h d
+
 /-- Recover totality at the stronger exit with confined inhales and arbitrary observations before direct jumps. No uniqueness or grade premise. -/
 theorem total_relayed (hp : Owned P) (h : Relayed false c)
     (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :
