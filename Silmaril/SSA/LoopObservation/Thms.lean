@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.SSA.LoopObservation.Defs
+public import Silmaril.SSA.LoopObservation.Example.Defs
+import Silmaril.Proofs.SSA.LoopObservation.Example
+import Silmaril.Proofs.SSA.LoopObservation.Premises
 import Silmaril.Proofs.SSA.LoopObservation.Domain
 
 /-! # Necessary observation tests for Krishnaswami's loop simulation
@@ -36,3 +39,43 @@ theorem necessaryRun (d : RunOrder.Ref.CDer Sg E Ax j) : Bound j :=
   necessary d.toHistorical
 
 end SSA.LoopRetraction.Observation
+
+namespace SSA.LoopRetraction.Observation.Example
+
+open Designated Designated.Ref Designated.SC.Std
+open scoped ProdAlg
+variable {A : Type} [DecidableEq A] [Infinite A]
+  {Sg : Specified.Ref.OpSpecs (thr A)} {Ax : CAx (thr A)} {E : CEffAlg (thr A)}
+
+/-- Both equations at either flag, all five total typings, pure and
+name-preserving projection, and the first two composite typings. -/
+theorem premisesRun (b : Bool) : Premises A (RunOrder.Ref.CDerOn Sg (eff A) Ax Rules) b :=
+  Proofs.premisesRun b
+
+/-- The historical derivation uses the very same rules. -/
+theorem premises (b : Bool) : Premises A (Lockset.Ref.CDerOn Sg (eff A) Ax Rules) b :=
+  Proofs.premises b
+
+/-- The missing test in case (b) is the typing of the substituted target. -/
+theorem fails : ¬ LabBound ((h A).ssubst (loop A)) (M A) :=
+  Proofs.fails
+
+variable {K : LTyR (thr A).parts [] U} {y : CTm (thr A) [] .nil U (.lab U)}
+
+/-- No mode, exit specification or choice of effect algebra suffices. -/
+theorem no_typing (μ : Mode) : ¬ Lockset.Ref.CDer Sg E Ax (.lab μ K ((h A).ssubst (loop A)) (M A)) :=
+  fun d => fails (necessary d)
+
+theorem no_typingRun (μ : Mode) : ¬ RunOrder.Ref.CDer Sg E Ax (.lab μ K ((h A).ssubst (loop A)) (M A)) :=
+  fun d => no_typing μ d.toHistorical
+
+/-- Refutes the source conclusion for `y = loop A`, even with all
+historical rules available. Independent of the table of user axioms. -/
+theorem no_equation (b : Bool) : ¬ Lockset.Ref.CDer Sg E Ax (.eqLab b K y ((h A).ssubst (loop A)) (M A)) :=
+  fun d => fails (necessary d).2
+
+/-- No derivation with the revised laws either. -/
+theorem no_equationRun (b : Bool) : ¬ RunOrder.Ref.CDer Sg E Ax (.eqLab b K y ((h A).ssubst (loop A)) (M A)) :=
+  fun d => no_equation b d.toHistorical
+
+end SSA.LoopRetraction.Observation.Example
