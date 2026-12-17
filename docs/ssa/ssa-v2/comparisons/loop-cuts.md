@@ -4,7 +4,12 @@
 settle three of the five SC tests.** These are completed pools,
 finite observer reachability and joint deadlock. Autonomous
 divergence at an observer state and infinitely many marked
-observer moves are the two remaining tests.
+observer moves are the two tests left by this finite argument.
+
+[The divergence theorem](loop-divergence.md) transfers autonomous
+divergence both ways on the standard heap, and divergence after
+interaction from original to converted. For any remaining separation,
+one fixed observer must allow live original feedback at every depth.
 
 [Neel Krishnaswami][notice], *ssa-v2*, `notes/concurrent/ghost.md`,
 lines 237–283 and 315–331 at

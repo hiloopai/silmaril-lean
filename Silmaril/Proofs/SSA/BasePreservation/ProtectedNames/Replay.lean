@@ -3,8 +3,8 @@ module
 public import Silmaril.Proofs.SSA.BasePreservation.ProtectedNames.Invariance
 public import Silmaril.Proofs.SSA.BasePreservation.ProtectedNames.Ghosts
 
-/-! Reconstruct a total proof from the ordinary substituted typing. No
-induction hypothesis about equations or partial typings is needed. -/
+/-! Reconstruct a typing in the original mode. Partial replay requires
+inaccessible parallel heads. Equation proofs are used whole. -/
 
 public section
 namespace SSA.BasePreservation.ProtectedNames.Proofs
@@ -14,14 +14,16 @@ open scoped ProdAlg
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l : sig.LTy} {A : sig.Ty} {nb : Bool}
 local notation "E" => HeapTypicality.effects N
 
-private def Replay (nb : Bool) : Site.J N → Prop
-  | .reg m L r P _ => m = .tot → ∀ g : Fence N _, g.Good nb r →
-      Proven (.reg .tot (g.lab nb L) r (g.cut P) (grade nb))
-  | .lab m L t M => m = .tot → ∀ g : Fence N _, g.Good nb t →
-      Proven (.lab .tot (g.lab nb L) t (g.lab nb M))
+variable {H : Guard N}
+
+private def Replay (H : Guard N) (nb : Bool) : Site.J N → Prop
+  | .reg m L r P _ => (H.par → m = .tot) → ∀ g : Fence H _, g.Good nb r →
+      Proven (.reg m (g.lab nb L) r (g.cut P) (grade nb))
+  | .lab m L t M => (H.par → m = .tot) → ∀ g : Fence H _, g.Good nb t →
+      Proven (.lab m (g.lab nb L) t (g.lab nb M))
   | .eqReg .. | .eqLab .. => True
 
-private theorem play {j : Site.J N} (d : Proven j) : Replay nb j := by
+private theorem play {j : Site.J N} (d : Proven j) : Replay H nb j := by
   induction d with
   | eqEffectReg _ _ _ a _ _ | subEffectReg _ _ a => exact a
   | eqEffectLab _ he _ _ a _ _ =>
@@ -31,8 +33,8 @@ private theorem play {j : Site.J N} (d : Proven j) : Replay nb j := by
     exact same ▸ a m g h
   | thenReg _ _ a | thenLab _ _ a => simpa only [Replay, Fence.seq] using a
   | roInv d hr G F δ a =>
-    rintro rfl g h
-    exact g.invariant nb _ d hr G F δ (a rfl g h)
+    intro m g h
+    exact g.invariant nb _ d hr G F δ (a m g h)
   | subLab _ e a => exact fun m g h => .subLab (a m g h) (g.mono nb e)
   | narrowLab _ e a => exact fun m g h => .narrowLab (a m g h) (g.mono nb e)
   | narrowReg _ e a => exact fun m g h => .narrowReg (a m g h) (g.mono nb e)
@@ -61,10 +63,10 @@ private theorem play {j : Site.J N} (d : Proven j) : Replay nb j := by
     rw [g.unused] at u
     exact .conseq (.exReg u) (fun _ _ ⟨⟨v, hv⟩, k⟩ => ⟨v, hv, k⟩)
   | fixTotal ρ he wf _ _ a b =>
-    intro _ g h
-    have u := b rfl g.skip (g.good_wk nb (fun γ k => (h γ k).2))
+    intro m g h
+    have u := b m g.skip (g.good_wk nb (fun γ k => (h γ k).2))
     simp only [Fence.lab, g.unused] at u
-    refine .subLab (.fixTotal ρ he wf (a rfl g (fun γ k => (h γ k).1)) ?_) (g.ex nb _)
+    refine .subLab (.fixTotal ρ he wf (a m g (fun γ k => (h γ k).1)) ?_) (g.ex nb _)
     exact .narrowLab u (.prod (.refl _) (g.lower nb _ ρ he))
   | lam _ a =>
     intro m g h
@@ -117,22 +119,32 @@ private theorem play {j : Site.J N} (d : Proven j) : Replay nb j := by
   | exhale e hd _ a =>
     exact fun m g h => g.exhale e h hd (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2 x k.2)
   | observe e hf d a =>
-    rintro rfl g h
-    exact g.observe e d h hf (a rfl g.lift fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
+    intro m g h
+    exact g.observe e d h hf (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
+  | inhale _ a =>
+    exact fun m g h => g.inhale h (fun e => Mode.noConfusion e)
+      (a m (g.offered _) fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
   | inhaleTotal ha _ a =>
-    exact fun m g h => g.inhale h ha (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
+    exact fun m g h => g.inhale h (fun _ => ha)
+      (a m (g.offered _) fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
   | refillTotal e hd ha _ a =>
-    exact fun m g h => g.refill e h hd ha (a m g.lift.lift fun ⟨⟨γ, x⟩, y⟩ k =>
+    exact fun m g h => g.refill e h hd ha (a m (g.lift.offered _) fun ⟨⟨γ, x⟩, y⟩ k =>
       ((h γ k.1.1).2 x k.1.2).2.2 y k.2)
   | newInhaleTotal ha _ a =>
-    exact fun m g h => g.generate h ha (a m g.lift.lift fun ⟨⟨γ, x⟩, y⟩ k =>
+    exact fun m g h => g.generate h ha (a m (g.lift.offered _) fun ⟨⟨γ, x⟩, y⟩ k =>
       (h γ k.1.1 x k.1.2).2.2 y k.2)
-  | fix | forgetReg | forgetLab | par | inhale => intro e; cases e
+  | fix _ _ a b => exact fun m g h => .fix (a m g fun γ k => (h γ k).1) (b m g fun γ k => (h γ k).2)
+  | forgetReg _ a => exact fun _ g h => .forgetReg (a (fun _ => rfl) g h)
+  | forgetLab _ a => exact fun _ g h => .forgetLab (a (fun _ => rfl) g h)
+  | par =>
+    intro m g h
+    exact .subEffectReg (.conseq .bot (fun γ _ k => Mode.noConfusion (m (h γ k.2.1)))) (Fx.one_le _)
   | _ => exact trivial
 
-theorem total {L : LTyR (model N) Γ l} {r : RTm (model N) Γ l .reg} {P : Assn (model N) Γ} {ε : Fx}
-    (d : Proven (.reg .tot L r P ε)) (g : Fence N Γ) (h : g.Good nb r) :
-    Proven (.reg .tot (g.lab nb L) r (g.cut P) (grade nb)) :=
-  play d rfl g h
+theorem replay {m : Mode} {L : LTyR (model N) Γ l} {r : RTm (model N) Γ l .reg}
+    {P : Assn (model N) Γ} {ε : Fx} (d : Proven (.reg m L r P ε))
+    (g : Fence H Γ) (mode : H.par → m = .tot) (h : g.Good nb r) :
+    Proven (.reg m (g.lab nb L) r (g.cut P) (grade nb)) :=
+  play d mode g h
 
 end SSA.BasePreservation.ProtectedNames.Proofs

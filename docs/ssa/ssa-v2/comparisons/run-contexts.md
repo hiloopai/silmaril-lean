@@ -16,6 +16,8 @@ The [contextual order][defs], [retyping proof][proof] and
 Krishnaswami's pools, scheduler and equations and the previously
 proved [substitution (P4)](run-cong-holed.md) and
 [closed adequacy (P5–P6)](run-cong-closed.md).
+Krishnaswami’s later [closed scheduler proofs](krishnaswami-closed-runs.md)
+at `990f4482` have a separate public API.
 
 ## What a test observes
 

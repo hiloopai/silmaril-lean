@@ -7,7 +7,8 @@ public import Silmaril.Proofs.SSA.LocalDivergence.Runs.Suffix
 
 Extends **Neel Krishnaswami**, *ssa-v2*, concurrent refinement §4.15,
 row 5 and the plan at `153324c3c2e422a8ec4db99276edf78bd1c7926d`.
-See `NOTICES/KrishnaswamiSSA`.
+Generalized to a distinguished thread for (O) at
+`64f20713c8112010468463a5306e49e4acf802cb`. See `NOTICES/KrishnaswamiSSA`.
 -/
 
 public section
@@ -82,15 +83,22 @@ private theorem ungate (silent : ∀ q B N l q', ¬ E.move q B N l true q')
 
 include H sq in
 private theorem silent_divAt (hf : FiniteOutcomes M) (silent : ∀ q B N l q', ¬ E.move q B N l true q')
-    {T : Tbl 𝔸 W Fml} {o : Option Fml} (base : sd ⊆ D)
+    (base : sd ⊆ D)
     (arg : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) (mem : (a, p) ∈ J D)
-    (st : Start E D T t p o q) (fit : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))
-    {z : E.Q} (yes : DivAt M sem E D (Cfg.one T t (Tree.dagger c a) p o) q z) :
-    DivAt M sem E D (Cfg.one T t (Tree.dagger c' (τ a)) p o) q z := by
-  let σ := Cfg.one T t (Tree.dagger c a) p o
+    (ht : σ.pool.val t = some (Tree.dagger c a, p)) (hk : Known E D σ q)
+    (safe : Sound M sem E (D, σ.setThr t (Tree.dagger c' (τ a)) p, q))
+    {z : E.Q} (yes : DivAt M sem E D σ q z) :
+    DivAt M sem E D (σ.setThr t (Tree.dagger c' (τ a)) p) q z := by
+  obtain ⟨_, _, _, fits⟩ := replace_start (FMap.val_insert_self _ _ _ :
+    (σ.setThr t (Tree.dagger c' (τ a)) p).pool.val t = some (_, p)) safe.here.fits
+  have fit : Fits sem σ (E.part q) := by
+    simpa only [Cfg.setThr_setThr, Cfg.setThr_self ht] using (fits (Tree.dagger c a)).2
   have refl := LoopHypRuns.same_runs H.hW H.hM H.hE H.hI H.hsem H.hJ H.hcs H.hcs H.hc H.hc
     (fun D x p s a m => LeR.refl ((H.hc D x p s a m).conseq (fun _ => Set.subset_univ _) (fun _ => subset_rfl)))
-  have entry := BdrySound.start_runs refl base arg arg rfl mem mem st fit
+  have source := (showsFin_unif_runs H sq base arg mem).sound_back H.hW H.hM H.hE H.hI H.hsem
+    (Finset.Subset.refl D) (H.valid_dagger base arg mem) ht hk fit (stopOk_empty _) safe
+  have entry : BdrySound M sem E J J sd c id id t D D σ q a a p :=
+    ⟨Finset.Subset.refl D, base, ht, hk, source, rfl, mem, mem, arg, arg⟩
   obtain ⟨g, side⟩ := split_sideD16 entry.thr fit
   obtain ⟨_, _, path, div⟩ := yes
   rw [← Cfg.setThr_self entry.thr] at path
@@ -105,47 +113,65 @@ private theorem silent_divAt (hf : FiniteOutcomes M) (silent : ∀ q B N l q', �
   have changed : (W3r M sem E (switched c' τ)).joined.Reach start atGoal :=
     ungate silent (fun x => Tree.dagger c' (τ x)) rfl gated
   have named : L.Named D :=
-    st.env.resume H.hW H.hM H.hE H.hI H.hsem H.hcs.resume base (fun _ _ _ h => h)
+    hk.env.resume H.hW H.hM H.hE H.hI H.hsem H.hcs.resume base (fun _ _ _ h => h)
   have ok := ValidRuns.rounds H.hW H.hM H.hE H.hI H.hsem H.hJ H.hcs H.hc n base arg mem
   have begin := entry.start_of named (entry.sup_state side)
   have valid := ok.valid H.hW (Finset.Subset.refl D) begin (stopOk_empty _)
     (split_fitsD16 entry.thr fit side u)
   let hybrid := Tree.cutOff c (fun x => Tree.dagger c' (τ x)) n a
-  have br : BRel sem E (switched c' τ) start (D, Cfg.one T t hybrid p o, q) := by
-    have h := split_brelD16 (d := switched c' τ) entry.thr fit side (Finset.Subset.refl D) entry.ids u
-    rwa [Cfg.setThr_oneD16] at h
+  let pool := σ.setThr t hybrid p
+  have br : BRel sem E (switched c' τ) start (D, pool, q) :=
+    split_brelD16 entry.thr fit side (Finset.Subset.refl D) entry.ids u
   obtain ⟨⟨V, w, z'⟩, walk, rel⟩ := (resume_merge H.hW H.hM).reach br changed
   have eq : z' = z := rel.q_eq.trans endpoint.q_eq
   subst z'
   have cmp := LeRet.unif_cutOff_runs H sq n base arg mem
-  have sound := (cmp.valid.valid H.hW (Finset.Subset.refl D) st (stopOk_empty _) (fits_one_iff.mp fit)).sound
+  have head : pool.pool.val t = some (hybrid, p) := FMap.val_insert_self _ _ _
+  have middle : Known E D pool q := hk.setThr ht cmp.valid.sup
+  have sound := cmp.shows.sound_back H.hW H.hM H.hE H.hI H.hsem (Finset.Subset.refl D) cmp.valid
+    head middle (by simpa only [Cfg.setThr_setThr] using (fits hybrid).2) (stopOk_empty _)
+    (by simpa only [pool, Cfg.setThr_setThr] using safe)
   have tail := finish H sq hf (base.trans (reach_names original))
     (Known.reach H.hW original (begin.known ok.sup)) (valid.reach original)
     ((resume_split_sound H.hW).div endpoint div) rel
-    (Known.reach H.hW walk (st.known cmp.valid.sup)) (sound.reach walk)
-  exact cmp.shows.divAt E D q t T o (Finset.Subset.refl D) st (stopOk_empty _) (fits_one_iff.mp fit) z
-    ⟨V, w, walk, tail⟩
+    (Known.reach H.hW walk middle) (sound.reach walk)
+  have transfer := cmp.shows.replace H.hW H.hM H.hE H.hI H.hsem cmp.valid'.sup (Finset.Subset.refl D)
+    head middle sound (stopOk_empty _)
+  simpa only [pool, Cfg.setThr_setThr] using transfer.2.2.1 z ⟨V, w, walk, tail⟩
 
 include H sq in
-/-- Marking bits are irrelevant for this observation. Halt at the
-actual endpoint and project back after the comparison. -/
+/-- Halt at the actual endpoint and project back after comparing the hybrid pools. -/
+theorem divAt_setThr (hf : FiniteOutcomes M) (base : sd ⊆ D)
+    (arg : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) (mem : (a, p) ∈ J D)
+    (ht : σ.pool.val t = some (Tree.dagger c a, p)) (hk : Known E D σ q)
+    (safe : Sound M sem E (D, σ.setThr t (Tree.dagger c' (τ a)) p, q))
+    {z : E.Q} (yes : DivAt M sem E D σ q z) :
+    DivAt M sem E D (σ.setThr t (Tree.dagger c' (τ a)) p) q z := by
+  let goal := fun _ : E.Q => True
+  obtain ⟨U, ρ, path, tail⟩ := yes
+  obtain ⟨b, _, hr⟩ := halt_reach (H := goal) path trivial
+  have begin : Known (E.halt goal) D σ (q, b) :=
+    ⟨hk.env.halt (fun _ _ _ _ => trivial), hk.pool, fun π fix => Prod.ext (hk.state π fix) rfl⟩
+  obtain ⟨V, w, reached, win⟩ := silent_divAt H sq hf (E := E.halt goal)
+    (fun _ _ _ _ _ hm => Bool.noConfusion hm.2.1) base arg mem ht begin (safe.halt b)
+    (z := (z, true)) ⟨U, ρ, hr, halt_div true tail⟩
+  obtain ⟨_, actual, rfl⟩ := (halt_sim goal).reach
+    (R := fun v u => u = (v.1, v.2.1, v.2.2.1)) rfl reached
+  exact ⟨V, w, actual, (halt_sim goal).div rfl win⟩
+
+include H sq in
+/-- For a singleton, soundness of the target follows from validity on runs. -/
 theorem divAt (hf : FiniteOutcomes M) {T : Tbl 𝔸 W Fml} {o : Option Fml} (base : sd ⊆ D)
     (arg : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) (mem : (a, p) ∈ J D)
     (st : Start E D T t p o q) (fit : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))
     {z : E.Q} (yes : DivAt M sem E D (Cfg.one T t (Tree.dagger c a) p o) q z) :
     DivAt M sem E D (Cfg.one T t (Tree.dagger c' (τ a)) p o) q z := by
-  let goal := fun _ : E.Q => True
-  obtain ⟨U, σ, path, tail⟩ := yes
-  obtain ⟨b, _, hr⟩ := halt_reach (H := goal) path trivial
-  have begin : Start (E.halt goal) D T t p o (q, b) :=
-    ⟨st.env.halt (fun _ _ _ _ => trivial), st.id, st.tbl, st.part, st.tok,
-      fun π fix => Prod.ext (st.state π fix) rfl⟩
-  obtain ⟨V, ρ, reached, win⟩ := silent_divAt H sq hf (E := E.halt goal)
-    (fun _ _ _ _ _ hm => Bool.noConfusion hm.2.1) base arg mem begin fit
-    (z := (z, true)) ⟨U, σ, hr, halt_div true tail⟩
-  obtain ⟨_, actual, rfl⟩ := (halt_sim goal).reach
-    (R := fun v u => u = (v.1, v.2.1, v.2.2.1)) rfl reached
-  exact ⟨V, ρ, actual, (halt_sim goal).div rfl win⟩
+  have target := H.valid_dagger' base (supports_ret_image H.hτs base arg) (H.hτJ _ _ _ mem)
+  have safe := (target.valid H.hW (Finset.Subset.refl D) st (stopOk_empty _) (fits_one_iff.mp fit)).sound
+  have hk := st.known (H.valid_dagger base arg mem).sup
+  have win := divAt_setThr H sq hf base arg mem (FMap.val_single_self _ _) hk
+    (by rwa [Cfg.setThr_oneD16]) yes
+  rwa [Cfg.setThr_oneD16] at win
 
 end Proofs
 end SSA.Pool.RunLimit
