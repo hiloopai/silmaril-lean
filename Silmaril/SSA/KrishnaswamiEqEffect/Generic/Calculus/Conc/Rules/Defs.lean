@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiStep2.Conc.Rules.Thms
+public import Silmaril.SSA.KrishnaswamiPartialRo.Conc.Rules.Thms
 
 /-!
 Neel Krishnaswami, *ssa-v2*, `lean/SSA/Generic/Calculus/Conc/Rules.lean`
@@ -23,10 +23,13 @@ open scoped Pointwise ProdAlg
 
 export SSA.Vff77e904.Ref (CEffAlg CJudg CLaw)
 export SSA.Ref (CRuleD16)
+namespace CEqJ
+export SSA.Vff77e904.Ref.CEqJ (judg)
+end CEqJ
 
 open Lean Meta Elab Command in
 run_cmd liftTermElabM do
-  let orig := ``SSA.Vff77e904.Ref.CDer
+  let orig := ``SSA.V60339516.Ref.CDer
   let target := `SSA.Va743ddf4.Ref.CDer
   let iv ← getConstInfoInduct orig
   let ctors ← iv.ctors.mapM fun n => do
@@ -45,5 +48,6 @@ run_cmd liftTermElabM do
     [{ name := target, type := iv.type, ctors }] false
   mkRecOn target
   mkCasesOn target
+  IndPredBelow.mkBelow target
 
 end SSA.Va743ddf4.Ref
