@@ -12,7 +12,10 @@ acquisition and on [which equations can transfer an effect][flags].
 On a standard heap with infinitely many names and decidable name equality,
 let `Rl b k` mean that rule `k` is enabled at flag `b`. The flag of an
 equation is independent of whether a typing is partial or total.
-Both routes use the [calculus with the total read-only rule][rules].
+The table compares the two theorems **at this source revision**,
+where both use the [calculus with the total read-only rule][rules].
+The earlier Silmaril port `SSA.V933cfb5a.RAV.sound_ra_std` has
+the same two-flag uniformity premise and predates that rule.
 
 | Rule | Earlier `sound_ra_std` | `sound_ra_std_unifTrue` |
 | --- | --- | --- |
@@ -94,7 +97,10 @@ both flags, under the previous and new rule sets, and a total exit
 returning 7. `loopReturns` identifies the projected loop with this
 exit by denotation. `initialized` exhibits a returning schedule from
 the lifted empty heap. `earlierGuard` and `whenEnabled` check when
-the uniformity premise reduces to full `Unif`. The clients and
+the uniformity premise reduces to full `Unif`. `projectionTrue`
+derives the same loop equation at `true`. `projectionTrueRuns`
+checks that the weaker guard no longer typechecks and then uses
+full `Unif` to interpret that derivation. These clients and the
 comparison tools are independent additions.
 
 ```sh

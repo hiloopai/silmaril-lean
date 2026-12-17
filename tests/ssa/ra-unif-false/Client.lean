@@ -68,6 +68,27 @@ theorem projection : Der (.eqLab false L left right L) := by
     (.stoup (by decide) .part) (projectTy L) (pairTy L) (projectTy L)
     (.reflLab (by decide) (.fst (by decide) .part (pairTy L)))
 
+private abbrev both (b : Bool) (k : V029ee33c.Ref.CRule) := rules b k ∨ k = .fixUnif
+
+private abbrev BothDer := V029ee33c.Ref.CDerOn (specs ℕ).lift (Vff77e904.SC.Std.eff ℕ) (ax ℕ) both
+
+private theorem allowBoth {j} (h : Der j) : BothDer j :=
+  h.mono fun _ _ k => .inl k
+
+/-- Enabling uniformity at both flags suffices to derive the same projection at true. -/
+theorem projectionTrue : BothDer (.eqLab true L left right L) :=
+  .fixUnif (.inr rfl) (h := project) (t' := stepPair) (.fst .stoup)
+    (.stoup (by decide) .part) (allowBoth (projectTy L)) (allowBoth (pairTy L))
+    (allowBoth (projectTy L)) (.reflLab (by decide) (.fst (by decide) .part (allowBoth (pairTy L))))
+
+/-- The false-only selector's guard no longer suffices for RA soundness. -/
+theorem projectionTrueRuns (hU : (poolEqRuns ℕ).Unif) : CEqLabRuns (poolEqRuns ℕ) L left right L := by
+  have d := projectionTrue L
+  have na (b) : ¬ both b .acquire1 := by simp [both, rules]
+  have ne : ¬ both true .eqEffectReg ∧ ¬ both true .eqEffectLab := by decide
+  fail_if_success exact V75aa5910.RAV.sound_ra_std_unifTrue (Rl := both) uniform na ne d
+  exact V75aa5910.RAV.sound_ra_std_unifTrue (Rl := both) (fun _ => hU) na ne d
+
 private theorem leftTy : Der (.lab .part L left L) :=
   .fix (by decide) (.stoup (by decide) .part) (projectTy L)
 
