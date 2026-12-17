@@ -14,9 +14,8 @@ namespace Sys
 
 variable {St : Type*} {S : Sys St}
 
-/-- A sequence of states, each with a run to the next, in which after every place there is a place
-whose run has a marked move, gives a run with infinitely many marked moves from each of its states.
-The runs between two states may be empty: the sequence may stay at a state. -/
+/-- If successive states are reachable and arbitrarily late segments admit a marked move, every state
+starts an infinitely marked run. Other segments may be empty. -/
 theorem Inf.of_seq_reach {f : ℕ → St} (hr : ∀ i, S.Reach (f i) (f (i + 1)))
     (hm : ∀ i, ∃ j, i ≤ j ∧ ∃ s₁ s₂, S.Reach (f j) s₁ ∧ S.move s₁ true s₂ ∧ S.Reach s₂ (f (j + 1))) :
     ∀ i, S.Inf (f i) :=

@@ -11,6 +11,7 @@ public section
 universe u
 
 namespace SSA
+
 open _root_.SSA.Pool
 open Nom SepAlg
 open scoped Pointwise ProdAlg
@@ -21,28 +22,26 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {X : Type u}
   {sem : Fml → Set (Part 𝔸 W Fml)}
 
-/-- The part after a node of the environment has the names of the part before and of the label. -/
+/-- The old part and the action label together bound the support of the new part. -/
 theorem EAct.supp_part (hW : NomSepAlg.W1 𝔸 W) {T T' : Tbl 𝔸 W Fml} {g g' : Part 𝔸 W Fml}
     {l : Lbl 𝔸 W Fml} (h : EAct sem T g l T' g') : supp g' ⊆ supp g ∪ l.names :=
   EAct.proof_supp_part hW h
 
-/-- **The part after a move that is not quiet has the names of the part before and of the label.**  At
-a quiet label the state of the model of the part after is free, and no set of names has it. -/
+/-- A non-quiet label bounds any new names in the observer part. A quiet move may change the underlying
+world without this bound. -/
 theorem MvOk.supp_part [Nominal 𝔸 X] (hW : NomSepAlg.W1 𝔸 W) {g g' : Part 𝔸 W Fml}
     {l : MvLbl 𝔸 W Fml X} (h : MvOk sem g l g') (hl : l ≠ .quiet) :
     supp g' ⊆ supp g ∪ l.names :=
   MvOk.proof_supp_part hW h hl
 
-/-- A support of the part before and of the label supports the part after a move that is not
-quiet. -/
+/-- A common finite support for the old part and a non-quiet label supports the new part. -/
 theorem MvOk.supports [Nominal 𝔸 X] (hW : NomSepAlg.W1 𝔸 W) {g g' : Part 𝔸 W Fml}
     {l : MvLbl 𝔸 W Fml X} (h : MvOk sem g l g') (hl : l ≠ .quiet) {s : Finset 𝔸}
     (hg : Supports (↑s : Set 𝔸) g) (hs : Supports (↑s : Set 𝔸) l) : Supports (↑s : Set 𝔸) g' :=
   MvOk.proof_supports hW h hl hg hs
 
-/-- **An environment with bindings has names**, if `E` has, the permutations that fix them keep `Bd`, and
-a binding is at a label that is not quiet, to a state that has the names of the state bound and those
-that the label gives. -/
+/-- Preserve naming when bindings respect permutations fixing G, require a non-quiet label and use only
+the previous support and names given by that label. -/
 theorem Env.Named.late [Nominal 𝔸 X] (hW : NomSepAlg.W1 𝔸 W)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
     {E : SSA.Pool.Env 𝔸 W Fml X} [MulAction (FinPerm 𝔸) E.Q] {G : Finset 𝔸}
@@ -53,8 +52,8 @@ theorem Env.Named.late [Nominal 𝔸 X] (hW : NomSepAlg.W1 𝔸 W)
     (Env.late sem E Bd).Named G :=
   Env.Named.proof_late hW hsem hN hBd hBd'
 
-/-- An environment with bindings is confined, if `E` is, a binding is at a label that names no name of
-`wt`, and it makes `wt` no larger.  At a middle state `wt` is that of the state after. -/
+/-- Lift confinement when each binding avoids the old protected set and can only shrink it. A middle
+state takes its protected set from the stored successor. -/
 theorem Env.Conf.late [Nominal 𝔸 X] {E : SSA.Pool.Env 𝔸 W Fml X} {wt : E.Q → Finset 𝔸}
     {Bd : E.Q → MvLbl 𝔸 W Fml X → E.Q → Prop} (hC : E.Conf wt)
     (hBd : ∀ x l y, Bd x l y → Disjoint l.names (wt x) ∧ wt y ⊆ wt x) :
@@ -64,10 +63,8 @@ theorem Env.Conf.late [Nominal 𝔸 X] {E : SSA.Pool.Env 𝔸 W Fml X} {wt : E.Q
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
   {M : Machine 𝔸 S W} {E : SSA.Pool.Env 𝔸 W Fml X} [MulAction (FinPerm 𝔸) E.Q]
 
-/-- **Confinement.**  Beside an environment that is confined to `wt`, from a state whose names are
-known and whose pool has no fault: if the names of `wt` are known, and a set of names known that has
-no name of `wt` supports the pool, then so it is after a run.  So the pool has a name of `wt` of the
-state of the environment neither in a tree, nor in a part, nor in the table, nor in the outbox. -/
+/-- Along a known, sound run, propagate a reserved support of the pool disjoint from the observer’s
+changing protected set. That set also remains reserved. -/
 theorem reach_conf (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent) (hM : ∀ a, M.PersAct a)
     {wt : E.Q → Finset 𝔸} (hC : E.Conf wt)
     {u u' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} (hr : (sys M sem E).Reach u u')
@@ -78,8 +75,7 @@ theorem reach_conf (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent) (hM : ∀ a, M.P
       Disjoint s' (wt u'.2.2) :=
   proof_reach_conf hW hI hM hC hr hK hS hU hsD hσ hs
 
-/-- Beside an environment that is confined to `wt`, after such a run, a move of the environment takes
-from the pool no part, and no result, with a name of `wt`. -/
+/-- A native move from the reached pool gives no name still protected by the observer. -/
 theorem reach_conf_given (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent) (hM : ∀ a, M.PersAct a)
     {wt : E.Q → Finset 𝔸} (hC : E.Conf wt)
     {u u' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} (hr : (sys M sem E).Reach u u')

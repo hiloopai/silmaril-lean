@@ -11,6 +11,7 @@ public section
 universe u
 
 namespace SSA
+
 open _root_.SSA.Pool
 open Nom SepAlg
 open scoped Pointwise ProdAlg
@@ -22,9 +23,8 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
   {sem : Fml → Set (Part 𝔸 W Fml)}
   [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] {M : Machine 𝔸 S W}
 
-/-- The moves of a script name what the records of its histories name: if a name of `U` in the
-label of a record of a history of `H` is one that the pool gives there, the same holds of the moves
-of the script, when the names of `U` are had for good. -/
+/-- Lift a restriction on the records in H to every move of the script. The protected names must lie in
+the fixed set G. -/
 theorem Script.recs_apart {G U : Finset 𝔸} {H : Set (SHist 𝔸 W Fml X)} (hU : U ⊆ G)
     (hH : ∀ h ∈ H, ∀ r ∈ h.recs, ∀ a ∈ r.lbl.names, a ∈ U → a ∈ r.lbl.given) :
     ∀ q B N l acc q', (Env.script G H).move q B N l acc q' →
@@ -34,10 +34,8 @@ theorem Script.recs_apart {G U : Finset 𝔸} {H : Set (SHist 𝔸 W Fml X)} (hU
 variable {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} {D₀ D : Finset 𝔸}
   {c c' : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
 
-/-- **(E2) beside a script.**  `c ≤ c'` on runs.  `U` is a set of names known, and a set with no name of
-`U` supports the pool of `c'`.  A name of `U` in the label of a record of a history of the script is
-one that the pool gives there.  Then the last record of a history that the pool of `c` comes to
-gives no name of `U`. -/
+/-- Transfer non-disclosure from a target supported away from U to the last record reached by the
+source. In H, a label can name a protected name only when the pool gives it. -/
 theorem LeR.given_apart_script (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent) (hM : ∀ a, M.PersAct a)
     (hle : LeR M sem Sp D₀ c c' p) {H : Set (SHist 𝔸 W Fml X)} {g₀ : Part 𝔸 W Fml}
     {t : 𝔸} {T : Tbl 𝔸 W Fml} {o : Option Fml} (hD : D₀ ⊆ D)
@@ -52,10 +50,8 @@ theorem LeR.given_apart_script (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent) (hM 
     Disjoint r.lbl.given U :=
   LeR.proof_given_apart_script hW hI hM hle hD hS hSp hfit hU hs hsU hH hr
 
-/-- **(S2) beside a script: a name that the lesser pool gives was named before.**  `c ≤ c'` on runs.
-The histories of the script are the starts of one history.  A set `s` supports the pool of `c'`.  If
-the pool of `c` comes to the history, a name known at the start that its last record says the pool
-gives is in `s`, or a record before names it and the pool does not give it there. -/
+/-- Restrict H to prefixes of one history. Any initially reserved name given in its last record belongs
+to the target support or occurred earlier in a label without being given there. -/
 theorem LeR.given_named_script (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent) (hM : ∀ a, M.PersAct a)
     (hle : LeR M sem Sp D₀ c c' p) {H : Set (SHist 𝔸 W Fml X)} {g₀ : Part 𝔸 W Fml}
     {t : 𝔸} {T : Tbl 𝔸 W Fml} {o : Option Fml} (hD : D₀ ⊆ D)
@@ -70,16 +66,9 @@ theorem LeR.given_named_script (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent) (hM 
       a ∈ s ∨ ∃ r' ∈ h₁.recs, a ∈ r'.lbl.names ∧ a ∉ r'.lbl.given :=
   LeR.proof_given_named_script hW hI hM hle hD hS hSp hfit hs hH hr
 
-/-- **(S2) for a run beside `E`: a name that the lesser pool gives was named before.**  `c ≤ c'` on
-runs, and a set `s` supports the pool of `c'`.  A run of the pool of `c` beside an environment with
-names has a history `h₁` of the moves of the environment, with these two properties.
-
-A name known at the start that the pool gives in a move of the environment after the run is in `s`,
-or a record of `h₁` names it and the pool does not give it there.
-
-The same for *probes*: the run goes on beside the script of the history `h₁` with the records `ps`
-and then `r`, and the script is in order.  A name known at the start that the pool gives at `r` is in
-`s`, or a record of `h₁` or of `ps` names it and the pool does not give it there. -/
+/-- Corrected S2. Choose one generated history for the reached observer state. Its records bound every
+next move and, together with prior probes, the last record of any admissible, reachable script
+extension. -/
 theorem LeR.given_named (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent) (hM : ∀ a, M.PersAct a)
     (hle : LeR M sem Sp D₀ c c' p) {E : SSA.Pool.Env 𝔸 W Fml X} [MulAction (FinPerm 𝔸) E.Q] {q : E.Q}
     {t : 𝔸} {T : Tbl 𝔸 W Fml} {o : Option Fml} (hD : D₀ ⊆ D) (hS : Start E D T t p o q)
@@ -110,13 +99,8 @@ variable {A A' Y : Type u} [Nominal 𝔸 A'] [Nominal 𝔸 Y] {sd : Finset 𝔸}
   {cr : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)} {cr' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')}
   {τ : A → A'}
 
-/-- **(S2) at a round: a secret that is given was named before.**  The premise of uniformity at the
-state `a`: `c a ; (id + τ) ≃ c' (τ a)` on runs.  `sd` is the names of the loops, and `s₀` has the id and
-the names of the table and of the run token.  A run of the pool of `c a ; (id + τ)` beside an
-environment with names has a history `h₁` of the moves of the environment, such that a name known
-at the start that the pool gives, in a move of the environment after the run, or at the last of
-some probes after it, is a name of the loops, of `τ a`, of the part or of `s₀`, or a record before
-names it and the pool does not give it there. -/
+/-- Apply corrected S2 to a single remapped round. Initial exceptions include the support of the target
+function, image and part, and a set covering the root, table and optional token. -/
 theorem EquivRet.round_given_named (hW : NomSepAlg.W1 𝔸 W) (hI : M.NoInvent)
     (hM : ∀ a, M.PersAct a) (hcs' : FunSupports (↑sd : Set 𝔸) cr') {a : A}
     (heq : EquivRet M sem D₀ (Tree.bind (cr a) (Tree.rmap τ)) (cr' (τ a)) p)
