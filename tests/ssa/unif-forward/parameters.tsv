@@ -1,0 +1,15 @@
+module	name	omit	ignored
+PoolLazyPreKeep	pk_adj_dom	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyPreKeep	pk_bigJoin_empty	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLazyPreKeep	pk_bsEnv_doms	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [MulAction (FinPerm 𝔸) E.Q]	-
+PoolLazyPreKeep	pk_bsEnv_empty	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyPreKeep	pk_bstep_doms	[Nominal 𝔸 X]	-
+PoolLazyPreKeep	pk_bstep_empty	[Nominal 𝔸 Y]	-
+PoolLazyPreKeep	pk_step_doms	[∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X]	-
+PoolLazyPreKeep	pk_step_empty	[Nominal 𝔸 Y]	-
+PoolLazyPreKeep	pk_step_runs	[∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X]	-
+PoolLazyPreKeep	pk_tkn_fits	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLazyPreKeep	pk_tkn_strip	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolTight	Env.tight_move	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [Nominal 𝔸 X]	-
+PoolTight	tight_div	[∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X]	-
+PoolTight	tight_sim	[∀ k, Nominal 𝔸 (S.Arg k)]	-
