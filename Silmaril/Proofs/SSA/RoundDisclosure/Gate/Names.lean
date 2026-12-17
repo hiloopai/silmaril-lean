@@ -53,7 +53,8 @@ public theorem visible (v : Val Nat) : PoolScripts.Visible (reader v) reserve :=
   · intro i _
     by_cases e : i = 0 <;> simp [reader, e]
   · intro i _
-    by_cases e : i = 0 <;> simp [reader, e, MvLbl.made, Lbl.made]
+    unfold MvLbl.made
+    by_cases e : i = 0 <;> simp [reader, e, Lbl.made]
   · intro i hi
     change i < 2 at hi
     rcases (show i = 0 ∨ i = 1 by omega) with rfl | rfl

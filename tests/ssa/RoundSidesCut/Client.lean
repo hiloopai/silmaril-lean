@@ -177,7 +177,9 @@ private theorem take : Tick machine Std.Fml.sem env result (.observer (word.line
   exact k
 
 private theorem allocated : track (Sides.start {0}) [(allocation, locked)] = ⟨{0}, ∅, {2}⟩ := by
-  simp [track, advance, word, MvLbl.made, Lbl.made, Sides.start, Sides.add]
+  simp only [track, advance]
+  unfold MvLbl.made
+  simp [word, Lbl.made, Sides.start, Sides.add]
 
 /-- Exact author invariant after a fresh allocation, although the selected
 thread was already at a return tree at the cut and still holds key 0. -/
@@ -208,8 +210,9 @@ theorem across_return :
   have h := standard_cut valid subset_rfl st (fun _ => Set.empty_subset _) ⟨_, fit0⟩
     cut_reached (ids := {0}) subset_rfl path
   have n : track (Sides.start {0}) events = ⟨{0}, ∅, {2}⟩ := by
-    simp [track, advance, word, MvLbl.made, Lbl.made, Sides.start,
-      Sides.after, Sides.selected, Sides.add]
+    simp only [track, advance]
+    unfold MvLbl.made
+    simp [word, Lbl.made, Sides.start, Sides.after, Sides.selected, Sides.add]
   rw [n] at h
   refine ⟨?_, cut_reached, path, FMap.val_insert_self _ _ _, ?_, h⟩
   · intro eq
