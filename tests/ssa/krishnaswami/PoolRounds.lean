@@ -41,8 +41,8 @@ def mid (_ : Finset ℕ) : Set ((PUnit ⊕ State) × Resource) :=
 abbrev E := Pool.Env.still PUnit (emp : Resource)
 abbrev D : Finset ℕ := {0}
 abbrev σ := Cfg.one Tbl.nil 0 (Tree.dagger body first) (emp : Resource) none
-abbrev initial := (D, σ, PUnit.unit)
-abbrev done := (D, (σ.dropThr 0).putOut 0 .unit emp, PUnit.unit)
+abbrev initial := (D, σ, PUnit.unit.{1})
+abbrev done := (D, (σ.dropThr 0).putOut 0 .unit emp, PUnit.unit.{1})
 abbrev readings := Rounds M sem E body (fun _ => True) mid (fun _ => ∅) 0 none D
 
 private theorem result : Tree.dagger body first = Tree.ret .unit := by
