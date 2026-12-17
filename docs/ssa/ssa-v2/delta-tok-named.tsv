@@ -1,0 +1,4 @@
+source_path	change_since_ccc6d3b1	sha256_at_cd7d3314	public_declarations_added	header_for_delta
+lean/SSA/SC.lean	modified	11b13d8deafbbfc72a4b948738be27c3c35bc25b4582b89bc499cb3848e31632	0	Silmaril.SSA.KrishnaswamiTokNamed.Thms
+lean/SSA/SC/Std/TokNamed.lean	added	1ad17ccc6a47cb4ff1d84672e2fef1ca18d19d99dd166bc2d1669708b268997b	3	Silmaril.SSA.KrishnaswamiTokNamed.Std.TokNamed.Thms
+lean/SSA/SC/Thread/PoolTokNamed.lean	added	221a5117a5ebe091c6b01d56f2ab6d6a2d0fde98b29fe73f5f6fd99a1282a599	4	Silmaril.SSA.KrishnaswamiTokNamed.Thread.PoolTokNamed.Thms
