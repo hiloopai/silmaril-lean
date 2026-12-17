@@ -266,4 +266,12 @@ def Prescribed (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env 
   ∀ i, w.active i → (w.line i).outside = (events i).map PoolTraces.Letter.mark ∧
     Source M sem (gate E (events i)) (q i) (w.line i) (q (i+1))
 
+/-- One common renaming of an entire prescribed outside letter. -/
+def Image {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q] (π : FinPerm A) :
+    Option (PoolTraces.Letter E) → Option (PoolTraces.Letter E) → Prop
+  | none, none => True
+  | some a, some b => b.src = π • a.src ∧ b.dst = π • a.dst ∧ b.mark = a.mark ∧
+      b.made = a.made.map π.toEmbedding ∧ b.learnt = a.learnt.map π.toEmbedding ∧ b.label = π • a.label
+  | _, _ => False
+
 end SSA.PoolScripts

@@ -11,6 +11,7 @@ import Silmaril.Proofs.SSA.PoolScripts.Replace
 import Silmaril.Proofs.SSA.PoolScripts.Characterize
 import Silmaril.Proofs.SSA.PoolScripts.Selection
 import Silmaril.Proofs.SSA.PoolScripts.Schedule
+import Silmaril.Proofs.SSA.PoolScripts.Letters
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, SC Unif §4.15 (T1–3).
 See the [guide](../../../docs/ssa/ssa-v2/comparisons/pool-scripts.md). -/
@@ -242,6 +243,14 @@ theorem Backing.relabel (hE : M.Equivariant)
     Recording M sem E (w.relabel ps) xs (fun i => ps i • q i) :=
   Proofs.relabel hE hsem hen h hp sync
 
+/-- A supported sibling start discharges the pointwise replay condition. -/
+theorem Backing.agreement (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
+    (hen : E.Named D) (h : Backing M sem E w q) (h₀ : Supports (↑D : Set A) (q 0))
+    (down : ∀ j i, j < i → w.active i → w.active j)
+    (hp : Play M sem w D allow xs ps) :
+    ∀ i, w.active i → ps i • q i = ps (i+1) • q i :=
+  Proofs.agreement hw hm hn hen h h₀ down hp
+
 /-- Pull a play back to genuine sibling and ambient moves. No private
 steps of the selected pool are synchronized with the original run. -/
 theorem Backing.reconstruct (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
@@ -370,6 +379,8 @@ theorem characterize (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.N
 
 end Selections
 
+section Ticks
+
 variable {l : Option (PoolTraces.Letter E)}
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
@@ -428,5 +439,42 @@ theorem Recording.stitch_trace (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
       JRel sem E (us i) ((xs i).withEnv (q i)) ∧
       (w.active i → ∃ r, (sys M sem E).SReach (us i) r ∧ Tick M sem E r (events i) (us (i+1))) :=
   Proofs.stitch_trace hw hm h trace hj
+
+/-- Every concrete backing admits a full ambient trace. -/
+theorem Backing.prescribe (h : Backing M sem E w q) : ∃ events, Prescribed M sem E w q events :=
+  Proofs.prescribe h
+
+end Ticks
+
+variable [MulAction (FinPerm A) E.Q]
+
+/-- The two sibling outboxes uniquely determine even a hidden ambient continuation. -/
+theorem Prescribed.unique {events events' : ℕ → Option (PoolTraces.Letter E)}
+    (h : Prescribed M sem E w q events) (h' : Prescribed M sem E w q events')
+    (hi : w.active i) : events i = events' i :=
+  Proofs.unique_trace h h' hi
+
+/-- The full unprojected letter is carried by the same renaming as the visible move. -/
+theorem Prescribed.image {events events' : ℕ → Option (PoolTraces.Letter E)}
+    (a : Prescribed M sem E w q events)
+    (b : Prescribed M sem E (w.relabel ps) (fun i => ps i • q i) events')
+    (sync : ∀ i, w.active i → ps i • q i = ps (i+1) • q i) (hi : w.active i) :
+    Image (ps (i+1)) (events i) (events' i) :=
+  Proofs.image_trace a b sync hi
+
+/-- Assemble a possibly different play with a prescribed outside trace, preserving all
+fields by coherent renaming. Use `Backing.agreement` for a supported sibling start. -/
+theorem replay_trace (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
+    (he : M.Equivariant) (hf : ∀ (π : FinPerm A) f p, p ∈ sem f → π • p ∈ sem (π • f))
+    (hen : E.Named D) (back : Backing M sem E w q)
+    {events : ℕ → Option (PoolTraces.Letter E)} (trace : Prescribed M sem E w q events)
+    (hp : Play M sem w D (fun π => ∀ a ∈ D, π a = a) xs ps)
+    (sync : ∀ i, w.active i → ps i • q i = ps (i+1) • q i)
+    {u₀ : Whole S E} (hj : JRel sem E u₀ ((xs 0).withEnv (q 0))) :
+    ∃ (us : ℕ → Whole S E) (events' : ℕ → Option (PoolTraces.Letter E)), us 0 = u₀ ∧
+      ∀ i, (∀ j < i, w.active j) → JRel sem E (us i) ((xs i).withEnv (ps i • q i)) ∧
+        (w.active i → Image (ps (i+1)) (events i) (events' i) ∧
+          ∃ r, (sys M sem E).SReach (us i) r ∧ Tick M sem E r (events' i) (us (i+1))) :=
+  Proofs.replay_trace hw hm he hf hen back trace hp sync hj
 
 end SSA.PoolScripts

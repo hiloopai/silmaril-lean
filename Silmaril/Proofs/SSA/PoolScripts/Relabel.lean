@@ -126,13 +126,20 @@ theorem relabel (hE : M.Equivariant)
   · exact BsThr.smul hE hsem hen (hp.allowed i hi) src
   · exact BsEnv.smul hsem hen (hp.allowed i hi) src
 
+theorem agreement (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
+    (hen : E.Named D) (h : Backing M sem E w q) (h₀ : Supports (↑D : Set A) (q 0))
+    (down : ∀ j i, j < i → w.active i → w.active j)
+    (hp : Play M sem w D allow xs ps) :
+    ∀ i, w.active i → ps i • q i = ps (i+1) • q i := by
+  intro i hi
+  exact eq_on (support_prefix hw hm hn hen h h₀ (fun k hk => down k i hk hi)) (agrees (hp.glue i hi))
+
 theorem reconstruct (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
     (hE : M.Equivariant) (hsem : ∀ (π : FinPerm A) f p, p ∈ sem f → π • p ∈ sem (π • f))
     (hen : E.Named D) (h : Backing M sem E w q) (h₀ : Supports (↑D : Set A) (q 0))
     (down : ∀ j i, j < i → w.active i → w.active j)
     (hp : Play M sem w D (fun π => ∀ a ∈ D, π a = a) xs ps) :
     Recording M sem E (w.relabel ps) xs (fun i => ps i • q i) := by
-  refine relabel hE hsem hen h hp (fun i hi => ?_)
-  exact eq_on (support_prefix hw hm hn hen h h₀ (fun k hk => down k i hk hi)) (agrees (hp.glue i hi))
+  exact relabel hE hsem hen h hp (agreement hw hm hn hen h h₀ down hp)
 
 end SSA.PoolScripts.Proofs
