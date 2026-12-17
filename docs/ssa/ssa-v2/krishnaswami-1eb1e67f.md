@@ -30,6 +30,11 @@ threadwise total triple **if its input admits a start**.
 Fork-first and fork-past only use that case. At an impossible
 part even the bottom tree can satisfy T⇓. See
 [local termination and the five changed signatures](krishnaswami-local-ends.md).
+The [client][client] recovers this earlier T⇓ from a **113-rule**
+total label derivation. Exclude `roInvTot` at `false` and `fixUnif`
+at both flags. Silmaril’s `SSA.V029ee33c.Ref.CDerOn.toPrevious`
+gives the 112-rule derivation. Apply Krishnaswami’s
+`SSA.Vf103e7f4.SC.Std.CDerOn.sound_std_totCl`.
 
 At `5f8fd950` the fitting-start condition moved inside the
 definition of T⇓. This matters for [Silmaril’s counterexample](comparisons/no-start-ro.md)
@@ -70,7 +75,8 @@ have their own guarantees.
 
 ## What F0 proves about uniformity
 
-Consider a loop whose feedback value is mapped by `τ`. Assume
+The [F0 statements and examples](krishnaswami-unif-left.md) are
+in `SSA.SC.Pool`. Consider a loop whose feedback value is mapped by `τ`. Assume
 `UnifHypR`, forward refinement of each related body after mapping
 its result, a supported input in the invariant, and a fitting
 named start. The map has a support. It need not preserve the
@@ -128,3 +134,4 @@ external library names.
 [current]: ../../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean
 [pin]: ../../../Silmaril/SSA/Krishnaswami1eb1e67f/Thms.lean
 [audit]: ../../../tests/ssa/cumulative/README.md
+[client]: ../../../tests/ssa/cumulative/Current.lean

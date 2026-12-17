@@ -9,6 +9,7 @@ public import Silmaril.SSA.KrishnaswamiPoolLiberal.Thms
 public import Silmaril.SSA.KrishnaswamiRoTot.Generic.Thms
 public import Silmaril.SSA.KrishnaswamiSoundIn.Thms
 public import Silmaril.SSA.KrishnaswamiSysSeq.Thms
+public import Silmaril.SSA.KrishnaswamiUnifLeft.Thms
 
 /-!
 Neel Krishnaswami's SSA-v2 calculi. Each revision retains its own rule

@@ -4,21 +4,36 @@ The compiler of each checkout reads its own object files. The interchange
 file contains expression nodes, source positions and declaration kinds.
 Keep it in a temporary directory. You need a clean checkout of
 [Krishnaswami’s development](../../../NOTICES/KrishnaswamiSSA/README.md)
-at one of the two commits below. Set `SSA_V2` to its absolute path.
+at one of the commits below. Set `SSA_V2` to its absolute path.
 Run both blocks from the Silmaril root in the same Bash session with
 both toolchains available through elan. Each source pin has a separate
-inventory. Both use the same Silmaril import and name map.
+inventory. The [historical import](../../../docs/ssa/ssa-v2/krishnaswami-2cf150ea.md)
+and [later import](../../../docs/ssa/ssa-v2/krishnaswami-1eb1e67f.md)
+each cover two pins.
 
 ## Export under the source toolchain
 
-```sh
-set -eu
+```bash
+set -euo pipefail
 t="$PWD/tests/ssa/cumulative"
 out=$(mktemp -d)
 pin=$(git -C "$SSA_V2" rev-parse HEAD)
+suffix=-${pin:0:8}
+exporter=export
+m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
+audit=joint
+maps=("$t/names.tsv")
 case "$pin" in
   2cf150eaba886f3be0bd3ebb420418dd3dac3aef) suffix='' ;;
-  1d6c8bd434038c55485d537832a945dc6a7d673c) suffix=-1d6c8bd4 ;;
+  1d6c8bd434038c55485d537832a945dc6a7d673c) ;;
+  f103e7f4d8610c940e6caaf04c34d377ca9d05e1|1eb1e67f1527e94652b69e5cc936b85c4a3e0011)
+    m=Silmaril.SSA.Krishnaswami1eb1e67f.Thms
+    audit=joint-1eb1e67f
+    maps+=("$t/f103e7f4.tsv")
+    if [[ $suffix == -1eb1e67f ]]; then
+      maps+=("$t/1eb1e67f.tsv")
+      exporter=export-1eb1e67f
+    fi ;;
   *) echo "Unknown source pin" >&2; exit 1 ;;
 esac
 (
@@ -28,27 +43,29 @@ esac
   lake env lean --run "$t/Closure.lean" "source$suffix"
   lake env lean -DwarningAsError=true -DautoImplicit=false -R "$t" -c "$out/export.c" "$t/Declarations.lean"
   lake env leanc -O2 -o "$out/export" "$out/export.c"
-  lake env "$out/export" export > "$out/source.jsonl"
+  lake env "$out/export" "$exporter" > "$out/source.jsonl"
   lake env "$out/export" dependencies > "$out/deps.tsv"
 )
 ```
 
 ## Compare under the Silmaril toolchain
 
-```sh
-m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
+```bash
 lake build --wfail "+$m"
-lake env lean -DwarningAsError=true -DautoImplicit=false --run "$t/Closure.lean" joint
+lake env lean -DwarningAsError=true -DautoImplicit=false --run "$t/Closure.lean" "$audit"
 lake env lean -DwarningAsError=true -DautoImplicit=false -c "$out/check.c" "$t/Declarations.lean"
 lake env leanc -O2 -o "$out/check" "$out/check.c"
 lake env python3 "$t/regression.py" "$out/check"
-lake env "$out/check" "verify$suffix" "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
+lake env "$out/check" "verify$suffix" "$out/source.jsonl" "${maps[@]}" "$m" > "$out/results.tsv"
 python3 "$t/check.py" --pin "${pin:0:8}" "$out/results.tsv" "$out/deps.tsv"
+lake env leanchecker --fresh "$m"
 ```
 
 All commands must pass. [Closure.lean](Closure.lean) requires the
-[79 families](families.txt) and checks that the joint import publicly
-exports all 2,924 theorem headers in their directories. It checks the
+[79 historical families](families.txt) and checks all 2,924 of their
+theorem headers. For the later import it also requires the
+[additional families](families-1eb1e67f.txt). Every theorem header in
+these directories must be publicly imported. It checks the
 module and declaration counts and follows private proof dependencies
 for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
 declarations in a single pass. Distinct source names must map to
@@ -56,7 +73,8 @@ distinct kernel names.
 
 1. Non-internal names with compiler ranges in SSA modules. Repeated
    names are checked at each source location.
-2. `CDerOn`, `CStep` and the 112 constructors of each.
+2. `CDerOn`, `CStep` and their constructors. Each has 112 through
+   `f103e7f4` and 113 at `1eb1e67f`.
 3. Every other SSA constant still referenced by the exported types
    and definition values, recursively. This includes projection
    parents, constructors and the right-hand sides of recursor rules.
@@ -83,6 +101,10 @@ an implicit argument, a private bound used in a proposition, a match
 pattern (`some 0` to `some 1`), and a definition reached through a
 second generated definition. Neither of the latter two definitions
 has a source range.
+
+The fixture also exercises the lookup of layered names. It checks a
+new family prefix, an exception for one constructor, an unrelated
+entry in the original map and rejection of a duplicate key.
 
 ### Reading the results
 
@@ -128,15 +150,18 @@ The axiom audit and fresh kernel replay are separate proof checks.
 
 ## Check a new adapter
 
-Copy [names.tsv](names.tsv) outside the checkout. Each row is a source
-and a kernel name, separated by a tab. The longest prefix ending at a
-name component wins. Unmatched names keep their spelling. To change one
-entry, replace its row or insert a more specific name. Avoid duplicate
-keys. Substituting a family prefix also affects its constructors and
-projections unless they already have more specific rows.
+The files in `maps` run from oldest to newest. Each row gives a
+source and a target, separated by a tab. **Look in the newest file
+first.** Within a file the longest matching prefix ending at a name
+component wins. Append the unmatched suffix to the target. If no
+file mentions the name or a prefix, the name keeps its spelling.
+Duplicate keys in one file are errors. A new family prefix affects
+even a constructor or projection with its own entry in an older map.
+The two grouped model records receive the extra translation above.
 
-Build the additional public headers. Pass the new map and append the
-extra module names after `"$m"` on the `verify` command line. A
+Copy the last map outside the checkout, edit the copy and use it in
+place of the original. Build the additional public headers and append
+their module names after `"$m"` on the comparison command line. A
 declaration with the right type can still depend on a changed
 inductive or definition. For instance, recheck `CCtxDer`,
 `GenReg`, `GenLab`, `CJudg.Gen` and `CJudg.Follows` together.
@@ -144,7 +169,7 @@ inductive or definition. For instance, recheck `CCtxDer`,
 ## Compare a later source revision
 
 Reuse the exporter, comparison of expressions and regression fixture.
-Keep the two inventory checks above intact. For a new revision,
+Keep the frozen inventory checks above intact. For a new revision,
 record its commit, Lean tree, compiler and library versions. Make
 a separate name map, list of public families and joint import.
 Check the source rule enumeration and the generator in `MetaRules`
