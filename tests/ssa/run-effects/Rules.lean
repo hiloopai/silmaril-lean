@@ -2,6 +2,7 @@ module
 
 import Silmaril.SSA.RunEffectRules.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.Example.Thms
+import Silmaril.SSA.RunEffects.ReservedLock.Thms
 
 /-! Fork, detach, immediate join and invariant clients of Neel Krishnaswami's
 concurrent judgment syntax and the standard SC interpretation. -/
@@ -19,7 +20,7 @@ private abbrev Ax : CAx T := fun _ _ _ _ => False
 
 private abbrev R (_ : Bool) (c : SSA.Ref.CRuleD16) : Prop :=
   ∀ a : CJudg T (eff ℕ), Guard c a
-private abbrev Der := CDerOn (specs ℕ) (eff ℕ) Ax R
+private abbrev Der := RunOrder.Ref.CDerOn (specs ℕ).lift (eff ℕ) Ax R
 
 private theorem valid {a : CJudg T (eff ℕ)} (d : Der a) : Meaning a :=
   sound SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 not_blocked
@@ -128,38 +129,74 @@ private theorem equation : LocalDer (.eqReg true out par serial pre) := by
   rw [den_forkJoin, den_seq_wk]
   exact poolLaw_forkJoin_runs SSA.Std.equivariantD16 Heap.w1 _ _ _ _ (CTm.den_childStops ret γ)
 
-example : CDerOn (specs ℕ) (eff ℕ) Ax (fun _ _ => True) (.eqReg true out par serial pre) :=
+example : RunOrder.Ref.CDerOn (specs ℕ).lift (eff ℕ) Ax (fun _ _ => True) (.eqReg true out par serial pre) :=
   erase equation
 
 -- The flag-true equation transfers the stronger type semantically.
 example : ¬ parFx.nb ∧ Reserved.Reg .part out par pre Fx.one :=
   ⟨fun bad => bad.2.2.1, (reg_iff Heap.w1 (localValid equation)).mpr (localValid sequential)⟩
 
--- Apply the derived thread equation inside any run-typed context,
--- including loops and forks. No separate safety premise on either fill.
-example {Φ : Pool.Fill ℕ (model ℕ).sig T.Fml (regHoles (model ℕ) [] k) → T.Tr ((model ℕ).lab k)}
-    {D : Finset ℕ} {q : LPart ℕ (Heap ℕ) T.Fml}
-    (h : Pool.HoledRuns (model ℕ).Mt T.sem (regTy out pre) Φ (fun _ => Set.univ) (fun _ => ∅) D q.1)
-    (π : Pred) :
-    EffAtR π out D (Φ (regFill par)) q ↔ EffAtR π out D (Φ (regFill serial)) q :=
-  context_iff SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16
-    (localValid equation) h out π
-
 private def idlePre : CAssn T [] := (Assn.emp.and .emp).star .emp
 
 private theorem inv : LocalDer (.reg .part (((out.and .emp).star .emp).seq Fx.one)
     (ret (ξ := .nil)) idlePre (Fx.one.both Fx.one)) := by
-  refine .node (c := .roInv) (X := Der) trivial ?_
-    (.roInv .part (pureRet .emp) trivial .emp .emp Fx.one) (fun _ => fromDer)
-  refine ⟨rfl, ?_⟩
-  rintro γ q ⟨p,f,⟨rfl,_⟩,rfl,j⟩
-  rw [join_func j (join_emp _)]
+  refine .node (c := .roInv) (X := Der) trivial (fun impossible => by cases impossible)
+    (.roInv .part (pureRet .emp) trivial .emp .emp ?_ Fx.one) (fun _ => fromDer)
+  rintro _ γ p O rfl
   rfl
 
 example : (emp : LPart ℕ (Heap ℕ) T.Fml) ∈ idlePre.sat .unit ∧
     Reserved.Reg .part (((out.and .emp).star .emp).seq Fx.one)
       (ret (ξ := .nil)) idlePre (Fx.one.both Fx.one) :=
   ⟨⟨emp,emp,⟨rfl,rfl⟩,rfl,join_emp _⟩,localValid inv⟩
+
+private abbrev Extra := ExtendedOn (specs ℕ) (eff ℕ) Ax (fun _ _ => True)
+
+private theorem extraValid {a : CJudg T (eff ℕ)} (h : Extra a) : Meaning a :=
+  sound_extended SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 not_blocked
+    specs_valid (eff_actValid ℕ) h
+
+-- Use the outer equation as a premise of an additional typing rule,
+-- then use the recovered effect under an ordinary sequencing rule.
+private theorem followed : Extra (.reg .part out (.slet (.lam ret.wk) par) pre Fx.one) := by
+  have got := ExtendedOn.eqEffectReg trivial (extend (fromDer parallel)) (extend equation) (extend sequential)
+  have next : Der (.lab .part out (.lam (ret (ξ := .nil)).wk) out) :=
+    .lam (𝓔 := eff ℕ) (ε := Fx.one) (fun _ => trivial) .part (pureRet .top)
+  exact .node (c := .sletReg) (X := Extra) trivial (Or.inl trivial)
+    (.sletReg .part (extend (fromDer next)) got) (fun _ x => x)
+
+example : Reserved.Reg .part out (.slet (.lam ret.wk) par) pre Fx.one := extraValid followed
+
+-- Use the total invariant rule on a first segment ending at the initial world.
+private theorem totalInv : LocalDer (.reg .tot (((out.and .emp).star .emp).seq Fx.one)
+    (ret (ξ := .nil)) idlePre (Fx.one.both Fx.one)) := by
+  have base : Der (.reg .tot out (ret (ξ := .nil)) .emp Fx.one) :=
+    .conseq (fun _ => trivial) .tot
+      (.app (fun _ => trivial) .tot (.stoup (fun _ => trivial) .tot) .unit (Fx.le_refl _))
+      (fun _ _ _ => trivial)
+  refine .node (c := .roInv) (X := Der) trivial ?_
+    (.roInv .tot base trivial .emp .emp (fun bad => by cases bad) Fx.one) (fun _ => fromDer)
+  intro _ γ q _ a f _ D _ _ D' e w h
+  change (model ℕ).Mt.SegEnd D (Tree.cut (Tree.ret _)) a.1.1 D' e w at h
+  rw [Tree.cut_ret] at h
+  exact ⟨_,h.of_ret.1,h.of_ret.2.1⟩
+
+example : Reserved.Reg .tot (((out.and .emp).star .emp).seq Fx.one)
+    (ret (ξ := .nil)) idlePre (Fx.one.both Fx.one) := localValid totalInv
+
+open SSA.RunEffects.Example
+
+private theorem lock : Extra (.reg .part (after 1 one_pos (le_refl 1)) takeLock
+    (before 1 one_pos (le_refl 1)) Fx.nbOnly) := by
+  have cont : Der (.reg .part (after 1 one_pos (le_refl 1)) (ret (ξ := Comp.all context))
+      (held 1 one_pos (le_refl 1)) Fx.one) :=
+    .app (fun _ => trivial) .part (.stoup (fun _ => trivial) .part) .unit (Fx.le_refl _)
+  exact .acquire1 trivial (fun bad => by cases bad) (extend (fromDer cont))
+    ⟨False.elim,False.elim,fun _ => ⟨rfl,trivial⟩⟩
+
+example (γ : (model ℕ).env context) : ((before 1 one_pos (le_refl 1)).sat γ).Nonempty ∧
+    Reserved.Reg .part (after (A := ℕ) 1 one_pos (le_refl 1)) takeLock (before 1 one_pos (le_refl 1)) Fx.nbOnly :=
+  ⟨⟨_,before_mem _ _ _ γ⟩,extraValid lock⟩
 
 end
 end SSA.RunEffects.Judgment.Client

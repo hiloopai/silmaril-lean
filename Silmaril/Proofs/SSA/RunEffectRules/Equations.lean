@@ -30,7 +30,7 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (spec : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
 include he hi hw hl h0
 
-theorem equation_step (h : CStep Sg 𝓔 Ax Meaning c a)
+theorem equation_step (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     (check : Guard c a) (eq : ¬ a.IsTy) : Meaning a := by
   let E := SSA.SC.EqSemRuns.pool T he hi hw hl
   cases h with
@@ -133,14 +133,17 @@ theorem equation_step (h : CStep Sg 𝓔 Ax Meaning c a)
     exact CEqLabRuns.of_eq (E := E) hw ih.1 fun γ => CTm.den_fix_diag _ _ γ
   | fixUnique ρ hρ hwf ihs iht ih =>
     exact CEqLabRuns.fixUnique (E := E) hw ρ hρ hwf ihs.1 iht.1 ih
+  | fixUnif pure hs ht ht' hh eqn =>
+    exact CEqLabRuns.fixUnif hw (check he hi hw hl) pure hs.1 ht.1 ht'.1 hh.1 eqn
   | fixUnifN pure keeps hs ht ht' hh eqn =>
     exact CEqLabRuns.fixUnif_pool he hw hi hl pure keeps hs.1 ht.1 ht'.1 hh.1 eqn
   | ghostAssnObserve r hPP' ih =>
     obtain rfl := Assn.ext hPP'
     exact CEqRegRuns.refl (E := E) hw ih.1
 
-  | det _ _ hr det _ absorption =>
-    exact choice_det he hi hw hl h0 absorption hr (𝓔.has_fx.mpr det) check
+  | det _ _ hr det nb absorption =>
+    exact choice_det he hi hw hl h0 absorption hr (𝓔.has_fx.mpr det)
+      (check.imp_right (progress_iff hr.2 (𝓔.has_fx.mpr nb)).mpr)
   | law _ _ hr hs =>
     rcases check with agree | tree
     · exact agree.ceqReg he hi hw h0 hr.1 hs.1

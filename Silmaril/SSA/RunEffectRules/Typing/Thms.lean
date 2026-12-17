@@ -35,7 +35,7 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (spec : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
 include he hi hw hl h0 spec
 
-theorem typing_step (act : 𝓔.ActValid) (h : CStep Sg 𝓔 Ax Meaning c a)
+theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     (check : Guard c a) (ty : a.IsTy) : Meaning a :=
   Proofs.typing_step he hi hw hl h0 spec act h check ty
 

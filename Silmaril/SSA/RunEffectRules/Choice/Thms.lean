@@ -29,6 +29,13 @@ variable (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
 include h0
 variable {L : LTyR T.parts Γ l} {r r' : CTm T Γ ξ l .reg} {P : CAssn T Γ} {δ : Fx}
 
+omit he hi hw hl h0 in
+/-- Once the upper term promises nonblocking, only autonomous divergence
+remains to be checked. Arbitrarily many marked moves are allowed. -/
+theorem progress_iff (eff : Reserved.CEffReg L r P δ) (nb : δ.nb) :
+    OpenTotal r P ↔ NoAutonomousDivergence r P :=
+  Proofs.progress_iff eff nb
+
 /-- A local region's total-mode typing suffices at all named starts. -/
 theorem local_total (loc : r.Local) (v : (scTot T).ValidReg L r P) : OpenTotal r P :=
   Proofs.local_total he hi hw hl h0 loc v

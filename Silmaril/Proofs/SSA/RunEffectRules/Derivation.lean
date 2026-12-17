@@ -29,13 +29,13 @@ theorem mono {R' : Bool → SSA.Ref.CRuleD16 → Prop} (le : ∀ b c, R b c → 
   induction d with
   | node permitted ok h _ ih => exact .node (le _ _ permitted) ok h ih
 
-theorem erase (d : CheckedOn Sg 𝓔 Ax R a) : CDerOn Sg 𝓔 Ax R a := by
+theorem erase (d : CheckedOn Sg 𝓔 Ax R a) : RunOrder.Ref.CDerOn Sg.lift 𝓔 Ax R a := by
   induction d with
-  | node permitted _ h _ ih => exact CStep.toOn permitted (h.mono ih)
+  | node permitted _ h _ ih => exact RunOrder.Ref.CStep.toOn permitted (h.mono ih)
 
-theorem checked (rules : Admissible Sg 𝓔 Ax R) (d : CDerOn Sg 𝓔 Ax R a) :
+theorem checked (rules : Admissible Sg 𝓔 Ax R) (d : RunOrder.Ref.CDerOn Sg.lift 𝓔 Ax R a) :
     CheckedOn Sg 𝓔 Ax R a := by
-  refine CDerOn.induction_step (motive := CheckedOn Sg 𝓔 Ax R) ?_ d
+  refine RunOrder.Ref.CDerOn.induction_step (motive := CheckedOn Sg 𝓔 Ax R) ?_ d
   intro c j ok step
   exact .node ok (rules c j ok (step.mono fun _ x => x.1)) step fun _ x => x.2
 
@@ -48,7 +48,7 @@ variable (act : 𝓔.ActValid)
 include act
 
 /-- One checked step, assuming the semantic judgments at its premises. -/
-theorem sound_step {X : CJudg T 𝓔 → Prop} (h : CStep Sg 𝓔 Ax X c a)
+theorem sound_step {X : CJudg T 𝓔 → Prop} (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax X c a)
     (check : Guard c a) (premises : ∀ j, X j → Meaning j) : Meaning a := by
   by_cases ty : a.IsTy
   · exact typing_step he hi hw hl h0 spec act (h.mono premises) check ty
@@ -61,7 +61,7 @@ theorem sound_checked (d : CheckedOn Sg 𝓔 Ax R a) : Meaning a := by
 
 /-- In particular eqEffectReg and eqEffectLab are ordinary rules.
 There is no KeepsEff or conversion from run validity to SafeD. -/
-theorem sound (rules : Admissible Sg 𝓔 Ax R) (d : CDerOn Sg 𝓔 Ax R a) : Meaning a := by
+theorem sound (rules : Admissible Sg 𝓔 Ax R) (d : RunOrder.Ref.CDerOn Sg.lift 𝓔 Ax R a) : Meaning a := by
   exact sound_checked he hi hw hl h0 spec act (checked rules d)
 
 end SSA.RunEffects.Judgment.Proofs

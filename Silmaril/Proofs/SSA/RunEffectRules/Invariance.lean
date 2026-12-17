@@ -1,10 +1,10 @@
 module
 
 public import Silmaril.SSA.RunEffectRules.Derivation.Defs
-public import Silmaril.SSA.RunEffects.Structural.Thms
+public import Silmaril.SSA.RunEffects.Frame.Thms
 
-/-! A sufficient test on the input of the partial read-only invariant rule.
-Uses Neel Krishnaswami’s lockset condition on a restricted invariant. -/
+/-! The total safety argument adapts Neel Krishnaswami's scTot_roInv.
+Run effects propagate by the frame rule and the unchanged exit tags. -/
 
 public section
 
@@ -18,33 +18,38 @@ variable {A : Type} [DecidableEq A] [Infinite A] {S : Sig} {𝒟 : S.BaseDes} {�
   {W : Type} [NomSepAlg A W] {I : Model A 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
   {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy}
 
-/-- The combined input has no token. The invariant and exit type may
-both inspect locksets away from these inputs. -/
-theorem tokenFree_inv (hw : NomSepAlg.W1 A W)
+/-- A first-segment test suffices for total invariance. The invariant
+may inspect locksets. The effect clause needs no read-only promise. -/
+theorem total_invariant (hw : NomSepAlg.W1 A W)
     {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg} {P F' F : CAssn T Γ} {δ : Fx}
-    (free : TokenFree ((P.and F').star F)) (h : Reserved.Reg .part L r P δ)
-    (ro : δ.ro) (φ : Fx) :
-    Reserved.Reg .part (((L.and F').star F).seq φ) r ((P.and F').star F) (δ.both φ) := by
-  let H : CAssn T Γ := ⟨fun _ => {q | q.2 = Obs.none}, fun _ _ _ hn => hn⟩
-  have lk : ∀ γ, NoLockset ((F'.and H).sat γ) := by
-    intro γ q O hq
-    have eq : q.2 = Obs.none := hq.2
-    have hset : q.2.set O = q.2 := by rw [eq, Obs.set_none]
-    rw [hset]
-    exact hq
-  have a : ((P.and F').star F).Entails ((P.and (F'.and H)).star F) := by
-    intro γ q hq
-    have hn := free γ q hq
-    obtain ⟨u,f,⟨hu,hf⟩,hF,hj⟩ := hq
-    have eq : u.2 = Obs.none := (Obs.join_iff.mp hj.2).elim And.left (fun h' => h'.2.symm.trans hn)
-    exact ⟨u,f,⟨hu,hf,eq⟩,hF,hj⟩
-  refine ((Reserved.Reg.roInv hw (.inl lk) h ro φ).conseq a).narrow ?_ ?_
-  · intro γ x
-    simp only [LTyR.at_seq, LTyR.at_star, LTyR.at_and]
-    rintro q ⟨u,f,⟨hu,hf,_⟩,hF,hj⟩
-    exact ⟨u,f,⟨hu,hf⟩,hF,hj⟩
-  · intro γ x _
-    simp only [LTyR.fx_seq_apply, LTyR.fx_star, LTyR.fx_and]
-    exact Fx.le_refl _
+    (ends : Restores r ((P.and F').star F)) (h : Reserved.Reg .tot L r P δ) (φ : Fx) :
+    Reserved.Reg .tot (((L.and F').star F).seq φ) r ((P.and F').star F) (δ.both φ) := by
+  constructor
+  · intro γ q hq D env known m O allows
+    have endAt := ends γ q hq
+    obtain ⟨p,f,⟨a,inv⟩,frame,j⟩ := hq
+    have ha := allows.left j.2
+    have hs : SafePT (L.at γ) D (r.den γ) p m O :=
+      h.1 γ p a D env ((supp_left_of_join hw j).trans known) m O ha
+    have kept : SafePT ((L.and F').at γ) D (r.den γ) p m O := by
+      refine Machine.SafeDTotRev.conseq (Machine.SafeDTotRev.of_ends hs (endAt p f j D env known))
+        (fun O' _ y hy => ?_) (fun _ _ => subset_rfl)
+      obtain ⟨rfl,⟨post,hk⟩,world,handles⟩ := hy
+      have part : y.2 = p.1 := Prod.ext world handles
+      refine ⟨?_,hk⟩
+      rw [LTyR.at_and]
+      refine ⟨post,?_⟩
+      rw [part,ha.set_self]
+      exact inv
+    exact Machine.SafeDTotRev.conseq (kept.frame frame j allows)
+      (fun _ _ _ hy => ⟨by rw [LTyR.at_seq, LTyR.at_star]; exact hy.1,hy.2⟩) (fun _ _ => subset_rfl)
+  · intro π tag γ q hq D env known
+    obtain ⟨hd,hφ⟩ := Fx.has_both.mp tag
+    obtain ⟨p,f,⟨a,_⟩,_,j⟩ := hq
+    have e := (h.2 π hd γ p a D env ((supp_left_of_join hw j).trans known)).frame hw F j
+    refine ⟨e.1.conseq (fun _ y hy => ?_) (fun _ => subset_rfl),e.2⟩
+    change ((((L.and F').star F).seq φ).fx y.1).has π
+    rw [LTyR.fx_seq_apply, LTyR.fx_star, LTyR.fx_and]
+    exact Fx.has_both.mpr ⟨by simpa only [Set.mem_ofPred_eq, LTyR.fx_star] using hy, hφ⟩
 
 end SSA.RunEffects.Judgment.Proofs

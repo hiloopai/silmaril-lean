@@ -5,7 +5,9 @@ public import Silmaril.SSA.RunJudgments.Iteration.Defs
 public import Silmaril.SSA.RunCong.Choice.Defs
 public import Silmaril.SSA.RunCong.Interface.Defs
 public import Silmaril.SSA.RunCong.ThreadLaws.Defs
-public import Silmaril.SSA.KrishnaswamiDesignations.Conc.MetaRules.Thms
+public import Silmaril.SSA.KrishnaswamiRunOrder.Conc.MetaRules.Thms
+public import Silmaril.SSA.RunEffectSound.Defs
+public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thread.PoolUnifEqRuns.Thms
 public import Silmaril.SSA.Refinement.NoFault.Domain.Defs
 
 /-! The four judgments of Neel Krishnaswami's *ssa-v2* calculus with
@@ -22,14 +24,6 @@ open scoped Pointwise ProdAlg
 variable {A : Type} [DecidableEq A] [Infinite A] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
   {W : Type} [NomSepAlg A W] {I : Model A 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
   {Γ : Ctx S} {ξ : Comp Γ} {l k j : S.LTy} {𝓔 : CEffAlg T}
-
-/-- Both equality flags denote pool equality. Partial typings use validity on
-runs and total typings retain the original total safety relation. -/
-def Meaning : CJudg T 𝓔 → Prop
-  | .reg μ L r P ε => Reserved.Reg μ L r P (𝓔.fx ε)
-  | .lab μ L t N => Reserved.Lab μ L t N
-  | .eqReg _ L r r' P => PoolRelRuns.Reg L r r' P
-  | .eqLab _ L t t' N => PoolRelRuns.Lab L t t' N
 
 /-- Only a deterministic promise needs the additional tree law.
 A read-only stoup prefix already gives a stronger comparison. -/
@@ -57,14 +51,25 @@ def LabelSeq (t : CTm T Γ ξ l (.lab k)) (N : LTyR T.parts Γ k) : Prop :=
   | .fix s u => Feedback s u N
   | _ => True
 
-/-- No obligation token is supplied, so a change of lockset is immaterial. -/
-def TokenFree (P : CAssn T Γ) : Prop := ∀ γ q, q ∈ P.sat γ → q.2 = Obs.none
+/-- On the subparts of a combined input, every first segment that
+ends returns with the original world. Only total ro-inv asks for this. -/
+def Restores (r : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
+  ∀ γ q, q ∈ P.sat γ → ∀ p f, Join p f q → ∀ D, supp γ ⊆ D → supp q.1 ⊆ D →
+    I.Mt.EndsIn (fun _ => {y | y.2 = p.1.1}) D (r.den γ) p.1.1
 
 /-- A sufficient test on the right of the deterministic choice rule.
 It excludes autonomous divergence and joint deadlock beside fitting observers. -/
 def OpenTotal (r : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
   ∀ γ, ∀ q ∈ P.sat γ, ∀ D : Finset A, supp γ ⊆ D → supp q.1 ⊆ D →
     Refinement.NoFault.RunTotal I.Mt T.sem Set.univ (fun _ => ∅) D (r.den γ) q.1
+
+/-- The part of open progress that is not supplied by the
+nonblocking promise in the deterministic choice rule. -/
+def NoAutonomousDivergence (r : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
+  ∀ γ, ∀ q ∈ P.sat γ, ∀ (E : Pool.Env A W T.Fml (I.lab l)) [MulAction (FinPerm A) E.Q]
+    D a t H o, supp γ ⊆ D → supp q.1 ⊆ D → Pool.Start E D H t q.1 o a →
+    Pool.StopOk T.sem (fun _ => ∅) o → Pool.Fits T.sem (Pool.Cfg.one H t (r.den γ) q.1 o) (E.part a) →
+    ∀ b, ¬ Pool.DivAt I.Mt T.sem E D (Pool.Cfg.one H t (r.den γ) q.1 o) a b
 
 /-- Side conditions on a single application of the published rule.
 For a primitive equation use first-segment agreement or a tree law.
@@ -81,17 +86,20 @@ def Guard (c : SSA.Ref.CRuleD16) (a : CJudg T 𝓔) : Prop :=
     | _ => True
   | .roInv =>
     match a with
-    | .reg μ _ _ P _ => μ = .part ∧ TokenFree P
+    | .reg μ _ r P _ => μ = .tot → Restores r P
     | _ => True
   | .det =>
     match a with
-    | .eqReg _ _ _ r' P => r'.Local ∨ OpenTotal r' P
+    | .eqReg _ _ _ r' P => r'.Local ∨ NoAutonomousDivergence r' P
     | _ => True
   | .law =>
     match a with
     | .eqReg _ _ r r' P => AgreeAtRuns r r' P ∨ ∀ γ, PoolEqTRuns T (r.den γ) (r'.den γ)
     | _ => True
-  | .fixUnif | .congOp | .congOpFresh | .congObserve | .congFork
+  | .fixUnif => ∀ (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+      (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a),
+      (SSA.SC.EqSemRuns.pool T he hi hw hl).Unif
+  | .congOp | .congOpFresh | .congObserve | .congFork
   | .congJoin | .congDetach | .congNewlock | .congAcquire | .congRelease | .congDestroy => False
   | _ => True
 
@@ -99,13 +107,13 @@ def Guard (c : SSA.Ref.CRuleD16) (a : CJudg T 𝓔) : Prop :=
 the original one-step relation. Erasing checks gives the original CDerOn. -/
 inductive CheckedOn (Sg : Specs I.toInterpretation) (𝓔 : CEffAlg T) (Ax : CAx T)
     (R : Bool → SSA.Ref.CRuleD16 → Prop) : CJudg T 𝓔 → Prop where
-  | node {c a} {X : CJudg T 𝓔 → Prop} : R a.flag c → Guard c a → CStep Sg 𝓔 Ax X c a →
+  | node {c a} {X : CJudg T 𝓔 → Prop} : R a.flag c → Guard c a → RunOrder.Ref.CStep Sg.lift 𝓔 Ax X c a →
       (∀ j, X j → CheckedOn Sg 𝓔 Ax R j) → CheckedOn Sg 𝓔 Ax R a
 
 /-- For an unannotated rule set, check only steps whose premises are
 derivable with that same rule set. -/
 def Admissible (Sg : Specs I.toInterpretation) (𝓔 : CEffAlg T) (Ax : CAx T)
     (R : Bool → SSA.Ref.CRuleD16 → Prop) : Prop :=
-  ∀ c a, R a.flag c → CStep Sg 𝓔 Ax (CDerOn Sg 𝓔 Ax R) c a → Guard c a
+  ∀ c a, R a.flag c → RunOrder.Ref.CStep Sg.lift 𝓔 Ax (RunOrder.Ref.CDerOn Sg.lift 𝓔 Ax R) c a → Guard c a
 
 end SSA.RunEffects.Judgment

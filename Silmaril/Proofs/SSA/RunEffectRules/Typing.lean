@@ -50,7 +50,7 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (spec : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
 include he hi hw hl h0 spec
 
-theorem typing_step (act : 𝓔.ActValid) (h : CStep Sg 𝓔 Ax Meaning c a)
+theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     (check : Guard c a) (ty : a.IsTy) : Meaning a := by
   let 𝒮 := scRunsSafety (T := T) he hi hw hl spec
   have sg := EffGens.std he hi hw hl spec 𝓔 act
@@ -114,7 +114,8 @@ theorem typing_step (act : 𝓔.ActValid) (h : CStep Sg 𝓔 Ax Meaning c a)
   | bot μ => exact ⟨SafeRel.ValidReg.bot, Reserved.CEffReg.author_iff.mpr CEffRegR.bot⟩
   | frameReg μ hr F => exact Reserved.Reg.frame hw F hr
   | exReg μ hr => exact Reserved.Reg.ex hw he (Reserved.Reg.subEff hr (𝓔.fx_wk _))
-  | op μ v e hr =>
+  | op μ _ v e _ exch hpost =>
+    have hr := Reserved.Reg.conseq hpost (Spec.lift_post_entails exch)
     simp only [Guard] at check
     refine ⟨?_, ?_⟩
     · let safe := 𝒮.rel μ
@@ -125,7 +126,8 @@ theorem typing_step (act : 𝓔.ActValid) (h : CStep Sg 𝓔 Ax Meaning c a)
         (seq_check check)
         (weak hr.2 ((𝓔.fx_wk _).trans ((Fx.both_le_right _ _).trans (𝓔.fx_seq _ _)))))
       exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1,hp⟩
-  | opFresh μ v e hf hr =>
+  | opFresh μ _ v e hf _ exch hpost =>
+    have hr := Reserved.Reg.conseq hpost (Spec.lift_post_entails_fresh exch)
     simp only [Guard] at check
     refine ⟨?_, ?_⟩
     · let safe := 𝒮.rel μ
@@ -198,9 +200,12 @@ theorem typing_step (act : 𝓔.ActValid) (h : CStep Sg 𝓔 Ax Meaning c a)
     refine ⟨?_, Reserved.CEffLab.author_iff.mpr ((Reserved.CEffLab.author_iff.mp ht.2).then_ (𝓔.fx δ))⟩
     let safe := 𝒮.rel μ
     cases μ <;> exact SafeRel.ValidLab.then_ safe.cons ht.1 _
-  | roInv μ hr ro F' F δ =>
-    obtain ⟨rfl,free⟩ := check
-    exact (tokenFree_inv hw free hr (𝓔.has_fx.mpr ro) (𝓔.fx δ)).subEff (𝓔.fx_seq _ _)
+  | roInv μ hr ro F' F free δ =>
+    cases μ with
+    | part =>
+      exact (Reserved.Reg.roInv hw (.inl (free rfl)) hr (𝓔.has_fx.mpr ro) (𝓔.fx δ)).subEff (𝓔.fx_seq _ _)
+    | tot =>
+      exact (total_invariant hw (check rfl) hr (𝓔.fx δ)).subEff (𝓔.fx_seq _ _)
   | fixTotal ρ perm wf ht hs =>
     exact ⟨SafeRel.ValidLab.fixT ((𝒮.rel .tot).loopT rfl) (𝒮.rel .tot).seq (𝒮.rel .tot).knMono
       ρ perm wf ht.1 hs.1, (fixRank_of_guard he hi hw hl ρ perm check

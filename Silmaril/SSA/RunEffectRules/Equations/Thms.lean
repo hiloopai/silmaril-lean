@@ -32,7 +32,7 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (spec : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
 include he hi hw hl h0
 
-theorem equation_step (h : CStep Sg 𝓔 Ax Meaning c a)
+theorem equation_step (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     (check : Guard c a) (eq : ¬ a.IsTy) : Meaning a :=
   Proofs.equation_step he hi hw hl h0 h check eq
 
