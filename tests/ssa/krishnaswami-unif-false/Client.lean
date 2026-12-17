@@ -109,5 +109,43 @@ theorem bothReturn (x : ℕ) :
       Tree.ret_bind]
     rfl
 
+private theorem noAcquire (b : Bool) : ¬ R b .acquire1 := fun h => h.1 rfl
+
+private theorem noTransfer : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab := by
+  unfold R
+  decide
+
+private theorem onlyTrue : R true .fixUnif → (poolEqRuns ℕ).Unif :=
+  fun h => (permissions.2.1 h).elim
+
+/-- The old premise for R asks for full uniformity because the rule is enabled at false. -/
+theorem oldPremise : (∀ b, R b .fixUnif → (poolEqRuns ℕ).Unif) ↔ (poolEqRuns ℕ).Unif :=
+  ⟨fun hu => hu false permissions.1, fun hu _ _ => hu⟩
+
+/-- Permit the unrestricted rule at both flags. -/
+def both (b : Bool) (c : V029ee33c.Ref.CRule) : Prop := R b c ∨ c = .fixUnif
+
+/-- Once the rule is enabled at true, even the weaker premise asks for full uniformity. -/
+theorem truePremise : (both true .fixUnif → (poolEqRuns ℕ).Unif) ↔ (poolEqRuns ℕ).Unif :=
+  ⟨fun hu => hu (.inr rfl), fun hu _ => hu⟩
+
+private theorem lift {j : Vff77e904.Ref.CJudg T (eff ℕ)} (h : D R j) : D both j :=
+  h.mono fun _ _ hc => .inl hc
+
+theorem loopEqTrue : D both (Vff77e904.Ref.CEqJ.judg true loops) :=
+  V029ee33c.Ref.CDerOn.fixUnif (h := erase) (t := step) (t' := retUnit)
+    (.inr rfl) (.lam (.app .unit .stoup)) (lift (here K)) (lift (constant (left M)))
+    (lift (left K)) (lift (constant (here K))) (lift (round true))
+
+/-- Denying acquire only at false cannot supply the first rule restriction.
+Denying only one kind of transfer cannot supply the second. -/
+theorem incompleteRestrictions :
+    ¬ (∀ b, ¬ (R b .acquire1 ∨ b = true)) ∧
+    (∀ c : V029ee33c.Ref.CRule, c = .eqEffectReg ∨ c = .eqEffectLab →
+      ¬ (¬ (R true .eqEffectReg ∨ c = .eqEffectReg) ∧
+         ¬ (R true .eqEffectLab ∨ c = .eqEffectLab))) :=
+  ⟨fun h => h true (.inr rfl),
+    fun _ hc h => hc.elim (fun e => h.1 (.inr e)) (fun e => h.2 (.inr e))⟩
+
 end
 end SSA.UnifFalseClient
