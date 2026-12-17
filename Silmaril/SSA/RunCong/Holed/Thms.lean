@@ -134,4 +134,18 @@ theorem regFill_leR_iff :
     (supp_arg q.2 hγ) hp hm,
     RunEffects.RegLe.leR_runs⟩
 
+/-- Substitution of regions in a run-typed program. Only the upper region
+needs a typing premise: the region post ignores the knowledge index, so
+its partial validity descends along the given refinement. -/
+theorem _root_.SSA.RunEffects.RegLe.holed_runs (hle : RunEffects.RegLe r r' P)
+    (hw : NomSepAlg.W1 𝔸 W) (hm : ∀ a, I.Mt.PersAct a) (he : I.Mt.Equivariant) (hi : I.Mt.NoInvent)
+    (hv : (scRuns T).ValidReg L r' P) {X : Type} [Nominal 𝔸 X]
+    {Φ : Pool.Fill 𝔸 I.sig T.Fml (regHoles I Γ l) → T.Tr X}
+    {Q : Finset 𝔸 → Set (X × Part 𝔸 W T.Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W T.Fml)}
+    {D : Finset 𝔸} {p : Part 𝔸 W T.Fml}
+    (h : Pool.HoledRuns I.Mt T.sem (regTy L P) Φ Q Sp D p) :
+    Pool.LeR I.Mt T.sem Sp D (Φ (regFill r)) (Φ (regFill r')) p :=
+  h.leR_runs hw hm he hi T.sem_smul (SafeRel.ValidReg.sub_le (scRuns_sub_leRet hw) hle hv).has_runs
+    hv.has_runs hle.leR_runs (Finset.empty_subset D)
+
 end SSA.Designated.Ref

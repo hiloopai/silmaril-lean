@@ -37,6 +37,36 @@ example (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (he : M.Equivariant) (
     ValidRuns M sem (Machine.framePostD (ty.post k x) f) Sp D (r k x) p :=
   HoledRuns.validRuns hw hm he hi hf hr (.hole hj hq hx hn (fun _ => subset_rfl)) hs
 
+variable (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (he : M.Equivariant) (hi : M.NoInvent)
+  (hf : ∀ (π : FinPerm A) φ b, b ∈ sem φ → π • b ∈ sem (π • φ))
+  {r' : Fill A S F H} (hr : Fill.HasRuns M sem ty sr r) (hr' : Fill.HasRuns M sem ty sr r')
+  (hs : sr ⊆ D)
+  {Q : Finset A → Set (X × Part A W F)}
+
+include hw hm he hi hf hr hr' hs
+
+/-- A loop of holed bodies, weakened by consequence to an arbitrary stop post.
+Only the invariant is assumed to grow. -/
+example (hle : Fill.LeR M sem ty sr r r') {Y : Type u} [Nominal A Y] {y : Y}
+    {C : Y → Fill A S F H → Tree (thrSigF A F S).R (X ⊕ Y)}
+    {J : Finset A → Set (Y × Part A W F)} {sC : Finset A}
+    (hJ : Monotone J) (hsC : sC ⊆ D)
+    (hC : ∀ s b, Fill.Supports s b → FunSupports (↑(sC ∪ s) : Set A) fun z => C z b)
+    (body : ∀ K z q, sC ⊆ K → Supports (↑K : Set A) (Tree.ret z : Tree (thrSigF A F S).R Y) →
+      (z, q) ∈ J K → HoledRuns M sem ty (C z) (fun L => sumPost (Q L) (J L)) (fun _ => ∅) K q)
+    (hy : Supports (↑D : Set A) (Tree.ret y : Tree (thrSigF A F S).R Y)) (hj : (y, p) ∈ J D) :
+    LeR M sem Sp D (Tree.dagger (fun z => C z r) y) (Tree.dagger (fun z => C z r') y) p := by
+  have h := HoledRuns.loop (fun _ _ d => hJ d) hsC hC body hy hj
+  exact HoledRuns.leR_above_runs hw hm he hi hf hr hr' hle h hs Sp (fun _ => Set.empty_subset _)
+
+/-- Keep both actual return posts alongside the five-clause comparison. -/
+example {Φ : Fill A S F H → Tree (thrSigF A F S).R X}
+    (heq : Fill.EquivR M sem ty sr r r') (h : HoledRuns M sem ty Φ Q Sp D p) :
+    ValidRuns M sem Q Sp D (Φ r) p ∧ ValidRuns M sem Q Sp D (Φ r') p ∧
+      EquivR M sem Sp D (Φ r) (Φ r') p :=
+  ⟨h.validRuns hw hm he hi hf hr hs, h.validRuns hw hm he hi hf hr' hs,
+    h.equivR_runs hw hm he hi hf hr hr' heq hs⟩
+
 end SSA
 
 namespace SSA.Designated.Ref
@@ -60,3 +90,7 @@ end SSA.Designated.Ref
 #print axioms SSA.Pool.HoledRuns.validRuns
 #print axioms SSA.Designated.Ref.regFill_hasRuns_iff
 #print axioms SSA.Designated.Ref.regFill_leR_iff
+
+#print axioms SSA.Pool.HoledRuns.leR_runs
+#print axioms SSA.Pool.HoledRuns.equivR_runs
+#print axioms SSA.RunEffects.RegLe.holed_runs
