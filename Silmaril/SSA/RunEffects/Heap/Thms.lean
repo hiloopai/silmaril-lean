@@ -35,16 +35,26 @@ theorem whole : Reg .part (after (A := A) 1 one_pos (le_refl 1)) takeLock
     (before 1 one_pos (le_refl 1)) Fx.nbOnly :=
   (typed 1 one_pos (le_refl 1)).subEff ⟨False.elim, False.elim, fun _ => rfl⟩
 
-/-- No advertised tag works at a half, even though partial validity holds. -/
-theorem half_no_tag {δ : Fx} {π : Pred} (tag : δ.has π) :
-    ¬ EffReg (after (A := A) (1/2) half_pos' half_le_one) takeLock
-      (before (1/2) half_pos' half_le_one) δ :=
-  Proofs.half_no_tag tag
+/-- At any proper share, typing holds precisely when the effect advertises no predicate. -/
+theorem share_iff (lt : x < 1) (δ : Fx) :
+    Reg .part (after (A := A) x hx hx') takeLock (before x hx hx') δ ↔ ∀ π, ¬ δ.has π :=
+  ⟨fun h _ tag => Proofs.share_no_tag x hx hx' lt tag h.2,
+    fun h => ⟨(typed x hx hx').1, fun π tag => (h π tag).elim⟩⟩
+
+/-- Exact threshold for nonblocking for this program. -/
+theorem nb_iff :
+    Reg .part (after (A := A) x hx hx') takeLock (before x hx hx') Fx.nbOnly ↔ x = 1 :=
+  ⟨fun h => (lt_or_eq_of_le hx').resolve_left (fun lt => (share_iff x hx hx' lt _).mp h .nb trivial),
+    fun eq => (typed x hx hx').subEff ⟨False.elim, False.elim, fun _ => eq⟩⟩
 
 theorem half_iff (δ : Fx) :
     Reg .part (after (A := A) (1/2) half_pos' half_le_one) takeLock
       (before (1/2) half_pos' half_le_one) δ ↔ ∀ π, ¬ δ.has π :=
-  ⟨fun h _ tag => half_no_tag tag h.2,
-    fun h => ⟨(typed (1/2) half_pos' half_le_one).1, fun π tag => (h π tag).elim⟩⟩
+  share_iff (1/2) half_pos' half_le_one (by norm_num) δ
+
+theorem half_no_tag {δ : Fx} {π : Pred} (tag : δ.has π) :
+    ¬ EffReg (after (A := A) (1/2) half_pos' half_le_one) takeLock
+      (before (1/2) half_pos' half_le_one) δ :=
+  Proofs.share_no_tag (1/2) half_pos' half_le_one (by norm_num) tag
 
 end SSA.RunEffects.Example

@@ -48,16 +48,26 @@ theorem Nb.acquire_ret {x : X} (hw : NomSepAlg.W1 A W)
   Nb.acquire hw full sup (fun _ _ _ _ _ _ => NoFault.avoids_ret Observations.dead_laws.2)
 
 omit [∀ k, Nominal A (S.Arg k)] in
-/-- The still observer holds the other half. Even an immediate release cannot help. -/
-theorem not_nb_half (hr : Precise sem R) :
-    ¬ Nb M sem (fun _ => ∅) D (acquireN ℓ c) (cell W ℓ (halfCell false R)) :=
-  Proofs.not_nb_half hr
+/-- A stationary observer holds the complementary share. Even an immediate release cannot help. -/
+theorem not_nb_share {x : ℚ} (hx : 0 < x) (lt : x < 1) (hr : Precise sem R) :
+    ¬ Nb M sem (fun _ => ∅) D (acquireN ℓ c) (cell W ℓ ⟨x, false, R, hx, lt.le⟩) :=
+  Proofs.not_nb_share hx lt hr
 
 /-- With (I0) the same counterexample rules out all three effects. -/
-theorem not_holds_half (h0 : ∀ a w, M.step a w ≠ some ∅) (hr : Precise sem R) (π : Pred) :
-    ¬ Holds M sem (fun _ => ∅) D (acquireN ℓ c) (cell W ℓ (halfCell false R)) π := by
+theorem not_holds_share {x : ℚ} (hx : 0 < x) (lt : x < 1)
+    (h0 : ∀ a w, M.step a w ≠ some ∅) (hr : Precise sem R) (π : Pred) :
+    ¬ Holds M sem (fun _ => ∅) D (acquireN ℓ c) (cell W ℓ ⟨x, false, R, hx, lt.le⟩) π := by
   intro h
-  apply not_nb_half (M := M) (D := D) (ℓ := ℓ) (c := c) hr
+  apply not_nb_share (M := M) (D := D) (ℓ := ℓ) (c := c) hx lt hr
   cases π <;> first | exact Ro.nb h | exact Det.nb h0 h | exact h
+
+omit [∀ k, Nominal A (S.Arg k)] in
+theorem not_nb_half (hr : Precise sem R) :
+    ¬ Nb M sem (fun _ => ∅) D (acquireN ℓ c) (cell W ℓ (halfCell false R)) :=
+  not_nb_share (x := 1/2) (by norm_num) (by norm_num) hr
+
+theorem not_holds_half (h0 : ∀ a w, M.step a w ≠ some ∅) (hr : Precise sem R) (π : Pred) :
+    ¬ Holds M sem (fun _ => ∅) D (acquireN ℓ c) (cell W ℓ (halfCell false R)) π :=
+  not_holds_share (x := 1/2) (by norm_num) (by norm_num) h0 hr π
 
 end SSA.RunEffects

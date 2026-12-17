@@ -5,7 +5,8 @@ public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawReleaseR.Thms
 public import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolStuckLaw.Thms
 
 /-! Progress of a whole acquire and a stationary observer for a share.
-Based on Neel Krishnaswami’s pool proofs and decision 71 in *ssa-v2*. -/
+Generalizes Neel Krishnaswami's held half in `lean/SSA/SC/Thread/PoolStuckLaw.lean`
+and adapts his cell argument from `PoolSafe.lean` to decision 71 in *ssa-v2*. -/
 
 public section
 
@@ -29,15 +30,41 @@ namespace Proofs
 variable {ℓ : A} {R : F} {p₀ : Part A W F}
 
 omit [∀ k, Nominal A (S.Arg k)] in
-theorem not_nb_half (hr : Precise sem R) :
-    ¬ Nb M sem (fun _ => ∅) D (acquireN ℓ c) (cell W ℓ (halfCell false R)) := by
+theorem not_nb_share {x : ℚ} (hx : 0 < x) (lt : x < 1) (hr : Precise sem R) :
+    ¬ Nb M sem (fun _ => ∅) D (acquireN ℓ c) (cell W ℓ ⟨x, false, R, hx, lt.le⟩) := by
   intro nb
+  let own : LCell F := ⟨x, false, R, hx, lt.le⟩
+  let env : LCell F := ⟨1 - x, true, R, sub_pos.mpr lt, sub_le_self _ hx.le⟩
+  have shares : Cell.cjoin env own (LCell.full true R) :=
+    ⟨rfl, rfl, (sub_add_cancel 1 x).symm, fun h => Bool.noConfusion h.2, rfl⟩
   let K := D ∪ insert ℓ (supp R)
   have hl : ℓ ∈ K := Finset.mem_union_right _ (Finset.mem_insert_self ..)
   have hR : supp R ⊆ K := (Finset.subset_insert ℓ _).trans Finset.subset_union_right
-  exact nb (Pool.Env.still X (cell W ℓ (halfCell true R))) K PUnit.unit ℓ (heldTbl ℓ R) none
-    Finset.subset_union_left (start_held hl hl hR) (stopOk_empty none)
-    ⟨_, fitsAt_held hr _⟩ Observations.dead rfl PUnit.unit
+  have st : Start (Pool.Env.still X (cell W ℓ env)) K (heldTbl ℓ R) ℓ
+      (cell W ℓ own) none PUnit.unit :=
+    ⟨Pool.Env.still_named (supp_subset (supports_cell hl hR)), hl,
+      (start_held (X := X) (W := W) hl hl hR).tbl,
+      supp_subset (supports_cell hl hR), fun _ h => (nomatch h), fun _ _ => rfl⟩
+  let σ := Cfg.one (heldTbl ℓ R) ℓ (acquireN ℓ c) (cell W ℓ own) none
+  have fit : FitsAt sem σ (cell W ℓ env) (cell W ℓ (LCell.full true R)) := by
+    -- The table, its invariant and the outbox are unchanged from the half-share example.
+    have half := fitsAt_held (t := ℓ) (ℓ := ℓ) hr (acquireN ℓ c)
+    refine ⟨?_, half.agree, half.good, half.out⟩
+    have slots : σ.slots = insert Slot.rest (insert Slot.env (insert (Slot.lock ℓ) {Slot.thr ℓ})) := by
+      ext i
+      simp [σ, Cfg.slots, Cfg.one, heldTbl, tokOne]
+      tauto
+    rw [slots]
+    have h := BigJoin.singleton (σ.part (cell W ℓ env)) (Slot.thr ℓ)
+    have th : σ.pool.val ℓ = some (acquireN ℓ c, cell W ℓ own) := FMap.val_single_self ..
+    have lk : σ.lk.val ℓ = some (R, .held) := FMap.val_single_self ..
+    rw [Cfg.part_thr_of th] at h
+    have a := BigJoin.insert (i := Slot.lock ℓ) (by simp) h
+      (by rw [Cfg.part_lock_of lk]; exact join_comm (join_emp _))
+    have b := BigJoin.insert (i := Slot.env) (by simp) a (join_cell shares)
+    exact BigJoin.insert (i := Slot.rest) (by simp) b (join_comm (join_emp _))
+  exact nb (Pool.Env.still X (cell W ℓ env)) K PUnit.unit ℓ (heldTbl ℓ R) none Finset.subset_union_left st
+    (stopOk_empty none) ⟨_, fit⟩ Observations.dead rfl PUnit.unit
     (stuckAt_acquire_held (R := R) (FMap.val_single_self _ _) (fun _ _ _ _ _ h => h))
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in

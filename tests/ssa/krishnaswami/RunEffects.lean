@@ -25,6 +25,11 @@ example : Reg .part (after (A := ℕ) (1/2) half_pos' half_le_one) takeLock
       (before (1/2) half_pos' half_le_one) Fx.nbOnly :=
   ⟨(half_iff _).mpr Fx.not_has_none, fun h => (half_iff _).mp h .nb trivial⟩
 
+open Example in
+example (x : ℚ) (hx : 0 < x) (hu : x ≤ 1) :
+    Reg .part (after (A := ℕ) x hx hu) takeLock (before x hx hu) Fx.nbOnly ↔ x = 1 :=
+  nb_iff x hx hu
+
 -- Carry an independently typed label across a read-only prefix and then
 -- replace the whole region by a refinement. No lower typing derivation.
 open Designated Designated.Ref Designated.SC.Std in

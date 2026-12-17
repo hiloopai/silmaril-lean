@@ -72,14 +72,19 @@ beside every observer. It is a separate hypothesis from `scTot`.
 The [client][client] applies the rule to fresh allocation and exhibits
 a divergent deterministic upper term for which reversal fails.
 
-## Whole and half of the same lock
+## Whole and shared acquisition
 
 [The heap example][heap] acquires a lock guarding a heap cell and exits
 with its held share, the protected cell and the updated obligation.
 `before_mem` supplies a precondition witness at every valuation.
 [Whole acquisition][locks] can step even after intervening observer
-moves. At a half, the idle observer can already hold the other half.
-This blocks **any** continuation, including an immediate release.
+moves. For every rational `0 < x < 1`, the idle observer can hold
+`1 - x` of a lock with a precise invariant. At the bare cell of share
+`x` this blocks **any** continuation, including an immediate release.
+`Example.nb_iff` proves the heap program has the nonblocking type
+exactly at `x = 1`. For every smaller legal fraction, `Example.share_iff`
+proves that the program meets its partial triple but earns none of the
+three tags.
 
 ```lean
 module
@@ -123,7 +128,7 @@ make check CHECK_TARGETS='+Silmaril.SSA.RunEffects.Thms'
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
 
-The audit’s zero counts newly ported author topics. The audit starts
+The audit expects zero upstream topics in this independent extension. The audit starts
 from every public and proof module under `RunEffects` and follows
 dependencies through private proof bodies.
 
