@@ -42,8 +42,9 @@ theorem poolLawRuns_forkFirst_ends (hE : I.mach.Equivariant) (hI : I.mach.NoInve
     have s2 := SSA.Ref.validRuns_any (hv' γ q hq D hD hqD)
     rw [den_forkFirst] at s1 ⊢
     rw [den_firstFork] at s2 ⊢
-    exact SSA.SC.Pool.EquivR.fork_first_runs hW1 (Model.mt_equivariant hE) (Model.mt_noInvent hI hW1)
-      (Model.mt_persAct hL hW1) T.sem_smul (Model.mt_not_blocked hnb) (CTm.den_childStops d γ)
+    exact SSA.SC.Pool.EquivR.fork_first_runs hW1 (Model.mt_equivariant hE)
+      (Model.mt_noInvent hI hW1) (Model.mt_persAct hL hW1) T.sem_smul (Model.mt_not_blocked hnb)
+      (CTm.den_childStops d γ)
       (CTm.den_local_reg hL hW1 c hc γ) (forkFirst_ends hW1 P Q hΦ hent hct hq hD hqD) s1 s2
 
 theorem poolLawRuns_forkPast_ends (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
@@ -64,10 +65,11 @@ theorem poolLawRuns_forkPast_ends (hE : I.mach.Equivariant) (hI : I.mach.NoInven
     rw [den_forkPast] at s1 ⊢
     rw [den_pastFork] at s2 ⊢
     by_cases hst : Pool.HasStart I.sig (I.lab l) T.sem D q.1
-    · exact SSA.SC.Pool.EquivR.fork_past_runs hW1 (Model.mt_equivariant hE) (Model.mt_noInvent hI hW1)
-        (Model.mt_persAct hL hW1) T.sem_smul (Model.mt_not_blocked hnb)
+    · exact SSA.SC.Pool.EquivR.fork_past_runs hW1 (Model.mt_equivariant hE)
+        (Model.mt_noInvent hI hW1) (Model.mt_persAct hL hW1) T.sem_smul (Model.mt_not_blocked hnb)
         (CTm.den_local_reg hL hW1 d hd γ)
-        (forkPast_ends hW1 P hdt hq hD hqD (V4b3f8f5b.Ref.precise_of_validRuns_fork hW1 hst s1)) s1 s2
+        (forkPast_ends hW1 P hdt hq hD hqD
+          (V4b3f8f5b.Ref.precise_of_validRuns_fork hW1 hst s1)) s1 s2
     · exact ⟨Pool.LeR.of_not_hasStart hst s1.sup s2.sup,
         Pool.LeR.of_not_hasStart hst s2.sup s1.sup⟩
 

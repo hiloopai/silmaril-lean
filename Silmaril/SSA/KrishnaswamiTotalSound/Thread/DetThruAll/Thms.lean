@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiTotalSound.Thread.DetThruAll.Defs
+public import Silmaril.SSA.KrishnaswamiDetThruAll.Thread.DetThruAll.Thms
 public import Silmaril.SSA.KrishnaswamiTotalSound.Thread.DetThruOrder.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiTotalSound.Thread.DetThruAll
 

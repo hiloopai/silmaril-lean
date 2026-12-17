@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiTotalSound.Thread.DetThruAll.Defs
+public import Silmaril.SSA.KrishnaswamiDetThruAll.Thread.DetThruAll.Thms
 public import Silmaril.SSA.KrishnaswamiTotalSound.Thread.DetThruOrder.Thms
 
 /-!
@@ -34,7 +35,8 @@ theorem detConvStart (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant) (hI : M.NoI
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ)) :
     DetConvStart M sem := by
   intro X _ D c c' p _ hle hdet hnd
-  exact Vaa55df56.SC.Pool.DetThru.conv hW hE hsem hle (Vb0560279.SC.Pool.DetR.thru hW hE hI hL hnb hsem hle.valid'.sup hdet)
+  exact Vaa55df56.SC.Pool.DetThru.conv hW hE hsem hle
+    (Vb0560279.SC.Pool.DetR.thru hW hE hI hL hnb hsem hle.valid'.sup hdet)
     (V4b3f8f5b.SC.Pool.DetR.nbR hW (fun a => (hL a).persAct) hE hI hsem hnb hle.valid'.sup hdet) hnd
 
 end SC.Pool

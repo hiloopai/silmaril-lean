@@ -34,8 +34,8 @@ theorem conv (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     {D : Finset 𝔸} {c c' : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
     (hle : LeRet M sem D c c' p) (h : DetThru M sem D c' p)
     (hnb : NbR M sem (fun _ => ∅) D c' p)
-    (hnd : ∀ (E : SSA.Pool.Env 𝔸 W Fml X) [MulAction (FinPerm 𝔸) E.Q] (D₁ : Finset 𝔸) (T : Tbl 𝔸 W Fml)
-      (t : 𝔸) (o : Option Fml) (q : E.Q), D ⊆ D₁ → Start E D₁ T t p o q →
+    (hnd : ∀ (E : SSA.Pool.Env 𝔸 W Fml X) [MulAction (FinPerm 𝔸) E.Q] (D₁ : Finset 𝔸)
+      (T : Tbl 𝔸 W Fml) (t : 𝔸) (o : Option Fml) (q : E.Q), D ⊆ D₁ → Start E D₁ T t p o q →
       Fits sem (Cfg.one T t c' p o) (E.part q) → ¬ (sys M sem E).Div (D₁, Cfg.one T t c' p o, q)) :
     LeRet M sem D c' c p :=
   Proofs.SC.Pool.DetThru.conv hW hE hsem hle h hnb hnd

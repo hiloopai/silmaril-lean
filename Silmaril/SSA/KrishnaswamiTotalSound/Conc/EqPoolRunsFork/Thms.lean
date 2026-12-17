@@ -54,7 +54,8 @@ theorem poolLawRuns_forkFirst (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (hv' : (scRuns T).ValidReg L (.slet (.lam (CTm.wk (.slet (.lam r) d))) c) P₀) :
     PoolEqAtRuns (.fork P Q c (.slet (.lam (.join (.var (.s .z)) (r.ren MRen.wkC.liftC))) d.wk))
       (.slet (.lam (CTm.wk (.slet (.lam r) d))) c) P₀ :=
-  poolLawRuns_forkFirst_ends hE hI hW1 hL hnb P Q d r hc hΦ hent (Vaa55df56.SC.CValidRegT.totEnds hct) hv hv'
+  poolLawRuns_forkFirst_ends hE hI hW1 hL hnb P Q d r hc hΦ hent
+    (Vaa55df56.SC.CValidRegT.totEnds hct) hv hv'
 
 /-- Move a local parent computation past a fork. At starts, validity implies precision. -/
 theorem poolLawRuns_forkPast_ends (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
