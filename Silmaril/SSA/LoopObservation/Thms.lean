@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.LoopObservation.Defs
+public import Silmaril.SSA.LoopObservation.Projection.Thms
 public import Silmaril.SSA.LoopObservation.Example.Defs
 public import Silmaril.SSA.KrishnaswamiRunOrder.Std.EqPoolThr.Thms
 import Silmaril.Proofs.SSA.LoopObservation.Semantic
