@@ -176,7 +176,7 @@ private def compareExpr (env : Environment) (x y : Expr) : String := Id.run do
   | .ok _ => if Kernel.isDefEqGuarded env {} x y then return "defeq" else return "different"
 
 private def checkDecl (env visible : Environment) (get : String → Name)
-    (nodes : Array Expr) (file : String) (d : Decl) : IO Bool := do
+    (nodes : Array Expr) (file : String) (d : Decl) : IO (Name × Bool) := do
   let record := grouped env (get d.name)
   let target := fun name => match record with
     | some (flat, nested) => (get name).replacePrefix flat nested
@@ -216,7 +216,7 @@ private def checkDecl (env visible : Environment) (get : String → Name)
     | some _, none => "missing"
     | none, _ => "-"
   IO.println s!"{file}\t{d.line}\t{d.name}\t{mod}\t{n}\t{test}\t{body}"
-  return ["same", "defeq"].contains test && ["-", "same", "defeq", "parser"].contains body
+  return (n, ["same", "defeq"].contains test && ["-", "same", "defeq", "parser"].contains body)
 
 private def verify (strict : Bool) (path map : String) (roots : List String) : IO Unit := do
   let inputs := roots.toArray.map fun r => ({module := r.toName} : Import)
@@ -228,6 +228,7 @@ private def verify (strict : Bool) (path map : String) (roots : List String) : I
   let mut file := ""
   let mut files : NameHashSet := {}
   let mut decls : NameHashSet := {}
+  let mut targets : Std.HashMap Name String := {}
   let mut count := 0
   let mut errors := 0
   let stream ← IO.FS.Handle.mk path .read
@@ -241,7 +242,11 @@ private def verify (strict : Bool) (path map : String) (roots : List String) : I
     | .decl d =>
       count := count + 1
       decls := decls.insert (parseName d.name)
-      unless ← checkDecl env visible get nodes file d do errors := errors + 1
+      let (n, ok) ← checkDecl env visible get nodes file d
+      if let some other := targets[n]? then
+        unless other == d.name do throw <| IO.userError s!"{other} and {d.name} both map to {n}"
+      targets := targets.insert n d.name
+      unless ok do errors := errors + 1
   unless files.size == 911 && decls.size == 20301 && count == 20309 && (!strict || errors == 0) do
     throw <| IO.userError s!"{errors} mismatches among {count} occurrences of {decls.size} names in {files.size} modules"
 

@@ -38,8 +38,11 @@ lake env "$out/check" report "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/res
 python3 "$t/check.py" "$out/results.tsv" "$out/deps.tsv"
 ```
 
-The second command checks the entire result against the published
-exceptions. It detects added **and removed** entries. For strict
+`check.py` compares the result with the published exceptions,
+detecting added **and removed** entries. It checks fingerprints of
+the source locations and the dependency lists of all 36,703
+declaration occurrences. Both comparison modes reject a translation
+that maps two distinct names to one target. For strict
 comparison use `verify` in place of `report`. It exits with failure
 while any type or definition value mismatch remains. The columns
 give the source module, line, source name, Silmaril module, kernel

@@ -7,6 +7,7 @@ from pathlib import Path
 
 TABLES = Path(__file__).resolve().parents[3] / "docs/ssa/ssa-v2"
 OCCURRENCES = "2efe45782d5ca243c780eed431e1f417f48ed0c4115dcb5c9014cd5e3370b788"
+DEPENDENCIES = "c6bc60d7be2a044fd9ca474436c916418b8b0524f8744a2cda5f472e02ba3d2a"
 EQUAL = {"same", "defeq"}
 
 
@@ -50,13 +51,16 @@ def check(report_path, dependencies_path):
 
     # Include generated constants on dependency paths. A constructor can
     # change a record even when the record itself still has the same type.
-    reverse, names = defaultdict(set), set()
+    reverse, names, edges = defaultdict(set), set(), []
     for name, *refs in rows(dependencies_path):
         names.add(name)
+        edges.append("\t".join([name, *sorted(set(refs))]) + "\n")
         for ref in refs:
             reverse[ref].add(name)
     if len(names) != 36052 or owners.keys() - names:
         raise ValueError("Incomplete source dependency graph")
+    if sha256("".join(sorted(edges)).encode()).hexdigest() != DEPENDENCIES:
+        raise ValueError("Source dependency edges changed")
     direct = {name for _, name, _, state in types + values if state != "parser"}
     cause = {name: name for name in direct}
     queue = deque(sorted(direct))
