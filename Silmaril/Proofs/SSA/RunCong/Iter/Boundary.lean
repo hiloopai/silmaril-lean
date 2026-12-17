@@ -134,11 +134,11 @@ theorem split_prefix (fl : Bool) {u₁ : Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.
 
 /-- Compare finite rounds under the very same observer. The result type
 is shared, so there is no need to guess an inverse image of a state. -/
-theorem transfer (m : ℕ) (fl : Bool) :
+theorem transfer {n m : ℕ} (hle : LeRet M sem D (Tree.rounds c n a) (Tree.rounds c' m a) p)
+    (fl : Bool) :
     Sys.XLe (sys M sem (E.loop M sem c F)) (sys M sem (E.loop M sem c F))
-      (D, Cfg.one σ.toTbl t (Tree.rounds c m a) p (σ.tok.val t), ((σ.sansD16 t, g₁, q), fl))
+      (D, Cfg.one σ.toTbl t (Tree.rounds c n a) p (σ.tok.val t), ((σ.sansD16 t, g₁, q), fl))
       (D, Cfg.one σ.toTbl t (Tree.rounds c' m a) p (σ.tok.val t), ((σ.sansD16 t, g₁, q), fl)) := by
-  have hle := H.rounds m D a p hB.base hB.supL hB.memL
   have hK := knownLoop H hB hF hside hle.valid.sup fl
   have hV := hle.valid.valid H.hW (Finset.Subset.refl D) hK.start (stopOk_empty _)
     (split_fitsD16 hB.thr hB.fits hside _)

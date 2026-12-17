@@ -49,8 +49,9 @@ private theorem marked_stage (H : RoundsHyp M sem J sd c c')
   obtain ⟨g₁, hside⟩ := split_sideD16 hB.thr hB.fits
   -- Keep the gate closed until the first mark.
   obtain ⟨u₁, u₂, hr, hm, hi₂⟩ := hi.unfold
-  obtain ⟨n, hn⟩ := split_prefix H hB hF hside false hr
-  obtain ⟨D₁, τ₁, x₁, b₁, hrτ, hR₁⟩ := hn n le_rfl
+  obtain ⟨ℓ, hℓ⟩ := split_prefix H hB hF hside false hr
+  obtain ⟨n, m, hn, _, hle⟩ := H.rounds D a p hB.base hB.supL hB.memL ℓ
+  obtain ⟨D₁, τ₁, x₁, b₁, hrτ, hR₁⟩ := hℓ n hn
   obtain ⟨bm, ⟨D₂, τ₂, x₂⟩, hv₂, hbm, hR₂⟩ := (resume_split_sound H.hW).move _ _ _ _ hR₁ hm
   obtain rfl : bm = true := hbm rfl
   have hmG : (sys M sem (E.loop M sem c fun _ => False)).move (D₁, τ₁, (x₁, b₁)) true
@@ -66,12 +67,12 @@ private theorem marked_stage (H : RoundsHyp M sem J sd c c')
   have hinf : (sys M sem (E.loop M sem c fun _ => False)).Inf
       (D, Cfg.one σ.toTbl t (Tree.rounds c n a) p (σ.tok.val t), ((σ.sansD16 t, g₁, q), false)) :=
     Sys.Inf.of_reach hrτ (Sys.Inf.of_move hmG hiG)
-  have hinf' := (transfer H hB hF hside n false).infs hinf
+  have hinf' := (transfer H hB hF hside hle false).infs hinf
   rcases inf_both (loops_agree (c := c) (c' := c')) hinf' with hV | ⟨w₁, acc, w₂, ⟨hUw, hVw⟩, hmv, hTk, hUi⟩
   · left
     have h1 := (gate_sim (M := M) (sem := sem)
       (E₀ := E.resume M sem (Tree.go c') fun _ => False) _).inf rfl hV
-    exact (resume_merge H.hW H.hM).inf (hB.brelR hside n)
+    exact (resume_merge H.hW H.hM).inf (hB.brelR hside m)
       (Sys3.inf_apart_false_iff.1 (inf_resume_iff.1 h1))
   · right
     have hflw : w₁.2.2.2 = true := by
@@ -79,7 +80,7 @@ private theorem marked_stage (H : RoundsHyp M sem J sd c c')
       exact hfl.resolve_right fun h => h
     obtain ⟨m₁, m₂, hr1, hmm, hr2⟩ := gate_marked hVw rfl hflw
     obtain ⟨s₁, hs₁, hB₁⟩ :=
-      (resume_merge H.hW H.hM).reach (hB.brelR hside n) (reach_resume_iff.1 hr1)
+      (resume_merge H.hW H.hM).reach (hB.brelR hside m) (reach_resume_iff.1 hr1)
     have hmm' : (W3r M sem E (Tree.go c')).m m₁ true m₂ := by
       rw [sys_resume] at hmm
       have h2 : ((W3r M sem E (Tree.go c')).b m₁ m₂ ∧ (true = true → False)) ∨
@@ -88,7 +89,7 @@ private theorem marked_stage (H : RoundsHyp M sem J sd c c')
     obtain ⟨bm', s₂, hs₂, hbm', hB₂⟩ := (resume_merge H.hW H.hM).move _ _ _ _ hB₁ hmm'
     obtain rfl : bm' = true := hbm' rfl
     obtain ⟨s₃, hs₃, hB₃⟩ := (resume_merge H.hW H.hM).reach hB₂ (reach_resume_iff.1 hr2)
-    obtain ⟨a₂, r', -, -, -, hBd, hBR, hKg⟩ := take H hB hF hside n hUw hmv hTk hB₃
+    obtain ⟨a₂, r', -, -, -, hBd, hBR, hKg⟩ := take H hB hF hside m hUw hmv hTk hB₃
       ((hs₁.trans (Sys.Reach.move hs₂)).trans hs₃)
     have hVi := (loops_after_take (c := c) (c' := c')).inf ⟨rfl, hKg⟩ hUi
     have h1 := (gate_sim (M := M) (sem := sem)

@@ -52,7 +52,11 @@ structure RoundsHyp : Prop where
   hcs' : FunSupports (↑sd : Set 𝔸) c'
   hc : BodyValid M sem J sd c
   hc' : BodyValid M sem J sd c'
-  rounds : ∀ n, BodyLe M sem J sd (Tree.rounds c n) (Tree.rounds c' n)
+  /-- At each supported entry, both iteration counts can be made arbitrarily
+  large together. They may differ and may depend on the entry. -/
+  rounds : ∀ D a p, sd ⊆ D → Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) →
+    (a, p) ∈ J D → ∀ ℓ : ℕ, ∃ n m, ℓ ≤ n ∧ ℓ ≤ m ∧
+      LeRet M sem D (Tree.rounds c n a) (Tree.rounds c' m a) p
 
 end Iter
 

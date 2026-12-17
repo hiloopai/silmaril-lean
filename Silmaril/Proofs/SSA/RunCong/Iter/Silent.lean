@@ -55,8 +55,9 @@ private theorem silent_stage (H : RoundsHyp M sem J sd c c') {F : E.Q → Prop}
   obtain ⟨u₁, hr, hFu₁, hdiv⟩ := hd
   -- Follow the prefix until the observer halts, allowing at least ℓ rounds.
   obtain ⟨n, hn⟩ := split_prefix H hB hF hside false hr
-  obtain ⟨m, hnm, hℓm⟩ : ∃ m, n ≤ m ∧ ℓ ≤ m := ⟨max n ℓ, le_max_left _ _, le_max_right _ _⟩
-  obtain ⟨D₁, τ₁, x₁, b₁, hrτ, hR₁⟩ := hn m hnm
+  obtain ⟨j, m, hj, hm, hle⟩ := H.rounds D a p hB.base hB.supL hB.memL (max n ℓ)
+  have hℓm := (le_max_right n ℓ).trans hm
+  obtain ⟨D₁, τ₁, x₁, b₁, hrτ, hR₁⟩ := hn j ((le_max_left n ℓ).trans hj)
   have hFx₁ : F x₁.2.2 := by
     have e : x₁.2.2 = u₁.2.2 := hR₁.q_eq
     rw [e]
@@ -67,7 +68,7 @@ private theorem silent_stage (H : RoundsHyp M sem J sd c c') {F : E.Q → Prop}
   have hG := gate_of_ok (M := M) (sem := sem) (E₀ := E.resume M sem (Tree.go c) F)
     (fun x : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q => F x.2.2)
     (fun u u' ho h => resume_keep hstuck ho h)
-  have hX := transfer H hB hF hside m false
+  have hX := transfer H hB hF hside hle false
   have hA := loops_agree (M := M) (sem := sem) (E := E) (F := F) (c := c) (c' := c')
   have hGone := loops_after_take (M := M) (sem := sem) (E := E) (F := F) (c := c) (c' := c')
   -- Up to feedback, preserve both readings of the very same prefix.
