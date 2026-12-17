@@ -191,11 +191,17 @@ private theorem no_move (a : Waiting s) (h : system.move s b t) : False := by
   obtain ⟨_, yes, _, b⟩ := progress h
   exact no (yes (b wait)).1
 
-theorem disabled (D : Finset ℕ) (u : Stage) (b : Bool) (t : Finset ℕ × Config × Phase) :
-    ¬ system.move (D, atStage u, .wait) b t := by
+theorem uncharged {D : Finset ℕ} (e : σ.toTbl = table) :
+    ¬ system.move (D, σ, .wait) b t := by
   intro h
   obtain ⟨_, yes, _, wait⟩ := progress h
-  exact blank (R := predicate) (FMap.val_insert_self _ _ _) (yes (wait rfl)).1
+  have value : σ.lk.val 0 = some (predicate, .free (data (.num 0))) := by
+    rw [e]
+    exact FMap.val_insert_self _ _ _
+  exact blank value (yes (wait rfl)).1
+
+theorem disabled (D : Finset ℕ) (u : Stage) (b : Bool) (t : Finset ℕ × Config × Phase) :
+    ¬ system.move (D, atStage u, .wait) b t := uncharged rfl
 
 private theorem waiting_step {g i B N} (st : Step (model ℕ).Mt (thr ℕ).sem σ g i B N ρ)
     {q : Phase} {D V : Finset ℕ} (a : Waiting (D, σ, q)) :
@@ -266,14 +272,10 @@ theorem no_infs (D : Finset ℕ) : ¬ system.Inf (D, initial, .wait) := forbidde
 
 open Child
 
-private theorem no_initial_move {D : Finset ℕ} (h : system.move (D, entry (.count 0), .wait) b t) : False := by
-  obtain ⟨_, yes, _, wait⟩ := progress h
-  exact blank (R := predicate) (FMap.val_insert_self _ _ _) (yes (wait rfl)).1
-
 private theorem begins {D} (h : system.tr (D, entry (.count 0), .wait) t) : Waiting t := by
   rcases h with ⟨_, st, _⟩ | ⟨_, mv⟩
   swap
-  · exact (no_initial_move mv).elim
+  · exact (uncharged (σ := entry (.count 0)) rfl mv).elim
   have acting := st.mem_pool
   change _ ∈ ({2} : Finset ℕ) at acting
   obtain rfl := Finset.mem_singleton.mp acting
@@ -301,7 +303,7 @@ private theorem begins {D} (h : system.tr (D, entry (.count 0), .wait) t) : Wait
 theorem child_after_mark {D : Finset ℕ} (r : system.Reach (D, entry (.count 0), .wait) s)
     (mv : system.move s true t) : ∃ n, ∀ k, Can system k t → k ≤ n := by
   rcases Relation.ReflTransGen.cases_head r with rfl | ⟨_, first, rest⟩
-  · exact (no_initial_move mv).elim
+  · exact (uncharged (σ := entry (.count 0)) rfl mv).elim
   · exact tail_bound (begins first) rest mv
 
 theorem child_no_infs (D : Finset ℕ) : ¬ system.Inf (D, entry (.count 0), .wait) :=

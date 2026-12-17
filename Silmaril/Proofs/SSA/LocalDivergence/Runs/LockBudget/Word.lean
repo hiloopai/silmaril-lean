@@ -36,7 +36,7 @@ private theorem wait_step (a : system.step (D, σ, .wait) (V, ρ, .wait)) (i : �
   cases a with
   | mk fit st fresh => exact .mk fit st fresh
 
-private theorem lift_walk {s t : Finset ℕ × Config × Phase} (a : system.SReach s t) (i : ℕ) :
+theorem lift_walk {s t : Finset ℕ × Config × Phase} (a : system.SReach s t) (i : ℕ) :
     scheduled.SReach (s.1, s.2.1, ⟨s.2.2, [], i⟩) (t.1, t.2.1, ⟨t.2.2, [], i⟩) := by
   induction a with
   | refl => exact .refl
@@ -45,7 +45,7 @@ private theorem lift_walk {s t : Finset ℕ × Config × Phase} (a : system.SRea
     cases st with
     | mk fit turn fresh => exact .mk fit turn fresh
 
-private theorem prepend {Z : Type} {S : Sys Z} {s t : Z} {n : ℕ} (path : S.Reach s t)
+theorem prepend {Z : Type} {S : Sys Z} {s t : Z} {n : ℕ} (path : S.Reach s t)
     (win : Can S n t) : Can S n s := by
   induction path with
   | refl => exact win
