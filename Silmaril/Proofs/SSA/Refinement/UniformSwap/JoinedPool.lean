@@ -131,6 +131,99 @@ private theorem add {i : 𝔸} {w r Q} (new : i ∉ L.dom) (hs : s ∈ L.dom) (d
 
 end Family
 
+variable [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]
+  [∀ k, Nominal 𝔸 (S.Ret k)] {M : Machine 𝔸 S W}
+  {sem : Fml → Set (Part 𝔸 W Fml)} {t s : 𝔸} {σ σ' : Cfg 𝔸 S W Fml X}
+
+private theorem family_step {g z N U} (fit : FitsAt sem σ g z) (st : Step M sem σ g s N U σ')
+    (hh : ∃ B d, Family t σ.pool σ.tok B d) : ∃ B d, Family t σ'.pool σ'.tok B d := by
+  obtain ⟨B, d, h⟩ := hh
+  have plain : ∀ {w r w' r'}, σ.pool.val s = some (w, r) → Joined (B s) w' →
+      ∃ V f, Family t (σ.pool.insert s (w', r')) σ.tok V f :=
+    fun ht hw => ⟨_, _, h.edit (FMap.mem_dom_of_eq_some ht) hw fun _ _ _ h => h⟩
+  cases st with
+  | ret ht => exact ⟨_, _, h.erase ((h.code _ _ _ ht 1).1 _ rfl)⟩
+  | stop ht _ _ _ | stopRest ht _ _ _ _ =>
+    have em := (joined_node.mp (h.code _ _ _ ht)).1 rfl
+    exact ⟨_, _, (h.erase em).dropToken (Finset.notMem_erase _ _)⟩
+  | @join i κ _ _ _ _ ht act =>
+    have keep : ∀ j ∈ σ.pool.dom, j ≠ t → j ∈ B s → j ∈ (B s).erase i := by
+      intro j live ne hj
+      refine Finset.mem_erase.mpr ⟨?_, hj⟩
+      intro eq
+      subst j
+      obtain ⟨Q, tok⟩ := FMap.mem_dom_iff.mp (h.token i live ne)
+      obtain ⟨_, _, _, stopped, _⟩ := act.join_inv
+      have no := fit.agree.stopped _ _ _ stopped
+      rw [Cfg.tok_whole fit.prod tok] at no
+      cases no
+    exact ⟨_, _, h.edit (FMap.mem_dom_of_eq_some ht) ((joined_node.mp (h.code _ _ _ ht)).2 PUnit.unit) keep⟩
+  | @fork P Q κ p pc pp r _ i _ ht _ _ _ new _ _ _ _ =>
+    have mem := FMap.mem_dom_of_eq_some ht
+    have ne : i ≠ s := fun e => new (e.symm ▸ mem)
+    have br := (joined_node.mp (h.code _ _ _ ht)).2
+    let parent := (κ (Sum.inl i), r)
+    let child := (κ (Sum.inr PUnit.unit), pc)
+    change ∃ V f, Family t ((σ.pool.insert i child).insert s parent) (σ.tok.insert i Q) V f
+    rw [FMap.insert_comm _ ne]
+    have par := h.edit (r := r) mem (br (.inl i)) (fun _ _ _ h => Finset.mem_insert_of_mem h)
+    have fresh : i ∉ (σ.pool.insert s parent).dom := by simp [new, ne]
+    exact ⟨_, _, par.add (s := s) fresh (Finset.mem_insert_self _ _)
+      (by rw [Function.update_self]; exact Finset.mem_insert_self _ _) (br (.inr PUnit.unit))⟩
+  | base ht _ _ _ _ | newlock ht _ | detach ht _ | acquire ht _ | release ht _ | destroy ht _ =>
+    exact plain ht ((joined_node.mp (h.code _ _ _ ht)).2 _)
+
+omit [∀ k, Nominal 𝔸 (S.Ret k)] in
+private theorem family_move {g g' z l} (fit : FitsAt sem σ g z) (mv : Move sem σ g l σ' g')
+    (hh : ∃ B d, Family t σ.pool σ.tok B d) : ∃ B d, Family t σ'.pool σ'.tok B d := by
+  cases mv with
+  | quiet _ | node _ _ => exact hh
+  | cont out _ _ =>
+    obtain ⟨B, d, h⟩ := hh
+    exact ⟨_, _, h.dropToken fun hi => Finset.disjoint_left.mp fit.out hi (FMap.mem_dom_of_eq_some out)⟩
+
+variable {E : Env 𝔸 W Fml X} {D U : Finset 𝔸} {T : Tbl 𝔸 W Fml} {w : Tree (thrSigF 𝔸 Fml S).R X}
+  {p : Part 𝔸 W Fml} {o : Option Fml} {q z : E.Q}
+
+private theorem family_reach {a b} (r : (sys M sem E).Reach a b)
+    (h : ∃ B d, Family t a.2.1.pool a.2.1.tok B d) : ∃ B d, Family t b.2.1.pool b.2.1.tok B d := by
+  induction r with
+  | refl => exact h
+  | tail r tr ih =>
+    rcases tr with st | ⟨_, mv⟩
+    · cases st with
+      | mk hf st _ => exact family_step hf st ih
+    · cases mv with
+      | mk hf _ mv _ _ => exact family_move hf mv ih
+
+theorem joined_out (hw : Joined ∅ w) (fit : Fits sem (Cfg.one T t w p o) (E.part q))
+    (r : (sys M sem E).Reach (D, Cfg.one T t w p o, q) (U, σ, z)) (out : t ∈ σ.out.dom) :
+    σ.pool.dom = ∅ := by
+  have h : Family t (FMap.single t (w, p)) (tokOne t o) (fun _ => ∅) (fun _ => 0) := by
+    constructor
+    · intro i y v val
+      have eq : i = t := Finset.mem_singleton.mp (FMap.mem_dom_of_eq_some val)
+      subst i
+      rw [FMap.val_single_self] at val
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj val)
+      exact hw
+    · exact fun i hi ne => (ne (Finset.mem_singleton.mp hi)).elim
+    · exact fun i hi ne => (ne (Finset.mem_singleton.mp hi)).elim
+  obtain ⟨_, _, links⟩ := family_reach r ⟨_, _, h⟩
+  obtain ⟨_, endpoint⟩ := fits_reach r fit
+  exact Finset.eq_empty_iff_forall_notMem.mpr fun i hi => Finset.disjoint_left.mp endpoint.out (links.root hi) out
+
+variable [∀ k, Nominal 𝔸 (S.Arg k)] {A A' : Type u} [Nominal 𝔸 A] [Nominal 𝔸 A'] [Nominal 𝔸 Y]
+  {J : Set (A × Part 𝔸 W Fml)} {sd : Finset 𝔸} {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
+  {τ : A → A'}
+
+theorem checkpoints_of_joined (h : ∀ a, Joined ∅ (c a)) : Checkpoints M sem J sd c τ := by
+  intro D a p _ _ E act T t o q _ fit n
+  refine ⟨n, le_rfl, ?_⟩
+  intro v w V σ z x r pre mark post out
+  exact Or.inl (joined_out (joined_rounds h n a) (fits_one_iff.mp fit)
+    ((pre.trans (Sys.Reach.move mark)).trans post) (FMap.mem_dom_of_eq_some out))
+
 end Proofs
 
 end SSA.Pool.UniformSwap

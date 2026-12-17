@@ -73,6 +73,46 @@ theorem joined_rounds {c : X → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ X)}
     · exact joined_ret _
     · exact ih z
 
+/-- Traverse silent backedges until bottom, a final result or a
+node. Only an actual node consumes one unit of test depth. -/
+theorem joined_dagger {c : X → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ X)}
+    (h : ∀ x, Joined ∅ (c x)) (x : X) : Joined ∅ (Tree.dagger c x) := by
+  let k := Sum.elim Tree.ret (Tree.dagger c)
+  have all : ∀ n B w, Joined B w → JoinedAt n B (Tree.bind w k) := by
+    intro n
+    induction n with
+    | zero => exact fun _ _ _ => trivial
+    | succ n ih =>
+      have nonret : ∀ B w, Joined B w → (∀ z, w ≠ Tree.ret z) → JoinedAt (n + 1) B (Tree.bind w k) := by
+        intro B w hw no
+        refine ⟨fun y eq => (Tree.bind_ne_ret_of_ne no y eq).elim, fun a κ eq => ?_⟩
+        obtain ⟨κ', rfl, rfl⟩ := Tree.bind_eq_node no eq
+        obtain ⟨stop, branch⟩ := joined_node.mp hw
+        exact ⟨stop, fun r => ih _ _ (branch r)⟩
+      intro B w hw
+      by_cases ret : ∃ z, w = Tree.ret z
+      · obtain ⟨z, rfl⟩ := ret
+        rw [(hw 1).1 _ rfl, Tree.ret_bind]
+        cases z with
+        | inl y => exact joined_ret y _
+        | inr a =>
+          change JoinedAt _ _ (Tree.dagger c a)
+          by_cases bot : Tree.dagger c a = ⊥
+          · rw [bot]; exact joined_bot ∅ _
+          obtain ⟨b, _, no, eq⟩ := Tree.dagger_ne_bot bot
+          rw [eq, Tree.dagger_fix]
+          by_cases exit : ∃ y, c b = Tree.ret (.inl y)
+          · obtain ⟨y, e⟩ := exit
+            rw [e, Tree.ret_bind]
+            exact joined_ret y _
+          exact nonret _ _ (h b) (fun z => by
+            cases z with
+            | inl y => exact fun e => exit ⟨y, e⟩
+            | inr y => exact no y)
+      · exact nonret B w hw fun z eq => ret ⟨z, eq⟩
+  rw [Tree.dagger_fix]
+  exact fun n => all n ∅ (c x) (h x)
+
 end Proofs
 
 end SSA.Pool.UniformSwap
