@@ -93,7 +93,7 @@ In `total-runs.md` §10, at fixed environment and argument:
 
 **Established in the source.** From `18441d55`, present totality
 implies T↓, which implies T⇓, which implies validity on runs at
-the judgement level. Both closures admit refinement. At
+the judgement level. Both relations are lower sets under W1. At
 `60339516`, `TotCl.bind` and `.dagger` prove composition **at a part**.
 They use W1, persistence, equivariance of the machine and formulas,
 no invention and support of the continuation or loop body. Iteration
@@ -135,7 +135,26 @@ The comparison starts at the [name release][switch]. The frozen
 `60339516` trees are `1728a550e37e36fd5e7feb9d897504c8a4667274`
 for Lean and `c91adf99e8c41933dd839cccc741b940ea93a635` for the
 manuscript. The delta adds 12 Lean modules, edits 67 and changes
-11 notes. It leaves the [base §1.9 record questions][base] unchanged.
+11 notes. The [base §1.9 record questions][base] are unchanged.
+
+The table counts changed Lean files at each step, including
+umbrellas. The notes-only commits between these steps are
+`cbfc68da` (links), `636b927f` (decision 73 and §10)
+and `be819797` (links). Public coverage here uses
+[`772fd26f84`](https://github.com/hiloopai/silmaril-lean/commit/772fd26f84882950cfafd2a1bc8488ac7988db3f).
+Entries marked **source** have no matching versioned release
+at that public revision. Later ports are in the [ledger][current].
+
+| Source revision | Lean files | Coverage at this public revision |
+| --- | ---: | --- |
+| `efc4d371f26243b144b542219110dfae3b6fc4c4` | 3 | [Symmetric T0 and (F⁺)](../krishnaswami-pool-sides.md) |
+| `4a624ed5280b4ac5e75b33e45f8e074778a19d78` | 4 | [D4](../krishnaswami-rename-run.md) |
+| `ff77e9047eafd3ef8dc127ac841d28152639861d` | 49 | Source · acquisition effect and segment hypotheses |
+| `289d585a765bc1737371ed5ef57352dee26cf747` | 5 | Source · one-way separation, (N), (E1) and scripts |
+| `e305ed935aa76ad0d3cbd30c7c9f76ce48d1cd1f` | 3 | Source · conditional E2 and revised replay |
+| `ddf4dcc1116f105276491c273e51aef94a960449` | 21 | Source · partial invariance and soundness |
+| `18441d559317ae12b4923737e10daf7ca64b1f30` | 3 | Source · T↓ and T⇓ |
+| `60339516e2b6f1faa0aac140207081adfca4c53e` | 3 | Source · O2 and hereditary sequencing and iteration |
 
 [credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [current]: ../current.md
