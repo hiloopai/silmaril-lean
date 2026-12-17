@@ -92,8 +92,18 @@ of a start together with support.
   closures. Strictness comes from the impossible input. This leaves open
   separation at a single fitting standard part and the proposed
   counterexample to guarding only the outer precondition.
-* [Fork/join](../../../tests/ssa/started-total/ForkJoin.lean) uses the
-  pointwise proof for Krishnaswami's G1, whose exit fixes the lockset.
+* **Fork/join (G1).** In Krishnaswami's `notes/concurrent/total-runs.md`
+  §10.5 at `25ea5482`, the exit `L` requires a cell at `ℓ` with arbitrary
+  contents (`ℓ ↦ −`). It ignores the lockset. The obligation token can go
+  in the rule's frame `F` because the independence test applies to `L`
+  before framing.
+
+  The [Silmaril client](../../../tests/ssa/started-total/ForkJoin.lean)
+  uses a stronger exit. It includes `obs(⊤, ∅)` alongside the cell even
+  before strengthening, so it fixes the empty lockset. The independent
+  [pointwise proof](comparisons/total-closure-bounds.md#two-standard-heap-programs)
+  uses fitting starts and the absence of held locks at entry.
+  `ForkJoin.guarded` lifts that result to guarded hereditary validity.
   `ForkJoin.scheduled` gives a total scheduler triple on each singleton
   heap, with the original zero cell and any compatible frame. The existing
   `SSA.RunEffects.TotalInvariant.ends` exhibits a completed pool run.

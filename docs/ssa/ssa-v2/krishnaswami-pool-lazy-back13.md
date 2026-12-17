@@ -103,6 +103,10 @@ target, both full transition proofs, partial equivariance and
 the divergence argument remain open here. Neither the changes
 to the relation nor the example refute pool uniformity.
 
+The [next revision](krishnaswami-pool-lazy-inv.md) separates the
+source invariant from the target conditions and removes the root
+assignment. A two-step run explains the change to the ghost.
+
 ## Reproduce
 
 The [delta][delta] records thirteen paths at the previous Lean

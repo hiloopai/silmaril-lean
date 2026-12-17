@@ -127,6 +127,10 @@ In the [thirteenth pass](krishnaswami-pool-lazy-back13.md), Krishnaswami
 proves the sequence prediction, binding on the relation, the heap
 equation and the model-action case under revised invariants.
 
+An [independent sequence theorem](lazy-prophecy.md) constructs the
+prophecy from empty outboxes and separation of waiting and recorded
+names at entry. It includes a fitting example where separation fails.
+
 ## Reproduce the checks
 
 The [nine-path delta][delta] is relative to parent
