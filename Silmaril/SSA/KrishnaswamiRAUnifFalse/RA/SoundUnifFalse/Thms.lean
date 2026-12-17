@@ -47,7 +47,8 @@ theorem run_triple_std_unifTrue {Rl : Bool → V029ee33c.Ref.CRule → Prop}
     letI R : Over (model 𝔸).Mt (Mem 𝔸) := overT 𝔸
     R.PoolTripleV (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env []))))
       (R.upPre Pre) (plusR (R.toErasure.upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
-  Vccc6d3b1.Ref.raRuns_run_triple_ra (overT 𝔸) (sound_ra_std_unifTrue hU hA1 hEE h).1 hPre
+  Vccc6d3b1.Ref.raRuns_run_triple_ra (T := thr 𝔸) (overT 𝔸)
+    (sound_ra_std_unifTrue hU hA1 hEE h).1 hPre
 
 /-- A closed total typing returning the full obligation also excludes divergence
 and deadlock on the RA scheduler. -/
@@ -63,7 +64,7 @@ theorem run_tripleTotal_std_unifTrue {Rl : Bool → V029ee33c.Ref.CRule → Prop
     letI R : Over (model 𝔸).Mt (Mem 𝔸) := overT 𝔸
     R.PoolTripleTotalV (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env []))))
       (R.upPre Pre) (plusR (R.toErasure.upQ (fun _ => exitPostT Q) ∅)) :=
-  V933cfb5a.Ref.raTotCl_run_tripleTotal_ra (overT 𝔸) not_blocked
+  V933cfb5a.Ref.raTotCl_run_tripleTotal_ra (T := thr 𝔸) (overT 𝔸) not_blocked
     (sound_ra_std_unifTrue hU hA1 hEE h).1 hPre
 
 end SSA.V75aa5910.RAV
