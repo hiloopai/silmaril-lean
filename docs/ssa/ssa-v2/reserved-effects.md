@@ -48,7 +48,7 @@ result of a machine step. The thread model supplies formula equivariance.
 | E4. Implications | [`RoR.unit`, `DetR.nb`, `NbR.iff_nb`][bounds]. The second implication uses W1, equivariance, I0 and support of the tree by `D`. It applies to the tree predicate. Destination tags are checked separately. |
 | E5. Segment migration | [`fixed_of_segments`, `Typed.of_segments`, `Typed.of_derivation`][bridge]. Standard SC effects suffice in either mode under W1, equivariance, no invention, locality and I0. The derivation client requires valid specs and action effects and excludes both `eqEffect` rules at flag `false`. No converse for segments. |
 | E6. Hiding names | [`Admits.supports_result`, `UnitR.forget`][forget], [`Reg.ex`, `Lab.ex`][struct]. W1 and equivariance suffice when `D` supports the program and part. The deterministic bound can retain hidden names. |
-| E7. Frame | [`NbR.frame`, `EffAtR.frame`, `Reg.frame`, `Lab.frame`][frame]. W1 suffices in either mode. The destination check supplies the no-fault domain needed to frame nonblocking. |
+| E7. [Frame](comparisons/run-cong-frame.md) | [`NbR.frame`, `EffAtR.frame`, `Reg.frame`, `Lab.frame`][frame]. W1 suffices in either mode. The destination check supplies the no-fault domain needed to frame nonblocking. |
 | §7.3 and §7.5 | [`Reg.roInv`, `slet_ro`, `Reg.acquireSeq`, `EffAtR.fork_join`][rules], [application, meet and narrowing][struct]. Immediate join uses W1, equivariance, fault freedom on both sides and `Tree.ChildStops` for the body. |
 
 **Why E2 needs a premise.** A full unheld lock with an empty invariant
