@@ -148,6 +148,8 @@ asks for a support whose images are known, adds an empty real rest
 outbox, and requires agreement only on names with known images.
 At `c44d1a9d3a0624998e63e1219a4112ad1ee31bd5` the phase uses the
 real rest pool and the heap test can omit slots with equal parts.
+At `15c66f83` he proves the [ten round-step cases](krishnaswami-forward-step.md)
+for the free-copy observer and splits the two remaining kinds of move.
 Those revisions are outside this import.
 
 ## Reproduce
