@@ -92,6 +92,15 @@ equations and typings in the result may still use all the rules. -/
 theorem Flow.normalize (a : Flow b (.eqLab L t u M)) : Outer RecordRule (.eqLab L t u M) :=
   Proofs.normalize a
 
+/-- Eliminating the outer stoup and loop inferences from *every*
+label equation is equivalent to S2 for all four original judgments.
+This does not assert a converse from meet or existential hiding. -/
+theorem normalization_iff :
+    (∀ {Γ : Ctx sig} {l k : sig.LTy} {L : LTyR (model N) Γ l} {M : LTyR (model N) Γ k}
+      {t u : RTm (model N) Γ l (.lab k)}, Proven (.eqLab L t u M) → Outer RecordRule (.eqLab L t u M)) ↔
+    (∀ (j : Site.J N) A, Proven j → Proven (wk A j)) :=
+  Proofs.normalization_iff
+
 /-- Both stoups and both entries may differ. -/
 theorem join (a : Flow b (.eqLab L t u M)) (d : Flow c (.eqLab K t u V)) :
     Proven (.eqLab (L.meet K) t u (M.meet V)) :=
