@@ -96,7 +96,10 @@ typings and no inner equation on any inhabited input. Neither endpoint
 has a total typing there. Totality of one would transfer to the padded
 endpoint, contradicting `Cycles.padded_no_total`. This proof does not
 decide whether unrestricted outer equations lift for two **partial**
-typings. It gives no decision procedure for finding a typing or a
+typings. The [partial comparison](../ssa-v2/comparisons/partial-outer.md)
+proves that both judgment forms face the same obstruction and that
+lock cancellation alone cannot resolve it. The total result gives no
+decision procedure for finding a typing or a
 computable global bound. The [counterexample for other specifications](ssa-total-exits.md)
 explains why the choice of standard specifications matters.
 
