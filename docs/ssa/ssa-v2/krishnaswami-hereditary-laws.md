@@ -51,8 +51,9 @@ validity on runs. The author does not prove that `ToRuns` obligation
 or apply `CDerOn.soundIn` to this interface. The [pointwise
 separation][pointwise] concerns individual trees and parts. This port
 makes no further impossibility claim about derivable judgements.
-The scheduler theorem for T⇓ (P7), subsequent changes to the rule set
-and independent proofs are outside this author revision.
+Krishnaswami adds the closed SC scheduler theorem for T⇓ (P7) at
+`2cf150eaba886f3be0bd3ebb420418dd3dac3aef`. Its seven source files
+and Silmaril’s independent results are separate from this increment.
 
 ## Laws and hypotheses
 
