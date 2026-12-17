@@ -52,6 +52,14 @@ theorem read_finite (hn : (along G more).Named D) (hv : Supports (↑D : Set A) 
         ∃ π : FinPerm A, (∀ x ∈ D, π x = x) ∧ (N.map π.toEmbedding, π • l, π • u) ∈ R :=
   Proofs.read_finite hn hv
 
+include he hs in
+/-- At a known cursor the immediate moves have finitely many
+representatives for either mark, independently of pool safety. -/
+theorem move_reps (k : Known (along G more) D σ v) (b : Bool) :
+    let U := sys M sem (along G more)
+    FiniteReps U (U.move (D, σ, v) b) :=
+  Proofs.move_reps he hs k b
+
 include he hs hf
 
 /-- Finite successor classes for the whole pool and trace observer.

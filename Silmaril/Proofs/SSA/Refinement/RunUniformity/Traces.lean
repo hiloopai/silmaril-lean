@@ -62,7 +62,7 @@ private theorem step_reps (k : Known E D σ q) (g : Good M sem D σ (E.part q)) 
 variable {more : Tail E} {v : Cursor E}
 
 include he hs in
-private theorem move_reps (k : Known (along G more) D σ v) (b : Bool) :
+theorem move_reps (k : Known (along G more) D σ v) (b : Bool) :
     let U := sys M sem (along G more)
     FiniteReps U (U.move (D, σ, v) b) := by
   classical
