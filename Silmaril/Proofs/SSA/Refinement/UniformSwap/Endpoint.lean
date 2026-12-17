@@ -96,6 +96,82 @@ theorem project_end {v : GState S E A}
   · exact h
   · exact no.elim
 
+/-- Consume the source result only *after* transferring the endpoint.
+The actual source entry need not be guessable by a named observer. -/
+theorem progress_of_end {v z : GState S E A} {x : A} {r g : Part 𝔸 W Fml} {i : Bool}
+    (pref : (sys M sem (Choose M sem E ∅ c τ fun _ => False)).Reach
+      (here E D σ t (Tree.rounds c m a) p g₁ q) v)
+    (fl : v.2.2.2 = true) (emp : v.2.1.pool.dom = ∅)
+    (out : v.2.1.out.val t = some (Sum.inr x, r)) (mem : (x, r) ∈ J)
+    (edge : (sys M sem (E.loop M sem c fun _ => False)).move v i z)
+    (eqz : z = next v z.1 i t r g (Tree.dagger c x))
+    (fit : let y := (v.2.2.1.1.setThr t (Tree.dagger c x) r).putTok t (v.2.1.tok.val t)
+      BigJoin (y.part (E.part v.2.2.1.2.2)) y.slots g)
+    (tail : Goal (fun _ => False) (sys M sem (E.loop M sem c fun _ => False)) z) :
+    Progress H E t D_R σ q := by
+  obtain ⟨U, w, pr, path⟩ := project_end H hB side pref emp
+  obtain ⟨s₁, s₂, ⟨D₃, ρ, e⟩, r₁, mark, r₂, br⟩ := marked_reach H hB side path fl
+  have hr := (r₁.trans (Sys.Reach.move mark)).trans r₂
+  have kg := GoodRev.reach hr hB.good
+  have kn := Known.reach H.hW hr hB.known
+  have sub : D₃ ⊆ U := BRel.subD16 br
+  -- In the right-hand reading the projected parent is the sole result.
+  obtain ⟨⟨y, p'⟩, ho, he, hp⟩ := pr.out.left out
+  change y = Sum.inr (τ x) at he
+  change p' = r at hp
+  subst y p'
+  have absent : w.pool.val t = none := FMap.not_mem_dom_iff.mp (by rw [pr.pool.dom_eq, emp]; simp)
+  have pre := unpause pref
+  have sr := safeD_roundsRev H.hcs H.hc m hB.base hB.supL hB.memL
+  have kept := KeptRev.reach (E := E.loop M sem c fun _ => False) (sumPost_mono H.hJ) pre
+    (kept_oneD16 (split_fitsD16 hB.thr hB.good.fits side _) sr)
+  have dom : ∀ j ∈ w.out.dom, j = t := by
+    rw [pr.out.dom_eq]
+    intro j hj
+    obtain ⟨⟨u, y⟩, h⟩ := FMap.mem_dom_iff.mp hj
+    exact (kept.out j u y h).1
+  -- Merge the right-hand prefix and replace only the main continuation.
+  let V := z.1 ∪ U
+  rw [← pr.tok] at fit
+  obtain ⟨ht, qe, restore⟩ := BRel.take (D₂ := V) (D_L := V) br ho absent dom fit
+  change ρ.pool.val t = some (Tree.dagger c' (τ x), r) at ht
+  change e = v.2.2.1.2.2 at qe
+  subst e
+  obtain ⟨_, _, _, fits⟩ := replace_start ht kg.fits
+  have hf := (fits (Tree.dagger c x)).2
+  have merged := restore hf Finset.subset_union_right (Finset.Subset.refl V)
+  rw [pr.tok] at merged
+  have no : (v.2.1.out.erase t).dom = ∅ := by
+    rw [FMap.dom_erase, ← pr.out.dom_eq]
+    exact Finset.eq_empty_iff_forall_notMem.mpr fun j hj =>
+      (Finset.mem_erase.mp hj).1 (dom j (Finset.mem_erase.mp hj).2)
+  have same : BRel sem E (Tree.go c) (V, z.2.1, z.2.2.1)
+      (V, ρ.setThr t (Tree.dagger c x) r, v.2.2.1.2.2) := by
+    rw [eqz]
+    exact empty_reading ((pr.dropOut t).dropTok t) emp no merged
+  -- A common known set suffices for this cut. Future allocations may
+  -- be renamed step by step, without fixing an infinite permutation.
+  have hF : Invariant sd (fun _ : E.Q => False) := fun _ _ _ h => h
+  have kv := Known.reach H.hW pre (roundKnown H hB H.hcs hF side sr.supports)
+  have kz := Known.reach H.hW (Sys.Reach.move edge) kv
+  have more := more_sim H.hW H.hE H.hsem kz.env V
+  have rel := moreRel_one kz (show z.1 ⊆ V from Finset.subset_union_left)
+  have inf : (sys M sem (E.loop M sem c fun _ => False)).Inf z := by
+    rcases tail with h | ⟨_, _, no, _⟩
+    · exact h
+    · exact no.elim
+  have suffix := more.inf rel inf
+  have vz : v.1 ⊆ V := (reach_names (Sys.Reach.move edge)).trans Finset.subset_union_left
+  obtain ⟨_, hx, rp⟩ := Cfg.supports_out kv.pool out
+  have sx : Supports (↑V : Set 𝔸) (Tree.ret x : Tree (thrSigF 𝔸 Fml S).R A) :=
+    supports_ret_selfD16 fun π hπ => Sum.inr.inj ((supports_iff_supp.mpr (hx.trans vz)) π hπ)
+  have base := (hB.base.trans (reach_names pre)).trans vz
+  have mx : (x, r) ∈ Machine.namesPost J V := ⟨mem, rp.trans vz⟩
+  exact .inr ⟨s₁, s₂, _, V, x, τ x, r, r₁, mark, r₂,
+    ⟨sub.trans Finset.subset_union_right, base, ht, kn, kg, rfl, mx, H.hτJ _ _ _ mx,
+      sx, supports_ret_image H.hτs base sx⟩,
+    (resume_merge H.hW H.hM).inf same (goal_inf (.inl suffix))⟩
+
 end Proofs
 
 end SSA.Pool.UniformSwap
