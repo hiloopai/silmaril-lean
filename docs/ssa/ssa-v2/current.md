@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `de50189afc`](https://github.com/hiloopai/silmaril-lean/commit/de50189afc69406b955c7ec82dee789d4d3e9b98)
+[public releases through `c2f82169df`](https://github.com/hiloopai/silmaril-lean/commit/c2f82169df7698e362b053626524652381169faa)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
@@ -155,7 +155,9 @@ gives the source history. These rules are available on public main.
   reservation. `SSA.SC.Pool.EquivRet.frame_runs` selects Krishnaswami’s
   proof at `8126df13`. Silmaril’s proof is in `SSA.Pool`.
   To [rename the reservation, trees and part](comparisons/run-equivariance.md)
-  together, use `LeRet.perm_iff`.
+  together, use `LeRet.perm_iff`. For an indexed stop post or the
+  effect predicates, use [Krishnaswami’s permutation rules at
+  `26b65f27`](comparisons/krishnaswami-perm-runs.md).
 - Build Krishnaswami’s [concrete pool equality](comparisons/run-cong-interface.md)
   with `SSA.SC.EqSemRuns.pool T hE hI hW1 hL` from
   `Silmaril.SSA.RunCong.Interface.Thms`. Supply machine
@@ -304,11 +306,13 @@ partial and total rules’ posts.
 | `d3fc7e26` and `85c8a515` · effects | `NbR.dagger` and `RoR.dagger` prove loop closure. The [direct `CDerOn.effR` induction](comparisons/krishnaswami-effect-gen.md#from-a-pool-promise-to-a-typing) works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs refinement from receiver to donor at flag `false`. The effect clause of an equation is `True`. |
 | `34af3519` · whole locks | [`NbR.acquireFull`](comparisons/krishnaswami-effect-gen.md#pool-guarantees) needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) can block at every proper share. |
 
-Krishnaswami assumes `DetSeq` and `DetLoop` at this pin.
-[Silmaril proves `SSA.SC.DetSeq` on the standard heap](deterministic-sequencing.md).
-The proof replays one terminating path to recover a fresh name
-that the intermediate value may omit. `DetLoop` asks for one
-deterministic witness for the entire loop.
+**Both determinacy premises are proved on the standard heap.**
+Silmaril’s [`RunEffects.DetSeq.standard`](deterministic-sequencing.md)
+replays one terminating path to recover a fresh name that the
+intermediate value may omit.
+[`RunEffects.DetLoop.standard`](deterministic-loops.md) gives one
+deterministic bound for the entire loop, even if the private names
+in bounds for its finite approximations vary.
 See the [later law assembly](comparisons/soundness-26b65f27.md#laws-and-the-discard-correction)
 for the role of fitting starts in discard, observe-discard and
 write-write.
@@ -333,7 +337,8 @@ soundness theorem above can hold.
 ### Getting the joint conclusion from a standard derivation
 
 Krishnaswami’s [`CDerOn.soundOrder_std` at `91606423`](comparisons/krishnaswami-sound-runs.md)
-takes six model or rule hypotheses. For a derivation in this **fixed
+takes six model or rule hypotheses. The two `standard` proofs above
+discharge the model hypotheses. For a derivation in this **fixed
 standard calculus**, use the following Silmaril client. It gives the
 same `SemOrder` conclusion for **any selection of rules**, including
 both effect transfers, `roInv` and `fixUnif`. It uses the segment
