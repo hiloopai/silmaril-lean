@@ -54,7 +54,8 @@ computes the returned value.
 | [`effReg_iff`, `effLab_iff`, `reg_iff`, `lab_iff`][t4] | T4(b,c) for run effects. Given the [semantic pool equation](run-cong-interface.md), W1 suffices. The stoup of the claimed effect can differ from that of the equation. |
 | [`forkJoin_iff`][t4] | An immediate join and sequential execution inherit each other's partial types, using only endpoint validity on runs, W1 and machine equivariance. The [thread law](run-cong-thread-laws.md) supplies the equation. |
 
-T4(a) concerns derivability. The transfer results apply once a
+T4(a) concerns derivability. [All standard heap derivations](run-effect-sound.md)
+give the requisite comparison at either flag. In general the transfer results apply once a
 derivation has supplied the semantic comparison. They require no
 restriction on thread laws and no preservation premise for segment
 predicates. Transfer of a total type still requires total safety of the
