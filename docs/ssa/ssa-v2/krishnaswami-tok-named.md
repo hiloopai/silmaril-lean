@@ -35,6 +35,10 @@ The conclusion gives no equality of the old and new worlds.
 
 ## Relation to pool uniformity
 
+The [later SC release at `efc4d371`](krishnaswami-pool-sides.md)
+proves the symmetric token invariant (T0) under a return condition
+and equality of token keys for each standard formula (F⁺).
+
 The labels here come from `notes/concurrent/refinement.md` §4.15
 at the revision above. The [sequencing and iteration rules][through]
 called T4 and T5 in §7.14 of `notes/concurrent/invariant-safety.md`
