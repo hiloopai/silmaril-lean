@@ -92,7 +92,12 @@ theorem no_label (m : Mode) (ε : Fx) (hd : ε.det) :
 /-- The syntactic S2 principle fails in the system with typed schemas. -/
 theorem not_weakening :
     ¬ (∀ (j : Judg Md (effects N)), WithVectors j → WithVectors (wk loc j)) :=
-  fun h => no_equation N (h _ (ofDer (regions N)).toActions.toVectors)
+  fun h => no_equation N (h _ (.of_der (regions N)))
+
+/-- A concrete failure with the real predicate distinguished on region generators. -/
+theorem real_failure :
+    Graded (unmarked (equation N)) ∧ ¬ Graded (wk loc (unmarked (equation N))) :=
+  unmarked_failure (regions N) (no_equation N)
 
 /-! ## What survives -/
 

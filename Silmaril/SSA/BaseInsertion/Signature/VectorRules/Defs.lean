@@ -102,4 +102,46 @@ inductive Graded {E : EffAlg Md} : Judg Md E → Prop
 /-- Three-flag instance of the same typed rules. -/
 abbrev WithVectors : Judg Md (effects N) → Prop := Graded
 
+variable (N)
+
+/-- The extra flag is true on actions, false on ghost operations.
+The order allows dropping any guarantee. As in the base port,
+labels and semantic validity use only the three predicates in `Fx`. -/
+def realEffects : EffAlg (model N) where
+  E _ := Fx × Bool
+  one := (Fx.one, true)
+  seq a b := (a.1.both b.1, a.2 && b.2)
+  join a b := (a.1.both b.1, a.2 && b.2)
+  star := id
+  act f _ := (Std.actFx f.impl, true)
+  inhale := (Fx.none, false)
+  exhale := (Fx.detNb, false)
+  observe := (Fx.one, false)
+  new := (Fx.detNb, false)
+  par := (Fx.none, false)
+  wk := id
+  le _ a b := a.1.le b.1 ∧ (b.2 = true → a.2 = true)
+  pred π a := a.1.has π
+  pred_seq _ _ _ := Fx.has_both.mp
+  pred_join _ _ _ := Fx.has_both.mp
+  pred_star _ _ := id
+  pred_wk _ _ := id
+  pred_le _ _ _ _ h := h.1.has
+  ro_act f v := (effects N).ro_act f v
+  det_act f v := (effects N).det_act f v
+  not_inhale π := Fx.not_has_none π
+  not_ro_exhale := id
+  not_ro_new := id
+  not_par π := Fx.not_has_none π
+
+variable {N}
+
+/-- Re-express a judgment in the richer algebra, making no new claim
+about the presence of ghost operations. -/
+def unmarked : Judg (model N) (effects N) → Judg (model N) (realEffects N)
+  | .reg m L r P ε => .reg m L r P (ε, false)
+  | .lab m L t M => .lab m L t M
+  | .eqReg L r s P => .eqReg L r s P
+  | .eqLab L t u M => .eqLab L t u M
+
 end SSA.BaseInsertion.Signature

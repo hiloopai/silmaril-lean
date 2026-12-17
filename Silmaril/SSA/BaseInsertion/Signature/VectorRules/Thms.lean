@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.BaseInsertion.Signature.VectorRules.Defs
 public import Silmaril.SSA.BaseInsertion.Signature.Thms
 import Silmaril.Proofs.SSA.BaseInsertion.Signature.VectorRules.Sound
+import Silmaril.Proofs.SSA.BaseInsertion.Signature.VectorRules.Lift
 
 /-! # Inference with typed heap schemas and arbitrary fresh vectors
 
@@ -80,5 +81,38 @@ end WithVectors
 theorem Graded.sound {E : EffAlg Md} {i : Judg Md E} (l : FlagLaws E) (d : Graded i) : i.Valid := by
   have h := WithVectors.sound (d.project l)
   cases i <;> exact h
+
+/-! ## Region grades also tracking the real predicate -/
+
+/-- The extra flag does not alter any predicate used by the calculus. -/
+theorem real_flags : FlagLaws (realEffects N) :=
+  ⟨rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ => rfl, fun _ _ => rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- The extended order is a preorder, has a least unit and is
+stable under strengthening the input. -/
+theorem real_order : OrderLaws (realEffects N) :=
+  ⟨fun _ _ => ⟨Fx.le_refl _, id⟩, fun h k => ⟨h.1.trans k.1, h.2 ∘ k.2⟩,
+    fun h _ => h, fun _ _ => ⟨Fx.one_le _, fun _ => rfl⟩⟩
+
+/-- Substitution acts by identity on these context-independent effects (F1). -/
+theorem real_le_subst (P : Assn Md Γ) (σ : Subst Γ Δ) (a b : Fx × Bool) :
+    (realEffects N).le (P.substS σ) a b ↔ (realEffects N).le P a b := Iff.rfl
+
+/-- The extra predicate is conjunctive for sequencing and join (F5). -/
+theorem real_both (a b : Fx × Bool) :
+    ((realEffects N).seq (Γ := Γ) a b).2 = true ↔ a.2 = true ∧ b.2 = true :=
+  Bool.and_eq_true_iff
+
+/-- Every base proof lifts without claiming the fourth predicate. -/
+theorem unmarked_der {S : Specs (model N)} (d : Der S (effects N) j) :
+    Der S (realEffects N) (unmarked j) := Proofs.unmarked_der d
+
+theorem flags_unmarked (i : Judg (model N) (effects N)) : flags (unmarked i) = i := by
+  cases i <;> rfl
+
+/-- Transport any base witness and enlarged-system exclusion together. -/
+theorem unmarked_failure (d : Der (specs N) (effects N) j) {A : sig.Ty}
+    (h : ¬ WithVectors (wk A j)) : Graded (unmarked j) ∧ ¬ Graded (wk A (unmarked j)) :=
+  ⟨.of_der (unmarked_der d), Graded.not_wk real_flags A (by rwa [flags_unmarked])⟩
 
 end SSA.BaseInsertion.Signature
