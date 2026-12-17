@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `6d7823d17f`](https://github.com/hiloopai/silmaril-lean/commit/6d7823d17f88d0e07c291a394f80a53eaf14318f)
+[public releases through `613e70952a`](https://github.com/hiloopai/silmaril-lean/commit/613e70952a2c11d432309be5d6a33336f20bffaa)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
@@ -310,6 +310,9 @@ Import `Silmaril.SSA.KrishnaswamiEffectGen.Thms` for the
 In `SSA.SC.CEffRegR`, `forkOf` takes any child post that supplies
 the promised resource. `fork` and `forkObs` specialize it to the
 partial and total rules’ posts.
+[Silmaril’s `NbR.child_stop`](krishnaswami-run-effects.md#stop-after-a-child-returns)
+checks the handle’s resource at each admitted return of a
+nonblocking child before appending a stop.
 
 | Source revision | Coverage and premises |
 | --- | --- |
@@ -377,10 +380,12 @@ have different answers.
    possible runs. The total join rule still checks all permitted
    deposits, including those no run produces.
 
-At the public cutoff above these are **source proofs** in
-`SC/Thread/PoolTotDiv` and `SC/{Conc,Std}/EqPoolRunsTot`.
-Together with Krishnaswami’s three tree laws at `af4f7fae` they
-supply both read-only premises of `satOrder_std_ofTrees`.
+Import `Silmaril.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Thms`
+for [the twelve declarations of step 1](comparisons/krishnaswami-pool-total.md).
+Krishnaswami’s `SSA.Machine.SafeDTot.not_divAt` uses the revised
+total predicate `SafeDTotRev True`. At the public cutoff, step 2
+and his three tree laws at `af4f7fae` are **source results**.
+Together they supply both read-only premises of `satOrder_std_ofTrees`.
 
 **Silmaril proves [all eleven standard equations and observe-discard](comparisons/standard-laws-on-runs.md)**
 at either flag, given both run-valid endpoints. At a fitting part,
