@@ -5,7 +5,6 @@ import Silmaril.SSA.RunContexts.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.Example.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlongSteps.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.AxAgree.Thms
-import Silmaril.SSA.KrishnaswamiOpSpecs.Std.ModelBlock.Thms
 
 /-! # Serializing Neel Krishnaswami's child that writes an owned cell -/
 
@@ -16,6 +15,11 @@ open scoped ProdAlg
 noncomputable section
 
 private abbrev T := thr ℕ
+
+-- Eleven author theorems and the three fork laws discharge the entire record.
+private theorem laws : SSA.Ref.PoolThreadLawsRuns T (eff ℕ) :=
+  SSA.Ref.poolThreadLawsRuns SSA.Std.equivariantD16 Heap.w1 stdForkLaws
+
 local instance : SepAlg (Part ℕ (Heap ℕ) T.Fml) := NomSepAlg.toSepAlg ℕ
 local instance : SepAlg (LPart ℕ (Heap ℕ) T.Fml) := NomSepAlg.toSepAlg ℕ
 private abbrev Γ : Ctx SSA.Std.sigD16 := [Ty.base SSA.Std.SBase.loc]
