@@ -132,7 +132,7 @@ proofs after `2cf150ea`. Names here refer to the author source.
 `1a62ff166a140d266b3a9adec333d90c24c56a7f`, notes tree
 `4d367d9e46f3e2f60eb8ad25e3e33bfc2015a8a8`.
 Krishnaswami proves `SC.Std.detSoundOrderIn_totCl_std` and
-discharge of the total premise for discard. For determinacy,
+discharges the total premise for discard. For determinacy,
 `DetConvStart` only needs nondivergence from a fitting start.
 `SC.Std.CDerOn.sound_std_totCl` gives **P6 conditionally**.
 Besides the enabled-rule uniformity guard it takes
@@ -233,13 +233,13 @@ Krishnaswami’s source namespace `SSA`.
   The same pool step and fresh choices work. The set of names
   made known may change. This is a single-step result.
 - `65c6efbd780080efc293bff9c46334581a70db0b` adds
-  `SC.Std.CDerOn.reg_std` and `SC.Std.CEq.ctxEq_std` with
+  [`SC.Std.CDerOn.reg_std` and `SC.Std.CEq.ctxEq_std`](comparisons/krishnaswami-partial-ro.md) with
   just the enabled-rule uniformity guard. The latter takes a
   **region** equation at either flag and gives
   `Pool.Fill.CtxEqRuns`. The segment names retain their
   acquisition restriction.
 - `1d6c8bd434038c55485d537832a945dc6a7d673c` proves
-  R3–R5 and R7–R9 of `total-runs.md` §10.7 for **T↓**.
+  [R3–R5 and R7–R9](krishnaswami-total-routine.md) of `total-runs.md` §10.7 for **T↓**.
   `SC.Pool.TotBelow.run_tripleTotal` gives the closed SC
   scheduler triple with a supported post and a nonempty formula
   type, using equivariance, W1, no invention and I0. Start at
@@ -294,11 +294,11 @@ T1r–T4r are now the default. T1–T5 retain their historical meaning.
 The names in `invariant-safety.md` §7.12 were proposals at this
 manuscript revision.
 
-| Decision 72 | How to use the proofs through `945d6214` |
+| Decision 72 | Rule tables and public hypotheses |
 | --- | --- |
 | (a) Partial safety on runs, total safety thread by thread, effects on the run order in both modes. Both equation flags compare pools on runs. | In `SSA.V945d6214.Ref.CJudg`, use `Sem` for the former [`SemOrder`](#getting-the-joint-conclusion-from-a-standard-derivation). `SemRunsSeg` and `SemSeg` both use segment effects. |
 | (b) Either flag at equation-to-effect transfer | Through `2cf150ea` the source constructors use `false`. See [the later rule change](#which-source-files-changed). Silmaril’s [`sound_extended`](comparisons/run-effect-rules.md#choosing-an-entry-point) admits partial subsumption and outer total transfer with checks on the enabled steps. Total transfer retains the receiver's own total typing. Adding it alongside unrestricted total `roInv` breaks soundness by [G1](comparisons/total-invariant-on-runs.md). |
-| (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The [standard algebra at `ff77e904`](krishnaswami-step2.md) gives the whole-share generator exactly that tag. Earlier algebras and the atomic generator retain their earlier grades. |
+| (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The [standard algebra at `ff77e904`](krishnaswami-step2.md) assigns `Fx.nbOnly` to the generator. The earlier SC and the atomic algebras assign `Fx.none`. |
 | (d) To discard a tree, require `∃ e, c ≤ ret e` | Read-only permits refinement of bottom. [Krishnaswami’s `roEndsTot`](#from-totality-to-read-only-discard) supplies the return bound for total read-only regions. |
 
 At `8f8ab9a1` the manuscript listed a partial-only invariant rule (Q),
@@ -690,8 +690,8 @@ For [T4 on the standard heap](../guides/ssa-round-names.md),
 a known name missing from the target round can reach the outside
 on the source only from an initial table payload or an earlier
 outside deposit, even for potential disclosure through a chain
-of acquisitions and joins. [A cache](../guides/ssa-round-receipt.md)
-shows why this supply does not imply receipt on the given
+of acquisitions and joins. Silmaril’s [cache example](../guides/ssa-round-receipt.md)
+in [#13152](https://github.com/hiloopai/silmaril-lean/pull/13152) shows why this supply does not imply receipt on the given
 source schedule under fixed-start coverage. With uniform
 comparison, `leR_took` forces receipt if another fitting test
 removes the supplies and preserves the observable publication.
@@ -806,9 +806,10 @@ square and silence give [all three finite observations](comparisons/loop-cuts.md
 for arbitrary valid threaded bodies. On the standard heap,
 [initial autonomous divergence agrees](comparisons/loop-divergence.md).
 After interaction the converted loop matches divergence of the
-original at each observer state. For a [terminating private conversion](comparisons/loop-silent-transfer.md), the converted loop
-also refines the original on the standard heap, even with
-multiple outcomes.
+original at each observer state. For a [terminating private conversion](comparisons/loop-silent-transfer.md),
+Silmaril proves in [#13153](https://github.com/hiloopai/silmaril-lean/pull/13153)
+that the converted loop refines the original on the standard
+heap, even with multiple outcomes.
 Divergence therefore agrees at **each** observer state under
 the square. Only transfer of infinitely many marks from the
 original remains. With a unique conversion result and final heap, it suffices to
@@ -860,7 +861,7 @@ hypotheses from the general refutations.
 
 | Question | What is still missing |
 | --- | --- |
-| [Threaded S8](comparisons/partial-outer.md) | [Full λ_lab equality](comparisons/original-trees.md) gives identical annotated trees before erasure and agrees in every concurrent context. For **derivations**, partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires **both** a serialization (`forkJoin` or `forkFirst`) and an exchange (`forkFork` or `forkPast`), even with all remaining laws. For the full table it suffices to compare [the common inputs admitting divergence](comparisons/divergent-exits.md), which may also admit returns. [One total typing](../guides/ssa-heap-total.md) or [two read-only partial typings](comparisons/read-only-exits.md) suffice at either flag, even with pure uniformity. |
+| [Threaded S8](comparisons/partial-outer.md) | [Full λ_lab equality](comparisons/original-trees.md) gives identical annotated trees before erasure and agrees in every concurrent context. For **derivations**, partial lifting for regions and labels is equivalent. In [#13149](https://github.com/hiloopai/silmaril-lean/pull/13149), the [`PartialOuter` client](../../../tests/ssa/PartialOuter.lean) compares two standard heap schedulers differing by an unreachable entry. Deriving their outer equation requires **both** a serialization (`forkJoin` or `forkFirst`) and an exchange (`forkFork` or `forkPast`). Sufficiency remains open, even though the trees are equal. For the full table it suffices to compare [the common inputs admitting divergence](comparisons/divergent-exits.md), which may also admit returns. [One total typing](../guides/ssa-heap-total.md) or [two read-only partial typings](comparisons/read-only-exits.md) suffice at either flag, even with pure uniformity. |
 | [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | [One incoming cell is the exact inner limit](comparisons/havoc-depth.md) for precise exchange and absorption across allocation when returning the fresh address. The outer derivation for unbounded inputs remains open. Check changing writes and choice separately. Exchange across free fails. [Absorption across free](comparisons/havoc-derivations.md#free-absorption-is-independent) is semantically valid but underivable at either flag even in the full original concurrent heap table. The counterexample uses a precise predicate over at most three cells. |
 
 **Base M9 is refuted at the empty table.** With all five standard
@@ -1547,6 +1548,7 @@ supported upper tree by well-founded recursion on these
 indices. The body witnesses can depend on the ghost.
 
 **[Amalgamation (A∪) fails even for compatible holdings (O1(c))](comparisons/coherent-union.md).**
+In [#13150](https://github.com/hiloopai/silmaril-lean/pull/13150),
 Silmaril proves Krishnaswami’s proposed lock counterexample.
 Take and release a level-zero lock protecting the empty part.
 On the unheld whole at ceiling 0, returning immediately is a

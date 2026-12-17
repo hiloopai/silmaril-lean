@@ -10,6 +10,8 @@ public import Silmaril.SSA.KrishnaswamiForkRuns.Thms
 public import Silmaril.SSA.KrishnaswamiFrameRuns.Thms
 public import Silmaril.SSA.KrishnaswamiJudgRuns.Thms
 public import Silmaril.SSA.KrishnaswamiLawRuns.Thms
+public import Silmaril.SSA.KrishnaswamiLift.Generic.Thms
+public import Silmaril.SSA.KrishnaswamiPartialRo.Thms
 public import Silmaril.SSA.KrishnaswamiPermRuns.Thms
 public import Silmaril.SSA.KrishnaswamiPoolEnvHeap.Thms
 public import Silmaril.SSA.KrishnaswamiPoolRunsLaw.Thms
@@ -30,6 +32,7 @@ public import Silmaril.SSA.KrishnaswamiStep2.Thms
 public import Silmaril.SSA.KrishnaswamiSwitch.Thms
 public import Silmaril.SSA.KrishnaswamiTokNamed.Thms
 public import Silmaril.SSA.KrishnaswamiTotalClosures.Thms
+public import Silmaril.SSA.KrishnaswamiTotalRoutine.Thms
 public import Silmaril.SSA.KrishnaswamiTotalRuns.Thms
 public import Silmaril.SSA.KrishnaswamiUnifRuns.Thms
 public import Silmaril.SSA.Krishnaswami2cf150ea.Thread.PoolLoopCong7.Thms
