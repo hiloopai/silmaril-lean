@@ -68,7 +68,7 @@ Lean names for the new reading** at this pin.
 
 | Decision 72 | How to use the released proofs |
 | --- | --- |
-| (a) Partial safety on runs, total safety thread by thread, effects on the run order in both modes. Both equation flags compare pools on runs. | Use [`SemOrder`](#getting-the-joint-conclusion-from-a-standard-derivation). `SemRuns` still uses segment effects. The planned `SemOrder → Sem` and `Sem → SemSeg` renames would change which theorem a plain name denotes. |
+| (a) Partial safety on runs, total safety thread by thread, effects on the run order in both modes. Both equation flags compare pools on runs. | Use [`SemOrder`](#getting-the-joint-conclusion-from-a-standard-derivation). `SemRuns` still uses segment effects. The planned `SemOrder → Sem` and `Sem → SemSeg` renames would give the plain name a different predicate. |
 | (b) Either flag at equation-to-effect transfer | The source constructors still use `false`. Silmaril’s [`sound_extended`](comparisons/run-effect-rules.md#choosing-an-entry-point) admits partial subsumption and outer total transfer with checks on the enabled steps. Total transfer retains the receiver's own total typing. Adding it alongside unrestricted total `roInv` breaks soundness by [G1](comparisons/total-invariant-on-runs.md). |
 | (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The released standard algebra still gives the generator no tag. |
 | (d) To discard a tree, require `∃ e, c ≤ ret e` | Read-only permits refinement of bottom. [Krishnaswami’s `roEndsTot`](#from-totality-to-read-only-discard) supplies the return bound for total read-only regions. |
@@ -364,7 +364,7 @@ from the [invariant-safety tests in §7.14](#two-definitions-of-determinacy).
 | D1 · Disclosure | At **each** reachable state an observer may obtain a token through a chain of free locks or stopped threads. E2 asks whether the source round must first have received the secret. |
 | D2 · Repair | Restore the original name **before** the move that makes the payload accessible. Releasing one lock can give a sibling access to a second lock. |
 | D3 · Table | Omit entries created by the rest after the **start** of the round. Cutting at feedback can require creating an already known id. Prove that the round cannot acquire tokens for the omitted entries even after its result goes out. |
-| D4 · Fresh names | One infinite run may use every name. Choose names afresh step by step, preserving infinitely many marks inside a prescribed infinite supply. One finite permutation need not suffice. |
+| D4 · Fresh names | One infinite run may use every name. Keep infinitely many marks while choosing all newly created names from a prescribed infinite set, one step at a time. One finite permutation need not suffice. |
 
 For D3 the manuscript proposes **T0** in two forms. Before
 any result from the selected side, (F) should separate the
@@ -437,10 +437,10 @@ and [case (b)](comparisons/loop-retraction.md). In case (c), the
 square and silence give [all three finite observations](comparisons/loop-cuts.md)
 for arbitrary valid threaded bodies. On the standard heap,
 [initial autonomous divergence agrees](comparisons/loop-divergence.md).
-After interaction the converted loop matches divergence of
-the original at each observer state. On the standard heap, for a [terminating private
-conversion](comparisons/loop-silent-transfer.md), the converted loop
-also refines the original, even with multiple outcomes.
+After interaction the converted loop matches divergence of the
+original at each observer state. For a [terminating private conversion](comparisons/loop-silent-transfer.md), the converted loop
+also refines the original on the standard heap, even with
+multiple outcomes.
 Divergence therefore agrees at **each** observer state under
 the square. Only transfer of infinitely many marks from the
 original remains. With a unique conversion result and final heap, it suffices to
