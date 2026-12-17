@@ -17,7 +17,7 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger includes [public releases through `91a53a96eb`](https://github.com/hiloopai/silmaril-lean/commit/91a53a96eb75bfc27a9c1323e3a6064828b06682)
+This ledger includes [public releases through `13e05771b3`](https://github.com/hiloopai/silmaril-lean/commit/13e05771b312f692f32a543106b450e98f840a34)
 on 17 December 2026 and Silmaril’s [proofs of P1 and P2 for total
 runs](comparisons/total-runs.md). The source pin for the 46 notes and
 874 Lean modules is `b0560279ae0041ad8f793478473b08c933f2d774`.
@@ -763,6 +763,14 @@ the layout and two notes. Its Lean and notes trees are
 `2c048fe3e3a7dbfa46f48177d21b4e43cc41d1a8` and
 `a5ac8e25c583d8a5f6cdf03cbd1cb7cc0982e981`.
 
+**When do the two classes give the same tests?**
+[Silmaril translates the closing programs](comparisons/ra-run-contexts.md#when-the-grammars-agree).
+On non-atomic RA, order in Krishnaswami’s tests implies order
+in the independent tests.
+With W1 and growing hole posts the converse holds too, including
+for region and label holes. No growth of intermediate posts need
+be assumed. The translation can shrink them.
+
 **One label derivation, both classes of closing tests.** Each call
 may supply a different argument. The first conjunct uses
 [Silmaril’s context theorem](comparisons/run-contexts.md).
@@ -863,14 +871,17 @@ and [discard](comparisons/discard-on-runs.md). Moving a fork still
 uses totality of the local prefix. P4 would restrict the invariant
 rule to partial mode. Compare the [existing rule test](comparisons/standard-semorder.md#exactly-which-typing-steps-preserve-semantic-truth).
 
-P5 (RA-R1) would interpret partial RA safety by SC validity
-on runs through erasure. The independent [closed non-atomic
-transfer](comparisons/closed-over.md) already proves the end theorem
-from SC validity at a current owned view. It does not define the
-proposed rule interpretation. RA-R2 would compare open RA pools
-whose locks, children and threads transfer views. Neither that
-order nor a sixth SC observation belongs to the source calculus
-at this pin.
+**[P5 (RA-R1) is proved](comparisons/ra-erased-runs.md).**
+Silmaril’s `SSA.RAErasedRuns.raRuns` checks SC validity on the
+erased part in partial mode. It admits one-way subsumption and
+lockset-free read-only invariants. Total safety stays unchanged.
+At a current owned view, `closed` transfers the erased exits,
+divergence and possible deadlock and rules out native faults.
+`run_triple` preserves the frame and gives a current returned
+part. These results concern non-atomic RA. RA-R2 would compare
+open RA pools whose locks, children and threads transfer views.
+Neither that order nor a sixth SC observation belongs to the
+source calculus at this pin.
 
 ### Changing signatures
 
@@ -929,6 +940,8 @@ on two machines. It supplies no arbitrary atomic equation.
 | --- | --- |
 | Closed, non-atomic SC program valid on runs | [Transfer to RA](comparisons/closed-over.md) at a current owned view and an empty principal stop post. Erased outcomes and possible deadlock agree. The [withdrawn race example](comparisons/resource-bounds-5f29657e.md) already fails the SC premise. |
 | Any derived standard heap judgement, either flag | [`SSA.RAStandardOrder.standard` and `rsafe`](comparisons/ra-standard-order.md) give joint soundness and native safety, including both endpoints of equations. `regionEq` and `labelEq` give deadlock-sensitive equality after erasure in Silmaril’s run-typed non-atomic RA tests. The universal native `roInv` premise fails in **both** modes on the heap with natural-number names. |
+| [Partial RA validity on runs (RA-R1)](comparisons/ra-erased-runs.md) | `RAErasedRuns.standard` takes any standard derivation. For semantic typing steps only **total** invariance needs a restoration test. Native partial safety implies the new relation. The fork/join G1 refutes the converse. |
+| [RA in Krishnaswami’s run-typed tests](comparisons/ra-run-contexts.md) | `RARunContexts.ctxLe_iff` and `ctxEq_iff` preserve and reflect SC contextual order and equality after erasure. No growth of hole posts or I0 needed. `regionEq` and `labelEq` take every standard equation at either flag. Test non-atomic RA at a current owned view. |
 | Native RA with inductive determinacy | [`SSA.RAInductiveOrder.standard`](comparisons/ra-inductive-order.md) covers every standard derivation. For **arbitrary true native premises** on natural-number names, `typing_steps_iff` requires disabling `roInv` at flag `false`. First-segment restoration suffices at individual uses. |
 | Step-one pool to native RA world, CAS §4.5 | [`CASWorldBridge.typed_closed`](comparisons/cas-world-bridge.md) gives both invariants at the same known names at every reachable state of a closed, resource-valid standard program from a valid framed start. For arbitrary snapshots, `world_iff` checks support of views, memory and tokens and a fallback formula for detached children. Enlarging the known names alone can fail. |
 | Program mixing ordinary and atomic operations | [Strong SC ⊆ RA ⊆ SC♭](comparisons/mixed-sc-bounds.md) for successful behaviors. Exclude reachable RA faults for the lower bound. Use consecutive histories for the upper. With both premises, agreement of each readable CAS mismatch with the latest value suffices for exact strong-SC outcomes and deadlock. Both inclusions can be strict. |
