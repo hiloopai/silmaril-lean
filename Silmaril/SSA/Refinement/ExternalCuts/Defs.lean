@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolStuck.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.Gen.Thms
+public import Silmaril.SSA.Refinement.NoFault.Rigidity.Defs
 
 /-!
 # Cuts at external thread nodes
@@ -66,10 +67,8 @@ def AllCuts (c : Tree (thrSigF 𝔸 Fml S).R X) (p : Part 𝔸 W Fml)
 def Generators (π : Pred) (c : Tree (thrSigF 𝔸 Fml S).R X) (p : Part 𝔸 W Fml) : Prop :=
   AllCuts M sem Sp s c p (thrGen π)
 
-/-- Absence of the fifth observation in every permitted test. -/
-def NeverStuck (c : Tree (thrSigF 𝔸 Fml S).R X) (p : Part 𝔸 W Fml) : Prop :=
-  ∀ (E : Pool.Env 𝔸 W Fml X) [MulAction (FinPerm 𝔸) E.Q] (D : Finset 𝔸) (q : E.Q) (t : 𝔸)
-    (T : Tbl 𝔸 W Fml) (o : Option Fml), s ⊆ D → Start E D T t p o q → StopOk sem Sp o →
-    Fits sem (Cfg.one T t c p o) (E.part q) → ∀ q', ¬ StuckAt M sem E D (Cfg.one T t c p o) q q'
+/-- Absence of the fifth observation, using the existing joint-deadlock test. -/
+abbrev NeverStuck (c : Tree (thrSigF 𝔸 Fml S).R X) (p : Part 𝔸 W Fml) : Prop :=
+  Refinement.NoFault.Avoids M sem {Refinement.Observations.dead} Sp s c p
 
 end SSA.ExternalCuts

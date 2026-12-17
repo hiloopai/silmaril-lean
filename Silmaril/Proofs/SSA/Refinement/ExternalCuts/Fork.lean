@@ -104,7 +104,7 @@ when its child waits forever for a move by the environment. -/
 theorem neverStuck_fork_bot
     (hs : M.SafeDRev sem (fun _ => Set.univ) Sp s (forkN P Q c (fun _ => ⊥)) p) :
     NeverStuck M sem Sp s (forkN P Q c (fun _ => ⊥)) p := by
-  rintro E _ D q t T o hD _ ho hF q' ⟨D', σ, hr, _, hd⟩
+  rintro E _ D q t T o hD _ ho hF _ rfl q' ⟨D', σ, hr, _, hd⟩
   rcases fork_shape (t := t) hr rfl with hf | ⟨⟨r, ht⟩, _⟩
   · have hG := GoodRev.reach hr (good_one_of_safeDRev hs hD ho hF)
     obtain ⟨_, _, _, _, _, hst, _⟩ := fork_progress hG (hf ▸ FMap.val_single_self _ _)
@@ -136,6 +136,6 @@ theorem leR_fork_acquire_release {ℓ : 𝔸}
   · intro a _ _ _ pp' _ _ _
     exact LeSRev.refl (Machine.safeD_botRev _ _ _ pp')
   · intro E _ D q t T o hD hK ho hF q' hst
-    exact (neverStuck_fork_bot hs E D q t T o hD hK ho hF q' hst).elim
+    exact (neverStuck_fork_bot hs E D q t T o hD hK ho hF _ rfl q' hst).elim
 
 end SSA.ExternalCuts.Proofs
