@@ -1,7 +1,7 @@
 # Choosing the meaning of a total SC judgement
 
 [**Neel Krishnaswami**][notice] selects hereditary total validity (T⇓)
-in *ssa-v2*, Decision 76. In Silmaril, **opt in by name**. Import
+in *ssa-v2*, Decision 76 at `1fa142a6`. In Silmaril, **opt in by name**. Import
 [`Silmaril.SSA.KrishnaswamiTotalMode.SC.Thms`][std] and use
 `SSA.TotalMode.SC.sound_std hU h`. Use `sound_std_lvl hU h` on
 the same derivation `h` for the earlier level-indexed conclusion.
@@ -28,6 +28,13 @@ For a total triple, [hereditary closure][closures] allows refinement of
 a prefix under a supported continuation at a smaller ordinal stage.
 It retains run validity. The separate pointwise relation (T↓) uses
 an upper tree with an original total triple.
+
+At this pin each [ordinal stage][stage] requires a total step or
+prefix refinement even at a part with no fitting start. The later
+`lean/SSA/SC/Thread/PoolTotBelow.lean` at
+`5f8fd95005f04ba6983abaffe609391fd9468fa3` makes that requirement
+conditional on `HasStart`. The `SSA.TotalMode` API keeps the
+`1fa142a6` condition.
 
 The [judgement lemmas][judg] relate the two readings to each other
 and to interpretations parameterized by a total safety relation.
@@ -147,6 +154,7 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [defs]: ../../../Silmaril/SSA/KrishnaswamiTotalMode/SC/Defs.lean
 [judg]: ../../../Silmaril/SSA/KrishnaswamiTotalMode/SC/Judg/Thms.lean
 [generic]: ../../../Silmaril/SSA/KrishnaswamiTotalMode/SC/Sound/Thms.lean
+[stage]: ../../../Silmaril/SSA/KrishnaswamiTotalClosures/Thread/PoolTotBelow/Defs.lean
 [closures]: krishnaswami-total-closures.md
 [soundin]: krishnaswami-sound-in.md
 [local]: krishnaswami-local-ends.md
