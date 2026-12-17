@@ -15,6 +15,8 @@ plain names, retain their meaning. The shared judgement type still has
 historical field notation. Write `TotalMode.Ref.CJudg.Sem E j` explicitly
 when you want the modern SC conclusion.
 
+A later release adds [guarded total validity and native RA adequacy](krishnaswami-started-ra.md).
+
 ## Which theorem should I use?
 
 | Goal | Name under `SSA.TotalMode` | What the total typing uses |
