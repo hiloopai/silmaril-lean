@@ -2,7 +2,9 @@ module
 
 public import Silmaril.SSA.PoolScripts.History.Defs
 public import Silmaril.SSA.PoolScripts.Runs.Thms
+public import Silmaril.SSA.PoolScripts.Schedule.Thms
 import Silmaril.Proofs.SSA.PoolScripts.History.Read
+import Silmaril.Proofs.SSA.PoolScripts.History.Ambient
 
 /-! Literal finite histories of script tests and ambient runs.
 Original Silmaril proofs for Neel Krishnaswami's SC pools, Unif §4.15. -/
@@ -63,5 +65,34 @@ theorem Play.along (hp : Play M sem w D allow xs ps) (hv : Visible w D)
     Along M sem (w.env D allow) ((w.history D allow n).map (Event.rename (ps n)))
       ((xs 0).withEnv (w.atPos D 0)) ((xs n).withEnv (ps n • w.atPos D n)) :=
   (reach_history_iff hv).mp (hp.reach live)
+
+variable {us : ℕ → Whole S E} {u₀ u₁ u₂ : Whole S E} {es es' : ℕ → Option (PoolTraces.Letter E)}
+
+omit [Nominal A X] in
+/-- Read the exact outside history of a prescribed schedule. Selected
+stretches and sibling ticks contribute only pool steps. -/
+theorem along_schedule (run : ∀ i < n, ∃ r, (sys M sem E).SReach (us i) r ∧ Tick M sem E r (es i) (us (i+1))) :
+    Along M sem E (ambientHistory es n) (us 0) (us n) :=
+  Proofs.along_schedule run
+
+variable [∀ k, Nominal A (S.Arg k)] {q : ℕ → Side S E}
+
+/-- Record the literal prefix as a native history of the test, up to any
+position in the next stretch. No visibility premise is needed. -/
+theorem Recording.along (ok : allow 1) (rc : Recording M sem E w xs q)
+    (live : ∀ j < n, w.active j) (tailSteps : Steps M sem (w.frame n) (xs n) t) :
+    Along M sem (w.env D allow) (w.history D allow n)
+      ((xs 0).withEnv (w.atPos D 0)) (t.withEnv (w.atPos D n)) :=
+  Proofs.along_recording ok rc live tailSteps
+
+omit [Nominal A X] in
+/-- Assemble the same prefix and trailing stretch in the original environment,
+keeping its complete observable history, including unmarked moves. -/
+theorem Recording.along_ambient (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
+    (rc : Recording M sem E w xs q) (tr : Prescribed M sem E w q es)
+    (hj : JRel sem E u₀ ((xs 0).withEnv (q 0))) (live : ∀ j < n, w.active j)
+    (tailSteps : Steps M sem (w.frame n) (xs n) t) :
+    ∃ u₁, JRel sem E u₁ (t.withEnv (q n)) ∧ Along M sem E (ambientHistory es n) u₀ u₁ :=
+  Proofs.along_ambient hw hm rc tr hj live tailSteps
 
 end SSA.PoolScripts
