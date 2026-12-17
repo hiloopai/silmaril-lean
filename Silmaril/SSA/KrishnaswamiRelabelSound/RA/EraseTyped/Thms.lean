@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiRelabelSound.Conc.EraseAct.Thms
 public import Silmaril.SSA.KrishnaswamiRelabelSound.RA.Ghost.Thms
 public import Silmaril.SSA.KrishnaswamiAtomicErasure.RA.EraseTyped.Thms
+import Silmaril.SSA.KrishnaswamiInterpErasure.Compatibility.Model.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/RA/EraseTyped.lean
    Revision b386361f1474bef0a1fa8e1767dde391a16f02b7. See docs/ssa/ssa-v2/krishnaswami-relabel-sound.md. -/
@@ -67,7 +68,7 @@ end ETm
 
 namespace RAV
 
-open SSA.RAV SSA.RunOrder.RAV
+open SSA.RAV
 open SSA.Designated.SC.Std (model specs thr)
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
@@ -78,6 +79,12 @@ theorem overT_restrict_ghostIncl :
     (overT 𝔸).MR.restrict
       (RelabelSound.ghostIncl 𝔸 (Std.asigD16 𝔸) (TyDen (Std.base 𝔸)) (Heap 𝔸)).withView = mach 𝔸 :=
   (over 𝔸).restrict_machT (El := TyDen (Std.base 𝔸))
+
+-- The earlier standard triples are phrased using model-based erasure.
+private theorem erased_tree {A : Std.sigD16.Ty} (r : CTm (thr 𝔸) [] .nil (.arr A) .reg) :
+    r.er.den (thr 𝔸) ((model 𝔸).cenv .nil PUnit.unit) =
+      r.erased.tree (thr 𝔸) ((model 𝔸).cenv .nil PUnit.unit) := by
+  rw [CTm.erased_eq_er (I := model 𝔸), Designated.ETm.tree_eq_den (I := model 𝔸)]
 
 /-- From a current owned part in the lifted precondition and any compatible frame,
 the annotated program and its erasure give the same ordinary outputs. Neither faults. -/
@@ -100,9 +107,9 @@ theorem outR_er_mach_std (h𝓔 : 𝓔.ActValid) (hR : ¬ Rl false .eqEffectReg)
       ¬ RPoolFaults (mach 𝔸)
         (St.init (r.erased.den₀ (thr 𝔸)
           ((model 𝔸).cenv .nil PUnit.unit)), Views.init V) m :=
-  have h := outR_er_std h𝓔 hR hR' h hPre hp hcur hj
-  ⟨h.1.trans (RelabelSound.ETm.outR_den₀ r.erased _ overT_restrict_ghostIncl _ m), h.2.1,
-    fun hF => h.2.2 ((RelabelSound.ETm.faults_den₀_iff r.erased _ overT_restrict_ghostIncl).2 hF)⟩
+  have h := erased_tree r ▸ RunOrder.RAV.outR_er_std h𝓔 hR hR' h hPre hp hcur hj
+  ⟨h.1.trans (RelabelSound.ETm.outR_den₀ (T := thr 𝔸) r.erased _ overT_restrict_ghostIncl _ m), h.2.1,
+    fun hF => h.2.2 ((RelabelSound.ETm.faults_den₀_iff (T := thr 𝔸) r.erased _ overT_restrict_ghostIncl).2 hF)⟩
 
 /-- RA-T1′ in partial mode on the standard machine without ghost steps. Every exit has
 a fresh representative preserving the frame, increasing the view weakly and satisfying
@@ -119,8 +126,8 @@ theorem run_triple_er_mach_std (h𝓔 : 𝓔.ActValid)
       (St.init (r.erased.den₀ (thr 𝔸)
         ((model 𝔸).cenv .nil (PUnit.unit : (model 𝔸).env []))))
       ((over 𝔸).upPre Pre) (plusR ((over 𝔸).upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
-  (RelabelSound.ETm.poolTripleV_den₀_iff r.erased _ overT_restrict_ghostIncl).1
-    (run_triple_er_std h𝓔 hR hR' h hPre)
+  (RelabelSound.ETm.poolTripleV_den₀_iff (T := thr 𝔸) r.erased _ overT_restrict_ghostIncl).1
+    (erased_tree r ▸ RunOrder.RAV.run_triple_er_std h𝓔 hR hR' h hPre)
 
 /-- RA-T1′ in total mode on the same machine. The derivation returns the initial
 observation assertion alongside `Q`. Divergence and deadlock are excluded. -/
@@ -137,8 +144,8 @@ theorem run_tripleTotal_er_mach_std (h𝓔 : 𝓔.ActValid)
       (St.init (r.erased.den₀ (thr 𝔸)
         ((model 𝔸).cenv .nil (PUnit.unit : (model 𝔸).env []))))
       ((over 𝔸).upPre Pre) (plusR ((over 𝔸).upQ (fun _ => exitPostT Q) ∅)) :=
-  (RelabelSound.ETm.poolTripleTotalV_den₀_iff r.erased _ overT_restrict_ghostIncl).1
-    (run_tripleTotal_er_std h𝓔 hR hR' h hPre)
+  (RelabelSound.ETm.poolTripleTotalV_den₀_iff (T := thr 𝔸) r.erased _ overT_restrict_ghostIncl).1
+    (erased_tree r ▸ RunOrder.RAV.run_tripleTotal_er_std h𝓔 hR hR' h hPre)
 
 end RAV
 
