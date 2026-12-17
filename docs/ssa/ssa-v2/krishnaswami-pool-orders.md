@@ -13,6 +13,9 @@ in `notes/concurrent/signature-proposal.md` §1.7. Silmaril supplies the
 See the [notice](../../../NOTICES/KrishnaswamiSSA/README.md) for the original
 `80df7eaef18731316a51ccf036a32b6eb662b033` pin and third-party credits.
 
+For the subsequent [effect rules on runs](run-effects.md), including
+whole and shared acquisition, use `SSA.RunEffects`.
+
 ## Choose an order
 
 The names below are relative to `SSA.PoolOrders`. The [shared header](../../../Silmaril/SSA/KrishnaswamiPoolOrders/Compatibility/Orders/Thms.lean)
