@@ -20,7 +20,7 @@ section Systems
 variable {A St : Type*} {S : Sys St} {act : FinPerm A → St → St}
   {nm : St → Finset A} {K : St → Prop} {s₀ : St} {F : Set A}
 
-/-- Restricting marked progress in this way loses no witnesses of existence. -/
+/-- The restriction preserves existence of marked progress. -/
 theorem marked_iff (r : S.Renames act nm K) (k : K s₀) (inf : F.Infinite) :
     (S.into (S.Renamed act nm s₀ F S.Inf)).Inf s₀ ↔ S.Inf s₀ :=
   ⟨Sys.Inf.of_into, Sys.Inf.rename r k inf⟩
