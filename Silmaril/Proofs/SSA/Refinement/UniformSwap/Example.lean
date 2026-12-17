@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformSwap.CheckedCuts.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.RankBound.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.RankLaws.Thms
 public import Silmaril.SSA.Refinement.UniformReserve.Fresh.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawForkJoinR.Thms
 
@@ -111,6 +113,20 @@ theorem loop_on_runs : CEqLab (RunOrder.SC.Std.poolEq ℕ) K loopL loopR M := by
     (s := ForgetLocation.exit) (.lam (.app .unit .stoup)) (validLabel_of_der (.stoup .part))
     (validLabel_of_der Fresh.step.toCDer) (validLabel_of_der (.snd .part (.stoup .part))) (validLabel_of_der dh)
     square_on_runs (finiteBranching _) (Ref.UniformSwap.markedCuts_of_joined joined_source)
+
+theorem no_drop : Ref.UniformSwap.NoRankDrop M left right := by
+  intro γ x p mem D env E act V i o q start fit a b _
+  apply (Sys.MarkRank.below_iff_rank a b).mp
+  intro k yes
+  have safe := ((sound_rules (j := .lab _ _ _ _) square) γ x p mem D env start.part).2.2.2.safe
+  have cmp : RankAt (model ℕ).Mt (thr ℕ).sem k D (left.den γ x) (right.den γ x) p.1 := by
+    cases γ
+    have rhs : right.den () x = Tree.bind (Tree.ret ()) (fun _ : Unit => again) := by
+      rw [Tree.ret_bind]; rfl
+    erw [projected, rhs]
+    erw [rhs] at safe
+    exact rank_fork_join k (Tree.childStops_ret ()) safe
+  exact cmp E V i o q start fit yes
 
 end Proofs
 
