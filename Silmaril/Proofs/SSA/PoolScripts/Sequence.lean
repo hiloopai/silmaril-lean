@@ -11,7 +11,7 @@ namespace SSA.PoolScripts.Proofs
 variable {V : Type*} {T : Sys V} {x y : V}
 
 /-- One move, with a finite (possibly empty) stretch of pool steps before it. -/
-def Leg (T : Sys V) (x : V) (b : Bool) (y : V) : Prop :=
+abbrev Leg (T : Sys V) (x : V) (b : Bool) (y : V) : Prop :=
   ∃ z, T.SReach x z ∧ T.move z b y
 
 theorem finite_sequence (h : T.Reach x y) :

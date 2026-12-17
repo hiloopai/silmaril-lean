@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.PoolScripts.Defs
 import Silmaril.Proofs.SSA.PoolScripts.Names
 import Silmaril.Proofs.SSA.PoolScripts.Pass
+import Silmaril.Proofs.SSA.PoolScripts.Recover
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, SC Unif §4.15 (T1–3).
 See the [guide](../../../docs/ssa/ssa-v2/comparisons/pool-scripts.md). -/
@@ -98,5 +99,18 @@ theorem Play.agree (h : Play M sem w D allow xs ps) {j : ℕ} (hij : i ≤ j)
     (live : ∀ k, i ≤ k → k < j → w.active k) :
     ∀ a ∈ w.seen D i, ps i a = ps j a :=
   Proofs.play_agree h hij live
+
+/-- Reads of an entire finite word, including a possible trailing stretch of selected steps. -/
+theorem reach_iff {n : ℕ} (len : ∀ i, w.active i ↔ i < n) {v : Cursor A W F} (hv : v.pos = n) :
+    (sys M sem (w.env D allow)).Reach (s.withEnv (w.atPos D 0)) (t.withEnv v) ↔
+      ∃ xs ps, xs 0 = s ∧ Play M sem w D allow xs ps ∧ ps n • w.atPos D n = v ∧
+        Steps M sem v.part (xs n) t :=
+  Proofs.reach_iff len hv
+
+/-- Infinite coverage is equivalent to one coherent play of all positions. -/
+theorem inf_iff :
+    (sys M sem (w.env D allow)).Inf (s.withEnv (w.atPos D 0)) ↔
+      (∀ i, w.active i) ∧ ∃ xs ps, xs 0 = s ∧ Play M sem w D allow xs ps :=
+  Proofs.inf_iff
 
 end SSA.PoolScripts
