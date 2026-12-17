@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.CASContinuation.Defs
+public import Silmaril.SSA.CASContinuation.Bind.Thms
 import Silmaril.Proofs.SSA.CASContinuation.Names
 
 /-! Outcome erasure and stale timestamps on the atomic scheduler of

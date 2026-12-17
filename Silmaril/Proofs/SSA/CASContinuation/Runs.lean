@@ -107,12 +107,19 @@ theorem observed_eq (h : Same c m d n) : observed c m = observed d n := by
   · rw [observed_safe f, observed_safe (fun g => f (h.faults.mpr g))]
     simp only [h.returns, h.diverges]
 
-theorem after_cas {V U : RA.View A} {b : Bit}
-    (run : RPoolExitsV (machine A) (casPool A, Views.init V) m B b U n)
-    (σ : CASChoice.Pool A X) : Same (σ, Views.init U) n (σ, Views.init V) m := by
-  obtain ⟨rfl, fm, _, _, l, hl, t, _, rfl⟩ := cas_clean run
+theorem reset {Y : Type} [Nominal A Y] {out : Val A → Y} {y : Y} {V U : RA.View A}
+    (hs : HasSupp (CASWinners.Flip.program out))
+    (run : RPoolExitsV (Atomic.mach A) (St.init (CASWinners.Flip.program out), Views.init V) m B y U n)
+    (τ : CASChoice.Pool A X) : Same (τ, Views.init U) n (τ, Views.init V) m := by
+  obtain ⟨rfl, fm, _, _, l, hl, t, _, rfl⟩ := CASWinners.Flip.clean hs run
   refine same (G := B) ⟨rfl, ViewsEq.init ?_, MemEq.same fun a ha => ?_⟩
   · exact fun x hx => RA.View.set_ts_ne V t (fun eq => hx (eq ▸ hl))
   · exact FMap.val_eq_none fun hit => Finset.disjoint_left.mp fm ha (FMap.dom_subset_supp _ hit)
+
+theorem after_cas {V U : RA.View A} {b : Bit}
+    (run : RPoolExitsV (machine A) (casPool A, Views.init V) m B b U n)
+    (σ : CASChoice.Pool A X) : Same (σ, Views.init U) n (σ, Views.init V) m :=
+  reset (CASWinners.Flip.supported fun π w => ((tested A).equiv none π w).symm)
+    (cas_run.mp run) σ
 
 end SSA.CASContinuation.Proofs
