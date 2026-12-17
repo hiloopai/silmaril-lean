@@ -12,9 +12,14 @@ The [switch][switch] at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`
 makes mutual run order the standard equality and drops the axiom exchanging
 two acquisitions. The comparison uses the [published calculus][cut] at
 `aec6fb553e800aebde68380dab7b86ef6da49fba`.
-The refinement note, RA adequacy and atomic world steps are unchanged through
-`689b6d0ecb6b53ec173fd19382d91d3a749f3f63`. See the [notice][credit]
-for the original pin and third-party credits.
+See the [notice][credit] for the original pin and third-party credits.
+
+At `40205948d21147ae5b2b42aff969102051e0c930` the note still lists
+RA out⁺ as open (lines 1913–1914). In `lean/SSA/RA/Adequacy.lean`,
+the author now calls the equality on runs `eqPool` and the four-clause
+equality `eqPoolS`. This guide uses the published names `eqPoolR`
+and `eqPool`, respectively. The scheduler, SC `LeR` and `outPlus`,
+and atomic world steps are unchanged.
 
 Krishnaswami supplied the machines, [SC observation][sc], run order,
 derivations and programs. The RA observation and proofs below are new
