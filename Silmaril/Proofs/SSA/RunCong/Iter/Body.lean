@@ -60,7 +60,6 @@ private theorem valid_up (hW : NomSepAlg.W1 𝔸 W) (hc : BodyValid M sem J sd c
 variable (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
   (hI : M.NoInvent)
   (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-  (hJ : ∀ D₁ D₂, D₁ ⊆ D₂ → J D₁ ⊆ J D₂)
   (hcs : FunSupports (↑sd : Set 𝔸) c) (hcs' : FunSupports (↑sd : Set 𝔸) c')
   (hc : Iter.BodyValid M sem J sd c) (hc' : Iter.BodyValid M sem J sd c')
 
@@ -104,11 +103,6 @@ theorem rounds (hle : BodyLe M sem J sd c c') (n : ℕ) :
     have hv := ValidRuns.bind hW hM hE hI hsem hd hsd (hc D a p hsd ha hm)
       (fun D' z r hD hz hmem => (hk D' z r hD hz hmem).valid)
     exact (LeRet.bind_left hW hM hE hI hsem hd hsd (hle D a p hsd ha hm) hv htail.valid).trans htail
-
-include hJ in
-theorem from_bodies (hle : BodyLe M sem J sd c c') : RoundsHyp M sem J sd c c' :=
-  ⟨hW, hM, hE, hI, hsem, hJ, hcs, hcs', hc, hc', fun D a p hs ha hp n =>
-    ⟨n, n, le_rfl, le_rfl, rounds hW hM hE hI hsem hcs hcs' hc hc' hle n D a p hs ha hp⟩⟩
 
 end Iter.Proofs
 

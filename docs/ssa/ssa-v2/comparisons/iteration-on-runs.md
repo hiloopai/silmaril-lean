@@ -10,31 +10,28 @@ The new Silmaril proof (2026-12-17) adapts Krishnaswami’s
 
 ## Comparing bodies
 
-[**`SSA.Pool.LeRet.dagger_runs`**][api] proves row 2 for arbitrary
+[**`SSA.Pool.LeRet.dagger_of_body_runs`**][api] proves row 2 for arbitrary
 threaded bodies. At each supported entry in the common invariant
 `J`, compare the two bodies in `LeRet` and show both valid on runs
 for `sumPost Set.univ (J D)` at the names `D` known on return.
 Then their loops are ordered at every such initial entry.
-`EquivRet.dagger_runs` lifts mutual refinement.
+`EquivRet.dagger_of_body_runs` lifts mutual refinement.
 
 Krishnaswami supplied [sequencing on runs][bind] at
 `952b94c28e596adacb74fd2256af33d816556940`. At
 `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f`, his
 `lean/SSA/SC/Thread/PoolLeRLoopRuns.lean` proves the finite clauses
 and `LeRet.dagger_runs_of` with an additional [`ShowsInfS`][inf]
-premise. The new theorem has the same arguments through invariant
-membership and discharges both infinite clauses. The first client
-below constructs exactly that premise.
-
-Krishnaswami’s later §4.15 at
-`4b7f6b5085ac930ff26a10957c82338f8e0799eb` proposes putting the
-more general `LoopHyp` on runs. The independent proof here works
-directly at a common feedback value. It leaves comparisons between
-different state representations to separate rules.
+premise. In `5681a2c5c2862dfde90b9e54086289850220bc8f`, Krishnaswami
+proves both infinite clauses using his more general `LoopHyp`. His
+`LeRet.dagger_runs` and `EquivRet.dagger_runs` assume growth of `J`.
+Silmaril’s independent proof works directly at a common feedback
+value and removes that assumption. The first client extracts both
+infinite clauses.
 
 In the [body proof][body], `Iter.BodyLe.rounds` changes the first
 round by `LeRet.bind_left` and the tail by `LeR.bind_right_runs`.
-Taking equal counts in the rule below proves the loop comparison.
+The loop proof uses equal counts in the rule below after enlarging the invariant.
 
 **The invariant need not grow.** `LeRet.dagger_of_body_runs` omits
 `hJ`. At `D`, admit an entry witnessed in `J K` for some
@@ -105,18 +102,18 @@ variable (w : NomSepAlg.W1 N W) (m : ∀ x, M.PersAct x)
   (hs : sd ⊆ D) (ha : Supports (↑D : Set N) (Tree.ret a : Tree (thrSigF N F S).R A))
   (hp : (a, p) ∈ J D)
 
-include w m e i s j l r vl vr hs ha hp
+include w m e i s l r vl vr hs ha hp
 
 example (h : Iter.BodyLe M sem J sd c d) :
     ShowsInfS M sem (fun _ => ∅) D (Tree.dagger c a) (Tree.dagger d a) p := by
-  have f := LeRet.dagger_runs w m e i s j l r vl vr h hs ha hp
+  have f := LeRet.dagger_of_body_runs w m e i s l r vl vr h hs ha hp
   exact ⟨f.shows.divAt, f.shows.infs⟩
 
-omit j in
 example (h : Iter.BodyLe M sem J sd c d) :
     LeRet M sem D (Tree.dagger c a) (Tree.dagger d a) p :=
   LeRet.dagger_of_body_runs w m e i s l r vl vr h hs ha hp
 
+include j in
 example (blocks : ∀ n, Iter.BodyLe M sem J sd (Tree.rounds c (2 * n))
     (Tree.rounds d (3 * n))) : LeRet M sem D (Tree.dagger c a) (Tree.dagger d a) p := by
   refine LeRet.dagger_of_rounds_runs ⟨w, m, e, i, s, j, l, r, vl, vr, ?_⟩ hs ha hp
@@ -124,8 +121,7 @@ example (blocks : ∀ n, Iter.BodyLe M sem J sd (Tree.rounds c (2 * n))
   exact ⟨2 * k, 3 * k, by omega, by omega, blocks k D' a' p' hD' ha' hp'⟩
 
 #print axioms SSA.Pool.LeRet.dagger_of_rounds_runs
-#print axioms SSA.Pool.LeRet.dagger_runs
-#print axioms SSA.Pool.EquivRet.dagger_runs
+#print axioms SSA.Pool.EquivRet.dagger_of_body_runs
 #print axioms SSA.Pool.LeRet.dagger_of_body_runs
 ```
 
@@ -210,8 +206,8 @@ theorem loops_equivalent : EquivRet M sem {0} (Tree.dagger c ()) (Tree.dagger d 
     have h := EquivR.fork_join Heap.w1 he (thrD16 ℕ).sem_smul (Tree.childStops_ret ()) v
       (by rw [Tree.ret_bind]; exact Machine.safeD_retRev (hs D) trivial)
     rwa [Tree.ret_bind] at h
-  exact EquivRet.dagger_runs Heap.w1 (ModelD16.mt_persAct localActD16 Heap.w1) he
-    (ModelD16.mt_noInvent noInventD16 Heap.w1) (thrD16 ℕ).sem_smul (fun _ _ _ => subset_rfl)
+  exact EquivRet.dagger_of_body_runs Heap.w1 (ModelD16.mt_persAct localActD16 Heap.w1) he
+    (ModelD16.mt_noInvent noInventD16 Heap.w1) (thrD16 ℕ).sem_smul
     (fun π h _ => hc π h) (fun π h _ => hs {0} π h) vl vr
     (by rintro D _ _ hD _ rfl; exact eq D hD)
     (Finset.Subset.refl _) (fun π _ => Tree.smul_ret π _) rfl
