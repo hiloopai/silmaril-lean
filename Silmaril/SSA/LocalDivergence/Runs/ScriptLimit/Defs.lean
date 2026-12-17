@@ -150,6 +150,14 @@ def Cut.continues (k : Cut a) (J : Set (X × Owned A)) (P : Site E X → Prop) :
 def ThroughMark {U : Type} (S : Sys U) (s t : U) : Prop :=
   ∃ u v, S.Reach s u ∧ S.move u true v ∧ S.Reach v t
 
+/-- Either the side of the script continues with infinitely many
+original marks, or a backed cut discharges the marks due up to
+the next position of the plan. -/
+def Reply.advances (a : Reply w d τ) (J : Set (X × Owned A)) (due : ℕ → Prop)
+    (P : ℕ → Site E X → Prop) (i : ℕ) : Prop :=
+  (∃ side, Reading w d (fun _ => True) side ∧ w.word.marked) ∨
+  ∃ (k : Cut a) (j : ℕ), i < j ∧ (∀ m, i ≤ m → m < j → due m → k.marked) ∧ k.continues J (P j)
+
 /-- Positions can count rounds, batches or events of a source
 schedule. Crossing a scheduled mark requires an actual outside
 mark. Unmarked cuts may stutter in the whole pool. -/
@@ -158,8 +166,17 @@ structure Plan (sc : Finset A) (J : Set (X × Owned A))
     (due : ℕ → Prop) (P : ℕ → Site E X → Prop) : Prop where
   often : ∀ i, ∃ j ≥ i, due j
   test : ∀ i v, P i v → Entry sc J d τ v → ∃ w : Query v Z, w.offered c τ ∧
-    ∀ a : Reply w d τ, (∃ side, Reading w d (fun _ => True) side ∧ w.word.marked) ∨
-      ∃ (k : Cut a) (j : ℕ), i < j ∧ (∀ m, i ≤ m → m < j → due m → k.marked) ∧
-        k.continues J (P j)
+    ∀ a : Reply w d τ, a.advances J due P i
+
+/-- Extraction obligation for a single initial input and part. The
+quantification is the original infinite-test clause of the order.
+The plans inspect scripts of open batches, never a target run. -/
+def PlansAt (J : Set (X × Owned A)) (sc D : Finset A)
+    (c : X → (thr A).Tr (Y ⊕ X)) (d : Z → (thr A).Tr (Y ⊕ Z)) (τ : X → Z)
+    (x : X) (p : Owned A) : Prop :=
+  ∀ (E : Pool.Env A (Heap A) (thr A).Fml Y) [MulAction (FinPerm A) E.Q]
+    U q t L o, D ⊆ U → Start E U L t p o q → Fits (thr A).sem (Cfg.one L t (Tree.dagger c x) p o) (E.part q) →
+    Infs (model A).Mt (thr A).sem E U (Cfg.one L t (Tree.dagger c x) p o) q →
+      ∃ due P, Plan (E := E) sc J c d τ due P ∧ P 0 ⟨U, Cfg.one L t (Tree.dagger d (τ x)) p o, q, t, x, p⟩
 
 end SSA.Designated.SC.Std.ScriptLimit

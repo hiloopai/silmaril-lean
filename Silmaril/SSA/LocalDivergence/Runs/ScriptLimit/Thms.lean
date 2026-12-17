@@ -2,6 +2,9 @@ module
 
 public import Silmaril.SSA.LocalDivergence.Runs.ScriptLimit.Defs
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Reply
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Reading
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Landing
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Limit
 
 /-!
 # Feedback from scripts of projected rounds
@@ -34,5 +37,56 @@ the entire test, including any part of the test beyond the cut. -/
 theorem Query.reply (sq : Square (poolEqRuns A) Q J J' sc c d τ)
     (e : Entry sc J d τ v) (offer : w.offered c τ) : Nonempty (Reply w d τ) :=
   Proofs.reply w sq e offer
+
+variable {a : Reply w d τ} {s : World E} {i : ℕ} {side : Peers E}
+  {z : Z} {p : Owned A} {o : Option (thr A).Fml}
+
+omit [Nominal A X] [MulAction (FinPerm A) E.Q] in
+/-- The reassembled pool contains the new loop head at the original ID. -/
+theorem Reply.landing_head {σ} (h : a.landing i side z p o σ) :
+    σ.pool.val v.root = some (Tree.dagger d z, p) :=
+  Proofs.landing_head h
+
+omit [Nominal A X] [MulAction (FinPerm A) E.Q] in
+/-- Fixing the post-collection core, the projected result, its token and
+the side pool determines the entire landing, including the shared table. -/
+theorem Reply.landing_unique {σ σ'} (h : a.landing i side z p o σ) (h' : a.landing i side z p o σ') :
+    σ = σ' :=
+  Proofs.landing_unique h h'
+
+/-- A backed prefix and an open return yield a reachable whole pool.
+A test suffix beyond the cut need not be backed. -/
+theorem Cut.land (k : Cut a) (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
+    (rep : v.represents s) :
+    ∃ t, (sys (model A).Mt (thr A).sem E).Reach s t ∧
+      (k.marked → ThroughMark (sys (model A).Mt (thr A).sem E) s t) ∧
+      t.1 ⊆ (a.cores (k.pos+1)).1 ∧ t.2.2 = k.peers.2.2 ∧ Fits (thr A).sem t.2.1 (E.part t.2.2) ∧
+      a.landing k.pos k.peers k.image k.part k.token t.2.1 :=
+  Proofs.land e hd rep k
+
+/-- An endless backed reply with recurrent outside marks suffices
+even if the root never returns. -/
+theorem Reply.infs (a : Reply w d τ) (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
+    (rep : v.represents s) {q : ℕ → Peers E} (r : Reading w d (fun _ => True) q) (marks : w.word.marked) :
+    (sys (model A).Mt (thr A).sem E).Inf s :=
+  Proofs.read_forever a e hd rep r marks
+
+variable {due : ℕ → Prop} {P : ℕ → Site E X → Prop}
+
+/-- T5 with explicitly chosen compatible batch plays. There is no
+condition on the number or lifetime of surviving children. -/
+theorem assemble (hd : FunSupports (↑sc : Set A) d)
+    (often : ∀ i, ∃ j ≥ i, due j)
+    (pick : ∀ i v, P i v → Entry sc J d τ v → ∃ (w : Query v Z) (a : Reply w d τ), a.advances J due P i)
+    (e : Entry sc J d τ v) (start : P i v) :
+    Infs (model A).Mt (thr A).sem E v.names v.pool v.state :=
+  Proofs.assemble hd often pick e start
+
+/-- T5 from the body square and adaptive tests. The plan gives
+source offers and checks responses. The square supplies the responses. -/
+theorem Plan.infs (plan : Plan sc J c d τ due P) (sq : Square (poolEqRuns A) Q J J' sc c d τ)
+    (e : Entry sc J d τ v) (start : P i v) :
+    Infs (model A).Mt (thr A).sem E v.names v.pool v.state :=
+  Proofs.plan_infs sq plan e start
 
 end SSA.Designated.SC.Std.ScriptLimit
