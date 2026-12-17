@@ -57,6 +57,13 @@ public def main (args : List String) : IO Unit := do
   else
     owners env (← importModules imports {} (level := .exported)) rows matchers
       [(ns, release ++ `Thread)]
+    for v in [`SSA.V79f482db, `SSA.Ve0e5f17e, `SSA.Vc44d1a9d, `SSA.Ve2a996fe] do
+      let some law := env.find? (v ++ `SC.Pool.FwdStepOk)
+        | throw <| IO.userError s!"Missing step obligation in {v}"
+      let uses := law.getUsedConstantsAsSet
+      for k in [v ++ `SC.Pool.FwdAt, `SSA.Vc314fd3e.SC.Pool.FwdHyp,
+          `SSA.V79f482db.SC.Pool.CopyKept, `SSA.V2a3fbcd1.SC.Pool.SafeActs] do
+        unless uses.contains k do throw <| IO.userError s!"Missing premise {k} in {v}"
     let step ← importModules #[{module := release ++ `Thread.PoolLazyFwdStep.Thms}] {}
     unless step.contains (ns ++ `fwdStepOk) && !step.contains (ns ++ `FwdHeapInv) &&
         !step.contains (ns ++ `FwdEnvOldOk) do

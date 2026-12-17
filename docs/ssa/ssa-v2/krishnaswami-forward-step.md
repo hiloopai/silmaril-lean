@@ -97,8 +97,13 @@ common-result label when `TakesOut` holds.
 from the backward, prophecy and table conditions **and a real product
 premise**. The round-step theorem needs no proof of this proposition.
 This pin supplies neither a proof of all moves nor the stage/run
-obligation `FwdRunOk` or full `Unif`. The latter's hypothesis `hU`
-remains.
+obligation `FwdRunOk` or full `Unif`. The hypothesis `hU` remains.
+
+In the subsequent eighteenth pass, Krishnaswami replaces the heap
+field with the real product at `0ec8184a` and proves a revised
+heap obligation at `30ccd958`. The latter asks for equivariance
+of ownership, which the proposition at this pin does not assume.
+Those later changes are outside this import.
 
 ## Source and verification
 
@@ -137,10 +142,12 @@ python3 -B tests/ssa/forward-step/check_source.py "$SSA_SOURCE" "$SSA_BUILD"
 
 The [adapter][adapter] separates 77 proof bodies from their statements,
 qualifies renamed declarations, retains inherited instances, removes
-redundant tactic combinators and dates the two historical comments.
+redundant tactic combinators, updates the deprecated conditional
+rewrites and dates the two historical comments.
 The [audit][audit] compares the elaborated types and definition values,
-including the 22 definitions, one abbreviation, inherited contracts
-and compiler-generated helpers. Theorems are checked by regenerating
+including the 22 definitions, one abbreviation, 14 inherited
+contracts and 12 compiler-generated helpers. The direct check uses
+262 build inputs. It regenerates 51 modules and the name table. Theorems are checked by regenerating
 their scripts, checking the proof references and replaying them.
 The two compilers need not produce identical theorem proof terms.
 
