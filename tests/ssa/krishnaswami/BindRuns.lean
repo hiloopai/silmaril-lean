@@ -36,7 +36,8 @@ run_cmd do
     for n in info.ctors ++ [name ++ `rec] ++ fields do
       let source := n.replacePrefix `SSA.Pool `SSA.SC.Pool
       let actual ← Elab.Command.liftCoreM <| realizeGlobalConstNoOverload (mkIdent source)
-      unless actual == n do throwError "Unexpected target for {source}"
+      unless actual == n && env.getModuleIdxFor? n == env.getModuleIdxFor? name do
+        throwError "Wrong target or owner for {source}"
 
 namespace SSA.Std
 

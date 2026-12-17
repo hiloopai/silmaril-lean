@@ -51,6 +51,16 @@ The [version guide](../../docs/ssa/ssa-v2/krishnaswami-relabel-sound.md)
 distinguishes his general comparison and typed results from Silmaril’s
 compatibility equations, exports and client.
 
+## Sequencing on valid runs
+
+Neel Krishnaswami proves row 1 of *ssa-v2*,
+`notes/concurrent/refinement.md` §4.15, at
+`952b94c28e596adacb74fd2256af33d816556940`.
+The Git trees are `eda557a566eec93a8d2698f1cdb5fd3a3962fce3` for
+`lean/` and `f45ca138465744b35ab119f9ebc7141e52803dfd` for `notes/`.
+The [guide](../../docs/ssa/ssa-v2/comparisons/run-cong-bind.md)
+identifies his proofs and Silmaril’s import, name exports and worked example.
+
 ## Original import
 
 The original source revision is
