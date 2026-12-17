@@ -6,15 +6,14 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Which soundness theorem?** See the [comparison at
-`60339516`](comparisons/decisions-60339516.md) for decisions 72–75,
-all nine rows of refinement §4.15 and the two new totality relations.
-Krishnaswami restricts read-only invariance to partial mode. His
-standard soundness theorem on runs then has one enabled-rule
-hypothesis, unrestricted uniformity. Its total mode still uses
-threadwise safety. [Decision 76](#which-source-files-changed)
-selects hereditary totality in the manuscript. Its rule induction
-and closed scheduler theorem remain separate obligations.
+**What does total typing guarantee?** At `2cf150ea` Krishnaswami
+proves [the closed scheduler theorem for hereditary validity](#which-source-files-changed).
+A total standard typing gives that validity via threadwise total
+safety. An equation on runs transports it to the other region at
+the same precondition. **The standard derivation theorem still
+requires unrestricted pool uniformity if `fixUnif` is enabled.**
+See the [comparison at `60339516`](comparisons/decisions-60339516.md)
+for decisions 72–75 and the nine rows of refinement §4.15.
 
 **Decision 72 makes runs the meaning of the SC judgement.**
 The [release at `945d6214`](krishnaswami-switch.md) gives the new
@@ -37,7 +36,7 @@ the theorem uses](#two-definitions-of-determinacy).
 from validity on SC runs. The [earlier public comparison](krishnaswami-ra-erased-runs.md)
 checks the statements from his plan using Silmaril’s proofs.
 [Open pools](comparisons/ra-open-runs.md) use a different observer.
-The public baseline for this update is
+The public baseline of the `60339516` comparison is
 [`18379beddc`](https://github.com/hiloopai/silmaril-lean/commit/18379beddc1ac8379a64aab090f4fdc501fd644e).
 The [third reading of refinement §4.15](#uniformity-and-loop-simulation)
 leaves semantic uniformity open on the standard heap.
@@ -69,6 +68,35 @@ and updated notes through `bef25974`. For later proofs see the
   and [native MLIR and heap examples](acceptance.md)
 
 ## Which source files changed?
+
+**Closed total correctness in the author source.** In
+`notes/concurrent/total-runs.md` §10, distinguish the induction
+for all rules (P6) from the closed end theorem (P7).
+
+- `591017e03a909f2d0ec8b767a7da46ed71f07c9d` proves
+  the hereditary safety laws, including frame, sequencing and
+  decreasing iteration. `SC.Std.CDerOn.totCl_std` and
+  `.totCl_std_lab` derive hereditary validity via the original
+  threadwise induction. `SC.CEqRegRuns.totCl` allows the
+  equation and the validity judgement to use different exits.
+- `2cf150eaba886f3be0bd3ebb420418dd3dac3aef` proves **P7**.
+  `SC.Pool.TotCl.run_tripleTotal` gives the closed scheduler
+  triple from hereditary validity with a supported postcondition.
+  Its standard region form is `SC.Std.scTotCl_run_tripleTotal_std`.
+  The input has top ceiling, no held levels and empty thread
+  resources. The postcondition returns that observation. The
+  closure theorem by itself has no uniformity premise.
+
+**Later source revisions.** These change the calculus or extend the
+proofs after `2cf150ea`. Names here refer to the author source.
+
+| Source | What changes |
+| --- | --- |
+| `a743ddf4`, decision 72(b) | Both equation-to-effect rules take the flag of their equation, including in the rule set and the one-step judgement. The induction on runs checks the order at each enabled flag. Segment theorems exclude transfer at `true` for the rules and separately for contexts where needed. The earlier theorems retain their earlier rule table. |
+| `48b69ab8` | Two closed SC and RA corollaries drop the unused exclusion of `roInv`. The `_noUnif` forms exclude `fixUnif` at both flags. |
+| `0a48f25b`, notes through `6c9229fe` | `TotCl.not_divAt` excludes divergence at a fixed observer state from a fitting singleton with a start and compatible stop posts, under the model hypotheses. `scTotCl_roInvAtR` proves a semantic total invariant inference with starts and lockset-insensitive **exits**. The syntax still concludes partial typing only. |
+| `8360033b`, P6 | `CDerOn.soundIn` now takes `ToRunsPart`, and law satisfaction and determinacy at the chosen total relation. Its standard instance still uses threadwise total safety. Instantiating it directly at hereditary validity requires the corresponding standard laws and determinacy. |
+| `eae67342`, decisions 77–78, notes only | Pursue the proof of full uniformity. Restore total `roInv` with an exit restriction **after** switching the meaning of total typing. Both are decisions about future proofs or rules at this revision. |
 
 **Decision 76** · `f8ab18d15403a6456758b9c69c5b62401c00c94d`
 (notes only). Krishnaswami chooses the hereditary closure T⇓
@@ -156,7 +184,7 @@ manuscript revision.
 | Decision 72 | How to use the proofs through `945d6214` |
 | --- | --- |
 | (a) Partial safety on runs, total safety thread by thread, effects on the run order in both modes. Both equation flags compare pools on runs. | In `SSA.V945d6214.Ref.CJudg`, use `Sem` for the former [`SemOrder`](#getting-the-joint-conclusion-from-a-standard-derivation). `SemRunsSeg` and `SemSeg` both use segment effects. |
-| (b) Either flag at equation-to-effect transfer | The source constructors still use `false`. Silmaril’s [`sound_extended`](comparisons/run-effect-rules.md#choosing-an-entry-point) admits partial subsumption and outer total transfer with checks on the enabled steps. Total transfer retains the receiver's own total typing. Adding it alongside unrestricted total `roInv` breaks soundness by [G1](comparisons/total-invariant-on-runs.md). |
+| (b) Either flag at equation-to-effect transfer | Through `2cf150ea` the source constructors use `false`. See [the later rule change](#which-source-files-changed). Silmaril’s [`sound_extended`](comparisons/run-effect-rules.md#choosing-an-entry-point) admits partial subsumption and outer total transfer with checks on the enabled steps. Total transfer retains the receiver's own total typing. Adding it alongside unrestricted total `roInv` breaks soundness by [G1](comparisons/total-invariant-on-runs.md). |
 | (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The released standard algebra still gives the generator no tag. |
 | (d) To discard a tree, require `∃ e, c ≤ ret e` | Read-only permits refinement of bottom. [Krishnaswami’s `roEndsTot`](#from-totality-to-read-only-discard) supplies the return bound for total read-only regions. |
 
@@ -1313,6 +1341,8 @@ first-segment test. The extended rules can occur inside proofs.
 
 See [§10 at `60339516`](comparisons/decisions-60339516.md#when-can-a-total-witness-depend-on-the-input)
 for the pointwise lower closure T↓ and the hereditary closure T⇓.
+See [the later P6 and P7 proofs](#which-source-files-changed) for the
+status of the induction and the closed hereditary triple.
 The earlier X, O and P labels below belong to §§1–9.
 
 In `notes/concurrent/total-runs.md` at
