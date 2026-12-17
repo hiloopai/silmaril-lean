@@ -17,11 +17,11 @@ derivation** at that interface. [Choose the law table and the equality
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger covers [public releases through `226e66b5e3`](https://github.com/hiloopai/silmaril-lean/commit/226e66b5e37bd7ac30979c2b4568c0f593b723af)
-on 17 December 2026. The source cutoff for notes and Lean is
-`990f4482dfe327f5a27021e26ae4f34469b577f9`. The next commit,
-`64f20713c8112010468463a5306e49e4acf802cb`, changes links in
-`notes/concurrent/lean.md` only.
+This ledger covers [public releases through `cbf89a33db`](https://github.com/hiloopai/silmaril-lean/commit/cbf89a33dbe8f240479e088405a27d1dfc1906e4)
+on 17 December 2026. The Lean pin is
+`990f4482dfe327f5a27021e26ae4f34469b577f9`. The [manuscript
+through `eeb02c8d`](comparisons/replay-eeb02c8d.md) corrects an
+argument about live children in §7.14. Its Lean tree is unchanged.
 
 The [nine-row comparison](comparisons/runs-5681a2c5.md) covers §4.15
 at `5681a2c5` with a [source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
@@ -83,14 +83,22 @@ choose between input conditions and tests on the premise proof.
   can be moved out of the continuation, even when `opFresh` is
   indispensable. For an isolated producer of this form,
   `ObservedBlock.isolated` checks the allocation keys of the block
-  alone. The equation still uses the original producer.
+  alone. The equation still uses the original producer. For the
+  [inline spelling](comparisons/inline-loss.md), **no total
+  continuation** can restore the one-name replacement premise
+  at the stronger exit. The shifted equation remains semantically
+  valid. This excludes one proof method.
 - [When every live fresh address is visible](comparisons/base-visible-addresses.md)
   in the reply or at an old key, use `Visibility.fresh`. Given the
   ordinary total nonblocking trial, it suffices to find an equivalent
   program on the fresh inputs with a **partial** typing at the
   stronger exit, of any grade. `Visibility.promote` constructs a
-  total representative. Finding the partial representative remains
-  a separate obligation.
+  total representative. [`PointerFlow.typed`](comparisons/base-pointer-flow.md)
+  supplies the typing for checked code with no incoming pointer
+  to a protected address on entry. Inhales may discard arbitrary
+  witness components. The check can be applied at each replacement
+  to derive weakening and both record equations. Finding such a
+  representative for arbitrary code remains open.
 - [Passing observation witnesses to recursive labels](comparisons/base-observation-relays.md)
   covers cuts where a pointer survives freeing its cell. Use
   `ObservationRelay.Checked.weaken` for S2 and `ObservationRelay.meet`
@@ -118,7 +126,7 @@ settle the original base rules.
 | Question | Exact remaining test |
 | --- | --- |
 | Outer loop uniformity | On the revised standard heap, [`fixUnif_runs`](comparisons/ranked-derivations.md) takes four partial typings and a **derived** square for a pure map. No name guard is needed. For arbitrary **semantic** squares, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [stronger recurrence test](comparisons/observer-contact.md) needs **one fitting start** with forced exposure of a private name after every sufficiently long batch of rounds. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
-| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. This direction also admits [finite choices of stores](comparisons/loop-alternatives.md). The single-store converse checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
+| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. On the standard heap, [initial autonomous divergence agrees](comparisons/loop-divergence.md). The converted loop also matches divergence of the original at each observer state. Only the reverse inclusion there and **both** directions for infinitely many marked moves remain. Any separating observer admits live feedback of the original at every finite depth. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. This direction also admits [finite choices of stores](comparisons/loop-alternatives.md). The single-store converse checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
 
 **Changing the judgement.** Krishnaswami’s [joint induction](comparisons/krishnaswami-sound-runs.md)
 covers safety, equations and effects on runs. See the
@@ -403,21 +411,26 @@ have different answers.
    possible runs. The total join rule still checks all permitted
    deposits, including those no run produces.
 
-Import `Silmaril.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Thms`
-for [the twelve declarations of step 1](comparisons/krishnaswami-pool-total.md).
+Import [`Silmaril.SSA.KrishnaswamiPoolRunsTot.Thms`](comparisons/krishnaswami-pool-total.md)
+for both steps.
 Krishnaswami’s `SSA.Machine.SafeDTot.not_divAt` uses the revised
 total predicate `SafeDTotRev True`. For his return and bottom
 converses and three tree laws at `af4f7fae`, import
 [`Silmaril.SSA.KrishnaswamiPoolRunsRo.Thms`](comparisons/krishnaswami-pool-runs-ro.md).
 Use `SSA.SC.Std.poolRoLawsTrees_std` for the tree argument of
-`satOrder_std_ofTrees`. The region theorem supplying the other
-read-only argument, `RoEndsTot` in step 2, is a **source result**
-at this public cutoff.
+`satOrder_std_ofTrees`. Use `SSA.SC.Std.roEndsTot_std` for the return
+argument. `SSA.Ref.roEndsTot` works without assumptions on the
+machine or effect algebra.
 
 Import [`Silmaril.SSA.KrishnaswamiPoolRunsLaw.Thms`](comparisons/krishnaswami-pool-runs-law.md)
 for the conditional assembly at `09a15d4c`. The superseded discard
 test at `3e4adae7` excludes divergence only in the **first segment**.
 Its record and conditional theorems are isolated under `SSA.V3e4adae`.
+Silmaril formalizes Krishnaswami’s [counterexample and an exact
+criterion](comparisons/discard-on-runs.md). Given run-valid
+endpoints, omit a read-only prefix before a fixed continuation
+that ignores its result **iff** the prefix refines a return or
+the continuation refines bottom.
 
 ### Satisfaction of the revised laws
 
@@ -445,7 +458,8 @@ and `CEq.sound_std_order_laws_ofConv` in `SSA.SC.Std`. These take
 the tree reversal premise `Pool.DetConv` **unconditionally** and
 check `Unif` and total `roInv` only for enabled rules. The root
 reaches 866 Lean modules (tree `6f3bb770daa9763c29d761b19701a7cebc10ff17`).
-The 45 notes have tree `4adfbba777e2c874d6894b3e183aeba18b76940d`.
+The 45 notes at that revision have tree
+`4adfbba777e2c874d6894b3e183aeba18b76940d`.
 
 **Silmaril proves [all eleven standard equations and observe-discard](comparisons/standard-laws-on-runs.md)**
 at either flag, given both run-valid endpoints. At a fitting part,
@@ -522,35 +536,25 @@ which uses the changed predicate through the effect clause.
 The pool proof excluding divergence and the read-only tree laws
 themselves have no such dependency.
 
-For (F), the remaining general question is **reversal** (C).
-Assume W1, equivariance, no invention of names, locality and I0.
-If `r ≤ s`, `s` satisfies (F) and cannot diverge at any start
-with a motionless observer, does `s ≤ r` follow?
-The proposed lemma (M) replays every observation from **any**
-silently completed pool, up to a permutation fixing the names known
-at the start. Distinguish three steps of this hand argument.
+**Reversal (C) is proved for the standard heap.** Import
+[`Silmaril.SSA.KrishnaswamiClosedRuns.Std.DetConv.Thms`](krishnaswami-det-conv.md).
+`SSA.V4b3f8f5b.SC.Pool.DetConv.standard` supplies Krishnaswami’s
+exact proposition. Assume `r ≤ s`, inductive determinacy of `s`,
+support of the initial part and no initial divergence of `s` beside
+any environment at any larger reservation. Then `s ≤ r`.
+For a single witness, `reverse_of_quiet` tests just fitting starts
+beside a quiet observer. The proof chooses one exit of the base
+bound and uses [reversal below that bound](comparisons/deterministic-pools.md).
 
-- **Base tree.** Silmaril proves [reversal for an exiting deterministic
-  bound](comparisons/deterministic-pools.md).
-  [`completion_replay`](../../../Silmaril/SSA/Refinement/DeterministicPools/Replay/Thms.lean)
-  chooses a completion. For (M) one must relate it to the specified
-  completion, even if the two runs learned different names.
-- **Sequencing.** A prefix can return while its children are still
-  live. To split the chosen completion, account for moves of those
-  children while the [observer runs the continuation](comparisons/run-cong-bind.md#how-the-return-is-handled).
-- **Feedback.** Use the finite number of rounds in the chosen
-  silent completion. The observation to replay may still be infinite.
-
-Neither (F) nor the statement of (C) asks for the fresh-name
-generator Hν or the step condition Hn′ proposed in §7.11.
-Krishnaswami’s `Pool.DetConv` at
-`a7a37055ef5da069b6b796600e7369fc396dcac7` assumes support of
-the initial part and nondivergence beside **every** environment
-at every larger reservation. The source defines this proposition
-and proves `EqSemRuns.pool_detSoundOrder` from it (L28). The proof
-uses I0 to include a branch in the choice and the upper branch’s
-total triple to exclude divergence. Neither branch needs a
-nonblocking effect in that argument. General reversal remains open.
+**General reversal remains open.** For machines satisfying W1,
+equivariance, no invention of names, locality and I0, Krishnaswami
+proposes a [seven-step proof by replay](comparisons/replay-eeb02c8d.md#seven-steps-of-714).
+At `eeb02c8d` he withdraws the claim that a silent completion of
+a sequence splits into silent completions of its two parts. A child
+of the prefix may need the continuation to release a lock. The
+revised induction asks for existence of a silent end with the
+initial table and run token, then replay from every such end.
+The standard heap proof avoids this induction.
 
 ### Getting the joint conclusion from a standard derivation
 
@@ -573,6 +577,15 @@ soundness for the published rules.
 above and gives `Fill.CtxEqRuns` for regions at either flag.
 It uses run validity of the hole programs and fillings. The
 earlier `Fill.CtxEqR` still asks for threadwise typings.
+
+For Krishnaswami’s [scheduler simulation and adequacy](comparisons/krishnaswami-closed-runs.md)
+(K5 and P5), import
+`Silmaril.SSA.KrishnaswamiClosedRuns.Thread.PoolAdequacy.Thms`.
+In his `RelRuns`, both posts are unrestricted. Silmaril’s
+[independent relation](comparisons/run-cong-closed.md) takes
+an indexed return post and excludes a principal stop.
+Its closed outcome theorem needs neither W1 nor separate support
+bounds on the heap and frame.
 
 The two definitions of `HoledRuns` put different conditions on
 postconditions indexed by known names. Growth means an admitted
