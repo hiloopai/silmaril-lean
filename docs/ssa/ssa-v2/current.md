@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `abfa5cf90f`](https://github.com/hiloopai/silmaril-lean/commit/abfa5cf90f7a7a5c3c204ad3140cf86d150cceef).
+[public releases through `446b29826b`](https://github.com/hiloopai/silmaril-lean/commit/446b29826bd9be52e37a07b2a33cb70e2e5d8236).
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
 [source comparison at `34af3519`](#later-source-results-at-34af3519)
@@ -64,6 +64,11 @@ choose between input conditions and tests on the premise proof.
   premise and check the entry condition on the handler records. The
   round trip recovers the handler input. It may discard the caller’s
   private address.
+- [Passing observation witnesses to recursive labels](comparisons/base-observation-relays.md)
+  covers cuts where a pointer survives freeing its cell. Use
+  `ObservationRelay.Checked.weaken` for S2 and `ObservationRelay.meet`
+  or `.ex` for the equations. Check each replacement in the premise
+  proofs. The intermediate cuts may depend on the witness.
 - [Hiding across transitivity](comparisons/label-cuts.md) permits
   witness-dependent middle operands and discarded addresses.
   For pure endpoint bodies compare handlers on actual replies.
@@ -169,6 +174,11 @@ gives the source history. These rules are available on public main.
 - [Lift a first-segment agreement or simplify a choice](comparisons/run-cong-choice.md).
   On the standard heap, `r ⊕ s = s` at the given post means both
   branches are valid there and `r ≤ s` on all five tests.
+- For [Krishnaswami’s thread laws](comparisons/krishnaswami-law-runs.md),
+  import `Silmaril.SSA.KrishnaswamiLawRuns.Thms`. Use `SSA.LawRuns.SC.Pool`
+  for all the new proofs, including the detach helpers that take one
+  unfolding of safety. Some `SSA.SC.Pool` aliases select older helpers.
+  The independent laws remain in `SSA.Pool`.
 - [Compare two fillings of a program](comparisons/run-cong-holed.md) or
   [compare scheduler outcomes](comparisons/run-cong-closed.md).
   The [fork/join client](comparisons/runs-5681a2c5.md#from-a-thread-law-to-scheduler-outputs)
@@ -263,14 +273,15 @@ lake env lean -DwarningAsError=true Client.lean
 The following comparison uses Krishnaswami’s *ssa-v2* at
 `34af351999ebc09302b5b98103b3078a7c7ba77e`, in
 `notes/concurrent/refinement.md` §4.15 and `invariant-safety.md` §7.10.
-The new author declarations here are **outside the public cutoff above**.
+The last column distinguishes public imports from proofs present
+only in the source at the public cutoff.
 
-| Source revision | What the proof covers |
+| Source revision | Coverage and premises |
 | --- | --- |
-| `49fd2e6a` · equations | `CJudg.ValidRuns` changes partial safety and retains the segment effect clause. `EqSemRuns.ofValid` identifies any two valid trees. Its `Sat`, `DetSound` and unrestricted `Unif` proofs apply to that relation. Behavioral pool equality has five additional tests. |
-| `0112d1bc` · rows 8–9 | `PoolLawRuns` gives ten thread laws, three laws with **segment** read-only premises and the base-tree bridge. Silmaril also covers [the four fork laws](comparisons/run-cong-thread-laws.md), [choice and lifted base prefixes](comparisons/run-cong-choice.md), [typed holes](comparisons/run-cong-holed.md) and [closed outcomes](comparisons/run-cong-closed.md). |
-| `d3fc7e26` and `85c8a515` · effects | `NbR.dagger` and `RoR.dagger` prove loop closure. The direct `CDerOn.effR` induction works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs false-flag refinement from receiver to donor. The effect clause of an equation is `True`. |
-| `34af3519` · whole locks | `NbR.acquireFull` needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) blocks at every proper share. |
+| `49fd2e6a` · equations | **Source only.** `CJudg.ValidRuns` changes partial safety and retains the segment effect clause. `EqSemRuns.ofValid` identifies any two valid trees. Its `Sat`, `DetSound` and unrestricted `Unif` proofs apply to that relation. Behavioral pool equality has five additional tests. |
+| `0112d1bc` · rows 8–9 | [Released at `85c8a515`](comparisons/krishnaswami-law-runs.md). `PoolLawRuns` gives ten thread laws, three laws with **segment** read-only premises and the base-tree bridge. Silmaril also covers [the four fork laws](comparisons/run-cong-thread-laws.md), [choice and lifted base prefixes](comparisons/run-cong-choice.md), [typed holes](comparisons/run-cong-holed.md) and [closed outcomes](comparisons/run-cong-closed.md). |
+| `d3fc7e26` and `85c8a515` · effects | **Source only.** `NbR.dagger` and `RoR.dagger` prove loop closure. The direct `CDerOn.effR` induction works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs false-flag refinement from receiver to donor. The effect clause of an equation is `True`. |
+| `34af3519` · whole locks | **Source only.** `NbR.acquireFull` needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) blocks at every proper share. |
 
 For the proposed change of judgement, `DetSeq` and `DetLoop` remain
 assumptions. Composing deterministic witnesses for `DetSeq` requires
