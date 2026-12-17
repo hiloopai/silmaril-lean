@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.BasePreservation.ObservedBlock.Thms
 public import Silmaril.SSA.BasePreservation.StagedObservation.Thms
+public import Silmaril.SSA.RestrictiveExits.Sequential.Backward.Thms
+public import Silmaril.SSA.BasePreservation.ObservationRelay.Thms
 
 /-! # Finite heap blocks with observations
 
@@ -31,5 +33,26 @@ inductive Path (A : sig.Ty) : {Γ : Ctx sig} → ℕ → ℕ → RTm (model N) �
       Path A d n r → Path A (d + 1) (1 + n) (.new r)
   | observe {Γ d n B r} (H : Assn (model N) (B :: Γ)) :
       (∀ γ, (H.fam γ).Functional) → Path A d n r → Path A (d + 1) n (.observe B H r)
+
+open SepAlg Nom
+open Silmaril.SSA.RestrictiveExits.Sequential (action)
+
+/-- Backward safety test for the *inline* tree, ignoring the requested exit.
+A real action checks every ordinary separated reply (unit excludes no names).
+An observation keeps one witness and residual frame, but must check every
+compatible footprint for that witness. This calculation is used only on `Path`. -/
+noncomputable def safe : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
+    RTm (model N) Γ l i → (model N).env Γ → Set (Heap N)
+  | _, _, _, .app _ _, _ | _, _, _, .abort _, _ => Set.univ
+  | _, _, _, .let_ v r, γ => safe r (γ, (model N).val v γ)
+  | _, _, _, .letpair v r, γ => safe r ((γ, ((model N).val v γ).1), ((model N).val v γ).2)
+  | _, _, _, .case v r s, γ =>
+    Sum.elim (fun a => safe r (γ, a)) (fun b => safe s (γ, b)) ((model N).val v γ)
+  | _, _, _, .op f v r, γ => action (specs N) .unit f ((model N).val v γ) (fun a => safe r (γ, a))
+  | _, _, _, .new r, γ => {w | ∀ b : N, b ∉ supp γ → w ∈ safe r (γ, b)}
+  | _, _, _, .observe _ H r, γ =>
+    {w | ∃ b p g, p ∈ H.sat (γ, b) ∧ Join p g w ∧
+      ∀ q ∈ H.sat (γ, b), ∀ u, Join q g u → u ∈ safe r (γ, b)}
+  | _, _, _, _, _ => ∅
 
 end SSA.HeapTypicality.Observed
