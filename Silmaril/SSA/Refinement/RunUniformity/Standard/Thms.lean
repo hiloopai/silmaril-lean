@@ -4,7 +4,7 @@ public import Silmaril.SSA.Refinement.RunUniformity.Typed.Thms
 public import Silmaril.SSA.KrishnaswamiRunOrder.Std.EqPoolThr.Thms
 public import Silmaril.SSA.Refinement.UniformSwap.Standard.Thms
 public import Silmaril.SSA.KrishnaswamiRunOrder.Std.EqTEqEff.Thms
-import Silmaril.Proofs.SSA.Refinement.RunUniformity.Standard
+public import Silmaril.SSA.Refinement.Outer.Runs.Thms
 
 /-!
 # The revised standard-heap square
@@ -32,22 +32,19 @@ variable {A : Type} [DecidableEq A] [Infinite A] {Γ : Ctx sigD16} {ξ : Comp Γ
   {h : CTm (thr A) Γ ξ m' (.lab m)} {t : CTm (thr A) Γ ξ (.prod k m) (.lab m)}
   {t' : CTm (thr A) Γ ξ (.prod k m') (.lab m')}
 
-/-- Determinacy for the standard pool equality on runs. This uses
-the stronger conclusion of the earlier determinacy theorem. -/
-theorem detSound_std : (poolEq A).DetSound (effSem A) :=
-  Proofs.detSound_std (A := A)
-
 /-- Unrestricted partial label typing under the revised law table. -/
 theorem validLabel_of_der {u : CTm (thr A) Γ ξ l (.lab m)}
     (d : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) (.lab .part L u M)) : CValidLab L u M :=
-  Proofs.validLabel_of_der d
+  (d.valid equivariantD16 noInventD16 Heap.w1 localActD16 specs_valid
+    (EffGens.std equivariantD16 noInventD16 Heap.w1 localActD16 specs_valid (eff A) (eff_actValid A))
+    (teqEq A) sat_teqEq_inner keepsEff_teqEq detSound_teqEq unif_teqEq).1
 
 /-- T2 with all the revised thread laws, inner rules and determinacy.
 The sole excluded rule is unrestricted outer uniformity. -/
 theorem sound_of_no_fixUnif {R : Bool → CRuleD16 → Prop} (no : ¬ R true .fixUnif)
     {j : CEqJ (thr A)} (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (j.judg true)) :
     j.Holds (poolEq A) :=
-  CEq.sound_std (fun _ => detSound_std) (fun u => (no u).elim) d
+  CEq.sound_std (fun _ => detSoundR_std) (fun u => (no u).elim) d
 
 variable (pure : h.Pure)
     (ds : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) (.lab .part L s K))

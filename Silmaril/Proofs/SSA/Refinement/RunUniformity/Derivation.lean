@@ -68,7 +68,7 @@ private theorem checked (ok : ∀ x : OuterSquare A R, UniformDer.Square (poolEq
       · exact sat_poolEq_inner_proved
       · exact sat_poolEq_proved
     exact RunOrder.Ref.RunUniformity.Proofs.other (poolEq A) equivariantD16 noInventD16 Heap.w1 localActD16
-      specs_valid sat detSound_std (EqSem.poolR_unifN (thr A) equivariantD16 noInventD16 Heap.w1 localActD16)
+      specs_valid sat detSoundR_std (EqSem.poolR_unifN (thr A) equivariantD16 noInventD16 Heap.w1 localActD16)
       hu v (s.mono (fun _ p => p.2))
 
 theorem sound_iff_budgets :

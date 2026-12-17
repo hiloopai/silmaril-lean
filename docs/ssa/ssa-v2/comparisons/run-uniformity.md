@@ -31,7 +31,7 @@ the input then runs `t'`. The exit `s` is shared and can have effects.
 | Does every derivation, including nested outer uniformity, hold? | [`sound_iff_budgets`][der] answers this for **any** rule set `R`. It is equivalent to [`Transfers M u v`][tests] for every [`OuterSquare A R`][instance]. The record requires that `R` enable outer `fixUnif` and derive the four typings and square. It assumes no semantic equation. |
 | Where could full soundness fail? | [`unsound_iff_delay`][der] gives an enabled square with a **derivable and semantically true** premise and the single-schedule obstruction below. Conversely such a witness refutes soundness. The proof inducts on the released derivations. It uses the induction hypothesis for the premise and unconditional inner soundness for the false flag. |
 | What about just one application? | [`fixUnif_iff_budgets`, `fixUnif_failure_iff_delay`, `fixUnif_of_internalAcc`][one] take four unrestricted partial typings. Only the square’s proof excludes unrestricted outer `fixUnif`. Internal accessibility of the target from every reachable state suffices. This permits bottom, infinitely many external moves and loss of names. It tests the whole pool, including spawned threads. |
-| Which inclusions already hold? | [`detSound_std`, `sound_of_no_fixUnif`, `fixUnif_histories`, `fixUnif_iff_pool`][std] and [`feedback_stuck`][typed] yield both directions of termination, coverage, divergence at each observer endpoint and possible joint deadlock, plus reverse marked inclusion. Only forward marked inclusion needs the delay test. |
+| Which inclusions already hold? | Using [run determinacy][det], [`sound_of_no_fixUnif`, `fixUnif_histories`, `fixUnif_iff_pool`][std] and [`feedback_stuck`][typed] yield both directions of termination, coverage, divergence at each observer endpoint and possible joint deadlock, plus reverse marked inclusion. Only forward marked inclusion needs the delay test. |
 | Does changing the law table matter? | [The single-application theorems][one] also have separate `SSA.Designated.SC.Std` versions for the historical square and four tests. [`stuck_forward`][dead] needs the forward **run** square. Its cutoff proof uses no name guard. The equivalence of the two loop observations at a revised square gives no general equivalence between the two law tables. |
 
 ## The schedule test
@@ -189,3 +189,4 @@ example : (∀ n, ∃ b, Prefix counter b 0 n (.inl 0)) ∧
 [map]: ../../../../Silmaril/SSA/Refinement/RunUniformity/Map/Thms.lean
 [isolation]: ../../../../Silmaril/SSA/Refinement/UniformSwap/Entry/Defs.lean
 [fresh]: ../../../../Silmaril/SSA/Refinement/UniformReserve/Fresh/Thms.lean
+[det]: run-determinacy.md
