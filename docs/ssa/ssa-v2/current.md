@@ -6,30 +6,29 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**The standard SC equation now includes possible deadlock.**
+**The standard SC equation includes possible deadlock.**
 Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
-The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
-and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
-[separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
-Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `347463e23c`](https://github.com/hiloopai/silmaril-lean/commit/347463e23ccd26f10b05be157796911230411a80)
-on 17 December 2026.
-See the [released congruences](#using-sc-congruence-on-runs) and
-[effects on runs](#effects-of-derived-sc-programs). The
-[soundness comparison](comparisons/soundness-26b65f27.md)
-covers §4.15 and §7 through `26b65f27`, with the correction to
-read-only discard at `09a15d4c` and Krishnaswami’s proof of the
-corrected tree laws at `af4f7fae` (notes through `bef25974`).
-The [subsequent proof at `3a3081d7`](#from-totality-to-read-only-discard)
-settles the return premise. [Section 7.13](#two-definitions-of-determinacy)
-changes determinacy in the manuscript at `4bbdd91b` and in Lean at
-`4b3f8f5b`. Krishnaswami proves [all the revised standard
-laws](#satisfaction-of-the-revised-laws) at `e04d168e` and
-[contextual soundness on runs](#getting-the-joint-conclusion-from-a-standard-derivation)
-at `7b667207`. **Source cutoff** for both notes and Lean is
-`990f4482dfe327f5a27021e26ae4f34469b577f9`.
-[Choose the law table and the equality together](#which-pool-equality).
+He proves [all the revised standard laws](#satisfaction-of-the-revised-laws)
+at both flags. His [contextual soundness theorem on runs](#getting-the-joint-conclusion-from-a-standard-derivation)
+has three remaining rule checks. Silmaril proves [deterministic choice](deterministic-choice.md)
+for the earlier effect, and the joint conclusion for **every standard
+derivation** at that interface. [Choose the law table and the equality
+together](#which-pool-equality) and check [which determinacy predicate
+the theorem uses](#two-definitions-of-determinacy).
+
+This ledger covers [public releases through `215388df97`](https://github.com/hiloopai/silmaril-lean/commit/215388df97299805f787ad3b87552f93debcbdbd)
+on 17 December 2026. The source cutoff for notes and Lean is
+`990f4482dfe327f5a27021e26ae4f34469b577f9`. The next commit,
+`64f20713c8112010468463a5306e49e4acf802cb`, changes links in
+`notes/concurrent/lean.md` only.
+
+The [nine-row comparison](comparisons/runs-5681a2c5.md) covers §4.15
+at `5681a2c5` with a [source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
+Its public column stops at `eb5ad388d2`. The [soundness comparison](comparisons/soundness-26b65f27.md)
+covers §4.15 and §7 through `26b65f27` with the discard correction
+and updated notes through `bef25974`. For later proofs see the
+[released congruences](#using-sc-congruence-on-runs) and [effects on runs](#effects-of-derived-sc-programs).
 
 - [Remaining proof questions](#remaining-proof-questions)
 - [Sequential consistency (SC), typing, equations and scheduler outcomes](#sc-typing-and-runs)
@@ -473,6 +472,15 @@ allows an initial return unsupported by the private reservation.
 Krishnaswami’s constructors at `4b3f8f5b` use the larger-set test
 above and require support of the initial return.
 
+**Deterministic choice with one witness is proved on semantic
+premises.** Import [`Silmaril.SSA.RunEffects.DetChoice.Thms`](deterministic-choice.md).
+For a total upper branch `s` with the deterministic effect, `choice_iff`
+proves that `r ⊕ s = s` exactly when `r = s`. Totality may use
+a different exit contract. The proof needs no effect or totality
+of `r`. `SSA.RunEffects.DetChoice.standard` discharges the
+earlier `DetSoundOrder` for the heap. `pool` works under the
+five model laws in the reversal question below.
+
 Fourteen Lean files change in the source at `4b3f8f5b`.
 Six more contain definitions or theorem types depending on `DetR`
 despite identical file contents. They are `SC/Conc/{EffOrder,
@@ -515,8 +523,10 @@ nonblocking effect in that argument. General reversal remains open.
 ### Getting the joint conclusion from a standard derivation
 
 Krishnaswami’s [`CDerOn.soundOrder_std` at `91606423`](comparisons/krishnaswami-sound-runs.md)
-takes six model or rule hypotheses. The two `standard` proofs above
-discharge the model hypotheses. For **any** standard heap derivation
+takes six model or rule hypotheses. `RunEffects.DetChoice.soundOrder`
+discharges the three about determinacy, leaving law satisfaction,
+uniformity and total read-only invariance where enabled.
+For **any** standard heap derivation
 `d`, use [`SSA.RunEffects.Judgment.standard_semOrder d`](comparisons/standard-semorder.md).
 It gives the exact `SemOrder` conclusion even with both effect
 transfers, `roInv` and `fixUnif` enabled. The
