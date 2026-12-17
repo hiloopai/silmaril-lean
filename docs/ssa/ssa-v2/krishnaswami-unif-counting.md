@@ -14,6 +14,9 @@ the proofs of his statements and the extension to a marking parameter.
 The [comparisons][api], [clients][clients] and [examples][examples]
 are Silmaril additions.
 
+The [next edition](krishnaswami-unif-forward.md) covers forward
+entry, finite backward simulation and tight observer moves.
+
 ```lean
 module
 import Silmaril.SSA.KrishnaswamiUnifCounting.Thms

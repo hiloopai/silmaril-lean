@@ -12,6 +12,7 @@ at `710257e12e8dac0ef061768bb347ce4983dafd56` (lines 5365–5368,
 5444 and 5460). He records it as absent from Lean at that pin.
 The following [theorems][api] and [proofs][proof] are independent
 Silmaril work using [his SC simulation][counting].
+For the later author theorem, see [the comparison of the two finite proofs](krishnaswami-unif-forward.md#two-finite-proofs).
 
 ```lean
 module
