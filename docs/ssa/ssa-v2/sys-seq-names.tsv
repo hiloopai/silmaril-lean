@@ -1,0 +1,6 @@
+source_name	kernel_name	source_module
+SSA.Sys.Inf.exists_seq	SSA.Sys.Inf.exists_seq	SSA.Generic.Machine.Run.SysSeq
+SSA.Sys.Inf.near	SSA.Sys.Inf.near	SSA.Generic.Machine.Run.SysSeq
+SSA.Sys.Inf.of_seq	SSA.Sys.Inf.of_seq	SSA.Generic.Machine.Run.SysSeq
+SSA.Sys.Near	SSA.Sys.Near	SSA.Generic.Machine.Run.SysSeq
+SSA.Sys.inf_iff_seq	SSA.Sys.inf_iff_seq	SSA.Generic.Machine.Run.SysSeq

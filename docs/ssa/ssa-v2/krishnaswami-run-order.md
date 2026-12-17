@@ -15,7 +15,8 @@ fourteen thread and lock laws hold on runs. For the first time this supplies
 outer law satisfaction for the standard run equality.
 
 The next release proves [erasure on the atomic stage](krishnaswami-atomic-erasure.md)
-using this calculus.
+using this calculus. For the later partial read-only rule and the two
+orders on pools, see the [standard SC API at 2cf150ea](krishnaswami-lift-std.md).
 
 ## Which names to use
 
