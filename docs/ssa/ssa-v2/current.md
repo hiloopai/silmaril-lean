@@ -22,8 +22,9 @@ covers §4.15 and §7 through `26b65f27`, with the correction to
 read-only discard at `09a15d4c` and Krishnaswami’s proof of the
 corrected tree laws at `af4f7fae` (notes through `bef25974`).
 The [subsequent proof at `3a3081d7`](#from-totality-to-read-only-discard)
-settles the return premise. [Section 7.13 at `4bbdd91b`](#two-definitions-of-determinacy)
-changes the intended definition of determinacy.
+settles the return premise. [Section 7.13](#two-definitions-of-determinacy)
+changes determinacy in the manuscript at `4bbdd91b` and in Lean at
+`4b3f8f5b`.
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -396,14 +397,34 @@ see the [fork laws](comparisons/run-cong-thread-laws.md).
 | --- | --- |
 | Lean at `3a3081d7`, §7.1 | One deterministic base tree bounds the entire program, possibly reserving extra names. The standard heap proofs of `DetSeq` and `DetLoop` above apply to this definition. |
 | Manuscript at `4bbdd91b34c43309239c59e0f09b17ada8e66c20`, §7.13 (F) | The **least** predicate containing the base case and closed under refinement, sequencing and feedback of deterministic pieces. Each clause can introduce its own finite reservation. |
+| Lean at `4b3f8f5b7262073b5b7288ca9a6c4dc4423496b1`, §7.10 L24–L27 | Inductive `DetR` with constructors `thr`, `seq` and `loop`. The new `bind` and `dagger` theorems apply at every model. They require validity of the composite. |
 
-The manuscript says (F) is in Lean. At this revision only
+The manuscript at `4bbdd91b` says (F) is in Lean. At that revision only
 `notes/concurrent/invariant-safety.md` changed. The Lean tree
-`dcdb50a97055075d73cedc83ffef0a1f7c19e9b6` is identical at
-both revisions, including the single-witness definition in
-`SC/Thread/EffR`. There are 853 source modules and 45 notes.
-The notes tree at `4bbdd91b` is
-`0e4b084beee337bd7916a92568302d926b7ce079`.
+`dcdb50a97055075d73cedc83ffef0a1f7c19e9b6` is still that of
+`3a3081d7`. The next commit implements (F) in `SC/Thread/EffR`.
+Its Lean tree is `9ec5e0eb2bbd73f44660075b3796e4f8affebc80` (853
+modules), its notes tree `4929b92de908576a5419ea4ecb0ffd63c9989cf5`
+(45 notes).
+
+**What changes at `4b3f8f5b` in the source.** In `seq`, the
+continuation must have the effect at every `D′ ⊇ D₁` supporting
+the reply and returned part whenever they belong to `Mid D″` for
+**some** `D″ ⊇ D′`. There is no premise that `D₁` supports the
+input part. `DetR.nbR` now also requires persistence of actions and
+no invention of names. The SC and RA inductions drop `DetSeq` and
+`DetLoop`. The SC heap theorem still checks `law`, `det`, `fixUnif`
+and `roInv` where enabled.
+
+**Which version to import.** The public inductions below use the
+single-witness predicate. Fourteen Lean files change in the source.
+Six more contain definitions or theorem types depending on `DetR`
+despite identical file contents. They are `SC/Conc/{EffOrder,
+EffOrderRules, EqPoolRunsLaw, EqPoolRunsTot}` and `SC/Std/{EffOrder,
+EqPoolRunsTot}`. For example, `RoEndsTot` mentions `CJudg.ValidOrder`,
+which uses the changed predicate through the effect clause.
+The pool proof excluding divergence and the read-only tree laws
+themselves have no such dependency.
 
 For (F), the remaining general question is **reversal** (C).
 Assume W1, equivariance, no invention of names, locality and I0.
