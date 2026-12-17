@@ -31,7 +31,8 @@ theorem TotalRoutineProofs.scTotBelow_frame (hW1 : NomSepAlg.W1 𝔸 W) : (scTot
   fun {_ Post _ F D _ q} h hq hqD => by
     obtain ⟨q₁, f, hq₁, hf, hj⟩ := hq
     obtain ⟨hv, D₁, w, hD, hle, ht⟩ := h q₁ hq₁ ((supp_left_of_join hW1 hj).trans hqD)
-    exact ⟨ValidP.frame hW1 hv hf hj, D₁, w, hD, _root_.SSA.SC.Pool.LeRet.frame_runs hW1 T.sem_smul hle hj.1,
+    exact ⟨ValidP.frame hW1 hv hf hj, D₁, w, hD,
+      SSA.Pool.Frame8126df13.LeRet.frame_runs hW1 T.sem_smul hle hj.1,
       fun m O ha => SafePT.frame (ht m O (ha.left hj.2)) hf hj ha⟩
 
 theorem TotalRoutineProofs.scTotBelow_run_tripleTotal [Nonempty T.Fml] (hE : I.mach.Equivariant)
@@ -53,7 +54,7 @@ theorem TotalRoutineProofs.scTotBelow_run_tripleTotal [Nonempty T.Fml] (hE : I.m
   obtain ⟨-, D₁, w, hD, hle, ht⟩ := hv PUnit.unit _ (hPre h hh) (supp h) hγ hp
   refine ⟨supp h, subset_rfl, D₁, w, hD, hle, ?_⟩
   have hs := ht ⊤ ∅ (Obs.allows_self _ _)
-  unfold SafePT at hs
+  unfold SSA.Designated.SC.SafePT at hs
   refine Machine.SafeDTotRev.conseq hs (fun O' _ y hy => ?_) fun _ _ => subset_rfl
   obtain ⟨⟨qo, qq, ⟨ho1, ho2⟩, hqq, hj⟩, -⟩ := hy
   have h2 : Join qo.2 qq.2 (Obs.obs ⊤ O') := hj.2
