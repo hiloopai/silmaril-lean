@@ -96,8 +96,10 @@ this way. Reads, flips and permitted observations can be omitted
 
 For other machines, [`bind_exposed`][path] replaces the step condition
 by exposure and pointwise fixation of names at the final reply.
-Neither theorem asserts sequencing for arbitrary machines, a law
-for feedback (`DetLoop`), or a release/acquire interpretation.
+Neither theorem asserts sequencing for arbitrary machines or a
+release/acquire interpretation. The companion
+[deterministic loop theorem](deterministic-loops.md) uses `standard`
+to prove `SSA.SC.DetLoop` for the standard SC heap.
 The [original pin][credit] and the segment-based effects are unchanged.
 
 ## Reproduce
