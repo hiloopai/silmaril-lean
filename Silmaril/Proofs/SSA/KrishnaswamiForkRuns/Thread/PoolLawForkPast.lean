@@ -289,9 +289,12 @@ theorem past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
       (D₁, Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o, q))
     (hD : D ⊆ D₁)
     (hKL : Known E D₁ (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o) q)
-    (hKR : Known E D₁ (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q)
-    (hSR : Sound M sem E (D₁, Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o, q)) :
-    RunsFirstNoAct M sem E t D₁ (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q d
+    (hKR : Known E D₁ (Cfg.one T t
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q)
+    (hSR : Sound M sem E (D₁, Cfg.one T t
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o, q)) :
+    RunsFirstNoAct M sem E t D₁ (Cfg.one T t
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q d
         (fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) ∧
       ∀ (D₂ : Finset 𝔸) (y : Zd) (p' : Part 𝔸 W Fml),
         TRun M sem E t (fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) d
@@ -302,7 +305,8 @@ theorem past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
           (sys M sem E).Reach
             (D₁, Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o, q) (Dτ₁, τ₁, q) ∧
           LkRel M sem E D₁ t P Q (fpR cc r y)
-            (Dτ₁, (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o).setThr t
+            (Dτ₁, (Cfg.one T t
+              (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o).setThr t
               (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r y)) p', q)
             (Dτ₁, τ₁, q) := by
   obtain ⟨z, hFz⟩ := hVL.here.1.fits
@@ -352,7 +356,8 @@ theorem past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
       (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) _ :=
     FJThr.start (cf := Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) hat hTa
       (tokOne_val_of_ne hat o) rfl hsplit hpp'
-  obtain ⟨Dτ₁, τ₁, pp₁, pp₁', ps₁, h3, h4, -, hreach, hM₁, hfit₁⟩ := FJThr.trun_par_up hrun haD₂ hM hDτ hDτ' (step1.fits ⟨z, hFz⟩) (hVL.sound.step e1)
+  obtain ⟨Dτ₁, τ₁, pp₁, pp₁', ps₁, h3, h4, -, hreach, hM₁, hfit₁⟩ :=
+    FJThr.trun_par_up hrun haD₂ hM hDτ hDτ' (step1.fits ⟨z, hFz⟩) (hVL.sound.step e1)
   have hreach' : (sys M sem E).Reach
       (D₁, Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o, q) (Dτ₁, τ₁, q) :=
     (Sys.Reach.step e1).trans hreach

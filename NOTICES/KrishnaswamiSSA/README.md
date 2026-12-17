@@ -25,6 +25,13 @@ observations and supplies the instance without a loop premise. The
 records the source blobs and distinguishes his proofs from
 Silmaril’s typing bridges and client.
 
+Krishnaswami also proves the SC laws for inlining a child, running
+a local child first and delaying a fork across a local parent prefix.
+The [fork scheduling guide](../../docs/ssa/ssa-v2/comparisons/krishnaswami-fork-scheduling.md)
+identifies the ten files under `lean/SSA/SC/Thread/` at
+`e04d168ec2635047a28e811ac3a9ae083c458cab`, the revised simulations
+and the independent Silmaril laws and client.
+
 ## Effects on SC runs
 
 Neel Krishnaswami introduced `EffR`, `EffREnd` and `EffRSeq` under

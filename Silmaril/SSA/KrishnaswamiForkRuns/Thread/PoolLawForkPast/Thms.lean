@@ -164,9 +164,12 @@ theorem past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
       (D₁, Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o, q))
     (hD : D ⊆ D₁)
     (hKL : Known E D₁ (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o) q)
-    (hKR : Known E D₁ (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q)
-    (hSR : Sound M sem E (D₁, Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o, q)) :
-    RunsFirstNoAct M sem E t D₁ (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q d
+    (hKR : Known E D₁ (Cfg.one T t
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q)
+    (hSR : Sound M sem E (D₁, Cfg.one T t
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o, q)) :
+    RunsFirstNoAct M sem E t D₁ (Cfg.one T t
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q d
         (fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) ∧
       ∀ (D₂ : Finset 𝔸) (y : Zd) (p' : Part 𝔸 W Fml),
         TRun M sem E t (fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) d
@@ -177,7 +180,8 @@ theorem past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
           (sys M sem E).Reach
             (D₁, Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o, q) (Dτ₁, τ₁, q) ∧
           LkRel M sem E D₁ t P Q (fpR cc r y)
-            (Dτ₁, (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o).setThr t
+            (Dτ₁, (Cfg.one T t
+              (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o).setThr t
               (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r y)) p', q)
             (Dτ₁, τ₁, q) :=
   Proofs.past_fork_runs hW hE hI hP hsem hloc htot hVL hD hKL hKR hSR

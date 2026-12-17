@@ -52,13 +52,6 @@ inductive FJRel (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E 
       AheadRelD16 sem E t a Q px (joinN a r) r pp' ps n u w →
       (n = 1 → u.2.1.th.val a = some (Q, .stopped px)) → FJRel M sem E t P Q κs c r p n u w
 
-section Sim
-
-variable {t : 𝔸} {P Q : Fml}
-  {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
-  {Z : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Z} {r : Tree (thrSigF 𝔸 Fml S).R X}
-  {p : Part 𝔸 W Fml}
-
 /-- Match the serial thread against a sound split pool until the child stops and the parent joins.
 -/
 inductive JFRel (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E : SSA.Pool.Env 𝔸 W Fml X)
@@ -74,8 +67,6 @@ inductive JFRel (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E 
       JFRel M sem E t Q κs Z r 0 (D, σ, q) (D', τ, q)
   | done {u w : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} : w.1 ⊆ u.1 → w.2 = u.2 →
       JFRel M sem E t Q κs Z r 0 u w
-
-end Sim
 
 end Ve04d168e.SC.Pool
 

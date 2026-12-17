@@ -110,7 +110,8 @@ theorem LeR.past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.
       (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x))
       (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p :=
   LeR.of_pools_valid hW hv' hv fun E _ D₁ q t T o hD _ _ hK hK' hV hV' => by
-    obtain ⟨hRF, hcont⟩ := Ve04d168e.SC.Pool.past_fork_runs hW hE hI hP hsem hloc htot hV' hD hK' hK hV.sound
+    obtain ⟨hRF, hcont⟩ :=
+      Ve04d168e.SC.Pool.past_fork_runs hW hE hI hP hsem hloc htot hV' hD hK' hK hV.sound
     refine ⟨PoolLe.past_fork hW hE hI hP hsem hloc htot hD hK' hK hV' hV.sound,
       StLe.stuck hW hE hsem (StLe.of_runsFirst hW hE hsem hnb hRF hK hV.sound
         (Finset.Subset.refl D₁) fun D₂ y p' hrun => ?_) hK'⟩

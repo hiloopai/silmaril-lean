@@ -47,12 +47,6 @@ inductive FSRel (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E 
   | done {u w : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} : w.1 ⊆ u.1 → w.2 = u.2 →
       FSRel M sem E t Q κs r 0 u w
 
-section Sim
-
-variable {t : 𝔸} {Q : Fml}
-  {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
-  {Zd : Type u} {r : Zd → Tree (thrSigF 𝔸 Fml S).R X}
-
 /-- Compare a serial parent body with the forked pool after the child body returns. -/
 inductive BFRel (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E : SSA.Pool.Env 𝔸 W Fml X)
     [MulAction (FinPerm 𝔸) E.Q] (t : 𝔸) (Q : Fml)
@@ -69,14 +63,9 @@ inductive BFRel (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E 
   | done {u w : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} : w.1 ⊆ u.1 → w.2 = u.2 →
       BFRel M sem E t Q κs r 0 u w
 
-end Sim
-
 section Law
 
-variable [MulAction (FinPerm 𝔸) E.Q] {t : 𝔸} {P Q : Fml}
-  {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
-  {Zc Zd : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Zc} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
-  {r : Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+variable [MulAction (FinPerm 𝔸) E.Q] {t : 𝔸} {p : Part 𝔸 W Fml}
 
 /-- Pair known singleton starts with identical resources. The source is sound and the target
 thread is valid with an empty stop post. -/
