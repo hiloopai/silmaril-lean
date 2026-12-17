@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.LoopConversion.Standard.Defs
+public import Silmaril.SSA.Refinement.UniformSwap.Choices.Thms
 
 import Silmaril.Proofs.SSA.LoopConversion.PrivateStore
 
@@ -44,3 +45,29 @@ theorem spin :
 
 end
 end SSA.Designated.SC.Std.PrivateStore
+
+namespace SSA.LoopConversion.Labels
+
+open Designated.Ref Designated.SC Designated.SC.Std
+open SSA.Std (sigD16 equivariantD16 noInventD16 localActD16)
+open scoped ProdAlg
+
+variable {A : Type} [DecidableEq A] [Infinite A]
+  {Γ : Ctx sigD16} {ξ : Comp Γ} {l k m m' : sigD16.LTy}
+  {L : LTyR (thr A).parts Γ l} {K : LTyR (thr A).parts Γ k}
+  {J : LTyR (thr A).parts Γ m} {J' : LTyR (thr A).parts Γ m'}
+  {e : CTm (thr A) Γ ξ l (.lab k)} {h : CTm (thr A) Γ ξ m' (.lab m)}
+  {t : CTm (thr A) Γ ξ (.prod k m) (.lab m)} {u : CTm (thr A) Γ ξ (.prod k m') (.lab m')}
+
+/-- On the designated standard heap, private total conversions already
+have finite result sets. There is no determinacy or loop termination premise. -/
+theorem standard (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J)
+    (vu : CValidLab (.prod K J') u J') (vh : CValidLabT J' h J)
+    (pt : Private t) (pu : Private u) (ph : Private h) (empty : UniformDer.AdmitsEmpty J)
+    (sq : UniformDer.Square (PoolOrders.SC.Std.poolEq A) K J J' t u h) :
+    CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) (h.ssubst (.fix e u)) J :=
+  onRuns equivariantD16 noInventD16 Heap.w1 localActD16 Store.bridge.i0 ve vt vu vh pt pu ph empty
+    (.inl (finite_of_steps equivariantD16 noInventD16 Heap.w1 localActD16
+      (fun a w _ st => thread_choices a w st) ph vh)) sq
+
+end SSA.LoopConversion.Labels

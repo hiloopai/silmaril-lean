@@ -160,7 +160,7 @@ theorem onRuns (h0 : ∀ a w, I.Mt.step a w ≠ some ∅)
     (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J)
     (vu : CValidLab (.prod K J') u J') (vh : CValidLabT J' h J)
     (pt : Private t) (pu : Private u) (ph : Private h)
-    (empty : UniformDer.AdmitsEmpty J) (one : Single J h ∨ Single J t)
+    (empty : UniformDer.AdmitsEmpty J) (results : FiniteResults J h ∨ Single J t)
     (sq : UniformDer.Square (PoolOrders.SC.EqSem.pool T he hi hw hl) K J J' t u h) :
     CEqLab (PoolOrders.SC.EqSem.pool T he hi hw hl) L (.fix e t) (h.ssubst (.fix e u)) J := by
   let E := PoolOrders.SC.EqSem.pool T he hi hw hl
@@ -183,8 +183,9 @@ theorem onRuns (h0 : ∀ a w, I.Mt.step a w ≠ some ∅)
   let g := fun x => Tree.bind (base h γ x) (Tree.dagger (base u γ))
   let D₀ := supp γ ∪ supp x ∪ supp (𝔸 := A) q.1.1
   have cmp : Pool.EquivRet I.Mt T.sem D₀ (Tree.thrF (f x)) (Tree.thrF (g x)) (q.1.1, emp) := by
-    rcases one with det | det
-    · exact simulation H a b z r (det γ) ow
+    rcases results with fin | det
+    · exact ⟨backward_finite H a b z (fun i w hi => (r i w hi).1) (fin γ) ow,
+        forward H a b z (fun i w hi => (r i w hi).2) ow⟩
     · exact deterministic H a b z (fun i w hi => (r i w hi).2) (det γ) ow
   have sub : D₀ ⊆ D := by
     rw [supp_prod] at hp

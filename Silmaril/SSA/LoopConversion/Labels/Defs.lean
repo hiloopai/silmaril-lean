@@ -42,4 +42,9 @@ For a body the unique outcome is allowed to be divergence. -/
 def Single (J : LTyR T.parts Γ k) (t : CTm T Γ ξ l (.lab k)) : Prop :=
   ∀ γ x w, Owned J γ x w → I.Mt.OneOut (base t γ x) w
 
+/-- At each admitted entry there are only finitely many pairs of results
+and final states with empty binders. A private label binds no names. -/
+def FiniteResults (J : LTyR T.parts Γ k) (t : CTm T Γ ξ l (.lab k)) : Prop :=
+  ∀ γ x w, Owned J γ x w → {p : I.lab l × W | I.Mt.Exits (base t γ x) w ∅ p.1 p.2}.Finite
+
 end SSA.LoopConversion.Labels

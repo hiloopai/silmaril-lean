@@ -24,6 +24,11 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   {e : CTm T Γ ξ l (.lab k)} {h : CTm T Γ ξ m' (.lab m)}
   {t : CTm T Γ ξ (.prod k m) (.lab m)} {u : CTm T Γ ξ (.prod k m') (.lab m')}
 
+/-- A single outcome bounds the set of returning pairs. -/
+theorem Single.finite (det : Single J h) : FiniteResults J h :=
+  fun γ x w ow => Set.Subsingleton.finite fun _ ex _ ex' =>
+    (Res.eq_of_mk_eq_mk_empty ((det γ x w ow).exits_eq ex ex')).1
+
 include he hi hw hl
 
 /-- Partial validity provides solo safety and backedge preservation. -/
@@ -47,6 +52,12 @@ theorem single_of_det (hv : CEffLab (EffSem.std he hi hw hl) L e K)
     (det : ∀ x, (K.fx x).has .det) : Single K e :=
   Proofs.single_of_det he hi hw hl hv det
 
+/-- Total local conversions on machines with finite nominal step sets
+need no extra effect test to bound the number of results. -/
+theorem finite_of_steps (steps : ∀ a w O, I.Mt.step a w = some O → O.Finite)
+    (ph : Private h) (vh : CValidLabT J' h J) : FiniteResults J h :=
+  fun γ x w ow => finite_exits steps ((total he hi hw hl ph vh γ).ends x w ow)
+
 /-- Case (c) for typed labels in the five-test pool semantics. The common
 exit may use thread formers. The test for an empty token part applies
 only to the original entry. No condition on keeping input names is needed. -/
@@ -54,10 +65,10 @@ theorem onRuns (h0 : ∀ a w, I.Mt.step a w ≠ some ∅)
     (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J)
     (vu : CValidLab (.prod K J') u J') (vh : CValidLabT J' h J)
     (pt : Private t) (pu : Private u) (ph : Private h)
-    (empty : UniformDer.AdmitsEmpty J) (one : Single J h ∨ Single J t)
+    (empty : UniformDer.AdmitsEmpty J) (results : FiniteResults J h ∨ Single J t)
     (sq : UniformDer.Square (PoolOrders.SC.EqSem.pool T he hi hw hl) K J J' t u h) :
     CEqLab (PoolOrders.SC.EqSem.pool T he hi hw hl) L (.fix e t) (h.ssubst (.fix e u)) J :=
-  Proofs.onRuns he hi hw hl h0 ve vt vu vh pt pu ph empty one sq
+  Proofs.onRuns he hi hw hl h0 ve vt vu vh pt pu ph empty results sq
 
 /-- With immediate backedges the square is automatic. The conversion
 may have many outcomes, since the original round is deterministic. -/
