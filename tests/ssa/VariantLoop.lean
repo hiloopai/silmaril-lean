@@ -65,6 +65,28 @@ example :
   rw [Example.Split.entry_two γ] at u
   exact Example.Split.no_bound γ u
 
+-- Both sets of round effects hold. The existing effect rule needs
+-- only partial run validity of the body, which follows from its bounds.
+open Example in
+example : V4b3f8f5b.SC.CEffLabR finish loop entry.ex := by
+  refine fix_effect Heap.w1 SSA.Std.equivariantD16 SSA.Std.noInventD16 SSA.Std.localActD16
+    body_total (V4b3f8f5b.SC.CEffLabR.stoup _) ?_
+  rintro π δ (u | u) hp q _ D _ _ <;> cases u
+  · exact V4b3f8f5b.SC.EffAtR.ret (L := Example.bodyPost) (e := .inr endPhase)
+      (supports_iff_supp.mp (fun _ _ => rfl)) hp
+  · exact V4b3f8f5b.SC.EffAtR.ret (L := Example.bodyPost) (e := .inl ())
+      (supports_iff_supp.mp (fun _ _ => rfl)) hp
+
+open Example in
+example : V4b3f8f5b.SC.CEffLabR Example.Split.out loop Example.Split.entry.ex := by
+  refine fix_effect Heap.w1 SSA.Std.equivariantD16 SSA.Std.noInventD16 SSA.Std.localActD16
+    Example.Split.body_total (V4b3f8f5b.SC.CEffLabR.stoup _) ?_
+  rintro π δ (u | u) hp q _ D _ _ <;> cases u
+  · exact V4b3f8f5b.SC.EffAtR.ret (L := Example.Split.bodyPost) (e := .inr endPhase)
+      (supports_iff_supp.mp (fun _ _ => rfl)) hp
+  · exact V4b3f8f5b.SC.EffAtR.ret (L := Example.Split.bodyPost) (e := .inl ())
+      (supports_iff_supp.mp (fun _ _ => rfl)) hp
+
 #print axioms SSA.Pool.VariantLoop.fix_std
 #print axioms SSA.Pool.VariantLoop.Example.common
 #print axioms SSA.Pool.VariantLoop.Example.Split.no_bound
