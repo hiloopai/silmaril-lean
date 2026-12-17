@@ -5,7 +5,8 @@ upper thread that cannot diverge.** Silmaril proves
 [Neel Krishnaswami’s exact `Pool.DetConv`](../krishnaswami-det-conv.md).
 His §7.14 proposes a stronger property of individual pool executions
 for machines where a deterministic thread may have no single base
-tree as a bound. That argument is unfinished at this revision.
+tree as a bound. The [Lean follow-up](#which-steps-does-krishnaswami-prove)
+reduces the argument to sequencing, loops and induction.
 
 ## What changed in the manuscript?
 
@@ -72,6 +73,38 @@ the Lean tree at that pin.
 | T5 · Loop | Use finitely many rounds for a chosen end while allowing the observation to be replayed to be infinite. |
 | T6 · Induction | Obtain both clauses for every supported inductively deterministic thread and supported part. |
 | T7 · Reversal | Use replay, nonblocking and absence of divergence beside a motionless observer to reverse the five comparisons. |
+
+## Which steps does Krishnaswami prove?
+
+At `54a6cc9d1e617a33fcd017ce324b6fc3eac4483d` he adds four
+modules under `lean/SSA/SC/Thread/`. The new `DetThru` checks the
+two clauses above at **named**, fitting starts. Its `Cfg.done`
+preserves the initial table and token and has only the main result
+in the outbox. The entries below identify **source declarations**.
+See the [ledger](../current.md#two-definitions-of-determinacy)
+for public imports.
+
+| Row | Source declaration | Hypotheses or change from the hand argument |
+| --- | --- | --- |
+| T1 | `DetThru.thrF` in `DetThruThr` | A supported base tree, deterministic on the owned world. Assumes W1, equivariance of machine and formulas, no invention of names, local actions and I0. |
+| T2 | `DetThru.of_le` in `DetThruOrder` | Requires nonblocking of the **lower** tree. |
+| T3 | `DetThru.forget` | The smaller reservation supports the tree. The separate bound on the support of the part disappears from T3 and the proposed T6. |
+| T7 | `DetThru.conv` | Requires nonblocking of the **upper** tree. Initial nondivergence is quantified over all environments and larger reservations, with no fitting-start restriction. |
+| T8 | `DetThru.done_unique` | Two silent completions from one fitting start agree on both result and returned part up to one permutation fixing the initial names. |
+| T9 | `Machine.Sched.not_detThru` in `DetThruFlip` | Given a fitting start, the two results of the scheduler’s choice defeat T8. |
+
+T2, T3 and T7 use W1 and equivariance of the machine and formulas.
+T9 also uses no invention and I0. **T4–T6 remain open in this
+source.** T7 assumes replay. T9 excludes replay. Using either
+result to draw the corresponding conclusion about inductive
+determinacy on an arbitrary machine still needs T6.
+
+The root reaches 870 modules in Lean tree
+`b0e8a9426031634f558b21002efee970bc22342e`. The notes tree
+`148e27dd7e7edb817710958dabfc71d4245ec9b7` includes the
+[separate proposal for total triples](../current.md#total-triples-on-runs).
+The SHA-256 of the invariant-safety note at this pin is
+`06bda6ca8b3aeffa0b986fa5665011487e533b9a93761875078da2bb05a6e6ba`.
 
 ## What the standard heap proves independently
 

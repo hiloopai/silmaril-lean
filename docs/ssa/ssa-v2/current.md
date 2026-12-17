@@ -17,11 +17,13 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger covers [public releases through `9b48f9a522`](https://github.com/hiloopai/silmaril-lean/commit/9b48f9a522defe0f8dd0868bbcb2bf191c89c56b)
-on 17 December 2026. The Lean pin is
-`990f4482dfe327f5a27021e26ae4f34469b577f9`. The [manuscript
-through `eeb02c8d`](comparisons/replay-eeb02c8d.md) corrects an
-argument about live children in §7.14. Its Lean tree is unchanged.
+This ledger covers [public releases through `78cd7e6b6c`](https://github.com/hiloopai/silmaril-lean/commit/78cd7e6b6cc6607f427a54b970e9664a75876028)
+on 17 December 2026. The source comparison reaches
+`54a6cc9d1e617a33fcd017ce324b6fc3eac4483d` (46 notes and 870 Lean
+modules). Krishnaswami corrects a [replay argument about live
+children](comparisons/replay-eeb02c8d.md) and proves six of its
+nine steps. His [proposal for total triples](#total-triples-on-runs)
+leaves the calculus unchanged.
 
 The [nine-row comparison](comparisons/runs-5681a2c5.md) covers §4.15
 at `5681a2c5` with a [source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
@@ -129,8 +131,12 @@ For a **semantic** square, Krishnaswami proves
 [guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md).
 Without that guard, a child may outlive a round and hold a name
 that the map drops. The only open test is forward inclusion of
-infinitely many marked observer moves. Autonomous divergence
-transfers at every endpoint.
+infinitely many marked observer moves. [Two inputs with the same
+image](comparisons/same-image.md) agree on divergence at every
+endpoint, even in a known, sound pool with peers. For all five
+comparisons it suffices that arbitrarily late batches of source
+rounds join all children before returning or stopping. In particular,
+a fork-free source works even if the target and exit fork.
 
 What would a failure on the standard heap require?
 
@@ -600,13 +606,16 @@ bound and uses [reversal below that bound](comparisons/deterministic-pools.md).
 
 **General reversal remains open.** For machines satisfying W1,
 equivariance, no invention of names, locality and I0, Krishnaswami
-proposes a [seven-step proof by replay](comparisons/replay-eeb02c8d.md#seven-steps-of-714).
+proposes a [proof by replay](comparisons/replay-eeb02c8d.md#seven-steps-of-714).
 At `eeb02c8d` he withdraws the claim that a silent completion of
 a sequence splits into silent completions of its two parts. A child
 of the prefix may need the continuation to release a lock. The
 revised induction asks for existence of a silent end with the
 initial table and run token, then replay from every such end.
-The standard heap proof avoids this induction.
+At `54a6cc9d` he proves [T1–T3 and T7–T9](comparisons/replay-eeb02c8d.md#which-steps-does-krishnaswami-prove).
+These are source results at this public cutoff. Sequencing, feedback
+and replay for every supported `DetR` tree (T4–T6) remain open
+there. The standard heap proof avoids this induction.
 
 ### Getting the joint conclusion from a standard derivation
 
@@ -717,6 +726,57 @@ For rules with **semantic** premises, use Silmaril’s
 These permit outer effect transfer, whole-lock acquisition from the
 continuation’s effect clause alone, and total invariance with a
 first-segment test. The extended rules can occur inside proofs.
+
+### Total triples on runs
+
+In `notes/concurrent/total-runs.md` at
+`d074be4b2ee66ad5192b7889c8ffc0100a9e300d`, Krishnaswami asks
+whether total correctness can pass down the pool order, compose
+through fork and a loop with a decreasing variant, and exclude
+deadlock in a closed program. The note is a proposal. Its examples
+X1–X4 and questions O1–O2 use **local numbering**.
+
+| Candidate | Test in the manuscript |
+| --- | --- |
+| T0 · Validity and no autonomous divergence at any reachable observer state | In X1 each lock user stops or waits if its partner stops moving. Together the two can alternate forever. X2 has a [closed two-lock deadlock](../guides/ssa-deadlock-outcomes.md) with bounded work. |
+| T-fin · Validity, no bottom and finitely many internal steps on each run | X3 proposes comparing a repeated read of an increasing counter to a single read. The five observations must still be checked. Infinitely many observer moves alone say nothing about the number of pool steps. |
+| T-lv · T-fin with the lock levels respected | X4 proposes a private two-lock program equivalent to return that acquires in the wrong level order. Check the premises for cancelling each acquisition and lock creation. |
+| T↓ · Refinement of a tree with the existing total triple | Transitivity gives downward closure. A pointwise witness can depend on the owned part. A uniform witness must work on every admitted part at the same inputs. |
+
+The [closed example](../guides/ssa-deadlock-outcomes.md) concerns
+scheduler outcomes. It supplies no typings for X2. The source
+does not formalize the four examples. Even T-fin allows an
+observer to move forever while a thread waits.
+
+- **O1.** In a total loop the variant is a ghost variable. Round
+  witnesses may depend on it, though the loop body does not.
+  Can one total tree bound the loop? Pointwise witnesses also
+  need a common continuation across all parts after a bind or
+  a synchronization.
+- **O2.** For read-only invariance, the pointwise return bound
+  needs a fitting start and a post at the entry lockset. The
+  [partial post](comparisons/partial-locksets.md) only gives
+  some lockset. A uniform bound must also handle results that
+  vary with the owned part.
+
+P1 proposes a closed total triple by
+[scheduler comparison](comparisons/krishnaswami-closed-contexts.md)
+with a total witness. P2 proposes T-fin using
+[ranks](comparisons/krishnaswami-pool-total.md) that decrease on
+pool steps and stay fixed on observer moves. P3 would weaken
+totality premises on equations. See [reversal](krishnaswami-det-conv.md)
+and [discard](comparisons/discard-on-runs.md). Moving a fork still
+uses totality of the local prefix. P4 would restrict the invariant
+rule to partial mode. Compare the [existing rule test](comparisons/standard-semorder.md#exactly-which-typing-steps-preserve-semantic-truth).
+
+P5 (RA-R1) would interpret partial RA safety by SC validity
+on runs through erasure. The independent [closed non-atomic
+transfer](comparisons/closed-over.md) already proves the end theorem
+from SC validity at a current owned view. It does not define the
+proposed rule interpretation. RA-R2 would compare open RA pools
+whose locks, children and threads transfer views. Neither that
+order nor a sixth SC observation belongs to the source calculus
+at this pin.
 
 ### Changing signatures
 
