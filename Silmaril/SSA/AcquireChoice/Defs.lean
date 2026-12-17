@@ -21,8 +21,6 @@ open scoped Pointwise ProdAlg
 
 noncomputable section
 
-local instance : SepAlg Resource := NomSepAlg.toSepAlg ℕ
-
 open Designated.SC.Std (model thr thrDes)
 
 /-- Keep the standard heap machine and name designations. Replace its thread formulas by the mixed

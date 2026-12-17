@@ -20,8 +20,6 @@ open scoped Pointwise ProdAlg
 
 noncomputable section
 
-local instance : SepAlg Resource := NomSepAlg.toSepAlg ℕ
-
 theorem precise (φ : Formula) : Precise sem φ := by
   rintro z p q hp hq sp sq
   rcases φ with _ | (_ | i)

@@ -28,7 +28,9 @@ abbrev World := Heap ℕ
 
 /-- Physical resource, without the obligation token. -/
 abbrev Resource := Part ℕ World Formula
-local instance : SepAlg Resource := NomSepAlg.toSepAlg ℕ
+
+/-- The existing nominal separation algebra on physical parts, specialized to this model. -/
+scoped instance resourceAlgebra : SepAlg Resource := NomSepAlg.toSepAlg ℕ
 
 /-- The level-zero emp formula. -/
 abbrev lo : Formula := none

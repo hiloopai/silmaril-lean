@@ -21,8 +21,6 @@ open scoped Pointwise ProdAlg
 
 noncomputable section
 
-local instance : SepAlg Resource := NomSepAlg.toSepAlg ℕ
-
 /-- The two and only two payloads of the outer invariant. -/
 theorem mem_gate (p : Resource) (i : ℕ) :
     p ∈ sem (gate i) ↔ p = parcel i false ∨ p = parcel i true := by
