@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.RunEffects.ExitTags.Thms
 public import Silmaril.SSA.RunCong.ThreadLaws.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LawsRuns.Thms
-public import Silmaril.SSA.RunCong.Interface.Defs
+public import Silmaril.SSA.RunCong.Interface.Thms
 
 import Silmaril.Proofs.SSA.RunJudgments.Transfer
 
@@ -33,20 +33,20 @@ include hw
 under which the denotations were compared. -/
 theorem effReg_iff (eq : PoolRelRuns.Reg H r r' P) :
     Reserved.CEffReg L r P δ ↔ Reserved.CEffReg L r' P δ :=
-  Proofs.effReg_iff hw eq
+  ⟨Reserved.CEffReg.lower hw eq.symm.le, Reserved.CEffReg.lower hw eq.le⟩
 
 /-- At a label the incoming value selects the promised predicates. -/
 theorem effLab_iff (eq : PoolRelRuns.Lab H t t' N) :
     Reserved.CEffLab L t N ↔ Reserved.CEffLab L t' N :=
-  Proofs.effLab_iff hw eq
+  ⟨Reserved.CEffLab.lower hw eq.symm.le, Reserved.CEffLab.lower hw eq.le⟩
 
 theorem reg_iff (eq : PoolRelRuns.Reg H r r' P) :
     Reserved.Reg .part L r P δ ↔ Reserved.Reg .part L r' P δ :=
-  Proofs.reg_iff hw eq
+  ⟨Reserved.Reg.sub hw eq.symm.le, Reserved.Reg.sub hw eq.le⟩
 
 theorem lab_iff (eq : PoolRelRuns.Lab H t t' N) :
     Reserved.Lab .part L t N ↔ Reserved.Lab .part L t' N :=
-  Proofs.lab_iff hw eq
+  ⟨Reserved.Lab.sub hw eq.symm.le, Reserved.Lab.sub hw eq.le⟩
 
 /-- Immediate join inherits exactly the partial types of sequential execution.
 Both sides need only be valid on runs. The common safety stoup may differ
@@ -57,6 +57,6 @@ theorem forkJoin_iff (he : I.mach.Equivariant) (U V : FmlIn T Γ)
     (seq : (scRuns T).ValidReg H (.slet (.lam d.wk) c) P) :
     Reserved.Reg .part L (.fork U V c (.join (.var .z) d.wk)) P δ ↔
       Reserved.Reg .part L (.slet (.lam d.wk) c) P δ :=
-  Proofs.forkJoin_iff hw he U V c d par seq
+  reg_iff hw (Proofs.forkJoin hw he U V c d par seq)
 
 end SSA.RunEffects.Judgment

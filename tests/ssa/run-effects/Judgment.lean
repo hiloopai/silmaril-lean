@@ -2,6 +2,8 @@ module
 
 import Silmaril.SSA.RunJudgments.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.Example.Thms
+import Silmaril.SSA.Refinement.ExternalCuts.Thms
+import Silmaril.SSA.RunEffects.SegmentBridge.Thms
 
 /-! A two-entry feedback in Neel Krishnaswami's SC calculus.
 One entry feeds back into the other, which exits. No predicate composition
@@ -47,3 +49,18 @@ example : (CTm.fix .stoup body).den .unit (.inr ()) = Tree.ret () := by
   exact Tree.ret_bind _ _
 
 end SSA.RunEffects.Judgment.Client
+
+namespace SSA.ExternalCuts.Client
+
+open HalfLock Designated.Ref Designated.SC Designated.SC.Std RunEffects.Judgment
+
+-- The same mixed choice that fails the external check really has a
+-- run type promising nb, including the destination-tag check.
+example : ∃ ε, RunEffects.Reserved.Reg .part n1Ty (mixed (𝔸 := ℕ)) n1Pre ε ∧
+    ε.has .nb ∧ ¬ RegionCuts .nb (mixed (𝔸 := ℕ)) n1Pre := by
+  obtain ⟨ε, ht, tag⟩ := quiet_typed (𝔸 := ℕ)
+  obtain ⟨safe, eff⟩ := typed_sound ht
+  refine ⟨ε, (reg_iff Heap.w1 (PoolRelRuns.Reg.of_poolR mixed_eq_quiet)).mpr ?_, tag, mixed_not_effect _⟩
+  exact ⟨fun γ => scPart_validAt_runs (safe γ), RunEffects.Reserved.CEffReg.of_segments not_blocked eff⟩
+
+end SSA.ExternalCuts.Client

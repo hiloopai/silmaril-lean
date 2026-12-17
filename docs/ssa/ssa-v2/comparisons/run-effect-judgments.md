@@ -59,7 +59,9 @@ derivation has supplied the semantic comparison. They require no
 restriction on thread laws and no preservation premise for segment
 predicates. Transfer of a total type still requires total safety of the
 receiving program. [External waits](external-cuts.md) and segment
-predicates remain separate. Nothing here asserts that an effect
+predicates remain separate. The client proves that the published
+mixed choice has a full run type promising nonblocking, while it
+fails the external check. Nothing here asserts that an effect
 characterizes all cuts or that run validity gives thread-by-thread safety.
 
 ## Reproduce
@@ -76,7 +78,9 @@ open SSA.RunEffects.Judgment
 ```
 
 ```sh
-lake build --wfail +Silmaril.SSA.RunJudgments.Thms +Silmaril.SSA.KrishnaswamiDesignations.Std.Example.Thms
+lake build --wfail +Silmaril.SSA.RunJudgments.Thms \
+  +Silmaril.SSA.KrishnaswamiDesignations.Std.Example.Thms \
+  +Silmaril.SSA.Refinement.ExternalCuts.Thms +Silmaril.SSA.RunEffects.SegmentBridge.Thms
 lake env lean -DwarningAsError=true tests/ssa/run-effects/Judgment.lean
 lake env leanchecker --fresh Silmaril.SSA.RunJudgments.Thms
 lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 RunJudgments
