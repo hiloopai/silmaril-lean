@@ -6,14 +6,27 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-2e3b0cdc.md).**
+**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-6807f849.md).**
 Krishnaswami’s [second soundness proof](krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers)
 allows `fixUnif` at `false` without a pool uniformity proof.
 Exclude `acquire1` at both flags and both equation-to-effect rules
 at `true`. To interpret all judgements, also exclude `fixUnif` at
 `true` or supply full uniformity there.
 
-**Full standard uniformity remains open at `2e3b0cdc`.**
+**Full standard uniformity remains open at `6807f849`.**
+Krishnaswami [derives the backward entry conditions](krishnaswami-liberal-join.md)
+from a first continuation under `PreStart`, fit, freshness and
+knowledge hypotheses. He transfers bottom and pool steps to the
+merged pool. Silmaril’s [client for autonomous divergence](krishnaswami-6807f849.md#why-the-divergence-proof-avoids-the-failed-move)
+uses both results on states already related by `LibJoinX`.
+For observer moves, Silmaril [formalizes Krishnaswami’s counterexample](liberal-join-counterexample.md)
+to the unrestricted `LibJoinOk`. It satisfies the additional clauses
+of `LibJoinX`. The example is unreachable from its plain liberal start.
+See the
+[remaining obligations](krishnaswami-6807f849.md#what-remains-for-uniformity-at-6807f849)
+and [which invariant to use](krishnaswami-6807f849.md#how-to-choose-the-invariant).
+
+**What the earlier entry theorem gives at `2e3b0cdc`.**
 Krishnaswami proves the [backward simulation](krishnaswami-lazy-back-ok.md)
 for a guarded lazy observer at `292a0645`. His
 [first-state theorem](krishnaswami-lazy-back-start.md) then gives a
@@ -31,11 +44,9 @@ S5 can discard them. Silmaril proves [preservation for the stop
 check alone](lazy-stop-origin.md) from fitting standard lazy starts.
 Adding the learned-name check can [eliminate every observer move](standard-lazy-back.md#when-learning-names-changes-the-run)
 even from a fitting start.
-In S5, the steps before resumption are proved. `LibJoinOk` states
-the remaining merge into the original observer. Deriving the entry
-conditions at each round, partial equivariance, the construction of
-the lazy run and autonomous divergence are
-[still open at this revision](krishnaswami-2e3b0cdc.md#remaining-obligations-at-2e3b0cdc).
+The [S5 proof at `2e3b0cdc`](krishnaswami-2e3b0cdc.md#remaining-obligations-at-2e3b0cdc)
+covers the steps before resumption. That edition proposed
+`LibJoinOk` for the merge after resumption.
 
 The [destroyed-lock example](krishnaswami-pool-lazy-inv.md)
 refutes the earlier invariant on a reachable state. Silmaril’s
@@ -121,6 +132,8 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
+The [two inventories for the liberal merge](krishnaswami-6807f849.md#verify-the-cumulative-import)
+cover the 50-field and 47-field versions of the source invariant.
 The [two guarded observer inventories](krishnaswami-2e3b0cdc.md#declaration-coverage)
 cover the backward simulation and its entry conditions under the
 unchanged 113-rule calculus. For the six earlier [observer inventories](krishnaswami-4648594c.md#audit-each-edition),

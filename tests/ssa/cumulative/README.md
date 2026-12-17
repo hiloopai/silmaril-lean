@@ -14,7 +14,8 @@ after the change to effect transfer and the source immediately
 before F0.
 The [observer editions](../../../docs/ssa/ssa-v2/krishnaswami-4648594c.md)
 add six checks. The [guarded backward simulation](../../../docs/ssa/ssa-v2/krishnaswami-2e3b0cdc.md)
-adds two. All eight use the same 113 rules. The instructions select
+and the [liberal merge](../../../docs/ssa/ssa-v2/krishnaswami-6807f849.md)
+add two each. These editions use the same 113 rules. The instructions select
 the permanent import for each pin.
 
 ## Export under the source toolchain
@@ -41,6 +42,15 @@ fi
 if [[ $pin == d5d5053948554e13780d6ae8d66fa78a3541084c ]]; then
   test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 16bcc78df1c1c8db46870c7ee35ed24cec79bc2c
   pin=292a06459da26711d8b4d83684745d756f962404
+fi
+if [[ $pin == 54b3d6da90622447473cb71fcfa7f5d12228bdbe ]]; then
+  test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 7681fcc182d07692922ebe686baf3d751b4e9679
+  pin=2e3b0cdc4620ec7283cf76181cbfd911a16b7d46
+fi
+if [[ $pin == e9f37eae572584fa587243dfea3b5192ba96bc38 ||
+      $pin == c535101a9dbb01eb31364930b8591d882c9ca505 ]]; then
+  test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 029fe992b19c1f5f678beed79c0abe1c1fceb6ba
+  pin=dd41cec8a03d018d53a21f7d05d5f870e5e3cc3f
 fi
 suffix=-${pin:0:8}
 exporter=export
@@ -72,15 +82,19 @@ case "$pin" in
   35c1ddb8d54016a819c931eaf954b576c48e3f1d|\
   4648594c6300d96144a76f874f32d20dd76526cc|\
   292a06459da26711d8b4d83684745d756f962404|\
-  2e3b0cdc4620ec7283cf76181cbfd911a16b7d46)
+  2e3b0cdc4620ec7283cf76181cbfd911a16b7d46|\
+  dd41cec8a03d018d53a21f7d05d5f870e5e3cc3f|\
+  6807f84994b3fcea242231f64cc8f6ebc6d1246e)
     exporter=export-113
     maps+=("$t/f103e7f4.tsv" "$t/1eb1e67f.tsv")
-    for edition in 93091d3d c89fc0e2 75aa5910 2a3fbcd1 35c1ddb8 4648594c 292a0645 2e3b0cdc; do
+    for edition in 93091d3d c89fc0e2 75aa5910 2a3fbcd1 35c1ddb8 4648594c \
+                   292a0645 2e3b0cdc dd41cec8 6807f849; do
       maps+=("$t/$edition.tsv")
       if [[ $suffix == "-$edition" ]]; then break; fi
     done
     case "$edition" in
       93091d3d|292a0645|2e3b0cdc) root=$edition ;;
+      dd41cec8|6807f849) root=6807f849 ;;
       c89fc0e2|75aa5910|2a3fbcd1) root=2a3fbcd1 ;;
       35c1ddb8|4648594c) root=4648594c ;;
     esac
@@ -122,7 +136,8 @@ edition adds its own list of families
 [2a3fbcd1](families-2a3fbcd1.txt),
 [4648594c](families-4648594c.txt),
 [292a0645](families-292a0645.txt),
-[2e3b0cdc](families-2e3b0cdc.txt)). Every theorem header in
+[2e3b0cdc](families-2e3b0cdc.txt),
+[6807f849](families-6807f849.txt)). Every theorem header in
 these directories must be publicly imported. It checks the
 module and declaration counts and follows private proof dependencies
 for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
@@ -300,6 +315,22 @@ if lake env "$out/check" verify-292a0645 "$out/source.jsonl" \
 grep -F '6 mismatches among 21556 occurrences of 21548 names in 953 modules' "$out/error"
 awk -F '\t' '$3 == "SSA.SC.Pool.Env.rest" && $6 == "same" && $7 == "different" {ok=1}
   END {exit !ok}' "$out/rest.tsv"
+```
+
+### Can the later invariant replace the earlier one?
+
+At `dd41cec8` select the three corresponding theorems that take
+the 47-field invariant, keeping the 50-field invariant and every
+other target unchanged. Exactly those three types must fail.
+
+```bash
+test "${pin:0:8}" = dd41cec8
+sed 's/SSA[.]Vdd41cec8[.]/SSA.V6807f849./g' "$t/dd41cec8.tsv" > "$out/late.tsv"
+if lake env "$out/check" verify-dd41cec8 "$out/source.jsonl" \
+    "${maps[@]:0:11}" "$out/late.tsv" "$m" > "$out/late-results.tsv" 2> "$out/error"; then exit 1; fi
+grep -F '3 mismatches among 21726 occurrences of 21718 names in 958 modules' "$out/error"
+diff <(grep -F 'SSA.Vdd41cec8.' "$t/dd41cec8.tsv" | cut -f1 | sort) \
+     <(awk -F '\t' '$6 == "different" {print $3}' "$out/late-results.tsv" | sort)
 ```
 
 ## Compare a later source revision

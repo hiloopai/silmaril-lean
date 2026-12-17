@@ -107,6 +107,18 @@ PINS = {
         "b508d4fd5221d4a421b8f748abdb051d95647864e8f112c4a931554baf9ef429",
         tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
     ),
+    "dd41cec8": Inventory(
+        21075, 3316, 38057,
+        "e79d1bc623e5783cbfd91cceeaa3fbfad180ebedea41fb8f1d6293a48417d9da",
+        "055bcf18042f41b7d46031efaccc8ba1463923d67937da56b77730cc8c4d4153",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "6807f849": Inventory(
+        21141, 3318, 38154,
+        "213651acd9d0ce42485d24e1aebd229d1e4d1a4aa17cb6058059d8042d7ac0ef",
+        "c03948867bd159ecb558d7595c21beb599d5ff7750b5de43f0405c3a3f27d1eb",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
 }
 EQUAL = {"same", "defeq"}
 PROOF_HELPERS = {"SSA.Alg.presAct.eq_1", "SSA.Tm.up.eq_1", "SSA.Tm.up.eq_7", "SSA.Tm.up.eq_8"}

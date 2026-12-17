@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Krishnaswami2e3b0cdc.Thms
+public import Silmaril.SSA.Krishnaswami6807f849.Thms
 
 /-!
 The current cumulative import for Neel Krishnaswami's SSA-v2.

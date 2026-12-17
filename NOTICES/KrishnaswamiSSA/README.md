@@ -6,7 +6,14 @@ text in *ssa-v2*. This adaptation is published with his permission.
 ## Default import
 
 Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean)
-for the current collection. Krishnaswami proves the [guarded
+for the current collection. At `dd41cec8` and `6807f849`
+Krishnaswami proves the [entry and pool-step results](../../docs/ssa/ssa-v2/krishnaswami-6807f849.md).
+Silmaril contributes the invariant comparison and the example
+transferring autonomous divergence between related states. Silmaril
+also [formalizes Krishnaswami’s counterexample](../../docs/ssa/ssa-v2/liberal-join-counterexample.md)
+to matching unrestricted observer moves.
+
+Krishnaswami proves the [guarded
 backward simulation and conditional entry result](../../docs/ssa/ssa-v2/krishnaswami-2e3b0cdc.md)
 at `292a0645` and `2e3b0cdc`. Silmaril supplies the comparison
 of the two observers and the client using the earlier target relation.
