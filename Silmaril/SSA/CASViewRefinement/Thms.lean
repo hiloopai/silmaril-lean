@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.CASViewRefinement.Defs
 import Silmaril.Proofs.SSA.CASViewRefinement.Action
+import Silmaril.Proofs.SSA.CASViewRefinement.Scheduler
+import Silmaril.Proofs.SSA.CASViewRefinement.Runs
 
 /-!
 # One-way CAS refinement on the physical RA scheduler
@@ -31,5 +33,28 @@ theorem action_step {b : (Atomic.asig A).Ret k} (hv : V ≤ W) (hm : MLe m n)
     (run : (Atomic.mach A).ActStep ⟨k, (a, W)⟩ n B (b, Z) p) :
     ∃ U q, (Atomic.mach A).ActStep ⟨k, (a, V)⟩ m B (b, U) q ∧ U ≤ Z ∧ MLe q p :=
   Proofs.action_step k a hv hm hs run
+
+variable {c d d' : Config A X}
+
+/-- A single step above replays below if the lower configuration has no immediate fault. -/
+theorem Below.step (h : Below c m d n) (safe : ¬ RPoolFault (Atomic.mach A) c m)
+    (hs : RPoolStep (Atomic.mach A) d n B d' p) :
+    ∃ c' q, RPoolStep (Atomic.mach A) c m B c' q ∧ Below c' q d' p :=
+  Proofs.pool_step h safe hs
+
+/-- Every configuration reachable above has a reachable counterpart below. -/
+theorem Below.reaches (h : Below c m d n) (safe : ¬ RPoolFaults (Atomic.mach A) c m)
+    (hr : RPoolReaches (Atomic.mach A) d n d' p) :
+    ∃ c' q, RPoolReaches (Atomic.mach A) c m c' q ∧ Below c' q d' p :=
+  Proofs.reaches h safe hr
+
+/-- Larger views can only restrict the behaviors of a safe physical atomic pool. -/
+theorem Below.refines (h : Below c m d n) (safe : ¬ RPoolFaults (Atomic.mach A) c m) :
+    Refines d n c m :=
+  Proofs.refines h safe
+
+/-- Inclusion for the author's fault-sensitive order on sets of erased outcomes. -/
+theorem Refines.observed_le (h : Refines c m d n) : Pool.OutLe (observed c m) (observed d n) :=
+  Proofs.observed_le h
 
 end SSA.CASViewRefinement
