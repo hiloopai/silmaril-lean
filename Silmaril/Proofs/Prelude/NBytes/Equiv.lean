@@ -18,31 +18,22 @@ open Silmaril Silmaril.NBytes Silmaril.NTree
 -- Range: every byte from `leafBytes` and `toList` is < 256
 -- ---------------------------------------------------------------------------
 
-/-- Every element of `leafBytes (len, val)` is a byte (< 256). -/
-theorem leafBytes_lt (len val b : Nat) (hb : b ∈ NBytes.leafBytes (len, val)) : b < 256 := by
-  induction len generalizing val with
-  | zero =>
-    -- leafBytes (0, _) = [] so membership is vacuously false
-    simp [NBytes.leafBytes] at hb
-  | succ n ih =>
-    -- NBytes.leafBytes is a plain def; simp unfolds it via its equational lemmas.
-    -- This is the same pattern used in NBytes.Proofs.Prelude.NBytes.Basic.
-    simp [NBytes.leafBytes, List.mem_cons] at hb
-    rcases hb with rfl | hb
-    · exact Nat.mod_lt _ (by omega)
-    · exact ih (val / 256) hb
+/-- Every element of `leafBytes payload` is a byte (< 256). -/
+theorem leafBytes_lt (payload : NBytes.Payload) (b : Nat)
+    (hb : b ∈ NBytes.leafBytes payload) : b < 256 := by
+  simp [NBytes.leafBytes] at hb
+  rcases hb with ⟨u, hu, rfl⟩
+  have h := UInt8.toNat_lt u
+  simpa only [show (2 : Nat) ^ 8 = 256 by decide] using h
 
 -- Every element of `toList t` is a byte (< 256).
--- Proved by mutual recursion on `NTree (Nat × Nat)` and its child list.
+-- Proved by mutual recursion on `NTree NBytes.Payload` and its child list.
 -- `termination_by sizeOf` follows the pattern in `Silmaril.Proofs.Prelude.NTree.Basic`.
 mutual
   private theorem toList_lt_tree (t : NBytes) (b : Nat) (hb : b ∈ NBytes.toList t) : b < 256 := by
     cases t with
     | leaf p =>
-      obtain ⟨len, val⟩ := p
-      -- NBytes.toList (leaf p) = leafBytes (len, val) by definitional equality
-      have hb' : b ∈ NBytes.leafBytes (len, val) := hb
-      exact leafBytes_lt len val b hb'
+      exact leafBytes_lt p b hb
     | branch cs csz tot =>
       -- NBytes.toList (branch cs csz tot) = toListChildren leafBytes cs definitionally
       have hb' : b ∈ NTree.toListChildren NBytes.leafBytes cs := hb
@@ -100,14 +91,17 @@ private theorem replicate_one_sum (n : Nat) : (List.replicate n 1).sum = n := by
 
 /-- Expanding bytes as single-byte leaves then re-collecting yields `bs.map (· % 256)`. -/
 theorem toListChildren_map_singleLeaf (bs : List Nat) :
-    NTree.toListChildren NBytes.leafBytes (bs.map (fun b => NTree.leaf (1, b))) =
+    NTree.toListChildren NBytes.leafBytes
+      (bs.map (fun b => NTree.leaf (NBytes.rawPayload 1 b))) =
     bs.map (· % 256) := by
   induction bs with
   | nil => rfl
   | cons b rest ih =>
     simp only [List.map_cons, NTree.toListChildren_cons_eq, NTree.toList_leaf_eq,
-               NBytes.leafBytes, List.singleton_append]
-    rw [ih]
+               NBytes.leafBytes]
+    change NBytes.leafBytes (NBytes.rawPayload 1 b) ++ _ = _
+    rw [NBytes.rawPayload_leafBytes]
+    simp [KBytes.unpack, ih]
 
 -- ---------------------------------------------------------------------------
 -- Main normal-form lemmas

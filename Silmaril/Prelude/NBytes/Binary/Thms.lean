@@ -27,7 +27,7 @@ malformed node such as `KBytes.node 999 (.leaf 1 0) (.leaf 1 0)`, `kb.len = 999`
 * `wf_flatByteBranch` — always well-formed.
 * `toList_flatByteBranch` — `(flatByteBranch bs).toList = bs.map (· % 256)`.
 * `byteLen_flatByteBranch` — `(flatByteBranch bs).byteLen = bs.length`.
-* `singleByte_toList` — single-byte leaf: `NBytes.toList (NTree.leaf (1, b)) = [b % 256]`
+* `singleByte_toList` — single-byte leaf: `NBytes.toList (NTree.leaf (NBytes.rawPayload 1 b)) = [b % 256]`
   (stated in `Defs`).
 
 ## No structural inverse

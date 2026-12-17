@@ -57,11 +57,11 @@ example : (NBytesOf.packed 3 0xABCDEF).get? 2 = some 0xAB := by decide +kernel
 example : (NBytesOf.packed 3 0xABCDEF).get? 3 = none := by decide +kernel
 
 -- packed toList agrees with leafBytes
-example : (NBytesOf.packed 3 0xABCDEF).toList = NBytes.leafBytes (3, 0xABCDEF) := rfl
+example : (NBytesOf.packed 3 0xABCDEF).toList = NBytes.leafBytes (NBytes.rawPayload 3 0xABCDEF) := rfl
 
 -- forget/construction roundtrip
 example :
-    let t : NBytes := NTree.leaf (2, 0xBEEF)
+    let t : NBytes := NTree.leaf (NBytes.rawPayload 2 0xBEEF)
     let x := NBytesOf.mk t rfl rfl
     x.forget = t := rfl
 
