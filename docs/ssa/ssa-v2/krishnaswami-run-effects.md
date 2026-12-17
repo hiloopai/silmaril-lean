@@ -106,10 +106,22 @@ that forks and joins before returning through the right exit.
 It sequences a whole acquisition with a receiving label and an
 arbitrary nonblocking prefix with a stop at a nonempty post.
 
+## Check the release
+
+After translating historical names, all **166 public types** and
+**14 definition values** agree with the pinned Lean 4.34 build.
+Of these, 16 types and two values required kernel checks for
+definitional equality. The comparison includes all 136 source theorem
+statements. Theorem proofs are replayed in the destination kernel.
+Generated matcher names and the internal proof terms can differ.
+
 ```sh
 lake build --wfail +Silmaril.SSA.KrishnaswamiRunEffects.Thms \
   +Silmaril.SSA.KrishnaswamiRunOrder.Std.Example.Thms \
   +Silmaril.SSA.Refinement.UniformSwap.Example.Thms
+awk -F '\t' 'BEGIN { print "module\nimport Silmaril.SSA.KrishnaswamiRunEffects.Thms" }
+  NR > 1 { print "#guard ``" $1 " == `" $2 }' docs/ssa/ssa-v2/run-effects-names.tsv |
+  lake env lean -DwarningAsError=true --stdin
 lake env lean -DwarningAsError=true tests/ssa/krishnaswami/AuthorEffects.lean
 lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiRunEffects.Thms
 lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 9 KrishnaswamiRunEffects
