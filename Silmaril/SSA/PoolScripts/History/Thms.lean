@@ -127,4 +127,21 @@ theorem replay_history (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M
           Along M sem E ((ambientHistory es n).map (Event.rename π)) u₀ (us n) :=
   Proofs.replay_history hw hm hn he hf hen back tr h₀ down hp hj
 
+/-- Transfer the selected observation on a finite word and reassemble beside
+the original siblings. Both visible histories are literal, with their distinct
+marks and labels. The scheduler knowledge at the endpoint may change. -/
+theorem replace_history (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
+    (he : M.Equivariant) (hf : ∀ (π : FinPerm A) f p, p ∈ sem f → π • p ∈ sem (π • f))
+    (hen : E.Named D) (rc : Recording M sem E w xs q) (tr : Prescribed M sem E w q es)
+    (h₀ : Supports (↑D : Set A) (q 0)) (len : ∀ i, w.active i ↔ i < n)
+    {σ σ' : Cfg A S W F X} {f : Finish A S W F X} (hs : xs 0 = (D, σ))
+    (ord : PoolLeR M sem (w.test D) D σ σ' (w.atPos D 0)) (hj : JRel sem E u₀ (D, σ', q 0))
+    (ht : Steps M sem (w.frame n) (xs n) t) (ho : f.holds M sem (w.test D) (t.withEnv (w.atPos D n))) :
+    ∃ (t' : Core A S W F X) (u₁ : Whole S E),
+      Along M sem (w.test D) (w.history D (fun π => ∀ a ∈ D, π a = a) n)
+        (D, σ', w.atPos D 0) (t'.withEnv (w.atPos D n)) ∧
+      f.holds M sem (w.test D) (t'.withEnv (w.atPos D n)) ∧
+      Along M sem E (ambientHistory es n) u₀ u₁ ∧ JRel sem E u₁ (t'.withEnv (q n)) :=
+  Proofs.replace_history hw hm hn he hf hen rc tr h₀ len hs ord hj ht ho
+
 end SSA.PoolScripts
