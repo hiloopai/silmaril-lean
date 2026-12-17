@@ -5,6 +5,7 @@ import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Reply
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Reading
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Landing
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Limit
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Equation
 
 /-!
 # Feedback from scripts of projected rounds
@@ -88,5 +89,25 @@ theorem Plan.infs (plan : Plan sc J c d τ due P) (sq : Square (poolEqRuns A) Q 
     (e : Entry sc J d τ v) (start : P i v) :
     Infs (model A).Mt (thr A).sem E v.names v.pool v.state :=
   Proofs.plan_infs sq plan e start
+
+variable {D : Finset A} {x y : X}
+
+/-- §4.15 (O), marked case. One plan in this context suffices
+for every supported invariant input with the same image and part. -/
+theorem Plan.same_image (plan : Plan sc J c d τ due P) (sq : Square (poolEqRuns A) Q J J' sc c d τ)
+    (base : sc ⊆ D) (sx : supp x ⊆ D) (sy : supp y ⊆ D) (mx : (x, p) ∈ J) (my : (y, p) ∈ J) (image : τ x = τ y)
+    {σ : Cfg A (model A).sig (Heap A) (thr A).Fml Y} {t : A} {q : E.Q}
+    (ht : σ.pool.val t = some (Tree.dagger c x, p)) (hk : Known E D σ q)
+    (hs : Sound (model A).Mt (thr A).sem E (D, σ, q))
+    (init : P 0 ⟨D, σ.setThr t (Tree.dagger d (τ x)) p, q, t, x, p⟩) :
+    Infs (model A).Mt (thr A).sem E D (σ.setThr t (Tree.dagger c y) p) q :=
+  Proofs.same_image sq base sx sy mx my image ht hk hs plan init
+
+/-- Plans for the source's marked tests discharge all five clauses
+in both directions and both validity obligations with the original post. -/
+theorem PlansAt.equation (plans : PlansAt J sc D c d τ x p) (sq : Square (poolEqRuns A) Q J J' sc c d τ)
+    (base : sc ⊆ D) (sx : supp x ⊆ D) (mem : (x, p) ∈ Machine.namesPost J D) :
+    (poolEqRuns A).Rel (Machine.namesPost Q) (fun _ => ∅) D (Tree.dagger c x) (Tree.dagger d (τ x)) p :=
+  Proofs.equation sq base sx mem plans
 
 end SSA.Designated.SC.Std.ScriptLimit
