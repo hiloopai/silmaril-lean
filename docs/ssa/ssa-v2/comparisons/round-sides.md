@@ -89,6 +89,67 @@ These finite invariants provide no simultaneous renaming of payloads
 or infinite marked execution. They do not discharge `hU` for full
 [uniformity][uniform].
 
+## Starting at a reachable cut
+
+Import [`Silmaril.SSA.RoundSidesCut.Thms`][cut] to use the two APIs
+together. The following are independent Silmaril results under
+`SSA.Pool.RoundSides.Cut` and `SSA.SC.Pool.RoundSides.Cut`. See the
+[author's release][released] for his definitions and proof statements.
+
+* `keys_eq` and `same_iff_fixed` identify the key sets and (F⁺) by
+  definitional equality. `to_sides` goes **from** the independent
+  symmetric invariant **to** Krishnaswami's `SSA.SC.Pool.Sides`.
+  It preserves the very same state and sets. No converse is claimed.
+* `symmetric_cut` starts at any known state with selected ids in its
+  reservation. On a path with no selected outbox deposit it gives the
+  author's invariant for the exact tracked sets, disjoint fresh entry
+  sets and an extended selection. `track_fresh` shows on **any** path
+  that every newly selected id was fresh at the cut. This does not
+  require validity or a restriction on returns.
+* `valid_cut` takes W1, the key support bound, the author's `TokSame`
+  and the same validity, start, stop and fit premises as `valid_round`.
+  `standard_cut` uses his standard `tokNamed` and `tokSame` proofs.
+  Reach a cut `s` by any native run from that singleton. Choose **any**
+  subset of `s.1`, including the returning root or threads created on
+  the way to the cut. Track a recorded suffix from `s` to `t`. The
+  conclusion is `Maintained … s.1 false … t`, with no condition on
+  returns or receipts. Every reachable result is the original root's,
+  and its id is still in `s.1`.
+
+Both sets of fresh entries reset to empty at the cut. In particular a
+lock created before the cut is old, regardless of its creator. Apply
+`selected_keys` at `t` to a live selected thread or descendant to
+exclude keys created outside **since the cut**. The one-way conclusion
+allows the observer to take inside keys. It does not give the symmetric
+invariant after a selected return. Use `reach_iff` to obtain a record
+for a native suffix. Different paths to the same state can have
+different records.
+
+The [concrete clients][cut-client] use a valid root with a separate
+run token and no thread table entry. A quiet observer move reaches a
+distinct cut. The root is already at a return tree, so the universal
+return premise of the author's `Sides.reach` fails there. After the
+observer creates lock 2, `poised` gives the author's invariant, and
+`live_keys` derives disjointness of the root's nonempty token keys
+from {2}. On the longer path the root returns and the observer takes
+its result and token. `selected_return` proves the symmetric guard
+fails, and `across_return` gives the one-way invariant with observer
+keys {2, 0}. The root is no longer live at that endpoint.
+
+```sh
+make check CHECK_TARGETS="+Silmaril.SSA.RoundSidesCut.Thms"
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 2 RoundSidesCut RoundSides KrishnaswamiPoolSides
+lake env leanchecker --fresh Silmaril.SSA.RoundSidesCut.Thms
+d=$(mktemp -d)
+lake env lean -R tests/ssa/RoundSidesCut -DwarningAsError=true -DautoImplicit=false \
+  -o "$d/Client.olean" tests/ssa/RoundSidesCut/Client.lean
+lake env sh -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh Client' sh "$d"
+```
+
+[cut]: ../../../../Silmaril/SSA/RoundSidesCut/Thms.lean
+[cut-client]: ../../../../tests/ssa/RoundSidesCut/Client.lean
+[released]: ../krishnaswami-pool-sides.md
+
 ## Run the checks
 
 ```sh
