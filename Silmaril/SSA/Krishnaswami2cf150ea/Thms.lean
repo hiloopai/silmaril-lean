@@ -8,6 +8,7 @@ public import Silmaril.SSA.KrishnaswamiEqFalseOrder.Thms
 public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thms
 public import Silmaril.SSA.KrishnaswamiForkRuns.Thms
 public import Silmaril.SSA.KrishnaswamiFrameRuns.Thms
+public import Silmaril.SSA.KrishnaswamiHereditaryLaws.Thms
 public import Silmaril.SSA.KrishnaswamiJudgRuns.Thms
 public import Silmaril.SSA.KrishnaswamiLawRuns.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.Thms

@@ -84,7 +84,8 @@ and updated notes through `bef25974`. For later proofs see the
 for all rules (P6) from the closed end theorem (P7).
 
 - `591017e03a909f2d0ec8b767a7da46ed71f07c9d` proves
-  the hereditary safety laws, including frame, sequencing and
+  the [hereditary safety laws](krishnaswami-hereditary-laws.md),
+  including frame, sequencing and
   decreasing iteration. `SC.Std.CDerOn.totCl_std` and
   `.totCl_std_lab` derive hereditary validity via the original
   threadwise induction. `SC.CEqRegRuns.totCl` allows the
@@ -204,6 +205,26 @@ vacuous. T⇓ can still require a witness for the strengthened
 exit. The argument that discharged the two fork laws does
 not supply this witness. Decision 78 remains separate from
 the change to the meaning of total typing.
+
+**Silmaril refutes this unrestricted semantic inference**
+on the standard heap in [#13218](https://github.com/hiloopai/silmaril-lean/pull/13218).
+One input admits a start. At the other, destroying a free
+lock replaces it with an inner lock at the same name. The
+strengthened exit would require the part to equal both
+cells. It ignores the lockset. The original contract is
+threadwise total and the program has unit effect on runs.
+No region implements the strengthened contract in T⇓.
+This leaves the published partial rule intact.
+
+In `SSA.NoStartRO`, `AdmitsReturn` asks for a result accepting
+the unchanged holding only at inputs satisfying both the
+precondition and the invariant that admit no fitting start.
+Assume hereditary validity, read-only behavior on runs,
+an exit that ignores the lockset and the model hypotheses.
+Then `strengthen_below` and `strengthen` give T↓ and T⇓
+for every frame. See [the necessity criterion](comparisons/no-start-ro.md#the-missing-return-condition)
+for the extra requirements on the invariant, deposits and
+levels in `strengthen_iff`.
 
 ### How the author chose the total mode
 
