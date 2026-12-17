@@ -66,6 +66,7 @@ namespace SSA.RunOrder.SC.Std
 open Designated.Ref Designated.SC
 open Designated.SC.Std (thr specs eff effSem ax model detSoundR_std)
 open SSA.Std (sigD16)
+open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A] {R : Bool → SSA.Ref.CRuleD16 → Prop}
 
