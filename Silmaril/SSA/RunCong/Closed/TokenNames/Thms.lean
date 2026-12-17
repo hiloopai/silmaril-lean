@@ -46,4 +46,10 @@ theorem counterexample :
       ¬ (M).withSched.Blocked (run (St.init program.forget)) emp :=
   ⟨Proofs.valid, Proofs.fits, Proofs.stuck, Proofs.scheduler⟩
 
+/-- The failure is already at initialization. This fitting state is
+outside the starts quantified over by the valid tree triple. -/
+theorem not_valid_here : ¬ Valid M sem (Pool.Env.still PUnit emp)
+    (fun _ => Set.univ) (fun _ => ∅) 0 (names, initial, .unit) :=
+  Proofs.not_valid_here
+
 end SSA.RunCong.Closed.TokenNames

@@ -86,8 +86,8 @@ theorem valid : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) names program
   have hv := (ready hD h₂).1.validRuns (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
   exact hv.runs E D q t T o subset_rfl hs ho hf
 
--- The empty table admits run tokens without handles. The product has
--- just the main part, empty rest and empty stationary frame.
+-- Adapt Krishnaswami's fitsAt_closed. An empty table admits detached
+-- run tokens, so the product may have a nonempty run-token map.
 theorem fits : FitsAt sem initial emp (token 1 2) := by
   have hs : initial.slots = insert Slot.rest (insert Slot.env {Slot.thr 0}) := by
     simp [initial, Cfg.slots, Cfg.closed]
@@ -112,8 +112,8 @@ theorem scheduler : ¬ (M).withSched.Faults (run (St.init program.forget)) emp �
   refine ⟨(Refinement.SchedulerAdequacy.of_validRuns valid sub hstart fits).excludes_faults he, ?_⟩
   intro h
   have st := (blocked_closed_iff_stuckAt_runs he valid sub hstart fits h0).mp h
-  exact ExternalCuts.neverStuck_of_piSafe h0 hs hnb (Pool.Env.still PUnit emp) D .unit 0 Tbl.nil none subset_rfl
-    hstart (stopOk_empty _) ⟨_, fits⟩ _ (Set.mem_singleton _) .unit st
+  exact ExternalCuts.neverStuck_of_piSafe h0 hs hnb (Pool.Env.still PUnit emp) D .unit 0 Tbl.nil none
+    subset_rfl hstart (stopOk_empty _) ⟨_, fits⟩ _ (Set.mem_singleton _) .unit st
 
 -- At the smaller reservation the first allocation may choose 2. The
 -- exclusive token needed to enable the second allocation then cannot exist.
@@ -160,5 +160,12 @@ theorem reserved : 0 ∈ names ∧ (token 1 2).2.2.2.dom ⊆ names ∧
   change 0 ∈ names ∧ {1} ⊆ names ∧ supp (𝔸 := ℕ) (emp : Heap ℕ) ⊆ names ∧ _
   rw [supp_emp, token_supp]
   decide
+
+theorem not_valid_here : ¬ Valid M sem (Pool.Env.still PUnit emp)
+    (fun _ => Set.univ) (fun _ => ∅) 0 (names, initial, .unit) := by
+  intro h
+  have hr := RelRuns.init (c := program) (p := token 1 2) h fits reserved.2.1 reserved.1
+  exact scheduler.2 (((RelRuns.iff_related.mp hr).blocked_iff
+    (Ref.ModelD16.mt_equivariant Std.equivariantD16)).mpr (Or.inl stuck))
 
 end SSA.RunCong.Closed.TokenNames.Proofs

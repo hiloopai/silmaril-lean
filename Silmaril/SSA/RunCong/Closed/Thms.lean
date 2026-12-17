@@ -4,8 +4,13 @@ public import Silmaril.SSA.RunCong.Closed.Transfer.Thms
 public import Silmaril.SSA.RunCong.Closed.Names.Thms
 import Silmaril.Proofs.SSA.RunCong.Closed.Framed
 
-/-! Closed adequacy on runs (P6), Neel Krishnaswami, ssa-v2 §4.15, row 7.
-See the [proof index](../../../../docs/ssa/ssa-v2/comparisons/run-cong-closed.md). -/
+/-!
+# Closed scheduler adequacy on runs
+
+Neel Krishnaswami, *ssa-v2*, `notes/concurrent/refinement.md` §4.15, row 7,
+at `212a869c4e9041f8e76f2ae708ad5dfabe25f039`. Independent Silmaril proofs,
+17 December 2026. See the [proof index](../../../../docs/ssa/ssa-v2/comparisons/run-cong-closed.md).
+-/
 
 public section
 
