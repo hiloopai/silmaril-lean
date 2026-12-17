@@ -15,6 +15,10 @@ schemas and semantic soundness proofs. See revision
 `lean/SSA/{Ref/{Replace,Sound},Std/{Specs,AxAgree}}.lean`.
 The results and example here are independent Silmaril work.
 
+For arbitrary pointer refills before a free or overwrite, expanded
+allocations and comparisons on nonexact inputs, see
+[eliminating ghost acquisitions](base-heap-ghost-lowering.md).
+
 ## The judgment and its premises
 
 Use [`WithHeap`](allocation-congruence.md#which-equations-are-available).
