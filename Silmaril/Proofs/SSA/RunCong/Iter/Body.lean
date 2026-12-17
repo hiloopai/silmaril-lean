@@ -2,13 +2,14 @@ module
 
 public import Silmaril.SSA.RunCong.Iter.Defs
 import Silmaril.Proofs.SSA.RunCong.Iter.Loop
+import Silmaril.SSA.RunCong.Bind.Thms
 
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §4.15 row 2,
 `212a869c4e9041f8e76f2ae708ad5dfabe25f039`. See `NOTICES/KrishnaswamiSSA`.
-Silmaril, 2026-12-17. In the SC iteration argument it suffices to close
-the invariant upwards from supported entries. Run validity supplies
-support at every actual result.
+Silmaril, 2026-12-17. Adapt SC `PoolLeRLoop` with Krishnaswami's
+`LeR.bind_right_runs` from `952b94c28e596adacb74fd2256af33d816556940`.
+For the stronger version, close the invariant upwards from supported entries.
 -/
 
 public section
@@ -77,6 +78,37 @@ theorem without_growth (hle : ∀ n, BodyLe M sem J sd (Tree.rounds c n) (Tree.r
     rintro D₁ a₁ p₁ _ _ ⟨K, hs, hk, hx, hp⟩ n
     exact ⟨n, n, le_rfl, le_rfl, (hle n K a₁ p₁ hs hx hp).mono hk⟩
   exact of_rounds H hsd ha ⟨D, hsd, Finset.Subset.refl D, ha, hm⟩
+
+/-- Change the first round, then the tail. The induction hypothesis
+also supplies validity of both tails at every reachable result. -/
+theorem rounds (hle : BodyLe M sem J sd c c') (n : ℕ) :
+    BodyLe M sem J sd (Tree.rounds c n) (Tree.rounds c' n) := by
+  induction n with
+  | zero =>
+    intro D a p _ ha _
+    exact LeR.refl (ValidRuns.ret (Machine.supports_ret_inr.2 ha) (fun _ _ => trivial))
+  | succ n ih =>
+    intro D a p hsd ha hm
+    let d := Sum.elim (fun y : Y => Tree.ret (Sum.inl y)) (Tree.rounds c n)
+    let d' := Sum.elim (fun y : Y => Tree.ret (Sum.inl y)) (Tree.rounds c' n)
+    have hd : FunSupports (↑sd : Set 𝔸) d := funSupports_round (funSupports_rounds hcs n)
+    have hd' : FunSupports (↑sd : Set 𝔸) d' := funSupports_round (funSupports_rounds hcs' n)
+    have hk : ∀ D' z r, D ⊆ D' →
+        Supports (↑D' : Set 𝔸) (Tree.ret z : Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) →
+        (z, r) ∈ sumPost Set.univ (J D') → LeRet M sem D' (d z) (d' z) r := by
+      intro D' z r hD hz hmem
+      cases z with
+      | inl _ => exact LeR.refl (ValidRuns.ret hz (fun _ _ => trivial))
+      | inr _ => exact ih D' _ r (hsd.trans hD) (Machine.supports_ret_inr.1 hz) hmem
+    have htail := LeR.bind_right_runs hW hM hE hI hsem hd hd' hsd (hc' D a p hsd ha hm) hk
+    have hv := ValidRuns.bind hW hM hE hI hsem hd hsd (hc D a p hsd ha hm)
+      (fun D' z r hD hz hmem => (hk D' z r hD hz hmem).valid)
+    exact (LeRet.bind_left hW hM hE hI hsem hd hsd (hle D a p hsd ha hm) hv htail.valid).trans htail
+
+include hJ in
+theorem from_bodies (hle : BodyLe M sem J sd c c') : RoundsHyp M sem J sd c c' :=
+  ⟨hW, hM, hE, hI, hsem, hJ, hcs, hcs', hc, hc', fun D a p hs ha hp n =>
+    ⟨n, n, le_rfl, le_rfl, rounds hW hM hE hI hsem hcs hcs' hc hc' hle n D a p hs ha hp⟩⟩
 
 end Iter.Proofs
 
