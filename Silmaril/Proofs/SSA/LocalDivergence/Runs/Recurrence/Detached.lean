@@ -138,6 +138,28 @@ theorem forgets : ¬ KeepsNames ∅ (invariant ℕ) erase := by
   have : FinPerm.swap 1 2 1 = 1 := Sum.inr.inj eq
   simp at this
 
+open Pool.UniformSwap
+
+theorem not_joined : ¬ JoinedBatches (invariant ℕ) source := by
+  have tail : ∀ n, ¬ Joined {1} (Tree.rounds source n (.inr 1)) := by
+    intro n
+    induction n with
+    | zero => exact fun yes => Finset.singleton_ne_empty _ ((yes 1).1 _ rfl)
+    | succ n ih =>
+      intro h
+      rw [Tree.rounds, source, body, bind_tick, Tree.ret_bind] at h
+      exact ih ((joined_node.mp h).2 (Sum.inl PUnit.unit))
+  intro all
+  obtain ⟨_ | n, ge, h⟩ := all (.inl ()) emp rfl 1
+  · omega
+  erw [Tree.rounds, source, body, bind_launch] at h
+  have pending := (joined_node.mp h).2 (.inl 1)
+  have after := (joined_node.mp pending).2 PUnit.unit
+  apply tail n
+  dsimp only at after
+  erw [Tree.ret_bind] at after
+  exact after
+
 end Proofs
 end
 end SSA.Designated.SC.Std.Detached

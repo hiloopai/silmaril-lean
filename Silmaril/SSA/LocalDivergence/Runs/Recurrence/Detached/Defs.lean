@@ -53,5 +53,25 @@ def erase : State ℕ → State Unit
 abbrev source := body id
 abbrev target := body (fun _ => ())
 
+/-- A mark replaces the observer's single register with a fresh
+name. The reservation grows on every mark. -/
+abbrev meter : Pool.Env ℕ (Heap ℕ) (thr ℕ).Fml Unit where
+  Q := ℕ
+  part _ := emp
+  move _ B N l b q := B = {q} ∧ N = B ∧ l = .quiet ∧ b = true
+
+abbrev system := sys (model ℕ).Mt (thr ℕ).sem meter
+
+abbrev Config := Cfg ℕ (model ℕ).sig (Heap ℕ) (thr ℕ).Fml Unit
+
+def initial : Config :=
+  Cfg.one Tbl.nil 0 (Tree.dagger target (.inl ())) emp none
+
+/-- An internal step at this actor, making no names and preserving
+the configuration. Record the exact reservation of the successor. -/
+def Turn (σ : Config) (t : ℕ) (D V : Finset ℕ) : Prop :=
+  ∃ z N, FitsAt (thr ℕ).sem σ emp z ∧ Step (model ℕ).Mt (thr ℕ).sem σ emp t ∅ N σ ∧
+    V = D ∪ N ∪ supp z.1
+
 end
 end SSA.Designated.SC.Std.Detached
