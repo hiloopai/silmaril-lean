@@ -17,14 +17,14 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger includes [public releases through `dde5cb743f`](https://github.com/hiloopai/silmaril-lean/commit/dde5cb743f8348e17bcc211c1123d447416a1452)
-on 17 December 2026, including [P1 and P2 for total
-runs](comparisons/total-runs.md). The source pin for the 46 notes and
-874 Lean modules is `b0560279ae0041ad8f793478473b08c933f2d774`.
-Krishnaswami [completes the revised proof of deterministic reversal](#two-definitions-of-determinacy)
-and [removes the last premise on his closed heap example](#getting-the-joint-conclusion-from-a-standard-derivation).
-His [proposal for total triples](#total-triples-on-runs) leaves the
-calculus unchanged.
+This ledger includes [public releases through `34143bec26`](https://github.com/hiloopai/silmaril-lean/commit/34143bec269ed59047c51c365d3d8c2bf7370149)
+on 17 December 2026. The [46 notes](#which-source-files-changed)
+are at `8d7296f6e6caf7c4f5494abec892f67037e99179`. All 874 Lean
+modules reachable from `SSA` match `b0560279ae0041ad8f793478473b08c933f2d774`.
+See [deterministic reversal](#two-definitions-of-determinacy)
+and the [closed heap example](#getting-the-joint-conclusion-from-a-standard-derivation)
+for the source proofs and public imports. Silmaril also proves
+[P1 and P2](comparisons/total-runs.md) of the proposed total triples.
 
 **In the base calculus, S2 fails with the five contracts and no
 region axioms.** [The printed heap table and the two record equations](#remaining-proof-questions)
@@ -47,6 +47,22 @@ and updated notes through `bef25974`. For later proofs see the
   and [single-import tests](#check-the-public-imports)
 - [Sequential validation across signatures](#validate-a-sequential-rewrite-across-signatures)
   and [native MLIR and heap examples](acceptance.md)
+
+## Which source files changed?
+
+In `notes/concurrent/`, Krishnaswami corrects the rule assumptions
+in `README.md` and `equations.md` and those of the heap example
+in `theorems.md` and `total-runs.md`. The other two edits are in
+`lean.md` and `refinement.md`. The notes tree at `8d7296f6` is
+`89c01c04fd1f0d3f247dfd6518d6412a29027b84`.
+
+The only change under `lean/` since `b0560279` is
+`tools/used_modules.lean`, added at `2e09cf2a`.
+In refinement §4.15 Krishnaswami reports **105 modules** used
+by the selected old and interim theorems but unused by the
+selected theorems on runs. This counts dependencies of
+declarations in types and proofs. Other theorems can still use
+those modules. The `SSA` imports and all earlier APIs remain intact.
 
 ## Remaining proof questions
 
@@ -74,14 +90,16 @@ Krishnaswami’s **printed** signature in §1.1 also requires the
 heap equations of §§4.7–4.8. S2 with those equations remains
 open. In the empty-table instance the negative result settles
 the [fresh-address test](comparisons/base-isolated-cell.md).
-It refutes **neither** record rule. For exact smaller targets,
+Both record rules remain open. For exact smaller targets,
 use [`RecordBasis.all_failure_iff`](../../../Silmaril/SSA/RecordBasis/Witness/Thms.lean).
 Existential hiding fails in some context iff binary meet fails
 on disjoint minimal heaps or hiding fails the narrower
 [`AmbiguousFailure`](../../../Silmaril/SSA/RecordBasis/Witness/Defs.lean)
-test at a base witness sort. In that test no witness accounts
-for all argument names and every admitted input allows another
-argument on a compatible heap.
+test at a base witness sort. On each minimal input all witnesses
+lie in one orbit under permutations fixing the environment,
+argument and heap. Even after adding the witness to the
+environment some argument name is missing, and a compatible
+heap admits a different argument.
 
 The empty-table results fix `Std.specs` (read, write, allocate, free, scheduler
 choice), `HeapTypicality.effects`, an empty region axiom table and
@@ -150,7 +168,16 @@ choose between input conditions and tests on the premise proof.
   even allows the partial implementation and its comparison to
   depend on an existential witness of any sort. Fix the stronger
   exit **before** introducing the witness. No pure selector is
-  required. Finding the implementation for arbitrary code remains open.
+  required. The unrestricted visible case remains open.
+- [Finite heap code with functional observations](comparisons/base-observed-heaps.md)
+  can pass even when an alias violates the promised exit.
+  `HeapTypicality.Observed.fresh` constructs a staged implementation
+  from the trial and a backward check of **safety** on aliases.
+  Check this condition and the path bounds at each replacement
+  to derive both record rules. A live pointer example needs
+  `opFresh` and cannot be retyped directly, even in partial mode.
+  The construction does not traverse existing label calls, loops,
+  parallel programs, inhales or exhales in the producer.
 - [Passing observation witnesses to recursive labels](comparisons/base-observation-relays.md)
   covers cuts where a pointer survives freeing its cell. Use
   `ObservationRelay.Checked.weaken` for S2 and `ObservationRelay.meet`
@@ -203,8 +230,9 @@ can already be known there. Match rounds in order and join the
 matches into one infinite run. The argument still needs to show
 that a forgotten name cannot escape to the script, including
 through a lock, and that the chosen parts continue to fit.
-These five proposed steps are separate from §7.14. The Lean
-tree and the hypothesis `hU` are unchanged.
+At `8d7296f6`, equations §4.11 and the concurrent overview
+identify this as a hand proof with two unchecked steps.
+The source theorem still takes `hU`.
 
 What would a failure on the standard heap require?
 
@@ -768,18 +796,25 @@ the same interpretation of safety and equality.
 **Rows 6–7 of §4.15.** For [Krishnaswami’s `HoledRuns.equivR` and
 `EquivRet.outPlus_closed_runs`](comparisons/krishnaswami-closed-contexts.md),
 import `Silmaril.SSA.KrishnaswamiClosedRuns.Thread.PoolAdequacyR.Thms`.
-In the source at `7b66720788ec135ba80a428a4c88e7e1df42ce7c`,
-`CEq.ctxEqR_std_order_laws` takes the three enabled-rule checks
-above and gives `Fill.CtxEqRuns` for regions at either flag.
+For the [standard application at `990f4482`](comparisons/krishnaswami-closed-order.md),
+import `Silmaril.SSA.KrishnaswamiClosedRuns.Std.EqPoolHolesRuns.Thms`.
+`SSA.V4b3f8f5b.SC.Std.CEq.ctxEqR_std_order_laws` takes the
+enabled-rule checks for `det`, `fixUnif` and `roInv` and gives
+`Fill.CtxEqRuns` for regions at either flag.
 It uses run validity of the hole programs and fillings. The
 earlier `Fill.CtxEqR` still asks for threadwise typings.
 
-In the source at `159258dd064e7c4fbffc2023d795a84327b6c3e7`, Krishnaswami derives
-`prog3_eq_noRo` at `CRule.NoDetRo`, which also excludes `roInv`.
-His `prog3_ctxEqR_order_laws` therefore needs **no** invariant
-premise. The older example and two notes (`theorems.md` and
-`total-runs.md`) still list `hRoT`. The general contextual
-theorem keeps its rule checks. This revision changes nine Lean
+At `159258dd064e7c4fbffc2023d795a84327b6c3e7`, Krishnaswami
+[derives the heap equation](krishnaswami-shared-runs.md) using
+`NoDetRo`. His revised `prog3_ctxEqR_order_laws` therefore needs
+**no** invariant premise. In the public `990f4482` version of
+that example, the premise is still part of the type. To recover
+the new conclusion at either flag, import
+`Silmaril.SSA.KrishnaswamiSharedRuns.Std.EqExample.Thms`
+as well and apply the general theorem to
+`SSA.V014e1d3a.SC.Std.prog3_eq_noRo b`. Each check is vacuous
+since `SSA.Ref.CRuleD16.NoDetRo` excludes all three rules.
+The `159258dd` revision changes nine Lean
 files, the layout and two notes. The Lean and notes trees are
 `7e7fdff2c9cec6778f7f50832ed850c787a7c332` and
 `800e0b7756eaa9c9a2e9ce3e0e534a41af1948a4`.
@@ -808,7 +843,8 @@ result or part stays admitted as more names become known.
 | Sequencing | No growth premise | The intermediate return and final stop posts grow. |
 | Loop | Both the invariant and exit post grow. | Only the invariant must grow. |
 
-**Source update at `014e1d3abdbd796da37553646f2c993516745ff8`.** Krishnaswami shares the
+**[Shared proofs](krishnaswami-shared-runs.md#shared-proofs-and-the-deadlock-premise)
+at `014e1d3abdbd796da37553646f2c993516745ff8`.** Krishnaswami shares the
 stage 1 and run proofs of deadlock, fork movement and observation.
 In the source, use `RelRuns.settle`, `.run_reaches` and
 `.not_enabled` for the deadlock argument. `Cfg.setThr_comm`
