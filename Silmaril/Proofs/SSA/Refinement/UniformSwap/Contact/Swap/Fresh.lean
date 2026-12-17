@@ -73,29 +73,32 @@ theorem swap_data (H : RunSquare M sem J J' sd c c' τ) (sub : sd ∪ supp x ⊆
   rw [image]
   exact ⟨Finset.mem_sdiff.mpr ⟨js, hj⟩, fun h => (Finset.mem_union.mp h).elim ni hi⟩
 
-include H same in
-/-- Freshen one atom at a time. Both orders continue to hold at
-every larger reservation, including the probes chosen later. -/
-theorem freshen (I : Finset 𝔸) {F : Finset 𝔸} (bound : sd ∪ supp (τ x) ∪ supp p ⊆ F)
-    (cover : supp x ⊆ F ∪ I) (sub : F ⊆ D) (hx : supp x ⊆ D) (mem : (x, p) ∈ J) :
-    ∃ R y, Disjoint R D ∧ τ y = τ x ∧ (y, p) ∈ J ∧ supp y ⊆ F ∪ R ∧
-      ∀ U, D ∪ R ⊆ U → EquivRet M sem U (Tree.dagger c x) (Tree.dagger c y) p := by
+include H in
+/-- Thread the reservation through the swaps in order. Each new
+atom avoids the entire reservation, including all previous probes. -/
+theorem freshen_by {G : Finset 𝔸} (C : Finset 𝔸 → Finset 𝔸 → A → A → Prop)
+    (id : ∀ D x, sd ∪ supp x ⊆ D → (x, p) ∈ Machine.namesPost J D → C D D x x)
+    (chain : ∀ D U V x y z, U ⊆ V → C D U x y → C U V y z → C D V x z)
+    (one : ∀ D x i j, G ⊆ D → i ∉ G → j ∉ D → sd ∪ supp x ⊆ D →
+      (x, p) ∈ Machine.namesPost J D → PrivateSwap sd τ x p i j →
+      C D (insert j D) x (FinPerm.swap i j • x))
+    (I : Finset 𝔸) {F : Finset 𝔸} (bound : sd ∪ supp (τ x) ∪ supp p ⊆ F)
+    (cover : supp x ⊆ F ∪ I) (sub : F ⊆ D) (hx : supp x ⊆ D) (mem : (x, p) ∈ J) (keep : G ⊆ F) :
+    ∃ R y, Disjoint R D ∧ τ y = τ x ∧ (y, p) ∈ J ∧ supp y ⊆ F ∪ R ∧ C D (D ∪ R) x y := by
   have sdF : sd ⊆ F := (Finset.subset_union_left.trans Finset.subset_union_left).trans bound
   have sp : supp p ⊆ D := (Finset.subset_union_right.trans bound).trans sub
   induction I using Finset.induction_on generalizing F D x with
   | empty =>
-    refine ⟨∅, x, Finset.disjoint_empty_left _, rfl, mem, cover, fun U h => ?_⟩
-    have du := Finset.subset_union_left.trans h
-    have id := LeR.refl (H.toUnifHypR.valid_dagger (sdF.trans (sub.trans du))
-      (Machine.supports_ret_of_supp (hx.trans du)) ⟨mem, sp.trans du⟩)
-    exact ⟨id, id⟩
+    refine ⟨∅, x, Finset.disjoint_empty_left _, rfl, mem, cover, ?_⟩
+    rw [Finset.union_empty]
+    exact id _ _ (Finset.union_subset (sdF.trans sub) hx) ⟨mem, sp⟩
   | @insert i I _ ih =>
     have rest : ∀ k ∈ supp x, k ≠ i → k ∈ F ∪ I := fun k kx ne =>
       (Finset.mem_union.mp (cover kx)).elim (Finset.mem_union_left _) fun h =>
         Finset.mem_union_right _ ((Finset.mem_insert.mp h).resolve_left ne)
     by_cases hit : i ∈ supp x ∧ i ∉ F
     swap
-    · apply ih bound _ sub hx mem sdF sp
+    · apply ih bound _ sub hx mem keep sdF sp
       intro k kx
       by_cases e : k = i
       · subst k
@@ -123,16 +126,32 @@ theorem freshen (I : Finset 𝔸) {F : Finset 𝔸} (bound : sd ∪ supp (τ x) 
       rw [FinPerm.swap_apply_of_ne_of_ne e (show l ≠ j from fun h => jD (h ▸ hx hl))]
       exact Finset.mem_insert_of_mem (rest l hl e)
     obtain ⟨R, z, apart, eq', mz, sz, cmp⟩ := ih by' cy (Finset.insert_subset_insert j sub)
-      sy my.1 (sdF.trans fv) (sp.trans dv)
+      sy my.1 (keep.trans fv) (sdF.trans fv) (sp.trans dv)
     refine ⟨insert j R, z, Finset.disjoint_insert_left.mpr ⟨jD, apart.mono_right dv⟩,
-      eq'.trans eq, mz, ?_, fun U h => ?_⟩
+      eq'.trans eq, mz, ?_, ?_⟩
     · rwa [Finset.union_insert, ← Finset.insert_union]
-    rw [Finset.union_insert, ← Finset.insert_union] at h
-    have iu := Finset.subset_union_left.trans h
-    have first := same U x p i j (args.trans (dv.trans iu)) (iu (Finset.mem_insert_self _ _))
-      ⟨mem, sp.trans (dv.trans iu)⟩ ok
-    have last := cmp U h
-    exact ⟨first.1.trans last.1, last.2.trans first.2⟩
+    rw [Finset.union_insert, ← Finset.insert_union]
+    exact chain _ _ _ _ _ _ Finset.subset_union_left
+      (one D x i j (keep.trans sub) (fun h => hit.2 (keep h)) jD args ⟨mem, sp⟩ ok) cmp
+
+include H same in
+/-- Freshen one atom at a time. Both orders continue to hold at
+every larger reservation, including the probes chosen later. -/
+theorem freshen (I : Finset 𝔸) {F : Finset 𝔸} (bound : sd ∪ supp (τ x) ∪ supp p ⊆ F)
+    (cover : supp x ⊆ F ∪ I) (sub : F ⊆ D) (hx : supp x ⊆ D) (mem : (x, p) ∈ J) :
+    ∃ R y, Disjoint R D ∧ τ y = τ x ∧ (y, p) ∈ J ∧ supp y ⊆ F ∪ R ∧
+      ∀ U, D ∪ R ⊆ U → EquivRet M sem U (Tree.dagger c x) (Tree.dagger c y) p := by
+  let C := fun (_ V : Finset 𝔸) (a b : A) => ∀ U, V ⊆ U → EquivRet M sem U (Tree.dagger c a) (Tree.dagger c b) p
+  apply freshen_by H C _ _ _ I bound cover sub hx mem (Finset.empty_subset _)
+  · intro V a arg e U vu
+    obtain ⟨base, sa⟩ := Finset.union_subset_iff.mp (arg.trans vu)
+    have h := LeR.refl (H.toUnifHypR.valid_dagger base (Machine.supports_ret_of_supp sa) ⟨e.1, e.2.trans vu⟩)
+    exact ⟨h, h⟩
+  · intro _ V W _ _ _ vw a b U wu
+    exact ⟨(a U (vw.trans wu)).1.trans (b U wu).1, (b U wu).2.trans (a U (vw.trans wu)).2⟩
+  · intro V a i j _ _ _ arg e ok U h
+    have vu := (Finset.subset_insert j V).trans h
+    exact same U a p i j (arg.trans vu) (h (Finset.mem_insert_self _ _)) ⟨e.1, e.2.trans vu⟩ ok
 
 end Proofs
 end SSA.Pool.UniformSwap.Contact
