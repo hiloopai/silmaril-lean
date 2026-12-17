@@ -200,11 +200,11 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopRetraction
 
 ## Limits of the other two arguments
 
-- **Case (a).** If the forward conversion equals a pure map, the
-  note proposes composing existing congruences with [uniformity][unif].
-  Reverse refinement `LeRet.unif'` has no name guard. Forward
-  `LeRet.unif` and two-way `EquivRet.unif` require it on the source
-  invariant. Both directions retain the stated loop hypotheses.
+- **Case (a).** For an effectful conversion equal on runs to a
+  map of entries, [`sim_map` and `sim_map_iff`](run-uniformity.md#a-conversion-equivalent-to-a-map)
+  implement the argument. Here the sufficient name check is on
+  the **old** invariant. An isolation test is exact under the
+  stated safety, support and loop hypotheses.
 - **Case (c).** A store can change the owned part while preserving
   the compatible frames. Krishnaswami conjectures simulation for
   a silent, terminating conversion with one result and no thread
