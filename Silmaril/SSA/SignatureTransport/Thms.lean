@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.SignatureTransport.Strict.Thms
 public import Silmaril.SSA.SignatureTransport.Jump.Thms
+public import Silmaril.SSA.SignatureTransport.RunOrder.Thms
 
 /-!
 # Transport of annotated thread judgments (X1)
