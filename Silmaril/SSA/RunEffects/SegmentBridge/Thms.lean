@@ -65,7 +65,7 @@ theorem Typed.of_segments {𝓔 : CEffAlg T} {j : CJudg T 𝓔}
 
 include he hi hw hl in
 /-- Migrate the guarded historical derivation without assuming any equation
-laws. These are exactly the two outer exclusions of `CDerOn.valid_std`. -/
+laws. These are exactly the two rule exclusions of `CDerOn.valid_std`. -/
 theorem Typed.of_derivation {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
     {R : Bool → SSA.Ref.CRuleD16 → Prop} {j : CJudg T 𝓔}
     (valid : ∀ f, (Sg.sp f).Valid (Sg.fresh f)) (gens : 𝓔.ActValid)

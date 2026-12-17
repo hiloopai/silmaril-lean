@@ -86,4 +86,13 @@ example :
     rw [ret] at sup ⊢
     exact ⟨.ret sup (fun _ _ => Fx.has_one π), RoR.unit (Ro.ret sup) π⟩
 
+-- Hide a logical location, then frame a resource. The fraction or
+-- deterministic witness names in the premise are not fixed globally.
+example {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l : SSA.Std.sigD16.LTy}
+    {L : LTyR (thr ℕ).parts Γ l} {r : CTm (thr ℕ) Γ ξ l .reg}
+    {P : CAssn (thr ℕ) (.base SSA.Std.SBase.loc :: Γ)} {μ : Mode} {δ : Fx}
+    (F : CAssn (thr ℕ) Γ) (h : Reg μ L.wk r.wkG P δ) :
+    Reg μ (L.star F) r (P.ex.star F) δ :=
+  Reg.frame Heap.w1 F (Reg.ex Heap.w1 SSA.Std.equivariantD16 h)
+
 end SSA.RunEffects.Reserved

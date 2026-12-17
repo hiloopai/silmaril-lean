@@ -53,21 +53,37 @@ theorem Lab.meet {N' : LTyR T.parts Γ k} (h : Lab μ L t N) (h' : Lab μ L t N'
     Lab μ L t (N.meet N') :=
   Proofs.meet h h'
 
+theorem Reg.toPart (h : Reg μ L r P δ) : Reg .part L r P δ := by
+  cases μ
+  · exact h
+  · exact ⟨fun γ => scPart_validAt_runs (scTot_forget (h.1 γ)), h.2⟩
+
+theorem Lab.toPart (h : Lab μ L t N) : Lab .part L t N := by
+  cases μ
+  · exact h
+  · exact ⟨fun γ x => scPart_validAt_runs (scTot_forget (h.1 γ x)), h.2⟩
+
+private theorem safety_cons : (safety T μ).Cons := by
+  cases μ <;> first | exact scRuns_cons | exact scTot_cons
+
+private theorem safety_knMono : (safety T μ).KnMono := by
+  cases μ <;> exact scRuns_knMono
+
 /-- Safety supplies the inhabited-destination premise of tag conversion. -/
 theorem EffAtR.narrow (h : EffAtR π L D c q)
     (v : Pool.ValidRuns I.Mt T.sem (fun _ => postD L γ q.2) (fun _ => ∅) D c q.1)
     (tag : ∀ x, (L.at γ x).Nonempty → (L'.fx x).le (L.fx x)) : EffAtR π L' D c q :=
   ⟨(v.inter h.1).conseq (fun _ y ⟨⟨_, a⟩, hp⟩ => (tag y.1 ⟨_, a⟩).has hp) (fun _ => subset_rfl), h.2⟩
 
-theorem Reg.narrow (h : Reg .part L r P δ) (a : ∀ γ x, L.at γ x ⊆ L'.at γ x)
-    (tag : ∀ γ x, (L.at γ x).Nonempty → (L'.fx x).le (L.fx x)) : Reg .part L' r P δ :=
-  ⟨Designated.Ref.SafeRel.ValidReg.narrow scRuns_cons h.1 a, fun π hp γ q hq D hd hk =>
-    (h.2 π hp γ q hq D hd hk).narrow (h.1 γ q hq D hd hk) (tag γ)⟩
+theorem Reg.narrow (h : Reg μ L r P δ) (a : ∀ γ x, L.at γ x ⊆ L'.at γ x)
+    (tag : ∀ γ x, (L.at γ x).Nonempty → (L'.fx x).le (L.fx x)) : Reg μ L' r P δ :=
+  ⟨Designated.Ref.SafeRel.ValidReg.narrow safety_cons h.1 a, fun π hp γ q hq D hd hk =>
+    (h.2 π hp γ q hq D hd hk).narrow (h.toPart.1 γ q hq D hd hk) (tag γ)⟩
 
-theorem Lab.narrow (h : Lab .part L t N) (a : ∀ γ x, L.at γ x ⊆ L'.at γ x)
-    (tag : ∀ γ x, (L.at γ x).Nonempty → (L'.fx x).le (L.fx x)) : Lab .part L' t N :=
-  ⟨Designated.Ref.SafeRel.ValidLab.narrow scRuns_cons h.1 a, fun π γ x hp q hq D hd hk =>
-    (h.2 π γ x hp q hq D hd hk).narrow (h.1 γ x q hq D hd hk) (tag γ)⟩
+theorem Lab.narrow (h : Lab μ L t N) (a : ∀ γ x, L.at γ x ⊆ L'.at γ x)
+    (tag : ∀ γ x, (L.at γ x).Nonempty → (L'.fx x).le (L.fx x)) : Lab μ L' t N :=
+  ⟨Designated.Ref.SafeRel.ValidLab.narrow safety_cons h.1 a, fun π γ x hp q hq D hd hk =>
+    (h.2 π γ x hp q hq D hd hk).narrow (h.toPart.1 γ x q hq D hd hk) (tag γ)⟩
 
 variable (hw : NomSepAlg.W1 A W) (he : I.mach.Equivariant)
 include hw he
@@ -82,10 +98,13 @@ theorem CEffReg.ex {P : CAssn T (B :: Γ)} (h : CEffReg L.wk r.wkG P δ) : CEffR
 theorem CEffLab.ex {N : LTyR T.parts (B :: Γ) k} (h : CEffLab L.wk t.wkG N) : CEffLab L t N.ex :=
   Proofs.exLab hw he h
 
-theorem Reg.ex {P : CAssn T (B :: Γ)} (h : Reg .part L.wk r.wkG P δ) : Reg .part L r P.ex δ :=
-  ⟨Designated.Ref.SafeRel.ValidReg.ex (scRuns_forget he hw) scRuns_knMono h.1, CEffReg.ex hw he h.2⟩
+private theorem safety_forget : (safety T μ).Forget := by
+  cases μ <;> first | exact scRuns_forget he hw | exact scTot_forget_names he hw
 
-theorem Lab.ex {N : LTyR T.parts (B :: Γ) k} (h : Lab .part L.wk t.wkG N) : Lab .part L t N.ex :=
-  ⟨Designated.Ref.SafeRel.ValidLab.ex (scRuns_forget he hw) scRuns_knMono h.1, CEffLab.ex hw he h.2⟩
+theorem Reg.ex {P : CAssn T (B :: Γ)} (h : Reg μ L.wk r.wkG P δ) : Reg μ L r P.ex δ :=
+  ⟨Designated.Ref.SafeRel.ValidReg.ex (safety_forget hw he) safety_knMono h.1, CEffReg.ex hw he h.2⟩
+
+theorem Lab.ex {N : LTyR T.parts (B :: Γ) k} (h : Lab μ L.wk t.wkG N) : Lab μ L t N.ex :=
+  ⟨Designated.Ref.SafeRel.ValidLab.ex (safety_forget hw he) safety_knMono h.1, CEffLab.ex hw he h.2⟩
 
 end SSA.RunEffects.Reserved
