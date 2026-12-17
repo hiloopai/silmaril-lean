@@ -50,6 +50,10 @@ free with result 7 by typing only the direct exit in total mode.
 `different_rules` uses Silmaril's corollary with the earlier
 equation, whose rule set permits read-only invariance.
 
+For the [Decision 76 version of the standard scheduler theorem](krishnaswami-total-mode-sc.md),
+use `SSA.TotalMode.SC.run_tripleTotal_below_std`. Its proof transports
+hereditary total validity across the equation.
+
 ## P2 · What counts as an infinite run?
 
 In [`SSA.Sys.StepsInf`][sys], a finite prefix can contain both
