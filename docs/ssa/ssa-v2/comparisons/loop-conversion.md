@@ -10,7 +10,9 @@ in this fragment. For **typed standard-heap labels**,
 For **threaded bodies**, see [which three observations transfer
 from the square and silence][cuts]. [Reversible conversion][factor]
 and [overwriting an unknown number][backup] each preserve all five.
-These are new proofs using his semantics.
+For [an owned cell containing a pointer](loop-pointer.md), all five
+tests transfer from converted to original. Equality has an exact
+condition on forgotten names. These are new proofs using his semantics.
 
 The source is `notes/concurrent/ghost.md` at
 `40205948d21147ae5b2b42aff969102051e0c930`.

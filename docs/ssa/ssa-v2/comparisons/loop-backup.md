@@ -71,8 +71,8 @@ This settles a class of irreversible changes of the part.
 It does not settle case (c) from just silence, totality, absence
 of thread formers and a single outcome. In particular a saved
 pointer could carry a name absent from the environment, projected
-parameter and new part. The projection check would then fail.
-The conclusion is semantic. No new syntactic law is postulated.
+parameter and new part. For this case, see [the exact marked-move
+test for overwriting a pointer](loop-pointer.md). The conclusion is semantic. No new syntactic law is postulated.
 
 ## Run the clients
 

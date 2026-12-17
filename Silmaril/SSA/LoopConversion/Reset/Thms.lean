@@ -26,6 +26,20 @@ theorem put_base (n : ℕ) (γ : (model A).env []) (l : A) :
     Labels.base (put n) γ l = Store.write l (.num n) l :=
   Proofs.put_base n γ l
 
+/-- Ownership of the address suffices for total validity, including on a stored pointer. -/
+theorem put_owned {M : LTyR (thr A).parts [] loc} (j : ℕ)
+    (hm : HasCell M) : CValidLabT (holds j) (put j) M :=
+  Proofs.put_owned j hm
+
+/-- Two writes restoring the owned value compare with a return on all five tests.
+The intermediate value may contain a name known to the observer. -/
+theorem write_restore {w : Heap A} {l : A} {D : Finset A} {i : Val A} (j : Val A) (hj : supp j ⊆ D)
+    (val : w.val l = some i) (hx : supp (𝔸 := A) l ⊆ D) (hw : supp (𝔸 := A) w ⊆ D)
+    (τ : Tok A (thr A).Fml) :
+    Pool.EquivRet (model A).Mt (thr A).sem D (Tree.thrF (Tree.bind (Store.write l j l) fun a => Store.write a i a))
+      (Tree.ret l) (w, τ) :=
+  Proofs.write_restore j hj val hx hw τ
+
 /-- The label is totally valid beside every compatible frame. -/
 theorem put_total (i j : ℕ) : CValidLabT (holds (A := A) j) (put j) (holds i) :=
   Proofs.put_total i j
@@ -37,6 +51,13 @@ theorem put_private (n : ℕ) : Labels.Private (put (A := A) n) :=
 /-- The write has exactly one outcome at every admitted entry. -/
 theorem put_single (i j : ℕ) : Labels.Single (holds (A := A) i) (put j) :=
   Proofs.put_single i j
+
+/-- One outcome includes both the address and the updated heap for an arbitrary old value. -/
+theorem put_owned_single {M : LTyR (thr A).parts [] loc} (j : ℕ) (hm : HasCell M) :
+    Labels.Single M (put j) := by
+  rintro γ l w ⟨τ, o, h⟩
+  rw [put_base]
+  exact Store.write_one (hm γ l ((w, τ), o) h)
 
 /-- The two writes are invisible as a pair, including to moving observers. -/
 theorem undo (i j : ℕ) :

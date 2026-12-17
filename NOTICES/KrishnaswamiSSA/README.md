@@ -14,6 +14,15 @@ and the [comparison with bed92cca](../../docs/ssa/ssa-v2/comparisons/protocols-1
 for the revised allocation rule, model morphisms and proofs about returning runs.
 The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
+## Equality of SC thread trees on valid runs
+
+At `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,
+Krishnaswami gives the finite loop rules and a pool equality instance
+conditional on the two infinite loop observations. The
+[comparison](../../docs/ssa/ssa-v2/comparisons/run-cong-interface.md)
+records the three source blobs and distinguishes his proofs from
+Silmaril’s typing bridges and client.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)
@@ -50,6 +59,16 @@ are `0ed937bc61cfd7c8980bd703327f07ff17863439` for `lean/` and
 The [version guide](../../docs/ssa/ssa-v2/krishnaswami-relabel-sound.md)
 distinguishes his general comparison and typed results from Silmaril’s
 compatibility equations, exports and client.
+
+## Sequencing on valid runs
+
+Neel Krishnaswami proves row 1 of *ssa-v2*,
+`notes/concurrent/refinement.md` §4.15, at
+`952b94c28e596adacb74fd2256af33d816556940`.
+The Git trees are `eda557a566eec93a8d2698f1cdb5fd3a3962fce3` for
+`lean/` and `f45ca138465744b35ab119f9ebc7141e52803dfd` for `notes/`.
+The [guide](../../docs/ssa/ssa-v2/comparisons/run-cong-bind.md)
+identifies his proofs and Silmaril’s import, name exports and worked example.
 
 ## Original import
 

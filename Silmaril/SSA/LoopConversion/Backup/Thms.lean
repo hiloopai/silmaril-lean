@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.LoopConversion.Backup.Defs
 public import Silmaril.SSA.LoopConversion.Reset.Thms
-public import Silmaril.SSA.LoopConversion.Backup.Rule
+public import Silmaril.SSA.LoopConversion.Backup.Obstruction
 
 import Silmaril.Proofs.SSA.LoopConversion.Overwrite
 
@@ -71,6 +71,64 @@ theorem overwrite (j : ℕ) (ve : CValidLab L e K)
     (PoolOrders.SC.EqSem.pool_unifN (thr A) equivariantD16 noInventD16 Heap.w1 localActD16)
     ve vt vu (numeric_total j).forget (stash_valid j) (restore_valid j)
     (stash_restore j) (restore_put j) drop_pure (drop_names j) sq
+
+variable {M : LTyR (thr A).parts [] loc}
+
+/-- Read the old value, overwrite it and remember it. -/
+theorem stash_snapshot (j : ℕ) (hm : HasCell M) : CValidLab (snapshot M j) (stash j) M :=
+  OverwriteProofs.stash_snapshot j hm
+
+/-- Write back the value and recover the original invariant. -/
+theorem restore_snapshot (j : ℕ) : CValidLab M restore (snapshot M j) :=
+  OverwriteProofs.restore_snapshot j
+
+/-- An owned read and two restoring writes act as identity. -/
+theorem snapshot_trip (j : ℕ) (hm : HasCell M) :
+    CEqLab (PoolOrders.SC.Std.poolEq A) M ((stash j).ssubst restore) .stoup M :=
+  OverwriteProofs.snapshot_trip j hm
+
+/-- Restoring then performing the original store forgets the backup. -/
+theorem snapshot_project (j : ℕ) (hm : HasCell M) :
+    CEqLab (PoolOrders.SC.Std.poolEq A) (holds j) (restore.ssubst (put j)) dropValue (snapshot M j) :=
+  OverwriteProofs.snapshot_project j hm
+
+/-- The name check on the auxiliary label amounts precisely to retention
+of the old value’s names by the modified part. -/
+theorem retained_iff (j : ℕ) : Retained M j ↔ (dropValue (A := A)).KeepsNames (snapshot M j) :=
+  OverwriteProofs.retained_iff j
+
+/-- A pointer to an owned location always survives as a name of the part. -/
+theorem retained_of_domain (j : ℕ)
+    (ptr : ∀ γ x q, q ∈ M.at γ x → ∀ y, q.1.1.val x = some (.name y) → y ∈ q.1.1.dom) :
+    Retained M j :=
+  OverwriteProofs.retained_of_domain j ptr
+
+variable (j : ℕ) (hm : HasCell M) (ve : CValidLab L e K)
+  (vt : CValidLab (.prod K M) t M) (vu : CValidLab (.prod K (holds j)) u (holds j))
+  (sq : UniformDer.Square (PoolOrders.SC.Std.poolEq A) K M (holds j) t u (put j))
+include hm ve vt vu sq
+
+/-- All five comparisons from converted to original for an arbitrary
+owned value, including pointers. The round hypothesis is equality. -/
+theorem overwrite_forward : Labels.Ordered M ((put j).ssubst (.fix e u)) (.fix e t) :=
+  OverwriteProofs.overwrite_forward j hm ve vt vu sq
+
+/-- Equality for any entry invariant that owns the cell and retains
+the names of its old value after the store. -/
+theorem overwrite_retained (keep : Retained M j) :
+    CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) ((put j).ssubst (.fix e u)) M :=
+  OverwriteProofs.overwrite_retained j hm ve vt vu sq keep
+
+/-- Exact residual test for an arbitrary overwrite, even when an old
+pointer disappears. Only the auxiliary loop built from the original
+body is tested. Finite branching follows from the standard model. -/
+theorem overwrite_iff_no_marked :
+    CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) ((put j).ssubst (.fix e u)) M ↔
+      ∀ γ x q y b, q ∈ (snapshot M j).at γ x → dropValue.den γ x = Tree.ret y →
+        b ∈ supp x → b ∉ supp γ ∪ supp y ∪ supp q.1 →
+        ¬ Pool.UniformSwap.Signal.marked.isolates (model A).Mt (thr A).sem
+          ((Ref.CTm.fix e ((restore.ssubst t).ssubst (Labels.edge (stash j)))).den γ) (supp γ) x q.1 b :=
+  OverwriteProofs.overwrite_iff_no_marked j hm ve vt vu sq
 
 end
 end SSA.Designated.SC.Std.PrivateStore
