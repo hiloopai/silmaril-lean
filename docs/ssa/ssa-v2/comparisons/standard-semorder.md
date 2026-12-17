@@ -107,7 +107,10 @@ neither side can fault. The result type and return post are arbitrary.
 
 The fillings require no reserved names. [Substitution][holes] and
 [closed adequacy][closed] impose no support bound on the owned
-world or frame. The [earlier context relation][old] asks for
+world or frame. For renaming the known names, trees and owned
+part together, see [Krishnaswami’s permutation theorem](krishnaswami-perm-runs.md).
+
+The [earlier context relation][old] asks for
 `Fill.HasRev` and `HoledRev`. These proofs use `Fill.HasRuns` and
 `HoledRuns` throughout. No completeness result about the observations
 or the grammar is implied.
