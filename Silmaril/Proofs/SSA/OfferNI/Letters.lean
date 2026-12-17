@@ -85,7 +85,7 @@ theorem signal {m : Lbl A (Heap A) (Std.Fml A)} (hit : Holds T i Q r) (slot : re
   obtain ⟨_, j, R, p, whereAt, mem, other, off⟩ := out
   rw [slot] at whereAt
   cases whereAt
-  have eq : Q = R := by cases i <;> simp_all [Holds]
+  have eq : Q = R := by cases i <;> dsimp only [Holds] at hit other <;> simp_all
   exact ⟨kept (fun h => (h mem).elim), eq ▸ off⟩
 
 theorem deny_lock {a : A} {cl : LCell (Std.Fml A)} (j : Join p (cell (Heap A) a cl) g)

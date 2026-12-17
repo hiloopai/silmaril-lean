@@ -28,16 +28,17 @@ private theorem updated (old : Clear w T) (act : TAct Std.Fml.sem T g m U g')
     obtain ⟨c, hit, _⟩ := cell_sub (Sub.of_join_right j)
     have good := lock a r c rfl hit
     rw [(cell_sub_fml (Sub.of_join_right j) hit).1] at good
-    cases i <;> simp_all [Holds, Tbl.lkIns, FMap.insert]; grind
+    cases i <;> dsimp only [Holds] at h prev <;> simp_all [Tbl.lkIns, FMap.insert]; grind
   | stop a Q r run _ _ =>
     have good := stop a r Q rfl run
-    cases i <;> simp_all [Holds, Tbl.thIns, FMap.insert]; grind
+    cases i <;> dsimp only [Holds] at h prev <;> simp_all [Tbl.thIns, FMap.insert]; grind
   | newlock a Q r _ _ _ _ _ =>
     have good := fresh a Q r rfl
-    cases i <;> simp_all [Holds, Tbl.lkIns, FMap.insert]; grind
+    cases i <;> dsimp only [Holds] at h prev <;> simp_all [Tbl.lkIns, FMap.insert]; grind
   | _ =>
     cases i <;>
-      simp only [Holds, Tbl.thIns, Tbl.lkIns, Tbl.thDel, Tbl.lkDel, FMap.insert, FMap.erase] at h prev <;> grind
+      dsimp only [Holds] at h prev <;>
+      simp only [Tbl.thIns, Tbl.lkIns, Tbl.thDel, Tbl.lkDel, FMap.insert, FMap.erase] at h prev <;> grind
 
 private theorem take_clean (old : Clear w T) (act : TAct Std.Fml.sem T g m U g')
     (off : w ∉ supp g) : w ∉ m.given := by

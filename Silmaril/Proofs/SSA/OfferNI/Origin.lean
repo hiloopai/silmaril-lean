@@ -22,7 +22,8 @@ private theorem node {m : Lbl A (Heap A) (Std.Fml A)} (act : TAct Std.Fml.sem T 
     (hit : Holds U i Q r) :
     Holds T i Q r ∨ (¬ ∃ P p, Holds T i P p) ∧ Carries (X := X) (.node m) i r := by
   cases act <;> cases i <;>
-    simp only [Holds, Tbl.thIns, Tbl.lkIns, Tbl.thDel, Tbl.lkDel, FMap.insert, FMap.erase, Carries] at hit ⊢ <;>
+    dsimp only [Holds] at hit ⊢ <;>
+    simp only [Tbl.thIns, Tbl.lkIns, Tbl.thDel, Tbl.lkDel, FMap.insert, FMap.erase, Carries] at hit ⊢ <;>
     grind
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in

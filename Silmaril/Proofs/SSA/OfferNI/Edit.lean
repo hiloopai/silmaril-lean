@@ -106,7 +106,7 @@ theorem Edit.deposit (h : Edit w v K T U) (b : Bool) (off : ¬ ∃ Q r, Holds T 
 theorem Edit.stop (h : Edit w v K T U) (b : Bool) (run : T.th.val a = some (Q, .running)) :
     Edit w v (writers b K T) (T.thIns a (Q, .stopped r))
       (U.thIns a (Q, .stopped (if b then r else clean w v Q r))) := by
-  have off : ¬ ∃ Q r, Holds T (.ent a) Q r := by simp [Holds, run]
+  have off : ¬ ∃ Q r, Holds T (.ent a) Q r := by dsimp only [Holds]; simp [run]
   simpa [thread, mark, vacant b off] using (h.stay b).thIns a (Q, .stopped r)
 
 theorem held_bound {D : Finset A} (h : Supports (↑D : Set A) T) (hit : Holds T i Q r) :
@@ -160,7 +160,7 @@ theorem initial (good : T.Good Std.Fml.sem) {D : Finset A} (bound : Supports (�
     · have no : i ∉ I := by
         intro h
         obtain ⟨_, _, other, off⟩ := (Finset.mem_filter.mp h).2
-        cases i <;> simp_all [Holds]
+        cases i <;> dsimp only [Holds] at hit other <;> simp_all
       simp [atSlot, no, clean, rigid]
     by_cases has : w ∈ supp r
     · have yes : i ∈ I := Finset.mem_filter.mpr ⟨mem_sources.mpr ⟨_, _, hit, has⟩, _, _, hit, rigid⟩

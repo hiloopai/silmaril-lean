@@ -40,11 +40,13 @@ private theorem take_info (act : TAct Std.Fml.sem T g m U g') (slot : readSlot m
     m.made = ∅ ∧ m.names ⊆ supp g ∪ m.given ∧ supp (𝔸 := A) g' ⊆ supp g ∪ m.given := by
   have names : m.names ⊆ supp g ∪ m.given := by
     cases act with
-    | join _ _ _ j _ _ => rw [part_W1 Heap.w1 _ _ _ j, supp_hdl]; intro x hx; simp_all [Lbl.names, Lbl.given]; grind
-    | acquire _ _ _ _ j _ _ _ | destroy _ _ _ j _ _ =>
-      rw [part_W1 Heap.w1 _ _ _ j, supp_cell]; intro x hx; simp_all [Lbl.names, Lbl.given]; grind
+    | join a _ r j _ _ | acquire a _ r _ j _ _ _ | destroy a _ r j _ _ =>
+      change {a} ∪ supp r ⊆ supp g ∪ supp r
+      apply Finset.union_subset_union_left
+      rw [Finset.singleton_subset_iff, part_W1 Heap.w1 _ _ _ j]
+      exact Finset.mem_union_right _ (by first | rw [supp_hdl]; simp | rw [supp_cell]; simp)
     | _ => cases slot
-  exact ⟨by cases m <;> simp_all [readSlot, Lbl.made], names,
+  exact ⟨(by cases m <;> first | rfl | cases slot), names,
     (act.supp_part Heap.w1).trans (Finset.union_subset Finset.subset_union_left names)⟩
 
 private theorem no_output (front : Front M w K σ g) (act : Move Std.Fml.sem σ g l τ g')
@@ -97,7 +99,8 @@ private theorem one {k : Port} {a : A} (good : T.Good Std.Fml.sem)
     refine ⟨⟨Q, here, (Finset.subset_insert _ _).trans Finset.subset_union_right⟩,
       Finset.union_subset_union_right sub, ?_⟩
     intro i R p hit
-    cases i <;> simp only [Holds, Tbl.thDel, FMap.erase] at hit ⊢ <;> grind
+    cases i <;> dsimp only [Holds] at hit ⊢ <;>
+      simp only [Tbl.thDel, FMap.erase] at hit ⊢ <;> grind
   | lock =>
     obtain ⟨cl, _, _, _, key, here, flip, add, rfl⟩ := act.acquire_inv
     rw [toks key, toks add, toks flip, hold, hold]
@@ -105,7 +108,8 @@ private theorem one {k : Port} {a : A} (good : T.Good Std.Fml.sem)
     refine ⟨⟨cl.fml, here, (Finset.subset_insert _ _).trans Finset.subset_union_right⟩,
       Finset.union_subset (Finset.Subset.refl _) (sub.trans Finset.subset_union_right), ?_⟩
     intro i R p hit
-    cases i <;> simp only [Holds, Tbl.lkIns, FMap.insert] at hit ⊢ <;> grind
+    cases i <;> dsimp only [Holds] at hit ⊢ <;>
+      simp only [Tbl.lkIns, FMap.insert] at hit ⊢ <;> grind
 
 private theorem take {k : Port} {a : A} (f : Front M w K σ g)
     (act : TAct Std.Fml.sem σ.toTbl g (k.take a r) U g') :

@@ -65,14 +65,14 @@ private theorem outside (h : Edit w v K T U) (good : T.Good Std.Fml.sem)
       obtain ⟨ch, ok, no⟩ := cleaned (w := w) sat fr
       obtain ⟨_, j', shape⟩ := ch.join .self j
       exact ⟨_, _, _, _, .node (by trivial) (.newlock a Q _ prec (by simp [h.lk, absent]) ok j' k),
-        h.deposit false (by simp [Holds, absent]), rfl, shape, .self, rfl, names_union (names_union ch.bound),
+        h.deposit false (by dsimp only [Holds]; simp [absent]), rfl, shape, .self, rfl, names_union (names_union ch.bound),
         Finset.empty_subset _, no, fun hit => (Finset.notMem_empty _ hit.1).elim⟩
     | release a cl r held j here sat k add =>
       obtain ⟨ch, ok, no⟩ := cleaned (w := w) sat (fun hit => fresh (Finset.mem_union_right _ hit))
       obtain ⟨_, k', next⟩ := ch.join .self k
       obtain ⟨_, j', shape⟩ := next.join .self j
       refine ⟨_, _, _, _, .node (by trivial) (.release a cl _ held j' (by simp [h.lk, here, lock]) ok k' add),
-        h.deposit false (by simp [Holds, here]), rfl, shape, .self, rfl, names_union ch.bound,
+        h.deposit false (by dsimp only [Holds]; simp [here]), rfl, shape, .self, rfl, names_union ch.bound,
         Finset.empty_subset _, ?_, fun hit => (Finset.notMem_empty _ hit.1).elim⟩
       intro c hit
       rw [(cell_sub_fml (Sub.of_join_right j') hit).1]

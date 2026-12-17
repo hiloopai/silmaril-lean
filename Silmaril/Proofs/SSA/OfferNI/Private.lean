@@ -40,14 +40,15 @@ private theorem action {m : Lbl A (Heap A) (Std.Fml A)} {T'} (h : Edit w v K T U
         simp [thread, mark, clean, replace, emp, NomSepAlg.supp_emp]
     exact ⟨_, .detach a Q e j empty here emp, (h.stay true).thDel a⟩
   | newlock a Q r prec absent sat j k =>
-    exact ⟨_, .newlock a Q r prec (by simp [h.lk, absent]) sat j k, h.deposit true (by simp [Holds, absent])⟩
+    exact ⟨_, .newlock a Q r prec (by simp [h.lk, absent]) sat j k,
+      h.deposit true (by dsimp only [Holds]; simp [absent])⟩
   | acquire a cl r unheld j hit k add =>
     have eq := kept (v := v) (fun off => ok (.lock a) cl.fml r rfl off hit)
     exact ⟨_, .acquire a cl r unheld j (by simp [h.lk, hit, lock, eq]) k add,
       (h.stay true).lkIns a (cl.fml, .held)⟩
   | release a cl r held j hit sat k add =>
     exact ⟨_, .release a cl r held j (by simp [h.lk, hit, lock]) sat k add,
-      h.deposit true (by simp [Holds, hit])⟩
+      h.deposit true (by dsimp only [Holds]; simp [hit])⟩
   | destroy a Q r j hit k =>
     have eq := kept (v := v) (fun off => ok (.lock a) Q r rfl off hit)
     exact ⟨_, .destroy a Q r j (by simp [h.lk, hit, lock, eq]) k, (h.stay true).lkDel a⟩
@@ -137,7 +138,7 @@ public theorem turn (pers : ∀ a, M.PersAct a) (h : Edit w v K σ.toTbl U)
     obtain ⟨_, run', sub', learned⟩ := carry (pers ⟨k, a⟩) nf av prod.1 run sub j'.1 same oldHeap newHeap dis
     exact ⟨U, _, .base hit' rest' j' run' sub', learned, h.stay true⟩
   | fork hit prec ok j ids outs act prod absent =>
-    obtain ⟨V, next, same⟩ := action h act (by simp [readSlot])
+    obtain ⟨V, next, same⟩ := action h act (by intro _ _ _ bad; cases bad)
     rw [prod.func fit.prod, ← layout.2] at absent
     exact ⟨V, _, .fork (T' := V) hit prec ok j ids outs next fit'.prod absent, rfl, same⟩
   | stop hit tok run ok =>
