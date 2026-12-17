@@ -1,11 +1,12 @@
 module
 
 public import Silmaril.SSA.RunJudgments.Sequence.Thms
-public import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffRBind.Thms
-public import Silmaril.SSA.KrishnaswamiRunEffects.Stop.Thms
+public import Silmaril.SSA.KrishnaswamiEffectGen.Conc.EffOrderFix.Thms
+public import Silmaril.SSA.RunJudgments.Iteration.Defs
+public import Silmaril.SSA.KrishnaswamiRunEffects.Compatibility.Thms
 
-/-! Specialize Neel Krishnaswami's 94785256 nonblocking theorem to a
-typed continuation and to the stop of a child. -/
+/-! Adapt Neel Krishnaswami's composition laws to the typed tests.
+The names post records the known part at each reentry. -/
 
 public section
 
@@ -23,44 +24,53 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
 include he hi hw hl
 
-/-- Recording the returned part's support discharges the continuation test. -/
-theorem bind_nb : BindLaw T .nb := by
-  intro X Y nx ny c d D p Mid _ support v nb next
-  have named := v.names hw
+/-- Model-wide sequencing specializes to the local typed law.
+No extra premise is used at ro or nb. -/
+theorem bind_model {π : Pred} (det : π = .det → SSA.SC.DetSeq T) : BindLaw T π := by
+  intro X Y nx ny c d D p Mid known support v eff next
   have valid : Pool.ValidRuns I.Mt T.sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind c d) p :=
     Pool.ValidRuns.bind hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
-      (Model.mt_noInvent hi hw) T.sem_smul support (Finset.Subset.refl D) named
+      (Model.mt_noInvent hi hw) T.sem_smul support (Finset.Subset.refl D) (v.names hw)
       fun K x r incl hx hr => (next K x r incl (supp_subset (Tree.supports_of_ret hx)) hr.2 hr.1).1
-  exact Pool.NbR.bind hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
-    (Model.mt_noInvent hi hw) T.sem_smul support (Finset.Subset.refl D) named nb
-    (fun K x r incl hx hr => (next K x r incl (supp_subset (Tree.supports_of_ret hx)) hr.2 hr.1).2) valid
+  rw [Reserved.unitR_eq] at eff ⊢
+  refine SSA.SC.unitR_bind he hi hw hl det support (Finset.Subset.refl D) known v eff ?_ valid
+  rintro K x r incl hx hr ⟨_,_,mem⟩
+  rw [← Reserved.unitR_eq]
+  exact (next K x r incl (supp_subset (Tree.supports_of_ret hx)) hr mem).2
 
-/-- Route all returns to a principal stop with a specified deposit.
-The original tree cannot stop as principal. Surviving children are allowed. -/
-theorem bind_stop {X Y : Type} [Nominal A X] [Nominal A Y]
-    {D : Finset A} {p : Part A W T.Fml} {Q : Set (Part A W T.Fml)} {c : T.Tr X}
-    (v : Pool.ValidRuns I.Mt T.sem (fun _ => {y | y.2 ∈ Q}) (fun _ => ∅) D c p)
-    (nb : Reserved.NbR I.Mt T.sem (fun _ => ∅) D c p) :
-    Pool.ValidRuns I.Mt T.sem (fun _ => ∅) (fun _ => Q) D (c.bind fun _ => (Tree.stopT : T.Tr Y)) p ∧
-      Reserved.NbR I.Mt T.sem (fun _ => Q) D (c.bind fun _ => (Tree.stopT : T.Tr Y)) p := by
-  have v' := v.conseq (fun _ => subset_rfl) (fun _ => Set.empty_subset Q)
-  have stop : ∀ K r, r ∈ Q → Pool.ValidRuns I.Mt T.sem (fun _ => ∅) (fun _ => Q) K
-      (Tree.stopT : T.Tr Y) r := by
-    intro K r h
-    rw [Tree.stopT_eq]
-    exact .stop (fun _ _ _ => subset_rfl) (by rw [← Tree.stopT_eq]; exact Tree.supports_stopT _) h
-  have hd : FunSupports (↑D : Set A) (fun _ : X => (Tree.stopT : T.Tr Y)) :=
-    fun σ _ _ => Tree.smul_stopT σ
-  have valid := Pool.ValidRuns.bind hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
-    (Model.mt_noInvent hi hw) T.sem_smul hd (Finset.Subset.refl D) v'
-    (fun K _ r _ _ h => stop K r h)
-  refine ⟨valid, Pool.NbR.bind hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
-    (Model.mt_noInvent hi hw) T.sem_smul hd (Finset.Subset.refl D) v'
-    (Pool.NbR.stop_mono nb (fun _ => Set.empty_subset Q)) ?_
-    (valid.conseq (fun _ => Set.subset_univ _) (fun _ => subset_rfl))⟩
-  intro K _ r _ _ h
-  have hs := stop K r h
-  rw [Tree.stopT_eq] at hs ⊢
-  exact Reserved.nb_stop hs
+theorem bind_nb : BindLaw T .nb := by
+  exact bind_model he hi hw hl (fun bad => by cases bad)
+
+/-- Neel's NbR.dagger on the invariant that records each part's support. -/
+theorem iter_nb : IterLaw T .nb := by
+  intro X Y nx ny c s J support body D x p sd hx hp mem
+  refine Pool.NbR.dagger hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
+    (Model.mt_noInvent hi hw) T.sem_smul (J := Machine.namesPost J)
+    (fun _ _ h => monotone_namesPost J h) support ?_ ?_ sd (SSA.Ref.supports_ret_of hx) ⟨mem,hp⟩
+  · intro K a r inc ha hm
+    have h := body K a r inc (supp_subset (Tree.supports_of_ret ha)) hm.2 hm.1
+    refine (h.1.names hw).conseq ?_ (fun _ => subset_rfl)
+    rintro _ ⟨z,_⟩ ⟨hv,hr⟩
+    cases z with
+    | inl _ => exact hv
+    | inr _ => exact ⟨hv,hr⟩
+  · intro K a r inc ha hm
+    exact (body K a r inc (supp_subset (Tree.supports_of_ret ha)) hm.2 hm.1).2
+
+omit he hi hl in
+/-- The analogous implication for the author's determinacy hypothesis. -/
+theorem iter_det (law : SSA.SC.DetLoop T) : IterLaw T .det := by
+  intro X Y nx ny c s J support body D x p sd hx hp mem
+  refine law (J := Machine.namesPost J)
+    (fun _ _ h => monotone_namesPost J h) support ?_ ?_ sd (SSA.Ref.supports_ret_of hx) ⟨mem,hp⟩
+  · intro K a r inc ha hm
+    have h := body K a r inc (supp_subset (Tree.supports_of_ret ha)) hm.2 hm.1
+    refine (h.1.names hw).conseq ?_ (fun _ => subset_rfl)
+    rintro _ ⟨z,_⟩ ⟨hv,hr⟩
+    cases z with
+    | inl _ => exact hv
+    | inr _ => exact ⟨hv,hr⟩
+  · intro K a r inc ha hm
+    exact (body K a r inc (supp_subset (Tree.supports_of_ret ha)) hm.2 hm.1).2
 
 end SSA.RunEffects.Judgment.Proofs

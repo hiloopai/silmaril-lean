@@ -41,8 +41,7 @@ test only the needed tree laws, on this body and final continuation. -/
 def Feedback (s : CTm T Γ ξ l (.lab k)) (t : CTm T Γ ξ (.prod k j) (.lab j))
     (N : LTyR T.parts Γ j) : Prop :=
   ∀ γ e, (N.at γ e).Nonempty → (N.fx e).ro ∨
-    (((N.fx e).nb → Iterates T .nb (t.den γ)) ∧
-      ((N.fx e).det → Iterates T .det (t.den γ) ∧ Binds T .det (Tree.dagger (t.den γ) e) (s.den γ)))
+    ((N.fx e).det → Iterates T .det (t.den γ) ∧ Binds T .det (Tree.dagger (t.den γ) e) (s.den γ))
 
 def LabelSeq (t : CTm T Γ ξ l (.lab k)) (N : LTyR T.parts Γ k) : Prop :=
   match t with
@@ -73,7 +72,7 @@ def NoAutonomousDivergence (r : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
 
 /-- Side conditions on a single application of the published rule.
 For a primitive equation use first-segment agreement or a tree law.
-An excluded rule has condition False. -/
+The unrestricted feedback rule needs model uniformity. -/
 def Guard (c : SSA.Ref.CRuleD16) (a : CJudg T 𝓔) : Prop :=
   match c with
   | .op | .opFresh | .observe | .sletReg =>
@@ -99,8 +98,6 @@ def Guard (c : SSA.Ref.CRuleD16) (a : CJudg T 𝓔) : Prop :=
   | .fixUnif => ∀ (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
       (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a),
       (SSA.SC.EqSemRuns.pool T he hi hw hl).Unif
-  | .congOp | .congOpFresh | .congObserve | .congFork
-  | .congJoin | .congDetach | .congNewlock | .congAcquire | .congRelease | .congDestroy => False
   | _ => True
 
 /-- Evidence that one derivation uses only checked instances. This wraps

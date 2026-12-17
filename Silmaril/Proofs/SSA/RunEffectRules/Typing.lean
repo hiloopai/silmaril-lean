@@ -2,8 +2,8 @@ module
 
 public import Silmaril.SSA.RunEffectRules.Composition.Thms
 public import Silmaril.SSA.RunEffectRules.Invariance.Thms
-public import Silmaril.SSA.RunEffectRules.Threads.Thms
-public import Silmaril.SSA.RunEffectRules.Fork.Thms
+public import Silmaril.SSA.RunEffectRules.Generators.Thms
+public import Silmaril.SSA.KrishnaswamiEffectGen.Conc.EffOrderGen.Thms
 public import Silmaril.SSA.RunJudgments.Transfer.Thms
 public import Silmaril.SSA.KrishnaswamiRunEffects.Compatibility.Thms
 public import Silmaril.SSA.KrishnaswamiRunEffects.Conc.EffOrderRules.Thms
@@ -152,24 +152,23 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
   | fork hΦ hent hP hc hr =>
     refine ⟨SafeRel.ValidReg.fork ((𝒮.rel .part).fork rfl) hP
       (hc.1.conseq (hΦ.and_ceil_entails hent)) hr.1, ?_⟩
-    refine weak (fork he hi hw hl hP ?_ (Reserved.Reg.conseq hc (hΦ.and_ceil_entails hent))
-      (weak hr.2 (𝓔.fx_wk _))) (𝓔.fx_gen _ _ 𝓔.pred_fork fun π hp =>
-        Fx.has_both.mpr ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).1,𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).2⟩)
-    rintro γ q ⟨u,f,hu,hf,hj⟩
-    have eq : u.1 = emp := hu.1
-    have part := hj.1
-    rw [eq] at part
-    rw [join_func part (join_comm (join_emp f.1))]
-    exact hf.1
+    have child := Reserved.Reg.conseq hc (hΦ.and_ceil_entails hent)
+    refine weak (Reserved.CEffReg.author_iff.mpr (CEffRegR.fork he hi hw hl hP
+      (Reserved.CEffReg.author_iff.mp child.2) child.1
+      (Reserved.CEffReg.author_iff.mp (weak hr.2 (𝓔.fx_wk _))))) ?_
+    exact 𝓔.fx_gen _ _ 𝓔.pred_fork fun π hp =>
+      Fx.has_both.mpr ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).1,𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).2⟩
   | join hr =>
     exact ⟨SafeRel.ValidReg.join ((𝒮.rel .part).join rfl) hr.1,
       gen _ _ (fun π hp => (𝓔.not_joinT π _ hp).elim) (Reserved.CEffReg.author_iff.mpr CEffRegR.none)⟩
   | detach μ empty hr =>
-    refine ⟨?_, gen _ _ (fun π => 𝓔.pred_detach π _) (detach he hi hw hl h0 empty hr.2)⟩
+    refine ⟨?_, gen _ _ (fun π => 𝓔.pred_detach π _)
+      (Reserved.CEffReg.author_iff.mpr (CEffRegR.detach he hi hw hl empty (Reserved.CEffReg.author_iff.mp hr.2)))⟩
     let safe := 𝒮.rel μ
     cases μ <;> exact SafeRel.ValidReg.detach safe.detach empty hr.1
   | newlock μ prec hH hr =>
-    refine ⟨?_, gen _ _ 𝓔.pred_newlock (newlock he hi hw hl h0 prec (weak hr.2 (𝓔.fx_wk _)))⟩
+    refine ⟨?_, gen _ _ 𝓔.pred_newlock
+      (Reserved.CEffReg.author_iff.mpr (CEffRegR.newlock he hi hw hl prec (Reserved.CEffReg.author_iff.mp (weak hr.2 (𝓔.fx_wk _)))))⟩
     let safe := 𝒮.rel μ
     cases μ <;> exact SafeRel.ValidReg.newlock safe.newlock prec hH hr.1
   | acquire μ hb hr =>
@@ -183,11 +182,13 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
     let safe := 𝒮.rel μ
     cases μ <;> exact SafeRel.ValidReg.acquire safe.acquire hb hr.1
   | release μ hH hr =>
-    refine ⟨?_, gen _ _ (fun π => 𝓔.pred_release π _) (release he hi hw hl h0 hr.2)⟩
+    refine ⟨?_, gen _ _ (fun π => 𝓔.pred_release π _)
+      (Reserved.CEffReg.author_iff.mpr (CEffRegR.release he hi hw hl (Reserved.CEffReg.author_iff.mp hr.2)))⟩
     let safe := 𝒮.rel μ
     cases μ <;> exact SafeRel.ValidReg.release safe.release hH hr.1
   | destroy μ hr =>
-    refine ⟨?_, gen _ _ (fun π => 𝓔.pred_destroy π _) (destroy he hi hw hl h0 hr.2)⟩
+    refine ⟨?_, gen _ _ (fun π => 𝓔.pred_destroy π _)
+      (Reserved.CEffReg.author_iff.mpr (CEffRegR.destroy he hi hw hl (Reserved.CEffReg.author_iff.mp hr.2)))⟩
     let safe := 𝒮.rel μ
     cases μ <;> exact SafeRel.ValidReg.destroy safe.destroy hr.1
   | subEffectReg μ hr le => exact Reserved.Reg.subEff hr (𝓔.fx_le le)
@@ -215,15 +216,12 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
   | forkTotal hΦ hent hP hH hc hr =>
     refine ⟨SafeRel.ValidReg.forkT ((𝒮.rel .tot).forkT rfl) hP hH
       (hc.1.conseq (hΦ.and_ceil_entails hent)) hr.1, ?_⟩
-    refine weak (fork he hi hw hl hP ?_ ((Reserved.Reg.toPart hc).conseq (hΦ.and_ceil_entails hent))
-      (weak hr.2 (𝓔.fx_wk _))) (𝓔.fx_gen _ _ 𝓔.pred_fork fun π hp =>
-        Fx.has_both.mpr ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).1,𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).2⟩)
-    rintro γ q ⟨u,f,hu,hf,hj⟩
-    have eq : u.1 = emp := hu.1
-    have part := hj.1
-    rw [eq] at part
-    rw [join_func part (join_comm (join_emp f.1))]
-    exact hf.1
+    have child := Reserved.Reg.conseq (Reserved.Reg.toPart hc) (hΦ.and_ceil_entails hent)
+    refine weak (Reserved.CEffReg.author_iff.mpr (CEffRegR.forkObs he hi hw hl hP
+      (Reserved.CEffReg.author_iff.mp child.2) child.1
+      (Reserved.CEffReg.author_iff.mp (weak hr.2 (𝓔.fx_wk _))))) ?_
+    exact 𝓔.fx_gen _ _ 𝓔.pred_fork fun π hp =>
+      Fx.has_both.mpr ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).1,𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).2⟩
   | joinTotal hb hr =>
     exact ⟨SafeRel.ValidReg.joinT ((𝒮.rel .tot).joinT rfl) hb hr.1,
       gen _ _ (fun π hp => (𝓔.not_joinT π _ hp).elim) (Reserved.CEffReg.author_iff.mpr CEffRegR.none)⟩

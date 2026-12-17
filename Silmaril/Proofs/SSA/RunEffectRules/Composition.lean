@@ -66,11 +66,11 @@ theorem fix_of_guard (ok : Feedback t u N)
   refine ⟨Designated.Ref.SafeRel.ValidLab.fix (scRuns_loop he hw hi hl) (scRuns_seq he hw hi hl)
     exit.1 body.1, ?_⟩
   intro π γ e tag q a D hd hp
-  rcases ok γ e ⟨q,a⟩ with ro | ⟨nb,det⟩
+  rcases ok γ e ⟨q,a⟩ with ro | det
   · exact fixAt_ro he hi hw hl exit.2 body ro tag a hd hp
   cases π with
   | ro => exact fixAt_ro he hi hw hl exit.2 body tag tag a hd hp
-  | nb => exact fixAt he hi hw hl (bind_nb he hi hw hl _ _) (nb tag) exit.2 body tag a hd hp
+  | nb => exact fixAt he hi hw hl (bind_nb he hi hw hl _ _) (iter_nb he hi hw hl _) exit.2 body tag a hd hp
   | det => exact fixAt he hi hw hl (det tag).2 (det tag).1 exit.2 body tag a hd hp
 
 theorem fixRank_of_guard {O : S.Ty} {M : LTyR T.parts (O :: Γ) j}

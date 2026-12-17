@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RunEffectRules.Derivation.Defs
 public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thread.PoolUnifEqRuns.Thms
+public import Silmaril.SSA.KrishnaswamiJudgRuns.Conc.EqCongRuns.Thms
 public import Silmaril.SSA.RunEffectRules.Choice.Thms
 public import Silmaril.SSA.RunCong.ThreadLaws.Thms
 public import Silmaril.SSA.RunEffects.Structural.Thms
@@ -30,10 +31,10 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
   (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
   (spec : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
-include he hi hw hl h0
+include he hi hw hl h0 spec
 
 theorem equation_step (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     (check : Guard c a) (eq : ¬ a.IsTy) : Meaning a :=
-  Proofs.equation_step he hi hw hl h0 h check eq
+  Proofs.equation_step he hi hw hl h0 spec h check eq
 
 end SSA.RunEffects.Judgment

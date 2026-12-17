@@ -52,7 +52,7 @@ theorem sound_step {X : CJudg T 𝓔 → Prop} (h : RunOrder.Ref.CStep Sg.lift �
     (check : Guard c a) (premises : ∀ j, X j → Meaning j) : Meaning a := by
   by_cases ty : a.IsTy
   · exact typing_step he hi hw hl h0 spec act (h.mono premises) check ty
-  · exact equation_step he hi hw hl h0 (h.mono premises) check ty
+  · exact equation_step he hi hw hl h0 spec (h.mono premises) check ty
 
 /-- Per-application checks suffice even when the whole rule set is not admissible. -/
 theorem sound_checked (d : CheckedOn Sg 𝓔 Ax R a) : Meaning a := by

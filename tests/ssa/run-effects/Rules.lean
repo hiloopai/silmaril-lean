@@ -198,5 +198,46 @@ example (γ : (model ℕ).env context) : ((before 1 one_pos (le_refl 1)).sat γ)
     Reserved.Reg .part (after (A := ℕ) 1 one_pos (le_refl 1)) takeLock (before 1 one_pos (le_refl 1)) Fx.nbOnly :=
   ⟨⟨_,before_mem _ _ _ γ⟩,extraValid lock⟩
 
+-- The right projection feeds every input back. Nonblocking alone
+-- does not promise that the loop returns.
+private def again : LTyR T.parts [] k := .arr .unit .top Fx.nbOnly
+private def spin : CTm T [] .nil k (.lab k) := .fix .stoup (.snd .stoup)
+
+private theorem feedback : LocalDer (.lab .part again spin again) := by
+  have exit : Der (.lab .part again (CTm.stoup (ξ := .nil)) again) :=
+    .stoup (fun _ => trivial) .part
+  have body : Der (.lab .part (.prod again again) (CTm.snd .stoup (ξ := .nil)) again) :=
+    .snd (fun _ => trivial) .part (.stoup (fun _ => trivial) .part)
+  refine .node (c := .fix) (X := Der) trivial ?_ (.fix exit body) (fun _ => fromDer)
+  exact labelSeq_of_tags (t := spin) (N := again) (fun _ _ _ bad => False.elim bad)
+
+example : Reserved.Lab .part again spin again ∧ spin.den .unit () = ⊥ := by
+  refine ⟨localValid feedback, ?_⟩
+  unfold spin
+  change Tree.bind (Tree.dagger (fun x => Tree.ret (Sum.inr x)) ()) Tree.ret = ⊥
+  rw [Tree.bind_ret]
+  exact Tree.dagger_silent (fun _ => rfl) ()
+
+-- A standard read promises all three predicates. Its composite needs
+-- no determinacy hypothesis. The exchange may weaken the rest to top.
+open SSA.Std (SBase SEOpD16 numTD16)
+
+private abbrev cellCtx : Ctx SSA.Std.sigD16 := [.base SBase.loc]
+private abbrev loc : Tm SSA.Std.sigD16 .pure (Comp.all cellCtx).ctx (.base SBase.loc) := .var .z
+
+private def get : CTm T cellCtx (Comp.all _) k .reg := .op SEOpD16.read loc ret
+private def readPre : CAssn T cellCtx :=
+  (liftA T (((specs ℕ).sp SEOpD16.read).preAt loc.lg (numTD16 1))).star .emp
+
+private theorem readCell : LocalDer (.reg .part (.arr .unit .top Fx.one) get readPre (Fx.one.both Fx.one)) := by
+  let sp := (specs ℕ).sp SEOpD16.read
+  refine .node (c := .op) (X := Der) trivial (Or.inl ⟨trivial,trivial⟩)
+    (.op (𝓔 := eff ℕ) (Sg := (specs ℕ).lift) (F := .emp) (F' := .top) (ε := Fx.one)
+      .part sp.liftAnn loc (numTD16 1) (fun _ => trivial) ?_ (pureRet _)) (fun _ => fromDer)
+  exact (sp.lift_exch_iff _ _ _ _ _).mpr fun _ _ _ => trivial
+
+example : Reserved.Reg .part (.arr .unit .top Fx.one) get readPre (Fx.one.both Fx.one) :=
+  localValid readCell
+
 end
 end SSA.RunEffects.Judgment.Client

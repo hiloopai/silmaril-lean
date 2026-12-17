@@ -2,8 +2,8 @@ module
 
 public import Silmaril.SSA.RunEffectRules.Composition.Thms
 public import Silmaril.SSA.RunEffectRules.Invariance.Thms
-public import Silmaril.SSA.RunEffectRules.Threads.Thms
-public import Silmaril.SSA.RunEffectRules.Fork.Thms
+public import Silmaril.SSA.RunEffectRules.Generators.Thms
+public import Silmaril.SSA.KrishnaswamiEffectGen.Conc.EffOrderGen.Thms
 public import Silmaril.SSA.RunJudgments.Transfer.Thms
 public import Silmaril.SSA.KrishnaswamiRunEffects.Compatibility.Thms
 public import Silmaril.SSA.KrishnaswamiRunEffects.Conc.EffOrderRules.Thms

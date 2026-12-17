@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RunEffectRules.Extended.Thms
+public import Silmaril.SSA.RunEffectRules.Guards.Thms
 public import Silmaril.SSA.RunEffectSound.Contexts.Thms
 
 /-! Checked instances of the concurrent judgment rules with §7 effects.

@@ -1,13 +1,14 @@
 module
 
 public import Silmaril.SSA.RunJudgments.Sequence.Thms
-public import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffRBind.Thms
-public import Silmaril.SSA.KrishnaswamiRunEffects.Stop.Thms
+public import Silmaril.SSA.KrishnaswamiEffectGen.Conc.EffOrderFix.Thms
+public import Silmaril.SSA.RunJudgments.Iteration.Defs
+public import Silmaril.SSA.KrishnaswamiRunEffects.Compatibility.Thms
 
 import Silmaril.Proofs.SSA.RunEffectRules.Nonblocking
 
-/-! Specialize Neel Krishnaswami's 94785256 nonblocking theorem to a
-typed continuation and to the stop of a child. -/
+/-! Adapt Neel Krishnaswami's composition laws to the typed tests.
+The names post records the known part at each reentry. -/
 
 public section
 
@@ -25,18 +26,21 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
 include he hi hw hl
 
-/-- Recording the returned part's support discharges the continuation test. -/
+/-- Model-wide sequencing specializes to the local typed law.
+No extra premise is used at ro or nb. -/
+theorem bind_model {π : Pred} (det : π = .det → SSA.SC.DetSeq T) : BindLaw T π :=
+  Proofs.bind_model he hi hw hl det
+
 theorem bind_nb : BindLaw T .nb :=
   Proofs.bind_nb he hi hw hl
 
-/-- Route all returns to a principal stop with a specified deposit.
-The original tree cannot stop as principal. Surviving children are allowed. -/
-theorem bind_stop {X Y : Type} [Nominal A X] [Nominal A Y]
-    {D : Finset A} {p : Part A W T.Fml} {Q : Set (Part A W T.Fml)} {c : T.Tr X}
-    (v : Pool.ValidRuns I.Mt T.sem (fun _ => {y | y.2 ∈ Q}) (fun _ => ∅) D c p)
-    (nb : Reserved.NbR I.Mt T.sem (fun _ => ∅) D c p) :
-    Pool.ValidRuns I.Mt T.sem (fun _ => ∅) (fun _ => Q) D (c.bind fun _ => (Tree.stopT : T.Tr Y)) p ∧
-      Reserved.NbR I.Mt T.sem (fun _ => Q) D (c.bind fun _ => (Tree.stopT : T.Tr Y)) p :=
-  Proofs.bind_stop he hi hw hl v nb
+/-- Neel's NbR.dagger on the invariant that records each part's support. -/
+theorem iter_nb : IterLaw T .nb :=
+  Proofs.iter_nb he hi hw hl
+
+omit he hi hl in
+/-- The analogous implication for the author's determinacy hypothesis. -/
+theorem iter_det (law : SSA.SC.DetLoop T) : IterLaw T .det :=
+  Proofs.iter_det hw law
 
 end SSA.RunEffects.Judgment

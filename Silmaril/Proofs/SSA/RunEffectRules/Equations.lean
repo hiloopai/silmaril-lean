@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RunEffectRules.Derivation.Defs
 public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thread.PoolUnifEqRuns.Thms
+public import Silmaril.SSA.KrishnaswamiJudgRuns.Conc.EqCongRuns.Thms
 public import Silmaril.SSA.RunEffectRules.Choice.Thms
 public import Silmaril.SSA.RunCong.ThreadLaws.Thms
 public import Silmaril.SSA.RunEffects.Structural.Thms
@@ -28,11 +29,16 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
   (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
   (spec : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
-include he hi hw hl h0
+include he hi hw hl h0 spec
 
 theorem equation_step (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     (check : Guard c a) (eq : ¬ a.IsTy) : Meaning a := by
   let E := SSA.SC.EqSemRuns.pool T he hi hw hl
+  have fresh : ∀ f, Sg.fresh f → (Sg.sp f).Valid True := fun f hf a b h hh g w hj => by
+    obtain ⟨O, h1, h2, h3⟩ := spec f a b h hh g w hj
+    refine ⟨O,h1,h2,fun o ho => ?_⟩
+    obtain ⟨B,x,h',w',e1,e2,e3,e4,e5,e6⟩ := h3 o ho
+    exact ⟨B,x,h',w',e1,e2,e3,e4,e5,fun _ => e6 hf⟩
   cases h with
   | reflReg ih =>
     exact CEqRegRuns.refl (E := E) hw ih.1
@@ -141,6 +147,22 @@ theorem equation_step (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     obtain rfl := Assn.ext hPP'
     exact CEqRegRuns.refl (E := E) hw ih.1
 
+  | congOp _ v e _ exch hr =>
+    exact CEqRegRuns.op (E := E) he hw hi hl _ (spec _) v e
+      (CEqRegRuns.conseq (E := E) hr (Spec.lift_post_entails exch))
+  | congOpFresh _ v e hf _ exch hr =>
+    exact CEqRegRuns.opFresh (E := E) he hw hi hl _ (fresh _ hf) v e
+      (CEqRegRuns.conseq (E := E) hr (Spec.lift_post_entails_fresh exch))
+  | congObserve e hf ho hr => exact CEqRegRuns.observe (E := E) he hw hi hl e hf ho hr
+  | congFork pure ent prec child parent =>
+    exact CEqRegRuns.fork (E := E) he hw hi hl prec
+      (CEqRegRuns.conseq (E := E) child (pure.and_ceil_entails ent)) parent
+  | congJoin hr => exact CEqRegRuns.join (E := E) he hw hi hl hr
+  | congDetach empty hr => exact CEqRegRuns.detach (E := E) he hw hi hl empty hr
+  | congNewlock prec hr => exact CEqRegRuns.newlock (E := E) he hw hi hl prec hr
+  | congAcquire hr => exact CEqRegRuns.acquire (E := E) he hw hi hl hr
+  | congRelease hr => exact CEqRegRuns.release (E := E) he hw hi hl hr
+  | congDestroy hr => exact CEqRegRuns.destroy (E := E) he hw hi hl hr
   | det _ _ hr det nb absorption =>
     exact choice_det he hi hw hl h0 absorption hr (𝓔.has_fx.mpr det)
       (check.imp_right (progress_iff hr.2 (𝓔.has_fx.mpr nb)).mpr)
@@ -148,6 +170,6 @@ theorem equation_step (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     rcases check with agree | tree
     · exact agree.ceqReg he hi hw h0 hr.1 hs.1
     · exact (ceqReg_pool_runs_iff hw).mpr ⟨hr.1,hs.1,poolEqAt_of_runs hr.1 hs.1 tree⟩
-  | _ => first | exact False.elim check | exact (eq trivial).elim
+  | _ => exact (eq trivial).elim
 
 end SSA.RunEffects.Judgment.Proofs
