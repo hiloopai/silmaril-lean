@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RoundNames.Nested.Defs
 import Silmaril.Proofs.SSA.RoundNames.Nested.Order
+import Silmaril.Proofs.SSA.RoundNames.Nested.Run
 
 public section
 namespace SSA.Pool.RoundNames.Nested
@@ -33,5 +34,47 @@ theorem equivalent (hx : x ∈ D) (hw : w ∈ D) :
 theorem target_apart {t : 𝔸} (addr : w ≠ x) (id : w ≠ t) :
     Apart w (Cfg.one Tbl.nil t (clear x) (point x (.num 0)) none) :=
   Proofs.target_apart addr id
+
+open PoolTraces.History Designated.SC.Std
+
+variable {E : Env 𝔸 (Heap 𝔸) (Formula 𝔸) PUnit} {q : E.Q} {t x w a b : 𝔸} {D : Finset 𝔸}
+
+/-- Empty frame, no table or token. -/
+theorem initial_fit (t x w : 𝔸) :
+    Fits meaning (Cfg.one Tbl.nil t (hide x w) (point x (.num 0)) none) emp :=
+  Proofs.initial_fit t x w
+
+/-- An ordinary write and two fresh pool steps, without a move by the
+outside. This prefix exists beside any initially fitting observer. -/
+theorem reached (fit : Fits meaning (Cfg.one Tbl.nil t (hide x w) (point x (.num 0)) none) (E.part q)) :
+    ∃ a b D', a ≠ b ∧
+      Along (machine 𝔸) meaning E [] (D, Cfg.one Tbl.nil t (hide x w) (point x (.num 0)) none, q)
+        (D', buried t x w a b, q) ∧ Fits meaning (buried t x w a b) (E.part q) :=
+  Proofs.reached fit
+
+/-- Despite the order, a free lock can hold w with no cell in *any*
+live thread or in the outside part. No such actor can acquire it now. -/
+theorem buried_secret {g : Resource 𝔸} (ne : a ≠ b) (fit : Fits meaning (buried t x w a b) g) :
+    (table x w a b).lk.val a = some (.inl x, .free (point x (.name w))) ∧
+      w ∈ supp (point x (.name w)) ∧
+      ∀ i ∈ (buried t x w a b).slots, i ≠ .lock b →
+        a ∉ ((buried t x w a b).part g i).2.2.1.dom :=
+  Proofs.buried_secret ne fit
+
+/-- A full run-equivalence counterexample to immediate availability.
+The target omits w; neither the initial table nor the history supplies w. -/
+theorem counterexample (hx : x ∈ D) (hw : w ∈ D) (addr : w ≠ x) (id : w ≠ t)
+    (fit : Fits meaning (Cfg.one Tbl.nil t (hide x w) (point x (.num 0)) none) (E.part q)) :
+    EquivRet (machine 𝔸) meaning D (hide x w) (clear x) (point x (.num 0)) ∧
+      Apart w (Cfg.one Tbl.nil t (clear x) (point x (.num 0)) none) ∧
+      ¬ Supplied (E := E) w Tbl.nil [] ∧
+      ∃ a b D', a ≠ b ∧
+        Along (machine 𝔸) meaning E [] (D, Cfg.one Tbl.nil t (hide x w) (point x (.num 0)) none, q)
+          (D', buried t x w a b, q) ∧ Fits meaning (buried t x w a b) (E.part q) ∧
+        (table x w a b).lk.val a = some (.inl x, .free (point x (.name w))) ∧
+        w ∈ supp (point x (.name w)) ∧
+        ∀ i ∈ (buried t x w a b).slots, i ≠ .lock b →
+          a ∉ ((buried t x w a b).part (E.part q) i).2.2.1.dom :=
+  Proofs.counterexample hx hw addr id fit
 
 end SSA.Pool.RoundNames.Nested

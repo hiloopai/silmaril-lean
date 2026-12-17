@@ -32,6 +32,24 @@ theorem can_join (fit : Fits sem σ g) (stopped : σ.th.val a = some (Q, .stoppe
     ∃ g', TAct sem σ.toTbl g (.join a r) (σ.toTbl.thDel a) g' :=
   Proofs.can_join fit stopped handle
 
+variable {T T' : Tbl 𝔸 W Fml} {g' : Part 𝔸 W Fml}
+
+theorem acquire_requires (h : TAct sem T g (.acquire a r) T' g') : a ∈ g.2.2.1.dom :=
+  Proofs.acquire_requires h
+
+/-- At the instant of a deposit the acting part does keep a share. -/
+theorem deposit_share (h : TAct sem T g (.release a r) T' g' ∨
+    ∃ R, TAct sem T g (.newlock a R r) T' g') : a ∈ g'.2.2.1.dom :=
+  Proofs.deposit_share h
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
+/-- A whole cell in any one slot excludes even fractional shares
+in all the others, including all live threads in a forked pool. -/
+theorem exclusive_slot (fit : Fits sem σ g) {i j : Slot 𝔸} (hi : i ∈ σ.slots)
+    (hj : j ∈ σ.slots) (diff : i ≠ j) {b : Bool}
+    (key : Sub (cell W a (LCell.full b Q)) (σ.part g i)) : a ∉ (σ.part g j).2.2.1.dom :=
+  Proofs.exclusive_slot fit hi hj diff key
+
 open PoolTraces.History
 
 variable {w : 𝔸} {E : Env 𝔸 W Fml X}

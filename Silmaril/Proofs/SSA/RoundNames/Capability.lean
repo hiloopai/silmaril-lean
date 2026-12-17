@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Access.Defs
+import Silmaril.SSA.Krishnaswami.Thread.PoolLaw.Thms
 
 public section
 namespace SSA.Pool.RoundNames.Proofs
@@ -58,5 +59,35 @@ theorem can_join (fit : Fits sem σ g) (stopped : σ.th.val a = some (Q, .stoppe
   subst R
   obtain ⟨g', get, _⟩ := join_assoc' rem payload
   exact ⟨g', .join a Q r split stopped get⟩
+
+variable {T T' : Tbl 𝔸 W Fml} {g' : Part 𝔸 W Fml}
+
+theorem acquire_requires (h : TAct sem T g (.acquire a r) T' g') : a ∈ g.2.2.1.dom := by
+  obtain ⟨_, _, _, _, j, _⟩ := h.acquire_inv
+  obtain ⟨_, eq, _⟩ := cell_sub (Sub.of_join_right j)
+  exact FMap.mem_dom_of_eq_some eq
+
+/-- At the instant of a deposit the acting part does keep a share. -/
+theorem deposit_share (h : TAct sem T g (.release a r) T' g' ∨
+    ∃ R, TAct sem T g (.newlock a R r) T' g') : a ∈ g'.2.2.1.dom := by
+  rcases h with h | ⟨_, h⟩
+  · obtain ⟨_, _, _, _, _, _, _, _, j, _⟩ := h.release_inv
+    obtain ⟨_, eq, _⟩ := cell_sub (Sub.of_join_right j)
+    exact FMap.mem_dom_of_eq_some eq
+  · obtain ⟨_, _, _, _, _, j, _⟩ := h.newlock_inv
+    exact FMap.mem_dom_of_eq_some (cell_full_sub (Sub.of_join_right j))
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X] in
+/-- A whole cell in any one slot excludes even fractional shares
+in all the others, including all live threads in a forked pool. -/
+theorem exclusive_slot (fit : Fits sem σ g) {i j : Slot 𝔸} (hi : i ∈ σ.slots)
+    (hj : j ∈ σ.slots) (diff : i ≠ j) {b : Bool}
+    (key : Sub (cell W a (LCell.full b Q)) (σ.part g i)) : a ∉ (σ.part g j).2.2.1.dom := by
+  intro share
+  obtain ⟨cl, eq⟩ := Option.ne_none_iff_exists'.mp (((σ.part g j).2.2.1.hdom a).mp share)
+  obtain ⟨_, hz⟩ := fit
+  obtain ⟨_, _, _, right, _, left⟩ := BigJoin.take2 hi hj diff hz.prod
+  obtain ⟨_, pair, _⟩ := join_assoc' left right
+  exact no_cell_of_full key.choose_spec (join_cell_erase eq) pair
 
 end SSA.Pool.RoundNames.Proofs
