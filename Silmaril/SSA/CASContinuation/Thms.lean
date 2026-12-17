@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.CASContinuation.Defs
-import Silmaril.Proofs.SSA.CASContinuation.Runs
+import Silmaril.Proofs.SSA.CASContinuation.Names
 
 /-! Outcome erasure and stale timestamps on the atomic scheduler of
 Neel Krishnaswami's *ssa-v2*. -/
@@ -17,6 +17,11 @@ variable {A X : Type} [DecidableEq A] [Infinite A] [Nominal A X]
 /-- Equality using the exact outcome map of RA contextual adequacy. -/
 theorem Same.observed (h : Same c m d n) : observed c m = observed d n :=
   Proofs.observed_eq h
+
+/-- Fresh allocations may reuse names, but cannot introduce a free name. -/
+theorem Returns.support {z : Res A (X × Heap A)} (h : Returns c m z) :
+    supp z ⊆ supp (𝔸 := A) (c, m) :=
+  Proofs.returns_supp h
 
 /-- Dead timestamps cannot distinguish any subsequent pool, even with
 forks, locks, fresh allocations, ghost observations or unsafe code. -/
