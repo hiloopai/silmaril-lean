@@ -48,7 +48,7 @@ theorem table (h : ax 𝔸 L s t P) : ax 𝔸 L (interpret s) (interpret t) P :=
 
 /-- In the target calculus every table entry is established by agreement
 of tree prefixes. The source table is always exactly `Std.ax`. -/
-def verified (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] : CAx (thr 𝔸) :=
+abbrev verified (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] : CAx (thr 𝔸) :=
   fun _ s t P => AgreeAt s t P
 
 theorem laws {Ty Ty' : CJudg T (eff 𝔸) → Prop} (map : ∀ j, Ty j → Ty' (judgment j))
