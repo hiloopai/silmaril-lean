@@ -28,7 +28,7 @@ from validity on SC runs. The [earlier public comparison](krishnaswami-ra-erased
 checks the statements from his plan using Silmaril’s proofs.
 [Open pools](comparisons/ra-open-runs.md) use a different observer.
 The public baseline for this update is
-[`6d1a74fa9d`](https://github.com/hiloopai/silmaril-lean/commit/6d1a74fa9d227247bbb95d9c8a43291b10770d39).
+[`57b9ea5a8a`](https://github.com/hiloopai/silmaril-lean/commit/57b9ea5a8a9c396aaffcdf02c5e43792c517e601).
 The [third reading of refinement §4.15](#uniformity-and-loop-simulation)
 leaves semantic uniformity open on the standard heap.
 See [P1–P5 and the counterexamples to O1–O2](#total-triples-on-runs)
@@ -537,7 +537,7 @@ hypotheses from the general refutations.
 | Question | What is still missing |
 | --- | --- |
 | [Base M9](comparisons/standard-reset.md) | Decide loop elimination of a precise reset under the five standard contracts and the empty equation table. Local removal fails, but its separating observer accepts loops with derivable round premises. |
-| [Threaded S8](comparisons/partial-outer.md) | Partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires **both** a serialization (`forkJoin` or `forkFirst`) and an exchange (`forkFork` or `forkPast`), even with all remaining laws. Decide the full table. [One total typing](../guides/ssa-heap-total.md) or [two read-only partial typings](comparisons/read-only-exits.md) suffice at either flag, even with pure uniformity. |
+| [Threaded S8](comparisons/partial-outer.md) | Partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires **both** a serialization (`forkJoin` or `forkFirst`) and an exchange (`forkFork` or `forkPast`), even with all remaining laws. For the full table it suffices to compare [the common inputs admitting divergence](comparisons/divergent-exits.md), which may also admit returns. [One total typing](../guides/ssa-heap-total.md) or [two read-only partial typings](comparisons/read-only-exits.md) suffice at either flag, even with pure uniformity. |
 | [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes and choice separately. Exchange across free fails. [Absorption across free](comparisons/havoc-derivations.md#free-absorption-is-independent) is semantically valid but underivable at either flag even in the full original concurrent heap table. The counterexample uses a precise predicate over at most three cells. |
 
 For directional S7 tests, the [constructor matrix](../guides/ssa-thread-s7.md#cder)
