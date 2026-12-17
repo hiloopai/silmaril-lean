@@ -24,7 +24,9 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}}
   {W : Type u} [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {X : Type u}
   {sem : Fml → Set (Part 𝔸 W Fml)}
 
-variable {E : Pool.Env 𝔸 W Fml X} {v v' : Source S E} {acc : Bool}
+section
+
+variable {E : Pool.Env 𝔸 W Fml X} {acc : Bool}
 
 private theorem beside_after {ρ ρ' : Cfg 𝔸 S W Fml X} {Y Y' : Part 𝔸 W Fml}
     {B N : Finset 𝔸} {q q' : E.Q} {l : MvLbl 𝔸 W Fml X}
@@ -34,10 +36,13 @@ private theorem beside_after {ρ ρ' : Cfg 𝔸 S W Fml X} {Y Y' : Part 𝔸 W F
   | env _ _ _ post => exact ⟨post, rfl, subset_rfl⟩
   | take _ ho hr hj post => exact ⟨post, rfl, move_ids (.cont ho hr hj : Move sem _ _ _ _ _)⟩
 
+end
+
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
-  {M : Machine 𝔸 S W} [MulAction (FinPerm 𝔸) E.Q]
-  {G : Finset 𝔸} {good : Fml → Prop} {π : FinPerm 𝔸}
-  {u : Target S E} {m : Cfg 𝔸 S W Fml X}
+  {M : Machine 𝔸 S W} {E : Pool.Env 𝔸 W Fml X} [MulAction (FinPerm 𝔸) E.Q]
+  {G : Finset 𝔸} {π : FinPerm 𝔸} {v v' : Source S E} {u : Target S E} {m : Cfg 𝔸 S W Fml X}
+  {acc : Bool}
+variable {good : Fml → Prop}
 
 theorem inherited_move (F : E.Q → Prop) (h : Inherited sem E v acc v') :
     (sys M sem (SC.Pool.Env.liberal M sem E F)).move v acc v' := by

@@ -104,6 +104,37 @@ theorem public_run (j : LibJoin M sem E G π v u m) {zm z : Part 𝔸 W Fml} {a 
     (ha : a ∉ v.2.2.priv) : zm.2.2.2.val a = z.2.2.2.val a :=
   Proofs.public_run j merged shown ha
 
+/-- The empty-only exception still guarantees visibility under token naming. -/
+theorem freshOrEmpty_visible {A : Finset 𝔸} {Q : Fml} (names : TokNamed sem)
+    (h : FreshOrEmpty sem A Q) : Visible sem A Q :=
+  Proofs.freshOrEmpty_visible names h
+
+/-- Preserve the proposed support test with an exception for empty-only formulas. -/
+theorem step_freshOrEmpty (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant) (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hN : E.Named G) (h : Guarded M sem E G (FreshOrEmpty sem (v.2.2.priv ∪ v.2.2.free)) π v u m)
+    (hs : (sys M sem (SC.Pool.Env.liberal M sem E F)).step v v') :
+    ∃ π' u' m', (sys M sem E).step u u' ∧
+      Guarded M sem E G (FreshOrEmpty sem (v'.2.2.priv ∪ v'.2.2.free)) π' v' u' m' :=
+  Proofs.step_freshOrEmpty hW hE hI hsem hN h hs
+
+/-- Token naming suffices for the same exception on inherited moves. -/
+theorem inherited_freshOrEmpty
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hN : E.Named G) (names : TokNamed sem)
+    (h : Guarded M sem E G (FreshOrEmpty sem (v.2.2.priv ∪ v.2.2.free)) π v u m)
+    (hs : Inherited sem E v acc v') :
+    ∃ π' u' m', (sys M sem E).move u acc u' ∧
+      Guarded M sem E G (FreshOrEmpty sem (v'.2.2.priv ∪ v'.2.2.free)) π' v' u' m' :=
+  Proofs.inherited_freshOrEmpty hsem hN names h hs
+
+/-- Exactly the extra separation of IDs beyond the mix and merged fit in the original relation. -/
+theorem apart_iff (j : LibJoin M sem E G π v u m) :
+    Disjoint (slotIds v.2.1) (slotIds v.2.2.pool) ↔
+      Disjoint (v.2.1.pool.dom ∪ v.2.1.out.dom) v.2.2.pool.tok.dom ∧
+      Disjoint v.2.1.tok.dom (v.2.2.pool.pool.dom ∪ v.2.2.pool.out.dom) :=
+  Proofs.apart_iff j
+
 end Simulation
 
 variable {E : Pool.Env 𝔸 W Fml X} {v v' : Source S E} {acc : Bool}
@@ -114,6 +145,8 @@ theorem inherited_masks (hs : Inherited sem E v acc v') :
   Proofs.inherited_masks hs
 
 /-! ## Formula tests and the origin of orphans -/
+
+section Tests
 
 variable {A : Finset 𝔸} {Q : Fml}
 
@@ -135,7 +168,9 @@ theorem reflectsEmpty_mono {P A : Finset 𝔸} {Q : Fml} (le : P ⊆ A) (h : Ref
     ReflectsEmpty sem P Q :=
   Proofs.reflectsEmpty_mono le h
 
-variable {T : Tbl 𝔸 W Fml} {a : 𝔸} {g g' z z' : Part 𝔸 W Fml}
+end Tests
+
+variable {T : Tbl 𝔸 W Fml} {a : 𝔸} {Q : Fml} {p g g' z z' : Part 𝔸 W Fml}
   {σ σ' : Cfg 𝔸 S W Fml X}
 
 /-- An orphan after any move was already present with the same formula,
@@ -145,7 +180,7 @@ theorem orphan_move {lab : MvLbl 𝔸 W Fml X} (mv : Move sem σ g lab σ' g')
     (o : Orphan σ'.toTbl z' a Q) : Orphan σ.toTbl z a Q ∨ RunningEmpty sem σ.toTbl a Q :=
   Proofs.orphan_move mv fit prod o
 
-variable {p Y Y' : Part 𝔸 W Fml}
+variable {Y Y' : Part 𝔸 W Fml}
 
 /-- Given the resource equations of an entered stop, a stop at the missing
 entry with the same residual part is possible exactly when the payload is empty. -/

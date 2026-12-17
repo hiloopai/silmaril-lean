@@ -36,6 +36,10 @@ def slotIds (σ : Cfg 𝔸 S W Fml X) : Finset 𝔸 := σ.pool.dom ∪ σ.out.do
 /-- The syntactic test. In the proposal, A consists of private and unmade keys. -/
 def Fresh (A : Finset 𝔸) (Q : Fml) : Prop := Disjoint (supp (𝔸 := 𝔸) Q) A
 
+/-- Check freshness unless every part admitted by the formula is empty. -/
+def FreshOrEmpty (sem : Fml → Set (Part 𝔸 W Fml)) (A : Finset 𝔸) (Q : Fml) : Prop :=
+  Fresh A Q ∨ ∀ p ∈ sem Q, p = emp
+
 /-- Stripping the indicated keys preserves every admitted payload. -/
 def Visible (sem : Fml → Set (Part 𝔸 W Fml)) (A : Finset 𝔸) (Q : Fml) : Prop :=
   ∀ p ∈ sem Q, stripTok A p = p

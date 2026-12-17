@@ -78,4 +78,39 @@ theorem of_fresh (names : TokNamed sem)
   ⟨h.rel, h.apart, fun z hp ho => reflectsEmpty_mono Finset.subset_union_left
     (visible_reflectsEmpty (fresh_visible names (h.orphan z hp ho)))⟩
 
+theorem freshOrEmpty_visible {A : Finset 𝔸} {Q : Fml} (names : TokNamed sem)
+    (h : FreshOrEmpty sem A Q) : Visible sem A Q :=
+  h.elim (fresh_visible names) visible_empty
+
+theorem step_freshOrEmpty (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant) (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hN : E.Named G) (h : Guarded M sem E G (FreshOrEmpty sem (v.2.2.priv ∪ v.2.2.free)) π v u m)
+    (hs : (sys M sem (SC.Pool.Env.liberal M sem E F)).step v v') :
+    ∃ π' u' m', (sys M sem E).step u u' ∧
+      Guarded M sem E G (FreshOrEmpty sem (v'.2.2.priv ∪ v'.2.2.free)) π' v' u' m' := by
+  rw [step_masks hs]
+  exact step hW hE hI hsem hN h (fun _ _ _ d => .inr d.2) hs
+
+theorem inherited_freshOrEmpty
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hN : E.Named G) (names : TokNamed sem)
+    (h : Guarded M sem E G (FreshOrEmpty sem (v.2.2.priv ∪ v.2.2.free)) π v u m)
+    (hs : Inherited sem E v acc v') :
+    ∃ π' u' m', (sys M sem E).move u acc u' ∧
+      Guarded M sem E G (FreshOrEmpty sem (v'.2.2.priv ∪ v'.2.2.free)) π' v' u' m' := by
+  rw [(inherited_masks hs).1, (inherited_masks hs).2]
+  exact inherited hsem hN h (fun _ test => reflectsEmpty_mono Finset.subset_union_left
+    (visible_reflectsEmpty (freshOrEmpty_visible names test))) (fun _ _ _ d => .inr d.2) hs
+
+theorem apart_iff (j : LibJoin M sem E G π v u m) :
+    Disjoint (slotIds v.2.1) (slotIds v.2.2.pool) ↔
+      Disjoint (v.2.1.pool.dom ∪ v.2.1.out.dom) v.2.2.pool.tok.dom ∧
+      Disjoint v.2.1.tok.dom (v.2.2.pool.pool.dom ∪ v.2.2.pool.out.dom) := by
+  obtain ⟨_, hf⟩ := j.fitM
+  have a := hf.out.mono j.mg.pool.dom_left j.mg.out.dom_right
+  have b := hf.out.symm.mono j.mg.out.dom_left j.mg.pool.dom_right
+  simp only [slotIds, Finset.disjoint_union_left, Finset.disjoint_union_right,
+    j.mg.pool.disjoint, j.mg.out.disjoint, j.mg.tok.disjoint, a, b, true_and, and_true]
+  tauto
+
 end SSA.GuardedLiberalJoin.Proofs

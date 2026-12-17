@@ -60,9 +60,10 @@ theorem step_ids {t : 𝔸} {B N : Finset 𝔸} (h : Step M sem σ g t B N σ') 
       exact (Finset.erase_subset _ _).trans Finset.subset_union_left
     | _ => exact Finset.subset_union_left
   exact Finset.union_subset ((Step.doms h).1.trans (Finset.union_subset_union
-    Finset.subset_union_left subset_rfl)) (ht.trans (Finset.union_subset_union Finset.subset_union_right subset_rfl))
+    Finset.subset_union_left subset_rfl))
+    (ht.trans (Finset.union_subset_union Finset.subset_union_right subset_rfl))
 
-variable {G : Finset 𝔸} {good : Fml → Prop} {π : FinPerm 𝔸}
+variable {G : Finset 𝔸} {π : FinPerm 𝔸}
   {v v' : Source S E} {u : Target S E} {m : Cfg 𝔸 S W Fml X}
 
 theorem public_run (j : LibJoin M sem E G π v u m) {zm z : Part 𝔸 W Fml} {a : 𝔸}
@@ -78,6 +79,8 @@ theorem public_run (j : LibJoin M sem E G π v u m) {zm z : Part 𝔸 W Fml} {a 
   have h₂ := m₂.2.2.2 a
   rw [stripTok_run_of ha] at h₂
   exact OJoin.func h₁ h₂
+
+variable {good : Fml → Prop}
 
 theorem step (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant) (hI : M.NoInvent)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
