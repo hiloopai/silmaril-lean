@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RunEffectStarts.Lock.Thms
+public import Silmaril.SSA.KrishnaswamiDesignations.Std.Fml.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.ValidTot.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.SafeDTotLaws.Thms
 public import Silmaril.SSA.NoStartRO.Example.Defs
@@ -32,7 +33,9 @@ theorem mem_out (γ : (model A).env Γ) (x : (model A).lab K) :
 theorem different : before a ≠ after a := by
   intro eq
   have key := congrArg (fun q : LPart A (Heap A) (thr A).Fml => q.1.2.2.1.val a) eq
-  simp only [before, after, cell, FMap.val_single_self, Option.some.injEq] at key
+  change (FMap.single a (LCell.full false (inner a))).val a =
+    (FMap.single a (LCell.full false (⟨.emp, 0⟩ : SSA.Std.Fml A))).val a at key
+  simp only [FMap.val_single_self, Option.some.injEq] at key
   cases congrArg (fun c : LCell (SSA.Std.Fml A) => c.fml.body) key
 
 theorem post_empty (x : (model A).lab K) : strengthened.at (left a) x = ∅ := by
@@ -41,14 +44,26 @@ theorem post_empty (x : (model A).lab K) : strengthened.at (left a) x = ∅ := b
   rintro q ⟨u, _, ⟨exit, inv⟩, _⟩
   exact different a (((mem_left a).mp inv).symm.trans ((mem_out _ _).mp exit))
 
+private theorem tag_value (γ : (model A).env Γ) :
+    (model A).val ((Tm.var (ε := .pure) .z).lg (c := Comp.all Γ)) γ = γ.2 :=
+  val_var_z γ
+
+private theorem lock_value (γ : (model A).env (.unit :: Γ)) :
+    (model A).val ((Tm.var (ε := .pure) (.s (.s .z))).lg (c := (Comp.all Γ).c (A := .unit))) γ = γ.1.1.2 :=
+  (val_var_s _ γ).trans ((val_var_s _ γ.1).trans (val_var_z γ.1.1))
+
 theorem den_left : program.den (left a) = destroyN a (Tree.ret ()) := by
-  simp only [program, CTm.den, Tm.lg, Tm.ren, Comp.incl, Comp.all, Γ, Ren.lift,
-    Interpretation.val, Interpretation.var, left]
-  exact Tree.thrOp_bind ..
+  unfold program
+  erw [CTm.den, tag_value (left a)]
+  change (CTm.destroy (.var (.s (.s .z))) (.app .stoup .unit) :
+    CTm (thr A) (.unit :: Γ) (Comp.all Γ).c K .reg).den (left a, ()) = _
+  erw [CTm.den_destroy, lock_value (A := A) (left a, ())]
+  rfl
 
 theorem den_right : program.den (right a) = Tree.ret () := by
-  simp only [program, CTm.den, Tm.lg, Tm.ren, Comp.incl, Comp.all, Γ, Ren.lift,
-    Interpretation.val, Interpretation.var, right]
+  unfold program
+  erw [CTm.den, tag_value (right a)]
+  rfl
 
 theorem no_start (D : Finset A) :
     ¬ HasStart (model A).sig Unit (thr A).sem D (before a).1 := by
