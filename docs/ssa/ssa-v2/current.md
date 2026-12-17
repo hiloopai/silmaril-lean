@@ -12,7 +12,9 @@ all nine rows of refinement §4.15 and the two new totality relations.
 Krishnaswami restricts read-only invariance to partial mode. His
 standard soundness theorem on runs then has one enabled-rule
 hypothesis, unrestricted uniformity. Its total mode still uses
-threadwise safety. The closure relations have separate theorems.
+threadwise safety. [Decision 76](#which-source-files-changed)
+selects hereditary totality in the manuscript. Its rule induction
+and closed scheduler theorem remain separate obligations.
 
 **Decision 72 makes runs the meaning of the SC judgement.**
 The [release at `945d6214`](krishnaswami-switch.md) gives the new
@@ -36,7 +38,7 @@ from validity on SC runs. The [earlier public comparison](krishnaswami-ra-erased
 checks the statements from his plan using Silmaril’s proofs.
 [Open pools](comparisons/ra-open-runs.md) use a different observer.
 The public baseline for this update is
-[`772fd26f84`](https://github.com/hiloopai/silmaril-lean/commit/772fd26f84882950cfafd2a1bc8488ac7988db3f).
+[`18379beddc`](https://github.com/hiloopai/silmaril-lean/commit/18379beddc1ac8379a64aab090f4fdc501fd644e).
 The [third reading of refinement §4.15](#uniformity-and-loop-simulation)
 leaves semantic uniformity open on the standard heap.
 See [P1–P5 and the counterexamples to O1–O2](#total-triples-on-runs)
@@ -68,10 +70,27 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
+**Decision 76** · `f8ab18d15403a6456758b9c69c5b62401c00c94d`
+(notes only). Krishnaswami chooses the hereditary closure T⇓
+for the total mode, superseding decision 73 and settling QT7.
+The Lean tree is unchanged from `773b1808`. Its default total
+mode still uses `scTot`. Distinguish two issues in the
+decision’s rationale. A region equation **does** preserve
+pointwise T↓ by `SC.CEqRegRuns.totBelow` at `1d6c8bd4`.
+Whether T↓ survives the other rules of a calculus with
+subsumption is a separate question. X5(c) concerns acquisition
+and sequencing.
+
 **Subsequent source results.** These revisions extend the
 `60339516` comparison. Names in this list are relative to
 Krishnaswami’s source namespace `SSA`.
 
+- `773b180849813a2c6b48645439f8c85c8ed5727a` adds
+  `SC/Thread/PoolEnvHeap`. Under W1, action locality,
+  safety and freshness, `Step.valSwap` uses (V) to change
+  the observer’s heap by a permutation fixing the owned keys.
+  The same pool step and fresh choices work. The set of names
+  made known may change. This is a single-step result.
 - `65c6efbd780080efc293bff9c46334581a70db0b` adds
   `SC.Std.CDerOn.reg_std` and `SC.Std.CEq.ctxEq_std` with
   just the enabled-rule uniformity guard. The latter takes a
@@ -145,7 +164,7 @@ the [choice of determinacy predicate](#two-definitions-of-determinacy)
 (Q2), [totality on runs](#total-triples-on-runs) (QT2–QT4) and
 the partial RA reading (QT5). Decisions 73–75 select pointwise total
 witnesses (QT2), restrict the rule (Q) and choose inductive
-`DetR` (Q2). The hereditary alternative (QT7) is separate.
+`DetR` (Q2). Decision 76 later answers QT7.
 
 **Third reading of uniformity** · `6c4d10a5469c7167da77163bcb62081540d55578`,
 notes tree `0d9db3b3d807fe41590e2dd2ce5a57618ba27627`.
@@ -212,7 +231,12 @@ In refinement §4.15 Krishnaswami reports **105 modules** used
 by the selected old and interim theorems but unused by the
 selected theorems on runs. This counts dependencies of
 declarations in types and proofs. Other theorems can still use
-those modules. The `SSA` imports and all earlier APIs remain intact.
+those modules. Repeating the comparison at `65c6efbd` with
+`tools/used_modules.lean` gives **104**. Of the 899 modules
+imported by `SSA`, 401 contribute to the selected new proofs,
+444 to the old and interim ones. The note’s count of 892 imports
+matches `ddf4dcc1`, before the seven totality modules.
+The atomic triple uses none of the 104. The public APIs remain intact.
 
 ## Remaining proof questions
 
@@ -482,8 +506,11 @@ at that source revision.
 [Silmaril’s path proof](comparisons/round-sides.md) traces the
 actual creators on each side. It proves both exclusions up to a
 selected return and one-way exclusion through returns in valid
-rounds. An arbitrary pool needs a condition on receipts by
-children. For a standard formula, `tokens_equal` identifies
+rounds. In an arbitrary pool, [`SafeReceipt`](comparisons/round-sides.md#why-the-return-matters)
+checks the postcondition when the **observer** takes the result
+and run token of a fresh child on the selected side. The child's
+postcondition must exclude keys created by the other side.
+For a standard formula, `tokens_equal` identifies
 the entire token component of two satisfying parts.
 [`standard_cut`](comparisons/round-sides.md#starting-at-a-reachable-cut)
 restarts the one-way invariant at any reachable state of a valid
@@ -1474,6 +1501,7 @@ on two machines. It supplies no arbitrary atomic equation.
 | A closed typed atomic region | Krishnaswami’s [framed run triples](krishnaswami-run-triples.md#a-closed-program-on-the-atomic-machine) use an arrow exit and a heap precondition with empty protocol cells, empty thread resources and the initial obligation. Start with a current owned part and any compatible frame. No reachable fault. Every nominal exit has a fresh representative preserving the frame. Currency is guaranteed on the returned main part. The three typing exclusions above still apply. |
 | Single CAS, §8.2 items 11–12 | Krishnaswami’s [`casOnce_returns`](krishnaswami-pool-contexts.md#what-can-the-cas-program-return) and [`casOnce_er_returns`](krishnaswami-atomic-erasure.md) exclude faults from **any** memory and view. On exit, success or mismatch 1. Silmaril’s `casOnce_outR_eq_erased` equates the ordinary scheduler outputs. The triple uses `aEff` and empty axioms. It does not force an exit. |
 | Ignoring a mismatching CAS, §5.4 | [Silmaril’s `discard_refines`](comparisons/cas-view-refinement.md) permits any safe direct continuation. Require visibility of the first timestamp and exclude every successful comparison. Prefixed outcomes after erasure and possible deadlocks are included in the direct ones. The reverse can fail. Even a same-value success changes the raw history. |
+| Ignoring `cas(l, w, w)` | [`discard_clocked`](comparisons/cas-timestamp-collapse.md) transfers erased outcomes and possible deadlock to the safe direct continuation, even on success. Start alone with consecutive, clock-bounded histories and visibility of the first timestamp at `l`. The continuation can fork. With an existing peer, fault masking can defeat this comparison. |
 | Krishnaswami’s two sequential increments, §7.3 | [Silmaril proves termination and exact exits](../../../Silmaril/SSA/CASCounterTermination/README.md) on RA and strong SC for the closed `counterUse`. Four RA steps return 1 and leave 2 at the fresh cell. SC♭ and a heap with spurious CAS failure also admit divergence. There are no other writers. |
 | Finite pool of `N` concurrent increments, §7.3 | On RA and strong SC, [all workers finish](comparisons/cas-many.md) with distinct returns 0 through `N−1` and final counter `N`. Any winner order can attain the sharp `N(N−1)/2` mismatch bound. All start expecting zero at one initialized cell. RA starts with one message at a positive timestamp seen there by each worker. [Two workers](../../../Silmaril/SSA/CASCounterPair/README.md) retry exactly once between them. |
 | Two competing CAS operations, §6 | On the [closed erased RA pool](comparisons/cas-winners.md#the-two-forks-in-6) with a fresh zero, exactly one child writes, either can win and unshare returns 1 or 2. The pool finishes in nine steps without a fairness premise. On an existing history both comparisons can miss. |
