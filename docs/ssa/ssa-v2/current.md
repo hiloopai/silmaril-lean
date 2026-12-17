@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `446b29826b`](https://github.com/hiloopai/silmaril-lean/commit/446b29826bd9be52e37a07b2a33cb70e2e5d8236).
+[public releases through `0a1ffca3e3`](https://github.com/hiloopai/silmaril-lean/commit/0a1ffca3e32a849206d4b5397d26fba1fe2dd659).
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
 [source comparison at `34af3519`](#later-source-results-at-34af3519)
@@ -166,11 +166,13 @@ gives the source history. These rules are available on public main.
   Forward and two-way comparison also require `KeepsNames`
   on the old invariant.
 - For [typed feedback labels](comparisons/krishnaswami-fix-unif-runs.md),
-  import `Silmaril.SSA.KrishnaswamiFixUnifRuns.Thms` at `952a19cc`.
-  `SSA.SC.CEqLabRuns.fixUnif_pool` takes the model assumptions above,
-  four partial run typings, the commuting equation, purity and
-  `KeepsNames`. **No caller-supplied `HasStart` is needed.** Krishnaswami
-  restricts invariant transport to parts with a fitting start.
+  import `Silmaril.SSA.KrishnaswamiFixUnifRuns.Thms`.
+  `SSA.SC.CEqLabRuns.fixUnif_pool` at `952a19cc` takes the model
+  assumptions above, four partial run typings, the commuting equation,
+  purity and `KeepsNames`. **No caller-supplied `HasStart` is needed.**
+  Invariant transport is restricted to parts with a fitting start.
+  The [smaller header](comparisons/krishnaswami-fix-unif-runs.md#support-of-a-loop)
+  also exports `SSA.Ref.supports_dagger_of` at `49fd2e6a`.
 - [Lift a first-segment agreement or simplify a choice](comparisons/run-cong-choice.md).
   On the standard heap, `r ⊕ s = s` at the given post means both
   branches are valid there and `r ≤ s` on all five tests.
