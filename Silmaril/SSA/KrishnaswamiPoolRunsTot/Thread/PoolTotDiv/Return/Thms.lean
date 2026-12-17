@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Rank.Thms
+public import Silmaril.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Thms
 public import Silmaril.SSA.KrishnaswamiPoolRunsRo.Thread.EffRConv.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Return
 

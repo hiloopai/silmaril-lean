@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Thms
+public import Silmaril.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Return.Thms
 public import Silmaril.SSA.KrishnaswamiPoolRunsTot.Conc.EqPoolRunsTot.Thms
 public import Silmaril.SSA.KrishnaswamiPoolRunsTot.Std.EqPoolRunsTot.Thms
 

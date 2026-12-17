@@ -1,6 +1,7 @@
 module
 
 import Silmaril.SSA.KrishnaswamiPoolRunsTot.Thms
+import Silmaril.SSA.KrishnaswamiPoolRunsRo.Std.EqPoolRunsRo.Thms
 import Silmaril.SSA.RunEffectInvariant.Thms
 
 /-!
@@ -14,6 +15,18 @@ namespace SSA.RunEffects.TotalInvariant.PoolTotReturnClient
 
 open Designated Designated.Ref Designated.SC Designated.SC.Std Nom SepAlg
 open scoped ProdAlg
+
+-- Supply both inputs to the corrected region laws, for any thread effect algebra.
+example {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
+    {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {I : Designated.Ref.Model A 𝒟 W}
+    {U : ThrModel I.toInterpretation 𝒩} {𝓔 : CEffAlg U}
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+    (hW : NomSepAlg.W1 A W) (hL : ∀ a, I.mach.LocalAct a) :
+    SSA.Ref.PoolRoLawsOrder U 𝓔 :=
+  SSA.Ref.poolRoLawsOrder SSA.Ref.roEndsTot (SSA.Ref.poolRoLawsTrees hE hI hW hL)
+
+example {A : Type} [DecidableEq A] [Infinite A] : SSA.Ref.PoolRoLawsOrder (thr A) (eff A) :=
+  SSA.Ref.poolRoLawsOrder SSA.SC.Std.roEndsTot_std SSA.SC.Std.poolRoLawsTrees_std
 
 -- A return witness is unique, with support in the original reservation.
 example {A X : Type} [DecidableEq A] [Infinite A] [Nominal A X]
