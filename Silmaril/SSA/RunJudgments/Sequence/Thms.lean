@@ -1,10 +1,10 @@
 module
 
-public import Silmaril.SSA.RunEffects.Judgment.Sequence.Defs
+public import Silmaril.SSA.RunJudgments.Sequence.Defs
 public import Silmaril.SSA.RunEffects.Structural.Thms
 public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolValidNames.Thms
 
-import Silmaril.Proofs.SSA.RunEffects.Judgment.Sequence
+import Silmaril.Proofs.SSA.RunJudgments.Sequence
 
 /-! Stoup substitution for Neel Krishnaswami's §7.1 run effects.
 Independent Silmaril proofs of §7.9, step 5. -/

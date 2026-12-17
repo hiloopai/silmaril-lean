@@ -1,0 +1,62 @@
+module
+
+public import Silmaril.SSA.RunEffects.ExitTags.Thms
+public import Silmaril.SSA.RunCong.ThreadLaws.Thms
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LawsRuns.Thms
+public import Silmaril.SSA.RunCong.Interface.Defs
+
+import Silmaril.Proofs.SSA.RunJudgments.Transfer
+
+/-! T4 for Neel Krishnaswami's run effects. The fork-join proof
+adapts his `effR_forkJoin` at `8534662a` to run-valid premises. -/
+
+public section
+
+namespace SSA.RunEffects.Judgment
+
+open SSA.Designated SSA.Designated.Ref SSA.Designated.SC
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+variable {A : Type} [DecidableEq A] [Infinite A] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
+  {W : Type} [NomSepAlg A W] {I : Model A 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
+  {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy}
+
+variable {L H : LTyR T.parts Γ l} {N : LTyR T.parts Γ k}
+  {r r' : CTm T Γ ξ l .reg} {t t' : CTm T Γ ξ l (.lab k)}
+  {P : CAssn T Γ} {δ : Fx}
+
+variable (hw : NomSepAlg.W1 A W)
+include hw
+
+/-- T4 for region effects at any output stoup, independent of the stoup
+under which the denotations were compared. -/
+theorem effReg_iff (eq : PoolRelRuns.Reg H r r' P) :
+    Reserved.CEffReg L r P δ ↔ Reserved.CEffReg L r' P δ :=
+  Proofs.effReg_iff hw eq
+
+/-- At a label the incoming value selects the promised predicates. -/
+theorem effLab_iff (eq : PoolRelRuns.Lab H t t' N) :
+    Reserved.CEffLab L t N ↔ Reserved.CEffLab L t' N :=
+  Proofs.effLab_iff hw eq
+
+theorem reg_iff (eq : PoolRelRuns.Reg H r r' P) :
+    Reserved.Reg .part L r P δ ↔ Reserved.Reg .part L r' P δ :=
+  Proofs.reg_iff hw eq
+
+theorem lab_iff (eq : PoolRelRuns.Lab H t t' N) :
+    Reserved.Lab .part L t N ↔ Reserved.Lab .part L t' N :=
+  Proofs.lab_iff hw eq
+
+/-- Immediate join inherits exactly the partial types of sequential execution.
+Both sides need only be valid on runs. The common safety stoup may differ
+from the output stoup of the inherited type. -/
+theorem forkJoin_iff (he : I.mach.Equivariant) (U V : FmlIn T Γ)
+    (c : CTm T Γ ξ (.arr .unit) .reg) (d : CTm T Γ ξ l .reg)
+    (par : (scRuns T).ValidReg H (.fork U V c (.join (.var .z) d.wk)) P)
+    (seq : (scRuns T).ValidReg H (.slet (.lam d.wk) c) P) :
+    Reserved.Reg .part L (.fork U V c (.join (.var .z) d.wk)) P δ ↔
+      Reserved.Reg .part L (.slet (.lam d.wk) c) P δ :=
+  Proofs.forkJoin_iff hw he U V c d par seq
+
+end SSA.RunEffects.Judgment

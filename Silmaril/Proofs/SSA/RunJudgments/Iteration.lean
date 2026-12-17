@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.SSA.RunEffects.Judgment.Iteration.Defs
-public import Silmaril.SSA.RunEffects.Judgment.Sequence.Thms
+public import Silmaril.SSA.RunJudgments.Iteration.Defs
+public import Silmaril.SSA.RunJudgments.Sequence.Thms
 
 /-! Neel Krishnaswami, *ssa-v2*, §7.9, step 5. Silmaril proofs for the
 two feedback rules. Rank hiding adapts SC/Conc/EffEx. -/

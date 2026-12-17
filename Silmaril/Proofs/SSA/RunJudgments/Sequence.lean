@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RunEffects.Judgment.Sequence.Defs
+public import Silmaril.SSA.RunJudgments.Sequence.Defs
 public import Silmaril.SSA.RunEffects.Structural.Thms
 public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolValidNames.Thms
 
