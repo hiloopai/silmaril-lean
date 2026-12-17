@@ -19,11 +19,9 @@ open scoped Pointwise ProdAlg
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {X : Type u}
 
-variable {sem : Fml → Set (Part 𝔸 W Fml)}
-
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
 
-/-- One-way exclusion. `A` selects thread ids. `NB` records new entries on the other side. Every outbox
+/-- One-way exclusion. `A` selects thread ids. `NB` tracks fresh names on the other side. Every outbox
 id is old. A fresh running entry may rely on its retained token instead of a bound on all models of its
 postcondition. -/
 structure SidesOne (sem : Fml → Set (Part 𝔸 W Fml)) (E : _root_.SSA.Pool.Env 𝔸 W Fml X) [MulAction (FinPerm 𝔸) E.Q]
