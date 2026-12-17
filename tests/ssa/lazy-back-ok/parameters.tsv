@@ -1,0 +1,194 @@
+case	declaration	omit_private	unused_in_proof
+Env	BackLib.mrg	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+Env	BackLib.split	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+Env	FMap.pick_val	[Infinite 𝔸]	-
+Env	FMap.without_insert	[Infinite 𝔸]	-
+Env	LzSt.shown_cell_out	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+Env	LzSt.shown_hdl	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+Env	NodeOf.bind	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Env	TAct.fit_frame	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Env	TAct.prodAt	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Env	TokEq.symm	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+Env	TokEq.trans	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+Env	back_env_out_node	-	hnew hprod hold
+Env	back_env_thr_own	-	hprod
+Env	env_out_fit	-	H hCs hg
+Env	own_acq_free	[Nominal 𝔸 Y] [Nominal 𝔸 Z] [∀ k, Nominal 𝔸 (S.Arg k)]	-
+Env	own_lift	[Nominal 𝔸 Y] [Nominal 𝔸 Z] [∀ k, Nominal 𝔸 (S.Arg k)]	-
+Env	own_lift_tact	[Nominal 𝔸 Y] [Nominal 𝔸 Z] [∀ k, Nominal 𝔸 (S.Arg k)]	-
+Env	part_lkIns_setThr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Env	prod_setThr_swap	[Nominal 𝔸 Y]	-
+Env	slots_lkIns	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Env	stripTok_mono	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+Env	stripTok_run_some	[NomSepAlg 𝔸 W]	-
+Env	stripTok_union_fresh	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+Env	tkn_cell	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+Env	tkn_hdl	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+Env	tkn_runTok	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+EnvE	BackLib.pool_dom	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+EnvE	BackLib.split	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+EnvE	BackTbl.update	[Infinite 𝔸] [Nominal 𝔸 Z]	-
+EnvE	EntOk.congr	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+EnvE	FMap.pick_val	[Infinite 𝔸]	-
+EnvE	FMap.smul_val_fixed	[DecidableEq 𝔸] [Infinite 𝔸]	-
+EnvE	FMap.supports_of_vals	[DecidableEq 𝔸]	-
+EnvE	Tbl.ext'	[DecidableEq 𝔸]	-
+EnvE	TokEq.symm	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+EnvE	TokEq.trans	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+EnvE	back_env_E_quiet_fit	-	H hCs hg hok
+EnvE	back_env_E_take	-	hpr hprod
+EnvE	bdPerm_seen	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+EnvE	phantom_congr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+EnvE	pool_after	[Nominal 𝔸 Z]	-
+EnvE	rhs_lk_eq	[Infinite 𝔸]	-
+EnvE	rhs_th_eq	[Infinite 𝔸]	-
+EnvE	tbl_after	[Nominal 𝔸 Z]	-
+EnvE	tbl_eq	[Nominal 𝔸 Z]	-
+EnvE	tkn_cell	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+EnvE	tkn_hdl	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+EnvE	tkn_runTok'	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+InvEnv	Step.disj	[∀ k, Nominal 𝔸 (S.Arg k)]	-
+InvEnv	Step.facts	[∀ k, Nominal 𝔸 (S.Arg k)]	-
+InvEnv	backInv_env_E	-	hnew
+InvEnv	backInv_env_thr	-	hnew
+InvEnv	bj_env_split	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+InvEnv	move_cases	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+InvEnv	park_apart	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvEnv	tkn_shown_sub	[NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvEnv	tkn_sub_supp2	[NomSepAlg 𝔸 W]	-
+InvStep	LzSt.shown_cell_out	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [MulAction (FinPerm 𝔸) Q]	-
+InvStep	LzSt.shown_hdl	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [MulAction (FinPerm 𝔸) Q]	-
+InvStep	backInv_step	-	hout
+InvStep	disj_add	[Infinite 𝔸]	-
+InvStep	disj_add2	[Infinite 𝔸]	-
+InvStep	disj_empty	[Infinite 𝔸]	-
+InvStep	disj_empty2	[Infinite 𝔸]	-
+InvStep	disj_of_sub	[Infinite 𝔸]	-
+InvStep	dropThr_val	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+InvStep	fit_env_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+InvStep	sdiff_empty_of	[Infinite 𝔸]	-
+InvStep	setThr_val	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+InvStep	tkn_cell	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+InvStep	tkn_eq_of_snd	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+InvStep	tkn_hdl	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+InvStep	tkn_subset_supp_snd	[NomSepAlg 𝔸 W]	-
+InvThr	OutProd.mono	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [MulAction (FinPerm 𝔸) E.Q]	-
+InvThr	backInv_thr_out	-	hstp
+InvThr	bstep_detach	[Nominal 𝔸 Y]	-
+InvThr	bstep_dom	[Nominal 𝔸 Y]	-
+InvThr	bstep_release	[Nominal 𝔸 Y]	-
+InvThr	bstep_rest	[Nominal 𝔸 Y]	-
+InvThr	bstep_stop	[Nominal 𝔸 Y]	-
+InvThr	bstep_tbl	[Nominal 𝔸 Y]	-
+InvThr	fit_slot	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Z]	-
+InvThr	move_same	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+InvThr	move_supp_tok	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	out_ret_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	out_stopRest_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	out_stop_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_act	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_clash	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_dom_eq	[DecidableEq 𝔸] [Infinite 𝔸]	-
+InvThr	own_dom_none	[DecidableEq 𝔸] [Infinite 𝔸]	-
+InvThr	own_dom_setThr	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_fit_cell	[Nominal 𝔸 Z] [MulAction (FinPerm 𝔸) E.Q] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_fit_hdl	[Nominal 𝔸 Z] [MulAction (FinPerm 𝔸) E.Q] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_fit_run	[Nominal 𝔸 Z] [MulAction (FinPerm 𝔸) E.Q] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_k0	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_kind_destroy	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_kind_detach	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_kind_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_kind_plain	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_kind_rel	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_kind_ret	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_kind_stop	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_node_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_part_emp	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_acquire	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_destroy	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_detach	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_fork	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_newlock	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_release	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_ret	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_stop	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_prod_stopRest	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_setRest	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_shown_cell_out	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_shown_hdl	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_shown_run	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_slots_lkDel	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_slots_lkIns	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_slots_thDel	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_sum	[∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 Y]	-
+InvThr	own_thr_sub	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_tkn_cells	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+InvThr	own_tkn_hdls	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+InvThr	own_tok_sub	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	own_withTbl_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+InvThr	tkn_cell	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+Mid	heapOk_mid	-	hDσ hDx hfit hd hsh
+Own	BackTbl.update	[Infinite 𝔸] [Nominal 𝔸 Z]	-
+Own	FMap.supports_of_vals	[DecidableEq 𝔸]	-
+Own	Lbl.ent_smul	[DecidableEq 𝔸]	-
+Own	Lbl.isLk_smul	[DecidableEq 𝔸]	-
+Own	bdPerm_seen	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+Own	lk_of_held_cell	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Own	own_deferRel	-	h1 h2 hLib hyD hfit hg
+Own	own_deferStop	-	hLib hσD hyD hfit hg
+Own	own_destroy	-	h2 hLib hF' hyD hfit hg
+Own	own_detach	-	h2 hLib hyD hfit hg
+Own	own_join	-	h2 hLib hyD hfit hg
+Own	own_node	[Nominal 𝔸 Z]	-
+Own	own_plain_fork	-	hfit hg
+Own	own_plain_stopRest	-	hLib hσD hyD hfit hg
+Own	shown_cell_false	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+Own	shown_hdl_false	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+Own	sub_whole_of_thr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Own	th_of_hdl	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Own	thr_rest_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+Pub	backInv_inr	-	H
+Pub	back_move_inr_at	-	hpr
+Pub	back_pub_at	-	hhid
+StepOut	FMap.pick_val	[Infinite 𝔸]	-
+StepOut	FMap.without_of_disjoint	[Infinite 𝔸]	-
+StepOut	LzSt.shown_cell_out	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+StepOut	LzSt.shown_hdl	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+StepOut	NodeOf.bind	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOut	NodeOf.made_learnt	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOut	TAct.fit_frame	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOut	TokEq.symm	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+StepOut	TokEq.trans	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+StepOut	stripTok_of_disjoint	[NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [Infinite 𝔸]	-
+StepOut	thr_env_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOut	tkn_cell	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+StepOut	tkn_hdl	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+StepOwn	FMap.without_insert	[Infinite 𝔸]	-
+StepOwn	Lbl.made_subset_ent	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+StepOwn	NodeOf.bind	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOwn	NodeOf.bind_ne	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOwn	NodeOf.made_eq	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOwn	NodeOf.made_sub	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOwn	TAct.prodAt	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+StepOwn	stripTok_mono	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+StepOwn	stripTok_union_fresh	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+StepOwn	tbl_after	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+StepOwn	tkn_cell	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+StepOwn	tkn_hdl	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+StepOwn	tkn_runTok	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+ThrNode	BackTbl.update	[Infinite 𝔸] [Nominal 𝔸 Z]	-
+ThrNode	EntOk.congr	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+ThrNode	FMap.smul_val_fixed	[DecidableEq 𝔸] [Infinite 𝔸]	-
+ThrNode	TAct.retable	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+ThrNode	mem_tkn_cell	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+ThrNode	mem_tkn_hdl	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+ThrNode	phantom_congr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+ThrNode	rhs_lk_eq	[Infinite 𝔸]	-
+ThrNode	rhs_th_eq	[Infinite 𝔸]	-
+ThrNode	tgt_ret	[Nominal 𝔸 Z]	-
+ThrNode	thIns_th_ne	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+ThrNode	thr_park_apart	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+ThrNode	thr_prod_stopRest	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+ThrNode	thr_prod_stop_out	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+ThrNode	thr_sub	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-

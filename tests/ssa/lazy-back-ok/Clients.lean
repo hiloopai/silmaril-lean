@@ -29,6 +29,16 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
   {own : W → Finset 𝔸} {G : Finset 𝔸}
   {Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop}
 
+omit [Nominal 𝔸 Z] in
+/-- An earlier entry proof at the same data can still supply the target half. -/
+theorem sameTarget (bs : List (𝔸 × 𝔸)) (gh : BkGh 𝔸) (D : Finset 𝔸)
+    (σ : Cfg 𝔸 S W Fml Z) (g : Part 𝔸 W Fml)
+    (x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q))
+    (D' : Finset 𝔸) (σ' : Cfg 𝔸 S W Fml Y) (x' : LibSt 𝔸 S W Fml Y E.Q) :
+    LzBackT M sem E fz bs gh D σ g x D' σ' x' ↔
+      SSA.V4648594c.SC.Pool.LzBackT M sem E fz bs gh D σ g x D' σ' x' :=
+  Iff.rfl
+
 /-- All three conclusions use the same hypotheses and the same observer. -/
 theorem obligations (H : BackHyp M sem E fz own G) (bs : List (𝔸 × 𝔸)) :
     BackInvOk M sem E own G Rs ∧

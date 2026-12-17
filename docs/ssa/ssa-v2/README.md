@@ -31,6 +31,8 @@ on the original judgments and [new Silmaril results](checks.md#additional-result
 ## Find a result
 
 See [**current coverage**](current.md) for the latest decisions on the pinned claims.
+For the SC backward simulation and the two lazy observer guards, see
+[the fourteenth pass at `292a0645`](krishnaswami-lazy-back-ok.md).
 The [version guide through `1eb1e67f`](krishnaswami-1eb1e67f.md)
 compares the 112- and 113-rule calculi. For earlier clients, see [the joint release through
 `2cf150ea`](krishnaswami-2cf150ea.md). It checks the declarations at both
