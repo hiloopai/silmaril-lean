@@ -14,6 +14,10 @@ It uses [Silmaril's deterministic sequencing theorem](deterministic-sequencing.m
 The region and label clients `reg_effR` and `lab_effR` supply both
 determinacy premises to Krishnaswami's soundness theorems.
 
+Together the two laws also identify
+[Krishnaswami’s §7.13 determinacy closure](determinacy-closure.md)
+with a single deterministic witness on the standard heap.
+
 ## What the law says
 
 The loop body maps a nominal state to a thread tree. A left result
