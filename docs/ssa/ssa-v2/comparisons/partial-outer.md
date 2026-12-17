@@ -29,7 +29,8 @@ names. Full `LEqv` includes pure uniformity. The flag `true` requests
 outer equations. [One total typing][total] suffices even for the inner
 flag. [Two read-only partial typings](read-only-exits.md) also suffice,
 even with divergence. For arbitrary partial typings, [intermediate typability][uniform] is
-already known. The issue is derivability of the equations.
+already known. The [divergence reduction](divergent-exits.md) restricts
+each equation exactly to inputs where both programs may diverge.
 
 | [Public API][thms] in `Silmaril.SSA.RestrictiveExits.Partial` | Scope |
 | --- | --- |
