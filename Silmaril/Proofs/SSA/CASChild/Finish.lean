@@ -51,7 +51,8 @@ temporary thread entries have gone. Only the focus view may differ. -/
 theorem Group.finish (h : Group i H K (St.init (Tree.ret y), Views.init U) c d)
     (hi : i ∈ d.1.threads) (hh : H ⊆ B) (f : Disjoint B (supp (𝔸 := A) (d, n)))
     (vu : CASContinuation.ViewEq B U (d.2.view i)) :
-    Le c n (resume d i (K y)) n ∧ Le (resume d i (K y)) n c n := by
+    Le c n (resume d i (K y)) n ∧ Le (resume d i (K y)) n c n ∧
+      c.1 = d.1.setTree i (K y) ∧ CASContinuation.ViewsEq B c.2 d.2 := by
   rw [supp_prod, supp_prod, Finset.disjoint_union_right, Finset.disjoint_union_right] at f
   have absent : ∀ a ∈ H, d.1.thr.val a = none := fun a ha => FMap.val_eq_none fun hit =>
     Finset.disjoint_left.mp f.1.1 (hh ha) (St.thr_dom_subset (supp_supports d.1) hit)
@@ -93,9 +94,10 @@ theorem Group.finish (h : Group i H K (St.init (Tree.ret y), Views.init U) c d)
   have back : CASContinuation.ViewsEq B d.2 c.2 :=
     ⟨fun j x p => (vw.1 j x p).symm, fun a x p => (vw.2 a x p).symm⟩
   have mem := empty_at f.2
-  change Le (c.1, c.2) n (_, d.2) n ∧ Le (_, d.2) n (c.1, c.2) n
-  rw [eq]
-  exact ⟨garbage _ vw mem, garbage _ back mem⟩
+  have pair : c = (d.1.setTree i (K y), c.2) := Prod.ext eq rfl
+  refine ⟨?_, ?_, eq, vw⟩
+  · rw [pair]; exact garbage _ vw mem
+  · rw [pair]; exact garbage _ back mem
 
 end
 end SSA.CASChild.Proofs

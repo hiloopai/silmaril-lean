@@ -13,6 +13,24 @@ noncomputable section
 variable {i : Thr A} {σ : CASChild.Pool A X} {v : Views A} {m : Mem A}
   {K : Y → Flip.Program A X} {out : Val A → Y} {D : Finset A}
 
+omit [Infinite A] in
+private theorem binds_of_capture
+    (hk : ∀ π : FinPerm A, (∀ a ∈ D, π a = a) → ∀ y, π • K y = K (π • y)) : Binds K := by
+  rintro t ⟨F, sup⟩
+  refine ⟨D ∪ F, fun π fix => ?_⟩
+  rw [Tree.smul_bind, sup π (fun a ha => fix a (Finset.mem_union_right _ ha))]
+  have eqv := hk π (fun a ha => fix a (Finset.mem_union_left _ ha))
+  simp only [eqv, smul_inv_smul]
+
+theorem replay (he : ∀ (π : FinPerm A) x, π • out x = out (π • x))
+    (hk : ∀ π : FinPerm A, (∀ a ∈ D, π a = a) → ∀ y, π • K y = K (π • y))
+    (tr : σ.tree i = some (Tree.bind (Flip.program out) K)) (b : Bit) (F : Finset A) :
+    ∃ B w, Disjoint B F ∧ CASContinuation.ViewsEq B w v ∧
+      Machine.Chain Step ((σ, v), m) B ((σ.setTree i (K (out (toNum b))), w), m) := by
+  obtain ⟨B, ⟨τ, w⟩, go, fr, _, eq, vw⟩ := (cas he).replay (d := (σ, v)) b (binds_of_capture hk) tr m F
+  change τ = σ.setTree i (K (out (toNum b))) at eq
+  exact ⟨B, w, fr, vw, eq ▸ go⟩
+
 theorem choice (he : ∀ (π : FinPerm A) x, π • out x = out (π • x))
     (hk : ∀ π : FinPerm A, (∀ a ∈ D, π a = a) → ∀ y, π • K y = K (π • y))
     (hi : i ∈ σ.threads) :
@@ -20,12 +38,7 @@ theorem choice (he : ∀ (π : FinPerm A) x, π • out x = out (π • x))
     let d := (σ.setTree i (Tree.bind (toss (fun b => out (toNum b))) K), v)
     ¬ RPoolFaults (Atomic.mach A) c m → ¬ RPoolFaults (Atomic.mach A) d m → Same c m d m := by
   intro c d l r
-  have support : Binds K := by
-    rintro t ⟨F, sup⟩
-    refine ⟨D ∪ F, fun π fix => ?_⟩
-    rw [Tree.smul_bind, sup π (fun a ha => fix a (Finset.mem_union_right _ ha))]
-    have eqv := hk π (fun a ha => fix a (Finset.mem_union_left _ ha))
-    simp only [eqv, smul_inv_smul]
+  have support := binds_of_capture hk
   have a := cas he
   have b := primitive a.fixed
   have h := Placed.put σ v hi (support _ a.supported) (support _ b.supported)

@@ -77,7 +77,7 @@ private theorem no_step {s' : Cfg A Y}
 theorem Prefix.replay (pre : Prefix f t) (b : Bit) (hk : Binds K)
     (tr : d.1.tree i = some (Tree.bind t K)) (n : Mem A) (F : Finset A) :
     ∃ B c, Machine.Chain Step (d, n) B (c, n) ∧ Disjoint B F ∧
-      Le (resume d i (K (f b))) n c n := by
+      Le (resume d i (K (f b))) n c n ∧ c.1 = d.1.setTree i (K (f b)) ∧ CASContinuation.ViewsEq B c.2 d.2 := by
   let V := d.2.view i
   let s := (St.init t, Views.init V)
   let N := F ∪ supp (𝔸 := A) (d, n)
@@ -111,7 +111,9 @@ theorem Prefix.replay (pre : Prefix f t) (b : Bit) (hk : Binds K)
   rw [blank] at g
   have tail := (g.finish (St.mem_threads.mpr ⟨_, tr⟩) (by simpa only [Finset.union_empty] using sub)
     (avoid.mono_right Finset.subset_union_right) vu).2
-  exact ⟨B, a.2.1.1, by rw [show (a.2.1.1, n) = a.2.1 from Prod.ext rfl restore.symm]; exact go, avoid.mono_right Finset.subset_union_left, tail⟩
+  refine ⟨B, a.2.1.1, ?_, avoid.mono_right Finset.subset_union_left, tail⟩
+  rw [show (a.2.1.1, n) = a.2.1 from Prod.ext rfl restore.symm]
+  exact go
 
 private theorem prepend {a b : State A X} (path : Machine.Chain Step a B b) :
     Reply B b.1 b.2 a.1 a.2 := by
@@ -126,7 +128,7 @@ private theorem prepend {a b : State A X} (path : Machine.Chain Step a B b) :
 theorem Prefix.intro_choice (pre : Prefix f t) (b : Bit) (hk : Binds K)
     (tr : d.1.tree i = some (Tree.bind t K)) (n : Mem A) :
     Le (resume d i (K (f b))) n d n := by
-  obtain ⟨B, c, go, fr, tail⟩ := pre.replay b hk tr n (supp (𝔸 := A) (resume d i (K (f b)), n))
+  obtain ⟨B, c, go, fr, tail, _⟩ := pre.replay b hk tr n (supp (𝔸 := A) (resume d i (K (f b)), n))
   have h := prepend go
   refine ⟨fun z r => ?_, h.div ∘ tail.diverges, h.dead ∘ tail.deadlocks⟩
   have got := h.returns z (tail.returns z r)
