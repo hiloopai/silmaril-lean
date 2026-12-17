@@ -12,6 +12,18 @@ open Ref SSA.Std Nom BasePreservation.Escape SepAlg HeapTypicality
 
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {A B : sig.Ty}
 
+theorem exact_image (v : View N Γ A B) (P : Assn (model N) (A :: Γ))
+    (ha : Nonempty ((model N).ty A)) (hp : Exact (v.image P)) : v.Representatives P := by
+  intro γ b
+  by_cases ht : ((v.image P).sat (γ, b)).Nonempty
+  · obtain ⟨w, hw⟩ := ht
+    obtain ⟨x, hx, e⟩ := hw
+    refine ⟨x, fun q hq => ?_⟩
+    have eq := hp (γ, b) hq ⟨x, hx, e⟩
+    exact ⟨eq.symm ▸ hx, e⟩
+  · obtain ⟨x⟩ := ha
+    exact ⟨x, fun w hw => (ht ⟨w, hw⟩).elim⟩
+
 private def offer (v : View N Γ A B) (P : Assn (model N) (A :: Γ)) : Assn (model N) (A :: B :: Γ) where
   sat δ := {p | p = emp ∧ ∀ w ∈ (v.image P).sat δ.1, w ∈ P.sat (δ.1.1, δ.2) ∧ v.get δ.1.1 δ.2 = δ.1.2}
   smul_mem := by
