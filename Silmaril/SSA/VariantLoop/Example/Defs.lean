@@ -85,4 +85,31 @@ def loop : CTm T Γ (Comp.all Γ) K (.lab Phase) := .fix .stoup body
 also includes named values and arbitrarily large numerals. -/
 def indices : Set (T.parts.ty Ghost) := {v | ∃ n ≤ 2, v = .num n}
 
+namespace Split
+
+/-- Here both ceilings start without level zero. Require it on return
+only at ceiling one. This reuses the single-lock example of UniformTotal. -/
+abbrev high := Obs.obs 2 ∅
+abbrev out := TotalBounds.Example.result high
+
+/-- A common initial slice. Rank two sends both holdings to the same
+feedback argument, where the record now separates them. -/
+def initial : CAssn T (Ghost :: Γ) :=
+  ⟨fun δ => {q | rank δ.2 = 2 ∧ q ∈ ((exactAt high).or (exactAt before)).sat δ.1},
+    fun π δ q h => ⟨(rank_smul π δ.2).trans h.1, ((exactAt high).or (exactAt before)).smul_mem π δ.1 q h.2⟩⟩
+
+def token (n : ℕ) : Obs := if n = 0 then high else before
+
+def feedback : CAssn T (Ghost :: Γ) :=
+  ⟨fun δ => (exactAt (token (rank δ.2))).sat δ.1, fun π δ q h => by
+    change π • q ∈ (exactAt (token (rank (π • δ.2)))).sat (π • δ.1)
+    rw [rank_smul]
+    exact (exactAt _).smul_mem π δ.1 q h⟩
+
+def entry : LTyR T.parts (Ghost :: Γ) Phase :=
+  .prod (.arr .unit initial.wk Fx.one) (.arr .unit feedback.wk Fx.one)
+
+def bodyPost := LTyR.prod out.wk (entry.lower less less_smul)
+
+end Split
 end SSA.Pool.VariantLoop.Example

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.VariantLoop.Rule.Thms
+public import Silmaril.SSA.VariantLoop.Example.Thms
 
 /-! # Uniform total loops for overlapping variant slices
 
