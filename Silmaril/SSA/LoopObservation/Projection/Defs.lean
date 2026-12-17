@@ -7,7 +7,7 @@ public import Silmaril.SSA.KrishnaswamiRunOrder.Conc.MetaThen.Thms
 See Neel Krishnaswami's *ssa-v2*, equations §4.1 and the loop retraction
 in `notes/concurrent/ghost.md` at `aec6fb55`. -/
 
-public section
+@[expose] public section
 
 namespace SSA.LoopRetraction
 
