@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolForkJoin.Thms
+public import Silmaril.SSA.KrishnaswamiRuns.Thread.PoolUnframe.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiForkRuns.Thread.PoolForkJoin
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Thread/PoolForkJoin.lean

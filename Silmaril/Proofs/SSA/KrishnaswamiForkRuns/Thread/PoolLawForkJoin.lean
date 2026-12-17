@@ -136,7 +136,7 @@ theorem fj_isim (hc : Tree.ChildStops c) :
           · have hta : τ.pool.val a = some (stopN κs, px) := by rw [hM.thr_a, Tree.ret_bind]
             obtain ⟨rfl, rfl, hpx, rfl⟩ := hs.stop_inv hta hM.fj.th_a hM.fj.tok_a
             exact Or.inr ⟨1, by decide, FJRel.ahead hM.hd (join_comm hM.split)
-              (AheadRel.mid (hD.trans (Finset.subset_union_left.trans Finset.subset_union_left))
+              (AheadRelD16.mid (hD.trans (Finset.subset_union_left.trans Finset.subset_union_left))
                 haD' ⟨(FMap.val_erase_of_ne _ hM.ne.symm).trans hM.thr_t,
                   fun hm => absurd hm (by
                     show a ∉ (τ.pool.erase a).dom
@@ -172,7 +172,7 @@ theorem fj_isim (hc : Tree.ChildStops c) :
       cases hA with
       | @mid D D' σ τ q hD haD hA' =>
         have hth := sys_tr_th_stopped (Or.inl hstep) (hst₀ rfl)
-        rcases (ahead_isim_join (M := M) hj hj').step _ _ _ u' (AheadRel.mid hD haD hA')
+        rcases (ahead_isim_join (M := M) hj hj').step _ _ _ u' (AheadRelD16.mid hD haD hA')
           hstep with ⟨m, w₁, w', h1, h2, h3⟩ | ⟨m, hm, h3⟩
         · exact Or.inl ⟨m, w₁, w', h1, h2,
             FJRel.ahead hj hj' h3 fun e => h3.stopped_of e hth⟩
@@ -181,7 +181,7 @@ theorem fj_isim (hc : Tree.ChildStops c) :
         obtain ⟨w', hw', hR'⟩ :=
           (fewer_sim (M := M) (sem := sem) (E := E)).step u w u' ⟨h1, h2⟩ hstep
         exact Or.inl ⟨0, w', w', hw', Relation.ReflTransGen.refl,
-          FJRel.ahead hj hj' (AheadRel.done hR'.1 hR'.2) fun e => absurd e (by decide)⟩
+          FJRel.ahead hj hj' (AheadRelD16.done hR'.1 hR'.2) fun e => absurd e (by decide)⟩
   move n u w acc u' hR hmove := by
     cases hR with
     | @start D D' T tk out rest q hD hsafe =>
@@ -213,13 +213,13 @@ theorem fj_isim (hc : Tree.ChildStops c) :
       | @mid D D' σ τ q hD haD hA' =>
         have hth := sys_tr_th_stopped (Or.inr ⟨acc, hmove⟩) (hst₀ rfl)
         obtain ⟨m, b', w', h1, h2, h3⟩ :=
-          (ahead_isim_join (M := M) hj hj').move _ _ _ acc u' (AheadRel.mid hD haD hA') hmove
+          (ahead_isim_join (M := M) hj hj').move _ _ _ acc u' (AheadRelD16.mid hD haD hA') hmove
         exact ⟨m, b', w', h1, h2, FJRel.ahead hj hj' h3 fun e => h3.stopped_of e hth⟩
       | @done u w h1 h2 =>
         obtain ⟨b', w', hw', hb, hR'⟩ :=
           (fewer_sim (M := M) (sem := sem) (E := E)).move u w acc u' ⟨h1, h2⟩ hmove
         exact ⟨0, b', w', hw', hb,
-          FJRel.ahead hj hj' (AheadRel.done hR'.1 hR'.2) fun e => absurd e (by decide)⟩
+          FJRel.ahead hj hj' (AheadRelD16.done hR'.1 hR'.2) fun e => absurd e (by decide)⟩
   bot n u w hR hb := by
     cases hR with
     | start hD hsafe => exact (one_not_atBot hb).elim

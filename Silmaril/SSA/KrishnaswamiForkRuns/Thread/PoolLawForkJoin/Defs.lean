@@ -49,7 +49,7 @@ inductive FJRel (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E 
       FJRel M sem E t P Q κs c r p 2 (D, τ, q) (D', σ, q)
   | ahead {n : ℕ} {u w : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q} {a : 𝔸}
       {pp pp' px ps : Part 𝔸 W Fml} : Join pp (hdl W a Q) pp' → Join pp px ps →
-      AheadRel sem E t a Q px (joinN a r) r pp' ps n u w →
+      AheadRelD16 sem E t a Q px (joinN a r) r pp' ps n u w →
       (n = 1 → u.2.1.th.val a = some (Q, .stopped px)) → FJRel M sem E t P Q κs c r p n u w
 
 section Sim

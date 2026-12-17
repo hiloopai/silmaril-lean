@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolForkJoin.Thms
+public import Silmaril.SSA.KrishnaswamiRuns.Thread.PoolUnframe.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Thread/PoolForkJoin.lean
    Revision e04d168ec2635047a28e811ac3a9ae083c458cab.

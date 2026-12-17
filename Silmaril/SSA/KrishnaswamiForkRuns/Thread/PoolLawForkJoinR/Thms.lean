@@ -83,7 +83,8 @@ theorem _root_.SSA.V4b3f8f5b.SC.Pool.EquivR.fork_join_runs (hW : NomSepAlg.W1 �
     (hv' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind c fun _ => r) p) :
     EquivR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fjK κs c r))
       (Tree.bind c fun _ => r) p :=
-  ⟨V4b3f8f5b.SC.Pool.LeR.fork_join_runs hW hE hsem hc hv hv', V4b3f8f5b.SC.Pool.LeR.join_fork_runs hW hE hsem hc hv hv'⟩
+  ⟨V4b3f8f5b.SC.Pool.LeR.fork_join_runs hW hE hsem hc hv hv',
+    V4b3f8f5b.SC.Pool.LeR.join_fork_runs hW hE hsem hc hv hv'⟩
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 /-- Apply the run order to the immediate join given threadwise safety of both trees. -/

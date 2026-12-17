@@ -1,10 +1,18 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiForkRuns.Thread.PoolLawForkRuns.Thms
+public import Silmaril.SSA.KrishnaswamiForkRuns.Thread.PoolLawForkFirstR.Thms
+public import Silmaril.SSA.KrishnaswamiForkRuns.Thread.PoolLawForkPastR.Thms
+public import Silmaril.SSA.KrishnaswamiForkRuns.Thread.PoolValidFirst.Thms
 
 /-!
-# Neel Krishnaswami’s two-fork law on valid runs
+# Neel Krishnaswami’s SC fork laws on valid runs
 
-Three Thread modules from *ssa-v2* at `da05da6f8d7475cbe0d10f7d96104f91d302e04c`.
-See `docs/ssa/ssa-v2/comparisons/krishnaswami-fork-runs.md`.
+`SSA.SC.Pool.EquivR.fork_fork_runs` swaps successive forks at any indexed stop post.
+At the empty stop post, `fork_join_runs` inlines a child, `fork_first_runs` serializes
+a local child and `fork_past_runs` delays a fork across a local parent prefix.
+
+See the guides to [two forks](../../../docs/ssa/ssa-v2/comparisons/krishnaswami-fork-runs.md)
+and [fork scheduling](../../../docs/ssa/ssa-v2/comparisons/krishnaswami-fork-scheduling.md)
+for the premises, versions and clients.
 -/

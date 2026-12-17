@@ -75,7 +75,7 @@ theorem fork_past_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
       (D, ⟨T, FMap.single t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r), p), tk, out, rest⟩,
         q) u') :
     ∃ (b : 𝔸) (D₂ : Finset 𝔸) (τ : Cfg 𝔸 S W Fml X), u' = (D₂, τ, q) ∧ D ⊆ D₂ ∧
-      RunsFirst M sem E t D₂ τ q d (r b) ∧
+      RunsFirstNoAct M sem E t D₂ τ q d (r b) ∧
       ∀ (D₁ : Finset 𝔸) (y : Zd) (p' : Part 𝔸 W Fml),
         TRun M sem E t (r b) d (D₂, τ, q) y (D₁, τ.setThr t (r b y) p', q) →
         ∃ Dr' : Finset 𝔸, Dr' ⊆ D₁ ∧
@@ -106,7 +106,7 @@ theorem fork_past_switch [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Eq
     (hstep : (sys M sem E).step
       (D, ⟨T, FMap.single t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r), p), tk, out, rest⟩,
         q) u') :
-    ShLe M sem E G u'
+    ShLeB387 M sem E G u'
       (D', ⟨T, FMap.single t (Tree.bind d fun x =>
         Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x), p), tk, out, rest⟩, q) :=
   Proofs.fork_past_switch hW hE hI hP hsem hloc htot hsup' hD hD₀ hGD hK hG hstep
@@ -166,7 +166,7 @@ theorem past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equi
     (hKL : Known E D₁ (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p o) q)
     (hKR : Known E D₁ (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q)
     (hSR : Sound M sem E (D₁, Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o, q)) :
-    RunsFirst M sem E t D₁ (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q d
+    RunsFirstNoAct M sem E t D₁ (Cfg.one T t (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p o) q d
         (fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) ∧
       ∀ (D₂ : Finset 𝔸) (y : Zd) (p' : Part 𝔸 W Fml),
         TRun M sem E t (fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) d

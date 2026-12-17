@@ -634,7 +634,7 @@ theorem fork_first_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equ
       (D, ⟨T, FMap.single t (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r), p), tk, out, rest⟩,
         q) u') :
     ∃ (b : 𝔸) (D₂ : Finset 𝔸) (τ : Cfg 𝔸 S W Fml X), u' = (D₂, τ, q) ∧ D ⊆ D₂ ∧
-      RunsFirst M sem E b D₂ τ q c (fun _ => stopN κs) ∧
+      RunsFirstNoAct M sem E b D₂ τ q c (fun _ => stopN κs) ∧
       ∀ (D₁ : Finset 𝔸) (y : Zc) (p' : Part 𝔸 W Fml),
         TRun M sem E b (fun _ => stopN κs) c (D₂, τ, q) y (D₁, τ.setThr b (stopN κs) p', q) →
         ∃ (D₁' : Finset 𝔸) (σ₁ : Cfg 𝔸 S W Fml X), D₁' ⊆ D₁ ∧
@@ -673,7 +673,7 @@ theorem fork_first_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equ
       Finset.subset_union_left.trans Finset.subset_union_left
     have hbD : b ∈ D ∪ {b} ∪ supp z₀.1 :=
       Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_singleton_self b))
-    refine ⟨b, _, _, rfl, hDτ, local_first_sound hW hE hI hP hsem trivial hsafe hloc
+    refine ⟨b, _, _, rfl, hDτ, local_first_sound_noAct hW hE hI hP hsem trivial hsafe hloc
       (fun _ => stopN κs) ((hD₀.trans hD).trans hDτ) hK' hG' hM.thr_a, fun D₁ y p' hrun => ?_⟩
     obtain ⟨D₁', σ₁, px₁, ps₁, hD₁, hrunσ, -, hM₁⟩ := FJThr.trun_down_sound hrun hM
       (hD.trans hDτ) hV'.sound
@@ -700,13 +700,13 @@ theorem fork_first_switch [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.E
     (hstep : (sys M sem E).step
       (D, ⟨T, FMap.single t (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r), p), tk, out, rest⟩,
         q) u') :
-    ShLe M sem E G u'
+    ShLeB387 M sem E G u'
       (D', ⟨T, FMap.single t (Tree.bind c fun _ => Tree.bind d r, p), tk, out, rest⟩, q) := by
   obtain ⟨b, D₂, τ, rfl, hDD, hRF, hcont⟩ :=
     fork_first_runs hW hE hI hP hsem hd hloc htot hV' hD hD₀ hK hG hstep
-  refine ShLe.of_runsFirst hRF (hGD.trans hDD) fun D₁ y p' hrun => ?_
+  refine ShLeB387.of_runsFirst_noAct hRF (hGD.trans hDD) fun D₁ y p' hrun => ?_
   obtain ⟨D₁', σ₁, hD₁, hreach, hFS⟩ := hcont D₁ y p' hrun
-  exact ((ShLe.of_poolLe (PoolLe.of_isim (fs_isim hK.env.fresh) (fun _ _ _ h => FSRel.same h)
+  exact ((ShLeB387.of_poolLe (PoolLe.of_isim (fs_isim hK.env.fresh) (fun _ _ _ h => FSRel.same h)
     hFS)).fewer hD₁).of_reach hreach
 
 theorem PoolLe.fork_first [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
@@ -725,8 +725,8 @@ theorem PoolLe.fork_first [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.E
       (D₁, Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o, q)) :
     PoolLe M sem E D₁ (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p o)
       (Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o) q :=
-  ShLe.poolLe hE hsem (ShLe.of_lead
-    (oneLd_lead (D₀ := D₁) (Sw := ShLe M sem E D₁) fun hD' hD₀ hK hG hV hstep =>
+  ShLeB387.poolLe hE hsem (ShLeB387.of_lead
+    (oneLd_lead (D₀ := D₁) (Sw := ShLeB387 M sem E D₁) fun hD' hD₀ hK hG hV hstep =>
       fork_first_switch hW hE hI hP hsem hd hloc htot hV hD' (hD.trans hD₀) (hD₀.trans hD')
         hK hG hstep)
     (fun _ _ h => h.same) (fun _ _ h => h)
@@ -766,7 +766,7 @@ theorem first_fork_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equ
     (hKL : Known E D₁ (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p o) q)
     (hKR : Known E D₁ (Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o) q)
     (hSR : Sound M sem E (D₁, Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o, q)) :
-    RunsFirst M sem E t D₁ (Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o) q c
+    RunsFirstNoAct M sem E t D₁ (Cfg.one T t (Tree.bind c fun _ => Tree.bind d r) p o) q c
         (fun _ => Tree.bind d r) ∧
       ∀ (D₂ : Finset 𝔸) (y : Zc) (p' : Part 𝔸 W Fml),
         TRun M sem E t (fun _ => Tree.bind d r) c
@@ -785,7 +785,7 @@ theorem first_fork_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equ
   obtain ⟨hPr, pc, pp, hpc, hsplit⟩ := not_thrFault_fork (hVL.sound.thread ht₀).1
   obtain ⟨lvl, Qc, Sc, m, O, hsafe⟩ := htot pc pp hpc hsplit
   have hz1 : supp z.1 ⊆ D₁ := hKL.whole_sub hsem hFz
-  refine ⟨local_first_sound hW hE hI hP hsem trivial
+  refine ⟨local_first_sound_noAct hW hE hI hP hsem trivial
     (Machine.SafeDTotRev.frame hsafe hsplit) hloc (fun _ => Tree.bind d r) hD hKR hSR
     (FMap.val_single_self _ _), fun D₂ y p' hrun => ?_⟩
   have hK₂ := Known.reach hW hrun.srun.reach hKR
@@ -850,12 +850,12 @@ theorem PoolLe.first_fork [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.E
       (Cfg.one T t (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p o) q := by
   obtain ⟨hRF, hcont⟩ := first_fork_runs (κs := κs) (Q := Q) hW hE hI hP hsem hd hloc htot hVL
     hD hKL hKR hSR
-  refine ShLe.poolLe hE hsem (ShLe.of_runsFirst hRF (Finset.Subset.refl D₁)
+  refine ShLeB387.poolLe hE hsem (ShLeB387.of_runsFirst_noAct hRF (Finset.Subset.refl D₁)
     fun D₂ y p' hrun => ?_) hKL
   obtain ⟨Dτ₁, τ₁, h3, hreach', hBF⟩ := hcont D₂ y p' hrun
   have hK₂ := Known.reach hW hrun.srun.reach hKR
-  exact ShLe.of_reach hreach' ((ShLe.more hW hE hsem hK₂ hrun.names h3).trans
-    (ShLe.of_poolLe (PoolLe.of_isim (bf_isim hW) (fun _ _ _ h => BFRel.same h) hBF)))
+  exact ShLeB387.of_reach hreach' ((ShLeB387.more hW hE hsem hK₂ hrun.names h3).trans
+    (ShLeB387.of_poolLe (PoolLe.of_isim (bf_isim hW) (fun _ _ _ h => BFRel.same h) hBF)))
 
 theorem LeS.first_fork [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
     (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
