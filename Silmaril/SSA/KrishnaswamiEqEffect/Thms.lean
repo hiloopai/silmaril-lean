@@ -1,0 +1,24 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiEqEffect.RA.AdequacyRuns.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.RA.Atomic.RelabelRuns.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.RA.Atomic.StageExample.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Conc.EqFalseOrder.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Conc.EraseEq.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Conc.EraseSound.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.ClosedBelow.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.EqPoolHolesRuns.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.Example.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.LeTEq.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.MetaComm.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.MetaRewrite.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.SoundOrderEq.Thms
+public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.UnitDeadlock.Thms
+
+/-!
+# Selectable equality premises in concurrent SSA
+
+Neel Krishnaswami, *ssa-v2*, `a743ddf418004dd17b504a146be59e99a84b64d5`.
+Import this header for `SSA.Va743ddf4`. See
+`docs/ssa/ssa-v2/krishnaswami-eq-effect.md` and `NOTICES/KrishnaswamiSSA`.
+-/

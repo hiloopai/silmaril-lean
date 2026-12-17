@@ -41,8 +41,8 @@ theorem CDerOn.proof_let_beta {A : S.Ty} {v : Tm S .pure ξ.ctx A} {r : CTm T (A
     CDerOn 𝒪 𝓔 Ax R (.reg μ L (r.subst₁ v) P ε) := by
   have h₁ := (h.let_inv hS hI hE hE').subst_typing (hS _ rfl) hE hE' trivial
     (MSubst.one v)
-  simp only [Vff77e904.Ref.CJudg.subst, MSubst.one, MSubst.consC, MSubst.id_all] at h₁
-  rw [LTyR.substS_wk_cons, LTyR.substS_id, Vff77e904.Ref.CEffAlg.subst_wk_cons, 𝓔.subst_id] at h₁
+  simp only [Vff77e904.Ref.CJudg.subst] at h₁
+  erw [LTyR.substS_wk_cons, LTyR.substS_id, Vff77e904.Ref.CEffAlg.subst_wk_cons, 𝓔.subst_id] at h₁
   refine .conseq (hS _ rfl) _ h₁ fun γ w hw => ⟨?_, ?_⟩
   · show w ∈ P.sat (T.parts.substEnv (Subst.id Γ) γ)
     rwa [T.parts.substEnv_id]
@@ -55,8 +55,8 @@ theorem CDerOn.proof_prod_beta {A B : S.Ty} {v : Tm S .pure ξ.ctx A} {w : Tm S 
     CDerOn 𝒪 𝓔 Ax R (.reg μ L (r.subst₂ v w) P ε) := by
   have h₁ := (h.letpair_inv hS hI hE hE').subst_typing (hS _ rfl) hE hE' trivial
     ((MSubst.one v).consC w)
-  simp only [Vff77e904.Ref.CJudg.subst, MSubst.one, MSubst.consC, MSubst.id_all] at h₁
-  rw [LTyR.substS_wk_cons, LTyR.substS_wk_cons, LTyR.substS_id, Vff77e904.Ref.CEffAlg.subst_wk_cons,
+  simp only [Vff77e904.Ref.CJudg.subst] at h₁
+  erw [LTyR.substS_wk_cons, LTyR.substS_wk_cons, LTyR.substS_id, Vff77e904.Ref.CEffAlg.subst_wk_cons,
     Vff77e904.Ref.CEffAlg.subst_wk_cons, 𝓔.subst_id] at h₁
   refine .conseq (hS _ rfl) _ h₁ fun γ w' hw => ⟨?_, ?_⟩
   · show w' ∈ P.sat (T.parts.substEnv (Subst.id Γ) γ)
@@ -72,8 +72,8 @@ theorem CDerOn.proof_sum_beta_l {A B : S.Ty} {v : Tm S .pure ξ.ctx A} {r₁ : C
     CDerOn 𝒪 𝓔 Ax R (.reg μ L (r₁.subst₁ v) P ε) := by
   have h₁ := (h.case_inv hS hI hE hE').1.subst_typing (hS _ rfl) hE hE' trivial
     (MSubst.one v)
-  simp only [Vff77e904.Ref.CJudg.subst, MSubst.one, MSubst.consC, MSubst.id_all] at h₁
-  rw [LTyR.substS_wk_cons, LTyR.substS_id, Vff77e904.Ref.CEffAlg.subst_wk_cons, 𝓔.subst_id] at h₁
+  simp only [Vff77e904.Ref.CJudg.subst] at h₁
+  erw [LTyR.substS_wk_cons, LTyR.substS_id, Vff77e904.Ref.CEffAlg.subst_wk_cons, 𝓔.subst_id] at h₁
   refine .conseq (hS _ rfl) _ h₁ fun γ w hw => ⟨?_, ?_⟩
   · show w ∈ P.sat (T.parts.substEnv (Subst.id Γ) γ)
     rwa [T.parts.substEnv_id]
@@ -88,8 +88,8 @@ theorem CDerOn.proof_sum_beta_r {A B : S.Ty} {v : Tm S .pure ξ.ctx B} {r₁ : C
     CDerOn 𝒪 𝓔 Ax R (.reg μ L (r₂.subst₁ v) P ε) := by
   have h₁ := (h.case_inv hS hI hE hE').2.subst_typing (hS _ rfl) hE hE' trivial
     (MSubst.one v)
-  simp only [Vff77e904.Ref.CJudg.subst, MSubst.one, MSubst.consC, MSubst.id_all] at h₁
-  rw [LTyR.substS_wk_cons, LTyR.substS_id, Vff77e904.Ref.CEffAlg.subst_wk_cons, 𝓔.subst_id] at h₁
+  simp only [Vff77e904.Ref.CJudg.subst] at h₁
+  erw [LTyR.substS_wk_cons, LTyR.substS_id, Vff77e904.Ref.CEffAlg.subst_wk_cons, 𝓔.subst_id] at h₁
   refine .conseq (hS _ rfl) _ h₁ fun γ w hw => ⟨?_, ?_⟩
   · show w ∈ P.sat (T.parts.substEnv (Subst.id Γ) γ)
     rwa [T.parts.substEnv_id]
