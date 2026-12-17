@@ -6,7 +6,8 @@ sequential consistency in *SSA-v2*, revision
 typing uses validity on runs and total typing uses the hereditary
 relation (T⇓). **Standard soundness assumes `TotClLocalEnds` and
 uniformity for every flag at which `fixUnif` is enabled.** The standard
-determinism rule itself needs neither premise.
+determinism rule itself needs neither premise. Krishnaswami later
+[discharges the local triple premise at fitting starts](krishnaswami-local-ends.md).
 
 Use [`Silmaril.SSA.KrishnaswamiTotalSound.Thms`][api] or the
 [definitions][defs]. The [name map][map] inserts `Vaa55df56` after
