@@ -12,9 +12,13 @@ acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
-Its public column stops at `eb5ad388d2`. This ledger also includes
-[later public releases through `18a256a281`](https://github.com/hiloopai/silmaril-lean/commit/18a256a2817ef7f83172828a1d44e876e408957a).
-See the [released run rules](#using-sc-congruence-on-runs).
+Its public column stops at `eb5ad388d2`. This ledger covers
+[public releases through `a984d18d81`](https://github.com/hiloopai/silmaril-lean/commit/a984d18d819c54960b01f3bb8a443590c6f4ef9f)
+on 17 December 2026.
+See the [released congruences](#using-sc-congruence-on-runs) and
+[effects on runs](#effects-of-derived-sc-programs). The
+[source comparison at `34af3519`](#source-and-public-imports-at-34af3519)
+records additional proofs and open premises.
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -55,6 +59,17 @@ takes the record equations as rules.
 Use the [record checklist](release.md#base-19-record-equations) to
 choose between input conditions and tests on the premise proof.
 
+- [Clients that forget input data](../../../Silmaril/SSA/RecordEntailment/README.md)
+  can use `SSA.RecordEntailment.meet` or `.ex` with arbitrary premise
+  proofs. Both clients share an entry map. Give it a section for each
+  premise and check the entry condition on the handler records. The
+  round trip recovers the handler input. It may discard the caller’s
+  private address.
+- [Passing observation witnesses to recursive labels](comparisons/base-observation-relays.md)
+  covers cuts where a pointer survives freeing its cell. Use
+  `ObservationRelay.Checked.weaken` for S2 and `ObservationRelay.meet`
+  or `.ex` for the equations. Check each replacement in the premise
+  proofs. The intermediate cuts may depend on the witness.
 - [Hiding across transitivity](comparisons/label-cuts.md) permits
   witness-dependent middle operands and discarded addresses.
   For pure endpoint bodies compare handlers on actual replies.
@@ -79,16 +94,11 @@ settle the original base rules.
 | Outer loop uniformity | On the revised standard heap, [`fixUnif_runs`](comparisons/ranked-derivations.md) takes four partial typings and a **derived** square for a pure map. No name guard is needed. For arbitrary **semantic** squares, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
 | Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. This direction also admits [finite choices of stores](comparisons/loop-alternatives.md). The single-store converse checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
 
-**Run-valid typing.** The [gap for pure maps at `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
-concerns parts with [no fitting start](reserved-effects.md).
-In a **later source proof**, `952a19cc2f180390b1094bccffd6788e76e9a6da`,
-Krishnaswami restricts both invariants to parts with a start.
-`EqSemRuns.pool_unifN` and `CEqLabRuns.fixUnifN` then require
-no start premise from the caller. Supply the four partial run
-typings, the square, purity and `KeepsNames`. The unrestricted
-rule still assumes `E.Unif`. This typed extension is outside the
-public cutoff above. Deterministic sequencing, feedback and the
-full change of judgement in §7 remain distinct obligations.
+**Run-valid typing.** Krishnaswami’s [typed loop rule](comparisons/krishnaswami-fix-unif-runs.md)
+closes the gap for name-preserving maps. The concrete `EqSemRuns.pool`
+still needs proofs of unrestricted `Unif` and `DetSound` with run-valid
+premises. For §7, [deterministic sequencing and feedback](#effects-of-derived-sc-programs)
+are separate from interpreting derivations in the existing calculus.
 
 **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
 still needs a premise on which resources the other operation uses.
@@ -131,6 +141,11 @@ gives the source history. These rules are available on public main.
   works without growth. Both are in `Silmaril.SSA.RunCong.Iter.Thms`.
   The [iteration client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
   extracts both infinite observations.
+- [Add a compatible frame](comparisons/frame-8126df13.md) at the same
+  reservation. `SSA.SC.Pool.EquivRet.frame_runs` selects Krishnaswami’s
+  proof at `8126df13`. Silmaril’s proof is in `SSA.Pool`.
+  To [rename the reservation, trees and part](comparisons/run-equivariance.md)
+  together, use `LeRet.perm_iff`.
 - Build Krishnaswami’s [concrete pool equality](comparisons/run-cong-interface.md)
   with `SSA.SC.EqSemRuns.pool T hE hI hW1 hL` from
   `Silmaril.SSA.RunCong.Interface.Thms`. Supply machine
@@ -151,9 +166,22 @@ gives the source history. These rules are available on public main.
   `LeRet.unif'_runs` compares the mapped loop to the original.
   Forward and two-way comparison also require `KeepsNames`
   on the old invariant.
+- For [typed feedback labels](comparisons/krishnaswami-fix-unif-runs.md),
+  import `Silmaril.SSA.KrishnaswamiFixUnifRuns.Thms`.
+  `SSA.SC.CEqLabRuns.fixUnif_pool` at `952a19cc` takes the model
+  assumptions above, four partial run typings, the commuting equation,
+  purity and `KeepsNames`. **No caller-supplied `HasStart` is needed.**
+  Invariant transport is restricted to parts with a fitting start.
+  The [smaller header](comparisons/krishnaswami-fix-unif-runs.md#support-of-a-loop)
+  also exports `SSA.Ref.supports_dagger_of` at `49fd2e6a`.
 - [Lift a first-segment agreement or simplify a choice](comparisons/run-cong-choice.md).
   On the standard heap, `r ⊕ s = s` at the given post means both
   branches are valid there and `r ≤ s` on all five tests.
+- For [Krishnaswami’s thread laws](comparisons/krishnaswami-law-runs.md),
+  import `Silmaril.SSA.KrishnaswamiLawRuns.Thms`. Use `SSA.LawRuns.SC.Pool`
+  for all the new proofs, including the detach helpers that take one
+  unfolding of safety. Some `SSA.SC.Pool` aliases select older helpers.
+  The independent laws remain in `SSA.Pool`.
 - [Compare two fillings of a program](comparisons/run-cong-holed.md) or
   [compare scheduler outcomes](comparisons/run-cong-closed.md).
   The [fork/join client](comparisons/runs-5681a2c5.md#from-a-thread-law-to-scheduler-outputs)
@@ -190,21 +218,6 @@ outer `Sat` is equivalent to `SatRun` together with `ValidSwaps`.
 | T2, outer soundness | Reduced law satisfaction is proved for the standard heap. [Silmaril proves `DetSound` for `EqSem.poolR`](comparisons/run-determinacy.md) with standard effects and I0. For `sigD16`, the switched table, `(specs A).lift`, `eff A` and `ax A`, [`SSA.RunOrder.SC.Std.sound_runs`](comparisons/ranked-derivations.md) proves T2 with **all** rules. `CEq.ctxEqR_runs` gives T3 in typed SC pool contexts. The proof tracks well-founded tests through derivations, including outer `fixUnif`. |
 | T3, typed contexts | Krishnaswami’s [SC `outPlus`](krishnaswami-pool-contexts.md#what-can-a-typed-sc-context-observe) includes possible blocking. His non-atomic RA theorem `ctxEq_thr_raR` uses SC run order and returns ordinary RA `out`. Silmaril’s [`ClosedOverPlus`](comparisons/closed-over-plus.md) preserves and reflects deadlock-sensitive contextual tests after history erasure. For a derivation in a typed region context, use `plug` with I0, the model premises and the enabled outer uniformity condition. |
 
-[Decision 71](run-effects.md) at `82249052` moves `ro`, `det` and `nb`
-from segments to lower sets of the run order. Silmaril proves partial
-semantic subsumption under W1. Total subsumption needs the lower total
-triple. In the lock example, acquisition is nonblocking exactly at
-a whole share. [Invariant-safety §7](comparisons/runs-5681a2c5.md#effects-in-invariant-safety-7)
-selects one destination and value per input for read-only code,
-or bottom. [Silmaril’s reserved effects](reserved-effects.md) allow
-a deterministic witness extra names and check the destination tags
-separately. Return uniqueness needs a fitting start. Determinism
-alone allows a blocked run when I0 fails.
-[Read-only feedback and T4(b,c)](comparisons/run-effect-judgments.md)
-hold for run effects. W1 and a semantic pool equation transfer
-partial types of regions or labels. Syntactic derivability and
-total safety of the receiver are separate obligations.
-
 At a general model, check W1, equivariance, no invention of names,
 locality, validity of lifted specifications, `ActValid` and equality
 at the type on valid axiom instances. I0 suffices to lift typed
@@ -213,6 +226,86 @@ the segment bridge (P9a). [Without I0](comparisons/typed-endpoints.md)
 a branch can block at a defined empty action. The outer
 [`sem_poolR` induction](krishnaswami-pool-contexts.md#starting-from-a-region-equation)
 can instead take soundness of the enabled rules as premises.
+
+### Effects of derived SC programs
+
+[Decision 71](run-effects.md) moves `ro`, `det` and `nb` to lower sets
+of the run order. [Krishnaswami’s nine §7 modules](krishnaswami-run-effects.md)
+at `94785256` check the destination tag as well as the tree. Read-only
+code is bounded by one return per input or by bottom. Return uniqueness
+needs a fitting start. A deterministic witness can reserve extra names.
+Without I0, even a [single outcome and `DetR`](krishnaswami-run-effects.md#why-i0-matters)
+allow a blocked branch. For deterministic base trees under I0, there is
+a [comparison by one common return and final state](comparisons/common-exit.md).
+
+**All revised standard heap derivations** satisfy
+[Silmaril’s interpretation on runs](comparisons/run-effect-sound.md), in
+both modes and at both equation flags. The proof uses segment soundness
+for the fixed signature, specifications, effects and switched axiom
+table of T2 above. It includes `roInv` and both effect transfers.
+[T4(b,c)](comparisons/run-effect-judgments.md) transfer a semantic
+partial type along a pool equation under W1. Total safety of the receiver
+and a syntactic derivation of the transferred type are separate obligations.
+
+To extract Krishnaswami’s effect clause for a label in either mode,
+save this as `Client.lean`.
+
+```lean
+module
+import Silmaril.SSA.KrishnaswamiRunEffects.Thms
+import Silmaril.SSA.RunEffectSound.Thms
+
+open SSA SSA.Designated SSA.Designated.Ref SSA.Designated.SC.Std
+open scoped ProdAlg
+
+example {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l k : SSA.Std.sigD16.LTy}
+    {L : LTyR (thr ℕ).parts Γ l} {N : LTyR (thr ℕ).parts Γ k}
+    {t : CTm (thr ℕ) Γ ξ l (.lab k)} {μ : Mode}
+    (d : RunOrder.Ref.CDer (specs ℕ).lift (eff ℕ) (ax ℕ) (.lab μ L t N)) :
+    SSA.SC.CEffLabR L t N :=
+  (RunEffects.Reserved.Lab.author_iff.mp (RunEffects.Judgment.standard_all d)).2
+```
+
+```sh
+lake build --wfail +Silmaril.SSA.KrishnaswamiRunEffects.Thms +Silmaril.SSA.RunEffectSound.Thms
+lake env lean -DwarningAsError=true Client.lean
+```
+
+### Source and public imports at `34af3519`
+
+The following comparison uses Krishnaswami’s *ssa-v2* at
+`34af351999ebc09302b5b98103b3078a7c7ba77e`, in
+`notes/concurrent/refinement.md` §4.15 and `invariant-safety.md` §7.10.
+Import `Silmaril.SSA.KrishnaswamiEffectGen.Thms` for the
+[six additional effect modules](comparisons/krishnaswami-effect-gen.md).
+In `SSA.SC.CEffRegR`, `forkOf` takes any child post that supplies
+the promised resource. `fork` and `forkObs` specialize it to the
+partial and total rules’ posts.
+
+| Source revision | Coverage and premises |
+| --- | --- |
+| `49fd2e6a` · equations | The five judgement modules are **outside the public cutoff above**. `CJudg.ValidRuns` changes partial safety and retains the segment effect clause. `EqSemRuns.ofValid` identifies any two valid trees. Its `Sat`, `DetSound` and unrestricted `Unif` proofs apply to that relation. Behavioral pool equality also compares five observations. |
+| `0112d1bc` · rows 8–9 | [Released at `85c8a515`](comparisons/krishnaswami-law-runs.md). `PoolLawRuns` gives ten thread laws, three laws with **segment** read-only premises and the base-tree bridge. Silmaril also covers [the four fork laws](comparisons/run-cong-thread-laws.md), [choice and lifted base prefixes](comparisons/run-cong-choice.md), [typed holes](comparisons/run-cong-holed.md) and [closed outcomes](comparisons/run-cong-closed.md). |
+| `d3fc7e26` and `85c8a515` · effects | `NbR.dagger` and `RoR.dagger` prove loop closure. The [direct `CDerOn.effR` induction](comparisons/krishnaswami-effect-gen.md#from-a-pool-promise-to-a-typing) works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs refinement from receiver to donor at flag `false`. The effect clause of an equation is `True`. |
+| `34af3519` · whole locks | [`NbR.acquireFull`](comparisons/krishnaswami-effect-gen.md#pool-guarantees) needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) can block at every proper share. |
+
+For the proposed change of judgement, `DetSeq` and `DetLoop` remain
+assumptions. Composing deterministic witnesses for `DetSeq` requires
+a finitely supported family indexed by the return value. The available
+witnesses can also depend on the returned resource. `DetLoop` asks for
+one witness for the entire loop.
+For `EqSemRuns.Sat` at the concrete pool, the all-frame agreement
+proofs of observe-discard and write-write ask for safety on the part
+alone. Run validity guarantees fault freedom at fitting starts.
+This gap in the proof leaves the laws themselves open.
+
+**Separate release after `34af3519`.** Krishnaswami’s
+[inner-equation comparisons](comparisons/krishnaswami-eq-false-order.md)
+at `6b336683` supply the receiver-to-donor order for regions
+and labels at flag `false`. Silmaril’s `leRet_eqReg_inner`
+and `leRet_eqLab_inner` dispense with the outer rule hypotheses.
+They retain the model laws, I0, valid specifications and action effects,
+and equality at the type for valid primitive axiom instances.
 
 ### Changing signatures
 
@@ -575,7 +668,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1245 names, 257 individual imports, 106 worked examples**. Set `JOBS` to run
+Expect **1245 names, 257 individual imports, 108 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
