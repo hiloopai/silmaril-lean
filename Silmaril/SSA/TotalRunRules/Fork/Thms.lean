@@ -44,6 +44,14 @@ variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
 variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent) (hw : NomSepAlg.W1 A W)
   (hl : ∀ a, I.mach.LocalAct a) (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
 
+include he hw hl h0 in
+/-- At a valid local region the quiet and all-observer tests coincide. -/
+theorem localReg_iff (loc : r.Local) (v : (scRuns T).ValidReg L r P) :
+    RunEffects.Judgment.NoAutonomousDivergence r P ↔ RegQuiet r P :=
+  ⟨regQuiet, fun nd => noDivAt_iff.2 fun γ q hq D hg hp =>
+    (local_noDivAt_iff hw (Model.mt_not_blocked h0) (Model.mt_equivariant he) T.sem_smul
+      (CTm.den_local_reg hl hw r loc γ) hp (v γ q hq D hg hp)).2 (nd γ q hq D hg hp)⟩
+
 include he hi hw hl h0
 
 /-- Serialize a local child. Its own partial contract can have any post.
