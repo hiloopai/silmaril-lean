@@ -16,6 +16,10 @@ argument at `cd7d3314710bc0bb2a140bbb4a6c12b79718d731`
 theorems and certificate below are independent proofs over his
 standard SC heap with binary choice.
 
+The [fresh observer test](observer-world.md) reduces failure to one
+context rejecting every atom outside its initial reservation. It also
+shows why the shared table matters in (O-env).
+
 ## Apply the result
 
 Use the original [semantic square][square]. At every invariant
