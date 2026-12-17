@@ -41,10 +41,14 @@ private theorem resume (v : Val ℕ) :
   rcases h with rfl | rfl | rfl <;> simp [Cfg.part, resumed, Cfg.setThr, Cfg.putTok, old, LibSt.start]
 
 private theorem good : Disjoint (label (.num 7)).given freeState.free := by
-  simp [MvLbl.given, Val.supp_num, supp_none, NomSepAlg.supp_emp]
+  change Disjoint ({0} ∪ (supp (.num 7 : Val ℕ) ∪ (supp (emp : R) ∪ supp (none : Option (Std.Fml ℕ)))))
+    ({3} : Finset ℕ)
+  simp [Val.supp_num, supp_none, NomSepAlg.supp_emp]
 
 private theorem bad : ¬ Disjoint (label (.name 3)).given freeState.free := by
-  simp [MvLbl.given, Val.supp_name]
+  change ¬ Disjoint ({0} ∪ (supp (.name 3 : Val ℕ) ∪ (supp (emp : R) ∪ supp (none : Option (Std.Fml ℕ)))))
+    ({3} : Finset ℕ)
+  simp [Val.supp_name]
 
 /-- Both observer labels resume the same constant continuation. Only the
 numeric one agrees with the value this pool actually put in its outbox. -/
