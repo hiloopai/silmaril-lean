@@ -80,6 +80,18 @@ private partial def encode (e : Expr) : Write Nat := do
   modify (·.insert (ExprStructEq.mk e) i)
   return i
 
+-- Generated helpers can move or change arity between Lean versions.
+private partial def expand (env : Environment) (e : Expr) : Expr :=
+  e.replace fun x => do
+    let .const n us := x.getAppFn | none
+    guard (n.isInternal || n.toString.contains ".match_")
+    let c ← env.find? n
+    let idx ← env.getModuleIdxFor? n
+    guard (env.header.moduleNames[idx.toNat]!.getRoot == `SSA)
+    let body ← c.value? true
+    let v := body.instantiateLevelParams c.levelParams us
+    some (expand env (mkAppN v x.getAppArgs).headBeta)
+
 /-- Look up ranges in the declaring file. Eight theorem names occur in two files each. -/
 private def writeDecls (env : Environment) : Write Unit := do
   for m in env.header.modules, data in env.header.moduleData do
@@ -92,7 +104,7 @@ private def writeDecls (env : Environment) : Write Unit := do
     for c in data.constants do
       let some line := lines.find? c.name | continue
       let sig ← encode c.type
-      let value ← if c.isDefinition then c.value?.mapM encode else pure none
+      let value ← if c.isDefinition then c.value?.mapM (fun v => encode (expand env v)) else pure none
       emit (.decl ⟨c.name.toString, line, ← kind c, c.levelParams, sig, value⟩)
 
 private abbrev Renames := Std.HashMap Name Name
@@ -170,7 +182,7 @@ private def checkDecl (env visible : Environment) (get : String → Name)
     | some (flat, nested) => (get name).replacePrefix flat nested
     | none => get name
   let n := target d.name
-  let some c := env.find? n | IO.println s!"missing\t{d.name}\t{n}"; return false
+  let some c := env.find? n | throw <| IO.userError s!"Missing {n} for {d.name}"
   let mod := env.header.moduleNames[(env.getModuleIdxFor? n).get!.toNat]!
   let inst := fun (e : Expr) =>
     let e := if d.levels == c.levelParams then e
@@ -186,14 +198,27 @@ private def checkDecl (env visible : Environment) (get : String → Name)
     else if d.levels.length != c.levelParams.length then "levels"
     else if binders typ != binders c.type then "binders"
     else compareExpr env typ c.type
+  let value := fun i : Nat =>
+    let v := inst nodes[i]!
+    if record.isSome then v else v.replace fun x => match x with
+      | .const `SSA.Designated.Ref.ThrModel.mk us => some (.const `SSA.Designated.Ref.ThrModel.ofNames us)
+      | .const `SSA.RAV.Over.mk us => some (.const `SSA.RAV.Over.ofErasure us)
+      | _ => none
   let body := match d.value, c.value? with
-    | some i, some v => compareExpr env (inst nodes[i]!) v
+    | some i, some v =>
+      let x := value i
+      if d.name == "SSA.SC.Std.tacticLg_simp_" && x.isAppOfArity ``ParserDescr.node 3 &&
+          Kernel.isDefEqGuarded env {} x.getAppArgs[0]! (toExpr (parseName d.name)) then
+        let translated := mkAppN x.getAppFn (x.getAppArgs.set! 0 (toExpr n))
+        if ["same", "defeq"].contains (compareExpr env translated v) then "parser"
+        else "different"
+      else compareExpr env x v
     | some _, none => "missing"
     | none, _ => "-"
   IO.println s!"{file}\t{d.line}\t{d.name}\t{mod}\t{n}\t{test}\t{body}"
-  return test == "same" || test == "defeq"
+  return ["same", "defeq"].contains test && ["-", "same", "defeq", "parser"].contains body
 
-private def verify (path map : String) (roots : List String) : IO Unit := do
+private def verify (strict : Bool) (path map : String) (roots : List String) : IO Unit := do
   let inputs := roots.toArray.map fun r => ({module := r.toName} : Import)
   let env ← importModules inputs {} (level := .private)
   let visible ← importModules inputs {} (level := .exported)
@@ -217,14 +242,28 @@ private def verify (path map : String) (roots : List String) : IO Unit := do
       count := count + 1
       decls := decls.insert (parseName d.name)
       unless ← checkDecl env visible get nodes file d do errors := errors + 1
-  unless files.size == 911 && decls.size == 20301 && count == 20309 && errors == 0 do
+  unless files.size == 911 && decls.size == 20301 && count == 20309 && (!strict || errors == 0) do
     throw <| IO.userError s!"{errors} mismatches among {count} occurrences of {decls.size} names in {files.size} modules"
+
+/-- Trace references through signatures, constructors and definition bodies.
+Theorem proof terms do not determine the meaning of a proposition. -/
+private def dependencies (env : Environment) : IO Unit := do
+  for m in env.header.modules, data in env.header.moduleData do
+    unless m.module.getRoot == `SSA do continue
+    for c in data.constants do
+      let deps := match c with
+        | .inductInfo d => d.ctors.toArray
+        | .defnInfo d => d.value.getUsedConstants
+        | _ => #[]
+      IO.println <| String.intercalate "\t" (c.name.toString ::
+        ((deps ++ c.type.getUsedConstants).toList.map (·.toString)))
 
 public def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
+  let source := importModules #[{module := `SSA}] {} (level := .private)
   match args with
-  | ["export"] =>
-    let env ← importModules #[{module := `SSA}] {} (level := .private)
-    (writeDecls env).run' {}
-  | "verify" :: path :: map :: roots => verify path map roots
-  | _ => throw <| IO.userError "Expected export or verify <source data> <names> <imports>"
+  | ["export"] => (writeDecls (← source)).run' {}
+  | ["dependencies"] => dependencies (← source)
+  | "verify" :: path :: map :: roots => verify true path map roots
+  | "report" :: path :: map :: roots => verify false path map roots
+  | _ => throw <| IO.userError "Expected export, dependencies, or (report|verify) <data> <names> <imports>"

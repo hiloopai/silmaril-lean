@@ -22,6 +22,7 @@ out=$(mktemp -d)
   lake env lean -R "$t" -c "$out/export.c" "$t/Declarations.lean"
   lake env leanc -O2 -o "$out/export" "$out/export.c"
   lake env "$out/export" export > "$out/source.jsonl"
+  lake env "$out/export" dependencies > "$out/deps.tsv"
 )
 ```
 
@@ -32,17 +33,32 @@ m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
 lake build --wfail "+$m"
 lake env lean -DwarningAsError=true -DautoImplicit=false -c "$out/check.c" "$t/Declarations.lean"
 lake env leanc -O2 -o "$out/check" "$out/check.c"
-lake env "$out/check" verify "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
+lake env "$out/check" report "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
+python3 "$t/check.py" "$out/results.tsv" "$out/deps.tsv"
 ```
 
-**Strict comparison reports a nonzero exit while any type mismatch
-remains.** All rows are written before the final count check. The columns
+The second command checks the entire result against the published
+exceptions. It detects added **and removed** entries. For strict
+comparison use `verify` in place of `report`. It exits with failure
+while any type or definition value mismatch remains. The columns
 give the source module, line, source name, Silmaril module, kernel
-name, type result and definition value result. Proof terms are outside
+name, type result and definition value result. Theorem bodies are outside
 this comparison. `same` ignores local names and metadata. `defeq` uses
 the Lean kernel after checking the translated expression. `different`
 means the comparison failed. `untyped` means the translated expression
 did not typecheck. Neither failure proves that no adapter exists.
+
+The export expands source-generated helpers in definition bodies.
+It includes constructor lists, indices, parameter counts and field
+counts. The comparison checks exported names, kinds, universe arities
+and the implicit or explicit status of outer arguments. See the
+[definition comparisons](../../../docs/ssa/ssa-v2/2cf150ea-values.tsv).
+For `parser`, the checker verifies and renames the syntax node tag of
+`lg_simp` before comparing the rest of its descriptor. For the two
+model records it checks the grouped fields and constructors, then uses
+the existing flat presentations in applications. The transitive
+dependency check follows types, constructor lists and definition values
+in the source, including generated helpers on those paths.
 
 ## Check a new adapter
 
