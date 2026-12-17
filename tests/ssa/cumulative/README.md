@@ -15,7 +15,8 @@ before F0.
 The [observer editions](../../../docs/ssa/ssa-v2/krishnaswami-4648594c.md)
 add six checks. The [guarded backward simulation](../../../docs/ssa/ssa-v2/krishnaswami-2e3b0cdc.md)
 and the [liberal merge](../../../docs/ssa/ssa-v2/krishnaswami-6807f849.md)
-add two each. These editions use the same 113 rules. The instructions select
+add two each. The [simulation with counted steps](../../../docs/ssa/ssa-v2/krishnaswami-710257e1.md)
+adds one. These editions use the same 113 rules. The instructions select
 the permanent import for each pin.
 
 ## Export under the source toolchain
@@ -52,6 +53,10 @@ if [[ $pin == e9f37eae572584fa587243dfea3b5192ba96bc38 ||
   test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 029fe992b19c1f5f678beed79c0abe1c1fceb6ba
   pin=dd41cec8a03d018d53a21f7d05d5f870e5e3cc3f
 fi
+if [[ $pin == 3fc5e819e975821765b4ec38edd5080544be26c5 ]]; then
+  test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 2fe5f8be5b31dcacd208bdd817e1ae7f3e3e598e
+  pin=6807f84994b3fcea242231f64cc8f6ebc6d1246e
+fi
 suffix=-${pin:0:8}
 exporter=export
 m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
@@ -84,16 +89,17 @@ case "$pin" in
   292a06459da26711d8b4d83684745d756f962404|\
   2e3b0cdc4620ec7283cf76181cbfd911a16b7d46|\
   dd41cec8a03d018d53a21f7d05d5f870e5e3cc3f|\
-  6807f84994b3fcea242231f64cc8f6ebc6d1246e)
+  6807f84994b3fcea242231f64cc8f6ebc6d1246e|\
+  710257e12e8dac0ef061768bb347ce4983dafd56)
     exporter=export-113
     maps+=("$t/f103e7f4.tsv" "$t/1eb1e67f.tsv")
     for edition in 93091d3d c89fc0e2 75aa5910 2a3fbcd1 35c1ddb8 4648594c \
-                   292a0645 2e3b0cdc dd41cec8 6807f849; do
+                   292a0645 2e3b0cdc dd41cec8 6807f849 710257e1; do
       maps+=("$t/$edition.tsv")
       if [[ $suffix == "-$edition" ]]; then break; fi
     done
     case "$edition" in
-      93091d3d|292a0645|2e3b0cdc) root=$edition ;;
+      93091d3d|292a0645|2e3b0cdc|710257e1) root=$edition ;;
       dd41cec8|6807f849) root=6807f849 ;;
       c89fc0e2|75aa5910|2a3fbcd1) root=2a3fbcd1 ;;
       35c1ddb8|4648594c) root=4648594c ;;
@@ -137,7 +143,8 @@ edition adds its own list of families
 [4648594c](families-4648594c.txt),
 [292a0645](families-292a0645.txt),
 [2e3b0cdc](families-2e3b0cdc.txt),
-[6807f849](families-6807f849.txt)). Every theorem header in
+[6807f849](families-6807f849.txt),
+[710257e1](families-710257e1.txt)). Every theorem header in
 these directories must be publicly imported. It checks the
 module and declaration counts and follows private proof dependencies
 for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
@@ -331,6 +338,22 @@ if lake env "$out/check" verify-dd41cec8 "$out/source.jsonl" \
 grep -F '3 mismatches among 21726 occurrences of 21718 names in 958 modules' "$out/error"
 diff <(grep -F 'SSA.Vdd41cec8.' "$t/dd41cec8.tsv" | cut -f1 | sort) \
      <(awk -F '\t' '$6 == "different" {print $3}' "$out/late-results.tsv" | sort)
+```
+
+### What if the step theorem omits the marking?
+
+At `710257e1` omit the new target for `backStepOk`. This leaves
+the preceding target with no parameter for the marking. Its binders
+must fail the comparison.
+
+```bash
+test "${pin:0:8}" = 710257e1
+awk -F '\t' '$1 != "SSA.SC.Pool.backStepOk"' "$t/710257e1.tsv" > "$out/early.tsv"
+if lake env "$out/check" verify-710257e1 "$out/source.jsonl" \
+    "${maps[@]:0:13}" "$out/early.tsv" "$m" > "$out/early-results.tsv" 2> "$out/error"; then exit 1; fi
+grep -F '1 mismatches among 21797 occurrences of 21789 names in 960 modules' "$out/error"
+awk -F '\t' '$3 == "SSA.SC.Pool.backStepOk" && $5 == "SSA.V6807f849.SC.Pool.backStepOk" && $6 == "binders" {ok=1}
+  END {exit !ok}' "$out/early-results.tsv"
 ```
 
 ## Compare a later source revision

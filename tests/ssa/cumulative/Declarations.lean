@@ -375,6 +375,7 @@ public def main (args : List String) : IO Unit := do
   | "verify-2e3b0cdc" :: path :: args => verifyLayers path args 11 (956, 21602, 21610)
   | "verify-dd41cec8" :: path :: args => verifyLayers path args 12 (958, 21718, 21726)
   | "verify-6807f849" :: path :: args => verifyLayers path args 13 (960, 21784, 21792)
+  | "verify-710257e1" :: path :: args => verifyLayers path args 14 (960, 21789, 21797)
   | ["verify-fixture", path, base, root] => verify true path [base] [root] (1, 8, 8)
   | ["verify-fixture", path, base, next, root] => verify true path [base, next] [root] (1, 8, 8)
   | "report" :: path :: base :: roots => verify false path [base] roots
