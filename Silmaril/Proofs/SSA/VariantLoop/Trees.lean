@@ -49,4 +49,18 @@ theorem supports_tree (hs : p.Supported s) (n : ι) : FunSupports (↑s : Set A)
 theorem supports_follow (hs : p.Supported s) (n : ι) : FunSupports (↑s : Set A) (p.follow n) :=
   follow_at hs n fun m _ => supports_tree hs m
 
+theorem countdown_covers (d : ℕ → I.lab k → T.Tr (I.lab (.prod l k))) {J : ℕ → PostL T k}
+    (mono : ∀ i j, i ≤ j → ∀ x, J i x ⊆ J j x) : (countdown d).Covers J := by
+  intro n m h x q hq
+  change m < n at h
+  change n - 1 < n ∧ q ∈ J (n - 1) x
+  exact ⟨by omega, mono m _ (by omega) x hq⟩
+
+theorem post_supported (r : ι → ι → Prop) {K : PostL T l} {J : ι → PostL T k}
+    (hK : PostSupp s K) (hJ : ∀ m, PostSupp s (J m)) (n : ι) : PostSupp s (post r K J n) := by
+  rintro π hp (x | x) q h
+  · exact hK π hp x q h
+  · obtain ⟨m, hm, hq⟩ := h
+    exact ⟨m, hm, hJ m π hp x q hq⟩
+
 end SSA.Pool.VariantLoop.Proofs

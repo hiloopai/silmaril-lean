@@ -33,6 +33,11 @@ structure Plan (T : ThrModel I.toInterpretation 𝒩) (l k : S.LTy) (ι : Type) 
   next : ι → I.lab k → ι
   body : ι → I.lab k → T.Tr (I.lab (.prod l k))
 
+/-- For nested natural-number slices an upper bound can count down,
+even if the actual ghost variant drops by more than one. -/
+def countdown (body : ℕ → I.lab k → T.Tr (I.lab (.prod l k))) : Plan T l k ℕ :=
+  ⟨(· < ·), Nat.lt_wfRel.wf, fun n _ => n - 1, body⟩
+
 namespace Plan
 
 variable (p : Plan T l k ι)
