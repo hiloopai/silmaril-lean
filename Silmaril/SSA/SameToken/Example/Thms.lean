@@ -26,12 +26,12 @@ need not determine the heap. -/
 theorem fixedLocks (A : Type) [DecidableEq A] [Infinite A] : FixedLocks (thr A).sem :=
   Proofs.fixedLocks A
 
-/-- A precise, inhabited invariant, no held cells, and a fitting start
-above any reservation. -/
-theorem entry (ℓ a : ℕ) (o : Obs) (v : Val ℕ) (D : Finset ℕ) :
+/-- The lock is unheld and admits a fitting start above any
+reservation, for any return type of the standard calculus. -/
+theorem entry (l : SSA.Std.sigD16.LTy) (ℓ a : ℕ) (o : Obs) (v : Val ℕ) (D : Finset ℕ) :
     NoHeld (input ℓ a o v).1 ∧ heldLevels T.lvl (input ℓ a o v).1 = ∅ ∧
-      HasStart (model ℕ).sig ((model ℕ).lab K) T.sem D (input ℓ a o v).1 :=
-  Proofs.entry ℓ a o v D
+      HasStart (model ℕ).sig ((model ℕ).lab l) T.sem D (input ℓ a o v).1 :=
+  Proofs.entry l ℓ a o v D
 
 /-- A reservation supporting the holding covers both addresses. -/
 theorem names (cover : supp (input ℓ a o (.num i)).1 ⊆ D) : ℓ ∈ D ∧ a ∈ D :=

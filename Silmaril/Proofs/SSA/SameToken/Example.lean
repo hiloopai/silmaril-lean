@@ -36,11 +36,11 @@ theorem fixedLocks (A : Type) [DecidableEq A] [Infinite A] : FixedLocks (thr A).
     rw [h hp hq, k hp' hq'] at e
     exact join_func e jq.2.2.1
 
-/-- A precise, inhabited invariant, no held cells, and a fitting start
-above any reservation. -/
-theorem entry (ℓ a : ℕ) (o : Obs) (v : Val ℕ) (D : Finset ℕ) :
+/-- The lock is unheld and admits a fitting start above any
+reservation, for any return type of the standard calculus. -/
+theorem entry (l : SSA.Std.sigD16.LTy) (ℓ a : ℕ) (o : Obs) (v : Val ℕ) (D : Finset ℕ) :
     NoHeld (input ℓ a o v).1 ∧ heldLevels T.lvl (input ℓ a o v).1 = ∅ ∧
-      HasStart (model ℕ).sig ((model ℕ).lab K) T.sem D (input ℓ a o v).1 := by
+      HasStart (model ℕ).sig ((model ℕ).lab l) T.sem D (input ℓ a o v).1 := by
   have free : NoHeld (input ℓ a o v).1 := noHeld_cell_iff.mpr rfl
   refine ⟨free, ?_, ?_⟩
   · apply Set.eq_empty_iff_forall_notMem.mpr
@@ -93,7 +93,7 @@ theorem no_common (different : i ≠ j) (hl : ℓ ∈ D) (ha : a ∈ D) (allowed
   rw [← changeTag] at tot
   have paired := zero_meet (fixedLocks ℕ) thr_noHeld ne hl (exposed ℓ a o (.num i))
     (left.2 0 O allowed) tot
-  have fit := (entry ℓ a o (.num i) D).2.2
+  have fit := (entry K ℓ a o (.num i) D).2.2
   obtain ⟨L, _, both⟩ := return_mem Heap.w1 fit (probe_eq hl ha).1 left.1 paired
   obtain ⟨_, mem, _⟩ := both _ (FMap.val_single_self ..)
   have same := congrArg Prod.fst (Set.mem_singleton_iff.mp mem)

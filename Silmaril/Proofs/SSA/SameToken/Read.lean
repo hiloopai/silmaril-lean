@@ -51,8 +51,8 @@ private abbrev taken (ℓ a i : ℕ) : Part ℕ (Heap ℕ) T.Fml :=
 private abbrev Ready (D : Finset ℕ) (c : T.Tr ((model ℕ).lab K)) (p : Part ℕ (Heap ℕ) T.Fml) :=
   (model ℕ).Mt.SafeDRev T.sem (fun _ => Set.univ) (fun _ => ∅) D c p
 
-local instance : SepAlg (Part ℕ (Heap ℕ) T.Fml) := NomSepAlg.toSepAlg ℕ
-local instance : SepAlg (Tok ℕ T.Fml) := NomSepAlg.toSepAlg ℕ
+private local instance : SepAlg (Part ℕ (Heap ℕ) T.Fml) := NomSepAlg.toSepAlg ℕ
+private local instance : SepAlg (Tok ℕ T.Fml) := NomSepAlg.toSepAlg ℕ
 
 private theorem taken_join :
     Join (statePart (Heap.single a (.num i))) (cell (Heap ℕ) ℓ (LCell.full true (protects a (.num i))))

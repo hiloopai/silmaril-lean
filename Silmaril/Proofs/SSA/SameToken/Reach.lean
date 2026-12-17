@@ -22,7 +22,7 @@ noncomputable section
 
 variable {ℓ a t : ℕ}
 
-local instance : SepAlg (Part ℕ (Heap ℕ) T.Fml) := NomSepAlg.toSepAlg ℕ
+private local instance : SepAlg (Part ℕ (Heap ℕ) T.Fml) := NomSepAlg.toSepAlg ℕ
 
 /-- Neither address is hard-coded in the initializing tree. -/
 theorem allocateProbe_supported (i : ℕ) : Supports (∅ : Set ℕ) (allocateProbe i) := by
