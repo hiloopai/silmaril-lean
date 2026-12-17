@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.UniformDer.Variant.Thms
+public import Silmaril.SSA.Refinement.UniformDer.Finite.Defs
 public import Silmaril.SSA.Krishnaswami.Tree.DaggerLaws.Thms
 
 /-!
@@ -32,17 +32,9 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
 
 namespace Proofs
 
--- Move the common exit inside the body so that we compare full feedback terms.
-private def after (s : CTm T Γ ξ l (.lab k)) (m : S.LTy) :
-    CTm T Γ ξ (.prod l m) (.lab (.prod k m)) :=
-  .pair (.slet (.fst .stoup) s) (.snd .stoup)
-
-private def round (s : CTm T Γ ξ l (.lab k)) (t : CTm T Γ ξ (.prod k m) (.lab m)) :
-    CTm T Γ ξ (.prod l m) (.lab m) := .slet (after s m) t
-
 include he hw in
 private theorem afterEq {E : EqSem T} (hs : CValidLab L s K) :
-    CEqLab E (.prod L M) (after s m) (after s m) (.prod K M) := by
+    CEqLab E (.prod L M) (afterExit s m) (afterExit s m) (.prod K M) := by
   have id : CValidLab (.prod L M) (CTm.stoup : CTm T Γ ξ (.prod l m) (.lab (.prod l m))) (.prod L M) := by
     intro γ x q hq D hD _
     obtain ⟨O, ho⟩ := q.2.exists_set
@@ -50,13 +42,13 @@ private theorem afterEq {E : EqSem T} (hs : CValidLab L s K) :
   have i := CEqLab.refl (E := E) he hw id
   exact (i.fst.slet (CEqLab.refl he hw hs)).pair i.snd
 
-private theorem round_loop (γ : I.env Γ) (x : I.lab m) :
-    (CTm.fix s t).den γ x = Tree.dagger ((round s t).den γ) x := by
+theorem round_loop (γ : I.env Γ) (x : I.lab m) :
+    (CTm.fix s t).den γ x = Tree.dagger ((withExit s t).den γ) x := by
   change Tree.bind (Tree.dagger (t.den γ) x) (s.den γ) = _
   rw [Tree.dagger_bind]
   congr 1
   funext y
-  change _ = Tree.bind (t.den γ y) ((after s m).den γ)
+  change _ = Tree.bind (t.den γ y) ((afterExit s m).den γ)
   congr 1
   funext u
   cases u <;> rfl
@@ -65,9 +57,9 @@ variable {γ : I.env Γ} {τ : I.lab m → I.lab m'}
 
 private theorem move_map (map : ∀ x, h.den γ x = Tree.ret (τ x)) (x : I.lab m) :
     Tree.bind ((t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup)))).den γ x)
-      ((after s m').den γ) = Tree.bind ((round s t).den γ x) (Tree.rmap τ) := by
+      ((afterExit s m').den γ) = Tree.bind ((withExit s t).den γ x) (Tree.rmap τ) := by
   rw [CTm.den_ssubst_lab, Tree.bind_assoc]
-  change _ = Tree.bind (Tree.bind (t.den γ x) ((after s m).den γ)) (Tree.rmap τ)
+  change _ = Tree.bind (Tree.bind (t.den γ x) ((afterExit s m).den γ)) (Tree.rmap τ)
   rw [Tree.bind_assoc]
   congr 1
   funext y
@@ -90,13 +82,63 @@ private theorem round_safe (hs : CValidLab L s K) (ht : CValidLab (.prod K M) t 
     (hx : Supports (↑D : Set A) (Tree.ret x : T.Tr (I.lab m)))
     (hm : (x, p) ∈ Machine.namesPost (postD M γ o) D) :
     I.Mt.SafeDRev T.sem (fun D => sumPost Set.univ (Machine.namesPost (postD M γ o) D))
-      (fun _ => ∅) D ((round s t).den γ x) p := by
+      (fun _ => ∅) D ((withExit s t).den γ x) p := by
   obtain ⟨⟨O, hO⟩, hp⟩ := hm
   have r := (afterEq (E := EqSem.ofSafe T he hw) he hw hs).slet (CEqLab.refl he hw ht)
   have v := (r.left γ x (p, o.set O) hO D
     (Finset.union_subset hg (supp_of_supports_ret hx)) hp).names he hw hg hp
   rw [postD_set] at v
   exact v.conseq (by rintro _ ⟨_ | _, _⟩ hy; exact trivial; exact hy) (fun _ => subset_rfl)
+
+include he hi hw hl in
+theorem withExit_square (hs : CValidLab L s K)
+    (ht : CValidLab (.prod K M) t M) (ht' : CValidLab (.prod K M') t' M')
+    (hh : CValidLab M' h M) (eq : Square (EqSem.pool T he hi hw hl) K M M' t t' h)
+    (γ : I.env Γ) (o : Obs) (τ : I.lab m → I.lab m')
+    (map : ∀ x, h.den γ x = Tree.ret (τ x)) (mapSupp : FunSupports (↑(supp (𝔸 := A) γ) : Set A) τ) :
+    let J := Machine.namesPost (postD M γ o)
+    let J' := Machine.namesPost (postD M' γ o)
+    let c := (withExit s t).den γ
+    let c' := (withExit s t').den γ
+    UnifHypRev I.Mt T.sem J J' (supp γ) c c' τ ∧
+      ∀ U y p, supp γ ⊆ U → Supports (↑U : Set A) (Tree.ret y : T.Tr (I.lab m)) →
+        (y, p) ∈ J U → EquivRev I.Mt T.sem U (Tree.bind (c y) (Tree.rmap τ)) (c' (τ y)) p := by
+  let J := Machine.namesPost (postD M γ o)
+  let J' := Machine.namesPost (postD M' γ o)
+  have toJ : ∀ U y p, (y, p) ∈ J U → (τ y, p) ∈ J' U := by
+    rintro U y p ⟨⟨O, hO⟩, hp⟩
+    have r := hh γ y (p, o.set O) hO ((supp γ ∪ supp y) ∪ supp p)
+      Finset.subset_union_left Finset.subset_union_right
+    unfold SC.SafeAt at r
+    rw [map, postD_set] at r
+    exact ⟨r.unfold.ret _ rfl, hp⟩
+  have H : UnifHypRev I.Mt T.sem J J' (supp γ) ((withExit s t).den γ) ((withExit s t').den γ) τ :=
+    { hW := hw
+      hM := Model.mt_persAct hl hw
+      hE := Model.mt_equivariant he
+      hI := Model.mt_noInvent hi hw
+      hsem := T.sem_smul
+      hJ := fun _ _ h _ a => ⟨a.1, a.2.trans h⟩
+      hJ' := fun _ _ h _ a => ⟨a.1, a.2.trans h⟩
+      hcs := (withExit s t).funSupports_den γ
+      hcs' := (withExit s t').funSupports_den γ
+      hτs := mapSupp
+      hc := fun _ _ _ => round_safe he hw hs ht
+      hc' := fun _ _ _ => round_safe he hw hs ht'
+      hτJ := toJ }
+  have body (U : Finset A) (y : I.lab m) (p : Part A W T.Fml) (hg : supp γ ⊆ U)
+      (hy : Supports (↑U : Set A) (Tree.ret y : T.Tr (I.lab m))) (hm : (y, p) ∈ J U) :
+      EquivRev I.Mt T.sem U (Tree.bind ((withExit s t).den γ y) (Tree.rmap τ))
+        ((withExit s t').den γ (τ y)) p := by
+    obtain ⟨⟨O, hO⟩, hp⟩ := hm
+    have cmp := (afterEq he hw hs).slet eq
+    have v := (cmp γ y (p, o.set O) hO U (Finset.union_subset hg (supp_of_supports_ret hy)) hp).2.2
+    change EquivRev I.Mt T.sem U
+      (Tree.bind ((t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup)))).den γ y) ((afterExit s m').den γ))
+      (Tree.bind ((h.ssubst t').den γ y) ((afterExit s m').den γ)) p at v
+    rw [move_map map, CTm.den_ssubst_lab, map, Tree.ret_bind] at v
+    exact v
+  exact ⟨H, body⟩
 
 include he hi hw hl in
 theorem feedback_partial (pure : h.Pure) (hs : CValidLab L s K)
@@ -109,40 +151,7 @@ theorem feedback_partial (pure : h.Pure) (hs : CValidLab L s K)
     Pool.ShowsFinS I.Mt T.sem (fun _ => ∅) D u v q.1 ∧ Pool.LeRev I.Mt T.sem D v u q.1 := by
   obtain ⟨τ, map, mapSupp⟩ := pure.exists_map γ
   let J := Machine.namesPost (postD M γ q.2)
-  let J' := Machine.namesPost (postD M' γ q.2)
-  have toJ : ∀ U y p, (y, p) ∈ J U → (τ y, p) ∈ J' U := by
-    rintro U y p ⟨⟨O, hO⟩, hp⟩
-    have r := hh γ y (p, q.2.set O) hO ((supp γ ∪ supp y) ∪ supp p)
-      Finset.subset_union_left Finset.subset_union_right
-    unfold SC.SafeAt at r
-    rw [map, postD_set] at r
-    exact ⟨r.unfold.ret _ rfl, hp⟩
-  have H : UnifHypRev I.Mt T.sem J J' (supp γ) ((round s t).den γ) ((round s t').den γ) τ :=
-    { hW := hw
-      hM := Model.mt_persAct hl hw
-      hE := Model.mt_equivariant he
-      hI := Model.mt_noInvent hi hw
-      hsem := T.sem_smul
-      hJ := fun _ _ h _ a => ⟨a.1, a.2.trans h⟩
-      hJ' := fun _ _ h _ a => ⟨a.1, a.2.trans h⟩
-      hcs := (round s t).funSupports_den γ
-      hcs' := (round s t').funSupports_den γ
-      hτs := mapSupp
-      hc := fun _ _ _ => round_safe he hw hs ht
-      hc' := fun _ _ _ => round_safe he hw hs ht'
-      hτJ := toJ }
-  have body (U : Finset A) (y : I.lab m) (p : Part A W T.Fml) (hg : supp γ ⊆ U)
-      (hy : Supports (↑U : Set A) (Tree.ret y : T.Tr (I.lab m))) (hm : (y, p) ∈ J U) :
-      EquivRev I.Mt T.sem U (Tree.bind ((round s t).den γ y) (Tree.rmap τ))
-        ((round s t').den γ (τ y)) p := by
-    obtain ⟨⟨O, hO⟩, hp⟩ := hm
-    have cmp := (afterEq he hw hs).slet eq
-    have v := (cmp γ y (p, q.2.set O) hO U (Finset.union_subset hg (supp_of_supports_ret hy)) hp).2.2
-    change EquivRev I.Mt T.sem U
-      (Tree.bind ((t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup)))).den γ y) ((after s m').den γ))
-      (Tree.bind ((h.ssubst t').den γ y) ((after s m').den γ)) p at v
-    rw [move_map map, CTm.den_ssubst_lab, map, Tree.ret_bind] at v
-    exact v
+  obtain ⟨H, body⟩ := withExit_square he hi hw hl hs ht ht' hh eq γ q.2 τ map mapSupp
   obtain ⟨O, hO⟩ := q.2.exists_set
   have inv : (x, q.1) ∈ J D := ⟨⟨O, by rw [hO]; exact had⟩, part⟩
   have hx : Supports (↑D : Set A) (Tree.ret x : T.Tr (I.lab m)) :=

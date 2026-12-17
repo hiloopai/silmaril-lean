@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformReserve.History.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolBridgeFin.Thms
 
 /-!
 # A named observer testing whole prefixes at its marks
@@ -218,6 +219,50 @@ end
 variable {Sp : Finset A → Set (Part A W F)} {G : Finset A}
   {c d : Tree (thrSigF A F S).R X} {p : Part A W F}
   {q : E.Q} {a : A} {T : Tbl A W F} {o : Option F}
+
+omit [∀ k, Nominal A (S.Arg k)] in
+private theorem watch_div (w : List (Event E)) :
+    (sys M sem (watch D r)).Div (attach s w) ↔ (sys M sem E).Div s := by
+  have project : ∀ u v, (sys M sem (watch D r)).step u v →
+      (sys M sem E).step (extract u).state (extract v).state := by
+    rintro _ _ ⟨hf, hs, hd⟩
+    exact .mk hf hs hd
+  exact ⟨Sys.div_of (R := fun u v => (extract u).state = v)
+    (fun _ _ _ h hs => h ▸ ⟨_, project _ _ hs, rfl⟩) (fun _ _ h hb => h ▸ hb) rfl,
+    Sys.div_of (R := fun u v => attach u w = v)
+      (fun _ _ _ h hs => h ▸ ⟨_, attach_step w hs, rfl⟩) (fun _ _ h hb => h ▸ hb) rfl⟩
+
+omit [∀ k, Nominal A (S.Arg k)] in
+private theorem extract_word {t : State S E} {w : List (Event E)}
+    (h : (sys M sem (watch D r)).Reach (attach s []) (attach t w)) : Along M sem E w s t := by
+  obtain ⟨v, hv, eq⟩ := extract_reach h
+  change w = v at eq
+  exact eq.symm ▸ hv
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- Literal finite histories, including autonomous divergence after the
+word, require no inclusion hypothesis about infinitely marked runs. -/
+theorem finite_inclusion (h : ShowsFinS M sem Sp G c d p)
+    (div : ∀ (E : Env A W F X) [MulAction (FinPerm A) E.Q] (q q' : E.Q),
+      Start E D T a p o q → Fits sem (Cfg.one T a c p o) (E.part q) →
+      DivAt M sem E D (Cfg.one T a c p o) q q' → DivAt M sem E D (Cfg.one T a d p o) q q')
+    (hd : G ⊆ D) (start : Start E D T a p o q) (ok : StopOk sem Sp o)
+    (fit : Fits sem (Cfg.one T a c p o) (E.part q)) :
+    FiniteInclusion M sem E D (Cfg.one T a c p o) (Cfg.one T a d p o) q := by
+  let r : ℕ → Checkpoint S E := fun _ => ⟨(D, Cfg.one T a c p o, q), []⟩
+  have st : Start (watch D r) D T a p o ⟨q, []⟩ :=
+    ⟨named start.env, start.id, start.tbl, start.part, start.tok,
+      fun π hp => congrArg (fun y => Memory.mk y []) (start.state π hp)⟩
+  constructor
+  · intro w V σ q' hr he
+    obtain ⟨_, U, path⟩ := h.ends _ D _ a T o hd st ok fit σ ⟨q', w⟩ ⟨he, V, attach_reach [] hr⟩
+    exact ⟨U, extract_word path⟩
+  · intro w V σ q' hr
+    obtain ⟨U, τ, path⟩ := h.covers _ D _ a T o hd st ok fit ⟨q', w⟩ ⟨V, σ, attach_reach [] hr⟩
+    exact ⟨U, τ, extract_word path⟩
+  · intro w V σ q' hr dv
+    obtain ⟨U, τ, path, endDiv⟩ := div (watch D r) _ ⟨q', w⟩ st fit ⟨V, σ, attach_reach [] hr, (watch_div w).2 dv⟩
+    exact ⟨U, τ, extract_word path, (watch_div w).1 endDiv⟩
 
 omit [∀ k, Nominal A (S.Arg k)] in
 /-- Transfer every infinite marked path to one target path. Each target

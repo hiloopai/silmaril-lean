@@ -9,8 +9,8 @@ are independent extensions of the [designated release][release].
 
 **A source variant makes the outer rule derivable.** Local bodies
 also admit name loss under the token condition below, even in an
-infinite loop. In general, exactly two forward tests remain open
-on this heap. The [counterexample on a different SC machine][negative]
+infinite loop. Only the forward test for infinitely marked runs remains
+open on this heap. The [counterexample on a different SC machine][negative]
 has no inner proof of its premise.
 
 [Hidden names and infinite paths](uniform-reserve.md) extends these
@@ -37,11 +37,14 @@ Write `u` for the original loop and `v` for the mapped loop.
 | --- | --- | --- |
 | Complete finite pool and observer endpoint (`Ends`) | Proved | Proved |
 | Reachable observer state (`Covers`) | Proved | Proved |
-| Autonomous divergence at a given observer endpoint (`DivAt`) | Open in general | Proved |
+| Autonomous divergence at a given observer endpoint (`DivAt`) | [Proved](uniform-swap.md) | Proved |
 | One path with infinitely many marked moves (`Infs`) | Open in general | Proved |
 
-`feedback_partial` proves the six inclusions. `feedback_iff_infinite`
-shows that the other two together are necessary and sufficient.
+`feedback_partial` proves both finite tests and the full reverse order.
+`feedback_iff_infinite` reduces equality to the two forward infinite tests.
+On the standard heap, [`Std.fixUnif_divAt`](uniform-swap.md) settles
+divergence. `Std.fixUnif_failure_iff` characterizes the remaining
+obstruction by two source inputs differing by one private swap.
 `Std.fixUnif_iff_of_der` takes all four typings from the fixed standard
 calculus and the **outer** square from the same calculus with only
 unrestricted outer `fixUnif` excluded. A separate finite witness for

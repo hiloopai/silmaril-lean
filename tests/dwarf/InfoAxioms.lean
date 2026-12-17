@@ -7,6 +7,8 @@ import all Silmaril.Dwarf.Info.Traversal.Tests
 import all Silmaril.Dwarf.Info.Traversal.Thms
 import all Silmaril.Dwarf.Info.Framing.Tests
 import all Silmaril.Dwarf.Info.Framing.Thms
+import all Silmaril.Dwarf.Info.GnuViews.Tests
+import all Silmaril.Dwarf.Info.GnuViews.Thms
 import all Silmaril.Dwarf.Info.Legality.Tests
 import all Silmaril.Dwarf.Info.Legality.Thms
 import all Silmaril.Dwarf.Info.Packed.Tests

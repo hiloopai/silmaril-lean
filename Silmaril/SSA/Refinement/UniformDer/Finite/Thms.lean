@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.UniformDer.Variant.Thms
+public import Silmaril.SSA.Refinement.UniformDer.Finite.Defs
 import Silmaril.Proofs.SSA.Refinement.UniformDer.Finite
 
 /-!
@@ -29,6 +29,26 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   {M' : LTyR T.parts Γ m'} {s : CTm T Γ ξ l (.lab k)}
   {h : CTm T Γ ξ m' (.lab m)} {t : CTm T Γ ξ (.prod k m) (.lab m)}
   {t' : CTm T Γ ξ (.prod k m') (.lab m')}
+
+/-- Naturality moves the common exit inside feedback. -/
+theorem round_loop (γ : I.env Γ) (x : I.lab m) :
+    (CTm.fix s t).den γ x = Tree.dagger ((withExit s t).den γ) x := Proofs.round_loop γ x
+
+/-- The typed square and typings give the tree-level invariants and
+both one-round orders with the actual exit built in. -/
+theorem withExit_square (hs : CValidLab L s K)
+    (ht : CValidLab (.prod K M) t M) (ht' : CValidLab (.prod K M') t' M')
+    (hh : CValidLab M' h M) (eq : Square (EqSem.pool T he hi hw hl) K M M' t t' h)
+    (γ : I.env Γ) (o : Obs) (τ : I.lab m → I.lab m')
+    (map : ∀ x, h.den γ x = Tree.ret (τ x)) (mapSupp : FunSupports (↑(supp (𝔸 := A) γ) : Set A) τ) :
+    let J := Machine.namesPost (postD M γ o)
+    let J' := Machine.namesPost (postD M' γ o)
+    let c := (withExit s t).den γ
+    let c' := (withExit s t').den γ
+    UnifHypRev I.Mt T.sem J J' (supp γ) c c' τ ∧
+      ∀ U y p, supp γ ⊆ U → Supports (↑U : Set A) (Tree.ret y : T.Tr (I.lab m)) →
+        (y, p) ∈ J U → EquivRev I.Mt T.sem U (Tree.bind (c y) (Tree.rmap τ)) (c' (τ y)) p :=
+  Proofs.withExit_square he hi hw hl hs ht ht' hh eq γ o τ map mapSupp
 
 /-- All finite observations transfer to the projected loop, and
 all four observations transfer back. This includes the common exit. -/

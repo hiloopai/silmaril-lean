@@ -18,8 +18,10 @@ variable {p : Profile} {u : DebugUnit}
 /-- Intersection of the attribute classes and the actual form classes. -/
 theorem attributeClass_sound {v : Version} {n f : Nat} {c : Class}
     (ok : attributeClass p v n f = some c) :
-    c ∈ classes p v n ∧ c ∈ formClasses v f :=
-  ⟨List.mem_of_find?_eq_some ok, List.contains_iff_mem.mp (List.find?_some ok)⟩
+    c ∈ classes p v n ∧ c ∈ formClasses v f := by
+  unfold attributeClass at ok
+  split at ok <;> try contradiction
+  exact ⟨List.mem_of_find?_eq_some ok, List.contains_iff_mem.mp (List.find?_some ok)⟩
 
 theorem check_iff : u.check p ↔ u.WellFormed p :=
   Proofs.Dwarf.Info.check_iff u
