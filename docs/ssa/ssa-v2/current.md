@@ -90,7 +90,20 @@ Krishnaswami’s **printed** signature in §1.1 also requires the
 heap equations of §§4.7–4.8. S2 with those equations remains
 open. In the empty-table instance the negative result settles
 the [fresh-address test](comparisons/base-isolated-cell.md).
-Both record rules remain open. For exact smaller targets,
+Both record rules remain open.
+
+**Why can't the same interpretation refute §1.9?**
+In [`SSA.RecordObstruction.Inline`](../../../Silmaril/SSA/RecordObstruction/Inline/Thms.lean),
+`meet_iff` splits the interpreted equation into the two premise
+tests. `hide_iff` tests the weakened labels with the three key
+expressions from the original context. The witness-context
+premise passes every such test, for **any** witness sort.
+Weakening goes the other way and can introduce new keys.
+Thus `meet` and `hide` prove that this interpretation accepts
+both conclusions whenever their premises are derivable.
+Acceptance supplies no finite derivation.
+
+For exact smaller targets,
 use [`RecordBasis.all_failure_iff`](../../../Silmaril/SSA/RecordBasis/Witness/Thms.lean).
 Existential hiding fails in some context iff binary meet fails
 on disjoint minimal heaps or hiding fails the narrower
@@ -126,7 +139,7 @@ grade at its ordinary weakened entry, even in partial mode.
 
 ```sh
 p=Silmaril.SSA.BasePreservation
-lake build --wfail +$p.DiscardName.Thms +$p.InlineModel.Thms
+lake build --wfail +$p.DiscardName.Thms +Silmaril.SSA.RecordObstruction.Inline.Thms
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/InlineOpening.lean
 ```
 
