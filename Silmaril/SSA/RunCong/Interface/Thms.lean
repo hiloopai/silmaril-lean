@@ -48,13 +48,16 @@ theorem RunCong.frame (hw : NomSepAlg.W1 A W) : RunCong.Frame T :=
 
 namespace PoolRelRuns
 
-theorem _root_.SSA.SC.PoolRelRuns.valid (h : PoolRelRuns T Q Sp D c d p) : Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
+theorem _root_.SSA.SC.PoolRelRuns.valid (h : PoolRelRuns T Q Sp D c d p) :
+    Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
   h.safe
 
-theorem _root_.SSA.SC.PoolRelRuns.valid' (h : PoolRelRuns T Q Sp D c d p) : Pool.ValidRuns I.Mt T.sem Q Sp D d p :=
+theorem _root_.SSA.SC.PoolRelRuns.valid' (h : PoolRelRuns T Q Sp D c d p) :
+    Pool.ValidRuns I.Mt T.sem Q Sp D d p :=
   h.2.1
 
-theorem _root_.SSA.SC.PoolRelRuns.equiv (h : PoolRelRuns T Q Sp D c d p) : Pool.EquivR I.Mt T.sem Sp D c d p :=
+theorem _root_.SSA.SC.PoolRelRuns.equiv (h : PoolRelRuns T Q Sp D c d p) :
+    Pool.EquivR I.Mt T.sem Sp D c d p :=
   h.2.2
 
 export _root_.SSA.SC.PoolRelRuns (valid valid' equiv)
@@ -72,7 +75,8 @@ variable (hw : NomSepAlg.W1 A W) (hm : ∀ a, I.Mt.PersAct a)
 
 include hw hm he hi in
 /-- Compatibility form. Row 1 is now built into the concrete rule. -/
-theorem bind_of (_right : BindRight T) : BindRule T (PoolRelRuns T) :=
+theorem bind_of (right : BindRight T) : BindRule T (PoolRelRuns T) :=
+  let _ : BindRight T := @right
   fun _ _ _ hd hd' hsd _ h k => bind hw hm he hi hd hd' hsd h k
 
 include hw hm he hi in
@@ -122,7 +126,8 @@ def EqSemRuns.poolOf (T : ThrModel I.toInterpretation N)
 def EqSemRuns.poolOfBindIter (T : ThrModel I.toInterpretation N)
     (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
     (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
-    (_right : BindRight T) (iter : Iter T) : EqSemRuns T :=
+    (right : BindRight T) (iter : Iter T) : EqSemRuns T :=
+  let _ : BindRight T := @right
   ofPool T he hi hw hl iter.inf
 
 namespace PoolRelRuns

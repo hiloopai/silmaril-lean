@@ -38,6 +38,12 @@ example (q : Monotone Q) (sp : Monotone Sp) (eq : PoolRelR T Q Sp D c d p) :
     Pool.ValidRuns I.Mt T.sem Q Sp D d p :=
   (eq.poolRelRuns q sp).symm.safe
 
+-- The compatibility constructor reduces to the source constructor.
+example (he : I.mach.Equivariant) (hi : I.mach.NoInvent) (hw : NomSepAlg.W1 A W)
+    (hl : ∀ a, I.mach.LocalAct a) (right : BindRight T) (iter : Iter T) :
+    EqSemRuns.poolOfBindIter T he hi hw hl (right := right) iter =
+      SSA.SC.EqSemRuns.ofPool T he hi hw hl iter.inf := rfl
+
 -- Compatibility with the earlier constructor.
 example (hw : NomSepAlg.W1 A W) (hm : ∀ a, I.Mt.PersAct a)
     (he : I.Mt.Equivariant) (hi : I.Mt.NoInvent)
