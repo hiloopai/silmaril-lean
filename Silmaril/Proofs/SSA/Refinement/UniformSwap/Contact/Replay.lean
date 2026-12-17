@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.UniformSwap.Contact.Defs
+public import Silmaril.SSA.Refinement.UniformSwap.Contact.Watch.Defs
 
 /-!
 # Independent changes of names up to first contact
@@ -81,33 +81,46 @@ theorem map_reserved (π : FinPerm A) (fix : ∀ i ∉ D, π i = i) : D.map π.t
 private abbrev peer (ps : List (FinPerm A)) (s : State S E) : State S E :=
   (s.1, s.2.1, ps.prod • s.2.2)
 
-private structure Ready (M : Machine A S W) (sem : F → Set (Part A W F))
+/-- A second monitor, tracking active permutations in a padded copy
+of the run. Only those that still act on both sides constrain a move. -/
+def masked (M : Machine A S W) (sem : F → Set (Part A W F))
+    (E : Env A W F X) [MulAction (FinPerm A) E.Q] : Sys (State S E × Set (FinPerm A)) where
+  bot u := (sys M sem E).bot u.1
+  step u v := (sys M sem E).step u.1 v.1 ∧ v.2 = {π ∈ u.2 | Shared π u.1}
+  move u b v := EMove sem E.part (fun q B N l q' => E.move q B N l b q' ∧
+    ∀ π ∈ u.2, Shared π u.1 → π • l = l ∧ π • E.part q' = E.part q') u.1 v.1 ∧
+    v.2 = {π ∈ u.2 | Shared π u.1}
+
+variable {K : Set (FinPerm A)}
+
+private structure Ready (K : Set (FinPerm A))
     (G : Finset A) (ps : List (FinPerm A)) (s : State S E) : Prop where
   commute : ∀ π ∈ ps, ∀ ρ ∈ ps, Commute π ρ
   fixed : ∀ π ∈ ps, ∀ a ∈ G, π a = a
   reserved : ∀ π ∈ ps, ∀ a ∉ s.1, π a = a
   part : ∀ π ∈ ps, π • E.part s.2.2 = E.part s.2.2
-  free : ∀ π ∈ ps, ¬ BeforeForget M sem E π s
+  mem : ∀ π ∈ ps, π ∈ K
 
 -- A discharged renaming becomes either trivial or global.
-private inductive Related (M : Machine A S W) (sem : F → Set (Part A W F))
+private inductive Related (K : Set (FinPerm A))
     (G : Finset A) (s : State S E) : State S E → Prop
-  | active (ps : List (FinPerm A)) : Ready M sem G ps s → (∀ π ∈ ps, Shared π s) →
-      Related M sem G s (peer ps s)
-  | global {t} (π : FinPerm A) : (∀ i ∈ G, π i = i) → Related M sem G s t →
-      Related M sem G s (stSmul π t)
+  | active (ps : List (FinPerm A)) : Ready K G ps s → (∀ π ∈ ps, Shared π s) →
+      Related K G s (peer ps s)
+  | global {t} (π : FinPerm A) : (∀ i ∈ G, π i = i) → Related K G s t →
+      Related K G s (stSmul π t)
 
-private theorem normalize (ps : List (FinPerm A)) (h : Ready M sem G ps u) :
-    Related M sem G u (peer ps u) := by
+omit [Infinite A] in
+private theorem normalize (ps : List (FinPerm A)) (h : Ready K G ps u) :
+    Related K G u (peer ps u) := by
   by_cases active : ∀ π ∈ ps, Shared π u
   · exact .active ps h active
   push Not at active
   obtain ⟨π, hm, lost⟩ := active
   obtain ⟨l, r, hp⟩ := List.append_of_mem hm
   have sub : ∀ ρ ∈ l ++ r, ρ ∈ ps := by simp [hp]; tauto
-  have hr : Ready M sem G (l ++ r) u :=
+  have hr : Ready K G (l ++ r) u :=
     ⟨fun a ha b hb => h.commute a (sub a ha) b (sub b hb), fun a ha => h.fixed a (sub a ha),
-      fun a ha => h.reserved a (sub a ha), fun a ha => h.part a (sub a ha), fun a ha => h.free a (sub a ha)⟩
+      fun a ha => h.reserved a (sub a ha), fun a ha => h.part a (sub a ha), fun a ha => h.mem a (sub a ha)⟩
   have small := normalize (l ++ r) hr
   have cl := Commute.list_prod_right l π fun ρ hr => h.commute π hm ρ (sub _ (List.mem_append_left _ hr))
   have cr := Commute.list_prod_right r π fun ρ hr => h.commute π hm ρ (sub _ (List.mem_append_right _ hr))
@@ -123,33 +136,32 @@ private theorem normalize (ps : List (FinPerm A)) (h : Ready M sem G ps u) :
 termination_by ps.length
 decreasing_by simp [hp]
 
-private theorem Ready.next {ps : List (FinPerm A)} (h : Ready M sem G ps u)
+private theorem Ready.next {ps : List (FinPerm A)} (h : Ready K G ps u)
     (ha : ∀ π ∈ ps, Shared π u) (e : (sys M sem E).tr u v)
-    (part : ∀ π ∈ ps, π • E.part v.2.2 = E.part v.2.2) : Ready M sem G ps v := by
+    (part : ∀ π ∈ ps, π • E.part v.2.2 = E.part v.2.2) : Ready {π ∈ K | Shared π u} G ps v := by
   have grows : u.1 ⊆ v.1 := by
     rcases e with h | ⟨b, h⟩ <;> cases h <;>
       exact Finset.subset_union_left.trans Finset.subset_union_left
   exact ⟨h.commute, h.fixed, fun a mem i hv => h.reserved a mem i fun hu => hv (grows hu),
-    part, fun a mem c => h.free a mem (.pre (ha a mem) e c)⟩
+    part, fun a mem => ⟨h.mem a mem, ha a mem⟩⟩
 
 variable (en : E.Named G) (he : M.Equivariant)
   (hs : ∀ (π : FinPerm A) (φ : F) (p : Part A W F), p ∈ sem φ → π • p ∈ sem (π • φ))
 
 include en he hs in
-private theorem forward : Sys.Sim (live (sys M sem E)) (sys M sem E) (Related M sem G) where
+private theorem forward : Sys.Sim (masked M sem E) (sys M sem E) (fun x => Related x.2 G x.1) where
   bot := by
-    intro u v h hb
+    rintro ⟨u, K⟩ v h hb
     induction h with
     | active => exact hb
     | global π fix _ ih => exact (sys_smul he hs en fix).bot _ _ rfl ih
   step := by
-    intro u v w h hw
+    rintro ⟨u, K⟩ v ⟨w, K'⟩ h ⟨e, rfl⟩
     induction h with
     | global π fix _ ih =>
       obtain ⟨y, e, r⟩ := ih
       exact ⟨_, EStep.smul he hs π (en.part π fix) e, .global π fix r⟩
     | active ps r act =>
-      obtain ⟨e, _⟩ := hw
       have fix : ∀ i ∈ G, ps.prod i = i := fun i hi => product_fixes_name ps i fun π h => r.fixed π h i hi
       have eq := (en.part ps.prod fix u.2.2).trans (product_fixes ps _ r.part)
       refine ⟨peer ps w, ?_, normalize ps (r.next act (.inl e) ?_)⟩
@@ -160,22 +172,21 @@ private theorem forward : Sys.Sim (live (sys M sem E)) (sys M sem E) (Related M 
       · cases e
         exact r.part
   move := by
-    intro u v b w h hw
+    rintro ⟨u, K⟩ v b ⟨w, K'⟩ h ⟨e, rfl⟩
     induction h with
     | global π fix _ ih =>
       obtain ⟨bit, y, e, keep, r⟩ := ih
       obtain ⟨bit', _, e', keep', rfl⟩ := (sys_smul he hs en fix).move _ _ _ _ rfl e
       exact ⟨bit', _, e', keep' ∘ keep, .global π fix r⟩
     | active ps r act =>
-      obtain ⟨e, tail⟩ := hw
-      have advance := r.next act (.inr ⟨b, e⟩)
       cases e with
-      | @mk D σ σ' q q' B N l z fit move mv fit' disj =>
-        have intact : ∀ π ∈ ps, π • l = l ∧ π • E.part q' = E.part q' := by
-          intro π hp
-          by_contra fail
-          apply r.free π hp (.touch (act π hp) (b := b) ?_ tail)
-          exact EMove.mk fit ⟨move, not_and_or.mp fail⟩ mv fit' disj
+      | @mk D σ σ' q q' B N l z fit m mv fit' disj =>
+        obtain ⟨move, ok⟩ := m
+        have raw : (sys M sem E).move (D, σ, q) b (D ∪ N ∪ supp z.1, σ', q') :=
+          EMove.mk fit move mv fit' disj
+        have advance := r.next act (.inr ⟨b, raw⟩)
+        have intact : ∀ π ∈ ps, π • l = l ∧ π • E.part q' = E.part q' :=
+          fun π hp => ok π (r.mem π hp) (act π hp)
         let π := ps.prod
         have fix : ∀ i ∈ G, π i = i := fun i hi => product_fixes_name ps i fun ρ h => r.fixed ρ h i hi
         have off : ∀ i ∉ D, π i = i := fun i hi => product_fixes_name ps i fun ρ h => r.reserved ρ h i hi
@@ -194,14 +205,40 @@ private theorem forward : Sys.Sim (live (sys M sem E)) (sys M sem E) (Related M 
         exact EMove.mk (left.symm ▸ fit) next (by rwa [left, right]) (right.symm ▸ fit') disj
 
 include en he hs in
+theorem unmask {σ : Cfg A S W F X} {q : E.Q} (ps : List (FinPerm A))
+    (comm : ∀ π ∈ ps, ∀ ρ ∈ ps, Commute π ρ) (fixed : ∀ π ∈ ps, ∀ i ∈ G, π i = i)
+    (reserved : ∀ π ∈ ps, ∀ i ∉ D, π i = i)
+    (part : ∀ π ∈ ps, π • E.part q = E.part q)
+    (yes : (masked M sem E).Inf ((D, σ, q), {π | π ∈ ps})) :
+    Infs M sem E D σ (ps.prod • q) :=
+  (forward en he hs).inf (normalize ps (u := (D, σ, q)) ⟨comm, fixed, reserved, part, fun _ h => h⟩) yes
+
+private theorem mask_if_free :
+    Sys.Sim (live (sys M sem E)) (masked M sem E)
+      (fun u v => v.1 = u ∧ ∀ π ∈ v.2, ¬ BeforeForget M sem E π u) where
+  bot := by rintro u ⟨_, K⟩ ⟨rfl, _⟩ h; exact h
+  step := by
+    rintro u ⟨_, K⟩ w ⟨rfl, free⟩ ⟨e, _⟩
+    exact ⟨(w, _), ⟨e, rfl⟩, rfl, fun π hp c => free π hp.1 (.pre hp.2 (.inl e) c)⟩
+  move := by
+    rintro u ⟨_, K⟩ b w ⟨rfl, free⟩ ⟨e, tail⟩
+    refine ⟨b, (w, _), ⟨?_, rfl⟩, id, rfl, fun π hp c => free π hp.1 (.pre hp.2 (.inr ⟨b, e⟩) c)⟩
+    cases e with
+    | mk fit move mv fit' disj =>
+      refine EMove.mk fit ⟨move, ?_⟩ mv fit' disj
+      intro π hp shared
+      by_contra fail
+      apply free π hp (.touch shared (b := b) ?_ tail)
+      exact EMove.mk fit ⟨move, not_and_or.mp fail⟩ mv fit' disj
+
+include en he hs in
 theorem infs_peer {σ : Cfg A S W F X} {q : E.Q} (ps : List (FinPerm A))
     (comm : ∀ π ∈ ps, ∀ ρ ∈ ps, Commute π ρ) (fixed : ∀ π ∈ ps, ∀ i ∈ G, π i = i)
     (reserved : ∀ π ∈ ps, ∀ i ∉ D, π i = i)
     (part : ∀ π ∈ ps, π • E.part q = E.part q)
     (free : ∀ π ∈ ps, ¬ BeforeForget M sem E π (D, σ, q))
     (yes : Infs M sem E D σ q) : Infs M sem E D σ (ps.prod • q) :=
-  (forward en he hs).inf (normalize ps (u := (D, σ, q)) ⟨comm, fixed, reserved, part, free⟩)
-    (live_inf yes)
+  unmask en he hs ps comm fixed reserved part (mask_if_free.inf ⟨rfl, free⟩ (live_inf yes))
 
 include en he hs in
 theorem infs_pool {σ : Cfg A S W F X} {q : E.Q} (π : FinPerm A)
