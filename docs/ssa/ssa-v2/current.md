@@ -13,7 +13,7 @@ The 45 notes through `b386361f1474bef0a1fa8e1767dde391a16f02b7`
 include the [new pool names](krishnaswami-pool-orders.md),
 [decision 71 on effects](run-effects.md) and
 [physical RA erasure](krishnaswami-relabel-sound.md). This guide covers
-[public main through `a3aaab3480`](https://github.com/hiloopai/silmaril-lean/commit/a3aaab34805bc18305450f6f2fb4dd1ba8c1d615)
+[public main through `3b4549f7bc`](https://github.com/hiloopai/silmaril-lean/commit/3b4549f7bc608553463b7e0c06bdec59f4cab705)
 and Silmaril’s [new proofs of hiding across cuts](comparisons/label-cuts.md).
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -79,18 +79,9 @@ settle the original base rules.
 | Outer loop uniformity | For the **standard heap**, transfer forward inclusion of infinitely marked runs. [Joining the source children or cofinal checkpoints](comparisons/mark-uniformity.md) suffices. [Delay bounds](comparisons/run-uniformity.md) give a necessary and sufficient test. Possible joint deadlock already agrees. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
 | Loop simulation | [Case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md) have precise criteria. Case (c) holds for [confined bodies](comparisons/loop-conversion.md), with finite conversion outcomes sufficient in reverse, and [reversible representation changes with threaded bodies](comparisons/loop-factor.md). Silent terminating conversions that change the owned part need not be reversible. The unrestricted threaded claim, including the reverse with one conversion outcome, remains open. |
 
-Two further hand arguments need more precise premises.
-
-- **CAS §4.5.** The [step-one invariant](../../../Silmaril/SSA/KrishnaswamiDec16/RA/Inv/Defs.lean)
-  `RInv` cannot imply the [native world](../../../Silmaril/SSA/Krishnaswami599/RA/Atomic/World/Defs.lean)
-  `Good` at the same set of known names `D` in general.
-  [`WholeToken.unknown_view`](../../../Silmaril/SSA/WholeToken/Thms.lean)
-  advances the main view at a key outside `D`. Currency and `RInv`
-  persist while `Good.vD` fails. A bridge must bound view support
-  or allow a larger `D`. The closed triple has its own initialization proof.
-- **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
-  still needs a premise on which resources the other operation uses.
-  The guarded swap of two acquisitions covers a special case.
+**Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
+still needs a premise on which resources the other operation uses.
+The guarded swap of two acquisitions covers a special case.
 
 [Completeness and other conjectures](release.md#questions-distinct-from-these-obligations),
 atomic masking, equality for arbitrary atomic programs and total
@@ -219,6 +210,7 @@ on two machines. It supplies no arbitrary atomic equation.
 | Starting point | Result |
 | --- | --- |
 | Closed, non-atomic SC program valid on runs | [Transfer to RA](comparisons/closed-over.md) at a current owned view and an empty principal stop post. Erased outcomes and possible deadlock agree. The [withdrawn race example](comparisons/resource-bounds-5f29657e.md) already fails the SC premise. |
+| Step-one pool to native RA world, CAS §4.5 | [`CASWorldBridge.typed_closed`](comparisons/cas-world-bridge.md) gives both invariants at the same known names at every reachable state of a closed, resource-valid standard program from a valid framed start. For arbitrary snapshots, `world_iff` checks support of views, memory and tokens and a fallback formula for detached children. Enlarging the known names alone can fail. |
 | Program mixing ordinary and atomic operations | [Strong SC ⊆ RA ⊆ SC♭](comparisons/mixed-sc-bounds.md) for successful behaviors. Exclude reachable RA faults for the lower bound. Use consecutive histories for the upper. With both premises, agreement of each readable CAS mismatch with the latest value suffices for exact strong-SC outcomes and deadlock. Both inclusions can be strict. |
 | An atomic operation | Krishnaswami’s [nine clauses](krishnaswami-stage-clauses.md) include allocation, compare-and-swap (CAS), exchange and unshare. [Caller rules and Sail replies](comparisons/cas-stage.md) distinguish ownership transfer on success from a pure mismatch fact. [Discarding a CAS](comparisons/cas-discard.md) can change the next reply. |
 | A region or label typed at the atomic stage | [Stage validity](krishnaswami-stage-sound.md) at either mode excludes `roInv`, `eqEffectReg` and `eqEffectLab` at flag `false`. [Generic safety](lockset-runs.md) needs only the first exclusion. Silmaril’s [physical RA and strong SC triples](comparisons/atomic-stage-adequacy.md) cover each region or label input from a heap precondition with empty cells and thread resources. RA requires a current owned part. The frame may be stale. Neither mode guarantees termination. |
