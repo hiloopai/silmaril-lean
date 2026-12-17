@@ -82,6 +82,13 @@ declaration namespace is `SSA`. For `lean/SSA/X/Y.lean`, the public import is
 The [original guide](../../docs/ssa/guides/ssa-krishnaswami.md) identifies the public
 results, their assumptions, Silmaril's changes and further references.
 
+## Abstract SC equality rules on runs
+
+At `dd6c851bb38845ae472ca052188a7c475d60ca92`, Krishnaswami derives
+the typed equality rules from the abstract run interface. The
+[guide](../../docs/ssa/ssa-v2/comparisons/eqsem-runs-rules.md)
+identifies his proofs, the source blob and Silmaril’s two bridges.
+
 ## Other versions and attribution
 
 | Revision | Guides |
