@@ -76,6 +76,17 @@ theorem soundRestricted {j : Vff77e904.Ref.CJudg (thr 𝔸) (eff 𝔸)}
       fun _ => poolEqRuns 𝔸 :=
   soundWithSelectedLaws (fun _ hb => (hb.1 rfl).elim) (fun _ hb => (hb.2 rfl).elim) h
 
+/-- The same conclusion for a derivable total region follows via the original induction.
+This route only uses enabled uniformity. It gives no triple for an arbitrary local
+region assumed valid in the hereditary relation. -/
+theorem regionByInclusion (hU : ∀ b, R b .fixUnif → (poolEqRuns 𝔸).Unif)
+    {Γ : Ctx sigD16} {ξ : Comp Γ} {l : sigD16.LTy}
+    {L : LTyR (thr 𝔸).parts Γ l} {r : CTm (thr 𝔸) Γ ξ l .reg}
+    {P : CAssn (thr 𝔸) Γ} {ε : (eff 𝔸).E Γ}
+    (h : Va743ddf4.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R (.reg .tot L r P ε)) :
+    (scTotCl (thr 𝔸)).ValidReg L r P ∧ V4b3f8f5b.SC.CEffRegR L r P ((eff 𝔸).fx ε) :=
+  ⟨Va743ddf4.SC.Std.CDerOn.totCl_std hU h, (Va743ddf4.SC.Std.CDerOn.sound_std hU h).2⟩
+
 /-- Compose conditional region soundness with the closed-program end theorem. -/
 theorem closedTriple (hLoc : TotClLocalEnds (thr 𝔸))
     (hU : ∀ b, R b .fixUnif → (poolEqRuns 𝔸).Unif)

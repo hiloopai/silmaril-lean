@@ -60,9 +60,16 @@ configuration would witness `DivAt` by reflexive reachability.
   `fixUnifN`. Arbitrary-map `fixUnif` still requires
   `∀ b, R b .fixUnif → (poolEqRuns 𝔸).Unif`.
 
-The earlier `totCl_std` and `totCl_std_lab` first use original
-total soundness, then include the result in (T⇓). They require only
-the enabled uniformity premise. This revision leaves `CJudg.Sem`
+The header also imports the [earlier standard results][inclusion]
+`SSA.Va743ddf4.SC.Std.CDerOn.totCl_std` and `totCl_std_lab`.
+These use original total soundness followed by inclusion in (T⇓).
+The client `regionByInclusion` combines this route with the original
+effect conclusion and only assumes enabled uniformity. It applies
+to a **derivation**. It gives no original triple from hereditary
+validity alone for an arbitrary local region, as `TotClLocalEnds`
+would require.
+
+This revision leaves `CJudg.Sem`
 and the rule set unchanged. The change to `Conc/TotClSafety.lean`
 is commentary only. See Krishnaswami's `notes/concurrent/total-runs.md`
 §10.7 (P6), `invariant-safety.md` §7.12 and `theorems.md` §6.3
@@ -119,6 +126,7 @@ the versioned headers, import and name adaptations, clients and checks.
 [std]: ../../../Silmaril/SSA/KrishnaswamiTotalSound/Std/TotCl/Thms.lean
 [old]: krishnaswami-det-thru-all.md
 [induction]: krishnaswami-sound-in.md
+[inclusion]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Std/TotCl/Thms.lean
 [map]: ../../../tests/ssa/total-sound/names.tsv
 [client]: ../../../tests/ssa/krishnaswami/TotalSound.lean
 [audit]: ../../../tests/ssa/krishnaswami/TotalSoundAudit.lean
