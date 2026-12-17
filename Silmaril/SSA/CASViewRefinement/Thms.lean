@@ -4,6 +4,7 @@ public import Silmaril.SSA.CASViewRefinement.Defs
 import Silmaril.Proofs.SSA.CASViewRefinement.Action
 import Silmaril.Proofs.SSA.CASViewRefinement.Scheduler
 import Silmaril.Proofs.SSA.CASViewRefinement.Runs
+import Silmaril.Proofs.SSA.CASViewRefinement.Prefix
 
 /-!
 # One-way CAS refinement on the physical RA scheduler
@@ -56,5 +57,32 @@ theorem Below.refines (h : Below c m d n) (safe : ¬ RPoolFaults (Atomic.mach A)
 /-- Inclusion for the author's fault-sensitive order on sets of erased outcomes. -/
 theorem Refines.observed_le (h : Refines c m d n) : Pool.OutLe (observed c m) (observed d n) :=
   Proofs.observed_le h
+
+variable {h : Hist A} {l : A} {w y : Val A} {r : Tree (thrSig A (Atomic.asig A)).R X} {x : X}
+
+omit [DecidableEq A] [Infinite A] in
+/-- On a chain the last value alone decides whether a match can write. -/
+theorem MismatchOnly.chain_iff (hc : h.Chain) (floor : ℕ) : MismatchOnly h floor w ↔ h.lastVal ≠ w :=
+  Proofs.chain_iff hc floor
+
+/-- Exact on arbitrary histories once the first timestamp is visible. -/
+theorem mismatchOnly_iff (e : m.val l = some ⟨h⟩) (seen : h.firstTs ≤ V.ts l) :
+    MismatchOnly h (V.ts l) w ↔ ¬ ∃ U n, CASOutcomes.Step l w y V m (.inr .unit) U n :=
+  Proofs.mismatchOnly_iff e seen
+
+/-- Factor an actual returning schedule at the ignored CAS, including successful writes. -/
+theorem discard_exits_iff (fin : Tree.FinSupp A r) :
+    RPoolExitsV (Atomic.mach A) (start (discard l w y r) V) m B x W p ↔
+      ∃ b U n, CASOutcomes.Step l w y V m b U n ∧
+        RPoolExitsV (Atomic.mach A) (start r U) n B x W p :=
+  Proofs.discard_exits_iff fin
+
+/-- A single mismatching CAS can only restrict a safe continuation. The desired
+value is arbitrary. The continuation may use any physical action or thread node. -/
+theorem discard_refines (fin : Tree.FinSupp A r) (e : m.val l = some ⟨h⟩)
+    (seen : h.firstTs ≤ V.ts l) (only : MismatchOnly h (V.ts l) w)
+    (safe : ¬ RPoolFaults (Atomic.mach A) (start r V) m) :
+    Refines (start (discard l w y r) V) m (start r V) m :=
+  Proofs.discard_refines fin e seen only safe
 
 end SSA.CASViewRefinement
