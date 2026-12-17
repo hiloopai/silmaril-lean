@@ -30,9 +30,8 @@ variable {E : Pool.Env ℕ (Heap ℕ) (thr ℕ).Fml Unit} {D : Finset ℕ} {σ :
   {t : ℕ} {T : Tbl ℕ (Heap ℕ) (thr ℕ).Fml} {o : Option (thr ℕ).Fml}
   {p z : Owned} {l r : (thr ℕ).Tr Unit}
 
-theorem turn (f : FitsAt (thr ℕ).sem σ (E.part q) z) (ht : σ.pool.val t = some (flip l r, p)) (b : Bool) :
-    (sys (model ℕ).Mt (thr ℕ).sem E).step (D, σ, q)
-      (D ∪ supp z.1, σ.setThr t (if b then l else r) p, q) := by
+theorem flip_step {g : Owned} (f : FitsAt (thr ℕ).sem σ g z) (ht : σ.pool.val t = some (flip l r, p))
+    (b : Bool) : Step (model ℕ).Mt (thr ℕ).sem σ g t ∅ (supp z.1) (σ.setThr t (if b then l else r) p) := by
   let s := (model ℕ).flipS
   let v := if b then s.l else s.r
   obtain ⟨g, parts, j⟩ := f.prod.take (Cfg.thr_mem_slots.mpr (FMap.mem_dom_of_eq_some ht))
@@ -48,6 +47,12 @@ theorem turn (f : FitsAt (thr ℕ).sem σ (E.part q) z) (ht : σ.pool.val t = so
     refine Prod.ext ?_ (supp_supports _ π fix)
     cases b <;> rfl
   erw [e, Finset.union_eq_left.mpr sub] at step
+  exact step
+
+theorem turn (f : FitsAt (thr ℕ).sem σ (E.part q) z) (ht : σ.pool.val t = some (flip l r, p)) (b : Bool) :
+    (sys (model ℕ).Mt (thr ℕ).sem E).step (D, σ, q)
+      (D ∪ supp z.1, σ.setThr t (if b then l else r) p, q) := by
+  have step := flip_step f ht b
   have a := EStep.mk (D := D) (q := q) (part := E.part) f step (by simp)
   rw [Finset.union_assoc, Finset.union_self] at a
   exact a
