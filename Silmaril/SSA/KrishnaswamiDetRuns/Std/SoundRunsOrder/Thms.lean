@@ -51,19 +51,9 @@ theorem CDerOn.reg_order_std {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {k : SSA.S
 
 end
 
-end SSA.V4b3f8f5b.SC.Std
-
-namespace SSA.V4b3f8f5b.SC.Std
-
-open _root_.SSA.Designated _root_.SSA.Designated.Ref _root_.SSA.Designated.SC
-open _root_.SSA.Designated.SC.Std
-open _root_.SSA.Std (sigD16 equivariantD16 noInventD16 localActD16)
-open _root_.SSA.Ref (CRuleD16)
-open Nom SepAlg
-open scoped Pointwise ProdAlg
-
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
+/-- Assemble satisfaction from the fork, read-only, heap and observation laws. -/
 theorem satOrder_std (hF : Ref.PoolForkLawsRuns (thr 𝔸) (eff 𝔸))
     (hRo : Ref.PoolRoLawsOrder (thr 𝔸) (eff 𝔸))
     (hAx : ∀ {Γ : Ctx sigD16} {ξ : Comp Γ} {k : sigD16.LTy} {L : LTyR (thr 𝔸).parts Γ k}
@@ -78,6 +68,7 @@ theorem satOrder_std (hF : Ref.PoolForkLawsRuns (thr 𝔸) (eff 𝔸))
   Ref.satOrder_ofPool SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 hF hRo
     (poolInnerLawsRuns SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 not_blocked hAx hOD) b
 
+/-- Use tree-level read-only laws together with a return bound in total mode. -/
 theorem satOrder_std_ofTrees (hF : Ref.PoolForkLawsRuns (thr 𝔸) (eff 𝔸))
     (hRo : PoolRoLawsTrees (thr 𝔸)) (hEnd : Ref.RoEndsTot (thr 𝔸) (eff 𝔸))
     (hAx : ∀ {Γ : Ctx sigD16} {ξ : Comp Γ} {k : sigD16.LTy} {L : LTyR (thr 𝔸).parts Γ k}

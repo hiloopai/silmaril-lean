@@ -69,6 +69,19 @@ example : typed.RSafe (RAV.overT ℕ) :=
       T SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16)
     (by simp [rules]) (j := typed) trivial loopDer
 
+-- The predicate selected by dot notation is the historical one.
+example (b : Bool) :
+    (poolEqRuns ℕ).SatOrder (eff ℕ) (ax ℕ) b ↔
+      SSA.SC.EqSemRuns.SatOrder (poolEqRuns ℕ) (eff ℕ) (ax ℕ) b := Iff.rfl
+
+-- Assemble the revised predicate instead. The total return premise is already a theorem.
+example (fork : V4b3f8f5b.Ref.PoolForkLawsRuns T (eff ℕ))
+    (trees : SSA.Ref.PoolRoLawsTrees T) (inner : SSA.Ref.PoolInnerLawsRuns T (ax ℕ))
+    (b : Bool) : V4b3f8f5b.SC.EqSemRuns.SatOrder (poolEqRuns ℕ) (eff ℕ) (ax ℕ) b :=
+  V4b3f8f5b.Ref.satOrder_ofPool SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1
+    SSA.Std.localActD16 fork (V4b3f8f5b.Ref.poolRoLawsOrder V4b3f8f5b.SC.Std.roEndsTot_std trees)
+    inner b
+
 end
 
 end SSA.DetRunsClient

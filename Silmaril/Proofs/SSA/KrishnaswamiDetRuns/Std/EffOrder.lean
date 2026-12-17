@@ -20,30 +20,30 @@ open scoped Pointwise ProdAlg
 
 noncomputable section
 
-variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {k : SSA.Std.sigD16.LTy}
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sigD16} {ξ : Comp Γ} {k : sigD16.LTy}
   {L : LTyR (thr 𝔸).parts Γ k}
 
 theorem CDerOn.proof_effR_std {Ax : CAx (thr 𝔸)} {R : Bool → SSA.Ref.CRuleD16 → Prop}
     (hR : ¬ R false .eqEffectReg) (hR' : ¬ R false .eqEffectLab)
     {r : CTm (thr 𝔸) Γ ξ k .reg} {P : CAssn (thr 𝔸) Γ} {ε : (eff 𝔸).E Γ}
-    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) Ax R (.reg .part L r P ε)) :
+    (h : RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) Ax R (.reg .part L r P ε)) :
     CEffRegR L r P ((eff 𝔸).fx ε) :=
   Ref.CJudg.effR_of_valid not_blocked
-    (_root_.SSA.RunOrder.Ref.CDerOn.valid_std SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 specs_valid (eff_actValid 𝔸)
+    (RunOrder.Ref.CDerOn.valid_std equivariantD16 noInventD16 Heap.w1 localActD16 specs_valid (eff_actValid 𝔸)
       hR hR' h)
 
 theorem proof_effR_forkJoin_of_der {Ax : CAx (thr 𝔸)} {R : Bool → SSA.Ref.CRuleD16 → Prop}
     (hR : ¬ R false .eqEffectReg) (hR' : ¬ R false .eqEffectLab) {P₀ : CAssn (thr 𝔸) Γ}
     (P Q : FmlIn (thr 𝔸) Γ) (c : CTm (thr 𝔸) Γ ξ (.arr .unit) .reg) (r : CTm (thr 𝔸) Γ ξ k .reg)
     {ε ε' : (eff 𝔸).E Γ}
-    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) Ax R (.reg .part L (.fork P Q c (.join (.var .z) r.wk)) P₀
+    (h : RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) Ax R (.reg .part L (.fork P Q c (.join (.var .z) r.wk)) P₀
         ε))
-    (h' : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) Ax R (.reg .part L (.slet (.lam r.wk) c) P₀ ε')) :
+    (h' : RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) Ax R (.reg .part L (.slet (.lam r.wk) c) P₀ ε')) :
     CEffRegR L (.fork P Q c (.join (.var .z) r.wk)) P₀ ((eff 𝔸).fx ε') :=
-  Ref.effR_forkJoin SSA.Std.equivariantD16 Heap.w1 P Q c r
-    (_root_.SSA.RunOrder.Ref.CDerOn.valid_std SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 specs_valid (eff_actValid 𝔸)
+  Ref.effR_forkJoin equivariantD16 Heap.w1 P Q c r
+    (RunOrder.Ref.CDerOn.valid_std equivariantD16 noInventD16 Heap.w1 localActD16 specs_valid (eff_actValid 𝔸)
       hR hR' h).1
-    (_root_.SSA.RunOrder.Ref.CDerOn.valid_std SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 specs_valid (eff_actValid 𝔸)
+    (RunOrder.Ref.CDerOn.valid_std equivariantD16 noInventD16 Heap.w1 localActD16 specs_valid (eff_actValid 𝔸)
       hR hR' h').1
     (CDerOn.proof_effR_std hR hR' h')
 
