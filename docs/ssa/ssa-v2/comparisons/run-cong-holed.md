@@ -15,6 +15,10 @@ of the two filled trees. `equivR_runs` gives both directions. In
 addition, `validRuns` preserves both declared posts for each filling.
 The initially known names must include the common support of the fillings.
 
+For substitution into a **syntactic** hole, see
+[Krishnaswami’s generic context typing and congruence](../krishnaswami-lift-generic.md).
+That theorem types the subterms beside the hole in the partial mode.
+
 ## Contracts and scope
 
 | [Public API][api] | Meaning |
