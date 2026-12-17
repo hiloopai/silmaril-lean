@@ -14,6 +14,14 @@ and the [comparison with bed92cca](../../docs/ssa/ssa-v2/comparisons/protocols-1
 for the revised allocation rule, model morphisms and proofs about returning runs.
 The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
+## Judgements on runs
+
+In decision 72 of *ssa-v2*, Krishnaswami makes runs the default
+interpretation of SC judgements. The
+[versioned names at `945d621412185caf8742b5dff0f7ac512a6180b3`](../../docs/ssa/ssa-v2/krishnaswami-switch.md)
+refer to his earlier predicates and proofs. Silmaril supplies the
+namespace, name map, compatibility checks and client.
+
 ## Equality of SC thread trees on valid runs
 
 At `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,

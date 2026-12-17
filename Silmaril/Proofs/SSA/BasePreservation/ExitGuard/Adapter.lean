@@ -14,6 +14,7 @@ open Ref SSA.Std SepAlg Escape CallDomain
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l : sig.LTy} {A : sig.Ty}
   {U V : Assn (model N) (A :: Γ)} {φ : Fx}
 
+variable {S : Specs (model N)}
 local notation "E" => HeapTypicality.effects N
 
 private abbrev Tag : sig.Ty := .sum .unit .unit
@@ -38,7 +39,7 @@ private theorem functional (h : Separates U V) :
 private def spin : RTm (model N) Γ l .reg := .app (.fix .top (.snd .stoup)) .unit
 
 private theorem spin_type (L : LTyR (model N) Γ l) (P : Assn (model N) Γ) (φ : Fx) :
-    Proven (.reg .part L spin P φ) :=
+    Der S E (.reg .part L spin P φ) :=
   .conseq (.app (.fix (M := .arr .unit .top .one) .top (.snd .stoup)) .unit (Fx.one_le _))
     (fun _ _ _ => trivial)
 
@@ -47,7 +48,7 @@ private def route (x : Var Γ A) (v : Tm sig .pure Γ Tag) : RTm (model N) Γ (.
 
 private theorem route_type (x : Var Γ A) (v : Tm sig .pure Γ Tag) (P : Assn (model N) Γ)
     (h : ∀ γ w, w ∈ P.sat γ → (model N).val v γ = .inl () → w ∈ U.sat (γ, (model N).var x γ)) :
-    Proven (.reg .part (.arr A U φ) (route x v) P φ) := by
+    Der S E (.reg .part (.arr A U φ) (route x v) P φ) := by
   refine .subEffectReg (.case (𝓔 := E) (ε := φ) (ε' := φ) ?_ (spin_type _ _ φ)) ?_
   · refine .conseq (.app .stoup (.var (.s x)) (Fx.le_refl _)) ?_
     rintro ⟨γ, a⟩ w ⟨hw, e⟩
@@ -60,9 +61,9 @@ private noncomputable def test (U V : Assn (model N) (A :: Γ)) : RTm (model N) 
   .observe Tag (mark U (except V U)) (route (.s .z) (.var .z))
 
 private theorem test_at (h : Separates U V) (e : Tm sig .pure (A :: Γ) Tag) :
-    Proven (.reg .part (LTyR.arr A U φ).wk (test U V) ((mark U (except V U)).subst e) φ) := by
+    Der S E (.reg .part (LTyR.arr A U φ).wk (test U V) ((mark U (except V U)).subst e) φ) := by
   let M := mark U (except V U)
-  have d : Proven (.reg .part (LTyR.arr A U φ).wk.wk (route (.s .z) (.var .z))
+  have d : Der S E (.reg .part (LTyR.arr A U φ).wk.wk (route (.s .z) (.var .z))
       (((M.subst e).star .emp).wk.and (Assn.eqTop e)) φ) := by
     apply route_type
     rw [Std.star_emp]
@@ -78,8 +79,8 @@ private theorem test_at (h : Separates U V) (e : Tm sig .pure (A :: Γ) Tag) :
   exact .subEffectReg t ⟨fun a => ⟨trivial, a⟩, fun a => ⟨trivial, a⟩, fun a => ⟨trivial, a⟩⟩
 
 private theorem arrow (h : Separates U V) :
-    ∃ t, Proven (.lab .part (.arr A U φ) t (.arr A V φ)) ∧
-      Proven (.eqLab (.arr A U φ) t .stoup (.arr A U φ)) := by
+    ∃ t, Der S E (.lab .part (.arr A U φ) t (.arr A V φ)) ∧
+      Der S E (.eqLab (.arr A U φ) t .stoup (.arr A U φ)) := by
   let K := LTyR.arr A U φ
   have yes : U.Entails ((mark U (except V U)).subst (.inl .unit)) := by
     intro γ w hw
@@ -91,30 +92,30 @@ private theorem arrow (h : Separates U V) :
     change w ∈ (mark U (except V U)).sat (γ, (model N).val (.inr .unit) γ)
     simp only [Model.val]
     exact hw
-  have d : Proven (.reg .part K.wk (test U V) U φ) := .conseq (test_at h (.inl .unit)) yes
-  have b : Proven (.reg .part K.wk (test U V) (except V U) φ) :=
+  have d : Der S E (.reg .part K.wk (test U V) U φ) := .conseq (test_at h (.inl .unit)) yes
+  have b : Der S E (.reg .part K.wk (test U V) (except V U) φ) :=
     .conseq (test_at h (.inr .unit)) no
   refine ⟨.lam (test U V), .lam (𝓔 := E) (ε := φ) (.conseq (.or d b) ?_), ?_⟩
   · intro γ w hw
     by_cases hu : w ∈ U.sat γ
     · exact .inl hu
     · exact .inr ⟨hw, hu⟩
-  · have jump : Proven (.reg .part K.wk (.app .stoup (.var .z)) U φ) :=
+  · have jump : Der S E (.reg .part K.wk (.app .stoup (.var .z)) U φ) :=
       .conseq (.app .stoup (.var .z) (Fx.le_refl _)) (by
         rintro ⟨γ, a⟩ w hw
         change w ∈ U.sat (γ, (model N).val (.var .z) (γ, a))
         rw [Model.val_var]
         exact hw)
-    have via : Proven (.reg .part K.wk (route .z (.inl .unit)) U φ) :=
+    have via : Der S E (.reg .part K.wk (route .z (.inl .unit)) U φ) :=
       route_type _ _ _ (fun _ _ a _ => a)
-    have obs : Proven (.eqReg K.wk (test U V) (route .z (.inl .unit)) U) := by
+    have obs : Der S E (.eqReg K.wk (test U V) (route .z (.inl .unit)) U) := by
       have sr : (route (N := N) (.s (.z : Var (A :: Γ) A)) (.var .z)).subst₁ (.inl .unit) =
           route .z (.inl .unit) := by
         simp [route, spin, RTm.subst₁, RTm.subst, Tm.subst, Subst.cons, Subst.id,
           Subst.lift, Tm.wk, Tm.ren, Ren.wk]
       rw [← sr] at via ⊢
       exact .observeLaw (.inl .unit) _ (functional h) (fun γ w a => ⟨w, emp, yes γ a, trivial, join_emp w⟩) d via
-    have ret : Proven (.eqReg K.wk (route .z (.inl .unit)) (.app .stoup (.var .z)) U) := by
+    have ret : Der S E (.eqReg K.wk (route .z (.inl .unit)) (.app .stoup (.var .z)) U) := by
       have sj : (RTm.exit (I := model N) (.var (.s (.z : Var (A :: Γ) A)))).subst₁ .unit =
           RTm.app .stoup (.var .z) := by
         simp [RTm.subst₁, RTm.subst, Tm.subst, Subst.cons, Subst.id]
@@ -123,7 +124,7 @@ private theorem arrow (h : Separates U V) :
     exact .transLab (.congLam (.transReg obs ret)) (.arrEta (t := .stoup) (.lam jump) .stoup)
 
 theorem adapter {K L : LTyR (model N) Γ l} (h : Restricts K L) :
-    ∃ t, Proven (.lab .part K t L) ∧ Proven (.eqLab K t .stoup K) := by
+    ∃ t, Der S E (.lab .part K t L) ∧ Der S E (.eqLab K t .stoup K) := by
   induction K with
   | top => cases L; exact ⟨.stoup, .stoup, .reflLab .stoup⟩
   | arr A U φ =>
@@ -135,8 +136,8 @@ theorem adapter {K L : LTyR (model N) Γ l} (h : Restricts K L) :
     | prod _ _ =>
       obtain ⟨t, a, e⟩ := ih h.1
       obtain ⟨u, b, f⟩ := ik h.2
-      have p : Proven (.lab .part (.prod X Y) (.fst .stoup) X) := .fst .stoup
-      have q : Proven (.lab .part (.prod X Y) (.snd .stoup) Y) := .snd .stoup
+      have p : Der S E (.lab .part (.prod X Y) (.fst .stoup) X) := .fst .stoup
+      have q : Der S E (.lab .part (.prod X Y) (.snd .stoup) Y) := .snd .stoup
       refine ⟨_, .pair (.sletLab p a) (.sletLab q b), .transLab (.congPair ?_ ?_) (.andEta (.pair p q) .stoup)⟩
       · exact .transLab (.congSletLab p.reflLab e) (.stoupBetaLab (.sletLab p .stoup) p)
       · exact .transLab (.congSletLab q.reflLab f) (.stoupBetaLab (.sletLab q .stoup) q)

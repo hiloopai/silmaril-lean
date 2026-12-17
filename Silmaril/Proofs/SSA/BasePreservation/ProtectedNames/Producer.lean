@@ -14,14 +14,16 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ Δ : Ctx sig} {A : sig.Ty}
   {P : Assn (model N) Γ} {Q : Assn (model N) (A :: Addr :: Γ)}
   {c : RTm (model N) Γ (.arr A) .reg} {ε : Fx} (σ : Subst Γ Δ)
 
-private theorem rebuild {nb : Bool} (hp : Owned P) (h : Relayed nb c)
-    (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :
-    Proven (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one) (c.subst σ) (P.substS σ) (grade nb)) := by
+private theorem rebuildWith {ax : Table N} {nb : Bool} {R : Assn (model N) Δ}
+    (sound : ∀ {j : Site.J N}, WithTable ax j → j.Valid)
+    (hp : ∀ δ w, w ∈ R.sat δ → supp (𝔸 := N) w ⊆ supp ((model N).substEnv σ δ)) (h : Relayed nb c)
+    (d : WithTable ax (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) R ε)) :
+    WithTable ax (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one) (c.subst σ) R (grade nb)) := by
   let g := Fence.extra (N := N) .full σ
   have ok (δ : (model N).env Δ) : Safe (g.names δ) ((model N).substEnv σ δ) :=
     Finset.disjoint_left.mpr fun _ h k => (Finset.mem_sdiff.mp k).2 h
   have a : g.Good nb (c.subst σ) := fun δ _ => (safe_subst c σ δ).mpr (check_safe c h _ (ok δ))
-  refine .conseq (.narrowReg (replay d g (fun _ => rfl) a) (.arr ?_ (Fx.one_le _))) ?_
+  refine .conseq (.narrowReg (replayWith sound d g (fun _ => rfl) a) (.arr ?_ (Fx.one_le _))) ?_
   · rintro ⟨δ, a⟩ w ⟨hw, ⟨_, ha⟩, hs⟩
     change w ∈ (freshExit Q).sat ((model N).substEnv σ.lift (δ, a)) at hw
     rw [Model.substEnv_lift] at hw
@@ -34,15 +36,26 @@ private theorem rebuild {nb : Bool} (hp : Owned P) (h : Relayed nb c)
     exact Classical.byContradiction fun hj => Finset.disjoint_left.mp k hx (Finset.mem_sdiff.mpr ⟨he, hj⟩)
   · exact fun δ w hw => ⟨hw, trivial, (ok δ).mono_left (hp _ w hw)⟩
 
+theorem tighten {ax : Table N} {nb : Bool} {R : Assn (model N) Δ}
+    (sound : ∀ {j : Site.J N}, WithTable ax j → j.Valid)
+    (hp : ∀ δ w, w ∈ R.sat δ → supp (𝔸 := N) w ⊆ supp ((model N).substEnv σ δ)) (h : Relayed nb c)
+    (d : WithTable ax (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) R ε)) :
+    WithTable ax (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one)
+      (c.subst σ) R (if nb then Fx.nbOnly else Fx.none)) := by
+  have t := rebuildWith σ sound hp h d
+  cases nb
+  · exact .subEffectReg t (Fx.le_none _)
+  · exact .subEffectReg t ⟨False.elim, False.elim, fun _ => rfl⟩
+
 theorem total_relayed (hp : Owned P) (h : Relayed false c)
     (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :
     Proven (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one) (c.subst σ) (P.substS σ) Fx.none) :=
-  .subEffectReg (rebuild σ hp h d) (Fx.le_none _)
+  tighten (ax := (specs N).ax) σ valid (fun _ => hp _) h d
 
 theorem nonblocking_relayed (hp : Owned P) (h : Relayed true c)
     (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :
     Proven (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one) (c.subst σ) (P.substS σ) Fx.nbOnly) :=
-  .subEffectReg (rebuild σ hp h d) ⟨False.elim, False.elim, fun _ => rfl⟩
+  tighten (ax := (specs N).ax) σ valid (fun _ => hp _) h d
 
 theorem total_exit (hp : Owned P) (h : Check false c)
     (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :

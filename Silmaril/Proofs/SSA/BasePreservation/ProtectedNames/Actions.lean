@@ -69,6 +69,7 @@ private theorem output (h : g.Good nb (.op f v r))
   obtain ⟨ha, ht⟩ := post f _ _ a (h γ hg).1 he (fun k => (hf k).mono_right (g.sub _)) hp
   exact ⟨⟨p, q, hp, hq, j⟩, ⟨hg, ha⟩, (G.join _ j).mpr ⟨G.of_safe ht, hs⟩⟩
 
+variable {ax : Table N}
 local notation "E" => HeapTypicality.effects N
 
 theorem nonblocking {ε : Fx} (h : ε.nb) : (ε.both (grade nb)).le (grade nb) :=
@@ -77,22 +78,22 @@ theorem nonblocking {ε : Fx} (h : ε.nb) : (ε.both (grade nb)).le (grade nb) :
 private theorem action_nb (f : SEOp) : (actFx f).nb := by cases f <;> trivial
 
 theorem action (h : g.Good nb (.op f v r))
-    (d : Proven (.reg m (g.lift.lab nb L.wk) r (g.lift.cut ((((specs N).sp f).postAt v e).star F.wk))
+    (d : WithTable ax (.reg m (g.lift.lab nb L.wk) r (g.lift.cut ((((specs N).sp f).postAt v e).star F.wk))
       (grade nb))) :
-    Proven (.reg m (g.lab nb L) (.op f v r) (g.cut ((((specs N).sp f).preAt v e).star F)) (grade nb)) := by
+    WithTable ax (.reg m (g.lab nb L) (.op f v r) (g.cut ((((specs N).sp f).preAt v e).star F)) (grade nb)) := by
   have k := Der.narrowReg d (g.under nb L)
   refine .conseq (.subEffectReg ?_ (nonblocking (action_nb f))) (g.input v e F h)
   by_cases hf : f = .alloc
-  · refine .opFresh (𝓔 := E) (ε := grade nb) v e hf (.conseq k ?_)
+  · refine .opFresh (Sg := { specs N with ax := @ax }) (𝓔 := E) (ε := grade nb) v e hf (.conseq k ?_)
     exact fun ⟨γ, a⟩ _ hw => g.output v e F h γ a (fun _ => hw.2) hw.1
-  · refine .op (𝓔 := E) (ε := grade nb) v e (.conseq k ?_)
+  · refine .op (Sg := { specs N with ax := @ax }) (𝓔 := E) (ε := grade nb) v e (.conseq k ?_)
     exact fun ⟨γ, a⟩ _ hw => g.output v e F h γ a (fun m => (hf m).elim) hw
 
 theorem freshAction (h : g.Good nb (.op f v r)) (hf : (specs N).fresh f)
-    (d : Proven (.reg m (g.lift.lab nb L.wk) r
+    (d : WithTable ax (.reg m (g.lift.lab nb L.wk) r
       (g.lift.cut (((((specs N).sp f).postAt v e).star F.wk).and .fresh)) (grade nb))) :
-    Proven (.reg m (g.lab nb L) (.op f v r) (g.cut ((((specs N).sp f).preAt v e).star F)) (grade nb)) := by
-  refine .conseq (.subEffectReg (.opFresh (𝓔 := E) (ε := grade nb) v e hf
+    WithTable ax (.reg m (g.lab nb L) (.op f v r) (g.cut ((((specs N).sp f).preAt v e).star F)) (grade nb)) := by
+  refine .conseq (.subEffectReg (.opFresh (Sg := { specs N with ax := @ax }) (𝓔 := E) (ε := grade nb) v e hf
     (.conseq (.narrowReg d (g.under nb L)) ?_)) (nonblocking (action_nb f))) (g.input v e F h)
   rintro ⟨γ, a⟩ w ⟨hw, ha⟩
   have p := g.output v e F h γ a (fun _ => ha) hw

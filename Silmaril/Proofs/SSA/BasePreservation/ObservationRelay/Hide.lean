@@ -12,7 +12,7 @@ open Ref SSA.Std BaseStructure Escape
 
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ Δ : Ctx sig} {l k j : sig.LTy}
   {A Y : sig.Ty} {L K : LTyR (model N) Γ l} {M U : LTyR (model N) Γ k}
-  {t : RTm (model N) Γ l (.lab k)} {b : Bool}
+  {t : RTm (model N) Γ l (.lab k)} {b : Bool} {S : Specs (model N)}
 
 open Nom
 
@@ -42,8 +42,8 @@ private theorem swapBody (r : RTm (model N) (A :: Γ) l .reg) :
 -- the comparison of the bodies, before lambda congruence.
 private theorem lam {X : LTyR (model N) (Y :: Γ) l} {r : RTm (model N) (A :: Γ) l .reg}
     {P : Assn (model N) (A :: Y :: Γ)} {φ : Fx}
-    (d : Proven (.eqReg X.wk (r.ren Ren.wk.lift) (relay b (r.ren Ren.wk.lift)) P)) :
-    Aligned b X.ex (.lam r) (LTyR.arr A P φ).ex := by
+    (d : Der S (HeapTypicality.effects N) (.eqReg X.wk (r.ren Ren.wk.lift) (relay b (r.ren Ren.wk.lift)) P)) :
+    Aligned S b X.ex (.lam r) (LTyR.arr A P φ).ex := by
   have e := der_subst (heapSubst N) d switch swapNames
   simp only [subst, csubst, ← reindex, swapBody, weaken] at e
   have incl : Incl (X.wk.substS switch) ((X.ex.wk (A := A)).wk (A := Y)) := by
@@ -56,12 +56,12 @@ private theorem lam {X : LTyR (model N) (Y :: Γ) l} {r : RTm (model N) (A :: Γ
   change w ∈ P.sat ((model N).substEnv switch ((γ, x), y))
   rwa [swapEnv]
 
-private def Hide (b : Bool) (Y : sig.Ty) : {i : sig.CTy} → RTm (model N) Γ l i → Prop
+private def Hide (S : Specs (model N)) (b : Bool) (Y : sig.Ty) : {i : sig.CTy} → RTm (model N) Γ l i → Prop
   | .reg, _ => True
   | .lab k, u => ∀ {X : LTyR (model N) (Y :: Γ) l} {V : LTyR (model N) (Y :: Γ) k},
-      Aligned b X u.wk V → Aligned b X.ex u V.ex
+      Aligned S b X u.wk V → Aligned S b X.ex u V.ex
 
-private theorem hidden {i : sig.CTy} (u : RTm (model N) Γ l i) : Hide b Y u := by
+private theorem hidden {i : sig.CTy} (u : RTm (model N) Γ l i) : Hide S b Y u := by
   induction u with
   | stoup => intro _ _ a; cases a with | stoup e => exact .stoup e.ex
   | top => intro _ _ a; cases a; exact .top
@@ -77,7 +77,7 @@ private theorem hidden {i : sig.CTy} (u : RTm (model N) Γ l i) : Hide b Y u := 
   | _ => exact trivial
 
 theorem Aligned.hide {X : LTyR (model N) (Y :: Γ) l} {V : LTyR (model N) (Y :: Γ) k}
-    (a : Aligned b X t.wk V) : Aligned b X.ex t V.ex :=
+    (a : Aligned S b X t.wk V) : Aligned S b X.ex t V.ex :=
   hidden (b := b) (Y := Y) t a
 
 end SSA.BasePreservation.ObservationRelay.Proofs

@@ -14,6 +14,7 @@ open scoped ProdAlg
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l k m : sig.LTy} {p : sig.CTy}
 local notation "I" => model 𝔸
 local notation "T" => thr 𝔸
+variable {σ : Schedule}
 
 
 variable {X Y Z : Type} [Nominal 𝔸 X] [Nominal 𝔸 Y] {s : State 𝔸}
@@ -87,7 +88,7 @@ theorem absorb {P Q : Fam 𝔸 Unit (Heap 𝔸)} (k : Meter 𝔸 → Cmd 𝔸 Z)
   simpa only [withdraw, deposit, wait_seq, wait_run] using t
 
 theorem test_havoc (Q : Assn I Γ) (r : CTm T Γ l .reg) (γ : (I).env Γ) :
-    test (CTm.havoc Q r) γ = reset ((Q.wk (A := .unit)).fam γ) (test r γ) := by
+    test σ (CTm.havoc Q r) γ = reset ((Q.wk (A := .unit)).fam γ) (test σ r γ) := by
   simp only [CTm.havoc, test, test_wk (𝔸 := 𝔸), reset]
   rfl
 

@@ -15,6 +15,10 @@ heap schemas and soundness proofs. See revision
 `lean/SSA/{Ref/{Sound,Replace},Std/{Specs,AxAgree}}.lean`.
 The comparison, substitution proofs and guarded example here are new.
 
+For producers with feedback, existing labels or exhales, see
+[weakening through recursive heap producers](base-heap-weakening.md).
+That proof uses the full table and transports the producer typing too.
+
 ## Fix the producer first
 
 - [`Observed.Path A d n`][path] admits a direct jump to one exit,

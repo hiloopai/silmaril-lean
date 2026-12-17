@@ -5,8 +5,9 @@ states**, even when the conversion erases pointers or has several
 outcomes. This holds on the designated standard SC heap under the
 semantic round equation, partial label validity and a terminating
 [private conversion][private]. The converted loop also adds no
-infinitely marked runs. With a single conversion outcome, **joining
-children in the original round suffices for the full loop equation**.
+infinitely marked runs. **Joining children in the
+original round suffices for the full loop equation**, even with
+[multiple returns and final heaps][multiple].
 Both rounds can use thread operations and the set of names can grow.
 If children stay live as names disappear, see [loss of fresh names
 with live children][loss] for a rank test on the original round.
@@ -69,6 +70,8 @@ Choose **one** of the following.
    on every backedge. Use `joined_of_local` or `ForkFree.joined`
    when applicable. There is no join test on `u` or `e`.
 
+The [multiple-outcome theorem][multiple] removes `Single` from test 3.
+It also accepts arbitrarily long batches that drain at feedback.
 For the [local receiver theorem][coverage], only `u.Local` is
 needed in addition to the square and conversion hypotheses.
 `forward_of_eq` and `divAt_iff_of_eq` allow a conversion equivalent
@@ -190,6 +193,7 @@ lake env leanchecker --fresh "$m"
 [coverage]: loop-heap-coverage.md
 [div]: loop-divergence.md
 [loss]: loop-loss-descent.md
+[multiple]: loop-multiple-outcomes.md
 [factor]: loop-factor.md
 [unif]: ../../../../Silmaril/SSA/KrishnaswamiPoolContexts/Thread/PoolUnifR/Thms.lean
 [joined]: ../../../../Silmaril/SSA/Refinement/UniformSwap/Joined/Defs.lean

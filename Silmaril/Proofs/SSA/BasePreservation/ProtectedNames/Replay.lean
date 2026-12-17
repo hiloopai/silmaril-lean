@@ -12,18 +12,20 @@ open Ref Nom SSA.Std SepAlg Escape
 open scoped ProdAlg
 
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l : sig.LTy} {A : sig.Ty} {nb : Bool}
+variable {ax : Table N}
 local notation "E" => HeapTypicality.effects N
 
 variable {H : Guard N}
 
-private def Replay (H : Guard N) (nb : Bool) : Site.J N → Prop
+private def Replay (ax : Table N) (H : Guard N) (nb : Bool) : Site.J N → Prop
   | .reg m L r P _ => (H.par → m = .tot) → ∀ g : Fence H _, g.Good nb r →
-      Proven (.reg m (g.lab nb L) r (g.cut P) (grade nb))
+      WithTable ax (.reg m (g.lab nb L) r (g.cut P) (grade nb))
   | .lab m L t M => (H.par → m = .tot) → ∀ g : Fence H _, g.Good nb t →
-      Proven (.lab m (g.lab nb L) t (g.lab nb M))
+      WithTable ax (.lab m (g.lab nb L) t (g.lab nb M))
   | .eqReg .. | .eqLab .. => True
 
-private theorem play {j : Site.J N} (d : Proven j) : Replay H nb j := by
+private theorem play (sound : ∀ {j : Site.J N}, WithTable ax j → j.Valid)
+    {j : Site.J N} (d : WithTable ax j) : Replay ax H nb j := by
   induction d with
   | eqEffectReg _ _ _ a _ _ | subEffectReg _ _ a => exact a
   | eqEffectLab _ he _ _ a _ _ =>
@@ -120,7 +122,7 @@ private theorem play {j : Site.J N} (d : Proven j) : Replay H nb j := by
     exact fun m g h => g.exhale e h hd (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2 x k.2)
   | observe e hf d a =>
     intro m g h
-    exact g.observe e d h hf (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
+    exact g.observe e sound d h hf (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
   | inhale _ a =>
     exact fun m g h => g.inhale h (fun e => Mode.noConfusion e)
       (a m (g.offered _) fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
@@ -141,10 +143,20 @@ private theorem play {j : Site.J N} (d : Proven j) : Replay H nb j := by
     exact .subEffectReg (.conseq .bot (fun γ _ k => Mode.noConfusion (m (h γ k.2.1)))) (Fx.one_le _)
   | _ => exact trivial
 
+theorem replayWith (sound : ∀ {j : Site.J N}, WithTable ax j → j.Valid)
+    {m : Mode} {L : LTyR (model N) Γ l} {r : RTm (model N) Γ l .reg}
+    {P : Assn (model N) Γ} {ε : Fx} (d : WithTable ax (.reg m L r P ε))
+    (g : Fence H Γ) (mode : H.par → m = .tot) (h : g.Good nb r) :
+    WithTable ax (.reg m (g.lab nb L) r (g.cut P) (grade nb)) :=
+  play sound d mode g h
+
+theorem valid {j : Site.J N} (d : Proven j) : j.Valid :=
+  Der.sound Std.equivariant Std.noInvent Heap.w1 Std.w2 Std.specs_valid (fun _ _ _ _ h => h.elim) d
+
 theorem replay {m : Mode} {L : LTyR (model N) Γ l} {r : RTm (model N) Γ l .reg}
     {P : Assn (model N) Γ} {ε : Fx} (d : Proven (.reg m L r P ε))
     (g : Fence H Γ) (mode : H.par → m = .tot) (h : g.Good nb r) :
     Proven (.reg m (g.lab nb L) r (g.cut P) (grade nb)) :=
-  play d mode g h
+  play (ax := (specs N).ax) valid d mode g h
 
 end SSA.BasePreservation.ProtectedNames.Proofs
