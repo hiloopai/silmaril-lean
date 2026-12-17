@@ -40,4 +40,28 @@ noncomputable def relay (crossAlloc : Bool) : {Γ : Ctx sig} → {l : sig.LTy} �
   | _, _, _, .inhale B P r => .inhale B P (relay crossAlloc r)
   | _, _, _, .exhale B P r => .exhale B P (relay crossAlloc r)
 
+open Ref SSA.Std BaseStructure Escape Parameters
+
+variable {Γ : Ctx sig}
+
+/-- With no inhale, the fresh witness may occur anywhere or be unused.
+With confined inhales, exclude isolated cells on enabled inputs. -/
+def Ready (p : Code N Γ) (v : RTm (model N) Γ (.arr p.A) .reg) : Prop :=
+  ProtectedNames.Relayed true v ∨
+    ProtectedNames.Relayed false v ∧ ∀ γ, (p.P.sat γ).Nonempty → ¬ IsolatedCell.Hidden p.Q γ
+
+/-- A producer proof using ordinary allocation and no replacement
+can itself be moved to every caller context. -/
+def Ordinary (r : Rule) : Prop := r ≠ .replace ∧ r ≠ .opFresh
+
+/-- Check only the producer at replacement. Use all original rules in
+the caller and the two endpoint proofs. With an ordinary producer proof,
+the pass may traverse allocation as well. -/
+def Passes (s : Site N) : Prop :=
+  (∃ v, ChangeExits.Edit s.c v ∧ Ready (ProducerTest.code s) (relay false v)) ∨
+    Ready (ProducerTest.code s) (relay true s.c) ∧ On (specs N) (HeapTypicality.effects N) Ordinary s.produce
+
+/-- Derivations with producer checks at replacements and no other rule restriction. -/
+abbrev Checked (j : Site.J N) : Prop := ProtectedNames.WithSites Passes j
+
 end SSA.BasePreservation.ObservationRelay

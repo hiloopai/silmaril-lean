@@ -70,4 +70,13 @@ inductive Supported : Site.J N → Prop
       Supported s.produce → Supported s.left → Supported s.right → Supported s.equation
   | previous {j} : WithFootprints j → Supported j
 
+/-- Replay original inferences, checking a producer condition at each
+replacement. Earlier certificates can be reused as whole subtrees. -/
+inductive WithSites (ok : Site N → Prop) : Site.J N → Prop
+  | infer {X : Site.J N → Prop} {b j} : NoReplace b → Step (specs N) (HeapTypicality.effects N) X b j →
+      (∀ i, X i → WithSites ok i) → WithSites ok j
+  | replace (s : Site N) : ok s → WithSites ok s.produce → WithSites ok s.left → WithSites ok s.right →
+      WithSites ok s.equation
+  | previous {j} : Supported j → WithSites ok j
+
 end SSA.BasePreservation.ProtectedNames

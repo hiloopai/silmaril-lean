@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.SSA.BasePreservation.ObservationRelay.Defs
-import Silmaril.Proofs.SSA.BasePreservation.ObservationRelay.Replay
+public import Silmaril.SSA.BaseRuleRepair.StandardRecords.Thms
+import Silmaril.Proofs.SSA.BasePreservation.ObservationRelay.Producer
 
 /-!
 # Preserving base judgments while passing observation witnesses to labels
@@ -44,5 +45,66 @@ theorem region_through (no : ¬ R .opFresh) (d : On (specs N) (HeapTypicality.ef
 theorem label_through (no : ¬ R .opFresh) (d : On (specs N) (HeapTypicality.effects N) R (.lab m L t M)) :
     Proven (.lab m L (relay true t) M) ∧ Proven (.eqLab L t (relay true t) M) :=
   Proofs.label (fun h => (no h).elim) d
+
+/-! ## The producer test -/
+
+variable {p : Code N Γ} {v : RTm (model N) Γ (.arr p.A) .reg}
+
+/-- At any substitution compare the *original* implementation and its
+specification. Optionally edit the implementation before staging. -/
+theorem edited (σ : Subst Γ Δ) (e : ChangeExits.Edit p.c v) (h : Ready p (relay false v))
+    (d : Proven (subst (heapSubst N) p.typing σ)) :
+    Proven (subst (heapSubst N) (ProducerTest.equation p) σ) :=
+  Proofs.edited σ e h d
+
+/-- The same comparison with a choice of allocation policy. -/
+theorem equation (σ : Subst Γ Δ) (ok : R .opFresh → b = false) (h : Ready p (relay b p.c))
+    (d : On (specs N) (HeapTypicality.effects N) R (subst (heapSubst N) p.typing σ)) :
+    Proven (subst (heapSubst N) (ProducerTest.equation p) σ) :=
+  Proofs.equation σ ok h d
+
+/-- Solve the one-address trial with all original inference rules. -/
+theorem fresh (h : Ready p (relay false p.c)) (d : Proven (ProtectedNames.trial p)) :
+    Proven (ProducerTest.fresh p) :=
+  Proofs.fresh (fun _ => rfl) h (toOn d)
+
+/-- Stage under ordinary allocations too. No restriction on the location
+of the private name in the output and no heap-key premise. -/
+theorem fresh_through (no : ¬ R .opFresh) (h : Ready p (relay true p.c))
+    (d : On (specs N) (HeapTypicality.effects N) R (ProtectedNames.trial p)) :
+    Proven (ProducerTest.fresh p) :=
+  Proofs.fresh (fun g => (no g).elim) h d
+
+/-- Earlier edits can, for example, turn an empty-heap location inhale
+into generation. Compare the original producer either way. -/
+theorem trial_edited (e : ChangeExits.Edit p.c v) (h : Ready p (relay false v))
+    (d : Proven (ProtectedNames.trial p)) : Proven (ProducerTest.fresh p) :=
+  Proofs.trial_edited e h d
+
+/-! ## All four judgments and the entry record equations -/
+
+variable {j : Site.J N} {A : sig.Ty} {B : LTyR (model N) (A :: Γ) k}
+  {u : RTm (model N) Γ l (.lab k)} {U : LTyR (model N) Γ k}
+
+/-- Simultaneously substitute through arbitrarily nested checked replacements. -/
+theorem Checked.substitute (d : Checked j) (σ : Subst (ctx j) Δ) : Proven (subst (heapSubst N) j σ) :=
+  ProtectedNames.WithSites.substitute Proofs.passes d σ
+
+theorem Checked.weaken (d : Checked j) (C : sig.Ty) : Proven (wk C j) :=
+  wk_subst j C ▸ Checked.substitute d (Subst.ofRen (Ren.wk (A := C)))
+
+theorem Checked.der (d : Checked j) : Proven j := by
+  have h := Checked.substitute d (Subst.id (ctx j))
+  cases j <;> simp only [subst, ctx, LTyR.substS_id, Assn.substS_id, RuleCorrespondence.subst_identity] at h <;> exact h
+
+/-- The two proofs may have different cuts, middle terms and replacement sites. -/
+theorem meet (d : Checked (.eqLab L t u M)) (e : Checked (.eqLab L t u U)) :
+    Proven (.eqLab L t u (M.meet U)) :=
+  BaseRuleRepair.meet_at_arguments d.der e.der (fun C _ => d.weaken C) (fun C _ => e.weaken C)
+
+/-- Hide any witness. Intermediate terms need not omit it. -/
+theorem ex (d : Checked (.eqLab L.wk t.wk u.wk B)) :
+    Proven (.eqLab L t u B.ex) :=
+  BaseRuleRepair.ex_at_arguments d.der (fun C _ => d.weaken C)
 
 end SSA.BasePreservation.ObservationRelay

@@ -131,4 +131,14 @@ theorem residual_iff :
         Proven (trial p) → Proven (ProducerTest.fresh p) :=
   Proofs.residual_iff (N := N)
 
+/-- To substitute through nested replacements it suffices to reconstruct
+the bare producer equations at the checked sites. The three premise
+typings are transported by the induction itself. -/
+theorem WithSites.substitute {ok : Site N → Prop}
+    (solve : ∀ {Θ} (s : Site N), ok s → ∀ τ : Subst s.Γ Θ,
+      Proven (subst (heapSubst N) s.produce τ) →
+      Proven (subst (heapSubst N) (ProducerTest.equation (ProducerTest.code s)) τ))
+    (d : WithSites ok j) (σ : Subst (ctx j) Δ) : Proven (subst (heapSubst N) j σ) :=
+  Proofs.substituteSites solve d σ
+
 end SSA.BasePreservation.ProtectedNames
