@@ -21,17 +21,14 @@ open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
-  {A A' Y : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A]
-  [Nominal 𝔸 A'] [Nominal 𝔸 Y] {M : Machine 𝔸 S W}
+  {A Y : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A]
+  [Nominal 𝔸 Y] {M : Machine 𝔸 S W}
 
-variable {J : Finset 𝔸 → Set (A × Part 𝔸 W Fml)}
-  {J' : Finset 𝔸 → Set (A' × Part 𝔸 W Fml)} {sd : Finset 𝔸}
-  {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
-  {c' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')} {τ : A → A'}
+variable {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
 
-variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop}
-  {t : 𝔸} {D_R D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} {q : E.Q}
-  {a : A} {b : A'} {p g₁ : Part 𝔸 W Fml}
+variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q]
+  {t : 𝔸} {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} {q : E.Q}
+  {a : A} {p : Part 𝔸 W Fml}
 
 namespace Proofs
 

@@ -44,7 +44,7 @@ theorem MarkTest.batches {y : X} (body : FunSupports (↑sc : Set 𝔸) c) (boun
 /-- Even unprojected batches of different lengths fail the forward order. -/
 theorem BatchTest.not_le {y : X} (test : BatchTest T D c x y p) (n m : ℕ) :
     ¬ LeRet I.Mt T.sem D (Tree.rounds c n x) (Tree.rounds c m y) p :=
-  Proofs.incomparable test n m
+  Proofs.batch_not_le test n m
 
 /-- Literal equality at any two lengths rules out this observer. -/
 theorem BatchTest.ne {y : X} (test : BatchTest T D c x y p) (n m : ℕ) :
@@ -70,7 +70,8 @@ theorem alternative (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
     (base : sc ⊆ D) (arg : Supports (↑D : Set 𝔸) (Tree.ret x : T.Tr X)) (mem : (x, p) ∈ Machine.namesPost J D) :
     (EqSemRuns.pool T he hi hw hl).Rel (Machine.namesPost Q) (fun _ => ∅) D
       (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∨
-    MarkTest T D (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∧ SourceTest T J sc c τ ∧ Recurs I.Mt T.sem J sc c τ :=
+    MarkTest T D (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∧
+      SourceTest T J sc c τ ∧ Recurs I.Mt T.sem J sc c τ :=
   Proofs.alternative he hi hw hl hf h base arg mem
 
 /-- A failure of the unrestricted law yields a separating marked

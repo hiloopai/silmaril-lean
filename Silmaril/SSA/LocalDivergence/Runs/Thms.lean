@@ -5,7 +5,7 @@ public import Silmaril.SSA.KrishnaswamiSoundRuns.Std.SoundRunsOrder.Defs
 public import Silmaril.SSA.Refinement.UniformSwap.Choices.Thms
 
 /-!
-# Unrestricted semantic uniformity on the standard SC heap
+# Tests for semantic uniformity on the standard SC heap
 
 Extends **Neel Krishnaswami**, *ssa-v2*, concurrent refinement §4.15,
 row 5 and the plan at `153324c3c2e422a8ec4db99276edf78bd1c7926d`.

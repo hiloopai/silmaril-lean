@@ -80,7 +80,8 @@ theorem alternative (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
     (base : sc ⊆ D) (arg : Supports (↑D : Set 𝔸) (Tree.ret x : T.Tr X)) (mem : (x, p) ∈ Machine.namesPost J D) :
     (EqSemRuns.pool T he hi hw hl).Rel (Machine.namesPost Q) (fun _ => ∅) D
       (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∨
-    MarkTest T D (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∧ SourceTest T J sc c τ ∧ Recurs I.Mt T.sem J sc c τ := by
+    MarkTest T D (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∧
+      SourceTest T J sc c τ ∧ Recurs I.Mt T.sem J sc c τ := by
   have image := supports_ret_image h.map base arg
   by_cases st : HasStart I.sig Y T.sem D p
   swap

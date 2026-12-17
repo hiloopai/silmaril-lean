@@ -30,9 +30,9 @@ variable {J : Finset 𝔸 → Set (A × Part 𝔸 W Fml)}
   {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
   {c' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')} {τ : A → A'}
 
-variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop}
-  {t : 𝔸} {D_R D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} {q : E.Q}
-  {a : A} {b : A'} {p g₁ : Part 𝔸 W Fml}
+variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q]
+  {t : 𝔸} {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} {q : E.Q}
+  {a : A} {p : Part 𝔸 W Fml}
 
 /-- A single autonomous divergence from arbitrarily long bottom
 cutoffs at one fixed pool. Neither the body nor the cut pools need

@@ -20,13 +20,11 @@ open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {B : S.BaseDes} {N : S.ThrDes}
   {W : Type} [NomSepAlg 𝔸 W] {I : Model 𝔸 B W} {T : ThrModel I.toInterpretation N}
-  {X Y Z : Type} [Nominal 𝔸 X] [Nominal 𝔸 Y] [Nominal 𝔸 Z]
+  {X Y : Type} [Nominal 𝔸 X] [Nominal 𝔸 Y]
 
 variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 𝔸 W) (hl : ∀ a, I.mach.LocalAct a)
-  {Q : Set (Y × Part 𝔸 W T.Fml)} {J : Set (X × Part 𝔸 W T.Fml)}
-  {J' : Set (Z × Part 𝔸 W T.Fml)} {sc D : Finset 𝔸}
-  {c : X → T.Tr (Y ⊕ X)} {c' : Z → T.Tr (Y ⊕ Z)} {τ : X → Z}
+  {sc D : Finset 𝔸} {c : X → T.Tr (Y ⊕ X)}
   {x : X} {p : Part 𝔸 W T.Fml}
 
 namespace Proofs
@@ -66,7 +64,7 @@ theorem batch_test {y : X} (body : FunSupports (↑sc : Set 𝔸) c) (bound : sc
   rw [← Tree.dagger_rounds, Cfg.setThr_oneD16] at br
   exact (resume_merge hw hp).inf br (Sys3.inf_apart_false_iff.mp (inf_resume_iff.mp other))
 
-theorem incomparable {y : X} (test : BatchTest T D c x y p) (n m : ℕ) :
+theorem batch_not_le {y : X} (test : BatchTest T D c x y p) (n m : ℕ) :
     ¬ LeRet I.Mt T.sem D (Tree.rounds c n x) (Tree.rounds c m y) p := by
   intro le
   obtain ⟨E, _, U, q, t, L, o, sub, st, all⟩ := test
