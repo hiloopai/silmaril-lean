@@ -6,6 +6,7 @@ import Silmaril.Proofs.SSA.PoolScripts.Pass
 import Silmaril.Proofs.SSA.PoolScripts.Recover
 import Silmaril.Proofs.SSA.PoolScripts.Cut
 import Silmaril.Proofs.SSA.PoolScripts.Join
+import Silmaril.Proofs.SSA.PoolScripts.Relabel
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, SC Unif §4.15 (T1–3).
 See the [guide](../../../docs/ssa/ssa-v2/comparisons/pool-scripts.md). -/
@@ -188,5 +189,65 @@ theorem join_div (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
   Proofs.join_div hw hm hj h
 
 end Assembly
+
+/-- A concrete cut runs the literal script or the equivariant test. -/
+theorem Recording.play (h : Recording M sem E w xs q) (D : Finset A) (ok : allow 1) :
+    Play M sem w D allow xs (fun _ => 1) :=
+  Proofs.play h D ok
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- Matching the literal last cursor fixes all previously exposed names. -/
+theorem Play.fixes (h : Play M sem w D allow xs ps) {n : ℕ} (live : ∀ i < n, w.active i)
+    (he : ps n • w.atPos D n = w.atPos D n) (hi : i ≤ n) :
+    ∀ a ∈ w.seen D i, ps i a = a :=
+  Proofs.play_fixes h live he hi
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- Equality at the last cursor implies literal agreement of all visible events and frames. -/
+theorem Play.literal (h : Play M sem w D allow xs ps) (hv : Visible w D) {n : ℕ}
+    (live : ∀ i < n, w.active i) (he : ps n • w.atPos D n = w.atPos D n) (hi : i < n) :
+    let z := w.relabel ps
+    z.frame i = w.frame i ∧ z.frame (i+1) = w.frame (i+1) ∧
+      (z.line i).made = (w.line i).made ∧ (z.line i).label = (w.line i).label ∧
+      (z.line i).outside = (w.line i).outside :=
+  Proofs.play_literal h hv live he hi
+
+section Names
+
+variable [MulAction (FinPerm A) E.Q]
+
+/-- Starting with supported siblings and ambient state, no hidden name appears in the backing. -/
+theorem Backing.support_prefix (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
+    (hen : E.Named D) (h : Backing M sem E w q) (h₀ : Supports (↑D : Set A) (q 0))
+    (live : ∀ k < i, w.active k) : Supports (↑(w.seen D i) : Set A) (q i) :=
+  Proofs.support_prefix hw hm hn hen h h₀ live
+
+/-- Supported siblings automatically discharge the visible name test. -/
+theorem Backing.visible (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
+    (hen : E.Named D) (h : Backing M sem E w q) (h₀ : Supports (↑D : Set A) (q 0))
+    (down : ∀ j i, j < i → w.active i → w.active j) : Visible w D :=
+  Proofs.visible hw hm hn hen h h₀ down
+
+/-- Reconstruct with explicit agreement on the backing at each read.
+This local condition can be used even if the backing is not initially supported. -/
+theorem Backing.relabel (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm A) f p, p ∈ sem f → π • p ∈ sem (π • f))
+    (hen : E.Named D) (h : Backing M sem E w q)
+    (hp : Play M sem w D (fun π => ∀ a ∈ D, π a = a) xs ps)
+    (sync : ∀ i, w.active i → ps i • q i = ps (i+1) • q i) :
+    Recording M sem E (w.relabel ps) xs (fun i => ps i • q i) :=
+  Proofs.relabel hE hsem hen h hp sync
+
+/-- Pull a play back to genuine sibling and ambient moves. No private
+steps of the selected pool are synchronized with the original run. -/
+theorem Backing.reconstruct (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
+    (hE : M.Equivariant) (hsem : ∀ (π : FinPerm A) f p, p ∈ sem f → π • p ∈ sem (π • f))
+    (hen : E.Named D) (h : Backing M sem E w q) (h₀ : Supports (↑D : Set A) (q 0))
+    (down : ∀ j i, j < i → w.active i → w.active j)
+    (hp : Play M sem w D (fun π => ∀ a ∈ D, π a = a) xs ps) :
+    Recording M sem E (w.relabel ps) xs (fun i => ps i • q i) :=
+  Proofs.reconstruct hw hm hn hE hsem hen h h₀ down hp
+
+end Names
 
 end SSA.PoolScripts
