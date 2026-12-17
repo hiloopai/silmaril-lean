@@ -151,6 +151,16 @@ identifies his results and Silmaril's independent tests.
 The Git trees are `6cfcc5f1568ca74968d48025a48e051115ff4b04`
 for `lean/` and `6210aceb35ecb174903efe93e8195f5bc4e43b6a` for `notes/`.
 
+## Lock levels and equality on SC runs
+
+**Neel Krishnaswami** wrote `lean/SSA/SC/Thread/PoolTotLevels.lean`
+in *ssa-v2* at `95e9c8ce9ffb4a0ef2b90529e09df2e79f50fad2`.
+The Git trees are `9a64cc33849163d464f71b0592f054e428125813`
+for `lean/` and `52cc0fddef2f5288a65551e182b2fa1b71490ad8` for `notes/`.
+The [X4 guide](../../docs/ssa/ssa-v2/comparisons/krishnaswami-pool-levels.md)
+indexes his proofs for the four operations in `notes/concurrent/total-runs.md`
+§3.3 and distinguishes Silmaril’s clients on strict decrease and the standard heap.
+
 ## Erasure on the standard RA machine
 
 In *ssa-v2* at `b386361f1474bef0a1fa8e1767dde391a16f02b7`,
