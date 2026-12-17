@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.SSA.CASTimestampCollapse.Defs
-import Silmaril.Proofs.SSA.CASTimestampCollapse.Prefix
+public import Silmaril.SSA.KrishnaswamiRuns.RA.RelabelPool.Thms
+import Silmaril.Proofs.SSA.CASTimestampCollapse.Triples
 
 /-! One-way discard on Neel Krishnaswami's physical atomic RA scheduler. -/
 
@@ -70,5 +71,28 @@ theorem discard_clocked (fin : Tree.FinSupp A r) (hc : Clocked (Views.init V) m)
     (safe : ¬ RPoolFaults (Atomic.mach A) (start r V) m) :
     ErasedLe (start (discard l w w r) V) m (start r V) m :=
   discard_at fin hc.chain e seen (hc.bound l h e) safe
+
+open SepAlg
+variable {g : Mem A} {U : RA.View A} {x : X}
+  {P : Set (RA.View A × Mem A)} {Q : Set (X × RA.View A × Mem A)}
+
+/-- Project a direct partial triple through the comparison. The bound exit has
+a representative satisfying the post with the original frame in erased memory. -/
+theorem ErasedLe.framed_exit (rel : ErasedLe c m (start r V) m)
+    (ht : RPoolTripleV (Atomic.mach A) (St.init r) P Q) (hp : (V, p) ∈ P) (hj : Join p g m)
+    (hx : RPoolExitsV (Atomic.mach A) c m B x U n) (F : Finset A) :
+    ∃ B' y W q H, Res.mk B (x, erase n) = Res.mk B' (y, H) ∧ Disjoint B' F ∧
+      Join (erase q) (erase g) H ∧ V ≤ W ∧ (y, W, q) ∈ Q :=
+  Proofs.framed_exit rel ht hp hj hx F
+
+/-- The direct total triple additionally excludes divergence and deadlock of
+the prefixed program at this framed start. -/
+theorem discard_total (fin : Tree.FinSupp A r) (hc : Clocked (Views.init V) m)
+    (e : m.val l = some ⟨h⟩) (seen : h.firstTs ≤ V.ts l)
+    (ht : RPoolTripleTotalV (Atomic.mach A) (St.init r) P Q) (hp : (V, p) ∈ P) (hj : Join p g m) :
+    let c := start (discard l w w r) V
+    ErasedLe c m (start r V) m ∧ ¬ RPoolDiverges (Atomic.mach A) c m ∧
+      ¬ RPoolDeadlocks9BA (Atomic.mach A) c m :=
+  Proofs.discard_total fin hc e seen ht hp hj
 
 end SSA.CASTimestampCollapse
