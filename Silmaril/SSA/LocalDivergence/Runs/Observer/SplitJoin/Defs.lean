@@ -21,9 +21,10 @@ open scoped Pointwise ProdAlg
 noncomputable section
 
 abbrev Owned := Part ℕ (Heap ℕ) (thr ℕ).Fml
-local instance : Nominal ℕ (thr ℕ).Fml := (thr ℕ).nomF
-local instance : NomSepAlg ℕ (Tok ℕ (thr ℕ).Fml) := inferInstance
-local instance : SepAlg Owned := (inferInstance : NomSepAlg ℕ Owned).toSepAlg
+
+local instance nominalFormula : Nominal ℕ (thr ℕ).Fml := (thr ℕ).nomF
+local instance nominalTokens : NomSepAlg ℕ (Tok ℕ (thr ℕ).Fml) := inferInstance
+local instance sepOwned : SepAlg Owned := (inferInstance : NomSepAlg ℕ Owned).toSepAlg
 
 /-- Idle with a remembered value, or awaiting a particular child. -/
 abbrev State (X : Type) := X ⊕ (X × ℕ)

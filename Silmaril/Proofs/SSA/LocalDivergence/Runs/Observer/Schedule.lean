@@ -20,10 +20,6 @@ open scoped Pointwise ProdAlg
 
 noncomputable section
 
-local instance : Nominal ℕ (thr ℕ).Fml := (thr ℕ).nomF
-local instance : NomSepAlg ℕ (Tok ℕ (thr ℕ).Fml) := inferInstance
-local instance : SepAlg Owned := (inferInstance : NomSepAlg ℕ Owned).toSepAlg
-
 namespace Proofs
 
 private theorem awaiting (a i n : ℕ) (B : Finset ℕ) (h : B.erase i = ∅)
