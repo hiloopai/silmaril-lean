@@ -30,7 +30,7 @@ theorem refillBlock (z : Refill U V r t) : Blockable (V.wk (A := .unit)) := by
   | write => exact cellBlock _ _
   | overwrite | free => exact anyBlock _
 
-def Result (m : Mode) (L : LTyR (model N) Γ l) (r t : RTm (model N) Γ l .reg) (P : Assn (model N) Γ)
+abbrev Result (m : Mode) (L : LTyR (model N) Γ l) (r t : RTm (model N) Γ l .reg) (P : Assn (model N) Γ)
     (ε : Fx) := WithHeap (.reg m L t P ε) ∧ WithHeap (.eqReg L r t P)
 
 private theorem recover (d : WithHeap (.reg m L r P ε)) (b : WithHeap (.reg m L t P Fx.none))
