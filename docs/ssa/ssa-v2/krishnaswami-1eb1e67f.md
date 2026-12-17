@@ -63,7 +63,9 @@ At `99f14096` the hereditary inference lost the all-starts
 premise. On [Silmaril’s example](comparisons/no-start-ro.md), the
 same strengthened contract now holds. The two earlier closures
 both reject it. The difference occurs at an impossible input.
-At `029ee33c` it became a [separate rule](krishnaswami-ro-tot-generic.md).
+The [SC judgement and scheduler at `933cfb5a`](krishnaswami-started-sc.md)
+use the guarded definition with the **112-rule** derivation. At
+`029ee33c` the inference became a [separate rule](krishnaswami-ro-tot-generic.md).
 
 At `8d3c3398` the plain source names `reg_valid`, `lab_valid`,
 `eqReg_pool` and `ctxEq` use hereditary premises in the laws.
