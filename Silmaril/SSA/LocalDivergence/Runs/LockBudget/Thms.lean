@@ -86,6 +86,18 @@ theorem named : observer.Named names := Proofs.named
 
 theorem start : Start observer names table 2 (share false) none .wait := Proofs.start
 
+/-- Both halves fit for any protected value and any resident tree. -/
+theorem fits_payload (v : Val ℕ) (c : (thr ℕ).Tr Unit) :
+    Fits (thr ℕ).sem (Cfg.one ((heldTbl 0 predicate).lkIns 0 (predicate, .free (data v)))
+      2 c (share false) none) (share false) :=
+  Proofs.fits_payload v c
+
+/-- Move the protected value into the half that acquires the lock. -/
+theorem acquire_payload {T : Tbl ℕ (Heap ℕ) (thr ℕ).Fml} (v : Val ℕ)
+    (e : T.lk.val 0 = some (predicate, .free (data v))) :
+    TAct (thr ℕ).sem T (share false) (.acquire 0 (data v)) (T.lkIns 0 (predicate, .held)) (holding v) :=
+  Proofs.acquire v e
+
 theorem fits : Fits (thr ℕ).sem initial (share false) := Proofs.fits
 
 theorem known : Known observer names initial .wait := start.known (validity (.count 0)).sup
