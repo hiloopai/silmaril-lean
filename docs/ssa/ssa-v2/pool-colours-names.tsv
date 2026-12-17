@@ -1,0 +1,12 @@
+SSA.SC.Pool.Colours	SSA.SC.Pool.Colours
+SSA.SC.Pool.Rd	SSA.SC.Pool.Rd
+SSA.SC.Pool.Step.eq_ret	SSA.SC.Pool.Step.eq_ret
+SSA.SC.Pool.Step.pool_val_of_ne	SSA.SC.Pool.Step.pool_val_of_ne
+SSA.SC.Pool.forall₂_dropLast	SSA.SC.Pool.forall₂_dropLast
+SSA.SC.Pool.forall₂_exists_left	SSA.SC.Pool.forall₂_exists_left
+SSA.SC.Pool.forall₂_exists_right	SSA.SC.Pool.forall₂_exists_right
+SSA.SC.Pool.forall₂_of_mem	SSA.SC.Pool.forall₂_of_mem
+SSA.SC.Pool.forall₂_pairwise	SSA.SC.Pool.forall₂_pairwise
+SSA.SC.Pool.mem_dropLast_or	SSA.SC.Pool.mem_dropLast_or
+SSA.SC.Pool.rsplit_move_data	SSA.SC.Pool.rsplit_move_data
+SSA.SC.Pool.rsplit_step_data	SSA.SC.Pool.rsplit_step_data
