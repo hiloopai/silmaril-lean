@@ -13,7 +13,9 @@ and [overwriting an unknown number][backup] each preserve all five.
 For [a store of the current parameter](loop-flush.md), each
 direction uses just its own round order. The direction from
 original to converted checks the names retained by the store.
-With a two-way round equation there is also an
+For a [choice among stores](loop-alternatives.md), a single round
+order for the whole choice gives the forward direction. For a single
+store and a two-way round equation there is also an
 [exact test on forgotten names](loop-pointer.md). These are new proofs using his semantics.
 
 The source is `notes/concurrent/ghost.md` at
