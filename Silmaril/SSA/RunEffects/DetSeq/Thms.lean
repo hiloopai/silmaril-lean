@@ -4,6 +4,9 @@ public import Silmaril.SSA.RunEffects.DetSeq.Bind.Thms
 public import Silmaril.SSA.RunEffects.DetSeq.Heap.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.Thr.Thms
 public import Silmaril.SSA.KrishnaswamiEffectGen.Conc.EffOrderGen.Thms
+public import Silmaril.SSA.KrishnaswamiRunEffects.Compatibility.Thms
+public import Silmaril.SSA.RunJudgments.Sequence.Thms
+import Silmaril.Proofs.SSA.RunEffects.DetSeq.Typed
 
 /-!
 # Deterministic sequencing in the standard SC model
@@ -38,5 +41,40 @@ theorem standard : SSA.SC.DetSeq (thr A) :=
   of_replayable Heap.w1 (Model.mt_persAct SSA.Std.localActD16 Heap.w1)
     (Model.mt_equivariant SSA.Std.equivariantD16) (Model.mt_noInvent SSA.Std.noInventD16 Heap.w1)
     mt_not_blocked standard_replayable
+
+section Typed
+
+variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent) (hw : NomSepAlg.W1 A W)
+  (hl : ∀ a, I.mach.LocalAct a)
+
+include he hi hw hl
+
+/-- Validity of the prefix and admitted tails supplies composite validity for the
+author's sequencing rule. Only the determinacy tag requires a model law. -/
+theorem bindLaw {π : Pred} (det : π = .det → SSA.SC.DetSeq T) : Judgment.BindLaw T π :=
+  Proofs.bindLaw he hi hw hl det
+
+variable (det : SSA.SC.DetSeq T) {μ : Mode} {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy}
+  {L : LTyR T.parts Γ l} {M : LTyR T.parts Γ k} {t : CTm T Γ ξ l (.lab k)}
+
+include det
+
+/-- In either safety mode, feed the region's exits to a typed label. -/
+theorem sletReg {P : CAssn T Γ} {δ : Fx} {r : CTm T Γ ξ k .reg}
+    (ht : Reserved.Lab μ L t M) (hr : Reserved.Reg μ M r P δ) :
+    Reserved.Reg μ L (.slet t r) P δ :=
+  Proofs.sletReg he hi hw hl det ht hr
+
+/-- Label composition preserves the promise at each input separately. -/
+theorem sletLab {j : S.LTy} {K : LTyR T.parts Γ j} {s : CTm T Γ ξ k (.lab j)}
+    (ht : Reserved.Lab μ L t M) (hs : Reserved.Lab μ M s K) :
+    Reserved.Lab μ L (.slet t s) K :=
+  Proofs.sletLab he hi hw hl det ht hs
+
+end Typed
+
+/-- All three promises compose on the standard heap. -/
+theorem standard_bindLaw (π : Pred) : Judgment.BindLaw (thr A) π :=
+  bindLaw SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 (fun _ => standard)
 
 end SSA.RunEffects.DetSeq
