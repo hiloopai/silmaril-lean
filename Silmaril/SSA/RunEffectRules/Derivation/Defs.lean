@@ -36,8 +36,10 @@ A read-only stoup prefix already gives a stronger comparison. -/
 def RegionSeq (r : CTm T Γ ξ l .reg) (δ : Fx) : Prop :=
   match r with
   | .slet t s => δ.ro ∨ (δ.det → ∀ γ, Binds T .det (s.den γ) (t.den γ))
-  | .op f v s => δ.det → ∀ γ, Binds T .det (Tree.thrF (I.act f (I.val v.lg γ))) (fun x => s.den (γ,x))
-  | .observe B U s => δ.det → ∀ γ, Binds T .det (Tree.thrF (I.observe B (U.fam γ))) (fun x => s.den (γ,x))
+  | .op f v s => δ.ro ∨ (δ.det → ∀ γ,
+      Binds T .det (Tree.thrF (I.act f (I.val v.lg γ))) (fun x => s.den (γ,x)))
+  | .observe B U s => δ.ro ∨ (δ.det → ∀ γ,
+      Binds T .det (Tree.thrF (I.observe B (U.fam γ))) (fun x => s.den (γ,x)))
   | _ => True
 
 /-- At a read-only entry all three tags propagate. At any other entry
@@ -83,7 +85,7 @@ def Guard (c : SSA.Ref.CRuleD16) (a : CJudg T 𝓔) : Prop :=
     | _ => True
   | .det =>
     match a with
-    | .eqReg _ _ _ r' P => OpenTotal r' P
+    | .eqReg _ _ _ r' P => r'.Local ∨ OpenTotal r' P
     | _ => True
   | .law =>
     match a with

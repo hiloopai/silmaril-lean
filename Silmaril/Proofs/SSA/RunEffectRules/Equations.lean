@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.RunEffectRules.Derivation.Defs
 public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thread.PoolUnifEqRuns.Thms
-public import Silmaril.SSA.RunCong.Choice.Thms
+public import Silmaril.SSA.RunEffectRules.Choice.Thms
 public import Silmaril.SSA.RunCong.ThreadLaws.Thms
 public import Silmaril.SSA.RunEffects.Structural.Thms
 
@@ -140,10 +140,7 @@ theorem equation_step (h : CStep Sg 𝓔 Ax Meaning c a)
     exact CEqRegRuns.refl (E := E) hw ih.1
 
   | det _ _ hr det _ absorption =>
-    obtain ⟨v,v',le⟩ := (ceqReg_pool_runs_le_iff' he hi hw h0 hl).mp absorption
-    have rev := Reserved.reverse he hi hw hl h0 le hr.2 (𝓔.has_fx.mpr det) check
-    exact (ceqReg_pool_runs_iff_le he hi hw h0 hl).mpr
-      ⟨absorption, (ceqReg_pool_runs_le_iff' he hi hw h0 hl).mpr ⟨v',v,rev⟩⟩
+    exact choice_det he hi hw hl h0 absorption hr (𝓔.has_fx.mpr det) check
   | law _ _ hr hs =>
     rcases check with agree | tree
     · exact agree.ceqReg he hi hw h0 hr.1 hs.1

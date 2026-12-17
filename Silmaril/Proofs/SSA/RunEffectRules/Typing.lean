@@ -31,6 +31,19 @@ private theorem weak {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg}
 variable {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
   {c : SSA.Ref.CRuleD16} {a : CJudg T 𝓔}
 
+private theorem both_eq {g δ : Fx} (le : g.le δ) : g.both δ = δ := by
+  rcases g with ⟨a,b,c⟩
+  rcases δ with ⟨x,y,z⟩
+  have eq {p q : Prop} (h : q → p) : (p ∧ q) = q := propext ⟨And.right, fun t => ⟨h t,t⟩⟩
+  change Fx.mk (a ∧ x) (b ∧ y) (c ∧ z) = _
+  rw [eq le.1, eq le.2.1, eq le.2.2]
+
+private theorem seq_check {r : CTm T Γ ξ l .reg} {g ε : 𝓔.E Γ}
+    (ok : RegionSeq r (𝓔.fx (𝓔.seq g ε))) :
+    RegionSeq r ((𝓔.fx g).both (𝓔.fx (𝓔.seq g ε))) := by
+  rw [both_eq ((Fx.both_le_left _ _).trans (𝓔.fx_seq g ε))]
+  exact ok
+
 variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
   (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
@@ -102,33 +115,36 @@ theorem typing_step (act : 𝓔.ActValid) (h : CStep Sg 𝓔 Ax Meaning c a)
   | frameReg μ hr F => exact Reserved.Reg.frame hw F hr
   | exReg μ hr => exact Reserved.Reg.ex hw he (Reserved.Reg.subEff hr (𝓔.fx_wk _))
   | op μ v e hr =>
+    simp only [Guard] at check
     refine ⟨?_, ?_⟩
     · let safe := 𝒮.rel μ
       cases μ <;> exact SafeRel.ValidReg.op (safe.op _) v e hr.1
     · apply weak (op he hi hw hl h0 _ v e (spec _) (g := 𝓔.fx (𝓔.act _ v.lg))
         (fun π tag γ h hh D env known => sg.act _ v.lg π (𝓔.has_fx.1 tag) _ _ h hh D
           (supports_mono env (supports_act v.lg γ)) known)
-        (fun _ tag γ => bind_tag he hi hw hl (Fx.has_both.mp tag).2 fun det => check det γ)
+        (seq_check check)
         (weak hr.2 ((𝓔.fx_wk _).trans ((Fx.both_le_right _ _).trans (𝓔.fx_seq _ _)))))
       exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1,hp⟩
   | opFresh μ v e hf hr =>
+    simp only [Guard] at check
     refine ⟨?_, ?_⟩
     · let safe := 𝒮.rel μ
       cases μ <;> exact SafeRel.ValidReg.opFresh (safe.op _) hf v e hr.1
     · apply weak (opFresh he hi hw hl h0 _ v e (fresh _ hf) (g := 𝓔.fx (𝓔.act _ v.lg))
         (fun π tag γ h hh D env known => sg.act _ v.lg π (𝓔.has_fx.1 tag) _ _ h hh D
           (supports_mono env (supports_act v.lg γ)) known)
-        (fun _ tag γ => bind_tag he hi hw hl (Fx.has_both.mp tag).2 fun det => check det γ)
+        (seq_check check)
         (weak hr.2 ((𝓔.fx_wk _).trans ((Fx.both_le_right _ _).trans (𝓔.fx_seq _ _)))))
       exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1,hp⟩
   | observe μ e hf ho hr =>
+    simp only [Guard] at check
     refine ⟨?_, ?_⟩
     · let safe := 𝒮.rel μ
       cases μ <;> exact SafeRel.ValidReg.observe safe.observe e hf ho hr.1
     · apply weak (observe he hi hw hl h0 e hf (g := 𝓔.fx 𝓔.observe)
         (fun π tag γ ne h hh D env known => sg.observe π (𝓔.has_fx.1 tag) _ (hf γ ne) _ h hh D
           (supports_mono env (supports_observe _ γ)) known)
-        (fun _ tag γ => bind_tag he hi hw hl (Fx.has_both.mp tag).2 fun det => check det γ)
+        (seq_check check)
         (weak hr.2 ((𝓔.fx_wk _).trans ((Fx.both_le_right _ _).trans (𝓔.fx_seq _ _)))))
       exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1,hp⟩
   | fork hΦ hent hP hc hr =>

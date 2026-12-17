@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RunJudgments.Sequence.Thms
+public import Silmaril.SSA.RunEffectRules.Composition.Thms
 public import Silmaril.SSA.RunEffects.SegmentBridge.Thms
 
 import Silmaril.Proofs.SSA.RunEffectRules.Generators
@@ -44,6 +44,16 @@ theorem step {ξ' : Comp (B :: Γ)} {c : T.Tr (I.ty B)} {r : CTm T (B :: Γ) ξ'
     Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ,x)) q :=
   Proofs.step he hi hw hl h0 seq gen env known cont tag
 
+/-- Only a separate determinacy promise needs a bind law. The
+read-only witness bounds the composite for every tree predicate. -/
+theorem step_tag {ξ' : Comp (B :: Γ)} {c : T.Tr (I.ty B)} {r : CTm T (B :: Γ) ξ' l .reg}
+    (seq : (g.both δ).ro ∨ ((g.both δ).det → Binds T .det c (fun x => r.den (γ,x))))
+    (gen : ∀ tag, g.has tag → EffAt (EffSem.std he hi hw hl) tag (.arr B P Fx.one) γ D c q)
+    (env : supp γ ⊆ D) (known : supp q.1 ⊆ D)
+    (cont : Reserved.CEffReg L.wk r P δ) (tag : (g.both δ).has π) :
+    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ,x)) q :=
+  Proofs.step_tag he hi hw hl h0 seq gen env known cont tag
+
 variable {f : S.EOp} (sp : Spec I.toInterpretation f)
   (v : Tm S .pure ξ.ctx (S.esrc f)) (e : Tm S .pure Γ sp.G)
   {F : CAssn T Γ} {r : CTm T (S.etrg f :: Γ) ξ.c l .reg}
@@ -51,8 +61,7 @@ variable {f : S.EOp} (sp : Spec I.toInterpretation f)
 theorem op {fr : Prop} (spec : sp.Valid fr)
     (gen : ∀ π, g.has π → ∀ γ, ∀ h ∈ sp.pre (I.val v.lg γ) (I.val e γ),
       ∀ D, supp γ ⊆ D → supp h ⊆ D → (EffSem.std he hi hw hl).Ψ π _ D (I.act f (I.val v.lg γ)) h)
-    (seq : ∀ π, (g.both δ).has π → ∀ γ, Binds T π (Tree.thrF (I.act f (I.val v.lg γ)))
-      (fun x => r.den (γ,x)))
+    (seq : RegionSeq (.op f v r) (g.both δ))
     (cont : Reserved.CEffReg L.wk r ((liftA T (sp.postAt v.lg e)).star F.wk) δ) :
     Reserved.CEffReg L (.op f v r) ((liftA T (sp.preAt v.lg e)).star F) (g.both δ) :=
   Proofs.op he hi hw hl h0 sp v e spec gen seq cont
@@ -60,8 +69,7 @@ theorem op {fr : Prop} (spec : sp.Valid fr)
 theorem opFresh (spec : sp.Valid True)
     (gen : ∀ π, g.has π → ∀ γ, ∀ h ∈ sp.pre (I.val v.lg γ) (I.val e γ),
       ∀ D, supp γ ⊆ D → supp h ⊆ D → (EffSem.std he hi hw hl).Ψ π _ D (I.act f (I.val v.lg γ)) h)
-    (seq : ∀ π, (g.both δ).has π → ∀ γ, Binds T π (Tree.thrF (I.act f (I.val v.lg γ)))
-      (fun x => r.den (γ,x)))
+    (seq : RegionSeq (.op f v r) (g.both δ))
     (cont : Reserved.CEffReg L.wk r (((liftA T (sp.postAt v.lg e)).star F.wk).and Assn.fresh) δ) :
     Reserved.CEffReg L (.op f v r) ((liftA T (sp.preAt v.lg e)).star F) (g.both δ) :=
   Proofs.opFresh he hi hw hl h0 sp v e spec gen seq cont
@@ -74,8 +82,7 @@ theorem observe {U : Assn I.toInterpretation (B :: Γ)} {r : CTm T (B :: Γ) ξ.
     (gen : ∀ π, g.has π → ∀ γ, (((liftA T (U.subst w)).star F).sat γ).Nonempty →
       ∀ h ∈ (U.subst w).sat γ, ∀ D, supp γ ⊆ D → supp h ⊆ D →
         (EffSem.std he hi hw hl).Ψ π _ D (I.observe B (U.fam γ)) h)
-    (seq : ∀ π, (g.both δ).has π → ∀ γ, Binds T π (Tree.thrF (I.observe B (U.fam γ)))
-      (fun x => r.den (γ,x)))
+    (seq : RegionSeq (.observe B U r) (g.both δ))
     (cont : Reserved.CEffReg L.wk r (((liftA T (U.subst w)).star F).wk.and (Assn.eqTop w)) δ) :
     Reserved.CEffReg L (.observe B U r) ((liftA T (U.subst w)).star F) (g.both δ) :=
   Proofs.observe he hi hw hl h0 w functional gen seq cont
