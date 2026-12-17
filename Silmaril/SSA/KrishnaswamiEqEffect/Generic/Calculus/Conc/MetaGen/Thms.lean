@@ -129,6 +129,7 @@ theorem CDerOn.gen_of_noFrame
     {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.Gen 𝒪 Ax R (CDerOn 𝒪 𝓔 Ax R) j :=
   CDerOn.proof_gen_of_noFrame hR hE hE' h
 
+/-- Generate a typing from structural rules when both transfers and partial read-only are excluded. -/
 theorem CDerOn.gen (hS : ∀ c, c.isGen = true → R false c) (hI : ¬ R false .roInv)
     (hE : ∀ b, ¬ R b .eqEffectReg)
     (hE' : ∀ b, ¬ R b .eqEffectLab) {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) (hj : j.IsTy) :

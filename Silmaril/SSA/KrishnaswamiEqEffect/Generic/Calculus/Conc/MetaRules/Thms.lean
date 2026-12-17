@@ -58,11 +58,13 @@ theorem CStep.mono {X Y : CJudg T 𝓔 → Prop} (hX : ∀ j, X j → Y j) {c : 
   cases h <;> (rule_by_tag SSA.Va743ddf4.Ref.CStep <;>
     first | assumption | exact hX _ ‹_› | exact fun j hj => hX j (‹∀ j, _ → X j› j hj))
 
+/-- Outside effect transfer, the rule index is the flag of the conclusion. -/
 theorem CStep.flag_eq {X : CJudg T 𝓔 → Prop} {c : CRuleD16} {b : Bool} {j : CJudg T 𝓔}
     (h : CStep 𝒪 𝓔 Ax X c b j) (hc : c ≠ .eqEffectReg) (hc' : c ≠ .eqEffectLab) :
     b = j.flag := by
   cases h <;> first | rfl | exact absurd rfl hc | exact absurd rfl hc'
 
+/-- Recover an enabled rule and its index for the last step of the derivation. -/
 theorem CDerOn.step {R : Bool → CRuleD16 → Prop} {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
     ∃ c b, R b c ∧ CStep 𝒪 𝓔 Ax (CDerOn 𝒪 𝓔 Ax R) c b j := by
   cases h <;> exact ⟨_, _, ‹_›, by constructor <;> assumption⟩

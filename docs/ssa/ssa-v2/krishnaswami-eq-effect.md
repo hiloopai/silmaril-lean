@@ -120,7 +120,8 @@ The comparison checks 1,220 header signatures plus the two later
 signatures, including binder names, explicitness, constructor order,
 indices and recursor rules. It expands generated helpers, translates
 historical names and matches nested projections to their earlier fields.
-The proof comparison uses expression equality. Eight proofs additionally
+The proof comparison uses expression equality. 639 bodies match at the first pin and both bodies match at the second.
+Eight proofs additionally
 unfold marking substitutions. For six generic tactics (`substOK`,
 `frameOK`, `stoupOK`, `simAtOK`, `prod_eta_conv` and `sum_eta`),
 the elaborated terms differ. The runner checks the scripts with explicit
@@ -128,6 +129,32 @@ spelling and rewrite changes, and the kernel checks the translated
 original witnesses against the public statements. This comparison covers
 the selected files and their ported support declarations. Global command
 registrations and on-demand equation lemmas are outside the signature count.
+
+## Trace the complete author build
+
+For a separate coverage check use a clean local checkout at
+`a743ddf418004dd17b504a146be59e99a84b64d5` and its own Lean 4.34
+toolchain. Keep the absolute overlay path from the preceding check.
+The process reads the complete `SSA` import from that checkout.
+
+```sh
+audit="$PWD/tests/ssa/krishnaswami"
+(
+  cd "$SSA_V2/lean"
+  test "$(git rev-parse HEAD)" = a743ddf418004dd17b504a146be59e99a84b64d5
+  test -z "$(git status --porcelain -- .)"
+  lake build SSA
+  lake env lean -R "$audit" -DwarningAsError=true -DautoImplicit=false \
+    --run "$audit/EqEffectAudit.lean" trace "$d/overlay.tsv"
+)
+```
+
+Starting from `CDer`, `CDerOn`, `CStep`, `CRule.WithEq` and
+`CRule.EqEffFalse`, the compiler finds 1,173 named SSA declarations
+through types, constructors and definition values, and 1,204 when
+theorem bodies are included. Every name must have a unique mapping
+to the first version. This checks the scope of the rule change across
+unchanged files. It makes no claim about unrelated SSA declarations.
 
 [api]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/Thms.lean
 [ends]: ../../../Silmaril/SSA/KrishnaswamiNoUnifEnds/Thms.lean

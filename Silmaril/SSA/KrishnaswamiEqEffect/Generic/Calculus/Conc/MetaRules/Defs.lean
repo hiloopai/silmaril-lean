@@ -128,6 +128,7 @@ open scoped Pointwise ProdAlg
 derive_rule_set CDer as SSA.Ref.CRuleD16, CDerOn at SSA.Vff77e904.Ref.CJudg.flag with eqEffectReg eqEffectLab
 derive_rule_step CDer as CRuleD16, CStep at SSA.Vff77e904.Ref.CJudg.flag with eqEffectReg eqEffectLab
 
+/-- Forbid either effect transfer at the true equality flag. -/
 def CRule.EqEffFalse (b : Bool) (c : CRuleD16) : Prop := b = false ∨ c.NoEqEffect
 
 theorem CRule.EqEffFalse.noTrue :
@@ -135,6 +136,7 @@ theorem CRule.EqEffFalse.noTrue :
   ⟨fun h => h.elim (fun h => Bool.noConfusion h) fun h => h.1 rfl,
     fun h => h.elim (fun h => Bool.noConfusion h) fun h => h.2 rfl⟩
 
+/-- Extend a rule predicate by the equality rules at either flag. -/
 def CRule.WithEq (R : Bool → CRuleD16 → Prop) (b : Bool) (c : CRuleD16) : Prop := R b c ∨ c.isEq = true
 
 end SSA.Va743ddf4.Ref

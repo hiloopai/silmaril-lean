@@ -51,6 +51,7 @@ theorem CEq.poolEqAtS_std_seg {R : Bool → CRuleD16 → Prop} (hA1 : ∀ b, ¬ 
     CValidReg L r P ∧ CValidReg L r' P ∧ Designated.SC.PoolEqAt r r' P :=
   CEq.poolEqAtS_std_of_thr (hEE := hEE) hA1 hDet hU poolThreadLaws_std h
 
+/-- Observe the true-flag equation on segments under the two transfer exclusions. -/
 theorem CEq.ctxEq_std_seg {R : Bool → CRuleD16 → Prop} (hA1 : ∀ b, ¬ R b .acquire1)
     (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab)
     (hDet : R true .det → (RunOrder.SC.Std.poolEq 𝔸).DetSound (effSem 𝔸)) (hU : R true .fixUnif → (RunOrder.SC.Std.poolEq 𝔸).Unif)

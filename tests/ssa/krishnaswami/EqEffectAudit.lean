@@ -280,6 +280,34 @@ private def dependents (after : Environment) (start : NameHashSet) (proofs : Boo
     i := i + 1
   return changed
 
+private def families : NameHashSet := Id.run do
+  let mut seeds : NameHashSet := {}
+  for n in [`SSA.Ref.CDer, `SSA.Ref.CDerOn, `SSA.Ref.CStep,
+      `SSA.Ref.CRule.WithEq, `SSA.Ref.CRule.EqEffFalse] do seeds := seeds.insert n
+  return seeds
+
+-- Run under the author's own toolchain, importing the unmodified
+-- complete SSA root. The overlay comes from the public build.
+private def traceSource (path : String) : IO Unit := do
+  let env ← importModules #[{module := `SSA}] {} (level := .private)
+  let mut names : NameHashSet := {}
+  for row in ← IO.FS.lines path do
+    let [src, dst] := row.splitOn "\t" | throw <| IO.userError "Invalid map row"
+    if ends.isPrefixOf dst.toName then continue
+    unless root.isPrefixOf dst.toName && rename dst.toName == src.toName &&
+          !names.contains src.toName do throw <| IO.userError s!"Invalid target for {src}"
+    names := names.insert src.toName
+  unless names.size == 1220 do throw <| IO.userError "Incomplete overlay"
+  for proofs in [false, true] do
+    let mut count := 0
+    for n in (dependents env families proofs).toList do
+      if !(`SSA).isPrefixOf n || generated n then continue
+      unless names.contains n do throw <| IO.userError s!"Missing dependent {n}"
+      count := count + 1
+    let expected := if proofs then 1204 else 1173
+    unless count == expected do throw <| IO.userError "Unexpected native rule closure"
+    IO.println s!"Whole-library dependents (including proofs = {proofs}): {count}"
+
 private def sourceDelta (before after : Environment) : IO NameHashSet := do
   let mut changed : NameHashSet := {}
   let mut added := 0
@@ -320,14 +348,12 @@ private def sourceDelta (before after : Environment) : IO NameHashSet := do
   -- Unchanged source files may still state theorems using the new families.
   -- Trace types, inductive constructors and definition bodies through all
   -- compiled source modules, including the earlier generic and standard APIs.
-  let mut seeds : NameHashSet := {}
-  for n in [`SSA.Ref.CDer, `SSA.Ref.CDerOn, `SSA.Ref.CStep,
-      `SSA.Ref.CRule.WithEq, `SSA.Ref.CRule.EqEffFalse] do seeds := seeds.insert n
   let mut signatures := 0
-  for n in (dependents after seeds false).toList do
+  for n in (dependents after families false).toList do
     if (`SSA).isPrefixOf n && !generated n then
       signatures := signatures + 1
       wanted := wanted.insert n
+  unless signatures == 1173 do throw <| IO.userError "Incomplete signature closure"
   IO.println s!"{signatures} names depend on the rule families through types or definitions."
   return wanted
 
@@ -474,6 +500,9 @@ private def checkEnds (env : Environment) : IO (Array ConstantInfo) := do
 
 public def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
+  if let ["trace", overlay] := args then
+    traceSource overlay
+    return
   let env ← importModules #[{module := publicMod ++ `Thms}, {module := endMod ++ `Thms}] {}
     (level := .private)
   closure env [publicMod, proofMod, endMod]
@@ -510,4 +539,4 @@ public def main (args : List String) : IO Unit := do
     let before ← reference dir "before"
     let delta ← sourceDelta before src
     comparePort env src port delta
-  | _ => throw <| IO.userError "Expected [map <out> | ends <dir> | <dir>]"
+  | _ => throw <| IO.userError "Expected [map <out> | trace <overlay> | ends <dir> | <dir>]"

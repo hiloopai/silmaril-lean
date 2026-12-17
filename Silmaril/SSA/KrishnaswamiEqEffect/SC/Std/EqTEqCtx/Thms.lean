@@ -41,6 +41,7 @@ theorem teqAt_plug_std {R : Bool → CRuleD16 → Prop} (hA1 : ∀ b, ¬ R b .ac
     TEqAt L (C.plug r) (C.plug r') P :=
   proof_teqAt_plug_std hA1 hEE h hC
 
+/-- Plug a false-flag equation into a typed context. Each rule set has its own restrictions. -/
 theorem CEq.teqAt_ctx_std_inner {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, ¬ R b .acquire1)
     (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab) (hA1' : ∀ b, ¬ R' b .acquire1)

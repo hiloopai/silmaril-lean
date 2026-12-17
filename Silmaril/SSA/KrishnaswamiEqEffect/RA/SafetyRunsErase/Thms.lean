@@ -62,6 +62,7 @@ theorem sound_ra_std_ofLaws {𝓔 : Ref.CEffAlg (Designated.SC.Std.thr 𝔸)} {A
   Ref.CDerOn.sound_ra (overT 𝔸) E Designated.SC.Std.specs_valid h𝓔 Std.not_blocked hLaw hLe hDet
     hU hUN h
 
+/-- Interpret a standard derivation on runs with RA safety and SC pool equations. -/
 theorem sound_ra_std {Rl : Bool → CRuleD16 → Prop}
     (hU : ∀ b, Rl b .fixUnif → (Designated.SC.Std.poolEqRuns 𝔸).Unif)
     {j : CJudg (Designated.SC.Std.thr 𝔸) (Vff77e904.SC.Std.eff 𝔸)}

@@ -58,6 +58,7 @@ theorem CEq.ctxEq_std_ofDet (hDet : ∀ b, R b .det → V4b3f8f5b.SC.EqSemRuns.D
     V4b3f8f5b.SC.Pool.Fill.CtxEqRuns (SSA.Std.modelD16 𝔸).Mt (thr 𝔸).sem (regTy L P) ∅ (regFill r) (regFill r') :=
   CEq.proof_ctxEq_std_ofDet hDet hU h
 
+/-- Observe either equality flag in pool contexts on runs. Full uniformity remains conditional. -/
 theorem CEq.ctxEq_std (hU : ∀ b, R b .fixUnif → (poolEqRuns 𝔸).Unif)
     {b : Bool} {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {k : SSA.Std.sigD16.LTy}
     {L : LTyR (thr 𝔸).parts Γ k} {r r' : CTm (thr 𝔸) Γ ξ k .reg} {P : CAssn (thr 𝔸) Γ}

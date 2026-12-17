@@ -32,6 +32,7 @@ variable {R : Bool → CRuleD16 → Prop}
 
 include hU
 
+/-- Standard SC soundness on runs, with full uniformity required when enabled. -/
 theorem CDerOn.sound_std {j : CJudg (thr 𝔸) (Vff77e904.SC.Std.eff 𝔸)}
     (h : CDerOn (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) R j) : j.Sem fun _ => poolEqRuns 𝔸 :=
   CDerOn.sound_std_ofConv Vb0560279.SC.Std.detConv_std hU h

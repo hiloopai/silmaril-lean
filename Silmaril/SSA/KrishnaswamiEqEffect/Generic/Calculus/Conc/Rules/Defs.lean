@@ -37,11 +37,18 @@ run_cmd liftTermElabM do
     let ty := ci.type.replace fun e =>
       if e.isConstOf orig then some (mkConst target e.constLevels!) else none
     let sh := Name.mkSimple n.getString!
-    let ty ← if [`eqEffectReg, `eqEffectLab].contains sh then
+    let ty ← if [`eqEffectReg, `eqEffectLab].contains sh then do
+      let eqName := if sh == `eqEffectReg then ``SSA.Vff77e904.Ref.CJudg.eqReg
+        else ``SSA.Vff77e904.Ref.CJudg.eqLab
+      let eqCtor ← getConstInfoCtor eqName
       forallBoundedTelescope ty iv.numParams fun ps body =>
         withLocalDecl `b' .implicit (mkConst ``Bool) fun b => do
-          let body := body.replace fun e => if e.isConstOf ``Bool.false then some b else none
-          mkForallFVars (ps.push b) body
+          -- Only change the first field of the equation in this rule.
+          let updated := body.replace fun e =>
+            if e.isAppOfArity eqName (eqCtor.numParams + 1) && e.appArg!.isConstOf ``Bool.false
+            then some (mkApp e.appFn! b) else none
+          if updated == body then throwError "No false equality premise in {n}"
+          mkForallFVars (ps.push b) updated
     else pure ty
     return ({ name := target ++ sh, type := ty } : Constructor)
   addDecl <| Declaration.inductDecl iv.levelParams iv.numParams
