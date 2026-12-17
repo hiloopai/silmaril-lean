@@ -37,6 +37,14 @@ theorem exits_dagger (body : Reserved.Lab .part (.prod K N) t N)
       D (Tree.dagger (t.den γ) e) q.1 :=
   Proofs.exits_dagger he hi hw hl body env hx hp mem
 
+/-- Feedback at one predicate and entry. -/
+theorem fixAt (seq : Binds T π (Tree.dagger (t.den γ) e) (s.den γ))
+    (iter : Iterates T π (t.den γ)) (exit : Reserved.CEffLab L s K)
+    (body : Reserved.Lab .part (.prod K N) t N) (tag : (N.fx e).has π)
+    (a : q ∈ N.at γ e) (hd : supp γ ∪ supp e ⊆ D) (hp : supp q.1 ⊆ D) :
+    Reserved.EffAtR π L D ((s.fix t).den γ e) q :=
+  Proofs.fixAt he hi hw hl seq iter exit body tag a hd hp
+
 theorem fix (seq : ∀ π γ e, (N.fx e).has π → Binds T π (Tree.dagger (t.den γ) e) (s.den γ))
     (iter : ∀ π γ e, (N.fx e).has π → Iterates T π (t.den γ))
     (exit : Reserved.Lab .part L s K) (body : Reserved.Lab .part (.prod K N) t N) :

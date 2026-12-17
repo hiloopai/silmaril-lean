@@ -63,20 +63,19 @@ theorem exits_dagger (body : Reserved.Lab .part (.prod K N) t N)
   | inl _ => exact hv
   | inr _ => exact ⟨hv, hr⟩
 
-theorem fix (seq : ∀ π γ e, (N.fx e).has π → Binds T π (Tree.dagger (t.den γ) e) (s.den γ))
-    (iter : ∀ π γ e, (N.fx e).has π → Iterates T π (t.den γ))
-    (exit : Reserved.Lab .part L s K) (body : Reserved.Lab .part (.prod K N) t N) :
-    Reserved.Lab .part L (.fix s t) N := by
-  refine ⟨Designated.Ref.SafeRel.ValidLab.fix (scRuns_loop he hw hi hl) (scRuns_seq he hw hi hl)
-    exit.1 body.1, ?_⟩
-  intro π γ e tag q a D hd hp
+/-- Feedback at one predicate and entry. -/
+theorem fixAt (seq : Binds T π (Tree.dagger (t.den γ) e) (s.den γ))
+    (iter : Iterates T π (t.den γ)) (exit : Reserved.CEffLab L s K)
+    (body : Reserved.Lab .part (.prod K N) t N) (tag : (N.fx e).has π)
+    (a : q ∈ N.at γ e) (hd : supp γ ∪ supp e ⊆ D) (hp : supp q.1 ⊆ D) :
+    Reserved.EffAtR π L D ((s.fix t).den γ e) q := by
   have env := Finset.subset_union_left.trans hd
   have hx := Finset.subset_union_right.trans hd
   obtain ⟨O,hO⟩ := Obs.exists_lockset q.2
   have mem : (e,q.1) ∈ Fx.restr (postD N γ q.2) N.fx π := ⟨⟨O, by rwa [hO]⟩, tag⟩
   have v := exits_dagger he hi hw hl body env hx hp mem
   have u : Reserved.UnitR I.Mt T.sem D (Tree.dagger (t.den γ) e) q.1 π := by
-    refine iter π γ e tag (supp γ) _ (t.funSupports_den γ) ?_ D e q.1 env hx hp mem
+    refine iter (supp γ) _ (t.funSupports_den γ) ?_ D e q.1 env hx hp mem
     intro D' x p hD hval hpart hm
     have h := round (q := (p,q.2)) body hD hval hpart hm
     refine ⟨h.1.conseq ?_ (fun _ => subset_rfl), h.2⟩
@@ -84,9 +83,18 @@ theorem fix (seq : ∀ π γ e, (N.fx e).has π → Binds T π (Tree.dagger (t.d
     cases z with
     | inl a => exact Set.mem_univ (a,r)
     | inr _ => exact hz
-  exact bind_label he hi hw hl (seq π γ e tag) env hp
+  exact bind_label he hi hw hl seq env hp
     (v.conseq (fun _ _ h => h.1) (fun _ => subset_rfl))
-    ⟨v.conseq (fun _ _ h => h.2) (fun _ => subset_rfl), u⟩ exit.2
+    ⟨v.conseq (fun _ _ h => h.2) (fun _ => subset_rfl), u⟩ exit
+
+theorem fix (seq : ∀ π γ e, (N.fx e).has π → Binds T π (Tree.dagger (t.den γ) e) (s.den γ))
+    (iter : ∀ π γ e, (N.fx e).has π → Iterates T π (t.den γ))
+    (exit : Reserved.Lab .part L s K) (body : Reserved.Lab .part (.prod K N) t N) :
+    Reserved.Lab .part L (.fix s t) N := by
+  refine ⟨Designated.Ref.SafeRel.ValidLab.fix (scRuns_loop he hw hi hl) (scRuns_seq he hw hi hl)
+    exit.1 body.1, ?_⟩
+  intro π γ e tag q a D hd hp
+  exact fixAt he hi hw hl (seq π γ e tag) (iter π γ e tag) exit.2 body tag a hd hp
 
 /-- The effect half of total feedback uses the existential invariant.
 Well-foundedness is needed separately for total safety. -/
