@@ -7,7 +7,7 @@ public import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlongSteps.Thms
 # Releasing the base part of an SC thread
 
 Independent constructions for **Neel Krishnaswami**'s *ssa-v2*.
-See `NOTICES/KrishnaswamiSSA` and `docs/projects/ssa-run-det-loop.md`.
+See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/deterministic-loops.md`.
 -/
 
 @[expose] public section

@@ -2,15 +2,15 @@
 
 **Neel Krishnaswami** defined the effects, the thread and heap machines,
 their order on runs and the feedback premise in *ssa-v2*. See the
-[author and third-party notices](../../NOTICES/KrishnaswamiSSA/README.md)
-and the [effect rules and source correspondence](../ssa/ssa-v2/comparisons/krishnaswami-effect-gen.md).
+[author and third-party notices](../../../NOTICES/KrishnaswamiSSA/README.md)
+and the [effect rules and source correspondence](comparisons/krishnaswami-effect-gen.md).
 The proofs in this topic are independent Silmaril additions.
 
-[`SSA.RunEffects.DetLoop.standard`](../../Silmaril/SSA/RunEffects/DetLoop/Thms.lean)
+[`SSA.RunEffects.DetLoop.standard`](../../../Silmaril/SSA/RunEffects/DetLoop/Thms.lean)
 proves the original `SSA.SC.DetLoop (SSA.Designated.SC.Std.thr A)` for
 every infinite name type with decidable equality. The result covers the
 full designated sequentially consistent heap, including allocation.
-It uses [Silmaril's deterministic sequencing theorem](../ssa/ssa-v2/deterministic-sequencing.md).
+It uses [Silmaril's deterministic sequencing theorem](deterministic-sequencing.md).
 The region and label clients `reg_effR` and `lab_effR` supply both
 determinacy premises to Krishnaswami's soundness theorems.
 
@@ -38,7 +38,7 @@ base tree.
 
 All names below are in `SSA.RunEffects.DetLoop`.
 
-1. [`cutOff`](../../Silmaril/SSA/RunEffects/DetLoop/Model.lean) applies
+1. [`cutOff`](../../../Silmaril/SSA/RunEffects/DetLoop/Model.lean) applies
    sequencing inductively to bottom cutoffs. The postcondition may hold
    at a reservation larger than the continuation's. Induct there and
    absorb the extra names into the continuation's private reservation.
@@ -47,26 +47,26 @@ All names below are in `SSA.RunEffects.DetLoop`.
 2. If a cutoff's bound has one exit on the owned state, it cannot
    diverge there. Persistence projects any open divergence back to
    that state. Thus a reachable cutoff thread can never be at bottom.
-   [`below_cut` and `below_of_exit`](../../Silmaril/SSA/RunEffects/DetLoop/Exit.lean)
+   [`below_cut` and `below_of_exit`](../../../Silmaril/SSA/RunEffects/DetLoop/Exit.lean)
    simulate the full loop with this cutoff, preserving marks and
    completed pools. The same bound works for the loop. More generally
    `below_cut_of_no_bot` permits infinitely many internal steps if
    no reachable thread is at bottom.
-3. Otherwise the bounds have no exit. [`freeThenBot`](../../Silmaril/SSA/RunEffects/DetLoop/Defs.lean)
+3. Otherwise the bounds have no exit. [`freeThenBot`](../../../Silmaril/SSA/RunEffects/DetLoop/Defs.lean)
    frees a duplicate-free enumeration of the owned heap and then diverges.
-   [The heap proofs](../../Silmaril/SSA/RunEffects/DetLoop/Heap.lean)
+   [The heap proofs](../../../Silmaril/SSA/RunEffects/DetLoop/Heap.lean)
    establish support, determinacy under framing, absence of exits and
    `Releases`. The program reaches bottom by steps alone, with empty
    base ownership, the original tokens and table, and no new known names.
-   [`freeThenBot_not_below_bot`](../../Silmaril/SSA/RunEffects/DetLoop/Separation.lean)
+   [`freeThenBot_not_below_bot`](../../../Silmaril/SSA/RunEffects/DetLoop/Separation.lean)
    explains why starting at bottom would fail. A named observer can
    claim the released nonempty heap. Plain bottom keeps it.
-4. [`nonexit_le`](../../Silmaril/SSA/RunEffects/DetLoop/Limit.lean)
+4. [`nonexit_le`](../../../Silmaril/SSA/RunEffects/DetLoop/Limit.lean)
    bounds each nonreturning base program by the releasing program.
    The two endpoints of the resulting cutoff comparison are valid
    at the original reservation, so the order forgets each cutoff's
    private names separately. There is no finite union over all cutoffs.
-5. [`cut_word`](../../Silmaril/SSA/RunEffects/DetLoop/Prefix.lean)
+5. [`cut_word`](../../../Silmaril/SSA/RunEffects/DetLoop/Prefix.lean)
    preserves each finite observer history literally at some cutoff.
    A nonreturning base program has no outbox result and cannot change
    the table itself. The observer labels determine the table updates.
@@ -83,14 +83,14 @@ All names below are in `SSA.RunEffects.DetLoop`.
   (L20), and `lean/SSA/SC/Conc/EffOrderFix.lean` at
   `85c8a51549491e30ec0193ed6b5333229ba071b8` give the open hypothesis
   (hDetFix). It is unchanged at `34af351999ebc09302b5b98103b3078a7c7ba77e`.
-  The public [definition](../../Silmaril/SSA/KrishnaswamiEffectGen/Conc/EffOrderFix/Defs.lean)
+  The public [definition](../../../Silmaril/SSA/KrishnaswamiEffectGen/Conc/EffOrderFix/Defs.lean)
   is exported as `SSA.SC.DetLoop`. This topic does not change it.
 - `lean/SSA/SC/Thread/EffR.lean` and `Conc/EffOrderGen.lean` give
   `DetR` and `DetSeq`. `Thread/PoolLoopCong.lean`, `PoolUnif.lean`
   and `PoolLeRLoop.lean` provide the finite cutoff and root arguments.
-  The proof also uses Silmaril's [literal histories](../../Silmaril/SSA/PoolTraces/History/Thms.lean),
-  [projection to the owned state](../../Silmaril/SSA/Refinement/DeterministicPools/Thms.lean)
-  and [demand observer](../../Silmaril/SSA/Refinement/DivergentChoice/Thms.lean).
+  The proof also uses Silmaril's [literal histories](../../../Silmaril/SSA/PoolTraces/History/Thms.lean),
+  [projection to the owned state](../../../Silmaril/SSA/Refinement/DeterministicPools/Thms.lean)
+  and [demand observer](../../../Silmaril/SSA/Refinement/DivergentChoice/Thms.lean).
 - For other machines, `of_cutoffs` gives a sufficient condition at a
   single part. The model theorem `of_release` assumes W1, persistent
   actions, equivariance, no invention of names, no blocking action,
@@ -114,7 +114,7 @@ All names below are in `SSA.RunEffects.DetLoop`.
 
 ## Example and checks
 
-[`allocLoop`](../../Silmaril/SSA/RunEffects/DetLoop/Checks.lean) stores
+[`allocLoop`](../../../Silmaril/SSA/RunEffects/DetLoop/Checks.lean) stores
 the preceding address in a new cell. A Boolean selects fresh-address
 feedback or immediate exit. The initial reservation is just the input
 address, even for a part with other names.

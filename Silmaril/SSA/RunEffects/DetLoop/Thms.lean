@@ -14,7 +14,7 @@ import Silmaril.Proofs.SSA.RunEffects.DetLoop.Standard
 `85c8a51549491e30ec0193ed6b5333229ba071b8`.
 This independent proof supplies his `DetLoop` premise. The two clients
 apply his soundness theorems with Silmaril's proofs of both determinacy
-laws. See `NOTICES/KrishnaswamiSSA` and `docs/projects/ssa-run-det-loop.md`.
+laws. See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/deterministic-loops.md`.
 -/
 
 public section
