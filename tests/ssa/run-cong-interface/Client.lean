@@ -36,3 +36,18 @@ example (hw : NomSepAlg.W1 A W) (hm : ∀ a, I.Mt.PersAct a)
   (PoolRelRuns.equiv h).2.stuck
 
 end SSA.Designated.SC.RunCong.Client
+
+namespace SSA.Designated.SC
+open SSA.Designated.Ref
+open scoped ProdAlg
+
+-- Partial subsumption for a different output type uses W1 alone.
+example {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
+    {S : Sig} {B : S.BaseDes} {N : S.ThrDes} {I : Model A B W}
+    {T : ThrModel I.toInterpretation N} {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy}
+    {L L' : LTyR T.parts Γ l} {r r' : CTm T Γ ξ l .reg} {P : CAssn T Γ} {δ : Fx}
+    (hw : NomSepAlg.W1 A W) (eq : PoolRelRuns.Reg L r r' P)
+    (upper : RunEffects.Reg .part L' r' P δ) : RunEffects.Reg .part L' r P δ :=
+  (eq.partial_iff hw L' δ).mpr upper
+
+end SSA.Designated.SC

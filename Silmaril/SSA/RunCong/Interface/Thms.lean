@@ -1,6 +1,10 @@
 module
 
 public import Silmaril.SSA.RunCong.Interface.Defs
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LawsRuns.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
+public import Silmaril.SSA.RunCong.Frame.Thms
+public import Silmaril.SSA.RunEffects.Typing.Thms
 import Silmaril.Proofs.SSA.RunCong.Interface.Rules
 
 /-! Neel Krishnaswami, *ssa-v2*, refinement §4.15 row 4.
@@ -20,6 +24,10 @@ variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
 theorem EqSemRuns.valid' (E : EqSemRuns T) (h : E.Rel Q Sp D c d p) :
     Pool.ValidRuns I.Mt T.sem Q Sp D d p :=
   E.valid (E.symm h)
+
+/-- Row 3 for the designated thread model. -/
+theorem RunCong.frame (hw : NomSepAlg.W1 A W) : RunCong.Frame T :=
+  fun h j => Pool.EquivRet.frame_runs hw T.sem_smul h j
 
 namespace PoolRelRuns
 
@@ -73,6 +81,9 @@ theorem frame_of (fr : Frame T) : FrameRule T (PoolRelRuns T) := by
   intro X _ Q D c d p f pf _ _ h j
   exact ⟨h.valid.frame hw T.sem_smul j, h.valid'.frame hw T.sem_smul j, fr h.equiv j⟩
 
+include hw in
+theorem frame : FrameRule T (PoolRelRuns T) := frame_of hw (RunCong.frame hw)
+
 include hw he in
 theorem forget : ForgetRule T (PoolRelRuns T) :=
   RunCong.Proofs.forget hw he
@@ -124,6 +135,25 @@ theorem Reg.refl_iff (hw : NomSepAlg.W1 A W) : Reg L r r P ↔ (scRuns T).ValidR
 theorem Lab.refl_iff (hw : NomSepAlg.W1 A W) : Lab L t t K ↔ (scRuns T).ValidLab L t K :=
   ⟨Lab.valid, fun h γ e q hq D hg hp => PoolRelRuns.refl
     (Pool.ValidRuns.names hw (h γ e q hq D hg hp))⟩
+
+/-- Forget the specified return post to obtain the directional order
+used by the run-effect API. -/
+theorem Reg.le (h : Reg L r r' P) : RunEffects.RegLe r r' P :=
+  fun γ q hq D hg hp => (h γ q hq D hg hp).equiv.1
+
+theorem Lab.le (h : Lab L t t' K) : RunEffects.LabLe t t' K :=
+  fun γ e q hq D hg hp => (h γ e q hq D hg hp).equiv.1
+
+/-- The effect typing can ask for a different exit type than the equation. -/
+theorem Reg.partial_iff (h : Reg L r r' P) (hw : NomSepAlg.W1 A W)
+    (L' : LTyR T.parts Γ l) (δ : Fx) :
+    RunEffects.Reg .part L' r P δ ↔ RunEffects.Reg .part L' r' P δ :=
+  ⟨RunEffects.Reg.sub hw h.symm.le, RunEffects.Reg.sub hw h.le⟩
+
+theorem Lab.partial_iff (h : Lab L t t' K) (hw : NomSepAlg.W1 A W)
+    (L' : LTyR T.parts Γ l) :
+    RunEffects.Lab .part L' t K ↔ RunEffects.Lab .part L' t' K :=
+  ⟨RunEffects.Lab.sub hw h.symm.le, RunEffects.Lab.sub hw h.le⟩
 
 variable {he : I.mach.Equivariant} {hi : I.mach.NoInvent}
   {hw : NomSepAlg.W1 A W} {hl : ∀ a, I.mach.LocalAct a}

@@ -38,6 +38,9 @@ Each congruence has its own [proposition][defs] in
 | 2 | `Iter T` | Compare loops in one direction while preserving the invariant on reentry. |
 | 3 | `Frame T` | Extend the symmetric comparison at an empty stop post by a common frame. |
 
+[Row 3](run-cong-frame.md) supplies `RunCong.frame` from W1 and
+formula equivariance via `Pool.EquivRet.frame_runs`.
+
 The [proof][proofs] changes the continuation before changing the
 prefix. Row 1 supplies validity of the intermediate tree for the
 unrestricted return post needed by `Pool.EquivRet.bind_left`.
@@ -66,6 +69,12 @@ the support hypotheses on the owned parts.
   `CEqReg` and `CEqLab` for `EqSem.poolR`. Under W1,
   `Reg.refl_iff` and `Lab.refl_iff` identify the reflexive domain
   exactly with partial SC validity on runs. Neither implies termination.
+- The [run-effect API](../run-effects.md) receives the directional
+  orders from `Reg.le` and `Lab.le`. Under W1, `Reg.partial_iff`
+  and `Lab.partial_iff` transport partial typings both ways, even
+  for a different requested exit type. A total typing still needs
+  the destination's total triple. This argument transfers no
+  historical segment effect.
 
 ## Check
 
