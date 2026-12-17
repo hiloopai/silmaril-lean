@@ -196,4 +196,21 @@ def Divergent (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A
     (((W3 M sem E).apart fun _ => False).Div v' ∨ v'.2.2.1.AtBot)) ∨
   ∃ w, Stream M sem E v w ∧ ∀ i, (w.line i).outside = none
 
+/-- Finite observations of the *selected* pool at the last cursor. -/
+inductive Finish (A : Type u) (S : ActSig.{u}) (W F X : Type u)
+  | cover
+  | ended (last : Cfg A S W F X)
+  | diverges
+  | stuck
+
+/-- Stuck here is local to the specified environment. A finished script
+disables its next move even if the real sibling could still run. -/
+def Finish.holds (f : Finish A S W F X) (M : Machine A S W)
+    (sem : F → Set (Part A W F)) (E : Pool.Env A W F X) (s : Whole S E) : Prop :=
+  match f with
+  | .cover => True
+  | .ended last => last.pool.dom = ∅ ∧ s.2.1 = last
+  | .diverges => (sys M sem E).Div s
+  | .stuck => s.2.1.pool.dom ≠ ∅ ∧ (sys M sem E).Dead s
+
 end SSA.PoolScripts

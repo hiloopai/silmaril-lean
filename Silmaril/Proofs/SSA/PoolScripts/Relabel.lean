@@ -28,10 +28,16 @@ omit [Infinite A] [DecidableEq A] in
 theorem line_id (e : Line A W F X) : e.rename 1 = e := by
   simp only [Line.rename, one_smul, map_id]
 
-theorem play (h : Recording M sem E w xs q) (D : Finset A) (ok : allow 1) :
+omit [∀ k, Nominal A (S.Arg k)] in
+theorem raw_play (D : Finset A) (ok : allow 1)
+    (hl : ∀ i, w.active i → Pass M sem (xs i) (w.frame i) (w.line i) (xs (i+1)) (w.frame (i+1))) :
     Play M sem w D allow xs (fun _ => 1) := by
   refine ⟨rfl, fun _ _ => ok, fun _ _ => rfl, fun i hi => ?_⟩
-  simpa only [one_smul, line_id] using h.pass i hi
+  simpa only [one_smul, line_id] using hl i hi
+
+theorem play (h : Recording M sem E w xs q) (D : Finset A) (ok : allow 1) :
+    Play M sem w D allow xs (fun _ => 1) := by
+  exact raw_play D ok h.pass
 
 omit [∀ k, Nominal A (S.Arg k)] in
 theorem play_fixes (h : Play M sem w D allow xs ps) {n : ℕ} (live : ∀ i < n, w.active i)
