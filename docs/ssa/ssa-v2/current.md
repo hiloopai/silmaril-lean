@@ -100,8 +100,9 @@ Krishnaswami’s source namespace `SSA`.
 - `1d6c8bd434038c55485d537832a945dc6a7d673c` proves
   R3–R5 and R7–R9 of `total-runs.md` §10.7 for **T↓**.
   `SC.Pool.TotBelow.run_tripleTotal` gives the closed SC
-  scheduler triple with a supported post, an empty initial
-  lockset, top ceiling and I0. `SC.Std.CDerOn.sound_std_totBelow`
+  scheduler triple with a supported post and a nonempty formula
+  type, using equivariance, W1, no invention and I0. Start at
+  top ceiling with no held levels or thread resources. `SC.Std.CDerOn.sound_std_totBelow`
   and `.sound_std_totBelow_lab` first obtain threadwise
   totality. This route does not require closure of T↓ under
   arbitrary semantic rule premises. The new laws include
@@ -574,8 +575,11 @@ many intervening rounds without a decrease.
 
 **Proofs at `e305ed93`.** Krishnaswami proves one-way token
 separation, projected swap and a [conditional E2](comparisons/decisions-60339516.md#which-name-can-the-observer-learn).
-The target’s initial support must avoid the secrets, and observer
-moves cannot introduce them. Transporting earlier supplies to meet
+For `SidesOne.reach` supply (F), (F⁺), W1 and the initial
+invariant. Every return leaf at every reachable state must have
+an initially known id. A selected thread with such an id may
+return. For E2 the target has a support avoiding the secrets,
+and an observer move may mention one only if the pool gives it. Transporting earlier supplies to meet
 these premises and matching all marks on one run remain separate
 problems.
 

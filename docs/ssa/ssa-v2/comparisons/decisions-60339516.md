@@ -17,7 +17,7 @@ changes. The [current ledger][current] indexes subsequent imports.
 | Decision in `lab-assertions-fork.md` §9 | Lean at `60339516` | Comparison with earlier public proofs |
 | --- | --- | --- |
 | 72(a,d) · Judgements on runs | Partial validity and effects on the order of runs. Both flags of standard equality compare five observations. Discard needs a bound by a return. | [Earlier names][switch] and [total read-only return bound](../current.md#from-totality-to-read-only-discard). A partial read-only tree may refine bottom. |
-| 72(b) · Either flag for effect transfer | `CDer.eqEffectReg` and `.eqEffectLab` still take an equation at `false`, a typing of the receiver at the requested mode, and a partial typing of the donor. | [Silmaril’s extension](run-effect-rules.md) distinguishes partial subsumption from total transfer that retains the receiver typing. |
+| 72(b) · Either flag for effect transfer | `CDer.eqEffectReg` and `.eqEffectLab` still take an equation at `false`, a typing of the receiver at the requested mode, and a partial typing of the donor. Labels also require `M₀.set Fx.none = M.set Fx.none` for the two input records. | [Silmaril’s extension](run-effect-rules.md) distinguishes partial subsumption from total transfer that retains the receiver typing. |
 | 72(c) · Whole-lock acquisition | Since `ff77e904`, `CEffAlg.pred_acquire1` bounds the tags by `Fx.nbOnly`. The standard algebra gives exactly this effect. The RA atomic stage still assigns `Fx.none`. | [Krishnaswami’s earlier semantic rule](../krishnaswami-acquire-full.md) proved nonblocking before the standard generator promised it. A proper share can block. |
 | 73 · Totality below a witness | The new `Ref.scTotBelow` and alternative `Ref.scTotCl` are separate safety relations. The default still uses `scTot`. | [Closed total triples](total-runs.md) and [witness comparison](#when-can-a-total-witness-depend-on-the-input). |
 | 74 · Read-only invariance | Since `ddf4dcc1`, `CDer.roInv` takes and gives partial typing and requires `F'.LocksetFree`. Forgetting a total typing permits partial strengthening. | [G1](total-invariant-on-runs.md) explains why unrestricted total transfer and the former total rule cannot both preserve the old meaning. |
@@ -67,10 +67,30 @@ supply that execution.
 
 | Step | Krishnaswami’s Lean result | Independent comparison |
 | --- | --- | --- |
-| Token separation | [Symmetric T0 and (F⁺)](../krishnaswami-pool-sides.md). At `289d585a`, `SidesOne` preserves exclusion in one direction through returns. Lock formulas and thread formulas need separate bounds even when they have the same key. | [Trace the creators](round-sides.md) of fresh entries. In a valid round the selected side keeps out keys created by the other side. In an arbitrary pool, check the postcondition when the observer receives a fresh inside child’s result and run token. |
-| D4 | [Rename a divergent or infinitely marked run](../krishnaswami-rename-run.md) into any infinite supply of fresh names. | This permits a sequence of finite renamings agreeing on the names already known. A single finite permutation need not suffice. |
-| (N), (E1) and T1 | `reach_supports_made` bounds the names in the pool. `EquivRet.round_swap` compares projected rounds. `Script.replay` records a history before quantifying over the permitted sets of histories at `e305ed93`. | [Exact histories](pool-scripts.md), [realizable named streams](named-run-scripts.md) and [the one-fresh-name criterion](observer-world.md). Moving the observer alone can fail. The shared table must move too. |
+| Token separation | [Symmetric T0 and (F⁺)](../krishnaswami-pool-sides.md). At `289d585a`, `SidesOne.reach` permits selected returns under the initial-id test below. | [Trace the creators](round-sides.md) of fresh entries. In a valid round the selected side keeps out keys created by the other side. In an arbitrary pool, check the postcondition when the observer receives a fresh inside child’s result and run token. |
+| D4 | [Restrict a divergent or infinitely marked run](../krishnaswami-rename-run.md) to the initial names and any infinite supply. At a known pool state the proof uses W1 and equivariance of the machine and formulas. | This permits a sequence of finite renamings agreeing on the names already known. A single finite permutation need not suffice. |
+| (N), (E1) and T1 | `reach_supports_made` preserves a support avoiding secrets. `EquivRet.round_swap` compares projected rounds. `Script.replay` records a history before quantifying over the permitted sets of histories at `e305ed93`. | [Exact histories](pool-scripts.md), [realizable named streams](named-run-scripts.md) and [the one-fresh-name criterion](observer-world.md). Moving the observer alone can fail. The shared table must move too. |
 | (E2) | `LeR.given_apart` and `EquivRet.round_given_apart` require an initial support avoiding the secrets on the target side, including the table. An observer label may mention a secret only if the pool gives it. The compared move must fit and its new names must be fresh. | [Literal exclusion fails](../../guides/ssa-round-disclosure.md) when a lock already caches a forgotten name. [Removing cached copies](../../guides/ssa-payload-swap.md) is conditional on the formulas and available permissions. |
+
+**Returns in the two separation theorems.** From an initial
+invariant, `SidesOne.reach` takes (F), (F⁺) and W1. At **every
+reachable state**, every thread at a return leaf must have its id
+in the original reservation `D₀`. Initially known selected
+threads may return. Fresh children on **either** side may not.
+The symmetric `Sides.reach` also excludes selected returns and
+needs no (F⁺). For one-way exclusion, bound lock formulas and
+thread formulas separately even when they have the same key.
+
+**Supports in the script argument.** (N) and (E2) use W1,
+no invention and persistence of actions. (N) starts from a
+sound pool. Both use the observer-label condition in the E2
+row. (E1) needs the commuting square, an invariant stable
+under renaming outside the parameters and a supported map.
+The permutation fixes the parameters, the image’s support
+and the part’s support. Both inputs fit the reservation.
+For T1 each move must include its fresh names among the names
+made known, and the permitted histories must contain every
+prefix of the recorded history.
 
 The conditional E2 theorem does not clear old caches or prevent all
 later deposits. A proof by scripts still needs compatible stand-ins
