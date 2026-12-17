@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiTokNamed.Thms
+public import Silmaril.SSA.Krishnaswami.Std.Thr.Defs
 public import Silmaril.SSA.RoundNames.Receipt.Defs
 public import Silmaril.SSA.RoundNames.Guard.Defs
 

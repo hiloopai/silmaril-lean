@@ -63,7 +63,8 @@ private theorem exact_sources : PayloadSwap.sources 4 σ.toTbl = both := by
 
 -- Both edited payloads store 5. The whole still fits with all tokens,
 -- including the stopped thread's lock share, and the same outside handle.
-example : ∃ l t z z', PayloadSwap.Holds changedTable (.lock 1) invariant l ∧ l.1.val 2 = some (.name 5) ∧
+private theorem mixed :
+    ∃ l t z z', PayloadSwap.Holds changedTable (.lock 1) invariant l ∧ l.1.val 2 = some (.name 5) ∧
     PayloadSwap.Holds changedTable (.ent 0) result t ∧ t.1.val 3 = some (.name 5) ∧
     FitsAt Std.Fml.sem σ frame z ∧ FitsAt Std.Fml.sem (σ.withTbl changedTable) frame z' ∧
     SameLayout z z' ∧ ¬ Stored 4 changedTable := by
@@ -77,13 +78,15 @@ example : ∃ l t z z', PayloadSwap.Holds changedTable (.lock 1) invariant l ∧
 
 -- A lock-only edit misses the stopped payload. An already clean cell
 -- may hold the stand-in without being changed back to the secret.
-example : Stored 4 (PayloadSwap.table 4 5 {.lock 1} σ.toTbl) := by
+private theorem clear_lock_only :
+    Stored 4 (PayloadSwap.table 4 5 {.lock 1} σ.toTbl) := by
   have ok : PayloadSwap.Eligible 4 5 {.lock 1} σ.toTbl :=
     fun i hi => eligible i ((show ({.lock 1} : Finset (Slot Nat)) ⊆ both by decide) hi)
   rw [PayloadSwap.stored_iff, PayloadSwap.sources_table fit.choose_spec.good ok, exact_sources]
   decide
 
-example : PayloadSwap.replace 4 5 (cache (.name 5)) = cache (.name 5) := by
+private theorem stand_in_untouched :
+    PayloadSwap.replace 4 5 (cache (.name 5)) = cache (.name 5) := by
   have off : 4 ∉ supp (cache (.name 5)) := fun h => cleared (.inr ⟨1, invariant, _, rfl, h⟩)
   rw [PayloadSwap.replace, ite_eq_right off]
 
@@ -91,12 +94,14 @@ example : PayloadSwap.replace 4 5 (cache (.name 5)) = cache (.name 5) := by
 -- same-layout alternative. Even ptAny fixes the address.
 private def fixedValue : Formula := ⟨.pt 2 (.name 4), 0⟩
 
-example : ¬ ∃ p : Resource, SameLayout (cache (.name 4)) p ∧ p ∈ fixedValue.sem ∧ 4 ∉ supp p := by
+private theorem pinned_value :
+    ¬ ∃ p : Resource, SameLayout (cache (.name 4)) p ∧ p ∈ fixedValue.sem ∧ 4 ∉ supp p := by
   have sat : cache (.name 4) ∈ fixedValue.sem := rfl
   rw [PayloadSwap.removable_iff sat, PayloadSwap.formula_names]
   decide
 
-example : ¬ ∃ p : Resource, SameLayout (cache (.name 4)) p ∧ p ∈ invariant.sem ∧ 2 ∉ supp p := by
+private theorem pinned_address :
+    ¬ ∃ p : Resource, SameLayout (cache (.name 4)) p ∧ p ∈ invariant.sem ∧ 2 ∉ supp p := by
   rw [PayloadSwap.removable_iff satL, PayloadSwap.formula_names]
   decide
 
@@ -114,10 +119,40 @@ private theorem flex : PayloadSwap.Flexible 4 (Cache.table (.name 4)) := by
 private abbrev test := collect.test reserve
 private noncomputable abbrev here := collect.atPos reserve 0
 
+-- In contrast to lookup, publish already has 4 in its code. It still
+-- publishes the exact same part after clearing the initial table.
+-- The run need not satisfy any comparison with lookup.
+private theorem replay_publication :
+    ∃ v ∉ reserve, ∃ D U V word,
+      ¬ Stored 4 U ∧
+      PoolTraces.History.Along machine Std.Fml.sem test word
+        (insert v reserve, (initial (.name 4) (publish (.name 4))).withTbl U, here)
+        (D, σ.withTbl V, here) ∧
+      (∀ e ∈ word, 4 ∉ deposited e.label) ∧ PayloadSwap.Holds V (.ent 0) result (output (.name 4)) := by
+  have start := supported (v := .name 4) (by decide)
+  have original := fits (.name 4) (publish (.name 4))
+  obtain ⟨N, _, path, _⟩ := publication (.name 4)
+  obtain ⟨v, _, fresh, lifted, second, _, edit, clear⟩ :=
+    PayloadSwap.alternative start original path (Finset.Subset.refl _) flex ∅
+  have added := Finset.subset_insert v reserve
+  have bigger := start.mono added
+  have tree := source_valid.sup.mono (Finset.coe_subset.mpr added)
+  have safe := source_valid.runs test _ here 0 _ _ added bigger (fun _ => subset_rfl) original
+  have pers := Designated.Ref.Model.mt_persAct (I := Designated.SC.Std.model Nat) Std.localActD16 Heap.w1
+  obtain ⟨V, word, run, rel, _, _, noSend⟩ := Logged.replay (f := id) pers lifted edit ⟨rfl, rfl⟩
+    (bigger.known tree) (second.known tree) original (fun y hy => (safe _ _ _ hy).nofault) (by simp)
+    (no_receipt _ N 4)
+  refine ⟨v, fresh, _, _, V, word, clear, run, noSend, ?_⟩
+  rcases rel.threads 0 with same | ⟨_, _, _, _, _, bad, _⟩
+  · exact same.trans ent
+  · obtain ⟨Q, p, was, _⟩ := PayloadSwap.mem_sources.mp bad
+    cases (show some (result, ThrE.running) = some (Q, ThrE.stopped p) from was)
+
 -- The run from lookup does publish 4. The theorem now builds its own
 -- alternative start. Since neither write nor stop is a take, the
 -- receipt has to lie in the prelude, before publication.
-example : ∃ ts, Logged machine Std.Fml.sem test [] ts
+private theorem receipt_before_write :
+    ∃ ts, Logged machine Std.Fml.sem test [] ts
       (reserve, initial (.name 4) lookup, here) (reserve, initial (.name 4) (publish (.name 4)), here) ∧
     ∃ t ∈ ts, t.took Std.Fml.sem 4 ∧ 4 ∈ t.learnt := by
   have start := supported (v := .name 4) (by decide)
@@ -136,7 +171,8 @@ example : ∃ ts, Logged machine Std.Fml.sem test [] ts
 
 -- The outside handle can collect the output. It supplies no reversible
 -- route to edit the free lock whose whole share is inside that output.
-example : ¬ LockPath Std.Fml.sem 1 σ.toTbl frame := by
+private theorem missing_share :
+    ¬ LockPath Std.Fml.sem 1 σ.toTbl frame := by
   rw [lockPath_iff fit]
   rintro ⟨b, hb, _⟩
   change b ∈ (∅ : Finset Nat) at hb
@@ -208,7 +244,8 @@ private theorem cover : PayloadSwap.sources 4 nested.toTbl ⊆ locks.image Slot.
     simp at ha
   | _ => exact here.elim
 
-example : 1 ∉ outerKey.2.2.1.dom ∧ Slot.lock 1 ∈ PayloadSwap.sources 4 nested.toTbl ∧
+private theorem nested_repairs :
+    1 ∉ outerKey.2.2.1.dom ∧ Slot.lock 1 ∈ PayloadSwap.sources 4 nested.toTbl ∧
     Slot.lock 6 ∈ PayloadSwap.sources 4 nested.toTbl ∧ ¬ Stored 4 done.toTbl ∧
     ∃ D, Edits Std.Fml.sem {5} D nested outerKey done outerKey ∧ Fits Std.Fml.sem done outerKey := by
   obtain ⟨D, hv, ks, kg⟩ := bounds
@@ -218,7 +255,8 @@ example : 1 ∉ outerKey.2.2.1.dom ∧ Slot.lock 1 ∈ PayloadSwap.sources 4 nes
 
 -- The observable cell can also be inside the *unchanged* inner lock.
 -- Alter the guard's heap value, then reach the inner share through it.
-example : Access Std.Fml.sem 4 (PayloadSwap.table 4 5 {.lock 6} nested.toTbl) outerKey := by
+private theorem edited_guard :
+    Access Std.Fml.sem 4 (PayloadSwap.table 4 5 {.lock 6} nested.toTbl) outerKey := by
   have ok : PayloadSwap.Eligible 4 5 {.lock 6} nested.toTbl :=
     fun i hi => nested_ok i ((show ({.lock 6} : Finset (Slot Nat)) ⊆ locks.image Slot.lock by decide) hi)
   exact PayloadSwap.access nested_fit (PayloadSwap.patch nested_fit.choose_spec.good ok) ⟨rfl, rfl⟩

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.PayloadSwap.Defs
+public import Silmaril.SSA.KrishnaswamiTokNamed.Thms
 public import Silmaril.SSA.RoundNames.Guard.Thms
 public import Silmaril.SSA.RoundNames.Receipt.Thms
 import Silmaril.Proofs.SSA.RoundNames.PayloadSwap.Support

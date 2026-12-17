@@ -20,7 +20,8 @@ private noncomputable abbrev lockCycle := acquireN 1 (releaseN 1 finish)
 private noncomputable abbrev begin := initial (.name 4) lockCycle
 private abbrev cached (T : PayloadSwap.Table Nat) := PayloadSwap.Holds T (.lock 1) invariant (cache (.name 4))
 
-example : cached begin.toTbl ∧ ∃ s t y z,
+private theorem acquire_release :
+    cached begin.toTbl ∧ ∃ s t y z,
     Logged machine Std.Fml.sem test [] [s] (reserve, begin, here) y ∧ ¬ cached y.2.1.toTbl ∧
     Logged machine Std.Fml.sem test [] [t] y z ∧ cached z.2.1.toTbl ∧ s.took Std.Fml.sem 4 := by
   have out : Join (Std.statePart (Heap.single 3 (.num 0))) key (output (.num 0)) :=

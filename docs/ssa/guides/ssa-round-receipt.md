@@ -120,6 +120,11 @@ sufficient rules need separate justification in such cases. The result
 covers finite prefixes with unbounded forks and a direct read. It
 does not establish (O), T5, or an infinite family of compatible tests.
 
+The [finite payload substitution theorem](ssa-payload-swap.md) constructs
+the second start for standard formulas that omit the name. It covers
+readable publications through guards and reuse of a slot when the
+outside history transfers no copy of the name.
+
 ## Check the development
 
 Run the [RoundNames checks](ssa-round-names.md#reproduce-the-checks)
