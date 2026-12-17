@@ -51,7 +51,8 @@ theorem allocation (b : Bool) : (SSA.Ref.scTotCl (thr ℕ)).ValidReg lty7 prog3 
     (Vf103e7f4.SC.Std.CDerOn.sound_std_totCl uniform (Va743ddf4.SC.Std.prog3_eq b))
     (Vf103e7f4.SC.Std.CDerOn.regT_std_totCl uniform seven).1
 
-/-- At the empty heap the scheduler returns 7 and leaves no allocated cell. -/
+/-- From the empty heap the exit reports 7 and empty owned resources.
+`Machine.plus` permits a remainder on the physical heap. -/
 theorem scheduled (b : Bool) :
     (model ℕ).Mt.withSched.TripleTotal (run (St.init ((prog3 (𝔸 := ℕ)).den .unit).forget))
       {emp} (Machine.plus (exitPostT post7)) := by
@@ -62,7 +63,7 @@ theorem scheduled (b : Bool) :
 private abbrev bound := supp (𝔸 := ℕ) (PUnit.unit : (model ℕ).env []) ∪ supp (emp : R)
 
 /-- A concrete fitting, satisfying part. The local law extracts an original triple
-with existential posts. The scheduler result above uses the precise hereditary post. -/
+with existential posts. The scheduler above uses the framed exit post. -/
 theorem localTriple (b : Bool) :
     ∃ lvl Q Sp m O, (model ℕ).Mt.SafeDTotRev True (thr ℕ).sem lvl Q Sp bound
       ((prog3 (𝔸 := ℕ)).den .unit) (emp : R) m O := by

@@ -23,7 +23,12 @@ are relative to `SSA.Vf103e7f4`.
 The [client][client] interprets the allocation and read laws at
 either equation flag, then transports the validity of a constant exit
 to the allocation/read/free program. From the empty heap, `scheduled`
-gives the total scheduler triple with result 7 and empty heap.
+gives a framed total scheduler triple. The exit reports 7 and
+empty owned resources. The scheduler post `Machine.plus (exitPostT post7)`
+allows **any physical heap** at result 7, even with no caller frame.
+The [closed-program client][alloc] proves both characterizations in
+`allocationOwned` and `allocationPhysical`. Postcondition membership
+alone does not show which heaps are reachable.
 `localTriple` separately exhibits a fitting, satisfying part and
 extracts an original total triple for the program there.
 
@@ -126,4 +131,5 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [map]: ../../../tests/ssa/local-ends/names.tsv
 [aa]: ../../../tests/ssa/total-sound/names.tsv
 [client]: ../../../tests/ssa/local-ends/Client.lean
+[alloc]: ../../../tests/ssa/hereditary-end/Allocation.lean
 [audit]: ../../../tests/ssa/local-ends/Owners.lean
