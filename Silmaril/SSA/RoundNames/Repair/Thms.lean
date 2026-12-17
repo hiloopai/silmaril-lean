@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Repair.Defs
+public import Silmaril.SSA.RoundNames.Access.Thms
 import Silmaril.Proofs.SSA.RoundNames.Repair
 
 public section

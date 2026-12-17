@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RoundNames.Thms
+public import Silmaril.SSA.RoundNames.Flow.Defs
 public import Silmaril.SSA.PoolTraces.History.Thms
 public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeR.Thms
 public import Silmaril.SSA.Krishnaswami.Std.Model.Thms

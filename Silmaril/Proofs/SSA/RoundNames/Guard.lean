@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Guard.Defs
+import Silmaril.SSA.RoundNames.Repair.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolLawHeld.Thms
 
 namespace SSA.Pool.RoundNames.Proofs

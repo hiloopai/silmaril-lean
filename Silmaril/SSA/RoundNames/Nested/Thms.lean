@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Nested.Defs
+public import Silmaril.SSA.RoundNames.Guard.Thms
 import Silmaril.Proofs.SSA.RoundNames.Nested.Order
 import Silmaril.Proofs.SSA.RoundNames.Nested.Run
 import Silmaril.Proofs.SSA.RoundNames.Nested.Offer

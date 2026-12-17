@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Repair.Defs
+import Silmaril.SSA.RoundNames.Access.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolLawHeld.Thms
 
 public section

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Observation.Defs
+public import Silmaril.SSA.RoundNames.Flow.Thms
 import Silmaril.Proofs.SSA.RoundNames.Observation
 
 public section

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RoundNames.Observation.Thms
+public import Silmaril.SSA.RoundNames.Observation.Defs
 
 /-! Finite read tests of Neel Krishnaswami’s shared SC table. -/
 

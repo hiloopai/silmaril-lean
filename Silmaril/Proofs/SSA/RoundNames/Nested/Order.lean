@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Nested.Defs
+import Silmaril.SSA.RoundNames.Observation.Thms
 import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawNewlockR.Thms
 import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLeRCut.Thms
 import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeRCong.Thms

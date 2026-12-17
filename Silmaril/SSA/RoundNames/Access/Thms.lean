@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Access.Defs
+public import Silmaril.SSA.RoundNames.Observation.Thms
 import Silmaril.Proofs.SSA.RoundNames.Capability
 import Silmaril.Proofs.SSA.RoundNames.Access
 

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RoundNames.Defs
+public import Silmaril.SSA.RoundNames.Flow.Defs
 
 public section
 namespace SSA.Pool.RoundNames.Proofs

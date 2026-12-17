@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RoundNames.Guard.Thms
+public import Silmaril.SSA.RoundNames.Guard.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlong.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.PoolLawNewlock.Thms
 

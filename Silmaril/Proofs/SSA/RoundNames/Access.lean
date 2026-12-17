@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Access.Defs
+import Silmaril.SSA.RoundNames.Observation.Thms
 
 namespace SSA.Pool.RoundNames.Proofs
 open _root_.SSA Nom SepAlg Pool

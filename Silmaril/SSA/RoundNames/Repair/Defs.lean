@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RoundNames.Access.Thms
+public import Silmaril.SSA.RoundNames.Access.Defs
 
 /-! Value replacement in Neel Krishnaswami’s standard heap pool. -/
 

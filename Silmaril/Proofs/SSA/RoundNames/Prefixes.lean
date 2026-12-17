@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.SSA.RoundNames.Defs
-
+public import Silmaril.SSA.RoundNames.Flow.Defs
 import Silmaril.Proofs.SSA.RoundNames.Steps
 import Silmaril.Proofs.SSA.RoundNames.Table
 

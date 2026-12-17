@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Guard.Defs
+public import Silmaril.SSA.RoundNames.Repair.Thms
 import Silmaril.Proofs.SSA.RoundNames.Guard
 import Silmaril.Proofs.SSA.RoundNames.Routes
 

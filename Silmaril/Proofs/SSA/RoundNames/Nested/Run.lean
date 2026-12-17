@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundNames.Nested.Defs
+import Silmaril.SSA.RoundNames.Access.Thms
 import Silmaril.Proofs.SSA.RoundNames.Nested.Order
 import Silmaril.SSA.Krishnaswami.Std.Specs.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolClosed5.Thms

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RoundNames.Repair.Thms
+public import Silmaril.SSA.RoundNames.Repair.Defs
 
 /-! Unmarked repairs through a chain of guarding locks in the standard SC heap. -/
 
