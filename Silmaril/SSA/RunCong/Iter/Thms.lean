@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RunCong.Iter.Defs
+public import Silmaril.SSA.KrishnaswamiLoopRuns.Thms
 import Silmaril.Proofs.SSA.RunCong.Iter.Loop
 import Silmaril.Proofs.SSA.RunCong.Iter.Rounds
 import Silmaril.Proofs.SSA.RunCong.Iter.Body
@@ -8,7 +9,9 @@ import Silmaril.Proofs.SSA.RunCong.Iter.Body
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §4.15 row 2,
 `212a869c4e9041f8e76f2ae708ad5dfabe25f039`. See `NOTICES/KrishnaswamiSSA`.
-Silmaril, 2026-12-17. Iteration for the SC order on runs.
+The import brings in Krishnaswami's `dagger_runs` proofs at
+`5681a2c5c2862dfde90b9e54086289850220bc8f`.
+The declarations below are Silmaril's independent results (2026-12-17).
 -/
 
 public section
