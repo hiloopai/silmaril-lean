@@ -54,6 +54,14 @@ theorem Ro.ret {x : X} (hx : Supports (↑D : Set A) (Tree.ret x : Tree (thrSigF
 theorem Ro.bot : Ro M sem Sp D (⊥ : Tree (thrSigF A F S).R X) p :=
   .inr (.refl (.bot _ _ _ _))
 
+/-- Frame on the run domain, with no segment-safety hypothesis. -/
+theorem Ro.frame (hw : NomSepAlg.W1 A W)
+    (hs : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
+    {f pf : Part A W F} (h : Ro M sem (fun _ => ∅) D c p) (hj : SepAlg.Join p f pf) :
+    Ro M sem (fun _ => ∅) D c pf :=
+  h.imp (fun ⟨x, le⟩ => ⟨x, Refinement.RunOrder.frame hw hs le hj⟩)
+    (fun le => Refinement.RunOrder.frame hw hs le hj)
+
 theorem Ro.det (h : Ro M sem Sp D c p) : Det M sem Sp D c p :=
   Proofs.ro_det h
 

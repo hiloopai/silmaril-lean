@@ -30,7 +30,7 @@ variable {A : Type} [DecidableEq A] [Infinite A] {S : Sig} {𝒟 : S.BaseDes} {�
 def At (π : Pred) (L : LTyR T.parts Γ l) (γ : I.env Γ) (D : Finset A)
     (c : T.Tr (I.lab l)) (q : LPart A W T.Fml) : Prop :=
   Holds I.Mt T.sem (fun _ => ∅) D c q.1 π ∧
-    Pool.ValidRuns I.Mt T.sem (fun _ => {z | z ∈ postD L γ q.2 ∧ (L.fx z.1).has π}) (fun _ => ∅) D c q.1
+    Pool.ValidRuns I.Mt T.sem (fun _ => Fx.restr (postD L γ q.2) L.fx π) (fun _ => ∅) D c q.1
 
 /-- Test all claimed predicates at every admitted part and name reservation. -/
 def EffReg (L : LTyR T.parts Γ l) (r : CTm T Γ ξ l .reg) (P : CAssn T Γ) (δ : Fx) : Prop :=
