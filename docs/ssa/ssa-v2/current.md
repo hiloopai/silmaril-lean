@@ -11,7 +11,7 @@ Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 The 45 notes at `aec6fb553e800aebde68380dab7b86ef6da49fba`
 describe that same Lean revision. This guide compares
-[public main at `de1c826283`](https://github.com/hiloopai/silmaril-lean/commit/de1c82628311adfe6e167002d6052bcede904470)
+[public main at `9f63e0f5ef`](https://github.com/hiloopai/silmaril-lean/commit/9f63e0f5efba28c03ed14bfd90672ccc2872f5aa)
 and Silmaril’s [determinacy proof on runs](comparisons/run-determinacy.md)
 with those notes. [Choose the law table and the equality together](#which-pool-equality).
 
@@ -65,7 +65,6 @@ It leaves the original base rules and the atomic signature unchanged.
 | Outer loop uniformity | **False** as a general semantic principle. A pure map can forget private names needed for infinite interaction. [Keeping the names](comparisons/outer-uniformity.md) suffices. For an [outer square on the standard heap](comparisons/uniform-derivations.md) the **four-observation** test leaves forward divergence and infinite interaction open. [Two further sufficient cases](comparisons/uniform-reserve.md) use a preserved index or an intermediate body. The switched calculus asks for `Unif` of **five** observations. An outer derivation in the historical table need not be one in the new table. |
 | Loop simulation | [Case (b) with a pure map back](comparisons/loop-retraction.md) has a syntactic proof with three composite typings. Can they be dropped for arbitrary proofs using read-only invariance? Case (c), changing the owned part, is a conjecture. |
 | CAS §6, annotated `flip_cas` | The [erased pool result](comparisons/cas-winners.md) settles the competition. The text also claims the whole block types from empty resources to empty resources. Supply the fork and join derivation and specify how to return the test `x = 1`. The [pure instructions](../../../Silmaril/SSA/Krishnaswami/Std/Sig/Thms.lean) have no equality test on stored values. Contextual equality with primitive choice is a further question. |
-| CAS §7.1, exclusive unlock | [Continuous ownership after acquisition](comparisons/cas-winners.md#cas-unlock-in-71) suffices. The claim for **arbitrary typed owners** still needs a proof that all transfers carry enough of the acquisition view to exclude every older readable 0. The [exchange unlock](comparisons/cas-use-23870e57.md) needs no such argument. |
 Two further hand arguments need more precise premises.
 
 - **CAS §4.5.** The [step-one invariant](../../../Silmaril/SSA/KrishnaswamiDec16/RA/Inv/Defs.lean)
@@ -153,8 +152,10 @@ can instead take soundness of the enabled rules as premises.
   SC target with its reduct. Contracts must pull back. Closed outcomes
   and blocking agree up to renaming. A particular step lifts with the
   same fresh names only if they avoid the source support. X3 instantiates
-  a model theorem with its own premises. The worked T1 excludes both
-  inner equation-to-effect rules. [X5](comparisons/designations-311db28d.md)
+  a model theorem with its own premises. For T1 with both inner effect
+  transfers, [`valid_of_innerSat`](comparisons/signature-restriction.md#inner-equations-and-soundness)
+  checks translated user axioms at the type when the inner law rule is
+  enabled and both sides are valid. [X5](comparisons/designations-311db28d.md)
   transports erased equations with matched designations and axiom images.
 
 These proofs use the respective historical calculi. A change of
@@ -191,7 +192,7 @@ interfaces) are proposals at this pin.
 | A closed typed atomic region | Krishnaswami’s [framed run triples](krishnaswami-run-triples.md#a-closed-program-on-the-atomic-machine) use an arrow exit and a heap precondition with empty protocol cells, empty thread resources and the initial obligation. Start with a current owned part and any compatible frame. No reachable fault. Every nominal exit has a fresh representative preserving the frame. Currency is guaranteed on the returned main part. The three typing exclusions above still apply. |
 | Single CAS, §8.2 item 11 | [`casOnce_der`, `casOnce_run`, `casOnce_returns`](krishnaswami-pool-contexts.md#what-can-the-cas-program-return) cover the lock protocol with effect algebra `aEff`. The triple uses empty axioms. At **any** memory and view there is no RA fault. On exit the result is success or mismatch 1. The theorem neither forces an exit nor decides which branch is reachable. |
 | Two competing CAS operations, §6 | On the [closed erased RA pool](comparisons/cas-winners.md#the-two-forks-in-6) with a fresh zero, exactly one child writes, either can win and unshare returns 1 or 2. The pool finishes in nine steps without a fairness premise. On an existing history both comparisons can miss. |
-| A binary lock with a view-monotone, exclusive resource, §7.1 | [`owner_unlock`](comparisons/cas-winners.md#cas-unlock-in-71) gives a possible success. It is forced exactly when **every** free entry predates the owner’s view. A winning acquisition establishes this while the thread survives and owns the resource at every history change. Every model triple for the returning instruction must allow a miss. |
+| Binary lock, §7.1 | [Forced unlock across transfers](comparisons/guard-transfer.md) on initialized, ownership-compatible runs. Assume a monotone lock protocol with an exclusive guard. Any positive share together with the guard suffices. The owner’s timestamp is strictly past every free entry. An issued `cas(1,0)` is enabled and every reply is success. Applies also to the ghost stage. The [local triple](comparisons/cas-winners.md#cas-unlock-in-71) must still allow a miss in an arbitrary snapshot. |
 | Ghost observations or independent designations | [Decision 68](comparisons/interpreted-actions-2920f0f3.md) requires observable predicates at the atomic stage to survive dropping protocol cells. See Silmaril’s [guarded](comparisons/mixed-derivations.md) and [designated](comparisons/mixed-designations.md) proofs, including the additional `ReadOrbit` premise with `roInv`. |
 
 Earlier clients remain available for [marked terms](comparisons/revisions-dec16.md),
@@ -487,7 +488,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1150 names, 239 individual imports, 87 worked examples**. Set `JOBS` to run
+Expect **1158 names, 239 individual imports, 88 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
