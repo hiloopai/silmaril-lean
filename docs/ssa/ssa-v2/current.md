@@ -194,6 +194,10 @@ gives the source history. These rules are available on public main.
   for all the new proofs, including the detach helpers that take one
   unfolding of safety. Some `SSA.SC.Pool` aliases select older helpers.
   The independent laws remain in `SSA.Pool`.
+- [Inline a child or move a fork](comparisons/krishnaswami-fork-scheduling.md)
+  at the empty principal stop post. Krishnaswami’s `fork_join_runs`,
+  `fork_first_runs` and `fork_past_runs` in `SSA.SC.Pool.EquivR` take
+  validity of both trees. The latter two also need a local, total prefix.
 - [Swap two forks](comparisons/krishnaswami-fork-runs.md) at **any**
   indexed principal stop post by importing
   `Silmaril.SSA.KrishnaswamiForkRuns.Thms`. Krishnaswami’s
