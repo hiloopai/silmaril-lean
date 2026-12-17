@@ -1,0 +1,3 @@
+path	sha256	declaration
+lean/SSA/SC/Std/DetConv.lean	090aa02d632523341930344157ffaf7657c679691d2e03d7b05273e621b0dbc4	SSA.V60339516.SC.Std.CDerOn.reg_std
+lean/SSA/SC/Std/EqPoolHolesRuns.lean	ebc3a3f0d724a52834ac52a721d5dfb0c2e769a882d9722f6f94645beb9fa438	SSA.V60339516.SC.Std.CEq.ctxEq_std
