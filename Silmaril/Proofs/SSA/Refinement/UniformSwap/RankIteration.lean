@@ -43,7 +43,7 @@ theorem no_stop {a b : Tree (thrSigF 𝔸 Fml S).R Z} {k : Test.{u}}
     (cmp : Demand M sem (fun _ => ∅) k D a b p) : RankAt M sem k D a b p :=
   fun E _ T t o q st => cmp E T t o q st (stopOk_empty _)
 
-private theorem weaken_exit {a : Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
+theorem weaken_exit {a : Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
     (h : M.SafeDRev sem (fun U => sumPost (Q U) (J U)) (fun _ => ∅) D a p) :
     M.SafeDRev sem (fun U => sumPost Set.univ (J U)) (fun _ => ∅) D a p :=
   h.conseq (fun _ _ m => by rename_i w; cases w with
