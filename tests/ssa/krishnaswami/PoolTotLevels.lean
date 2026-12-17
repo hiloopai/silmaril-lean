@@ -4,8 +4,10 @@ import Silmaril.SSA.KrishnaswamiPoolTotLevels.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlongSteps.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.Thr.Thms
 import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
+import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffREnd.Thms
 
-/-! A fitting standard-heap client for Neel Krishnaswami's X4. -/
+/-! Independent Silmaril client of Neel Krishnaswami's X4.
+See `docs/ssa/ssa-v2/comparisons/krishnaswami-pool-levels.md`. -/
 
 namespace SSA.LevelsClient
 
@@ -39,12 +41,14 @@ private theorem extend {T : Tab} {p p' : PartN} {a n : ℕ}
   rw [one_setThr] at hy
   exact ⟨y, hy⟩
 
-/-- Includes equal levels and strictly increasing levels. The free-lock table
-and the initial reservation are supplied, so the pool tests are inhabited. -/
-example (lo hi : ℕ) (bad : lo ≤ hi) :
+/-- Even at equal levels there is a completed run with the original table
+and part. The four operations nevertheless admit no threadwise total triple. -/
+private theorem standardX4 (lo hi : ℕ) (bad : lo ≤ hi) :
     ∃ (D : Finset ℕ) (T : Tab) (p : PartN), Start still D T 0 p none .unit ∧
       Fits sem (Cfg.one T 0 test p none) emp ∧ EquivRet M sem D test ret p ∧
-      M.SafeDTotRev True sem (thr ℕ).lvl (fun _ _ => Set.univ) (fun _ _ => ∅) D ret p ⊤ ∅ ∧
+      Ends M sem still D (Cfg.one T 0 test p none) .unit
+        (((Cfg.one T 0 ret p none).dropThr 0).putOut 0 .unit p) .unit ∧
+      (∀ Sp m O, M.SafeDTotRev True sem (thr ℕ).lvl (fun _ _ => Set.univ) Sp D ret p m O) ∧
       ∀ Q Sp D' m O, ¬ M.SafeDTotRev True sem (thr ℕ).lvl Q Sp D' test p m O := by
   let T : Tab := (Tbl.nil.lkIns 1 (blank lo, .free emp)).lkIns 2 (blank hi, .free emp)
   let p₁ := cell (Heap ℕ) 1 (LCell.full false (blank lo))
@@ -72,7 +76,9 @@ example (lo hi : ℕ) (bad : lo ≤ hi) :
     mt_equivariant mt_noInvent (thr ℕ).sem_smul h₁ h₂ (by decide)
     rfl (fun _ h => h) rfl (fun _ h => h) (by simp [D]) (by simp [D])
     (fun π _ => Tree.smul_ret π _) bad
-  exact ⟨D, T, p, known, fit, eq, total _ _ _, no⟩
+  exact ⟨D, T, p, known, fit, eq,
+    LeRet.exists_end eq.1 (fun _ _ _ _ _ _ h => h) (Finset.Subset.refl D) known fit,
+    total, no⟩
 
 end
 

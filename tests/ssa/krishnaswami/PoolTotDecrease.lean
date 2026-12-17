@@ -18,7 +18,8 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W]
 
 /-- A necessary condition at consecutive takes, with no assumptions
 about the second invariant, later releases or the machine's actions. -/
-example {Q : PostT A W F X} {Sp : PostP A W F} {D : Finset A} {m : WithTop ℕ} {O : Finset ℕ}
+private theorem decreases {Q : PostT A W F X} {Sp : PostP A W F}
+    {D : Finset A} {m : WithTop ℕ} {O : Finset ℕ}
     {p : Part A W F} {a b : A} {P R : F} {r : Tree (thrSigF A F S).R X}
     (first : p.2.2.1.val a = some (LCell.full false P))
     (second : p.2.2.1.val b = some (LCell.full false R))
