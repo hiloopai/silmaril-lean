@@ -22,6 +22,46 @@ variable {A : Type} [DecidableEq A] [Infinite A]
 
 noncomputable section
 
+section Prefix
+
+variable {Y : Type} [Nominal A Y] {γ : (model A).env Γ} {x : (model A).lab m}
+  {p : LPart A (Heap A) (thr A).Fml} {E : Pool.Env A (Heap A) (thr A).Fml Y}
+  [MulAction (FinPerm A) E.Q] {D : Finset A} {σ : Cfg A (model A).sig (Heap A) (thr A).Fml Y}
+  {q : E.Q} {i : A} {f : (model A).lab m' → (thr A).Tr Y}
+  (vh : CValidLab J' h J) (ph : Private h) (ends : Terminates J h)
+  (adm : p ∈ J.at γ x) (kn : Known E D σ q) (good : GoodRev (model A).Mt (thr A).sem D σ (E.part q))
+  (root : σ.pool.val i = some (Tree.bind (h.den γ x) f, p.1))
+
+include vh ph ends adm kn good root
+
+/-- Replay any conversion exit by internal steps with the same reservation
+and peer. Siblings can be present. No drain test or square is used. -/
+theorem replay_private {y : (model A).lab m'} {v : Heap A}
+    (ex : (model A).Mt.Exits (base h γ x) p.1.1 ∅ y v) :
+    (sys (model A).Mt (thr A).sem E).SReach (D, σ, q) (D, σ.setThr i (f y) (v, p.1.2), q) := by
+  let a := convert (γ := γ) (o := p.2) ph vh ends subset_rfl subset_rfl
+  rw [local_den ph.1] at root
+  exact replay_exit (a.all (entry adm)) ⟨_, a.sup.apply x, Finset.disjoint_empty_left _⟩ kn good root ex
+
+/-- A whole well-founded test passes before conversion exactly when
+it passes at some concrete converted entry. The outcome can depend
+on the test. The continuation and surrounding pool can use threads. -/
+theorem private_test_iff_exit (k : Sys.MarkRank.Test) :
+    Sys.MarkRank.Pass (sys (model A).Mt (thr A).sem E) k (D, σ, q) ↔
+      ∃ y v, (model A).Mt.Exits (base h γ x) p.1.1 ∅ y v ∧
+        Sys.MarkRank.Pass (sys (model A).Mt (thr A).sem E) k (D, σ.setThr i (f y) (v, p.1.2), q) := by
+  constructor
+  · intro pass
+    let a := convert (γ := γ) (o := p.2) ph vh ends subset_rfl subset_rfl
+    rw [local_den ph.1] at root
+    obtain ⟨y, v, ex, done⟩ := choose_exit (a.all (entry adm))
+      ⟨_, a.sup.apply x, Finset.disjoint_empty_left _⟩ kn good root pass
+    exact ⟨y, v, ex, done D⟩
+  rintro ⟨y, v, ex, done⟩
+  exact Sys.MarkRank.pass_of_reach k (replay_private vh ph ends adm kn good root ex).reach done
+
+end Prefix
+
 theorem of_joined {X Y : Type} [Nominal A X] [Nominal A Y] {s : Finset A}
     {P : Set (X × State A)} {c : X → (thr A).Tr (Y ⊕ X)}
     (ok : UniformSwap.JoinedBatches P c) : DrainedBatches s P c := by

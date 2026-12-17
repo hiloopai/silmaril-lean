@@ -26,6 +26,36 @@ variable {A : Type} [DecidableEq A] [Infinite A]
   {e : CTm (thr A) Γ ξ l (.lab k)} {h : CTm (thr A) Γ ξ m' (.lab m)}
   {t : CTm (thr A) Γ ξ (.prod k m) (.lab m)} {u : CTm (thr A) Γ ξ (.prod k m') (.lab m')}
 
+section Prefix
+
+variable {Y : Type} [Nominal A Y] {γ : (model A).env Γ} {x : (model A).lab m}
+  {p : LPart A (Heap A) (thr A).Fml} {E : Pool.Env A (Heap A) (thr A).Fml Y}
+  [MulAction (FinPerm A) E.Q] {D : Finset A} {σ : Cfg A (model A).sig (Heap A) (thr A).Fml Y}
+  {q : E.Q} {i : A} {f : (model A).lab m' → (thr A).Tr Y}
+  (vh : CValidLab J' h J) (ph : Private h) (ends : Terminates J h)
+  (adm : p ∈ J.at γ x) (kn : Known E D σ q) (good : GoodRev (model A).Mt (thr A).sem D σ (E.part q))
+  (root : σ.pool.val i = some (Tree.bind (h.den γ x) f, p.1))
+
+include vh ph ends adm kn good root
+
+/-- Replay any conversion exit by internal steps with the same reservation
+and peer. Siblings can be present. No drain test or square is used. -/
+theorem replay_private {y : (model A).lab m'} {v : Heap A}
+    (ex : (model A).Mt.Exits (base h γ x) p.1.1 ∅ y v) :
+    (sys (model A).Mt (thr A).sem E).SReach (D, σ, q) (D, σ.setThr i (f y) (v, p.1.2), q) :=
+  Proofs.Multiple.replay_private vh ph ends adm kn good root ex
+
+/-- A whole well-founded test passes before conversion exactly when
+it passes at some concrete converted entry. The outcome can depend
+on the test. The continuation and surrounding pool can use threads. -/
+theorem private_test_iff_exit (k : Sys.MarkRank.Test) :
+    Sys.MarkRank.Pass (sys (model A).Mt (thr A).sem E) k (D, σ, q) ↔
+      ∃ y v, (model A).Mt.Exits (base h γ x) p.1.1 ∅ y v ∧
+        Sys.MarkRank.Pass (sys (model A).Mt (thr A).sem E) k (D, σ.setThr i (f y) (v, p.1.2), q) :=
+  Proofs.Multiple.private_test_iff_exit vh ph ends adm kn good root k
+
+end Prefix
+
 /-- Joining on arbitrarily long batches at each admitted entry suffices.
 Use `JoinedBatches.of_joined` for a structural check of just one round. -/
 theorem DrainedBatches.of_joinedBatches {X Y : Type} [Nominal A X] [Nominal A Y] {s : Finset A}
