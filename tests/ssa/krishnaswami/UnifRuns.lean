@@ -150,6 +150,53 @@ example (a : N) :
   rw [Res.supp_inl, supp_name, Res.supp_inl, supp_punit, NomSepAlg.supp_emp] at test
   simpa using test (Finset.mem_singleton_self a)
 
+-- Now admit only the named entry and its successor, and keep the name in sd.
+private def atName (a : N) : Set (State N × Part N (Heap N) (Fml N)) :=
+  {s | s.1 = .inl a ∨ s.1 = .inr .unit}
+
+private theorem fixedHyp (a : N) :
+    UnifHypR (modelD16 N).Mt (thrD16 N).sem (Machine.namesPost (atName a)) (fun _ => Set.univ)
+      {a} (tick N) (tick One) eraseName := by
+  have h := hyp (N := N)
+  have inc : (↑(∅ : Finset N) : Set N) ⊆ ↑({a} : Finset N) := Finset.coe_subset.2 (Finset.empty_subset _)
+  refine { h with
+    hJ := fun _ _ sub _ hm => ⟨hm.1, hm.2.trans sub⟩
+    hcs := h.hcs.mono inc
+    hcs' := h.hcs'.mono inc
+    hτs := h.hτs.mono inc
+    hc := ?_
+    hc' := fun D x p _ _ _ => tick_valid D x p
+    hτJ := fun _ _ _ _ => trivial }
+  rintro D (x | u) p _ _ hm
+  · exact ValidRuns.ret (by intro π _; rw [Tree.smul_ret]; rfl)
+      (fun _ sub => ⟨Or.inr rfl, hm.2.trans sub⟩)
+  · exact ValidRuns.ret (by intro π _; rw [Tree.smul_ret]; rfl) (fun _ _ => trivial)
+
+-- At that same entry even the name-erasing map now qualifies for mutual refinement.
+example (a : N) :
+    EquivRet (modelD16 N).Mt (thrD16 N).sem {a}
+      (Tree.dagger (tick N) (.inl a)) (Tree.dagger (tick One) (.inl .unit)) emp := by
+  refine SSA.SC.Pool.EquivRet.unif_runs (fixedHyp a) ?_ ?_ (fun D x p _ _ _ => body_order D x p)
+    Finset.Subset.rfl (entry a) ⟨Or.inl rfl, ?_⟩
+  · rintro π fix x p (h | h)
+    · change x = Sum.inl a at h
+      subst x
+      left
+      change Sum.inl (π a) = _
+      rw [fix a (Finset.mem_singleton_self a)]
+    · change x = Sum.inr PUnit.unit at h
+      subst x
+      exact Or.inr rfl
+  · rintro x p (h | h)
+    · change x = Sum.inl a at h
+      rw [h, Res.supp_inl, supp_name]
+      exact Finset.subset_union_left.trans Finset.subset_union_left
+    · change x = Sum.inr PUnit.unit at h
+      rw [h, Res.supp_inr, supp_punit]
+      exact Finset.empty_subset _
+  · rw [NomSepAlg.supp_emp]
+    exact Finset.empty_subset _
+
 end
 
 end SSA.Std.UnifRunsExample
