@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.LocalDivergence.Runs.ScriptLimit.Example.Defs
-import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildStart
+public import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildStart
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildTrees
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.ChildTurns
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Facts
@@ -72,20 +72,22 @@ private theorem service (D : Finset ℕ) (fit : (pair .extra).Fitting) :
     exact ⟨a, b, path.trans pre.reach, mark, K, i+1, post⟩
   exact (PoolTraces.replay LockBudget.named LockBudget.word).inf rfl inf
 
-theorem contrast : ∃ D good bad, Contrast D good bad := by
+theorem contrast_at : ∃ D, Contrast D ((pair .extra).ready .serve) ((pair .extra).ready (.count 0)) := by
   obtain ⟨D, start, fit⟩ := launch_reach .extra
   let σ := (pair .extra).ready .serve
-  let ρ := (pair .extra).ready (.count 0)
   have yes := start.tail (child_turn (know_pair start _) fit extra_eq true).step
   have no := start.tail (child_turn (know_pair start _) fit extra_eq false).step
   have live := pair_live .extra .serve
   have paused := pair_live .extra (.count 0)
   have e := at_entry yes live
-  refine ⟨D, σ, ρ, yes, no, (pair_update ..).symm, live, paused, e, at_entry no paused, ?_,
-    Sender.many fit D 0, counting_no_infs D paused rfl⟩
+  refine ⟨D, yes, no, (pair_update ..).symm, live, paused, e, at_entry no paused, ?_,
+    Sender.many fit D 0, fun U => counting_no_infs U paused rfl⟩
   intro n
   exact Stutters.stream (v := site D σ) (idle _) live.2.1 e.known
     ((LockBudget.Child.sound .extra).reach (Sys.SReach.reach yes)) (service D fit) source erase n
+
+theorem contrast : ∃ D good bad, Contrast D good bad :=
+  contrast_at.imp fun _ h => ⟨_, _, h⟩
 
 end Proofs
 end

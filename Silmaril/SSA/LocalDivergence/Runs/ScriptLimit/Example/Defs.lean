@@ -48,7 +48,18 @@ structure Contrast (D : Finset ℕ) (good bad : Config) : Prop where
   badEntry : Entry names (invariant ℕ) target erase (site D bad)
   test : ∀ n, Service n (site D good)
   many : Sys.MarkBudget.Many scheduled (D, bad, ⟨.wait, [], 0⟩)
-  fails : ¬ system.Inf (D, bad, .wait)
+  fails : ∀ U, ¬ system.Inf (U, bad, .wait)
+
+/-- The common launch, before the child or its handle exists. -/
+def launchSite : Site observer (Input ℕ) :=
+  ⟨names, entry .extra, .wait, 2, .inl .extra, share false⟩
+
+/-- A literal reply collecting the projected root at the first line.
+The child is in the selected core. No side step precedes the cut. -/
+def Lands (w : Query launchSite (Input Unit)) (D : Finset ℕ) (σ : Config) : Prop :=
+  ∃ (a : Reply w target erase) (k : Cut a), (∀ i, a.perms i = 1) ∧ k.pos = 0 ∧
+    k.image = .inr () ∧ k.part = emp ∧ k.token = none ∧ (a.cores 1).1 = names ∪ {3} ∧ (a.cores 1).1 ⊆ D ∧
+    a.landing k.pos k.peers k.image k.part k.token σ
 
 end
 end SSA.Designated.SC.Std.ScriptLimit.Example

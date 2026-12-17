@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.LocalDivergence.Runs.ScriptLimit.Example.Defs
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Example.Contrast
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Example.Finite
 
 /-!
 # Residual children are essential even after a projected return
@@ -31,6 +32,14 @@ tree unchanged. Both keep that child live. -/
 theorem contrast : ∃ D good bad, Contrast D good bad :=
   Proofs.contrast
 
+/-- One source query with just one feedback line admits literal
+replies landing in both pools. Even the scheduler names after
+collection agree. No changes of spelling or of side steps occur. -/
+theorem shared_query : ∃ w : Query launchSite (Input Unit), ∃ D good bad,
+    w.rounds = 1 ∧ (∀ i, w.word.active i ↔ i < 1) ∧ w.offered source erase ∧
+    Lands w D good ∧ Lands w D bad ∧ Contrast D good bad :=
+  Proofs.shared_query
+
 /-- Positive certificate, using a coherent stream for any batch
 length. The child communicates through the existing lock. -/
 theorem service_plan :
@@ -46,7 +55,7 @@ variable {D : Finset ℕ} {good bad : Config} {due : ℕ → Prop} {i : ℕ}
 fund a plan for the counting child. -/
 theorem Contrast.no_plan (h : Contrast D good bad) (plan : Plan names (invariant ℕ) source target erase due P) :
     ¬ P i (site D bad) :=
-  fun init => h.fails (plan.infs LockBudget.Child.square h.badEntry init)
+  fun init => h.fails D (plan.infs LockBudget.Child.square h.badEntry init)
 
 /-- No finite renewal predicate on the observer, projected input
 and part can certify even the positive entry. It would certify the
