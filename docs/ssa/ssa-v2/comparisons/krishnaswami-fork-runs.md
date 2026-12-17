@@ -67,6 +67,8 @@ import Silmaril.SSA.KrishnaswamiForkRuns.Thms
 This adds the eleventh thread or lock law to Krishnaswami's
 [earlier ten](krishnaswami-law-runs.md). At this pin his three
 remaining laws on runs are `fork-join`, `fork-first` and `fork-past`.
+The [scheduling supplement](krishnaswami-fork-scheduling.md) proves
+all three at `e04d168e` and adds ten topics to the same import.
 Silmaril's [independent proof][independent] of `fork-fork` uses
 an empty stop post and stays in `SSA.Pool`.
 
@@ -91,7 +93,7 @@ p=${s}ForkRuns.Thms
 make check CHECK_TARGETS="+$p +${s}Dec16.Thread.PoolUnbridgeNode.Thms +${s}Runs.Std.ValidNotSafe.Thms"
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/ForkRuns.lean
 lake env leanchecker --fresh "$p"
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 3 KrishnaswamiForkRuns
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 13 KrishnaswamiForkRuns
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md

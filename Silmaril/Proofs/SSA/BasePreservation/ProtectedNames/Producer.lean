@@ -17,11 +17,11 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ Δ : Ctx sig} {A : sig.Ty}
 private theorem rebuild {nb : Bool} (hp : Owned P) (h : Relayed nb c)
     (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :
     Proven (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one) (c.subst σ) (P.substS σ) (grade nb)) := by
-  let g := Fence.extra (N := N) σ
+  let g := Fence.extra (N := N) .full σ
   have ok (δ : (model N).env Δ) : Safe (g.names δ) ((model N).substEnv σ δ) :=
     Finset.disjoint_left.mpr fun _ h k => (Finset.mem_sdiff.mp k).2 h
   have a : g.Good nb (c.subst σ) := fun δ _ => (safe_subst c σ δ).mpr (check_safe c h _ (ok δ))
-  refine .conseq (.narrowReg (total d g a) (.arr ?_ (Fx.one_le _))) ?_
+  refine .conseq (.narrowReg (replay d g (fun _ => rfl) a) (.arr ?_ (Fx.one_le _))) ?_
   · rintro ⟨δ, a⟩ w ⟨hw, ⟨_, ha⟩, hs⟩
     change w ∈ (freshExit Q).sat ((model N).substEnv σ.lift (δ, a)) at hw
     rw [Model.substEnv_lift] at hw

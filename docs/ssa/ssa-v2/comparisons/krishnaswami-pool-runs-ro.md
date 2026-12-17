@@ -6,6 +6,8 @@ with another independent read-only tree preserves the comparison.
 To omit it before an arbitrary continuation, the corrected discard
 law requires the **return** case. Otherwise omission can turn
 divergence into a completed run.
+See [the historical lock counterexample and exact discard criterion](discard-on-runs.md)
+for a continuation that distinguishes the two cases.
 
 [Neel Krishnaswami][credit] states and proves these results in
 *ssa-v2*, `notes/concurrent/invariant-safety.md` §7.10 (E3, L23)

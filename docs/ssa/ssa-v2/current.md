@@ -6,22 +6,29 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**The standard SC equation now includes possible deadlock.**
+**The standard SC equation includes possible deadlock.**
 Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
-The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
-and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
-[separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
-Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `c2f82169df`](https://github.com/hiloopai/silmaril-lean/commit/c2f82169df7698e362b053626524652381169faa)
-on 17 December 2026.
-See the [released congruences](#using-sc-congruence-on-runs) and
-[effects on runs](#effects-of-derived-sc-programs). The
-[soundness comparison](comparisons/soundness-26b65f27.md)
-covers §4.15 and §7 through `26b65f27`, with the correction to
-read-only discard at `09a15d4c` and Krishnaswami’s proof of the
-corrected tree laws at `af4f7fae` (notes through `bef25974`).
-[Choose the law table and the equality together](#which-pool-equality).
+He proves [all the revised standard laws](#satisfaction-of-the-revised-laws)
+at both flags. His [contextual soundness theorem on runs](#getting-the-joint-conclusion-from-a-standard-derivation)
+has three remaining rule checks. Silmaril proves [deterministic choice](deterministic-choice.md)
+for the earlier effect, and the joint conclusion for **every standard
+derivation** at that interface. [Choose the law table and the equality
+together](#which-pool-equality) and check [which determinacy predicate
+the theorem uses](#two-definitions-of-determinacy).
+
+This ledger covers [public releases through `226e66b5e3`](https://github.com/hiloopai/silmaril-lean/commit/226e66b5e37bd7ac30979c2b4568c0f593b723af)
+on 17 December 2026. The source cutoff for notes and Lean is
+`990f4482dfe327f5a27021e26ae4f34469b577f9`. The next commit,
+`64f20713c8112010468463a5306e49e4acf802cb`, changes links in
+`notes/concurrent/lean.md` only.
+
+The [nine-row comparison](comparisons/runs-5681a2c5.md) covers §4.15
+at `5681a2c5` with a [source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
+Its public column stops at `eb5ad388d2`. The [soundness comparison](comparisons/soundness-26b65f27.md)
+covers §4.15 and §7 through `26b65f27` with the discard correction
+and updated notes through `bef25974`. For later proofs see the
+[released congruences](#using-sc-congruence-on-runs) and [effects on runs](#effects-of-derived-sc-programs).
 
 - [Remaining proof questions](#remaining-proof-questions)
 - [Sequential consistency (SC), typing, equations and scheduler outcomes](#sc-typing-and-runs)
@@ -72,6 +79,18 @@ choose between input conditions and tests on the premise proof.
   premise and check the entry condition on the handler records. The
   round trip recovers the handler input. It may discard the caller’s
   private address.
+- [An observation block after a fresh action](comparisons/observed-block.md)
+  can be moved out of the continuation, even when `opFresh` is
+  indispensable. For an isolated producer of this form,
+  `ObservedBlock.isolated` checks the allocation keys of the block
+  alone. The equation still uses the original producer.
+- [When every live fresh address is visible](comparisons/base-visible-addresses.md)
+  in the reply or at an old key, use `Visibility.fresh`. Given the
+  ordinary total nonblocking trial, it suffices to find an equivalent
+  program on the fresh inputs with a **partial** typing at the
+  stronger exit, of any grade. `Visibility.promote` constructs a
+  total representative. Finding the partial representative remains
+  a separate obligation.
 - [Passing observation witnesses to recursive labels](comparisons/base-observation-relays.md)
   covers cuts where a pointer survives freeing its cell. Use
   `ObservationRelay.Checked.weaken` for S2 and `ObservationRelay.meet`
@@ -103,10 +122,19 @@ settle the original base rules.
 
 **Changing the judgement.** Krishnaswami’s [joint induction](comparisons/krishnaswami-sound-runs.md)
 covers safety, equations and effects on runs. See the
-[premises at the standard heap](comparisons/soundness-26b65f27.md#the-standard-heap).
+[six original premises](comparisons/soundness-26b65f27.md#the-standard-heap)
+and the [three that remain in the new source theorem](#satisfaction-of-the-revised-laws).
 In particular, [guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md)
-is proved. Unrestricted semantic `Unif` and `DetSoundOrder` at
-concrete pool equality are separate questions. Enabling
+is proved. The proposed argument for unrestricted semantic `Unif`
+in §4.15 at `7b667207` still needs infinite behaviour to agree
+for states with the same image under the loop map. A child that
+outlives its round may still hold a name the map drops.
+Silmaril’s [`unif_obstruction`](comparisons/run-limit.md)
+narrows any failure on the standard heap to **one private swap
+and one named observer** that distinguishes every pair of
+unprojected batch lengths. Autonomous divergence transfers at
+every endpoint. The remaining test concerns infinitely many
+marked moves. [Determinacy](#two-definitions-of-determinacy) is separate. Enabling
 [total read-only invariance](comparisons/total-invariant-on-runs.md)
 with arbitrary semantic premises is unsound.
 
@@ -194,6 +222,10 @@ gives the source history. These rules are available on public main.
   for all the new proofs, including the detach helpers that take one
   unfolding of safety. Some `SSA.SC.Pool` aliases select older helpers.
   The independent laws remain in `SSA.Pool`.
+- [Inline a child or move a fork](comparisons/krishnaswami-fork-scheduling.md)
+  at the empty principal stop post. Krishnaswami’s `fork_join_runs`,
+  `fork_first_runs` and `fork_past_runs` in `SSA.SC.Pool.EquivR` take
+  validity of both trees. The latter two also need a local, total prefix.
 - [Swap two forks](comparisons/krishnaswami-fork-runs.md) at **any**
   indexed principal stop post by importing
   `Silmaril.SSA.KrishnaswamiForkRuns.Thms`. Krishnaswami’s
@@ -250,7 +282,9 @@ can instead take soundness of the enabled rules as premises.
 of the run order. [Krishnaswami’s nine §7 modules](krishnaswami-run-effects.md)
 at `94785256` check the destination tag as well as the tree. Read-only
 code is bounded by one return per input or by bottom. Return uniqueness
-needs a fitting start. A deterministic witness can reserve extra names.
+needs a fitting start. [An inhabited assertion need not admit one](comparisons/fitting-effect-starts.md).
+A whole unheld lock may protect the very cell the thread owns.
+A deterministic witness can reserve extra names.
 Without I0, even a [single outcome and `DetR`](krishnaswami-run-effects.md#why-i0-matters)
 allow a blocked branch. For deterministic base trees under I0, there is
 a [comparison by one common return and final state](comparisons/common-exit.md).
@@ -298,6 +332,9 @@ Import `Silmaril.SSA.KrishnaswamiEffectGen.Thms` for the
 In `SSA.SC.CEffRegR`, `forkOf` takes any child post that supplies
 the promised resource. `fork` and `forkObs` specialize it to the
 partial and total rules’ posts.
+[Silmaril’s `NbR.child_stop`](krishnaswami-run-effects.md#stop-after-a-child-returns)
+checks the handle’s resource at each admitted return of a
+nonblocking child before appending a stop.
 
 | Source revision | Coverage and premises |
 | --- | --- |
@@ -305,6 +342,7 @@ partial and total rules’ posts.
 | `0112d1bc` · rows 8–9 | [Released at `85c8a515`](comparisons/krishnaswami-law-runs.md). `PoolLawRuns` gives ten thread laws, three laws with **segment** read-only premises and the base-tree bridge. Silmaril also covers [the four fork laws](comparisons/run-cong-thread-laws.md), [choice and lifted base prefixes](comparisons/run-cong-choice.md), [typed holes](comparisons/run-cong-holed.md) and [closed outcomes](comparisons/run-cong-closed.md). |
 | `d3fc7e26` and `85c8a515` · effects | `NbR.dagger` and `RoR.dagger` prove loop closure. The [direct `CDerOn.effR` induction](comparisons/krishnaswami-effect-gen.md#from-a-pool-promise-to-a-typing) works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs refinement from receiver to donor at flag `false`. The effect clause of an equation is `True`. |
 | `34af3519` · whole locks | [`NbR.acquireFull`](comparisons/krishnaswami-effect-gen.md#pool-guarantees) needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) can block at every proper share. |
+| `a7a37055` · L15 | In the source, Krishnaswami’s `SC.CEffRegR.acquire1` derives the effect `Fx.nbOnly.both δ` from the continuation’s **effect clause** at `δ` under the held lock, its invariant, updated obligation and frame. No continuation typing is required. The generator in the calculus is unchanged. |
 
 **Both determinacy premises are proved on the standard heap.**
 Silmaril’s [`RunEffects.DetSeq.standard`](deterministic-sequencing.md)
@@ -313,9 +351,10 @@ intermediate value may omit.
 [`RunEffects.DetLoop.standard`](deterministic-loops.md) gives one
 deterministic bound for the entire loop, even if the private names
 in bounds for its finite approximations vary.
-See the [later law assembly](comparisons/soundness-26b65f27.md#laws-and-the-discard-correction)
-for the role of fitting starts in discard, observe-discard and
-write-write.
+[Use the two proofs together for SC and non-atomic RA](comparisons/krishnaswami-sound-runs.md#use-both-determinacy-proofs).
+The worked example unfolds a loop inside a label binding and
+recovers the effect by inner equality. It disables four rules at
+both flags (`law`, `det`, `fixUnif` and `roInv`).
 
 **Separate release after `34af3519`.** Krishnaswami’s
 [inner-equation comparisons](comparisons/krishnaswami-eq-false-order.md)
@@ -324,6 +363,10 @@ and labels at flag `false`. Silmaril’s `leRet_eqReg_inner`
 and `leRet_eqLab_inner` dispense with the outer rule hypotheses.
 They retain the model laws, I0, valid specifications and action effects,
 and equality at the type for valid primitive axiom instances.
+Krishnaswami’s [L22 at `3e0e5895`](krishnaswami-sound-order-eq.md)
+uses the inner comparison in both modes. For the standard axioms,
+apply `SSA.SC.Std.CDerOn.effR_eq_std` with both determinacy proofs
+and exclude `roInv` at both flags. The conclusion concerns typings.
 
 **Total read-only invariance fails with semantic premises on runs.**
 [Silmaril formalizes Krishnaswami’s fork/join counterexample](comparisons/total-invariant-on-runs.md).
@@ -331,55 +374,252 @@ An actual return preserves the cell. The total join rule checks every
 permitted deposit, including one with a different value. Partial
 invariance holds on runs. The outer equation transfers the semantic
 effect. Neither a read-only total typing nor the inner equation is
-derivable in the published calculus. This explains why its all-rules
-soundness theorem above can hold.
+derivable in the published calculus.
+[Silmaril proves the exact typing criterion](comparisons/standard-semorder.md#exactly-which-typing-steps-preserve-semantic-truth).
+With names `ℕ` and permissions depending only on rule and flag,
+all enabled **typing** steps preserve arbitrary semantic premises
+iff `¬ R false .roInv`. Krishnaswami’s induction checks the rule
+at both flags. Even outer total transfer at this one example is
+incompatible with closure under the original total invariant step.
+
+### From totality to read-only discard
+
+**Krishnaswami proves `RoEndsTot` for every thread model and effect
+algebra** in *ssa-v2* at `3a3081d7765744e3923f6407a11dfff9a05bec73`.
+It discharges the [premise added when discard was corrected](comparisons/soundness-26b65f27.md#laws-and-the-discard-correction).
+The argument explains why discard and total read-only invariance
+have different answers.
+
+1. `Machine.SafeDTot.not_divAt` excludes autonomous divergence
+   at every reachable observer state. Internal steps decrease the
+   multiset of thread ordinals, even when a fork replaces one
+   thread by two. Observer moves preserve the invariant. This
+   argument alone excludes neither joint deadlock nor an infinite
+   sequence of marked observer moves.
+2. At a fitting start, refinement of bottom entails autonomous
+   divergence. For a total tree, `RoR.ends_of_tot` therefore selects
+   the other read-only alternative, refinement of some return.
+   `Ref.roEndsTot` supplies this bound for a region. It constrains
+   possible runs. The total join rule still checks all permitted
+   deposits, including those no run produces.
+
+Import `Silmaril.SSA.KrishnaswamiPoolRunsTot.Thread.PoolTotDiv.Thms`
+for [the twelve declarations of step 1](comparisons/krishnaswami-pool-total.md).
+Krishnaswami’s `SSA.Machine.SafeDTot.not_divAt` uses the revised
+total predicate `SafeDTotRev True`. For his return and bottom
+converses and three tree laws at `af4f7fae`, import
+[`Silmaril.SSA.KrishnaswamiPoolRunsRo.Thms`](comparisons/krishnaswami-pool-runs-ro.md).
+Use `SSA.SC.Std.poolRoLawsTrees_std` for the tree argument of
+`satOrder_std_ofTrees`. The region theorem supplying the other
+read-only argument, `RoEndsTot` in step 2, is a **source result**
+at this public cutoff.
+
+Import [`Silmaril.SSA.KrishnaswamiPoolRunsLaw.Thms`](comparisons/krishnaswami-pool-runs-law.md)
+for the conditional assembly at `09a15d4c`. The superseded discard
+test at `3e4adae7` excludes divergence only in the **first segment**.
+Its record and conditional theorems are isolated under `SSA.V3e4adae`.
+
+### Satisfaction of the revised laws
+
+**Proved by Krishnaswami at the standard heap, either flag.**
+The premises of each law use safety and effects on runs.
+Both regions must be valid on runs. These **source results** use
+the [inductive effect](#two-definitions-of-determinacy).
+
+| Revision | What it proves |
+| --- | --- |
+| `8692d8922d19844b1b1c580133001f0ab39d079a` | At a fitting start, validity rules out a first-step fault on the owned part. `poolInnerLawsRuns_std` supplies the heap, choice and observation equations. With read-only discard, duplicate and commute, `satOrder_std_ofFork` leaves the three fork laws. |
+| `e04d168ec2635047a28e811ac3a9ae083c458cab` | `Ref.poolForkLawsRuns` supplies fork-join, fork-first and fork-past under equivariance, no invention, W1, locality and I0. First and past retain totality of the local code being moved. `SC.Std.satOrder_std_laws` gives `SatOrder` without further hypotheses. |
+
+`SC.Std.CDerOn.soundOrder_std_laws` replaces the law argument
+with this proof. Its **three remaining checks** are deterministic
+choice (`DetSoundOrder`), unrestricted loop uniformity (`Unif`)
+and total read-only invariance (`RoInvAtR .tot`), each only where
+its rule is enabled. With those checks and two partial typings,
+`SC.Std.effR_forkJoin_of_der_runs` gives an immediate fork/join
+the effect of the corresponding sequence (E5). The table still
+[excludes acquire-acquire](#which-pool-equality).
+
+At `990f4482` the source also gives `CDerOn.soundOrder_std_laws_ofConv`
+and `CEq.sound_std_order_laws_ofConv` in `SSA.SC.Std`. These take
+the tree reversal premise `Pool.DetConv` **unconditionally** and
+check `Unif` and total `roInv` only for enabled rules. The root
+reaches 866 Lean modules (tree `6f3bb770daa9763c29d761b19701a7cebc10ff17`).
+The 45 notes have tree `4adfbba777e2c874d6894b3e183aeba18b76940d`.
+
+**Silmaril proves [all eleven standard equations and observe-discard](comparisons/standard-laws-on-runs.md)**
+at either flag, given both run-valid endpoints. At a fitting part,
+test for a fault on the very first step. This recovers the ownership
+needed for write-write and a functional, inhabited family for observe.
+Elsewhere validity and both comparisons follow without such a test.
+Use `ceqReg_ax_runs` and `ceqReg_observeDiscard_runs` in
+`SSA.Designated.SC.Std`. For all three fork fields of the
+corrected assembly, supply [`SSA.RunForkOrder.stdForkLaws`](comparisons/run-fork-order.md).
+It uses Silmaril’s [independent tree laws](comparisons/run-cong-thread-laws.md).
+The generic `forkLaws` takes the five model laws in the table
+above and works with any effect algebra.
+
+### Two definitions of determinacy
+
+| Revision of Krishnaswami's *ssa-v2* | Meaning of `DetR` |
+| --- | --- |
+| Lean at `3a3081d7`, §7.1 | One deterministic base tree bounds the entire program, possibly reserving extra names. The standard heap proofs of `DetSeq` and `DetLoop` above apply to this definition. |
+| Manuscript at `4bbdd91b34c43309239c59e0f09b17ada8e66c20`, §7.13 (F) | The **least** predicate containing the base case and closed under refinement, sequencing and feedback of deterministic pieces. Each clause can introduce its own finite reservation. |
+| Lean at `4b3f8f5b7262073b5b7288ca9a6c4dc4423496b1`, §7.10 L24–L27 | Inductive `DetR` with constructors `thr`, `seq` and `loop`. The new `bind` and `dagger` theorems apply at every model. They require validity of the composite. |
+
+The manuscript at `4bbdd91b` says (F) is in Lean. At that revision only
+`notes/concurrent/invariant-safety.md` changed. The Lean tree
+`dcdb50a97055075d73cedc83ffef0a1f7c19e9b6` is still that of
+`3a3081d7`. The next commit implements (F) in `SC/Thread/EffR`.
+Its Lean tree is `9ec5e0eb2bbd73f44660075b3796e4f8affebc80` (853
+modules), its notes tree `4929b92de908576a5419ea4ecb0ffd63c9989cf5`
+(45 notes).
+
+**What changes at `4b3f8f5b` in the source.** In `seq`, the
+continuation must have the effect at every `D′ ⊇ D₁` supporting
+the reply and returned part whenever they belong to `Mid D″` for
+**some** `D″ ⊇ D′`. There is no premise that `D₁` supports the
+input part. `DetR.nbR` now also requires persistence of actions and
+no invention of names. The SC and RA inductions drop `DetSeq` and
+`DetLoop`. The SC heap theorem still checks `law`, `det`, `fixUnif`
+and `roInv` where enabled.
+
+**Which version to import.** The public judgement below uses the
+single-witness predicate. For the manuscript proposal (F), Silmaril
+proves [leastness and equivalence to one witness](determinacy-closure.md).
+`SSA.RunEffects.DetClosure.standard_iff` works at every reservation
+on the standard heap, without a termination premise. `iff_single`
+works at any model satisfying the earlier `DetSeq` and `DetLoop`.
+The independent `seq` tests `Mid D′` at `D′` itself. Its `loop`
+allows an initial return unsupported by the private reservation.
+Krishnaswami’s constructors at `4b3f8f5b` use the larger-set test
+above and require support of the initial return.
+
+**The two inductive definitions agree on every machine.** Import
+[`Silmaril.SSA.KrishnaswamiDetRuns.Thread.Thms`](krishnaswami-det-runs-thread.md)
+for Krishnaswami’s five thread modules and Silmaril’s comparison
+proofs. In `SSA.V4b3f8f5b.SC.Pool`, use `DetR.iff_closure`
+for that equivalence or `DetR.standard_iff.mp` to extract a
+single witness on the heap. Extending the reservation before
+applying the continuation and then forgetting the extra names
+avoids any growth requirement on `Mid`.
+
+**Deterministic choice with one witness is proved on semantic
+premises.** Import [`Silmaril.SSA.RunEffects.DetChoice.Thms`](deterministic-choice.md).
+For a total upper branch `s` with the deterministic effect, `choice_iff`
+proves that `r ⊕ s = s` exactly when `r = s`. Totality may use
+a different exit contract. The proof needs no effect or totality
+of `r`. `SSA.RunEffects.DetChoice.standard` discharges the
+earlier `DetSoundOrder` for the heap. `pool` works under the
+five model laws in the reversal question below.
+
+Fourteen Lean files change in the source at `4b3f8f5b`.
+Six more contain definitions or theorem types depending on `DetR`
+despite identical file contents. They are `SC/Conc/{EffOrder,
+EffOrderRules, EqPoolRunsLaw, EqPoolRunsTot}` and `SC/Std/{EffOrder,
+EqPoolRunsTot}`. For example, `RoEndsTot` mentions `CJudg.ValidOrder`,
+which uses the changed predicate through the effect clause.
+The pool proof excluding divergence and the read-only tree laws
+themselves have no such dependency.
+
+For (F), the remaining general question is **reversal** (C).
+Assume W1, equivariance, no invention of names, locality and I0.
+If `r ≤ s`, `s` satisfies (F) and cannot diverge at any start
+with a motionless observer, does `s ≤ r` follow?
+The proposed lemma (M) replays every observation from **any**
+silently completed pool, up to a permutation fixing the names known
+at the start. Distinguish three steps of this hand argument.
+
+- **Base tree.** Silmaril proves [reversal for an exiting deterministic
+  bound](comparisons/deterministic-pools.md).
+  [`completion_replay`](../../../Silmaril/SSA/Refinement/DeterministicPools/Replay/Thms.lean)
+  chooses a completion. For (M) one must relate it to the specified
+  completion, even if the two runs learned different names.
+- **Sequencing.** A prefix can return while its children are still
+  live. To split the chosen completion, account for moves of those
+  children while the [observer runs the continuation](comparisons/run-cong-bind.md#how-the-return-is-handled).
+- **Feedback.** Use the finite number of rounds in the chosen
+  silent completion. The observation to replay may still be infinite.
+
+Neither (F) nor the statement of (C) asks for the fresh-name
+generator Hν or the step condition Hn′ proposed in §7.11.
+Krishnaswami’s `Pool.DetConv` at
+`a7a37055ef5da069b6b796600e7369fc396dcac7` assumes support of
+the initial part and nondivergence beside **every** environment
+at every larger reservation. The source defines this proposition
+and proves `EqSemRuns.pool_detSoundOrder` from it (L28). The proof
+uses I0 to include a branch in the choice and the upper branch’s
+total triple to exclude divergence. Neither branch needs a
+nonblocking effect in that argument. General reversal remains open.
 
 ### Getting the joint conclusion from a standard derivation
 
 Krishnaswami’s [`CDerOn.soundOrder_std` at `91606423`](comparisons/krishnaswami-sound-runs.md)
-takes six model or rule hypotheses. The two `standard` proofs above
-discharge the model hypotheses. For a derivation in this **fixed
-standard calculus**, use the following Silmaril client. It gives the
-same `SemOrder` conclusion for **any selection of rules**, including
-both effect transfers, `roInv` and `fixUnif`. It uses the segment
-theorem for derivations and proves none of the six hypotheses about
-arbitrary semantic inputs. In particular it cannot license a change
-to the premises or flags of a rule.
+takes six model or rule hypotheses. `RunEffects.DetChoice.soundOrder`
+discharges the three about determinacy, leaving law satisfaction,
+uniformity and total read-only invariance where enabled.
+For **any** standard heap derivation
+`d`, use [`SSA.RunEffects.Judgment.standard_semOrder d`](comparisons/standard-semorder.md).
+It gives the exact `SemOrder` conclusion even with both effect
+transfers, `roInv` and `fixUnif` enabled. The
+[earlier three-import example](https://github.com/hiloopai/silmaril-lean/blob/de2c19a1d0a52bd9332b7b5a06817657d6cec722/docs/ssa/ssa-v2/current.md#getting-the-joint-conclusion-from-a-standard-derivation)
+shows the proof by cases on the judgement. It uses segment
+soundness for the published rules.
 
-Save as `Derived.lean`.
+**Rows 6–7 of §4.15.** In the source at
+`7b66720788ec135ba80a428a4c88e7e1df42ce7c`, Krishnaswami proves
+`HoledRuns.equivR` and `EquivRet.outPlus_closed_runs`.
+`CEq.ctxEqR_std_order_laws` takes the three enabled-rule checks
+above and gives `Fill.CtxEqRuns` for regions at either flag.
+It uses run validity of the hole programs and fillings. The
+earlier `Fill.CtxEqR` still asks for threadwise typings.
+
+The two definitions of `HoledRuns` put different conditions on
+postconditions indexed by known names. Growth means an admitted
+result or part stays admitted as more names become known.
+
+| Constructor | Krishnaswami at `7b667207` | [Silmaril’s independent definition](../../../Silmaril/SSA/RunCong/Holed/Defs.lean) |
+| --- | --- | --- |
+| Sequencing | No growth premise | The intermediate return and final stop posts grow. |
+| Loop | Both the invariant and exit post grow. | Only the invariant must grow. |
+
+Use each theorem with its own class of closing tests.
+
+**Independent public proof.** For a derived region equation at either flag,
+use `ctxEq_std_order d`. For a label equation, each invocation may
+supply a different input value. The following client works for every
+selection of rules. Both comparisons give equal, fault-free
+scheduler outcomes including possible blocking in every
+[run-typed closing test](comparisons/run-contexts.md), from a
+token-free initial part in any compatible frame. Recovering the
+earlier contextual relation also requires threadwise typings of the
+fillings. This implication from a derivation to agreement on
+observations gives no converse for the base §1.9 equations.
+
+Save as `LabelRuns.lean`.
 
 ```lean
 module
-import Silmaril.SSA.KrishnaswamiSoundRuns.Thms
-import Silmaril.SSA.KrishnaswamiRunEffects.Thms
-import Silmaril.SSA.RunEffectSound.Thms
+import Silmaril.SSA.RunEffectOrder.Thms
 
 open SSA SSA.Designated SSA.Designated.Ref SSA.Designated.SC.Std
+open SSA.RunEffects.Judgment
 open scoped ProdAlg
 
-example {A : Type} [DecidableEq A] [Infinite A] {R : Bool → SSA.Ref.CRuleD16 → Prop}
-    {j : CJudg (thr A) (eff A)} (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R j) :
-    j.SemOrder (fun _ => poolEqRuns A) := by
-  have h := RunEffects.Judgment.standard d
-  cases j with
-  | reg μ _ _ _ _ => cases μ <;> exact RunEffects.Reserved.Reg.author_iff.mp h
-  | lab μ _ _ _ => cases μ <;> exact RunEffects.Reserved.Lab.author_iff.mp h
-  | eqReg => exact h
-  | eqLab => exact h
+example {A : Type} [DecidableEq A] [Infinite A]
+    {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {k l : SSA.Std.sigD16.LTy}
+    {L : LTyR (thr A).parts Γ l} {N : LTyR (thr A).parts Γ k}
+    {t u : CTm (thr A) Γ ξ l (.lab k)} {b : Bool} {R : Bool → SSA.Ref.CRuleD16 → Prop}
+    (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (.eqLab b L t u N)) :
+    RunContexts.CtxEq (model A).Mt (thr A).sem (Label.ty L N) ∅ (Label.fill t) (Label.fill u) :=
+  Label.semOrder_context SSA.Std.equivariantD16 SSA.Std.noInventD16
+    Heap.w1 SSA.Std.localActD16 not_blocked (standard_semOrder d)
 ```
 
 ```sh
-lake build --wfail +Silmaril.SSA.KrishnaswamiSoundRuns.Thms +Silmaril.SSA.KrishnaswamiRunEffects.Thms +Silmaril.SSA.RunEffectSound.Thms
-lake env lean -DwarningAsError=true Derived.lean
+lake build --wfail +Silmaril.SSA.RunEffectOrder.Thms
+lake env lean -DwarningAsError=true LabelRuns.lean
 ```
-
-For `d` a region equation at **either** flag, import
-`Silmaril.SSA.RunContexts.Thms` and pass
-`RunEffects.Judgment.standard d` to [`RunContexts.regionEq`](comparisons/run-contexts.md).
-This gives equal, fault-free scheduler outcomes including possible
-blocking in every run-typed closing SC program, in every compatible
-frame. Recovering the earlier contextual **relation** also requires
-threadwise types for the fillings.
 
 For rules with **semantic** premises, use Silmaril’s
 [checks on individual applications](comparisons/run-effect-rules.md).
