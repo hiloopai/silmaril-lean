@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.AcquireChoice.Invariant.Defs
+public import Silmaril.SSA.Krishnaswami.Std.Thr.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.Held.Thms
 import Silmaril.Proofs.SSA.AcquireChoice.Invariant
 
@@ -47,6 +48,22 @@ theorem equivariant (π : FinPerm ℕ) (φ : Formula) (r : Resource) (hr : r ∈
 /-- Either delivery makes exactly the inner name known. -/
 theorem supp_parcel (i : ℕ) (b : Bool) : supp (𝔸 := ℕ) (parcel i b) = {i} :=
   Proofs.supp_parcel i b
+
+/-! ## Limit of the standard formula language -/
+
+variable {A : Type} [DecidableEq A] [Infinite A]
+
+/-- Even if heap contents vary, a fixed closed standard formula fixes all non-heap tokens. -/
+theorem standard_fixed_tokens (φ : Std.Fml A) {p q : Part A (Heap A) (Std.Fml A)}
+    (hp : p ∈ φ.sem) (hq : q ∈ φ.sem) : p.2 = q.2 :=
+  Proofs.standard_fixed_tokens φ hp hq
+
+/-- No formula in the standard language permits the two kinds of payload used here,
+whatever annotations are chosen for the inner lock. -/
+theorem standard_not_mixed (φ L H : Std.Fml A) (i : A) :
+    ¬ (cell (Heap A) i (halfCell false L) ∈ φ.sem ∧
+      cell (Heap A) i (LCell.full false H) ∈ φ.sem) :=
+  Proofs.standard_not_mixed φ L H i
 
 end
 end SSA.Pool.AcquireChoice

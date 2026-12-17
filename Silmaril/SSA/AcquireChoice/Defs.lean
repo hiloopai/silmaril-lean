@@ -131,7 +131,8 @@ def pre : CAssn threads locks :=
 
 /-- Post-acquisition assertion of the same rule, including the level-one obligation. -/
 def after : CAssn threads locks :=
-  (((Designated.Ref.obsA threads locks 2 {1}).star formula.assn).star (heldA _ half_pos half_le outerVar formula)).star .emp
+  (((Designated.Ref.obsA threads locks 2 {1}).star formula.assn).star
+    (heldA _ half_pos half_le outerVar formula)).star .emp
 
 /-- Typed concurrent region executing the nested locks in the custom model. -/
 def program : CTm threads locks (Comp.all9BA _) replyTy .reg :=

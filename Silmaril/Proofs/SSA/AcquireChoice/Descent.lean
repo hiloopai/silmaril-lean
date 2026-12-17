@@ -152,7 +152,8 @@ theorem Paired.step (pa : Paired g k i D σ) (st : GStep machine sem g D σ B D'
     refine ⟨τ', a, b, fa, fb, eq, ps, (low.step fit s hd).mono Finset.subset_union_left,
       (ok.step ft ss hd).mono Finset.subset_union_left, ?_⟩
     rw [heap] at fresh ⊢
-    exact Known.step (E := Observer (start k i)) (M := machine) (sem := sem) Heap.w1 (s := (D, τ, PUnit.unit)) (s' := (_, τ', PUnit.unit))
+    exact Known.step (E := Observer (start k i)) (M := machine) (sem := sem) Heap.w1
+      (s := (D, τ, PUnit.unit)) (s' := (_, τ', PUnit.unit))
       kn (EStep.mk (part := (Observer (start k i)).part) (q := .unit) ft ss fresh)
 
 theorem Paired.run (pa : Paired g k i D σ) (r : RunG machine sem g D σ B D' σ') :

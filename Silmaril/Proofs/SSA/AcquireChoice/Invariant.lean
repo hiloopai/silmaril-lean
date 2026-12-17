@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.AcquireChoice.Invariant.Defs
+public import Silmaril.SSA.Krishnaswami.Std.Thr.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.Held.Thms
 
 /-!
@@ -61,6 +62,40 @@ theorem parcel_ne (i : ℕ) : parcel i false ≠ parcel i true := by
   change (FMap.single i (inner false)).val i = (FMap.single i (inner true)).val i at h
   rw [FMap.val_single_self, FMap.val_single_self] at h
   cases congrArg LCell.fml (Option.some.inj h)
+
+/-! ## Limit of the standard formula language -/
+
+variable {A : Type} [DecidableEq A] [Infinite A]
+
+theorem standard_fixed_tokens (φ : Std.Fml A) {p q : Part A (Heap A) (Std.Fml A)}
+    (hp : p ∈ φ.sem) (hq : q ∈ φ.sem) : p.2 = q.2 := by
+  obtain ⟨f, n⟩ := φ
+  change p ∈ f.sem at hp
+  change q ∈ f.sem at hq
+  induction f generalizing p q with
+  | emp | pt | lock | hdl => exact congrArg Prod.snd (hp.trans hq.symm)
+  | ptAny l =>
+    obtain ⟨_, rfl⟩ := hp
+    obtain ⟨_, rfl⟩ := hq
+    rfl
+  | star f g ih jh =>
+    obtain ⟨a, b, ha, hb, hab⟩ := hp
+    obtain ⟨c, d, hc, hd, hcd⟩ := hq
+    have j := hab.2
+    rw [ih ha hc, jh hb hd] at j
+    exact join_func j hcd.2
+
+theorem standard_not_mixed (φ L H : Std.Fml A) (i : A) :
+    ¬ (cell (Heap A) i (halfCell false L) ∈ φ.sem ∧
+      cell (Heap A) i (LCell.full false H) ∈ φ.sem) := by
+  rintro ⟨hp, hq⟩
+  have e := standard_fixed_tokens φ hp hq
+  have h := congrArg (fun t : Tok A (Std.Fml A) => t.2.1.val i) e
+  change (FMap.single i _).val i = (FMap.single i _).val i at h
+  rw [FMap.val_single_self, FMap.val_single_self] at h
+  have bad := congrArg LCell.q (Option.some.inj h)
+  change (1 / 2 : ℚ) = 1 at bad
+  norm_num at bad
 
 end
 end SSA.Pool.AcquireChoice.Proofs

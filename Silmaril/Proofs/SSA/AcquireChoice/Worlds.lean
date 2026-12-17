@@ -120,6 +120,21 @@ theorem starts (k i t : ℕ) (b : Bool) (D : Finset ℕ) :
   exact Tbl.supports_iff.mpr ⟨FMap.supports_insert (FMap.supports_single (all (by simp))
     hs) (all (by simp)) ht, FMap.supports_empty⟩
 
+/-- Both starts can use the same finite reservation, however many names the upper tree uses. -/
+theorem both_starts (k i t : ℕ) (D : Finset ℕ) :
+    ∃ U, D ⊆ U ∧ ∀ b, Start (Observer (frame k i b)) U (table k i b) t (start k i) none .unit := by
+  obtain ⟨K, dK, loSt⟩ := starts k i t false D
+  obtain ⟨U, kU, hiSt⟩ := starts k i t true K
+  exact ⟨U, dK.trans kU, fun b => by cases b <;> first | exact loSt.mono kU | exact hiSt⟩
+
+theorem held_ne (ne : k ≠ i) : held k i false ≠ held k i true := by
+  intro e
+  have atInner (b : Bool) : (held k i b).2.2.1.val i = some (inner b) :=
+    (FMap.val_insert_of_ne _ ne.symm _).trans (FMap.val_single_self ..)
+  have h := atInner false
+  rw [e, atInner true] at h
+  cases congrArg LCell.fml (Option.some.inj h)
+
 end Worlds
 
 section Result
@@ -164,16 +179,14 @@ theorem no_upper (ne : k ≠ i) {w : Code} {m : WithTop ℕ}
     ¬ safe True k i D w (start k i) m ∅ := by
   intro total
   let root := max k i + 1
-  obtain ⟨K, dK, loSt⟩ := starts k i root false D
-  obtain ⟨U, kU, hiSt⟩ := starts k i root true K
-  have sub := dK.trans kU
+  obtain ⟨U, sub, st⟩ := both_starts k i root D
   have showStuck := le.stuck (Observer (frame k i false)) U .unit root (table k i false)
-    none sub (loSt.mono kU) (stopOk_empty none) ⟨_, fits ne false _⟩ .unit (subject_stuck ne)
+    none sub (st false) (stopOk_empty none) ⟨_, fits ne false _⟩ .unit (subject_stuck ne)
   have can (b : Bool) : Ready U (pool k i root b w) :=
     Ready.one sub total (fun _ => rfl) (table_good ne b)
   have pa : Paired (frame k i false) k i U (pool k i root false w) :=
     ⟨pool k i root true w, _, _, fits ne false _, fits ne true _, rfl, paired_tables ne w,
-      can false, can true, hiSt.known (total.supports.mono sub)⟩
+      can false, can true, (st true).known (total.supports.mono sub)⟩
   exact pa.not_stuck showStuck
 
 theorem not_below (ne : k ≠ i) (D : Finset ℕ) (m : WithTop ℕ) :

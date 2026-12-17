@@ -36,7 +36,8 @@ def Fixed (Q : PostT ℕ World Formula Unit) (Sp : PostP ℕ World Formula) : Pr
 thread update will rule out the fork alternative. -/
 def successor (c : Code) (m : WithTop ℕ) : SafeRelDT ℕ actions World Formula Unit :=
   fun Q Sp D r p m' O => machine.SafeDTotRev True sem lvl Q Sp D r p m' O ∧
-    HeldInv lvl p O ∧ Fixed Q Sp ∧ (m' = m ∨ ∃ U V : Formula, ∃ κ, c = Tree.node ⟨.inr .fork, (U, V)⟩ κ)
+    HeldInv lvl p O ∧ Fixed Q Sp ∧
+      (m' = m ∨ ∃ U V : Formula, ∃ κ, c = Tree.node ⟨.inr .fork, (U, V)⟩ κ)
 
 theorem strong_step (hs : machine.SafeDTotRev True sem lvl Q Sp D c p m O)
     (inv : HeldInv lvl p O) (fixed : Fixed Q Sp) :
@@ -51,7 +52,8 @@ theorem strong_step (hs : machine.SafeDTotRev True sem lvl Q Sp D c p m O)
   · intro U V κ eq
     obtain ⟨pr, pc, pp, hc, j, nh, next⟩ := h.fork U V κ eq
     refine ⟨pr, pc, pp, hc, j, nh, fun a ha => ?_⟩
-    refine ⟨⟨(next a ha).1, (nh trivial).heldInv, ⟨fun _ _ _ => rfl, fun _ _ _ => rfl⟩, .inr ⟨U, V, κ, eq⟩⟩, fun v jv => ?_⟩
+    refine ⟨⟨(next a ha).1, (nh trivial).heldInv, ⟨fun _ _ _ => rfl, fun _ _ _ => rfl⟩,
+      .inr ⟨U, V, κ, eq⟩⟩, fun v jv => ?_⟩
     exact ⟨(next a ha).2 v jv, HeldInv.of_le
       ((heldLe_of_join_noHeld jv noHeld_hdl).trans (HeldLe.of_join_right j)) inv, fixed, .inl rfl⟩
   · intro a κ eq
