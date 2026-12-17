@@ -1,0 +1,91 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.MetaGen.Thms
+public import Silmaril.SSA.KrishnaswamiStep2.Conc.MetaFrame.Thms
+public import Silmaril.SSA.KrishnaswamiStep2.Conc.MetaStar.Thms
+public import Silmaril.SSA.KrishnaswamiStep2.Conc.MetaThen.Thms
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/Generic/Calculus/Conc/MetaGen.lean
+   Revision ff77e9047eafd3ef8dc127ac841d28152639861d. See NOTICES/KrishnaswamiSSA. -/
+
+@[expose] public section
+
+namespace SSA.Vff77e904
+
+open _root_.SSA.Designated _root_.SSA.Designated.Ref
+open _root_.SSA.Ref (CRuleD16)
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+namespace Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type}
+  [NomSepAlg 𝔸 W]
+  {I : Interpretation 𝔸 𝒟 W} {Γ : Ctx S} {ξ : Comp Γ}
+
+variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : Specified.Ref.OpSpecs T} {Ax : CAx T}
+
+/-- **Generation, for a region.**  `Γ | k : L ⊢ᵐ r : P ! ε` is the conclusion of the block of
+structural rules after instances of the rule of the former of `r`, a rule of `R` with its premises
+in `X`. -/
+inductive GenReg (𝒪 : Specified.Ref.OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) (X : CJudg T 𝓔 → Prop) :
+    {Γ : Ctx S} → {ξ : Comp Γ} → {l : S.LTy} → Mode → LTyR T.parts Γ l → CTm T Γ ξ l .reg → CAssn T
+    Γ → 𝓔.E Γ → Prop
+  /-- The rule of the former, then forget-↓, the narrowing of the stoup, `conseq` and
+  `sub-effect`. -/
+  | rule {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ μ₀ : Mode} {L L₀ : LTyR T.parts Γ l}
+      {r : CTm T Γ ξ l .reg}
+      {P P₀ : CAssn T Γ} {ε ε₀ : 𝓔.E Γ} (c : CRuleD16) :
+      R false c → c.isStr = false → CStep 𝒪 𝓔 Ax X c
+      (.reg μ₀ L₀ r P₀ ε₀) → Mode.Below μ μ₀ → SubD L L₀ →
+      P.Entails P₀ → 𝓔.le P ε₀ ε → GenReg 𝒪 Ax R X μ L r P ε
+  /-- `∨`, then `conseq`. -/
+  | or {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg}
+      {P P₁ P₂ : CAssn T Γ} {ε : 𝓔.E Γ} :
+      GenReg 𝒪 Ax R X μ L r P₁ ε → GenReg 𝒪 Ax R X μ L r P₂ ε → P.Entails (P₁.or P₂) →
+      GenReg 𝒪 Ax R X μ L r P ε
+  /-- `∃`, then `conseq`. -/
+  | ex {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg}
+      {A : S.Ty}
+      {P : CAssn T Γ} {P₀ : CAssn T (A :: Γ)} {ε : 𝓔.E Γ} :
+      GenReg 𝒪 Ax R X μ L.wk r.wkG P₀ (𝓔.wk ε) → P.Entails P₀.ex → GenReg 𝒪 Ax R X μ L r P ε
+  /-- `⊥`, then `sub-effect` and `conseq`. -/
+  | bot {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l}
+      {r : CTm T Γ ξ l .reg}
+      {P : CAssn T Γ} {ε : 𝓔.E Γ} : P.Entails .bot → GenReg 𝒪 Ax R X μ L r P ε
+
+/-- **Generation, for a label term.**  `Γ | k : L ⊢ᵐ t : M` is the conclusion of the block of
+structural rules after instances of the rule of the former of `t`. -/
+inductive GenLab (𝒪 : Specified.Ref.OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) (X : CJudg T 𝓔 → Prop) :
+    {Γ : Ctx S} → {ξ : Comp Γ} → {l k : S.LTy} → Mode → LTyR T.parts Γ l → CTm T Γ ξ l (.lab k) →
+    LTyR T.parts Γ k →
+    Prop
+  /-- The rule of the former, then forget-↓, the narrowing of the stoup and `sub`. -/
+  | rule {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {μ μ₀ : Mode} {L L₀ : LTyR T.parts Γ l}
+      {t : CTm T Γ ξ l (.lab k)} {M M₀ : LTyR T.parts Γ k} (c : CRuleD16) :
+      R false c → c.isStr = false → CStep 𝒪 𝓔 Ax X c
+      (.lab μ₀ L₀ t M₀) → Mode.Below μ μ₀ → SubD L L₀ →
+      SubD M₀ M → GenLab 𝒪 Ax R X μ L t M
+  /-- `meet`, then `sub`. -/
+  | meet {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l}
+      {t : CTm T Γ ξ l (.lab k)}
+      {M M₁ M₂ : LTyR T.parts Γ k} :
+      GenLab 𝒪 Ax R X μ L t M₁ → GenLab 𝒪 Ax R X μ L t M₂ → SubD (M₁.meet M₂) M → GenLab 𝒪 Ax R X μ L t M
+  /-- `∃`, then `sub`. -/
+  | ex {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l}
+      {t : CTm T Γ ξ l (.lab k)}
+      {A : S.Ty} {M : LTyR T.parts Γ k} {M₀ : LTyR T.parts (A :: Γ) k} :
+      GenLab 𝒪 Ax R X μ L.wk t.wkG M₀ → SubD M₀.ex M → GenLab 𝒪 Ax R X μ L t M
+
+/-- Generation, for a judgement.  An equation is the conclusion of a rule of `R` with its
+premises in `X`: the rules of equality are not rearranged. -/
+def CJudg.Gen (𝒪 : Specified.Ref.OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) (X : CJudg T 𝓔 → Prop) :
+    CJudg T 𝓔 → Prop
+  | .reg μ L r P ε => GenReg 𝒪 Ax R X μ L r P ε
+  | .lab μ L t M => GenLab 𝒪 Ax R X μ L t M
+  | .eqReg b L r r' P => ∃ c, R b c ∧ CStep 𝒪 𝓔 Ax X c (.eqReg b L r r' P)
+  | .eqLab b L t t' M => ∃ c, R b c ∧ CStep 𝒪 𝓔 Ax X c (.eqLab b L t t' M)
+
+end Ref
+
+end SSA.Vff77e904
