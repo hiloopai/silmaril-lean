@@ -30,6 +30,8 @@ theorem cTotEndsS_of_ends {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {r : CTm T Γ 
     {P : CAssn T Γ} (h : CTotEnds r P) : CTotEndsS r P :=
   fun γ q hq D hD hqD _ => h γ q hq D hD hqD
 
+-- Keep the source instance for the child’s unit result.
+attribute [local instance high] SSA.Ref.instNominalPUnit in
 /-- Transfer a start of the whole to the child. Purity and entailment supply
 the child assertion at its observation. -/
 theorem forkFirst_endsS (hW1 : NomSepAlg.W1 𝔸 W) {Γ : Ctx S} {ξ : Comp Γ} {P₀ Φ : CAssn T Γ}

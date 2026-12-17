@@ -57,6 +57,27 @@ private def owners (env visible : Environment) : IO Unit := do
   unless seen.size == 24 do throw <| IO.userError "Incomplete public API"
   IO.println "Verified 24 distinct names and their public owners."
 
+/-- Remove exactly the historical all-parts premise. It cannot occur in the rest
+of the type, so instantiation just reindexes the outer bound variables. -/
+private def removePremise : Expr → Option Expr
+  | .forallE n t b bi =>
+    if t.isAppOf `SSA.Vaa55df56.Ref.TotClLocalEnds then
+      if b.hasLooseBVar 0 then none else some (b.instantiate1 (.sort .zero))
+    else (removePremise b).map (fun r => .forallE n t r bi)
+  | _ => none
+
+private def historical (env : Environment) : IO Unit := do
+  let stronger := [`Ref.poolTotLaws_totCl, `Ref.satOrderIn_totCl_ofPool,
+    `SC.Std.satOrderIn_totCl_std, `SC.Std.CDerOn.sound_std_totCl, `SC.Std.CDerOn.regT_std_totCl]
+  for n in stronger ++ [`Ref.poolLawRuns_forkFirst_ends, `Ref.poolLawRuns_forkPast_ends] do
+    let some old := env.find? (`SSA.Vaa55df56 ++ n) | throw <| IO.userError s!"Missing old {n}"
+    let some new := env.find? (api ++ n) | throw <| IO.userError s!"Missing new {n}"
+    let some t := if stronger.contains n then removePremise old.type else some old.type
+      | throw <| IO.userError s!"Missing or dependent local termination premise in {n}"
+    unless old.isTheorem && new.isTheorem && old.levelParams == new.levelParams && t == new.type do
+      throw <| IO.userError s!"Other change to the type of {n}"
+  IO.println "Verified five hypothesis removals and two unchanged fork signatures."
+
 /-- Check dependencies in types and bodies, including those behind plain imports. -/
 private def soundness (env : Environment) : IO Unit := do
   let mut todo := #[api ++ `SC.Std.CDerOn.regT_std_totCl]
@@ -82,4 +103,5 @@ public def main : IO Unit := do
   let imports : Array Import := #[{module := root ++ `Thms}]
   let env ← importModules imports {} (level := .private)
   owners env (← importModules imports {} (level := .exported))
+  historical env
   soundness env

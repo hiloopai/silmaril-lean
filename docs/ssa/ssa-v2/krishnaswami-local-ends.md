@@ -27,7 +27,7 @@ gives the total scheduler triple with result 7 and empty heap.
 `localTriple` separately exhibits a fitting, satisfying part and
 extracts an original total triple for the program there.
 
-## What a fitting start buys
+## Local termination from a fitting start
 
 The local law (LE) uses the hereditary relation's validity on runs
 and [exclusion of divergence][div]. A local tree can lie below a
@@ -49,7 +49,7 @@ W1 gives the support of a join as the union of supports. A blocked
 action has outcome `some ∅`. An invalid action has outcome `none`.
 The proof uses fault freedom to exclude the latter in the local steps.
 
-## Where the obstruction stops
+## A tree with no fitting start
 
 The standard heap cannot satisfy two disjoint full points-to
 assertions for the same address. The full free cell of a lock with
@@ -88,12 +88,16 @@ five stronger signatures and two revised proofs of unchanged
 signatures (`Ref.poolLawRuns_forkFirst_ends` and
 `Ref.poolLawRuns_forkPast_ends`). Apply it after the
 [previous map][aa] by replacing duplicate source keys.
-All other declarations keep their earlier owners.
+All other declarations keep their earlier owners. The author's
+`SafeDTot` uses the `SafeDTotRev` predicate here. Derivations use
+`SSA.Va743ddf4.Ref.CDerOn`. The fork-first signature locally
+selects the author's nominal instance for the child's unit result.
 
 Silmaril supplies the versioned presentation, clients and
-[ownership check][audit]. The check follows standard soundness
-through both fork laws and the original induction, and rejects
-a dependence on the all-parts hypothesis.
+[ownership check][audit]. The check compares the seven revised
+signatures with their earlier versions. It follows standard
+soundness through both fork laws and the original induction and
+rejects a dependence on the all-parts hypothesis.
 
 ```sh
 m=Silmaril.SSA.KrishnaswamiLocalEnds.Thms

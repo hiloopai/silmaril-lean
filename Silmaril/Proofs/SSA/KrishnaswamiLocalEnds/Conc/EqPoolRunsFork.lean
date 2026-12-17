@@ -26,6 +26,8 @@ namespace Ref
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
   {W : Type} [NomSepAlg 𝔸 W] {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
 
+-- Keep the source instance for the child’s unit result.
+attribute [local instance high] SSA.Ref.instNominalPUnit in
 theorem forkFirst_endsS (hW1 : NomSepAlg.W1 𝔸 W) {Γ : Ctx S} {ξ : Comp Γ} {P₀ Φ : CAssn T Γ}
     (P Q : FmlIn T Γ) {c : CTm T Γ ξ (.arr .unit) .reg} (hΦ : Φ.IsPure)
     (hent : P₀.Entails Φ)
