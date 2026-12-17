@@ -2,9 +2,9 @@ module
 
 public import Silmaril.SSA.BasePreservation.ObservationRelay.Thms
 
-/-! # A pointer returned through two recursive labels
+/-! # Recursive pointer return and a guard after allocation
 
-Independent example in Neel Krishnaswami's refined base calculus.
+Independent examples in Neel Krishnaswami's refined base calculus.
 See `NOTICES/KrishnaswamiSSA`. -/
 
 @[expose] public section
@@ -33,3 +33,21 @@ def program (Γ : Ctx sig) : RTm (model N) Γ Out .reg :=
 def code : Parameters.Code N [] := { Coarse.code N with c := program N [] }
 
 end SSA.BasePreservation.ObservationRelay.Example
+
+namespace SSA.BasePreservation.ObservationRelay.FreshReply
+open Ref SSA.Std BaseStructure.Standard Escape
+
+variable (N : Type) [DecidableEq N] [Infinite N]
+
+/-- The context holds an old location and the allocation reply. -/
+def raw : Assn (model N) [Addr, Addr] := ((specs N).sp .alloc).postAt (numT 0) .unit
+
+/-- Check that the cell is present and its key differs from the old location. -/
+def guard : RTm (model N) [Addr, Addr] (.arr .unit) .reg :=
+  .observe .unit ((raw N).and .fresh).wk (.app .stoup .unit)
+
+/-- Start with one location in scope and allocate a cell containing zero. -/
+def program : RTm (model N) [Addr] (.arr .unit) .reg :=
+  .op .alloc (numT 0) (guard N)
+
+end SSA.BasePreservation.ObservationRelay.FreshReply
