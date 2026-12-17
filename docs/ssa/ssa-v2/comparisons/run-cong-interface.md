@@ -136,6 +136,10 @@ pool order.
   the destination's total triple. This argument transfers no
   historical segment effect.
 
+For a concrete region congruence, [`PoolRelRuns.Reg.choice`](run-cong-choice.md)
+compares two binary choices at a common exit stoup. Its conclusion
+is definitionally the region judgment of `EqSemRuns.pool`.
+
 ## Source and local work
 
 Krishnaswami proposed stage 2 in `notes/concurrent/refinement.md`
