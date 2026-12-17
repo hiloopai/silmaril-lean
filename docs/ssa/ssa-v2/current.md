@@ -14,7 +14,7 @@ Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 He proves [all the revised standard laws](#satisfaction-of-the-revised-laws)
 at both flags. Silmaril obtains [his joint soundness conclusion](#getting-the-joint-conclusion-from-a-standard-derivation)
-for **every standard derivation at the released rules**, with either definition of
+for **every standard derivation under the released rules**, with either definition of
 determinacy. Extending the rules to arbitrary semantic premises
 raises separate questions about uniformity and total invariance. [Choose the law table and the equality
 together](#which-pool-equality) and check [which determinacy predicate
@@ -27,7 +27,7 @@ checks the statements from his plan using Silmaril’s proofs.
 [Open pools](comparisons/ra-open-runs.md) use a different observer.
 The public baseline for this update is
 [`9383d7e798`](https://github.com/hiloopai/silmaril-lean/commit/9383d7e798342c3d1e9537b92d20625b6dbd54bc).
-The [third reading of §4.15](#uniformity-and-loop-simulation)
+The [third reading of refinement §4.15](#uniformity-and-loop-simulation)
 leaves semantic uniformity open on the standard heap.
 See [P1–P5 and the counterexamples to O1–O2](#total-triples-on-runs)
 for the limits on total witnesses.
@@ -59,7 +59,9 @@ and updated notes through `bef25974`. For later proofs see the
 **Manuscript** · `8f8ab9a13a7dcc8efa26612c9f074a36c7fd6642`,
 notes tree `918c185dd62b9286cbbcccceb5a31831248d022c`.
 Krishnaswami records decision 72 in `lab-assertions-fork.md` §9
-and changes eight of the concurrent notes. In `theorems.md` §6.3,
+and updates eight concurrent notes (`README`, `equations`,
+`invariant-safety`, `lean`, `model`, `refinement`, `syntax` and
+`theorems`). In `theorems.md` §6.3,
 T1r–T4r are now the default. T1–T5 retain their historical meaning.
 The proposed names in `invariant-safety.md` §7.12 are **not yet
 Lean names for the new reading** at this pin.
@@ -435,11 +437,18 @@ and [case (b)](comparisons/loop-retraction.md). In case (c), the
 square and silence give [all three finite observations](comparisons/loop-cuts.md)
 for arbitrary valid threaded bodies. On the standard heap,
 [initial autonomous divergence agrees](comparisons/loop-divergence.md).
-After interaction, the converted loop still matches divergence
-of the original at each observer state. Could it **add** divergence
-there? Could either loop admit infinitely many marked moves that
-the other cannot match? Any separating observer lets the original
-reach live feedback at every finite depth.
+After interaction the converted loop matches divergence of
+the original at each observer state. On the standard heap, for a [terminating private
+conversion](comparisons/loop-silent-transfer.md), the converted loop
+also refines the original, even with multiple outcomes.
+Divergence therefore agrees at **each** observer state under
+the square. Only transfer of infinitely many marks from the
+original remains. With a unique conversion result and final heap, it suffices to
+retain names, bound original feedback by the entry reservation,
+or join the children in each original round. With any number
+of outcomes a local converted round also suffices.
+Any separating observer lets the original reach live feedback
+at every finite depth.
 
 - [Confined bodies](comparisons/loop-conversion.md),
   [reversible conversions](comparisons/loop-factor.md) and
@@ -481,7 +490,7 @@ hypotheses from the general refutations.
 | Question | What is still missing |
 | --- | --- |
 | [Base M9](comparisons/standard-reset.md) | Decide loop elimination of a precise reset under the five standard contracts and the empty equation table. Local removal fails, but its separating observer accepts loops with derivable round premises. |
-| [Threaded S8](comparisons/partial-outer.md) | Partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires `forkJoin` or `forkFirst` even with both lock cancellations and every exchange. Decide the full table. [One total typing suffices](../guides/ssa-heap-total.md). |
+| [Threaded S8](comparisons/partial-outer.md) | Partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires **both** a serialization (`forkJoin` or `forkFirst`) and an exchange (`forkFork` or `forkPast`), even with all remaining laws. Decide the full table. [One total typing suffices](../guides/ssa-heap-total.md). |
 | [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes and choice separately. Exchange across free fails. [Absorption across free](comparisons/havoc-derivations.md#free-absorption-is-independent) is semantically valid but underivable at either flag even in the full original concurrent heap table. The counterexample uses a precise predicate over at most three cells. |
 
 For directional S7 tests, the [constructor matrix](../guides/ssa-thread-s7.md#cder)
@@ -1144,10 +1153,22 @@ only names from the environment. `fix_std` constructs a
 supported upper tree by well-founded recursion on these
 indices. The body witnesses can depend on the ghost.
 
-On compatible entries, uniform iteration without such a cover
-and uniform strengthening with varying results remain open. General pointwise
-iteration and the separation of the two readings on **derivable**
-programs are also distinct questions.
+**[Combining witnesses fails even for compatible holdings (O1(c))](comparisons/coherent-union.md).**
+Silmaril proves Krishnaswami’s proposed lock counterexample.
+Take and release a level-zero lock protecting the empty part.
+On the unheld whole at ceiling 0, returning immediately is a
+total upper bound. On the unheld half at ceiling 1, the program
+itself works. No single tree works on both, even with an
+arbitrary exit post. Both inputs fit and satisfy `HeldInv`.
+The comparison on the half forces possible blocking before
+return, incompatible with totality on the whole at ceiling 0.
+
+This refutes amalgamation (A∪) across ceilings. At ceiling 1
+the program works on both with the adjusted exit. The example
+does not decide amalgamation at a common ceiling, compatible
+iteration without a cover or uniform strengthening with varying
+results. General pointwise iteration and separation of the
+two readings on **derivable** programs are also distinct questions.
 
 **Krishnaswami [proves P1 and P2](krishnaswami-total-runs.md)** at
 `2a6dc9b0`. For a closed equation and a total typing of its
