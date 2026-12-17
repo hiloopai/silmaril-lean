@@ -16,13 +16,13 @@ open scoped Pointwise ProdAlg
 variable {A W F X : Type u}
 
 /-- Read the learnt set of each observer move as its made set. -/
-def Env.tight (E : Env A W F X) : Env A W F X where
+def Env.tightened (E : Env A W F X) : Env A W F X where
   Q := E.Q
   part := E.part
   move q B N l b q' := N = B ∧ ∃ L, E.move q B L l b q'
 
-instance Env.tightMulAction [DecidableEq A] (E : Env A W F X) [MulAction (FinPerm A) E.Q] :
-    MulAction (FinPerm A) E.tight.Q := inferInstanceAs (MulAction (FinPerm A) E.Q)
+instance Env.tightenedMulAction [DecidableEq A] (E : Env A W F X) [MulAction (FinPerm A) E.Q] :
+    MulAction (FinPerm A) E.tightened.Q := inferInstanceAs (MulAction (FinPerm A) E.Q)
 
 variable [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal A F] [Nominal A X]
   {S : ActSig.{u}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
@@ -41,7 +41,7 @@ variable [MulAction (FinPerm A) E.Q]
 /-- The tight state is supported. Its renaming agrees with the original
 state except that the latter can reserve additional names. -/
 def Related (G : Finset A) (u v : State S E) : Prop :=
-  Known E.tight u.1 u.2.1 u.2.2 ∧ G ⊆ u.1 ∧
+  Known E.tightened u.1 u.2.1 u.2.2 ∧ G ⊆ u.1 ∧
     ∃ π : FinPerm A, (∀ a ∈ G, π a = a) ∧ Projects v (stSmul π u)
 
 end Tight

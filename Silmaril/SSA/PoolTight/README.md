@@ -12,17 +12,26 @@ Silmaril supplies independent proofs and a counterexample to literal
 replay. It leaves the author’s environments and the loop uniformity
 question unchanged.
 
+Krishnaswami subsequently supplied his own proofs in
+`lean/SSA/SC/Thread/PoolTight.lean` at
+`5da8f37b4476efb6f8698b5d7f752c82c8b15273` (SHA-256
+`be65f44211ca6581d2d937e216dfb888f5e70b9733a46e11c256b1790d66d146`).
+This independent API calls the observer `E.tightened` to keep his
+`E.tight` name free. The forward proof here needs only the learning
+condition. The reverse proof maintains the additional inclusion
+`π D ⊆ D′` and requires it at related states.
+
 ## What changes in a move
 
 Import [`Silmaril.SSA.PoolTight.Thms`][api]. Names below are in
-`SSA.Pool`. By [definition][defs], `E.tight` has the same states
+`SSA.Pool`. By [definition][defs], `E.tightened` has the same states
 and parts as `E`. Each original observer move with made set `B` and
 learnt set `N₀` appears with learnt set `B`. Its label, mark and
 successor are unchanged. The original `N₀` is existential and can vary
 between moves. The [scheduler][scheduler] still adds the support of the
 fitting world, and pool steps still learn their usual sets.
 
-- `Env.Named.tight` and `Known.tight` preserve naming and the initial
+- `Env.Named.tightened` and `Known.tightened` preserve naming and the initial
   supports.
 - [`Tight.project`][project] needs only `B ⊆ N₀` on observer moves.
   The tight reservation stays a subset of the original one. Each
@@ -75,7 +84,7 @@ lake env leanchecker --fresh "$m"
   mkdir -p "$tmp/tests/ssa/pool-tight"
   export LEAN_PATH="$tmp${LEAN_PATH:+:$LEAN_PATH}"
   lake env lean -DautoImplicit=false -DwarningAsError=true -o "$tmp/$t.olean" "$t.lean"
-  lake env leanchecker --fresh tests.ssa.pool-tight.Replay
+  lake env leanchecker --fresh 'tests.ssa.«pool-tight».Replay'
 )
 ```
 

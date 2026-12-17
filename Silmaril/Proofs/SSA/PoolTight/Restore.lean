@@ -34,7 +34,7 @@ private theorem refresh {B d e n p : Finset A}
 omit [Nominal A X] [∀ k, Nominal A (S.Arg k)] in
 private theorem liftStep {u v u' : State S E} (h : Projects v u)
     (avoid : ∀ a ∈ u'.1, a ∈ v.1 → a ∈ u.1)
-    (act : (sys M sem E.tight).step u u') :
+    (act : (sys M sem E.tightened).step u u') :
     ∃ v', (sys M sem E).step v v' ∧ Projects v' u' := by
   obtain ⟨d, p⟩ := v
   obtain ⟨hd, eq⟩ := h
@@ -49,7 +49,7 @@ variable [MulAction (FinPerm A) E.Q]
 omit [∀ k, Nominal A (S.Arg k)] in
 private theorem liftMove (env : E.Named G) {u v u' : State S E} (h : Projects v u)
     (avoid : ∀ a ∈ u'.1, a ∈ v.1 → a ∈ u.1) {b : Bool}
-    (act : (sys M sem E.tight).move u b u') :
+    (act : (sys M sem E.tightened).move u b u') :
     ∃ v', (sys M sem E).move v b v' ∧ Projects v' u' := by
   obtain ⟨d, p⟩ := v
   obtain ⟨hd, eq⟩ := h
@@ -63,9 +63,9 @@ private theorem liftMove (env : E.Named G) {u v u' : State S E} (h : Projects v 
 -- Keep the current renaming on u.1. Send newly known names outside the
 -- original reservation v.1, which may have grown since the previous edge.
 private theorem extend
-    (ren : (sys M sem E.tight).Renames stSmul Prod.fst
-      (fun u => Known E.tight u.1 u.2.1 u.2.2))
-    {u v u' : State S E} (h : Related G u v) (edge : (sys M sem E.tight).tr u u') :
+    (ren : (sys M sem E.tightened).Renames stSmul Prod.fst
+      (fun u => Known E.tightened u.1 u.2.1 u.2.2))
+    {u v u' : State S E} (h : Related G u v) (edge : (sys M sem E.tightened).tr u u') :
     ∃ π : FinPerm A, (∀ a ∈ G, π a = a) ∧ Projects v (stSmul π u) ∧
       (∀ a ∈ (stSmul π u').1, a ∈ v.1 → a ∈ (stSmul π u).1) ∧
       ∀ v', Projects v' (stSmul π u') → Related G u' v' := by
@@ -84,8 +84,8 @@ private theorem extend
 theorem restore (env : E.Named G) (equiv : M.Equivariant)
     (sat : ∀ (π : FinPerm A) φ p, p ∈ sem φ → π • p ∈ sem (π • φ))
     (w1 : NomSepAlg.W1 A W) :
-    Sys.Sim (sys M sem E.tight) (sys M sem E) (Related (E := E) G) := by
-  have ren := renames_sys (E := E.tight) equiv sat w1
+    Sys.Sim (sys M sem E.tightened) (sys M sem E) (Related (E := E) G) := by
+  have ren := renames_sys (E := E.tightened) equiv sat w1
   refine ⟨?_, ?_, ?_⟩
   · intro u v u' h act
     obtain ⟨π, fix, proj, avoid, done⟩ := extend ren h (.inl act)
@@ -106,7 +106,7 @@ theorem restore (env : E.Named G) (equiv : M.Equivariant)
 theorem infs_iff (equiv : M.Equivariant)
     (sat : ∀ (π : FinPerm A) φ p, p ∈ sem φ → π • p ∈ sem (π • φ))
     (w1 : NomSepAlg.W1 A W) {σ : Cfg A S W F X} {q : E.Q} (h : Known E G σ q) :
-    Infs M sem E.tight G σ q ↔ Infs M sem E G σ q := by
+    Infs M sem E.tightened G σ q ↔ Infs M sem E G σ q := by
   have start : Related (E := E) G (G, σ, q) (G, σ, q) := by
     refine ⟨⟨named h.env, h.pool, h.state⟩, subset_rfl, 1, fun _ _ => rfl, ?_⟩
     rw [(renames_sys (E := E) equiv sat w1).fixes 1 (G, σ, q) h (fun _ _ => rfl)]

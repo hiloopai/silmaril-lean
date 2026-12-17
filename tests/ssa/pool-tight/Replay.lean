@@ -63,7 +63,7 @@ theorem initial : Known reader {0} pool (0 : Nat) := by
 /-- Projection keeps both endpoints of the run apart from the final reservation. -/
 theorem projectRun {d σ q}
     (run : (sys (Std.mach Nat) Std.Fml.sem reader).Reach ({0}, pool, (0 : Nat)) (d, σ, q)) :
-    ∃ d' ⊆ d, (sys (Std.mach Nat) Std.Fml.sem reader.tight).Reach
+    ∃ d' ⊆ d, (sys (Std.mach Nat) Std.Fml.sem reader.tightened).Reach
       ({0}, pool, (0 : Nat)) (d', σ, q) := by
   obtain ⟨⟨d', p⟩, path, sub, eq⟩ :=
     (project named.known).reach (v := ({0}, pool, (0 : Nat))) ⟨subset_rfl, rfl⟩ run
@@ -74,15 +74,15 @@ theorem projectRun {d σ q}
 def atIndex (i : Nat) : State (Std.asig Nat) reader := (Finset.range (i + 1), pool, i)
 
 theorem tightEdge (i : Nat) :
-    (sys (Std.mach Nat) Std.Fml.sem reader.tight).move (atIndex i) true (atIndex (i + 1)) := by
-  have step : reader.tight.move i {i + 1} {i + 1} .quiet true (i + 1) :=
+    (sys (Std.mach Nat) Std.Fml.sem reader.tightened).move (atIndex i) true (atIndex (i + 1)) := by
+  have step : reader.tightened.move i {i + 1} {i + 1} .quiet true (i + 1) :=
     ⟨rfl, _, rfl, rfl, rfl, i + 2, by omega, by omega, rfl⟩
   have grow : Finset.range (i + 1 + 1) = Finset.range (i + 1) ∪ {i + 1} ∪ supp (emp : Heap Nat) := by
     rw [NomSepAlg.supp_emp, Finset.union_empty, Finset.union_singleton, Finset.range_add_one]
   unfold atIndex
   rw [grow]
-  refine EMove.mk (q := i) (q' := i + 1) (part := reader.tight.part) (B := {i + 1})
-    (mv := fun q B N l q' => reader.tight.move q B N l true q') fits step (.quiet rfl) ⟨_, fits⟩ ?_
+  refine EMove.mk (q := i) (q' := i + 1) (part := reader.tightened.part) (B := {i + 1})
+    (mv := fun q B N l q' => reader.tightened.move q B N l true q') fits step (.quiet rfl) ⟨_, fits⟩ ?_
   change Disjoint {i + 1} (Finset.range (i + 1) ∪ supp (emp : Heap Nat))
   simp [NomSepAlg.supp_emp]
 

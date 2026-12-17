@@ -18,7 +18,7 @@ variable [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal A F] [Nominal A X
   {S : ActSig.{u}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
   {E : Env A W F X} {G : Finset A} {sem : F → Set (Part A W F)} {M : Machine A S W}
 
-theorem named [MulAction (FinPerm A) E.Q] (h : E.Named G) : E.tight.Named G where
+theorem named [MulAction (FinPerm A) E.Q] (h : E.Named G) : E.tightened.Named G where
   part := h.part
   move := by
     rintro π hp q B N l b q' ⟨e, L, mv⟩
@@ -34,7 +34,7 @@ theorem named [MulAction (FinPerm A) E.Q] (h : E.Named G) : E.tight.Named G wher
 
 omit [Nominal A X] [∀ k, Nominal A (S.Arg k)] in
 theorem project (learn : ∀ q B N l b q', E.move q B N l b q' → B ⊆ N) :
-    Sys.Sim (sys M sem E) (sys M sem E.tight) (Projects (E := E)) where
+    Sys.Sim (sys M sem E) (sys M sem E.tightened) (Projects (E := E)) where
   step := by
     rintro _ ⟨d, p⟩ _ ⟨hd, eq⟩ ⟨fit, act, fresh⟩
     dsimp only at eq hd
