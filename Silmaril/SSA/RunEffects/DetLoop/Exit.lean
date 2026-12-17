@@ -24,6 +24,15 @@ variable {A F W X Y : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   {T : Tbl A W F} {t : A} {o : Option F} {q : E.Q}
   {c : X → Tree (thrSigF A F S).R (Y ⊕ X)} {x : X}
 
+/-- Absence of a reachable bottom thread suffices for the five-clause
+comparison, even if the cutoff takes infinitely many pool steps. -/
+theorem below_cut_of_no_bot (n : ℕ)
+    (nb : ∀ {v}, (sys M sem E).Reach (D, Cfg.one T t (Tree.cutOff c (fun _ => ⊥) n x) p o, q) v →
+      ¬ v.2.1.AtBot) :
+    PoolLeR M sem E D (Cfg.one T t (Tree.dagger c x) p o)
+      (Cfg.one T t (Tree.cutOff c (fun _ => ⊥) n x) p o) q :=
+  Proofs.below_cut_of_no_bot n nb
+
 /-- If no finite observer prefix of the cutoff permits autonomous divergence,
 all five observations of the loop are observations of that cutoff. -/
 theorem below_cut (n : ℕ)

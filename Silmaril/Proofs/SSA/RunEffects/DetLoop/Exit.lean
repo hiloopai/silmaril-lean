@@ -32,8 +32,9 @@ private theorem roots {σ τ : Cfg A S W F Y} (h : PRel (BotCut c) Eq σ τ)
   obtain rfl := (Prod.mk.inj (Option.some.inj (hv.symm.trans hv'))).1
   exact head_botCut rel (fun e => hn ⟨i, r, e ▸ hu⟩)
 
-theorem below_cut (n : ℕ)
-    (hn : ∀ r, ¬ DivAt M sem E D (Cfg.one T t (Tree.cutOff c (fun _ => ⊥) n x) p o) q r) :
+theorem below_cut_of_no_bot (n : ℕ)
+    (nb : ∀ {v}, (sys M sem E).Reach (D, Cfg.one T t (Tree.cutOff c (fun _ => ⊥) n x) p o, q) v →
+      ¬ v.2.1.AtBot) :
     PoolLeR M sem E D (Cfg.one T t (Tree.dagger c x) p o)
       (Cfg.one T t (Tree.cutOff c (fun _ => ⊥) n x) p o) q := by
   let U := sys M sem E
@@ -46,9 +47,6 @@ theorem below_cut (n : ℕ)
       (Tree.ret_bind (Sum.inr x) (Sum.elim Tree.ret (Tree.cutOff c (fun _ => ⊥) n))).symm,
       (Tree.ret_bind (Sum.inr x) (Sum.elim Tree.ret (Tree.dagger c))).symm⟩, rfl⟩,
       MRel.empty, rfl⟩, .refl _⟩
-  have nb : ∀ {b}, U.Reach cut b → ¬ b.2.1.AtBot := by
-    rintro ⟨K, σ, r⟩ pre bad
-    exact hn r ⟨K, σ, pre, ⟨U.bot, bad, fun _ h => .inl h⟩⟩
   have sim : U.Sim U R := by
     constructor
     · rintro _ ⟨K, σ, r⟩ _ ⟨ek, er, h, pre⟩ ⟨fit, step, fresh⟩
@@ -88,6 +86,14 @@ theorem below_cut (n : ℕ)
   · rintro r ⟨K, σ, reach, live, dead⟩
     obtain ⟨⟨_, τ, _⟩, hr, rfl, rfl, h, _⟩ := sim.reach init reach
     exact ⟨_, τ, hr, h.pool.dom_eq ▸ live, dead_rel h (fun _ _ _ _ => roots h (nb hr)) dead⟩
+
+theorem below_cut (n : ℕ)
+    (hn : ∀ r, ¬ DivAt M sem E D (Cfg.one T t (Tree.cutOff c (fun _ => ⊥) n x) p o) q r) :
+    PoolLeR M sem E D (Cfg.one T t (Tree.dagger c x) p o)
+      (Cfg.one T t (Tree.cutOff c (fun _ => ⊥) n x) p o) q := by
+  apply below_cut_of_no_bot n
+  rintro ⟨K, σ, r⟩ pre bad
+  exact hn r ⟨K, σ, pre, ⟨(sys M sem E).bot, bad, fun _ h => .inl h⟩⟩
 
 variable [∀ k, Nominal A (S.Arg k)] [Nominal A Y] {b : Tree S.R Y}
 

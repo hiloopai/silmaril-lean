@@ -49,7 +49,9 @@ All names below are in `SSA.RunEffects.DetLoop`.
    that state. Thus a reachable cutoff thread can never be at bottom.
    [`below_cut` and `below_of_exit`](../../Silmaril/SSA/RunEffects/DetLoop/Exit.lean)
    simulate the full loop with this cutoff, preserving marks and
-   completed pools. The same bound works for the loop.
+   completed pools. The same bound works for the loop. More generally
+   `below_cut_of_no_bot` permits infinitely many internal steps if
+   no reachable thread is at bottom.
 3. Otherwise the bounds have no exit. [`freeThenBot`](../../Silmaril/SSA/RunEffects/DetLoop/Defs.lean)
    frees a duplicate-free enumeration of the owned heap and then diverges.
    [The heap proofs](../../Silmaril/SSA/RunEffects/DetLoop/Heap.lean)
@@ -96,7 +98,7 @@ All names below are in `SSA.RunEffects.DetLoop`.
   at each part. Whether all such models without release programs satisfy
   `DetLoop` is open here. The exiting-cutoff argument needs no release.
 - The clients of `lean/SSA/SC/Std/SoundOrder.lean` exclude `roInv` in
-  either mode of the rule flag and `eqEffectReg`, `eqEffectLab` at
+  both settings of the rule flag and `eqEffectReg`, `eqEffectLab` at
   flag false. These exclusions concern the clients. Neither limits the
   standard feedback theorem.
 
