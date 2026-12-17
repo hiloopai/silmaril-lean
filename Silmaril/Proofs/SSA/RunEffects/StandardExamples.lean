@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RunEffects.StandardExamples.Defs
+public import Silmaril.SSA.RunEffects.DetLoop.Thms
 
 /-! Silmaril's standard heap clients of Neel Krishnaswami's *ssa-v2*.
 See `NOTICES/KrishnaswamiSSA`. -/
@@ -13,6 +14,21 @@ open Designated Designated.Ref Designated.SC Designated.SC.Std
 open scoped ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A]
+
+variable {j : CJudg (thr A) (eff A)}
+
+theorem sc (d : Der j) : j.SemOrder (fun _ => poolEqRuns A) :=
+  SSA.SC.Std.CDerOn.soundOrder_std DetSeq.standard DetLoop.standard
+    (by simp [rules]) (by simp [rules]) (by simp [rules]) (by simp [rules]) d
+
+theorem ra (ty : j.IsTy) (d : Der j) : j.RSafe (RAV.overT A) :=
+  SSA.Ref.CDerOn.rsafe_ty_order (RAV.overT A) (fun _ => poolEqRuns A)
+    specs_valid (eff_actValid A) not_blocked DetSeq.standard DetLoop.standard
+    (by simp [rules]) (fun _ => SSA.SC.EqSemRuns.pool_inOrder
+      SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16)
+    (by simp [rules]) (by simp [rules]) (fun _ _ => SSA.SC.EqSemRuns.pool_unifN
+      (thr A) SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16)
+    (by simp [rules]) ty d
 
 variable {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l k : SSA.Std.sigD16.LTy}
   {L : LTyR (thr A).parts Γ l} {M : LTyR (thr A).parts Γ k}
