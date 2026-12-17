@@ -68,6 +68,9 @@ does it also offer zero. The actual heap holds the pointer.
 For [a guard disabled on the alias](base-observation-relays.md#where-reconstruction-stops),
 the [client][client] proves failure of `safe` and checks a separate
 proof of the whole equation. Thus the test is sufficient only.
+For the [isolated counterexample](base-visible-model.md), staging still
+constructs a total implementation, but the comparison is underivable.
+Visibility excludes the specific change of ownership used in that proof.
 Unrestricted visible S2 and both [general entry equations][records]
 remain open. The synthesis does not traverse feedback, existing
 label calls, parallel code, inhales or exhales.
