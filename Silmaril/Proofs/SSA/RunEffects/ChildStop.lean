@@ -48,4 +48,28 @@ theorem valid_stop (mem : ∀ K, D ⊆ K → p ∈ Sp K) :
     exact ValidRuns.stop mono sup mem
   exact hv.conseq (fun _ => Set.Subset.rfl) (fun K _ hr => hr K (Finset.Subset.refl K))
 
+variable {c : Tree (thrSigF A F S).R X} {Mid : Finset A → Set (X × Part A W F)}
+  {Sp₀ : Finset A → Set (Part A W F)}
+  (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+  (hI : M.NoInvent) (hsem : ∀ (π : FinPerm A) φ r, r ∈ sem φ → π • r ∈ sem (π • φ))
+
+include hW hM hE hI hsem
+
+theorem bind_stop (hc : ValidRuns M sem Mid Sp₀ D c p) (hn : NbR M sem Sp₀ D c p)
+    (hSp : ∀ K, Sp₀ K ⊆ Sp K)
+    (next : ∀ K x r, D ⊆ K → Supports (↑K : Set A) (Tree.ret x : Tree (thrSigF A F S).R X) →
+      (x, r) ∈ Mid K → ∀ L, K ⊆ L → r ∈ Sp L) :
+    ValidRuns M sem Post Sp D (c.bind fun _ => Tree.stopT) p ∧
+      NbR M sem Sp D (c.bind fun _ => (Tree.stopT : Tree (thrSigF A F S).R Y)) p := by
+  let d : X → Tree (thrSigF A F S).R Y := fun _ => Tree.stopT
+  have hd : FunSupports (↑D : Set A) d := fun π _ _ => Tree.smul_stopT π
+  have first := hc.conseq (fun _ => Set.Subset.rfl) hSp
+  have tail : ∀ K x r, D ⊆ K → Supports (↑K : Set A) (Tree.ret x : Tree (thrSigF A F S).R X) →
+      (x, r) ∈ Mid K → ValidRuns M sem Post Sp K (d x) r :=
+    fun K x r sub sup mem => valid_stop (next K x r sub sup mem)
+  have hv := ValidRuns.bind hW hM hE hI hsem hd (Finset.Subset.refl D) first tail
+  refine ⟨hv, NbR.bind hW hM hE hI hsem hd (Finset.Subset.refl D) first (hn.stop_mono hSp)
+    (fun K x r sub sup mem => stop (tail K x r sub sup mem)) ?_⟩
+  exact hv.conseq (fun _ => Set.subset_univ _) (fun _ => Set.Subset.rfl)
+
 end SSA.Pool.ChildStopProofs
