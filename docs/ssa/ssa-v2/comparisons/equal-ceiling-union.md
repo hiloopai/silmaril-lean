@@ -74,6 +74,10 @@ reachability from an empty heap. The total triple is
 required of the upper trees. The subject on the whole is compared
 on runs, with no claim of a direct total typing derivation.
 
+[X5(c) at one input](acquire-choice.md) uses a custom two-case
+lock invariant to refute pointwise acquisition and sequencing.
+The standard formula language excludes those two payloads.
+
 ## Reproduce
 
 ```sh

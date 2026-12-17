@@ -16,6 +16,8 @@ uses the annotated program’s triple to discharge the no-fault premise.
 
 See [the two pool orders](krishnaswami-pool-orders.md) for the subsequent
 changes to names and specification parameters.
+The [RA typing release at `2cf150ea`](krishnaswami-lift-ra.md) gives
+the stage derivation and erased triples under the revised rules.
 
 ## Try the executable theorem
 

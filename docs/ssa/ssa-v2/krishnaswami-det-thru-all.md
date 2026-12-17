@@ -11,6 +11,10 @@ for the generic API. Use either `SSA.Vb0560279.SC.Pool` or
 `SSA.Vb0560279.Pool`. The [full header][all] adds the standard heap
 results in `SSA.Vb0560279.SC.Std`.
 
+At `aa55df56` Krishnaswami [weakens the nondivergence premise to
+fitting starts](krishnaswami-total-sound.md) and proves the determinism
+rule with hereditary total validity.
+
 ## Which predicate?
 
 In this version, `DetThru` is the [authored predicate at 54a6cc9d][replay].
