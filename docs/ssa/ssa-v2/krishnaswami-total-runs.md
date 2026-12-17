@@ -15,6 +15,9 @@ new author modules and two Silmaril comparisons. The
 [earlier independent proofs](comparisons/total-runs.md) remain in
 `Silmaril.SSA.TotalRuns.Thms`.
 
+For a witness that can vary with each initial state, see Krishnaswami’s
+[pointwise total-closure laws and scheduler theorem](krishnaswami-total-routine.md).
+
 ## P1 · Which program needs a total typing?
 
 Take two closed regions at the same entry. Derive their equation
@@ -97,6 +100,8 @@ This source revision adds no total typing rule. It leaves the
 witness proposals P3–P4, O1–O2 and validity beside native RA
 observers undecided. See [current coverage](current.md#total-triples-on-runs)
 for subsequent results.
+Krishnaswami’s [two total closures](krishnaswami-total-closures.md)
+address sequencing, variant loops and read-only strengthening.
 
 ```sh
 m=Silmaril.SSA.KrishnaswamiTotalRuns.Thms
