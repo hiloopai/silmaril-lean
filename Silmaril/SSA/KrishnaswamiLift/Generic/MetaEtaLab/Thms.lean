@@ -18,7 +18,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
   {Γ : Ctx S}
-      {ξ : Comp Γ}
+  {ξ : Comp Γ}
 
 section Eta
 
@@ -60,7 +60,7 @@ theorem CDerOn.andEta_right {b : Bool} (hc : R b .andEta) (h₁ : R false .fst)
     (h : CDerOn 𝒪 𝓔 Ax R (.lab .part L t M)) :
     CDerOn 𝒪 𝓔 Ax R (.eqLab b L (.pair (.fst t) (.snd t)) t M) := by
   cases M with
-  | prod M₁ M₂ => exact .andEta hc ((CDerOn.and_eta_inv (h := h)) h₁ h₂ h₃) h
+  | prod M₁ M₂ => exact .andEta hc (CDerOn.and_eta_inv h₁ h₂ h₃ h) h
 
 omit hS in
 /-- The rule ⊤-η with the typing of the left side only. -/

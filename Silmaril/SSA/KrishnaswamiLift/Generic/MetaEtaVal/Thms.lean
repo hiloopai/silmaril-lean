@@ -22,7 +22,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
   {Γ : Ctx S}
-      {ξ : Comp Γ}
+  {ξ : Comp Γ}
 
 variable {R : Bool → CRuleD16 → Prop} {μ : Mode} {l : S.LTy} {L : LTyR T.parts Γ l} {P : CAssn T Γ}
   {ε : 𝓔.E Γ}
@@ -66,7 +66,7 @@ theorem CDerOn.prodEta_left (hS : ∀ c, c.isGen = true → R false c)
     {r : CTm T (.prod A B :: Γ) ξ.c l .reg}
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L (.letpair v (r.subst MSubst.pair)) P ε)) :
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L (.letpair v (r.subst MSubst.pair)) (r.subst₁ v) P) :=
-  .prodEta hc h ((CDerOn.prod_eta (h := h)) hS hI hE hE')
+  .prodEta hc h (CDerOn.prod_eta hS hI hE hE' h)
 
 omit hI in
 /-- **(S7), ×-η, from right to left**: `Γ | k : L ⊢ r[v/z] : P ! ε` gives
@@ -106,7 +106,7 @@ theorem CDerOn.prodEta_right (hl : R false .letpair) {b : Bool} (hc : R b .prodE
     {v : Tm S .pure ξ.ctx (.prod A B)} {r : CTm T (.prod A B :: Γ) ξ.c l .reg}
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L (r.subst₁ v) P ε)) :
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L (.letpair v (r.subst MSubst.pair)) (r.subst₁ v) P) :=
-  .prodEta hc ((CDerOn.prod_eta_conv (h := h)) hS hE hE' hl) h
+  .prodEta hc (CDerOn.prod_eta_conv hS hE hE' hl h) h
 
 /-- The rule +-η with the typing of the left side only. -/
 theorem CDerOn.sumEta_left {b : Bool} (hc : R b .sumEta) {A B : S.Ty}
@@ -115,7 +115,7 @@ theorem CDerOn.sumEta_left {b : Bool} (hc : R b .sumEta) {A B : S.Ty}
       (.case v (r.substTop (.inl (.var .z))) (r.substTop (.inr (.var .z)))) P ε)) :
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L
       (.case v (r.substTop (.inl (.var .z))) (r.substTop (.inr (.var .z)))) (r.subst₁ v) P) :=
-  .sumEta hc h ((CDerOn.sum_eta (h := h)) hS hI hE hE')
+  .sumEta hc h (CDerOn.sum_eta hS hI hE hE' h)
 
 omit hI in
 /-- The rule +-η with the typing of the right side only. -/
@@ -124,7 +124,7 @@ theorem CDerOn.sumEta_right (hk : R false .case) {b : Bool} (hc : R b .sumEta) {
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L (r.subst₁ v) P ε)) :
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L
       (.case v (r.substTop (.inl (.var .z))) (r.substTop (.inr (.var .z)))) (r.subst₁ v) P) :=
-  .sumEta hc ((CDerOn.sum_eta_conv (h := h)) hS hE hE' hk) h
+  .sumEta hc (CDerOn.sum_eta_conv hS hE hE' hk h) h
 
 end SSA.V2cf150ea.Ref
 

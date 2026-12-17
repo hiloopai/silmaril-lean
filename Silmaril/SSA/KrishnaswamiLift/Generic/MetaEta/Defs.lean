@@ -21,7 +21,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
   {Γ : Ctx S}
-      {ξ : Comp Γ}
+  {ξ : Comp Γ}
 
 /-- What the lemma below says of a term: a label term has every type that cannot be entered. -/
 def LabBot (𝒪 : OpSpecs T) (𝓔 : CEffAlg T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) :

@@ -95,10 +95,10 @@ theorem Proofs.CDerOn.follows {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
     | base hr => exact hb _ h₀ hν _ hr
     | pairL _ hs =>
       obtain ⟨e, d⟩ := ih₁ h₁ hν _ hs
-      exact ⟨.congPair e ((Proofs.CDerOn.eqRefl_lab (h := h₂)) hS), .pair hc ν d (h₂.toMode_lab (hS _ rfl) hν)⟩
+      exact ⟨.congPair e (Proofs.CDerOn.eqRefl_lab hS h₂), .pair hc ν d (h₂.toMode_lab (hS _ rfl) hν)⟩
     | pairR _ hs =>
       obtain ⟨e, d⟩ := ih₂ h₂ hν _ hs
-      exact ⟨.congPair ((Proofs.CDerOn.eqRefl_lab (h := h₁)) hS) e, .pair hc ν (h₁.toMode_lab (hS _ rfl) hν) d⟩
+      exact ⟨.congPair (Proofs.CDerOn.eqRefl_lab hS h₁) e, .pair hc ν (h₁.toMode_lab (hS _ rfl) hν) d⟩
   | lam hc μ h ih =>
     refine fun h₀ hν t' hs => ?_
     cases hs with
@@ -113,10 +113,10 @@ theorem Proofs.CDerOn.follows {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
     | base hr => exact hb _ h₀ hν _ hr
     | fixL _ hs =>
       obtain ⟨e, d⟩ := ih₁ h₁ hν _ hs
-      exact ⟨.congFix e ((Proofs.CDerOn.eqRefl_lab (h := h₂)) hS), .fix hc d h₂⟩
+      exact ⟨.congFix e (Proofs.CDerOn.eqRefl_lab hS h₂), .fix hc d h₂⟩
     | fixR _ hs =>
       obtain ⟨e, d⟩ := ih₂ h₂ hν _ hs
-      exact ⟨.congFix ((Proofs.CDerOn.eqRefl_lab (h := h₁)) hS) e, .fix hc h₁ d⟩
+      exact ⟨.congFix (Proofs.CDerOn.eqRefl_lab hS h₁) e, .fix hc h₁ d⟩
   | fixTotal hc ρ hρ hwf h₁ h₂ ih₁ ih₂ =>
     refine fun h₀ hν t' hs => ?_
     cases hs with
@@ -129,7 +129,7 @@ theorem Proofs.CDerOn.follows {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
       | part => exact .fix (hP.1 hc) d (Proofs.CDerOn.fixTotal_body_on hS ρ hρ h₂)
     | fixR _ hs =>
       obtain ⟨e, d⟩ := ih₂ h₂ hν _ (hs.wkG hsub)
-      refine ⟨.congFix ((Proofs.CDerOn.eqRefl_lab (h := h₁)) hS) (Proofs.CDer.fixTotal_eq ρ hρ e), ?_⟩
+      refine ⟨.congFix (Proofs.CDerOn.eqRefl_lab hS h₁) (Proofs.CDer.fixTotal_eq ρ hρ e), ?_⟩
       cases ν with
       | tot => exact .fixTotal hc ρ hρ hwf h₁ d
       | part => exact .fix (hP.1 hc) (.forgetLab (hS _ rfl) h₁) (Proofs.CDerOn.fixTotal_body_on hS ρ hρ d)
@@ -139,10 +139,10 @@ theorem Proofs.CDerOn.follows {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
     | base hr => exact hb _ h₀ hν _ hr
     | sletL _ hs =>
       obtain ⟨e, d⟩ := ih₁ h₁ hν _ hs
-      exact ⟨.congSletLab e ((Proofs.CDerOn.eqRefl_lab (h := h₂)) hS), .sletLab hc ν d (h₂.toMode_lab (hS _ rfl) hν)⟩
+      exact ⟨.congSletLab e (Proofs.CDerOn.eqRefl_lab hS h₂), .sletLab hc ν d (h₂.toMode_lab (hS _ rfl) hν)⟩
     | sletR _ hs =>
       obtain ⟨e, d⟩ := ih₂ h₂ hν _ hs
-      exact ⟨.congSletLab ((Proofs.CDerOn.eqRefl_lab (h := h₁)) hS) e, .sletLab hc ν (h₁.toMode_lab (hS _ rfl) hν) d⟩
+      exact ⟨.congSletLab (Proofs.CDerOn.eqRefl_lab hS h₁) e, .sletLab hc ν (h₁.toMode_lab (hS _ rfl) hν) d⟩
   -- label terms: the structural rules
   | forgetLab hc h ih =>
     refine fun _ hν t' hs => ?_
@@ -207,13 +207,13 @@ theorem Proofs.CDerOn.follows {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
     | caseL _ _ hs =>
       obtain ⟨e, ε'', d, f⟩ := ih₁ h₁ hν _ hs
       obtain ⟨δ, hδ, fδ⟩ := Vff77e904.Ref.CEffAlg.wkBound_of _ f
-      exact ⟨.congCase e ((Proofs.CDerOn.eqRefl_reg (h := h₂)) hS), _,
+      exact ⟨.congCase e (Proofs.CDerOn.eqRefl_reg hS h₂), _,
         .case hc ν (.subEffectReg (hS _ rfl) ν d hδ) (h₂.toMode_reg (hS _ rfl) hν),
         Vff77e904.Ref.CEffAlg.fx_join_left fδ _⟩
     | caseR _ _ hs =>
       obtain ⟨e, ε'', d, f⟩ := ih₂ h₂ hν _ hs
       obtain ⟨δ, hδ, fδ⟩ := Vff77e904.Ref.CEffAlg.wkBound_of _ f
-      exact ⟨.congCase ((Proofs.CDerOn.eqRefl_reg (h := h₁)) hS) e, _,
+      exact ⟨.congCase (Proofs.CDerOn.eqRefl_reg hS h₁) e, _,
         .case hc ν (h₁.toMode_reg (hS _ rfl) hν) (.subEffectReg (hS _ rfl) ν d hδ),
         Vff77e904.Ref.CEffAlg.fx_join_right _ fδ⟩
   | sletReg hc μ h₁ h₂ ih₁ ih₂ =>
@@ -222,11 +222,11 @@ theorem Proofs.CDerOn.follows {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
     | base hr => exact hb _ h₀ hν _ hr
     | sletL _ hs =>
       obtain ⟨e, d⟩ := ih₁ h₁ hν _ hs
-      exact ⟨.congSletReg e ((Proofs.CDerOn.eqRefl_reg (h := h₂)) hS), _,
+      exact ⟨.congSletReg e (Proofs.CDerOn.eqRefl_reg hS h₂), _,
         .sletReg hc ν d (h₂.toMode_reg (hS _ rfl) hν), Fx.le_refl _⟩
     | sletR _ hs =>
       obtain ⟨e, ε', d, f⟩ := ih₂ h₂ hν _ hs
-      exact ⟨.congSletReg ((Proofs.CDerOn.eqRefl_lab (h := h₁)) hS) e, _,
+      exact ⟨.congSletReg (Proofs.CDerOn.eqRefl_lab hS h₁) e, _,
         .sletReg hc ν (h₁.toMode_lab (hS _ rfl) hν) d, f⟩
   | op hc μ a v e hside hex h ih =>
     refine fun h₀ hν r' hs => ?_
@@ -311,7 +311,7 @@ theorem Proofs.CDerOn.follows_steps_reg {r r' : CTm T Γ ξ l .reg} {P : CAssn T
     CDer 𝒪 𝓔 Ax (.eqReg b L r r' P) ∧
       ∃ ε' : 𝓔.E Γ, CDerOn 𝒪 𝓔 Ax R (.reg ν L r' P ε') ∧ (𝓔.fx ε').le (𝓔.fx ε) := by
   induction hs with
-  | refl => exact ⟨(Proofs.CDerOn.eqRefl_reg (h := h)) hS, ε, h.toMode_reg (hS _ rfl) hν, Fx.le_refl _⟩
+  | refl => exact ⟨Proofs.CDerOn.eqRefl_reg hS h, ε, h.toMode_reg (hS _ rfl) hν, Fx.le_refl _⟩
   | tail _ hc ih =>
     obtain ⟨e, ε₁, d, f⟩ := ih
     obtain ⟨e', ε₂, d', f'⟩ :=
@@ -322,7 +322,7 @@ theorem Proofs.CDerOn.follows_steps_lab {k : S.LTy} {t t' : CTm T Γ ξ l (.lab 
     (h : CDerOn 𝒪 𝓔 Ax R (.lab μ L t M)) (hν : Mode.Below ν μ) (hs : CTm.Steps Rel t t') :
     CDer 𝒪 𝓔 Ax (.eqLab b L t t' M) ∧ CDerOn 𝒪 𝓔 Ax R (.lab ν L t' M) := by
   induction hs with
-  | refl => exact ⟨(Proofs.CDerOn.eqRefl_lab (h := h)) hS, h.toMode_lab (hS _ rfl) hν⟩
+  | refl => exact ⟨Proofs.CDerOn.eqRefl_lab hS h, h.toMode_lab (hS _ rfl) hν⟩
   | tail _ hc ih =>
     obtain ⟨e, d⟩ := ih
     obtain ⟨e', d'⟩ := Proofs.CDerOn.follows hS hI hE hE' hP hsub hb d (Mode.Below.refl _) _ hc

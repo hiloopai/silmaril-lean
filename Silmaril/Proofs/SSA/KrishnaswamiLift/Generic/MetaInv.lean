@@ -39,7 +39,8 @@ theorem Proofs.CDerOn.exReg_ren {R : Bool → CRuleD16 → Prop} (hq : R false .
   have h' : CDerOn 𝒪 𝓔 Ax R (.reg μ ((L.ren ι.all).ren π.all) ((r.ren ι).ren π) (Q.ren π.all)
       (𝓔.ren π.all (𝓔.ren ι.all ε))) := h.ren_typing hq hE hE' trivial π
   have hall : ι.all.comp π.all = Ren.wk := congrArg MRen.all hιπ
-  rw [LTyR.ren_ren, CTm.ren_ren, (Proofs.CEffAlg.ren_ren (𝓔 := 𝓔)), hιπ, hall, ← LTyR.wk_eq_ren, ← (Proofs.CEffAlg.wk_eq_ren (𝓔 := 𝓔))] at h'
+  rw [LTyR.ren_ren, CTm.ren_ren, Proofs.CEffAlg.ren_ren, hιπ, hall,
+    ← LTyR.wk_eq_ren, ← Proofs.CEffAlg.wk_eq_ren] at h'
   exact .exReg hx _ h'
 
 theorem Proofs.CDerOn.exReg_under {R : Bool → CRuleD16 → Prop} (hq : R false .conseq) (hx : R false .exReg)
@@ -60,7 +61,8 @@ theorem Proofs.CDerOn.exReg_under {R : Bool → CRuleD16 → Prop} (hq : R false
       rw [LTyR.wk_eq_ren, LTyR.wk_eq_ren, LTyR.wk_eq_ren, LTyR.ren_ren, LTyR.ren_ren]
       rfl
     have eε : 𝓔.wk (A := A) (𝓔.wk (A := Y) ε) = 𝓔.ren Ren.wk.lift (𝓔.wk (A := A) ε) := by
-      rw [(Proofs.CEffAlg.wk_eq_ren (𝓔 := 𝓔)), (Proofs.CEffAlg.wk_eq_ren (𝓔 := 𝓔)), (Proofs.CEffAlg.wk_eq_ren (𝓔 := 𝓔)), (Proofs.CEffAlg.ren_ren (𝓔 := 𝓔)), (Proofs.CEffAlg.ren_ren (𝓔 := 𝓔))]
+      rw [Proofs.CEffAlg.wk_eq_ren, Proofs.CEffAlg.wk_eq_ren, Proofs.CEffAlg.wk_eq_ren,
+        Proofs.CEffAlg.ren_ren, Proofs.CEffAlg.ren_ren]
       rfl
     rw [MRen.liftC_all, MRen.wkG_all, ← eL, ← eε]
     exact h
@@ -86,7 +88,7 @@ theorem Proofs.CDerOn.exReg_under₂ {R : Bool → CRuleD16 → Prop} (hq : R fa
       rfl
     have eε : 𝓔.wk (A := B) (𝓔.wk (A := A) (𝓔.wk (A := Y) ε)) =
         𝓔.ren Ren.wk.lift.lift (𝓔.wk (A := B) (𝓔.wk (A := A) ε)) := by
-      simp only [(Proofs.CEffAlg.wk_eq_ren (𝓔 := 𝓔)), (Proofs.CEffAlg.ren_ren (𝓔 := 𝓔))]
+      simp only [Proofs.CEffAlg.wk_eq_ren, Proofs.CEffAlg.ren_ren]
       rfl
     rw [MRen.liftC_all, MRen.liftC_all, MRen.wkG_all, ← eL, ← eε]
     exact h

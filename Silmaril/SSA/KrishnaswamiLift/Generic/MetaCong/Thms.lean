@@ -150,8 +150,8 @@ theorem CDerOn.beta_join_reg {μ' : Mode} {r r' w : CTm T Γ ξ l .reg} {P : CAs
     (h' : CDerOn 𝒪 𝓔 Ax R (.reg μ' L r' P ε')) (hν : Mode.Below ν μ) (hν' : Mode.Below ν μ')
     (hs : CTm.Steps (CTm.Beta ν) r w) (hs' : CTm.Steps (CTm.Beta ν) r' w) :
     CDer 𝒪 𝓔 Ax (.eqReg b L r r' P) :=
-  .transReg ((CDerOn.beta_steps_reg (h := h)) hS hI hE hE' hP hF hν hs).1
-    (.symmReg ((CDerOn.beta_steps_reg (h := h')) hS hI hE hE' hP hF hν' hs').1)
+  .transReg (CDerOn.beta_steps_reg hS hI hE hE' hP hF h hν hs).1
+    (.symmReg (CDerOn.beta_steps_reg hS hI hE hE' hP hF h' hν' hs').1)
 
 /-- **(S8), for two label terms with a common reduct.** -/
 theorem CDerOn.beta_join_lab {μ' : Mode} {k : S.LTy} {t t' w : CTm T Γ ξ l (.lab k)}
@@ -159,8 +159,8 @@ theorem CDerOn.beta_join_lab {μ' : Mode} {k : S.LTy} {t t' w : CTm T Γ ξ l (.
     (h' : CDerOn 𝒪 𝓔 Ax R (.lab μ' L t' M)) (hν : Mode.Below ν μ) (hν' : Mode.Below ν μ')
     (hs : CTm.Steps (CTm.Beta ν) t w) (hs' : CTm.Steps (CTm.Beta ν) t' w) :
     CDer 𝒪 𝓔 Ax (.eqLab b L t t' M) :=
-  .transLab ((CDerOn.beta_steps_lab (h := h)) hS hI hE hE' hP hF hν hs).1
-    (.symmLab ((CDerOn.beta_steps_lab (h := h')) hS hI hE hE' hP hF hν' hs').1)
+  .transLab (CDerOn.beta_steps_lab hS hI hE hE' hP hF h hν hs).1
+    (.symmLab (CDerOn.beta_steps_lab hS hI hE hE' hP hF h' hν' hs').1)
 
 end Beta
 
@@ -188,7 +188,7 @@ theorem _root_.SSA.V2cf150ea.LBeta.cder_reg {r r' : LTm S Γ l .reg}
     (h : CDerOn 𝒪 𝓔 Ax R (.reg μ L (Designated.LTm.emb T r) P ε)) (hν : Mode.Below ν μ) :
     LEqv r r' ∧ CDer 𝒪 𝓔 Ax (.eqReg b L (Designated.LTm.emb T r) (Designated.LTm.emb T r') P) ∧
       ∃ ε' : 𝓔.E Γ, CDerOn 𝒪 𝓔 Ax R (.reg ν L (Designated.LTm.emb T r') P ε') ∧ (𝓔.fx ε').le (𝓔.fx ε) :=
-  ⟨LBeta.leqv_steps hs, (CDerOn.beta_steps_reg (h := h)) hS hI hE hE' hP hF hν (Designated.LBeta.emb_steps T hs)⟩
+  ⟨LBeta.leqv_steps hs, CDerOn.beta_steps_reg hS hI hE hE' hP hF h hν (Designated.LBeta.emb_steps T hs)⟩
 
 /-- **(S8), several β steps, for a label term of λ_lab.** -/
 theorem _root_.SSA.V2cf150ea.LBeta.cder_lab {k : S.LTy} {t t' : LTm S Γ l (.lab k)}
@@ -196,7 +196,7 @@ theorem _root_.SSA.V2cf150ea.LBeta.cder_lab {k : S.LTy} {t t' : LTm S Γ l (.lab
     (h : CDerOn 𝒪 𝓔 Ax R (.lab μ L (Designated.LTm.emb T t) M)) (hν : Mode.Below ν μ) :
     LEqv t t' ∧ CDer 𝒪 𝓔 Ax (.eqLab b L (Designated.LTm.emb T t) (Designated.LTm.emb T t') M) ∧
       CDerOn 𝒪 𝓔 Ax R (.lab ν L (Designated.LTm.emb T t') M) :=
-  ⟨LBeta.leqv_steps hs, (CDerOn.beta_steps_lab (h := h)) hS hI hE hE' hP hF hν (Designated.LBeta.emb_steps T hs)⟩
+  ⟨LBeta.leqv_steps hs, CDerOn.beta_steps_lab hS hI hE hE' hP hF h hν (Designated.LBeta.emb_steps T hs)⟩
 
 /-- **(S8), for two regions of λ_lab with a common reduct.**  If `r` and `r'` reduce to one term
 by β steps of the mode `ν`, and both, embedded, are typed at `P` in modes that `ν` is below, then
@@ -208,7 +208,8 @@ theorem _root_.SSA.V2cf150ea.LBeta.cder_join_reg {μ' : Mode} {r r' w : LTm S Γ
     (hν' : Mode.Below ν μ') :
     LEqv r r' ∧ CDer 𝒪 𝓔 Ax (.eqReg b L (Designated.LTm.emb T r) (Designated.LTm.emb T r') P) :=
   ⟨.trans (LBeta.leqv_steps hs) (.symm (LBeta.leqv_steps hs')),
-    (CDerOn.beta_join_reg (h := h)) hS hI hE hE' hP hF h' hν hν' (Designated.LBeta.emb_steps T hs) (Designated.LBeta.emb_steps T hs')⟩
+    CDerOn.beta_join_reg hS hI hE hE' hP hF h h' hν hν'
+      (Designated.LBeta.emb_steps T hs) (Designated.LBeta.emb_steps T hs')⟩
 
 /-- **(S8), for two label terms of λ_lab with a common reduct.** -/
 theorem _root_.SSA.V2cf150ea.LBeta.cder_join_lab {μ' : Mode} {k : S.LTy} {t t' w : LTm S Γ l (.lab k)}
@@ -218,7 +219,8 @@ theorem _root_.SSA.V2cf150ea.LBeta.cder_join_lab {μ' : Mode} {k : S.LTy} {t t' 
     (hν' : Mode.Below ν μ') :
     LEqv t t' ∧ CDer 𝒪 𝓔 Ax (.eqLab b L (Designated.LTm.emb T t) (Designated.LTm.emb T t') M) :=
   ⟨.trans (LBeta.leqv_steps hs) (.symm (LBeta.leqv_steps hs')),
-    (CDerOn.beta_join_lab (h := h)) hS hI hE hE' hP hF h' hν hν' (Designated.LBeta.emb_steps T hs) (Designated.LBeta.emb_steps T hs')⟩
+    CDerOn.beta_join_lab hS hI hE hE' hP hF h h' hν hν'
+      (Designated.LBeta.emb_steps T hs) (Designated.LBeta.emb_steps T hs')⟩
 
 end SSA.V2cf150ea.Ref
 

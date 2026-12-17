@@ -95,7 +95,8 @@ theorem Proofs.CDerOn.choice_assoc {P : CAssn T Γ} {r₁ r₂ r₃ : CTm T Γ �
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L (CTm.choice (CTm.choice r₁ r₂) r₃)
       (CTm.choice r₁ (CTm.choice r₂ r₃)) P) :=
   .law H.law (Ty := fun _ => False) (.ax (H.assoc L r₁ r₂ r₃ P)) (fun _ hf => hf.elim)
-    (Proofs.CDerOn.choice H (Proofs.CDerOn.choice H h₁ h₂) h₃) (Proofs.CDerOn.choice H h₁ (Proofs.CDerOn.choice H h₂ h₃))
+    (Proofs.CDerOn.choice H (Proofs.CDerOn.choice H h₁ h₂) h₃)
+    (Proofs.CDerOn.choice H h₁ (Proofs.CDerOn.choice H h₂ h₃))
 
 theorem Proofs.CDerOn.le_choice_right {P : CAssn T Γ} {r r' : CTm T Γ ξ l .reg} {ε ε' : 𝓔.E Γ}
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L r P ε)) (h' : CDerOn 𝒪 𝓔 Ax R (.reg .part L r' P ε')) :

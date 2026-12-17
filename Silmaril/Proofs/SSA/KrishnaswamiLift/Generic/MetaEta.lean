@@ -18,7 +18,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
   {Γ : Ctx S}
-      {ξ : Comp Γ}
+  {ξ : Comp Γ}
 
 theorem Proofs.CTm.labBot {R : Bool → CRuleD16 → Prop} (hS : ∀ c, c.isGen = true → R false c)
     (hF : ∀ c, c.isLabFormer = true → R false c) (hE : ¬ R false .eqEffectReg)

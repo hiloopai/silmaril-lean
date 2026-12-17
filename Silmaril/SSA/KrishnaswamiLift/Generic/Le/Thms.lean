@@ -70,7 +70,8 @@ theorem CDerOn.le_refl {P : CAssn T Γ} {r : CTm T Γ ξ l .reg} {ε : 𝓔.E Γ
 theorem CDerOn.le_trans {P : CAssn T Γ} {r r' r'' : CTm T Γ ξ l .reg} {ε ε' ε'' : 𝓔.E Γ}
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L r P ε)) (h' : CDerOn 𝒪 𝓔 Ax R (.reg .part L r' P ε'))
     (h'' : CDerOn 𝒪 𝓔 Ax R (.reg .part L r'' P ε''))
-    (h₁ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r r' P)) (h₂ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r' r'' P)) :
+    (h₁ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r r' P))
+    (h₂ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r' r'' P)) :
     CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r r'' P) :=
   .transReg H.trans (CDerOn.congChoice H (.reflReg H.refl h) (.symmReg H.symm h₂))
     (.transReg H.trans (.symmReg H.symm (CDerOn.choice_assoc H h h' h''))
@@ -79,7 +80,8 @@ theorem CDerOn.le_trans {P : CAssn T Γ} {r r' r'' : CTm T Γ ξ l .reg} {ε ε'
 /-- **`r ≤ r'` and `r' ≤ r` give `r = r'`**: `r = r' ⊕ r = r ⊕ r' = r'`. -/
 theorem CDerOn.le_antisymm {P : CAssn T Γ} {r r' : CTm T Γ ξ l .reg} {ε ε' : 𝓔.E Γ}
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L r P ε)) (h' : CDerOn 𝒪 𝓔 Ax R (.reg .part L r' P ε'))
-    (h₁ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r r' P)) (h₂ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r' r P)) :
+    (h₁ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r r' P))
+    (h₂ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r' r P)) :
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L r r' P) :=
   .transReg H.trans (.symmReg H.symm h₂) (.transReg H.trans (CDerOn.choice_swap H h' h) h₁)
 
@@ -113,7 +115,8 @@ With the two above, `⊕` is the join. -/
 theorem CDerOn.choice_le {P : CAssn T Γ} {r r' s : CTm T Γ ξ l .reg} {ε ε' δ : 𝓔.E Γ}
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L r P ε)) (h' : CDerOn 𝒪 𝓔 Ax R (.reg .part L r' P ε'))
     (hs : CDerOn 𝒪 𝓔 Ax R (.reg .part L s P δ))
-    (h₁ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r s P)) (h₂ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r' s P)) :
+    (h₁ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r s P))
+    (h₂ : CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L r' s P)) :
     CDerOn 𝒪 𝓔 Ax R (Vff77e904.Ref.CJudg.le b L (CTm.choice r r') s P) :=
   .transReg H.trans (CDerOn.choice_assoc H h h' hs)
     (.transReg H.trans (CDerOn.congChoice H (.reflReg H.refl h) h₂) h₁)

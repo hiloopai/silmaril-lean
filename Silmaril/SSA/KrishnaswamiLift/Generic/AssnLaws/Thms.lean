@@ -58,9 +58,9 @@ theorem CDerOn.exit (hR : ∀ c, c.NoDetRoA1 → R false c) (μ : Mode) {A : S.T
     {Q : CAssn T (A :: Γ)} {φ : Fx} (v : Tm S .pure ξ.ctx A) {P : CAssn T Γ} {ε : 𝓔.E Γ}
     (hφ : φ.le (𝓔.fx ε)) (h : ∀ γ, P.sat γ ⊆ Q.sat (γ, I.val v.lg γ)) :
     CDerOn 𝒪 𝓔 Ax R (.reg μ (.arr A Q φ) (.app .stoup v) P ε) :=
-  V60339516.Ref.CDerOn.conseq (hR _ (by decide)) μ (V60339516.Ref.CDerOn.app (hR _ (by decide)) μ (V60339516.Ref.CDerOn.stoup (hR _ (by decide)) μ) v hφ) fun γ q hq => by
-    rw [subst_sat]
-    exact h γ hq
+  .conseq (hR _ (by decide)) μ
+    (.app (hR _ (by decide)) μ (.stoup (hR _ (by decide)) μ) v hφ)
+    (fun γ q hq => by rw [subst_sat]; exact h γ hq)
 
 /-- `join`, as syntax.md 3.11 writes it, for all the rules. -/
 theorem CDer.joinObs (μ : Mode) {Q : FmlIn T Γ} {F : CAssn T Γ}

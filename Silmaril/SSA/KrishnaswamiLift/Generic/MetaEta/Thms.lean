@@ -19,7 +19,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
   {Γ : Ctx S}
-      {ξ : Comp Γ}
+  {ξ : Comp Γ}
 
 theorem CTm.labBot {R : Bool → CRuleD16 → Prop} (hS : ∀ c, c.isGen = true → R false c)
     (hF : ∀ c, c.isLabFormer = true → R false c) (hE : ¬ R false .eqEffectReg)
@@ -76,7 +76,7 @@ theorem CDerOn.arrEta_left (hF : ∀ c, c.isLabFormer = true → R false c) {b :
     {A : S.Ty} {t : CTm T Γ ξ l (.lab (.arr A))} {P : CAssn T (A :: Γ)} {φ : Fx}
     (h : CDerOn 𝒪 𝓔 Ax R (.lab .part L (.lam (.app t.wk (.var .z))) (.arr A P φ))) :
     CDerOn 𝒪 𝓔 Ax R (.eqLab b L (.lam (.app t.wk (.var .z))) t (.arr A P φ)) :=
-  .arrEta hc h ((CDerOn.arr_eta (h := h)) hS hI hE hE' hF)
+  .arrEta hc h (CDerOn.arr_eta hS hI hE hE' hF h)
 
 omit hI in
 /-- The rule ⇒-η with the typing of the right side only, if an effect has the predicates of the
@@ -87,7 +87,7 @@ theorem CDerOn.arrEta_right {b : Bool} (hc : R b .arrEta) (ha : R false .app)
     (h₁ : φ.le (𝓔.fx ε)) (h₂ : (𝓔.fx ε).le φ)
     (h : CDerOn 𝒪 𝓔 Ax R (.lab .part L t (.arr A P φ))) :
     CDerOn 𝒪 𝓔 Ax R (.eqLab b L (.lam (.app t.wk (.var .z))) t (.arr A P φ)) :=
-  .arrEta hc ((CDerOn.arr_eta_inv (h := h)) hS hE hE' ha hl ε h₁ h₂) h
+  .arrEta hc (CDerOn.arr_eta_inv hS hE hE' ha hl ε h₁ h₂ h) h
 
 end Eta
 

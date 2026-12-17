@@ -55,7 +55,8 @@ theorem _root_.SSA.V2cf150ea.LTm.Pure.cder_fix_unif {k m m' : S.LTy} {s : Lbl S 
     (ht' : CDer 𝒪 𝓔 Ax (.lab .part (.prod K M') (Designated.LTm.emb T t') M'))
     (hh : CDer 𝒪 𝓔 Ax (.lab .part M' (Designated.LTm.emb T h) M))
     (he : CDer 𝒪 𝓔 Ax (.eqLab b (.prod K M')
-      (Designated.LTm.emb T (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup))))) (Designated.LTm.emb T (h.ssubst t')) M)) :
+      (Designated.LTm.emb T (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup)))))
+      (Designated.LTm.emb T (h.ssubst t')) M)) :
     CDer 𝒪 𝓔 Ax (.eqLab b L (Designated.LTm.emb T (LTm.fix s t)) (Designated.LTm.emb T (h.ssubst (.fix s t'))) M) := by
   simp only [Designated.LTm.emb, Designated.LTm.emb_ssubst] at he ⊢
   exact .fixUnif (Designated.LTm.Pure.emb hp) hs ht ht' hh he

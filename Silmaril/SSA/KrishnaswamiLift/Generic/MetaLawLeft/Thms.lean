@@ -20,7 +20,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
   {Γ : Ctx S}
-      {ξ : Comp Γ}
+  {ξ : Comp Γ}
 
 section Laws
 
@@ -59,7 +59,7 @@ theorem CDerOn.observeDiscard_left {b : Bool} (hc : R b .law) {A : S.Ty} {Q : As
     {r : CTm T Γ ξ l .reg} (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L (.observe A Q r.wkG) P ε)) :
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L (.observe A Q r.wkG) r P) :=
   .law hc (Ty := fun _ => False) (.observeDiscard Q r) (fun _ h => h.elim) h
-    ((CDerOn.observe_discard (h := h)) hS hI hE hE')
+    (CDerOn.observe_discard hS hI hE hE' h)
 
 /-- **(S7), `observe`**: `Γ | k : L ⊢ observe x. Q; r : P ! ε` and `P ⊢ Q[e/x] ∗ ⊤` give
 `Γ | k : L ⊢ r[e/x] : P ! ε`. -/
@@ -77,7 +77,7 @@ theorem CDerOn.observeLaw_left {b : Bool} (hc : R b .law) {A : S.Ty} {Q : Assn I
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L (.observe A Q r) P ε)) :
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L (.observe A Q r) (r.gsubst₁ e) P) :=
   .law hc (Ty := fun _ => False) (.observe e r hf hQ) (fun _ h => h.elim) h
-    ((CDerOn.observe_beta (h := h)) hS hI hE hE' e hQ)
+    (CDerOn.observe_beta hS hI hE hE' e hQ h)
 
 end Laws
 

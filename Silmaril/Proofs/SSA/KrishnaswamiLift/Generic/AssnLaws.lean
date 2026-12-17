@@ -34,7 +34,8 @@ theorem Proofs.CDerOn.joinObs (hR : ∀ c, c.NoDetRoA1 → R false c) (μ : Mode
   cases μ with
   | tot => exact V60339516.Ref.CDerOn.joinTotal (hR _ (by decide)) hb h
   | part =>
-    refine V60339516.Ref.CDerOn.conseq (hR _ (by decide)) .part (V60339516.Ref.CDerOn.join (hR _ (by decide)) (Q := Q) (F := (Designated.Ref.obsA T Γ m O).star F)
+    refine .conseq (hR _ (by decide)) .part
+      (.join (hR _ (by decide)) (Q := Q) (F := (Designated.Ref.obsA T Γ m O).star F)
       (V60339516.Ref.CDerOn.conseq (hR _ (by decide)) .part h (entails_of_eq ?_))) (entails_of_eq ?_)
     · ac_rfl
     · ac_rfl

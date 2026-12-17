@@ -62,27 +62,27 @@ theorem CDerOn.pair_inv {k' : S.LTy} {s : CTm T Γ ξ l (.lab k')} {M₂ : LTyR 
 /-- **(S7), ∧-β, first**: `Γ | k : L ⊢ π₁ ⟨t, s⟩ : M` gives `Γ | k : L ⊢ t : M`. -/
 theorem CDerOn.and_beta1 {k' : S.LTy} {s : CTm T Γ ξ l (.lab k')}
     (h : CDerOn 𝒪 𝓔 Ax R (.lab μ L (.fst (.pair t s)) M)) : CDerOn 𝒪 𝓔 Ax R (.lab μ L t M) := by
-  obtain ⟨M₂, h'⟩ := (CDerOn.fst_inv (h := h)) hS hI hE hE'
-  exact ((CDerOn.pair_inv (h := h')) hS hI hE hE').1
+  obtain ⟨M₂, h'⟩ := CDerOn.fst_inv hS hI hE hE' h
+  exact (CDerOn.pair_inv hS hI hE hE' h').1
 
 /-- **(S7), ∧-β, second**: `Γ | k : L ⊢ π₂ ⟨t, s⟩ : M` gives `Γ | k : L ⊢ s : M`. -/
 theorem CDerOn.and_beta2 {k' : S.LTy} {t' : CTm T Γ ξ l (.lab k')} {s : CTm T Γ ξ l (.lab k)}
     (h : CDerOn 𝒪 𝓔 Ax R (.lab μ L (.snd (.pair t' s)) M)) : CDerOn 𝒪 𝓔 Ax R (.lab μ L s M) := by
-  obtain ⟨M₁, h'⟩ := (CDerOn.snd_inv (h := h)) hS hI hE hE'
-  exact ((CDerOn.pair_inv (h := h')) hS hI hE hE').2
+  obtain ⟨M₁, h'⟩ := CDerOn.snd_inv hS hI hE hE' h
+  exact (CDerOn.pair_inv hS hI hE hE' h').2
 
 /-- The rule ∧-β, first, with the typing of the left side only. -/
 theorem CDerOn.andBeta1_left {b : Bool} (hc : R b .andBeta1) {k' : S.LTy}
     {s : CTm T Γ ξ l (.lab k')} (h : CDerOn 𝒪 𝓔 Ax R (.lab .part L (.fst (.pair t s)) M)) :
     CDerOn 𝒪 𝓔 Ax R (.eqLab b L (.fst (.pair t s)) t M) :=
-  .andBeta1 hc h ((CDerOn.and_beta1 (h := h)) hS hI hE hE')
+  .andBeta1 hc h (CDerOn.and_beta1 hS hI hE hE' h)
 
 /-- The rule ∧-β, second, with the typing of the left side only. -/
 theorem CDerOn.andBeta2_left {b : Bool} (hc : R b .andBeta2) {k' : S.LTy}
     {t' : CTm T Γ ξ l (.lab k')} {s : CTm T Γ ξ l (.lab k)}
     (h : CDerOn 𝒪 𝓔 Ax R (.lab .part L (.snd (.pair t' s)) M)) :
     CDerOn 𝒪 𝓔 Ax R (.eqLab b L (.snd (.pair t' s)) s M) :=
-  .andBeta2 hc h ((CDerOn.and_beta2 (h := h)) hS hI hE hE')
+  .andBeta2 hc h (CDerOn.and_beta2 hS hI hE hE' h)
 
 end Inv
 
@@ -117,7 +117,7 @@ theorem CDerOn.arrBeta_left {b : Bool} (hc : R b .arrBeta) {A : S.Ty}
     {r : CTm T (A :: Γ) ξ.c l .reg} {v : Tm S .pure ξ.ctx A} {P : CAssn T Γ} {ε : 𝓔.E Γ}
     (h : CDerOn 𝒪 𝓔 Ax R (.reg .part L (.app (.lam r) v) P ε)) :
     CDerOn 𝒪 𝓔 Ax R (.eqReg b L (.app (.lam r) v) (r.subst₁ v) P) := by
-  obtain ⟨ε', h', -⟩ := (CDerOn.arr_beta (h := h)) hS hI hE hE'
+  obtain ⟨ε', h', -⟩ := CDerOn.arr_beta hS hI hE hE' h
   exact .arrBeta hc h h'
 
 end Arr
@@ -187,7 +187,7 @@ theorem CDerOn.fix_beta {k₀ : S.LTy} {s : CTm T Γ ξ l (.lab k₀)}
 theorem CDerOn.stoupBetaLab_left {b : Bool} {m : S.LTy} {t₀ : CTm T Γ ξ l (.lab m)}
     {s : CTm T Γ ξ m (.lab k)} (h : CDerOn 𝒪 𝓔 Ax R (.lab .part L (.slet t₀ s) M)) :
     CDer 𝒪 𝓔 Ax (.eqLab b L (.slet t₀ s) (s.ssubst t₀) M) :=
-  .stoupBetaLab h.toCDer ((CDerOn.slet_beta_lab (h := h)) hlaw hS hI hE hE')
+  .stoupBetaLab h.toCDer (CDerOn.slet_beta_lab hlaw hS hI hE hE' h)
 
 /-- The rule stoup-β for a region, with the typing of the left side only. -/
 theorem CDerOn.stoupBetaReg_left {b : Bool} {m : S.LTy} {t₀ : CTm T Γ ξ l (.lab m)}
@@ -200,7 +200,7 @@ theorem CDerOn.stoupBetaReg_left {b : Bool} {m : S.LTy} {t₀ : CTm T Γ ξ l (.
 theorem CDerOn.fixBeta_left {b : Bool} {k₀ : S.LTy} {s : CTm T Γ ξ l (.lab k₀)}
     {t₀ : CTm T Γ ξ (.prod k₀ k) (.lab k)} (h : CDerOn 𝒪 𝓔 Ax R (.lab .part L (.fix s t₀) M)) :
     CDer 𝒪 𝓔 Ax (.eqLab b L (.fix s t₀) (t₀.ssubst (.pair s (.fix s t₀))) M) :=
-  .fixBeta h.toCDer ((CDerOn.fix_beta (h := h)) hlaw hS hI hE hE')
+  .fixBeta h.toCDer (CDerOn.fix_beta hlaw hS hI hE hE' h)
 
 end Stoup
 
