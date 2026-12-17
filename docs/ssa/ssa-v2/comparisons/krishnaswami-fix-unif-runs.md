@@ -84,6 +84,11 @@ The accompanying `meet` and `exLab` rules concern semantic label
 equality on runs. They do not establish syntactic derivability in
 the base calculus.
 
+For a [derivable square in the revised standard-heap calculus](ranked-derivations.md),
+Silmaril also proves loop equality without name retention. That result
+uses the derivations of the premises. It does not give `Unif` for
+arbitrary semantically equal bodies.
+
 ## Import and verify
 
 ```lean
