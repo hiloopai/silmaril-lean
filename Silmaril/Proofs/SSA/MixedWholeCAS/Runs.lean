@@ -96,4 +96,88 @@ theorem agreement (fit : Mixed.Fits r Q Sp g w) : Matches w.cfg w.mem := by
   cases Option.some.inj (e.symm.trans hm)
   exact lastMismatch_of_seen _ vis.last.1
 
+section Histories
+
+variable {k : (Atomic.asig A).Kind} {a : (Atomic.asig A).Arg k}
+  {f : (Atomic.asig A).Ret k → Tree (thrSig A (signature A F El)).R X} {l : A}
+
+omit hQ hSp in
+private theorem registered (fit : Mixed.Fits r Q Sp g w)
+    (node : w.cfg.1.tree i = some (Tree.node ⟨.inl (.inl k), a⟩ f))
+    (addr : historyAddr k a = some l) : ∃ h, w.mem.val l = some ⟨h⟩ ∧ h.Chain := by
+  obtain ⟨ok, _, _⟩ := fit
+  obtain ⟨hi, b, next, eq, arg, _⟩ := ok.node node
+  change b = a at arg
+  subst b
+  have sub : ∃ c, Sub (acell L l c) (w.data.pt i) := by
+    have safe := (ok.safe i hi).unfold
+    rcases k with (k | k)
+    · cases addr
+    cases k with
+    | allocAt => cases addr
+    | cas =>
+      cases addr
+      obtain ⟨q, t, j⟩ := (safe.extra (.inl (.inr .cas)) a next (liftClause El _ (cas sem app)) eq rfl).1
+      exact ⟨_, j⟩
+    | xchg =>
+      cases addr
+      obtain ⟨c, p, j, _⟩ := safe.extra (.inl (.inr .xchg)) a next (liftClause El _ (xchgCl sem app)) eq rfl
+      exact ⟨c, p, j⟩
+    | unshare =>
+      cases addr
+      obtain ⟨q, t, p, j, _⟩ := safe.extra (.inl (.inr .unshare)) l next (liftClause El _ (unshareCl sem app)) eq rfl
+      exact ⟨_, p, j⟩
+  obtain ⟨_, j⟩ := sub
+  obtain ⟨_, rest, jt⟩ := ok.prod.take (thr_mem_wslots.2 hi)
+  obtain ⟨_, _, jx⟩ := rest.take (i := WSlot.ext) (by simp)
+  obtain ⟨_, _, h, _, _, _, _, _, _, _, _, _, good, _, _, e, _⟩ := AtInv.at ok.ext jx jt j
+  exact ⟨h, ok.mem ▸ e, good.chain⟩
+
+theorem reaches_chain (fit : Mixed.Fits r Q Sp g w)
+    (path : RPoolReaches (pool A F El) w.cfg w.mem d n)
+    (node : d.1.tree i = some (Tree.node ⟨.inl (.inl k), a⟩ f))
+    (addr : historyAddr k a = some l) : ∃ h, n.val l = some ⟨h⟩ ∧ h.Chain := by
+  obtain ⟨π, B, u, run, ec, em⟩ := Mixed.reaches hQ hSp fit path
+  have hn := St.tree_smul_node node π
+  have eσ : u.cfg.1 = π • d.1 := congrArg Prod.fst ec
+  rw [← eσ] at hn
+  have ha : historyAddr k (π • a) = some (π l) := by
+    rcases k with (k | (_ | _ | _ | _)) <;> cases addr <;> rfl
+  obtain ⟨hist, e, hc⟩ := registered (Mixed.chain run fit) hn ha
+  rw [em, FMap.smul_val, FinPerm.inv_apply_self] at e
+  cases h : n.val l with
+  | none => rw [h] at e; cases e
+  | some cell =>
+    rw [h] at e
+    have eh : π • cell.val = hist := congrArg Excl.val (Option.some.inj e)
+    rw [← eh, Hist.Chain, Hist.firstTs_smul, Hist.lastTs_smul] at hc
+    exact ⟨cell.val, rfl, fun t lo hi none => hc t lo hi (by rw [Hist.smul_msg, none]; rfl)⟩
+
+end Histories
+
+theorem projection (fit : Mixed.Fits r Q Sp g w) :
+    Projection (pool A F El) (sc A F El) erase (RPoolReaches (pool A F El) w.cfg w.mem) := by
+  constructor
+  intro d n B e m path hs
+  refine ⟨project_step hs (supp_map_subset erase erase_smul n) ?_, path.trans (.step hs (.refl ..))⟩
+  intro i k a f b U node ha
+  cases k with
+  | inl k =>
+    refine strong_project_at k a ?_ (agreement hQ hSp fit d n path i k a f node) ha
+    intro l h addr mem
+    obtain ⟨hist, e, ch⟩ := reaches_chain hQ hSp fit path node addr
+    cases Option.some.inj (e.symm.trans mem)
+    exact ch
+  | inr obs =>
+    obtain ⟨hB, _, eq, hp⟩ := (ghost_step El _ _ _ state_w1).mp ha
+    exact (observing_step ..).mpr ⟨hB, congrArg erase eq, hp⟩
+
+theorem exact_of_world (fit : Mixed.Fits r Q Sp g w) : Exact w.cfg w.mem := by
+  have hn := Good.not_faults (pool_equivariant El) Atomic.cmem_w1 hQ hSp fit.1
+  have up := projection hQ hSp fit
+  have low := sc_below (𝔸 := A) F El
+  have he := sc_equivariant (𝔸 := A) F El
+  exact ⟨hn, low.not_faults he hn, agreement hQ hSp fit, out_eq_of_projection up (.refl ..) hn,
+    up.deadlocks (pool_not_blocked F El) (.refl ..), low.deadlocks he (sc_not_blocked F El) hn⟩
+
 end SSA.MixedWholeCAS.Proofs

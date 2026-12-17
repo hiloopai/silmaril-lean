@@ -56,20 +56,33 @@ theorem agreement (fit : Mixed.Fits r Q Sp g w) : Matches w.cfg w.mem :=
 theorem not_faults (fit : Mixed.Fits r Q Sp g w) : ¬ RPoolFaults (pool A F El) w.cfg w.mem :=
   Good.not_faults (pool_equivariant El) Atomic.cmem_w1 hQ hSp fit.1
 
-/-- Exact strong SC outcomes, including possible divergence and joint deadlock. -/
-theorem exact_of_world (fit : Mixed.Fits r Q Sp g w) (hc : Atomic.Chain w.mem) :
-    Exact w.cfg w.mem :=
-  let hn := not_faults hQ hSp fit
-  let hm := agreement hQ hSp fit
-  ⟨hn, (sc_below F El).not_faults (sc_equivariant F El) hn, hm, out_eq hn hc hm, deadlocks_iff hn hc hm⟩
+/-- The reserve supplies a consecutive history exactly where the
+scheduled operation needs one, even when the frame has gaps. -/
+theorem reaches_chain (fit : Mixed.Fits r Q Sp g w)
+    (path : RPoolReaches (pool A F El) w.cfg w.mem d n)
+    {k : (Atomic.asig A).Kind} {a : (Atomic.asig A).Arg k}
+    {f : (Atomic.asig A).Ret k → Tree (thrSig A (signature A F El)).R X} {l : A}
+    (node : d.1.tree i = some (Tree.node ⟨.inl (.inl k), a⟩ f))
+    (addr : historyAddr k a = some l) : ∃ h, n.val l = some ⟨h⟩ ∧ h.Chain :=
+  Proofs.reaches_chain hQ hSp fit path node addr
+
+/-- Project steps, exits and divergence with the literal scheduler
+and allocation names on every reachable RA configuration. -/
+theorem projection (fit : Mixed.Fits r Q Sp g w) :
+    Projection (pool A F El) (sc A F El) erase (RPoolReaches (pool A F El) w.cfg w.mem) :=
+  Proofs.projection hQ hSp fit
+
+/-- Exact strong SC outcomes and possible deadlock, without a global chain premise. -/
+theorem exact_of_world (fit : Mixed.Fits r Q Sp g w) : Exact w.cfg w.mem :=
+  Proofs.exact_of_world hQ hSp fit
 
 /-- A single local typing at entry suffices. Both posts grow with the reservation. -/
 theorem exact_of_safe [Nonempty L] (hs : Safe sem app El Q Sp D V c p) (j : Join p g z)
     (cells : z.1.2 = FMap.empty) (handles : z.2.1 = FMap.empty)
-    (locks : z.2.2.1 = FMap.empty) (names : supp (𝔸 := A) z ⊆ D) (hc : Atomic.Chain z.1.1) :
+    (locks : z.2.2.1 = FMap.empty) (names : supp (𝔸 := A) z ⊆ D) :
     Exact (St.init (Tree.forget c), Views.init V) z.1.1 := by
   obtain ⟨u, fit, ec, em⟩ := initial (r := restricts) hs j cells handles locks names
   rw [← ec, ← em]
-  exact exact_of_world hQ hSp fit (em.symm ▸ hc)
+  exact exact_of_world hQ hSp fit
 
 end SSA.MixedWholeCAS

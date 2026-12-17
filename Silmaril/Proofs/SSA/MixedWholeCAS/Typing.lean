@@ -52,10 +52,10 @@ theorem valid_visible (hv : (relation T app).ValidAt P s c pre)
   exact reaches_visible (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl) fit path node
 
 theorem valid (hv : (relation T app).ValidAt P s c pre)
-    (hp : (((erase p, emp), emp), o) ∈ pre) (cur : Cur V p) (j : Join p g m) (hc : Atomic.Chain m) :
+    (hp : (((erase p, emp), emp), o) ∈ pre) (cur : Cur V p) (j : Join p g m) :
     Exact (St.init (Tree.forget c), Views.init V) m := by
   obtain ⟨w, fit, ec, em⟩ := valid_initial hv hp cur j
   rw [← ec, ← em]
-  exact exact_of_world (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl) fit (em.symm ▸ hc)
+  exact exact_of_world (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl) fit
 
 end SSA.MixedWholeCAS.Proofs

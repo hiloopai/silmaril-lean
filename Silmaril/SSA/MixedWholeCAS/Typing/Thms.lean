@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.MixedWholeCAS.Rules.Thms
 public import Silmaril.SSA.AtomicStageAdequacy.Pool.Defs
-public import Silmaril.SSA.KrishnaswamiStageOps.Conc.SafetySound.Thms
+public import Silmaril.SSA.LocksetRuns.Safety.Thms
 public import Silmaril.SSA.KrishnaswamiRunOrder.Conc.SafetySound.Thms
 import Silmaril.Proofs.SSA.MixedWholeCAS.Typing
 
@@ -45,11 +45,11 @@ theorem valid_visible (hv : (relation T app).ValidAt P s c pre)
     ∃ h, n.val v.1 = some ⟨h⟩ ∧ Visible v.1 h (d.2.view i) :=
   Proofs.valid_visible hv hp cur j path node
 
-/-- Strong SC is exact on consecutive histories at a valid input. -/
+/-- Strong SC is exact at a valid input, even with gaps in the framed memory. -/
 theorem valid (hv : (relation T app).ValidAt P s c pre)
-    (hp : (((erase p, emp), emp), o) ∈ pre) (cur : Cur V p) (j : Join p g m) (hc : Atomic.Chain m) :
+    (hp : (((erase p, emp), emp), o) ∈ pre) (cur : Cur V p) (j : Join p g m) :
     Exact (St.init (Tree.forget c), Views.init V) m :=
-  Proofs.valid hv hp cur j hc
+  Proofs.valid hv hp cur j
 
 variable {he : ∀ (π : FinPerm A) (q : F) (v : Val A), app (π • q) (π • v) = π • app q v}
   {E : CEffAlg T} {Ax : CAx T} {Rl : Bool → SSA.Ref.CRuleD16 → Prop} {μ : Mode}
@@ -58,14 +58,14 @@ variable {he : ∀ (π : FinPerm A) (q : F) (v : Val A), app (π • q) (π • 
   {r : CTm T Γ ξ l .reg} {H : CAssn T Γ} {ε : E.E Γ}
   {k : sig.LTy} {t : CTm T Γ ξ l (.lab k)} {M : LTyR T.parts Γ k}
 
-include hRo hR hL
+include hRo
 
 omit [Nonempty T.Fml] in
 /-- Region validity in Krishnaswami's earlier lockset calculus. -/
 theorem lockset_reg
     (h : Lockset.Ref.CDerOn (specs T app he) E Ax Rl (.reg μ L r H ε)) :
     (relation T app).ValidReg L r H := by
-  have hv := Lockset.Ref.CDerOn.reg_validIn (safety T app he) hRo hR hL h
+  have hv := LocksetRuns.safeIn_of_no_roInv (safety T app he) hRo h
   cases μ <;> exact hv
 
 omit [Nonempty T.Fml] in
@@ -73,8 +73,10 @@ omit [Nonempty T.Fml] in
 theorem lockset_lab
     (h : Lockset.Ref.CDerOn (specs T app he) E Ax Rl (.lab μ L t M)) :
     (relation T app).ValidLab L t M := by
-  have hv := Lockset.Ref.CDerOn.lab_validIn (safety T app he) hRo hR hL h
+  have hv := LocksetRuns.safeIn_of_no_roInv (safety T app he) hRo h
   cases μ <;> exact hv
+
+include hR hL
 
 omit [Nonempty T.Fml] in
 /-- Region validity with the released run-order rules. -/
@@ -95,15 +97,15 @@ theorem lab_valid
 /-- Strong SC for any typed region, including forks, joins and loops. -/
 theorem region (h : RunOrder.Ref.CDerOn (specs T app he) E Ax Rl (.reg μ L r H ε))
     (γ : (interp A F).env Γ) (hp : (((erase p, emp), emp), o) ∈ H.sat γ)
-    (cur : Cur V p) (j : Join p g m) (hc : Atomic.Chain m) :
+    (cur : Cur V p) (j : Join p g m) :
     Exact (St.init (Tree.forget (r.den γ)), Views.init V) m :=
-  valid (reg_valid hRo hR hL h γ) hp cur j hc
+  valid (reg_valid hRo hR hL h γ) hp cur j
 
 /-- The same result at every input of a typed label. -/
 theorem label (h : RunOrder.Ref.CDerOn (specs T app he) E Ax Rl (.lab μ L t M))
     (γ : (interp A F).env Γ) (e : (interp A F).lab k) (hp : (((erase p, emp), emp), o) ∈ M.at γ e)
-    (cur : Cur V p) (j : Join p g m) (hc : Atomic.Chain m) :
+    (cur : Cur V p) (j : Join p g m) :
     Exact (St.init (Tree.forget (t.den γ e)), Views.init V) m :=
-  valid (lab_valid hRo hR hL h γ e) hp cur j hc
+  valid (lab_valid hRo hR hL h γ e) hp cur j
 
 end SSA.MixedWholeCAS
