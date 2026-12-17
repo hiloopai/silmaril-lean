@@ -28,8 +28,8 @@ theorem effR_forkJoin_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W)
     (P Q : FmlIn T Γ) (c : CTm T Γ ξ (.arr .unit) .reg) (r : CTm T Γ ξ l .reg)
     (hv : (scRuns T).ValidReg L (.fork P Q c (.join (.var .z) r.wk)) P₀)
     (hv' : (scRuns T).ValidReg L (.slet (.lam r.wk) c) P₀) {δ : Fx}
-    (h : CEffRegR L (.slet (.lam r.wk) c) P₀ δ) :
-    CEffRegR L (.fork P Q c (.join (.var .z) r.wk)) P₀ δ :=
+    (h : SC.CEffRegR L (.slet (.lam r.wk) c) P₀ δ) :
+    SC.CEffRegR L (.fork P Q c (.join (.var .z) r.wk)) P₀ δ :=
   proof_effR_forkJoin_runs hE hW1 P Q c r hv hv' h
 
 end SSA.V4b3f8f5b.Ref

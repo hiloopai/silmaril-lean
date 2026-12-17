@@ -22,9 +22,9 @@ theorem proof_effR_forkJoin_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 �
     (P Q : FmlIn T Γ) (c : CTm T Γ ξ (.arr .unit) .reg) (r : CTm T Γ ξ l .reg)
     (hv : (scRuns T).ValidReg L (.fork P Q c (.join (.var .z) r.wk)) P₀)
     (hv' : (scRuns T).ValidReg L (.slet (.lam r.wk) c) P₀) {δ : Fx}
-    (h : CEffRegR L (.slet (.lam r.wk) c) P₀ δ) :
-    CEffRegR L (.fork P Q c (.join (.var .z) r.wk)) P₀ δ := by
-  refine CEffRegR.of_le hW1 (fun γ q hq D hD hqD => ?_) h
+    (h : SC.CEffRegR L (.slet (.lam r.wk) c) P₀ δ) :
+    SC.CEffRegR L (.fork P Q c (.join (.var .z) r.wk)) P₀ δ := by
+  refine SC.CEffRegR.of_le hW1 (fun γ q hq D hD hqD => ?_) h
   have s := SSA.Ref.validRuns_any (hv γ q hq D hD hqD)
   have s' := SSA.Ref.validRuns_any (hv' γ q hq D hD hqD)
   rw [den_forkJoin] at s ⊢
