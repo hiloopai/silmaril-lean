@@ -8,7 +8,7 @@ The [current ledger](current.md#remaining-proof-questions) tracks later
 revisions, distinguishes claims in the notes from released proofs and
 lists the precise unresolved statements. Start there for
 [which SC pool equality to use](current.md#which-pool-equality),
-[run congruences and effects through `5681a2c5`](comparisons/runs-5681a2c5.md) and
+[run congruences and effects at `5681a2c5` and `94785256`](comparisons/runs-5681a2c5.md) and
 [release–acquire and CAS](current.md#releaseacquire-and-cas).
 
 This checklist concerns the **28-note reference**. The

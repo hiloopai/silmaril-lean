@@ -11,8 +11,11 @@ Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 The [45-note and Lean comparison](comparisons/runs-5681a2c5.md) is pinned at
 `5681a2c5c2862dfde90b9e54086289850220bc8f`. Krishnaswami now proves
-same-input loop congruence from validity on runs. This guide records
-[public main through `8e609ffaf8`](https://github.com/hiloopai/silmaril-lean/commit/8e609ffaf8ed445fde9b4a4f279bb2a08ffe6704).
+same-input loop congruence from validity on runs.
+The [source-only update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
+adds guarded uniformity, equality rules and nonblocking sequencing.
+This guide records
+[public main through `cf9cb984fb`](https://github.com/hiloopai/silmaril-lean/commit/cf9cb984fbc80e2795fed5e9ea4a1e85059a9927).
 The comparison identifies which source proofs have public ports.
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -78,6 +81,13 @@ settle the original base rules.
 | Outer loop uniformity | For the **standard heap**, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
 | Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For an [overwritten pointer](comparisons/loop-pointer.md), one direction always holds. Only marked inclusion remains if an old name disappears. The general case remains open even for conversions with one outcome. |
 
+**Run-valid typing.** For pure `fix-unif`, the mapping of the
+old invariant into the new one is required even on parts with
+[no fitting start](reserved-effects.md). A run triple can be vacuous
+there. The [§4.15 and §7 update](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
+also identifies the missing deterministic witnesses for sequencing
+and feedback and the obligations for changing the judgement.
+
 **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
 still needs a premise on which resources the other operation uses.
 The guarded swap of two acquisitions covers a special case.
@@ -111,13 +121,17 @@ premises of congruences.** The [nine rows of §4.15](comparisons/runs-5681a2c5.m
 identify the author and independent APIs. Choose by task.
 
 - Compose a [run-valid prefix](comparisons/run-cong-bind.md) or
-  [compare arbitrarily large blocks of loop rounds](comparisons/iteration-on-runs.md).
+  [compare loop bodies](comparisons/iteration-on-runs.md#comparing-bodies).
+  Silmaril’s `LeRet.dagger_of_body_runs` needs no growth of the common invariant.
   The [iteration client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
   extracts both infinite observations.
 - Work with the [equality interface](comparisons/run-cong-interface.md).
   At `19b93989`, `EqSemRuns.ofPool` asks for `PoolDaggerInf`.
   At `5681a2c5`, Krishnaswami proves it. This does not replace
   `EqSem` in the original judgement.
+- [Lift a first-segment agreement or simplify a choice](comparisons/run-cong-choice.md).
+  On the standard heap, `r ⊕ s = s` at the given post means both
+  branches are valid there and `r ≤ s` on all five tests.
 - [Fill a program](comparisons/run-cong-holed.md) or
   [compare scheduler outcomes](comparisons/run-cong-closed.md).
   The [fork/join client](comparisons/runs-5681a2c5.md#from-a-thread-law-to-scheduler-outputs)
