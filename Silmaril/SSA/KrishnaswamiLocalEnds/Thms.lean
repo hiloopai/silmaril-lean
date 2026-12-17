@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiTotalSound.Thms
 public import Silmaril.SSA.KrishnaswamiLocalEnds.Defs
 public import Silmaril.SSA.KrishnaswamiLocalEnds.Std.TotCl.Thms
 
