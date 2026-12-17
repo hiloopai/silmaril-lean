@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiPartialRo.Conc.EqPoolHolesRuns.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Std.EqPoolHolesRuns.Thms
 public import Silmaril.SSA.KrishnaswamiPartialRo.Std.SoundRunsOrderLaws.Thms
 

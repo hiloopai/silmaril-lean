@@ -48,7 +48,8 @@ run_cmd do
       | _ => none
     return part.replace fun a => match a with
       | .forallE _ h b _ =>
-        if h.isAppOf ``Eq && b.isAppOf ``Designated.Ref.CAssn.LocksetFree then
+        if h.isAppOfArity ``Eq 3 && h.getAppArgs[1]!.isConstOf ``Mode.part &&
+            h.getAppArgs[2]!.isConstOf ``Mode.part && b.isAppOf ``Designated.Ref.CAssn.LocksetFree then
           some (b.lowerLooseBVars 1 1)
         else none
       | _ => none
@@ -68,6 +69,8 @@ run_cmd do
         [{name := tgt, type := convert iv.type, ctors}] false
       mkRecOn tgt
       mkCasesOn tgt
+      -- Only CDer is introduced by the author's inductive command.
+      if src == ``Vff77e904.Ref.CDer then IndPredBelow.mkBelow tgt
 
 /-- The equations: the judgements of equality that are derivable.  `b` is `true` where the laws
 of threads and locks may be used; `CEq 𝒪 𝓔 Ax false` is "derived without a law of threads"

@@ -1,0 +1,82 @@
+module
+
+import Silmaril.SSA.KrishnaswamiPartialRo.Thms
+meta import Lean.Elab.Command
+meta import Lean.Util.FoldConsts
+
+/-! Silmaril checks for Neel Krishnaswami's decision 74 in *ssa-v2*.
+Load private proof bodies before traversing their dependencies. -/
+
+open Lean
+
+run_cmd do
+  let api := `Silmaril.SSA.KrishnaswamiPartialRo
+  let proofs := `Silmaril.Proofs.SSA.KrishnaswamiPartialRo
+  let env ← importModules #[{module := api ++ `Thms}] {} (level := .private)
+  for root in [api, proofs] do
+    forEachModuleInDir (root.toString.replace "." "/") fun suffix => do
+      unless (env.getModuleIdx? (root ++ suffix)).isSome do
+        throwError "Umbrella misses {root ++ suffix}"
+  let find := fun n => do
+    let some c := env.find? n | throwError "Missing constant {n}"
+    pure c
+  let revision := `SSA.V60339516
+  let mut owned : NameHashSet := {}
+  let mut pending := #[]
+  for m in env.header.modules, data in env.header.moduleData do
+    let ours := api.isPrefixOf m.module || proofs.isPrefixOf m.module
+    if ours then
+      unless m.importAll && m.hasData && data.isModule do throwError "Incomplete {m.module}"
+      for dep in data.imports do
+        if dep.isExported && (`Silmaril.Proofs).isPrefixOf dep.module then
+          throwError "{m.module} exposes {dep.module}"
+    for c in data.constants do
+      if ours then pending := pending.push c.name
+      if revision.isPrefixOf c.name then
+        unless ours && !owned.contains c.name &&
+            env.getModuleIdxFor? c.name == env.getModuleIdx? m.module do
+          throwError "Unexpected owner of {c.name} in {m.module}"
+        owned := owned.insert c.name
+  let families := [`CDer, `CDerOn, `CStep]
+  for family in families do
+    let old := `SSA.Vff77e904.Ref ++ family
+    let new := revision ++ `Ref ++ family
+    let .inductInfo prev ← find old | throwError "Expected inductive {old}"
+    let .inductInfo next ← find new | throwError "Expected inductive {new}"
+    unless prev.ctors.length == 112 &&
+        prev.ctors.map (·.replacePrefix old new) == next.ctors do
+      throwError "Rule enumeration changed at {new}"
+    for a in prev.ctors, b in next.ctors do
+      let original := (← find a).type.replace fun e => match e with
+        | .const n us => if n == old then some (mkConst new us) else none
+        | _ => none
+      let changed := original != (← find b).type
+      unless changed == (a.getString! == "roInv") do
+        throwError "Unexpected constructor type at {b}"
+      if changed then
+        let refs := (← find b).getUsedConstantsAsSet
+        unless refs.contains `SSA.Mode.part && !refs.contains `SSA.Mode.tot &&
+            refs.contains `SSA.Designated.Ref.CAssn.LocksetFree do
+          throwError "Unexpected roInv premise at {b}"
+  -- Pin the rule inductions, the concrete witnesses and the two later corollaries.
+  for (n, dep) in [
+      (`Ref.CDerOn.proof_soundIn, revision ++ `Ref.CDerOn.induction_step),
+      (`Ref.CDerOn.proof_sound, `SSA.V4b3f8f5b.Ref.scRuns_roInvAtR),
+      (`Ref.CDerOn.proof_sound_ra, `SSA.V63e9a0d7.Ref.raRuns_roInvAtR),
+      (`Ref.CDerOn.ctxEq, revision ++ `Ref.CDerOn.eqReg_pool),
+      (`SC.Std.CDerOn.sound_std, `SSA.Vb0560279.SC.Std.detConv_std),
+      (`SC.Std.CDerOn.reg_std, revision ++ `SC.Std.CDerOn.reg_std_ofDet),
+      (`SC.Std.CEq.ctxEq_std, revision ++ `SC.Std.CEq.ctxEq_std_ofDet)] do
+    unless (← find (revision ++ n)).getUsedConstantsAsSet.contains dep do
+      throwError "{n} does not reference {dep}"
+  let count := pending.size
+  let allowed := [`propext, `Classical.choice, `Quot.sound]
+  let mut seen : NameHashSet := {}
+  while let some name := pending.back? do
+    pending := pending.pop
+    if seen.contains name then continue
+    seen := seen.insert name
+    let c ← find name
+    if c.isAxiom && !allowed.contains name then throwError "Unapproved axiom {name}"
+    for dep in c.getUsedConstantsAsSet do pending := pending.push dep
+  logInfo m!"Checked {owned.size} versioned names and {count} local constants. Axioms {allowed.filter seen.contains}"
