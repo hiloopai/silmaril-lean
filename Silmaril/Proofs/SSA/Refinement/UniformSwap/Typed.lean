@@ -101,6 +101,22 @@ theorem feedback (ok : ¬ IsolatedInput M (.fix s t) h) :
   rw [CTm.den_ssubst_lab, map, Tree.ret_bind, round_loop, round_loop]
   exact ⟨cmp.divAt, cmp.infs⟩
 
+theorem finite_fiber {γ : I.env Γ} {x y : I.lab m} {q : LPart A W T.Fml}
+    (hx : q ∈ M.at γ x) (hy : q ∈ M.at γ y) (same : h.den γ x = h.den γ y)
+    {D : Finset A} (dx : supp γ ∪ supp x ⊆ D) (dy : supp γ ∪ supp y ⊆ D) (dp : supp q.1 ⊆ D) :
+    ShowsFinS I.Mt T.sem (fun _ => ∅) D ((CTm.fix s t).den γ x) ((CTm.fix s t).den γ y) q.1
+    := by
+  have left := (feedback_partial he hi hw hl pure hs ht ht' hh eq γ x q hx D dx dp).1
+  have right := (feedback_partial he hi hw hl pure hs ht ht' hh eq γ y q hy D dy dp).2.shows
+  rw [CTm.den_ssubst_lab, same, ← CTm.den_ssubst_lab] at left
+  constructor
+  · intro E act U q' t T o sub start stop fit σ' e' r
+    exact right.ends E U q' t T o sub start stop (fits_one_iff.mp fit) σ' e'
+      (left.ends E U q' t T o sub start stop fit σ' e' r)
+  · intro E act U q' t T o sub start stop fit e' r
+    exact right.covers E U q' t T o sub start stop (fits_one_iff.mp fit) e'
+      (left.covers E U q' t T o sub start stop fit e' r)
+
 end Proofs
 
 end SSA.Designated.Ref.UniformSwap
