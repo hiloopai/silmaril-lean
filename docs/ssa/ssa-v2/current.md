@@ -31,11 +31,15 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-**Closed release/acquire runs.** At `ccc6d3b1` Krishnaswami proves
-[all three native scheduler theorems](krishnaswami-ra-end-runs.md)
-from validity on SC runs. The [earlier public comparison](krishnaswami-ra-erased-runs.md)
-checks the statements from his plan using Silmaril’s proofs.
-[Open pools](comparisons/ra-open-runs.md) use a different observer.
+**RA-R1 is proved for non-atomic release/acquire.** Silmaril’s
+[#13121](https://github.com/hiloopai/silmaril-lean/pull/13121)
+checks SC validity on runs after erasing RA histories and
+proves a framed guarantee on the native scheduler. Krishnaswami
+proves [soundness for this interpretation](krishnaswami-ra-erased-runs.md) at
+`63e9a0d7` and the [closed scheduler theorems](krishnaswami-ra-end-runs.md)
+at `ccc6d3b1`. See [RA-R1 and RA-R2](#ra-validity-and-open-observers)
+for the rule hypotheses and what open observers can see.
+
 The public baseline of the `60339516` comparison is
 [`18379beddc`](https://github.com/hiloopai/silmaril-lean/commit/18379beddc1ac8379a64aab090f4fdc501fd644e).
 The [third reading of refinement §4.15](#uniformity-and-loop-simulation)
@@ -230,10 +234,12 @@ manuscript revision.
 | (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The [standard algebra at `ff77e904`](krishnaswami-step2.md) gives the whole-share generator exactly that tag. Earlier algebras and the atomic generator retain their earlier grades. |
 | (d) To discard a tree, require `∃ e, c ≤ ret e` | Read-only permits refinement of bottom. [Krishnaswami’s `roEndsTot`](#from-totality-to-read-only-discard) supplies the return bound for total read-only regions. |
 
-At `8f8ab9a1` the manuscript left open a partial-only invariant rule (Q),
+At `8f8ab9a1` the manuscript listed a partial-only invariant rule (Q),
 the [choice of determinacy predicate](#two-definitions-of-determinacy)
 (Q2), [totality on runs](#total-triples-on-runs) (QT2–QT4) and
-the partial RA reading (QT5). Decisions 73–75 select pointwise total
+the choice of a default partial RA reading (QT5) as design questions.
+The [RA-R1 interpretation and closed guarantees](#ra-validity-and-open-observers)
+were already proved. Decisions 73–75 select pointwise total
 witnesses (QT2), restrict the rule (Q) and choose inductive
 `DetR` (Q2). Decision 76 later answers QT7.
 
@@ -1391,8 +1397,9 @@ In `notes/concurrent/total-runs.md` at
 `d074be4b2ee66ad5192b7889c8ffc0100a9e300d`, Krishnaswami asks
 whether total correctness can pass down the pool order, compose
 through fork and a loop with a decreasing variant, and exclude
-deadlock in a closed program. At `ccc6d3b1`, §7 still lists QT1–QT6 as design
-questions. X1–X4, O1–O2 and P1–P5 below use **that note's numbering**.
+deadlock in a closed program. X1–X4, O1–O2 and P1–P5 below use
+**that note’s numbering**. Its §7 list of design questions persisted
+at `ccc6d3b1`, even after the [RA-R1 proofs](#ra-validity-and-open-observers).
 
 | Candidate | What the examples test |
 | --- | --- |
@@ -1489,41 +1496,69 @@ flag `false`, so a permission on the flag alone cannot make this
 distinction. The restricted calculus admits partial invariance
 on arbitrary true premises under the other enabled-rule hypotheses.
 
-**[P5, partial RA validity through erasure (RA-R1)](krishnaswami-ra-erased-runs.md).**
-At `63e9a0d7` Krishnaswami proves soundness for the new
-relation `SSA.Ref.raRuns`. It permits one-way subsumption and
-lockset-free read-only strengthening. Total safety stays unchanged.
-At `d92c7ea6` he proposes three native end theorems. The
-[checked clients](../../../tests/ssa/krishnaswami/RAEndTargets.lean)
-obtain all three from [Silmaril’s independent development](comparisons/ra-erased-runs.md).
-At a current owned view, `closed` rules out native faults and
-identifies the erased exits, divergence and possible deadlock
-with SC. `triple_of_semInOrder` gives a framed native triple
-directly from the author's partial region judgment.
+### RA validity and open observers
+
+**P5, RA-R1 (§5.2).** In `total-runs.md` at `d074be4b`,
+Krishnaswami proposes reading partial safety on SC runs after
+erasing histories. For [Silmaril’s independent proof in #13121](comparisons/ra-erased-runs.md),
+import `Silmaril.SSA.RAErasedRuns.Thms`. Its `standard` theorem
+covers every derivation in the earlier `RunOrder.Ref.CDerOn`
+table with standard specifications, algebra and axioms.
+Partial safety and effects pass to programs below the original
+on SC runs. A read-only region can retain a lockset-free
+invariant. Total safety remains threadwise.
+
+[Native safety in #13112](comparisons/ra-inductive-order.md)
+uses inductive effects at `4b3f8f5b`. On arbitrary true semantic
+premises G1 refutes native invariant strengthening in both modes.
+Under RA-R1 the strengthened G1 post holds in partial mode.
+[Contextual adequacy in #13120](comparisons/ra-run-contexts.md)
+preserves and reflects SC order and equality in the run-typed
+closing tests of `990f4482` after history erasure.
+
+At `63e9a0d7` [Krishnaswami proves soundness](krishnaswami-ra-erased-runs.md)
+for `SSA.Ref.raRuns`. At `d92c7ea6` he proposes three native end
+theorems. The [clients](../../../tests/ssa/krishnaswami/RAEndTargets.lean)
+in [#13147](https://github.com/hiloopai/silmaril-lean/pull/13147)
+obtain all three using Silmaril’s earlier proofs. Start the main
+thread with empty handles at a current owned view. `closed`
+rules out faults and identifies erased exits, possible divergence
+and possible deadlock with SC. `triple_of_semInOrder` gives a
+framed native triple from the author’s partial region judgement.
+Partial validity alone permits divergence and deadlock.
 
 At `ccc6d3b1` [Krishnaswami proves the closed theorems](krishnaswami-ra-end-runs.md)
-using `RInvRuns`. An immediate fault test supplies the step
+using `RInvRuns`, released in
+[#13155](https://github.com/hiloopai/silmaril-lean/pull/13155).
+An immediate fault test supplies the step
 splits. `PoolFollows` preserves validity up to the main return.
 `validRuns_exits_sub` retains the frame on the original exit.
 `validRuns_exits_main` checks the post and current view on a
-fresh representative. His standard derivation theorems retain
+fresh representative. His standard theorems at this pin retain
 the two checks for enabled `fixUnif` and total `roInv`.
 `run_tripleTotal_runs_std_det` uses the unchanged **total**
 interpretation and requires the full observation back.
+With the partial-only invariant rule at `ddf4dcc1`, the author’s
+standard soundness theorem on runs needs only the enabled
+`fixUnif` check. See [the later rule revisions](#which-source-files-changed).
+The native total guarantee from T↓ or T⇓ alone is a separate
+question in §10.8 at `aa55df56`.
 
 **[RA-R2 for non-atomic observers of erased resources](comparisons/ra-open-runs.md).**
-Silmaril's `RAOpenRuns.leR_iff` identifies the open order with
+In [#13143](https://github.com/hiloopai/silmaril-lean/pull/13143)
+Silmaril’s `RAOpenRuns.leR_iff` identifies the open order with
 SC `Pool.LeR` on the RA-R1 validity domain. Pool instructions
 operate on native histories. Locks, children and outboxes transfer
 views. All five observations forget clocks. Reflection permits
-abstract exchanges of the observer's owned memory. Independently of the comparison,
+abstract exchanges of the observer’s owned memory.
+In [#13148](https://github.com/hiloopai/silmaril-lean/pull/13148),
 [`outbox_post`](comparisons/ra-open-runs.md#what-does-a-return-guarantee)
 checks every pending return of a valid singleton at the **reached**
 name set. The saved worker view extends its input view and is
 current on the returned part. Restricting
 to executable observers, observing clocks and adding atomic CAS
-are separate questions. Neither this open order nor a sixth SC
-observation belongs to the source calculus at this pin.
+are separate questions. The non-atomic open order is Silmaril’s
+choice of observer for the proposal in §5.2 at `d074be4b`.
 
 ### Changing signatures
 
