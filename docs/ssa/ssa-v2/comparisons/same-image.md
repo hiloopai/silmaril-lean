@@ -12,7 +12,8 @@ thread of a known, sound pool. **Divergence at any given observer
 state is unchanged, with arbitrary forks.** The same holds for
 infinitely many marks on one run if the source joins its children at
 arbitrarily late batch boundaries. In particular, **the no-fork rule
-holds**. Unrestricted marked uniformity is open.
+holds**. [Recurrence up to renaming](recurrence.md) also suffices
+with permanently unjoined children. Unrestricted marked uniformity is open.
 
 ## Premises and proof index
 

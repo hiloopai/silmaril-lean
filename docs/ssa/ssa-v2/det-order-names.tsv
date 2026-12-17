@@ -1,0 +1,5 @@
+source_name	kernel_name	source_module
+SSA.SC.EqSemRuns.pool_detSoundOrder	SSA.V4b3f8f5b.SC.EqSemRuns.pool_detSoundOrder	SSA.SC.Conc.DetOrder
+SSA.SC.Pool.DetConv	SSA.V4b3f8f5b.SC.Pool.DetConv	SSA.SC.Thread.EffRConv
+SSA.SC.Std.CDerOn.soundOrder_std_ofConv	SSA.V4b3f8f5b.SC.Std.CDerOn.soundOrder_std_ofConv	SSA.SC.Std.DetOrder
+SSA.SC.Std.detSoundOrder_std	SSA.V4b3f8f5b.SC.Std.detSoundOrder_std	SSA.SC.Std.DetOrder

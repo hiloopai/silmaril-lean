@@ -43,6 +43,41 @@ variable {ρ : Cfg 𝔸 S W Fml (Y ⊕ A)}
   (hf : FiniteOutcomes M)
 
 include hw hp he hs hf in
+/-- Only the base node at the scheduled thread has to be defined.
+This also applies to a sound pool without a typing of all its trees. -/
+theorem node_representatives {ρ : Cfg 𝔸 S W Fml Y} {a : Part 𝔸 W Fml}
+    (sup : Supports (↑D : Set 𝔸) ρ) (g : supp a ⊆ D) (fits : Fits sem ρ a) (t : 𝔸)
+    (defined : ∀ k (v : S.Arg k) κ p, ρ.pool.val t = some (Tree.node ⟨.inl k, v⟩ κ, p) →
+      M.step ⟨k, v⟩ p.1 ≠ none) :
+    ∃ s : Finset (Finset 𝔸 × Cfg 𝔸 S W Fml Y), ∀ B N v,
+      Step M sem ρ a t B N v → Disjoint B D →
+      ∃ π : FinPerm 𝔸, (∀ x ∈ D, π x = x) ∧ ((D ∪ N).map π.toEmbedding, π • v) ∈ s := by
+  classical
+  by_cases base : ∃ k v κ p, ρ.pool.val t = some (Tree.node ⟨.inl k, v⟩ κ, p)
+  · obtain ⟨k, v, κ, p, ht⟩ := base
+    obtain ⟨O, out⟩ := Option.ne_none_iff_exists'.mp (defined k v κ p ht)
+    choose C x rep apart using (fun o : Res 𝔸 (S.Ret k × W) => Res.exists_rep_disjoint o D)
+    let f (o : Res 𝔸 (S.Ret k × W)) := (D ∪ supp (x o), ρ.setThr t (κ (x o).1) ((x o).2, p.2))
+    refine ⟨(hf _ _ _ out).toFinset.image f, fun B N w st disjoint => ?_⟩
+    obtain ⟨a, r, mem, names, rfl⟩ := base_outcome hw (hp _) sup g ht out st disjoint
+    let o := Res.mk B (a, r)
+    obtain ⟨π, fix, rename, target⟩ := outcome_orbit sup ht (rep o) disjoint (apart o)
+    exact ⟨π, fix, Finset.mem_image.mpr
+      ⟨o, (hf _ _ _ out).mem_toFinset.mpr mem, by rw [names, rename, target]⟩⟩
+  push Not at base
+  by_cases enabled : ∃ B N w, Step M sem ρ a t B N w ∧ Disjoint B D
+  swap
+  · exact ⟨∅, fun _ _ _ st apart => (enabled ⟨_, _, _, st, apart⟩).elim⟩
+  obtain ⟨B, N, w, st, apart⟩ := enabled
+  obtain ⟨_, fit⟩ := fits
+  have id := FMap.dom_subset_of_supports (fun π fix => congrArg Cfg.pool (sup π fix)) st.mem_pool
+  refine ⟨{(D ∪ N, w)}, fun _ _ _ other disjoint => ?_⟩
+  obtain ⟨π, fix, _, names, target⟩ :=
+    LocalDivergence.structural_orbit he hs fit.good sup g id base other st disjoint apart
+  exact ⟨π, fix, by simp only [Finset.map_union, FinPerm.map_eq_of_fixes fix, names, target,
+    Finset.mem_singleton]⟩
+
+include hw hp he hs hf in
 /-- The unbound pool need not be good. To bound its choices we
 inspect only the base head of the actual scheduled thread. -/
 private theorem representatives (h : Frontier M sem E c D ρ σ q) (ok : Ok M sem E (D, σ, q))
@@ -50,34 +85,12 @@ private theorem representatives (h : Frontier M sem E c D ρ σ q) (ok : Ok M se
     ∃ s : Finset (Finset 𝔸 × Cfg 𝔸 S W Fml (Y ⊕ A)), ∀ B N v,
       Step M sem ρ (E.part q) t B N v → Disjoint B D →
       ∃ π : FinPerm 𝔸, (∀ x ∈ D, π x = x) ∧ ((D ∪ N).map π.toEmbedding, π • v) ∈ s := by
-  classical
-  have g := known.env.supp_part subset_rfl known.state
-  by_cases base : ∃ k v κ p, ρ.pool.val t = some (Tree.node ⟨.inl k, v⟩ κ, p)
-  · obtain ⟨k, v, κ, p, ht⟩ := base
-    obtain ⟨u, hu, eq⟩ := h.whole.thr ht
-    rw [show u = Tree.bind _ _ from eq, Tree.bind_node] at hu
-    have defined := not_thrFault_step (fun fault => ok.nofault ⟨_, _, _, hu, fault⟩)
-    obtain ⟨O, out⟩ := Option.ne_none_iff_exists'.mp defined
-    choose C x rep apart using (fun o : Res 𝔸 (S.Ret k × W) => Res.exists_rep_disjoint o D)
-    let f (o : Res 𝔸 (S.Ret k × W)) := (D ∪ supp (x o), ρ.setThr t (κ (x o).1) ((x o).2, p.2))
-    refine ⟨(hf _ _ _ out).toFinset.image f, fun B N w st disjoint => ?_⟩
-    obtain ⟨a, r, mem, names, rfl⟩ := base_outcome hw (hp _) h.sup g ht out st disjoint
-    let o := Res.mk B (a, r)
-    obtain ⟨π, fix, rename, target⟩ := outcome_orbit h.sup ht (rep o) disjoint (apart o)
-    exact ⟨π, fix, Finset.mem_image.mpr
-      ⟨o, (hf _ _ _ out).mem_toFinset.mpr mem, by rw [names, rename, target]⟩⟩
-  push Not at base
-  by_cases enabled : ∃ B N w, Step M sem ρ (E.part q) t B N w ∧ Disjoint B D
-  swap
-  · exact ⟨∅, fun _ _ _ st apart => (enabled ⟨_, _, _, st, apart⟩).elim⟩
-  obtain ⟨B, N, w, st, apart⟩ := enabled
-  obtain ⟨_, fit⟩ := h.whole.fits_iff.mp ok.fits
-  have id := FMap.dom_subset_of_supports (fun π fix => congrArg Cfg.pool (h.sup π fix)) st.mem_pool
-  refine ⟨{(D ∪ N, w)}, fun _ _ _ other disjoint => ?_⟩
-  obtain ⟨π, fix, _, names, target⟩ :=
-    LocalDivergence.structural_orbit he hs fit.good h.sup g id base other st disjoint apart
-  exact ⟨π, fix, by simp only [Finset.map_union, FinPerm.map_eq_of_fixes fix, names, target,
-    Finset.mem_singleton]⟩
+  apply node_representatives hw hp he hs hf h.sup (known.env.supp_part subset_rfl known.state)
+    (h.whole.fits_iff.mp ok.fits) t
+  intro k v κ p ht
+  obtain ⟨u, hu, eq⟩ := h.whole.thr ht
+  rw [show u = Tree.bind _ _ from eq, Tree.bind_node] at hu
+  exact not_thrFault_step (fun fault => ok.nofault ⟨_, _, _, hu, fault⟩)
 
 omit [MulAction (FinPerm 𝔸) E.Q] in
 private theorem raw_next (h : Frontier M sem E c D ρ σ q) (hb : ¬ σ.AtBot)

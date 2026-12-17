@@ -3,8 +3,9 @@
 **No total continuation can restore the one-name replacement premise
 for the inline [observed block](observed-block.md).** This rules out
 postponing the stronger exit until after an arbitrary typed label call.
-The shifted region equation is semantically valid. Its **derivability**
-remains open.
+The shifted region equation is semantically valid. The
+[independence proof](inline-independence.md) uses the inversion here
+to show that the equation is **underivable**.
 
 [Neel Krishnaswami][notice] wrote *ssa-v2*, including the calculus,
 standard heap and soundness theorem. See revision
@@ -57,8 +58,9 @@ The spelling with a label call at the free has a [derivable
 comparison](observed-block.md#why-the-proof-crosses-the-guard).
 `inline_iff` reduces the inline comparison exactly to equality with
 that spelling on the shifted inputs. Transitivity could use different
-intermediate code. The negative theorem excludes a typing premise
-and supplies no counterexample to S2.
+intermediate code. The inversion here excludes a typing premise.
+The [interpretation of all equation rules](inline-independence.md#why-transitivity-cannot-help)
+also rules out those intermediate proofs.
 
 Save as `Client.lean`.
 

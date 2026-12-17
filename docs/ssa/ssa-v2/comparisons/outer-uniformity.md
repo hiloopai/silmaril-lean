@@ -16,6 +16,10 @@ are the objects tested here. The new proofs adapt Silmaril's
 The blocked base instruction is gone. The child now diverges by
 silent feedback in the [designated syntax][terms].
 
+The [history example on valid runs](history-uniformity.md) also
+refutes both five-test uniformity laws and shows how a fresh
+substitute for a private name can lose compatibility with a frame.
+
 ## What is proved?
 
 All names below are in `SSA.Refinement.Uniform`.

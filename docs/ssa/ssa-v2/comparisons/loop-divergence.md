@@ -132,6 +132,8 @@ is outside the part-changing standard-heap case.
 The conversion below is Krishnaswami's child program. It overwrites
 an owned zero cell with one, then passes unit in place of the
 address. The comparison accepts arbitrary valid threaded bodies.
+In this example [the store projection theorem](loop-projection.md)
+proves the equation, so a separating observer cannot exist.
 
 ```lean
 module

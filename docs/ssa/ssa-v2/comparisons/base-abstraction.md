@@ -9,8 +9,8 @@ With the original five heap contracts, **weakening of every base judgment
 is equivalent to the converse of lambda congruence for constant labels
 taking one location**. In the converse, the bodies are compared in
 the *extended* context. The input can be restricted to locations fresh
-for the old environment. The truth of that unrestricted converse for
-these contracts remains open.
+for the old environment. The [inline counterexample](inline-independence.md)
+refutes this converse even with the original contracts.
 
 | Question | [Public API in `SSA.BasePreservation.Abstraction`][api] |
 | --- | --- |

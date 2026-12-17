@@ -55,13 +55,10 @@ private def atWord (s : St S E) (w : List (Letter E)) (n : ℕ) :
     Finset 𝔸 × Cfg 𝔸 S W Fml X × Cursor E :=
   (s.1, s.2.1, ⟨s.2.2, w, n⟩)
 
-private def erase (s : Finset 𝔸 × Cfg 𝔸 S W Fml X × Cursor E) : St S E :=
-  (s.1, s.2.1, s.2.2.state)
-
 omit [∀ k, Nominal 𝔸 (S.Arg k)]
 
-private theorem replay (hn : E.Named D) (more : Tail E) :
-    Sys.Sim (sys M sem (along D more)) (sys M sem E) (fun v s => erase v = s) where
+theorem replay (hn : E.Named D) (more : Tail E) :
+    Sys.Sim (sys M sem (along D more)) (sys M sem E) (fun v s => (v.1, v.2.1, v.2.2.state) = s) where
   step := by
     rintro _ _ _ rfl h
     cases h with

@@ -4,7 +4,8 @@
 When the observation passes its witness to a lambda defined in the
 original context, the proof can move that block outside the instruction.
 This proves the [shifted region equation][test] for the block classes
-below. It leaves unrestricted S2 open.
+below. [Inlining the free](inline-independence.md) gives a
+counterexample to unrestricted S2.
 
 [Neel Krishnaswami][notice] wrote *ssa-v2*, including the language,
 rules and soundness proofs. See revision
@@ -108,8 +109,9 @@ syntactic comparison. The two cells can coexist in one framed heap,
 which defeats the [exit test][test]. For the [inline free](inline-loss.md),
 even postcomposing with an arbitrary totally typed label cannot
 recover any one-name replacement premise. Unconfined inhales in the block
-also remain outside the comparison criteria. No counterexample to
-the shifted equation or new inference rule is claimed.
+also remain outside the comparison criteria. The
+[independence proof](inline-independence.md) shows that the two
+shifted spellings cannot be equated on the fresh inputs.
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [rules]: ../../../../Silmaril/SSA/Krishnaswami/Ref/Sound/Defs.lean

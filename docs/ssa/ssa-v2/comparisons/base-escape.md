@@ -22,7 +22,7 @@ endpoint typings are separate premises.
 | Does the producer meet the new promise semantically? | **Yes, without restricting the derivation.** `Site.framed_exit` includes every compatible frame. `Site.valid_target` keeps totality and the entire grade. |
 | Can we keep the last inference? | `Site.retype` needs the transported producer typing and no collision. `Site.reapply` works even with a collision if the stronger typing is recovered at any nonblocking grade. [Sometimes this typing is impossible](../../guides/ssa-base-structure.md#weakening-can-require-a-different-final-rule). |
 | Can we keep the judgment? | `Covered.weaken` and `Covered.substitute` allow arbitrary nested rules when each replacement has a hidden witness or a previous `Standard.Producer` certificate. A hidden witness imposes **no** code, mode or effect-rule exclusions. |
-| Unrestricted syntactic S2 | **Open for these contracts.** `weakening_iff` and `obstruction_of_failure` reduce failure anywhere to one precisely specified failing region equation. The [imprecise allocation example](../../guides/ssa-base-structure.md#counterexample-to-general-weakening-13) changes a contract. |
+| Unrestricted syntactic S2 | **[False for these contracts](inline-independence.md).** `weakening_iff` and `obstruction_of_failure` reduce failure anywhere to one precisely specified failing region equation. The [imprecise allocation example](../../guides/ssa-base-structure.md#counterexample-to-general-weakening-13) changes a contract. |
 
 An assertion can admit a value or heap mentioning a newly visible name.
 Uniqueness forces that name to be the old witness. It is now forbidden.

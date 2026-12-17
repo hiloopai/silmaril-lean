@@ -24,8 +24,8 @@ binders. In the imprecise example the read ghost is existential, so
 uncertainty about the pointer does not prevent reading and freeing the cell.
 
 **Limit.** This tests a functional observation at an exact address.
-Unrestricted weakening with `Std.specs` remains open, including producers
-requiring both active read-only invariance and equality-based effect transfer.
+For `Std.specs`, an [inline producer](inline-independence.md) refutes
+unrestricted weakening even allowing both invariance and effect transfer.
 In the [earlier ghost test][standard], `ghost_no_last_replace` excludes
 reapplying replacement after weakening but `ghost_equation` and
 `producer_wk` still derive the equation. Loss of a particular last rule
