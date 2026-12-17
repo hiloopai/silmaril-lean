@@ -140,3 +140,22 @@ extra module names after `"$m"` on the `verify` command line. A
 declaration with the right type can still depend on a changed
 inductive or definition. For instance, recheck `CCtxDer`,
 `GenReg`, `GenLab`, `CJudg.Gen` and `CJudg.Follows` together.
+
+## Compare a later source revision
+
+Reuse the exporter, comparison of expressions and regression fixture.
+Keep the two inventory checks above intact. For a new revision,
+record its commit, Lean tree, compiler and library versions. Make
+a separate name map, list of public families and joint import.
+Check the source rule enumeration and the generator in `MetaRules`
+before setting the expected constructor counts. A reused rule name
+can have different premises.
+
+Derive the new counts and fingerprints from the **source** inventory.
+Include the declaring module and line for every occurrence, the raw
+dependency edges and the additional names and kinds reached after
+expansion. Review new helper kinds, non-public targets and external
+translations individually. A diagnostic report alone cannot certify
+a new revision. Run the strict comparison, the full axiom audit and
+fresh kernel replay with the new public root. Then rerun the frozen
+tests with their original root and maps.

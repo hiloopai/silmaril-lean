@@ -7,7 +7,7 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
 **What does total typing guarantee?** At `2cf150ea` Krishnaswami
-proves [the closed scheduler theorem for hereditary validity](#which-source-files-changed).
+proves [the closed scheduler theorem for hereditary validity](krishnaswami-2cf150ea.md#from-a-typed-equation-to-a-total-scheduler-triple).
 A total standard typing gives that validity via threadwise total
 safety. An equation on runs transports it to the other region at
 the same precondition. **The standard derivation theorem still
@@ -79,7 +79,20 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
-**Closed total correctness in the author source.** In
+**Joint import through `2cf150ea`.** Use
+[`Silmaril.SSA.Krishnaswami2cf150ea.Thms`](krishnaswami-2cf150ea.md).
+The [declaration comparison](krishnaswami-2cf150ea.md#declaration-coverage)
+checks 20,301 distinct public names with source locations,
+226 generated rule declarations and 384 further dependencies.
+The [checker](../../../tests/ssa/cumulative/README.md) expands
+private and matcher bodies in types and values, follows generated
+dependencies and checks recursor reductions. Types and definition
+values match after translation. The same import passes the
+separate check against the earlier 20,216 names at `1d6c8bd4`.
+Preserve the rule table named by each theorem. Section numbers
+below refer to the manuscript.
+
+**Closed total correctness.** In
 `notes/concurrent/total-runs.md` §10, distinguish the induction
 for all rules (P6) from the closed end theorem (P7).
 
@@ -90,7 +103,7 @@ for all rules (P6) from the closed end theorem (P7).
   `.totCl_std_lab` derive hereditary validity via the original
   threadwise induction. `SC.CEqRegRuns.totCl` allows the
   equation and the validity judgement to use different exits.
-- `2cf150eaba886f3be0bd3ebb420418dd3dac3aef` proves **P7**.
+- `2cf150eaba886f3be0bd3ebb420418dd3dac3aef` proves [**P7**](krishnaswami-hereditary-end.md).
   `SC.Pool.TotCl.run_tripleTotal` gives the closed scheduler
   triple from hereditary validity with a supported postcondition.
   Its standard region form is `SC.Std.scTotCl_run_tripleTotal_std`.
@@ -117,6 +130,8 @@ distinct levels for distinct held locks.
 
 **Later source revisions.** These change the calculus or extend the
 proofs after `2cf150ea`. Names here refer to the author source.
+The [rule change and closed corollaries](krishnaswami-eq-effect.md)
+at the first two revisions have separate public imports.
 
 | Source | What changes |
 | --- | --- |
@@ -772,8 +787,12 @@ result with its names known. No name-preservation premise
 on a projection is needed for that step. This proves the
 finite cut (S1) using the data of (S0). This header does
 not transfer an infinite marked run to the projected loop.
-The later source at `e274cab7fdcc7258dbd1e2fc2fb546ba56e51269`
-assigns threads to disjoint readings in `SC/Thread/PoolColours`.
+Krishnaswami's [thread colours](krishnaswami-pool-colours.md) at
+`e274cab7fdcc7258dbd1e2fc2fb546ba56e51269`
+assign threads to disjoint readings. His [infinite sequence theorem
+(L0)](krishnaswami-sys-seq.md) at `25ea5482` identifies a marked
+infinite run with one sequence of transitions marked arbitrarily
+far along it. The two imports are separate from `2cf150ea`.
 Section 4.15 describes a remaining obstacle. A surviving
 child can allocate a location after the other execution
 already knows the chosen name. A fresh allocation must avoid

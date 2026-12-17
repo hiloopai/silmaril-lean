@@ -14,6 +14,16 @@ and the [comparison with bed92cca](../../docs/ssa/ssa-v2/comparisons/protocols-1
 for the revised allocation rule, model morphisms and proofs about returning runs.
 The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
+## Joint import through 2cf150ea
+
+Krishnaswami defines the two lower closures of total safety and
+proves the closed hereditary scheduler theorem in *ssa-v2* at
+`2cf150eaba886f3be0bd3ebb420418dd3dac3aef`. The [joint import and
+declaration comparison](../../docs/ssa/ssa-v2/krishnaswami-2cf150ea.md)
+identify the historical versions and the translation of source names.
+Silmaril supplies the joint header, two adapters using his proofs,
+the typed clients and the comparison tools.
+
 ## Judgements on runs
 
 In decision 72 of *ssa-v2*, Krishnaswami makes runs the default
