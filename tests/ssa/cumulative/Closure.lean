@@ -73,7 +73,7 @@ public def main (args : List String) : IO Unit := do
     | ["source-dc3d3179"] => pure (`SSA, 926, 37205, 23318)
     | ["source-1eb1e67f"] => pure (`SSA, 927, 37217, 23329)
     | ["joint"] => pure (`Silmaril.SSA.Krishnaswami2cf150ea.Thms, 7082, 129513, 92508)
-    | ["joint-1eb1e67f"] => pure (`Silmaril.SSA.Krishnaswami1eb1e67f.Thms, 7473, 134048, 95122)
+    | ["joint-1eb1e67f"] => pure (`Silmaril.SSA.Krishnaswami1eb1e67f.Thms, 7485, 134085, 95152)
     | _ => throw <| IO.userError "Unknown audit command. See tests/ssa/cumulative/README.md."
   let source := root == `SSA
   initSearchPath (← findSysroot)
@@ -81,7 +81,7 @@ public def main (args : List String) : IO Unit := do
   unless source do
     let env ← importModules inputs {} (level := .exported)
     if args == ["joint"] then checkExports env [] 79 2924
-    else checkExports env ["1eb1e67f"] 97 3119
+    else checkExports env ["1eb1e67f"] 98 3126
   let env ← importModules inputs {} (level := .private)
   let mut seen : NameHashSet := {}
   let mut count := 0

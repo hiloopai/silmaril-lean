@@ -142,7 +142,7 @@ equation flag in the segment proofs do not apply to T4r.
   `SSA.TotalMode.RAV.sound_ra_std` interprets total typing by
   SC hereditary validity after erasure. The native
   `SSA.TotalMode.RAV.run_tripleTotal_std` still uses the level
-  proof. At `933cfb5a`,
+  proof. At [`933cfb5a`](krishnaswami-started-ra.md),
   Krishnaswami derives a native RA total triple from hereditary
   validity, preserving the frame and checking the exit at the
   main thread’s view. See also [Silmaril’s independent proof](comparisons/native-ra-total.md)

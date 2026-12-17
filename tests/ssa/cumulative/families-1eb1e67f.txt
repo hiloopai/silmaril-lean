@@ -8,6 +8,7 @@ Silmaril.SSA.KrishnaswamiPoolLiberal
 Silmaril.SSA.KrishnaswamiPoolRounds
 Silmaril.SSA.KrishnaswamiRoTot.Generic
 Silmaril.SSA.KrishnaswamiSoundIn
+Silmaril.SSA.KrishnaswamiStartedRA
 Silmaril.SSA.KrishnaswamiStartedSC
 Silmaril.SSA.KrishnaswamiStartedTotal
 Silmaril.SSA.KrishnaswamiSysSeq
