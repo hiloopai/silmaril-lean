@@ -62,6 +62,13 @@ structure Trial (x : A × Part 𝔸 W Fml) where
 
 variable {A' : Type u} [Nominal 𝔸 A'] (τ : A → A')
 
+/-- Changing one name of the returned input fails the forward order.
+Both atoms are outside the initial reservation of the batch. -/
+def Separated (D : Finset 𝔸) (w : A × Part 𝔸 W Fml) : Prop :=
+  ∃ V i j, D ∪ supp w.1 ∪ supp w.2 ⊆ V ∧ j ∈ V ∧
+    i ∈ privateNames D τ w.1 w.2 ∧ j ∉ D ∪ supp w.1 ∪ supp (τ w.1) ∪ supp w.2 ∧
+    ¬ LeRet M sem V (Tree.dagger c w.1) (Tree.dagger c (FinPerm.swap i j • w.1)) w.2
+
 variable {M sem sd c} in
 /-- A marked return to *this* entry, with live descendants.
 On every infinitely marked extension a private name is exposed
