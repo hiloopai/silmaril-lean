@@ -74,4 +74,21 @@ def Rounds (s : Finset A) (c : I.lab k → T.Tr (I.lab (.prod l k)))
     TotalBounds.Bounds (post p.less K J n) (D ∪ E) (c x) (p.body n x) q
 
 end Plan
+
+/-- Fixing a value fixes every name in its support individually. This
+holds for the standard model's ordered data and label arguments. -/
+def Rigid (A X : Type) [DecidableEq A] [Infinite A] [Nominal A X] : Prop :=
+  ∀ (π : FinPerm A) (x : X), π • x = x → ∀ a ∈ supp x, π a = a
+
+/-- A set of usable upper indices at one environment. Other variants may
+carry private names. Each initial domain and each lower union needs one
+covering slice, chosen before the holding. With no feedback one can
+use the current index since the decrease test is then vacuous. -/
+structure Cover {Γ : Ctx S} {B : S.Ty} (V : LTyR T.parts (B :: Γ) k)
+    (r : T.parts.ty B → T.parts.ty B → Prop) (γ : I.env Γ) (C : Set (T.parts.ty B)) : Prop where
+  known : ∀ n ∈ C, supp (𝔸 := A) n ⊆ supp γ
+  entry : ∀ x, (V.ex.at γ x).Nonempty → ∃ n ∈ C, V.ex.at γ x ⊆ V.at (γ, n) x
+  feedback : ∀ n ∈ C, ∀ x, ∃ t ∈ C,
+    ∀ m, r m n → ∀ q ∈ V.at (γ, m) x, r t n ∧ q ∈ V.at (γ, t) x
+
 end SSA.Pool.VariantLoop
