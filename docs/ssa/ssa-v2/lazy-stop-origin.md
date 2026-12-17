@@ -9,6 +9,10 @@ system move still works with the same label, mark and successor. A
 supplied initial state with private keys can behave differently, even
 if the single-thread pool fits and the names satisfy `Start`.
 
+The [standard backward simulation examples](standard-lazy-back.md)
+show how the additional learned-name check at `292a0645` can remove
+an infinitely marked run even from a fitting one-thread start.
+
 [Neel Krishnaswami][notice] proposes the check in *ssa-v2*,
 `notes/concurrent/refinement.md` §4.15, fourteenth pass, “Four more
 repairs”, item 3 at `acc83fbe422fbbfd473dd95b4902e70a8811e6bc`.
