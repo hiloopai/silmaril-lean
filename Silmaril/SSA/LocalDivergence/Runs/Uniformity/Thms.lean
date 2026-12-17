@@ -33,8 +33,26 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
 
 open Pool.UniformSwap.Contact
 
-/-- Use the original return post and the order on runs. The
-separating test is extracted at this very entry. -/
+include he hi hw hl in
+/-- One named resumption context separates all unprojected batches,
+including length zero. Only the left loop must be valid. -/
+theorem MarkTest.batches {y : X} (body : FunSupports (↑sc : Set 𝔸) c) (bound : sc ∪ supp x ⊆ D)
+    (valid : ValidRuns I.Mt T.sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.dagger c x) p)
+    (test : MarkTest T D (Tree.dagger c x) (Tree.dagger c y) p) : BatchTest T D c x y p :=
+  Proofs.batch_test he hi hw hl body bound valid test
+
+/-- Even unprojected batches of different lengths fail the forward order. -/
+theorem BatchTest.not_le {y : X} (test : BatchTest T D c x y p) (n m : ℕ) :
+    ¬ LeRet I.Mt T.sem D (Tree.rounds c n x) (Tree.rounds c m y) p :=
+  Proofs.incomparable test n m
+
+/-- Literal equality at any two lengths rules out this observer. -/
+theorem BatchTest.ne {y : X} (test : BatchTest T D c x y p) (n m : ℕ) :
+    Tree.rounds c n x ≠ Tree.rounds c m y :=
+  Proofs.unequal test n m
+
+/-- Use the original return post. The first marked comparison is
+at this very entry. The source-only witnesses may use other entries. -/
 theorem alternative (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
     (h : Square (EqSemRuns.pool T he hi hw hl) Q J J' sc c c' τ)
     (base : sc ⊆ D) (arg : Supports (↑D : Set 𝔸) (Tree.ret x : T.Tr X)) (mem : (x, p) ∈ Machine.namesPost J D) :

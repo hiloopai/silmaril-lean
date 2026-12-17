@@ -57,19 +57,40 @@ def MarkTest (T : ThrModel I.toInterpretation N) (D : Finset 𝔸) (u v : T.Tr Y
     D ⊆ U ∧ Start E U L t p o q ∧ Fits T.sem (Cfg.one L t u p o) (E.part q) ∧
     Infs I.Mt T.sem E U (Cfg.one L t u p o) q ∧ ¬ Infs I.Mt T.sem E U (Cfg.one L t v p o) q
 
+/-- One fitting, named observer distinguishes *every* unprojected
+batch at the two inputs. The observer can consume feedback results. -/
+def BatchTest (T : ThrModel I.toInterpretation N) (D : Finset 𝔸)
+    (c : X → T.Tr (Y ⊕ X)) (x y : X) (p : Part 𝔸 W T.Fml) : Prop :=
+  ∃ (E : Pool.Env 𝔸 W T.Fml (Y ⊕ X)) (_ : MulAction (FinPerm 𝔸) E.Q)
+    (U : Finset 𝔸) (q : E.Q) (t : 𝔸) (L : Tbl 𝔸 W T.Fml) (o : Option T.Fml),
+    D ⊆ U ∧ Start E U L t p o q ∧ ∀ n,
+      Fits T.sem (Cfg.one L t (Tree.rounds c n x) p o) (E.part q) ∧
+      Infs I.Mt T.sem E U (Cfg.one L t (Tree.rounds c n x) p o) q ∧
+      ¬ Infs I.Mt T.sem E U (Cfg.one L t (Tree.rounds c n y) p o) q
+
 /-- A test of just the source loop. One swap outside the parameters,
 the projected value and the part changes an infinitely marked observation.
 Every finite batch followed by projection still agrees on all five tests. -/
+structure SwapWitness (T : ThrModel I.toInterpretation N) (J : Set (X × Part 𝔸 W T.Fml))
+    (sc : Finset 𝔸) (c : X → T.Tr (Y ⊕ X)) (τ : X → Z)
+    (D : Finset 𝔸) (x : X) (p : Part 𝔸 W T.Fml) (i j : 𝔸) : Prop where
+  bound : sc ∪ supp x ⊆ D
+  reserved : j ∈ D
+  entry : (x, p) ∈ Machine.namesPost J D
+  swap : Pool.UniformSwap.Contact.PrivateSwap sc τ x p i j
+  names : supp (FinPerm.swap i j • x) ⊆ D
+  other : (FinPerm.swap i j • x, p) ∈ Machine.namesPost J D
+  image : τ (FinPerm.swap i j • x) = τ x
+  projected : ∀ n, EquivRet I.Mt T.sem D (Tree.bind (Tree.rounds c n x) (Tree.rmap τ))
+    (Tree.bind (Tree.rounds c n (FinPerm.swap i j • x)) (Tree.rmap τ)) p
+  marked : MarkTest T D (Tree.dagger c x) (Tree.dagger c (FinPerm.swap i j • x)) p
+  unprojected : BatchTest T D c x (FinPerm.swap i j • x) p
+
+/-- A private transposition detected on the source side despite
+agreement of every projected batch. -/
 def SourceTest (T : ThrModel I.toInterpretation N) (J : Set (X × Part 𝔸 W T.Fml))
     (sc : Finset 𝔸) (c : X → T.Tr (Y ⊕ X)) (τ : X → Z) : Prop :=
-  ∃ (D : Finset 𝔸) (x : X) (p : Part 𝔸 W T.Fml) (i j : 𝔸),
-    let y := FinPerm.swap i j • x
-    sc ∪ supp x ⊆ D ∧ j ∈ D ∧ (x, p) ∈ Machine.namesPost J D ∧
-    Pool.UniformSwap.Contact.PrivateSwap sc τ x p i j ∧
-    supp y ⊆ D ∧ (y, p) ∈ Machine.namesPost J D ∧ τ y = τ x ∧
-    (∀ n, EquivRet I.Mt T.sem D (Tree.bind (Tree.rounds c n x) (Tree.rmap τ))
-      (Tree.bind (Tree.rounds c n y) (Tree.rmap τ)) p) ∧
-    MarkTest T D (Tree.dagger c x) (Tree.dagger c y) p
+  ∃ D x p i j, SwapWitness T J sc c τ D x p i j
 
 /-- A body square with a marked separation, recurring contacts and
 a single-atom source test. Their starts need not coincide. -/

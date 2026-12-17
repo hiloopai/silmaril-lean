@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.LocalDivergence.Runs.Uniformity
+public import Silmaril.Proofs.SSA.LocalDivergence.Runs.Batch
 
 /-!
 # Extract a separating observer of two inputs to the same source loop
@@ -48,7 +49,8 @@ private theorem compare_swap {i j : 𝔸} (sub : sc ∪ supp x ⊆ D) (add : j �
   apply complete he hi hw hl h base ax mem hf back
   intro test
   apply no
-  refine ⟨D, x, p, i, j, sub, add, ⟨mem.1.1, mem.2⟩, ok, sy, ⟨other.1.1, other.2⟩, eq, ?_, test⟩
+  refine ⟨D, x, p, i, j, sub, add, ⟨mem.1.1, mem.2⟩, ok, sy, ⟨other.1.1, other.2⟩, eq, ?_, test,
+    batch_test he hi hw hl h.left sub (reverse he hi hw hl h base ax mem).valid' test⟩
   intro n
   have a := batches he hi hw hl h base ax mem n
   have b := batches he hi hw hl h base ay other n
