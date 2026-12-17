@@ -162,7 +162,7 @@ Neither proposition is an axiom or a theorem here. Full (S3), (PE),
 the divergence stage and `Unif` remain outside these results.
 
 **Later result, 17 December 2026.** [Krishnaswami][notice] proves
-`peOk_false` under `PEHyp` in `lean/SSA/SC/Thread/PoolSidesPEFalse.lean`
+[`peOk_false`](krishnaswami-pe-known.md) under `PEHyp` in `lean/SSA/SC/Thread/PoolSidesPEFalse.lean`
 at `eacde6ef2bf24484bb990e54ee63f9546111c73c` (SHA-256
 `8f1ab60b6970e4ca5a86877efa775d224833a9f41d68eabb2d7752cda976e128`).
 `PoolSidesPE.lean` is byte-identical at the two pins. The swapped
