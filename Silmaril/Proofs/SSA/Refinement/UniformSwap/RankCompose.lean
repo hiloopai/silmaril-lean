@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.UniformSwap.RankSquare.Defs
+public import Silmaril.SSA.Refinement.UniformSwap.RankOpen.Defs
 public import Silmaril.Proofs.SSA.Refinement.UniformSwap.RankTests
 public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolGuess.Thms
 
@@ -26,7 +26,7 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
   {Y Z : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]
   [Nominal 𝔸 Y] [Nominal 𝔸 Z] {M : Machine 𝔸 S W}
 
-variable {sd : Finset 𝔸}
+variable {sd : Finset 𝔸} {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
 
 namespace Proofs
 
@@ -60,7 +60,8 @@ theorem start_split {w} (ht : σ.pool.val t = some (w, p)) (known : Known E D σ
     id, (Cfg.supports_iff.mp known.pool).1, hp, fun _ h => (Cfg.supports_tok known.pool h).2,
     supports_pair other (supports_pair gs known.state)⟩
 
-theorem rank_bind_left (k : Test.{u}) (cmp : RankAt M sem k D a b p)
+theorem rank_bind_left (k : Test.{u}) (cmp : Demand M sem Sp k D a b p)
+    (tok : StopOk sem Sp (σ.tok.val t))
     (ds : FunSupports (↑sd : Set 𝔸) d) (base : sd ⊆ D) {w}
     (ht : σ.pool.val t = some (w, p)) (known : Known E D σ q)
     (fit : Fits sem σ (E.part q)) (good : GoodRev M sem D (σ.setThr t (Tree.bind a d) p) (E.part q))
@@ -72,17 +73,17 @@ theorem rank_bind_left (k : Test.{u}) (cmp : RankAt M sem k D a b p)
   have br := split_brelD16 (d := d) ht fit side (Finset.Subset.refl D) ids b
   have start := start_split hW hM hE hI hsem ht known side ds base
   have l := (pass_resume k).mpr (of_wsim (resume_splitRev hW) fr k yes)
-  have r := cmp _ _ _ _ _ start (split_fitsD16 ht fit side a) l
+  have r := cmp _ _ _ _ _ start tok (split_fitsD16 ht fit side a) l
   exact of_wsim (resume_merge hW hM) br k ((pass_resume k).mp r)
 
-theorem rank_replace (k : Test.{u}) {x y : Tree (thrSigF 𝔸 Fml S).R Y} (cmp : RankAt M sem k D x y p)
-    (safe : M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D x p)
+theorem rank_replace (k : Test.{u}) {x y : Tree (thrSigF 𝔸 Fml S).R Y} (cmp : Demand M sem Sp k D x y p)
+    (tok : StopOk sem Sp (σ.tok.val t)) (safe : M.SafeDRev sem (fun _ => Set.univ) Sp D x p)
     (ht : σ.pool.val t = some (y, p)) (known : Known E D σ q) (good : GoodRev M sem D σ (E.part q))
     (yes : Pass (sys M sem E) k (D, σ.setThr t x p, q)) : Pass (sys M sem E) k (D, σ, q) := by
   have ds : FunSupports (↑D : Set 𝔸) (Tree.ret : Y → Tree (thrSigF 𝔸 Fml S).R Y) :=
     fun π _ z => Tree.smul_ret π z
-  have ok := GoodRev.setThr good ht safe (Finset.Subset.refl _) (stopOk_empty _)
-  have r := rank_bind_left hW hM hE hI hsem k cmp ds (Finset.Subset.refl _) ht known good.fits
+  have ok := GoodRev.setThr good ht safe (Finset.Subset.refl _) tok
+  have r := rank_bind_left hW hM hE hI hsem k cmp tok ds (Finset.Subset.refl _) ht known good.fits
   rw [Tree.bind_ret, Tree.bind_ret, Cfg.setThr_self ht] at r
   exact r ok yes
 
@@ -137,6 +138,12 @@ abbrev RankPost (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (sd
   ∀ D, sd ⊆ D → ∀ z p, (z, p) ∈ Q D → supp z ⊆ D →
     M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D (d z) p ∧ RankAt M sem k D (d z) (e z) p
 
+abbrev PostDemand (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)) (sd : Finset 𝔸)
+    (Q : Finset 𝔸 → Set (Z × Part 𝔸 W Fml)) (d e : Z → Tree (thrSigF 𝔸 Fml S).R Y) (k : Test.{u}) : Prop :=
+  ∀ D, sd ⊆ D → ∀ z p, (z, p) ∈ Q D → supp z ⊆ D →
+    M.SafeDRev sem (fun _ => Set.univ) Sp D (d z) p ∧ Demand M sem Sp k D (d z) (e z) p
+
 variable {Q : Finset 𝔸 → Set (Z × Part 𝔸 W Fml)} {u v : Split S E Z}
   {s : Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.Q}
 
@@ -144,7 +151,8 @@ include hW hM hE hI hsem
 
 /-- After feedback, compare at the full set of known names, with
 every live thread in place. Only then shrink back to the target set. -/
-theorem pass_handoff (k : Test.{u}) (post : RankPost M sem sd Q d e k) (base : sd ⊆ u.1)
+theorem pass_handoff (k : Test.{u}) (post : PostDemand M sem Sp sd Q d e k)
+    (tok : t ∈ s.2.1.pool.dom → StopOk sem Sp (s.2.1.tok.val t)) (base : sd ⊆ u.1)
     (mono : ∀ A B, A ⊆ B → Q A ⊆ Q B)
     (br : BRel sem E e u s) (good : GoodRev M sem s.1 s.2.1 (E.part s.2.2)) (kn : Known E s.1 s.2.1 s.2.2)
     (ku : Known (E.resume M sem d fun _ => False) u.1 u.2.1 u.2.2)
@@ -182,7 +190,8 @@ theorem pass_handoff (k : Test.{u}) (post : RankPost M sem sd Q d e k) (base : s
   have src := of_wsim (resume_merge hW hM) restored k tail
   have names := (BRel.subD16 br).trans sub
   obtain ⟨safe, cmp⟩ := post D₂ (base.trans sub) x r (mono _ _ sub hx) (val.trans sub)
-  have dst := rank_replace hW hM hE hI hsem k cmp safe ht (kn.mono names) (good.mono names) src
+  have dst := rank_replace hW hM hE hI hsem k cmp (tok (FMap.mem_dom_of_eq_some ht))
+    safe ht (kn.mono names) (good.mono names) src
   exact of_sim fewer_sim (x := (D₂, σ₃, q₃)) ⟨names, rfl⟩ k dst
 
 abbrev Track (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
@@ -203,26 +212,45 @@ theorem follow (mono : ∀ D V, D ⊆ V → Q D ⊆ Q V) {w}
 
 /-- Between cuts the runs can share every move. At a cut invoke the
 postcondition at the demanded rank, even with live descendants. -/
-theorem pass_follow (k : Test.{u}) (post : Within (RankPost M sem sd Q d e) k)
+theorem pass_follow_stop (k : Test.{u}) (post : Within (PostDemand M sem Sp sd Q d e) k)
+    (tok : ∀ w, (sys M sem E).Reach s w → t ∈ w.2.1.pool.dom → StopOk sem Sp (w.2.1.tok.val t))
     (mono : ∀ D V, D ⊆ V → Q D ⊆ Q V) (h : Track M sem E t sd Q d e u s)
     (yes : Pass (W3r M sem E d).joined k u) : Pass (sys M sem E) k s := by
-  apply of_handoff (R := Track M sem E t sd Q d e) _ _ k post h yes
-  · intro x y z rel tr
+  let R x y := Track M sem E t sd Q d e x y ∧ (sys M sem E).Reach s y
+  apply of_handoff (R := R) _ _ k post ⟨h, .refl _⟩ yes
+  · rintro x y z ⟨rel, seen⟩ tr
     have path : (W3r M sem E d).joined.Reach x z := Relation.ReflTransGen.single tr
     have shared (r : (W3r M sem E e).joined.Reach x z) :
-        ∃ w, (sys M sem E).Reach y w ∧ Track M sem E t sd Q d e z w := by
+        ∃ w, (sys M sem E).Reach y w ∧ R z w := by
       obtain ⟨w, run, br⟩ := (resume_merge hW hM).reach rel.1 r
-      exact ⟨w, run, follow hW mono rel path run br⟩
+      exact ⟨w, run, follow hW mono rel path run br, seen.trans run⟩
     rcases tr with st | ⟨_, mv⟩
     · rcases split_step (e := e) st with same | ⟨i, a, r, g, out⟩
       · exact .inl (shared (.step same))
       right
       obtain ⟨br, good, kn, ku, base, kept⟩ := rel
-      exact fun l hyp ok => pass_handoff hW hM hE hI hsem l hyp base mono br good kn ku kept path out ok
+      exact fun l hyp ok => pass_handoff hW hM hE hI hsem l hyp (tok _ seen) base mono br good kn ku kept path out ok
     · exact .inl (shared (.move mv))
-  · intro x y z rel mv
+  · rintro x y z ⟨rel, seen⟩ mv
     obtain ⟨b, w, edge, marked, br⟩ := (resume_merge hW hM).move _ _ _ _ rel.1 mv
-    exact ⟨w, marked rfl ▸ edge, follow hW mono rel (.move mv) (.move edge) br⟩
+    exact ⟨w, marked rfl ▸ edge, follow hW mono rel (.move mv) (.move edge) br, seen.trans (.move edge)⟩
+
+omit hW hM hE hI hsem in
+private theorem empty_post (k : Test.{u}) (hp : Within (RankPost M sem sd Q d e) k) :
+    Within (PostDemand M sem (fun _ => ∅) sd Q d e) k := by
+  have lift (j : Test.{u}) (h : RankPost M sem sd Q d e j) :
+      PostDemand M sem (fun _ => ∅) sd Q d e j := by
+    intro D sub z p mem hs
+    obtain ⟨safe, cmp⟩ := h D sub z p mem hs
+    exact ⟨safe, fun E _ T t o q st _ => cmp E T t o q st⟩
+  induction k with
+  | more k ih => exact ⟨lift _ hp.1, ih hp.2⟩
+  | all I ks ih => exact ⟨lift _ hp.1, fun i => ih i (hp.2 i)⟩
+
+theorem pass_follow (k : Test.{u}) (post : Within (RankPost M sem sd Q d e) k)
+    (mono : ∀ D V, D ⊆ V → Q D ⊆ Q V) (h : Track M sem E t sd Q d e u s)
+    (yes : Pass (W3r M sem E d).joined k u) : Pass (sys M sem E) k s :=
+  pass_follow_stop hW hM hE hI hsem k (empty_post k post) (fun _ _ _ => stopOk_empty _) mono h yes
 
 abbrev RunsSafe (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (D : Finset 𝔸) (a : Tree (thrSigF 𝔸 Fml S).R Z) (p : Part 𝔸 W Fml) :=
@@ -235,32 +263,70 @@ theorem compose_left (k : Test.{u}) (cmp : RankAt M sem k D a b p)
   have good := good_one_of_safeDRev safe (Finset.Subset.refl D) (stopOk_empty o) (fits_one_iff.mp fit)
   have ht : (Cfg.one T t (Tree.bind a d) p o).pool.val t = some (Tree.bind a d, p) :=
     FMap.val_single_self _ _
-  have h := rank_bind_left hW hM hE hI hsem k cmp ds base ht (start.known safe.supports) fit
+  have h := rank_bind_left hW hM hE hI hsem k
+    (fun E _ T t o q st _ => cmp E T t o q st) (stopOk_empty _) ds base ht (start.known safe.supports) fit
   rw [Cfg.setThr_oneD16, Cfg.setThr_oneD16] at h
   exact h good yes
 
-theorem compose_right (k : Test.{u}) (post : Within (RankPost M sem sd Q d e) k)
+omit hW hM hE hI hsem [MulAction (FinPerm 𝔸) E.Q] [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z] in
+/-- A known ID cannot be recycled by a fork. As long as it remains
+live, its stop token is unchanged by either kind of transition. -/
+theorem keep_token {w} (path : (sys M sem E).Reach s w) (ht : t ∈ s.1)
+    (ok : t ∈ s.2.1.pool.dom → StopOk sem Sp (s.2.1.tok.val t)) :
+    t ∈ w.2.1.pool.dom → StopOk sem Sp (w.2.1.tok.val t) := by
+  induction path with
+  | refl => exact ok
+  | @tail y z l e ih =>
+    have known := reach_names l ht
+    intro live
+    rcases e with step | ⟨_, move⟩
+    · cases step with
+      | @mk _ _ _ _ _ B _ _ _ a hd =>
+        have fresh : t ∉ B := fun h => Finset.disjoint_left.mp hd h (Finset.mem_union_left _ known)
+        rw [a.tok_of fresh live]
+        exact ih ((Finset.mem_union.mp (a.pool_dom live)).resolve_right fresh)
+    · cases move with
+      | mk fits _ a _ _ =>
+        rw [a.ids.1] at live
+        rw [a.tok_of fits.out live]
+        exact ih live
+
+theorem compose_right_stop (k : Test.{u}) (post : Within (PostDemand M sem Sp sd Q d e) k)
     (mono : ∀ D V, D ⊆ V → Q D ⊆ Q V) (ds : FunSupports (↑sd : Set 𝔸) d) (base : sd ⊆ D)
     (head : M.SafeDRev sem Q (fun _ => ∅) D a p)
-    (sa : RunsSafe M sem D (Tree.bind a d) p) (sb : RunsSafe M sem D (Tree.bind a e) p) :
-    RankAt M sem k D (Tree.bind a d) (Tree.bind a e) p := by
-  intro E act T t o q start fit yes
+    (sa : M.SafeDRev sem (fun _ => Set.univ) Sp D (Tree.bind a d) p) (sb : M.SafeDRev sem (fun _ => Set.univ) Sp D (Tree.bind a e) p) :
+    Demand M sem Sp k D (Tree.bind a d) (Tree.bind a e) p := by
+  intro E act T t o q start ok fit yes
   let σ := Cfg.one T t (Tree.bind a d) p o
   have ht : σ.pool.val t = some (Tree.bind a d, p) := FMap.val_single_self _ _
   obtain ⟨g, side⟩ := split_sideD16 ht fit
   have kg := start.known sa.supports
   have ids := Cfg.ids_of_supportsD16 kg.pool
-  have good := good_one_of_safeDRev sa (Finset.Subset.refl D) (stopOk_empty o) (fits_one_iff.mp fit)
-  have dst := good_one_of_safeDRev sb (Finset.Subset.refl D) (stopOk_empty o) (fits_one_iff.mp fit)
+  have good := good_one_of_safeDRev sa (Finset.Subset.refl D) ok (fits_one_iff.mp fit)
+  have dst := good_one_of_safeDRev sb (Finset.Subset.refl D) ok (fits_one_iff.mp fit)
   have fr := split_frelD16 (M := M) (d := d) ht fit side ids a
   have br := split_brelD16 (d := e) ht fit side (Finset.Subset.refl D) ids a
   rw [Cfg.setThr_self ht] at fr
   rw [show σ.setThr t (Tree.bind a e) p = _ from Cfg.setThr_oneD16 _ _ _ _ _ _] at br
   have one := start_split hW hM hE hI hsem ht kg side ds base
   have kept := kept_oneD16 (split_fitsD16 ht fit side a) head
-  exact pass_follow hW hM hE hI hsem k post mono
+  have tk : StopOk sem Sp ((Cfg.one T t (Tree.bind a e) p o).tok.val t) := by
+    change StopOk sem Sp ((tokOne t o).val t)
+    rw [tokOne_val_self]
+    exact ok
+  exact pass_follow_stop hW hM hE hI hsem k post
+    (fun w reach live => keep_token reach start.id (fun _ => tk) live) mono
     ⟨br, dst, start.known sb.supports, one.known head.supports, base, kept⟩
     (of_wsim (resume_splitRev hW) (fr good) k yes)
+
+
+theorem compose_right (k : Test.{u}) (post : Within (RankPost M sem sd Q d e) k)
+    (mono : ∀ D V, D ⊆ V → Q D ⊆ Q V) (ds : FunSupports (↑sd : Set 𝔸) d) (base : sd ⊆ D)
+    (head : M.SafeDRev sem Q (fun _ => ∅) D a p)
+    (sa : RunsSafe M sem D (Tree.bind a d) p) (sb : RunsSafe M sem D (Tree.bind a e) p) :
+    RankAt M sem k D (Tree.bind a d) (Tree.bind a e) p :=
+  fun E _ T t o q st => compose_right_stop hW hM hE hI hsem k (empty_post k post) mono ds base
+    head sa sb E T t o q st (stopOk_empty o)
 
 end Proofs
 
