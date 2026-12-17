@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `613e70952a`](https://github.com/hiloopai/silmaril-lean/commit/613e70952a2c11d432309be5d6a33336f20bffaa)
+[public releases through `347463e23c`](https://github.com/hiloopai/silmaril-lean/commit/347463e23ccd26f10b05be157796911230411a80)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
@@ -24,8 +24,11 @@ corrected tree laws at `af4f7fae` (notes through `bef25974`).
 The [subsequent proof at `3a3081d7`](#from-totality-to-read-only-discard)
 settles the return premise. [Section 7.13](#two-definitions-of-determinacy)
 changes determinacy in the manuscript at `4bbdd91b` and in Lean at
-`4b3f8f5b`. **Krishnaswami proves [all the revised standard
-laws](#satisfaction-of-the-revised-laws) at `e04d168e`.**
+`4b3f8f5b`. Krishnaswami proves [all the revised standard
+laws](#satisfaction-of-the-revised-laws) at `e04d168e` and
+[contextual soundness on runs](#getting-the-joint-conclusion-from-a-standard-derivation)
+at `7b667207`. **Source cutoff** for both notes and Lean is
+`990f4482dfe327f5a27021e26ae4f34469b577f9`.
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -116,8 +119,11 @@ covers safety, equations and effects on runs. See the
 [six original premises](comparisons/soundness-26b65f27.md#the-standard-heap)
 and the [three that remain in the new source theorem](#satisfaction-of-the-revised-laws).
 In particular, [guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md)
-is proved. Unrestricted semantic `Unif` and `DetSoundOrder` at
-concrete pool equality are separate questions. Enabling
+is proved. The proposed argument for unrestricted semantic `Unif`
+in §4.15 at `7b667207` still needs infinite behaviour to agree
+for states with the same image under the loop map. A child that
+outlives its round may still hold a name the map drops. The
+[determinacy question](#two-definitions-of-determinacy) is separate. Enabling
 [total read-only invariance](comparisons/total-invariant-on-runs.md)
 with arbitrary semantic premises is unsound.
 
@@ -321,6 +327,7 @@ nonblocking child before appending a stop.
 | `0112d1bc` · rows 8–9 | [Released at `85c8a515`](comparisons/krishnaswami-law-runs.md). `PoolLawRuns` gives ten thread laws, three laws with **segment** read-only premises and the base-tree bridge. Silmaril also covers [the four fork laws](comparisons/run-cong-thread-laws.md), [choice and lifted base prefixes](comparisons/run-cong-choice.md), [typed holes](comparisons/run-cong-holed.md) and [closed outcomes](comparisons/run-cong-closed.md). |
 | `d3fc7e26` and `85c8a515` · effects | `NbR.dagger` and `RoR.dagger` prove loop closure. The [direct `CDerOn.effR` induction](comparisons/krishnaswami-effect-gen.md#from-a-pool-promise-to-a-typing) works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs refinement from receiver to donor at flag `false`. The effect clause of an equation is `True`. |
 | `34af3519` · whole locks | [`NbR.acquireFull`](comparisons/krishnaswami-effect-gen.md#pool-guarantees) needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) can block at every proper share. |
+| `a7a37055` · L15 | In the source, Krishnaswami’s `SC.CEffRegR.acquire1` derives the effect `Fx.nbOnly.both δ` from the continuation’s **effect clause** at `δ` under the held lock, its invariant, updated obligation and frame. No continuation typing is required. The generator in the calculus is unchanged. |
 
 **Both determinacy premises are proved on the standard heap.**
 Silmaril’s [`RunEffects.DetSeq.standard`](deterministic-sequencing.md)
@@ -387,6 +394,10 @@ Krishnaswami’s `SSA.Machine.SafeDTot.not_divAt` uses the revised
 total predicate `SafeDTotRev True`. At the public cutoff, step 2
 and his three tree laws at `af4f7fae` are **source results**.
 Together they supply both read-only premises of `satOrder_std_ofTrees`.
+Import [`Silmaril.SSA.KrishnaswamiPoolRunsLaw.Thms`](comparisons/krishnaswami-pool-runs-law.md)
+for the conditional assembly at `09a15d4c`. The superseded discard
+test at `3e4adae7` excludes divergence only in the **first segment**.
+Its record and conditional theorems are isolated under `SSA.V3e4adae`.
 
 ### Satisfaction of the revised laws
 
@@ -407,10 +418,14 @@ and total read-only invariance (`RoInvAtR .tot`), each only where
 its rule is enabled. With those checks and two partial typings,
 `SC.Std.effR_forkJoin_of_der_runs` gives an immediate fork/join
 the effect of the corresponding sequence (E5). The table still
-[excludes acquire-acquire](#which-pool-equality). The source root reaches
-860 Lean modules at `e04d168e` (Lean tree
-`0d460dec894a7eabb96d2c07770df38b2428bfa9`, notes tree
-`11fd894e3e0c4b46825f97840ba156553027304c`).
+[excludes acquire-acquire](#which-pool-equality).
+
+At `990f4482` the source also gives `CDerOn.soundOrder_std_laws_ofConv`
+and `CEq.sound_std_order_laws_ofConv` in `SSA.SC.Std`. These take
+the tree reversal premise `Pool.DetConv` **unconditionally** and
+check `Unif` and total `roInv` only for enabled rules. The root
+reaches 866 Lean modules (tree `6f3bb770daa9763c29d761b19701a7cebc10ff17`).
+The 45 notes have tree `4adfbba777e2c874d6894b3e183aeba18b76940d`.
 
 **Silmaril proves [all eleven standard equations and observe-discard](comparisons/standard-laws-on-runs.md)**
 at either flag, given both run-valid endpoints. At a fitting part,
@@ -447,8 +462,18 @@ no invention of names. The SC and RA inductions drop `DetSeq` and
 `DetLoop`. The SC heap theorem still checks `law`, `det`, `fixUnif`
 and `roInv` where enabled.
 
-**Which version to import.** The public inductions below use the
-single-witness predicate. Fourteen Lean files change in the source.
+**Which version to import.** The public judgement below uses the
+single-witness predicate. For the manuscript proposal (F), Silmaril
+proves [leastness and equivalence to one witness](determinacy-closure.md).
+`SSA.RunEffects.DetClosure.standard_iff` works at every reservation
+on the standard heap, without a termination premise. `iff_single`
+works at any model satisfying the earlier `DetSeq` and `DetLoop`.
+The independent `seq` tests `Mid D′` at `D′` itself. Its `loop`
+allows an initial return unsupported by the private reservation.
+Krishnaswami’s constructors at `4b3f8f5b` use the larger-set test
+above and require support of the initial return.
+
+Fourteen Lean files change in the source at `4b3f8f5b`.
 Six more contain definitions or theorem types depending on `DetR`
 despite identical file contents. They are `SC/Conc/{EffOrder,
 EffOrderRules, EqPoolRunsLaw, EqPoolRunsTot}` and `SC/Std/{EffOrder,
@@ -470,18 +495,22 @@ at the start. Distinguish three steps of this hand argument.
   [`completion_replay`](../../../Silmaril/SSA/Refinement/DeterministicPools/Replay/Thms.lean)
   chooses a completion. For (M) one must relate it to the specified
   completion, even if the two runs learned different names.
-- **Sequencing.** Split a silent completion into a result of the
-  prefix and a completion of the selected continuation. Check the
-  first replay against the [observer that resumes the continuation](comparisons/run-cong-bind.md#how-the-return-is-handled).
+- **Sequencing.** A prefix can return while its children are still
+  live. To split the chosen completion, account for moves of those
+  children while the [observer runs the continuation](comparisons/run-cong-bind.md#how-the-return-is-handled).
 - **Feedback.** Use the finite number of rounds in the chosen
   silent completion. The observation to replay may still be infinite.
 
 Neither (F) nor the statement of (C) asks for the fresh-name
-generator Hν or the step condition Hn′ proposed in §7.11. On a
-model where the **single-witness** predicate is already closed
-under the precise clauses of (F), induction gives the converse
-inclusion. The two heap composition proofs make this a separate
-route to the standard-model result.
+generator Hν or the step condition Hn′ proposed in §7.11.
+Krishnaswami’s `Pool.DetConv` at
+`a7a37055ef5da069b6b796600e7369fc396dcac7` assumes support of
+the initial part and nondivergence beside **every** environment
+at every larger reservation. The source defines this proposition
+and proves `EqSemRuns.pool_detSoundOrder` from it (L28). The proof
+uses I0 to include a branch in the choice and the upper branch’s
+total triple to exclude divergence. Neither branch needs a
+nonblocking effect in that argument. General reversal remains open.
 
 ### Getting the joint conclusion from a standard derivation
 
@@ -495,7 +524,15 @@ transfers, `roInv` and `fixUnif` enabled. The
 shows the proof by cases on the judgement. It uses segment
 soundness for the published rules.
 
-**Rows 6–7 of §4.15.** For a derived region equation at either flag,
+**Rows 6–7 of §4.15.** In the source at
+`7b66720788ec135ba80a428a4c88e7e1df42ce7c`, Krishnaswami proves
+`HoledRuns.equivR` and `EquivRet.outPlus_closed_runs`.
+`CEq.ctxEqR_std_order_laws` takes the three enabled-rule checks
+above and gives `Fill.CtxEqRuns` for regions at either flag.
+It uses run validity of the hole programs and fillings. The
+earlier `Fill.CtxEqR` still asks for threadwise typings.
+
+**Independent public proof.** For a derived region equation at either flag,
 use `ctxEq_std_order d`. For a label equation, each invocation may
 supply a different input value. The following client works for every
 selection of rules. Both comparisons give equal, fault-free
