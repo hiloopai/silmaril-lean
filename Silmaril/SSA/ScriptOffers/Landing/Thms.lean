@@ -44,4 +44,15 @@ theorem reattach (h : a.landing k.pos k.peers k.image k.part k.token σ)
       ((a.cores (k.pos+1)).1, σ.setThr v.root u k.part, k.peers.2.2) :=
   Proofs.reattach k h fit ids side u state peer join peers
 
+omit [Nominal A X] in
+/-- A live selected child occurs in the landing and in every
+replacement of the parent. Its part and optional token are the
+reply's, and its tree is bound to the target continuation. -/
+theorem landing_child (h : a.landing k.pos k.peers k.image k.part k.token σ)
+    {s : A} {child : (thr A).Tr (Y ⊕ Z)} {p : Owned A}
+    (live : (a.cores (k.pos+1)).2.pool.val s = some (child, p)) :
+    s ≠ v.root ∧ σ.pool.val s = some (Tree.bind child (Tree.go d), p) ∧
+      σ.tok.val s = (a.cores (k.pos+1)).2.tok.val s :=
+  Proofs.landing_child k h live
+
 end SSA.Designated.SC.Std.ScriptOffers

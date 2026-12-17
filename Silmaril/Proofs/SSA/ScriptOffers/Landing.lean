@@ -72,4 +72,27 @@ theorem reattach (h : a.landing k.pos k.peers k.image k.part k.token σ)
   rw [← state]
   exact JRel.mk swapped join now subset_rfl peers
 
+omit [Nominal A X] in
+/-- A live selected child occurs in the landing and in every
+replacement of the parent. Its part and optional token are the
+reply's, and its tree is bound to the target continuation. -/
+theorem landing_child (h : a.landing k.pos k.peers k.image k.part k.token σ)
+    {s : A} {child : (thr A).Tr (Y ⊕ Z)} {p : Owned A}
+    (live : (a.cores (k.pos+1)).2.pool.val s = some (child, p)) :
+    s ≠ v.root ∧ σ.pool.val s = some (Tree.bind child (Tree.go d), p) ∧
+      σ.tok.val s = (a.cores (k.pos+1)).2.tok.val s := by
+  obtain ⟨b, pending, selected, out, _, removed, undo, bind, split⟩ := h
+  rw [← removed] at live ⊢
+  change b.pool.val s = _ at live
+  have no : s ∉ b.out.dom := by
+    intro hx
+    obtain ⟨_, _, _, off, _⟩ := undo.pend s hx
+    rw [off] at live
+    cases live
+  have neq : s ≠ v.root := fun eq => no (eq.symm ▸ FMap.mem_dom_of_eq_some out)
+  obtain ⟨_, held, rfl⟩ := bind.thr ((undo.same s no).1.trans live)
+  refine ⟨neq, split.pool.left held, ?_⟩
+  rw [← split.tok_left (FMap.mem_dom_of_eq_some held), bind.tok, undo.tok]
+  exact (FMap.val_erase_of_ne _ neq).symm
+
 end SSA.Designated.SC.Std.ScriptOffers.Proofs
