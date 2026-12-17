@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.KrishnaswamiTotalClosures.Conc.TotBelow.Thms
 
-/-! Run validity of the live threads of one pool.
+/-! Run validity and hereditary totality of the live threads of one pool.
 For **Neel Krishnaswami**’s SC semantics, *ssa-v2*, concurrent total runs §10.4. -/
 
 @[expose] public section
@@ -22,5 +22,12 @@ def ThreadwiseValid (M : Machine A S W) (sem : F → Set (Part A W F)) (D : Fins
     (σ : Cfg A S W F X) : Prop :=
   ∀ i c p, σ.pool.val i = some (c, p) → ∃ V Q Sp, V ⊆ D ∧
     ValidRuns M sem Q Sp V c p ∧ StopOk sem Sp (σ.tok.val i)
+
+/-- Each live thread has a hereditary proof at its current holding.
+The reservation, ceiling, lockset and posts can vary by thread. -/
+def EachTotCl (M : Machine A S W) (sem : F → Set (Part A W F)) (lvl : F → ℕ)
+    (D : Finset A) (σ : Cfg A S W F X) : Prop :=
+  ∀ i c p, σ.pool.val i = some (c, p) → ∃ V Q Sp m O, V ⊆ D ∧
+    TotCl M sem lvl Q Sp V c p m O ∧ StopOk sem (fun U => {r | ∃ K, r ∈ Sp K U}) (σ.tok.val i)
 
 end SSA.TotalRuns.Hereditary

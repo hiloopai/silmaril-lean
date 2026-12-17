@@ -96,4 +96,20 @@ theorem noAutonomousTail (l : ℕ) {E : Pool.Env ℕ (Heap ℕ) (Std.Fml ℕ) PU
   intro V
   exact Set.eq_empty_iff_forall_notMem.mpr fun _ ⟨_, e⟩ => e
 
+/-- Every live copy may start at its own zero cell. The fit check
+accounts for disjointness between copies and the observer. -/
+theorem parallel {E : Pool.Env ℕ (Heap ℕ) (Std.Fml ℕ) PUnit} [MulAction (FinPerm ℕ) E.Q]
+    {σ : Cfg ℕ (Std.modelD16 ℕ).sig (Heap ℕ) (Std.Fml ℕ) PUnit} {D : Finset ℕ} {q : E.Q}
+    (kn : Known E D σ q) (fit : Fits Std.Fml.sem σ (E.part q))
+    (copies : ∀ i c p, σ.pool.val i = some (c, p) → ∃ l ∈ D, c = program l ∧ p = (pre l, emp))
+    (r : E.Q) : ¬ DivAt M Std.Fml.sem E D σ q r := by
+  apply pool_not_divAt (lvl := fun _ => 0) Heap.w1 (Ref.ModelD16.mt_persAct Std.localActD16 Heap.w1)
+    Std.mt_equivariantD16 Std.mt_noInventD16 (Designated.SC.Std.thr ℕ).sem_smul kn fit _ r
+  intro i c p hit
+  obtain ⟨l, hl, rfl, rfl⟩ := copies i c p hit
+  refine ⟨{l}, _, _, _, _, Finset.singleton_subset_iff.mpr hl, hereditary l (Finset.mem_singleton_self l), ?_⟩
+  cases σ.tok.val i with
+  | none => exact fun _ => Set.eq_empty_iff_forall_notMem.mpr fun _ ⟨_, e⟩ => e
+  | some _ => exact fun _ _ ⟨_, e⟩ => e.elim
+
 end SSA.TotalRuns.Hereditary.Examples

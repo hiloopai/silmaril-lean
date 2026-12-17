@@ -3,7 +3,7 @@ module
 public import Silmaril.Proofs.SSA.TotalRuns.Hereditary.Descent
 public import Silmaril.SSA.KrishnaswamiPoolRunsRo.Thread.EffRConv.Thms
 
-/-! Initialize the proof with one tree and no assumptions on its derivation.
+/-! Initialize the open or still pool from the live trees.
 For **Neel Krishnaswami**’s SC semantics, *ssa-v2*, concurrent total runs §10.4. -/
 
 @[expose] public section
@@ -35,6 +35,23 @@ private theorem singleton (sub : D ⊆ U) (ct : Contract sem lvl cl o Q Sp m) (i
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj ht)
   rw [show (Cfg.one T j c p o).tok.val j = o from by cases o; rfl; exact FMap.val_single_self ..]
   exact ⟨Q, Sp, m, O, D, sub, ct, inv, h⟩
+
+include hw hp he hi hs in
+theorem pool_not_divAt (kn : Known E D σ q) (fit : Fits sem σ (E.part q)) (all : EachTotCl M sem lvl D σ)
+    (q' : E.Q) : ¬ DivAt M sem E D σ q q' := by
+  have each (i : A) : ∃ α, ∀ c p, σ.pool.val i = some (c, p) →
+      At M sem lvl False D (σ.tok.val i) α c p := by
+    cases ht : σ.pool.val i with
+    | none => exact ⟨0, fun _ _ e => by cases e⟩
+    | some entry =>
+      obtain ⟨c, p⟩ := entry
+      obtain ⟨V, Q, Sp, m, O, sub, ⟨α, layer⟩, stop⟩ := all i c p ht
+      refine ⟨α, fun _ _ eq => ?_⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj eq)
+      exact ⟨Q, Sp, m, O, V, sub, ⟨stop, False.elim, False.elim, False.elim⟩, False.elim, layer⟩
+  have cv : Covered M sem lvl False E (D, σ, q) (fun i => (each i).choose) :=
+    ⟨kn, fit, fun i => (each i).choose_spec, False.elim⟩
+  exact fun div => exclude hw hp he hi hs False.elim False.elim False.elim cv ⟨q', .inl div⟩
 
 include hw hp he hi hs in
 theorem not_divAt (h : TotCl M sem lvl Q Sp D c p m O) (sub : D ⊆ U)

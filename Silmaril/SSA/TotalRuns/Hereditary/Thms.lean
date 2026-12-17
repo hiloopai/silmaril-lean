@@ -42,6 +42,14 @@ theorem sound {σ : Cfg A S W F X}
     Sound M sem E (D, σ, q) :=
   Proofs.sound hw hp he hi hs kn fit val
 
+/-- Several live trees may start together with arbitrary compatible table
+entries, outbox, rest and observer. At every reachable observer endpoint
+there is no autonomous divergence. No I0 or lock ownership premise. -/
+theorem pool_not_divAt {σ : Cfg A S W F X}
+    (kn : Known E D σ q) (fit : Fits sem σ (E.part q)) (all : EachTotCl M sem lvl D σ)
+    (q' : E.Q) : ¬ DivAt M sem E D σ q q' :=
+  Proofs.pool_not_divAt hw hp he hi hs kn fit all q'
+
 /-- No finite interaction leads to autonomous divergence. The observer
 may move and the thread may stop. No global nonblocking assumption. -/
 theorem not_divAt {R : PostT A W F X} {Sp : PostP A W F} {m : WithTop ℕ} {O : Finset ℕ}
