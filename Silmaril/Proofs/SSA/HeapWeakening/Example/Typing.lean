@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.HeapWeakening.Example.Defs
+public import Silmaril.SSA.HeapWeakening.Defs
 
 /-! Use a two-element variant as in ObservationRelay.Example. The
 first block consumes the higher rank and may call the second. -/

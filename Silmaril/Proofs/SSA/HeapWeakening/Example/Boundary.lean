@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.HeapWeakening.Example.Defs
+public import Silmaril.SSA.HeapWeakening.Defs
 import Silmaril.SSA.RuleCorrespondence.Heap
 
 /-! The ordinary action post admits a reply at the old address. At
