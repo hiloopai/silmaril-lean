@@ -121,6 +121,9 @@ which the root leaves the pool. The case where it stays and general
 pool uniformity (`Unif`) remain open at this revision. The comparison
 does not remove `hU` or formalize the note's full two-read scenario.
 
+The [twelfth pass](krishnaswami-pool-lazy-back.md) splits the own steps,
+records parked tokens and proves two cases of the backward simulation.
+
 ## Source and checks
 
 The [five-path inventory][delta] records each file at
