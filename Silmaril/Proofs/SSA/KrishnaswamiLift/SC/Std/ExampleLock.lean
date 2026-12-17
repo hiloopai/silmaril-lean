@@ -3,7 +3,6 @@ module
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.ExampleLock.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.AssnLaws.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.OpLift.Thms
-public import Silmaril.SSA.KrishnaswamiStep2.Std.Eff.Thms
 public import Silmaril.SSA.KrishnaswamiLift.SC.Std.Defs
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Std/ExampleLock.lean
@@ -14,9 +13,8 @@ public section
 namespace SSA.V2cf150ea.SC.Std
 
 open Designated Designated.Ref Designated.SC Designated.SC.Std Nom SepAlg
-open _root_.SSA.Std (SBase SEOpD16 eff2c9BA eff29BA numTD16)
-open _root_.SSA.V60339516.Ref (CDerOn)
-open _root_.SSA.Std (half_pos' half_le_one)
+open SSA.Std (SBase SEOpD16 eff2c9BA eff29BA numTD16 half_pos' half_le_one)
+open SSA.V60339516.Ref (CDerOn)
 open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
@@ -42,7 +40,7 @@ theorem child2_der (μ : Mode) :
       fun _ h => absurd h (Finset.notMem_empty _)⟩) ?_)
     (entails_of_eq (by lg_simp; rw [halfF_assn, star_emp]))
   -- write
-  refine CDerOn.conseq ok μ (V2cf150ea.Ref.CDerOn.opL ok μ (f := SEOpD16.write) _ .unit
+  refine CDerOn.conseq ok μ (Ref.CDerOn.opL ok μ (f := SEOpD16.write) _ .unit
     (F := ((Designated.Ref.obsA (thr 𝔸) _ ((1 : ℕ) : WithTop ℕ) (insert 0 ∅)).star
       (heldA (1 / 2) half_pos' half_le_one (.var .z) lockR.wk)).star Assn.emp) ?_)
     (entails_of_eq (by
@@ -62,7 +60,7 @@ theorem child2_der (μ : Mode) :
         exact (star_acq _ _ _ _).symm))
   -- the exit
   refine CDerOn.conseq ok μ (P := (Designated.Ref.obsA (thr 𝔸) _ ((1 : ℕ) : WithTop ℕ) ∅).star halfF.wk.assn)
-    (V2cf150ea.Ref.CDerOn.exit (fun _ h => h.1.1) μ _ (Fx.le_refl _) fun γ q hq => hq)
+    (Ref.CDerOn.exit (fun _ h => h.1.1) μ _ (Fx.le_refl _) fun γ q hq => hq)
     (entails_of_eq ?_)
   show ((Designated.Ref.obsA (thr 𝔸) _ ((1 : ℕ) : WithTop ℕ) ((insert 0 (∅ : Finset ℕ)).erase 0)).star
     _).star _ = _
@@ -82,7 +80,7 @@ theorem rest2W_der (μ : Mode) :
         (Fx.both Fx.nbOnly (Fx.both Fx.detNb Fx.one)))))) := by
   unfold rest2W
   -- read, at the value `v'`
-  refine CDerOn.conseq ok μ (V2cf150ea.Ref.CDerOn.opL ok (Sg := specs 𝔸) μ (f := SEOpD16.read)
+  refine CDerOn.conseq ok μ (Ref.CDerOn.opL ok (Sg := specs 𝔸) μ (f := SEOpD16.read)
     _ (.var .z)
     (F := ((Designated.Ref.obsA (thr 𝔸) _ ⊤ (insert 0 ∅)).star
       (heldA (1 / 2) half_pos' half_le_one (.var (.s (.s .z))) lockR.wk.wk.wk)).star
@@ -106,7 +104,7 @@ theorem rest2W_der (μ : Mode) :
         rw [lockR_assn₄]
         exact (star_acq _ _ _ _).symm))
   -- join: the level `1` of the child is below `⊤`, and the lockset is empty
-  refine CDerOn.conseq ok μ (V2cf150ea.Ref.CDerOn.joinObs (fun _ h => h.1.1) μ (Q := halfF.wk.wk.wk)
+  refine CDerOn.conseq ok μ (Ref.CDerOn.joinObs (fun _ h => h.1.1) μ (Q := halfF.wk.wk.wk)
     (F := lockA (1 / 2) half_pos' half_le_one (.var (.s (.s (.s .z)))) lockR.wk.wk.wk.wk)
     (m := ⊤) (O := ∅)
     ⟨WithTop.coe_lt_top _, fun _ h => absurd h (Finset.notMem_empty _)⟩ ?_)
@@ -122,12 +120,12 @@ theorem rest2W_der (μ : Mode) :
         star_assoc]
       exact star_comm _ _))
   -- free
-  refine CDerOn.conseq ok μ (V2cf150ea.Ref.CDerOn.opL ok μ (f := SEOpD16.free) _ .unit
+  refine CDerOn.conseq ok μ (Ref.CDerOn.opL ok μ (f := SEOpD16.free) _ .unit
     (F := Designated.Ref.obsA (thr 𝔸) _ ⊤ ∅) ?_)
     (entails_of_eq (by lg_simp; rw [lockR_assn₄, free_preAt]; rfl))
   -- the exit
   refine CDerOn.conseq ok μ (P := (Designated.Ref.obsA (thr 𝔸) _ ⊤ ∅).star Assn.emp)
-    (V2cf150ea.Ref.CDerOn.exit (fun _ h => h.1.1) μ _ (Fx.le_refl _) fun γ q hq => hq)
+    (Ref.CDerOn.exit (fun _ h => h.1.1) μ _ (Fx.le_refl _) fun γ q hq => hq)
     (entails_of_eq (by
       rw [free_postAt, liftA_emp, obsA_wk]
       exact star_comm _ _))
@@ -138,7 +136,7 @@ theorem prog2_der (μ : Mode) :
       prog2 (Designated.Ref.obsA (thr 𝔸) [] ⊤ ∅) eff29BA) := by
   unfold prog2 eff29BA
   -- alloc
-  refine CDerOn.conseq ok μ (V2cf150ea.Ref.CDerOn.opL ok μ (f := SEOpD16.alloc) _ .unit
+  refine CDerOn.conseq ok μ (Ref.CDerOn.opL ok μ (f := SEOpD16.alloc) _ .unit
     (F := Designated.Ref.obsA (thr 𝔸) [] ⊤ ∅) ?_)
     (entails_of_eq (by rw [alloc_preAt, liftA_emp, emp_star]))
   -- newlock: `x ↦ 0` entails `x ↦ −`
@@ -148,7 +146,7 @@ theorem prog2_der (μ : Mode) :
       (liftA_mono (pt_entails_ptAny _ _)) (by lg_simp; rw [alloc_postAt_num, obsA_wk])
       (by rw [lockR_assn]))
   -- fork: the child takes a half of the lock
-  refine CDerOn.conseq ok μ (V2cf150ea.Ref.CDerOn.forkObs (fun _ h => h.1.1) μ (P := halfF) (Q := halfF)
+  refine CDerOn.conseq ok μ (Ref.CDerOn.forkObs (fun _ h => h.1.1) μ (P := halfF) (Q := halfF)
     (F := (lockA (1 / 2) half_pos' half_le_one (.var .z) lockR.wk).star
       (Designated.Ref.obsA (thr 𝔸) _ ⊤ ∅))
     (Φ := Assn.top) Assn.isPure_top (fun _ _ _ => trivial)

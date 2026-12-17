@@ -2,7 +2,6 @@ module
 
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.UnitDeadlock.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.AssnLaws.Thms
-public import Silmaril.SSA.KrishnaswamiStep2.Std.Eff.Thms
 public import Silmaril.SSA.KrishnaswamiLift.SC.Std.Defs
 import Silmaril.Proofs.SSA.KrishnaswamiLift.SC.Std.UnitDeadlock
 
@@ -14,15 +13,16 @@ public section
 namespace SSA.V2cf150ea.SC.Std
 
 open Designated Designated.Ref Designated.SC Designated.SC.Std Nom SepAlg
-open _root_.SSA.Std (SBase dlEff dlEffC)
-open _root_.SSA.Ref (CRuleD16)
-open _root_.SSA.V60339516.Ref (CDerOn)
+open SSA.Std (SBase dlEff dlEffC)
+open SSA.Ref (CRuleD16)
+open SSA.V60339516.Ref (CDerOn)
 open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
 variable {Ax : CAx (thr 𝔸)}
 
+/-- Type the child that needs a share of the lock. -/
 theorem dlChild_der (μ : Mode) :
     CDerOn (specs 𝔸).lift (eff 𝔸) Ax (fun _ => Vff77e904.Ref.CRule.NoEqEffectA1) (.reg μ
       (.arr .unit ((Designated.Ref.obsA (thr 𝔸) [.unit, Ty.base SBase.lck]
@@ -31,12 +31,14 @@ theorem dlChild_der (μ : Mode) :
       dlEffC) :=
   Proofs.dlChild_der μ
 
+/-- Type the partial program that joins the child while holding the lock. -/
 theorem dlProg_der :
     CDerOn (specs 𝔸).lift (eff 𝔸) Ax (fun _ => Vff77e904.Ref.CRule.NoEqEffectA1) (.reg .part
       (.arr .unit ((Designated.Ref.obsA (thr 𝔸) [.unit] ⊤ ∅).star Assn.emp) Fx.one)
       dlProg (Designated.Ref.obsA (thr 𝔸) [] ⊤ ∅) dlEff) :=
   Proofs.dlProg_der
 
+/-- A partial typing with no heap axioms can lack both unit predicates nb and ro. -/
 theorem n3 :
     CDerOn (specs 𝔸).lift (eff 𝔸) (fun _ _ _ _ => False) (fun _ => CRuleD16.NoEqEffect) (.reg .part
       (.arr .unit ((Designated.Ref.obsA (thr 𝔸) [.unit] ⊤ ∅).star Assn.emp) Fx.one)

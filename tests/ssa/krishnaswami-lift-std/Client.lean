@@ -46,4 +46,24 @@ theorem inRegions {R : Bool → SSA.Ref.CRuleD16 → Prop} (off : ∀ b, ¬ R b 
     TEqAt L (C.plug prog3) (C.plug exit7) P :=
   CEq.teqAt_ctx_std_inner (fun _ h => h.1.2 rfl) off (V60339516.SC.Std.prog3_eq false) hC
 
+/-- Allow eq-effect along with every rule except ro-inv and acquire₁. -/
+abbrev rules (_ : Bool) (c : SSA.Ref.CRuleD16) := c ≠ .roInv ∧ c ≠ .acquire1
+
+/-- Use the actual eq-effect rule to give alloc-free the effect of the constant exit. -/
+theorem changeEffect :
+    V60339516.Ref.CDerOn (specs A).lift (eff A) (ax A) rules
+      (.reg .part lty7 prog3' (Designated.Ref.obsA (thr A) [] ⊤ ∅) Fx.one) := by
+  have more : ∀ b c, Vff77e904.Ref.CRule.NoDetRoA1 c → rules b c :=
+    fun _ _ h => ⟨h.2, h.1.1.2⟩
+  have alloc := (prog3'_der (𝔸 := A)).mono more
+  have ret := (exit7_der (𝔸 := A)).mono more
+  refine .eqEffectReg (by decide) .part alloc ?_ ret
+  exact .law (by decide) (Ty := fun _ => False) (.ax (ax.allocFree (SSA.Std.numTD16 7) exit7))
+    (fun _ h => h.elim) alloc ret
+
+/-- Interpret the new effect on the run order, without a determinism or uniformity premise. -/
+theorem allocFreeEffect :
+    V4b3f8f5b.SC.CEffRegR lty7 (prog3' (𝔸 := A)) (Designated.Ref.obsA (thr A) [] ⊤ ∅) Fx.one :=
+  CDerOn.reg_effR_eq_std (fun _ h => h.2 rfl) (fun _ h => h.1 rfl) changeEffect
+
 end SSA.V2cf150ea.SC.Std.Client

@@ -1,9 +1,9 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiLift.Generic.AssnLaws.Thms
+public import Silmaril.SSA.KrishnaswamiLift.SC.Std.Defs
 public import Silmaril.SSA.KrishnaswamiPartialRo.Conc.SafetySound.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Std.UnitPred.Thms
-public import Silmaril.SSA.KrishnaswamiLift.SC.Std.Defs
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Std/UnitPred.lean
    Revision 2cf150eaba886f3be0bd3ebb420418dd3dac3aef. See NOTICES/KrishnaswamiSSA. -/
@@ -13,8 +13,8 @@ public section
 namespace SSA.V2cf150ea.SC.Std
 
 open Designated Designated.Ref Designated.SC Designated.SC.Std Nom SepAlg
-open _root_.SSA.V60339516.Ref (CDerOn)
-open _root_.SSA.Std (half_pos' half_le_one)
+open SSA.V60339516.Ref (CDerOn)
+open SSA.Std (half_pos' half_le_one)
 open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
@@ -39,7 +39,7 @@ theorem n1L_der {Ax : CAx (thr 𝔸)} (μ : Mode) :
     (entails_of_eq rfl)
   refine CDerOn.conseq ok μ
     (P := (Designated.Ref.obsA (thr 𝔸) _ ((1 : ℕ) : WithTop ℕ) ∅).star halfF.assn)
-    (V2cf150ea.Ref.CDerOn.exit (fun _ h => h.1.1) μ _ (Fx.le_refl _) fun _ _ hq => hq)
+    (Ref.CDerOn.exit (fun _ h => h.1.1) μ _ (Fx.le_refl _) fun _ _ hq => hq)
     (entails_of_eq ?_)
   show ((Designated.Ref.obsA (thr 𝔸) _ ((1 : ℕ) : WithTop ℕ) ((insert 0 (∅ : Finset ℕ)).erase 0)).star
     _).star _ = _

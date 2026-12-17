@@ -2,7 +2,6 @@ module
 
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.UnitDeadlock.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.AssnLaws.Thms
-public import Silmaril.SSA.KrishnaswamiStep2.Std.Eff.Thms
 public import Silmaril.SSA.KrishnaswamiLift.SC.Std.Defs
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Std/UnitDeadlock.lean
@@ -13,9 +12,8 @@ public section
 namespace SSA.V2cf150ea.SC.Std
 
 open Designated Designated.Ref Designated.SC Designated.SC.Std Nom SepAlg
-open _root_.SSA.Std (SBase dlEff dlEffC)
-open _root_.SSA.V60339516.Ref (CDerOn)
-open _root_.SSA.Std (half_pos' half_le_one)
+open SSA.Std (SBase dlEff dlEffC half_pos' half_le_one)
+open SSA.V60339516.Ref (CDerOn)
 open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
@@ -45,7 +43,7 @@ theorem dlChild_der (μ : Mode) :
     (entails_of_eq rfl)
   refine CDerOn.conseq ok μ
     (P := (Designated.Ref.obsA (thr 𝔸) _ ((1 : ℕ) : WithTop ℕ) ∅).star halfE.assn)
-    (V2cf150ea.Ref.CDerOn.exit (fun _ h => h.1.1) μ _ (Fx.le_refl _) fun _ _ hq => hq)
+    (Ref.CDerOn.exit (fun _ h => h.1.1) μ _ (Fx.le_refl _) fun _ _ hq => hq)
     (entails_of_eq ?_)
   show ((Designated.Ref.obsA (thr 𝔸) _ ((1 : ℕ) : WithTop ℕ) ((insert 0 (∅ : Finset ℕ)).erase 0)).star
     _).star _ = _
@@ -69,7 +67,7 @@ theorem dlProg_der :
       rw [obsA_wk, star_emp]
       exact star_comm _ _))
   -- fork: `held_1` is `held_½ ∗ lock_½`, and the child takes `lock_½`
-  refine CDerOn.conseq ok .part (V2cf150ea.Ref.CDerOn.forkObs (fun _ h => h.1.1) .part (P := halfE) (Q := halfE)
+  refine CDerOn.conseq ok .part (Ref.CDerOn.forkObs (fun _ h => h.1.1) .part (P := halfE) (Q := halfE)
     (F := (heldA (1 / 2) half_pos' half_le_one (.var .z) empR.wk).star
       (Designated.Ref.obsA (thr 𝔸) _ ⊤ (insert 0 ∅)))
     (Φ := Assn.top) Assn.isPure_top (fun _ _ _ => trivial)
@@ -102,7 +100,7 @@ theorem dlProg_der :
       ac_rfl))
   -- the exit
   refine CDerOn.conseq ok .part (P := (Designated.Ref.obsA (thr 𝔸) _ ⊤ ∅).star Assn.emp)
-    (V2cf150ea.Ref.CDerOn.exit (fun _ h => h.1.1) .part _ (Fx.le_refl _) fun γ q hq => hq)
+    (Ref.CDerOn.exit (fun _ h => h.1.1) .part _ (Fx.le_refl _) fun γ q hq => hq)
     (entails_of_eq (by
       rw [empR_assn₂]
       exact star_comm _ _))

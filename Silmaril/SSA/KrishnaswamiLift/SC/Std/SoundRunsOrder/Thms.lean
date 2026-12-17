@@ -1,8 +1,8 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiLift.SC.Std.Defs
 public import Silmaril.SSA.KrishnaswamiStep2.Conc.EqPoolRunsLaw.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Std.SoundRunsOrder.Thms
-public import Silmaril.SSA.KrishnaswamiLift.SC.Std.Defs
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Std/SoundRunsOrder.lean
    Revision 2cf150eaba886f3be0bd3ebb420418dd3dac3aef. See NOTICES/KrishnaswamiSSA. -/
@@ -12,12 +12,13 @@ public section
 namespace SSA.V2cf150ea.SC.Std
 
 open Designated Designated.Ref Designated.SC Designated.SC.Std Nom SepAlg
-open _root_.SSA.Std (sigD16 equivariantD16 noInventD16 localActD16)
-open _root_.SSA.Vff77e904.Ref (PoolForkLawsRuns PoolRoLawsOrder RoEndsTot satOrder_ofPool poolRoLawsOrder)
+open SSA.Std (sigD16 equivariantD16 noInventD16 localActD16)
+open SSA.Vff77e904.Ref (PoolForkLawsRuns PoolRoLawsOrder RoEndsTot satOrder_ofPool poolRoLawsOrder)
 open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
+/-- Assemble law satisfaction from fork, read-only, heap and observe-discard laws. -/
 theorem satOrder_std (hF : PoolForkLawsRuns (thr 𝔸) (eff 𝔸))
     (hRo : PoolRoLawsOrder (thr 𝔸) (eff 𝔸))
     (hAx : ∀ {Γ : Ctx sigD16} {ξ : Comp Γ} {k : sigD16.LTy} {L : LTyR (thr 𝔸).parts Γ k}
@@ -32,6 +33,7 @@ theorem satOrder_std (hF : PoolForkLawsRuns (thr 𝔸) (eff 𝔸))
   satOrder_ofPool equivariantD16 noInventD16 Heap.w1 localActD16 hF hRo
     (poolInnerLawsRuns equivariantD16 noInventD16 Heap.w1 not_blocked hAx hOD) b
 
+/-- Use read-only tree laws and total read-only ending for the read-only premise. -/
 theorem satOrder_std_ofTrees (hF : PoolForkLawsRuns (thr 𝔸) (eff 𝔸))
     (hRo : PoolRoLawsTrees (thr 𝔸)) (hEnd : RoEndsTot (thr 𝔸) (eff 𝔸))
     (hAx : ∀ {Γ : Ctx sigD16} {ξ : Comp Γ} {k : sigD16.LTy} {L : LTyR (thr 𝔸).parts Γ k}
