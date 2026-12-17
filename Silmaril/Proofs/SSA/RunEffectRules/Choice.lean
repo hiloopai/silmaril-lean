@@ -43,10 +43,10 @@ theorem progress_iff (eff : Reserved.CEffReg L r P δ) (nb : δ.nb) :
 /-- A local region's total-mode typing suffices at all named starts. -/
 theorem local_total (loc : r.Local) (v : (scTot T).ValidReg L r P) : OpenTotal r P := by
   intro γ q a D hd hp
-  obtain ⟨m,O,h⟩ : ∃ m O, q.2.Allows m O := by
+  obtain ⟨m, O, h⟩ : ∃ m O, q.2.Allows m O := by
     cases q.2 with
-    | none => exact ⟨⊤,∅,Or.inl rfl⟩
-    | obs m O => exact ⟨m,O,Or.inr rfl⟩
+    | none => exact ⟨⊤, ∅, Or.inl rfl⟩
+    | obs m O => exact ⟨m, O, Or.inr rfl⟩
   have safe : SafeAtT L γ D (r.den γ) q m O := v γ q a D hd hp m O h
   rw [Refinement.UniformDer.lift_local (CTm.den_local_reg hl hw r loc γ)] at safe ⊢
   exact Refinement.DeterministicPools.total_of_typed hw
@@ -58,10 +58,10 @@ this sufficient condition. Equality uses validity on runs on both sides. -/
 theorem choice_det (absorb : PoolRelRuns.Reg L (CTm.choice r r') r' P)
     (upper : Reserved.Reg .tot L r' P δ) (det : δ.det) (progress : r'.Local ∨ OpenTotal r' P) :
     PoolRelRuns.Reg L r r' P := by
-  obtain ⟨v,v',le⟩ := (ceqReg_pool_runs_le_iff' he hi hw h0 hl).mp absorb
+  obtain ⟨v, v', le⟩ := (ceqReg_pool_runs_le_iff' he hi hw h0 hl).mp absorb
   have total := progress.elim (fun loc => local_total he hi hw hl h0 loc upper.1) id
   have rev := Reserved.reverse he hi hw hl h0 le upper.2 det total
   exact (ceqReg_pool_runs_iff_le he hi hw h0 hl).mpr
-    ⟨absorb, (ceqReg_pool_runs_le_iff' he hi hw h0 hl).mpr ⟨v',v,rev⟩⟩
+    ⟨absorb, (ceqReg_pool_runs_le_iff' he hi hw h0 hl).mpr ⟨v', v, rev⟩⟩
 
 end SSA.RunEffects.Judgment.Proofs

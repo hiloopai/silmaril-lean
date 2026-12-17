@@ -19,7 +19,7 @@ calculi, models and proofs. See `notes/concurrent/theorems.md` T4 and
 `notes/concurrent/invariant-safety.md` §§7.1, 7.3, 7.9–7.10. The
 [revised rules][syntax] are at `aec6fb553e800aebde68380dab7b86ef6da49fba`.
 We use his [run effects][effects], typing and equality rules, including
-`SC/Conc/EqCongRuns` and `SC/Thread/PoolUnifEqRuns`.
+`SC/Conc/EqCongRuns` and [`SC/Thread/PoolUnifEqRuns`][uniform].
 
 At `85c8a51549491e30ec0193ed6b5333229ba071b8`, Krishnaswami's
 `SC/Conc/SoundOrder` proves the effect clause of typings given
@@ -30,6 +30,9 @@ At `da05da6f8d7475cbe0d10f7d96104f91d302e04c` he also proves
 `NbR.acquireFull` for the tree. His `SC/Conc/EqFalseOrder` at
 `6b3366834d34a53b474adca390c61f152ba427fc` supplies the two inner
 comparisons under the earlier calculus's soundness assumptions.
+At `16966ba38a52ddd4a18bec18a22e764e6636092a`, his
+`CDerOn.soundInRuns` uses validity and equality on runs with the
+segment effects `Es`. Its transfer cases require `KeepsEff Es`.
 
 Silmaril's [simultaneous induction][der] and [additional rules][extra]
 date from 17 December 2026. They adapt Krishnaswami's `soundIn`,
@@ -130,6 +133,7 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [choice]: ../../../../Silmaril/SSA/RunEffectRules/Choice/Thms.lean
 [prefixes]: run-cong-choice.md
 [threads]: run-cong-thread-laws.md
+[uniform]: krishnaswami-fix-unif-runs.md
 [simple]: ../../../../Silmaril/SSA/RunEffectRules/Guards/Thms.lean
 [laws]: ../../../../Silmaril/SSA/RunEffectRules/Nonblocking/Thms.lean
 [client]: ../../../../tests/ssa/run-effects/Rules.lean

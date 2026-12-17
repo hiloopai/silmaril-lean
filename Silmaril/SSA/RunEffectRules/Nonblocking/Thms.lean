@@ -34,7 +34,7 @@ theorem bind_model {π : Pred} (det : π = .det → SSA.SC.DetSeq T) : BindLaw T
 theorem bind_nb : BindLaw T .nb :=
   Proofs.bind_nb he hi hw hl
 
-/-- Neel's NbR.dagger on the invariant that records each part's support. -/
+/-- Krishnaswami's NbR.dagger on the invariant that records each part's support. -/
 theorem iter_nb : IterLaw T .nb :=
   Proofs.iter_nb he hi hw hl
 

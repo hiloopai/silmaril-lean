@@ -29,18 +29,18 @@ theorem yield (Es : EffSem I) (P : CAssn T (B :: Γ)) :
   | mk γ x =>
     have hx : supp x ⊆ D := Finset.subset_union_right.trans (by rwa [supp_cons] at hd)
     rw [CTm.den_retVar]
-    exact Designated.SC.CEffLab.stoup (ξ := ξ.c) (Es := Es) (LTyR.arr B P Fx.one).wk tag (γ,x) x (Fx.has_one tag) q hq D
+    exact Designated.SC.CEffLab.stoup (ξ := ξ.c) (Es := Es) (LTyR.arr B P Fx.one).wk
+      tag (γ, x) x (Fx.has_one tag) q hq D
       (Finset.union_subset hd hx) hp
 
-
 private theorem supportsNext {ξ' : Comp (B :: Γ)} (r : CTm T (B :: Γ) ξ' l .reg)
-    (env : supp γ ⊆ D) : FunSupports (↑D : Set A) (fun x : I.ty B => r.den (γ,x)) := by
-    intro σ fix x
-    change σ • r.den (γ,x) = r.den (γ,σ • x)
-    have eq : σ • r.den (γ,x) = r.den (σ • ((γ,x) : I.env (B :: Γ))) := CTm.den_smul σ r (γ,x)
-    rw [eq]
-    change r.den (σ • γ,σ • x) = r.den (γ,σ • x)
-    rw [smul_eq_of_fixes_supp (fun n hn => fix n (env hn))]
+    (env : supp γ ⊆ D) : FunSupports (↑D : Set A) (fun x : I.ty B => r.den (γ, x)) := by
+  intro σ fix x
+  change σ • r.den (γ, x) = r.den (γ, σ • x)
+  have eq : σ • r.den (γ, x) = r.den (σ • ((γ, x) : I.env (B :: Γ))) := CTm.den_smul σ r (γ, x)
+  rw [eq]
+  change r.den (σ • γ, σ • x) = r.den (γ, σ • x)
+  rw [smul_eq_of_fixes_supp (fun n hn => fix n (env hn))]
 
 variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
@@ -51,35 +51,35 @@ include h0
 /-- Retain the actual intermediate assertion while converting the effect of
 the generator alone. The continuation can use arbitrary thread nodes. -/
 theorem step {ξ' : Comp (B :: Γ)} {c : T.Tr (I.ty B)} {r : CTm T (B :: Γ) ξ' l .reg}
-    (seq : Binds T π c (fun x => r.den (γ,x)))
+    (seq : Binds T π c (fun x => r.den (γ, x)))
     (gen : EffAt (EffSem.std he hi hw hl) π (.arr B P Fx.one) γ D c q)
     (env : supp γ ⊆ D) (known : supp q.1 ⊆ D)
     (cont : Reserved.CEffReg L.wk r P δ) (tag : δ.has π) :
-    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ,x)) q := by
+    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ, x)) q := by
   have v := Reserved.fixed_of_segments h0 known gen
   have hd := supportsNext r env
   apply effect_bind he hi hw hl seq known hd v.2 (Reserved.UnitR.of_fixed v.1)
   rintro K x part hK hx hp ⟨⟨O, ha⟩, _⟩
-  have e := cont π tag (γ,x) (part,q.2.set O) ha K
+  have e := cont π tag (γ, x) (part, q.2.set O) ha K
     (by rw [supp_cons]; exact Finset.union_subset (env.trans hK) hx) hp
   simpa only [Reserved.EffAtR, Reserved.Exits, LTyR.fx_wk] using e
 
 /-- Only a separate determinacy promise needs a bind law. The
 read-only witness bounds the composite for every tree predicate. -/
 theorem step_tag {ξ' : Comp (B :: Γ)} {c : T.Tr (I.ty B)} {r : CTm T (B :: Γ) ξ' l .reg}
-    (seq : (g.both δ).ro ∨ ((g.both δ).det → Binds T .det c (fun x => r.den (γ,x))))
+    (seq : (g.both δ).ro ∨ ((g.both δ).det → Binds T .det c (fun x => r.den (γ, x))))
     (gen : ∀ tag, g.has tag → EffAt (EffSem.std he hi hw hl) tag (.arr B P Fx.one) γ D c q)
     (env : supp γ ⊆ D) (known : supp q.1 ⊆ D)
     (cont : Reserved.CEffReg L.wk r P δ) (tag : (g.both δ).has π) :
-    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ,x)) q := by
-  obtain ⟨hg,hc⟩ := Fx.has_both.mp tag
+    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ, x)) q := by
+  obtain ⟨hg, hc⟩ := Fx.has_both.mp tag
   rcases seq with ro | det
   · have pref := gen .ro ro.1
     have bound := step he hi hw hl h0 (bind_ro he hi hw hl _ _) pref env known cont ro.2
     refine ⟨exits_bind he hi hw hl (supportsNext r env) (Reserved.fixed_of_segments h0 known pref).2 ?_,
       Reserved.RoR.unit bound.2 π⟩
     rintro K x part hK hx hp ⟨⟨O, ha⟩, _⟩
-    have e := cont π hc (γ,x) (part,q.2.set O) ha K
+    have e := cont π hc (γ, x) (part, q.2.set O) ha K
       (by rw [supp_cons]; exact Finset.union_subset (env.trans hK) hx) hp
     simpa only [Reserved.Exits, LTyR.fx_wk] using e.1
   · exact step he hi hw hl h0 (bind_tag he hi hw hl tag det) (gen π hg) env known cont hc
@@ -101,7 +101,7 @@ theorem op {fr : Prop} (spec : sp.Valid fr)
     (yield (ξ := ξ) _ ((liftA T (sp.postAt v.lg e)).star F.wk))
     tag (Fx.has_both.mpr ⟨hg, Fx.has_one tag⟩) γ q hq D hd hp
   change EffAt (EffSem.std he hi hw hl) tag (.arr (S.etrg f) _ Fx.one) γ D
-    (Tree.bind (Tree.thrF (I.act f (I.val v.lg γ))) (fun x => (CTm.retVar T Γ ξ (S.etrg f)).den (γ,x))) q at a
+    (Tree.bind (Tree.thrF (I.act f (I.val v.lg γ))) (fun x => (CTm.retVar T Γ ξ (S.etrg f)).den (γ, x))) q at a
   simp only [CTm.den_retVar, Tree.bind_ret] at a
   exact a
 
@@ -118,7 +118,7 @@ theorem opFresh (spec : sp.Valid True)
     (yield (ξ := ξ) _ (((liftA T (sp.postAt v.lg e)).star F.wk).and Assn.fresh))
     tag (Fx.has_both.mpr ⟨hg, Fx.has_one tag⟩) γ q hq D hd hp
   change EffAt (EffSem.std he hi hw hl) tag (.arr (S.etrg f) _ Fx.one) γ D
-    (Tree.bind (Tree.thrF (I.act f (I.val v.lg γ))) (fun x => (CTm.retVar T Γ ξ (S.etrg f)).den (γ,x))) q at a
+    (Tree.bind (Tree.thrF (I.act f (I.val v.lg γ))) (fun x => (CTm.retVar T Γ ξ (S.etrg f)).den (γ, x))) q at a
   simp only [CTm.den_retVar, Tree.bind_ret] at a
   exact a
 
@@ -136,8 +136,8 @@ theorem observe {U : Assn I.toInterpretation (B :: Γ)} {r : CTm T (B :: Γ) ξ.
   intro π tag γ q hq D hd hp
   refine step_tag he hi hw hl h0 (seq.imp_right fun h det => h det γ) ?_ hd hp cont tag
   intro tag hg
-  have ne : (((liftA T (U.subst w)).star F).sat γ).Nonempty := ⟨q,hq⟩
-  obtain ⟨u,f,⟨hu,ht,ho⟩,hf,hj⟩ := hq
+  have ne : (((liftA T (U.subst w)).star F).sat γ).Nonempty := ⟨q, hq⟩
+  obtain ⟨u, f, ⟨hu, ht, ho⟩, hf, hj⟩ := hq
   have huD := supp_state_sub ((supp_left_of_join hw hj).trans hp)
   have eq : u = stPart T u.1.1 := Prod.ext (Prod.ext rfl ht) ho
   rw [eq] at hj
@@ -154,7 +154,7 @@ theorem observe {U : Assn I.toInterpretation (B :: Γ)} {r : CTm T (B :: Γ) ξ.
   have a := eff_step hw hl (P' := Next) γ id (fun _ _ => rfl) (supports_observe U γ)
     (Machine.Acts.op (.observe (U.fam γ) (functional γ ne))) triple post
     (fun x h hx f hf z j =>
-      ⟨⟨stPart T h, f, ⟨hx.1,rfl,rfl⟩, hf,j⟩, hx.2.trans (T.val_eq w γ).symm⟩)
+      ⟨⟨stPart T h, f, ⟨hx.1, rfl, rfl⟩, hf, j⟩, hx.2.trans (T.val_eq w γ).symm⟩)
     (yield (ξ := ξ) (EffSem.std he hi hw hl) Next tag (Fx.has_one tag)) hu
     (gen tag hg γ ne _ hu D hd huD) hf hj hd hp
   simp only [CTm.den_retVar, id_eq, Tree.bind_ret] at a

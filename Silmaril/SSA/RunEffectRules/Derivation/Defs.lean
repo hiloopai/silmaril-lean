@@ -31,9 +31,9 @@ def RegionSeq (r : CTm T Γ ξ l .reg) (δ : Fx) : Prop :=
   match r with
   | .slet t s => δ.ro ∨ (δ.det → ∀ γ, Binds T .det (s.den γ) (t.den γ))
   | .op f v s => δ.ro ∨ (δ.det → ∀ γ,
-      Binds T .det (Tree.thrF (I.act f (I.val v.lg γ))) (fun x => s.den (γ,x)))
+      Binds T .det (Tree.thrF (I.act f (I.val v.lg γ))) (fun x => s.den (γ, x)))
   | .observe B U s => δ.ro ∨ (δ.det → ∀ γ,
-      Binds T .det (Tree.thrF (I.observe B (U.fam γ))) (fun x => s.den (γ,x)))
+      Binds T .det (Tree.thrF (I.observe B (U.fam γ))) (fun x => s.den (γ, x)))
   | _ => True
 
 /-- At a read-only entry all three tags propagate. At any other entry
@@ -104,13 +104,15 @@ def Guard (c : SSA.Ref.CRuleD16) (a : CJudg T 𝓔) : Prop :=
 the original one-step relation. Erasing checks gives the original CDerOn. -/
 inductive CheckedOn (Sg : Specs I.toInterpretation) (𝓔 : CEffAlg T) (Ax : CAx T)
     (R : Bool → SSA.Ref.CRuleD16 → Prop) : CJudg T 𝓔 → Prop where
-  | node {c a} {X : CJudg T 𝓔 → Prop} : R a.flag c → Guard c a → RunOrder.Ref.CStep Sg.lift 𝓔 Ax X c a →
+  | node {c a} {X : CJudg T 𝓔 → Prop} : R a.flag c → Guard c a →
+      RunOrder.Ref.CStep Sg.lift 𝓔 Ax X c a →
       (∀ j, X j → CheckedOn Sg 𝓔 Ax R j) → CheckedOn Sg 𝓔 Ax R a
 
 /-- For an unannotated rule set, check only steps whose premises are
 derivable with that same rule set. -/
 def Admissible (Sg : Specs I.toInterpretation) (𝓔 : CEffAlg T) (Ax : CAx T)
     (R : Bool → SSA.Ref.CRuleD16 → Prop) : Prop :=
-  ∀ c a, R a.flag c → RunOrder.Ref.CStep Sg.lift 𝓔 Ax (RunOrder.Ref.CDerOn Sg.lift 𝓔 Ax R) c a → Guard c a
+  ∀ c a, R a.flag c → RunOrder.Ref.CStep Sg.lift 𝓔 Ax (RunOrder.Ref.CDerOn Sg.lift 𝓔 Ax R) c a →
+    Guard c a
 
 end SSA.RunEffects.Judgment

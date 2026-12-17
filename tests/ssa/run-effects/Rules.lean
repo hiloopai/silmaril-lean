@@ -56,8 +56,8 @@ private theorem child : Der (.reg .part (.arr .unit ((obsAny T [.unit]).star U.w
     (ret (ξ := .nil)) (((Designated.Ref.obsA T [] U.lv ∅).star U.assn).and pre.ceil) Fx.one) := by
   refine .conseq (fun _ => trivial) .part
     (.app (fun _ => trivial) .part (.stoup (fun _ => trivial) .part) .unit (Fx.le_refl _)) ?_
-  rintro γ q ⟨⟨u,f,hu,hf,hj⟩,_⟩
-  exact ⟨u,f,⟨hu.1,by rw [hu.2]; intro bad; cases bad⟩,hf,hj⟩
+  rintro γ q ⟨⟨u, f, hu, hf, hj⟩, _⟩
+  exact ⟨u, f, ⟨hu.1, by rw [hu.2]; intro bad; cases bad⟩, hf, hj⟩
 
 private def detachedFx := Fx.nbOnly.both (Fx.one.both (Fx.nbOnly.both Fx.one))
 
@@ -75,17 +75,17 @@ local instance : SepAlg (LPart ℕ (Heap ℕ) T.Fml) := NomSepAlg.toSepAlg ℕ
 
 -- The empty owned state satisfies the input and has a fitting start.
 private theorem initial : (emp : LPart ℕ (Heap ℕ) T.Fml) ∈ pre.sat .unit :=
-  ⟨emp,emp,⟨SSA.Std.Body.mem_sem_emp.mpr rfl,rfl⟩,rfl,join_emp _⟩
+  ⟨emp, emp, ⟨SSA.Std.Body.mem_sem_emp.mpr rfl, rfl⟩, rfl, join_emp _⟩
 
 example : Pool.HasStart (model ℕ).sig ((model ℕ).lab k) T.sem ∅ emp := by
   apply Reserved.Admits.hasStart (c := spawn.den .unit)
-  refine ⟨{0}, emp, 0, ⟨FMap.empty,FMap.empty⟩, none,
+  refine ⟨{0}, emp, 0, ⟨FMap.empty, FMap.empty⟩, none,
     Pool.start_still (by simp [supp_emp]) (by simp) (by simp [supp_emp]), ?_⟩
   exact ⟨_, Pool.fitsAt_closed (w := emp) (join_emp emp)⟩
 
 example : Pool.NbR (model ℕ).Mt T.sem (fun _ => ∅) ∅ (spawn.den .unit) emp := by
   have h : Reserved.Reg .part out spawn pre detachedFx := valid spawned
-  exact (h.2 .nb ⟨trivial,trivial,trivial,trivial⟩ .unit emp initial ∅
+  exact (h.2 .nb ⟨trivial, trivial, trivial, trivial⟩ .unit emp initial ∅
     (by exact supp_subset (fun _ _ => rfl)) (by change supp (emp : Part ℕ (Heap ℕ) T.Fml) ⊆ ∅; rw [supp_emp])).2
 
 private abbrev LocalDer := CheckedOn (specs ℕ) (eff ℕ) Ax (fun _ _ => True)
@@ -148,7 +148,7 @@ private theorem inv : LocalDer (.reg .part (((out.and .emp).star .emp).seq Fx.on
 example : (emp : LPart ℕ (Heap ℕ) T.Fml) ∈ idlePre.sat .unit ∧
     Reserved.Reg .part (((out.and .emp).star .emp).seq Fx.one)
       (ret (ξ := .nil)) idlePre (Fx.one.both Fx.one) :=
-  ⟨⟨emp,emp,⟨rfl,rfl⟩,rfl,join_emp _⟩,localValid inv⟩
+  ⟨⟨emp, emp, ⟨rfl, rfl⟩, rfl, join_emp _⟩, localValid inv⟩
 
 private abbrev Extra := ExtendedOn (specs ℕ) (eff ℕ) Ax (fun _ _ => True)
 
@@ -179,7 +179,7 @@ private theorem totalInv : LocalDer (.reg .tot (((out.and .emp).star .emp).seq F
   intro _ γ q _ a f _ D _ _ D' e w h
   change (model ℕ).Mt.SegEnd D (Tree.cut (Tree.ret _)) a.1.1 D' e w at h
   rw [Tree.cut_ret] at h
-  exact ⟨_,h.of_ret.1,h.of_ret.2.1⟩
+  exact ⟨_, h.of_ret.1, h.of_ret.2.1⟩
 
 example : Reserved.Reg .tot (((out.and .emp).star .emp).seq Fx.one)
     (ret (ξ := .nil)) idlePre (Fx.one.both Fx.one) := localValid totalInv
@@ -192,11 +192,11 @@ private theorem lock : Extra (.reg .part (after 1 one_pos (le_refl 1)) takeLock
       (held 1 one_pos (le_refl 1)) Fx.one) :=
     .app (fun _ => trivial) .part (.stoup (fun _ => trivial) .part) .unit (Fx.le_refl _)
   exact .acquire1 trivial (fun bad => by cases bad) (extend (fromDer cont))
-    ⟨False.elim,False.elim,fun _ => ⟨rfl,trivial⟩⟩
+    ⟨False.elim, False.elim, fun _ => ⟨rfl, trivial⟩⟩
 
 example (γ : (model ℕ).env context) : ((before 1 one_pos (le_refl 1)).sat γ).Nonempty ∧
     Reserved.Reg .part (after (A := ℕ) 1 one_pos (le_refl 1)) takeLock (before 1 one_pos (le_refl 1)) Fx.nbOnly :=
-  ⟨⟨_,before_mem _ _ _ γ⟩,extraValid lock⟩
+  ⟨⟨_, before_mem _ _ _ γ⟩, extraValid lock⟩
 
 -- The right projection feeds every input back. Nonblocking alone
 -- does not promise that the loop returns.
@@ -231,7 +231,7 @@ private def readPre : CAssn T cellCtx :=
 
 private theorem readCell : LocalDer (.reg .part (.arr .unit .top Fx.one) get readPre (Fx.one.both Fx.one)) := by
   let sp := (specs ℕ).sp SEOpD16.read
-  refine .node (c := .op) (X := Der) trivial (Or.inl ⟨trivial,trivial⟩)
+  refine .node (c := .op) (X := Der) trivial (Or.inl ⟨trivial, trivial⟩)
     (.op (𝓔 := eff ℕ) (Sg := (specs ℕ).lift) (F := .emp) (F' := .top) (ε := Fx.one)
       .part sp.liftAnn loc (numTD16 1) (fun _ => trivial) ?_ (pureRet _)) (fun _ => fromDer)
   exact (sp.lift_exch_iff _ _ _ _ _).mpr fun _ _ _ => trivial

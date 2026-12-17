@@ -35,7 +35,7 @@ theorem author (h : Meaning j) : j.SafeRuns ∧ j.EffR := by
   cases j with
   | reg => exact (author_iff trivial).mp h
   | lab => exact (author_iff trivial).mp h
-  | eqReg => exact ⟨⟨PoolRelRuns.Reg.valid h, PoolRelRuns.Reg.valid (PoolRelRuns.Reg.symm h)⟩,trivial⟩
-  | eqLab => exact ⟨⟨PoolRelRuns.Lab.valid h, PoolRelRuns.Lab.valid (PoolRelRuns.Lab.symm h)⟩,trivial⟩
+  | eqReg => exact ⟨⟨PoolRelRuns.Reg.valid h, PoolRelRuns.Reg.valid (PoolRelRuns.Reg.symm h)⟩, trivial⟩
+  | eqLab => exact ⟨⟨PoolRelRuns.Lab.valid h, PoolRelRuns.Lab.valid (PoolRelRuns.Lab.symm h)⟩, trivial⟩
 
 end SSA.RunEffects.Judgment.Proofs

@@ -32,9 +32,9 @@ variable {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
   {c : SSA.Ref.CRuleD16} {a : CJudg T 𝓔}
 
 private theorem both_eq {g δ : Fx} (le : g.le δ) : g.both δ = δ := by
-  rcases g with ⟨a,b,c⟩
-  rcases δ with ⟨x,y,z⟩
-  have eq {p q : Prop} (h : q → p) : (p ∧ q) = q := propext ⟨And.right, fun t => ⟨h t,t⟩⟩
+  rcases g with ⟨a, b, c⟩
+  rcases δ with ⟨x, y, z⟩
+  have eq {p q : Prop} (h : q → p) : (p ∧ q) = q := propext ⟨And.right, fun t => ⟨h t, t⟩⟩
   change Fx.mk (a ∧ x) (b ∧ y) (c ∧ z) = _
   rw [eq le.1, eq le.2.1, eq le.2.2]
 
@@ -54,11 +54,8 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
     (check : Guard c a) (ty : a.IsTy) : Meaning a := by
   let 𝒮 := scRunsSafety (T := T) he hi hw hl spec
   have sg := EffGens.std he hi hw hl spec 𝓔 act
-  have fresh : ∀ f, Sg.fresh f → (Sg.sp f).Valid True := fun f hf a b h hh g w hj => by
-    obtain ⟨O, h1, h2, h3⟩ := spec f a b h hh g w hj
-    refine ⟨O,h1,h2,fun o ho => ?_⟩
-    obtain ⟨B,x,h',w',e1,e2,e3,e4,e5,e6⟩ := h3 o ho
-    exact ⟨B,x,h',w',e1,e2,e3,e4,e5,fun _ => e6 hf⟩
+  have fresh : ∀ f, Sg.fresh f → (Sg.sp f).Valid True :=
+    fun f hf => (propext ⟨fun _ => trivial, fun _ => hf⟩ : Sg.fresh f = True) ▸ spec f
   have gen : ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg}
       {P : CAssn T Γ} {φ : Fx} (g ε : 𝓔.E Γ), (∀ π, 𝓔.pred π g → φ.has π) →
       Reserved.CEffReg L r P (φ.both (𝓔.fx ε)) → Reserved.CEffReg L r P (𝓔.fx (𝓔.seq g ε)) :=
@@ -125,7 +122,7 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
           (supports_mono env (supports_act v.lg γ)) known)
         (seq_check check)
         (weak hr.2 ((𝓔.fx_wk _).trans ((Fx.both_le_right _ _).trans (𝓔.fx_seq _ _)))))
-      exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1,hp⟩
+      exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1, hp⟩
   | opFresh μ _ v e hf _ exch hpost =>
     have hr := Reserved.Reg.conseq hpost (Spec.lift_post_entails_fresh exch)
     simp only [Guard] at check
@@ -137,7 +134,7 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
           (supports_mono env (supports_act v.lg γ)) known)
         (seq_check check)
         (weak hr.2 ((𝓔.fx_wk _).trans ((Fx.both_le_right _ _).trans (𝓔.fx_seq _ _)))))
-      exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1,hp⟩
+      exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1, hp⟩
   | observe μ e hf ho hr =>
     simp only [Guard] at check
     refine ⟨?_, ?_⟩
@@ -148,7 +145,7 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
           (supports_mono env (supports_observe _ γ)) known)
         (seq_check check)
         (weak hr.2 ((𝓔.fx_wk _).trans ((Fx.both_le_right _ _).trans (𝓔.fx_seq _ _)))))
-      exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1,hp⟩
+      exact Fx.le_iff.mpr fun π hp => Fx.has_both.mpr ⟨(Fx.has_both.mp ((𝓔.fx_seq _ _).has hp)).1, hp⟩
   | fork hΦ hent hP hc hr =>
     refine ⟨SafeRel.ValidReg.fork ((𝒮.rel .part).fork rfl) hP
       (hc.1.conseq (hΦ.and_ceil_entails hent)) hr.1, ?_⟩
@@ -157,7 +154,7 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
       (Reserved.CEffReg.author_iff.mp child.2) child.1
       (Reserved.CEffReg.author_iff.mp (weak hr.2 (𝓔.fx_wk _))))) ?_
     exact 𝓔.fx_gen _ _ 𝓔.pred_fork fun π hp =>
-      Fx.has_both.mpr ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).1,𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).2⟩
+      Fx.has_both.mpr ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).1, 𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).2⟩
   | join hr =>
     exact ⟨SafeRel.ValidReg.join ((𝒮.rel .part).join rfl) hr.1,
       gen _ _ (fun π hp => (𝓔.not_joinT π _ hp).elim) (Reserved.CEffReg.author_iff.mpr CEffRegR.none)⟩
@@ -168,7 +165,8 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
     cases μ <;> exact SafeRel.ValidReg.detach safe.detach empty hr.1
   | newlock μ prec hH hr =>
     refine ⟨?_, gen _ _ 𝓔.pred_newlock
-      (Reserved.CEffReg.author_iff.mpr (CEffRegR.newlock he hi hw hl prec (Reserved.CEffReg.author_iff.mp (weak hr.2 (𝓔.fx_wk _)))))⟩
+      (Reserved.CEffReg.author_iff.mpr (CEffRegR.newlock he hi hw hl prec
+        (Reserved.CEffReg.author_iff.mp (weak hr.2 (𝓔.fx_wk _)))))⟩
     let safe := 𝒮.rel μ
     cases μ <;> exact SafeRel.ValidReg.newlock safe.newlock prec hH hr.1
   | acquire μ hb hr =>
@@ -221,7 +219,7 @@ theorem typing_step (act : 𝓔.ActValid) (h : RunOrder.Ref.CStep Sg.lift 𝓔 A
       (Reserved.CEffReg.author_iff.mp child.2) child.1
       (Reserved.CEffReg.author_iff.mp (weak hr.2 (𝓔.fx_wk _))))) ?_
     exact 𝓔.fx_gen _ _ 𝓔.pred_fork fun π hp =>
-      Fx.has_both.mpr ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).1,𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).2⟩
+      Fx.has_both.mpr ⟨𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).1, 𝓔.has_fx.2 (𝓔.pred_par _ _ _ hp).2⟩
   | joinTotal hb hr =>
     exact ⟨SafeRel.ValidReg.joinT ((𝒮.rel .tot).joinT rfl) hb hr.1,
       gen _ _ (fun π hp => (𝓔.not_joinT π _ hp).elim) (Reserved.CEffReg.author_iff.mpr CEffRegR.none)⟩

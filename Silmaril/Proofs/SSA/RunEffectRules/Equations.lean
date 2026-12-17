@@ -34,11 +34,8 @@ include he hi hw hl h0 spec
 theorem equation_step (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
     (check : Guard c a) (eq : ¬ a.IsTy) : Meaning a := by
   let E := SSA.SC.EqSemRuns.pool T he hi hw hl
-  have fresh : ∀ f, Sg.fresh f → (Sg.sp f).Valid True := fun f hf a b h hh g w hj => by
-    obtain ⟨O, h1, h2, h3⟩ := spec f a b h hh g w hj
-    refine ⟨O,h1,h2,fun o ho => ?_⟩
-    obtain ⟨B,x,h',w',e1,e2,e3,e4,e5,e6⟩ := h3 o ho
-    exact ⟨B,x,h',w',e1,e2,e3,e4,e5,fun _ => e6 hf⟩
+  have fresh : ∀ f, Sg.fresh f → (Sg.sp f).Valid True :=
+    fun f hf => (propext ⟨fun _ => trivial, fun _ => hf⟩ : Sg.fresh f = True) ▸ spec f
   cases h with
   | reflReg ih =>
     exact CEqRegRuns.refl (E := E) hw ih.1
@@ -169,7 +166,7 @@ theorem equation_step (h : RunOrder.Ref.CStep Sg.lift 𝓔 Ax Meaning c a)
   | law _ _ hr hs =>
     rcases check with agree | tree
     · exact agree.ceqReg he hi hw h0 hr.1 hs.1
-    · exact (ceqReg_pool_runs_iff hw).mpr ⟨hr.1,hs.1,poolEqAt_of_runs hr.1 hs.1 tree⟩
+    · exact (ceqReg_pool_runs_iff hw).mpr ⟨hr.1, hs.1, poolEqAt_of_runs hr.1 hs.1 tree⟩
   | _ => exact (eq trivial).elim
 
 end SSA.RunEffects.Judgment.Proofs

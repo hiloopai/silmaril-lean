@@ -37,21 +37,21 @@ include h0
 /-- Retain the actual intermediate assertion while converting the effect of
 the generator alone. The continuation can use arbitrary thread nodes. -/
 theorem step {ξ' : Comp (B :: Γ)} {c : T.Tr (I.ty B)} {r : CTm T (B :: Γ) ξ' l .reg}
-    (seq : Binds T π c (fun x => r.den (γ,x)))
+    (seq : Binds T π c (fun x => r.den (γ, x)))
     (gen : EffAt (EffSem.std he hi hw hl) π (.arr B P Fx.one) γ D c q)
     (env : supp γ ⊆ D) (known : supp q.1 ⊆ D)
     (cont : Reserved.CEffReg L.wk r P δ) (tag : δ.has π) :
-    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ,x)) q :=
+    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ, x)) q :=
   Proofs.step he hi hw hl h0 seq gen env known cont tag
 
 /-- Only a separate determinacy promise needs a bind law. The
 read-only witness bounds the composite for every tree predicate. -/
 theorem step_tag {ξ' : Comp (B :: Γ)} {c : T.Tr (I.ty B)} {r : CTm T (B :: Γ) ξ' l .reg}
-    (seq : (g.both δ).ro ∨ ((g.both δ).det → Binds T .det c (fun x => r.den (γ,x))))
+    (seq : (g.both δ).ro ∨ ((g.both δ).det → Binds T .det c (fun x => r.den (γ, x))))
     (gen : ∀ tag, g.has tag → EffAt (EffSem.std he hi hw hl) tag (.arr B P Fx.one) γ D c q)
     (env : supp γ ⊆ D) (known : supp q.1 ⊆ D)
     (cont : Reserved.CEffReg L.wk r P δ) (tag : (g.both δ).has π) :
-    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ,x)) q :=
+    Reserved.EffAtR π L D (Tree.bind c fun x => r.den (γ, x)) q :=
   Proofs.step_tag he hi hw hl h0 seq gen env known cont tag
 
 variable {f : S.EOp} (sp : Spec I.toInterpretation f)

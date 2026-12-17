@@ -49,13 +49,13 @@ theorem sletLab_of_guard (ok : LabelSeq (.slet t s) N)
   have hg := Finset.subset_union_left.trans env
   have v := body.1 γ e q a D env known
   have ef := body.2 π γ e hp q a D env known
-  rcases ok γ e ⟨q,a⟩ with ro | det
+  rcases ok γ e ⟨q, a⟩ with ro | det
   · have er := bind_label he hi hw hl (bind_ro he hi hw hl _ _) hg known
       v (body.2 .ro γ e ro q a D env known) exit.2
     refine ⟨exits_bind he hi hw hl ((t.funSupports_den γ).mono (Finset.coe_subset.mpr hg))
       (v.inter ef.1) ?_, Reserved.RoR.unit er.2 π⟩
-    rintro U x p hK hx hq ⟨⟨O,hO⟩,tag⟩
-    exact (exit.2 π γ x tag (p,q.2.set O) hO U (Finset.union_subset (hg.trans hK) hx) hq).1
+    rintro U x p hK hx hq ⟨⟨O, hO⟩, tag⟩
+    exact (exit.2 π γ x tag (p, q.2.set O) hO U (Finset.union_subset (hg.trans hK) hx) hq).1
   · exact bind_label he hi hw hl (bind_tag he hi hw hl hp det) hg known v ef exit.2
 
 variable {u : CTm T Γ ξ (.prod k j) (.lab j)}
@@ -66,7 +66,7 @@ theorem fix_of_guard (ok : Feedback t u N)
   refine ⟨Designated.Ref.SafeRel.ValidLab.fix (scRuns_loop he hw hi hl) (scRuns_seq he hw hi hl)
     exit.1 body.1, ?_⟩
   intro π γ e tag q a D hd hp
-  rcases ok γ e ⟨q,a⟩ with ro | det
+  rcases ok γ e ⟨q, a⟩ with ro | det
   · exact fixAt_ro he hi hw hl exit.2 body ro tag a hd hp
   cases π with
   | ro => exact fixAt_ro he hi hw hl exit.2 body tag tag a hd hp
@@ -86,9 +86,9 @@ theorem fixRank_of_guard {O : S.Ty} {M : LTyR T.parts (O :: Γ) j}
       | inr x =>
         intro w a
         change w ∈ (M.ex.wk (A := O)).at γ x
-        have a' : w ∈ (M.lower ρ hρ).at (γ.1,γ.2) x := a
+        have a' : w ∈ (M.lower ρ hρ).at (γ.1, γ.2) x := a
         rw [LTyR.at_lower] at a'
-        obtain ⟨m,_,hm⟩ := a'
+        obtain ⟨m, _, hm⟩ := a'
         rw [LTyR.at_wk, LTyR.at_ex]
         exact ⟨m, hm⟩
     · cases e with
