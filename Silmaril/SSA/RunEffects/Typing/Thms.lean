@@ -31,7 +31,7 @@ theorem At.ret {x : I.lab l} (hx : supp x ⊆ D) (post : q ∈ L.at γ x)
     (fx : (L.fx x).has π) : At π L γ D (Tree.ret x) q :=
   let ⟨O,ho⟩ := Obs.exists_lockset q.2
   ⟨(Ro.ret (SSA.Ref.supports_ret_of hx)).holds π, .ret (SSA.Ref.supports_ret_of hx)
-    (fun _ _ => ⟨⟨O, by rwa [ho], fun _ => ho⟩, fx⟩)⟩
+    (fun _ _ => ⟨⟨O, by rwa [ho]⟩, fx⟩)⟩
 
 theorem At.bot : At π L γ D ⊥ q :=
   ⟨Ro.bot.holds π, .bot _ _ _ _⟩
