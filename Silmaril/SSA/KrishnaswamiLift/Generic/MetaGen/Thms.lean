@@ -190,3 +190,7 @@ theorem cDerOn_iff_gen (hS : ∀ c, c.isGen = true → R false c) (hI : ¬ R fal
   ⟨fun h => CDerOn.gen hS hI hE hE' h hj, CJudg.Gen.toOn hS⟩
 
 end SSA.V2cf150ea.Ref
+
+namespace SSA.V60339516.Ref.CDerOn
+export SSA.V2cf150ea.Ref.CDerOn (block_lab block_reg gen gen_lab gen_of_noFrame gen_reg of_bot)
+end SSA.V60339516.Ref.CDerOn
