@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `de2c19a1d0`](https://github.com/hiloopai/silmaril-lean/commit/de2c19a1d0a52bd9332b7b5a06817657d6cec722)
+[public releases through `5792690260`](https://github.com/hiloopai/silmaril-lean/commit/5792690260e46535f5fda49baa1d8f942d72d12e)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
@@ -319,6 +319,10 @@ intermediate value may omit.
 [`RunEffects.DetLoop.standard`](deterministic-loops.md) gives one
 deterministic bound for the entire loop, even if the private names
 in bounds for its finite approximations vary.
+[Use the two proofs together for SC and non-atomic RA](comparisons/krishnaswami-sound-runs.md#use-both-determinacy-proofs).
+The worked example unfolds a loop inside a label binding and
+recovers the effect by inner equality. It disables four rules at
+both flags (`law`, `det`, `fixUnif` and `roInv`).
 
 **Separate release after `34af3519`.** Krishnaswami’s
 [inner-equation comparisons](comparisons/krishnaswami-eq-false-order.md)
@@ -395,12 +399,27 @@ For (F), the remaining general question is **reversal** (C).
 Assume W1, equivariance, no invention of names, locality and I0.
 If `r ≤ s`, `s` satisfies (F) and cannot diverge at any start
 with a motionless observer, does `s ≤ r` follow?
-The proposed proof (M) replays every observation from any silently
-completed pool, up to a permutation fixing the names known at the
-start. See the [existing reversal for an exiting base tree](comparisons/deterministic-pools.md).
-Sequencing must also account for the observer that takes a result
-and resumes the continuation. For a loop, the proposed induction
-uses the finite number of rounds taken to reach the silent end.
+The proposed lemma (M) replays every observation from **any**
+silently completed pool, up to a permutation fixing the names known
+at the start. Distinguish three steps of this hand argument.
+
+- **Base tree.** Silmaril proves [reversal for an exiting deterministic
+  bound](comparisons/deterministic-pools.md).
+  [`completion_replay`](../../../Silmaril/SSA/Refinement/DeterministicPools/Replay/Thms.lean)
+  chooses a completion. For (M) one must relate it to the specified
+  completion, even if the two runs learned different names.
+- **Sequencing.** Split a silent completion into a result of the
+  prefix and a completion of the selected continuation. Check the
+  first replay against the [observer that resumes the continuation](comparisons/run-cong-bind.md#how-the-return-is-handled).
+- **Feedback.** Use the finite number of rounds in the chosen
+  silent completion. The observation to replay may still be infinite.
+
+Neither (F) nor the statement of (C) asks for the fresh-name
+generator Hν or the step condition Hn′ proposed in §7.11. On a
+model where the **single-witness** predicate is already closed
+under the precise clauses of (F), induction gives the converse
+inclusion. The two heap composition proofs make this a separate
+route to the standard-model result.
 
 ### Getting the joint conclusion from a standard derivation
 
