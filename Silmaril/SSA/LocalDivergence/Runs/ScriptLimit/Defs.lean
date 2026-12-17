@@ -199,4 +199,9 @@ structure Renewal (J : Set (X × Owned A)) (sc : Finset A) (c : X → (thr A).Tr
       (w.word.line k).label = .cont v.root (.inr z) p o ∧
       (due i → ∃ j < k, (w.word.line j).outside = some true) ∧ F (i+1) (side k).2.2 z p
 
+/-- A test on one isolated thread. In any table and frame, its
+steps can change the scheduler reservation but leave the pool intact. -/
+def Stutters (u : (thr A).Tr Y) (t : A) (p : Owned A) (o : Option (thr A).Fml) : Prop :=
+  ∀ T g i B N σ, Step (model A).Mt (thr A).sem (Cfg.one T t u p o) g i B N σ → σ = Cfg.one T t u p o
+
 end SSA.Designated.SC.Std.ScriptLimit

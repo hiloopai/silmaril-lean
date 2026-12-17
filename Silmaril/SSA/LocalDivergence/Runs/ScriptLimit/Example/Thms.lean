@@ -1,0 +1,61 @@
+module
+
+public import Silmaril.SSA.LocalDivergence.Runs.ScriptLimit.Example.Defs
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Example.Contrast
+
+/-!
+# Residual children are essential even after a projected return
+
+Independent work on **Neel Krishnaswami**, *ssa-v2*,
+`notes/concurrent/refinement.md` §4.15 (T5),
+`8f748f171b5da6d8445bcfbf3fd90d1a9a075193`.
+See `NOTICES/KrishnaswamiSSA`.
+-/
+
+public section
+
+namespace SSA.Designated.SC.Std.ScriptLimit.Example
+
+open Nom SepAlg Pool
+open LockBudget (Config Stage Phase observer names run share system table scheduled)
+open LockBudget.Child (Live Input invariant source target erase entry)
+open scoped Pointwise ProdAlg
+
+attribute [local instance] SplitJoin.nominalFormula SplitJoin.nominalTokens SplitJoin.sepOwned
+
+noncomputable section
+
+/-- A single fork and a binary choice give two reachable entries
+at exactly the same reservation, with all fields except the child
+tree unchanged. Both keep that child live. -/
+theorem contrast : ∃ D good bad, Contrast D good bad :=
+  Proofs.contrast
+
+/-- Positive certificate, using a coherent stream for any batch
+length. The child communicates through the existing lock. -/
+theorem service_plan :
+    Plan names (invariant ℕ) source target erase (fun _ => True) Service := by
+  refine ⟨fun i => ⟨i, le_rfl, trivial⟩, ?_⟩
+  rintro i v ⟨w, side, _, offer, read, marks⟩ _
+  exact ⟨w, offer, fun _ => .inl ⟨side, read, marks⟩⟩
+
+variable {D : Finset ℕ} {good bad : Config} {due : ℕ → Prop} {i : ℕ}
+  {P : ℕ → Site observer (Input ℕ) → Prop}
+
+/-- Even arbitrarily long finite service on the same word cannot
+fund a plan for the counting child. -/
+theorem Contrast.no_plan (h : Contrast D good bad) (plan : Plan names (invariant ℕ) source target erase due P) :
+    ¬ P i (site D bad) :=
+  fun init => h.fails (plan.infs LockBudget.Child.square h.badEntry init)
+
+/-- No finite renewal predicate on the observer, projected input
+and part can certify even the positive entry. It would certify the
+negative one at exactly the same phase. -/
+theorem Contrast.no_renewal (h : Contrast D good bad)
+    {F : ℕ → Phase → Input Unit → Owned ℕ → Prop}
+    (start : Site.observed F erase i (site D good)) :
+    ¬ Renewal (E := observer) (invariant ℕ) names source erase due F :=
+  fun r => h.no_plan (r.plan LockBudget.Child.square) start
+
+end
+end SSA.Designated.SC.Std.ScriptLimit.Example

@@ -8,6 +8,7 @@ import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Preimage
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Limit
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Equation
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Renewal
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Idle
 
 /-!
 # Feedback from scripts of projected rounds
@@ -136,5 +137,19 @@ theorem Renewal.plan {F : ℕ → E.Q → Z → Owned A → Prop}
     (h : Renewal (E := E) J sc c τ due F) (sq : Square (poolEqRuns A) Q J J' sc c d τ) :
     Plan sc J c d τ due (Site.observed (E := E) F τ) :=
   Proofs.renewal sq h
+
+omit [Nominal A X] in
+/-- Extract a backed stream from a sound marked pool with an idle
+root. Any open batch can sit in place of that root. Its peers can
+fork and communicate arbitrarily. -/
+theorem Stutters.stream {u : (thr A).Tr Y} (h : Stutters u v.root v.part (v.pool.tok.val v.root))
+    (head : v.pool.pool.val v.root = some (u, v.part))
+    (known : Known E v.names v.pool v.state)
+    (sound : Sound (model A).Mt (thr A).sem E (v.names, v.pool, v.state))
+    (yes : Infs (model A).Mt (thr A).sem E v.names v.pool v.state)
+    (c : X → (thr A).Tr (Y ⊕ X)) (τ : X → Z) (n : ℕ) :
+    ∃ (w : Query v Z) (side : ℕ → Peers E), w.rounds = n ∧ w.offered c τ ∧
+      Reading w (fun _ => True) side ∧ w.word.marked :=
+  Proofs.idle_stream h head known sound yes c τ n
 
 end SSA.Designated.SC.Std.ScriptLimit
