@@ -89,8 +89,21 @@ def Guard (c : SSA.Ref.CRuleD16) (a : CJudg T 𝓔) : Prop :=
     match a with
     | .eqReg _ _ r r' P => AgreeAtRuns r r' P ∨ ∀ γ, PoolEqTRuns T (r.den γ) (r'.den γ)
     | _ => True
-  | .fixUnif | .fixUnifN | .congOp | .congOpFresh | .congObserve | .congFork
+  | .eqMeet | .eqExLab | .fixUnif | .fixUnifN | .congOp | .congOpFresh | .congObserve | .congFork
   | .congJoin | .congDetach | .congNewlock | .congAcquire | .congRelease | .congDestroy => False
   | _ => True
+
+/-- Evidence that one derivation uses only checked instances. This wraps
+the original one-step relation. Erasing checks gives the original CDerOn. -/
+inductive CheckedOn (Sg : Specs I.toInterpretation) (𝓔 : CEffAlg T) (Ax : CAx T)
+    (R : Bool → SSA.Ref.CRuleD16 → Prop) : CJudg T 𝓔 → Prop where
+  | node {c a} {X : CJudg T 𝓔 → Prop} : R a.flag c → Guard c a → CStep Sg 𝓔 Ax X c a →
+      (∀ j, X j → CheckedOn Sg 𝓔 Ax R j) → CheckedOn Sg 𝓔 Ax R a
+
+/-- For an unannotated rule set, check only steps whose premises are
+derivable with that same rule set. -/
+def Admissible (Sg : Specs I.toInterpretation) (𝓔 : CEffAlg T) (Ax : CAx T)
+    (R : Bool → SSA.Ref.CRuleD16 → Prop) : Prop :=
+  ∀ c a, R a.flag c → CStep Sg 𝓔 Ax (CDerOn Sg 𝓔 Ax R) c a → Guard c a
 
 end SSA.RunEffects.Judgment
