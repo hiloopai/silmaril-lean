@@ -1,0 +1,76 @@
+# Local totality at assertion members
+
+**[Neel Krishnaswami][notice]**, *ssa-v2*, `notes/concurrent/total-runs.md`
+§10.7 (P6) and `notes/concurrent/invariant-safety.md` §7.12, introduced
+`TotClLocalEnds` at `aa55df56b101537cecd84b3411535fad12ca07fb`. At
+`f103e7f4d8610c940e6caaf04c34d377ca9d05e1` he proved the fitting-start
+repair, refuted the unrestricted tree claim with an empty lock invariant
+and described the region argument informally.
+
+**The unrestricted premise also fails for an actual local region.** The
+[program][defs] and [proofs][api] below are independent additions. They
+use an inhabited, precise lock invariant and a precondition that admits
+fitting inputs. Neel's repaired fork laws and standard soundness retain
+their original scope.
+
+## One child with two tags
+
+Use the [standard heap assertion][starts] owning address `a` and a whole
+unheld lock protecting address `b`. Add the level and lockset obligation
+required of a fork-first child. Use the same resource formula on return.
+The pure guard `a = b ∨ tag = right` restricts only the left branch.
+
+| Admitted input | Fitting pool | Program |
+| --- | --- | --- |
+| Left, `a = b` | Impossible | Take the recursive back edge forever |
+| Right, `a ≠ b` | Exists | Return unit |
+| Right, `a = b` | Impossible | Return unit |
+
+When the addresses coincide, the lock table and the thread would have
+to own the same cell. At such a part every supported tree refines the
+supported unit return on runs. That return preserves the resources and
+obligation, so hereditary validity descends to the program. The left
+branch denotes bottom. Unfolding any original total triple at bottom
+gives a contradiction, even with freely chosen posts, levels and lockset.
+There is no divergent execution from a fitting start.
+
+## Proof index
+
+Names are under `SSA.FittingEnds`. The historical premise and endpoint
+test are `SSA.Vaa55df56.Ref.TotClLocalEnds` and `CTotEnds`.
+
+| Question | Lean evidence |
+| --- | --- |
+| Does the counterexample meet the semantic total premise of fork-first? | `Counter.isLocal`, `Counter.pure_guard`, `Counter.typed` at the full unit effect |
+| Can the input fit? | `Counter.fitting_input` gives genuine starts. `Counter.failure` gives a supported entry excluding every original total triple. |
+| Is the unrestricted premise true on the standard heap? | `Counter.not_totEnds`, `Counter.not_totClLocalEnds` refute it for every infinite name type with decidable equality. |
+| Is the example derivably total? | `Standard.ends_of_derivation`, `Counter.not_derived` use earlier standard soundness for the selected rules. |
+
+The derivability results assume `∀ b, R b .fixUnif → (poolEqRuns A).Unif`.
+The counterexample needs no uniformity hypothesis. The original total
+typing induction gives `CTotEnds` even without locality. The hereditary
+law premise ranges over all semantically valid regions.
+
+## Public import
+
+Run `make check CHECK_TARGETS=+Silmaril.SSA.FittingLocalTotal.Thms`.
+Save the following as `Client.lean` and run `lake env lean Client.lean`.
+
+```lean
+module
+import Silmaril.SSA.FittingLocalTotal.Thms
+
+open SSA SSA.Designated.SC.Std SSA.FittingEnds
+open scoped ProdAlg
+
+example : ¬ Vaa55df56.Ref.TotClLocalEnds (thr ℕ) := Counter.not_totClLocalEnds
+
+example : ∃ q ∈ (Counter.pre (A := ℕ)).sat (((((), (2 : ℕ)), (1 : ℕ)), (0 : ℕ)), .inr ()),
+    ∀ D : Finset ℕ, Pool.HasStart (model ℕ).sig Unit (thr ℕ).sem D q.1 :=
+  Counter.fitting_input 0 1 2 (by decide)
+```
+
+[notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[defs]: ../../../../Silmaril/SSA/FittingLocalTotal/Defs.lean
+[api]: ../../../../Silmaril/SSA/FittingLocalTotal/Thms.lean
+[starts]: fitting-effect-starts.md
