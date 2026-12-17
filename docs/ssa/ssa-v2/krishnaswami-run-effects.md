@@ -4,13 +4,18 @@ Import [`Silmaril.SSA.KrishnaswamiRunEffects.Thms`][api] to use
 `SSA.SC.CEffRegR` and `SSA.SC.CEffLabR`. Each promise checks both
 the program and the destination of every return.
 
-**[Neel Krishnaswami][notice]** wrote the eight Lean modules and proofs
-from *ssa-v2*, `notes/concurrent/invariant-safety.md` §7, at
-`8534662a670c931932688fa01a0e2080c3c3ea1b` (17 December 2026).
-The first three files in the [source manifest](delta-run-effects.tsv)
-are unchanged from `4b7f6b5085ac930ff26a10957c82338f8e0799eb`.
-The [name table](run-effects-names.tsv) maps all 131 source declarations
-to kernel constants. Each original name is also exported by its header.
+**[Neel Krishnaswami][notice]** wrote the nine effect modules and
+proofs indexed here, from *ssa-v2*, `notes/concurrent/invariant-safety.md`
+§7. The [source manifest](delta-run-effects.tsv) gives each file’s
+SHA-256 and public import at `94785256fc1e5de0db30162f6e0627b0279c56d8`
+(17 December 2026).
+
+- The first three files are unchanged from `4b7f6b5085ac930ff26a10957c82338f8e0799eb`.
+- The first eight are unchanged from `8534662a670c931932688fa01a0e2080c3c3ea1b`.
+- The ninth, `EffRBind`, adds nonblocking sequencing and the implication
+  from determinacy under I0. The [name table](run-effects-names.tsv)
+  gives all 152 declarations and 14 constructors, recursors and fields.
+  Each source name resolves to the listed kernel constant.
 
 Silmaril supplies the imports, [compatibility proofs][compat] and
 [client][client]. The [original port][notice], [segment effects](krishnaswami-run-order.md),
@@ -30,6 +35,7 @@ names to `SSA.SC`, unless qualified.
 | [EffR][pool] | `RoR` bounds the tree by a **single** return or by bottom. `DetR` uses a deterministic base tree lifted by `thrF`. Its support and the comparison may use `D ∪ s` for a finite witness `s`. `NbR` compares joint deadlock with bottom at the specified stop post. `UnitR.of_le` makes each tag a lower set. `nbR_iff` alone guarantees neither validity nor termination. |
 | [EffREnd][end] | `LeRet.exists_end` reaches the exact return beside a quiet observer at a fitting start. `ret_unique`, `not_bot` and `mem_post` in the same namespace require `HasStart`. Without it, distinct returns can bound the same tree. `RoR.forget` uses support for the part and code. |
 | [EffRSeq][seq] | `RoR.bind` needs a supported continuation, read-only behavior at an admitted return and validity of the composite. `NbR.fork` checks validity and nonblocking for each legal split and fresh ID, with the handle in the parent’s part. Both use W1, persistence, equivariance and no invention. |
+| [EffRBind][bind] | `NbR.bind` requires a valid **nonblocking prefix**, a supported continuation that is nonblocking at every admitted result, and validity of the composite. `NbR.node` specializes it to an action. Both use the same machine laws as `RoR.bind` and allow arbitrary stop posts. `NbR.thrF` and `DetR.nbR` require I0. |
 | [EffRSeg][seg] | `RoR.of_piSafe`, `DetR.of_piSafe` and `NbR.of_piSafe` migrate segment promises. All use segment safety and I0, which excludes machine steps returning `some ∅`. The first two also use the machine laws of `RoR.bind` and support of the owned state. The last needs a monotone stop post. |
 | [EffRFrame][frame] | `RoR.frame` and `DetR.frame` use W1 and formula equivariance. `NbR.frame` also needs run validity with empty stop post. |
 | [EffOrder][terms] | `ExitsAt` checks validity for the requested destination tag at **D**. `EffAtR` conjoins it with `UnitR`. `CEffRegR.of_le` and `CEffLabR.of_le` transfer each promise **to the lower term**, using W1. `CEffReg.toRuns` and `CEffLab.toRuns` require the segment safety and standard effect premises, including I0. |
@@ -38,9 +44,15 @@ names to `SSA.SC`, unless qualified.
 
 W1 is the support-union law for joined resources. W1, machine and
 formula equivariance, I0 and support of the program by `D` suffice
-for Silmaril’s `SSA.RunEffects.Reserved.nb_of_author_det`. This conclusion
+for Krishnaswami’s `DetR.nbR`. Silmaril’s
+`SSA.RunEffects.Reserved.nb_of_author_det` applies this theorem. Its conclusion
 is about the pool. A typing with an extra `nb` promise also needs the
 destination check. An outcome count alone cannot detect a blocked branch.
+
+For a [principal stop][stop], Silmaril’s
+`SSA.RunEffects.Reserved.nb_stop` requires only validity for the chosen
+stop post. That post need not be empty or monotone. Validity excludes
+a faulty stop. A step can then remove the sole live thread.
 
 ## Why I0 matters
 
@@ -90,11 +102,13 @@ lake build --wfail +Silmaril.SSA.KrishnaswamiRunEffects.Thms \
   +Silmaril.SSA.Refinement.UniformSwap.Example.Thms
 lake env lean -DwarningAsError=true tests/ssa/krishnaswami/AuthorEffects.lean
 lake env leanchecker --fresh Silmaril.SSA.KrishnaswamiRunEffects.Thms
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 8 KrishnaswamiRunEffects
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 9 KrishnaswamiRunEffects
 make check CHECK_TARGETS='+Silmaril.SSA.KrishnaswamiRunEffects.Thms'
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
 
+[stop]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Stop/Thms.lean
+[bind]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thread/EffRBind/Thms.lean
 [blocked]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Blocking/Thms.lean
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [api]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thms.lean

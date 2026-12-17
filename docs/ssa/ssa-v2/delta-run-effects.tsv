@@ -7,3 +7,4 @@ lean/SSA/SC/Thread/EffRFrame.lean	84fe10f5e5cbc17784d987ff8d30007deff535dcb3f100
 lean/SSA/SC/Conc/EffOrder.lean	d3cb411edbd6b9e2dca41c6db0c422466ceca8bce2be6631c0a3864b216bedfa	Silmaril.SSA.KrishnaswamiRunEffects.Conc.EffOrder.Thms
 lean/SSA/SC/Conc/EffOrderRules.lean	ee7fe537287d9de40e206927243fcd1473f0d847f8d3734661dd66c795c849d8	Silmaril.SSA.KrishnaswamiRunEffects.Conc.EffOrderRules.Thms
 lean/SSA/SC/Std/EffOrder.lean	ff9f260534715d75814c7b46bb4e180460038f9cf3a73114f0d6408a6efd734e	Silmaril.SSA.KrishnaswamiRunEffects.Std.EffOrder.Thms
+lean/SSA/SC/Thread/EffRBind.lean	4c04b68ac9d6f65cdbb17d78e55c905a33e2141f089f4ba13694e788bbd87996	Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffRBind.Thms

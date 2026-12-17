@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffRSeq.Thms
+public import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffRBind.Thms
 public import Silmaril.SSA.KrishnaswamiRunEffects.Conc.EffOrder.Thms
 public import Silmaril.SSA.RunEffects.Reserved.Thms
 
@@ -10,7 +10,7 @@ public import Silmaril.SSA.RunEffects.Reserved.Thms
 Silmaril compares its implementation of §7 at `0af874d6` with
 **Neel Krishnaswami**’s pool predicates, start condition and typing clauses
 at `8534662a`. The identifications require no machine laws. The implication
-from determinacy to nonblocking uses a separate no-blocking hypothesis.
+from determinacy to nonblocking applies his later theorem at `94785256`.
 -/
 
 public section
@@ -60,7 +60,7 @@ theorem nb_of_author_det (hw : NomSepAlg.W1 A W) (he : M.Equivariant)
     (hs : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
     (hc : Supports (↑D : Set A) c) (h : Pool.DetR M sem D c p) :
     Pool.NbR M sem (fun _ => ∅) D c p :=
-  DetR.nb hw he h0 hs hc h
+  Pool.DetR.nbR hw he hs h0 hc h
 
 end SSA.RunEffects.Reserved
 
