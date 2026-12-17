@@ -34,7 +34,8 @@ theorem proof_totClO_iff {α : Ordinal.{u}} : TotClO M sem lvl α Q Sp D c p m O
         ∃ β, β < α ∧ (M.SafeDTFRev True sem lvl (TotClO M sem lvl β) Q Sp D c p m O ∨
           TotClBelow M sem (TotClO M sem lvl β) Q Sp D c p m O)) := by
   rw [TotClO]
-  simp only [exists_prop, TotClBelow]
+  delta TotClBelow
+  simp only [exists_prop]
 
 theorem TotClO.proof_mono_rank {α α' : Ordinal.{u}} (h : α ≤ α')
     (hs : TotClO M sem lvl α Q Sp D c p m O) : TotClO M sem lvl α' Q Sp D c p m O := by
