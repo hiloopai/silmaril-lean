@@ -6,7 +6,12 @@ text in *ssa-v2*. This adaptation is published with his permission.
 ## Default import
 
 Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean)
-for the current collection. The [observer editions](../../docs/ssa/ssa-v2/krishnaswami-4648594c.md)
+for the current collection. Krishnaswami proves the [guarded
+backward simulation and conditional entry result](../../docs/ssa/ssa-v2/krishnaswami-2e3b0cdc.md)
+at `292a0645` and `2e3b0cdc`. Silmaril supplies the comparison
+of the two observers and the client using the earlier target relation.
+
+The [earlier observer editions](../../docs/ssa/ssa-v2/krishnaswami-4648594c.md)
 cover Krishnaswami’s results on false-flag uniformity and the
 backward simulation through Lean revision `4648594c` and
 manuscript revision `306d3868`, with an addendum at `acc83fbe`. Silmaril contributes the

@@ -6,28 +6,43 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-4648594c.md).**
+**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-2e3b0cdc.md).**
 Krishnaswami’s [second soundness proof](krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers)
 allows `fixUnif` at `false` without a pool uniformity proof.
 Exclude `acquire1` at both flags and both equation-to-effect rules
 at `true`. To interpret all judgements, also exclude `fixUnif` at
 `true` or supply full uniformity there.
 
-**Full standard uniformity remains open.** At `4648594c` the
-[backward simulation](krishnaswami-4648594c.md#what-remains-of-the-backward-simulation)
-separates source invariant preservation from the two transition
-properties. The [notes through `306d3868`](krishnaswami-4648594c.md#which-proposed-guards-still-need-proofs)
-propose further guards. S5 still needs a run under the new guard
-on announced names. The [manuscript addendum](krishnaswami-4648594c.md#manuscript-addendum-of-17-december-2026)
-also restricts which tokens may remain at a stop.
+**Full standard uniformity remains open at `2e3b0cdc`.**
+Krishnaswami proves the [backward simulation](krishnaswami-lazy-back-ok.md)
+for a guarded lazy observer at `292a0645`. His
+[first-state theorem](krishnaswami-lazy-back-start.md) then gives a
+known, fitting target with infinitely many marked moves. It assumes
+`BackHyp`, `BackStart`, a source run with infinitely many marked moves,
+and empty outboxes and safe actions at every reachable source state.
+Silmaril [supplies `BackHyp` on the standard SC heap](standard-lazy-back.md)
+given a named observer and an equivariant result map.
+A [single-import client](../../../tests/ssa/cumulative/LazyStart.lean)
+shows that the same binding list works for every related target
+under the earlier target relation.
+
+Both guards are [obligations of S3](krishnaswami-2e3b0cdc.md#where-the-guards-matter).
+S5 can discard them. Silmaril proves [preservation for the stop
+check alone](lazy-stop-origin.md) from fitting standard lazy starts.
+Adding the learned-name check can [eliminate every observer move](standard-lazy-back.md#when-learning-names-changes-the-run)
+even from a fitting start.
+In S5, the steps before resumption are proved. `LibJoinOk` states
+the remaining merge into the original observer. Deriving the entry
+conditions at each round, partial equivariance, the construction of
+the lazy run and autonomous divergence are
+[still open at this revision](krishnaswami-2e3b0cdc.md#remaining-obligations-at-2e3b0cdc).
+
 The [destroyed-lock example](krishnaswami-pool-lazy-inv.md)
-refutes the earlier invariant on a reachable state. The
-[independent prediction theorem](lazy-prophecy.md) constructs a
-common list of future bindings under an exact condition at entry.
-Silmaril [constructs an initial target for that list](lazy-target.md)
-when the handoff satisfies the product and separation hypotheses.
-Matching the boundary of each round and preserving the relation
-along the run remain open.
+refutes the earlier invariant on a reachable state. Silmaril’s
+[prediction theorem](lazy-prophecy.md) and
+[initial target construction](lazy-target.md) concern the
+[earlier observer](krishnaswami-4648594c.md#what-remains-of-the-backward-simulation)
+and retain their own entry conditions.
 
 **Earlier soundness and scheduler results.**
 The [version guide](krishnaswami-1eb1e67f.md#which-soundness-theorem)
@@ -106,7 +121,9 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
-For the six [observer inventories](krishnaswami-4648594c.md#audit-each-edition),
+The [two guarded observer inventories](krishnaswami-2e3b0cdc.md#declaration-coverage)
+cover the backward simulation and its entry conditions under the
+unchanged 113-rule calculus. For the six earlier [observer inventories](krishnaswami-4648594c.md#audit-each-edition),
 the check separates the Lean revisions from the later manuscript.
 For changes to the typing and equation rules, see the [comparison through
 `1eb1e67f`](krishnaswami-1eb1e67f.md#declaration-coverage).

@@ -1,0 +1,8 @@
+SSA.SC.Pool.BackStart	SSA.V2e3b0cdc.SC.Pool.BackStart
+SSA.SC.Pool.LibJoin	SSA.V2e3b0cdc.SC.Pool.LibJoin
+SSA.SC.Pool.LibJoinOk	SSA.V2e3b0cdc.SC.Pool.LibJoinOk
+SSA.SC.Pool.LibMg	SSA.V2e3b0cdc.SC.Pool.LibMg
+SSA.SC.Pool.LzThr.cont_start	SSA.V2e3b0cdc.SC.Pool.LzThr.cont_start
+SSA.SC.Pool.back_inf_start	SSA.V2e3b0cdc.SC.Pool.back_inf_start
+SSA.SC.Pool.lazy_pre_move	SSA.V2e3b0cdc.SC.Pool.lazy_pre_move
+SSA.SC.Pool.lazy_pre_step	SSA.V2e3b0cdc.SC.Pool.lazy_pre_step

@@ -13,7 +13,8 @@ covers five. They include both revisions of the closed results
 after the change to effect transfer and the source immediately
 before F0.
 The [observer editions](../../../docs/ssa/ssa-v2/krishnaswami-4648594c.md)
-add six checks using the same 113 rules. The instructions select
+add six checks. The [guarded backward simulation](../../../docs/ssa/ssa-v2/krishnaswami-2e3b0cdc.md)
+adds two. All eight use the same 113 rules. The instructions select
 the permanent import for each pin.
 
 ## Export under the source toolchain
@@ -31,10 +32,15 @@ fi
 if [[ $pin == 1e82f20eee2c7bb50d592d0b1e80aaf1c300166f ||
       $pin == 5ec76cfadc4ce16a70a93eed060b7fa315f6ca82 ||
       $pin == 306d386898fa159505c5824572a3a00526983201 ||
-      $pin == acc83fbe422fbbfd473dd95b4902e70a8811e6bc ]]; then
+      $pin == acc83fbe422fbbfd473dd95b4902e70a8811e6bc ||
+      $pin == f132d9964aedffa4aaa24c52ba6481db0aa8eb6c ]]; then
   # These readings change only the notes.
   test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 6646d114e24ca4311aee6875a9055a9098d978c1
   pin=4648594c6300d96144a76f874f32d20dd76526cc
+fi
+if [[ $pin == d5d5053948554e13780d6ae8d66fa78a3541084c ]]; then
+  test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 16bcc78df1c1c8db46870c7ee35ed24cec79bc2c
+  pin=292a06459da26711d8b4d83684745d756f962404
 fi
 suffix=-${pin:0:8}
 exporter=export
@@ -64,15 +70,17 @@ case "$pin" in
   75aa59107120adcbee0f0e0c519e08f731ad7f66|\
   2a3fbcd13e38ad185ed8acbcb285670799c42afa|\
   35c1ddb8d54016a819c931eaf954b576c48e3f1d|\
-  4648594c6300d96144a76f874f32d20dd76526cc)
+  4648594c6300d96144a76f874f32d20dd76526cc|\
+  292a06459da26711d8b4d83684745d756f962404|\
+  2e3b0cdc4620ec7283cf76181cbfd911a16b7d46)
     exporter=export-113
     maps+=("$t/f103e7f4.tsv" "$t/1eb1e67f.tsv")
-    for edition in 93091d3d c89fc0e2 75aa5910 2a3fbcd1 35c1ddb8 4648594c; do
+    for edition in 93091d3d c89fc0e2 75aa5910 2a3fbcd1 35c1ddb8 4648594c 292a0645 2e3b0cdc; do
       maps+=("$t/$edition.tsv")
       if [[ $suffix == "-$edition" ]]; then break; fi
     done
     case "$edition" in
-      93091d3d) root=93091d3d ;;
+      93091d3d|292a0645|2e3b0cdc) root=$edition ;;
       c89fc0e2|75aa5910|2a3fbcd1) root=2a3fbcd1 ;;
       35c1ddb8|4648594c) root=4648594c ;;
     esac
@@ -112,7 +120,9 @@ theorem headers. For the later import it also requires the
 edition adds its own list of families
 ([93091d3d](families-93091d3d.txt),
 [2a3fbcd1](families-2a3fbcd1.txt),
-[4648594c](families-4648594c.txt)). Every theorem header in
+[4648594c](families-4648594c.txt),
+[292a0645](families-292a0645.txt),
+[2e3b0cdc](families-2e3b0cdc.txt)). Every theorem header in
 these directories must be publicly imported. It checks the
 module and declaration counts and follows private proof dependencies
 for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
@@ -274,6 +284,23 @@ diff <(tail -n +2 "$out/CtxEqAt.tsv" | cut -f3 | sort) \
 
 The predicate still has the same type. Its body and the types of
 all eight users fail the comparison.
+
+### Does the older rest observer satisfy the new interface?
+
+After the comparison for `292a0645`, redirect just `Env.rest`
+to its earlier definition. Its type is unchanged. Its value and
+five other checks must fail.
+
+```bash
+test "${pin:0:8}" = 292a0645
+awk -F '\t' '$1 == "SSA.SC.Pool.Env.rest" {sub("V292a0645", "V2a3fbcd1")} {print}' \
+  "$t/292a0645.tsv" > "$out/old-rest.tsv"
+if lake env "$out/check" verify-292a0645 "$out/source.jsonl" \
+    "${maps[@]:0:9}" "$out/old-rest.tsv" "$m" > "$out/rest.tsv" 2> "$out/error"; then exit 1; fi
+grep -F '6 mismatches among 21556 occurrences of 21548 names in 953 modules' "$out/error"
+awk -F '\t' '$3 == "SSA.SC.Pool.Env.rest" && $6 == "same" && $7 == "different" {ok=1}
+  END {exit !ok}' "$out/rest.tsv"
+```
 
 ## Compare a later source revision
 
