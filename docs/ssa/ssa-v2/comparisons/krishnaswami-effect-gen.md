@@ -78,6 +78,9 @@ heap axioms, [Silmaril’s separate migration theorem](run-effect-sound.md)
 covers all rules using segment soundness. It does not prove the two
 general closure predicates.
 
+Krishnaswami’s [L22 theorem](../krishnaswami-sound-order-eq.md) uses
+inner equality to supply both comparisons for equation-to-effect rules.
+
 ## Reproduce
 
 The [client][client] proves that a heap loop whose body only returns
