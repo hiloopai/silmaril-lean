@@ -84,5 +84,53 @@ theorem RunChoice.poolEqAt_choice_self_runs
   AgreeAtRuns.poolEqAt hE hI hW1 hnb (agreeAt_choice_self_runs r P)
     (RunChoice.cValidReg_choice_runs_iff.2 ⟨hv, hv⟩) hv
 
+theorem RunChoice.choice_mono_runs
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
+    (hu : (scRuns T).ValidReg L u P) (hw : (scRuns T).ValidReg L v P)
+    (h₁ : PoolLeAtR r u P) (h₂ : PoolLeAtR r' v P) :
+    PoolLeAtR (CTm.choice r r') (CTm.choice u v) P := fun γ q hq D hg hp => by
+  have a := RunChoice.leR_runs hv hu h₁ γ q hq D hg hp
+  have b := RunChoice.leR_runs hv' hw h₂ γ q hq D hg hp
+  have le := Pool.LeR.choice_runs I.flipS hW1 (Model.mt_persAct hL hW1)
+    (Model.mt_equivariant hE) (Model.mt_noInvent hI hW1) T.sem_smul a b
+  rw [CTm.den_choice, CTm.den_choice]
+  exact ⟨le.shows, le.stuck⟩
+
+theorem RunChoice.poolLeAt_choice_runs_iff
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
+    (hu : (scRuns T).ValidReg L u P) :
+    PoolLeAtR (CTm.choice r r') u P ↔ PoolLeAtR r u P ∧ PoolLeAtR r' u P := by
+  constructor
+  · intro h
+    exact ⟨(RunChoice.poolLeAt_choice_left_runs hE hI hW1 hnb hv r').trans h,
+      (RunChoice.poolLeAt_choice_right_runs hE hI hW1 hnb r hv').trans h⟩
+  · rintro ⟨a, b⟩
+    have hh := RunChoice.choice_mono_runs hE hI hW1 hL hv hv' hu hu a b
+    exact hh.trans (poolEqAtR_iff_le.1 (RunChoice.poolEqAt_choice_self_runs hE hI hW1 hnb hu)).1
+
+theorem RunChoice.choice_runs
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
+    (h : PoolLeAtR r r' P) : PoolLeAtR (CTm.choice r r') r' P :=
+  (RunChoice.poolLeAt_choice_runs_iff hE hI hW1 hnb hL hv hv' hv').2 ⟨h, PoolLeAtR.refl r' P⟩
+
+theorem RunChoice.poolEqAt_choice_runs_iff
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P) :
+    PoolEqAtR (CTm.choice r r') r' P ↔ PoolLeAtR r r' P := by
+  rw [poolEqAtR_iff_le]
+  exact ⟨fun h => (RunChoice.poolLeAt_choice_left_runs hE hI hW1 hnb hv r').trans h.1,
+    fun h => ⟨RunChoice.choice_runs hE hI hW1 hnb hL hv hv' h,
+      RunChoice.poolLeAt_choice_right_runs hE hI hW1 hnb r hv'⟩⟩
+
 end Ref
 end SSA.Designated

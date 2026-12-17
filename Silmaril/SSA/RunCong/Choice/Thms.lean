@@ -65,5 +65,43 @@ theorem poolEqAt_choice_self_runs
     (hv : (scRuns T).ValidReg L r P) : PoolEqAtR (CTm.choice r r) r P :=
   RunChoice.poolEqAt_choice_self_runs hE hI hW1 hnb hv
 
+/-- Choice preserves both directional comparisons. Nonblocking is unnecessary here. -/
+theorem _root_.SSA.Designated.SC.PoolLeAtR.choice_mono_runs
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
+    (hu : (scRuns T).ValidReg L u P) (hw : (scRuns T).ValidReg L v P)
+    (h₁ : PoolLeAtR r u P) (h₂ : PoolLeAtR r' v P) :
+    PoolLeAtR (CTm.choice r r') (CTm.choice u v) P :=
+  RunChoice.choice_mono_runs hE hI hW1 hL hv hv' hu hw h₁ h₂
+
+/-- Choice is a least upper bound for the observational order on valid regions. -/
+theorem poolLeAt_choice_runs_iff
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
+    (hu : (scRuns T).ValidReg L u P) :
+    PoolLeAtR (CTm.choice r r') u P ↔ PoolLeAtR r u P ∧ PoolLeAtR r' u P :=
+  RunChoice.poolLeAt_choice_runs_iff hE hI hW1 hnb hL hv hv' hu
+
+/-- The original choice elimination rule on runs. -/
+theorem _root_.SSA.Designated.SC.PoolLeAtR.choice_runs
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
+    (h : PoolLeAtR r r' P) : PoolLeAtR (CTm.choice r r') r' P :=
+  RunChoice.choice_runs hE hI hW1 hnb hL hv hv' h
+
+/-- On two valid regions, the absorption equation is precisely directional refinement. -/
+theorem poolEqAt_choice_runs_iff
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P) :
+    PoolEqAtR (CTm.choice r r') r' P ↔ PoolLeAtR r r' P :=
+  RunChoice.poolEqAt_choice_runs_iff hE hI hW1 hnb hL hv hv'
+
 end Ref
 end SSA.Designated
