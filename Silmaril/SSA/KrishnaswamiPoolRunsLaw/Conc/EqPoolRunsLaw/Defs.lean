@@ -111,9 +111,9 @@ structure _root_.SSA.Ref.PoolThreadLawsRuns (T : ThrModel I.toInterpretation �
     {Ld : LTyR T.parts Γ (.arr A)} {εd : 𝓔.E Γ} (r : CTm T (A :: .base T.tid :: Γ) ξ.c.c l .reg),
     d.Local → (CJudg.reg .tot Ld d F εd : CJudg T 𝓔).ValidOrder →
     (scRuns T).ValidReg L (.fork P Q c (.slet (.lam r) d.wk)) (P.assn.star F) →
-    (scRuns T).ValidReg L (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap))) d) (P.assn.star F) →
+    (scRuns T).ValidReg L (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap9BA))) d) (P.assn.star F) →
     PoolEqAtRuns (.fork P Q c (.slet (.lam r) d.wk))
-      (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap))) d) (P.assn.star F)
+      (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap9BA))) d) (P.assn.star F)
 
 /-- **The three laws of `fork` that are not proved with their premises on runs**: `fork-join`,
 `fork-first`, `fork-past`.  The fields are those of `PoolThreadLawsRuns`. -/
@@ -141,9 +141,9 @@ structure _root_.SSA.Ref.PoolForkLawsRuns (T : ThrModel I.toInterpretation 𝒩)
     {Ld : LTyR T.parts Γ (.arr A)} {εd : 𝓔.E Γ} (r : CTm T (A :: .base T.tid :: Γ) ξ.c.c l .reg),
     d.Local → (CJudg.reg .tot Ld d F εd : CJudg T 𝓔).ValidOrder →
     (scRuns T).ValidReg L (.fork P Q c (.slet (.lam r) d.wk)) (P.assn.star F) →
-    (scRuns T).ValidReg L (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap))) d) (P.assn.star F) →
+    (scRuns T).ValidReg L (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap9BA))) d) (P.assn.star F) →
     PoolEqAtRuns (.fork P Q c (.slet (.lam r) d.wk))
-      (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap))) d) (P.assn.star F)
+      (.slet (.lam (.fork P.wk Q.wk c.wk (r.ren MRen.swap9BA))) d) (P.assn.star F)
 
 /-- **The goals for the laws by the effect `ro`, with `ro` on the order and the premises on runs**:
 `discard`, `duplicate`, `commute-ro`. -/
@@ -172,9 +172,9 @@ structure _root_.SSA.Ref.PoolRoLawsOrder (T : ThrModel I.toInterpretation 𝒩) 
     (CJudg.reg .part (.arr A Q₁ Fx.one) c₁ P ε₁ : CJudg T 𝓔).ValidOrder → 𝓔.pred .ro ε₁ →
     (CJudg.reg .part (.arr B Q₂ Fx.one) c₂ P ε₂ : CJudg T 𝓔).ValidOrder → 𝓔.pred .ro ε₂ →
     (scRuns T).ValidReg L (.slet (.lam (.slet (.lam r) c₂.wk)) c₁) P →
-    (scRuns T).ValidReg L (.slet (.lam (.slet (.lam (r.ren MRen.swap)) c₁.wk)) c₂) P →
+    (scRuns T).ValidReg L (.slet (.lam (.slet (.lam (r.ren MRen.swap9BA)) c₁.wk)) c₂) P →
     PoolEqAtRuns (.slet (.lam (.slet (.lam r) c₂.wk)) c₁)
-      (.slet (.lam (.slet (.lam (r.ren MRen.swap)) c₁.wk)) c₂) P
+      (.slet (.lam (.slet (.lam (r.ren MRen.swap9BA)) c₁.wk)) c₂) P
 
 /-- **The goals for the laws that are not laws of threads and are not by the effect `ro`, with
 their premises on runs**: the axioms of the model, `observe`, `observe-discard`.  In stage 1 the

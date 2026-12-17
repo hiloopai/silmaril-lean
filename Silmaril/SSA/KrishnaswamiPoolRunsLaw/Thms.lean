@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiPoolRunsLaw.Conc.EqPoolRunsLaw.Defs
-public import Silmaril.SSA.KrishnaswamiPoolRunsLaw.Historical.Discard.Defs
+public import Silmaril.SSA.KrishnaswamiPoolRunsLaw.Conc.EqPoolRunsLaw.Thms
+public import Silmaril.SSA.KrishnaswamiPoolRunsLaw.Historical.Discard.Thms
 
 /-!
 # Neel Krishnaswami’s SC pool laws on runs
