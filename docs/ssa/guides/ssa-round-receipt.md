@@ -14,6 +14,11 @@ Under the uniform run order, a second test can force a receipt in the
 *given source schedule*. This works if the earlier outside supplies can
 be changed without changing the final publication.
 
+The [(E2) claim in the third reading](ssa-round-disclosure.md) asks about
+chains of outside takes. An initially hidden cache can become readable
+even under the full round premise. The chain theorem explains when a
+second test can still force a source receipt.
+
 ## A cache that separates the two claims
 
 Import [`Silmaril.SSA.RoundNames.CachedName.Thms`](../../../Silmaril/SSA/RoundNames/CachedName/Thms.lean).
