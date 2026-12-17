@@ -1,13 +1,17 @@
 module
 
 public import Silmaril.SSA.RunCong.Iter.Defs
+public import Silmaril.SSA.KrishnaswamiLoopRuns.Thms
 import Silmaril.Proofs.SSA.RunCong.Iter.Loop
 import Silmaril.Proofs.SSA.RunCong.Iter.Rounds
+import Silmaril.Proofs.SSA.RunCong.Iter.Body
 
 /-!
 **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/refinement.md` §4.15 row 2,
 `212a869c4e9041f8e76f2ae708ad5dfabe25f039`. See `NOTICES/KrishnaswamiSSA`.
-Silmaril, 2026-12-17. Iteration for the SC order on runs.
+The import brings in Krishnaswami's `dagger_runs` proofs at
+`5681a2c5c2862dfde90b9e54086289850220bc8f`.
+The declarations below are Silmaril's independent results (2026-12-17).
 -/
 
 public section
@@ -44,5 +48,40 @@ theorem LeRet.dagger_of_rounds_runs (H : Iter.RoundsHyp M sem J sd c c')
     (hsd : sd ⊆ D) (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))
     (hm : (a, p) ∈ J D) : LeRet M sem D (Tree.dagger c a) (Tree.dagger c' a) p :=
   Iter.Proofs.of_rounds H hsd ha hm
+
+variable (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+  (hI : M.NoInvent)
+  (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+  (hcs : FunSupports (↑sd : Set 𝔸) c) (hcs' : FunSupports (↑sd : Set 𝔸) c')
+  (hc : Iter.BodyValid M sem J sd c) (hc' : Iter.BodyValid M sem J sd c')
+
+include hW hM hE hI hsem hcs hcs' hc hc'
+
+/-- Comparing bodies lifts to comparing any fixed number of rounds.
+This step needs no growth assumption on the invariant. -/
+theorem Iter.BodyLe.rounds (hle : Iter.BodyLe M sem J sd c c') (n : ℕ) :
+    Iter.BodyLe M sem J sd (Tree.rounds c n) (Tree.rounds c' n) :=
+  Iter.Proofs.rounds hW hM hE hI hsem hcs hcs' hc hc' hle n
+
+/-- The invariant need not grow. Use its upward closure from supported
+entries only. Each feedback on a run qualifies at the point of return. -/
+theorem LeRet.dagger_of_body_runs (hle : Iter.BodyLe M sem J sd c c')
+    {D : Finset 𝔸} {a : A} {p : Part 𝔸 W Fml}
+    (hsd : sd ⊆ D) (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))
+    (hm : (a, p) ∈ J D) : LeRet M sem D (Tree.dagger c a) (Tree.dagger c' a) p :=
+  Iter.Proofs.without_growth hW hM hE hI hsem hcs hcs' hc hc'
+    (Iter.BodyLe.rounds hW hM hE hI hsem hcs hcs' hc hc' hle) hsd ha hm
+
+/-- Mutual refinement through the same feedback invariant. -/
+theorem EquivRet.dagger_of_body_runs
+    (heq : ∀ D a p, sd ⊆ D → Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) →
+      (a, p) ∈ J D → EquivRet M sem D (c a) (c' a) p)
+    {D : Finset 𝔸} {a : A} {p : Part 𝔸 W Fml}
+    (hsd : sd ⊆ D) (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))
+    (hm : (a, p) ∈ J D) : EquivRet M sem D (Tree.dagger c a) (Tree.dagger c' a) p :=
+  ⟨LeRet.dagger_of_body_runs hW hM hE hI hsem hcs hcs' hc hc'
+     (fun _ _ _ x y z => (heq _ _ _ x y z).1) hsd ha hm,
+   LeRet.dagger_of_body_runs hW hM hE hI hsem hcs' hcs hc' hc
+     (fun _ _ _ x y z => (heq _ _ _ x y z).2) hsd ha hm⟩
 
 end SSA.Pool

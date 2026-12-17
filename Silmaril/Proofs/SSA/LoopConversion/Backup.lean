@@ -80,25 +80,31 @@ private theorem project : CEqLab E J' (a.ssubst π) h J := by
   rw [Tree.ret_bind] at q
   exact p.trans q
 
+-- Separate the original and converted sides of the auxiliary round.
+-- The equalities do not depend on a comparison of the original bodies.
+include vt vh va vr undo forget in
+private theorem original_round :
+    CEqLab E (.prod K J') (((r.ssubst t).ssubst (edge a)).ssubst (edge π))
+      (r.ssubst (t.ssubst (edge h))) Z := by
+  have f := seq (seq (CEqLab.refl (E := E) he hw vr) (CEqLab.refl he hw vt))
+    (on_edge he hw (project he hw vh va undo forget))
+  intro γ x w hs D hx hp
+  have p := f γ x w hs D hx hp
+  rw [assoc r t (edge h), CTm.den_ssubst_lab] at p
+  rw [assoc, CTm.den_ssubst_lab, edge_seq]
+  exact p
+
+include vu forget in
+private theorem converted_round : CEqLab E (.prod K J') (π.ssubst u) (r.ssubst (h.ssubst u)) Z := by
+  intro γ x w hs D hx hp
+  rw [← assoc]
+  exact seq forget.symm (CEqLab.refl he hw vu) γ x w hs D hx hp
+
 include vt vu vh va vr undo forget in
 theorem backup_square (sq : UniformDer.Square E K J J' t u h) :
-    UniformDer.Square E K Z J' ((r.ssubst t).ssubst (edge a)) u π := by
-  have Req := CEqLab.refl (E := E) he hw vr
-  have Teq := CEqLab.refl (E := E) he hw vt
-  have Ueq := CEqLab.refl (E := E) he hw vu
-  have H := project he hw vh va undo forget
-  let b := (r.ssubst t).ssubst (edge a)
-  change CEqLab E (.prod K J') (b.ssubst (edge π)) (π.ssubst u) Z
-  intro γ x w hw' D hd hp
-  have p := seq (seq Req Teq) (on_edge he hw H) γ x w hw' D hd hp
-  have q := seq Req sq γ x w hw' D hd hp
-  have s := seq forget Ueq γ x w hw' D hd hp
-  rw [assoc] at s
-  rw [assoc r t (edge h)] at p
-  unfold b
-  rw [assoc, CTm.den_ssubst_lab, edge_seq]
-  rw [CTm.den_ssubst_lab] at p
-  exact (p.trans q).trans s
+    UniformDer.Square E K Z J' ((r.ssubst t).ssubst (edge a)) u π :=
+  ((original_round he hw vt vh va vr undo forget).trans (seq (CEqLab.refl he hw vr) sq)).trans
+    (converted_round he hw vu forget).symm
 
 -- Roll the initial restore around the loop. The save followed by restore
 -- now cancels on each backedge at the original invariant.
@@ -168,21 +174,130 @@ private theorem prefix_order {v w : CTm T Γ ξ l (.lab z)} (h : Ordered Z v w) 
   exact h γ y (p, q.2.set O) hin U
     (Finset.union_subset ((Finset.subset_union_left.trans hx).trans sub) (SSA.Ref.supp_of_supports_ret hy)) hp
 
-include ve vt vu vh va vr hi hl trip proj pure sq
+-- Instantiate Krishnaswami's directional rules on the bodies, before the
+-- common exit. A backedge must satisfy the postcondition with names known.
+omit hi hl va
+private theorem backedge_safe (vt : CValidLab (.prod K J) t J)
+    {γ : I.env Γ} {o : Obs} {D : Finset A} {x : I.lab m} {p : Part A W T.Fml}
+    (hg : supp γ ⊆ D) (hx : Supports (↑D : Set A) (Tree.ret x : T.Tr (I.lab m)))
+    (hxj : (x, p) ∈ Machine.namesPost (postD J γ o) D) :
+    I.Mt.SafeDRev T.sem (fun D => sumPost Set.univ (Machine.namesPost (postD J γ o) D))
+      (fun _ => ∅) D (t.den γ x) p := by
+  obtain ⟨⟨O, hO⟩, hp⟩ := hxj
+  have v := (vt γ x (p, o.set O) hO D
+    (Finset.union_subset hg (SSA.Ref.supp_of_supports_ret hx)) hp).names he hw hg hp
+  rw [postD_set] at v
+  exact v.conseq (by rintro _ ⟨_ | _, _⟩ hy; exact trivial; exact hy) (fun _ => subset_rfl)
 
-theorem backup_forward : Ordered J (h.ssubst (.fix e u)) (.fix e t) := by
+include hi hl ve vt vu vh
+private theorem pure_comparisons (pureH : h.Pure)
+    (γ : I.env Γ) (x : I.lab m) (q : LPart A W T.Fml) (hq : q ∈ J.at γ x)
+    (D : Finset A) (hx : supp γ ∪ supp x ⊆ D) (hp : supp q.1 ⊆ D) :
+    let old := (CTm.fix e t).den γ x
+    let new := (h.ssubst (.fix e u)).den γ x
+    (Ordered J (h.ssubst u) (t.ssubst (edge h)) → Pool.LeRet I.Mt T.sem D new old q.1) ∧
+    (Ordered J (t.ssubst (edge h)) (h.ssubst u) → h.KeepsNames J → Pool.LeRet I.Mt T.sem D old new q.1) := by
+  obtain ⟨τ, map, known⟩ := pureH.exists_map γ
+  have forwards : ∀ U y p, (y, p) ∈ Machine.namesPost (postD J γ q.2) U →
+      (τ y, p) ∈ Machine.namesPost (postD J' γ q.2) U := by
+    rintro U y p ⟨⟨O, hO⟩, hp⟩
+    have v := vh γ y (p, q.2.set O) hO (supp γ ∪ supp y ∪ supp p)
+      Finset.subset_union_left Finset.subset_union_right
+    unfold SafeAt at v
+    rw [map, postD_set] at v
+    exact ⟨v.unfold.ret _ rfl, hp⟩
+  have H : Pool.UnifHypRev I.Mt T.sem (Machine.namesPost (postD J γ q.2))
+      (Machine.namesPost (postD J' γ q.2)) (supp γ) (t.den γ) (u.den γ) τ :=
+    ⟨hw, Model.mt_persAct hl hw, Model.mt_equivariant he, Model.mt_noInvent hi hw, T.sem_smul,
+      fun _ _ sub _ ha => ⟨ha.1, ha.2.trans sub⟩, fun _ _ sub _ ha => ⟨ha.1, ha.2.trans sub⟩,
+      t.funSupports_den γ, u.funSupports_den γ, known, fun _ _ _ => backedge_safe he hw vt,
+      fun _ _ _ => backedge_safe he hw vu, forwards⟩
+  have fb : (edge (k := k) h).den γ = Tree.rmap τ := by
+    funext y
+    cases y with
+    | inl a => rfl
+    | inr b =>
+      change (h.ssubst (.snd .stoup)).den γ b = _
+      rw [CTm.den_ssubst_lab, map, Tree.ret_bind]
+      rfl
+  have hg := Finset.subset_union_left.trans hx
+  have hr : Supports (↑D : Set A) (Tree.ret x : T.Tr (I.lab m)) :=
+    SSA.Ref.supports_ret_of (Finset.subset_union_right.trans hx)
+  obtain ⟨O, hO⟩ := q.2.exists_set
+  have mem : (x, q.1) ∈ Machine.namesPost (postD J γ q.2) D := ⟨⟨O, by rw [hO]; exact hq⟩, hp⟩
   let R := PoolOrders.SC.EqSem.pool T he hi hw hl
-  have vb := backup_valid (E := R) he hw vt va vr
-  have psq := backup_square he hw vt vu vh va vr trip proj sq
-  have hrev := RunUniformity.feedback_stuck he hi hw hl pure ve vb vu proj.right psq
-  have cmp := prefix_order he hw va hi hl (fun γ x w hs D hx hp => (hrev γ x w hs D hx hp).2)
-  have source := wrap he hw ve vt va vr trip
-  have target := seq (project he hw vh va trip proj)
-    ((CEqLab.refl (E := R) he hw ve).fix (CEqLab.refl he hw vu))
-  intro γ x w hs D hx hp
-  have d := (target γ x w hs D hx hp).2.2.2
-  rw [assoc] at d
-  exact (d.trans (cmp γ x w hs D hx hp)).trans (source γ x w hs D hx hp).2.2.2
+  have Eeq := CEqLab.refl (E := R) he hw ve
+  have v := (Eeq.fix (CEqLab.refl he hw vt) γ x q hq D hx hp).2.2.1.valid
+  have w := (seq (CEqLab.refl he hw vh) (Eeq.fix (CEqLab.refl he hw vu)) γ x q hq D hx hp).2.2.1.valid
+  dsimp only
+  rw [CTm.den_ssubst_lab, map, Tree.ret_bind] at w ⊢
+  constructor
+  · intro cmp
+    refine Pool.LeRet.bind_left hw H.hM H.hE H.hI H.hsem (e.funSupports_den γ) hg
+      (Pool.LeRet.unif' H ?_ hg hr mem) w v
+    rintro U y p sub hy ⟨⟨V, hv⟩, hpart⟩
+    have r := cmp γ y (p, q.2.set V) hv U (Finset.union_subset sub (SSA.Ref.supp_of_supports_ret hy)) hpart
+    rw [CTm.den_ssubst_lab, CTm.den_ssubst_lab, fb, map, Tree.ret_bind] at r
+    exact r
+  · intro cmp keep
+    refine Pool.LeRet.bind_left hw H.hM H.hE H.hI H.hsem (e.funSupports_den γ) hg
+      (Pool.LeRet.unif H ?_ ?_ ?_ hg hr mem) v w
+    · intro perm fixes y p hm
+      rw [← supports_postD J γ q.2 perm fixes]
+      exact Set.smul_mem_smul_set hm
+    · exact fun y p ⟨V, hv⟩ => keep γ y (τ y) (p, q.2.set V) hv (map y)
+    · rintro U y p sub hy ⟨⟨V, hv⟩, hpart⟩
+      have r := cmp γ y (p, q.2.set V) hv U (Finset.union_subset sub (SSA.Ref.supp_of_supports_ret hy)) hpart
+      rw [CTm.den_ssubst_lab, CTm.den_ssubst_lab, fb, map, Tree.ret_bind] at r
+      exact r
+
+omit ve vt vu vh in
+private theorem replace_order {a b c d : CTm T Γ ξ l (.lab m)}
+    (left : CEqLab (PoolOrders.SC.EqSem.pool T he hi hw hl) L a b J)
+    (right : CEqLab (PoolOrders.SC.EqSem.pool T he hi hw hl) L c d J)
+    (cmp : Ordered J b d) : Ordered J a c := by
+  intro γ x p m D s n
+  exact ((left γ x p m D s n).2.2.1.trans (cmp γ x p m D s n)).trans (right γ x p m D s n).2.2.2
+
+include va vr trip proj pure
+-- Prefix the given comparison by the restore, apply directional uniformity
+-- to the auxiliary loop, and prefix the result by the save.
+private theorem directions :
+    (Ordered J (h.ssubst u) (t.ssubst (edge h)) → Ordered J (h.ssubst (.fix e u)) (.fix e t)) ∧
+    (Ordered J (t.ssubst (edge h)) (h.ssubst u) → π.KeepsNames Z →
+      Ordered J (.fix e t) (h.ssubst (.fix e u))) := by
+  let R := PoolOrders.SC.EqSem.pool T he hi hw hl
+  have Aeq := project he hw vh va trip proj
+  have old := original_round he hw vt vh va vr trip proj
+  have new := converted_round he hw vu proj
+  have src := wrap he hw ve vt va vr trip
+  have tgt : CEqLab R L (h.ssubst (.fix e u)) (a.ssubst (π.ssubst (.fix e u))) J := by
+    intro γ x w hs D hx hp
+    rw [← assoc]
+    exact seq Aeq.symm ((CEqLab.refl he hw ve).fix (CEqLab.refl he hw vu)) γ x w hs D hx hp
+  have feedback := pure_comparisons he hw ve (backup_valid (E := R) he hw vt va vr) vu proj.right hi hl pure
+  constructor
+  · intro cmp
+    have round := replace_order he hw hi hl new old (prefix_order he hw vr hi hl cmp)
+    apply replace_order he hw hi hl tgt src
+    exact prefix_order he hw va hi hl fun γ x w hs D hx hp => (feedback γ x w hs D hx hp).1 round
+  · intro cmp names
+    have round := replace_order he hw hi hl old new (prefix_order he hw vr hi hl cmp)
+    apply replace_order he hw hi hl src tgt
+    exact prefix_order he hw va hi hl fun γ x w hs D hx hp => (feedback γ x w hs D hx hp).2 round names
+
+theorem backup_forward_of_le (cmp : Ordered J (h.ssubst u) (t.ssubst (edge h))) :
+    Ordered J (h.ssubst (.fix e u)) (.fix e t) :=
+  (directions he hw ve vt vu vh va vr hi hl trip proj pure).1 cmp
+
+theorem backup_backward_of_le (cmp : Ordered J (t.ssubst (edge h)) (h.ssubst u)) (names : π.KeepsNames Z) :
+    Ordered J (.fix e t) (h.ssubst (.fix e u)) :=
+  (directions he hw ve vt vu vh va vr hi hl trip proj pure).2 cmp names
+
+include sq
+theorem backup_forward : Ordered J (h.ssubst (.fix e u)) (.fix e t) :=
+  backup_forward_of_le he hw ve vt vu vh va vr hi hl trip proj pure
+    fun γ x w hs D hx hp => (sq γ x w hs D hx hp).2.2.2
 
 theorem backup_iff_no_isolation :
     CEqLab (PoolOrders.SC.EqSem.pool T he hi hw hl) L (.fix e t) (h.ssubst (.fix e u)) J ↔

@@ -33,7 +33,21 @@ variable (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J) (vu : CValidLab
   (proj : CEqLab (PoolOrders.SC.EqSem.pool T he hi hw hl) J' (r.ssubst h) π Z)
   (pure : π.Pure) (sq : UniformDer.Square (PoolOrders.SC.EqSem.pool T he hi hw hl) K J J' t u h)
 
-include he hi hw hl ve vt vu vh va vr trip proj pure sq
+include he hi hw hl ve vt vu vh va vr trip proj pure
+
+/-- Converted to original on all five tests. Only this direction of the
+round comparison is required. The projection can forget names. -/
+theorem backup_forward_of_le (cmp : Ordered J (h.ssubst u) (t.ssubst (edge h))) :
+    Ordered J (h.ssubst (.fix e u)) (.fix e t) :=
+  Proofs.backup_forward_of_le he hw ve vt vu vh va vr hi hl trip proj pure cmp
+
+/-- Original to converted on all five tests, from this direction of the
+round comparison and retention of the auxiliary input names. -/
+theorem backup_backward_of_le (cmp : Ordered J (t.ssubst (edge h)) (h.ssubst u)) (names : π.KeepsNames Z) :
+    Ordered J (.fix e t) (h.ssubst (.fix e u)) :=
+  Proofs.backup_backward_of_le he hw ve vt vu vh va vr hi hl trip proj pure cmp names
+
+include sq
 
 /-- From the full round equation, every converted observation is possible
 in the original loop. The projection need not preserve names. -/

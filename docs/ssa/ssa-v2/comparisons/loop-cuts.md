@@ -14,6 +14,10 @@ The [confined][local], [reversible][factor] and
 [numeric overwrite][backup] cases settle all five tests. The general case of a silent, total, part-changing
 conversion with no thread formers remains open, even with one outcome.
 
+For a store to an owned cell, [the directional rules](loop-flush.md)
+also cover both infinite tests. Only the direction from original to
+converted needs name retention.
+
 ## Direction matters
 
 Use [`SSA.LoopConversion.Labels`][api]. Write `t` and `u` for the
@@ -176,7 +180,7 @@ lake build --wfail +Silmaril.SSA.Refinement.Uniform.Labels.Thms
 lake env lean -DautoImplicit=false -DwarningAsError=true Prior.lean
 lake env lean -DautoImplicit=false -DwarningAsError=true Marks.lean
 lake env leanchecker --fresh "$m"
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopConversion
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 1 LoopConversion
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
