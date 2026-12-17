@@ -83,7 +83,7 @@ private abbrev peer (ps : List (FinPerm A)) (s : State S E) : State S E :=
 
 /-- A second monitor, tracking active permutations in a padded copy
 of the run. Only those that still act on both sides constrain a move. -/
-def masked (M : Machine A S W) (sem : F → Set (Part A W F))
+@[expose] def masked (M : Machine A S W) (sem : F → Set (Part A W F))
     (E : Env A W F X) [MulAction (FinPerm A) E.Q] : Sys (State S E × Set (FinPerm A)) where
   bot u := (sys M sem E).bot u.1
   step u v := (sys M sem E).step u.1 v.1 ∧ v.2 = {π ∈ u.2 | Shared π u.1}
