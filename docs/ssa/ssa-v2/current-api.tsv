@@ -275,3 +275,17 @@ historical-proof	Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Derivations.Thm
 historical-laws	Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Satisfaction.Thms	SSA.RunOrder.Ref	satRun_inner_iff historical_sat_poolR_iff
 run-table-ra	Silmaril.SSA.KrishnaswamiRunOrder.RA.Adequacy.Thms	SSA.RunOrder	Ref.sat_eqPoolR_ra Ref.CDerOn.ctxEq_thr_raR RAV.ctxEq_thr_std
 uniform-swap	Silmaril.SSA.Refinement.UniformSwap.Standard.Thms	SSA.Designated.SC.Std	fixUnif_divAt fixUnif_histories fixUnif_failure_iff fixUnif_iff_no_marked fixUnif_iff_retains
+loop-typing	Silmaril.SSA.LoopObservation.Thms	SSA.LoopRetraction	Endpoint.erase Endpoint.eraseRun projection simulation_iff simulationRun_iff
+loop-ghost	Silmaril.SSA.LoopObservation.Thms	SSA.LoopRetraction.Observation	first_round necessary necessaryRun Example.premises Example.premisesRun Example.no_equation Example.no_equationRun Example.no_endpoint Example.no_endpointRun Example.needs_invariance Example.success Example.semantic
+base-packing	Silmaril.SSA.EntryRetractions.Thms	SSA.EntryRetractions	no_meet_retraction no_ex_retraction
+base-handoffs	Silmaril.SSA.LabelHandoffs.Thms	SSA.LabelHandoffs	Flow.call Flow.inlineVia meet ex
+pool-orders	Silmaril.SSA.KrishnaswamiPoolOrders.SC.Thms	SSA.PoolOrders.SC	PoolEqAt PoolEqAtS PoolEqAt.poolEqAtS Std.sat_poolEq_proved
+atomic-erasure	Silmaril.SSA.KrishnaswamiAtomicErasure.Compatibility.CAS.Thms	SSA.RunOrder.RAV.Atomic	CTm.outR_er_mach CDerOn.run_triple_er_mach casOnce_er_returns casOnce_outR_eq_erased
+run-delay	Silmaril.SSA.Refinement.RunUniformity.Derivation.Thms	SSA.RunOrder.SC.Std	sound_iff_budgets unsound_iff_delay
+run-conversion-map	Silmaril.SSA.Refinement.RunUniformity.Map.Thms	SSA.Pool.RunUniformity	sim_map sim_map_iff
+ra-outcomes	Silmaril.SSA.Refinement.ClosedOverPlus.Thms	SSA.Refinement.ClosedOverPlus	of_validRuns ctxLe_iff ctxEq_iff plug standard_plug_sc
+restriction-deadlock	Silmaril.SSA.SignatureRestriction.Thms	SSA.SignatureRestriction	Revised.strict_sem Revised.outerSat_of_grades Revised.strict_outerSat Revised.ra_contexts_eq_plus Holes.target_le Viewed.erasure_iff
+cas-continuation	Silmaril.SSA.CASContinuation.Thms	SSA.CASContinuation	Same.observed after_cas
+cas-typing	Silmaril.SSA.CASChoiceTyping.Thms	SSA.CASChoiceTyping	number_der flipCas_der contend_der primitive_der
+cas-typed-context	Silmaril.SSA.CASTypedContext.Thms	SSA.CASTypedContext	number_context flipCas_context projected_iff child_iff
+loop-conversion	Silmaril.SSA.LoopConversion.Thms	SSA.LoopConversion	forward backward_iff_div simulation Store.delay
