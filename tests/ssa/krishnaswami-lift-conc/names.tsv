@@ -47,6 +47,9 @@ SSA.Ref.CDerOn.eq_sound_pool_thr_seg	SSA.V2cf150ea.Ref.CDerOn.eq_sound_pool_thr_
 SSA.Ref.CDerOn.eq_sound_teq	SSA.V2cf150ea.Ref.CDerOn.eq_sound_teq
 SSA.Ref.CDerOn.eq_valid	SSA.V2cf150ea.Ref.CDerOn.eq_valid
 SSA.Ref.CDerOn.eq_valid_lab	SSA.V2cf150ea.Ref.CDerOn.eq_valid_lab
+SSA.Ref.CDerOn.erase_ctxEq	SSA.V2cf150ea.Ref.CDerOn.erase_ctxEq
+SSA.Ref.CDerOn.erase_lab	SSA.V2cf150ea.Ref.CDerOn.erase_lab
+SSA.Ref.CDerOn.erase_reg	SSA.V2cf150ea.Ref.CDerOn.erase_reg
 SSA.Ref.CDerOn.lab_effR_eq	SSA.V2cf150ea.Ref.CDerOn.lab_effR_eq
 SSA.Ref.CDerOn.lab_validRuns	SSA.V2cf150ea.Ref.CDerOn.lab_validRuns
 SSA.Ref.CDerOn.lab_validRuns_of_noRoInv	SSA.V2cf150ea.Ref.CDerOn.lab_validRuns_of_noRoInv
@@ -81,6 +84,7 @@ SSA.Ref.CEq.sound_inner	SSA.V2cf150ea.Ref.CEq.sound_inner
 SSA.Ref.CEq.valid	SSA.V2cf150ea.Ref.CEq.valid
 SSA.Ref.CEq.valid_lab	SSA.V2cf150ea.Ref.CEq.valid_lab
 SSA.Ref.CLaw.unit_iffS	SSA.V2cf150ea.Ref.CLaw.unit_iffS
+SSA.Ref.CTm.ObsDiscard.follows	SSA.V2cf150ea.Ref.CTm.ObsDiscard.follows
 SSA.Ref.sat_ofPoolS_inner	SSA.V2cf150ea.Ref.sat_ofPoolS_inner
 SSA.Ref.unit_forkFirst	SSA.V2cf150ea.Ref.unit_forkFirst
 SSA.SC.CtxEqAt	SSA.V2cf150ea.SC.CtxEqAt
@@ -90,3 +94,4 @@ SSA.SC.CtxEqAt.out_er	SSA.V2cf150ea.SC.CtxEqAt.out_er
 SSA.SC.CtxEqAt.symm	SSA.V2cf150ea.SC.CtxEqAt.symm
 SSA.SC.CtxEqAt.trans	SSA.V2cf150ea.SC.CtxEqAt.trans
 SSA.SC.EqSemRuns.Sat.mono	SSA.V2cf150ea.SC.EqSemRuns.Sat.mono
+SSA.SC.Std.cder_spawn	SSA.V2cf150ea.SC.Std.cder_spawn
