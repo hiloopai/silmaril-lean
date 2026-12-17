@@ -131,10 +131,12 @@ notes revisions. Silmaril supplied the adapter, comparisons and clients.
 At these pins `PEOkKn` is an explicit premise. Entry and the move split
 are proved. The step, individual move cases and `FwdRunOk` are
 obligations. On 17 December 2026 Krishnaswami subsequently proved
-`peOkKn` at `2d0080c6`, composed it with the chain proof and changed
-the base-move guard at `77bedd6d`, then proved the continuation case
-at `4e6bef02`. Those results are outside this import. Full `Unif`
-does not follow from the chain theorem alone.
+[`peOkKn` at `2d0080c6`](krishnaswami-pe-proved.md). He composed it
+with the chain proof and changed the base-move guard at `77bedd6d`,
+then proved the continuation case at `4e6bef02`. See the
+[chain and continuation theorems](krishnaswami-forward-guard.md)
+for their separate imports. Full `Unif` does not follow from the
+chain theorem alone.
 
 ## Reproduce
 
