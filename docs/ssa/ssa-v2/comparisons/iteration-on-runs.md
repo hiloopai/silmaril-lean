@@ -23,8 +23,9 @@ Krishnaswami supplied [sequencing on runs][bind] at
 `lean/SSA/SC/Thread/PoolLeRLoopRuns.lean` proves the finite clauses
 and `LeRet.dagger_runs_of` with an additional [`ShowsInfS`][inf]
 premise. In `5681a2c5c2862dfde90b9e54086289850220bc8f`, Krishnaswami
-proves both infinite clauses using his more general `LoopHyp`. His
-`LeRet.dagger_runs` and `EquivRet.dagger_runs` assume growth of `J`.
+proves both infinite clauses using his more general `LoopHyp`.
+[His proof and clients](krishnaswami-loop-runs.md) are available through
+the same import. His `LeRet.dagger_runs` and `EquivRet.dagger_runs` assume growth of `J`.
 Silmaril’s independent proof works directly at a common feedback
 value and removes that assumption. The first client extracts both
 infinite clauses.

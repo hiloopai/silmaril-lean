@@ -3,10 +3,10 @@ module
 public import Silmaril.SSA.LoopConversion.Backup.Obstruction
 public import Silmaril.SSA.LoopConversion.Backup.Defs
 public import Silmaril.SSA.LoopConversion.Reset.Thms
-import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlong.Thms
+import Silmaril.SSA.LoopConversion.Flush.Thms
 import Silmaril.SSA.Refinement.UniformSwap.Choices.Thms
 
-/-! Framed read and write, restoration and failure of inversion without the old value. -/
+/-! Specialize the parameterized store and exclude inversion without the old value. -/
 
 public section
 namespace SSA.Designated.SC.Std.PrivateStore.OverwriteProofs
@@ -25,36 +25,45 @@ theorem numeric_single (j : ℕ) : Labels.Single (numeric (A := A)) (put j) := b
   rintro γ x w ⟨τ, o, i, h⟩
   exact put_single i j γ x w ⟨τ, o, h⟩
 
-private theorem lift_write {X : Type} (l : A) (v : Val A) (x : X) :
-    (Tree.bind (Tree.thrF (Tree.op (writeA l v))) (fun _ => Tree.ret x) : (thr A).Tr X) =
-      Tree.thrF (Store.write l v x) := by
-  unfold Tree.op Store.write writeA
-  rw [Tree.thrF_node_mk (S := (model A).sig) (.inl SEOpD16.write) (l, v),
-    Tree.thrF_node_mk (S := (model A).sig) (.inl SEOpD16.write) (l, v), Tree.bind_node]
-  congr 1
-  funext b
-  erw [Tree.thrF_ret, Tree.thrF_ret, Tree.ret_bind]
+variable {M : LTyR (thr A).parts [] loc}
 
-private theorem stash_den (j : ℕ) (γ : (model A).env []) (l : A) :
-    (stash (A := A) j).den γ l =
-      Tree.bind (Tree.thrF (readT l)) (fun v => Tree.thrF (Store.write l (.num j) (l, v))) := by
-  unfold stash
-  simp only [Ref.CTm.den]
-  lg_simp
-  rw [val_var_z]
-  congr 1
-  funext v
-  rw [val_pair, val_numT]
-  simp only [Interpretation.val, Interpretation.var]
-  exact lift_write l (.num j) (l, v)
+private abbrev addr : Tm sigD16 .pure [.base .loc] (.base .loc) := .var .z
 
-private theorem restore_den (γ : (model A).env []) (l : A) (v : Val A) :
-    (restore (A := A)).den γ (l, v) = Tree.thrF (Store.write l v l) := by
-  unfold restore
-  simp only [Ref.CTm.den]
+private theorem address_eq (γ : (model A).env []) (x : A) :
+    Flush.address (ξ := Comp.all9BA []) addr γ x = x := by
+  unfold Flush.address addr
   lg_simp
-  simp only [Interpretation.val, Interpretation.var]
-  exact lift_write l v l
+  exact val_var_z ..
+
+private theorem value_eq (j : ℕ) (γ : (model A).env []) (x : A) :
+    Flush.value (U := .base .loc) (ξ := Comp.all9BA []) (numTD16 j) γ x = Val.num j := by
+  unfold Flush.value
+  lg_simp
+  exact val_numT ..
+
+private theorem snap_eq (j : ℕ) :
+    Flush.snapshot (ξ := Comp.all9BA []) addr (numTD16 j) M = snapshot M j := by
+  unfold Flush.snapshot snapshot
+  congr 2
+  funext γ
+  rw [address_eq, value_eq]
+
+private theorem restore_eq : Flush.restore (A := A) (ξ := Comp.all9BA []) addr = restore := by
+  unfold Flush.restore restore addr
+  simp only [Tm.wk, Tm.ren, Ren.lift, Ren.wk]
+
+private theorem save_eq (j : ℕ) :
+    Flush.save (A := A) (ξ := Comp.all9BA []) addr (numTD16 j) = stash j := by
+  unfold Flush.save stash addr numTD16
+  simp only [Tm.wk, Tm.ren, Ren.wk]
+
+private theorem updates (j : ℕ) (hm : HasCell M) :
+    Flush.Updates (ξ := Comp.all9BA []) addr (numTD16 j) M (holds j) := by
+  intro γ x q hq
+  rw [address_eq, value_eq]
+  refine ⟨hm γ x q hq, ?_⟩
+  change (q.1.1.set x (.num j)).val x = _
+  simp [Heap.set_val]
 
 private theorem drop_den (γ : (model A).env []) (l : A) (v : Val A) :
     (dropValue (A := A)).den γ (l, v) = Tree.ret l := by
@@ -65,204 +74,27 @@ private theorem drop_den (γ : (model A).env []) (l : A) (v : Val A) :
 
 theorem drop_pure : (dropValue (A := A)).Pure := .lam (.letpair _ (.app _ .stoup))
 
-private theorem read_node {X : Type} (l : A) (k : Val A → (thr A).Tr X) :
-    Tree.bind (Tree.thrF (readT l)) k =
-      Tree.node ⟨.inl (.inl SEOpD16.read), l⟩ k := by
-  unfold readT Tree.op readA
-  erw [Tree.thrF_node_mk (S := (model A).sig) (.inl SEOpD16.read) l]
-  erw [Tree.bind_node]
-  congr 1
-  funext b
-  erw [Tree.thrF_ret, Tree.ret_bind]
-
-private theorem read_valid {X : Type} [Nominal A X] {l : A} {v : Val A}
-    {k : Val A → (thr A).Tr X} {D : Finset A} {p : Part A (Heap A) (thr A).Fml}
-    {Q : Finset A → Set (X × Part A (Heap A) (thr A).Fml)}
-    (own : p.1.val l = some v)
-    (known : Supports (↑D : Set A) (Tree.bind (Tree.thrF (readT l)) k))
-    (next : ∀ U, D ⊆ U → (model A).Mt.SafeDRev (thr A).sem Q (fun _ => ∅) U (k v) p) :
-    (model A).Mt.SafeDRev (thr A).sem Q (fun _ => ∅) D (Tree.bind (Tree.thrF (readT l)) k) p := by
-  rw [read_node] at known ⊢
-  apply Machine.safeD_baseRev known
-  intro g w join
-  have eq := (mt_step (𝔸 := A) SEOpD16.read l w).trans (Std.step_readD16 l w)
-  rw [Heap.join_val join own, Option.map_some] at eq
-  refine ⟨by rw [eq]; exact Option.some_ne_none _, ?_⟩
-  rintro B b v ⟨_, st, hb, hB, _⟩ _
-  rw [eq] at st
-  obtain rfl := Option.some.inj st.symm
-  obtain ⟨same, _⟩ := res_eq_empty (Set.mem_singleton_iff.mp hb) hB
-  obtain ⟨rfl, rfl⟩ := Prod.mk.inj same
-  exact ⟨p.1, join, next _ (Finset.subset_union_left.trans Finset.subset_union_left)⟩
-
-variable {M : LTyR (thr A).parts [] loc}
-
-private theorem ret_known {X : Type} [Nominal A X] {D : Finset A} {x : X} (h : supp (𝔸 := A) x ⊆ D) :
-    Supports (↑D : Set A) (Tree.ret x : (thr A).Tr X) := fun π hπ => by
-  rw [Tree.smul_ret, supp_supports x π (fun a ha => hπ a (h ha))]
-
-private theorem val_known {l : A} {v : Val A} {p : Part A (Heap A) (thr A).Fml} {D : Finset A}
-    (own : p.1.val l = some v) (hp : supp p ⊆ D) : supp (𝔸 := A) v ⊆ D := by
-  rw [supp_prod] at hp
-  exact (Heap.supp_val_subset own).trans (Finset.subset_union_left.trans hp)
-
-private theorem safe_write {X : Type} [Nominal A X] {x : X} {l : A} {v : Val A}
-    {D : Finset A} {p : Part A (Heap A) (thr A).Fml} {Q : Set (X × Part A (Heap A) (thr A).Fml)}
-    (own : l ∈ p.1.dom) (hl : supp (𝔸 := A) l ⊆ D) (hv : supp (𝔸 := A) v ⊆ D)
-    (hx : supp (𝔸 := A) x ⊆ D) (post : (x, (p.1.set l v, p.2)) ∈ Q) :
-    (model A).Mt.SafeDRev (thr A).sem (fun _ => Q) (fun _ => ∅) D (Tree.thrF (Store.write l v x)) p := by
-  have hs : Supports (↑D : Set A) (Tree.thrF (Store.write l v x) : (thr A).Tr X) := by
-    intro π hπ
-    rw [Tree.smul_thrF, Store.smul_write, show π l = l from supp_supports l π (fun a ha => hπ a (hl ha)),
-      supp_supports v π (fun a ha => hπ a (hv ha)), supp_supports x π (fun a ha => hπ a (hx ha))]
-  rw [Store.write, writeA, Tree.thrF_node_mk (S := (model A).sig) (.inl SEOpD16.write) (l, v)] at hs ⊢
-  apply Machine.safeD_baseRev hs
-  intro g w join
-  have eq := (mt_step (𝔸 := A) SEOpD16.write (l, v) w).trans (Std.step_writeD16 l v w)
-  rw [ite_eq_left (mem_dom_left join own)] at eq
-  refine ⟨by rw [eq]; exact Option.some_ne_none _, ?_⟩
-  rintro B b z ⟨_, st, hb, hB, _⟩ _
-  rw [eq] at st
-  obtain rfl := Option.some.inj st.symm
-  obtain ⟨same, _⟩ := res_eq_empty (Set.mem_singleton_iff.mp hb) hB
-  obtain ⟨_, rfl⟩ := Prod.mk.inj same
-  refine ⟨_, Heap.join_set join (Finset.disjoint_left.mp join.1 own) _, ?_⟩
-  rw [Tree.thrF_ret]
-  exact Machine.safeD_retRev (ret_known ((hx.trans Finset.subset_union_left).trans Finset.subset_union_left)) post
-
 theorem restore_snapshot (j : ℕ) : CValidLab M restore (snapshot M j) := by
-  rintro γ ⟨l, v⟩ q ⟨h, hm⟩ D hd hp
-  rw [restore_den]
-  have hs : supp (𝔸 := A) (l, v) ⊆ D := Finset.subset_union_right.trans hd
-  rw [supp_prod] at hs
-  have hx := Finset.subset_union_left.trans hs
-  apply safe_write (Heap.mem_dom_of_eq_some h) hx (Finset.subset_union_right.trans hs) hx
-  obtain ⟨O, ho⟩ := q.2.exists_set
-  exact ⟨O, by rw [ho]; exact hm⟩
+  have a := Flush.restore_valid (ξ := Comp.all9BA []) (M := M) addr (numTD16 j)
+  rw [snap_eq, restore_eq] at a
+  exact a
 
 theorem stash_snapshot (j : ℕ) (hm : HasCell M) : CValidLab (snapshot M j) (stash j) M := by
-  rintro γ l q hq D hd hp
-  have hl := hm γ l q hq
-  obtain ⟨v, h⟩ := Option.ne_none_iff_exists'.mp ((q.1.1.hdom l).mp hl)
-  have known := (((stash (A := A) j).funSupports_den γ).apply l).mono (Finset.coe_subset.mpr hd)
-  rw [stash_den] at known ⊢
-  apply read_valid h known
-  intro U sub
-  have hx : supp (𝔸 := A) l ⊆ U := Finset.subset_union_right.trans (hd.trans sub)
-  have pairNames : supp (𝔸 := A) (l, v) ⊆ U := by
-    rw [supp_prod]
-    exact Finset.union_subset hx ((val_known h hp).trans sub)
-  apply safe_write hl hx (by rw [Val.supp_num]; exact Finset.empty_subset _) pairNames
-  obtain ⟨O, ho⟩ := q.2.exists_set
-  refine ⟨O, ?_, ?_⟩
-  · change (q.1.1.set l (.num j)).val l = _
-    simp [Heap.set_val]
-  · change (((q.1.1.set l (.num j)).set l v, q.1.2), q.2.set O) ∈ M.at γ l
-    rw [ho, set_set, set_eq_self h]
-    exact hq
+  have a := Flush.save_valid (ξ := Comp.all9BA []) addr (numTD16 j) (updates j hm)
+  rw [snap_eq, save_eq] at a
+  exact a
 
-private theorem read_eq {l : A} {v : Val A} {D : Finset A} {p : Part A (Heap A) (thr A).Fml}
-    (h : p.1.val l = some v) (hn : supp (𝔸 := A) l ⊆ D) (hp : supp p ⊆ D) :
-    Pool.EquivRet (model A).Mt (thr A).sem D (Tree.thrF (readT l)) (Tree.ret v) p := by
-  have a : Supports (↑D : Set A) (readT l) := by
-    apply Tree.supports_op
-    apply (supp_supports _).mono
-    rw [supp_readA, ← supp_name]
-    exact Finset.coe_subset.mpr hn
-  have hv := val_known h hp
-  have b : Supports (↑D : Set A) (Tree.ret v : (model A).T (Val A)) :=
-    fun π H => by rw [Tree.smul_ret, supp_supports v π (fun a ha => H a (hv ha))]
-  have sa : Pool.SafeRetRev (model A).Mt (thr A).sem D (Tree.thrF (readT l)) p := by
-    rw [← Tree.bind_ret (Tree.thrF (readT l))]
-    apply read_valid h
-    · rw [Tree.bind_ret]
-      exact fun π hπ => by rw [Tree.smul_thrF, a π hπ]
-    · exact fun _ sub => Machine.safeD_retRev (ret_known (hv.trans sub)) trivial
-  have sb : Pool.SafeRetRev (model A).Mt (thr A).sem D (Tree.thrF (Tree.ret v)) p :=
-    safe Heap.w1 b ⟨Machine.Acts.ret _ _, Machine.not_faults_ret _⟩
-  simpa only [Tree.thrF_ret] using Pool.EquivRet.of_agreeNom Heap.w1 mt_equivariant mt_noInvent
-    (thr A).sem_smul Store.bridge.i0 hp a b sa sb (agreeNom_read h D)
-
-private abbrev reset (j : ℕ) (l : A) (v : Val A) : (thr A).Tr A :=
-  Tree.bind (Tree.thrF (Tree.op (writeA l (.num j)))) fun _ => Tree.thrF (Store.write l v l)
-
-private theorem writes {X : Type} (j : ℕ) (l : A) (x : X) (g : X → (thr A).Tr A) :
-    Tree.bind (Tree.thrF (Store.write l (.num j) x)) g =
-      Tree.bind (Tree.thrF (Tree.op (writeA l (.num j)))) (fun _ => g x) := by
-  rw [← lift_write, Tree.bind_assoc]
-  simp only [Tree.ret_bind]
-
-private theorem round_den (j : ℕ) (γ : (model A).env []) (l : A) :
-    ((stash (A := A) j).ssubst restore).den γ l =
-      Tree.bind (Tree.thrF (readT l)) (reset j l) := by
-  rw [Ref.CTm.den_ssubst_lab, stash_den]
-  erw [Tree.bind_assoc]
-  congr 1
-  funext v
-  erw [writes, restore_den]
-
-private theorem reset_known (j : ℕ) (l : A) :
-    FunSupports (↑(supp (𝔸 := A) l) : Set A) (reset j l) := by
-  intro π hπ v
-  have fixed : π l = l := supp_supports l π hπ
-  unfold reset
-  rw [Tree.smul_bind, Tree.smul_thrF, Tree.smul_op]
-  change Tree.bind (Tree.thrF (Tree.op (writeA (π l) (.num j)))) _ = _
-  rw [fixed]
-  congr 1
-  funext b
-  rw [Tree.smul_thrF, Store.smul_write, fixed]
-  change Tree.thrF (Store.write l (π • v) (π l)) = _
-  rw [fixed]
-
-private theorem reset_eq {l : A} {v : Val A} {p : Part A (Heap A) (thr A).Fml} {D : Finset A}
-    (j : ℕ) (h : p.1.val l = some v) (hl : supp (𝔸 := A) l ⊆ D) (hp : supp p ⊆ D) :
-    Pool.EquivRet (model A).Mt (thr A).sem D (reset j l v) (Tree.ret l) p := by
-  rw [supp_prod] at hp
-  have k := write_restore (Val.num j) (supp_subset fun _ _ => rfl) h hl
-    (Finset.subset_union_left.trans hp) p.2
-  rw [Tree.thrF_bind, writes] at k
-  exact k
-
--- The snapshot holds the old value, even when a name vanishes from the heap.
--- The owned read agrees with that value under every changing frame.
 theorem snapshot_trip (j : ℕ) (hm : HasCell M) :
     CEqLab (PoolOrders.SC.Std.poolEq A) M ((stash j).ssubst restore) .stoup M := by
-  intro γ l q hq D hd hp
-  obtain ⟨v, h⟩ := Option.ne_none_iff_exists'.mp ((q.1.1.hdom l).mp (hm γ l q hq))
-  have a := CEqLab.refl (E := PoolOrders.SC.Std.poolEq A) equivariantD16 Heap.w1 (stash_snapshot j hm)
-  have b := CEqLab.refl (E := PoolOrders.SC.Std.poolEq A) equivariantD16 Heap.w1 (restore_snapshot (M := M) j)
-  have c := b.slet a γ l q hq D hd hp
-  have id : CEqLab (PoolOrders.SC.Std.poolEq A) M (.stoup : Label loc loc) .stoup M :=
-    CEqLab.refl equivariantD16 Heap.w1 (SafeRel.ValidLab.stoup (R := Ref.scPart (thr A)) Ref.scPart_ret _)
-  have hl := Finset.subset_union_right.trans hd
-  have d := reset_eq j h hl hp
-  have f := read_eq h hl hp
-  change RelAt _ _ _ _ (Tree.bind ((stash j).den γ l) (restore.den γ)) _ _ at c
-  rw [← Ref.CTm.den_ssubst_lab] at c
-  refine ⟨c.1, (id γ l q hq D hd hp).1, ?_⟩
-  rw [round_den] at c ⊢
-  rw [← Tree.ret_bind v (reset j l)] at d
-  have g := Pool.EquivRet.bind_left Heap.w1 (Ref.Model.mt_persAct (I := model A) localActD16 Heap.w1)
-    mt_equivariant mt_noInvent (thr A).sem_smul (reset_known j l) hl f c.2.2.1.valid d.1.valid
-  exact ⟨g.1.trans d.1, d.2.trans g.2⟩
+  have a := Flush.trip (ξ := Comp.all9BA []) addr (numTD16 j) (updates j hm)
+  rw [save_eq, restore_eq] at a
+  exact a
 
 theorem snapshot_project (j : ℕ) (hm : HasCell M) :
     CEqLab (PoolOrders.SC.Std.poolEq A) (holds j) (restore.ssubst (put j)) dropValue (snapshot M j) := by
-  have vr := CEqLab.refl (E := PoolOrders.SC.Std.poolEq A) equivariantD16 Heap.w1 (restore_snapshot (M := M) j)
-  have vh := CEqLab.refl (E := PoolOrders.SC.Std.poolEq A) equivariantD16 Heap.w1 (put_owned j hm).forget
-  rintro γ ⟨l, v⟩ q hq D hd hp
-  rw [Ref.CTm.den_ssubst_lab, drop_den]
-  have hs : supp (𝔸 := A) (l, v) ⊆ D := Finset.subset_union_right.trans hd
-  rw [supp_prod] at hs
-  have hx := Finset.subset_union_left.trans hs
-  refine ⟨(vh.slet vr γ (l, v) q hq D hd hp).1, ?_, ?_⟩
-  · exact Machine.safeD_retRev (ret_known hx) ⟨⟨∅, hq.1⟩, hp⟩
-  · have pw : (put (A := A) j).den γ = fun x => Tree.thrF (Store.write x (.num j) x) := funext (put_den j γ)
-    rw [restore_den, pw, ← Tree.thrF_bind]
-    rw [supp_prod] at hp
-    exact write_restore v (Finset.subset_union_right.trans hs) hq.1 hx
-      (Finset.subset_union_left.trans hp) q.1.2
+  have a := Flush.project (ξ := Comp.all9BA []) addr (numTD16 j) (updates j hm)
+  rw [snap_eq, restore_eq] at a
+  exact a
 
 theorem retained_iff (j : ℕ) : Retained M j ↔ (dropValue (A := A)).KeepsNames (snapshot M j) := by
   constructor
