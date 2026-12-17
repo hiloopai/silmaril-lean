@@ -52,9 +52,7 @@ theorem guess_suffix (en : (E.loop M sem c fun _ => False).Named D)
     (part : supp g ⊆ U ∪ supp r)
     (eqz : z = next v z.1 i t r g (Tree.dagger c x)) (mem : (x, r) ∈ J)
     (sx : supp x ⊆ z.1) (sr : supp r ⊆ z.1)
-    (supply : ∀ k ∈ supp x, k ∉ U ∪ supp (τ x) ∪ supp r → ∀ V : Finset 𝔸, z.1 ⊆ V →
-      ∃ j ∉ V, ¬ BeforeForget M sem (E.loop M sem c fun _ => False) (FinPerm.swap k j) (insert j z.1, z.2))
-    (tail : (sys M sem (E.loop M sem c fun _ => False)).Inf z) :
+    (tail : (watch M sem (E.loop M sem c fun _ => False)).Inf (z, ↑(privateNames U τ x r))) :
     ∃ R y, Disjoint R z.1 ∧ (y, r) ∈ Allowed J (U ∪ R) τ ∧ τ y = τ x ∧
       (sys M sem (E.loop M sem c fun _ => False)).Inf (next v (z.1 ∪ R) i t r g (Tree.dagger c y)) := by
   let L := E.loop M sem c fun _ => False
@@ -66,8 +64,7 @@ theorem guess_suffix (en : (E.loop M sem c fun _ => False).Named D)
   have uf : U ⊆ F := Finset.subset_union_left.trans Finset.subset_union_left
   have df := du.trans uf
   have gf : supp g ⊆ F := part.trans (Finset.union_subset uf Finset.subset_union_right)
-  obtain ⟨R, ps, apart, comm, fixes, hits, safe⟩ := probes (s := z) (E := L) I
-    (Finset.sdiff_subset.trans sx) (fun k hk => supply k (Finset.mem_sdiff.mp hk).1 (Finset.mem_sdiff.mp hk).2)
+  obtain ⟨R, ps, apart, comm, fixes, hits, swaps⟩ := probes z.1 I (Finset.sdiff_subset.trans sx)
   have each : ∀ π ∈ ps, ∀ k ∈ F, π k = k := by
     intro π hp k hk
     apply fixes π hp k
@@ -89,14 +86,10 @@ theorem guess_suffix (en : (E.loop M sem c fun _ => False).Named D)
     · exact Finset.mem_union_left _ (show π j ∈ F by rw [fix j h]; exact h)
     · exact Finset.mem_union_right _ (hits j (Finset.mem_sdiff.mpr ⟨hj, h⟩))
   refine ⟨R, π • x, apart, allow, hy, ?_⟩
-  have padded : Infs M sem L (z.1 ∪ R) z.2.1 z.2.2 := by
-    have := catch_inf H.hW H.hE H.hsem en (Dp := z.1 ∪ R) (du.trans uz) known (π := 1) (fun _ _ => rfl) tail
-    simp only [one_smul] at this
-    exact this
   have gp : L.part z.2.2 = g := by rw [eqz]; rfl
-  have win := infs_peer en H.hE H.hsem ps comm (fun ρ h k hk => each ρ h k (df hk))
-    (fun ρ h k hk => fixes ρ h k fun m => hk (Finset.union_subset_union_left (Finset.sdiff_subset.trans sx) m))
-    (fun ρ h => gp.symm ▸ smul_eq_of_fixes_supp (fun k hk => each ρ h k (gf hk))) safe padded
+  have win := Contact.infs_reserved H.hW H.hE H.hsem en known apart.symm ps swaps comm
+    (fun ρ h k hk => each ρ h k (df hk))
+    (fun ρ h => gp.symm ▸ smul_eq_of_fixes_supp (fun k hk => each ρ h k (gf hk))) tail
   have ti := fix t (df id)
   have ho : π • v.2.1.tok.val t = v.2.1.tok.val t := smul_eq_of_fixes_supp fun k hk => fix k (df (tok hk))
   have pg : π • g = g := smul_eq_of_fixes_supp fun k hk => fix k (gf hk)

@@ -98,14 +98,12 @@ private theorem one_batch (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.s
     exact supp_subset (Cfg.supports_prod (Cfg.supports_putTok head (dp start.id)
       (supports_iff_supp.mpr (tok.trans dp))) (supports_iff_supp.mpr state) (sides ⊥))
   have removed : z.2.1.out.val t = none := by rw [eqz]; exact FMap.val_erase_self _ _
-  have supply : ∀ k ∈ supp x, k ∉ U ∪ supp (τ x) ∪ supp r → ∀ V : Finset 𝔸, z.1 ⊆ V →
-      ∃ j ∉ V, ¬ BeforeForget M sem L (FinPerm.swap k j) (insert j z.1, z.2) := by
-    intro atom ha hidden V hv
-    by_contra! fail
+  have clean : (watch M sem L).Inf (z, ↑(privateNames U τ x r)) := by
+    by_contra blocked
     exact no ⟨v, z, U, i, x, r, actual, fl, Finset.nonempty_iff_ne_empty.mpr done, out, mem.1,
-      edge, removed, tail, atom, ha, hidden, V, hv, fail⟩
+      edge, removed, tail, du, sx.trans vz, kz, blocked⟩
   obtain ⟨R, y, apart, guess, eq, yes⟩ := guess_suffix H k.env kz hB.base start.id du (uv.trans vz)
-    peer tok part eqz mem.1 (sx.trans vz) (br.trans vz) supply tail
+    peer tok part eqz mem.1 (sx.trans vz) (br.trans vz) clean
   let K := Allowed J (U ∪ R) τ
   have accept := replay R K y guess eq
   let w := next v (z.1 ∪ R) i t r g (Tree.dagger c y)

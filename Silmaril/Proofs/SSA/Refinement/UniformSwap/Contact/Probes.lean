@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Replay
-public import Silmaril.SSA.Krishnaswami.Thread.PoolForget.Thms
 
 /-!
 # Fresh probes for a finite set of private names
@@ -20,35 +19,9 @@ namespace SSA.Pool.UniformSwap.Contact
 open Nom SepAlg
 open scoped Pointwise ProdAlg
 
-variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W]
-  [Nominal A F] [Nominal A X] {S : ActSig.{u}}
-  [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
-  {M : Machine A S W} {sem : F → Set (Part A W F)}
-  {E : Env A W F X} [MulAction (FinPerm A) E.Q]
+variable {A : Type u} [DecidableEq A] [Infinite A]
 
 namespace Proofs
-
-theorem before_fewer {π : FinPerm A} {s t : State S E} (h : BeforeForget M sem E π s)
-    (sub : t.1 ⊆ s.1) (eq : t.2 = s.2) : BeforeForget M sem E π t := by
-  induction h generalizing t with
-  | @pre s w sh e _ ih =>
-    have both : Shared π t := by simpa only [Shared, eq] using sh
-    rcases e with h | ⟨b, h⟩
-    · obtain ⟨v, edge, sub, eq⟩ := fewer_sim.step _ _ _ ⟨sub, eq⟩ h
-      exact .pre both (.inl edge) (ih sub eq)
-    · obtain ⟨b', v, edge, _, sub, eq⟩ := fewer_sim.move _ _ _ _ ⟨sub, eq⟩ h
-      exact .pre both (.inr ⟨b', edge⟩) (ih sub eq)
-  | @touch s b w sh e tail =>
-    have both : Shared π t := by simpa only [Shared, eq] using sh
-    obtain ⟨U, rest⟩ := t
-    change rest = s.2 at eq
-    subst rest
-    cases e with
-    | @mk D σ σ' q q' B N l z fit m mv fit' apart =>
-      have le : U ∪ N ∪ supp z.1 ⊆ D ∪ N ∪ supp z.1 :=
-        Finset.union_subset_union_left (Finset.union_subset_union_left sub)
-      exact .touch both (EMove.mk fit m mv fit' (apart.mono_right (Finset.union_subset_union_left sub)))
-        (fewer_sim.inf (u := (D ∪ N ∪ supp z.1, σ', q')) ⟨le, rfl⟩ tail)
 
 omit [Infinite A] in
 private theorem comm_swap {a b : A} {π : FinPerm A} (ha : π a = a) (hb : π b = b) :
@@ -63,23 +36,20 @@ private theorem comm_swap {a b : A} {π : FinPerm A} (ha : π a = a) (hb : π b 
   rw [FinPerm.swap_apply_of_ne_of_ne ia ib, FinPerm.swap_apply_of_ne_of_ne
     (fun h => ia (π.injective (h.trans ha.symm))) (fun h => ib (π.injective (h.trans hb.symm)))]
 
--- Each probe is chosen from an unbounded supply for that atom.
--- No uniform infinite reserve or common bound on future allocations is needed.
-theorem probes {s : State S E} (I : Finset A) (inside : I ⊆ s.1)
-    (supply : ∀ i ∈ I, ∀ V : Finset A, s.1 ⊆ V →
-      ∃ j ∉ V, ¬ BeforeForget M sem E (FinPerm.swap i j) (insert j s.1, s.2)) :
-    ∃ (R : Finset A) (ps : List (FinPerm A)), Disjoint R s.1 ∧
+-- Use disjoint transpositions so that each can be retired independently.
+theorem probes (D I : Finset A) (inside : I ⊆ D) :
+    ∃ (R : Finset A) (ps : List (FinPerm A)), Disjoint R D ∧
       (∀ π ∈ ps, ∀ ρ ∈ ps, Commute π ρ) ∧ (∀ π ∈ ps, ∀ a ∉ I ∪ R, π a = a) ∧
-      (∀ i ∈ I, ps.prod i ∈ R) ∧ (∀ π ∈ ps, ¬ BeforeForget M sem E π (s.1 ∪ R, s.2)) := by
+      (∀ i ∈ I, ps.prod i ∈ R) ∧ (∀ π ∈ ps, ∃ i ∈ I, i ∈ D ∧ ∃ j ∈ R, π = FinPerm.swap i j) := by
   induction I using Finset.induction_on with
   | empty => exact ⟨∅, [], by simp⟩
   | @insert a I ha ih =>
     obtain ⟨ad, sub⟩ := Finset.insert_subset_iff.mp inside
-    obtain ⟨R, ps, apart, comm, fix, hits, ok⟩ := ih sub (fun i hi => supply i (Finset.mem_insert_of_mem hi))
-    obtain ⟨b, hb, no⟩ := supply a (Finset.mem_insert_self _ _) (s.1 ∪ R) Finset.subset_union_left
+    obtain ⟨R, ps, apart, comm, fix, hits, ok⟩ := ih sub
+    obtain ⟨b, hb⟩ := Infinite.exists_notMem_finset (D ∪ R)
     have ar : a ∉ R := fun m => Finset.disjoint_left.mp apart m ad
     have br : b ∉ R := fun m => hb (Finset.mem_union_right _ m)
-    have bd : b ∉ s.1 := fun m => hb (Finset.mem_union_left _ m)
+    have bd : b ∉ D := fun m => hb (Finset.mem_union_left _ m)
     have fa : ∀ π ∈ ps, π a = a := fun π h => fix π h a (by simp [ha, ar])
     have fb : ∀ π ∈ ps, π b = b := fun π h =>
       fix π h b fun m => hb (Finset.union_subset_union_left sub m)
@@ -106,12 +76,11 @@ theorem probes {s : State S E} (I : Finset A) (inside : I ⊆ s.1)
         (fun e => ar (e ▸ m)) (fun e => br (e ▸ m))
       rw [keep]
       exact Finset.mem_insert_of_mem m
-    · intro π hp c
+    · intro π hp
       rcases List.mem_cons.mp hp with rfl | hp
-      · apply no
-        exact before_fewer c (Finset.insert_subset (Finset.mem_union_right _ (Finset.mem_insert_self _ _))
-          Finset.subset_union_left) rfl
-      · exact ok π hp (before_fewer c (Finset.union_subset_union_right (Finset.subset_insert _ _)) rfl)
+      · exact ⟨a, Finset.mem_insert_self _ _, ad, b, Finset.mem_insert_self _ _, rfl⟩
+      · obtain ⟨i, hi, hd, j, hj, eq⟩ := ok π hp
+        exact ⟨i, Finset.mem_insert_of_mem hi, hd, j, Finset.mem_insert_of_mem hj, eq⟩
 
 end Proofs
 end SSA.Pool.UniformSwap.Contact

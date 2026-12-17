@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.UniformSwap.Contact.Replay.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Contact.Watch.Thms
 public import Silmaril.SSA.Refinement.UniformSwap.Checkpoint.Thms
 
 /-!
@@ -47,10 +47,15 @@ def record (E : Env 𝔸 W Fml Y) : Env 𝔸 W Fml Y where
   part s := E.part s.2
   move s B N l b s' := E.move s.2 B N l b s'.2 ∧ s'.1 = s.1 ∪ B ∪ receipt l
 
-/-- One source batch reaches a marked feedback. An atom absent from
-its image, its part and the entire public register will matter at
-the interface before either side forgets it. The test uses the
-original post-resumption state, reserving just the fresh probe. -/
+/-- Names needed by the source input but unavailable to the observer
+of the projected round when it consumes that input. -/
+noncomputable def privateNames (U : Finset 𝔸) (τ : A → A') (x : A) (r : Part 𝔸 W Fml) : Finset 𝔸 :=
+  supp x \ (U ∪ supp (τ x) ∪ supp r)
+
+/-- A marked feedback with live descendants and an infinitely marked
+extension. Every such extension exposes at least one private atom
+before either side forgets it. This test uses the original source
+state and reservation, with no swapped inputs or extra names. -/
 def Incident (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (J : Set (A × Part 𝔸 W Fml))
     (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A')
@@ -64,8 +69,8 @@ def Incident (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
       (v.1, v.2.1, (U, v.2.2)) ∧
     v.2.2.2 = true ∧ v.2.1.pool.dom.Nonempty ∧ v.2.1.out.val t = some (.inr x, r) ∧
     (x, r) ∈ J ∧ (sys M sem L).move v b z ∧ z.2.1.out.val t = none ∧ (sys M sem L).Inf z ∧
-    ∃ i ∈ supp x, i ∉ U ∪ supp (τ x) ∪ supp r ∧
-      ∃ V : Finset 𝔸, z.1 ⊆ V ∧ ∀ j ∉ V, BeforeForget M sem L (FinPerm.swap i j) (insert j z.1, z.2)
+    D ⊆ U ∧ supp x ⊆ z.1 ∧ Known L z.1 z.2.1 z.2.2 ∧
+    ¬ (watch M sem L).Inf (z, ↑(privateNames U τ x r))
 
 /-- From one fixed fitting start, every sufficiently long batch
 admits an incident. No target term or order occurs in this test. -/
