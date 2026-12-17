@@ -5,8 +5,10 @@ its soundness proof. See the [notice][notice] for revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`. The obstruction below is
 new. It concerns base §§4.1, 4.6, 4.9 and theory/proofs §5.5.
 
-**Uniform derivability of defined fix-ignores remains open for
-`Std.specs`.** Two proof methods have precise limits. Deterministic removal
+**[Defined fix-ignores is underivable in general under the five standard
+contracts](standard-reset-loop.md).** That proof uses repeated marks on
+a divergent execution. This page explains the limits of two earlier methods.
+Deterministic removal
 can require an underivable equation. Conversely, an observer can disprove
 that equation and still accept *every* instance of fix-ignores with a
 derivable premise.
