@@ -56,6 +56,11 @@ which allows every ceiling and lockset. The earlier
 | Could another tree meet the missing exit? | `post_empty`, `no_tree` for arbitrary reservations and locksets at ceiling zero, `invalid` for any region in this context |
 | Which total inferences fail? | `counterexample` at pointwise T↓ and hereditary T⇓ |
 
+The [judgement client][judgments] checks the original and both
+strengthened modes in the earlier `Vff77e904.Ref.CJudg.Sem`, where
+total safety is threadwise. It also refutes the older `RoInvAtR`
+clause with hereditary safety substituted for threadwise safety.
+
 The premise is a **semantic judgement**. There is no claim of a
 derivation of the unit effect for destruction, of an unsound
 published rule, or of a bad scheduler run from a fitting input.
@@ -135,8 +140,9 @@ theorem framingFails :
 
 ```sh
 m=Silmaril.SSA.NoStartRO.Thms
-make check CHECK_TARGETS="+$m"
+make check CHECK_TARGETS="+$m +Silmaril.SSA.KrishnaswamiPartialRo.Std.Corollaries.Thms"
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/no-start-ro/Client.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/no-start-ro/Judgments.lean
 lake env lean -DautoImplicit=false -DwarningAsError=true ReadOnly.lean
 lake env leanchecker --fresh "$m"
 ```
@@ -157,3 +163,4 @@ lake env leanchecker --fresh "$m"
 [induction]: ../../../../Silmaril/Proofs/SSA/NoStartRO/Step.lean
 [positive]: ../../../../Silmaril/SSA/NoStartRO/Rule/Thms.lean
 [client]: ../../../../tests/ssa/no-start-ro/Client.lean
+[judgments]: ../../../../tests/ssa/no-start-ro/Judgments.lean
