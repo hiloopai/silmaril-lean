@@ -13,6 +13,9 @@ You don't need a total typing of the region you run.
 
 ## Which witness can vary?
 
+Krishnaswami's [two total closures](krishnaswami-total-closures.md)
+share the order on runs. The laws here concern the pointwise one.
+
 At a thread part `p`, ceiling `m` and lockset `O`,
 `SSA.SC.Pool.TotBelow` (T↓) asks for a larger reservation
 `D₁ ⊇ D` and a tree `w`. At `p` and `D₁` the given tree is
@@ -77,9 +80,10 @@ no effect claim. `returnsSeven` applies R8 from the
 empty owned heap. `stoup` exercises the label theorem and
 `equalLevels` constructs distinct locks of level zero for R4.
 
-R9 uses `SSA.V60339516.Ref.CDerOn` with the
-`SSA.Vff77e904.SC.Std.eff` algebra. Read-only invariance in these
-rules is partial only. The semantic premise is
+R9 uses [decision 74's rules](comparisons/krishnaswami-partial-ro.md),
+`SSA.V60339516.Ref.CDerOn`, with the
+[`SSA.Vff77e904.SC.Std.eff` algebra](krishnaswami-step2.md).
+Read-only invariance in these rules is partial only. The semantic premise is
 `∀ b, R b .fixUnif → (poolEqRuns 𝔸).Unif`. The clients exclude
 that rule. R9 proves neither unrestricted uniformity nor closure
 of T↓ under all the rules.
