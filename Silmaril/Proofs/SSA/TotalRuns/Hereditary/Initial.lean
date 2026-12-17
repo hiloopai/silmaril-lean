@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.TotalRuns.Hereditary.Descent
+public import Silmaril.SSA.KrishnaswamiPoolRunsRo.Thread.EffRConv.Thms
 
 /-! Initialize the proof with one tree and no assumptions on its derivation.
 For **Neel Krishnaswami**’s SC semantics, *ssa-v2*, concurrent total runs §10.4. -/
@@ -47,6 +48,18 @@ theorem not_divAt (h : TotCl M sem lvl Q Sp D c p m O) (sub : D ⊆ U)
     ⟨kn, fit, singleton sub ct False.elim layer, False.elim⟩
   intro div
   exact exclude hw hp he hi hs False.elim False.elim False.elim cv ⟨q', .inl div⟩
+
+include hw hp he hi hs in
+theorem not_le_bot (start : HasStart S X sem D p) (h : TotCl M sem lvl Q (fun _ _ => ∅) D c p m O) :
+    ¬ LeRet M sem D c ⊥ p := by
+  intro bot
+  obtain ⟨E, _, V, q, t, T, o, sub, st, fit⟩ := start
+  have stop : StopOk sem (fun _ => {r : Part A W F | ∃ _ : Finset ℕ, r ∈ (∅ : Set (Part A W F))}) o := by
+    cases o with
+    | none => exact fun _ => Set.eq_empty_iff_forall_notMem.mpr fun _ ⟨_, e⟩ => e
+    | some _ => exact fun _ _ ⟨_, e⟩ => e.elim
+  have div := LeRet.div_of_le_bot bot sub st (fits_one_iff.mp fit)
+  exact not_divAt hw hp he hi hs h sub st stop (fits_one_iff.mp fit) q ⟨V, _, .refl _, div⟩
 
 include hw hp he hi hs in
 theorem idle (nb : ∀ a w, M.step a w ≠ some ∅)

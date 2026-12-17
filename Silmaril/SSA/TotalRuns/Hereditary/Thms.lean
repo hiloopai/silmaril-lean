@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.TotalRuns.Hereditary.Defs
+public import Silmaril.SSA.KrishnaswamiPoolRunsRo.Thread.EffRConv.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.Closed.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.Thr.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Std.ModelBlock.Thms
@@ -49,6 +50,19 @@ theorem not_divAt {R : PostT A W F X} {Sp : PostP A W F} {m : WithTop ℕ} {O : 
     (fit : Fits sem (Cfg.one T i c p o) (E.part q)) (q' : E.Q) :
     ¬ DivAt M sem E U (Cfg.one T i c p o) q q' :=
   Proofs.not_divAt hw hp he hi hs h sub st stop fit q'
+
+/-- A fitting start rules out the bottom alternative in the order on returns. -/
+theorem not_le_bot {R : PostT A W F X} {m : WithTop ℕ} {O : Finset ℕ}
+    (start : HasStart S X sem D p) (h : TotCl M sem lvl R (fun _ _ => ∅) D c p m O) :
+    ¬ LeRet M sem D c ⊥ p :=
+  Proofs.not_le_bot hw hp he hi hs start h
+
+/-- The hereditary read-only case of §10.5 always has a return bound
+at a part with a fitting start. No I0 or restriction on exit locksets. -/
+theorem ends_of_ro {R : PostT A W F X} {m : WithTop ℕ} {O : Finset ℕ}
+    (start : HasStart S X sem D p) (h : TotCl M sem lvl R (fun _ _ => ∅) D c p m O)
+    (ro : RoR M sem D c p) : ∃ x, LeRet M sem D c (Tree.ret x) p :=
+  ro.resolve_right (not_le_bot hw hp he hi hs start h)
 
 /-- Even after an arbitrary finite prefix, the still pool cannot be
 dead with a live thread. Start and return with no lock obligation. -/
