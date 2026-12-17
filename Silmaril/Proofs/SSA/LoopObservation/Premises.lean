@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.LoopObservation.Example.Defs
+public import Silmaril.SSA.LoopObservation.Projection.Thms
+import Silmaril.SSA.LoopRetraction.Thms
 
 /-! # Deriving the two premises of Krishnaswami's loop retraction -/
 
@@ -123,5 +125,41 @@ theorem premises (b : Bool) : Premises A (Lockset.Ref.CDerOn Sg (eff A) Ax Rules
   obtain ⟨ex, bt, dh, dp, pure, names, back, typed, sq, hr, dx⟩ := premisesRun (Sg := Sg) (Ax := Ax) b
   exact ⟨ex.toHistorical, bt.toHistorical, dh.toHistorical, dp.toHistorical, pure, names,
     back.toHistorical, typed.toHistorical, sq.toHistorical, hr.toHistorical, dx.toHistorical⟩
+
+private abbrev Full (Sg : Specified.Ref.OpSpecs (thr A)) (Ax : CAx (thr A)) :=
+  RunOrder.Ref.CDerOn Sg (eff A) Ax (fun _ _ => True)
+
+private theorem immediateTarget :
+    Full Sg Ax (.lab .part (L A) ((h A).ssubst (immediate A)) (M A)) := by
+  refine .lam (𝓔 := eff A) (ε := Fx.one) trivial .part ?_
+  refine .subEffectReg trivial .part ?_ combine
+  refine .conseq trivial .part ?_ (covers (Set.mem_univ 0))
+  refine .observe (𝓔 := eff A) (ε := Fx.one) trivial .part .unit (fun γ _ => functional _ γ)
+    (fun _ _ => trivial) ?_
+  let l : LTyR (thr A).parts (.unit :: G) U := (L A).wk.wk
+  have dx : Full Sg Ax (.lab (ξ := H) .part l (.fix .stoup (.fst .stoup)) l) :=
+    .fix trivial (.stoup trivial .part) (.fst trivial .part (.stoup trivial .part))
+  have d := RunOrder.Ref.CDerOn.app (𝓔 := eff A) (ε := Fx.one) trivial .part dx (.var .z) (Fx.le_refl _)
+  exact .conseq trivial .part d (fun _ _ _ => trivial)
+
+theorem success (closed : RunOrder.Ref.CLaw.SubstClosed (eff A) Ax) (b : Bool) :
+    TypedEq (RunOrder.Ref.CDerOn Sg (eff A) Ax (fun _ _ => True)) b
+      (L A) (immediate A) ((h A).ssubst (immediate A)) (M A) := by
+  have p := premisesRun (Sg := Sg) (Ax := Ax) b
+  have ds : Full Sg Ax (.lab .part (L A) (π A) (L A)) := .stoup trivial .part
+  have dp : Full Sg Ax (.lab .part (M A) (π A) (M A)) := .stoup trivial .part
+  have dh : Full Sg Ax (.lab .part (M A) (h A) (M A)) := p.backTyped.toCDer.toOn
+  let t : CTm (thr A) [] .nil (.prod U U) (.lab U) := .fst .stoup
+  have sub : SubD (L A) (M A) := .arr (fun _ _ _ => trivial) (Fx.le_refl _)
+  have st : Full Sg Ax (.lab (ξ := .nil) .part (J A) .stoup (J A)) := .stoup trivial .part
+  have d := RunOrder.Ref.CDerOn.fst trivial .part st
+  have both := RunOrder.Ref.CDerOn.pair trivial .part d (.snd trivial .part st)
+  have dt : Full Sg Ax (.lab .part (J A) t (M A)) := .subLab trivial .part d sub
+  have data : MapBack (Full Sg Ax) b (L A) (L A) (M A) (M A) (π A) t t (h A) (π A) :=
+    ⟨.of_lab ds, .of_lab dt, .of_lab dt, .of_lab dh, .of_lab dp, p.pure,
+      ⟨.of_lab dh, .of_lab dp, p.back.toCDer.toOn⟩,
+      .eqSubLab trivial (.andBeta1 trivial (.fst trivial .part both) d) sub⟩
+  exact (simulationRun_iff (.all closed) (.all b) (fun _ _ _ => trivial) trivial
+    (.inr ⟨trivial, p.names⟩) data).2 (.of_lab immediateTarget)
 
 end SSA.LoopRetraction.Observation.Example.Proofs

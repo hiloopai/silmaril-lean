@@ -48,6 +48,9 @@ def π : CTm (thr A) [] .nil U (.lab U) := .stoup
 
 def loop : CTm (thr A) [] .nil U (.lab U) := .fix .stoup (t A)
 
+/-- A second instance with the same entering map and an immediate exit. -/
+def immediate : CTm (thr A) [] .nil U (.lab U) := .fix .stoup (.fst .stoup)
+
 /-- A sufficient rule selection for the premises. Neither uniformity
 rule, effect transfer nor any thread constructor is used. -/
 def Rules (_ : Bool) : SSA.Ref.CRuleD16 → Prop

@@ -104,4 +104,11 @@ theorem semantic : Designated.SC.CEqLab (RunOrder.SC.Std.poolEq A) (L A) (loop A
     ((h A).ssubst (loop A)) (M A) :=
   Proofs.semantic
 
+/-- The same entering map works for an immediate exit. The proof of
+case (b) uses the name-guarded rule and the revised laws. -/
+theorem success (closed : RunOrder.Ref.CLaw.SubstClosed (eff A) Ax) (b : Bool) :
+    TypedEq (RunOrder.Ref.CDerOn Sg (eff A) Ax (fun _ _ => True)) b
+      (L A) (immediate A) ((h A).ssubst (immediate A)) (M A) :=
+  Proofs.success closed b
+
 end SSA.LoopRetraction.Observation.Example
