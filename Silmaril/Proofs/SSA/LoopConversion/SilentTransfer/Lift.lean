@@ -30,9 +30,9 @@ theorem joined_lift {V : Type} (v : (model A).T V) :
     Pool.UniformSwap.Joined ∅ (Tree.thrF v : (thr A).Tr V) :=
   Pool.UniformSwap.ForkFree.joined (Machine.acts_thrF (fun _ eq => nomatch eq) v)
 
-theorem joined_local (pt : t.Local) (γ : (model A).env Γ) (x : (model A).lab m) :
-    Pool.UniformSwap.Joined ∅ (t.den γ x) := by
-  rw [local_den pt]
+theorem joined_local (ph : h.Local) (γ : (model A).env Γ) (x : (model A).lab m) :
+    Pool.UniformSwap.Joined ∅ (h.den γ x) := by
+  rw [local_den ph]
   exact joined_lift _
 
 include ve vt vu vh ph endH

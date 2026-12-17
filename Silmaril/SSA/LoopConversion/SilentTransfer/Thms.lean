@@ -34,9 +34,9 @@ theorem terminates_of_total (ph : Private h) (vh : CValidLabT J' h J) : Terminat
 
 /-- Local rounds, including those that allocate or free, satisfy the
 joined-child test. For other fork-free rounds use `ForkFree.joined`. -/
-theorem joined_of_local (pt : t.Local) (γ : (model A).env Γ) (x : (model A).lab m) :
-    Pool.UniformSwap.Joined ∅ (t.den γ x) :=
-  Proofs.joined_local pt γ x
+theorem joined_of_local (ph : h.Local) (γ : (model A).env Γ) (x : (model A).lab m) :
+    Pool.UniformSwap.Joined ∅ (h.den γ x) :=
+  Proofs.joined_local ph γ x
 
 variable (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J) (vu : CValidLab (.prod K J') u J')
   (vh : CValidLab J' h J) (ph : Private h) (endH : Terminates J h)
@@ -86,5 +86,20 @@ theorem simulation (ok : u.Local ∨ (Single J h ∧
     (Retains J h ∨ FeedbackWithin J t ∨ ∀ γ x, Pool.UniformSwap.Joined ∅ (t.den γ x)))) :
     CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) (h.ssubst (.fix e u)) J :=
   Proofs.simulation ve vt vu vh ph endH sq ok
+
+/-- With no additional guard the only possible separation is an
+infinitely marked original run at a single observer with live original
+feedback possible at every finite depth. -/
+theorem feedback_iff_infs :
+    CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) (h.ssubst (.fix e u)) J ↔
+      ∀ (γ : (model A).env Γ) (x : (model A).lab m) (p : LPart A (Heap A) (thr A).Fml) (D : Finset A)
+        (E : Pool.Env A (Heap A) (thr A).Fml ((model A).lab l)) [MulAction (FinPerm A) E.Q]
+        (U : Tbl A (Heap A) (thr A).Fml) (i : A) (o : Option (thr A).Fml) (q : E.Q),
+        let old := Cfg.one U i ((CTm.fix e t).den γ x) p.1 o
+        let new := Cfg.one U i ((h.ssubst (.fix e u)).den γ x) p.1 o
+        p ∈ J.at γ x → supp γ ∪ supp x ⊆ D → Start E D U i p.1 o q → Fits (thr A).sem old (E.part q) →
+        (∀ n, Divergence.LiveFeedback (model A).Mt (thr A).sem ((UniformDer.withExit e t).den γ) E D U i x p.1 o q n) →
+        Infs (model A).Mt (thr A).sem E D old q → Infs (model A).Mt (thr A).sem E D new q :=
+  Proofs.feedback_iff_infs ve vt vu vh ph endH sq
 
 end SSA.LoopConversion.SilentTransfer

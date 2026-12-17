@@ -115,5 +115,27 @@ theorem simulation (ok : u.Local ∨ (Single J h ∧
   exact ⟨fun γ x p mem D g r => (b γ x p mem D g r).shows.inf,
     fun γ x p mem D g r => (a γ x p mem D g r).shows.inf⟩
 
+theorem feedback_iff_infs :
+    CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) (h.ssubst (.fix e u)) J ↔
+      ∀ (γ : (model A).env Γ) (x : (model A).lab m) (p : LPart A (Heap A) (thr A).Fml) (D : Finset A)
+        (E : Pool.Env A (Heap A) (thr A).Fml ((model A).lab l)) [MulAction (FinPerm A) E.Q]
+        (U : Tbl A (Heap A) (thr A).Fml) (i : A) (o : Option (thr A).Fml) (q : E.Q),
+        let old := Cfg.one U i ((CTm.fix e t).den γ x) p.1 o
+        let new := Cfg.one U i ((h.ssubst (.fix e u)).den γ x) p.1 o
+        p ∈ J.at γ x → supp γ ∪ supp x ⊆ D → Start E D U i p.1 o q → Fits (thr A).sem old (E.part q) →
+        (∀ n, Divergence.LiveFeedback (model A).Mt (thr A).sem ((UniformDer.withExit e t).den γ) E D U i x p.1 o q n) →
+        Infs (model A).Mt (thr A).sem E D old q → Infs (model A).Mt (thr A).sem E D new q := by
+  constructor
+  · intro eq γ x p D E _ U i o q old new mem hx hs fit _
+    exact ((eq γ x p mem D hx hs.part).2.2.1.poolLeR_one E subset_rfl hs (stopOk_empty o) fit).le.infs
+  intro ok
+  apply (Divergence.standard ve vt vu vh sq (quiet vh ph endH)).mpr
+  rintro ⟨γ, x, p, D, E, inst, U, i, o, q, mem, hx, hs, fit, live, obs⟩
+  have a := forward ve vt vu vh ph endH (fun γ x p mem D g v => (sq γ x p mem D g v).2.2.2) γ x p mem D hx hs.part
+  have le := (a.poolLeR_one E subset_rfl hs (stopOk_empty o) (fits_one_iff.mp fit)).le
+  rcases obs with ⟨r, hd, hn⟩ | hn
+  · exact hn (le.divAt r hd)
+  exact hn ⟨ok γ x p D E U i o q mem hx hs fit live, le.infs⟩
+
 end
 end SSA.LoopConversion.SilentTransfer.Proofs
