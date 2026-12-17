@@ -92,6 +92,7 @@ theorem Known.proof_split_rest (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct
       supports_pair hσ₂ (supports_pair hg₂ hK.state)⟩,
     ⟨z, hsp.fitsAt_left hside hF⟩⟩
 
+/-- (union), by induction on the number of threads, over all environments. -/
 private theorem sound_all_aux (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a)
     (hE : M.Equivariant) (hI : M.NoInvent)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))

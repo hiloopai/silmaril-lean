@@ -59,7 +59,16 @@ This increment alone does not prove the proposed open-environment
 `TotCl.not_divAt`, unrestricted hereditary read-only strengthening,
 soundness by induction in the hereditary calculus (P6), or RA adequacy.
 The [preceding laws][laws] and the [two closures][closures] have
-different hypotheses from the closed end theorem.
+different hypotheses from the closed end theorem. Decision 76 selected
+the hereditary closure. Section 10.4.1 at `cceab22` was still a proof
+on paper. Section 10.4.2 at `2cf150ea` ties the four outstanding steps
+to the modules above.
+
+Krishnaswami subsequently proved `TotCl.not_divAt` for a single
+thread with `Start`, `Fits` and a compatible stop post, and
+read-only rules requiring `HasStart` and `NoLockset`, at `0a48f25ba051d6a242a71b95bc0ab562d7694c2e`
+(`lean/SSA/SC/Thread/PoolTotClDiv.lean` and `Conc/TotClRo.lean`).
+Those later proofs are outside this release.
 
 ## Reproduce
 
@@ -69,12 +78,25 @@ The [named clients][client] exercise both interfaces.
 even though no threadwise partial post works there. `regionTotal` uses
 a closed return with a top obligation and a nonempty precondition.
 
+[`allocationTotal`](../../../tests/ssa/hereditary-end/Allocation.lean)
+types the constant exit in total mode, transports its precise
+`lty7` contract along Krishnaswami’s allocation/read/free equation
+with `CEqRegRuns.totCl`, then applies the standard end theorem.
+On the empty heap the result post requires 7 and an empty heap.
+The triple quantifies over compatible frames. Either equation flag
+works. The derivations disallow `fixUnif`, discharging the conditional
+uniformity premise of `CDerOn.totCl_std` and `CEq.sound_std`.
+
 ```sh
 m=Silmaril.SSA.KrishnaswamiHereditaryEnd.Thms
-make check CHECK_TARGETS="+$m +Silmaril.SSA.RunCong.Closed.Examples.Thms"
+make check CHECK_TARGETS="+$m +Silmaril.SSA.RunCong.Closed.Examples.Thms \
++Silmaril.SSA.KrishnaswamiTotalClosures.Thms +Silmaril.SSA.KrishnaswamiHereditaryLaws.Thms \
++Silmaril.SSA.KrishnaswamiPartialRo.Std.EqPoolHolesRuns.Thms"
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/hereditary-end/Client.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/hereditary-end/Allocation.lean
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/total-closures/Client.lean
-lake env lean --run tests/ssa/hereditary-end/Owners.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/HereditaryLaws.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/ssa/hereditary-end/Owners.lean
 lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 7 KrishnaswamiHereditaryEnd
 lake env leanchecker --fresh "$m"
 node tests/ssa/krishnaswami/check_docs.cjs
@@ -95,6 +117,15 @@ helper follows its proof file. Earlier public identities include
 `SSA.Pool.Env`, `SSA.Machine.SafeDTFRev`, the designated model and
 `SSA.Std.sigD16`. The new umbrella exports the seven additions, leaving
 earlier releases unchanged.
+
+The comparison against the original Lean 4.34 sources covers all 35
+types, both structure constructors, both definition bodies and all
+31 proof bodies. Besides the released names and proof aliases, the
+comparison accounts for definitionally equal finite-set operations
+and nominal instances on the unit type. Re-elaborating the unsplit
+modules against the released imports also checks the generated
+declarations. The [ownership test](../../../tests/ssa/hereditary-end/Owners.lean)
+checks that each public theorem forwards to a proof of the same type.
 
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [client]: ../../../tests/ssa/hereditary-end/Client.lean
