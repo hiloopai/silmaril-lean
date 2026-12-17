@@ -31,20 +31,23 @@ namespace Machine.Sched
 
 variable (𝒮 : M.Sched)
 
-/-- Run validity of both branches implies run validity of the choice. -/
-theorem validRuns_choice (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a)
-    (hE : M.Equivariant) (hI : M.NoInvent)
-    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
-    (hQ : Monotone Q) (hSp : Monotone Sp)
+/-- Run validity of both branches implies run validity of the choice, for any indexed posts. -/
+theorem validRuns_choice
     (h : ValidRuns M sem Q Sp D c p) (h' : ValidRuns M sem Q Sp D c' p) :
     ValidRuns M sem Q Sp D (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick c c')) p :=
-  RunChoice.validRuns_choice 𝒮 hW hM hE hI hsem hQ hSp h h'
+  RunChoice.validRuns_choice 𝒮 h h'
 
 /-- Either outcome reaches exactly the branch start, even with nonmonotone posts. -/
 theorem validRuns_of_choice
     (h : ValidRuns M sem Q Sp D (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick c c')) p) :
     ValidRuns M sem Q Sp D c p ∧ ValidRuns M sem Q Sp D c' p :=
   RunChoice.validRuns_of_choice 𝒮 h
+
+/-- No frame, nonblocking, or monotonicity assumption is needed on either side. -/
+theorem validRuns_choice_iff :
+    ValidRuns M sem Q Sp D (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick c c')) p ↔
+      ValidRuns M sem Q Sp D c p ∧ ValidRuns M sem Q Sp D c' p :=
+  ⟨𝒮.validRuns_of_choice, fun h => 𝒮.validRuns_choice h.1 h.2⟩
 
 end Machine.Sched
 end SSA
