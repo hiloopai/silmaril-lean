@@ -87,6 +87,10 @@ simultaneous value changes across all slots with the same table and slot
 keys. These are fit results. A changed value may still affect the next
 action or fail a lock invariant.
 
+Krishnaswami’s [token and heap laws at `cd7d3314`](../ssa-v2/krishnaswami-tok-named.md)
+give one way to meet this condition for a standard payload. Fix the
+support of the formula it satisfies and the addresses it owns.
+
 **(b) Repair of a locked payload.** `deposit_share` proves the actor
 has a share immediately after newlock or release. `repair_iff` characterizes
 acquire, quiet value change and release from a fitting state with a free

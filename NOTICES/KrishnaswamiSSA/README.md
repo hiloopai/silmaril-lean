@@ -208,7 +208,9 @@ in *ssa-v2* at `cd7d3314710bc0bb2a140bbb4a6c12b79718d731`.
 The Git trees are `a78f4c0ee3d5accdd93d6d7d599a0c3f19bacc8a` for `lean/`
 and `e06ca2687eb5f1aee50d850de96ef7bc9739a46d` for `notes/`.
 The [file table](../../docs/ssa/ssa-v2/delta-tok-named.tsv) includes
-both new imports in `lean/SSA/SC.lean`.
+both new imports in `lean/SSA/SC.lean`. The [comparison](../../docs/ssa/ssa-v2/krishnaswami-tok-named.md)
+covers (F) and (V) in `notes/concurrent/refinement.md` §4.15
+and Silmaril’s application to lock repair.
 
 ## Loop uniformity on valid runs
 
