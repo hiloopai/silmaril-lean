@@ -84,6 +84,17 @@ example (hv : (scRuns T).ValidReg L r P) (h : RunEffects.RegLe r r' P) :
     Pool.Fill.LeR I.Mt T.sem (regTy L P) ∅ (regFill r) (regFill r') :=
   ⟨hv.has_runs, h.leR_runs⟩
 
+/-- The calculus application does not assume a typing of the lower region. -/
+example (hv : (scRuns T).ValidReg L r' P) (hle : RunEffects.RegLe r r' P)
+    (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
+    (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+    {X : Type} [Nominal A X] {Φ : Pool.Fill A I.sig T.Fml (regHoles I Γ l) → T.Tr X}
+    {Q : Finset A → Set (X × Part A W T.Fml)} {Sp : Finset A → Set (Part A W T.Fml)}
+    {D : Finset A} {p : Part A W T.Fml} (h : Pool.HoledRuns I.Mt T.sem (regTy L P) Φ Q Sp D p) :
+    Pool.LeR I.Mt T.sem Sp D (Φ (regFill r)) (Φ (regFill r')) p :=
+  hle.holed_runs hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
+    (Model.mt_noInvent hi hw) hv h
+
 end SSA.Designated.Ref
 
 #print axioms SSA.Pool.ValidRuns.dagger_of_body
