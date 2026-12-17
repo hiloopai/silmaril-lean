@@ -1,9 +1,9 @@
 module
 
-import Silmaril.SSA.KrishnaswamiPoolRounds.Thms
-import Silmaril.SSA.KrishnaswamiDec16.Std.HeapAlongSteps.Thms
-import Silmaril.SSA.KrishnaswamiDec16.Std.Thr.Thms
-import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
+public import Silmaril.SSA.KrishnaswamiPoolRounds.Thms
+public import Silmaril.SSA.KrishnaswamiDec16.Std.HeapAlongSteps.Thms
+public import Silmaril.SSA.KrishnaswamiDec16.Std.Thr.Thms
+public import Silmaril.SSA.Krishnaswami.Thread.PoolClosed6.Thms
 import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridge.Thms
 
 /-!
@@ -11,6 +11,8 @@ A Silmaril client of Neel Krishnaswami's SC pool readings at 488dd80e.
 The first round returns feedback, the second exits, and a real pool
 transition publishes the result. See NOTICES/KrishnaswamiSSA.
 -/
+
+@[expose] public section
 
 namespace SSA.Std.PoolRoundsClient
 
