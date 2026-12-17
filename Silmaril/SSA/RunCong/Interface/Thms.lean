@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.RunCong.Interface.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LawsRuns.Thms
-public import Silmaril.SSA.RunCong.Interface.EqPoolRuns.Thms
+public import Silmaril.SSA.KrishnaswamiLoopRuns.Conc.EqPoolRuns.Thms
 public import Silmaril.SSA.RunEffects.Typing.Thms
 
 /-! Neel Krishnaswami, *ssa-v2*, refinement §4.15 row 4.
@@ -35,6 +35,12 @@ end EqSemRuns
 theorem RunCong.bindRight (hw : NomSepAlg.W1 A W) (hm : ∀ a, I.Mt.PersAct a)
     (he : I.Mt.Equivariant) (hi : I.Mt.NoInvent) : BindRight T :=
   fun _ _ hd hd' hsd h hk => Pool.LeR.bind_right_runs hw hm he hi T.sem_smul hd hd' hsd h hk
+
+/-- Row 2 in the lifted model, for clients of the directional loop rule. -/
+theorem RunCong.iter (hw : NomSepAlg.W1 A W) (hm : ∀ a, I.Mt.PersAct a)
+    (he : I.Mt.Equivariant) (hi : I.Mt.NoInvent) : Iter T :=
+  fun hJ hc hc' v v' h _ _ _ hsc hx hp =>
+    Pool.LeRet.dagger_runs hw hm he hi T.sem_smul (fun _ _ k => hJ k) hc hc' v v' h hsc hx hp
 
 /-- Only divergence and infinite traces are needed by the author's constructor. -/
 theorem RunCong.Iter.inf (iter : Iter T) : PoolDaggerInf T :=
