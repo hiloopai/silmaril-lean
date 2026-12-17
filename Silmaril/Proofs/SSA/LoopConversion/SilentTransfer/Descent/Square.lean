@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.LocalDivergence.Runs.Descendants.Thms
-public import Silmaril.Proofs.SSA.LoopConversion.SilentTransfer.Lift
+public import Silmaril.Proofs.SSA.LoopConversion.SilentTransfer.Round
 
 /-! Restore, run the original body, then record at feedback. The two round
 orders give Neel Krishnaswami's pure-map square for projection of the result. -/
@@ -18,8 +18,6 @@ variable {A X Y Z : Type} [DecidableEq A] [Infinite A] [Nominal A X] [Nominal A 
   {s D : Finset A} {P : Set (X × State A)} {Q : Set (Y × State A)}
 
 namespace Arrow
-
-variable {V : Type} [Nominal A V]
 
 private theorem validBranch (c : Arrow s (known P) (branch Z (known Q)))
     (x : X) (p : State A) (base : s ⊆ D) (hx : Supports (↑D : Set A) (Tree.ret x : (thr A).Tr X))
