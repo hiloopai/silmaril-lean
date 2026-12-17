@@ -39,6 +39,12 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
   {Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop}
   {x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)}
 
+/-- The three shared statements at dd41cec8 accept the original invariant. -/
+theorem parkedBeforeRevision {gh : BkGh 𝔸} {gL gE : Part 𝔸 W Fml}
+    (h : V292a0645.SC.Pool.BackInv sem own G gh D σ x gL gE) :
+    Sub x.park x.prod :=
+  Vdd41cec8.SC.Pool.BackInv.park_sub h
+
 /-- Use knowledge before an actual system move to obtain the postcondition
 of the entry theorem. The thread and pool premises identify the continuation. -/
 theorem invariantAfterContinuation (H : BackHyp M sem E fz own G)

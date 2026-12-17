@@ -152,7 +152,20 @@ comment and keeps its earlier header.
   records change, all under `BackInv`. They include the three
   projections that become theorems. The two new modules add 78 entries.
 
-The [name table][names] contains 259 explicit declarations, including
+The [intermediate name table][mid-names] selects the earlier invariant
+and its dependents. Three new statements at `dd41cec8` have distinct
+spellings under `SSA.Vdd41cec8.SC.Pool`.
+
+- `BackInv.fix_own` describes the two tables after the permutation.
+- `BackInv.park_sub` locates the parked resources in the product.
+- `target_supports` bounds the names of the target and its observer part.
+
+These take `SSA.V292a0645.SC.Pool.BackInv`. Silmaril proves the
+earlier types by forgetting fields via `Comparison.invariant_iff`.
+The intermediate check compares **all 289 mapped entries** with the
+compiler export at that pin, including the three transported statements.
+
+The [final name table][names] contains 259 explicit declarations, including
 51 with earlier owners. The six new structures also contribute six
 constructors, 78 projections, six recursors and 18 generated helpers.
 The earlier tables linked from the two preceding guides cover the
@@ -210,7 +223,7 @@ python3 -B tests/ssa/liberal-join/check_source.py "$SSA_SOURCE" --lean-dir "$SSA
 
 The checker compares the source compiler exports, 217 and 221 build
 inputs respectively, and checks manifest revisions. It [regenerates][adapter]
-59 split files and the name table, including 363 private helpers.
+59 split files and both name tables, including 363 private helpers.
 Add `--output NEW_DIRECTORY` to save the verified regeneration. The
 original builds emit linter warnings. Silmaril treats warnings as errors.
 
@@ -229,6 +242,7 @@ original builds emit linter warnings. Silmaril treats warnings as errors.
 [clients]: ../../../tests/ssa/liberal-join/Clients.lean
 [examples]: ../../../tests/ssa/liberal-join/Examples.lean
 [delta]: delta-liberal-join.tsv
+[mid-names]: liberal-join-dd41cec8-names.tsv
 [names]: liberal-join-names.tsv
 [audit]: ../../../tests/ssa/liberal-join/Audit.lean
 [adapter]: ../../../tests/ssa/liberal-join/port.py

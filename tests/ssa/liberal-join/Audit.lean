@@ -64,6 +64,8 @@ private def owners (env exports : Environment) (table : Array (Name × Name × N
   expected := expected.insert cmp (root ++ `Thms)
   let supported := ver ++ `SC.Pool.Comparison.invariant_iff_of_support
   expected := expected.insert supported (root ++ `Thms)
+  for n in [`BackInv.park_sub, `BackInv.fix_own, `target_supports] do
+    expected := expected.insert (`SSA.Vdd41cec8.SC.Pool ++ n) (root ++ `Thms)
   let mut forwards := 0
   for (n, m) in expected.toList do
     unless exports.contains n do throw <| IO.userError s!"Missing public name {n}"
@@ -182,16 +184,22 @@ public def main (args : List String) : IO Unit := do
   for line in (← IO.FS.lines path).toList.drop 1 do
     let [stem, n, p, k] := line.splitOn "\t" | throw <| IO.userError line
     rows := rows.push (stem.toName, n.toName, p.toName, k)
-  unless rows.size == (if mode == "mid" then 289 else 367) && history.toList.length == 396 do
+  unless rows.size == (if mode.startsWith "mid" then 289 else 367) && history.toList.length == 396 do
     throw <| IO.userError "Incomplete name tables"
   let mods ← match mode with
     | "source" => pure #[source `PoolLazyPreStart, source `PoolLiberalJoinOk, source `SysLive]
     | "mid" => pure #[source `PoolLazyPreStart, source `PoolLiberalJoin]
-    | "port" => pure #[root ++ `Thms, prior]
-    | "reverse" => pure #[prior, root ++ `Thms]
+    | "port" | "mid-port" => pure #[root ++ `Thms, prior]
+    | "reverse" | "mid-reverse" => pure #[prior, root ++ `Thms]
     | _ => throw <| IO.userError mode
   let imports := mods.map fun n => ({module := n} : Import)
   let env ← importModules imports {} (level := .private)
   let orig := mode == "source" || mode == "mid"
-  unless orig do owners env (← importModules imports {} (level := .exported)) rows
+  unless orig do
+    let exports ← importModules imports {} (level := .exported)
+    if mode.startsWith "mid" then
+      for (_, _, n, _) in rows do
+        unless exports.contains n do throw <| IO.userError s!"Missing intermediate public name {n}"
+    else
+      owners env exports rows
   dump env history orig rows

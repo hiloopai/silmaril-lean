@@ -10,12 +10,14 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from port import BASE, MID, PIN, DOC, HISTORY, INDIRECT, PROOFS, ROOT, VERSION
-from port import cmds, inventory, path, split, table
+from port import cmds, intermediate, inventory, path, split, table
 
 AUDIT = Path(__file__).resolve().with_name("Audit.lean")
 DELTA = DOC / "delta-liberal-join.tsv"
 NAMES = DOC / "liberal-join-names.tsv"
+MID_NAMES = DOC / "liberal-join-dd41cec8-names.tsv"
 HASHES = {
+    MID_NAMES: "ca99cf2f9fb5ce0dea8e2a02a4dca9fc725b85c3f4d1179a2647c57c03d7ca95",
     DELTA: "33640db71587c47e71eb1996807227829eb7c505c02672a4cabd52cad1f7d6ad",
     NAMES: "1976c4a3539b32b5c1f8310b428253a3703c13214d9644c51a1e3d65890807fa",
     HISTORY[0]: "689e253bfc9074f3c1a509bea40be09792da87b339bbcc7617a34f906cfefd0b",
@@ -24,6 +26,7 @@ HASHES = {
 SCRIPTS = "c11839dbc5fff8403a3fb9cd4f399013310fba566e2991cc10838fafb400e14d"
 EXPORT = "742f9a67a78bf745bf494a695d6ae5c444c89b921356f582c2b00e4ce079007e"
 MIDDLE = "c956538aee9a1bd9ea0fcf3e27339b7847b339b0cc4412e295f3a32f1438cbf8"
+POSITIONED = "5da0d096992af95575a0127804598e01aaf09433a7e5c4a0372ae9db82290bc2"
 OFFLINE = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1")
 
 
@@ -64,7 +67,7 @@ def check_build(directory, blob, rev, inputs):
     print(f"Checked {len(seen)} source build inputs at {rev[:8]}.")
 
 
-def compare(opts, files, compiled):
+def compare(opts, files, compiled, positioned):
     def git(*args):
         return run("git", "--no-replace-objects", "-C", opts.repo, *args)
 
@@ -108,10 +111,14 @@ def compare(opts, files, compiled):
 
     mid = {s: blob(MID, path(s)).decode() for s in topics if git("ls-tree", MID, "--", path(s))}
     check_build(opts.mid_lean_dir, blob, MID, mid)
+    rows = inventory(mid)
+    mid_names = table(intermediate(rows))
+    if mid_names != MID_NAMES.read_bytes() or export(opts.mid_lean_dir, "mid", MID_NAMES) != positioned:
+        raise ValueError("Different compiler exports at dd41cec8")
     with TemporaryDirectory() as temp:
-        intermediate = Path(temp) / "mid.tsv"
-        intermediate.write_bytes(table(inventory(mid)))
-        exported = export(opts.mid_lean_dir, "mid", intermediate)
+        common = Path(temp) / "mid.tsv"
+        common.write_bytes(table(rows))
+        exported = export(opts.mid_lean_dir, "mid", common)
     if digest(exported) != MIDDLE:
         raise ValueError("Different compiler export at dd41cec8")
     # Both source exports use the same spelling for corresponding constants.
@@ -124,7 +131,7 @@ def compare(opts, files, compiled):
 
     if opts.output:
         opts.output.mkdir(parents=True, exist_ok=False)
-        for p, data in {**regenerated, NAMES: names}.items():
+        for p, data in {**regenerated, NAMES: names, MID_NAMES: mid_names}.items():
             target = opts.output / p
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
@@ -153,8 +160,12 @@ def main():
     if digest(compiled) != EXPORT or export(".", "reverse") != compiled:
         raise ValueError("Different declarations or order-dependent import")
     print("Checked 367 signatures, 15 auxiliaries and 184 proof references in both orders.")
+    positioned = export(".", "mid-port", MID_NAMES)
+    if digest(positioned) != POSITIONED or export(".", "mid-reverse", MID_NAMES) != positioned:
+        raise ValueError("Different intermediate declarations or order-dependent import")
+    print("Checked 289 intermediate signatures and 15 auxiliaries in both orders.")
     if opts.repo:
-        compare(opts, files, compiled)
+        compare(opts, files, compiled, positioned)
 
 
 if __name__ == "__main__":

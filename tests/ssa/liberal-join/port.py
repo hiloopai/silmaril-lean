@@ -75,6 +75,19 @@ def inventory(inputs):
     return entries
 
 
+def intermediate(rows):
+    """Use the original invariant and earlier owners for the dd41cec8 export."""
+    old = history()
+    for stem, n, pos, kind in rows:
+        if n in old:
+            pos = old[n][1]
+        elif n.startswith(POOL + "BackInv.") and kind == "helper":
+            pos = old[POOL + "BackInv"][1] + n.removeprefix(POOL + "BackInv")
+        elif n.removeprefix(POOL) in {"BackInv.fix_own", "BackInv.park_sub", "target_supports"}:
+            pos = pos.replace(VERSION, "SSA.Vdd41cec8")
+        yield stem, n, pos, kind
+
+
 def statement(s, n):
     # A few short proofs start on the same line as the statement.
     depth = 0
