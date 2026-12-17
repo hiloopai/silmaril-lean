@@ -66,6 +66,10 @@ from them or close T5. The [standard soundness theorem][sound] requires
 `hRoT` for `.roInv`. There is a [name-preserving rule][keeps] and a
 [counterexample on a different history model][history].
 
+The [later SC release at `efc4d371`](krishnaswami-pool-sides.md)
+proves the symmetric token invariant (T0) under a return condition
+and equality of token keys for each standard formula (F⁺).
+
 ## Reproduce
 
 ```sh
