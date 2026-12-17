@@ -11,6 +11,8 @@ constructing a machine.** Supply an `Interpretation` of the base
 signature and a `ThrModel` over it. The atomic stage provides precisely
 these data. Its CAS and allocation operations survive erasure.
 
+For the next revision see [standard pool equations on runs](krishnaswami-run-order.md).
+
 ## Try it on the CAS program
 
 ```lean
