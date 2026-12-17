@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.EqualCeiling.Example.Defs
 public import Silmaril.SSA.EqualCeiling.Obstruction.Thms
-public import Silmaril.SSA.CoherentUnion.Lock.Thms
+public import Silmaril.SSA.EqualCeiling.Control.Thms
 public import Silmaril.SSA.UniformTotal.Invariant.Thms
 public import Silmaril.SSA.KrishnaswamiPoolTotLevels.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlongSteps.Thms
@@ -42,7 +42,8 @@ theorem entries (ne : ℓ ≠ k) (D : Finset ℕ) {q : LPart ℕ (Heap ℕ) T.Fm
       exact levels
     · obtain ⟨_, sub, st⟩ := still_start (X := (model ℕ).lab K) ℓ k (target n) R ℓ (guarded m n ℓ k).1
         (emp, FMap.empty, FMap.empty, FMap.empty) D
-      exact HasStart.of_start sub st ⟨_, fits_whole ne (thr_precise (target n)) (thr_precise R) rfl (cycle ℓ)⟩
+      exact HasStart.of_start sub st
+        ⟨_, fits_whole ne (thr_precise (target n)) (thr_precise R) rfl (cycle ℓ)⟩
   · obtain rfl : q = half m n ℓ := h
     have free : NoHeld (half m n ℓ).1 := noHeld_cell_iff.mpr rfl
     refine ⟨⟨∅, rfl, free.heldInv, ?_⟩, ?_⟩
@@ -52,7 +53,8 @@ theorem entries (ne : ℓ ≠ k) (D : Finset ℕ) {q : LPart ℕ (Heap ℕ) T.Fm
       cases (free a c hc).symm.trans held
     · let g := cell2 (Heap ℕ) k (LCell.full false R) ℓ (halfCell true (target n))
       obtain ⟨_, sub, st⟩ := still_start (X := (model ℕ).lab K) k ℓ R (target n) ℓ (half m n ℓ).1 g D
-      exact HasStart.of_start sub st ⟨_, fits_share ne (thr_precise (target n)) (thr_precise R) rfl (cycle ℓ)⟩
+      exact HasStart.of_start sub st
+        ⟨_, fits_share ne (thr_precise (target n)) (thr_precise R) rfl (cycle ℓ)⟩
 
 /-- The other lock may remain held. The whole-lock equation cancels
 the cycle and the upper tree returns the original holding. -/
@@ -69,13 +71,9 @@ theorem guarded_bound (ne : ℓ ≠ k) (key : ℓ ∈ D) (mem : guarded m n ℓ 
 /-- The cycle itself restores the unheld half when its level is below the common ceiling. -/
 theorem half_bound (lt : (n : WithTop ℕ) < m) (key : ℓ ∈ D) (mem : half m n ℓ ∈ Post ()) :
     Bounds Post D (cycle ℓ) (cycle ℓ) (half m n ℓ) := by
-  have low : Below (T.lvl (target n)) m ∅ := ⟨lt, by simp⟩
-  have total : SafePT Post D (cycle ℓ) (half m n ℓ) m ∅ :=
-    CoherentUnion.cycle_total (cl := halfCell false (target n)) rfl rfl key ret_supported low ⟨mem, fun _ => rfl⟩
-  have valid := (project total).conseq (fun _ => Set.subset_univ _) (fun _ => subset_rfl)
-  refine ⟨LeR.refl valid, fun m' O allowed => ?_⟩
-  obtain ⟨rfl, rfl⟩ := Obs.allows_obs.mp allowed
-  exact total
+  let _ : SepAlg (Part ℕ (Heap ℕ) T.Fml) := NomSepAlg.toSepAlg ℕ
+  exact framed_bound (cl := halfCell false (target n)) key rfl mem (join_emp _) rfl rfl
+    ⟨lt, by simp⟩
 
 /-- Every candidate fails at one of the two holdings, even for arbitrary
 exit assertions and a reservation fixed before choosing the tree. -/

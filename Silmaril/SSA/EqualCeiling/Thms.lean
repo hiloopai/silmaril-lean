@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.EqualCeiling.Obstruction.Thms
+public import Silmaril.SSA.EqualCeiling.Control.Thms
 public import Silmaril.SSA.EqualCeiling.Example.Thms
 
 /-!
