@@ -2,7 +2,8 @@
 
 [**Neel Krishnaswami**][notice], *ssa-v2*, `notes/concurrent/equations.md` §4.7,
 `notes/concurrent/refinement.md` §4.15 and the law premises in
-`lean/SSA/SC/Conc/EqPoolRunsLaw.lean` at `3e4adae77e`.
+`lean/SSA/SC/Conc/EqPoolRunsLaw.lean` at
+`3e4adae77e3afa317270ccc6437a6a327a5cf402`.
 
 **All eleven standard equations and observe-discard hold at both flags
 when both regions are valid on runs at the given label post.** The
@@ -30,8 +31,9 @@ constructors are available at either flag. The [concrete client][test]
 constructs the typings and fitting inputs for overwriting a cell with
 1 then 2 and for observing unit before returning unit.
 
-For the `hAx` and `hOD` premises, project the two directions of
-`Pool.EquivRet` at each part. This client spells out the comparison
+For `hAx` and `hOD`, use `PoolRelRuns.Reg.equivRet` to project
+`Pool.EquivRet` at each part. This is Krishnaswami's `PoolEqAtRuns`.
+The client below spells out the comparison
 without depending on a particular release of the assembly theorem.
 Save it as `Client.lean`.
 
@@ -83,6 +85,11 @@ end SSA.Designated.SC.Std
    prefix validity and compares the complete regions. The general
    observe-discard theorem needs equivariance, no invention, W1
    and absence of defined empty steps. The standard heap supplies them.
+
+The restriction itself is equivariant by `Pool.HasStart.smul`.
+Krishnaswami’s [permutation law](krishnaswami-perm-runs.md) also
+transports the resulting comparisons when the parts, trees and
+reservations are renamed together.
 
 The [client][test] also checks why the restriction matters. An unheld
 full lock requiring two disjoint cells at the same address admits no
