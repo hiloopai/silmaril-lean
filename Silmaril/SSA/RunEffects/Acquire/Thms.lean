@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RunEffects.Locks.Thms
 public import Silmaril.SSA.RunEffects.Typing.Thms
+public import Silmaril.SSA.RunEffects.Acquire.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.ThreadRuns.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.SafetyNode.Thms
 import Silmaril.Proofs.SSA.RunEffects.Acquire
@@ -47,5 +48,15 @@ theorem Reg.acquireShare (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
       (lockA x hx hx' v.lg R)).star F) Fx.none :=
   ⟨Designated.Ref.SafeRel.ValidReg.acquire (scRuns_acquire he hw hi hl)
     (fun x : False => x.elim) h.1, fun π hp => (Fx.not_has_none π hp).elim⟩
+
+/-- The full effect rule, intersecting the generator and continuation predicates. -/
+theorem Reg.acquireSeq (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+    (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
+    {x : ℚ} {hx : 0 < x} {hx' : x ≤ 1} {δ : Fx}
+    (h : Reg .part L r ((((Designated.Ref.obsA T Γ m (insert R.lv O)).star R.assn).star
+      (heldA x hx hx' v.lg R)).star F) δ) :
+    Reg .part L (.acquire v r) (((Designated.Ref.obsA T Γ m O).star
+      (lockA x hx hx' v.lg R)).star F) ((acquireFx x).both δ) :=
+  Proofs.acquireSeq he hi hw hl h
 
 end SSA.RunEffects

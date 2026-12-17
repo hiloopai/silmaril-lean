@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RunEffects.Locks.Thms
 public import Silmaril.SSA.RunEffects.Typing.Thms
+public import Silmaril.SSA.RunEffects.Acquire.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.ThreadRuns.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.SafetyNode.Thms
 
@@ -80,5 +81,24 @@ theorem Proofs.acquire (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
       sup rfl full (fun u hu b w hb hw' => ?_)
     rw [tok.2, ← postD_set L γ (Obs.obs m O) (insert R.lv O)]
     exact (next u hu b w hb hw').2
+
+theorem Proofs.acquireSeq (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+    (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
+    {x : ℚ} {hx : 0 < x} {hx' : x ≤ 1} {δ : Fx}
+    (h : Reg .part L r ((((Designated.Ref.obsA T Γ m (insert R.lv O)).star R.assn).star
+      (heldA x hx hx' v.lg R)).star F) δ) :
+    Reg .part L (.acquire v r) (((Designated.Ref.obsA T Γ m O).star
+      (lockA x hx hx' v.lg R)).star F) ((acquireFx x).both δ) :=
+  ⟨Designated.Ref.SafeRel.ValidReg.acquire (scRuns_acquire he hw hi hl) (fun x : False => x.elim) h.1,
+    fun π tags => by
+      obtain ⟨gen, cont⟩ := Fx.has_both.mp tags
+      cases π with
+      | ro => exact gen.elim
+      | det => exact gen.elim
+      | nb =>
+        change x = 1 at gen
+        subst x
+        exact (Proofs.acquire he hi hw hl (h.subEff ⟨False.elim, False.elim, fun _ => cont⟩)).2
+          .nb trivial⟩
 
 end SSA.RunEffects
