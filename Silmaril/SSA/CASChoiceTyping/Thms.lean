@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.CASChoiceTyping.Defs
 import Silmaril.Proofs.SSA.CASChoiceTyping.Primitive
+import Silmaril.Proofs.SSA.CASChoiceTyping.Child
 
 /-! New Silmaril typings of the choice programs in Neel Krishnaswami's
 *ssa-v2*, `notes/concurrent/ra/cas.md` §6. -/
@@ -27,6 +28,17 @@ theorem primitive_der (P : Pure A) (Ax : CAx P.threads) (F : CAssn P.threads [])
 theorem pick_der (Ax : CAx (iThr A)) (F : CAssn (iThr A) []) (φ : Fx) :
     Typed (standard A) Ax F φ pick :=
   Proofs.pick_der Ax F φ
+
+/-- A fractional cell is precise even though its initial timestamp is hidden. -/
+theorem tok_precise (q : ℚ) (k : A) (Q : Counting.IFam A) :
+    Precise isemW (.tok q k Q) :=
+  Proofs.tok_precise q k Q
+
+/-- The whole stage token is exactly two compatible half tokens. -/
+theorem token_split (k : A) (Q : Counting.IFam A) :
+    atE (iThr A) 1 k Q =
+      SepAlg.star (atE (iThr A) (1/2) k Q) (atE (iThr A) (1/2) k Q) :=
+  Proofs.token_split k Q
 
 end
 end SSA.CASChoiceTyping
