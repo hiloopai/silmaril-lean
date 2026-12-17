@@ -6,12 +6,17 @@ from pathlib import Path
 from typing import NamedTuple
 
 
+HELPERS = "b5eb0852210541e12603a8a1b15216a9d6053f2d950986d90223aebb80069852"
+
+
 class Inventory(NamedTuple):
     names: int
     definitions: int
     constants: int
     occurrences: str
     dependencies: str
+    tags: int = 112
+    helpers: str = HELPERS
 
 
 PINS = {
@@ -25,10 +30,19 @@ PINS = {
         "2efe45782d5ca243c780eed431e1f417f48ed0c4115dcb5c9014cd5e3370b788",
         "c6bc60d7be2a044fd9ca474436c916418b8b0524f8744a2cda5f472e02ba3d2a",
     ),
+    "f103e7f4": Inventory(
+        20386, 3226, 36143,
+        "278211948295368335e577468b79fd4da32761f091379a4b2369e81823cbe46d",
+        "1d88807aac19a1aee9db8422677b7ecaa39f14b5dc049117e5963c11a3718665",
+    ),
+    "1eb1e67f": Inventory(
+        20637, 3277, 36563,
+        "80db3d1b41ed6445ec3e1a527cf783bed5e03712809a38a8bf7ce8a83b47f239",
+        "78cd522e745e84e533fbb2ca3f97d456cce4b355389913eb700de19485265f99",
+        tags=113, helpers="1743a14ae90f9db749ced08c3271863e6db7ae3062d2c225a94304f87fbe8ed2",
+    ),
 }
 EQUAL = {"same", "defeq"}
-# Both pins have the same transitive inventory of additional generated helpers.
-HELPERS = "b5eb0852210541e12603a8a1b15216a9d6053f2d950986d90223aebb80069852"
 PROOF_HELPERS = {"SSA.Alg.presAct.eq_1", "SSA.Tm.up.eq_1", "SSA.Tm.up.eq_7", "SSA.Tm.up.eq_8"}
 
 
@@ -88,7 +102,7 @@ def check(report_path, dependencies_path, pin):
     expected = roots | {family + "." + tag for family in roots for tag in tags}
     rules = [row for row in generated if row[2] in expected]
     actual = {row[2] for row in rules}
-    if len(tags) != 112 or actual != expected or len(rules) != len(expected):
+    if len(tags) != pin.tags or actual != expected or len(rules) != len(expected):
         raise ValueError("Generated constructors do not match the rule enumeration")
     if actual & targets.keys() or actual - names:
         raise ValueError("Expected additional declarations in the source dependency graph")
@@ -110,7 +124,7 @@ def check(report_path, dependencies_path, pin):
         kind = "definition" if val in EQUAL else ("theoremDecl" if val == "-" else val)
         helpers.append(f"{src}\t{name}\t{kind}\n")
         targets[name] = dst
-    if fingerprint(helpers) != HELPERS:
+    if fingerprint(helpers) != pin.helpers:
         raise ValueError("Incomplete or changed transitive helper comparison")
     if len(set(targets.values())) != len(targets):
         raise ValueError("Reused kernel name in generated declarations")

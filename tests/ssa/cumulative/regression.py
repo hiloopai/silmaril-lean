@@ -57,10 +57,10 @@ def test(checker, folder):
     # detect a change in the proposition. The matcher already shares a name.
     names.write_text("_private.SSA.0.SSA.bound\tSSA.bound\n")
 
-    def compare(source):
+    def compare(source, *layers):
         compile_fixture(target, "module\npublic meta import Lean\n@[expose] public section\n" + source.replace("private def", "def"))
         return subprocess.run(
-            [checker, "verify-fixture", data, names, target],
+            [checker, "verify-fixture", data, names, *layers, target],
             env=env, capture_output=True, text=True,
         )
 
@@ -79,6 +79,28 @@ def test(checker, folder):
                 or "1 mismatches among 8" not in changed.stderr):
             raise RuntimeError(f"Unexpected result for {name}: {changed.stderr}\n{changed.stdout}")
         print(f"Correctly rejected {name} ({expected})")
+
+    # A newer family prefix supersedes an older exact spelling. Within
+    # that layer the longest prefix wins. Unrelated base entries survive.
+    names.write_text("SSA.Box.mk\tSSA.absent\nSSA.identity\tSSA.renamed\n")
+    layer = folder / "next.tsv"
+    layer.write_text("SSA.Box\tSSA.Crate\n")
+    revised = FIXTURE.replace("inductive Box", "inductive Crate").replace("theorem identity", "theorem renamed")
+    broad = compare(revised, layer)
+    if broad.returncode:
+        raise RuntimeError(f"New prefix did not override the old exact key: {broad.stderr}")
+    with layer.open("a") as f:
+        f.write("SSA.Box.mk\tSSA.Crate.make\n")
+    revised = revised.replace("| mk", "| make")
+    layered = compare(revised, layer)
+    if layered.returncode:
+        raise RuntimeError(f"Layered comparison failed: {layered.stderr}")
+    with layer.open("a") as f:
+        f.write("SSA.Box\tSSA.Crate\n")
+    duplicate = compare(revised, layer)
+    if not duplicate.returncode or "Duplicate source name SSA.Box" not in duplicate.stderr:
+        raise RuntimeError("Failed to reject a duplicate name in the new layer")
+    print("Checked map precedence and rejected a duplicate key")
 
 
 if __name__ == "__main__":
