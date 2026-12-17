@@ -5,6 +5,9 @@
 `notes/concurrent/total-runs.md` §§5.2 and 9,
 revision `63e9a0d7f722db5903860cc7a6fef1b6679a1658`.
 
+For the later choice of hereditary total validity, see
+[RA soundness at Decision 76](krishnaswami-ra-total-mode.md).
+
 **Partial validity in Krishnaswami’s RA-R1 relation is exactly SC
 validity on runs.** A closed main thread with this validity also
 has a guarantee on the native release–acquire scheduler. The
