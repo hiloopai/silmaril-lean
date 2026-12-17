@@ -36,7 +36,8 @@ available as `SSA.Ref.CDerOn.*`.
 Both inductions use the revised `SSA.RunOrder.Ref.CDerOn` and
 `CLaw`, designated judgments and the specified safety interface at
 `Sg.lift`. Partial SC typings use validity on runs. Total typings
-retain total safety. In RA, `RSafe` is extracted only for `j.IsTy`.
+retain total safety. [Krishnaswami’s pool rank proof](krishnaswami-pool-total.md)
+rules out autonomous divergence after any finite prefix. In RA, `RSafe` is extracted only for `j.IsTy`.
 The equations in these instances are interpreted on the SC machine.
 
 * [The first induction][first] takes W1, equivariance, no invention,
