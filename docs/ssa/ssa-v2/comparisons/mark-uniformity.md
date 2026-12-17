@@ -74,6 +74,10 @@ or decreasing loop variant is assumed.
 
 ## Limits of the separation argument
 
+For arbitrary semantic squares, [tracking shared names up to the first
+exposure](observer-contact.md) permits overlap at feedback and accounts
+for an observer or a pool that later forgets the name.
+
 An [ordinal comparison on a single projected round](rank-uniformity.md)
 also suffices when hidden names remain shared with live children.
 

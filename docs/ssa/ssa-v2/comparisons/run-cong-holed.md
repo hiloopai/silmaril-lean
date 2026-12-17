@@ -106,6 +106,9 @@ To change the feedback labels themselves, use Krishnaswami’s
 
 ## From a region comparison to closed observations
 
+For the public contextual order, the embedding of threadwise tests and
+a fork/join example, see [Contextual refinement with typings on runs](run-contexts.md).
+
 The [contextual client][contexts] starts at the semantic conclusion
 needed from (T2). Take a region order `r ≤ r'` at the precondition
 and a partial typing of `r'`. Close the program with empty principal
