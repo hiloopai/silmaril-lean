@@ -1,0 +1,6 @@
+source_path	change_since_990f4482	sha256_at_54a6cc9d	public_declarations_added	header_for_delta
+lean/SSA/SC.lean	imports	d6a69cac12fe579b593debd978f280bd45f5c87ccf76a220afd2163f753bda05	0	Silmaril.SSA.KrishnaswamiDetThru.Thms
+lean/SSA/SC/Thread/DetThru.lean	new	0bfa9ebd84954a804887e407b67c882a0d284c51b2cac2625bdbd5a03fb89ff3	3	Silmaril.SSA.KrishnaswamiDetThru.Thread.DetThru.Thms
+lean/SSA/SC/Thread/DetThruFlip.lean	new	6b9999df586088e5ea929820e7a24d79575b0e968a9356f49010b09b07c35d4c	3	Silmaril.SSA.KrishnaswamiDetThru.Thread.DetThruFlip.Thms
+lean/SSA/SC/Thread/DetThruOrder.lean	new	3ad3a2d5347133caedd90c6e0732abba4fb9941d314e1c6fe1ec85af2e2b8eec	19	Silmaril.SSA.KrishnaswamiDetThru.Thread.DetThruOrder.Thms
+lean/SSA/SC/Thread/DetThruThr.lean	new	1776cb2e7c3d8921115affa62b4dbb2a9c282c94bfcf6a898d97b00704124aea	14	Silmaril.SSA.KrishnaswamiDetThru.Thread.DetThruThr.Thms
