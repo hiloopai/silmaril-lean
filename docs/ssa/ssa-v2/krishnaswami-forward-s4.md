@@ -11,7 +11,8 @@ revised move obligation**. The cases themselves, the pool step,
 `GivenChainOk` and the full stage obligation `FwdRunOk` are
 propositions at these pins. This is an edition of his seventeenth
 pass in *ssa-v2*, `notes/concurrent/refinement.md` §4.15 and
-`lean/SSA/SC/Thread/`. See also the [later changes](#later-changes).
+`lean/SSA/SC/Thread/`. His two Lean commits credit model assistance.
+See also the [later changes](#later-changes).
 
 ```lean
 module
