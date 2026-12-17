@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.LoopConversion.Simulation
+public import Silmaril.SSA.LoopConversion.Finite
 public import Silmaril.SSA.KrishnaswamiPoolOrders.Compatibility.Orders.Thms
 public import Silmaril.SSA.Refinement.UniformDer.Local.Thms
 
