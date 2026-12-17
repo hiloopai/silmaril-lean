@@ -65,6 +65,8 @@ private theorem alloc_fin {body : ℕ → Program}
   rw [eq]
   exact congrArg body (smul_inv_smul π b)
 
+theorem allocated_direct_fin : Tree.FinSupp ℕ (Examples.allocate direct) := alloc_fin smul_direct
+
 private theorem alloc_step {body : ℕ → Program} (fin : Tree.FinSupp ℕ (Examples.allocate body))
     (fr : l ∉ supp (𝔸 := ℕ) (St.init (Examples.allocate body)))
     (fv : l ∉ supp (𝔸 := ℕ) (Views.init (RA.View.zero : RA.View ℕ))) :

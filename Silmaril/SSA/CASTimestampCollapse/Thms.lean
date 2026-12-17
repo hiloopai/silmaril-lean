@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.CASTimestampCollapse.Defs
+public import Silmaril.SSA.CASTimestampCollapse.Examples.Thms
 public import Silmaril.SSA.KrishnaswamiRuns.RA.RelabelPool.Thms
 import Silmaril.Proofs.SSA.CASTimestampCollapse.Triples
 
