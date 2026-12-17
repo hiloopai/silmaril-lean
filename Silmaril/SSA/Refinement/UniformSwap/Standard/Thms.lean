@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformSwap.Footprint.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Choices.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Branching.Thms
 public import Silmaril.SSA.Refinement.UniformDer.Standard.Thms
 
 /-!
@@ -56,5 +58,20 @@ source label and context only, and has no computability claim. -/
 theorem fixUnif_iff_retains :
     CEqLab (poolEq A) L (.fix s t) (h.ssubst (.fix s t')) M ↔ Retains M (.fix s t) h :=
   (fixUnif_iff_no_isolation pure ds dt dt' dh eq).trans retains_iff.symm
+
+/-- Every divergence observation agrees, without a retention, variant,
+absence-of-choice or bound on scheduling assumption. -/
+theorem fixUnif_divAt
+    {γ : (model A).env Γ} {x : (model A).lab m} {q : LPart A (Heap A) (thr A).Fml} (hx : q ∈ M.at γ x)
+    {D : Finset A} (dx : supp γ ∪ supp x ⊆ D)
+    {E : Pool.Env A (Heap A) (thr A).Fml ((model A).lab l)} [MulAction (FinPerm A) E.Q]
+    {U : Tbl A (Heap A) (thr A).Fml} {i : A} {o : Option (thr A).Fml} {e e' : E.Q}
+    (start : Start E D U i q.1 o e)
+    (fits : Fits (thr A).sem (Cfg.one U i ((CTm.fix s t).den γ x) q.1 o) (E.part e)) :
+    DivAt (model A).Mt (thr A).sem E D (Cfg.one U i ((CTm.fix s t).den γ x) q.1 o) e e' ↔
+      DivAt (model A).Mt (thr A).sem E D (Cfg.one U i ((h.ssubst (.fix s t')).den γ x) q.1 o) e e' :=
+  feedback_divAt equivariantD16 noInventD16 Heap.w1 localActD16 pure (validLabel_of_der ds)
+    (validLabel_of_der dt) (validLabel_of_der dt') (validLabel_of_der dh)
+    (sound_rules (j := .lab _ _ _ _) eq) (finiteBranching _) hx dx start fits
 
 end SSA.Designated.SC.Std
