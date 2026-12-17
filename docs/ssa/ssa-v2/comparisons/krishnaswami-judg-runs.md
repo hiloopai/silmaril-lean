@@ -62,12 +62,14 @@ See the [uniformity interface](krishnaswami-fix-unif-runs.md).
 These proofs supply no `KeepsEff` premise and make no corresponding
 claim about [pool equality](run-cong-interface.md). The client
 specializes `join` to pool equality without using the coarse instance.
+For the separate `SatOrder` predicate and its explicit hypotheses, see
+the [pool law assembly](krishnaswami-pool-runs-law.md).
 
 ## Source and checks
 
-Krishnaswami wrote the declarations and proofs in [ssa-v2 at
-49fd2e6a][source], `lean/SSA/SC/Conc`, for
-[`notes/concurrent/refinement.md` §4.15][note].
+Krishnaswami wrote the declarations and proofs in ssa-v2 at
+`49fd2e6a887431e970d0ac7d1bf321a7ff42da72`, `lean/SSA/SC/Conc`, for
+`notes/concurrent/refinement.md` §4.15.
 Silmaril split the headers and longer proofs on 2026-12-17,
 qualified the historical calculus names, used `S.BaseDes` and
 `Machine.PiSafeRev` for the corresponding source definitions, and
@@ -93,8 +95,6 @@ lake env leanchecker --fresh "$m"
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
-[source]: https://github.com/neel-krishnaswami/ssa-v2/tree/49fd2e6a887431e970d0ac7d1bf321a7ff42da72/lean/SSA/SC/Conc
-[note]: https://github.com/neel-krishnaswami/ssa-v2/blob/49fd2e6a887431e970d0ac7d1bf321a7ff42da72/notes/concurrent/refinement.md
 [api]: ../../../../Silmaril/SSA/KrishnaswamiJudgRuns/Thms.lean
 [judg]: ../../../../Silmaril/SSA/KrishnaswamiJudgRuns/Conc/JudgSemRuns/Defs.lean
 [sat]: ../../../../Silmaril/SSA/KrishnaswamiJudgRuns/Conc/EqLawSatRuns/Defs.lean
