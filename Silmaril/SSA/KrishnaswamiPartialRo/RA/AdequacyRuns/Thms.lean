@@ -46,7 +46,7 @@ theorem CDerOn.run_triple_ra (E : Bool → EqSemRuns T)
   Vccc6d3b1.Ref.raRuns_run_triple_ra R
     (CDerOn.sound_ra R E hSg h𝓔 hnb hLaw hLe hDet hU hUN h).1 hPre
 
-/-- The total RA conclusion uses a total typing and the total exit post. -/; /^theorem run_triple_std_noRo /i /-- Historical specialization. Only the exclusion of full uniformity is used. -/
+/-- The total RA conclusion uses a total typing and the total exit post. -/
 theorem CDerOn.run_tripleTotal_ra [Nonempty T.Fml] (E : Bool → EqSemRuns T)
     (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
     (h𝓔 : 𝓔.ActValid) (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
@@ -96,6 +96,7 @@ theorem run_triple_std {Rl : Bool → CRuleD16 → Prop}
       ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
   Vccc6d3b1.Ref.raRuns_run_triple_ra (T := Designated.SC.Std.thr 𝔸) (overT 𝔸) (sound_ra_std hU h).1 hPre
 
+/-- Historical specialization. Only the exclusion of full uniformity is used. -/
 theorem run_triple_std_noRo {Rl : Bool → CRuleD16 → Prop}
     (hU : ∀ b, ¬ Rl b .fixUnif) (_hRo : ∀ b, ¬ Rl b .roInv)
     {A : Std.sigD16.Ty} {Q : CAssn (Designated.SC.Std.thr 𝔸) [A]} {φ : Fx} {P : CAssn (Designated.SC.Std.thr 𝔸) []}
