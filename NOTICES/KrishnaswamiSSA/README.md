@@ -14,6 +14,16 @@ and the [comparison with bed92cca](../../docs/ssa/ssa-v2/comparisons/protocols-1
 for the revised allocation rule, model morphisms and proofs about returning runs.
 The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
+## Joint import through 2cf150ea
+
+Krishnaswami defines the two lower closures of total safety and
+proves the closed hereditary scheduler theorem in *ssa-v2* at
+`2cf150eaba886f3be0bd3ebb420418dd3dac3aef`. The [joint import and
+declaration comparison](../../docs/ssa/ssa-v2/krishnaswami-2cf150ea.md)
+identify the historical versions and the translation of source names.
+Silmaril supplies the joint header, two adapters using his proofs,
+the typed clients and the comparison tools.
+
 ## Judgements on runs
 
 In decision 72 of *ssa-v2*, Krishnaswami makes runs the default
@@ -26,6 +36,16 @@ Krishnaswami also proves [separation of token keys and the symmetric
 pool invariant](../../docs/ssa/ssa-v2/krishnaswami-pool-sides.md)
 at `efc4d371` and [renaming for infinite runs](../../docs/ssa/ssa-v2/krishnaswami-rename-run.md)
 at `4a624ed5`. The guides give the full revisions and public imports.
+
+## Selectable equality premises
+
+Neel Krishnaswami introduced the selectable equality premise for region
+and label effect transfer at `a743ddf418004dd17b504a146be59e99a84b64d5`.
+He revised the closed SC and RA results at
+`48b69ab84aa82be441c36f6c24e1a5456d05460a`. The
+[effect-transfer guide](../../docs/ssa/ssa-v2/krishnaswami-eq-effect.md)
+identifies his source files, rules and proofs and the Silmaril clients
+and compiler checks.
 
 ## Equality of SC thread trees on valid runs
 
