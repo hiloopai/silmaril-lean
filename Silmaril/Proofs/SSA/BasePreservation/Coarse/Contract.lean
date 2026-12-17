@@ -56,6 +56,11 @@ private theorem owned {j : Site.J N} (d : Proven j) : Owned j := by
     exact part_join (ih _ _ _ h γ p hp) hj
   | _ => first | exact trivial | intro _ _ _ h; cases h
 
+theorem has_part (d : Proven (.reg μ L (.observe A Q r) P ε))
+    {γ : (model N).env Γ} {w : Heap N} (h : w ∈ P.sat γ) :
+    ∃ a p f, p ∈ Q.sat (γ, a) ∧ Join p f w :=
+  owned d _ _ _ rfl γ w h
+
 private theorem witness_eq (hf : ∀ γ, (Q.fam γ).Functional) {γ : (model N).env Γ} {a : (model N).ty A}
     {p f w : Heap N} (hp : p ∈ Q.sat (γ, a)) (j : Join p f w) (hw : w ∈ (enabled Q v).sat γ) :
     a = (model N).val v γ := by

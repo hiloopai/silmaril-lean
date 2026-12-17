@@ -4,7 +4,7 @@ public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Conc.EqUnifRuns.Defs
 import Silmaril.Proofs.SSA.KrishnaswamiFixUnifRuns.Conc.EqUnifRuns
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Conc/EqUnifRuns.lean
-   Revision 952a19cc2f180390b1094bccffd6788e76e9a6da.
+   Revision 49fd2e6a887431e970d0ac7d1bf321a7ff42da72.
    See docs/ssa/ssa-v2/comparisons/krishnaswami-fix-unif-runs.md. -/
 
 @[expose] public section
@@ -18,6 +18,17 @@ open scoped Pointwise ProdAlg
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type}
   [NomSepAlg 𝔸 W]
   {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
+
+/-- The names that support the body of a loop and its entry support the loop. -/
+theorem _root_.SSA.Ref.supports_dagger_of {X Y : Type} [Nominal 𝔸 X] [Nominal 𝔸 Y] {sc D : Finset 𝔸}
+    {c : X → T.Tr (Y ⊕ X)} (hc : FunSupports (↑sc : Set 𝔸) c) (hsc : sc ⊆ D) {x : X}
+    (hx : Supports (↑D : Set 𝔸) (Tree.ret x : T.Tr X)) :
+    Supports (↑D : Set 𝔸) (Tree.dagger c x) := fun π hπ => by
+  rw [hc.dagger π (fun a ha => hπ a (Finset.mem_coe.2 (hsc (Finset.mem_coe.1 ha)))) x]
+  congr 1
+  exact Tree.ret_inj ((Tree.smul_ret π x).symm.trans (hx π hπ))
+
+export _root_.SSA.Ref (supports_dagger_of)
 
 section Rules
 

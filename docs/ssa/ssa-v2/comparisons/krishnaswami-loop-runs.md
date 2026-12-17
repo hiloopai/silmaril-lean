@@ -38,6 +38,8 @@ Krishnaswami also requires `J K ⊆ J D` when `K ⊆ D`.
 For a common feedback value, [Silmaril’s independent
 `LeRet.dagger_of_body_runs`](iteration-on-runs.md) removes this premise.
 Neither proof needs inductive safety of the bodies for `J`.
+For loops with a nonblocking or read-only promise, see
+[Krishnaswami’s effect rules on valid runs](krishnaswami-effect-gen.md).
 
 ## How the infinite observations transfer
 

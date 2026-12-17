@@ -30,6 +30,13 @@ variable {μ : Mode} {P : Assn (model N) Γ} {L : LTyR (model N) Γ l}
 section
 variable {ε : Fx}
 
+/-- Every admitted input contains a part offered by the head observation.
+The particular witness can depend on the input. -/
+theorem has_part (d : Proven (.reg μ L (.observe A Q r) P ε))
+    {γ : (model N).env Γ} {w : Heap N} (h : w ∈ P.sat γ) :
+    ∃ a p f, p ∈ Q.sat (γ, a) ∧ Join p f w :=
+  Proofs.has_part d h
+
 /-- Given the written premises, eliminate an observation at exactly
 the same contract, mode and effect. All typing rules are allowed. -/
 theorem contract (hf : ∀ γ, (Q.fam γ).Functional) (hp : P.Entails (enabled Q v))
