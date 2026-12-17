@@ -106,234 +106,294 @@ def entryActuals : RawArgs := RawArgs.ofList [
   .var ⟨"X86ISA", "WP"⟩,
   .var ⟨"X86ISA", "LIN-ADDR"⟩]
 
-def remainderScope : List Name := [⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "LIN-ADDR"⟩]
-def remainder : Raw := .lambda [⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "ENTRY"⟩]
-    (.lambda [⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩]
-      (.lambda [⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩]
-        (.lambda [⟨"X86ISA", "MARKING-VIEW?"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "LIN-ADDR"⟩]
-          (.lambda [⟨"ACL2", "MV"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
-            (.lambda [⟨"X86ISA", "FAULT-FLG"⟩, ⟨"X86ISA", "VAL"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
-              (.ite
-                (.var ⟨"X86ISA", "FAULT-FLG"⟩)
-                (.lambda [⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "VAL"⟩]
+def permissionUserScope : List Name := [⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "LIN-ADDR"⟩]
+def permissionUserFormals : List Name := [⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "ENTRY"⟩]
+def permissionUserActuals : RawArgs := RawArgs.ofList [
+  .call ⟨"X86ISA", "PAGE-USER-SUPERVISOR"⟩
+    (RawArgs.ofList [
+      .var ⟨"X86ISA", "ENTRY"⟩]),
+  .var ⟨"X86ISA", "LIN-ADDR"⟩,
+  .var ⟨"X86ISA", "WP"⟩,
+  .var ⟨"X86ISA", "SMEP"⟩,
+  .var ⟨"X86ISA", "SMAP"⟩,
+  .var ⟨"X86ISA", "AC"⟩,
+  .var ⟨"X86ISA", "NXE"⟩,
+  .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
+  .var ⟨"X86ISA", "R-W-X"⟩,
+  .var ⟨"X86ISA", "CPL"⟩,
+  .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+  .var ⟨"X86ISA", "X86"⟩,
+  .var ⟨"X86ISA", "ENTRY"⟩]
+
+def permissionWriteScope : List Name := [⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "ENTRY"⟩]
+def permissionWriteFormals : List Name := [⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩]
+def permissionWriteActuals : RawArgs := RawArgs.ofList [
+  .call ⟨"X86ISA", "PAGE-READ-WRITE"⟩
+    (RawArgs.ofList [
+      .var ⟨"X86ISA", "ENTRY"⟩]),
+  .var ⟨"X86ISA", "X86"⟩,
+  .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+  .var ⟨"X86ISA", "CPL"⟩,
+  .var ⟨"X86ISA", "R-W-X"⟩,
+  .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
+  .var ⟨"X86ISA", "NXE"⟩,
+  .var ⟨"X86ISA", "AC"⟩,
+  .var ⟨"X86ISA", "SMAP"⟩,
+  .var ⟨"X86ISA", "SMEP"⟩,
+  .var ⟨"X86ISA", "WP"⟩,
+  .var ⟨"X86ISA", "U/S-ALL"⟩,
+  .var ⟨"X86ISA", "LIN-ADDR"⟩,
+  .var ⟨"X86ISA", "ENTRY"⟩]
+
+def permissionExecuteScope : List Name := [⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩]
+def permissionExecuteFormals : List Name := [⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩]
+def permissionExecuteActuals : RawArgs := RawArgs.ofList [
+  .call ⟨"X86ISA", "PAGE-EXECUTE-DISABLE"⟩
+    (RawArgs.ofList [
+      .var ⟨"X86ISA", "ENTRY"⟩]),
+  .var ⟨"X86ISA", "LIN-ADDR"⟩,
+  .var ⟨"X86ISA", "ENTRY"⟩,
+  .var ⟨"X86ISA", "U/S-ALL"⟩,
+  .var ⟨"X86ISA", "R/W-ALL"⟩,
+  .var ⟨"X86ISA", "WP"⟩,
+  .var ⟨"X86ISA", "SMEP"⟩,
+  .var ⟨"X86ISA", "SMAP"⟩,
+  .var ⟨"X86ISA", "AC"⟩,
+  .var ⟨"X86ISA", "NXE"⟩,
+  .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
+  .var ⟨"X86ISA", "R-W-X"⟩,
+  .var ⟨"X86ISA", "CPL"⟩,
+  .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+  .var ⟨"X86ISA", "X86"⟩]
+
+def markingScope : List Name := [⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩]
+def markingFormals : List Name := [⟨"X86ISA", "MARKING-VIEW?"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "LIN-ADDR"⟩]
+def markingActuals : RawArgs := RawArgs.ofList [
+  .call ⟨"X86ISA", "MARKING-VIEW"⟩
+    (RawArgs.ofList [
+      .var ⟨"X86ISA", "X86"⟩]),
+  .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+  .var ⟨"X86ISA", "X86"⟩,
+  .var ⟨"X86ISA", "CPL"⟩,
+  .var ⟨"X86ISA", "R-W-X"⟩,
+  .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
+  .var ⟨"X86ISA", "NXE"⟩,
+  .var ⟨"X86ISA", "AC"⟩,
+  .var ⟨"X86ISA", "SMAP"⟩,
+  .var ⟨"X86ISA", "SMEP"⟩,
+  .var ⟨"X86ISA", "WP"⟩,
+  .var ⟨"X86ISA", "X/D-ALL"⟩,
+  .var ⟨"X86ISA", "R/W-ALL"⟩,
+  .var ⟨"X86ISA", "U/S-ALL"⟩,
+  .var ⟨"X86ISA", "ENTRY"⟩,
+  .var ⟨"X86ISA", "LIN-ADDR"⟩]
+
+def mvScope : List Name := [⟨"X86ISA", "MARKING-VIEW?"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "LIN-ADDR"⟩]
+def mvFormals : List Name := [⟨"ACL2", "MV"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
+def mvActuals : RawArgs := RawArgs.ofList [
+  .call ⟨"X86ISA", "PAGING-ENTRY-NO-PAGE-FAULT-P"⟩
+    (RawArgs.ofList [
+      .quote (.integer (3)),
+      .var ⟨"X86ISA", "LIN-ADDR"⟩,
+      .var ⟨"X86ISA", "ENTRY"⟩,
+      .var ⟨"X86ISA", "U/S-ALL"⟩,
+      .var ⟨"X86ISA", "R/W-ALL"⟩,
+      .var ⟨"X86ISA", "X/D-ALL"⟩,
+      .var ⟨"X86ISA", "WP"⟩,
+      .var ⟨"X86ISA", "SMEP"⟩,
+      .var ⟨"X86ISA", "SMAP"⟩,
+      .var ⟨"X86ISA", "AC"⟩,
+      .var ⟨"X86ISA", "NXE"⟩,
+      .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
+      .var ⟨"X86ISA", "R-W-X"⟩,
+      .var ⟨"X86ISA", "CPL"⟩,
+      .var ⟨"X86ISA", "X86"⟩]),
+  .var ⟨"X86ISA", "LIN-ADDR"⟩,
+  .var ⟨"X86ISA", "U/S-ALL"⟩,
+  .var ⟨"X86ISA", "R/W-ALL"⟩,
+  .var ⟨"X86ISA", "X/D-ALL"⟩,
+  .var ⟨"X86ISA", "WP"⟩,
+  .var ⟨"X86ISA", "SMEP"⟩,
+  .var ⟨"X86ISA", "SMAP"⟩,
+  .var ⟨"X86ISA", "AC"⟩,
+  .var ⟨"X86ISA", "NXE"⟩,
+  .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
+  .var ⟨"X86ISA", "R-W-X"⟩,
+  .var ⟨"X86ISA", "CPL"⟩,
+  .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+  .var ⟨"X86ISA", "ENTRY"⟩,
+  .var ⟨"X86ISA", "MARKING-VIEW?"⟩]
+
+def faultScope : List Name := [⟨"ACL2", "MV"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
+def faultFormals : List Name := [⟨"X86ISA", "FAULT-FLG"⟩, ⟨"X86ISA", "VAL"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
+def faultActuals : RawArgs := RawArgs.ofList [
+  .call ⟨"ACL2", "MV-NTH"⟩
+    (RawArgs.ofList [
+      .quote (.integer (0)),
+      .var ⟨"ACL2", "MV"⟩]),
+  .call ⟨"ACL2", "MV-NTH"⟩
+    (RawArgs.ofList [
+      .quote (.integer (1)),
+      .var ⟨"ACL2", "MV"⟩]),
+  .call ⟨"ACL2", "MV-NTH"⟩
+    (RawArgs.ofList [
+      .quote (.integer (2)),
+      .var ⟨"ACL2", "MV"⟩]),
+  .var ⟨"X86ISA", "LIN-ADDR"⟩,
+  .var ⟨"X86ISA", "U/S-ALL"⟩,
+  .var ⟨"X86ISA", "R/W-ALL"⟩,
+  .var ⟨"X86ISA", "X/D-ALL"⟩,
+  .var ⟨"X86ISA", "WP"⟩,
+  .var ⟨"X86ISA", "SMEP"⟩,
+  .var ⟨"X86ISA", "SMAP"⟩,
+  .var ⟨"X86ISA", "AC"⟩,
+  .var ⟨"X86ISA", "NXE"⟩,
+  .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
+  .var ⟨"X86ISA", "R-W-X"⟩,
+  .var ⟨"X86ISA", "CPL"⟩,
+  .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+  .var ⟨"X86ISA", "ENTRY"⟩,
+  .var ⟨"X86ISA", "MARKING-VIEW?"⟩]
+
+def remainderScope : List Name := [⟨"X86ISA", "FAULT-FLG"⟩, ⟨"X86ISA", "VAL"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "LIN-ADDR"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
+def remainder : Raw := .ite
+    (.var ⟨"X86ISA", "FAULT-FLG"⟩)
+    (.lambda [⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "VAL"⟩]
+      (.call ⟨"COMMON-LISP", "CONS"⟩
+        (RawArgs.ofList [
+          .quote (.symbol ⟨"X86ISA", "PAGE-FAULT"⟩),
+          .call ⟨"COMMON-LISP", "CONS"⟩
+            (RawArgs.ofList [
+              .var ⟨"X86ISA", "VAL"⟩,
+              .call ⟨"COMMON-LISP", "CONS"⟩
+                (RawArgs.ofList [
+                  .var ⟨"X86ISA", "X86"⟩,
+                  .quote (.symbol ⟨"COMMON-LISP", "NIL"⟩)])])]))
+      (RawArgs.ofList [
+        .ite
+          (.ite
+            (.var ⟨"X86ISA", "MARKING-VIEW?"⟩)
+            (.call ⟨"COMMON-LISP", "EQUAL"⟩
+              (RawArgs.ofList [
+                .call ⟨"X86ISA", "PAGE-PRESENT"⟩
+                  (RawArgs.ofList [
+                    .var ⟨"X86ISA", "ENTRY"⟩]),
+                .quote (.integer (1))]))
+            (.quote (.symbol ⟨"COMMON-LISP", "NIL"⟩)))
+          (.lambda [⟨"X86ISA", "ACCESSED"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩]
+            (.ite
+              (.call ⟨"COMMON-LISP", "EQUAL"⟩
+                (RawArgs.ofList [
+                  .var ⟨"X86ISA", "ACCESSED"⟩,
+                  .quote (.integer (0))]))
+              (.call ⟨"X86ISA", "WM-LOW-64"⟩
+                (RawArgs.ofList [
+                  .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+                  .call ⟨"X86ISA", "SET-ACCESSED-BIT"⟩
+                    (RawArgs.ofList [
+                      .var ⟨"X86ISA", "ENTRY"⟩]),
+                  .var ⟨"X86ISA", "X86"⟩]))
+              (.var ⟨"X86ISA", "X86"⟩))
+            (RawArgs.ofList [
+              .call ⟨"X86ISA", "ACCESSED-BIT"⟩
+                (RawArgs.ofList [
+                  .var ⟨"X86ISA", "ENTRY"⟩]),
+              .var ⟨"X86ISA", "X86"⟩,
+              .var ⟨"X86ISA", "ENTRY"⟩,
+              .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩]))
+          (.var ⟨"X86ISA", "X86"⟩),
+        .var ⟨"X86ISA", "VAL"⟩]))
+    (.lambda [⟨"X86ISA", "PAGE-DIR-PTR-TABLE-BASE-ADDR"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩]
+      (.lambda [⟨"ACL2", "MV"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
+        (.lambda [⟨"X86ISA", "FLAG"⟩, ⟨"ACL2", "(THE (UNSIGNED-BYTE 52) P-ADDR)"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
+          (.lambda [⟨"X86ISA", "P-ADDR"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩, ⟨"X86ISA", "FLAG"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩]
+            (.lambda [⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "FLAG"⟩, ⟨"X86ISA", "P-ADDR"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
+              (.lambda [⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ADDR"⟩, ⟨"X86ISA", "FLAG"⟩]
+                (.ite
+                  (.var ⟨"X86ISA", "FLAG"⟩)
                   (.call ⟨"COMMON-LISP", "CONS"⟩
                     (RawArgs.ofList [
-                      .quote (.symbol ⟨"X86ISA", "PAGE-FAULT"⟩),
+                      .var ⟨"X86ISA", "FLAG"⟩,
                       .call ⟨"COMMON-LISP", "CONS"⟩
                         (RawArgs.ofList [
-                          .var ⟨"X86ISA", "VAL"⟩,
+                          .quote (.integer (0)),
                           .call ⟨"COMMON-LISP", "CONS"⟩
                             (RawArgs.ofList [
                               .var ⟨"X86ISA", "X86"⟩,
                               .quote (.symbol ⟨"COMMON-LISP", "NIL"⟩)])])]))
-                  (RawArgs.ofList [
-                    .ite
+                  (.call ⟨"COMMON-LISP", "CONS"⟩
+                    (RawArgs.ofList [
+                      .quote (.symbol ⟨"COMMON-LISP", "NIL"⟩),
+                      .call ⟨"COMMON-LISP", "CONS"⟩
+                        (RawArgs.ofList [
+                          .var ⟨"X86ISA", "P-ADDR"⟩,
+                          .call ⟨"COMMON-LISP", "CONS"⟩
+                            (RawArgs.ofList [
+                              .var ⟨"X86ISA", "X86"⟩,
+                              .quote (.symbol ⟨"COMMON-LISP", "NIL"⟩)])])])))
+                (RawArgs.ofList [
+                  .ite
+                    (.var ⟨"X86ISA", "MARKING-VIEW?"⟩)
+                    (.lambda [⟨"X86ISA", "ACCESSED"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩]
                       (.ite
-                        (.var ⟨"X86ISA", "MARKING-VIEW?"⟩)
                         (.call ⟨"COMMON-LISP", "EQUAL"⟩
                           (RawArgs.ofList [
-                            .call ⟨"X86ISA", "PAGE-PRESENT"⟩
+                            .var ⟨"X86ISA", "ACCESSED"⟩,
+                            .quote (.integer (0))]))
+                        (.call ⟨"X86ISA", "WM-LOW-64"⟩
+                          (RawArgs.ofList [
+                            .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+                            .call ⟨"X86ISA", "SET-ACCESSED-BIT"⟩
                               (RawArgs.ofList [
                                 .var ⟨"X86ISA", "ENTRY"⟩]),
-                            .quote (.integer (1))]))
-                        (.quote (.symbol ⟨"COMMON-LISP", "NIL"⟩)))
-                      (.lambda [⟨"X86ISA", "ACCESSED"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩]
-                        (.ite
-                          (.call ⟨"COMMON-LISP", "EQUAL"⟩
-                            (RawArgs.ofList [
-                              .var ⟨"X86ISA", "ACCESSED"⟩,
-                              .quote (.integer (0))]))
-                          (.call ⟨"X86ISA", "WM-LOW-64"⟩
-                            (RawArgs.ofList [
-                              .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-                              .call ⟨"X86ISA", "SET-ACCESSED-BIT"⟩
-                                (RawArgs.ofList [
-                                  .var ⟨"X86ISA", "ENTRY"⟩]),
-                              .var ⟨"X86ISA", "X86"⟩]))
-                          (.var ⟨"X86ISA", "X86"⟩))
-                        (RawArgs.ofList [
-                          .call ⟨"X86ISA", "ACCESSED-BIT"⟩
-                            (RawArgs.ofList [
-                              .var ⟨"X86ISA", "ENTRY"⟩]),
-                          .var ⟨"X86ISA", "X86"⟩,
-                          .var ⟨"X86ISA", "ENTRY"⟩,
-                          .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩]))
-                      (.var ⟨"X86ISA", "X86"⟩),
-                    .var ⟨"X86ISA", "VAL"⟩]))
-                (.lambda [⟨"X86ISA", "PAGE-DIR-PTR-TABLE-BASE-ADDR"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "CPL"⟩, ⟨"X86ISA", "R-W-X"⟩, ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩, ⟨"X86ISA", "NXE"⟩, ⟨"X86ISA", "AC"⟩, ⟨"X86ISA", "SMAP"⟩, ⟨"X86ISA", "SMEP"⟩, ⟨"X86ISA", "WP"⟩, ⟨"X86ISA", "X/D-ALL"⟩, ⟨"X86ISA", "R/W-ALL"⟩, ⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADDR"⟩]
-                  (.lambda [⟨"ACL2", "MV"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
-                    (.lambda [⟨"X86ISA", "FLAG"⟩, ⟨"ACL2", "(THE (UNSIGNED-BYTE 52) P-ADDR)"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
-                      (.lambda [⟨"X86ISA", "P-ADDR"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩, ⟨"X86ISA", "FLAG"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩]
-                        (.lambda [⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "FLAG"⟩, ⟨"X86ISA", "P-ADDR"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "MARKING-VIEW?"⟩]
-                          (.lambda [⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "P-ADDR"⟩, ⟨"X86ISA", "FLAG"⟩]
-                            (.ite
-                              (.var ⟨"X86ISA", "FLAG"⟩)
-                              (.call ⟨"COMMON-LISP", "CONS"⟩
-                                (RawArgs.ofList [
-                                  .var ⟨"X86ISA", "FLAG"⟩,
-                                  .call ⟨"COMMON-LISP", "CONS"⟩
-                                    (RawArgs.ofList [
-                                      .quote (.integer (0)),
-                                      .call ⟨"COMMON-LISP", "CONS"⟩
-                                        (RawArgs.ofList [
-                                          .var ⟨"X86ISA", "X86"⟩,
-                                          .quote (.symbol ⟨"COMMON-LISP", "NIL"⟩)])])]))
-                              (.call ⟨"COMMON-LISP", "CONS"⟩
-                                (RawArgs.ofList [
-                                  .quote (.symbol ⟨"COMMON-LISP", "NIL"⟩),
-                                  .call ⟨"COMMON-LISP", "CONS"⟩
-                                    (RawArgs.ofList [
-                                      .var ⟨"X86ISA", "P-ADDR"⟩,
-                                      .call ⟨"COMMON-LISP", "CONS"⟩
-                                        (RawArgs.ofList [
-                                          .var ⟨"X86ISA", "X86"⟩,
-                                          .quote (.symbol ⟨"COMMON-LISP", "NIL"⟩)])])])))
-                            (RawArgs.ofList [
-                              .ite
-                                (.var ⟨"X86ISA", "MARKING-VIEW?"⟩)
-                                (.lambda [⟨"X86ISA", "ACCESSED"⟩, ⟨"X86ISA", "X86"⟩, ⟨"X86ISA", "ENTRY"⟩, ⟨"X86ISA", "P-ENTRY-ADDR"⟩]
-                                  (.ite
-                                    (.call ⟨"COMMON-LISP", "EQUAL"⟩
-                                      (RawArgs.ofList [
-                                        .var ⟨"X86ISA", "ACCESSED"⟩,
-                                        .quote (.integer (0))]))
-                                    (.call ⟨"X86ISA", "WM-LOW-64"⟩
-                                      (RawArgs.ofList [
-                                        .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-                                        .call ⟨"X86ISA", "SET-ACCESSED-BIT"⟩
-                                          (RawArgs.ofList [
-                                            .var ⟨"X86ISA", "ENTRY"⟩]),
-                                        .var ⟨"X86ISA", "X86"⟩]))
-                                    (.var ⟨"X86ISA", "X86"⟩))
-                                  (RawArgs.ofList [
-                                    .call ⟨"X86ISA", "ACCESSED-BIT"⟩
-                                      (RawArgs.ofList [
-                                        .var ⟨"X86ISA", "ENTRY"⟩]),
-                                    .var ⟨"X86ISA", "X86"⟩,
-                                    .var ⟨"X86ISA", "ENTRY"⟩,
-                                    .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩]))
-                                (.var ⟨"X86ISA", "X86"⟩),
-                              .var ⟨"X86ISA", "P-ADDR"⟩,
-                              .var ⟨"X86ISA", "FLAG"⟩]))
-                          (RawArgs.ofList [
-                            .call ⟨"X86ISA", "RM-LOW-64"⟩
-                              (RawArgs.ofList [
-                                .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-                                .var ⟨"X86ISA", "X86"⟩]),
-                            .var ⟨"X86ISA", "FLAG"⟩,
-                            .var ⟨"X86ISA", "P-ADDR"⟩,
-                            .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-                            .var ⟨"X86ISA", "X86"⟩,
-                            .var ⟨"X86ISA", "MARKING-VIEW?"⟩]))
-                        (RawArgs.ofList [
-                          .var ⟨"ACL2", "(THE (UNSIGNED-BYTE 52) P-ADDR)"⟩,
-                          .var ⟨"X86ISA", "MARKING-VIEW?"⟩,
-                          .var ⟨"X86ISA", "FLAG"⟩,
-                          .var ⟨"X86ISA", "X86"⟩,
-                          .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩]))
+                            .var ⟨"X86ISA", "X86"⟩]))
+                        (.var ⟨"X86ISA", "X86"⟩))
                       (RawArgs.ofList [
-                        .call ⟨"ACL2", "MV-NTH"⟩
-                          (RawArgs.ofList [
-                            .quote (.integer (0)),
-                            .var ⟨"ACL2", "MV"⟩]),
-                        .call ⟨"ACL2", "MV-NTH"⟩
-                          (RawArgs.ofList [
-                            .quote (.integer (1)),
-                            .var ⟨"ACL2", "MV"⟩]),
-                        .call ⟨"ACL2", "MV-NTH"⟩
-                          (RawArgs.ofList [
-                            .quote (.integer (2)),
-                            .var ⟨"ACL2", "MV"⟩]),
-                        .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-                        .var ⟨"X86ISA", "MARKING-VIEW?"⟩]))
-                    (RawArgs.ofList [
-                      .call ⟨"X86ISA", "IA32E-LA-TO-PA-PAGE-DIR-PTR-TABLE"⟩
-                        (RawArgs.ofList [
-                          .var ⟨"X86ISA", "LIN-ADDR"⟩,
-                          .var ⟨"X86ISA", "PAGE-DIR-PTR-TABLE-BASE-ADDR"⟩,
-                          .var ⟨"X86ISA", "U/S-ALL"⟩,
-                          .var ⟨"X86ISA", "R/W-ALL"⟩,
-                          .var ⟨"X86ISA", "X/D-ALL"⟩,
-                          .var ⟨"X86ISA", "WP"⟩,
-                          .var ⟨"X86ISA", "SMEP"⟩,
-                          .var ⟨"X86ISA", "SMAP"⟩,
-                          .var ⟨"X86ISA", "AC"⟩,
-                          .var ⟨"X86ISA", "NXE"⟩,
-                          .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
-                          .var ⟨"X86ISA", "R-W-X"⟩,
-                          .var ⟨"X86ISA", "CPL"⟩,
-                          .var ⟨"X86ISA", "X86"⟩]),
-                      .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-                      .var ⟨"X86ISA", "MARKING-VIEW?"⟩]))
-                  (RawArgs.ofList [
-                    .call ⟨"COMMON-LISP", "ASH"⟩
-                      (RawArgs.ofList [
-                        .call ⟨"X86ISA", "IA32E-PML4EBITS->PDPT$INLINE"⟩
+                        .call ⟨"X86ISA", "ACCESSED-BIT"⟩
                           (RawArgs.ofList [
                             .var ⟨"X86ISA", "ENTRY"⟩]),
-                        .quote (.integer (12))]),
-                    .var ⟨"X86ISA", "MARKING-VIEW?"⟩,
-                    .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-                    .var ⟨"X86ISA", "X86"⟩,
-                    .var ⟨"X86ISA", "CPL"⟩,
-                    .var ⟨"X86ISA", "R-W-X"⟩,
-                    .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
-                    .var ⟨"X86ISA", "NXE"⟩,
-                    .var ⟨"X86ISA", "AC"⟩,
-                    .var ⟨"X86ISA", "SMAP"⟩,
-                    .var ⟨"X86ISA", "SMEP"⟩,
-                    .var ⟨"X86ISA", "WP"⟩,
-                    .var ⟨"X86ISA", "X/D-ALL"⟩,
-                    .var ⟨"X86ISA", "R/W-ALL"⟩,
-                    .var ⟨"X86ISA", "U/S-ALL"⟩,
-                    .var ⟨"X86ISA", "LIN-ADDR"⟩])))
+                        .var ⟨"X86ISA", "X86"⟩,
+                        .var ⟨"X86ISA", "ENTRY"⟩,
+                        .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩]))
+                    (.var ⟨"X86ISA", "X86"⟩),
+                  .var ⟨"X86ISA", "P-ADDR"⟩,
+                  .var ⟨"X86ISA", "FLAG"⟩]))
               (RawArgs.ofList [
-                .call ⟨"ACL2", "MV-NTH"⟩
+                .call ⟨"X86ISA", "RM-LOW-64"⟩
                   (RawArgs.ofList [
-                    .quote (.integer (0)),
-                    .var ⟨"ACL2", "MV"⟩]),
-                .call ⟨"ACL2", "MV-NTH"⟩
-                  (RawArgs.ofList [
-                    .quote (.integer (1)),
-                    .var ⟨"ACL2", "MV"⟩]),
-                .call ⟨"ACL2", "MV-NTH"⟩
-                  (RawArgs.ofList [
-                    .quote (.integer (2)),
-                    .var ⟨"ACL2", "MV"⟩]),
-                .var ⟨"X86ISA", "LIN-ADDR"⟩,
-                .var ⟨"X86ISA", "U/S-ALL"⟩,
-                .var ⟨"X86ISA", "R/W-ALL"⟩,
-                .var ⟨"X86ISA", "X/D-ALL"⟩,
-                .var ⟨"X86ISA", "WP"⟩,
-                .var ⟨"X86ISA", "SMEP"⟩,
-                .var ⟨"X86ISA", "SMAP"⟩,
-                .var ⟨"X86ISA", "AC"⟩,
-                .var ⟨"X86ISA", "NXE"⟩,
-                .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
-                .var ⟨"X86ISA", "R-W-X"⟩,
-                .var ⟨"X86ISA", "CPL"⟩,
+                    .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+                    .var ⟨"X86ISA", "X86"⟩]),
+                .var ⟨"X86ISA", "FLAG"⟩,
+                .var ⟨"X86ISA", "P-ADDR"⟩,
                 .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-                .var ⟨"X86ISA", "ENTRY"⟩,
+                .var ⟨"X86ISA", "X86"⟩,
                 .var ⟨"X86ISA", "MARKING-VIEW?"⟩]))
             (RawArgs.ofList [
-              .call ⟨"X86ISA", "PAGING-ENTRY-NO-PAGE-FAULT-P"⟩
-                (RawArgs.ofList [
-                  .quote (.integer (3)),
-                  .var ⟨"X86ISA", "LIN-ADDR"⟩,
-                  .var ⟨"X86ISA", "ENTRY"⟩,
-                  .var ⟨"X86ISA", "U/S-ALL"⟩,
-                  .var ⟨"X86ISA", "R/W-ALL"⟩,
-                  .var ⟨"X86ISA", "X/D-ALL"⟩,
-                  .var ⟨"X86ISA", "WP"⟩,
-                  .var ⟨"X86ISA", "SMEP"⟩,
-                  .var ⟨"X86ISA", "SMAP"⟩,
-                  .var ⟨"X86ISA", "AC"⟩,
-                  .var ⟨"X86ISA", "NXE"⟩,
-                  .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
-                  .var ⟨"X86ISA", "R-W-X"⟩,
-                  .var ⟨"X86ISA", "CPL"⟩,
-                  .var ⟨"X86ISA", "X86"⟩]),
+              .var ⟨"ACL2", "(THE (UNSIGNED-BYTE 52) P-ADDR)"⟩,
+              .var ⟨"X86ISA", "MARKING-VIEW?"⟩,
+              .var ⟨"X86ISA", "FLAG"⟩,
+              .var ⟨"X86ISA", "X86"⟩,
+              .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩]))
+          (RawArgs.ofList [
+            .call ⟨"ACL2", "MV-NTH"⟩
+              (RawArgs.ofList [
+                .quote (.integer (0)),
+                .var ⟨"ACL2", "MV"⟩]),
+            .call ⟨"ACL2", "MV-NTH"⟩
+              (RawArgs.ofList [
+                .quote (.integer (1)),
+                .var ⟨"ACL2", "MV"⟩]),
+            .call ⟨"ACL2", "MV-NTH"⟩
+              (RawArgs.ofList [
+                .quote (.integer (2)),
+                .var ⟨"ACL2", "MV"⟩]),
+            .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+            .var ⟨"X86ISA", "MARKING-VIEW?"⟩]))
+        (RawArgs.ofList [
+          .call ⟨"X86ISA", "IA32E-LA-TO-PA-PAGE-DIR-PTR-TABLE"⟩
+            (RawArgs.ofList [
               .var ⟨"X86ISA", "LIN-ADDR"⟩,
+              .var ⟨"X86ISA", "PAGE-DIR-PTR-TABLE-BASE-ADDR"⟩,
               .var ⟨"X86ISA", "U/S-ALL"⟩,
               .var ⟨"X86ISA", "R/W-ALL"⟩,
               .var ⟨"X86ISA", "X/D-ALL"⟩,
@@ -345,52 +405,19 @@ def remainder : Raw := .lambda [⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADD
               .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
               .var ⟨"X86ISA", "R-W-X"⟩,
               .var ⟨"X86ISA", "CPL"⟩,
-              .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-              .var ⟨"X86ISA", "ENTRY"⟩,
-              .var ⟨"X86ISA", "MARKING-VIEW?"⟩]))
-          (RawArgs.ofList [
-            .call ⟨"X86ISA", "MARKING-VIEW"⟩
-              (RawArgs.ofList [
-                .var ⟨"X86ISA", "X86"⟩]),
-            .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-            .var ⟨"X86ISA", "X86"⟩,
-            .var ⟨"X86ISA", "CPL"⟩,
-            .var ⟨"X86ISA", "R-W-X"⟩,
-            .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
-            .var ⟨"X86ISA", "NXE"⟩,
-            .var ⟨"X86ISA", "AC"⟩,
-            .var ⟨"X86ISA", "SMAP"⟩,
-            .var ⟨"X86ISA", "SMEP"⟩,
-            .var ⟨"X86ISA", "WP"⟩,
-            .var ⟨"X86ISA", "X/D-ALL"⟩,
-            .var ⟨"X86ISA", "R/W-ALL"⟩,
-            .var ⟨"X86ISA", "U/S-ALL"⟩,
-            .var ⟨"X86ISA", "ENTRY"⟩,
-            .var ⟨"X86ISA", "LIN-ADDR"⟩]))
-        (RawArgs.ofList [
-          .call ⟨"X86ISA", "PAGE-EXECUTE-DISABLE"⟩
-            (RawArgs.ofList [
-              .var ⟨"X86ISA", "ENTRY"⟩]),
-          .var ⟨"X86ISA", "LIN-ADDR"⟩,
-          .var ⟨"X86ISA", "ENTRY"⟩,
-          .var ⟨"X86ISA", "U/S-ALL"⟩,
-          .var ⟨"X86ISA", "R/W-ALL"⟩,
-          .var ⟨"X86ISA", "WP"⟩,
-          .var ⟨"X86ISA", "SMEP"⟩,
-          .var ⟨"X86ISA", "SMAP"⟩,
-          .var ⟨"X86ISA", "AC"⟩,
-          .var ⟨"X86ISA", "NXE"⟩,
-          .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
-          .var ⟨"X86ISA", "R-W-X"⟩,
-          .var ⟨"X86ISA", "CPL"⟩,
+              .var ⟨"X86ISA", "X86"⟩]),
           .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-          .var ⟨"X86ISA", "X86"⟩]))
+          .var ⟨"X86ISA", "MARKING-VIEW?"⟩]))
       (RawArgs.ofList [
-        .call ⟨"X86ISA", "PAGE-READ-WRITE"⟩
+        .call ⟨"COMMON-LISP", "ASH"⟩
           (RawArgs.ofList [
-            .var ⟨"X86ISA", "ENTRY"⟩]),
-        .var ⟨"X86ISA", "X86"⟩,
+            .call ⟨"X86ISA", "IA32E-PML4EBITS->PDPT$INLINE"⟩
+              (RawArgs.ofList [
+                .var ⟨"X86ISA", "ENTRY"⟩]),
+            .quote (.integer (12))]),
+        .var ⟨"X86ISA", "MARKING-VIEW?"⟩,
         .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
+        .var ⟨"X86ISA", "X86"⟩,
         .var ⟨"X86ISA", "CPL"⟩,
         .var ⟨"X86ISA", "R-W-X"⟩,
         .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
@@ -399,24 +426,9 @@ def remainder : Raw := .lambda [⟨"X86ISA", "U/S-ALL"⟩, ⟨"X86ISA", "LIN-ADD
         .var ⟨"X86ISA", "SMAP"⟩,
         .var ⟨"X86ISA", "SMEP"⟩,
         .var ⟨"X86ISA", "WP"⟩,
+        .var ⟨"X86ISA", "X/D-ALL"⟩,
+        .var ⟨"X86ISA", "R/W-ALL"⟩,
         .var ⟨"X86ISA", "U/S-ALL"⟩,
-        .var ⟨"X86ISA", "LIN-ADDR"⟩,
-        .var ⟨"X86ISA", "ENTRY"⟩]))
-    (RawArgs.ofList [
-      .call ⟨"X86ISA", "PAGE-USER-SUPERVISOR"⟩
-        (RawArgs.ofList [
-          .var ⟨"X86ISA", "ENTRY"⟩]),
-      .var ⟨"X86ISA", "LIN-ADDR"⟩,
-      .var ⟨"X86ISA", "WP"⟩,
-      .var ⟨"X86ISA", "SMEP"⟩,
-      .var ⟨"X86ISA", "SMAP"⟩,
-      .var ⟨"X86ISA", "AC"⟩,
-      .var ⟨"X86ISA", "NXE"⟩,
-      .var ⟨"X86ISA", "IMPLICIT-SUPERVISOR-ACCESS"⟩,
-      .var ⟨"X86ISA", "R-W-X"⟩,
-      .var ⟨"X86ISA", "CPL"⟩,
-      .var ⟨"X86ISA", "P-ENTRY-ADDR"⟩,
-      .var ⟨"X86ISA", "X86"⟩,
-      .var ⟨"X86ISA", "ENTRY"⟩])
+        .var ⟨"X86ISA", "LIN-ADDR"⟩]))
 
 end Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Parent.Source
