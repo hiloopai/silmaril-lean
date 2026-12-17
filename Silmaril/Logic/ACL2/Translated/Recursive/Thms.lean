@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.ACL2.Translated.Recursive.Defs
 import Silmaril.Proofs.Logic.ACL2.Translated.RecursiveLowering
 import Silmaril.Proofs.Logic.ACL2.Translated.RecursiveLoweringGuards
+import Silmaril.Proofs.Logic.ACL2.Translated.RecursiveLoweringOldGuards
 
 @[expose] public section
 
@@ -134,6 +135,20 @@ theorem lowerBodyWith_guards {members : Signature} (laws : Laws P I interp) (G :
     (obligations : Guards.obligation I G env c = true) :
     b.CallsSatisfy (objectModel P.old interp) env (MemberGuard G) :=
   Proofs.Logic.ACL2.Translated.RecursiveLowering.lowerBodyWith_guards G env laws c b h obligations
+
+/-- Old-call bridge: a successful body lowering whose checked guard obligations hold satisfies, at
+every old-symbol call it reaches outside contexts (`bodyOldCallsSatisfy`), the source guard table's
+guard of that name at the call's arguments (`OldGuard`). IF branches count only under their test
+outcome. A context term, evaluated at recursive results, is not covered; nor is BINARY-+ under
+`plus`, whose guard is the primitive's, hence `P.plus = none`. The guard is the source guard table's
+at the source evaluation's values; worlds carry no guard table. -/
+theorem lowerBodyWith_oldGuards {members : Signature} (laws : Laws P I interp) (noPlus : P.plus = none)
+    (G : Guards.GuardTable S) (env : Fin scope.length → Object) {raw : Raw} (c : Checked S scope raw)
+    (b : ACL2.Recursive.Body P.old members scope.length) (h : lowerBodyWith P members c = some b)
+    (obligations : Guards.obligation I G env c = true) :
+    bodyOldCallsSatisfy (objectModel P.old interp) env (fun f args => OldGuard G (P := P) f args) b :=
+  Proofs.Logic.ACL2.Translated.RecursiveLowering.lowerBodyWith_oldGuards G env laws noPlus c b h
+    obligations
 
 end Soundness
 

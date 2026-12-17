@@ -33,8 +33,11 @@ The body is written here as translated syntax; it is a toy, not an ACL2 export. 
 - **Collisions:** the lowerer resolves member names first; an old/member collision is rejected when
   the block is built (`Block.fresh`; `no_pair_member`).
 - **Guards:** `lowerBodyWith_guards` applies unchanged and concludes member guards only: SIL-PAIRS's
-  own guard at its recursive call (`pairs_member_guards`). SIL-PAIR's guard is not part of that
-  conclusion; it is one of the source obligation's clauses, and the world has no guard table.
+  own guard at its recursive call (`pairs_member_guards`). SIL-PAIR's guard at the old calls the
+  lowered body reaches comes from the separate old-call bridge `lowerBodyWith_oldGuards`
+  (`pairs_old_guards`, `pair_guard_reached`). Both are facts about the source guard table at source
+  values; the world has no guard table. Untaken branches are not claimed (`untaken_branch`), and a
+  strengthened helper guard is rejected by the obligation (`strong_rejected`).
 -/
 
 namespace Silmaril.Logic.ACL2.Translated.RecursiveMutual.Upstream
@@ -258,5 +261,45 @@ theorem pairs_member_guards (G : GuardTable sourceSignature) (env : Fin pairsFor
       (MemberGuard G) :=
   lowerBodyWith_guards callProfile sourceInterp prefixModel.interpret pairsLaws G env pairsChecked
     pairsLowered rfl obligations
+
+/-! SIL-PAIR's guard at the calls SIL-PAIRS reaches. -/
+
+/-- The old-call bridge for SIL-PAIRS: wherever the checked obligation holds, every old call the
+lowered body reaches outside contexts satisfies SIL-PAIR's source guard. -/
+theorem pairs_old_guards (G : GuardTable sourceSignature) (env : Fin pairsFormals.length → Object)
+    (obligations : obligation sourceInterp G env pairsChecked = true) :
+    bodyOldCallsSatisfy (objectModel prefixWorld.signature prefixModel.interpret) env
+      (fun f args => OldGuard G (P := callProfile) f args) pairsLowered :=
+  lowerBodyWith_oldGuards callProfile sourceInterp prefixModel.interpret pairsLaws rfl G env pairsChecked
+    pairsLowered rfl obligations
+
+/-- On a cons `(a . d)`, the reached call `(sil-pair (car x))` satisfies SIL-PAIR's guard at `a`. -/
+theorem pair_guard_reached (G : GuardTable sourceSignature) (a d : Object)
+    (obligations : obligation sourceInterp G (fun _ => .cons a d) pairsChecked = true) :
+    OldGuard G (P := callProfile) pairSymbol (fun _ => a) := by
+  obtain ⟨declared, holds⟩ :=
+    ((pairs_old_guards G _ obligations).2.1 (show Object.truth ≠ Object.nil by decide) 0).2
+  refine ⟨declared, (congrArg (G.external ⟨pairName, declared⟩) (funext fun i => ?_)).trans holds⟩
+  rw [only_zero i]
+  rfl
+
+/-- A strengthened SIL-PAIR guard, `(consp x)`; every other guard is `t`. -/
+def strongGuards : GuardTable sourceSignature where
+  primitive _ _ := true
+  external {n} f args :=
+    if h : n = 1 then (if f.val = pairName then (args ((0 : Fin 1).cast h.symm)).consp else true)
+    else true
+
+/-- The obligation checks the helper's guard on the taken branch: under the strengthened guard it
+fails at `(1)`, whose CAR is an atom. -/
+theorem strong_rejected :
+    obligation sourceInterp strongGuards (fun _ => .cons (.integer 1) .nil) pairsChecked = false := rfl
+
+/-- Untaken branches are not claimed: at NIL the obligation holds under the strengthened guard,
+though SIL-PAIR's guard fails at `(car nil)`. A branch-insensitive claim would be false. -/
+theorem untaken_branch :
+    obligation sourceInterp strongGuards (fun _ => .nil) pairsChecked = true ∧
+      ¬ OldGuard strongGuards (P := callProfile) pairSymbol (fun _ => Object.nil.car) :=
+  ⟨rfl, fun ⟨_, holds⟩ => Bool.false_ne_true holds⟩
 
 end Silmaril.Logic.ACL2.Translated.RecursiveMutual.Upstream
