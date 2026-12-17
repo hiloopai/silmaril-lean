@@ -5,6 +5,9 @@ pool observations. Only one passes the nonblocking generator check at
 external nodes. A child can wait for a shared lock while its parent diverges.
 A pool with a thread at bottom cannot exhibit joint deadlock.
 
+The [§7 typing rules](run-effect-judgments.md) use joint deadlock and
+return tags. Their effect-transfer theorem also covers immediate join.
+
 [Neel Krishnaswami][credit] designed *ssa-v2* and proved the typing, pool
 and choice laws used here. His `notes/concurrent/theorems.md` T4 and
 `notes/concurrent/hiding.md` §§1.1, 1.3 and (N1) leave this question open at

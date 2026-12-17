@@ -27,7 +27,9 @@ public def main : IO Unit := do
         throw <| IO.userError s!"Unexpected proof import {dep.module} in {m.module}"
     todo := todo ++ data.constants.map (·.name)
   let count := todo.size
-  for n in [`SSA.Pool.Fill.HasRuns, `SSA.Pool.HoledRuns, `SSA.Pool.HoledRuns.validRuns] do
+  for n in [`SSA.Pool.Fill.HasRuns, `SSA.Pool.HoledRuns, `SSA.Pool.HoledRuns.validRuns,
+      `SSA.Pool.HoledRuns.leR_runs, `SSA.Pool.HoledRuns.equivR_runs, `SSA.RunEffects.RegLe.holed_runs,
+      `SSA.Designated.SC.PoolRelRuns.Reg.holed_runs] do
     unless todo.contains n do throw <| IO.userError s!"Unexpected owner of {n}"
   let allowed := [`propext, `Classical.choice, `Quot.sound]
   let banned := [`SSA.Machine.SafeD, `SSA.Machine.SafeDRev, `SSA.Pool.SafeRet, `SSA.Pool.SafeRetRev,
