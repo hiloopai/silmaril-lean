@@ -244,8 +244,9 @@ an arbitrary suffix remains open here. For general precise
 predicates these proofs do not settle either placement across
 changing writes or choice. The free separation uses release of
 an address, so it does not settle those questions. For [allocation](havoc-allocation.md)
-the remaining cases concern larger incoming parts at flag `false`
-and inputs with no uniform size bound at flag `true`. Finiteness of
+the [inner cutoff](havoc-depth.md) is one cell. Larger private
+responses on token-free inputs [require fork cancellation and motion](havoc-outer.md).
+The full outer question concerns inputs with no uniform size bound. Finiteness of
 each individual heap does not supply a bound for an entire predicate.
 The semantic results above need no such bound.
 

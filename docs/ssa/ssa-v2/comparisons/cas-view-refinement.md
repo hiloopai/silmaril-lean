@@ -76,10 +76,10 @@ chosen above is still fresh below.
   from `cas(0, 5, 6)`. Both starts are fault-free.
 
 The [gap construction][gap] is an independent test on arbitrary input
-memory. It lies outside consecutive histories. For successful same-value
-CAS on initialized chains, inclusion after **erasure** remains open here.
-The rule also leaves replacement inside an already running peer pool
-and assertion preservation for ghost resources outside its scope.
+memory. It lies outside consecutive histories. The [initialized success rule](cas-timestamp-collapse.md)
+proves inclusion after **erasure** for a singleton prefix and shows
+why an existing peer can invalidate it. Assertion preservation for
+ghost resources remains outside these physical comparisons.
 
 ## Run the public client
 

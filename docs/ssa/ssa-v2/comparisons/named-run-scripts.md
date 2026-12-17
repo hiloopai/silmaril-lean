@@ -103,6 +103,10 @@ Krishnaswami later [proved (D4) for systems and SC pools](../krishnaswami-rename
 at `4a624ed5`. The `script_within` client there applies his theorem
 to this observer at a supported renamed cursor.
 
+For loop feedback, [extract a compatible offer from a source run](script-offers.md)
+when the projected names support the continued source tree. The test
+includes the suffix in which the children of this batch may still run.
+
 ## Run the examples
 
 ```lean
