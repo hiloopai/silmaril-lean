@@ -4,9 +4,11 @@ public import Silmaril.SSA.RunCong.ThreadLaws.Defs
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawNewlockR.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawReleaseR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawDetachR.Thms
+public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawForkForkR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawJoinR.Thms
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Locks
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Detach
+import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkFork
 
 /-!
 Laws of the SC order on runs.
@@ -137,5 +139,37 @@ theorem EquivR.detach_fork_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
 end Fork
 
 end Detach
+
+section ForkFork
+
+variable {P₁ Q₁ P₂ Q₂ : Fml} {k₁ k₂ : Tree (thrSigF 𝔸 Fml S).R X}
+  {r : 𝔸 → 𝔸 → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+/-- Schedule two forks in the opposite order, preserving the association of their ids. -/
+theorem LeR.fork_fork_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {D : Finset 𝔸}
+    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (forkN P₁ Q₁ k₁ fun a => forkN P₂ Q₂ k₂ fun b => r a b) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (forkN P₂ Q₂ k₂ fun b => forkN P₁ Q₁ k₁ fun a => r a b) p) :
+    LeR M sem (fun _ => ∅) D (forkN P₁ Q₁ k₁ fun a => forkN P₂ Q₂ k₂ fun b => r a b)
+      (forkN P₂ Q₂ k₂ fun b => forkN P₁ Q₁ k₁ fun a => r a b) p :=
+  RunLaw.fork_fork hW hE hsem hs hs'
+
+/-- Swapping two successive forks preserves all five observations. -/
+theorem EquivR.fork_fork_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {D : Finset 𝔸}
+    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (forkN P₁ Q₁ k₁ fun a => forkN P₂ Q₂ k₂ fun b => r a b) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (forkN P₂ Q₂ k₂ fun b => forkN P₁ Q₁ k₁ fun a => r a b) p) :
+    EquivR M sem (fun _ => ∅) D (forkN P₁ Q₁ k₁ fun a => forkN P₂ Q₂ k₂ fun b => r a b)
+      (forkN P₂ Q₂ k₂ fun b => forkN P₁ Q₁ k₁ fun a => r a b) p :=
+  ⟨LeR.fork_fork_runs hW hE hsem hs hs',
+    LeR.fork_fork_runs (r := fun b a => r a b) hW hE hsem hs' hs⟩
+
+end ForkFork
 
 end SSA.Pool
