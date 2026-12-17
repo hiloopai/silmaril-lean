@@ -39,43 +39,46 @@ example : @RAV.Atomic.CTm.outR_er_mach = @RunOrder.RAV.Atomic.CTm.outR_er_mach :
 example : @RAV.Atomic.CDerOn.run_triple_er_mach = @RunOrder.RAV.Atomic.CDerOn.run_triple_er_mach := rfl
 
 open Designated.SC.Std (eff_actValid model post1 prog1 thr)
-open Designated.Ref (exitPost exitPostT obsA)
+open Designated.Ref (exitPost exitPostT)
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
 -- Krishnaswami's child writes 1 to a cell and the parent joins it.
+variable (𝔸) in
 private noncomputable def physical :=
-  St.init ((prog1 (𝔸 := ℕ)).erased.den₀ (thr ℕ) ((model ℕ).cenv .nil PUnit.unit))
+  St.init ((prog1 (𝔸 := 𝔸)).erased.den₀ (thr 𝔸) ((model 𝔸).cenv .nil PUnit.unit))
 
 private theorem initial :
-    ∀ h ∈ ({emp} : Set (Heap ℕ)), (((h, emp), Obs.obs ⊤ ∅) : LPart ℕ (Heap ℕ) (thr ℕ).Fml) ∈
-      (obsA (thr ℕ) [] ⊤ ∅).sat PUnit.unit := by
+    ∀ h ∈ ({emp} : Set (Heap 𝔸)), (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈
+      (Designated.Ref.obsA (thr 𝔸) [] ⊤ ∅).sat PUnit.unit := by
   rintro h rfl
   exact ⟨rfl, rfl⟩
 
-example : RPoolTripleV (mach ℕ) physical ((over ℕ).upPre {emp})
-    (plusR ((over ℕ).upQ (fun _ =>
-      exitPost ((obsA (thr ℕ) [Ty.base Std.SBase.val] ⊤ ∅).star post1) (Obs.obs ⊤ ∅)) ∅)) :=
-  RAV.run_triple_er_mach_std (eff_actValid ℕ) (fun h => h.1 rfl) (fun h => h.2 rfl)
+example : RPoolTripleV (mach 𝔸) (physical 𝔸) ((over 𝔸).upPre {emp})
+    (plusR ((over 𝔸).upQ (fun _ =>
+      exitPost ((Designated.Ref.obsA (thr 𝔸) [Ty.base Std.SBase.val] ⊤ ∅).star post1) (Obs.obs ⊤ ∅)) ∅)) :=
+  RAV.run_triple_er_mach_std (eff_actValid 𝔸) (fun h => h.1 rfl) (fun h => h.2 rfl)
     (RunOrder.SC.Std.prog1_der (Ax := fun _ _ _ _ => False) .part) initial
 
-private theorem total : RPoolTripleTotalV (mach ℕ) physical ((over ℕ).upPre {emp})
-    (plusR ((over ℕ).upQ (fun _ => exitPostT post1) ∅)) :=
-  RAV.run_tripleTotal_er_mach_std (eff_actValid ℕ) (fun h => h.1 rfl) (fun h => h.2 rfl)
+private theorem total : RPoolTripleTotalV (mach 𝔸) (physical 𝔸) ((over 𝔸).upPre {emp})
+    (plusR ((over 𝔸).upQ (fun _ => exitPostT post1) ∅)) :=
+  RAV.run_tripleTotal_er_mach_std (eff_actValid 𝔸) (fun h => h.1 rfl) (fun h => h.2 rfl)
     (RunOrder.SC.Std.prog1_der (Ax := fun _ _ _ _ => False) .tot) initial
 
 -- The owned part is empty, so every initial memory can serve as the frame.
-example (V : RA.View ℕ) (m : Mem ℕ) :
-    ¬ RPoolFaults (mach ℕ) (physical, Views.init V) m ∧
-    ¬ RPoolDiverges (mach ℕ) (physical, Views.init V) m ∧
-    ¬ RPoolDeadlocks9BA (mach ℕ) (physical, Views.init V) m := by
-  have hp : (V, emp) ∈ (over ℕ).upPre {emp} := ⟨(over ℕ).erase_emp, (over ℕ).cur_emp V⟩
+example (V : RA.View 𝔸) (m : Mem 𝔸) :
+    ¬ RPoolFaults (mach 𝔸) (physical 𝔸, Views.init V) m ∧
+    ¬ RPoolDiverges (mach 𝔸) (physical 𝔸, Views.init V) m ∧
+    ¬ RPoolDeadlocks9BA (mach 𝔸) (physical 𝔸, Views.init V) m := by
+  have hp : (V, emp) ∈ (over 𝔸).upPre {emp} := ⟨(over 𝔸).erase_emp, (over 𝔸).cur_emp V⟩
   have hj : Join emp m m := join_comm (join_emp m)
   exact ⟨(total.1 V emp m m hp hj).1, total.2 V emp m m hp hj⟩
 
-example (V : RA.View ℕ) (m : Mem ℕ) :
-    outR (overT ℕ).MR (St.init (Tree.forget ((prog1 (𝔸 := ℕ)).den PUnit.unit)), Views.init V) m =
-      outR (mach ℕ) (physical, Views.init V) m :=
-  (RAV.outR_er_mach_std (eff_actValid ℕ) (fun h => h.1 rfl) (fun h => h.2 rfl)
+example (V : RA.View 𝔸) (m : Mem 𝔸) :
+    outR (overT 𝔸).MR (St.init (Tree.forget ((prog1 (𝔸 := 𝔸)).den PUnit.unit)), Views.init V) m =
+      outR (mach 𝔸) (physical 𝔸, Views.init V) m :=
+  (RAV.outR_er_mach_std (eff_actValid 𝔸) (fun h => h.1 rfl) (fun h => h.2 rfl)
     (RunOrder.SC.Std.prog1_der (Ax := fun _ _ _ _ => False) .part) initial
-    (overT ℕ).erase_emp ((overT ℕ).cur_emp V) (join_comm (join_emp m))).1
+    (overT 𝔸).erase_emp ((overT 𝔸).cur_emp V) (join_comm (join_emp m))).1
 
 end SSA.RelabelSound
