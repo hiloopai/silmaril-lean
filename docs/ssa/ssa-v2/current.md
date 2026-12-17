@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger also includes
-[later public releases through `eb735e136b`](https://github.com/hiloopai/silmaril-lean/commit/eb735e136ba6eca984eeab3a509d039a8d69f3cc).
+[later public releases through `d3083e0a04`](https://github.com/hiloopai/silmaril-lean/commit/d3083e0a04f432d28b27cd54b6fe6af571cfc5e8).
 See the [released run rules](#using-sc-congruence-on-runs).
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -127,11 +127,19 @@ gives the source history. These rules are available on public main.
   works without growth. Both are in `Silmaril.SSA.RunCong.Iter.Thms`.
   The [iteration client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
   extracts both infinite observations.
-- Use Krishnaswami’s [typed rules](comparisons/eqsem-runs-rules.md)
-  from `37b41086` (unchanged at `dd6c851b`) for any `EqSemRuns`.
-  The [pool constructor](comparisons/run-cong-interface.md) at
-  `19b93989` takes `PoolDaggerInf`. The `5681a2c5` source supplies
-  this proof. The original judgement still uses `EqSem`.
+- Build Krishnaswami’s [concrete pool equality](comparisons/run-cong-interface.md)
+  with `SSA.SC.EqSemRuns.pool T hE hI hW1 hL`. Supply machine
+  equivariance, no invention of names, support union on joins and
+  locality of each base action. At `5681a2c5`, `SSA.Ref.poolDaggerInf`
+  supplies the loop premise of the earlier `EqSemRuns.ofPool`
+  (`19b93989`). The original judgement still uses `EqSem`.
+- Apply [Krishnaswami’s typed rules](comparisons/eqsem-runs-rules.md)
+  from `37b41086` (unchanged at `dd6c851b`) to any `EqSemRuns`.
+  The [loop client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/TypedLoop.lean)
+  uses `CEqLabRuns.fix` with the pool instance to change both the exit
+  and body. Silmaril’s `RunEffects.Judgment.lab_iff` then transfers
+  partial typing even at a different output stoup. Run it with
+  `lake build --wfail +Silmaril.SSA.Refinement.RunOrder.Pool.TypedLoop`.
 - [Change the feedback state](comparisons/krishnaswami-unif-runs.md)
   using `Silmaril.SSA.KrishnaswamiUnifRuns.Thms` at `e71045f5`.
   `UnifHypR` asks for a map of invariants at **every** part.
