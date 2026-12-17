@@ -74,6 +74,9 @@ or decreasing loop variant is assumed.
 
 ## What remains open?
 
+An [ordinal comparison on a single projected round](rank-uniformity.md)
+also suffices when hidden names remain shared with live children.
+
 [`unsound_iff_delay_and_overlap`][std] and [`not_markedCuts_iff`][typed]
 require any failure of soundness to have one enabled, derivable,
 semantically valid square with **both** the [delay obstruction][delay]

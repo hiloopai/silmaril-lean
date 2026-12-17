@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformSwap.CheckedCuts.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.RankBound.Thms
 public import Silmaril.SSA.Refinement.UniformReserve.Fresh.Thms
 import Silmaril.Proofs.SSA.Refinement.UniformSwap.Example
 
@@ -36,5 +37,10 @@ theorem square_on_runs : UniformDer.Square (RunOrder.SC.Std.poolEq ℕ) K M K so
 /-- Apply marked checkpoints to the released changing-ID example. -/
 theorem loop_on_runs : CEqLab (RunOrder.SC.Std.poolEq ℕ) K loopL loopR M :=
   Proofs.loop_on_runs
+
+/-- Independently discharge the ordinal guard on the two premise
+terms, using the indexed simulation of fork–join. -/
+theorem no_drop : Ref.UniformSwap.NoRankDrop M left right :=
+  Proofs.no_drop
 
 end SSA.Designated.SC.Std.UniformSwap

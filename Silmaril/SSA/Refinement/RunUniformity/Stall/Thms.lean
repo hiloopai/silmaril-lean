@@ -37,6 +37,13 @@ open Sys.MarkBudget (FiniteReps Bounded)
 open Sys.MarkBudget (Can Many Stall)
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
+/-- Exact word coverage preserves a finite mark count even when the
+source itself has no infinitely marked run. -/
+theorem can_of_histories {ρ : Cfg A S W F X} (h : History.FiniteInclusion M sem E D σ ρ q)
+    {n : ℕ} (yes : Can (sys M sem E) n (D, σ, q)) : Can (sys M sem E) n (D, ρ, q) :=
+  Proofs.can_of_histories h yes
+
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
 /-- Finite word transfer preserves each finite demand for marks. -/
 theorem many_of_histories {ρ : Cfg A S W F X} (h : History.FiniteInclusion M sem E D σ ρ q)
     (yes : Infs M sem E D σ q) : Many (sys M sem E) (D, ρ, q) :=
