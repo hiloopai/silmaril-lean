@@ -15,7 +15,6 @@ open scoped Pointwise ProdAlg
 variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   [NomSepAlg A W] [Nominal A F] [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] [Nominal A X]
 
-
 /-- At its own part each live tree is valid on runs. The names needed
 are known and the stop post is compatible with the actual run token.
 Threads may have different posts. No premise concerns future pools. -/

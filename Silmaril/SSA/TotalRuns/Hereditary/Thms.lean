@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.TotalRuns.Hereditary.Defs
-public import Silmaril.SSA.KrishnaswamiPoolRunsRo.Thread.EffRConv.Thms
+public import Silmaril.SSA.KrishnaswamiTotalClosures.Conc.TotBelowRo.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.Closed.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.Thr.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Std.ModelBlock.Thms
@@ -11,7 +11,7 @@ import Silmaril.Proofs.SSA.TotalRuns.Hereditary.Region
 # Hereditary total correctness on SC runs
 
 Independent proofs of **Neel Krishnaswami**'s *ssa-v2*,
-`notes/concurrent/total-runs.md` §10.4, decision 76.
+`notes/concurrent/total-runs.md` §§10.4–10.5, decision 76.
 See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/comparisons/hereditary-end.md`.
 -/
 
@@ -114,6 +114,19 @@ theorem closed_region (hw : NomSepAlg.W1 A W) (he : I.mach.Equivariant) (hi : I.
     I.Mt.withSched.TripleTotal (run (St.init (Tree.forget (r.den (PUnit.unit : I.env [])))))
       Pre (Machine.plus (exitPostT Q)) :=
   Proofs.closed_region hw he hi localAct nb hr entry
+
+/-- Strengthen a hereditarily valid read-only region by an invariant and a
+separating frame. Only the exit assertion must ignore the lockset. One
+fitting start per admissible holding suffices. No I0 assumption. -/
+theorem ro_inv {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy}
+    {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg} {P J F : CAssn T Γ}
+    (hw : NomSepAlg.W1 A W) (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+    (localAct : ∀ a, I.mach.LocalAct a) (indep : ∀ γ x, NoLockset (L.at γ x))
+    (st : ∀ γ q, q ∈ P.sat γ → Pool.HasStart I.sig (I.lab l) T.sem ∅ q.1)
+    (valid : (scTotCl T).ValidReg L r P)
+    (ro : ∀ γ q, q ∈ P.sat γ → ∀ D, supp γ ⊆ D → supp q.1 ⊆ D → Pool.RoR I.Mt T.sem D (r.den γ) q.1)
+    (φ : Fx) : (scTotCl T).ValidReg (((L.and J).star F).seq φ) r ((P.and J).star F) :=
+  Proofs.ro_inv hw he hi localAct indep st valid ro φ
 
 open Designated.SC.Std
 

@@ -3,6 +3,7 @@ module
 public import Silmaril.Proofs.SSA.TotalRuns.Hereditary.Scheduler
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.Closed.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.MachBlock.Thms
+public import Silmaril.SSA.KrishnaswamiTotalClosures.Conc.TotBelowRo.Thms
 
 /-! Specialize to the hereditary meaning of a closed region. The
 calculation of the exit lockset follows **Neel Krishnaswami**'s
@@ -51,5 +52,20 @@ theorem closed_region (hw : NomSepAlg.W1 A W) (he : I.mach.Equivariant) (hi : I.
   show ((y.2, Obs.none) : LPart A W T.Fml) ∈ Q.sat ((PUnit.unit, y.1) : I.env [Y])
   rw [join_func world (join_comm (join_emp qq.1)), ← bare]
   exact valid
+
+theorem ro_inv {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy}
+    {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg} {P J F : CAssn T Γ}
+    (hw : NomSepAlg.W1 A W) (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+    (localAct : ∀ a, I.mach.LocalAct a) (indep : ∀ γ x, NoLockset (L.at γ x))
+    (st : ∀ γ q, q ∈ P.sat γ → Pool.HasStart I.sig (I.lab l) T.sem ∅ q.1)
+    (valid : (scTotCl T).ValidReg L r P)
+    (ro : ∀ γ q, q ∈ P.sat γ → ∀ D, supp γ ⊆ D → supp q.1 ⊆ D → Pool.RoR I.Mt T.sem D (r.den γ) q.1)
+    (φ : Fx) : (scTotCl T).ValidReg (((L.and J).star F).seq φ) r ((P.and J).star F) := by
+  apply scTotCl_roInv_of_ends hw indep (fun γ q mem _ => (st γ q mem).any) valid _ φ
+  intro γ q mem D env part
+  obtain ⟨m, O, allowed⟩ := exists_allows q.2
+  exact (ro γ q mem D env part).resolve_right
+    (not_le_bot hw (Model.mt_persAct localAct hw) (Model.mt_equivariant he) (Model.mt_noInvent hi hw)
+      T.sem_smul (st γ q mem).any (valid γ q mem D env part m O allowed))
 
 end SSA.TotalRuns.Hereditary.Proofs
