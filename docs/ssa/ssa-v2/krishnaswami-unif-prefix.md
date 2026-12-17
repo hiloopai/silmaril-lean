@@ -8,9 +8,10 @@ This is the amended (S2) of
 [**Neel Krishnaswami**][notice], *ssa-v2*, `notes/concurrent/refinement.md`
 §4.15, third reading, tenth pass.
 
-Krishnaswami wrote all four modules and their proofs. Silmaril separates
-the public statements from the proof bodies and adds the clients and
-checks below. Import [`Silmaril.SSA.KrishnaswamiUnifPrefix.Thms`][api].
+Neel Krishnaswami authored the four modules and credits model assistance
+on proofs of his statements. Silmaril separates the public statements
+from the proof bodies and adds the clients and checks below.
+Import [`Silmaril.SSA.KrishnaswamiUnifPrefix.Thms`][api].
 **Full pool uniformity remains open at this pin.** The results constrain
 a finite prefix, define an observer for the rest of the loop and give a
 way to compose marked segments. They do not construct the required
