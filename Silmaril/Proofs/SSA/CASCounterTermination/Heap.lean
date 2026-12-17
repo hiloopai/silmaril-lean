@@ -3,6 +3,7 @@ module
 public import Silmaril.Proofs.SSA.CASCounterTermination.ViewFree
 import Silmaril.Proofs.SSA.CASCounterTermination.Counter
 import Silmaril.SSA.MixedSCBounds.Pool.Thms
+import Silmaril.SSA.Krishnaswami.Std.HeapAlongSteps.Part1.Thms
 
 public section
 namespace SSA.CASCounterTermination.Proofs
@@ -21,10 +22,6 @@ theorem strong_total (h : Heap A) :
     fun d => live (strong_below.deadlocks strong_equivariant strong_not_blocked safe d),
     fun d => term (strong_below.diverges strong_equivariant safe d)⟩
 
-omit [Infinite A] in
-private theorem overwrite (h : Heap A) (l : A) (v u : Val A) : (h.set l v).set l u = h.set l u :=
-  Heap.ext_val (funext fun a => by by_cases e : a = l <;> simp [Heap.set_val, e])
-
 theorem strong_moves (h : Heap A) : Moves (strong A) h (fun l i => h.set l (.num i)) where
   alloc := by
     intro B l u
@@ -42,11 +39,11 @@ theorem strong_moves (h : Heap A) : Moves (strong A) h (fun l i => h.set l (.num
     refine ⟨e, ?_⟩
     by_cases same : Val.num i = x
     · subst x
-      simp [compareSwap, Heap.set_val, Atomic.vsucc, overwrite] at eq
+      simp [compareSwap, Heap.set_val, Atomic.vsucc, Std.set_set] at eq
       exact .inr ⟨eq.1.symm, rfl, eq.2.symm⟩
     · simp [compareSwap, Heap.set_val, same] at eq
       exact .inl ⟨_, eq.1.symm, eq.2.symm⟩
-  hit l i := cas_iff.2 ⟨rfl, by simp [compareSwap, Heap.set_val, overwrite]⟩
+  hit l i := cas_iff.2 ⟨rfl, by simp [compareSwap, Heap.set_val, Std.set_set]⟩
   miss l := cas_iff.2 ⟨rfl, by simp [compareSwap, Heap.set_val]⟩
 
 theorem weak_cas (e : h.val l = some v) :

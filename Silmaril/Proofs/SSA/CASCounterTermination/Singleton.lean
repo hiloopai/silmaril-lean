@@ -27,6 +27,17 @@ theorem actor (hs : HasSupp p) (here : (St.init p).tree i = some q) :
   | inl l => cases here
   | inr u => exact ⟨rfl, Option.some.inj (here.symm.trans (St.tree_init_main hs))⟩
 
+theorem first_supp (l : A) : HasSupp (first l (.num 0)) := by
+  have hs := supported (A := A)
+  rw [start_eq] at hs
+  exact hasSupp_sub hs l
+
+omit [Infinite A] in
+theorem enabled (hs : HasSupp p) (eq : p = Tree.node ⟨.inl k, a⟩ κ) :
+    (St.init p).Enabled Thr.main :=
+  ⟨_, (St.tree_init_main hs).trans (congrArg some eq),
+    (St.init p).enabledT_node Sum.inl_ne_inr Sum.inl_ne_inr Sum.inl_ne_inr⟩
+
 theorem node_step (hs : HasSupp p) (hp : p = Tree.node ⟨.inl k, a⟩ κ) :
     RPoolStep (Atomic.mach A) (solo p V) m B d n ↔
       ∃ b U, (Atomic.mach A).ActStep ⟨k, (a, V)⟩ m B (b, U) n ∧

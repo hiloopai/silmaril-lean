@@ -36,12 +36,6 @@ theorem settles (hs : HasSupp p) (hb : ⊥ ≠ p)
 variable {op : (Atomic.asig A).Kind} {a : (Atomic.asig A).Arg op}
     {κ : (Atomic.asig A).Ret op → Code A}
 
-omit [Infinite A] in
-theorem enabled (hs : HasSupp p) (eq : p = Tree.node ⟨.inl op, a⟩ κ) :
-    (St.init p).Enabled Thr.main :=
-  ⟨_, (St.tree_init_main hs).trans (congrArg some eq),
-    (St.init p).enabledT_node Sum.inl_ne_inr Sum.inl_ne_inr Sum.inl_ne_inr⟩
-
 theorem node_settles (hs : HasSupp p) (eq : p = Tree.node ⟨.inl op, a⟩ κ)
     (cont : ∀ {B d n}, RPoolStep (Atomic.mach A) (solo p V) m B d n → Settles d n) :
     Settles (solo p V) m :=

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.CASCounterTermination.Comparison.Defs
-public import Silmaril.Proofs.SSA.CASCounterTermination.Tail
+public import Silmaril.Proofs.SSA.CASCounterTermination.Singleton
 
 /-! The same program on machines without views. A failed CAS preserves
 memory. Its reply need not equal the current value to prove exactness on exit. -/
@@ -33,11 +33,6 @@ private theorem ret_inv (hs : HasSupp p) (hp : p = Tree.ret x)
     obtain ⟨_, eq⟩ := actor hs ‹(St.init p).tree _ = _›
     exact Tree.ret_ne_node _ _ _ (eq.trans hp).symm
 
-theorem first_supp (l : A) : HasSupp (first l (.num 0)) := by
-  have hs := supported (A := A)
-  rw [start_eq] at hs
-  exact hasSupp_sub hs l
-
 theorem loop_supp (l : A) (v : Val A) : HasSupp (loop l v) := by
   have hs := first_supp l
   rw [first_eq] at hs
@@ -59,7 +54,8 @@ theorem compare_step {f : Val A ⊕ PUnit.{1} → Code A} {b : Val A ⊕ PUnit.{
 structure Moves (M : Machine A (Atomic.asig A) W) (w : W) (store : A → ℕ → W) : Prop where
   alloc : ∀ {B} {l : A} {u}, M.ActStep ⟨.inr .allocAt, Val.num 0⟩ w B l u ↔
     B = {l} ∧ l ∉ supp w ∧ u = store l 0
-  cas : ∀ {l i x B} {b : Val A ⊕ PUnit.{1}} {u}, M.ActStep ⟨.inr .cas, (l, x, Atomic.vsucc x)⟩ (store l i) B b u →
+  cas : ∀ {l i x B} {b : Val A ⊕ PUnit.{1}} {u},
+    M.ActStep ⟨.inr .cas, (l, x, Atomic.vsucc x)⟩ (store l i) B b u →
     B = ∅ ∧ ((∃ y, b = .inl y ∧ u = store l i) ∨
       (b = .inr .unit ∧ x = .num i ∧ u = store l (i + 1)))
   hit : ∀ l i, M.ActStep ⟨.inr .cas, (l, .num i, .num (i + 1))⟩

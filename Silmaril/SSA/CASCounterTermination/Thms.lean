@@ -44,6 +44,20 @@ theorem exits_iff :
     RPoolExits (Atomic.mach A) (initial V) m B x n ↔ ∃ U, Outcome m V B x U n :=
   ⟨fun h => h.exitsV.imp fun _ r => exitsV_iff.1 r, fun ⟨_, h⟩ => (exitsV_iff.2 h).exits⟩
 
+/-- The fresh cell reads 2 in the heap of last values. Every other
+location keeps its entire original history. -/
+theorem Outcome.heap (h : Outcome m V B x U n) :
+    x = .num 1 ∧ ∃ l, B = {l} ∧ l ∉ supp m ∧ l ∉ supp V ∧ m.val l = none ∧
+      (erase n).val l = some (.num 2) ∧ ∀ a ≠ l, n.val a = m.val a :=
+  Proofs.heap h
+
+/-- The scheduler observes these exits modulo renaming of private names.
+There is no divergence outcome. -/
+theorem outcomes (m : Mem A) (V : RA.View A) :
+    outR (Atomic.mach A) (initial V) m =
+      some {o | ∃ B x U n, Outcome m V B x U n ∧ o = some (Res.mk B (x, n))} :=
+  Proofs.outcomes m V
+
 /-- A returning execution from *every* input, with initial counter timestamp 1. -/
 theorem returns (m : Mem A) (V : RA.View A) :
     ∃ l, l ∉ supp m ∧ l ∉ supp V ∧

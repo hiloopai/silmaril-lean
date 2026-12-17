@@ -21,11 +21,12 @@ def history (V : RA.View A) (l : A) (t : ℕ) (ht : 0 < t) : ℕ → Hist A
 variable [Infinite A]
 
 /-- The original two sequential increments, with formulas forgotten. -/
-noncomputable abbrev program (A : Type) :=
+noncomputable abbrev program (A : Type) : Tree (thrSig A (Atomic.asig A)).R (Val A) :=
   Tree.forget (Atomic.counterUse (𝔸 := A) (Atomic.CASUse.IFml A))
 
 /-- Only the main thread is present. -/
-noncomputable abbrev initial (V : RA.View A) := (St.init (program A), Views.init V)
+noncomputable abbrev initial (V : RA.View A) : St A (Atomic.asig A) (Val A) × Views A :=
+  (St.init (program A), Views.init V)
 
 /-- Exact concrete exit, before quotienting private names. -/
 def Outcome (m : Mem A) (V : RA.View A) (B : Finset A) (x : Val A)

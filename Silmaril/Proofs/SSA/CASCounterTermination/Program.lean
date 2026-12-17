@@ -19,7 +19,8 @@ noncomputable def first (l : A) (x : Val A) : Code A :=
   Tree.bind (loop l x) fun _ => loop l (.num 0)
 
 theorem start_eq : program A =
-    Tree.node (R := (thrSig A (Atomic.asig A)).R) ⟨.inl (.inr .allocAt), Val.num 0⟩ (fun l => first l (.num 0)) := by
+    Tree.node (R := (thrSig A (Atomic.asig A)).R) ⟨.inl (.inr .allocAt), Val.num 0⟩
+      (fun l => first l (.num 0)) := by
   unfold program counterUse opA Tree.op
   erw [Tree.bind_node, Tree.forget_node]
   congr 1

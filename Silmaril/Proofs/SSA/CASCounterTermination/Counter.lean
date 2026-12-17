@@ -15,9 +15,7 @@ variable {A : Type} [DecidableEq A] [Infinite A]
 private theorem after (m : Mem A) (V : RA.View A) (l : A) (t : ℕ) (ht : 0 < t) :
     Tail 3 (solo (first l (.num 0)) (V.set l t)) (wr m l t ht (.num 0) V)
       (V.set l (t + 2)) (m.insert l ⟨history V l t ht 2⟩) := by
-  have hs := supported (A := A)
-  rw [start_eq] at hs
-  refine prepend (hasSupp_sub hs l) (first_eq l (.num 0)) (hit V l t ht m 0) ?_
+  refine prepend (first_supp l) (first_eq l (.num 0)) (hit V l t ht m 0) ?_
   intro h₁
   refine prepend h₁ (loop_eq l (.num 0)) (miss V l t ht m) ?_
   intro h₂
@@ -67,6 +65,30 @@ theorem exitsV_iff :
     obtain ⟨_, counted⟩ := run.exitsN
     exact (exitsN_iff.1 counted).2
   · exact fun endState => forget_count (exitsN_iff.2 ⟨rfl, endState⟩)
+
+theorem heap (h : Outcome m V B x U n) :
+    x = .num 1 ∧ ∃ l, B = {l} ∧ l ∉ supp m ∧ l ∉ supp V ∧ m.val l = none ∧
+      (erase n).val l = some (.num 2) ∧ ∀ a ≠ l, n.val a = m.val a := by
+  obtain ⟨hx, l, t, ht, hb, hm, hv, _, rfl⟩ := h
+  refine ⟨hx, l, hb, hm, hv, FMap.val_eq_none (fun e => hm (m.dom_subset_supp e)), ?_,
+    fun _ ne => FMap.val_insert_of_ne m ne _⟩
+  rw [erase_val_some (FMap.val_insert_self ..)]
+  exact congrArg some (congrArg Prod.fst (latest V l t ht 2).2.2)
+
+theorem outcomes (m : Mem A) (V : RA.View A) :
+    outR (Atomic.mach A) (initial V) m =
+      some {o | ∃ B x U n, Outcome m V B x U n ∧ o = some (Res.mk B (x, n))} := by
+  obtain ⟨safe, _, term⟩ := total m V
+  rw [outR, ite_eq_right safe]
+  congr 1
+  ext o
+  constructor
+  · rintro (⟨B, x, n, run, e⟩ | ⟨div, _⟩)
+    · obtain ⟨U, hr⟩ := run.exitsV
+      exact ⟨B, x, U, n, exitsV_iff.1 hr, e⟩
+    · exact (term div).elim
+  · rintro ⟨B, x, U, n, post, e⟩
+    exact .inl ⟨B, x, n, (exitsV_iff.2 post).exits, e⟩
 
 theorem returns (m : Mem A) (V : RA.View A) :
     ∃ l, l ∉ supp m ∧ l ∉ supp V ∧

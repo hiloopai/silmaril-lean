@@ -16,7 +16,8 @@ variable {A : Type} [DecidableEq A] [Infinite A]
 
 /-- Add the option of a read-only failure returning the current value,
 even if it equals the expectation. A missing cell still faults. -/
-noncomputable def weakStep : (k : Std.SEOpD16 ⊕ Atomic.Op) → Ref.TyDen (Std.base A) (Atomic.sig.esrc k) → Heap A →
+noncomputable def weakStep : (k : Std.SEOpD16 ⊕ Atomic.Op) →
+    Ref.TyDen (Std.base A) (Atomic.sig.esrc k) → Heap A →
     Option (Set (Res A (Ref.TyDen (Std.base A) (Atomic.sig.etrg k) × Heap A)))
   | .inr .cas, (l, w, u), h => (h.val l).map fun b =>
       Res.mk ∅ '' {p | p = (.inl b, h) ∨ compareSwap l w u h = some p}
