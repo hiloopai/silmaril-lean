@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.LocalDivergence.Runs.ScriptLimit.Example.Defs
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Example.Contrast
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Example.Finite
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Example.Continuation
 
 /-!
 # Residual children are essential even after a projected return
@@ -50,6 +51,25 @@ theorem service_plan :
 
 variable {D : Finset ℕ} {good bad : Config} {due : ℕ → Prop} {i : ℕ}
   {P : ℕ → Site observer (Input ℕ) → Prop}
+
+theorem launch_entry : Entry names (invariant ℕ) target erase launchSite :=
+  Proofs.launch_entry
+
+variable {w : Query launchSite (Input Unit)}
+
+/-- A literal reply can hand over to the service plan. The first
+mark is due after the launch. -/
+theorem Contrast.allows (h : Contrast D good bad) (yes : Lands w D good) :
+    ∃ a : Reply w target erase, a.advances (invariant ℕ) (0 < ·) Service 0 :=
+  Proofs.allows h yes
+
+/-- Another reply to this one-line test cannot hand over to any
+plan, even with arbitrary extra names, a different preimage of the
+return and no marks due before the next cut. -/
+theorem Contrast.blocks (h : Contrast D good bad) (no : Lands w D bad) (len : ∀ i, w.word.active i ↔ i < 1) :
+    ∃ a : Reply w target erase, ∀ due P i, Plan names (invariant ℕ) source target erase due P →
+      ¬ a.advances (invariant ℕ) due P i :=
+  Proofs.blocks h no len
 
 /-- Even arbitrarily long finite service on the same word cannot
 fund a plan for the counting child. -/
