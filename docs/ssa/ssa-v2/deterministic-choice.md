@@ -87,7 +87,10 @@ The result concerns pool equality and the original `Pool.DetR`,
 which bounds a tree by a single deterministic model tree.
 In §7.13 at `4bbdd91b34c43309239c59e0f09b17ada8e66c20`,
 Krishnaswami proposes closing this effect under sequencing and
-loops. This extension leaves the original predicate unchanged.
+loops. He implements that reading under the same name in
+`lean/SSA/SC/Thread/EffR.lean` at
+`4b3f8f5b7262073b5b7288ca9a6c4dc4423496b1`. The statements
+here use the earlier effect and rule from `91606423`.
 
 A divergent deterministic upper
 branch can [absorb a strictly smaller program](comparisons/divergent-choice.md).
