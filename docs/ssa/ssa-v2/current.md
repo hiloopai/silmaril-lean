@@ -11,7 +11,7 @@ Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 The 45 notes at `aec6fb553e800aebde68380dab7b86ef6da49fba`
 have the [same Lean tree](krishnaswami-run-order.md). This guide compares
-[public main at `d1a0f169f6`](https://github.com/hiloopai/silmaril-lean/commit/d1a0f169f686fc41dbbf0812b3e51e5d354fc251)
+[public main at `1349722651`](https://github.com/hiloopai/silmaril-lean/commit/1349722651f0418d0f1ebef5aa8dabf99b1f98ca)
 and Silmaril’s [determinacy proof on runs](comparisons/run-determinacy.md)
 with those notes. [Choose the law table and the equality together](#which-pool-equality).
 
@@ -62,7 +62,7 @@ It leaves the original base rules and the atomic signature unchanged.
 
 | Source claim | What still needs proof or a corrected statement |
 | --- | --- |
-| Outer loop uniformity | **False** as a general semantic principle. A pure map can forget private names needed for infinite interaction. [Keeping the names](comparisons/outer-uniformity.md) suffices. For an [outer square on the standard heap](comparisons/uniform-derivations.md) the **four-observation** test reduces the question to forward divergence and infinite interaction. [Two further sufficient cases](comparisons/uniform-reserve.md) use a preserved index or an intermediate body. The switched calculus asks for `Unif` of **five** observations. An outer derivation in the historical table need not be one in the new table. |
+| Outer loop uniformity | **False** on general SC machines. [Keeping names](comparisons/outer-uniformity.md) suffices. On the standard heap with [the historical outer square](comparisons/uniform-derivations.md), [autonomous divergence agrees](comparisons/uniform-swap.md). Of the four tests, only forward inclusion of infinitely marked runs is open. Failure would distinguish two inputs of the same loop by swapping one private name. See [sufficient cases](comparisons/uniform-reserve.md). The revised table asks for `Unif` with a **fifth** test, possible joint deadlock. |
 | Loop simulation | [Case (b) with a pure map back](comparisons/loop-retraction.md) has a syntactic proof with three composite typings. Can they be dropped for arbitrary proofs using read-only invariance? Case (c), changing the owned part, is a conjecture. |
 | CAS §6, annotated `flip_cas` | The [physical empty-to-empty triple](comparisons/cas-choice.md) holds. The notes also claim a typing of the entire block. Derive the resource typing through both forks, joins and cleanup. The Boolean test uses an extra pure operation. Equality in all contexts observing physical histories is false. Typed contexts observing only erased heaps are a different question. |
 
@@ -499,7 +499,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1180 names, 244 individual imports, 91 worked examples**. Set `JOBS` to run
+Expect **1185 names, 245 individual imports, 92 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.

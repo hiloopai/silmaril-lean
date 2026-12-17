@@ -274,3 +274,4 @@ revised-table	Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Standard.Thms	SSA.
 historical-proof	Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Derivations.Thms	SSA.RunOrder.Ref	CDerOn.toHistorical CDerOn.ofHistorical
 historical-laws	Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Satisfaction.Thms	SSA.RunOrder.Ref	satRun_inner_iff historical_sat_poolR_iff
 run-table-ra	Silmaril.SSA.KrishnaswamiRunOrder.RA.Adequacy.Thms	SSA.RunOrder	Ref.sat_eqPoolR_ra Ref.CDerOn.ctxEq_thr_raR RAV.ctxEq_thr_std
+uniform-swap	Silmaril.SSA.Refinement.UniformSwap.Standard.Thms	SSA.Designated.SC.Std	fixUnif_divAt fixUnif_histories fixUnif_failure_iff fixUnif_iff_no_marked fixUnif_iff_retains

@@ -107,6 +107,7 @@ def examples():
         ("krishnaswami-interp-erasure", 1), ("krishnaswami-pool-laws-r", 1),
         ("comparisons/signature-restriction", 1), ("comparisons/uniform-reserve", 1),
         ("comparisons/guard-transfer", 1), ("krishnaswami-run-order", 1),
+        ("comparisons/uniform-swap", 1),
         ("comparisons/base-extra-action", 1), ("comparisons/base-bind-beta", 1),
         ("comparisons/base-abstraction", 1), ("comparisons/base-discard-name", 1),
         ("comparisons/base-loop-naturality", 1), ("comparisons/data-implementation", 2),
