@@ -27,6 +27,7 @@ The initially known names must include the common support of the fillings.
 | `Designated.Ref.regFill_hasRuns_iff` | The region hole has its type at empty support exactly when `(scRuns T).ValidReg L r P` holds. Use `hv.has_runs` in the forward construction. |
 | `Designated.Ref.regFill_leR_iff` | At this hole, `Fill.LeR` is equivalent to `RunEffects.RegLe r r' P`. Use `hle.leR_runs` to pass from regions to fillings. |
 | `RunEffects.RegLe.holed_runs` | Substitute a region refinement directly. Only the upper region needs a separate partial typing. |
+| `Designated.SC.PoolRelRuns.Reg.holed_runs` | Substitute a region equation from the [stage 2 interface][interface]. Both trees satisfy the exact posts of the program and are mutually refining. |
 
 Names in the table are relative to `SSA`. For validity and comparison
 of the whole program the world satisfies W1, the machine has persistent actions, is
@@ -86,7 +87,10 @@ For a fork, validity supplies both nodes and induction compares
 the child and parent separately. In a loop the body triples can
 forget the exit post while keeping the feedback invariant. The
 [iteration congruence][iter] then compares the entire loops,
-including infinite runs. Consequence uses `LeR.stop_mono` directly.
+including infinite runs. Krishnaswami proves this loop theorem in
+`lean/SSA/SC/Thread/PoolLeRLoopRuns.lean` at
+`5681a2c5c2862dfde90b9e54086289850220bc8f`. His §4.15 still lists
+row 6 as open at that revision. Consequence uses `LeR.stop_mono` directly.
 The stage 1 comparison asks that the outer stop post grow with the
 known names. This additional premise disappears in stage 2.
 
@@ -105,8 +109,10 @@ Under W1, locality, equivariance and no invention for the underlying
 machine, (P4) and [row 7's (P6)](run-cong-closed.md) give fault-free
 inclusion of ordinary scheduler outcomes.
 
-Add the reverse order and I0 (`I.mach.step a w ≠ some ∅` for every
-action and heap). The client proves **equality of `outPlus` and
+For the two-way case the client takes `PoolRelRuns.Reg L r r' P`
+and I0 (`I.mach.step a w ≠ some ∅` for every action and heap).
+The equation supplies both typings and both orders. The client
+proves **equality of `outPlus` and
 absence of faults on both sides**, with no support bound on the
 heap frame. The context can still deadlock. The comparison includes
 this possibility. The client consumes a semantic equation and leaves
@@ -145,6 +151,7 @@ lake env leanchecker --fresh "$m"
 [comparison]: ../../../../Silmaril/Proofs/SSA/RunCong/Holed/Comparison.lean
 [bind]: ../../../../Silmaril/SSA/RunCong/Bind/Thms.lean
 [iter]: ../../../../Silmaril/SSA/RunCong/Iter/Thms.lean
+[interface]: ../../../../Silmaril/SSA/RunCong/Interface/Thms.lean
 [lower]: ../../../../Silmaril/SSA/KrishnaswamiDesignations/Conc/SafetyRuns/Thms.lean
 [ler]: ../../../../Silmaril/SSA/KrishnaswamiRunSafety/Thread/PoolLeR/Defs.lean
 [loop]: ../../../../Silmaril/SSA/KrishnaswamiGuarded/Thread/PoolValidLoop/Thms.lean

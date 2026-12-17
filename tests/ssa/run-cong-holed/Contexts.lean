@@ -35,7 +35,7 @@ example (hv : (scRuns T).ValidReg L r' P) (le : RunEffects.RegLe r r' P) :
 /-- A typed region comparison in both directions, in every such closing context.
 The extra premise I0 is on the underlying actions. No frame support bound is used. -/
 example (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
-    (hv : (scRuns T).ValidReg L r' P) (lr : RunEffects.RegLe r r' P) (rl : RunEffects.RegLe r' r P) :
+    (equation : PoolRelRuns.Reg L r r' P) :
     I.Mt.withSched.outPlus (run (St.init (Φ (regFill r)).forget)) w =
       I.Mt.withSched.outPlus (run (St.init (Φ (regFill r')).forget)) w ∧
     ¬ I.Mt.withSched.Faults (run (St.init (Φ (regFill r)).forget)) w ∧
@@ -43,10 +43,10 @@ example (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
   have m := Model.mt_persAct hl hw
   have e := Model.mt_equivariant he
   have i := Model.mt_noInvent hi hw
-  have v := SafeRel.ValidReg.sub_le (scRuns_sub_leRet hw) lr hv
-  have eq : Pool.EquivRet I.Mt T.sem D (Φ (regFill r)) (Φ (regFill r')) (h, emp) :=
-    ⟨lr.holed_runs hw m e i hv ctx, rl.holed_runs hw m e i v ctx⟩
-  obtain ⟨out, left⟩ := Pool.EquivRet.outPlus_closed_runs e i (Model.mt_not_blocked h0) eq j
-  exact ⟨out, left, eq.1.valid'.not_faults_closed e j⟩
+  have filled := equation.holed_runs hw m e i ctx
+  obtain ⟨out, left⟩ := Pool.EquivRet.outPlus_closed_runs e i (Model.mt_not_blocked h0) filled.equiv j
+  exact ⟨out, left, filled.valid'.not_faults_closed e j⟩
 
 end SSA.Designated.Ref
+
+#print axioms SSA.Designated.SC.PoolRelRuns.Reg.holed_runs

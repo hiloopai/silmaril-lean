@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.RunCong.Holed.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqPoolHoles.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.SafetyRuns.Thms
-public import Silmaril.SSA.RunEffects.Typing.Thms
+public import Silmaril.SSA.RunCong.Interface.Thms
 import Silmaril.Proofs.SSA.RunCong.Holed.Validity
 import Silmaril.Proofs.SSA.RunCong.Holed.Comparison
 
@@ -147,5 +147,18 @@ theorem _root_.SSA.RunEffects.RegLe.holed_runs (hle : RunEffects.RegLe r r' P)
     Pool.LeR I.Mt T.sem Sp D (Φ (regFill r)) (Φ (regFill r')) p :=
   h.leR_runs hw hm he hi T.sem_smul (SafeRel.ValidReg.sub_le (scRuns_sub_leRet hw) hle hv).has_runs
     hv.has_runs hle.leR_runs (Finset.empty_subset D)
+
+/-- A region equation on runs gives the same typed pool relation in every
+program of the grammar, including its return post and its stop post. -/
+theorem _root_.SSA.Designated.SC.PoolRelRuns.Reg.holed_runs (e : PoolRelRuns.Reg L r r' P)
+    (hw : NomSepAlg.W1 𝔸 W) (hm : ∀ a, I.Mt.PersAct a) (he : I.Mt.Equivariant) (hi : I.Mt.NoInvent)
+    {X : Type} [Nominal 𝔸 X] {Φ : Pool.Fill 𝔸 I.sig T.Fml (regHoles I Γ l) → T.Tr X}
+    {Q : Finset 𝔸 → Set (X × Part 𝔸 W T.Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W T.Fml)}
+    {D : Finset 𝔸} {p : Part 𝔸 W T.Fml}
+    (h : Pool.HoledRuns I.Mt T.sem (regTy L P) Φ Q Sp D p) :
+    PoolRelRuns T Q Sp D (Φ (regFill r)) (Φ (regFill r')) p :=
+  ⟨h.validRuns hw hm he hi T.sem_smul e.valid.has_runs (Finset.empty_subset D),
+    h.validRuns hw hm he hi T.sem_smul e.symm.valid.has_runs (Finset.empty_subset D),
+    e.le.holed_runs hw hm he hi e.symm.valid h, e.symm.le.holed_runs hw hm he hi e.valid h⟩
 
 end SSA.Designated.Ref
