@@ -5,7 +5,7 @@ public import Silmaril.SSA.Krishnaswami.Thread.PoolLawRelease.Thms
 
 /-! Fitting starts in **Neel Krishnaswami**'s *ssa-v2*.
 Silmaril proofs for `notes/concurrent/invariant-safety.md` §7.10
-(L1, L6) at `9ec707a6a204412aa593cb94d6ebdd81dbcd44e3`. -/
+(L1–L4, L6) at `9ec707a6a204412aa593cb94d6ebdd81dbcd44e3`. -/
 
 public section
 
@@ -51,5 +51,31 @@ theorem hasStart_iff_ret_not_le_bot (he : Supports (↑D : Set A) (Tree.ret e : 
   · intro hn
     by_contra hs
     exact hn (LeR.of_not_hasStart hs he (fun π _ => Tree.smul_bot π))
+
+/-- Sequence read-only trees using a reservation-indexed return post.
+Test the continuation only at the unchanged part and values supported
+by the original reservation. Its bound may use any finite set of names. -/
+theorem bind_of_post {Y : Type u} [Nominal A Y]
+    (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (he : M.Equivariant) (hi : M.NoInvent)
+    (hs : ∀ (π : FinPerm A) φ r, r ∈ sem φ → π • r ∈ sem (π • φ))
+    {c : Tree (thrSigF A F S).R X} {d : X → Tree (thrSigF A F S).R Y}
+    {Mid : Finset A → Set (X × Part A W F)}
+    (hd : FunSupports (↑D : Set A) d) (hp : supp p ⊆ D)
+    (hc : ValidRuns M sem Mid (fun _ => ∅) D c p) (ro : RoR M sem D c p)
+    (next : ∀ K x, D ⊆ K → supp x ⊆ D → (x, p) ∈ Mid K → ∃ J, RoR M sem J (d x) p)
+    (hv : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D (c.bind d) p) :
+    RoR M sem D (c.bind d) p := by
+  refine RoR.bind hw hm he hi hs hd subset_rfl ro ?_ hv
+  intro start x le
+  obtain ⟨K, sub, mem⟩ := LeRet.mem_post start le hc
+  obtain ⟨J, upper⟩ := next K x sub (LeRet.supp_ret le) mem
+  have sup : Supports (↑D : Set A) (d x) :=
+    fun π fix => (hd π fix x).trans (congrArg d (Tree.supports_ret_iff.mp le.valid'.sup π fix))
+  have bound := upper.mono (Finset.subset_union_right (s₁ := D))
+  have valid : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) (D ∪ J) (d x) p := by
+    rcases bound with ⟨_, h⟩ | h <;> exact h.valid
+  have small := ValidRuns.forget (Sp := fun _ => ∅) hw he hs sup (fun _ _ _ _ _ _ => Set.mem_univ _)
+    (fun _ _ _ _ h => h.elim) valid
+  exact RoR.forget hw he hs small hp bound
 
 end SSA.Pool.EffectStartsProofs
