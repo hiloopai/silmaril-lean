@@ -17,6 +17,8 @@ a finite prefix, define an observer for the rest of the loop and give a
 way to compose marked segments. They do not construct the required
 simulation of a whole loop.
 
+The [eleventh-pass revision](krishnaswami-pool-lazy-seen.md) adds a history of seen names and a restriction on hidden names.
+
 ## S2 · One prefix, two conclusions
 
 In [`LeR.given_named`][prefix], assume W1, no invention of names and
