@@ -1,7 +1,8 @@
 module
 
-public import Silmaril.SSA.RunCong.ThreadLaws.Thms
+public import Silmaril.SSA.KrishnaswamiRunTriples.Thread.PoolLawGoals.Thms
 public import Silmaril.SSA.RunCong.Interface.Thms
+import Silmaril.SSA.RunCong.ThreadLaws.Trees.Thms
 
 /-!
 # Local fork laws from the total safety of the moved region

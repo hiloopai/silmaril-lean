@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RunCong.ThreadLaws.Thms
+public import Silmaril.SSA.KrishnaswamiRunTriples.Thread.PoolLawGoals.Thms
 public import Silmaril.SSA.RunCong.Interface.Thms
 import Silmaril.Proofs.SSA.RunForkOrder.Regions
 
