@@ -96,4 +96,12 @@ theorem discard_total (fin : Tree.FinSupp A r) (hc : Clocked (Views.init V) m)
       ¬ RPoolDeadlocks9BA (Atomic.mach A) c m :=
   Proofs.discard_total fin hc e seen ht hp hj
 
+/-- Even a post that ignores the view can distinguish success if it retains raw history. -/
+theorem success_changes_post (x : X) (hs : CASOutcomes.Step l w w V m (.inr .unit) U n) :
+    let P := {(V, m)}
+    let Q : Set (X × RA.View A × Mem A) := {z | z.2.2 = m}
+    RPoolTripleTotalV (Atomic.mach A) (St.init (Tree.ret x)) P Q ∧
+      ¬ RPoolTripleV (Atomic.mach A) (St.init (discard l w w (Tree.ret x))) P Q :=
+  Proofs.success_changes_post x hs
+
 end SSA.CASTimestampCollapse

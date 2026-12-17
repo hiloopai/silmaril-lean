@@ -43,4 +43,59 @@ theorem discard_total (fin : Tree.FinSupp A r) (hc : Clocked (Views.init V) m)
   obtain ⟨div, dead⟩ := ht.2 V p g m hp hj
   exact ⟨rel, fun d => div (rel.diverges d), fun d => dead (rel.deadlocks d)⟩
 
+private theorem done_no_step (done : c.1.Done x) {d : Config A X}
+    (hs : RPoolStep (Atomic.mach A) c m B d n) : False := by
+  obtain ⟨σ, v⟩ := c
+  have ended := (St.done_iff.mp done).2
+  cases hs <;> have bad := ended_node_iff.mp (ended _ _ ‹σ.tree _ = _›) <;> cases bad
+
+theorem done_safe (done : c.1.Done x) : ¬ RPoolFaults (Atomic.mach A) c m := by
+  obtain ⟨σ, v⟩ := c
+  have ended := (St.done_iff.mp done).2
+  rintro ⟨_, _, reach, fault⟩
+  cases reach with
+  | refl => cases fault <;> have bad := ended_node_iff.mp (ended _ _ ‹σ.tree _ = _›) <;> cases bad
+  | step hs _ => exact done_no_step done hs
+
+private theorem ret_done (x : X) : (St.init (Tree.ret x) : St A (Atomic.asig A) X).Done x :=
+  ⟨Option.some.inj (St.tree_init_main (Tree.finSupp_ret x)), fun _ _ e => by cases e⟩
+
+private theorem ret_total (x : X) (V : RA.View A) (m : Mem A) :
+    RPoolTripleTotalV (Atomic.mach A) (St.init (Tree.ret x)) {(V, m)} {z | z.2.2 = m} := by
+  constructor
+  · intro W p g n hp hj
+    have done : (start (Tree.ret x) W).1.Done x := ret_done x
+    refine ⟨done_safe done, fun B y U n' run F => ?_⟩
+    cases run with
+    | done _ => exact ⟨∅, y, W, p, n, rfl, Finset.disjoint_empty_left _, hj, le_rfl, congrArg Prod.snd hp⟩
+    | step hs _ => exact (done_no_step done hs).elim
+  · intro W _ _ _ _ _
+    have done : (start (Tree.ret x) W).1.Done x := ret_done x
+    constructor
+    · rintro ⟨D, mem, next⟩
+      rcases next _ _ mem with ⟨_, bot⟩ | ⟨_, _, _, hs, _⟩
+      · exact not_ended_bot ((St.done_iff.mp done).2 _ _ bot)
+      · exact done_no_step done hs
+    · rintro ⟨_, _, reach, stuck⟩
+      cases reach with
+      | refl =>
+        rcases stuck with ⟨unfinished, _⟩ | ⟨_, _, _, _, _, blocked⟩
+        · exact unfinished ⟨x, done⟩
+        · exact Atomic.not_blocked _ _ blocked
+      | step hs _ => exact done_no_step done hs
+
+/-- Even a post that ignores the view can distinguish success if it retains raw history. -/
+theorem success_changes_post (x : X) (hs : CASOutcomes.Step l w w V m (.inr .unit) U n) :
+    let P := {(V, m)}
+    let Q : Set (X × RA.View A × Mem A) := {z | z.2.2 = m}
+    RPoolTripleTotalV (Atomic.mach A) (St.init (Tree.ret x)) P Q ∧
+      ¬ RPoolTripleV (Atomic.mach A) (St.init (discard l w w (Tree.ret x))) P Q := by
+  refine ⟨ret_total x V m, fun ht => ?_⟩
+  have run : RPoolExitsV (Atomic.mach A) (start (discard l w w (Tree.ret x)) V) m ∅ x U n :=
+    (discard_exits_iff (Tree.finSupp_ret x)).mpr ⟨_, _, _, hs, .done (ret_done x)⟩
+  obtain ⟨_, _, _, q, _, obs, _, join, _, post⟩ := (ht V m emp m rfl (join_emp m)).2 _ _ _ _ run ∅
+  have eq := congrArg (fun z => z.2.2) (Res.eq_of_mk_eq_mk_empty obs.symm).1
+  have same : m = n := post.symm.trans ((join_func (join_emp q) join).trans eq)
+  exact (same_value_success hs).2.1 (same ▸ MLe.refl m)
+
 end SSA.CASTimestampCollapse.Proofs

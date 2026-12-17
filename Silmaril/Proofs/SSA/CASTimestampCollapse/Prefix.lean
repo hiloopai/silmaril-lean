@@ -12,14 +12,19 @@ variable {A X : Type} [DecidableEq A] [Infinite A] [Nominal A X] {l : A} {w : Va
   {r : Tree (thrSig A (Atomic.asig A)).R X} {d : Config A X}
   {m n : Mem A} {V : RA.View A} {h : Hist A} {B : Finset A}
 
-private theorem tree_start (fin : Tree.FinSupp A r) {i : Thr A}
-    {t : Tree (thrSig A (Atomic.asig A)).R X}
-    (ht : (St.init (discard l w w r)).tree i = some t) :
-    i = Thr.main ∧ t = discard l w w r := by
+theorem tree_init (fin : Tree.FinSupp A r) {i : Thr A}
+    {t : Tree (thrSig A (Atomic.asig A)).R X} (ht : (St.init r).tree i = some t) :
+    i = Thr.main ∧ t = r := by
   have hi := St.mem_threads.mpr ⟨_, ht⟩
   rw [St.threads_init, Finset.mem_singleton] at hi
   subst i
-  exact ⟨rfl, Option.some.inj (ht.symm.trans (St.tree_init_main (Tree.finSupp_node_const _ fin)))⟩
+  exact ⟨rfl, Option.some.inj (ht.symm.trans (St.tree_init_main fin))⟩
+
+private theorem tree_start (fin : Tree.FinSupp A r) {i : Thr A}
+    {t : Tree (thrSig A (Atomic.asig A)).R X}
+    (ht : (St.init (discard l w w r)).tree i = some t) :
+    i = Thr.main ∧ t = discard l w w r :=
+  tree_init (Tree.finSupp_node_const _ fin) ht
 
 private theorem first (fin : Tree.FinSupp A r)
     (hs : RPoolStep (Atomic.mach A) (start (discard l w w r) V) m B d n) :

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.CASTimestampCollapse.Allocation
+import Silmaril.Proofs.SSA.CASTimestampCollapse.Triples
 
 /-! Scheduling an ordinary reader in Neel Krishnaswami's physical RA machine. -/
 
@@ -10,17 +11,10 @@ namespace SSA.CASTimestampCollapse.Proofs.Tests
 open Nom RAV CASViewRefinement CASTimestampCollapse.Examples
 
 variable {l a : ℕ} {V : RA.View ℕ} {m : Mem ℕ} {h : Hist ℕ} {i : Thr ℕ}
-  {r t : Program}
+  {r : Program}
 
 private theorem reader_fin (l : ℕ) : Tree.FinSupp ℕ (reader l) :=
   Tree.finSupp_node_const _ (Tree.finSupp_ret ())
-
-theorem tree_init (fin : Tree.FinSupp ℕ r) (ht : (St.init r).tree i = some t) :
-    i = Thr.main ∧ t = r := by
-  have hi := St.mem_threads.mpr ⟨_, ht⟩
-  rw [St.threads_init, Finset.mem_singleton] at hi
-  subst i
-  exact ⟨rfl, Option.some.inj (ht.symm.trans (St.tree_init_main fin))⟩
 
 private theorem fork_step (fin : Tree.FinSupp ℕ (spawn l r)) :
     ∃ a, RPoolStep (Atomic.mach ℕ) (start (spawn l r) V) m {a}
@@ -59,15 +53,6 @@ private theorem pair_done : ((pair l a).setTree (.inl a) (Tree.ret ())).Done () 
     rw [St.tree_setTree_self ha (Tree.finSupp_ret _)] at ht
     exact Option.some.inj ht ▸ ended_ret ()
   · exact Option.some.inj (hm.symm.trans ht) ▸ ended_ret ()
-
-private theorem done_safe {c : Config ℕ Unit} (done : c.1.Done ()) :
-    ¬ RPoolFaults (Atomic.mach ℕ) c m := by
-  obtain ⟨σ, v⟩ := c
-  have ended := (St.done_iff.mp done).2
-  rintro ⟨_, _, reach, fault⟩
-  cases reach with
-  | refl => cases fault <;> have bad := ended_node_iff.mp (ended _ _ ‹σ.tree _ = _›) <;> cases bad
-  | step hs _ => cases hs <;> have bad := ended_node_iff.mp (ended _ _ ‹σ.tree _ = _›) <;> cases bad
 
 private theorem pair_safe {v : Views ℕ} (e : m.val l = some ⟨h⟩)
     (seen : h.lastTs ≤ (v.view (.inl a)).ts l) :
