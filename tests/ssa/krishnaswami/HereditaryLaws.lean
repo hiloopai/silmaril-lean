@@ -39,6 +39,21 @@ theorem framedReturn (f : Resource (N := N)) (m : WithTop ℕ) (O : Finset ℕ) 
   subst p
   exact ⟨Prod.ext (by cases x; rfl) (join_func joined unitFrame), known⟩
 
+/-- Fold a child stop with a growing, nonempty stop post. On this branch
+the contract records the exact resource, its names and the empty lockset. -/
+theorem stopWith (p : Resource (N := N)) (m : WithTop ℕ) :
+    SSA.SC.Pool.TotCl (X := PUnit) (model N).Mt (thr N).sem (thr N).lvl
+      (fun _ _ => ∅) (fun O D => {r | r = p ∧ supp r ⊆ D ∧ O = ∅})
+      (supp p) Tree.stopT p m ∅ := by
+  refine SSA.SC.Pool.TotCl.fold Heap.w1 (Model.mt_persAct SSA.Std.localActD16 Heap.w1)
+    mt_equivariant mt_noInvent (thr N).sem_smul (fun _ _ _ _ => subset_rfl) ?_ ?_
+  · rintro O D D' sub r ⟨same, names, locks⟩
+    exact ⟨same, names.trans sub, locks⟩
+  · rw [Tree.stopT_eq]
+    refine Machine.safeDTF_stopRev ?_ ⟨rfl, Finset.Subset.refl _, rfl⟩
+    rw [← Tree.stopT_eq]
+    exact Tree.supports_stopT _
+
 private abbrev safety (A : Type) [DecidableEq A] [Infinite A] :=
   SSA.Ref.scRunsTotClSafety (T := thr A) (Sg := specs A)
     SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 specs_valid

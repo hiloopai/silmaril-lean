@@ -27,7 +27,9 @@ from `exit 7` to a program that allocates, reads and frees a cell.
 The equation has a stronger exit contract recording the value 7.
 The proof exhibits an initial holding satisfying the precondition and
 uses a rule set excluding `fixUnif`. The other clients validate a label
-in both modes and recover an arbitrary framed part with its names at exit.
+in both modes, recover an arbitrary framed part with its names at
+exit, and fold a child’s stop with a nonempty postcondition. The stop
+post grows with the reservation and requires an empty lockset.
 
 ## Which safety judgement?
 
