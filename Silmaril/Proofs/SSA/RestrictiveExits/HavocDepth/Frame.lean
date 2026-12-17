@@ -52,7 +52,7 @@ theorem Start.push (h : Start γ z P s) {x : (model 𝔸).ty A} (i : s.1.Knows x
     Start (Γ := A :: Γ) (γ, x) z P s := by
   cases σ <;> first | exact Here.push h i | exact Locks.At.push h i
 
-theorem Start.ex {P : CAssn T (A :: Γ)} (h : Start γ z (P.ex.sat γ) s) :
+theorem Start.ex {P : CAssn (thr 𝔸) (A :: Γ)} (h : Start γ z (P.ex.sat γ) s) :
     ∃ x, Start (Γ := A :: Γ) (γ, x) z (P.sat (γ, x)) s := by
   cases σ <;> first | exact Here.ex h | exact Locks.At.ex h
 

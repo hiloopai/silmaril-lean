@@ -13,6 +13,7 @@ open scoped ProdAlg
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {Γ : Ctx sig} {l k m : sig.LTy} {p : sig.CTy}
 local notation "I" => model 𝔸
 local notation "T" => thr 𝔸
+variable {σ : Schedule}
 
 variable {γ : (model 𝔸).env Γ} {z : Box 𝔸} {s : State 𝔸} {A : sig.Ty}
   {P : CAssn (thr 𝔸) Γ} {L : LTyR (thr 𝔸).parts Γ l}
@@ -28,7 +29,7 @@ private theorem zval (γ : (I).env Γ) (a : (I).ty A) :
 
 theorem heapLaw {r r' : CTm T Γ l .reg}
     (d : ax 𝔸 L r r' P) (h : Here γ z (P.sat γ) s) (n : Meter 𝔸) :
-    test r γ n s = test r' γ n s := by
+    test σ r γ n s = test σ r' γ n s := by
   cases d with
   | read l w r t =>
     have c := cell (h.map (t γ))
@@ -39,7 +40,7 @@ theorem heapLaw {r r' : CTm T Γ l .reg}
       rw [c]
       exact and_congr_right fun _ => and_congr ⟨fun p => (Option.some.inj p).symm, fun p => congrArg some p.symm⟩ Iff.rfl
     rw [test_one]
-    exact i.use (g := fun x => test r (γ, x) n) (test_wait ..) s .self
+    exact i.use (g := fun x => test σ r (γ, x) n) (test_wait ..) s .self
   | writeSame l w r t =>
     have c := cell (h.map (t γ))
     have i : Same s (run false (wr ((I).val l γ) ((I).val w γ))) (pureC ()) := by
@@ -47,7 +48,7 @@ theorem heapLaw {r r' : CTm T Γ l .reg}
       intro B x g
       simp only [wr, act, keep, Heap.mem_dom_of_eq_some c, set_eq_self c, true_and]
     simp only [test, update, id_eq, val_pair, test_wk (𝔸 := 𝔸)]
-    exact i.use (g := fun _ => test r' γ n) (test_wait ..) s .self
+    exact i.use (g := fun _ => test σ r' γ n) (test_wait ..) s .self
   | writeWrite | writeFree =>
     simp only [test, update, id_eq, val_pair, (I).val_wk', test_wk (𝔸 := 𝔸)]
     rw [← seq_assoc, chain_run]
@@ -55,7 +56,7 @@ theorem heapLaw {r r' : CTm T Γ l .reg}
     rfl
   | allocWrite v w r =>
     simp only [test, update, id_eq, tick, val_pair, zval (𝔸 := 𝔸), (I).val_wk', test_wk (𝔸 := 𝔸)]
-    rw [combine (al _) (fun x => wr x _) (fun x _ => x) (fun x => test r (γ, x) (push {x} n)) false false, setAlloc]
+    rw [combine (al _) (fun x => wr x _) (fun x _ => x) (fun x => test σ r (γ, x) (push {x} n)) false false, setAlloc]
     rfl
   | allocFree =>
     simp only [test, update, pop_push, tick, zval (𝔸 := 𝔸), test_wk (𝔸 := 𝔸)]
@@ -64,18 +65,18 @@ theorem heapLaw {r r' : CTm T Γ l .reg}
     obtain ⟨_, ⟨w, y, a, b, j⟩, _, i, _⟩ := (h.map (t γ)).split
     simp only [test, (I).val_wk', test_swap]
     exact exchange_updates (knows_val v h.1) (knows_val u h.1)
-      (exchange h.heap a b j i) (exchange h.heap b a (join_comm j) i) (fun x y => test r ((γ, x), y))
+      (exchange h.heap a b j i) (exchange h.heap b a (join_comm j) i) (fun x y => test σ r ((γ, x), y))
   | allocNew w r =>
     simp only [test, fam_pt_new (𝔸 := 𝔸), test_wk (𝔸 := 𝔸)]
     change _ = seq (run false fresh) (fun x =>
-      deposit (ptF x ((I).val w γ)) (fun _ => test r (γ, x)) n) s
-    refine ((makeAlloc ((I).val w γ) (fun x => test r (γ, x) (push {x} n)) h.heap).symm).trans ?_
+      deposit (ptF x ((I).val w γ)) (fun _ => test σ r (γ, x)) n) s
+    refine ((makeAlloc ((I).val w γ) (fun x => test σ r (γ, x) (push {x} n)) h.heap).symm).trans ?_
     apply Ans.congrBind
     rintro _ ⟨x, t⟩ _
-    exact (congrFun (put_cell x ((I).val w γ) (test r (γ, x))) t).symm
+    exact (congrFun (put_cell x ((I).val w γ) (test σ r (γ, x))) t).symm
   | freeExhale l r =>
     simp only [test, fam_ptAny_wk]
-    exact (congrFun (drop_cell ((I).val l γ) (fun x => test r (γ, x))) s).symm
+    exact (congrFun (drop_cell ((I).val l γ) (fun x => test σ r (γ, x))) s).symm
   | readObserve =>
     simp only [test, fam_pt_val]
     rw [read_eq]; rfl
