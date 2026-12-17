@@ -40,4 +40,22 @@ theorem with_backup (unif : E.UnifN)
     CEqLab E L (.fix e t) (h.ssubst (.fix e u)) J :=
   Proofs.with_backup he hw unif ve vt vu vh va vr undo forget pure names sq
 
+variable (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J) (vu : CValidLab (.prod K J') u J')
+  (vh : CValidLab J' h J) (va : CValidLab Z a J) (vr : CValidLab J r Z)
+  (undo : CEqLab E J (a.ssubst r) .stoup J) (forget : CEqLab E J' (r.ssubst h) π Z)
+
+include vt vu vh va vr undo forget in
+/-- The auxiliary body satisfies the projected square. No purity is needed. -/
+theorem backup_square (sq : UniformDer.Square E K J J' t u h) :
+    UniformDer.Square E K Z J' ((r.ssubst t).ssubst (edge a)) u π :=
+  Proofs.backup_square he hw vt vu vh va vr undo forget sq
+
+include ve vt vu vh va vr undo forget in
+/-- The original equation holds exactly when the auxiliary equation holds.
+Neither a round comparison, a second round trip nor purity is required. -/
+theorem backup_iff :
+    CEqLab E L (.fix e t) (h.ssubst (.fix e u)) J ↔
+      CEqLab E L (.fix e ((r.ssubst t).ssubst (edge a))) (π.ssubst (.fix e u)) Z :=
+  Proofs.backup_iff he hw ve vt vu vh va vr undo forget
+
 end SSA.LoopConversion.Labels

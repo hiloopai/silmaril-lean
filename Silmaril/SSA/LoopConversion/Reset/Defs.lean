@@ -26,5 +26,9 @@ def holds (n : ℕ) : LTyR (thr A).parts [] loc :=
     change (π • q.1.1).val (π γ.2) = _
     simp [h]⟩ Fx.none
 
+/-- The label parameter addresses an owned cell. -/
+def HasCell (M : LTyR (thr A).parts [] loc) : Prop :=
+  ∀ γ x q, q ∈ M.at γ x → x ∈ q.1.1.dom
+
 end
 end SSA.Designated.SC.Std.PrivateStore
