@@ -77,7 +77,7 @@ theorem Spl.part_of {σ₀ : Cfg 𝔸 S W Fml X} (hpool : ∀ {a x}, σ₀.pool.
     (hth : ∀ {a x}, σ₀.th.val a = some x → σ.th.val a = some x)
     (hout : ∀ {a x}, σ₀.out.val a = some x → σ.out.val a = some x)
     (g g' : Part 𝔸 W Fml) {i : Slot 𝔸} (hi : i ∈ σ₀.core) : σ.part g i = σ₀.part g' i :=
-  Spl.proof_part_of hpool htok hlk hth hout g g' hi
+  Spl.proof_part_of (@hpool) (@htok) (@hlk) (@hth) (@hout) g g' hi
 
 theorem Spl.part_left (h : Spl σ σ₁ σ₂) (g g' : Part 𝔸 W Fml) {i : Slot 𝔸} (hi : i ∈ σ₁.core) :
     σ.part g i = σ₁.part g' i :=

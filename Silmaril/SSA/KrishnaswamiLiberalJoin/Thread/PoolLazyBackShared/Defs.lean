@@ -80,4 +80,7 @@ def CellFree (n : 𝔸) (y : Part 𝔸 W Fml) : Prop := ∀ c, y.2.2.1.val n = s
 
 end
 
+-- Generate the equations once, in the module that owns the matches.
+attribute [local simp] Lbl.gv Lbl.isLk Lbl.TouchesLk Lbl.takes
+
 end SSA.V6807f849.SC.Pool
