@@ -22,6 +22,13 @@ variable {𝔸 W : Type} [DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W]
   {T : ThrModel I.toInterpretation 𝒩} {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy}
   {L : LTyR T.parts Γ l} {s s' : CTm T Γ ξ l .reg} {P : CAssn T Γ}
 
+/-- Forget the typed post but retain both run comparisons, including nonfault
+validity and reachable joint deadlock. -/
+theorem PoolRelRuns.Reg.equivRet (h : PoolRelRuns.Reg L s s' P) :
+    ∀ γ, ∀ q ∈ P.sat γ, ∀ D : Finset 𝔸, supp γ ⊆ D → supp q.1 ⊆ D →
+      Pool.EquivRet I.Mt T.sem D (s.den γ) (s'.den γ) q.1 :=
+  fun γ q hq D hγ hp => (h γ q hq D hγ hp).2.2
+
 /-- It suffices to test agreement of base prefixes at fitting parts. Both
 complete regions must be valid on runs with the given label post. -/
 theorem AgreeAtRuns.ceqReg_of_fitting
