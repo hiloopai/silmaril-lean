@@ -14,6 +14,18 @@ A theorem with the same short name can make a different assertion
 in another edition. The [earlier collection](krishnaswami-2cf150ea.md)
 keeps its old imports and checks.
 
+To inspect the statements in Lean, start a file with
+
+```lean
+module
+
+import Silmaril.SSA.KrishnaswamiCurrent.Thms
+
+#check SSA.Vf103e7f4.SC.Std.CDerOn.sound_std_totCl
+#check SSA.V029ee33c.Ref.CDerOn.roInvTot
+#check SSA.SC.Pool.LeRet.unif_infs_split
+```
+
 ## Which soundness theorem?
 
 In both editions the standard theorem needs full pool uniformity
@@ -129,6 +141,26 @@ external library names.
 | Commit | `f103e7f4d8610c940e6caaf04c34d377ca9d05e1` | `1eb1e67f1527e94652b69e5cc936b85c4a3e0011` |
 | `lean/` | `101f87d7a25ec8ca583e84a8331f8a26674ff4df` | `582b184ce1b542fbfa1bd39c51afd0fbb366ac89` |
 | `notes/` | `a46cf7e5c3ba3dc5a464c390faf6082f3187b211` | `82a17ed6c2ea76f07a020d07881420d8cb271d32` |
+
+## Reproduce the public checks
+
+From the Silmaril root, run
+
+```sh
+t=tests/ssa/cumulative
+m=Silmaril.SSA.KrishnaswamiCurrent.Thms
+lake build --wfail "+$m"
+lake env lean -DwarningAsError=true -DautoImplicit=false "$t/Current.lean"
+lake env lean -DwarningAsError=true -DautoImplicit=false --run "$t/Closure.lean" joint-1eb1e67f
+lake env leanchecker --fresh "$m"
+```
+
+Only `propext`, `Classical.choice` and `Quot.sound` are permitted.
+The [two-toolchain comparison][audit] additionally requires the
+original source at each pin. Both use Lean `v4.34.0` and Mathlib
+`5ed2965256430c3649e86755f9576b54eca72435`. Silmaril uses
+Lean `nightly-2026-11-05` and Mathlib
+`569134c2fc750d92baa85d50cd925a7e20a93dd2`.
 
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [current]: ../../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean
