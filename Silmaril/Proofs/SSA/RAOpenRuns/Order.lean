@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RAOpenRuns.Defs
+public import Silmaril.SSA.RAOpenRuns.Order.Defs
 
 /-! Exact comparison with Neel Krishnaswami’s SC order on runs. -/
 
