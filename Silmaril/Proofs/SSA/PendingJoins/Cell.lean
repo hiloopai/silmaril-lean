@@ -97,8 +97,8 @@ private theorem last_ty (l : Arg Γ) : D (.reg .part (done .emp) (last l) (owns 
   .sletReg _ (.lam _ (after_ty l.wk)) (clear_emp (μ := .part) l)
 
 private theorem borrow_wk {A : sig.Ty} (l : Arg Γ) : (borrow (N := N) l).wk (A := A) = borrow l.wk := by
-  unfold borrow clear
-  simp only [CTm.wk, CTm.ren]
+  change CTm.inhale .unit ((ptAny l).wk.ren Ren.wk.lift) (clear (l.wk.ren Ren.wk.lift)) =
+    CTm.inhale .unit (ptAny l.wk).wk (clear l.wk.wk)
   congr 1
   · apply Assn.ext
     intro γ
@@ -121,7 +121,9 @@ private theorem unitId : D (.eqLab true (done (.emp : CAssn T Γ)) (.lam ret) .s
     Std.CDer.exit (𝓔 := eff N) .part (.var .z) (Fx.le_none _) (fun _ _ h => h)
   let body : Segment N (.unit :: .unit :: Γ) := .app .stoup (.var .z)
   have val (v : Tm sig .pure (.unit :: Γ) .unit) : body.subst₁ v = .app .stoup v := by
-    simp [body, CTm.subst₁, CTm.subst, Tm.subst, Subst.cons]
+    change CTm.app .stoup ((Tm.var .z).subst ((Subst.id _).cons v)) = _
+    rw [Tm.subst, Tm.up_pure]
+    rfl
   have e : D (.eqReg true (done .emp) ret j .emp) := by
     unfold ret j
     rw [← val .unit, ← val (.var .z)]
@@ -173,7 +175,8 @@ theorem then_clear {k} {L : LTyR (T).parts Γ k} (l : Arg Γ) (t : CTm T Γ k .r
     simp only [CTm.subst₁, ← CTm.subst_ofRen, CTm.subst_subst]
     congr 1
     funext A x
-    simp [Subst.ofRen, Subst.comp, Tm.subst, Ren.wk, Ren.lift, Subst.cons, Subst.id]
+    simp only [Subst.comp, Subst.ofRen, Tm.subst, Tm.up_pure]
+    rfl
   have b : D (.eqReg true L.wk (.app u .unit) t.wk F.wk) :=
     q ▸ CDer.arrBeta (b := true) a (q.symm ▸ j)
   exact .transReg (.stoupBetaReg (.sletReg _ m (clear_ty l F)) (free_ty l a)) (op_cong l b)

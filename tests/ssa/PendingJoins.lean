@@ -78,9 +78,14 @@ private theorem release :
 
 private theorem unblocks :
     (model ℕ).Mt.step (inhaleA .unit (((ptAny x).wk (A := .unit)).fam γ)) full = some ∅ ∧
-    (model ℕ).Mt.step (inhaleA .unit (((ptAny x).wk (A := .unit)).fam γ)) frame ≠ some ∅ := by
-  rw [Cell.blocked_iff, ne_eq, Cell.blocked_iff, addr]
-  simp [full, frame]
+    ∃ O, (model ℕ).Mt.step (inhaleA .unit (((ptAny x).wk (A := .unit)).fam γ)) frame = some O ∧
+      O.Nonempty := by
+  constructor
+  · rw [Cell.blocked_iff, addr]
+    simp [full]
+  · have h := (Cell.blocked_iff x γ frame).not.mpr (by rw [addr]; simp [frame])
+    rw [Machine.withGhostT_step_inhale] at h ⊢
+    exact ⟨_, rfl, Set.nonempty_iff_ne_empty.mpr (fun e => h (congrArg some e))⟩
 
 private theorem sameExit :
     D (.eqReg true (Cell.done F) (Cell.handoff .parent x) (Cell.handoff .child x) ((Cell.owns x).star F)) :=

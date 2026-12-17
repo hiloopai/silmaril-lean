@@ -53,7 +53,7 @@ theorem eqSpawn {u v : NoExit N (tid :: Γ)} (h : FromEmpty r)
   exact .congFork (φ := Fx.none) (fun _ => thr_precise _) (.reflReg (.sletReg _ (.top _) (framed h _))) e
 
 theorem stoupId {l k} (u : CTm T Γ l k) : u.ssubst .stoup = u := by
-  induction u <;> simp only [CTm.ssubst, CTm.wk, CTm.ren, *]
+  induction u <;> dsimp only [CTm.ssubst] <;> congr 1
 
 theorem emptyExit (h : D (.reg .part .top r P Fx.none)) :
     EqualAt P (.slet .top r) r := by
@@ -139,7 +139,8 @@ private theorem wk₂_swap (r : NoExit N Γ) :
 
 private theorem parallel_wk (r s : NoExit N Γ) :
     (parallel r s).wk (A := tid) = parallel r.wk s.wk := by
-  simp only [parallel, spawn, child, CTm.wk, CTm.ren, CTm.ren_ren]
+  change spawn r.wk (s.wk.ren Ren.wk.lift) = spawn r.wk s.wk.wk
+  simp only [CTm.wk, CTm.ren_ren]
   rfl
 
 private theorem shuffle (h : FromEmpty r) (k : FromEmpty s) (m : FromEmpty t) :
