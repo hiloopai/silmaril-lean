@@ -93,8 +93,24 @@ known names. This additional premise disappears in stage 2.
 The [order][ler] includes ends, finite coverage, divergence at an
 observer state, infinitely marked runs and reachable deadlock. P4
 needs neither a nonblocking hypothesis nor a depth bound. It provides
-the substitution step for typed pool equations. Closed observations
-of the filled trees are a separate adequacy question (§4.15, row 7).
+the substitution step for typed pool equations.
+
+## From a region comparison to closed observations
+
+The [contextual client][contexts] starts at the semantic conclusion
+needed from (T2). Take a region order `r ≤ r'` at the precondition
+and a partial typing of `r'`. Close the program with empty principal
+stop post, initially empty tokens and any compatible heap frame.
+Under W1, locality, equivariance and no invention for the underlying
+machine, (P4) and [row 7's (P6)](run-cong-closed.md) give fault-free
+inclusion of ordinary scheduler outcomes.
+
+Add the reverse order and I0 (`I.mach.step a w ≠ some ∅` for every
+action and heap). The client proves **equality of `outPlus` and
+absence of faults on both sides**, with no support bound on the
+heap frame. The context can still deadlock. The comparison includes
+this possibility. The client consumes a semantic equation and leaves
+the proof of the equation from the calculus's rules to (T2).
 
 ## Reproduce
 
@@ -110,9 +126,11 @@ filling, prefix or loop body.
 
 ```sh
 m=Silmaril.SSA.RunCong.Holed.Thms
+c=Silmaril.SSA.RunCong.Closed.Thms
 t=tests/ssa/run-cong-holed
-lake build --wfail "+$m"
+lake build --wfail "+$m" "+$c"
 lake env lean -DautoImplicit=false -DwarningAsError=true "$t/Client.lean"
+lake env lean -DautoImplicit=false -DwarningAsError=true "$t/Contexts.lean"
 lake env lean -DautoImplicit=false -DwarningAsError=true --run "$t/Audit.lean"
 make check CHECK_TARGETS="+$m"
 lake env leanchecker --fresh "$m"
@@ -132,4 +150,5 @@ lake env leanchecker --fresh "$m"
 [loop]: ../../../../Silmaril/SSA/KrishnaswamiGuarded/Thread/PoolValidLoop/Thms.lean
 [observer]: ../../../../Silmaril/SSA/Refinement/RunValidityBridge/Names.lean
 [client]: ../../../../tests/ssa/run-cong-holed/Client.lean
+[contexts]: ../../../../tests/ssa/run-cong-holed/Contexts.lean
 [audit]: ../../../../tests/ssa/run-cong-holed/Audit.lean
