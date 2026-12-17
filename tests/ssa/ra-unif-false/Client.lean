@@ -2,7 +2,7 @@ module
 
 import Silmaril.SSA.KrishnaswamiRAUnifFalse.Thms
 import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.EqExample.Thms
-import Silmaril.SSA.KrishnaswamiRoTot.Generic.Calculus.Conc.Comparison.Thms
+import Silmaril.SSA.KrishnaswamiRoTot.SC.Std.EqExample.Thms
 import Silmaril.SSA.NativeRATotal.Thms
 
 /-! Independent clients of [Neel Krishnaswami's SSA-v2](../../../NOTICES/KrishnaswamiSSA/README.md).
@@ -107,13 +107,8 @@ private theorem seven : Der (.reg .tot lty7 exit7 entry Fx.one) := by
   refine .conseq (by decide) .tot ?_ entrySeven
   exact .app (rules := rules) (by decide) .tot (.stoup (by decide) .tot) _ (Fx.le_refl _)
 
-private theorem allocationDer (b : Bool) : Der (.eqReg b lty7 prog3 exit7 entry) := by
-  apply V029ee33c.Ref.CDerOn.ofPrevious
-  refine (Va743ddf4.SC.Std.prog3_eq b).mono fun b' k hk => ?_
-  have old : V029ee33c.Ref.CRule.NoDetA1 (V029ee33c.Ref.CRule.ofPrevious k) := by
-    revert hk
-    cases k <;> decide
-  exact ⟨old.1.2, .inr ⟨old.2.2, old.1.1⟩⟩
+private theorem allocationDer (b : Bool) : Der (.eqReg b lty7 prog3 exit7 entry) :=
+  (V029ee33c.SC.Std.prog3_eq b).mono fun _ _ k => ⟨k.1.2, .inr ⟨k.2.2, k.1.1⟩⟩
 
 /-- The projected loops are equal at the SC relation used by RA. -/
 theorem projectionRuns : CEqLabRuns (poolEqRuns ℕ) L left right L :=

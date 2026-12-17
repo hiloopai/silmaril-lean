@@ -101,7 +101,9 @@ comparison tools are independent additions.
 m=Silmaril.SSA.KrishnaswamiRAUnifFalse.Thms
 t=tests/ssa/ra-unif-false
 d=$(mktemp -d)
-make check CHECK_TARGETS="+$m +Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.EqExample.Thms +Silmaril.SSA.KrishnaswamiRoTot.Generic.Calculus.Conc.Comparison.Thms +Silmaril.SSA.NativeRATotal.Thms"
+prev=Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.EqExample.Thms
+cur=Silmaril.SSA.KrishnaswamiRoTot.SC.Std.EqExample.Thms
+make check CHECK_TARGETS="+$m +$prev +$cur +Silmaril.SSA.NativeRATotal.Thms"
 lake env lean -DautoImplicit=false -DwarningAsError=true --root="$t" -o "$d/Client.olean" "$t/Client.lean"
 lake env bash -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh Client' _ "$d"
 python3 "$t/check.py"
