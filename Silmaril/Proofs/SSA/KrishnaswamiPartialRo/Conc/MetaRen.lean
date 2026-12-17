@@ -14,7 +14,6 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
@@ -23,7 +22,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {Γ Δ : Ctx S} {ξ : Comp Γ} {ζ : Comp Δ}
 
-variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {Sg : OpSpecs T} {Ax : CAx T}
+variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
 
 theorem CJudg.proof_wkG_eq_ren (A : S.Ty) : (j : CJudg T 𝓔) →
     CJudg.wkG A j = j.ren (ζ := j.mark.g (A := A)) MRen.wkG

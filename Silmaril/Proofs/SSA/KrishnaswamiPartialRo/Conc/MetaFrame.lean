@@ -14,23 +14,21 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type}
   [NomSepAlg 𝔸 W]
-  {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {Sg : OpSpecs T} {Ax : CAx T}
-  {Γ : Ctx S}
-      {ξ : Comp Γ}
+  {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
+  {Γ : Ctx S} {ξ : Comp Γ}
 
 local macro "ok " h:ident : term =>
   `((⟨$h, by decide, by decide, by decide, by decide⟩ : CRuleD16.NoFrame _ _ _))
 
 theorem CDerOn.proof_frameOK {R : Bool → CRuleD16 → Prop} {j : CJudg T 𝓔}
-       (hlaw : ∀ b, R b .law → Vff77e904.Ref.CLaw.FrameClosed 𝓔 Ax) (hW : ∀ b, R b .fixUnifN → NomSepAlg.W1 𝔸 W)
-    (h : CDerOn Sg 𝓔 Ax R j) : CJudg.FrameOK Sg Ax (CRuleD16.NoFrame R) j := by
+    (hlaw : ∀ b, R b .law → Vff77e904.Ref.CLaw.FrameClosed 𝓔 Ax) (hW : ∀ b, R b .fixUnifN → NomSepAlg.W1 𝔸 W)
+    (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.FrameOK 𝒪 Ax (CRuleD16.NoFrame R) j := by
   induction h with
   | stoup hc μ => intro F; exact .stoup (ok hc) μ
   | fst hc μ _ ih => intro F; exact .fst (ok hc) μ (ih F)

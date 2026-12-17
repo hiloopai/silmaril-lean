@@ -14,7 +14,6 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
@@ -23,10 +22,10 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {Γ : Ctx S} {ξ : Comp Γ}
 
-variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {Sg : OpSpecs T} {Ax : CAx T}
+variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
 
-theorem CJudg.ThenOK.proof_der {R : Bool → CRuleD16 → Prop} {j : CJudg T 𝓔} (h : CJudg.ThenOK Sg Ax R j) :
-    CDerOn Sg 𝓔 Ax R j := by
+theorem CJudg.ThenOK.proof_der {R : Bool → CRuleD16 → Prop} {j : CJudg T 𝓔} (h : CJudg.ThenOK 𝒪 Ax R j) :
+    CDerOn 𝒪 𝓔 Ax R j := by
   cases j with
   | reg μ L r P ε => exact h.1
   | lab μ L t M => exact h.1
@@ -39,13 +38,13 @@ local macro "ok " h:ident : term =>
 local macro "se" : term => `((Or.inr (Or.inl ⟨rfl, rfl⟩) : CRuleD16.NoThen _ false CRuleD16.subEffectReg))
 
 theorem CDerOn.proof_thenOK {R : Bool → CRuleD16 → Prop} {j : CJudg T 𝓔}
-    (h : CDerOn Sg 𝓔 Ax R j) : CJudg.ThenOK Sg Ax (CRuleD16.NoThen R) j := by
+    (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.ThenOK 𝒪 Ax (CRuleD16.NoThen R) j := by
   -- a premise under a binder, with `δ` weakened
   have wk1 : ∀ {Γ : Ctx S} {A : S.Ty} {ξ : Comp (A :: Γ)} {l : S.LTy} {L : LTyR T.parts Γ l}
       {μ : Mode} {r : CTm T (A :: Γ) ξ l .reg} {P : CAssn T (A :: Γ)} {ε : 𝓔.E Γ},
-      (∀ δ' : 𝓔.E (A :: Γ), CDerOn Sg 𝓔 Ax (CRuleD16.NoThen R)
+      (∀ δ' : 𝓔.E (A :: Γ), CDerOn 𝒪 𝓔 Ax (CRuleD16.NoThen R)
         (.reg μ (L.wk.seq (𝓔.fx δ')) r P (𝓔.seq (𝓔.wk ε) δ'))) →
-      ∀ δ : 𝓔.E Γ, CDerOn Sg 𝓔 Ax (CRuleD16.NoThen R)
+      ∀ δ : 𝓔.E Γ, CDerOn 𝒪 𝓔 Ax (CRuleD16.NoThen R)
         (.reg μ (L.seq (𝓔.fx δ)).wk r P (𝓔.wk (𝓔.seq ε δ))) := fun ih δ => by
     have h := ih (𝓔.wk δ)
     rwa [𝓔.fx_wk_eq, ← LTyR.seq_wk, 𝓔.wk_seq] at h
@@ -204,12 +203,12 @@ section Statements
 
 variable {R : Bool → CRuleD16 → Prop}
 
-theorem CDerOn.proof_noThen {j : CJudg T 𝓔} (h : CDerOn Sg 𝓔 Ax R j) :
-    CDerOn Sg 𝓔 Ax (CRuleD16.NoThen R) j :=
+theorem CDerOn.proof_noThen {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
+    CDerOn 𝒪 𝓔 Ax (CRuleD16.NoThen R) j :=
   h.proof_thenOK.proof_der
 
 theorem proof_cDer_iff_noThen {j : CJudg T 𝓔} :
-    CDer Sg 𝓔 Ax j ↔ CDerOn Sg 𝓔 Ax (fun _ c => c ≠ .thenReg ∧ c ≠ .thenLab) j :=
+    CDer 𝒪 𝓔 Ax j ↔ CDerOn 𝒪 𝓔 Ax (fun _ c => c ≠ .thenReg ∧ c ≠ .thenLab) j :=
   ⟨fun h => h.toOn.proof_noThen.mono fun _ c hc => by
     rcases hc with hc | ⟨_, rfl⟩ | ⟨_, _, rfl | rfl⟩
     · exact hc.2
@@ -220,7 +219,7 @@ variable {μ μ' : Mode} {l₀ l k : S.LTy} {L : LTyR T.parts Γ l₀} {M : LTyR
 
 section On
 
-variable {R' : Bool → CRuleD16 → Prop} (H : StoupRules Sg 𝓔 Ax R') (hsub : ∀ b c, R b c → R' b c)
+variable {R' : Bool → CRuleD16 → Prop} (H : StoupRules 𝒪 𝓔 Ax R') (hsub : ∀ b c, R b c → R' b c)
 
 include H hsub in
 theorem StoupRules.proof_noThen_sub : ∀ b c, CRuleD16.NoThen R b c → R' b c := by

@@ -42,7 +42,7 @@ theorem CDerOn.run_triple_ra (E : Bool → EqSemRuns T)
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 W T.Fml) ∈
       P.sat (PUnit.unit : I.env [])) :
     R.PoolTripleV (St.init (Tree.forget (r.den (PUnit.unit : I.env [])))) (R.upPre Pre)
-      (RAV.plusR (R.upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
+      (RAV.plusR (R.toErasure.upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
   Vccc6d3b1.Ref.raRuns_run_triple_ra R
     (CDerOn.sound_ra R E hSg h𝓔 hnb hLaw hLe hDet hU hUN h).1 hPre
 
@@ -58,7 +58,7 @@ theorem CDerOn.run_tripleTotal_ra [Nonempty T.Fml] (E : Bool → EqSemRuns T)
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 W T.Fml) ∈
       P.sat (PUnit.unit : I.env [])) :
     R.PoolTripleTotalV (St.init (Tree.forget (r.den (PUnit.unit : I.env [])))) (R.upPre Pre)
-      (RAV.plusR (R.upQ (fun _ => exitPostT Q) ∅)) :=
+      (RAV.plusR (R.toErasure.upQ (fun _ => exitPostT Q) ∅)) :=
   CValidRegT.run_tripleTotal_ra R ((raTot_validReg_sc R).1
     (CDerOn.sound_ra R E hSg h𝓔 hnb hLaw hLe hDet hU hUN h).1) hPre
 
@@ -81,7 +81,7 @@ theorem run_triple_std_ofLaws {𝓔 : Ref.CEffAlg (Designated.SC.Std.thr 𝔸)} 
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (Designated.SC.Std.thr 𝔸).Fml) ∈
       P.sat (PUnit.unit : (Designated.SC.Std.model 𝔸).env [])) :
     (overT 𝔸).PoolTripleV (St.init (Tree.forget (r.den (PUnit.unit : (Designated.SC.Std.model 𝔸).env []))))
-      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
+      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).toErasure.upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
   Vccc6d3b1.Ref.raRuns_run_triple_ra (T := Designated.SC.Std.thr 𝔸) (overT 𝔸) (sound_ra_std_ofLaws E h𝓔 hLaw hLe hDet hU hUN h).1 hPre
 
 theorem run_triple_std {Rl : Bool → CRuleD16 → Prop}
@@ -93,7 +93,7 @@ theorem run_triple_std {Rl : Bool → CRuleD16 → Prop}
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (Designated.SC.Std.thr 𝔸).Fml) ∈
       P.sat (PUnit.unit : (Designated.SC.Std.model 𝔸).env [])) :
     (overT 𝔸).PoolTripleV (St.init (Tree.forget (r.den (PUnit.unit : (Designated.SC.Std.model 𝔸).env []))))
-      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
+      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).toErasure.upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
   Vccc6d3b1.Ref.raRuns_run_triple_ra (T := Designated.SC.Std.thr 𝔸) (overT 𝔸) (sound_ra_std hU h).1 hPre
 
 /-- Historical specialization. Only the exclusion of full uniformity is used. -/
@@ -106,7 +106,7 @@ theorem run_triple_std_noRo {Rl : Bool → CRuleD16 → Prop}
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (Designated.SC.Std.thr 𝔸).Fml) ∈
       P.sat (PUnit.unit : (Designated.SC.Std.model 𝔸).env [])) :
     (overT 𝔸).PoolTripleV (St.init (Tree.forget (r.den (PUnit.unit : (Designated.SC.Std.model 𝔸).env []))))
-      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
+      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).toErasure.upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
   run_triple_std (fun b h => absurd h (hU b)) h hPre
 
 theorem run_tripleTotal_std {Rl : Bool → CRuleD16 → Prop}
@@ -119,7 +119,7 @@ theorem run_tripleTotal_std {Rl : Bool → CRuleD16 → Prop}
       P.sat (PUnit.unit : (Designated.SC.Std.model 𝔸).env [])) :
     (overT 𝔸).PoolTripleTotalV
       (St.init (Tree.forget (r.den (PUnit.unit : (Designated.SC.Std.model 𝔸).env []))))
-      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).upQ (fun _ => exitPostT Q) ∅)) :=
+      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).toErasure.upQ (fun _ => exitPostT Q) ∅)) :=
   CValidRegT.run_tripleTotal_ra (T := Designated.SC.Std.thr 𝔸) (overT 𝔸) ((raTot_validReg_sc (T := Designated.SC.Std.thr 𝔸) (overT 𝔸)).1
     (sound_ra_std hU h).1) hPre
 

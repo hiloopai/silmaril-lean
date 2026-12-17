@@ -15,7 +15,6 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
@@ -28,9 +27,9 @@ variable {T : ThrModel I 𝒩}
 
 variable {𝓔 : CEffAlg T}
 
-def CJudg.SimOK (Sg : OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) : CJudg T 𝓔 → Prop
-  | .reg μ L r P ε => ∀ r', r.Sim r' → CDerOn Sg 𝓔 Ax R (.reg μ L r' P ε)
-  | .lab μ L t M => ∀ t', t.Sim t' → CDerOn Sg 𝓔 Ax R (.lab μ L t' M)
+def CJudg.SimOK (𝒪 : OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) : CJudg T 𝓔 → Prop
+  | .reg μ L r P ε => ∀ r', r.Sim r' → CDerOn 𝒪 𝓔 Ax R (.reg μ L r' P ε)
+  | .lab μ L t M => ∀ t', t.Sim t' → CDerOn 𝒪 𝓔 Ax R (.lab μ L t' M)
   | .eqReg _ _ _ _ _ => True
   | .eqLab _ _ _ _ _ => True
 

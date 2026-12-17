@@ -14,7 +14,6 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
@@ -25,12 +24,12 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
 
 variable {𝓔 : CEffAlg T}
 
-variable {Sg : OpSpecs T} {Ax : CAx T}
+variable {𝒪 : OpSpecs T} {Ax : CAx T}
 
 theorem CDerOn.proof_simAtOK {R : Bool → CRuleD16 → Prop} (hs : R false .subEffectReg)
     (hn : R false .narrowReg)
     (hE : ¬ R false .eqEffectReg) (hE' : ¬ R false .eqEffectLab) {j : CJudg T 𝓔}
-    (h : CDerOn Sg 𝓔 Ax R j) : CJudg.SimAtOK Sg Ax R j := by
+    (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.SimAtOK 𝒪 Ax R j := by
   induction h with
   | stoup hc μ => intro F ξ' t' h; cases h; exact .stoup hc μ
   | fst hc μ _ ih => intro F ξ' t' h; cases h with | fst h => exact .fst hc μ (ih F _ _ h)
@@ -189,7 +188,7 @@ theorem CDerOn.proof_simAtOK {R : Bool → CRuleD16 → Prop} (hs : R false .sub
       have hc₁ := ihc (Assn.emp.and (P₀.assn.star (F₀.star F)).ceil) _ _
         (hcs.mono fun _ ⟨_, _, hne⟩ => CAssn.nonempty_right (CAssn.nonempty_right hne))
       rw [CAssn.fork_child_pre hΦ (hΦ.of_star_frame hent) hPa₀] at hc₁
-      have hc₂ : CDerOn Sg 𝓔 Ax R
+      have hc₂ : CDerOn 𝒪 𝓔 Ax R
           (.reg .part (.arr .unit ((obsAny T (.unit :: _)).star Q'.wk.assn) φx) c'
             (((Designated.Ref.obsA T _ Q₀.lv ∅).star P'.assn).and (P'.assn.star (F₀.star F)).ceil) εc) :=
         .narrowReg hn .part hc₁
@@ -216,7 +215,7 @@ theorem CDerOn.proof_simAtOK {R : Bool → CRuleD16 → Prop} (hs : R false .sub
       have hc₁ := ihc (Assn.emp.and (P₀.assn.star (F₀.star F)).ceil) _ _
         (hcs.mono fun _ ⟨_, _, hne⟩ => CAssn.nonempty_right (CAssn.nonempty_right hne))
       rw [CAssn.fork_child_pre hΦ (hΦ.of_star_frame hent) hPa₀] at hc₁
-      have hc₂ : CDerOn Sg 𝓔 Ax R
+      have hc₂ : CDerOn 𝒪 𝓔 Ax R
           (.reg .tot (.arr .unit ((Designated.Ref.obsA T (.unit :: _) Q₀.lv ∅).star Q'.wk.assn) φx) c'
             (((Designated.Ref.obsA T _ Q₀.lv ∅).star P'.assn).and (P'.assn.star (F₀.star F)).ceil) εc) :=
         .narrowReg hn .tot hc₁

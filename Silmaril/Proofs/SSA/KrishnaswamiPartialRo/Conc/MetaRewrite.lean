@@ -14,7 +14,6 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
@@ -27,11 +26,11 @@ variable {T : ThrModel I 𝒩}
 
 variable {𝓔 : CEffAlg T}
 
-variable {Sg : OpSpecs T} {Ax : CAx T}
+variable {𝒪 : OpSpecs T} {Ax : CAx T}
 
 theorem CDerOn.proof_simOK {R : Bool → CRuleD16 → Prop} (hs : R false .subEffectReg)
     (hE : ¬ R false .eqEffectReg) (hE' : ¬ R false .eqEffectLab) {j : CJudg T 𝓔}
-    (h : CDerOn Sg 𝓔 Ax R j) : CJudg.SimOK Sg Ax R j := by
+    (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.SimOK 𝒪 Ax R j := by
   induction h with
   | stoup hc μ => intro t' h; cases h; exact .stoup hc μ
   | fst hc μ _ ih => intro t' h; cases h with | fst h => exact .fst hc μ (ih _ h)

@@ -14,7 +14,6 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
@@ -27,12 +26,12 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
 
 variable {𝓔 : CEffAlg T}
 
-variable {Sg : OpSpecs T} {Ax : CAx T}
+variable {𝒪 : OpSpecs T} {Ax : CAx T}
 
 theorem CDerOn.proof_substOK {R : Bool → CRuleD16 → Prop} (hq : R false .conseq)
     (hq' : ∀ b, R b .congOpFresh → R b .eqConseq)
     (hlaw : ∀ b, R b .law → Vff77e904.Ref.CLaw.SubstClosed 𝓔 Ax) {j : CJudg T 𝓔}
-    (h : CDerOn Sg 𝓔 Ax R j) : CJudg.SubstOK Sg Ax R j := by
+    (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.SubstOK 𝒪 Ax R j := by
   induction h with
   | stoup hc μ => intro Δ ζ σ; exact .stoup hc μ
   | fst hc μ _ ih => intro Δ ζ σ; exact .fst hc μ (ih Δ ζ σ)

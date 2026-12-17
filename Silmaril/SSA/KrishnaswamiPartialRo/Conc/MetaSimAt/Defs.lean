@@ -16,7 +16,6 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
@@ -29,13 +28,13 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
 
 variable {𝓔 : CEffAlg T}
 
-def CJudg.SimAtOK (Sg : OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) : CJudg T 𝓔 → Prop
+def CJudg.SimAtOK (𝒪 : OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) : CJudg T 𝓔 → Prop
   | .reg (Γ := Γ) μ L r P ε => ∀ (F : CAssn T Γ) (ξ' : Comp Γ) (r' : CTm T Γ ξ' _ .reg),
       r.SimAt (fun γ : I.env Γ => (F.sat γ).Nonempty) r' →
-      CDerOn Sg 𝓔 Ax R (.reg μ (L.star F) r' (P.star F) ε)
+      CDerOn 𝒪 𝓔 Ax R (.reg μ (L.star F) r' (P.star F) ε)
   | .lab (Γ := Γ) μ L t M => ∀ (F : CAssn T Γ) (ξ' : Comp Γ) (t' : CTm T Γ ξ' _ (.lab _)),
       t.SimAt (fun γ : I.env Γ => (F.sat γ).Nonempty) t' →
-      CDerOn Sg 𝓔 Ax R (.lab μ (L.star F) t' (M.star F))
+      CDerOn 𝒪 𝓔 Ax R (.lab μ (L.star F) t' (M.star F))
   | .eqReg _ _ _ _ _ => True
   | .eqLab _ _ _ _ _ => True
 

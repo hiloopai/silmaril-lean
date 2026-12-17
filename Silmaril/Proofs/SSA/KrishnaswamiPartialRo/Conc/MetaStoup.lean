@@ -14,19 +14,17 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type}
   [NomSepAlg 𝔸 W]
-  {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {Sg : OpSpecs T} {Ax : CAx T}
-  {Γ : Ctx S}
-      {ξ : Comp Γ}
+  {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
+  {Γ : Ctx S} {ξ : Comp Γ}
 
 theorem StoupRules.proof_all (hlaw : Vff77e904.Ref.CLaw.SubstClosed 𝓔 Ax) :
-    StoupRules Sg 𝓔 Ax (fun _ _ => True) where
+    StoupRules 𝒪 𝓔 Ax (fun _ _ => True) where
   gen _ _ := trivial
   part := ⟨fun _ => trivial, fun _ => trivial, fun _ => trivial⟩
   wk h A := (h.toCDer.wk_lab hlaw A).toOn
@@ -37,7 +35,7 @@ theorem StoupRules.proof_all (hlaw : Vff77e904.Ref.CLaw.SubstClosed 𝓔 Ax) :
 
 theorem StoupRules.proof_of_noEqEffect {R : Bool → CRuleD16 → Prop} (hS : ∀ c, c.isGen = true → R false c)
     (hP : CRuleD16.HasPart R) (hE : ¬ R false .eqEffectReg) (hE' : ¬ R false .eqEffectLab) :
-    StoupRules Sg 𝓔 Ax R where
+    StoupRules 𝒪 𝓔 Ax R where
   gen := hS
   part := hP
   wk h A := h.wk_typing (hS _ rfl) hE hE' trivial A
@@ -48,24 +46,24 @@ theorem StoupRules.proof_of_noEqEffect {R : Bool → CRuleD16 → Prop} (hS : �
     (fun _ hl => absurd hl.2 (by decide)) F).mono fun _ _ hc => hc.1.1
   eqEff h := absurd h (not_or.2 ⟨hE, hE'⟩)
 
-theorem StoupRules.proof_wk_star {R : Bool → CRuleD16 → Prop} (H : StoupRules Sg 𝓔 Ax R) {μ : Mode}
+theorem StoupRules.proof_wk_star {R : Bool → CRuleD16 → Prop} (H : StoupRules 𝒪 𝓔 Ax R) {μ : Mode}
     {l k : S.LTy} {L : LTyR T.parts Γ l} {t : CTm T Γ ξ l (.lab k)} {M : LTyR T.parts Γ k}
-    {F : CAssn T Γ} (h : CDerOn Sg 𝓔 Ax R (.lab μ L t (M.star F))) (A : S.Ty) :
-    CDerOn Sg 𝓔 Ax R (.lab μ (L.wk (A := A)) t.wk (M.wk.star F.wk)) := by
+    {F : CAssn T Γ} (h : CDerOn 𝒪 𝓔 Ax R (.lab μ L t (M.star F))) (A : S.Ty) :
+    CDerOn 𝒪 𝓔 Ax R (.lab μ (L.wk (A := A)) t.wk (M.wk.star F.wk)) := by
   have h' := H.wk h A
   rwa [LTyR.wk_star] at h'
 
-theorem StoupRules.proof_wkG_star {R : Bool → CRuleD16 → Prop} (H : StoupRules Sg 𝓔 Ax R) {μ : Mode}
+theorem StoupRules.proof_wkG_star {R : Bool → CRuleD16 → Prop} (H : StoupRules 𝒪 𝓔 Ax R) {μ : Mode}
     {l k : S.LTy} {L : LTyR T.parts Γ l} {t : CTm T Γ ξ l (.lab k)} {M : LTyR T.parts Γ k}
-    {F : CAssn T Γ} (h : CDerOn Sg 𝓔 Ax R (.lab μ L t (M.star F))) (A : S.Ty) :
-    CDerOn Sg 𝓔 Ax R (.lab μ (L.wk (A := A)) t.wkG (M.wk.star F.wk)) := by
+    {F : CAssn T Γ} (h : CDerOn 𝒪 𝓔 Ax R (.lab μ L t (M.star F))) (A : S.Ty) :
+    CDerOn 𝒪 𝓔 Ax R (.lab μ (L.wk (A := A)) t.wkG (M.wk.star F.wk)) := by
   have h' := H.wkG h A
   rwa [LTyR.wk_star] at h'
 
-theorem CDerOn.proof_stoupOK {R₁ R : Bool → CRuleD16 → Prop} (H : StoupRules Sg 𝓔 Ax R)
+theorem CDerOn.proof_stoupOK {R₁ R : Bool → CRuleD16 → Prop} (H : StoupRules 𝒪 𝓔 Ax R)
     (hsub : ∀ b c, R₁ b c → R b c)
     (hR : ∀ c, R₁ false c → c ≠ .thenReg ∧ c ≠ .thenLab ∧ c ≠ .roInv) {j : CJudg T 𝓔}
-    (h : CDerOn Sg 𝓔 Ax R₁ j) : CJudg.StoupOK Sg Ax R j := by
+    (h : CDerOn 𝒪 𝓔 Ax R₁ j) : CJudg.StoupOK 𝒪 Ax R j := by
   have g : ∀ c, c.isGen = true → R false c := H.gen
   induction h with
   | stoup _ μ => intro μ' l₀ L t F _ ht; exact ht
@@ -307,33 +305,33 @@ variable {R₁ R : Bool → CRuleD16 → Prop} {μ μ' : Mode} {l₀ l k : S.LTy
 
 section On
 
-variable (H : StoupRules Sg 𝓔 Ax R) (hsub : ∀ b c, R₁ b c → R b c)
+variable (H : StoupRules 𝒪 𝓔 Ax R) (hsub : ∀ b c, R₁ b c → R b c)
   (hR : ∀ c, R₁ false c → c ≠ .thenReg ∧ c ≠ .thenLab ∧ c ≠ .roInv)
 
 include H hsub hR
 
 theorem CDerOn.proof_ssubstOn_frame_reg {r : CTm T Γ ξ l .reg} {P : CAssn T Γ} {ε : 𝓔.E Γ}
-    (hr : CDerOn Sg 𝓔 Ax R₁ (.reg μ M r P ε)) (hμ : Mode.Below μ' μ) (F : CAssn T Γ)
-    (ht : CDerOn Sg 𝓔 Ax R (.lab μ' L t (M.star F))) :
-    CDerOn Sg 𝓔 Ax R (.reg μ' L (r.ssubst t) (P.star F) ε) :=
+    (hr : CDerOn 𝒪 𝓔 Ax R₁ (.reg μ M r P ε)) (hμ : Mode.Below μ' μ) (F : CAssn T Γ)
+    (ht : CDerOn 𝒪 𝓔 Ax R (.lab μ' L t (M.star F))) :
+    CDerOn 𝒪 𝓔 Ax R (.reg μ' L (r.ssubst t) (P.star F) ε) :=
   hr.proof_stoupOK H hsub hR μ' l₀ L t F hμ ht
 
 theorem CDerOn.proof_ssubstOn_frame_lab {s : CTm T Γ ξ l (.lab k)} {K : LTyR T.parts Γ k}
-    (hs : CDerOn Sg 𝓔 Ax R₁ (.lab μ M s K)) (hμ : Mode.Below μ' μ) (F : CAssn T Γ)
-    (ht : CDerOn Sg 𝓔 Ax R (.lab μ' L t (M.star F))) :
-    CDerOn Sg 𝓔 Ax R (.lab μ' L (s.ssubst t) (K.star F)) :=
+    (hs : CDerOn 𝒪 𝓔 Ax R₁ (.lab μ M s K)) (hμ : Mode.Below μ' μ) (F : CAssn T Γ)
+    (ht : CDerOn 𝒪 𝓔 Ax R (.lab μ' L t (M.star F))) :
+    CDerOn 𝒪 𝓔 Ax R (.lab μ' L (s.ssubst t) (K.star F)) :=
   hs.proof_stoupOK H hsub hR μ' l₀ L t F hμ ht
 
 theorem CDerOn.proof_ssubstOn_reg {r : CTm T Γ ξ l .reg} {P : CAssn T Γ} {ε : 𝓔.E Γ}
-    (hr : CDerOn Sg 𝓔 Ax R₁ (.reg μ M r P ε)) (hμ : Mode.Below μ' μ)
-    (ht : CDerOn Sg 𝓔 Ax R (.lab μ' L t M)) : CDerOn Sg 𝓔 Ax R (.reg μ' L (r.ssubst t) P ε) :=
+    (hr : CDerOn 𝒪 𝓔 Ax R₁ (.reg μ M r P ε)) (hμ : Mode.Below μ' μ)
+    (ht : CDerOn 𝒪 𝓔 Ax R (.lab μ' L t M)) : CDerOn 𝒪 𝓔 Ax R (.reg μ' L (r.ssubst t) P ε) :=
   .conseq (H.gen _ rfl) μ' (hr.proof_ssubstOn_frame_reg H hsub hR hμ Assn.emp
       (.subLab (H.gen _ rfl) μ' ht (SubD.star_emp M)))
     (Designated.Ref.entails_of_eq (Designated.Ref.star_emp P).symm)
 
 theorem CDerOn.proof_ssubstOn_lab {s : CTm T Γ ξ l (.lab k)} {K : LTyR T.parts Γ k}
-    (hs : CDerOn Sg 𝓔 Ax R₁ (.lab μ M s K)) (hμ : Mode.Below μ' μ)
-    (ht : CDerOn Sg 𝓔 Ax R (.lab μ' L t M)) : CDerOn Sg 𝓔 Ax R (.lab μ' L (s.ssubst t) K) :=
+    (hs : CDerOn 𝒪 𝓔 Ax R₁ (.lab μ M s K)) (hμ : Mode.Below μ' μ)
+    (ht : CDerOn 𝒪 𝓔 Ax R (.lab μ' L t M)) : CDerOn 𝒪 𝓔 Ax R (.lab μ' L (s.ssubst t) K) :=
   .subLab (H.gen _ rfl) μ' (hs.proof_ssubstOn_frame_lab H hsub hR hμ Assn.emp
       (.subLab (H.gen _ rfl) μ' ht (SubD.star_emp M)))
     (SubD.emp_star K)
@@ -346,32 +344,32 @@ variable (hlaw : Vff77e904.Ref.CLaw.SubstClosed 𝓔 Ax)
 include hlaw hR
 
 theorem CDerOn.proof_ssubst_reg {r : CTm T Γ ξ l .reg} {P : CAssn T Γ} {ε : 𝓔.E Γ}
-    (hr : CDerOn Sg 𝓔 Ax R (.reg μ M r P ε)) (hμ : Mode.Below μ' μ)
-    (ht : CDer Sg 𝓔 Ax (.lab μ' L t M)) : CDer Sg 𝓔 Ax (.reg μ' L (r.ssubst t) P ε) :=
+    (hr : CDerOn 𝒪 𝓔 Ax R (.reg μ M r P ε)) (hμ : Mode.Below μ' μ)
+    (ht : CDer 𝒪 𝓔 Ax (.lab μ' L t M)) : CDer 𝒪 𝓔 Ax (.reg μ' L (r.ssubst t) P ε) :=
   (hr.proof_ssubstOn_reg (.proof_all hlaw) (fun _ _ _ => trivial) hR hμ ht.toOn).toCDer
 
 theorem CDerOn.proof_ssubst_lab {s : CTm T Γ ξ l (.lab k)} {K : LTyR T.parts Γ k}
-    (hs : CDerOn Sg 𝓔 Ax R (.lab μ M s K)) (hμ : Mode.Below μ' μ)
-    (ht : CDer Sg 𝓔 Ax (.lab μ' L t M)) : CDer Sg 𝓔 Ax (.lab μ' L (s.ssubst t) K) :=
+    (hs : CDerOn 𝒪 𝓔 Ax R (.lab μ M s K)) (hμ : Mode.Below μ' μ)
+    (ht : CDer 𝒪 𝓔 Ax (.lab μ' L t M)) : CDer 𝒪 𝓔 Ax (.lab μ' L (s.ssubst t) K) :=
   (hs.proof_ssubstOn_lab (.proof_all hlaw) (fun _ _ _ => trivial) hR hμ ht.toOn).toCDer
 
 theorem CDerOn.proof_ssubst_eqReg {b : Bool} {t' : CTm T Γ ξ l₀ (.lab l)} {r r' : CTm T Γ ξ l .reg}
-    {P : CAssn T Γ} {ε ε' : 𝓔.E Γ} (ht : CDer Sg 𝓔 Ax (.lab .part L t M))
-    (ht' : CDer Sg 𝓔 Ax (.lab .part L t' M)) (hr : CDerOn Sg 𝓔 Ax R (.reg .part M r P ε))
-    (hr' : CDerOn Sg 𝓔 Ax R (.reg .part M r' P ε')) (et : CDer Sg 𝓔 Ax (.eqLab b L t t' M))
-    (er : CDer Sg 𝓔 Ax (.eqReg b M r r' P)) :
-    CDer Sg 𝓔 Ax (.eqReg b L (r.ssubst t) (r'.ssubst t') P) :=
+    {P : CAssn T Γ} {ε ε' : 𝓔.E Γ} (ht : CDer 𝒪 𝓔 Ax (.lab .part L t M))
+    (ht' : CDer 𝒪 𝓔 Ax (.lab .part L t' M)) (hr : CDerOn 𝒪 𝓔 Ax R (.reg .part M r P ε))
+    (hr' : CDerOn 𝒪 𝓔 Ax R (.reg .part M r' P ε')) (et : CDer 𝒪 𝓔 Ax (.eqLab b L t t' M))
+    (er : CDer 𝒪 𝓔 Ax (.eqReg b M r r' P)) :
+    CDer 𝒪 𝓔 Ax (.eqReg b L (r.ssubst t) (r'.ssubst t') P) :=
   .transReg (.symmReg (.stoupBetaReg (.sletReg .part ht hr.toCDer)
       (hr.proof_ssubst_reg hlaw hR (Mode.Below.refl _) ht)))
     (.transReg (.congSletReg et er) (.stoupBetaReg (.sletReg .part ht' hr'.toCDer)
       (hr'.proof_ssubst_reg hlaw hR (Mode.Below.refl _) ht')))
 
 theorem CDerOn.proof_ssubst_eqLab {b : Bool} {t' : CTm T Γ ξ l₀ (.lab l)} {s s' : CTm T Γ ξ l (.lab k)}
-    {K : LTyR T.parts Γ k} (ht : CDer Sg 𝓔 Ax (.lab .part L t M))
-    (ht' : CDer Sg 𝓔 Ax (.lab .part L t' M)) (hs : CDerOn Sg 𝓔 Ax R (.lab .part M s K))
-    (hs' : CDerOn Sg 𝓔 Ax R (.lab .part M s' K)) (et : CDer Sg 𝓔 Ax (.eqLab b L t t' M))
-    (es : CDer Sg 𝓔 Ax (.eqLab b M s s' K)) :
-    CDer Sg 𝓔 Ax (.eqLab b L (s.ssubst t) (s'.ssubst t') K) :=
+    {K : LTyR T.parts Γ k} (ht : CDer 𝒪 𝓔 Ax (.lab .part L t M))
+    (ht' : CDer 𝒪 𝓔 Ax (.lab .part L t' M)) (hs : CDerOn 𝒪 𝓔 Ax R (.lab .part M s K))
+    (hs' : CDerOn 𝒪 𝓔 Ax R (.lab .part M s' K)) (et : CDer 𝒪 𝓔 Ax (.eqLab b L t t' M))
+    (es : CDer 𝒪 𝓔 Ax (.eqLab b M s s' K)) :
+    CDer 𝒪 𝓔 Ax (.eqLab b L (s.ssubst t) (s'.ssubst t') K) :=
   .transLab (.symmLab (.stoupBetaLab (.sletLab .part ht hs.toCDer)
       (hs.proof_ssubst_lab hlaw hR (Mode.Below.refl _) ht)))
     (.transLab (.congSletLab et es) (.stoupBetaLab (.sletLab .part ht' hs'.toCDer)

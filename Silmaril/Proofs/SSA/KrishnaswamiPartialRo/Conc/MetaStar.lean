@@ -15,7 +15,6 @@ open _root_.SSA.Designated _root_.SSA.Designated.Ref
 open _root_.SSA.Specified.Ref (OpSpecs)
 
 open Nom SepAlg
-
 open scoped Pointwise ProdAlg
 
 namespace Ref
@@ -24,11 +23,11 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {Γ : Ctx S} {ξ : Comp Γ}
 
-variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {Sg : OpSpecs T} {Ax : CAx T}
+variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : OpSpecs T} {Ax : CAx T}
 
 theorem CDer.proof_toMode_reg {μ μ' : Mode} {l : S.LTy} {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg}
-    {P : CAssn T Γ} {ε : 𝓔.E Γ} (h : CDer Sg 𝓔 Ax (.reg μ L r P ε)) (hμ : Mode.Below μ' μ) :
-    CDer Sg 𝓔 Ax (.reg μ' L r P ε) := by
+    {P : CAssn T Γ} {ε : 𝓔.E Γ} (h : CDer 𝒪 𝓔 Ax (.reg μ L r P ε)) (hμ : Mode.Below μ' μ) :
+    CDer 𝒪 𝓔 Ax (.reg μ' L r P ε) := by
   cases μ' with
   | tot => cases hμ rfl; exact h
   | part =>
@@ -37,8 +36,8 @@ theorem CDer.proof_toMode_reg {μ μ' : Mode} {l : S.LTy} {L : LTyR T.parts Γ l
     | tot => exact .forgetReg h
 
 theorem CDer.proof_toMode_lab {μ μ' : Mode} {l k : S.LTy} {L : LTyR T.parts Γ l}
-    {t : CTm T Γ ξ l (.lab k)} {M : LTyR T.parts Γ k} (h : CDer Sg 𝓔 Ax (.lab μ L t M))
-    (hμ : Mode.Below μ' μ) : CDer Sg 𝓔 Ax (.lab μ' L t M) := by
+    {t : CTm T Γ ξ l (.lab k)} {M : LTyR T.parts Γ k} (h : CDer 𝒪 𝓔 Ax (.lab μ L t M))
+    (hμ : Mode.Below μ' μ) : CDer 𝒪 𝓔 Ax (.lab μ' L t M) := by
   cases μ' with
   | tot => cases hμ rfl; exact h
   | part =>
@@ -49,8 +48,8 @@ theorem CDer.proof_toMode_lab {μ μ' : Mode} {l k : S.LTy} {L : LTyR T.parts Γ
 theorem CDerOn.proof_toMode_reg {R : Bool → CRuleD16 → Prop} (hf : R false .forgetReg) {μ μ' : Mode}
     {l : S.LTy}
     {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg} {P : CAssn T Γ} {ε : 𝓔.E Γ}
-    (h : CDerOn Sg 𝓔 Ax R (.reg μ L r P ε)) (hμ : Mode.Below μ' μ) :
-    CDerOn Sg 𝓔 Ax R (.reg μ' L r P ε) := by
+    (h : CDerOn 𝒪 𝓔 Ax R (.reg μ L r P ε)) (hμ : Mode.Below μ' μ) :
+    CDerOn 𝒪 𝓔 Ax R (.reg μ' L r P ε) := by
   cases μ' with
   | tot => cases hμ rfl; exact h
   | part =>
@@ -61,8 +60,8 @@ theorem CDerOn.proof_toMode_reg {R : Bool → CRuleD16 → Prop} (hf : R false .
 theorem CDerOn.proof_toMode_lab {R : Bool → CRuleD16 → Prop} (hf : R false .forgetLab) {μ μ' : Mode}
     {l k : S.LTy}
     {L : LTyR T.parts Γ l} {t : CTm T Γ ξ l (.lab k)} {M : LTyR T.parts Γ k}
-    (h : CDerOn Sg 𝓔 Ax R (.lab μ L t M)) (hμ : Mode.Below μ' μ) :
-    CDerOn Sg 𝓔 Ax R (.lab μ' L t M) := by
+    (h : CDerOn 𝒪 𝓔 Ax R (.lab μ L t M)) (hμ : Mode.Below μ' μ) :
+    CDerOn 𝒪 𝓔 Ax R (.lab μ' L t M) := by
   cases μ' with
   | tot => cases hμ rfl; exact h
   | part =>
