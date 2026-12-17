@@ -1,0 +1,137 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiStartedTotal.Thread.PoolTotBelow.Defs
+import Silmaril.Proofs.SSA.KrishnaswamiStartedTotal.Thread.PoolTotBelow
+
+/-!
+**Neel Krishnaswami**, SSA-v2, `lean/SSA/SC/Thread/PoolTotBelow.lean` at `5f8fd950`.
+See the [notice](../../../../../NOTICES/KrishnaswamiSSA/README.md) and
+[version guide](../../../../../docs/ssa/ssa-v2/krishnaswami-started-total.md).
+-/
+
+public section
+
+universe u
+
+namespace SSA.V5f8fd950.SC.Pool
+
+open _root_.SSA.Pool
+open _root_.SSA.SC.Pool (TotBelow TotClBelow)
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {X : Type u} [∀ k, Nominal 𝔸 (S.Arg k)]
+  [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
+
+variable {M : Machine 𝔸 S W} {sem : Fml → Set (Part 𝔸 W Fml)} {lvl : Fml → ℕ}
+  {Q : PostT 𝔸 W Fml X} {Sp : PostP 𝔸 W Fml} {D : Finset 𝔸}
+  {c c' : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml} {m : WithTop ℕ} {O : Finset ℕ}
+
+/-- Expose run validity and the guarded alternatives at a strictly smaller rank. -/
+theorem totClO_iff {α : Ordinal.{u}} : TotClO M sem lvl α Q Sp D c p m O ↔
+    ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'}) (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D c
+        p ∧
+      (HasStart S X sem D p →
+        ∃ β, β < α ∧ (M.SafeDTFRev True sem lvl (TotClO M sem lvl β) Q Sp D c p m O ∨
+          TotClBelow M sem (TotClO M sem lvl β) Q Sp D c p m O)) :=
+  proof_totClO_iff
+
+/-- A stage is in every later stage. -/
+theorem TotClO.mono_rank {α α' : Ordinal.{u}} (h : α ≤ α')
+    (hs : TotClO M sem lvl α Q Sp D c p m O) : TotClO M sem lvl α' Q Sp D c p m O :=
+  TotClO.proof_mono_rank h hs
+
+/-- Forget the rank and the locksets in the hereditary return and stop posts. -/
+theorem TotCl.validRuns (h : TotCl M sem lvl Q Sp D c p m O) :
+    ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'}) (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D c
+      p :=
+  TotCl.proof_validRuns h
+
+/-- Without a fitting start, validity on runs suffices at every level and lockset. -/
+theorem TotCl.of_not_hasStart
+    (hv : ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'})
+      (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D c p)
+    (hns : ¬ HasStart S X sem D p) : TotCl M sem lvl Q Sp D c p m O :=
+  TotCl.proof_of_not_hasStart hv hns
+
+/-- At a part with no start the exact requirement is support by the known names. -/
+theorem totCl_iff_of_not_hasStart (hns : ¬ HasStart S X sem D p) :
+    TotCl M sem lvl Q Sp D c p m O ↔ Supports (↑D : Set 𝔸) c :=
+  proof_totCl_iff_of_not_hasStart hns
+
+/-- A fitting start makes one of the two recursive alternatives available. -/
+theorem TotCl.unfold (hst : HasStart S X sem D p) (h : TotCl M sem lvl Q Sp D c p m O) :
+    M.SafeDTFRev True sem lvl (TotCl M sem lvl) Q Sp D c p m O ∨
+      TotClBelow M sem (TotCl M sem lvl) Q Sp D c p m O :=
+  TotCl.proof_unfold hst h
+
+/-- One ordinal bounds all the guarded contracts for a fixed result type. -/
+theorem totCl_stage (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (lvl : Fml → ℕ)
+    (X : Type u) [Nominal 𝔸 X] :
+    ∃ α : Ordinal.{u}, ∀ (Q : PostT 𝔸 W Fml X) Sp D c p m O,
+      TotCl M sem lvl Q Sp D c p m O → TotClO M sem lvl α Q Sp D c p m O :=
+  proof_totCl_stage M sem lvl X
+
+/-- Use a total step with hereditary continuations, together with run validity. -/
+theorem TotCl.step
+    (hv : ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'})
+      (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D c p)
+    (h : M.SafeDTFRev True sem lvl (TotCl M sem lvl) Q Sp D c p m O) :
+    TotCl M sem lvl Q Sp D c p m O :=
+  TotCl.proof_step hv h
+
+/-- Refine the prefix of a hereditary tree under a supported continuation. The upper tree may
+know extra names. The composite must be valid on runs. -/
+theorem TotCl.below {Y : Type u} [Nominal 𝔸 Y] {c₀ c₀' : Tree (thrSigF 𝔸 Fml S).R Y}
+    {k : Y → Tree (thrSigF 𝔸 Fml S).R X} {D₁ : Finset 𝔸}
+    (hv : ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'})
+      (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D (c₀.bind k) p)
+    (hD : D ⊆ D₁) (hk : FunSupports (↑D₁ : Set 𝔸) k) (hle : LeRet M sem D₁ c₀ c₀' p)
+    (h : TotCl M sem lvl Q Sp D₁ (c₀'.bind k) p m O) :
+    TotCl M sem lvl Q Sp D (c₀.bind k) p m O :=
+  TotCl.proof_below hv hD hk hle h
+
+/-- (T⇓) is a lower set of the order on runs, at the trees that are valid. -/
+theorem TotCl.of_le {D₁ : Finset 𝔸}
+    (hv : ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'})
+      (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D c' p)
+    (hD : D ⊆ D₁) (hle : LeRet M sem D₁ c' c p) (h : TotCl M sem lvl Q Sp D₁ c p m O) :
+    TotCl M sem lvl Q Sp D c' p m O :=
+  TotCl.proof_of_le hv hD hle h
+
+/-- Induct on the no-start, total-step and prefix-replacement cases. -/
+theorem TotCl.induction {P : SafeRelDT 𝔸 S W Fml X}
+    (hno : ∀ Q Sp D c p m O,
+      ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'}) (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D
+        c p →
+      ¬ HasStart S X sem D p → P Q Sp D c p m O)
+    (hstep : ∀ Q Sp D c p m O,
+      ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'}) (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D
+        c p →
+      M.SafeDTFRev True sem lvl
+        (fun Q Sp D c p m O => TotCl M sem lvl Q Sp D c p m O ∧ P Q Sp D c p m O) Q Sp D c p m O →
+      P Q Sp D c p m O)
+    (hbelow : ∀ Q Sp D c p m O,
+      ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'}) (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D
+        c p →
+      TotClBelow M sem
+        (fun Q Sp D c p m O => TotCl M sem lvl Q Sp D c p m O ∧ P Q Sp D c p m O) Q Sp D c p m O →
+      P Q Sp D c p m O)
+    (hs : TotCl M sem lvl Q Sp D c p m O) : P Q Sp D c p m O :=
+  TotCl.proof_induction hno hstep hbelow hs
+
+/-- The total relation is inside (T⇓). -/
+theorem TotCl.of_safeDTot (hQ : ∀ O D₁ D₂, D₁ ⊆ D₂ → Q O D₁ ⊆ Q O D₂)
+    (hSp : ∀ O D₁ D₂, D₁ ⊆ D₂ → Sp O D₁ ⊆ Sp O D₂)
+    (h : M.SafeDTotRev True sem lvl Q Sp D c p m O) : TotCl M sem lvl Q Sp D c p m O :=
+  TotCl.proof_of_safeDTot hQ hSp h
+
+/-- A pointwise witness gives hereditary closure when the lower tree is run-valid
+at the original reservation and the return post grows with the names. -/
+theorem TotBelow.totCl (hQ : ∀ O D₁ D₂, D₁ ⊆ D₂ → Q O D₁ ⊆ Q O D₂)
+    (hv : ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'}) (fun _ => ∅) D c p)
+    (h : TotBelow M sem lvl Q D c p m O) : TotCl M sem lvl Q (fun _ _ => ∅) D c p m O :=
+  TotBelow.proof_totCl hQ hv h
+
+end SSA.V5f8fd950.SC.Pool
