@@ -36,7 +36,8 @@ variable {ℓ : A} {R : F} {p₀ : Part A W F}
 theorem Nb.acquire (hw : NomSepAlg.W1 A W)
     (full : Join p₀ (cell W ℓ (LCell.full false R)) p)
     (sup : Supports (↑D : Set A) (acquireN ℓ c))
-    (next : ∀ K T r T' p', D ⊆ K → TAct sem T p (.acquire ℓ r) T' p' → Nb M sem Sp K c p') :
+    (next : ∀ r ∈ sem R, ∀ a p', Join p₀ (cell W ℓ (LCell.full true R)) a → Join a r p' →
+      Nb M sem Sp (D ∪ supp r) c p') :
     Nb M sem Sp D (acquireN ℓ c) p :=
   Proofs.nb_acquire hw full sup next
 
@@ -44,7 +45,7 @@ theorem Nb.acquire_ret {x : X} (hw : NomSepAlg.W1 A W)
     (full : Join p₀ (cell W ℓ (LCell.full false R)) p)
     (sup : Supports (↑D : Set A) (acquireN ℓ (Tree.ret x) : Tree (thrSigF A F S).R X)) :
     Nb M sem Sp D (acquireN ℓ (Tree.ret x)) p :=
-  Nb.acquire hw full sup (fun _ _ _ _ _ _ _ => NoFault.avoids_ret Observations.dead_laws.2)
+  Nb.acquire hw full sup (fun _ _ _ _ _ _ => NoFault.avoids_ret Observations.dead_laws.2)
 
 omit [∀ k, Nominal A (S.Arg k)] in
 /-- The still observer holds the other half. Even an immediate release cannot help. -/

@@ -56,7 +56,8 @@ private theorem enabled {T : Tbl A W F} {t : A} {o : Option F} {E : Pool.Env A W
 theorem nb_acquire (hw : NomSepAlg.W1 A W)
     (full : Join p₀ (cell W ℓ (LCell.full false R)) p)
     (sup : Supports (↑D : Set A) (acquireN ℓ c))
-    (next : ∀ K T r T' p', D ⊆ K → TAct sem T p (.acquire ℓ r) T' p' → Nb M sem Sp K c p') :
+    (next : ∀ r ∈ sem R, ∀ a p', Join p₀ (cell W ℓ (LCell.full true R)) a → Join a r p' →
+      Nb M sem Sp (D ∪ supp r) c p') :
     Nb M sem Sp D (acquireN ℓ c) p := by
   rintro E _ K q t T o sub start ok fit _ rfl q' ⟨K', σ', reach, live, notBot, dead⟩
   have key : ∀ u, (sys M sem E).Reach u (K', σ', q') →
@@ -86,9 +87,18 @@ theorem nb_acquire (hw : NomSepAlg.W1 A W)
           have setEq : ((Cfg.one V t (acquireN ℓ c) p o).withTbl T').setThr t c p' =
               Cfg.one T' t c p' o := one_setThr ..
           rw [setEq] at know fit' rest
-          have nb := next (U ∪ supp r ∪ supp z.1) V r T' p'
-            ((hD.trans Finset.subset_union_left).trans Finset.subset_union_left) act
-          exact nb E _ a t T' o (Finset.Subset.refl _) know.start ok fit' Observations.dead rfl q'
+          -- A step may pick a smaller share. Flipping it changes the same full cell.
+          obtain ⟨cl, _, a₁, hh, hj, hl, h₁, h₂, _⟩ := act.acquire_inv
+          obtain ⟨v, hv, _⟩ := cell_sub (Sub.of_join_right hj)
+          have plain := cell_plain_of_set hj h₁ hv hh
+          have same : cl.fml = R := (cell_sub_fml (Sub.of_join_right hj) hv).1.symm.trans
+            (cell_sub_fml (Sub.of_join_right full) hv).1
+          have res : r ∈ sem R := same ▸ hF.good.free ℓ cl.fml r hl
+          obtain rfl := join_func h₁ (cell_flip_part hj hv (hh.trans plain.symm) true)
+          have nb := next r res _ p' (cell_flip_part full hv plain.symm true) h₂
+          have sub' : D ∪ supp r ⊆ U ∪ supp r ∪ supp z.1 :=
+            (Finset.union_subset_union_left hD).trans Finset.subset_union_left
+          exact nb E _ a t T' o sub' know.start ok fit' Observations.dead rfl q'
             ⟨K', σ', rest, live, notBot, dead⟩
       · have know := known.move move
         cases move with
