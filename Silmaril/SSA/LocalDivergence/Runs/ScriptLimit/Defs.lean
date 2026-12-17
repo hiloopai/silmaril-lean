@@ -99,16 +99,16 @@ variable {w : Query v Z}
 
 /-- Replay the side of a test up to a cut, or forever. Siblings
 can step and the observer can move. Outside marks are those of E.
-A resumed tree must be the target continuation. -/
-structure Reading (w : Query v Z) (d : Z → (thr A).Tr (Y ⊕ Z))
-    (live : ℕ → Prop) (side : ℕ → Peers E) : Prop where
+No feedback continuation can execute inside the reading. -/
+structure Reading (w : Query v Z) (live : ℕ → Prop) (side : ℕ → Peers E) : Prop where
   initial : side 0 = (v.pool.sansD16 v.root, w.word.frame 0, v.state)
   active : ∀ i, live i → w.word.active i
   frame : ∀ i, live i → (side (i+1)).2.1 = w.word.frame (i+1)
   next : ∀ i, live i →
     let l := w.word.line i
-    (E.resume (model A).Mt (thr A).sem (Tree.go d) fun _ => False).move
+    (E.resume (model A).Mt (thr A).sem (Tree.go (fun _ : Z => ⊥)) fun _ => False).move
       (side i) l.made l.learnt l.label (l.outside.getD false) (side (i+1))
+  noFeedback : ∀ i, live i → ∀ t z p o, (w.word.line i).label ≠ .cont t (.inr z) p o
 
 /-- A static reconstruction of the pool just before the root result
 is collected. Undo that collection, undo each pending return, bind
@@ -126,7 +126,7 @@ return, never an external mark. Only the earlier lines need backing. -/
 structure Cut (a : Reply w d τ) where
   pos : ℕ
   side : ℕ → Peers E
-  reading : Reading w d (· < pos) side
+  reading : Reading w (· < pos) side
   live : w.word.active pos
   image : Z
   part : Owned A
@@ -155,7 +155,7 @@ original marks, or a backed cut discharges the marks due up to
 the next position of the plan. -/
 def Reply.advances (a : Reply w d τ) (J : Set (X × Owned A)) (due : ℕ → Prop)
     (P : ℕ → Site E X → Prop) (i : ℕ) : Prop :=
-  (∃ side, Reading w d (fun _ => True) side ∧ w.word.marked) ∨
+  (∃ side, Reading w (fun _ => True) side ∧ w.word.marked) ∨
   ∃ (k : Cut a) (j : ℕ), i < j ∧ (∀ m, i ≤ m → m < j → due m → k.marked) ∧ k.continues J (P j)
 
 /-- Positions can count rounds, batches or events of a source
@@ -195,8 +195,7 @@ structure Renewal (J : Set (X × Owned A)) (sc : Finset A) (c : X → (thr A).Tr
     Fits (thr A).sem v.pool (E.part v.state) → Site.observed F τ i v →
     ∃ (w : Query v Z) (n k : ℕ) (side : ℕ → Peers E) (z : Z) (p : Owned A) (o : Option (thr A).Fml),
       w.offered c τ ∧ (∀ j, w.word.active j ↔ j < n) ∧ k < n ∧
-      Reading w (fun _ => ⊥) (· < k) side ∧
-      (∀ j < k, ∀ t r p' o', (w.word.line j).label ≠ .cont t (.inr r) p' o') ∧
+      Reading w (· < k) side ∧
       (w.word.line k).label = .cont v.root (.inr z) p o ∧
       (due i → ∃ j < k, (w.word.line j).outside = some true) ∧ F (i+1) (side k).2.2 z p
 

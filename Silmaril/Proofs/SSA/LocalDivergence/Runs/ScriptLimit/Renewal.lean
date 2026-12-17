@@ -32,30 +32,12 @@ namespace Proofs
 
 variable {v : Site E X} {w : Query v Z} {k : ℕ} {side : ℕ → Peers E}
 
-omit [Nominal A Y] [Nominal A Z] [MulAction (FinPerm A) E.Q] in
-private theorem change_resume {d₀ : Z → (thr A).Tr (Y ⊕ Z)} {s t : Peers E}
-    {B N : Finset A} {l : MvLbl A (Heap A) (thr A).Fml (Y ⊕ Z)} {b : Bool}
-    (r : (E.resume (model A).Mt (thr A).sem (Tree.go d₀) fun _ => False).move s B N l b t)
-    (no : ∀ a z p o, l ≠ .cont a (.inr z) p o) :
-    (E.resume (model A).Mt (thr A).sem (Tree.go d) fun _ => False).move s B N l b t := by
-  rcases r with ⟨h, flag⟩ | outside
-  · refine .inl ⟨?_, flag⟩
-    cases h with
-    | thr rel step => exact .thr rel step
-    | @resume _ _ _ _ _ x _ _ free empty parts =>
-      cases x with
-      | inl y => exact .resume free empty parts
-      | inr z => exact (no _ _ _ _ rfl).elim
-  exact .inr outside
-
 theorem renewal (sq : Square (poolEqRuns A) Q J J' sc c d τ) {due : ℕ → Prop}
     {F : ℕ → E.Q → Z → Owned A → Prop} (h : Renewal (E := E) J sc c τ due F) :
     Plan sc J c d τ due (Site.observed (E := E) F τ) := by
   refine ⟨h.often, fun i v phase entry => ?_⟩
-  obtain ⟨w, n, k, side, z, p, o, offer, len, lt, past, no, label, mark, next⟩ :=
+  obtain ⟨w, n, k, side, z, p, o, offer, len, lt, read, label, mark, next⟩ :=
     h.test i v entry.base entry.input entry.member ⟨_, entry.head⟩ entry.known entry.fit phase
-  have read : Reading w d (· < k) side :=
-    ⟨past.initial, past.active, past.frame, fun j hj => change_resume (past.next j hj) (no j hj)⟩
   have active := fun j hj => (len j).mpr hj
   obtain ⟨_, x, image, mem⟩ := preimage sq entry offer (active k lt) label
   refine ⟨w, offer, fun a => ?_⟩

@@ -87,7 +87,7 @@ theorem Cut.fresh_input (k : Cut a) (sq : Square (poolEqRuns A) Q J J' sc c d τ
 /-- An endless backed reply with recurrent outside marks suffices
 even if the root never returns. -/
 theorem Reply.infs (a : Reply w d τ) (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
-    (rep : v.represents s) {q : ℕ → Peers E} (r : Reading w d (fun _ => True) q) (marks : w.word.marked) :
+    (rep : v.represents s) {q : ℕ → Peers E} (r : Reading w (fun _ => True) q) (marks : w.word.marked) :
     (sys (model A).Mt (thr A).sem E).Inf s :=
   Proofs.read_forever a e hd rep r marks
 

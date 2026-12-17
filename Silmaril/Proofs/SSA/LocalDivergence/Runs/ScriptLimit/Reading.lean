@@ -37,6 +37,22 @@ open _root_.SSA.Designated.Ref
 variable {v : Site E X} {w : Query v Z} (a : Reply w d τ)
   {live : ℕ → Prop} {side : ℕ → Peers E} {s : World E}
 
+omit [Nominal A Y] [Nominal A Z] [MulAction (FinPerm A) E.Q] in
+private theorem change_resume {d₀ : Z → (thr A).Tr (Y ⊕ Z)} {s t : Peers E}
+    {B N : Finset A} {l : MvLbl A (Heap A) (thr A).Fml (Y ⊕ Z)} {b : Bool}
+    (r : (E.resume (model A).Mt (thr A).sem (Tree.go d₀) fun _ => False).move s B N l b t)
+    (no : ∀ a z p o, l ≠ .cont a (.inr z) p o) :
+    (E.resume (model A).Mt (thr A).sem (Tree.go d) fun _ => False).move s B N l b t := by
+  rcases r with ⟨h, flag⟩ | outside
+  · refine .inl ⟨?_, flag⟩
+    cases h with
+    | thr rel step => exact .thr rel step
+    | @resume _ _ _ _ _ x _ _ free empty parts =>
+      cases x with
+      | inl y => exact .resume free empty parts
+      | inr z => exact (no _ _ _ _ rfl).elim
+  exact .inr outside
+
 private theorem named (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d) :
     (E.resume (model A).Mt (thr A).sem (Tree.go d) fun _ => False).Named v.names :=
   e.known.env.resume Heap.w1
@@ -46,7 +62,7 @@ private theorem named (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) 
     (thr A).sem_smul hd.resume e.base (fun _ _ _ h => h)
 
 theorem bridge (e : Entry sc J d τ v) (rep : v.represents s)
-    (r : Reading w d live side) :
+    (r : Reading w live side) :
     BRel (thr A).sem E (Tree.go d) ((a.cores 0).withEnv (a.perms 0 • side 0)) s := by
   obtain ⟨D, σ, q⟩ := s
   obtain ⟨sub, rfl, rfl⟩ := rep
@@ -56,7 +72,7 @@ theorem bridge (e : Entry sc J d τ v) (rep : v.represents s)
   rwa [Tree.rounds_go, Cfg.setThr_self e.head] at b
 
 theorem supported (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
-    (r : Reading w d live side) (i : ℕ) (pre : ∀ j < i, live j) :
+    (r : Reading w live side) (i : ℕ) (pre : ∀ j < i, live j) :
     Supports (↑(w.word.seen v.names i) : Set A) (side i) := by
   induction i with
   | zero =>
@@ -67,10 +83,11 @@ theorem supported (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
     exact supports_pair pool (supports_pair w.visible.initial e.known.state)
   | succ i ih =>
     exact ((named e hd).made _ _ _ _ _ _ _ (w.word.seen_mono v.names (Nat.zero_le i))
-      (ih fun j h => pre j (Nat.lt_succ_of_lt h)) (r.next i (pre i (Nat.lt_succ_self _)))).1
+      (ih fun j h => pre j (Nat.lt_succ_of_lt h))
+      (change_resume (r.next i (pre i (Nat.lt_succ_self _))) (r.noFeedback i (pre i (Nat.lt_succ_self _))))).1
 
 omit [Nominal A X] in
-theorem frame_at (r : Reading w d live side) (i : ℕ) (pre : ∀ j < i, live j) :
+theorem frame_at (r : Reading w live side) (i : ℕ) (pre : ∀ j < i, live j) :
     (a.perms i • side i).2.1 = a.perms i • w.word.frame i := by
   change a.perms i • (side i).2.1 = _
   cases i with
@@ -78,7 +95,7 @@ theorem frame_at (r : Reading w d live side) (i : ℕ) (pre : ∀ j < i, live j)
   | succ i => rw [r.frame i (pre i (Nat.lt_succ_self _))]
 
 theorem read_line (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
-    (r : Reading w d live side) {i : ℕ} (pre : ∀ j < i, live j) (hi : live i)
+    (r : Reading w live side) {i : ℕ} (pre : ∀ j < i, live j) (hi : live i)
     (br : BRel (thr A).sem E (Tree.go d) ((a.cores i).withEnv (a.perms i • side i)) s) :
     ∃ t, BRel (thr A).sem E (Tree.go d) ((a.cores (i+1)).withEnv (a.perms (i+1) • side (i+1))) t ∧
       (sys (model A).Mt (thr A).sem E).Reach s t ∧
@@ -87,7 +104,7 @@ theorem read_line (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
   let b := (w.word.line i).outside.getD false
   have on := r.active i hi
   have sync := Supports.smul_eq_of_eqOn (supported e hd r i pre) (agrees (a.play.glue i on))
-  have mv := (named e hd).move _ (a.play.allowed i on) _ _ _ _ _ _ (r.next i hi)
+  have mv := (named e hd).move _ (a.play.allowed i on) _ _ _ _ _ _ (change_resume (r.next i hi) (r.noFeedback i hi))
   let l := (w.word.line i).rename (a.perms (i+1))
   change L.move (a.perms (i+1) • side i : Peers E) l.made l.learnt l.label b
     (a.perms (i+1) • side (i+1) : Peers E) at mv
@@ -113,7 +130,7 @@ theorem read_line (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
     fun h => ⟨u', t, path, keeps (by simp [b, h]) ▸ event, .refl _⟩⟩
 
 theorem read_to (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
-    (rep : v.represents s) (r : Reading w d live side) (i : ℕ) (pre : ∀ j < i, live j) :
+    (rep : v.represents s) (r : Reading w live side) (i : ℕ) (pre : ∀ j < i, live j) :
     ∃ t, BRel (thr A).sem E (Tree.go d) ((a.cores i).withEnv (a.perms i • side i)) t ∧
       (sys (model A).Mt (thr A).sem E).Reach s t ∧
       (∀ j < i, (w.word.line j).outside = some true → ThroughMark (sys (model A).Mt (thr A).sem E) s t) := by
@@ -130,7 +147,7 @@ theorem read_to (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
 
 include a in
 theorem read_forever (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
-    (rep : v.represents s) (r : Reading w d (fun _ => True) side) (marks : w.word.marked) :
+    (rep : v.represents s) (r : Reading w (fun _ => True) side) (marks : w.word.marked) :
     (sys (model A).Mt (thr A).sem E).Inf s := by
   let P := fun i t => BRel (thr A).sem E (Tree.go d) ((a.cores i).withEnv (a.perms i • side i)) t
   let due := fun i => (w.word.line i).outside = some true
