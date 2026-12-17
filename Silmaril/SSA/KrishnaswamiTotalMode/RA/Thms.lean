@@ -15,14 +15,15 @@ The `_lvl` forms preserve the previous level reading.
 The closed RA triples in `AdequacyRuns` still use that level reading.
 
 [**Neel Krishnaswami**](../../../../NOTICES/KrishnaswamiSSA/README.md),
-*ssa-v2*, `lean/SSA/RA/SafetyRunsTotCl.lean` at
+*ssa-v2*, `lean/SSA/RA/{SafetyRunsTotCl,SafetyRunsErase,AdequacyRuns}.lean` at
 `1fa142a65bbc71a2af6027c6ee2c1b26ea4eb172`.
 See the [RA guide](../../../../docs/ssa/ssa-v2/krishnaswami-ra-total-mode.md).
 -/
 
 public section
 
-namespace SSA.TotalMode.Ref
+namespace SSA.TotalMode
+namespace Ref
 
 open Designated
 open Designated.Ref hiding CJudg CEffAlg
@@ -33,7 +34,10 @@ open scoped ProdAlg
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
   {W : Type} [NomSepAlg 𝔸 W] {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
   {Mem : Type} [NomSepAlg 𝔸 Mem] (R : SSA.RAV.Over I.Mt Mem)
-  {Sg : Specs I.toInterpretation} (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+
+section
+
+variable {Sg : Specs I.toInterpretation} (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
   {𝓔 : TotalMode.Ref.CEffAlg T}
 
 /-- Erasure preserves and reflects the selected safety clause of every judgement. -/
@@ -56,10 +60,12 @@ theorem raTotCl_safeT (j : CJudg T 𝓔)
     TotalMode.Ref.CJudg.SafeT (scTotCl T) j :=
   Proofs.raTotCl_safeT R hSg j hj
 
-open SSA.Ref (CRuleD16)
-open V8360033b.SC.EqSemRuns (SatOrderIn DetSoundOrderIn)
+end
 
-variable {Sg : Specs I.toInterpretation} {Ax : CAx T}
+open SSA.Ref (CRuleD16)
+open TotalMode.SC.EqSemRuns (SatOrderIn DetSoundOrderIn)
+
+variable {𝓔 : TotalMode.Ref.CEffAlg T} {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
 /-- Joint RA soundness. Law and determinism premises use hereditary SC validity.
 Each equation obligation is gated by its rule and flag. -/
@@ -77,12 +83,12 @@ theorem CDerOn.sound_ra (E : Bool → EqSemRuns T) {Rl : Bool → CRuleD16 → P
     (TotalMode.Ref.CDerOn.sound E (mach_equivariant_of_over R) (mach_noInvent_of_over R) R.sc_w1
       (mach_localAct_of_over R) hSg h𝓔 hnb hLaw hLe hDet hU hUN h)
 
-end SSA.TotalMode.Ref
+end Ref
 
-namespace SSA.TotalMode.RAV
+namespace RAV
 
-open Designated.SC.Std (poolEqRuns thr specs specs_valid ax)
-open Vff77e904.SC.Std (eff)
+open TotalMode.SC.Std (poolEqRuns thr specs eff ax)
+open Designated.SC.Std (specs_valid)
 open SSA.RAV (overT)
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
@@ -96,11 +102,9 @@ theorem sound_ra_std {Rl : Bool → SSA.Ref.CRuleD16 → Prop}
     j.SemIn (Ref.raRunsTotClSafety (overT 𝔸) specs_valid) fun _ => poolEqRuns 𝔸 :=
   (Ref.CJudg.semIn_raRunsTotCl (overT 𝔸) specs_valid).2 (TotalMode.SC.Std.CDerOn.sound_std hU h)
 
-end SSA.TotalMode.RAV
+end RAV
 
 /-! ## Level names from `SafetyRunsErase` -/
-
-namespace SSA.TotalMode
 
 namespace Ref
 
@@ -126,11 +130,8 @@ alias sound_ra_std_ofLaws_lvl := Va743ddf4.RAV.sound_ra_std_ofLaws
 alias sound_ra_std_lvl := Va743ddf4.RAV.sound_ra_std
 
 end RAV
-end SSA.TotalMode
 
 /-! ## Closed programs from `AdequacyRuns` -/
-
-namespace SSA.TotalMode
 
 namespace Ref
 export Vccc6d3b1.Ref (scRuns_validRuns_exit scRuns_run_triple_ra raRuns_run_triple_ra scRuns_exits_frame_ra)

@@ -12,7 +12,7 @@ for the public import and the command to build the independent Client module.
 
 open Lean
 
--- An export introduces a spelling, not a second kernel constant.
+-- Each spelling resolves to the original kernel constant.
 run_cmd do
   let env ← getEnv
   let groups := [
@@ -25,12 +25,21 @@ run_cmd do
     (`Va743ddf4, [`Ref.CDerOn.run_triple_ra, `Ref.CDerOn.run_tripleTotal_ra, `RAV.run_triple_std,
       `RAV.run_tripleTotal_std, `RAV.run_triple_std_ofLaws]),
     (`V48b69ab8, [`RAV.run_triple_std_noUnif])]
+  let mut targets : NameHashSet := {}
   for (version, names) in groups do
     for n in names do
       let spelling := `SSA.TotalMode ++ n
       let owner := `SSA ++ version ++ n
       unless !env.contains spelling && env.contains owner && getAliases env spelling false == [owner] do
         throwError "Invalid public export {spelling}"
+      targets := targets.insert owner
+  let mut found : NameHashSet := {}
+  for data in env.header.moduleData do
+    for n in data.constNames do
+      if targets.contains n then
+        if found.contains n then throwError "Repeated owner of {n}"
+        found := found.insert n
+  unless found.size == 24 do throwError "Incomplete RA exports"
 
 private def api := `Silmaril.SSA.KrishnaswamiTotalMode.RA
 private def impl := `Silmaril.Proofs.SSA.KrishnaswamiTotalMode.RA.Judg
@@ -82,13 +91,23 @@ private def owners (env : Environment) : IO Unit := do
   unless seen.size == expected.size do throw <| IO.userError "Missing RA owner"
   IO.println "Checked 24 exports, 16 public owners, four hidden proofs and three level renames."
 
--- Include private bodies, local helpers and the closed client in the same traversal.
+-- Seed the traversal with the particular historical headers supplying exports as well.
+private def reused := [
+  `Silmaril.SSA.KrishnaswamiRAErasedRuns.RA.SafetyRunsErase.Defs,
+  `Silmaril.SSA.KrishnaswamiStep2.RA.SafetyRunsErase.Thms,
+  `Silmaril.SSA.KrishnaswamiRAEndRuns.RA.AdequacyRuns.Thms,
+  `Silmaril.SSA.KrishnaswamiEqEffect.RA.AdequacyRuns.Thms,
+  `Silmaril.SSA.KrishnaswamiNoUnifEnds.RA.AdequacyRuns.Thms]
+
 private def audit (env : Environment) : IO Unit := do
   let mut todo := #[]
   let mut composed := false
+  let mut localCount := 0
   for m in env.header.modules, data in env.header.moduleData do
-    unless m.module == `Client || api.isPrefixOf m.module || m.module == impl do continue
+    let own := m.module == `Client || api.isPrefixOf m.module || m.module == impl
+    unless own || reused.contains m.module do continue
     unless m.hasData && m.importAll && data.isModule do throw <| IO.userError s!"Missing {m.module}"
+    if own then localCount := localCount + data.constants.size
     for c in data.constants do
       todo := todo.push c.name
       if privateToUserName c.name == `SSA.RATotalModeClient.closedNative then
@@ -107,7 +126,8 @@ private def audit (env : Environment) : IO Unit := do
     if c.isAxiom && !allowed.contains n then throw <| IO.userError s!"Unapproved axiom {n}"
     for dep in c.getUsedConstantsAsSet do
       unless seen.contains dep do todo := todo.push dep
-  IO.println s!"Audited {roots} local constants, {seen.size} transitively. Axioms {allowed.filter seen.contains}."
+  IO.println s!"Audited {localCount} local and {roots - localCount} historical constants."
+  IO.println s!"{seen.size} constants transitively. Axioms {allowed.filter seen.contains}."
 
 public def main : IO Unit := do
   initSearchPath (← findSysroot)
