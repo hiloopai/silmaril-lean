@@ -114,6 +114,17 @@ independent theorems and client. The Git trees are
 `f189e6361bb3357d7e0f69e3785e448b591d71d6` for `lean/` and
 `a6bf01a2ff7ade2a9371f1425b30beff02c89a71` for `notes/`.
 
+At `63e9a0d7f722db5903860cc7a6fef1b6679a1658`, Krishnaswami
+proves soundness in the partial RA relation on erased SC runs.
+The [RA guide](../../docs/ssa/ssa-v2/krishnaswami-ra-erased-runs.md)
+indexes `lean/SSA/RA/SafetyRunsErase.lean`. The Git trees are
+`f2f94bd295d834ffe5219031088d6866490daa55` for `lean/` and
+`0f2c1ec239ad0ab1a80d76dc8425fa73dbeb6e5f` for `notes/`.
+At `d92c7ea60350d4e818fe68f39d23bc43f1a14b41` he proposes
+three native end theorems in `total-runs.md` §5.2. Silmaril
+supplies the comparison and the clients using its independent
+closed scheduler proofs.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)

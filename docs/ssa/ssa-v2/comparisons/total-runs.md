@@ -85,7 +85,9 @@ initial pool back to itself. It can repeat forever, leaving even an
 immediate return unscheduled. The pool satisfies both `FiniteSteps`
 and `Sys.Inf`. P2 gives neither fairness nor freedom from deadlock.
 See [O1 and O2](../current.md#total-triples-on-runs) for the
-separate questions about composing total witnesses.
+separate questions about composing total witnesses. The
+[O1 loop rule](total-variant-loop.md) constructs a common tree from
+uniform round bounds and tests both initial and feedback coverage.
 
 ## Reproduce
 

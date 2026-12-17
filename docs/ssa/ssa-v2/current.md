@@ -17,13 +17,15 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-The [public baseline at `d156d95475`](https://github.com/hiloopai/silmaril-lean/commit/d156d95475d971e0a99d2d84704d8f914264a956)
-and the [SC totality release](krishnaswami-total-runs.md) cover
-Krishnaswami’s revision `2a6dc9b04c26ee5d743c6330178da0673a4bf605`.
-The [source changes](#which-source-files-changed) include five new
-modules for [closed totality and finite work on runs](#total-triples-on-runs).
-See also [deterministic reversal](#two-definitions-of-determinacy)
-and the [closed heap example](#getting-the-joint-conclusion-from-a-standard-derivation).
+The manuscript comparison uses the [46 notes at `d92c7ea6`](#which-source-files-changed).
+The [public baseline at `065555c4cb`](https://github.com/hiloopai/silmaril-lean/commit/065555c4cb3933025dc24be5fca7ac2a4b8fb940)
+includes the [SC totality proofs](krishnaswami-total-runs.md) and the
+[lock-level counterexample](comparisons/krishnaswami-pool-levels.md). The
+[RA-R1 release](krishnaswami-ra-erased-runs.md) adds Krishnaswami’s
+partial interpretation and checks all three proposed **native**
+scheduler conclusions against Silmaril's independent proofs.
+See [P1–P5 and the counterexamples to O1–O2](#total-triples-on-runs)
+for the limits on total witnesses.
 
 **In the base calculus, S2 fails with the five contracts and no
 region axioms.** [The printed heap table and the two record equations](#remaining-proof-questions)
@@ -49,6 +51,29 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
+The latest manuscript in this comparison is
+`d92c7ea60350d4e818fe68f39d23bc43f1a14b41`, notes tree
+`cac87dd0c9d5674af813ec2d1aee886a9be4819d`.
+Since `63e9a0d7` the only new Lean module is
+[`SC/Thread/PoolTotLevels`](delta-pool-levels.tsv) (X4) at
+`95e9c8ce9ffb4a0ef2b90529e09df2e79f50fad2`.
+That revision, the link update at `741ca84a` and the RA proof plan
+at `d92c7ea6` have the same Lean tree
+`9a64cc33849163d464f71b0592f054e428125813`.
+Its `SSA` root reaches 881 modules. This counts **source imports**.
+The three public releases below cover the seven new proof modules
+since `8d7296f6`. They preserve the earlier APIs.
+
+Of the five other branch tips checked on 17 December 2026, three
+and the `RA-basic` tag are ancestors of this revision. The three
+proof modules added on [`m4`](comparisons/soundness-26b65f27.md)
+have identical bytes here. The alternative
+[`pool-table` model](comparisons/revisions-dec16.md) has one
+separate commit. Its ownership tests differ from the default
+scheduler with run tokens.
+
+The [RA increment at `63e9a0d7`](delta-ra-erased-runs.tsv)
+adds `RA/SafetyRunsErase` to the 879-module source closure.
 The [increment at `2a6dc9b0`](delta-total-runs.tsv) takes the
 Lean import closure of `SSA` from 874 to 879 modules. Only the
 generic and SC roots change among the older modules.
@@ -92,8 +117,12 @@ typings, which lose determinacy. Parameterized replacement is
 a sound strict extension at this table.
 
 Krishnaswami’s **printed** signature in §1.1 also requires the
-heap equations of §§4.7–4.8. S2 with those equations remains
-open. In the empty-table instance the negative result settles
+heap equations of §§4.7–4.8.
+[Allocation congruence](comparisons/allocation-congruence.md)
+uses `allocNew` alone to recover **all four** weakened inline
+judgments. In the printed heap table, `heap_fresh` lifts
+equations about the continuation checked only at fresh replies.
+General S2 with that table remains open. In the empty-table instance the negative result settles
 the [fresh-address test](comparisons/base-isolated-cell.md).
 Both record rules remain open.
 
@@ -246,6 +275,12 @@ Children may also stay live forever. On the standard heap,
 can supply recurrence. From every reachable position, each
 infinite internal path must revisit an orbit of the whole
 configuration arbitrarily late. The reservation may still grow.
+[Finite lock signals](comparisons/lock-budget.md) show why
+arbitrarily long prefixes alone do not suffice. With a detached
+child, one input allows every finite number of marks but no
+infinitely marked run. Another input allows infinitely many
+marks. Every semantic square on that source sends the inputs
+to **distinct** images, so the example still satisfies uniformity.
 
 At `8f748f17` Krishnaswami proposes a new argument in refinement
 §4.15. Record the rest of a run as a script of observer moves
@@ -342,8 +377,8 @@ hypotheses from the general refutations.
 | Question | What is still missing |
 | --- | --- |
 | [Base M9](comparisons/standard-reset.md) | Decide loop elimination of a precise reset under the five standard contracts and the empty equation table. Local removal fails, but its separating observer accepts loops with derivable round premises. |
-| [Threaded S8](../guides/ssa-heap-exchanges.md) | Decide lifting of full λ_lab equality with only partial endpoint typings at the outer flag on the standard heap. [One total typing suffices](../guides/ssa-heap-total.md). |
-| [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes, choice and absorption across free separately. Exchange across free fails. |
+| [Threaded S8](comparisons/partial-outer.md) | Partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires `forkJoin` or `forkFirst` even with both lock cancellations and every exchange. Decide the full table. [One total typing suffices](../guides/ssa-heap-total.md). |
+| [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes and choice separately. Exchange across free fails. [Absorption across free](comparisons/havoc-derivations.md#free-absorption-is-independent) is semantically valid but underivable at either flag even in the full original concurrent heap table. The counterexample uses a precise predicate over at most three cells. |
 
 For directional S7 tests, the [constructor matrix](../guides/ssa-thread-s7.md#cder)
 distinguishes the open typing questions for fork-fork, fork-past and
@@ -848,12 +883,12 @@ At `159258dd064e7c4fbffc2023d795a84327b6c3e7`, Krishnaswami
 [derives the heap equation](krishnaswami-shared-runs.md) using
 `NoDetRo`. His revised `prog3_ctxEqR_order_laws` therefore needs
 **no** invariant premise. In the public `990f4482` version of
-that example, the premise is still part of the type. To recover
-the new conclusion at either flag, import
-`Silmaril.SSA.KrishnaswamiSharedRuns.Std.EqExample.Thms`
-as well and apply the general theorem to
-`SSA.V014e1d3a.SC.Std.prog3_eq_noRo b`. Each check is vacuous
-since `SSA.Ref.CRuleD16.NoDetRo` excludes all three rules.
+that example, the premise is still part of the type. Import
+[`Silmaril.SSA.KrishnaswamiSharedContexts.Thms`](comparisons/krishnaswami-shared-contexts.md)
+for `SSA.V014e1d3a.SC.Std.prog3_ctxEqR_order_laws` with no
+premise. For any derived region equation at either flag,
+`SSA.StandardClosedRuns.CEq.ctxEqR_std_order_laws d` drops
+all three guards.
 The `159258dd` revision changes nine Lean
 files, the layout and two notes. The Lean and notes trees are
 `7e7fdff2c9cec6778f7f50832ed850c787a7c332` and
@@ -963,31 +998,52 @@ In `notes/concurrent/total-runs.md` at
 `d074be4b2ee66ad5192b7889c8ffc0100a9e300d`, Krishnaswami asks
 whether total correctness can pass down the pool order, compose
 through fork and a loop with a decreasing variant, and exclude
-deadlock in a closed program. The note is a proposal. Its examples
-X1–X4 and questions O1–O2 use **local numbering**.
+deadlock in a closed program. At `d92c7ea6`, §7 still lists QT1–QT6 as design
+questions. X1–X4, O1–O2 and P1–P5 below use **that note's numbering**.
 
-| Candidate | Test in the manuscript |
+| Candidate | What the examples test |
 | --- | --- |
-| T0 · Validity and no autonomous divergence at any reachable observer state | In X1 each lock user stops or waits if its partner stops moving. Together the two can alternate forever. X2 has a [closed two-lock deadlock](../guides/ssa-deadlock-outcomes.md) with bounded work. |
-| T-fin · Validity, no bottom and finitely many internal steps on each run | X3 proposes comparing a repeated read of an increasing counter to a single read. The five observations must still be checked. Infinitely many observer moves alone say nothing about the number of pool steps. |
-| T-lv · T-fin with the lock levels respected | X4 proposes a private two-lock program equivalent to return that acquires in the wrong level order. Check the premises for cancelling each acquisition and lock creation. |
-| T↓ · Refinement of a tree with the existing total triple | Transitivity gives downward closure. A pointwise witness can depend on the owned part. A uniform witness must work on every admitted part at the same inputs. |
+| T0 · Validity and no autonomous divergence at any reachable observer state | In X1 each lock user stops or waits if its partner stops moving. Together the two can alternate forever. X2 has a [closed two-lock deadlock](../guides/ssa-deadlock-outcomes.md) with bounded work. The scheduler example gives no typings for X2. |
+| T-fin · Validity, no bottom and finitely many internal steps on each run | X3 proposes comparing repeated reads of an increasing counter with a single read. The five observations still need proofs. Even T-fin allows an observer to move forever while a thread waits. |
+| T-lv · T-fin with the lock levels respected | [Krishnaswami’s X4 theorem](comparisons/krishnaswami-pool-levels.md) compares immediate return with acquiring two whole free locks and releasing them in reverse order. Both protect only the empty part. If their levels fail to decrease, equality holds yet every threadwise total post fails on the four operations. Silmaril’s `standardX4` exhibits a completed heap run. The theorem omits creation and destruction. |
+| T↓ · Refinement of a tree with the existing total triple | At fixed environment and argument, a pointwise tree can depend on the holding, including the obligation token. A uniform tree must work on every admitted holding. The proposal allows semantic trees with no syntax witness. |
 
-The [closed example](../guides/ssa-deadlock-outcomes.md) concerns
-scheduler outcomes. It supplies no typings for X2. The source
-does not formalize the four examples. Even T-fin allows an
-observer to move forever while a thread waits.
+**[O1 and O2 fail under the token-only test](comparisons/uniform-total.md).**
+Silmaril’s examples use the standard heap. A held lock's level is
+absent from the entry lockset. Such an input fits an observer but
+fails `HeldInv`. These are counterexamples to closure of the
+semantic premises.
 
-- **O1.** In a total loop the variant is a ghost variable. Round
-  witnesses may depend on it, though the loop body does not.
-  Can one total tree bound the loop? Pointwise witnesses also
-  need a common continuation across all parts after a bind or
-  a synchronization.
-- **O2.** For read-only invariance, the pointwise return bound
-  needs a fitting start and a post at the entry lockset. The
-  [partial post](comparisons/partial-locksets.md) only gives
-  some lockset. A uniform bound must also handle results that
-  vary with the owned part.
+- **O1, uniform iteration.** At `95e9c8ce` Krishnaswami sketches
+  a recursive witness `W n x` if the next variant is determined
+  by `n` and the value going round. This gives a candidate at
+  each **fixed** initial variant. The conclusion hides that
+  variant. In Silmaril’s `no_common` the body exits immediately.
+  Both variant slices have witnesses, yet no tree can meet the
+  two exit-lockset tests on the same physical part. The failure
+  is already at the union of the input slices (A∪). The example
+  still has a pointwise witness.
+- **O2, read-only invariance.** Silmaril's `no_bound` excludes
+  every witness even pointwise. With fitting starts, W1 and
+  lockset-insensitive exits, `pointwise_roInv` supplies a
+  return witness. On the standard heap `pointwise_roInv_held`
+  also covers arbitrary exits when each token admits a compatible
+  lockset or is absent. See the [partial lockset rule](comparisons/partial-locksets.md)
+  for the different test in partial mode.
+
+**[A sufficient condition for uniform iteration](comparisons/total-variant-loop.md)**
+is `VariantLoop.Cover`. At each argument, cover the initial
+union by one variant slice. At each possible feedback value,
+cover the union over strictly smaller variants by one smaller
+slice when that union is inhabited. The covering indices use
+only names from the environment. `fix_std` constructs a
+supported upper tree by well-founded recursion on these
+indices. The body witnesses can depend on the ghost.
+
+On compatible entries, uniform iteration without such a cover
+and uniform strengthening with varying results remain open. General pointwise
+iteration and the separation of the two readings on **derivable**
+programs are also distinct questions.
 
 **Krishnaswami [proves P1 and P2](krishnaswami-total-runs.md)** at
 `2a6dc9b0`. For a closed equation and a total typing of its
@@ -1009,23 +1065,39 @@ and infinitely many internal steps on a run. An observer can
 still postpone a return forever. This says nothing about T-fin
 passing down the five-clause order.
 
-P3 would weaken
-totality premises on equations. See [reversal](krishnaswami-det-conv.md)
-and [discard](comparisons/discard-on-runs.md). Moving a fork still
-uses totality of the local prefix. P4 would restrict the invariant
-rule to partial mode. Compare the [existing rule test](comparisons/standard-semorder.md#exactly-which-typing-steps-preserve-semantic-truth).
+**[Silmaril proves P3 and implements P4](comparisons/total-run-rules.md).**
+For P3, absence of initial autonomous divergence beside a stationary
+observer suffices for choice cancellation, discard and the two
+fork movement laws under the stated typing and effect premises.
+Fork movement uses locality of the moved code, which gives the
+total certificate required by the scheduling laws. The equation
+constructors themselves are unchanged. For P4, `TotalRunRules.DerOn`
+checks the conclusion's mode at each `roInv` step. Both modes have
+flag `false`, so a permission on the flag alone cannot make this
+distinction. The restricted calculus admits partial invariance
+on arbitrary true premises under the other enabled-rule hypotheses.
 
-**[P5 (RA-R1) is proved](comparisons/ra-erased-runs.md).**
-Silmaril’s `SSA.RAErasedRuns.raRuns` checks SC validity on the
-erased part in partial mode. It admits one-way subsumption and
-lockset-free read-only invariants. Total safety stays unchanged.
-At a current owned view, `closed` transfers the erased exits,
-divergence and possible deadlock and rules out native faults.
-`run_triple` preserves the frame and gives a current returned
-part. These results concern non-atomic RA. RA-R2 would compare
-open RA pools whose locks, children and threads transfer views.
-Neither that order nor a sixth SC observation belongs to the
-source calculus at this pin.
+**[P5, partial RA validity through erasure (RA-R1)](krishnaswami-ra-erased-runs.md).**
+At `63e9a0d7` Krishnaswami proves soundness for the new
+relation `SSA.Ref.raRuns`. It permits one-way subsumption and
+lockset-free read-only strengthening. Total safety stays unchanged.
+At `d92c7ea6` he proposes three native end theorems. The
+[checked clients](../../../tests/ssa/krishnaswami/RAEndTargets.lean)
+obtain all three from [Silmaril’s independent development](comparisons/ra-erased-runs.md).
+At a current owned view, `closed` rules out native faults and
+identifies the erased exits, divergence and possible deadlock
+with SC. `triple_of_semInOrder` gives a framed native triple
+directly from the author's partial region judgment.
+
+**[RA-R2 for non-atomic observers of erased resources](comparisons/ra-open-runs.md).**
+Silmaril's `RAOpenRuns.leR_iff` identifies the open order with
+SC `Pool.LeR` on the RA-R1 validity domain. Pool instructions
+operate on native histories. Locks, children and outboxes transfer
+views. All five observations forget clocks. Reflection permits
+abstract exchanges of the observer's owned memory. Restricting
+to executable observers, observing clocks and adding atomic CAS
+are separate questions. Neither this open order nor a sixth SC
+observation belongs to the source calculus at this pin.
 
 ### Changing signatures
 
