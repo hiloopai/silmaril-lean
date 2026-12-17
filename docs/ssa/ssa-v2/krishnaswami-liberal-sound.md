@@ -102,6 +102,8 @@ simulation under that weaker guard is asserted here.
 
 Compare the [preceding edition][forward] with the [new definitions][defs].
 The [entry proof][entry] establishes `FwdStartOk` with all its premises.
+The [next edition](krishnaswami-forward-s4.md) changes the test on
+lock copies and retains the actual move label at the S4 stage.
 
 - `FwdAt.heap` compares the products of the lock, thread-entry and
   environment slots selected by `slotTblEnv`. A heap joining the
