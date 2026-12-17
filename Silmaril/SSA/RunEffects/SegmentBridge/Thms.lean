@@ -8,6 +8,7 @@ public import Silmaril.SSA.KrishnaswamiDesignations.Conc.UnitPred.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.JudgSem.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.SafetyRuns.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.MetaRules.Thms
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EffStd.Thms
 import Silmaril.Proofs.SSA.RunEffects.SegmentBridge
 
 /-!
@@ -61,5 +62,15 @@ applies to the output of an earlier soundness theorem under its hypotheses. -/
 theorem Typed.of_segments {𝓔 : CEffAlg T} {j : CJudg T 𝓔}
     (ty : j.IsTy) (h : j.Valid (EffSem.std he hi hw hl)) : Typed j :=
   Proofs.typed_segment h0 ty h
+
+include he hi hw hl in
+/-- Migrate the guarded historical derivation without assuming any equation
+laws. These are exactly the two outer exclusions of `CDerOn.valid_std`. -/
+theorem Typed.of_derivation {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
+    {R : Bool → SSA.Ref.CRuleD16 → Prop} {j : CJudg T 𝓔}
+    (valid : ∀ f, (Sg.sp f).Valid (Sg.fresh f)) (gens : 𝓔.ActValid)
+    (reg : ¬ R false .eqEffectReg) (lab : ¬ R false .eqEffectLab) (ty : j.IsTy)
+    (h : CDerOn Sg 𝓔 Ax R j) : Typed j :=
+  Typed.of_segments h0 ty (CDerOn.valid_std he hi hw hl valid gens reg lab h)
 
 end SSA.RunEffects.Reserved

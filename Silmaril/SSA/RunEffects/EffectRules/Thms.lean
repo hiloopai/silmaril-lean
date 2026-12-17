@@ -4,6 +4,7 @@ public import Silmaril.SSA.RunEffects.ExitTags.Thms
 public import Silmaril.SSA.RunEffects.Invariant.Thms
 public import Silmaril.SSA.RunEffects.Acquire.Thms
 public import Silmaril.SSA.RunEffects.Stoup.Thms
+public import Silmaril.SSA.Refinement.Reorder.ImmediateJoin.Thms
 import Silmaril.Proofs.SSA.RunEffects.EffectRules
 
 /-! Fold the exit predicate into the read-only bound and prove typed
@@ -37,6 +38,21 @@ theorem EffAtR.ro_iff (hw : NomSepAlg.W1 A W) (he : I.mach.Equivariant) :
     (∃ e, (L.fx e).ro ∧ Pool.LeRet I.Mt T.sem D c (Tree.ret e) q.1) ∨
       Pool.LeRet I.Mt T.sem D c ⊥ q.1 :=
   Proofs.ro_iff hw he
+
+/-- The immediate join inherits both effect clauses from serial execution,
+and conversely. Fault freedom suffices on each side. -/
+theorem EffAtR.fork_join (hw : NomSepAlg.W1 A W) (he : I.mach.Equivariant)
+    {U V : T.Fml} {Z : Type} {body : T.Tr Z}
+    {κs : (thrSigF A T.Fml I.sig).R ⟨.inr .stop, PUnit.unit⟩ → T.Tr (I.lab l)}
+    (kids : Tree.ChildStops body)
+    (par : Refinement.NoFault.Domain I.Mt T.sem (fun _ => ∅) D
+      (Tree.node ⟨.inr .fork, (U,V)⟩ (Pool.fjK κs body c)) q.1)
+    (seq : Refinement.NoFault.Domain I.Mt T.sem (fun _ => ∅) D (body.bind fun _ => c) q.1) :
+    EffAtR π L D (Tree.node ⟨.inr .fork, (U,V)⟩ (Pool.fjK κs body c)) q ↔
+      EffAtR π L D (body.bind fun _ => c) q :=
+  let eq := Refinement.Reorder.fork_join hw (Model.mt_equivariant he) T.sem_smul kids par seq
+  ⟨fun e => e.lower hw ((Refinement.RunOrder.leR_fixed_iff e.1).mpr eq.2),
+    fun e => e.lower hw ((Refinement.RunOrder.leR_fixed_iff e.1).mpr eq.1)⟩
 
 theorem Reg.roInv (hw : NomSepAlg.W1 A W) {F' F : CAssn T Γ}
     (lk : (∀ γ, NoLockset (F'.sat γ)) ∨ ∀ γ e, NoLockset (L.at γ e))
