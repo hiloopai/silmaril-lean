@@ -5,6 +5,7 @@ public import Silmaril.SSA.Refinement.NoFault.Rigidity.Thms
 public import Silmaril.SSA.KrishnaswamiErasure.Thread.PoolLeRCut.Thms
 public import Silmaril.SSA.Krishnaswami9BA.Thread.UnitNb.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawR.Thms
+public import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolStuckLaw.Thms
 public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeRSeq.Thms
 
 /-!
@@ -58,6 +59,28 @@ theorem generators_of_exposes (h : ShowsStuckS M sem Sp s c d p)
   by_contra bad
   exact jointWait_not_neverStuck (hx E D q t T o hD hK ho hF D' σ q' hr u a κ r hu he bad)
     (neverStuck_of_shows h hn)
+
+/-- A lone acquire at a half share admits the joint test, independently
+of its continuation. This is the stationary-holder experiment of (N1). -/
+theorem jointWait_half_acquire {R : Fml} (hR : Precise sem R) (ℓ : 𝔸)
+    (s : Finset 𝔸) (c : Tree (thrSigF 𝔸 Fml S).R X) :
+    JointWaitTest M sem (fun _ => ∅) s (acquireN ℓ c)
+      (cell W ℓ (halfCell false R)) ⟨.inr .acquire, ℓ⟩ := by
+  let E := Pool.Env.still X (cell W ℓ (halfCell true R))
+  let D := insert ℓ (s ∪ supp R)
+  have hℓ := Finset.mem_insert_self ℓ (s ∪ supp R)
+  have hs : s ⊆ D := Finset.subset_union_left.trans (Finset.subset_insert ..)
+  have hk : supp R ⊆ D := Finset.subset_union_right.trans (Finset.subset_insert ..)
+  have hf := fitsAt_held (ℓ := ℓ) (t := ℓ) hR (acquireN ℓ c)
+  refine ⟨E, inferInstance, D, PUnit.unit, ℓ, heldTbl ℓ R, none, hs, start_held hℓ hℓ hk,
+    fun _ => rfl, ⟨_, hf⟩, D, _, PUnit.unit, _, ℓ, _, _, Relation.ReflTransGen.refl, hf,
+    FMap.val_single_self ..,
+    ⟨.env, Cfg.env_mem_slots, (fun h => by cases h), Finset.mem_singleton_self ℓ⟩, ?_⟩
+  intro v k r ht
+  change (FMap.single ℓ (acquireN ℓ c, _)).val v = _ at ht
+  rw [FMap.val_single] at ht
+  split_ifs at ht
+  exact Waits.acquire (Prod.mk.inj (Option.some.inj ht)).1.symm (FMap.val_single_self ..)
 
 variable [∀ k, Nominal 𝔸 (S.Arg k)]
 

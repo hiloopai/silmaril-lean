@@ -2,7 +2,6 @@ module
 
 public import Silmaril.SSA.Refinement.ExternalCuts.Example.Defs
 public import Silmaril.SSA.Refinement.ExternalCuts.Fork.Thms
-public import Silmaril.SSA.KrishnaswamiRunOrder.Std.Le.Thms
 
 import Silmaril.Proofs.SSA.Refinement.ExternalCuts.Example
 
@@ -67,7 +66,7 @@ theorem mixed_eq_quiet : CEqReg (RunOrder.SC.Std.poolEq 𝔸) n1Ty mixed quiet n
   Proofs.mixed_eq_quiet (𝔸 := 𝔸)
 
 /-- The comparison side passes the generator requirement at every predicate. -/
-theorem quiet_effect (π : Pred) : CutEffect π (quiet (𝔸 := 𝔸)) :=
+theorem quiet_effect (π : Pred) : RegionCuts π (quiet (𝔸 := 𝔸)) n1Pre :=
   Proofs.quiet_effect π
 
 end

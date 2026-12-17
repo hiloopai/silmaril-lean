@@ -2,13 +2,14 @@ module
 
 public import Silmaril.SSA.Refinement.ExternalCuts.Example.Thms
 public import Silmaril.SSA.Refinement.ExternalCuts.Witness.Defs
+public import Silmaril.SSA.Refinement.ExternalCuts.Region.Thms
 
 import Silmaril.Proofs.SSA.Refinement.ExternalCuts.Witness
 
 /-!
 # A reached external acquire
 
-An independent counterexample for Neel Krishnaswami's T4. The first two pool
+An independent answer to the question about external cuts in Krishnaswami's T4. The first two pool
 steps are the left reply of the standard flip and a fresh fork.
 -/
 
@@ -58,7 +59,7 @@ theorem mixed_waits (γ : (model 𝔸).env context) (s : Finset 𝔸) (t : 𝔸)
   Proofs.mixed_waits γ s t
 
 /-- The cut fails for every generator predicate, even `nb`. -/
-theorem mixed_not_effect (π : Pred) : ¬ CutEffect π (mixed (𝔸 := 𝔸)) :=
+theorem mixed_not_effect (π : Pred) : ¬ RegionCuts π (mixed (𝔸 := 𝔸)) n1Pre :=
   Proofs.mixed_not_effect π
 
 /-- Typed, run-equal regions need not agree on external nonblocking cuts.
@@ -67,8 +68,21 @@ theorem counterexample :
     CEqReg (RunOrder.SC.Std.poolEq 𝔸) n1Ty mixed quiet n1Pre ∧
       (∃ ε, Typed (mixed (𝔸 := 𝔸)) ε) ∧
       (∃ ε, Typed (quiet (𝔸 := 𝔸)) ε ∧ ε.has .nb) ∧
-      CutEffect .nb (quiet (𝔸 := 𝔸)) ∧ ¬ CutEffect .nb (mixed (𝔸 := 𝔸)) :=
+      RegionCuts .nb (quiet (𝔸 := 𝔸)) n1Pre ∧ ¬ RegionCuts .nb (mixed (𝔸 := 𝔸)) n1Pre :=
   Proofs.counterexample (𝔸 := 𝔸)
+
+/-- The same choice has nonblocking in the run sense. Its external wait
+therefore cannot be made into a joint wait test. -/
+theorem mixed_run_nb :
+    RegionNb (mixed (𝔸 := 𝔸)) n1Pre ∧ ¬ RegionExposes (mixed (𝔸 := 𝔸)) n1Pre :=
+  Proofs.mixed_run_nb (𝔸 := 𝔸)
+
+/-- No external-cut reading between the ordinary nonblocking promise and
+the generator test can be invariant under the standard semantic equation. -/
+theorem separates (H : Code 𝔸 → Prop)
+    (accept : ∀ c ε, Typed c ε → ε.has .nb → H c)
+    (check : ∀ c, H c → RegionCuts .nb c n1Pre) : H quiet ∧ ¬ H mixed :=
+  Proofs.separates H accept check
 
 end
 

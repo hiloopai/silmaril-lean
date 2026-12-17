@@ -1,8 +1,6 @@
 module
 
 public import Silmaril.SSA.Refinement.ExternalCuts.Defs
-public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawR.Thms
-public import Silmaril.SSA.Krishnaswami9BA.Thread.UnitPred.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolLawForkFork.Thms
 public import Silmaril.SSA.KrishnaswamiRevised.Thread.PoolLawRelease.Thms
 public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeR.Thms

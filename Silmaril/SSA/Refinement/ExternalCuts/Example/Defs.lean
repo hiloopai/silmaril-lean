@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.ExternalCuts.Defs
+public import Silmaril.SSA.Refinement.ExternalCuts.Region.Defs
 public import Silmaril.SSA.KrishnaswamiRunOrder.Std.UnitPred.Thms
 
 /-!
@@ -55,11 +55,6 @@ def mixed : Code 𝔸 := CTm.choice waiting quiet
 abbrev Typed (c : Code 𝔸) (ε : Fx) : Prop :=
   RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) (fun _ => SSA.Ref.CRuleD16.NoEqEffect)
     (.reg .part n1Ty c n1Pre ε)
-
-/-- External generator check on exactly the inputs of the region equation. -/
-def CutEffect (π : Pred) (c : Code 𝔸) : Prop :=
-  ∀ γ q, q ∈ (n1Pre (𝔸 := 𝔸)).sat γ → ∀ s, supp γ ⊆ s → supp q.1 ⊆ s →
-    Generators (model 𝔸).Mt (thr 𝔸).sem (fun _ => ∅) s π (c.den γ) q.1
 
 end
 

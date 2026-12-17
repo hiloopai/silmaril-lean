@@ -2,10 +2,9 @@ module
 
 public import Silmaril.SSA.Refinement.ExternalCuts.Transfer.Defs
 public import Silmaril.SSA.Refinement.NoFault.Rigidity.Thms
-public import Silmaril.SSA.KrishnaswamiErasure.Thread.PoolLeRCut.Thms
 public import Silmaril.SSA.Krishnaswami9BA.Thread.UnitNb.Thms
-public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawR.Thms
-public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeRSeq.Thms
+public import Silmaril.SSA.KrishnaswamiBridge.Thread.PoolStuckLaw.Thms
+public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeR.Thms
 
 import Silmaril.Proofs.SSA.Refinement.ExternalCuts.Transfer
 
@@ -48,6 +47,14 @@ theorem generators_of_exposes (h : ShowsStuckS M sem Sp s c d p)
     (hn : NeverStuck M sem Sp s d p) (hx : ExposesWaits M sem Sp s c p) :
     Generators M sem Sp s .nb c p :=
   Proofs.generators_of_exposes h hn hx
+
+/-- A lone acquire at a half share admits the joint test, independently
+of its continuation. This is the stationary-holder experiment of (N1). -/
+theorem jointWait_half_acquire {R : Fml} (hR : Precise sem R) (ℓ : 𝔸)
+    (s : Finset 𝔸) (c : Tree (thrSigF 𝔸 Fml S).R X) :
+    JointWaitTest M sem (fun _ => ∅) s (acquireN ℓ c)
+      (cell W ℓ (halfCell false R)) ⟨.inr .acquire, ℓ⟩ :=
+  Proofs.jointWait_half_acquire hR ℓ s c
 
 variable [∀ k, Nominal 𝔸 (S.Arg k)]
 

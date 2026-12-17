@@ -91,7 +91,8 @@ theorem waiting_den (γ : (model 𝔸).env context) :
       (Pool.acquireN (lockName γ) (Pool.releaseN (lockName γ) ⊥)) (fun _ => ⊥) := by
   unfold waiting spawn
   rw [CTm.den_fork]
-  have e : (n1L (𝔸 := 𝔸)).den γ = Pool.acquireN (lockName γ) (Pool.releaseN (lockName γ) (Tree.ret PUnit.unit)) := by
+  have e : (n1L (𝔸 := 𝔸)).den γ =
+      Pool.acquireN (lockName γ) (Pool.releaseN (lockName γ) (Tree.ret PUnit.unit)) := by
     unfold n1L
     rw [CTm.den_acquire, CTm.den_release]
     change Pool.acquireN (lockName γ) (Pool.releaseN (lockName γ) (n1R.den γ)) = _
@@ -120,7 +121,7 @@ theorem mixed_eq_quiet : CEqReg (RunOrder.SC.Std.poolEq 𝔸) n1Ty mixed quiet n
   exact RunOrder.SC.Std.ceqReg_poolEq_le_iff.2 ⟨(typed_sound hw).1, (typed_sound hq).1, waiting_le_quiet⟩
 
 /-- The comparison side passes the generator requirement at every predicate. -/
-theorem quiet_effect (π : Pred) : CutEffect π (quiet (𝔸 := 𝔸)) := by
+theorem quiet_effect (π : Pred) : RegionCuts π (quiet (𝔸 := 𝔸)) n1Pre := by
   intro γ q _ s _ _
   rw [quiet_den]
   exact allCuts_fork_bot_bot _
