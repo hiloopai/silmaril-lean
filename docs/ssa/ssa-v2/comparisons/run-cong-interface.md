@@ -1,67 +1,87 @@
 # Equality of SC thread trees on valid runs
 
-**[Neel Krishnaswami][notice]**, *ssa-v2*, `notes/concurrent/refinement.md`
-§4.15, stage 2, row 4, revision
-`212a869c4e9041f8e76f2ae708ad5dfabe25f039`,
-note blob `6bc5c38013dacb6d0f13840fb0ee101735d7c458`.
-Silmaril's independent formulation and proofs date to 2026-12-17.
-The historical releases retain their original interfaces.
+**[Neel Krishnaswami][notice]** gives a pool interpretation of equality
+for thread trees satisfying a return post and a stop post on runs.
+At revision `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,
+his constructor takes two infinite observations of loops as a premise.
+He proves the other three observations by finite cutoffs.
 
-## What each side guarantees
+Import [`Silmaril.SSA.RunCong.Interface.Thms`][api] for the rules and
+the typing bridges. For a narrower import, append one of these suffixes
+to `Silmaril.SSA.RunCong.Interface`.
 
-Import [RunCong.Interface.Thms][api] and open `SSA.Designated.SC`.
-`PoolRelRuns T Q Sp D c d p` gives three facts at the **same**
-reserved names `D` and owned part `p`.
+| Header | Use |
+| --- | --- |
+| [`PoolLeRLoopRuns.Thms`][loop] | Six loop rules in `SSA.Pool`, also exported in `SSA.SC.Pool`. This header uses [Bind](run-cong-bind.md) and earlier pool headers. It is independent of Iter and of the equality interface. |
+| [`EqSemRuns.Thms`][abstract] | `SSA.SC.EqSemRuns` and the second validity projection `safe'`. |
+| [`EqPoolRuns.Thms`][concrete] | `SSA.SC.PoolRelRuns`, its rules and `SSA.SC.EqSemRuns.ofPool`. |
 
-- `valid` and `valid'` give `Pool.ValidRuns` for the two trees with
-  return post `Q` and principal stop post `Sp`.
-- `equiv` gives both directions of the [five-observation order][order],
-  including joint deadlock. The order by itself leaves returns unrestricted.
+## What is compared?
 
-The [abstract interface][defs] is `EqSemRuns T`. D8 supplies symmetry,
-transitivity and reflexivity on the valid domain. D9 supplies sequencing,
-iteration and fork. D10 adds an owned frame. Forgetting removes temporary
-names and records support of the returned part. The interface keeps the
-post growth and support conditions of the corresponding SC rules.
+`PoolRelRuns T Q Sp D c d p` requires both trees to satisfy
+`Pool.ValidRuns` at the **same** reserved names `D` and owned part `p`,
+with return post `Q` and principal stop post `Sp`. It also requires
+`Pool.EquivR`, both directions of the [five-observation order][order].
+That order alone leaves returns unrestricted.
 
-## Assemble the pool interpretation
+In the [abstract interface][semdefs], **`safe` and `safe'` mean
+validity on runs**. D8 gives symmetry, transitivity and reflexivity
+on the valid domain. D9 gives sequencing, iteration and fork. D10
+adds a common frame. Forgetting removes temporary names and records
+support of the returned part. The abstract rules keep their post
+growth and support hypotheses even where the pool proofs need fewer.
 
-`EqSemRuns.poolOf` takes W1, persistence of the lifted machine's
-actions, machine equivariance, no invention of names and the following
-three congruences. The thread model supplies equivariance of formulas.
-Each congruence has its own [proposition][defs] in
-`SSA.Designated.SC.RunCong`.
+## What the loop proof supplies
 
-| §4.15 row | Input | Use in row 4 |
-| --- | --- | --- |
-| 1 | `BindRight T` | Compare continuations after a common run-valid prefix. |
-| 2 | `Iter T` | Compare loops in one direction while preserving the invariant on reentry. |
-| 3 | `Frame T` | Extend the symmetric comparison at an empty stop post by a common frame. |
+In the [loop proof][loopproof], `ValidRuns.rounds` preserves the
+invariant on reentry. `LeRet.rounds_runs` compares a fixed number of
+rounds, and `LeRet.dagger_cutOff_runs` compares the source rounds
+followed by the target loop with the target loop alone.
 
-[Row 3](run-cong-frame.md) supplies `RunCong.frame` from W1 and
-formula equivariance via `Pool.EquivRet.frame_runs`. Use
-`EqSemRuns.poolOfBindIter` with the ordinary SC model hypotheses
-(equivariance, no invention, W1 and local actions) to supply this
-row and the lifted machine hypotheses automatically. Rows 1 and 2
-are explicit proof inputs to this constructor.
+* `showsFin_dagger_runs` uses a cutoff for a finished pool and its
+  observer endpoint, or for a reachable observer state.
+* `ShowsStuckS.dagger_runs` handles joint deadlock at an endpoint
+  with a live thread.
+* `LeRet.dagger_runs_of` combines these clauses with a supplied
+  `ShowsInfS`. This covers autonomous divergence at an endpoint and
+  infinitely many marked observer moves.
 
-The [proof][proofs] changes the continuation before changing the
-prefix. Row 1 supplies validity of the intermediate tree for the
-unrestricted return post needed by `Pool.EquivRet.bind_left`.
-Two applications of `Pool.ValidRuns.bind` retain the requested post
-at the endpoints. In the loop proof only the **exit** component of
-the sum post is weakened for the order. Two validity proofs retain
-the full post. Framing uses `Pool.ValidRuns.frame` on each side.
+The bodies must be valid on a growing invariant with empty stop post
+and ordered there by `LeRet`. The support of both body functions must
+fit the reservation. The [premise][pooldefs] `SSA.Ref.PoolDaggerInf T`
+quantifies the two infinite clauses over those data. It is also
+exported in `SSA.SC` and `SSA.Designated.SC`.
 
-The other rules are independent of rows 1–3. Fork still requires
-both nodes to be valid. At each fresh id, compare the child for its
-stop post and the parent on the remaining part with the new handle.
-Forgetting requires support of both trees and the constant post.
-It uses `ValidRuns.forget_const` followed by `ValidRuns.names` and
-`EquivR.forget`. The abstract frame and forget rules also retain
-the support hypotheses on the owned parts.
+## Build the pool interpretation
 
-## Relate the interfaces
+`EqSemRuns.ofPool T hE hI hW1 hL hdag` uses machine equivariance,
+no invention of names, W1, local actions and `hdag : PoolDaggerInf T`.
+It sets `Rel` to `PoolRelRuns T`. The model supplies equivariance of
+formula interpretation. The [pool proof][proofs] uses these rules.
+
+* Sequencing changes the continuation, then the prefix. It checks
+  validity of the two intermediate binds and retains the actual post
+  for the two endpoints. The prefix has empty stop post.
+* Iteration weakens only the **exit** component of the sum post for
+  comparison. The two validity proofs retain the requested exit post.
+  The proof applies `hdag` once in each direction.
+* Fork requires validity of both nodes. For every fresh id, compare
+  the child at its stop post and the parent with its new handle.
+* [Framing](run-cong-frame.md) extends both validities and their
+  comparison at empty stop post. Forgetting requires support of both
+  trees and the constant return post.
+
+## Compatibility and typing
+
+The local [rule types][defs] and [bridges][api] are in
+`SSA.Designated.SC`. `EqSemRuns` and `PoolRelRuns` there name the
+same declarations as in `SSA.SC`. Use `valid`, `valid'` and `equiv`
+for the components of the concrete relation. The designated
+`fork`, `frame` and `forget` wrappers accept the abstract premises.
+`EqSemRuns.poolOf` and `poolOfBindIter` retain the earlier client
+arguments. `RunCong.bindRight` and `RunCong.frame` supply rows 1 and 3.
+`RunCong.Iter.inf` extracts exactly the two infinite clauses from a
+directional loop comparison.
 
 - At growing posts, `PoolRelRuns.of_poolRelR` takes the historical
   [pool equality][old] to the new one. The new rules do not infer
@@ -80,6 +100,26 @@ the support hypotheses on the owned parts.
   the destination's total triple. This argument transfers no
   historical segment effect.
 
+## Source and local work
+
+Krishnaswami proposed stage 2 in `notes/concurrent/refinement.md`
+§4.15 at `212a869c4e9041f8e76f2ae708ad5dfabe25f039`
+(note blob `6bc5c38013dacb6d0f13840fb0ee101735d7c458`).
+The 22 named declarations below, their proofs and the source comments
+are his work at `19b93989`.
+
+| File under `lean/SSA/SC` | Named declarations | Git blob |
+| --- | ---: | --- |
+| `Thread/PoolLeRLoopRuns.lean` | 6 | `3889ec81797e20b2e292e2449d22543a97f124ed` |
+| `Conc/EqSemRuns.lean` | 2 | `a238d6c7e470ed8d4a67bba5cdfb8669c6be5742` |
+| `Conc/EqPoolRuns.lean` | 14 | `786c834cd326346f037713828c297a0beb3faf74` |
+
+Silmaril split the headers and proofs on 2026-12-17. In historical
+imports, `S.Des` is `S.BaseDes` and the input to
+`SSA.SC.PoolRel.poolRelRuns` is `SSA.Designated.SC.PoolRelR`.
+Silmaril supplied the compatibility rules, region and label proofs,
+and the tests. Earlier releases are unchanged.
+
 ## Check
 
 The [client][client] uses only the public header. The [audit][audit]
@@ -97,8 +137,14 @@ lake env leanchecker --fresh "$m"
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
 [api]: ../../../../Silmaril/SSA/RunCong/Interface/Thms.lean
 [defs]: ../../../../Silmaril/SSA/RunCong/Interface/Defs.lean
-[proofs]: ../../../../Silmaril/Proofs/SSA/RunCong/Interface/Rules.lean
+[proofs]: ../../../../Silmaril/Proofs/SSA/RunCong/Interface/EqPoolRuns.lean
 [old]: ../../../../Silmaril/SSA/KrishnaswamiOpSpecs/Conc/EqPoolR/Defs.lean
 [order]: ../krishnaswami-pool-orders.md
 [client]: ../../../../tests/ssa/run-cong-interface/Client.lean
 [audit]: ../../../../tests/ssa/run-cong-interface/Audit.lean
+[loop]: ../../../../Silmaril/SSA/RunCong/Interface/PoolLeRLoopRuns/Thms.lean
+[loopproof]: ../../../../Silmaril/Proofs/SSA/RunCong/Interface/PoolLeRLoopRuns.lean
+[abstract]: ../../../../Silmaril/SSA/RunCong/Interface/EqSemRuns/Thms.lean
+[semdefs]: ../../../../Silmaril/SSA/RunCong/Interface/EqSemRuns/Defs.lean
+[concrete]: ../../../../Silmaril/SSA/RunCong/Interface/EqPoolRuns/Thms.lean
+[pooldefs]: ../../../../Silmaril/SSA/RunCong/Interface/EqPoolRuns/Defs.lean
