@@ -62,6 +62,8 @@ See the [uniformity interface](krishnaswami-fix-unif-runs.md).
 These proofs supply no `KeepsEff` premise and make no corresponding
 claim about [pool equality](run-cong-interface.md). The client
 specializes `join` to pool equality without using the coarse instance.
+For the separate `SatOrder` predicate and its explicit hypotheses, see
+the [pool law assembly](krishnaswami-pool-runs-law.md).
 
 ## Source and checks
 
