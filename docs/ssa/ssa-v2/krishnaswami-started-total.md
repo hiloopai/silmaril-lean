@@ -5,6 +5,7 @@ the SSA-v2 definitions and proofs in the versioned namespaces below. His SC
 hereditary interpretation of total safety now admits a supported tree at a
 part with no fitting start. This makes read-only strengthening valid even
 for a precondition mixing possible and impossible inputs.
+See [total read-only typing on SC runs](krishnaswami-ro-tot-sc.md) for the later calculus rule.
 
 ## Which interpretation to use
 
