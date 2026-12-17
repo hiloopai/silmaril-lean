@@ -1,0 +1,82 @@
+module
+
+public import Silmaril.SSA.Refinement.UniformSwap.Contact.Replay.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Checkpoint.Thms
+
+/-!
+# The public names of a batch and a necessary contact at feedback
+
+Extends **Neel Krishnaswami**, *ssa-v2*, concurrent refinement §4.15,
+and his loop rule at `e71045f52a7cb656dc32970dc2fde64ac5a110ec`.
+See `NOTICES/KrishnaswamiSSA`.
+-/
+
+@[expose] public section
+
+universe u
+
+namespace SSA.Pool.UniformSwap.Contact
+
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
+  {A A' Y : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A]
+  [Nominal 𝔸 A'] [Nominal 𝔸 Y] {M : Machine 𝔸 S W}
+
+variable {J : Set (A × Part 𝔸 W Fml)}
+  {J' : Finset 𝔸 → Set (A' × Part 𝔸 W Fml)} {sd : Finset 𝔸}
+  {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
+  {c' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')} {τ : A → A'}
+
+variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop}
+  {t : 𝔸} {D_R D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} {q : E.Q}
+  {a : A} {b : A'} {p g₁ : Part 𝔸 W Fml}
+
+/-- Record node receipts. A continuation label is deliberately
+excluded so that projecting a result cannot change the register. -/
+noncomputable def receipt : MvLbl 𝔸 W Fml Y → Finset 𝔸
+  | .node l => l.given
+  | _ => ∅
+
+/-- Record the made names and receipts, even if the ordinary
+observer forgets them. The set of extra reservations `N` is private. -/
+def record (E : Env 𝔸 W Fml Y) : Env 𝔸 W Fml Y where
+  Q := Finset 𝔸 × E.Q
+  part s := E.part s.2
+  move s B N l b s' := E.move s.2 B N l b s'.2 ∧ s'.1 = s.1 ∪ B ∪ receipt l
+
+/-- One source batch reaches a marked feedback. An atom absent from
+its image, its part and the entire public register will matter at
+the interface before either side forgets it. The test uses the
+original post-resumption state, reserving just the fresh probe. -/
+def Incident (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (J : Set (A × Part 𝔸 W Fml))
+    (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A')
+    (E : Env 𝔸 W Fml Y) [MulAction (FinPerm 𝔸) E.Q]
+    (D : Finset 𝔸) (T : Tbl 𝔸 W Fml) (t : 𝔸) (a : A) (p : Part 𝔸 W Fml) (o : Option Fml)
+    (q : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q) (m : ℕ) : Prop :=
+  let L := E.loop M sem c fun _ => False
+  ∃ (v z : State S L) (U : Finset 𝔸) (b : Bool) (x : A) (r : Part 𝔸 W Fml),
+    (sys M sem (record L)).Reach
+      (D, Cfg.one T t (Tree.rounds c m a) p o, (D, (q, false)))
+      (v.1, v.2.1, (U, v.2.2)) ∧
+    v.2.2.2 = true ∧ v.2.1.pool.dom.Nonempty ∧ v.2.1.out.val t = some (.inr x, r) ∧
+    (x, r) ∈ J ∧ (sys M sem L).move v b z ∧ z.2.1.out.val t = none ∧ (sys M sem L).Inf z ∧
+    ∃ i ∈ supp x, i ∉ U ∪ supp (τ x) ∪ supp r ∧
+      ∃ V : Finset 𝔸, z.1 ⊆ V ∧ ∀ j ∉ V, BeforeForget M sem L (FinPerm.swap i j) (insert j z.1, z.2)
+
+/-- From one fixed fitting start, every sufficiently long batch
+admits an incident. No target term or order occurs in this test. -/
+def Recurs (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (J : Set (A × Part 𝔸 W Fml)) (sd : Finset 𝔸)
+    (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A') : Prop :=
+  ∃ (E : Env 𝔸 W Fml Y) (_ : MulAction (FinPerm 𝔸) E.Q)
+    (D : Finset 𝔸) (T : Tbl 𝔸 W Fml) (t : 𝔸) (a : A) (p : Part 𝔸 W Fml) (o : Option Fml)
+    (q : Cfg 𝔸 S W Fml Y × Part 𝔸 W Fml × E.Q),
+    sd ∪ supp a ⊆ D ∧ (a, p) ∈ J ∧ Start (E.loop M sem c fun _ => False) D T t p o (q, false) ∧
+    Fits sem (Cfg.one T t (c a) p o) q.2.1 ∧
+    ∃ n, ∀ m ≥ n, Incident M sem J c τ E D T t a p o q m
+
+end SSA.Pool.UniformSwap.Contact
