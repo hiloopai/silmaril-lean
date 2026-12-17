@@ -6,12 +6,15 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**The standard SC equation includes possible deadlock.**
+**Decision 72 makes runs the meaning of the SC judgement.**
+The [manuscript and Lean versions](#which-source-files-changed)
+differ on names, effect transfer and whole-lock acquisition.
+The standard SC equation includes possible deadlock.
 Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 He proves [all the revised standard laws](#satisfaction-of-the-revised-laws)
 at both flags. Silmaril obtains [his joint soundness conclusion](#getting-the-joint-conclusion-from-a-standard-derivation)
-for **every standard derivation**, with either definition of
+for **every standard derivation at the released rules**, with either definition of
 determinacy. Extending the rules to arbitrary semantic premises
 raises separate questions about uniformity and total invariance. [Choose the law table and the equality
 together](#which-pool-equality) and check [which determinacy predicate
@@ -23,10 +26,9 @@ from validity on SC runs. The [earlier public comparison](krishnaswami-ra-erased
 checks the statements from his plan using Silmaril’s proofs.
 [Open pools](comparisons/ra-open-runs.md) use a different observer.
 The public baseline for this update is
-[`49fb983f85`](https://github.com/hiloopai/silmaril-lean/commit/49fb983f856d039f75185cd100594d23c4c04989).
-The [46-note comparison](#which-source-files-changed) also covers
-the revision of the [uniformity argument](#uniformity-and-loop-simulation)
-at `cd7d3314`.
+[`9383d7e798`](https://github.com/hiloopai/silmaril-lean/commit/9383d7e798342c3d1e9537b92d20625b6dbd54bc).
+The [third reading of §4.15](#uniformity-and-loop-simulation)
+leaves semantic uniformity open on the standard heap.
 See [P1–P5 and the counterexamples to O1–O2](#total-triples-on-runs)
 for the limits on total witnesses.
 
@@ -54,7 +56,33 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
-**Manuscript** · `cd7d3314710bc0bb2a140bbb4a6c12b79718d731`,
+**Manuscript** · `8f8ab9a13a7dcc8efa26612c9f074a36c7fd6642`,
+notes tree `918c185dd62b9286cbbcccceb5a31831248d022c`.
+Krishnaswami records decision 72 in `lab-assertions-fork.md` §9
+and changes eight of the concurrent notes. In `theorems.md` §6.3,
+T1r–T4r are now the default. T1–T5 retain their historical meaning.
+The proposed names in `invariant-safety.md` §7.12 are **not yet
+Lean names for the new reading** at this pin.
+
+| Decision 72 | How to use the released proofs |
+| --- | --- |
+| (a) Partial safety on runs, total safety thread by thread, effects on the run order in both modes. Both equation flags compare pools on runs. | Use [`SemOrder`](#getting-the-joint-conclusion-from-a-standard-derivation). `SemRuns` still uses segment effects. The planned `SemOrder → Sem` and `Sem → SemSeg` renames would change which theorem a plain name denotes. |
+| (b) Either flag at equation-to-effect transfer | The source constructors still use `false`. Silmaril’s [`sound_extended`](comparisons/run-effect-rules.md#choosing-an-entry-point) admits partial subsumption and outer total transfer with checks on the enabled steps. Total transfer retains the receiver's own total typing. Adding it alongside unrestricted total `roInv` breaks soundness by [G1](comparisons/total-invariant-on-runs.md). |
+| (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The released standard algebra still gives the generator no tag. |
+| (d) To discard a tree, require `∃ e, c ≤ ret e` | Read-only permits refinement of bottom. [Krishnaswami’s `roEndsTot`](#from-totality-to-read-only-discard) supplies the return bound for total read-only regions. |
+
+Decision 72 leaves open a partial-only invariant rule (Q),
+the [choice of determinacy predicate](#two-definitions-of-determinacy)
+(Q2), [totality on runs](#total-triples-on-runs) (QT2–QT4) and
+the partial RA reading (QT5). The manuscript uses inductive
+`DetR` while Q2 is open.
+
+**Third reading of uniformity** · `6c4d10a5469c7167da77163bcb62081540d55578`,
+notes tree `0d9db3b3d807fe41590e2dd2ce5a57618ba27627`.
+Only `concurrent/refinement.md` §4.15 changed from `cd7d3314`.
+Both manuscript updates preserve the entire Lean tree below.
+
+**SC release** · `cd7d3314710bc0bb2a140bbb4a6c12b79718d731`,
 notes tree `e06ca2687eb5f1aee50d850de96ef7bc9739a46d`.
 Krishnaswami revises refinement §4.15, equations §4.11, the
 concurrent overview and the Lean guide. The [SC release](krishnaswami-tok-named.md)
@@ -304,8 +332,8 @@ infinitely marked run. Another input allows infinitely many
 marks. Every semantic square on that source sends the inputs
 to **distinct** images, so the example still satisfies uniformity.
 
-At `8f748f17` Krishnaswami proposes a new argument in refinement
-§4.15. Record the rest of a run as a script of observer moves
+**The script argument in §4.15.** At `8f748f17` Krishnaswami
+proposes recording the rest of a run as a script of observer moves
 starting **at each round**. Names shared with earlier children
 can already be known there. Match rounds in order and join the
 matches into one infinite run. The argument still needs to show
@@ -319,15 +347,33 @@ Renaming an observer’s memory cannot change the formula. This
 invalidates a step of the argument in general.
 
 In the [SC token and renaming proofs](krishnaswami-tok-named.md),
-`Std.tokNamed` bounds the tokens
+`Std.tokNamed` bounds the **support of the tokens**
 of a satisfying part by the formula’s support (F).
 `Std.heap_valSwap` preserves compatibility when a renaming
 fixes the heap’s keys (V). Neither bounds pointer values by
-the formula. The amended argument needs separation of tokens
-across later entries (T0), a script restricted to the table
-at feedback, replay with a smaller frame, and a compatible
-infinite sequence of replacements. The two source lemmas
-alone do not establish that argument.
+the formula.
+
+The third reading at `6c4d10a5` (§4.15, lines 3832–3965)
+changes what a script must preserve. Its T0–T5 are separate
+from the [invariant-safety tests in §7.14](#two-definitions-of-determinacy).
+
+| Correction | What a proof must account for |
+| --- | --- |
+| D1 · Disclosure | At **each** reachable state an observer may obtain a token through a chain of free locks or stopped threads. E2 asks whether the source round must first have received the secret. |
+| D2 · Repair | Restore the original name **before** the move that makes the payload accessible. Releasing one lock can give a sibling access to a second lock. |
+| D3 · Table | Omit entries created by the rest after the **start** of the round. Cutting at feedback can require creating an already known id. Prove that the round cannot acquire tokens for the omitted entries even after its result goes out. |
+| D4 · Fresh names | One infinite run may use every name. Choose names afresh step by step, preserving infinitely many marks inside a prescribed infinite supply. One finite permutation need not suffice. |
+
+For D3 the manuscript proposes **T0** in two forms. Before
+any result from the selected side, (F) should separate the
+tokens for entries created by the two sides. Across a result
+the proposed one-way separation also uses (F⁺). Two parts
+satisfying one formula must have tokens for exactly the same
+entries. These are the keys of handles, run tokens and lock cells.
+Names appearing only inside a token’s formula are excluded.
+The table in the third reading says the symmetric case is in
+Lean. The closing proposal says it is pending. **The pinned
+source tree has neither `PoolSides.lean` nor `Sides.reach`.**
 
 For the earlier scripts, Silmaril proves [recording, cutting and replay (T1–T3)](comparisons/pool-scripts.md).
 It joins a compatible reading to the recorded siblings, retaining
@@ -338,12 +384,22 @@ including sibling moves visible only to the selected pool.
 For [T4 on the standard heap](../guides/ssa-round-names.md),
 a known name missing from the target round can reach the outside
 on the source only from an initial table payload or an earlier
-outside deposit. This also holds for potential disclosure through
-a chain of acquisitions and joins. A lock share may itself be
-inside another lock. `repair_path` restores a payload if an
-actor has a share and a route through free locks. Finding a
-compatible repair and joining successive replacements in one
-run (T5) remain open. The source theorem takes `hU`.
+outside deposit, even for potential disclosure through a chain
+of acquisitions and joins. [A cache](../guides/ssa-round-receipt.md)
+shows why this supply does not imply receipt on the given
+source schedule under fixed-start coverage. With uniform
+comparison, `leR_took` forces receipt if another fitting test
+removes the supplies and preserves the observable publication.
+`repair_path` restores a payload given a share and a route
+through free locks. These tests alone do not supply a timely
+repair at every change of access.
+
+Krishnaswami leaves the join of the two schedules, their
+infinite limit (T5) and the `divAt` argument unfinished.
+Silmaril’s divergence proof above is independent of the script.
+The source theorem retains `hU`. The proposed generalization
+with (F), (F⁺) and (V) leaves the requirements on `own` in (V)
+unspecified.
 
 A [well-founded rank on inputs and parts](comparisons/contact-descent.md)
 gives another full comparison on the standard heap. Track a
