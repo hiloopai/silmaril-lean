@@ -111,6 +111,24 @@ theorem prescribe (h : Backing M sem E w q) : ∃ events, Prescribed M sem E w q
 
 variable [MulAction (FinPerm A) E.Q]
 
+/-- Recover the same visible outside data under two permutations that
+agree on the projected event and the side endpoints. Learnt sets may differ. -/
+theorem ambient_agrees {x y : Side S E}
+    (h : BsEnv sem (gate E (some a)) x B N l a.mark y)
+    (src : π • x = ρ • x) (dst : π • y = ρ • y)
+    (made : B.map π.toEmbedding = B.map ρ.toEmbedding) (label : π • l = ρ • l) :
+    π • a.src = ρ • a.src ∧ π • a.dst = ρ • a.dst ∧
+      a.made.map π.toEmbedding = a.made.map ρ.toEmbedding ∧ π • a.label = ρ • a.label := by
+  obtain ⟨hs, hd, hm, _, hl⟩ := restores h
+  rw [hs, hd, hm]
+  refine ⟨congrArg (·.2.2) src, congrArg (·.2.2) dst, made, ?_⟩
+  have hπ := rename_restore hl π
+  have hsrc : π • x.1 = ρ • x.1 := congrArg Prod.fst src
+  have hdst : π • y.1 = ρ • y.1 := congrArg Prod.fst dst
+  rw [hsrc, hdst, label] at hπ
+  exact unique hπ (rename_restore hl ρ)
+
+
 private theorem image_one {a b : Option (PoolTraces.Letter E)}
     (ha : e.outside = a.map PoolTraces.Letter.mark ∧ Source M sem (gate E a) x e y)
     (hb : e.outside = b.map PoolTraces.Letter.mark ∧

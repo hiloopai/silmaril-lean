@@ -3,7 +3,9 @@ module
 public import Silmaril.SSA.PoolScripts.History.Defs
 public import Silmaril.SSA.PoolScripts.Runs.Thms
 public import Silmaril.SSA.PoolScripts.Schedule.Thms
+public import Silmaril.SSA.PoolScripts.Replay.Thms
 import Silmaril.Proofs.SSA.PoolScripts.History.Read
+import Silmaril.Proofs.SSA.PoolScripts.History.Rename
 import Silmaril.Proofs.SSA.PoolScripts.History.Ambient
 
 /-! Literal finite histories of script tests and ambient runs.
@@ -94,5 +96,35 @@ theorem Recording.along_ambient (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a
     (tailSteps : Steps M sem (w.frame n) (xs n) t) :
     ∃ u₁, JRel sem E u₁ (t.withEnv (q n)) ∧ Along M sem E (ambientHistory es n) u₀ u₁ :=
   Proofs.along_ambient hw hm rc tr hj live tailSteps
+
+variable [MulAction (FinPerm A) E.Q]
+
+/-- The last cursor determines the entire ambient history, even when a
+sibling collection projected to a quiet read. Only prefix support is needed. -/
+theorem Prescribed.history_image (hv : Visible w D) (tr : Prescribed M sem E w q es)
+    (bound : ∀ i ≤ n, Supports (↑(w.seen D i) : Set A) (q i))
+    (hp : Play M sem w D allow xs ps) (live : ∀ j < n, w.active j)
+    (image : ∀ i < n, Image (ps (i+1)) (es i) (es' i))
+    (he : ps n • w.atPos D n = π • w.atPos D n) :
+    ambientHistory es' n = (ambientHistory es n).map (Event.rename π) :=
+  Proofs.history_image hv tr bound hp live image he
+
+/-- One schedule for all prefixes. Any permutation representing the
+cursor at a prefix renames its whole observable history. In particular a
+literal cursor recovers a literal history. This also works for a stream. -/
+theorem replay_history (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
+    (he : M.Equivariant) (hf : ∀ (π : FinPerm A) f p, p ∈ sem f → π • p ∈ sem (π • f))
+    (hen : E.Named D) (back : Backing M sem E w q) (tr : Prescribed M sem E w q es)
+    (h₀ : Supports (↑D : Set A) (q 0)) (down : ∀ j i, j < i → w.active i → w.active j)
+    (hp : Play M sem w D (fun π => ∀ a ∈ D, π a = a) xs ps)
+    (hj : JRel sem E u₀ ((xs 0).withEnv (q 0))) :
+    ∃ (us : ℕ → Whole S E) (es' : ℕ → Option (PoolTraces.Letter E)), us 0 = u₀ ∧
+      ∀ n, (∀ i < n, w.active i) →
+        (w.active n → ∃ r, (sys M sem E).SReach (us n) r ∧ Tick M sem E r (es' n) (us (n+1))) ∧
+        ∀ π : FinPerm A, ps n • w.atPos D n = π • w.atPos D n →
+          JRel sem E (us n) ((xs n).withEnv (π • q n)) ∧
+          ambientHistory es' n = (ambientHistory es n).map (Event.rename π) ∧
+          Along M sem E ((ambientHistory es n).map (Event.rename π)) u₀ (us n) :=
+  Proofs.replay_history hw hm hn he hf hen back tr h₀ down hp hj
 
 end SSA.PoolScripts
