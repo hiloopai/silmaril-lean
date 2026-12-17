@@ -33,6 +33,13 @@ theorem outRPlus_eq_none_iff {MR : Machine A (S.withView A) Mem} :
     outRPlus MR c m = none ↔ RPoolFaults MR c m := by
   simp only [outRPlus, Option.map_eq_none_iff, outR_eq_none_iff]
 
+/-- In the nonfaulting set, the deadlock tag witnesses a reachable stuck pool. -/
+theorem deadlock_mem_iff {MR : Machine A (S.withView A) Mem}
+    {O : Set (Option (Option (Res A (X × Mem))))} (ho : outRPlus MR c m = some O) :
+    none ∈ O ↔ RPoolDeadlocks9BA MR c m := by
+  obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp ho
+  simp [withDeadlock]
+
 /-- Erasure cannot mask an RA fault as a nonfaulting outcome set. -/
 theorem erased_eq_none_iff : erased R c m = none ↔ RPoolFaults R.MR c m := by
   simp only [erased, Option.map_eq_none_iff, outRPlus_eq_none_iff]
