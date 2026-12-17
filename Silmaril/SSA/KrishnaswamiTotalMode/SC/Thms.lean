@@ -79,3 +79,11 @@ theorem regT_std {Γ : Ctx sigD16} {ξ : Comp Γ} {l : sigD16.LTy}
 
 end CDerOn
 end SSA.TotalMode.SC.Std
+
+namespace SSA.TotalMode.SC
+
+/-! Standard-model entry points for the selected reading. -/
+
+export SSA.TotalMode.SC.Std.CDerOn (sound_std sound_std_lvl regT_std reg_std)
+
+end SSA.TotalMode.SC

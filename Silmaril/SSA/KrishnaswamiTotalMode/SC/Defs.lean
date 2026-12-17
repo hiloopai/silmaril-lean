@@ -67,3 +67,11 @@ def Sem (E : Bool → EqSemRuns T) : TotalMode.Ref.CJudg T 𝓔 → Prop
 
 end CJudg
 end SSA.TotalMode.Ref
+
+namespace SSA.TotalMode.SC
+
+/-! Short, explicit SC names that do not change field lookup on the shared carrier. -/
+
+export SSA.TotalMode.Ref.CJudg (Safe Valid Sem SafeLvl ValidLvl SemLvl)
+
+end SSA.TotalMode.SC
