@@ -59,8 +59,10 @@ private theorem post : Path machine Std.Fml.sem env (pos reserved returned 3) su
   exact .cons a.1 (.cons b.1 (.cons c.1 (.nil _)))
 
 private theorem sides : track (Sides.start {0}) (prefixRun ++ suffixRun) = ⟨{0, 3}, {3}, {2}⟩ := by
-  simp [prefixRun, suffixRun, track, advance, Sides.start, Sides.add, Sides.after, Sides.selected,
-    MvLbl.made, Lbl.made, script, forked, Cfg.setTok, Cfg.setThr, Cfg.withTbl, withId, Tbl.thIns]
+  simp only [prefixRun, suffixRun, List.cons_append, List.nil_append, track, advance]
+  unfold MvLbl.made
+  simp [Sides.start, Sides.add, Sides.after, Sides.selected, Lbl.made, script, forked,
+    Cfg.setTok, Cfg.setThr, Cfg.withTbl, withId, Tbl.thIns]
 
 public theorem transfer :
     ∃ es t, Path machine Std.Fml.sem (script.test cut) (cut, start, script.atPos cut 0) es t ∧
