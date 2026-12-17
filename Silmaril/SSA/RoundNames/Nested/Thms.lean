@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.RoundNames.Nested.Defs
 import Silmaril.Proofs.SSA.RoundNames.Nested.Order
 import Silmaril.Proofs.SSA.RoundNames.Nested.Run
+import Silmaril.Proofs.SSA.RoundNames.Nested.Offer
 
 public section
 namespace SSA.Pool.RoundNames.Nested
@@ -76,5 +77,32 @@ theorem counterexample (hx : x ∈ D) (hw : w ∈ D) (addr : w ≠ x) (id : w �
         ∀ i ∈ (buried t x w a b).slots, i ≠ .lock b →
           a ∉ ((buried t x w a b).part (E.part q) i).2.2.1.dom :=
   Proofs.counterexample hx hw addr id fit
+
+open PoolTraces.History
+
+variable {x y w t a b c : 𝔸} {D : Finset 𝔸}
+
+theorem offer_named (hy : y ∈ D) (hw : w ∈ D) : (offer y w).Named D :=
+  Proofs.offer_named hy hw
+
+theorem offer_start (ht : t ∈ D) (hx : x ∈ D) (hy : y ∈ D) (hw : w ∈ D) :
+    Start (offer y w) D Tbl.nil t (point x (.num 0)) none none :=
+  Proofs.offer_start ht hx hy hw
+
+theorem offer_fit (distinct : x ≠ y) :
+    Fits meaning (Cfg.one Tbl.nil t (hide x w) (point x (.num 0)) none) ((offer y w).part none) :=
+  Proofs.offer_fit distinct
+
+/-- Even at the first outside deposit of w the whole share of the
+inner lock can still belong to the outer lock. -/
+theorem at_disclosure (distinct : x ≠ y) :
+    ∃ a b c D' τ, a ≠ b ∧
+      Along (machine 𝔸) meaning (offer y w) [offered y w c]
+        (D, Cfg.one Tbl.nil t (hide x w) (point x (.num 0)) none, none) (D', τ, some c) ∧
+      Fits meaning τ (key c (.inl y)) ∧ w ∈ deposited (offered y w c).label ∧
+      τ.lk.val a = some (.inl x, .free (point x (.name w))) ∧
+      τ.lk.val b = some (.inr (a, x), .free (key a (.inl x))) ∧
+      ∀ i ∈ τ.slots, i ≠ .lock b → a ∉ (τ.part (key c (.inl y)) i).2.2.1.dom :=
+  Proofs.at_disclosure distinct
 
 end SSA.Pool.RoundNames.Nested
