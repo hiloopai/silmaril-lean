@@ -61,6 +61,9 @@ is a separate development.
 
 ## SC pool equality on runs
 
+For tree rules that take validity on runs at both endpoints, see
+[Krishnaswami’s later join, detach, lock and read-only laws](comparisons/krishnaswami-law-runs.md).
+
 `PoolEqAtR` compares possible outcomes and stuckness in both
 directions at each admissible environment, part and set of known
 names. The generic results require W1, equivariance, no invention,
