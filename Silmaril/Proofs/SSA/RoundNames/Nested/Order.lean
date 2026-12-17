@@ -144,7 +144,6 @@ private theorem outer_safe (hx : x ∈ D) (ha : a ∈ D) : Safe D (outer x a) (k
   rw [join_func h (join_comm (join_emp _))]
   exact destroy_safe (Finset.mem_union_left _ hx') (Finset.mem_union_left _ ha')
 
-
 private theorem node_congr {a : (TS 𝔸).Act} {κ κ' : (TS 𝔸).R a → Code 𝔸} {p : Resource 𝔸}
     {Q : Set ((TS 𝔸).R a × Resource 𝔸)}
     (hk : FunSupports (↑D : Set 𝔸) κ) (hk' : FunSupports (↑D : Set 𝔸) κ')

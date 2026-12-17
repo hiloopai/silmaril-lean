@@ -9,8 +9,8 @@ payload while leaving the other side, the outer entry and the key intact. -/
 open SSA SSA.Nom SSA.Pool SSA.SepAlg
 open SSA.Pool.RoundNames SSA.Pool.RoundNames.Nested
 open scoped Pointwise ProdAlg
-local instance : SepAlg (Resource Nat) := NomSepAlg.toSepAlg Nat
 
+local instance : SepAlg (Resource Nat) := NomSepAlg.toSepAlg Nat
 
 private abbrev r : Resource Nat := point 1 (.name 3)
 private abbrev r' : Resource Nat := point 1 (.name 6)
