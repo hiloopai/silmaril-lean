@@ -18,6 +18,14 @@ open scoped ProdAlg
 
 noncomputable section
 
+/-- Obtain safety on the shared carrier without changing the caller's rule set. -/
+theorem standardSafety {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
+    {R : Bool → SSA.Ref.CRuleD16 → Prop} (hU : ∀ b, R b .fixUnif → (poolEqRuns 𝔸).Unif)
+    {j : Vff77e904.Ref.CJudg (thr 𝔸) (Vff77e904.SC.Std.eff 𝔸)}
+    (h : Va743ddf4.Ref.CDerOn (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) R j) :
+    V933cfb5a.Ref.CJudg.Safe j :=
+  (V933cfb5a.Ref.CJudg.Sem.valid (V933cfb5a.SC.Std.CDerOn.sound_std hU h)).1
+
 local instance : SepAlg (Part ℕ (Heap ℕ) (thr ℕ).Fml) := NomSepAlg.toSepAlg ℕ
 local instance : SepAlg (LPart ℕ (Heap ℕ) (thr ℕ).Fml) := NomSepAlg.toSepAlg ℕ
 
