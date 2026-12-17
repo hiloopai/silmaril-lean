@@ -199,7 +199,7 @@ lake build --wfail +Silmaril.SSA.Refinement.UniformReserve.Fork.Thms
 lake env lean -DautoImplicit=false -DwarningAsError=true Numeric.lean
 lake env lean -DautoImplicit=false -DwarningAsError=true Joined.lean
 lake env leanchecker --fresh "$m"
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopConversion
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 1 LoopConversion
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
