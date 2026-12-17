@@ -1,0 +1,54 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiLazyBackOk.Thread.PoolLazyBackCase.Thms
+import Silmaril.Proofs.SSA.KrishnaswamiLazyBackOk.Thread.PoolLazyBackEnvE
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Thread/PoolLazyBackEnvE.lean
+   Revision 292a06459da26711d8b4d83684745d756f962404. See NOTICES/KrishnaswamiSSA. -/
+
+public section
+
+universe u
+
+namespace SSA.V292a0645.SC.Pool
+
+open _root_.SSA.Pool
+open _root_.SSA.SC.Pool (markHeld markHeld_empty markHeld_smul stripTok stripTok_empty stripTok_smul LibSt LbThr)
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+section
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {Y Z : Type u}
+  {sem : Fml → Set (Part 𝔸 W Fml)}
+  [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]
+  {M : Machine 𝔸 S W}
+
+variable {E : SSA.Pool.Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {fz : Z → Y}
+  {own : W → Finset 𝔸} {G : Finset 𝔸}
+  {Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop} {bs : List (𝔸 × 𝔸)}
+
+/-- **Case 5c: a move of `E` beside the old threads and the rest.** -/
+theorem back_env_E (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D : Finset 𝔸}
+    {σ σ₁ : Cfg 𝔸 S W Fml Z} {g g₁ z : Part 𝔸 W Fml} {y : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)}
+    {x₁ : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)} {B N : Finset 𝔸} {l : MvLbl 𝔸 W Fml Z}
+    {l₀ : MvLbl 𝔸 W Fml Y} {acc : Bool}
+    (hl : LRel NoRes l l₀)
+    (hE : BsEnv sem E (y.env.pool, y.env.prod, y.env.env) B N l₀ acc
+      (x₁.env.pool, x₁.env.prod, x₁.env.env))
+    (hfp : x₁.env.free = y.env.free ∧ x₁.env.priv = y.env.priv)
+    (hnew : ∀ l', l₀ = .node l' → Disjoint l'.new (y.pool.pool.dom ∪ y.pool.out.dom))
+    (hok : MvOk sem ((SSA.SC.Pool.Env.liberal M sem E fun _ => False).part y.env) l₀
+      ((SSA.SC.Pool.Env.liberal M sem E fun _ => False).part x₁.env))
+    (hprod : BigJoin (y.pool.part ((SSA.SC.Pool.Env.liberal M sem E fun _ => False).part x₁.env)) y.pool.slots x₁.prod)
+    (hkeep : x₁.pool = y.pool ∧ x₁.wait = y.wait ∧ x₁.priv = y.priv ∧ x₁.bound = y.bound ∧
+      x₁.seen = y.seen ∪ B ∪ l.names ∧ x₁.park = y.park)
+    (hzD : supp z.1 ⊆ D) (hg : l.given = ∅ → g = y.shown ∧ g₁ = x₁.shown)
+    (hstp : ∀ (a : 𝔸) (p : Part 𝔸 W Fml), l = .node (.stop a p) → stripTok y.priv p = p) :
+    BackRestAt M sem E fz own G bs gh D σ g z y B N l acc σ₁ g₁ x₁ :=
+  proof_back_env_E H hl hE hfp hnew hok hprod hkeep hzD hg hstp
+
+end
+
+end SSA.V292a0645.SC.Pool
