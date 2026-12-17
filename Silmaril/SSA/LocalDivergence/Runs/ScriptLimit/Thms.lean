@@ -4,6 +4,7 @@ public import Silmaril.SSA.LocalDivergence.Runs.ScriptLimit.Defs
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Reply
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Reading
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Landing
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Preimage
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Limit
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Equation
 
@@ -64,6 +65,23 @@ theorem Cut.land (k : Cut a) (e : Entry sc J d τ v) (hd : FunSupports (↑sc : 
       t.1 ⊆ (a.cores (k.pos+1)).1 ∧ t.2.2 = k.peers.2.2 ∧ Fits (thr A).sem t.2.1 (E.part t.2.2) ∧
       a.landing k.pos k.peers k.image k.part k.token t.2.1 :=
   Proofs.land e hd rep k
+
+/-- A raw projected feedback line in any offered script identifies
+the root and has an invariant preimage at the returned part. -/
+theorem Query.preimage (sq : Square (poolEqRuns A) Q J J' sc c d τ)
+    (e : Entry sc J d τ v) (offer : w.offered c τ) (hi : w.word.active i)
+    {t : A} (label : (w.word.line i).label = .cont t (.inr z) p o) :
+    t = v.root ∧ ∃ x, τ x = z ∧ (x, p) ∈ J :=
+  Proofs.preimage sq e offer hi label
+
+/-- After a renaming in any reply, a source preimage still exists.
+Its private names can avoid an arbitrary finite set chosen at the
+cut. This says nothing about future contacts with those names. -/
+theorem Cut.fresh_input (k : Cut a) (sq : Square (poolEqRuns A) Q J J' sc c d τ)
+    (e : Entry sc J d τ v) (offer : w.offered c τ) (avoid : Finset A) :
+    ∃ x, τ x = k.image ∧ (x, k.part) ∈ J ∧
+      Disjoint (supp x \ (sc ∪ supp k.image ∪ supp k.part)) avoid :=
+  Proofs.fresh_input sq e offer k avoid
 
 /-- An endless backed reply with recurrent outside marks suffices
 even if the root never returns. -/

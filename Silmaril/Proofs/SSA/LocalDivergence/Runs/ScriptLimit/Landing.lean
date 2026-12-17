@@ -85,7 +85,7 @@ private theorem selected {u t : ScriptLimit.Core A (Y ⊕ Z)}
     | mk fit act fresh => exact ih.trans (Sys.Reach.step (.inl (.mk fit act fresh)))
 
 omit [Nominal A Y] [Nominal A Z] in
-private theorem collected {b b' : Cfg A (model A).sig (Heap A) (thr A).Fml (Y ⊕ Z)}
+theorem collected {b b' : Cfg A (model A).sig (Heap A) (thr A).Fml (Y ⊕ Z)}
     {g g' : Owned A} {l : MvLbl A (Heap A) (thr A).Fml (Y ⊕ Z)} {t : A}
     (h : Move (thr A).sem b g l b' g') (eq : l = .cont t (.inr z) p o) :
     b.out.val t = some (.inr z, p) ∧ b.tok.val t = o ∧ (b.dropOut t).dropTok t = b' := by
