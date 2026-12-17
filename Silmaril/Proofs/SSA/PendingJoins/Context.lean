@@ -54,9 +54,17 @@ theorem cancel (side : Frees) (h : D (.reg .part L r F ε)) :
   rw [alloc_preAt, liftA_emp, Std.emp_star] at e
   exact .transReg e (.law' (.ax (.allocFree (numT 0) r)) (allocate (free_ty x (g.wk' ax_substClosed .unit))) h)
 
-theorem blocked (l : Arg Γ) (γ : (model N).env Γ) (w : Heap N) (h : (model N).val l γ ∈ w.dom) :
-    (model N).Mt.step (inhaleA (.unit : sig.Ty) (((ptAny l).wk (A := .unit)).fam γ)) w = some ∅ := by
+theorem blocked_iff (l : Arg Γ) (γ : (model N).env Γ) (w : Heap N) :
+    (model N).Mt.step (inhaleA (.unit : sig.Ty) (((ptAny l).wk (A := .unit)).fam γ)) w = some ∅ ↔
+      (model N).val l γ ∈ w.dom := by
   rw [fam_ptAny_wk]
-  exact HeapInterference.inhale_empty _ none w h
+  let a := (model N).val l γ
+  refine ⟨fun h => ?_, HeapInterference.inhale_empty _ none w⟩
+  by_contra hn
+  rw [Machine.withGhostT_step_inhale] at h
+  change some (inhaleSet (ptAnyF a) w) = some ∅ at h
+  have e := inhaleSet_nonempty w2 (ptAnyF a) (a := PUnit.unit) ⟨.num 0, rfl⟩
+    ⟨_, Heap.join_single hn (.num 0)⟩
+  exact e.ne_empty (Option.some.inj h)
 
 end Silmaril.SSA.PendingJoins.Arguments

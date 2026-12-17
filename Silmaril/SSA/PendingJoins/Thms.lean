@@ -92,10 +92,11 @@ theorem handoff_eq (side : Frees) (l : Arg Γ) (F : CAssn (thr N) Γ) :
     D (.eqReg true (done F) (handoff side l) (clear l) ((owns l).star F)) :=
   Arguments.handoff_eq side l F
 
-/-- The actual inhale in `borrow` has no outcomes as long as the address is occupied. -/
-theorem blocked (l : Arg Γ) (γ : (model N).env Γ) (w : Heap N) (h : (model N).val l γ ∈ w.dom) :
-    (model N).Mt.step (inhaleA (.unit : sig.Ty) (((ptAny l).wk (A := .unit)).fam γ)) w = some ∅ :=
-  Arguments.blocked l γ w h
+/-- Domain membership exactly characterizes blocking. A stored pointer alone does not block. -/
+theorem blocked_iff (l : Arg Γ) (γ : (model N).env Γ) (w : Heap N) :
+    (model N).Mt.step (inhaleA (.unit : sig.Ty) (((ptAny l).wk (A := .unit)).fam γ)) w = some ∅ ↔
+      (model N).val l γ ∈ w.dom :=
+  Arguments.blocked_iff l γ w
 
 variable {k : sig.LTy} {L : LTyR (thr N).parts Γ k} {u v : CTm (thr N) Γ k .reg} {δ : Fx}
 
