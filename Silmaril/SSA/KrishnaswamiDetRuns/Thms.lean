@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.KrishnaswamiDetRuns.Thread.Thms
 public import Silmaril.SSA.KrishnaswamiDetRuns.Std.SoundOrderEq.Thms
-public import Silmaril.SSA.KrishnaswamiDetRuns.Std.SoundRunsOrder.Thms
+public import Silmaril.SSA.KrishnaswamiDetRuns.Std.EqPoolRunsTot.Thms
 public import Silmaril.SSA.KrishnaswamiDetRuns.RA.SafetyInstOrder.Thms
 public import Silmaril.SSA.KrishnaswamiDetRuns.Compatibility.Thms
 
