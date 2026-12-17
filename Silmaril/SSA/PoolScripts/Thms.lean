@@ -10,6 +10,7 @@ import Silmaril.Proofs.SSA.PoolScripts.Relabel
 import Silmaril.Proofs.SSA.PoolScripts.Replace
 import Silmaril.Proofs.SSA.PoolScripts.Characterize
 import Silmaril.Proofs.SSA.PoolScripts.Selection
+import Silmaril.Proofs.SSA.PoolScripts.Schedule
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, SC Unif §4.15 (T1–3).
 See the [guide](../../../docs/ssa/ssa-v2/comparisons/pool-scripts.md). -/
@@ -333,6 +334,8 @@ theorem dead_iff (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
       (∀ b r, ¬ (W3 M sem E).m v b r) :=
   Proofs.dead_iff hw hm hs hj hd
 
+section Selections
+
 omit [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] [Nominal A X] in
 /-- An arbitrary set of initial thread ids determines a split. -/
 theorem split (keep : A → Bool) (σ : Cfg A S W F X) : Split σ (select keep σ) (others keep σ) :=
@@ -364,5 +367,66 @@ theorem characterize (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.N
       ((sys M sem E).Inf (D, σ, a) ↔ ∃ w, Visible w D ∧ Stream M sem E v w ∧ w.marked) ∧
       ((sys M sem E).Div (D, σ, a) ↔ Divergent M sem E v) :=
   Proofs.characterize hw hm hn keep hk hs
+
+end Selections
+
+variable {l : Option (PoolTraces.Letter E)}
+
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+/-- A tick with a prescribed letter is a transition of the actual system. -/
+theorem Tick.reach (h : Tick M sem E u₀ l u₁) : (sys M sem E).Reach u₀ u₁ :=
+  Proofs.tick_reach h
+
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+/-- Every ambient move has a concrete letter, including its actual mark. -/
+theorem Tick.of_move {b : Bool} (h : (sys M sem E).move u₀ b u₁) :
+    ∃ e : PoolTraces.Letter E, e.mark = b ∧ Tick M sem E u₀ (some e) u₁ :=
+  Proofs.tick_of_move h
+
+/-- Cut a prescribed finite or infinite schedule without changing any outside event. -/
+theorem cut_schedule (hw : NomSepAlg.W1 A W) {us : ℕ → Whole S E} {live : ℕ → Prop}
+    {events : ℕ → Option (PoolTraces.Letter E)} (hs : Sound M sem E (us 0))
+    (hj : JRel sem E (us 0) v) (hd : (us 0).1 = v.1)
+    (hr : ∀ i, live i → Tick M sem E (us i) (events i) (us (i+1))) :
+    ∃ vs : ℕ → Apart S E, vs 0 = v ∧ ∀ i, (∀ j < i, live j) →
+      JRel sem E (us i) (vs i) ∧ (us i).1 = (vs i).1 ∧
+      (live i → CutTick M sem E (vs i) (events i) (vs (i+1))) :=
+  Proofs.cut_schedule hw hs hj hd hr
+
+omit [Nominal A X]
+
+/-- Join a concrete schedule tick for tick with the very same outside letters. -/
+theorem join_schedule (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
+    {vs : ℕ → Apart S E} {live : ℕ → Prop} {events : ℕ → Option (PoolTraces.Letter E)}
+    (hj : JRel sem E u₀ (vs 0))
+    (hr : ∀ i, live i → CutTick M sem E (vs i) (events i) (vs (i+1))) :
+    ∃ us : ℕ → Whole S E, us 0 = u₀ ∧ ∀ i, (∀ j < i, live j) →
+      JRel sem E (us i) (vs i) ∧ (live i → Tick M sem E (us i) (events i) (us (i+1))) :=
+  Proofs.join_schedule hw hm hj hr
+
+/-- Recognize a selected stretch followed by a sibling step or a specific outside move. -/
+theorem boundary_iff {x y : Side S E} :
+    Boundary M sem E (s.withEnv x) l (t.withEnv y) ↔
+      ∃ e, e.outside = l.map PoolTraces.Letter.mark ∧
+        Source M sem (gate E l) x e y ∧ Pass M sem s x.2.1 e t y.2.1 :=
+  Proofs.boundary_iff
+
+/-- Characterize precisely the scripts of a run at its given boundaries.
+The optional outside letters also record a result taken from a sibling. -/
+theorem record_trace {live : ℕ → Prop} {events : ℕ → Option (PoolTraces.Letter E)} :
+    (∀ i, live i → Boundary M sem E ((xs i).withEnv (q i)) (events i)
+        ((xs (i+1)).withEnv (q (i+1)))) ↔
+      ∃ w, w.active = live ∧ Recording M sem E w xs q ∧ Prescribed M sem E w q events :=
+  Proofs.record_trace
+
+/-- Join a new reading with the prescribed outside trace.
+Only positions of visible letters are shared between the two schedules. -/
+theorem Recording.stitch_trace (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
+    {events : ℕ → Option (PoolTraces.Letter E)} (h : Recording M sem E w xs q)
+    (trace : Prescribed M sem E w q events) (hj : JRel sem E u₀ ((xs 0).withEnv (q 0))) :
+    ∃ us : ℕ → Whole S E, us 0 = u₀ ∧ ∀ i, (∀ j < i, w.active j) →
+      JRel sem E (us i) ((xs i).withEnv (q i)) ∧
+      (w.active i → ∃ r, (sys M sem E).SReach (us i) r ∧ Tick M sem E r (events i) (us (i+1))) :=
+  Proofs.stitch_trace hw hm h trace hj
 
 end SSA.PoolScripts

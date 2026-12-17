@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.PoolScripts.Defs
 import Silmaril.Proofs.SSA.PoolScripts.Pass
+import Silmaril.Proofs.SSA.PoolScripts.Sequence
 
 public section
 namespace SSA.PoolScripts.Proofs
@@ -35,7 +36,7 @@ private def only (E : Pool.Env A W F X) (e : Line A W F X) (b : Bool) : Pool.Env
     B = e.made ∧ N = e.learnt ∧ Projects l e.label⟩
 
 omit [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] in
-private theorem jrel_move (hj : JRel sem E u₀ v)
+theorem jrel_move (hj : JRel sem E u₀ v)
     (mv : E.Q → Finset A → Finset A → MvLbl A W F X → Bool → E.Q → Prop) :
     JRel sem ⟨E.Q, E.part, mv⟩ u₀ v := by
   cases hj with
@@ -90,26 +91,12 @@ theorem stitch (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
     ∃ us : ℕ → Whole S E, us 0 = u₀ ∧ ∀ i, (∀ k < i, w.active k) →
       JRel sem E (us i) ((xs i).withEnv (q i)) ∧
       (w.active i → Joined M sem E (us i) (w.line i) (us (i+1))) := by
-  let good i u := JRel sem E u ((xs i).withEnv (q i))
-  have next : ∀ i u, ∃ v, good i u → w.active i →
-      Joined M sem E u (w.line i) v ∧ good (i+1) v := by
-    intro i u
-    by_cases hx : good i u ∧ w.active i
-    · have hp := h.pass i hx.2
-      rw [← h.frame i, ← h.frame (i+1)] at hp
-      obtain ⟨y, hy⟩ := merge_event hw hm (h.source i hx.2) hp hx.1
-      exact ⟨y, fun _ _ => hy⟩
-    · exact ⟨u, fun a b => (hx ⟨a,b⟩).elim⟩
-  let us : ℕ → Whole S E := Nat.rec u₀ (fun i u => (next i u).choose)
-  have ok : ∀ i, (∀ k < i, w.active k) → good i (us i) := by
-    intro i
-    induction i with
-    | zero => exact fun _ => hj
-    | succ i ih =>
-      intro hi
-      exact ((next i (us i)).choose_spec (ih (fun k hk => hi k (Nat.lt_succ_of_lt hk)))
-        (hi i (Nat.lt_succ_self _))).2
-  exact ⟨us, rfl, fun i hi => ⟨ok i hi, fun hk => ((next i (us i)).choose_spec (ok i hi) hk).1⟩⟩
+  refine follow (ok := fun i u => JRel sem E u ((xs i).withEnv (q i)))
+    (edge := fun i u v => Joined M sem E u (w.line i) v) hj ?_
+  intro i u hu hi
+  have hp := h.pass i hi
+  rw [← h.frame i, ← h.frame (i+1)] at hp
+  exact merge_event hw hm (h.source i hi) hp hu
 
 omit [∀ k, Nominal A (S.Arg k)] in
 theorem joined_move (h : Joined M sem E u₀ e u₁) {b : Bool} (hb : e.outside = some b) :

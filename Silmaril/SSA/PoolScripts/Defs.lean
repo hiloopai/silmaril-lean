@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeR.Thms
+public import Silmaril.SSA.PoolTraces.Defs
 
 /-!
 # Scripts of SC pool runs
@@ -227,5 +228,42 @@ def select (keep : A → Bool) (σ : Cfg A S W F X) : Cfg A S W F X :=
 /-- The complementary initial threads, results and tokens, with the rest. -/
 def others (keep : A → Bool) (σ : Cfg A S W F X) : Cfg A S W F X :=
   ⟨Tbl.nil, mask (!keep ·) σ.pool, mask (!keep ·) σ.tok, mask (!keep ·) σ.out, σ.rest⟩
+
+/-- Preserve a prescribed outside letter, including both endpoints, even
+if the selected pool sees it as quiet. `none` describes a pool tick. -/
+def gate (E : Pool.Env A W F X) (l : Option (PoolTraces.Letter E)) : Pool.Env A W F X :=
+  ⟨E.Q, E.part, fun q B N a b q' =>
+    ∃ e, l = some e ∧ q = e.src ∧ B = e.made ∧ N = e.learnt ∧
+      a = e.label ∧ b = e.mark ∧ q' = e.dst⟩
+
+/-- An actual tick with a prescribed outside event. -/
+def Tick (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (u : Whole S E) (l : Option (PoolTraces.Letter E)) (u' : Whole S E) : Prop :=
+  match l with
+  | none => (sys M sem E).step u u'
+  | some e => (sys M sem (gate E l)).move u e.mark u'
+
+/-- Reading of the same tick from a selected pool. -/
+def CutTick (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (v : Apart S E) (l : Option (PoolTraces.Letter E)) (v' : Apart S E) : Prop :=
+  match l with
+  | none => (W3 M sem E).joined.step v v'
+  | some e => (W3 M sem (gate E l)).m v e.mark v'
+
+/-- A stretch of selected steps ending at a cut boundary. Here `none`
+requires a sibling step, so every boundary corresponds to a visible move. -/
+def Boundary (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (v : Apart S E) (l : Option (PoolTraces.Letter E)) (v' : Apart S E) : Prop :=
+  ∃ r, Relation.ReflTransGen (W3 M sem E).a v r ∧
+    match l with
+    | none => (W3 M sem E).b r v'
+    | some e => (W3 M sem (gate E l)).m r e.mark v'
+
+/-- Full outside letters backing a script. The witness is indexed by
+visible moves, independent of the selected pool's internal schedule. -/
+def Prescribed (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (w : Script A W F X) (q : ℕ → Side S E) (events : ℕ → Option (PoolTraces.Letter E)) : Prop :=
+  ∀ i, w.active i → (w.line i).outside = (events i).map PoolTraces.Letter.mark ∧
+    Source M sem (gate E (events i)) (q i) (w.line i) (q (i+1))
 
 end SSA.PoolScripts

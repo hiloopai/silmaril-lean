@@ -91,4 +91,27 @@ theorem infinite_sequence (h : T.Inf x) :
         exact ⟨j, Nat.le_trans (Nat.le_succ _) hj, hb⟩
   exact ⟨fun i => (a i).val.1, b ∘ a, rfl, fun i => hf (a i), fun i => recur _ i le_rfl⟩
 
+/-- Choose one sequence recursively. Every live prefix satisfies the
+invariant, including the last position of a finite schedule. -/
+theorem follow {ok : ℕ → V → Prop} {live : ℕ → Prop} {edge : ℕ → V → V → Prop}
+    (start : ok 0 x) (next : ∀ i u, ok i u → live i → ∃ v, edge i u v ∧ ok (i+1) v) :
+    ∃ us : ℕ → V, us 0 = x ∧ ∀ i, (∀ k < i, live k) →
+      ok i (us i) ∧ (live i → edge i (us i) (us (i+1))) := by
+  have total : ∀ i u, ∃ v, ok i u → live i → edge i u v ∧ ok (i+1) v := by
+    intro i u
+    by_cases h : ok i u ∧ live i
+    · obtain ⟨v, hv⟩ := next i u h.1 h.2
+      exact ⟨v, fun _ _ => hv⟩
+    · exact ⟨u, fun a b => (h ⟨a, b⟩).elim⟩
+  let us : ℕ → V := Nat.rec x (fun i u => (total i u).choose)
+  have inv : ∀ i, (∀ k < i, live k) → ok i (us i) := by
+    intro i
+    induction i with
+    | zero => exact fun _ => start
+    | succ i ih =>
+      intro hi
+      exact ((total i (us i)).choose_spec (ih (fun k hk => hi k (Nat.lt_succ_of_lt hk)))
+        (hi i (Nat.lt_succ_self _))).2
+  exact ⟨us, rfl, fun i hi => ⟨inv i hi, fun hk => ((total i (us i)).choose_spec (inv i hi) hk).1⟩⟩
+
 end SSA.PoolScripts.Proofs
