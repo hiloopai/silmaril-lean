@@ -72,7 +72,7 @@ theorem equalLevels :
   let R : F := ⟨.emp, 0⟩
   obtain ⟨p, _, h₁, h₂⟩ := SSA.SC.Pool.exists_two_cells
     (emp : Part ℕ (Heap ℕ) F) R R (by decide : 1 ≠ 2)
-  let D := insert 1 (insert 2 (supp p))
+  let D : Finset ℕ := insert 1 (insert 2 (supp p))
   refine ⟨D, p, by intro a ha; simp [D, ha], ?_⟩
   exact SSA.SC.Pool.totBelow_ar2 (M := M) (x := PUnit.unit) (lvl := (thr ℕ).lvl)
     Heap.w1 (Model.mt_persAct SSA.Std.localActD16 Heap.w1)

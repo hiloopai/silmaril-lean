@@ -25,7 +25,7 @@ serve all ceilings and locksets allowed by that holding.** They may
 vary with the holding, the initial reservation and the environment.
 R3 applies [the earlier closed transfer theorem](krishnaswami-total-runs.md)
 to each singleton precondition, then combines the framed triples.
-There is no global choice of a witness for the whole precondition.
+The proof needs no single tree that works for the whole precondition.
 
 ## Choosing the theorem
 
@@ -41,8 +41,9 @@ There is no global choice of a witness for the whole precondition.
 
 R3 and R8 require inhabited formulas, equivariance, no invention,
 W1 (supports take unions under joins) and I0 (a defined action has
-a response). R3 asks for finite support of the return post. R8
-derives it from the closed assertion. For every compatible frame
+a response). In R3, `retPost True 𝒬` requires an empty lockset at
+return as well as membership in `𝒬`. R3 asks for finite support of
+`𝒬`. R8 derives it from the closed assertion. For every compatible frame
 the scheduler cannot fault, diverge or block. Each nominal return
 preserves the frame and satisfies the projected post. `plus` asks
 for a satisfying part of the final owned world.
