@@ -10,7 +10,7 @@ separate question.
 [Neel Krishnaswami][credit] proposed both results in *ssa-v2*,
 `notes/concurrent/total-runs.md` §§1.4, 3.4 and 6 at
 `d074be4b2ee66ad5192b7889c8ffc0100a9e300d`. He labels them P1 and P2.
-Those passages are unchanged at `014e1d3abdbd796da37553646f2c993516745ff8`.
+Those passages are unchanged at `b0560279ae0041ad8f793478473b08c933f2d774`.
 The following independent Silmaril proofs use his SC pool, scheduler
 and ordinal ranks. They leave the five observations and the typing
 rules unchanged.

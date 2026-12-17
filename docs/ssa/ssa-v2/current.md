@@ -17,11 +17,11 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger includes [public releases through `246ff695ac`](https://github.com/hiloopai/silmaril-lean/commit/246ff695ace731a210115c6693977b4a9bd335c6)
+This ledger includes [public releases through `91a53a96eb`](https://github.com/hiloopai/silmaril-lean/commit/91a53a96eb75bfc27a9c1323e3a6064828b06682)
 on 17 December 2026 and Silmaril’s [proofs of P1 and P2 for total
 runs](comparisons/total-runs.md). The source pin for the 46 notes and
-870 Lean modules is `014e1d3abdbd796da37553646f2c993516745ff8`.
-Krishnaswami [repairs a replay argument about live children](comparisons/replay-eeb02c8d.md)
+874 Lean modules is `b0560279ae0041ad8f793478473b08c933f2d774`.
+Krishnaswami [completes the revised proof of deterministic reversal](#two-definitions-of-determinacy)
 and [removes the last premise on his closed heap example](#getting-the-joint-conclusion-from-a-standard-derivation).
 His [proposal for total triples](#total-triples-on-runs) leaves the
 calculus unchanged.
@@ -165,7 +165,12 @@ What would a failure on the standard heap require?
   exposure of a private name after every sufficiently long batch.
 
 The [historical four tests](comparisons/uniform-swap.md) have a separate
-theorem. [General SC uniformity is false](comparisons/outer-uniformity.md).
+theorem. **Unrestricted uniformity is false in general.** A
+[local history model](comparisons/history-uniformity.md) refutes
+both five-test versions, with threadwise safety and with validity
+on runs. A fresh substitute for a name can break compatibility
+with the frame. The [four-test refutation](comparisons/outer-uniformity.md)
+uses the same model. None settles the standard heap question.
 
 **Effectful conversion.** See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map)
 and [case (b)](comparisons/loop-retraction.md). In case (c), the
@@ -206,9 +211,9 @@ reach live feedback at every finite depth.
 [Rule checks on semantic premises](#satisfaction-of-the-revised-laws)
 include uniformity. Arbitrary semantic premises can [invalidate total
 read-only invariance](comparisons/total-invariant-on-runs.md).
-For [deterministic reversal](#two-definitions-of-determinacy)
-the standard heap is settled. See [§7.14](comparisons/replay-eeb02c8d.md)
-for the general machine question.
+[Generic deterministic reversal](#two-definitions-of-determinacy)
+is proved for the revised predicate. Whether all models admit a
+**single** deterministic base bound is a different question.
 
 **Earlier rule tables.** Three smaller problems have different
 hypotheses from the general refutations.
@@ -617,7 +622,7 @@ proves that `r ⊕ s = s` exactly when `r = s`. Totality may use
 a different exit contract. The proof needs no effect or totality
 of `r`. `SSA.RunEffects.DetChoice.standard` discharges the
 earlier `DetSoundOrder` for the heap. `pool` works under the
-five model laws in the reversal question below.
+machine laws of [the earlier choice theorem](deterministic-choice.md).
 
 Fourteen Lean files change in the source at `4b3f8f5b`.
 Six more contain definitions or theorem types depending on `DetR`
@@ -650,15 +655,35 @@ a lock. The two versions have different composition laws.
 | [Silmaril’s two predicates](comparisons/deterministic-through.md) | `SSA.Pool.DetThru` is the **original** test. `DetThruDone` is the revised test. `clean` identifies the shape of any solo empty endpoint. T1 uses persistence of the actions in the tree. |
 | [Revised composition](comparisons/deterministic-done-bind.md) | `DetThruDone.seq` and `.dagger` prove T4 and T5 for the induction on `DetR`. They use validity, W1, equivariance, persistence and no invention. Use `.loop` instead of `.dagger` to omit support of the body function and entry. Supply validity of the loop and check **all** invariant entries. None of these rules needs I0. |
 
-[Silmaril’s T2, T3 and T7](comparisons/deterministic-through.md#refinement-and-auxiliary-names)
-cover both endpoint predicates. `.reverse_of_quiet` tests upper
-nondivergence only at fitting quiet starts. For T6, `.of_single`
-uses a base bound and `.standard` obtains one on the heap.
+**T6 and generic reversal are proved.** Import
+[`Silmaril.SSA.DeterministicThrough.Inductive.Thms`](comparisons/deterministic-through.md#inductive-determinacy-t6-and-the-converse-c).
+Silmaril’s `SSA.Pool.DetThruDone.of_detR` uses W1, equivariance
+of the machine and formulas, no invention, persistence of actions
+and I0. `reverse_of_inductive` tests upper nondivergence only
+at fitting quiet starts. The order supplies code support. The
+initial part need not be supported at the minimum reservation.
+`detConv_of_progress` gives the exact source proposition.
+[`DetThru.iff_done`](../../../Silmaril/SSA/DeterministicThrough/Compatibility/Thms.lean)
+identifies Krishnaswami’s revised test with `DetThruDone`.
+A deterministic single witness is unnecessary.
 
-At this cutoff the remaining general step is T6, obtaining revised
-replay for every supported inductively deterministic thread. T7 then
-reverses refinement under the nonblocking and nondivergence tests.
-The standard heap proof above avoids this induction.
+**Krishnaswami’s proofs at `b0560279`.** These are source
+declarations in `lean/SSA/SC/`. The public results above
+have independent proofs. Compare the hypotheses before
+substituting one rule for another.
+
+| Source module | Conclusion and comparison |
+| --- | --- |
+| `Thread/DetThruSeq` | T4, `DetThru.bind`. The continuation is supported and must pass if the intermediate post holds at **some larger or equal** reservation. Silmaril’s `.seq` needs no global continuation support and checks the post at the current reservation. |
+| `Thread/DetThruLoop` | T5, `DetThru.dagger`. Assumes a growing invariant, support of the body and entry, and loop validity. For replay it checks parts supported at their reservation. Silmaril’s `.dagger` drops growth and loop validity but checks replay at **all** admitted parts of each supported entry. |
+| `Thread/DetThruAll` | T6, `DetR.thru`, then `Pool.detConv`. Krishnaswami uses locality of all actions, which implies persistence. `Machine.Sched.not_detR` excludes scheduler choice at parts with a fitting start. |
+| `Std/DetConv` | `detConv_std`, `detSoundOrder` and `flip_not_detR` on the standard heap. `CDerOn.soundOrder_std_det` and `CEq.sound_std_order_det` retain the two checks for enabled `fixUnif` and `roInv`. |
+
+This source revision adds the four modules above, updates
+`Thread/DetThruOrder`, `Thread/DetThruThr`, the SC root, the
+layout and five notes. Its Lean and notes trees are
+`bd9f3cf1c906a8c3ef95a4deb3295ca469c4796f` and
+`18b2c8d615b69411988da4511c662794c4e6f8d6`.
 
 ### Getting the joint conclusion from a standard derivation
 
@@ -725,7 +750,7 @@ result or part stays admitted as more names become known.
 | Sequencing | No growth premise | The intermediate return and final stop posts grow. |
 | Loop | Both the invariant and exit post grow. | Only the invariant must grow. |
 
-**Source update at `014e1d3a`.** Krishnaswami shares the
+**Source update at `014e1d3abdbd796da37553646f2c993516745ff8`.** Krishnaswami shares the
 stage 1 and run proofs of deadlock, fork movement and observation.
 In the source, use `RelRuns.settle`, `.run_reaches` and
 `.not_enabled` for the deadlock argument. `Cfg.setThr_comm`
