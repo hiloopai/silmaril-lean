@@ -7,6 +7,7 @@ public import Silmaril.SSA.LoopConversion.Backup.Thms
 public import Silmaril.SSA.LoopConversion.Alternatives.Thms
 public import Silmaril.SSA.LoopConversion.Flush.Thms
 public import Silmaril.SSA.LoopConversion.Flush.Choice.Thms
+public import Silmaril.SSA.LoopConversion.Range.Thms
 
 /-!
 # Silent loop conversion on an owned footprint
