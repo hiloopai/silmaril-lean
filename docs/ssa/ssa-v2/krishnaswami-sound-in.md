@@ -85,11 +85,17 @@ the relevant rules enabled, the next step is to prove
 - For `det`, the existing `Pool.DetConv` asks for nondivergence
   beside arbitrary environments and tables. In
   `SC/Thread/PoolTotClDiv.lean`, `TotCl.not_divAt` requires a
-  start with an enlarged set of known names, a fitting pool and
+  permutation action on the environment states, a start with a
+  superset of the known names, a fitting pool and a
   compatible stop postcondition, as well as W1, persistent actions,
   equivariance of machine and formula interpretation, and no invention.
   Section 7.12 proposes restricting the converse to such starts
-  (`DetConvStart`). This revision does not implement that adaptation.
+  (`DetConvStart`). Look at `hndc` in `DetThru.conv`
+  (`SC/Thread/DetThruOrder.lean`). The call to `hnd` there already
+  has a start and fit. In `SC/Conc/DetOrder.lean`,
+  `pool_detSoundOrder` picks an allowed level and lockset with
+  `exists_allows`. At that pair `scTotCl` has an empty stop
+  postcondition. This pin does not implement the revised converse.
 - For `discard`, `TotCl.ends_of_ro` gives a return above the tree
   in the run order given a start, read-only effect, the model
   assumptions and an empty stop postcondition.
@@ -109,7 +115,10 @@ jumps to it. It derives a ghost choice equation using the flip law,
 applies `det`, and transfers the strong effect to a total typing at
 either premise flag. The precondition holds everywhere. It applies
 all three callers on the standard heap, excluding only `fixUnif`
-and `roInv`, and proves the general partial-mode bridge separately.
+and `roInv`. In a separate derivation, `chosenTotal` applies
+`soundIn` directly to the jump with **any** moded safety whose
+partial relation is `scRuns`. It uses `partialRuns` and keeps
+`roInv` enabled, excluding `law`, `det` and `fixUnif`.
 The [audit][audit] checks public owners, old and new types, direct
 proof dependencies and transitive axioms.
 

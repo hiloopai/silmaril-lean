@@ -42,7 +42,9 @@ private def owners (env : Environment) : IO Unit := do
       else `SC.Conc.SoundRunsOrder
     unless srcMod.toName == `SSA ++ srcStem do throw <| IO.userError s!"Wrong source for {n}"
     let stem := if isSound then srcStem else `SC.Conc.TotalMode
-    expected := expected.insert n (root ++ stem ++ (if c.isTheorem then `Thms else `Defs))
+    let defs := ["SafeT", "ValidT", "ToRunsPart", "SatOrderIn", "DetSoundOrderIn"]
+    let leaf := if defs.contains n.getString! then `Defs else `Thms
+    expected := expected.insert n (root ++ stem ++ leaf)
     if isSound then
       let orig := old ++ Name.mkSimple n.getString!
       let before ← get env orig
@@ -56,7 +58,7 @@ private def owners (env : Environment) : IO Unit := do
     for c in data.constants do
       if let some owner := expected[c.name]? then
         unless m.module == owner && !seen.contains c.name do
-          throw <| IO.userError s!"Unexpected owner for {c.name}"
+          throw <| IO.userError s!"Unexpected owner for {c.name} in {m.module}, expected {owner}"
         seen := seen.insert c.name
   unless expected.size == 24 && seen.size == expected.size do throw <| IO.userError "Missing rows"
   IO.println "24 unique public owners. Only soundIn changes type among the four shared names."

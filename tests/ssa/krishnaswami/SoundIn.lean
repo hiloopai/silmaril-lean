@@ -18,6 +18,30 @@ open Designated Designated.Ref Designated.SC Designated.SC.Std
 open Nom SepAlg
 open scoped ProdAlg
 
+/-- The bridge needs no inclusion from the chosen total relation to scTot. -/
+theorem partialRuns {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig}
+    {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type} [NomSepAlg 𝔸 W]
+    {I : Model 𝔸 𝒟 W} {T' : ThrModel I.toInterpretation 𝒩}
+    {Sg : Specs I.toInterpretation} (𝒮 : Specified.Ref.Safety.Moded T' Sg.lift)
+    (𝓔 : Vff77e904.Ref.CEffAlg T') (h : (𝒮.rel .part).toSafeRel = scRuns T') :
+    V8360033b.Ref.Safety.Moded.ToRunsPart 𝒮 𝓔 := by
+  intro j hj
+  cases j with
+  | reg μ L r P ε =>
+    cases μ with
+    | part => change (scRuns T').ValidReg L r P; rw [← h]; exact hj
+    | tot => exact hj
+  | lab μ L t M =>
+    cases μ with
+    | part => change (scRuns T').ValidLab L t M; rw [← h]; exact hj
+    | tot => exact hj
+  | eqReg b L r r' P =>
+    change (scRuns T').ValidReg L r P ∧ (scRuns T').ValidReg L r' P
+    rw [← h]; exact hj
+  | eqLab b L t t' M =>
+    change (scRuns T').ValidLab L t M ∧ (scRuns T').ValidLab L t' M
+    rw [← h]; exact hj
+
 noncomputable section
 
 private abbrev T := thr ℕ
@@ -84,36 +108,26 @@ theorem erased (b : Bool) : J.SemIn (V63e9a0d7.Ref.raRunsSafety (RAV.overT ℕ) 
   V8360033b.Ref.CDerOn.sound_ra (RAV.overT ℕ) E specs_valid (Vff77e904.SC.Std.eff_actValid ℕ)
     not_blocked laws order det unif unifN (recovered b)
 
+-- Keep partial read-only invariance enabled. Only the two new total-premise
+-- obligations and unrestricted uniformity are excluded in this application.
+private abbrev basic (_ : Bool) (c : SSA.Ref.CRuleD16) :=
+  c ≠ .law ∧ c ≠ .det ∧ c ≠ .fixUnif
+
+theorem chosenTotal (𝒮 : Specified.Ref.Safety.Moded T (specs ℕ).lift)
+    (hp : (𝒮.rel .part).toSafeRel = scRuns T) :
+    (𝒮.rel .tot).toSafeRel.ValidReg out jump pre ∧ V4b3f8f5b.SC.CEffRegR out jump pre Fx.one := by
+  have d : Va743ddf4.Ref.CDerOn (specs ℕ).lift alg (ax ℕ) basic J :=
+    .app (by decide) .tot (.fst (by decide) .tot
+      (.pair (by decide) .tot (.stoup (by decide) .tot) (.stoup (by decide) .tot))) .unit (Fx.le_refl _)
+  have hr : V4b3f8f5b.Ref.SafeRel.RoInvAtR (𝒮.rel .part).toSafeRel .part := by
+    rw [hp]
+    exact V4b3f8f5b.Ref.scRuns_roInvAtR Heap.w1
+  exact V8360033b.Ref.CDerOn.soundIn 𝒮 E (R := basic)
+    SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16
+    specs_valid (Vff77e904.SC.Std.eff_actValid ℕ) not_blocked
+    (fun _ h => (h.1 rfl).elim) (fun b _ => order b (by simp [rules]))
+    (fun _ h => (h.2.1 rfl).elim) (fun _ h => (h.2.2 rfl).elim)
+    (fun b _ => unifN b (by simp [rules])) (fun _ _ => hr) (partialRuns 𝒮 alg hp) d
+
 end
-end SSA.SoundInClient
-
-namespace SSA.SoundInClient
-
-open Designated Designated.Ref Designated.SC Nom SepAlg
-open scoped ProdAlg
-
-/-- The bridge needs no inclusion from the chosen total relation to scTot. -/
-theorem partialRuns {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig}
-    {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type} [NomSepAlg 𝔸 W]
-    {I : Model 𝔸 𝒟 W} {T' : ThrModel I.toInterpretation 𝒩}
-    {Sg : Specs I.toInterpretation} (𝒮 : Specified.Ref.Safety.Moded T' Sg.lift)
-    (𝓔 : Vff77e904.Ref.CEffAlg T') (h : (𝒮.rel .part).toSafeRel = scRuns T') :
-    V8360033b.Ref.Safety.Moded.ToRunsPart 𝒮 𝓔 := by
-  intro j hj
-  cases j with
-  | reg μ L r P ε =>
-    cases μ with
-    | part => change (scRuns T').ValidReg L r P; rw [← h]; exact hj
-    | tot => exact hj
-  | lab μ L t M =>
-    cases μ with
-    | part => change (scRuns T').ValidLab L t M; rw [← h]; exact hj
-    | tot => exact hj
-  | eqReg b L r r' P =>
-    change (scRuns T').ValidReg L r P ∧ (scRuns T').ValidReg L r' P
-    rw [← h]; exact hj
-  | eqLab b L t t' M =>
-    change (scRuns T').ValidLab L t M ∧ (scRuns T').ValidLab L t' M
-    rw [← h]; exact hj
-
 end SSA.SoundInClient
