@@ -60,4 +60,26 @@ structure Decomposition (R : Over M B) (t : A) (g : Part A W F)
   slot : ∀ j ∈ wslots s, j ≠ .ext → R.eraseP (p j) = σ.part g (source t σ j)
   rest : BigJoin (σ.part g) (residual t s σ) (R.eraseP (p .ext))
 
+/-- The family with no action clauses on the machine beside itself.
+Both main posts are lifted, so a returned or stopped part must be current. -/
+abbrev World (R : Over M B) (sem : F → Set (Part A W F))
+    (Q : Set (X × Part A W F)) (Sp : Set (Part A W F)) :=
+  Good (Beside.refl R.MR) (R.semUp sem) (WExt.none (Beside.refl R.MR))
+    (R.upQ fun _ => Q) (R.upS fun _ => Sp)
+
+/-- A detached child still represented by the scheduler, but absent from
+both the pool and the handle table, needs a stop formula for its empty slot. -/
+def Detached (sem : F → Set (Part A W F)) (f : F) (s : St A S X) (σ : Cfg A S W F X) : Prop :=
+  ∀ a ∈ s.thr.dom, a ∉ σ.pool.dom → a ∉ σ.th.dom → emp ∈ sem f
+
+/-- A stronger main post can be supplied for the live thread. If it has
+left, its outbox stays in the residual and it is assigned the empty part. -/
+structure MainPost (M : Machine A S W) (sem : F → Set (Part A W F))
+    (Q : Set (X × Part A W F)) (Sp : Set (Part A W F))
+    (t : A) (D : Finset A) (σ : Cfg A S W F X) : Prop where
+  live : ∀ c p, σ.pool.val t = some (c, p) →
+    M.SafeDRev sem (fun _ => Q) (fun _ => Sp) D c p
+  returned : ∀ x p, t ∉ σ.pool.dom → σ.out.val t = some (x, p) → (x, emp) ∈ Q
+  stopped : t ∉ σ.pool.dom → t ∉ σ.out.dom → emp ∈ Sp
+
 end SSA.CASWorldBridge

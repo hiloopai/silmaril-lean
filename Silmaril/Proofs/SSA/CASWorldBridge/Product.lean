@@ -96,4 +96,12 @@ theorem decompose (hc : Corr t D s σ) (hf : FitsAt sem σ g (R.erase m, τ)) :
   · rw [ep .ext ext_mem_wslots, Function.update_self]
     exact hr
 
+theorem frame_eq {p : WSlot A → Part A B F} (hp : Decomposition R t g s σ (m, τ) p)
+    {G : Part A B F} (hs : Sub G.1 m) (he : R.eraseP G = g) : p .env = G := by
+  have eq : R.eraseP (p .env) = R.eraseP G := (hp.slot _ env_mem_wslots (by simp)).trans he.symm
+  obtain ⟨_, _, hj⟩ := hp.prod.take env_mem_wslots
+  have et := congrArg Prod.snd eq
+  exact Prod.ext (R.part_unique (Sub.of_join_left hj).fst hs (congrArg Prod.fst eq))
+    et
+
 end SSA.CASWorldBridge.Proofs

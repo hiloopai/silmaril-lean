@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.CASWorldBridge.Defs
 import Silmaril.Proofs.SSA.CASWorldBridge.Product
+import Silmaril.Proofs.SSA.CASWorldBridge.World
 
 public section
 namespace SSA.CASWorldBridge
@@ -27,5 +28,34 @@ theorem split_product {I : Type} [DecidableEq I] (R : Over M B)
 theorem decompose (hc : Corr t D s σ) (hf : FitsAt sem σ g (R.erase m, τ)) :
     ∃ p, Decomposition R t g s σ (m, τ) p :=
   Proofs.decompose hc hf
+
+/-- A specified environment part with the right erasure is preserved exactly. -/
+theorem Decomposition.frame_eq {p : WSlot A → Part A B F} (hp : Decomposition R t g s σ (m, τ) p)
+    {G : Part A B F} (hs : Sub G.1 m) (he : R.eraseP G = g) : p .env = G :=
+  Proofs.frame_eq hp hs he
+
+variable {p : WSlot A → Part A B F} {f : F}
+  {Q : Set (X × Part A W F)} {Sp : Set (Part A W F)}
+
+/-- No extra hypothesis about the main thread is needed for unrestricted SC posts. -/
+theorem main_univ (h : RInv R sem t g D (s, V) m σ) :
+    MainPost M sem Set.univ Set.univ t D σ :=
+  Proofs.main_univ h
+
+/-- Exact criterion at the original names (`E = D`) or any enlargement.
+Necessity of the detached-child condition is for this slot correspondence. -/
+theorem world_iff (h : RInv R sem t g D (s, V) m σ) (hf : FitsAt sem σ g (R.erase m, τ))
+    (hp : Decomposition R t g s σ (m, τ) p) (hm : MainPost M sem Q Sp t D σ) (hD : D ⊆ E) :
+    World R sem Q Sp (p .env) E s V m (data t σ f p) (m, τ) ↔
+      supp V ⊆ E ∧ supp (m, τ) ⊆ E ∧ Detached sem f s σ :=
+  Proofs.world_iff h hf hp hm hD
+
+/-- Construct the native world at the least enlargement containing both supports.
+The scheduler, views, memory and tokens are unchanged. -/
+theorem good (h : RInv R sem t g D (s, V) m σ) (hm : MainPost M sem Q Sp t D σ)
+    (hd : Detached sem f s σ) :
+    ∃ τ p, FitsAt sem σ g (R.erase m, τ) ∧ Decomposition R t g s σ (m, τ) p ∧
+      World R sem Q Sp (p .env) (D ∪ supp V ∪ supp (m, τ)) s V m (data t σ f p) (m, τ) :=
+  Proofs.good h hm hd
 
 end SSA.CASWorldBridge
