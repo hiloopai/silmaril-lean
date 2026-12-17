@@ -194,8 +194,18 @@ Two facts explain why the weaker premise suffices.
   `SC.Std.totCl_bot_no_start_std`, a whole free lock requires
   two exclusive copies of the same heap cell. The bottom tree
   satisfies T⇓ at this part but has no threadwise total triple.
-  This Lean counterexample is about **trees**. The manuscript
-  gives the argument for a region by hand.
+  Krishnaswami’s Lean example is a **tree**. He gives the
+  argument for a local region on paper.
+
+Silmaril’s [local region](comparisons/fitting-local-total.md)
+refutes the original `TotClLocalEnds` with one precondition that
+admits fitting starts. A pure branch returns on every fitting
+input and loops on an admitted input that cannot fit.
+`SSA.FittingEnds.totClLocalEnds_iff` gives the
+[exact criterion](comparisons/fitting-local-total.md#exact-criterion)
+when assertions are arbitrary. Under the stated model laws
+every part must admit a start. The repaired fork laws make
+no such demand.
 
 Thus `Ref.scTotCl_local_endsS` gives `CTotEndsS` on the parts
 used by fork-first and fork-past. In `SC.Std`,

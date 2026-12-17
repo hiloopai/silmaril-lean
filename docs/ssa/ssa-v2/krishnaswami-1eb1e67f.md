@@ -41,7 +41,8 @@ At `f103e7f4`, a local tree valid in T⇓ has a permissive
 threadwise total triple **if its input admits a start**.
 Fork-first and fork-past only use that case. At an impossible
 part even the bottom tree can satisfy T⇓. See
-[local termination and the five changed signatures](krishnaswami-local-ends.md).
+[Krishnaswami’s five changed signatures](krishnaswami-local-ends.md)
+and [Silmaril’s local region with fitting and impossible inputs](comparisons/fitting-local-total.md).
 The [client][client] recovers this earlier T⇓ from a **113-rule**
 total label derivation. Exclude `roInvTot` at `false` and `fixUnif`
 at both flags. Silmaril’s `SSA.V029ee33c.Ref.CDerOn.toPrevious`
