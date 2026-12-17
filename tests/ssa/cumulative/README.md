@@ -16,7 +16,10 @@ The [observer editions](../../../docs/ssa/ssa-v2/krishnaswami-4648594c.md)
 add six checks. The [guarded backward simulation](../../../docs/ssa/ssa-v2/krishnaswami-2e3b0cdc.md)
 and the [liberal merge](../../../docs/ssa/ssa-v2/krishnaswami-6807f849.md)
 add two each. The [simulation with counted steps](../../../docs/ssa/ssa-v2/krishnaswami-710257e1.md)
-adds one. These editions use the same 113 rules. The instructions select
+adds one. The [forward simulation and guarded merge](../../../docs/ssa/ssa-v2/krishnaswami-eacde6ef.md)
+and [the correction to partial equivariance](../../../docs/ssa/ssa-v2/krishnaswami-pe-known.md)
+add [six inventories](merge-pins.tsv). These observer editions
+use the same 113 rules. The instructions select
 the permanent import for each pin.
 
 ## Export under the source toolchain
@@ -57,6 +60,17 @@ if [[ $pin == 3fc5e819e975821765b4ec38edd5080544be26c5 ]]; then
   test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 2fe5f8be5b31dcacd208bdd817e1ae7f3e3e598e
   pin=6807f84994b3fcea242231f64cc8f6ebc6d1246e
 fi
+# For the forward and merge editions, select the first commit
+# with this Lean tree. Intervening notes edits use the same code.
+tree=
+while read -r commit lean_tree notes_tree; do
+  if [[ $lean_tree != "$tree" ]]; then tree=$lean_tree; first=$commit; fi
+  if [[ $pin == "$commit" ]]; then
+    test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = "$tree"
+    pin=$first
+    break
+  fi
+done < "$t/merge-pins.tsv"
 suffix=-${pin:0:8}
 exporter=export
 m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
@@ -90,21 +104,30 @@ case "$pin" in
   2e3b0cdc4620ec7283cf76181cbfd911a16b7d46|\
   dd41cec8a03d018d53a21f7d05d5f870e5e3cc3f|\
   6807f84994b3fcea242231f64cc8f6ebc6d1246e|\
-  710257e12e8dac0ef061768bb347ce4983dafd56)
+  710257e12e8dac0ef061768bb347ce4983dafd56|\
+  9a240ab84a27c688ac6b175dea8a19424b47008c|\
+  c5ae4fbfbd6231c7344ca4425afb6bc6860a9445|\
+  5da8f37b4476efb6f8698b5d7f752c82c8b15273|\
+  c314fd3e43d75001809225c02af0b151f555c373|\
+  e4af7af9c2c80e8a1127c424e6398732ed3f78bd|\
+  eacde6ef2bf24484bb990e54ee63f9546111c73c)
     exporter=export-113
     maps+=("$t/f103e7f4.tsv" "$t/1eb1e67f.tsv")
     for edition in 93091d3d c89fc0e2 75aa5910 2a3fbcd1 35c1ddb8 4648594c \
-                   292a0645 2e3b0cdc dd41cec8 6807f849 710257e1; do
+                   292a0645 2e3b0cdc dd41cec8 6807f849 710257e1 \
+                   9a240ab8 c5ae4fbf 5da8f37b c314fd3e e4af7af9 eacde6ef; do
       maps+=("$t/$edition.tsv")
       if [[ $suffix == "-$edition" ]]; then break; fi
     done
     case "$edition" in
       93091d3d|292a0645|2e3b0cdc|710257e1) root=$edition ;;
+      9a240ab8|c5ae4fbf|5da8f37b|c314fd3e) root=c314fd3e ;;
+      e4af7af9|eacde6ef) root=$edition ;;
       dd41cec8|6807f849) root=6807f849 ;;
       c89fc0e2|75aa5910|2a3fbcd1) root=2a3fbcd1 ;;
       35c1ddb8|4648594c) root=4648594c ;;
     esac
-    m="Silmaril.SSA.Krishnaswami${root}.Thms"
+    m="Silmaril.SSA.Krishnaswami${root^}.Thms"
     audit="joint-$root" ;;
   *) echo "Unknown source pin" >&2; exit 1 ;;
 esac
@@ -144,7 +167,10 @@ edition adds its own list of families
 [292a0645](families-292a0645.txt),
 [2e3b0cdc](families-2e3b0cdc.txt),
 [6807f849](families-6807f849.txt),
-[710257e1](families-710257e1.txt)). Every theorem header in
+[710257e1](families-710257e1.txt),
+[c314fd3e](families-c314fd3e.txt),
+[e4af7af9](families-e4af7af9.txt),
+[eacde6ef](families-eacde6ef.txt)). Every theorem header in
 these directories must be publicly imported. It checks the
 module and declaration counts and follows private proof dependencies
 for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
@@ -355,6 +381,60 @@ grep -F '1 mismatches among 21797 occurrences of 21789 names in 960 modules' "$o
 awk -F '\t' '$3 == "SSA.SC.Pool.backStepOk" && $5 == "SSA.V6807f849.SC.Pool.backStepOk" && $6 == "binders" {ok=1}
   END {exit !ok}' "$out/early-results.tsv"
 ```
+
+### Can the revised forward relation replace the first one?
+
+At `9a240ab8`, deliberately redirect the four historical names to
+the edition at `c314fd3e`. The comparison must reject the shape of
+the constructor, two projections and the bodies of two propositions.
+
+```bash
+test "${pin:0:8}" = 9a240ab8
+sed 's/SSA[.]V9a240ab8[.]/SSA.Vc314fd3e./g' "$t/9a240ab8.tsv" > "$out/new.tsv"
+if lake env "$out/check" verify-9a240ab8 "$out/source.jsonl" \
+    "${maps[@]:0:14}" "$out/new.tsv" "$m" > "$out/wrong.tsv" 2> "$out/error"; then exit 1; fi
+grep -F '5 mismatches among 21863 occurrences of 21855 names in 962 modules' "$out/error"
+awk -F '\t' '$6 == "different" || $6 == "kind" || $7 == "different" {print $3, $6, $7}' \
+    "$out/wrong.tsv" | LC_ALL=C sort | diff -u - <(cat <<'EXPECTED'
+SSA.SC.Pool.FwdAt.heap different -
+SSA.SC.Pool.FwdAt.mk kind -
+SSA.SC.Pool.FwdAt.phase different -
+SSA.SC.Pool.FwdMoveOk same different
+SSA.SC.Pool.FwdStartOk same different
+EXPECTED
+)
+```
+
+### Which copy of a generated equation does a proof use?
+
+[MergeOwners.lean](MergeOwners.lean) runs on the Silmaril toolchain.
+Starting from every module newly imported between `710257e1` and
+`eacde6ef`, it follows constant references through types and private
+proofs. For each active name it checks the reported owner, every
+copy in the module data and the constant selected by Lean. A check
+of the reported owner alone can miss a difference between proofs
+of the same equation.
+
+```bash
+lake build --wfail +Silmaril.SSA.KrishnaswamiEacde6ef.Thms
+for order in forward reverse; do
+  lake env lean -DwarningAsError=true -DautoImplicit=false \
+    --run tests/ssa/cumulative/MergeOwners.lean "$order"
+done
+```
+
+The first order uses the cumulative import. The second loads the
+partial equivariance, guarded merge and forward simulation families
+first. A difference in any active copy fails the audit, even for an
+equation generated by Lean. Both orders cover 10,791 active names and 1,547 identical repeats.
+They report 96 names with multiple
+proofs **outside** these dependencies. Append `--details` to list
+the names and their originating modules. The check requires that both
+copies originate in the preceding import, have the same universe
+parameters and type, and are theorems named `eq_def`, `eq_N` or
+`congr_eq_N` for a number `N`. [Closure.lean](Closure.lean) checks
+the axioms of the individual proofs. The owner check concerns the
+imports above and makes no claim about unrelated combinations.
 
 ## Compare a later source revision
 

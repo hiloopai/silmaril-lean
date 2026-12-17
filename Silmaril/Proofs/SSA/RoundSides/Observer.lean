@@ -98,6 +98,8 @@ theorem move (M : Machine A S W) (named : NamedKeys sem) (fixed : sym = false â†
   refine outside named fixed (refresh named h dis (Finset.disjoint_empty_left _)) mv Finset.subset_union_right ?_
   intro mode a Q p eq own hrun
   subst l
-  simpa [Sides.add, MvLbl.made, Lbl.made] using guard mode _ _ _ rfl own hrun
+  -- Unfold the shared operation so simp does not generate local copies of its equations.
+  unfold MvLbl.made
+  simpa [Sides.add, Lbl.made] using guard mode _ _ _ rfl own hrun
 
 end SSA.Pool.RoundSides.Proofs
