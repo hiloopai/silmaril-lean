@@ -71,6 +71,7 @@ def Incident (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     v.2.2.2 = true ∧ v.2.1.pool.dom.Nonempty ∧ v.2.1.out.val t = some (.inr x, r) ∧
     (x, r) ∈ J ∧ (sys M sem L).move v b z ∧ z.2.1.out.val t = none ∧ (sys M sem L).Inf z ∧
     D ⊆ U ∧ supp x ⊆ z.1 ∧ Known L z.1 z.2.1 z.2.2 ∧
+    z.2.2.1.1.pool.val t = some (Tree.dagger c x, r) ∧ supp (L.part z.2.2) ⊆ U ∪ supp r ∧
     ¬ (watch M sem L).Inf (z, ↑(privateNames U τ x r))
 
 /-- From one fixed fitting start, every sufficiently long batch

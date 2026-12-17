@@ -1,9 +1,9 @@
 module
 
-public import Silmaril.SSA.Refinement.UniformSwap.Contact.Defs
+public import Silmaril.SSA.Krishnaswami.Thread.PoolRename.Thms
 
 /-!
-# Tracking private names along a single pool execution
+# Private names at the interface of an SC pool
 
 Extends **Neel Krishnaswami**, *ssa-v2*, concurrent refinement §4.15,
 and his loop rule at `e71045f52a7cb656dc32970dc2fde64ac5a110ec`.
@@ -25,6 +25,9 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W]
   {M : Machine A S W} {sem : F → Set (Part A W F)}
   {E : Env A W F X} [MulAction (FinPerm A) E.Q]
 
+/-- A state of Krishnaswami's pool system. -/
+abbrev State (S : ActSig.{u}) (E : Env A W F X) := Finset A × Cfg A S W F X × E.Q
+
 /-- Track an atom until either side can be supported without it. -/
 def retained (s : State S E) (I : Set A) : Set A :=
   {i ∈ I | ¬ Supports (↑(s.1.erase i) : Set A) s.2.1 ∧
@@ -43,5 +46,15 @@ def watch (M : Machine A S W) (sem : F → Set (Part A W F))
   step u v := (sys M sem E).step u.1 v.1 ∧ v.2 = retained u.1 u.2
   move u b v := EMove sem E.part (fun q B N l q' => E.move q B N l b q' ∧
     ∀ i ∈ retained u.1 u.2, avoids i l v.1) u.1 v.1 ∧ v.2 = retained u.1 u.2
+
+/-- A finite path with an infinitely marked extension. The atom is
+essential to both sides through the state just before its exposure. -/
+inductive Exposed (M : Machine A S W) (sem : F → Set (Part A W F))
+    (E : Env A W F X) [MulAction (FinPerm A) E.Q] (i : A) : State S E → Prop
+  | now {s b t} : i ∈ retained s Set.univ →
+      EMove sem E.part (fun q B N l q' => E.move q B N l b q' ∧ ¬ avoids i l t) s t →
+      (sys M sem E).Inf t → Exposed M sem E i s
+  | pre {s t} : i ∈ retained s Set.univ → (sys M sem E).tr s t →
+      Exposed M sem E i t → Exposed M sem E i s
 
 end SSA.Pool.UniformSwap.Contact

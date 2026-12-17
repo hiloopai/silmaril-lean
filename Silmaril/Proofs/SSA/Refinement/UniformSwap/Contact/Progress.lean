@@ -106,7 +106,8 @@ private theorem one_batch (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.s
   have clean : (watch M sem L).Inf (z, ↑(privateNames U τ x r)) := by
     by_contra blocked
     exact no ⟨v, z, U, i, x, r, actual, fl, Finset.nonempty_iff_ne_empty.mpr done, out, mem.1,
-      edge, removed, tail, du, sx.trans vz, kz, blocked⟩
+      edge, removed, tail, du, sx.trans vz, kz,
+      by rw [eqz]; exact FMap.val_insert_self _ _ _, by rw [eqz]; exact part, blocked⟩
   obtain ⟨R, y, apart, guess, eq, yes⟩ := guess_suffix H k.env kz hB.base start.id du (uv.trans vz)
     peer tok part eqz mem.1 (sx.trans vz) (br.trans vz) clean
   let K := Allowed J (U ∪ R) τ

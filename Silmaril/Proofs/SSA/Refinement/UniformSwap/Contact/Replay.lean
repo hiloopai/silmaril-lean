@@ -49,6 +49,38 @@ private theorem live_inf {Z : Type u} {U : Sys Z} {s : Z} (i : U.Inf s) : (live 
   obtain ⟨x, y, r, m, tail⟩ := h.unfold
   exact ⟨x, y, live_reach r (tail.of_move m), ⟨m, tail⟩, tail⟩
 
+theorem supports_erase_iff {Z : Type u} [MulAction (FinPerm A) Z] {z : Z} {i : A}
+    (h : Supports (↑D : Set A) z) :
+    Supports (↑(D.erase i) : Set A) z ↔ ∃ U : Finset A, i ∉ U ∧ Supports (↑U : Set A) z := by
+  refine ⟨fun ok => ⟨D.erase i, Finset.notMem_erase _ _, ok⟩, ?_⟩
+  rintro ⟨U, hi, ok⟩
+  exact (h.inter ok).mono (Finset.coe_subset.mpr fun _ m =>
+    Finset.mem_erase.mpr ⟨fun eq => hi (eq ▸ (Finset.mem_inter.mp m).2), (Finset.mem_inter.mp m).1⟩)
+
+private theorem watch_if_free :
+    Sys.Sim (live (sys M sem E)) (watch M sem E)
+      (fun u v => v.1 = u ∧ ∀ i ∈ v.2, ¬ Exposed M sem E i u) where
+  bot := by rintro _ ⟨_, I⟩ ⟨rfl, _⟩ h; exact h
+  step := by
+    rintro _ ⟨_, I⟩ w ⟨rfl, free⟩ ⟨e, _⟩
+    exact ⟨(w, _), ⟨e, rfl⟩, rfl, fun i hi c => free i hi.1 (.pre ⟨trivial, hi.2⟩ (.inl e) c)⟩
+  move := by
+    rintro _ ⟨_, I⟩ b w ⟨rfl, free⟩ ⟨e, tail⟩
+    refine ⟨b, (w, _), ⟨?_, rfl⟩, id, rfl,
+      fun i hi c => free i hi.1 (.pre ⟨trivial, hi.2⟩ (.inr ⟨b, e⟩) c)⟩
+    cases e with
+    | mk fit move mv fit' disj =>
+      refine EMove.mk fit ⟨move, ?_⟩ mv fit' disj
+      intro i hi
+      by_contra fail
+      apply free i hi.1 (.now ⟨trivial, hi.2⟩ (b := b) ?_ tail)
+      exact EMove.mk fit ⟨move, fail⟩ mv fit' disj
+
+theorem exposed_of_blocked {I : Set A} (yes : (sys M sem E).Inf u)
+    (no : ¬ (watch M sem E).Inf (u, I)) : ∃ i ∈ I, Exposed M sem E i u := by
+  by_contra! free
+  exact no (watch_if_free.inf ⟨rfl, free⟩ (live_inf yes))
+
 omit [DecidableEq A] [Infinite A] in
 theorem product_fixes {Z : Type u} [MulAction (FinPerm A) Z] (ps : List (FinPerm A))
     (z : Z) (h : ∀ π ∈ ps, π • z = z) : ps.prod • z = z := by
@@ -80,6 +112,10 @@ theorem map_reserved (π : FinPerm A) (fix : ∀ i ∉ D, π i = i) : D.map π.t
 
 private abbrev peer (ps : List (FinPerm A)) (s : State S E) : State S E :=
   (s.1, s.2.1, ps.prod • s.2.2)
+
+/-- The pool and the observer each distinguish the renaming. -/
+@[expose] def Shared (π : FinPerm A) (s : State S E) : Prop :=
+  π • s.2.1 ≠ s.2.1 ∧ π • s.2.2 ≠ s.2.2
 
 /-- A second monitor, tracking active permutations in a padded copy
 of the run. Only those that still act on both sides constrain a move. -/
@@ -212,44 +248,6 @@ theorem unmask {σ : Cfg A S W F X} {q : E.Q} (ps : List (FinPerm A))
     (yes : (masked M sem E).Inf ((D, σ, q), {π | π ∈ ps})) :
     Infs M sem E D σ (ps.prod • q) :=
   (forward en he hs).inf (normalize ps (u := (D, σ, q)) ⟨comm, fixed, reserved, part, fun _ h => h⟩) yes
-
-private theorem mask_if_free :
-    Sys.Sim (live (sys M sem E)) (masked M sem E)
-      (fun u v => v.1 = u ∧ ∀ π ∈ v.2, ¬ BeforeForget M sem E π u) where
-  bot := by rintro u ⟨_, K⟩ ⟨rfl, _⟩ h; exact h
-  step := by
-    rintro u ⟨_, K⟩ w ⟨rfl, free⟩ ⟨e, _⟩
-    exact ⟨(w, _), ⟨e, rfl⟩, rfl, fun π hp c => free π hp.1 (.pre hp.2 (.inl e) c)⟩
-  move := by
-    rintro u ⟨_, K⟩ b w ⟨rfl, free⟩ ⟨e, tail⟩
-    refine ⟨b, (w, _), ⟨?_, rfl⟩, id, rfl, fun π hp c => free π hp.1 (.pre hp.2 (.inr ⟨b, e⟩) c)⟩
-    cases e with
-    | mk fit move mv fit' disj =>
-      refine EMove.mk fit ⟨move, ?_⟩ mv fit' disj
-      intro π hp shared
-      by_contra fail
-      apply free π hp (.touch shared (b := b) ?_ tail)
-      exact EMove.mk fit ⟨move, not_and_or.mp fail⟩ mv fit' disj
-
-include en he hs in
-theorem infs_peer {σ : Cfg A S W F X} {q : E.Q} (ps : List (FinPerm A))
-    (comm : ∀ π ∈ ps, ∀ ρ ∈ ps, Commute π ρ) (fixed : ∀ π ∈ ps, ∀ i ∈ G, π i = i)
-    (reserved : ∀ π ∈ ps, ∀ i ∉ D, π i = i)
-    (part : ∀ π ∈ ps, π • E.part q = E.part q)
-    (free : ∀ π ∈ ps, ¬ BeforeForget M sem E π (D, σ, q))
-    (yes : Infs M sem E D σ q) : Infs M sem E D σ (ps.prod • q) :=
-  unmask en he hs ps comm fixed reserved part (mask_if_free.inf ⟨rfl, free⟩ (live_inf yes))
-
-include en he hs in
-theorem infs_pool {σ : Cfg A S W F X} {q : E.Q} (π : FinPerm A)
-    (fixed : ∀ i ∈ G, π i = i) (reserved : ∀ i ∉ D, π i = i)
-    (part : π • E.part q = E.part q) (free : ¬ BeforeForget M sem E π (D, σ, q))
-    (yes : Infs M sem E D σ q) : Infs M sem E D (π⁻¹ • σ) q := by
-  have other := infs_peer en he hs [π] (by simp) (by simpa) (by simpa) (by simpa) (by simpa) yes
-  rw [List.prod_singleton] at other
-  have hh := Infs.smul he hs en (fun i hi => FinPerm.inv_apply_of_fixes (fixed i hi)) other
-  rw [map_reserved π⁻¹ (fun i hi => FinPerm.inv_apply_of_fixes (reserved i hi)), inv_smul_smul] at hh
-  exact hh
 
 end Proofs
 end SSA.Pool.UniformSwap.Contact

@@ -27,6 +27,25 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W]
   {E : Env A W F X} [MulAction (FinPerm A) E.Q]
 
 variable {D R : Finset A} {σ : Cfg A S W F X} {q : E.Q}
+variable {u : State S E} {i : A} {I : Set A}
+
+/-- Erasing from a known support detects every possible smaller
+support, including for observers with no global nominal instance. -/
+theorem supports_erase_iff {Z : Type u} [MulAction (FinPerm A) Z] {z : Z}
+    (h : Supports (↑D : Set A) z) :
+    Supports (↑(D.erase i) : Set A) z ↔ ∃ U : Finset A, i ∉ U ∧ Supports (↑U : Set A) z :=
+  Proofs.supports_erase_iff h
+
+/-- Neither side can have forgotten an atom that will be exposed. -/
+theorem Exposed.retained (h : Exposed M sem E i u) : i ∈ retained u Set.univ := by
+  cases h <;> assumption
+
+/-- If every infinitely marked path is blocked, at least one
+initially tracked name reaches an actual label or observer part. -/
+theorem exposed_of_blocked (yes : (sys M sem E).Inf u) (no : ¬ (watch M sem E).Inf (u, I)) :
+    ∃ i ∈ I, Exposed M sem E i u :=
+  Proofs.exposed_of_blocked yes no
+
 variable (hw : NomSepAlg.W1 A W) (he : M.Equivariant)
   (hs : ∀ (π : FinPerm A) (φ : F) (p : Part A W F), p ∈ sem φ → π • p ∈ sem (π • φ))
 
