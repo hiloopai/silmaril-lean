@@ -15,6 +15,8 @@ public section
 signatures. `schedules` allows repetitions and different orders. The induced permutation
 preserves allocated definitions, instantiated values and block types. It is invertible
 on every Core module with that type section, including nested instruction operands.
+`Explicit.correspondence` extends the comparison to a shared, distinct prefix of
+closed singleton function definitions eligible for signature reuse.
 
 `agreement` discharges the bridge comparison for interleaved tags and functions.
 `compileWat` connects this to the production paths, conditional on the resolver
@@ -40,6 +42,39 @@ theorem intern (xs : List Wasm.FuncType) :
       .ok (xs.map a.idxOf, ⟨a.length, (a.map Bridge.toTargetFunc).zipIdx,
         (a.map Bridge.toTargetFunc).toArray⟩) :=
   Proofs.Wasm.Wax.Full.Compile.PlainReadback.TypeOrder.intern xs
+
+namespace Explicit
+
+variable {pre xs ys : List Wasm.FuncType}
+
+/-- Run the actual interner from an explicit prefix. Every hit, including a
+repeat of a prefix signature, reuses its slot. Only misses enter `added`. -/
+theorem intern (hp : pre.Nodup) (xs : List Wasm.FuncType) :
+    (xs.mapM (fun f => Resolve.internFuncType (Bridge.toTargetFunc f))).run (seed pre) =
+      .ok (xs.map (table pre xs).idxOf, result pre xs) :=
+  Proofs.Wasm.Wax.Full.Compile.PlainReadback.TypeOrder.seeded hp xs
+
+/-- An explicit index stays fixed even when the implicit suffixes differ. -/
+theorem fixed (hp : pre.Nodup) (xs ys : List Wasm.FuncType)
+    (i : TypeIdx) (hi : i.toNat < pre.length) :
+    move (table pre xs) (table pre ys) i = i :=
+  Proofs.Wasm.Wax.Full.Compile.PlainReadback.TypeOrder.fixed hp xs ys i hi
+
+/-- The reader visits `xs` and the resolver visits `ys`. Orders and multiplicities
+may differ, and a signature already in the prefix may be omitted on either side.
+Each index returned by the resolver is the relocated reader slot. The resulting
+`Tables` witness supports lookup preservation and whole-module round trips. -/
+theorem correspondence (hp : pre.Nodup)
+    (same : ∀ f, f ∈ pre ++ xs ↔ f ∈ pre ++ ys)
+    (hc : ∀ f ∈ pre ++ xs, Closed f) (hn : (table pre xs).length ≤ 2 ^ 32) :
+    let a := table pre xs
+    let b := table pre ys
+    Tables a b ∧
+      (ys.mapM (fun f => Resolve.internFuncType (Bridge.toTargetFunc f))).run (seed pre) =
+        .ok (ys.map (fun f => (move a b (slot a f)).toNat), result pre ys) :=
+  Proofs.Wasm.Wax.Full.Compile.PlainReadback.TypeOrder.correspondence hp same hc hn
+
+end Explicit
 
 theorem schedules (same : ∀ f, f ∈ a ↔ f ∈ b) (hc : ∀ f ∈ a, Closed f)
     (hn : (implicitTypes [] a).length ≤ 2 ^ 32) :

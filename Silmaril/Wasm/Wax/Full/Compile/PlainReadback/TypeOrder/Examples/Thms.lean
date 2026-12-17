@@ -6,12 +6,12 @@ import Silmaril.Proofs.Wasm.Wax.Full.Compile.PlainReadback.TypeOrder.Examples
 
 public section
 
-/-! # Two source regressions for implicit signature allocation
+/-! # Source regressions for implicit signature allocation
 
-Both examples start from Wax bytes and use the production compiler with default
-options. Both compile to binary and have a Core-only plain profile. Reading the
-actual plain WAT produces a different type section from the resolver's, with
-exact structural agreement in both directions after changing the allocation.
+The examples start from Wax bytes and use the production compiler with default
+options. The first two show a Core-only plain profile and compare against the
+resolver. The explicit example reads back the compiled bytes. All three have
+different type orders with structural agreement in both directions.
 -/
 
 namespace Silmaril.Wasm.Wax.Full.PlainReadback.TypeOrder.Examples
@@ -34,5 +34,10 @@ theorem simple_readback : Regression simple (simpleFields (some "e") (some "f"))
 /-- The tag, function and block move from 0, 1, 2 to 2, 0, 1. -/
 theorem nested_readback : Regression nested (nestedFields (some "e") (some "f")) :=
   Proofs.Wasm.Wax.Full.Compile.PlainReadback.TypeOrder.Examples.nested_readback
+
+/-- The named type and its inline reuse stay at 0. The tag and last function
+swap slots between the actual plain reader and the decoded production binary. -/
+theorem explicit_readback : ExplicitRegression :=
+  Proofs.Wasm.Wax.Full.Compile.PlainReadback.TypeOrder.Examples.explicit_readback
 
 end Silmaril.Wasm.Wax.Full.PlainReadback.TypeOrder.Examples
