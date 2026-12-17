@@ -23,6 +23,12 @@ variable {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T}
 
 variable {R : Bool → SSA.Ref.CRuleD16 → Prop}
 
+/-- Reuse checked instances under a larger permission set. -/
+theorem mono {R' : Bool → SSA.Ref.CRuleD16 → Prop} (le : ∀ b c, R b c → R' b c)
+    (d : CheckedOn Sg 𝓔 Ax R a) : CheckedOn Sg 𝓔 Ax R' a := by
+  induction d with
+  | node permitted ok h _ ih => exact .node (le _ _ permitted) ok h ih
+
 theorem erase (d : CheckedOn Sg 𝓔 Ax R a) : CDerOn Sg 𝓔 Ax R a := by
   induction d with
   | node permitted _ h _ ih => exact CStep.toOn permitted (h.mono ih)

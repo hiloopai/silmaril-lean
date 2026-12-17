@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.SSA.RunEffectRules.Derivation.Defs
-public import Silmaril.SSA.RunCong.EqSemRunsRules.Thms
-public import Silmaril.SSA.KrishnaswamiLoopRuns.Conc.EqPoolRuns.Thms
+public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thread.PoolUnifEqRuns.Thms
 public import Silmaril.SSA.RunCong.Choice.Thms
 public import Silmaril.SSA.RunCong.ThreadLaws.Thms
 public import Silmaril.SSA.RunEffects.Structural.Thms

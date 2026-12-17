@@ -89,7 +89,7 @@ def Guard (c : SSA.Ref.CRuleD16) (a : CJudg T 𝓔) : Prop :=
     match a with
     | .eqReg _ _ r r' P => AgreeAtRuns r r' P ∨ ∀ γ, PoolEqTRuns T (r.den γ) (r'.den γ)
     | _ => True
-  | .eqMeet | .eqExLab | .fixUnif | .fixUnifN | .congOp | .congOpFresh | .congObserve | .congFork
+  | .fixUnif | .congOp | .congOpFresh | .congObserve | .congFork
   | .congJoin | .congDetach | .congNewlock | .congAcquire | .congRelease | .congDestroy => False
   | _ => True
 
