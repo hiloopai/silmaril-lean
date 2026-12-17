@@ -24,6 +24,28 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] {S : ActSig.{u}} {W Fml X Y Z : Type
 
 variable [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]
 
+/-- If private names have no table entries, agreement rules out a handle
+or a lock cell at such a name in the source rest slot. Run tokens need
+their own premise. -/
+private theorem restKeys {sem : Fml → Set (Part 𝔸 W Fml)} {σ : Cfg 𝔸 S W Fml Z}
+    {P : Finset 𝔸} {g : Part 𝔸 W Fml} (fit : Fits sem σ g)
+    (apart : Disjoint P (σ.lk.dom ∪ σ.th.dom)) (runs : Disjoint σ.rest.2.2.2.dom P) :
+    Disjoint (tkn σ.rest) P := by
+  obtain ⟨z, hf⟩ := fit
+  obtain ⟨_, _, j⟩ := hf.prod.take Cfg.rest_mem_slots
+  obtain ⟨_, th, lk, _⟩ := part_join_iff.mp j
+  refine Finset.disjoint_left.mpr fun a ha hp => ?_
+  have h := Finset.disjoint_left.mp apart hp
+  simp only [tkn, Finset.mem_union] at ha
+  rcases ha with (ha | ha) | ha
+  · have e : σ.th.val a = none := FMap.not_mem_dom_iff.mp fun hh => h (Finset.mem_union_right _ hh)
+    have mem : a ∈ z.2.1.dom := by rw [FMap.join_dom th]; exact Finset.mem_union_left _ ha
+    exact (z.2.1.hdom a).mp mem (by rw [hf.agree.hdls, e]; rfl)
+  · have e : σ.lk.val a = none := FMap.not_mem_dom_iff.mp fun hh => h (Finset.mem_union_left _ hh)
+    have mem : a ∈ z.2.2.1.dom := by rw [FMap.join_dom lk]; exact Finset.mem_union_left _ ha
+    exact (z.2.2.1.hdom a).mp mem (by rw [hf.agree.cells, e]; rfl)
+  · exact Finset.disjoint_left.mp runs ha hp
+
 private theorem supports_product {ι : Type u} [DecidableEq ι] {f : ι → Part 𝔸 W Fml}
     {s : Finset ι} {z : Part 𝔸 W Fml} {A : Set 𝔸} (h : BigJoin f s z)
     (hs : ∀ i ∈ s, Supports A (f i)) : Supports A z := by
@@ -54,7 +76,7 @@ theorem resume
       (.inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o sn))
       B N (.cont t v p k) acc q) (hs : Supports (↑sn : Set 𝔸) (stripTok o.priv o.prod))
     (fresh : Disjoint sn B) :
-    q = .inl (lzOf q) ∧ (lzOf q).env = o ∧ AtEntry (lzOf q) := by
+    q = .inl (lzOf q) ∧ (lzOf q).env = o ∧ sn ∪ N ⊆ (lzOf q).seen ∧ AtEntry (lzOf q) := by
   rcases q with x | ⟨y, m⟩
   · obtain ⟨ht | hp | ⟨_, h, _⟩, _, hd⟩ := perm
     · obtain ⟨ht, _⟩ := ht
@@ -79,7 +101,7 @@ theorem resume
           hl (by simp [l, MvLbl.names, h])
         have htkn : Supports (↑A : Set 𝔸) (optTok W t k) := fun π hπ => by
           rw [smul_optTok, hπ t ht, hk π hπ]
-        refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hprod, ?_, ho⟩
+        refine ⟨rfl, rfl, Finset.subset_union_left, rfl, rfl, rfl, rfl, rfl, hprod, ?_, ho⟩
         have he : Supports (↑A : Set 𝔸) (emp : Part 𝔸 W Fml) := fun π _ => NomSepAlg.smul_emp π
         apply supports_product (A := (↑A : Set 𝔸)) hprod
         intro i _
@@ -107,6 +129,44 @@ theorem resume
       | one mem _ _ _ => exact ⟨_, mem⟩
       | more _ _ _ _ ih => exact ih
     exact ((need _ _ _ bd).ne_empty rfl).elim
+
+/-- A system move from the lazy start that changes the outbox must take
+a result. Its made names are fresh for the initial known set. -/
+theorem of_move {σ₀ : Cfg 𝔸 S W Fml Z} {D₀ D : Finset 𝔸}
+    (move : (sys M sem (Env.lazyOf M sem E G Rs)).move
+      (D₀, σ₀, .inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o sn))
+      acc (D, σ, q)) (out : σ₀.out ≠ σ.out)
+    (hs : Supports (↑sn : Set 𝔸) (stripTok o.priv o.prod)) (sub : sn ⊆ D₀) :
+    q = .inl (lzOf q) ∧ (lzOf q).env = o ∧ AtEntry (lzOf q) := by
+  cases move with
+  | mk _ per hm _ fresh =>
+    cases hm with
+    | quiet | node => exact (out rfl).elim
+    | cont =>
+      obtain ⟨he, henv, _, hr⟩ := resume per hs (fresh.symm.mono_left (sub.trans Finset.subset_union_left))
+      exact ⟨he, henv, hr⟩
+
+/-- When the initial observer remembers all the known names, the successor
+remembers the entire new domain. A later prediction cannot target that domain. -/
+theorem of_known {σ₀ : Cfg 𝔸 S W Fml Z} {D₀ D : Finset 𝔸}
+    (move : (sys M sem (Env.lazyOf M sem E G Rs)).move
+      (D₀, σ₀, .inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o D₀))
+      acc (D, σ, q)) (out : σ₀.out ≠ σ.out)
+    (known : Known (Env.lazyOf M sem E G Rs) D₀ σ₀
+      (.inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o D₀))) :
+    q = .inl (lzOf q) ∧ (lzOf q).env = o ∧ D ⊆ (lzOf q).seen ∧ AtEntry (lzOf q) := by
+  have hs : Supports (↑D₀ : Set 𝔸) (stripTok o.priv o.prod) := by
+    intro π hπ
+    have he := Sum.inl.inj (known.state π hπ)
+    exact congrArg (fun x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q) => x.prod) he
+  cases move with
+  | mk hf per hm _ fresh =>
+    cases hm with
+    | quiet | node => exact (out rfl).elim
+    | cont =>
+      obtain ⟨he, henv, hk, hr⟩ := resume per hs (fresh.symm.mono_left Finset.subset_union_left)
+      exact ⟨he, henv, Finset.union_subset hk
+        ((known.supp_whole hf).trans (Finset.subset_union_left.trans hk)), hr⟩
 
 variable {x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)} {D : Finset 𝔸}
   {f : ℕ → (Finset 𝔸 × Cfg 𝔸 S W Fml Z × (Env.lazyOf M sem E G Rs).Q) × BkGh 𝔸}
@@ -148,5 +208,50 @@ theorem target_of_seq (fz : Z → Y) (h0 : f 0 = ((D, σ, .inl x), ⟨∅⟩))
   rw [h0] at hh ho
   obtain ⟨y, hy, fit', he⟩ := target (M := M) fz D hx ho hf hold hd ha hj hr hh
   exact ⟨bs, stab, hp, y, z, hy, hf, fit', he⟩
+
+/-- From a known first handoff with the whole initial domain remembered,
+all future targets are new for the post-handoff domain. With the source
+invariant at entry, only two extra run-token exclusions are needed to
+obtain the author's *full* relation at that index. -/
+theorem related_of_known (fz : Z → Y) {own : W → Finset 𝔸} {σ₀ : Cfg 𝔸 S W Fml Z} {D₀ : Finset 𝔸}
+    (move : (sys M sem (Env.lazyOf M sem E G Rs)).move
+      (D₀, σ₀, .inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o D₀))
+      acc (D, σ, q)) (out : σ₀.out ≠ σ.out)
+    (known : Known (Env.lazyOf M sem E G Rs) D₀ σ₀
+      (.inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o D₀)))
+    (h0 : f 0 = ((D, σ, q), ⟨∅⟩))
+    (htr : ∀ i, (bkSys M sem (Env.lazyOf M sem E G Rs)).tr (f i) (f (i + 1)))
+    (hout : ∀ i, (f i).1.2.1.out = FMap.empty) (inv : BackInvAt M sem E own G Rs (f 0))
+    (ht : Disjoint σ.tok.dom o.priv) (hr : Disjoint σ.rest.2.2.2.dom o.priv) :
+    ∃ bs, (∀ i, PrAt bs (lzOf (f i).1.2.2)) ∧
+      let U := (bs.map Prod.snd).toFinset
+      Disjoint U D ∧ ∃ y, y.free = o.free ∪ U ∧
+        LzBack M sem E fz own G bs ⟨∅⟩ D σ ((Env.lazyOf M sem E G Rs).part q)
+          (lzOf q) (D ∪ U) ((bdPerm bs • (lzOf q).pool).withTbl σ.toTbl) y := by
+  obtain ⟨he, he', hk, hx⟩ := of_known move out known
+  have fit : Fits sem σ ((Env.lazyOf M sem E G Rs).part q) := by
+    cases move with | mk _ _ _ hf _ => exact hf
+  rw [h0] at inv
+  rw [← he'] at ht hr
+  have init : f 0 = ((D, σ, .inl (lzOf q)), ⟨∅⟩) := h0.trans (by rw [← he])
+  obtain ⟨bs, _, hp, y, z, hy, _, _, hf⟩ :=
+    target_of_seq fz init htr hout hx inv.libProd inv.libThr inv.tsOld ht
+      (restKeys fit inv.libPrivApart hr)
+  have p := hp 0
+  rw [h0] at p
+  obtain ⟨pre, eq, proph⟩ := p
+  change bs = pre ++ (lzOf q).bound at eq
+  erw [hx.history, List.append_nil] at eq
+  subst pre
+  let U := (bs.map Prod.snd).toFinset
+  have dis : Disjoint U D := by
+    refine Finset.disjoint_left.mpr fun a ha hm => ?_
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp ha)
+    exact proph.seen b hb (hk hm)
+  have es : (Env.lazyOf M sem E G Rs).part q = (lzOf q).shown := by rw [he]; rfl
+  refine ⟨bs, hp, dis, y, ?_, LzBack.iff.mpr ⟨?_, inv⟩⟩
+  · erw [he', show U \ D = U from Finset.sdiff_eq_self_of_disjoint dis] at hf
+    exact hf
+  · rwa [es]
 
 end SSA.V4648594c.SC.Pool.Entry.Proofs

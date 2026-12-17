@@ -116,7 +116,7 @@ private theorem entry (hw : w ∉ names) : AtEntry (pending w) := by
   have st : SSA.V2a3fbcd1.SC.Pool.LzSt.start sig (Val Nat) (SSA.SC.Pool.stripTok (old frame).priv (old frame).prod)
       (old frame) names = start := by rw [show (old frame).priv = ∅ from rfl, stripTok_empty]
   rw [← st] at per
-  exact (Entry.resume per (lib_part_supports oldSupport) hw').2.2
+  exact (Entry.resume per (lib_part_supports oldSupport) hw').2.2.2
 
 private theorem binding (hw : w ∉ names) (he : w ≠ 4) : LzBd (pending w) label (renamed w) := by
   have hs : supp (output v) = {1, 2, 3, 4} := by

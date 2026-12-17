@@ -58,8 +58,29 @@ theorem resume
       (.inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o sn))
       B N (.cont t v p k) acc q) (hs : Supports (↑sn : Set 𝔸) (stripTok o.priv o.prod))
     (fresh : Disjoint sn B) :
-    q = .inl (lzOf q) ∧ (lzOf q).env = o ∧ AtEntry (lzOf q) :=
+    q = .inl (lzOf q) ∧ (lzOf q).env = o ∧ sn ∪ N ⊆ (lzOf q).seen ∧ AtEntry (lzOf q) :=
   Proofs.resume perm hs fresh
+
+/-- A system move from the lazy start that changes the outbox must take
+a result. Its made names are fresh for the initial known set. -/
+theorem of_move {σ₀ : Cfg 𝔸 S W Fml Z} {D₀ D : Finset 𝔸}
+    (move : (sys M sem (Env.lazyOf M sem E G Rs)).move
+      (D₀, σ₀, .inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o sn))
+      acc (D, σ, q)) (out : σ₀.out ≠ σ.out)
+    (hs : Supports (↑sn : Set 𝔸) (stripTok o.priv o.prod)) (sub : sn ⊆ D₀) :
+    q = .inl (lzOf q) ∧ (lzOf q).env = o ∧ AtEntry (lzOf q) :=
+  Proofs.of_move move out hs sub
+
+/-- When the initial observer remembers all the known names, the successor
+remembers the entire new domain. A later prediction cannot target that domain. -/
+theorem of_known {σ₀ : Cfg 𝔸 S W Fml Z} {D₀ D : Finset 𝔸}
+    (move : (sys M sem (Env.lazyOf M sem E G Rs)).move
+      (D₀, σ₀, .inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o D₀))
+      acc (D, σ, q)) (out : σ₀.out ≠ σ.out)
+    (known : Known (Env.lazyOf M sem E G Rs) D₀ σ₀
+      (.inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o D₀))) :
+    q = .inl (lzOf q) ∧ (lzOf q).env = o ∧ D ⊆ (lzOf q).seen ∧ AtEntry (lzOf q) :=
+  Proofs.of_known move out known
 
 variable {D : Finset 𝔸}
   {f : ℕ → (Finset 𝔸 × Cfg 𝔸 S W Fml Z × (Env.lazyOf M sem E G Rs).Q) × BkGh 𝔸}
@@ -82,5 +103,26 @@ theorem target_of_seq (fz : Z → Y) (h0 : f 0 = ((D, σ, .inl x), ⟨∅⟩))
         FitsAt sem σ x.shown z ∧ FitsAt sem τ (stripTok y.priv y.prod) z ∧
         y.free = x.env.free ∪ (U \ D) :=
   Proofs.target_of_seq fz h0 htr hout hx hold hd ha hj hr
+
+/-- From a known first handoff with the whole initial domain remembered,
+all future targets are new for the post-handoff domain. With the source
+invariant at entry, only two extra run-token exclusions are needed to
+obtain the author's *full* relation at that index. -/
+theorem related_of_known (fz : Z → Y) {own : W → Finset 𝔸} {σ₀ : Cfg 𝔸 S W Fml Z} {D₀ : Finset 𝔸}
+    (move : (sys M sem (Env.lazyOf M sem E G Rs)).move
+      (D₀, σ₀, .inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o D₀))
+      acc (D, σ, q)) (out : σ₀.out ≠ σ.out)
+    (known : Known (Env.lazyOf M sem E G Rs) D₀ σ₀
+      (.inl (SSA.V2a3fbcd1.SC.Pool.LzSt.start S Y (stripTok o.priv o.prod) o D₀)))
+    (h0 : f 0 = ((D, σ, q), ⟨∅⟩))
+    (htr : ∀ i, (bkSys M sem (Env.lazyOf M sem E G Rs)).tr (f i) (f (i + 1)))
+    (hout : ∀ i, (f i).1.2.1.out = FMap.empty) (inv : BackInvAt M sem E own G Rs (f 0))
+    (ht : Disjoint σ.tok.dom o.priv) (hr : Disjoint σ.rest.2.2.2.dom o.priv) :
+    ∃ bs, (∀ i, PrAt bs (lzOf (f i).1.2.2)) ∧
+      let U := (bs.map Prod.snd).toFinset
+      Disjoint U D ∧ ∃ y, y.free = o.free ∪ U ∧
+        LzBack M sem E fz own G bs ⟨∅⟩ D σ ((Env.lazyOf M sem E G Rs).part q)
+          (lzOf q) (D ∪ U) ((bdPerm bs • (lzOf q).pool).withTbl σ.toTbl) y :=
+  Proofs.related_of_known fz move out known h0 htr hout inv ht hr
 
 end SSA.V4648594c.SC.Pool.Entry
