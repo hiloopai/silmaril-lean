@@ -93,13 +93,10 @@ private theorem higher_bound {D : Finset ℕ} {Post : PostL T (.prod K Phase)} (
   obtain ⟨rfl, rfl⟩ := Obs.allows_obs.mp hx
   exact tot
 
-theorem rounds : (plan ℓ).Rounds {ℓ} step (goal ℓ) (slice ℓ) := by
-  intro n x q h D hs _ hp
-  refine ⟨{n}, ?_⟩
-  let M := post (plan ℓ).less (goal ℓ) (slice ℓ) n
-  let E := D ∪ {n}
-  change Bounds M E (step x) (upper ℓ n x) q
-  have hx : Supports (↑E : Set ℕ) (step x) := by
+theorem round {n : ℕ} {x : (model ℕ).lab Phase} {q : LPart ℕ (Heap ℕ) T.Fml} (h : q ∈ slice ℓ n x)
+    {D : Finset ℕ} (hs : ℓ ∈ D) (hp : supp q.1 ⊆ D) :
+    Bounds (post (plan ℓ).less (goal ℓ) (slice ℓ) n) D (step x) (upper ℓ n x) q := by
+  have hx : Supports (↑D : Set ℕ) (step x) := by
     intro π _
     cases x <;> change π • Tree.ret _ = Tree.ret _ <;> rw [Tree.smul_ret] <;> rfl
   cases x with
@@ -113,12 +110,18 @@ theorem rounds : (plan ℓ).Rounds {ℓ} step (goal ℓ) (slice ℓ) := by
     · next htwo =>
       have hz : (plan ℓ).less 0 n := show 0 < n by omega
       rcases h with ⟨_, rfl⟩ | ⟨_, rfl⟩
-      · exact higher_bound ℓ (Finset.mem_union_left _ (hs (Finset.mem_singleton_self ℓ))) ⟨0, hz, .inr rfl⟩
-      · exact TotalBounds.Example.relock hx (hp.trans Finset.subset_union_left) ⟨0, hz, .inl rfl⟩
+      · exact higher_bound ℓ hs ⟨0, hz, .inr rfl⟩
+      · exact TotalBounds.Example.relock hx hp ⟨0, hz, .inl rfl⟩
     · next small =>
       rcases h with ⟨pos, rfl⟩ | ⟨bad, _⟩
       · exact bound_return (LeR.refl (ValidRuns.ret hx (fun _ _ => trivial))) ⟨0, pos, .inr rfl⟩
       · exact (small bad).elim
+
+theorem rounds : (plan ℓ).Rounds {ℓ} step (goal ℓ) (slice ℓ) := by
+  intro n x q h D hs _ hp
+  refine ⟨∅, ?_⟩
+  rw [Finset.union_empty]
+  exact round ℓ h (hs (Finset.mem_singleton_self ℓ)) hp
 
 theorem uniform (x : (model ℕ).lab Phase) :
     Uniform (goal ℓ) ({ℓ} ∪ supp x) (Tree.dagger step x) {q | ∃ n, q ∈ slice ℓ n x} :=
