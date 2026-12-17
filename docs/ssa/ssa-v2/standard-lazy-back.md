@@ -90,6 +90,9 @@ marked run. This comparison changes the wrapper around a fixed
 observer. It does **not** refute `Unif` or S6, or establish a
 difference in autonomous pool divergence.
 
+For a different stop condition on the **liberal** observer, see
+[the counterexample to the unguarded liberal join](liberal-join-counterexample.md).
+
 ## Reproduce
 
 The [clients][clients] include a heterogeneous result map, the concrete
