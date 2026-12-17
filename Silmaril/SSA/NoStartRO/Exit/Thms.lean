@@ -48,4 +48,14 @@ theorem below_exit (low : ∀ B, ¬ Below (lvl B) m O) (res : Reserved sem p)
   obtain ⟨E, le, post⟩ := thread_exit low res h
   exact ⟨E, sub.trans le, post.resolve_right Set.not_nonempty_empty⟩
 
+/-- If a whole free lock has no deposit compatible even with the remainder,
+destroying it has no continuation obligation. Every supported tree then
+admits *any* return post in both closures. In particular an empty lock
+invariant cannot witness the missing-start obstruction. -/
+theorem impossible_destroy {b : Part A W F} {a : A} {R : F}
+    (whole : Join b (cell W a (LCell.full false R)) p)
+    (bad : ∀ x ∈ sem R, ¬ ∃ y, Join b x y) (hc : Supports (↑D : Set A) c) :
+    SC.Pool.TotBelow M sem lvl Q D c p m O ∧ SC.Pool.TotCl M sem lvl Q (fun _ _ => ∅) D c p m O :=
+  Proofs.impossible_destroy whole bad hc
+
 end SSA.NoStartRO
