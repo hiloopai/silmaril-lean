@@ -4,7 +4,7 @@
 end theorem (P7) in *ssa-v2*, `notes/concurrent/total-runs.md` §10.4.2.
 This release ports his seven Lean modules. Silmaril supplies the header
 split, name adaptations, [clients][client] and checks. The independent
-`SSA.TotalRuns.Hereditary` work on open and closed pools is separate
+[`SSA.TotalRuns.Hereditary` work](comparisons/hereditary-end.md) on open and closed pools is separate
 from these proofs.
 
 ## Which theorem should I use?
