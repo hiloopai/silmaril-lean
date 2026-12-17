@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Project
-public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Marks
 
 /-!
 # Read the target register at its first feedback
@@ -130,12 +129,12 @@ theorem target_progress (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.san
     obtain ⟨⟨v, r⟩, h⟩ := FMap.mem_dom_iff.mp hj
     exact (kept.here.2.out j v r h).1
   obtain ⟨thr, rfl, br⟩ := BRel.take (D₂ := U) (D_L := U) bridge out no only prod
-  have good := hB.sound.reach all
-  obtain ⟨_, _, _, rest⟩ := replace_start thr good.here.1
+  have sound := hB.sound.reach all
+  obtain ⟨_, _, _, rest⟩ := replace_start thr sound.here.1
   have next := br (rest (Tree.dagger c x)).2 vu (Finset.Subset.refl _)
   have bd : BdrySound M sem E (Machine.namesPost J) J' sd c' τ id i D' U σ' _ x b' r :=
     ⟨(BRel.subD16 bridge).trans vu, (hB.base.trans (reach_names pre)).trans vu, thr,
-      Known.reach H.hW all hB.known, good, eq, ⟨hx.1, sr.trans vu⟩, H.hJ' V U vu hb,
+      Known.reach H.hW all hB.known, sound, eq, ⟨hx.1, sr.trans vu⟩, H.hJ' V U vu hb,
       supports_ret_selfD16 (supports_iff_supp.mpr (suppX.trans vu)),
       supports_ret_selfD16 (supports_iff_supp.mpr (suppB.trans vu))⟩
   have never := (kept.tr (.inr ⟨bit, mv⟩)).noOut

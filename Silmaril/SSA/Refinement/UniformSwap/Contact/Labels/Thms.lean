@@ -16,7 +16,6 @@ public section
 
 namespace SSA.Designated.Ref.UniformSwap
 
-open _root_.SSA.Designated.Ref.UniformDer
 
 open _root_.SSA.Ref _root_.SSA.Designated.SC
 open Nom Pool SepAlg
@@ -42,7 +41,7 @@ include he hi hw hl in
 /-- Forward inclusion of infinitely marked runs at the two feedback
 loops. Only partial validity on runs is used. The contact test is
 local to these parameters and this observation. -/
-theorem infs_of_no_contact (hp : h.Pure) (ht : (scRuns T).ValidLab (.prod K M) t M)
+theorem feedback_infs_of_not_recurs (hp : h.Pure) (ht : (scRuns T).ValidLab (.prod K M) t M)
     (ht' : (scRuns T).ValidLab (.prod K M') t' M') (hh : (scRuns T).ValidLab M' h M)
     (sq : PoolRelRuns.Lab (.prod K M') (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup))))
       (h.ssubst t') M)
@@ -55,6 +54,6 @@ theorem infs_of_no_contact (hp : h.Pure) (ht : (scRuns T).ValidLab (.prod K M) t
     (fit : Fits T.sem (Cfg.one U i ((CTm.fix .stoup t).den γ x) q.1 opt) (E.part z))
     (yes : Infs I.Mt T.sem E D (Cfg.one U i ((CTm.fix .stoup t).den γ x) q.1 opt) z) :
     Infs I.Mt T.sem E D (Cfg.one U i ((h.ssubst (.fix .stoup t')).den γ x) q.1 opt) z :=
-  Proofs.infs_of_no_contact he hi hw hl hp ht ht' hh sq entry no bound st fit yes
+  Proofs.feedback_infs_of_not_recurs he hi hw hl hp ht ht' hh sq entry no bound st fit yes
 
 end SSA.Designated.Ref.UniformSwap

@@ -16,7 +16,6 @@ public section
 
 namespace SSA.Designated.Ref.UniformSwap
 
-open _root_.SSA.Designated.Ref.UniformDer
 
 open _root_.SSA.Ref _root_.SSA.Designated.SC
 open Nom Pool SepAlg
@@ -38,7 +37,7 @@ include he hi hw hl in
 /-- All five observations, with an arbitrary common run-valid exit.
 Threadwise validity and finite branching supply autonomous divergence.
 The square itself uses only the equality on runs. -/
-theorem feedback_of_no_contact (hp : h.Pure) (hs : (scRuns T).ValidLab L s K)
+theorem feedback_of_not_recurs (hp : h.Pure) (hs : (scRuns T).ValidLab L s K)
     (ht : CValidLab (.prod K M) t M) (ht' : CValidLab (.prod K M') t' M') (hh : CValidLab M' h M)
     (sq : PoolRelRuns.Lab (.prod K M') (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup))))
       (h.ssubst t') M)
@@ -46,7 +45,7 @@ theorem feedback_of_no_contact (hp : h.Pure) (hs : (scRuns T).ValidLab L s K)
     (no : ∀ (γ : I.env Γ) (o : Obs) (τ : I.lab m → I.lab m'), (∀ a, h.den γ a = Tree.ret (τ a)) →
       ¬ Pool.UniformSwap.Contact.Recurs I.Mt T.sem (postD M γ o) (supp γ) (t.den γ) τ) :
     PoolRelRuns.Lab L (.fix s t) (h.ssubst (.fix s t')) M :=
-  Proofs.feedback_of_no_contact he hi hw hl hp hs ht ht' hh sq hf no
+  Proofs.feedback_of_not_recurs he hi hw hl hp hs ht ht' hh sq hf no
 
 end SSA.Designated.Ref.UniformSwap
 
@@ -66,7 +65,7 @@ variable {Γ : Ctx sigD16} {ξ : Comp Γ}
 
 /-- A semantic square on Krishnaswami’s standard SC heap. Binary
 choice is allowed. The guard tests the source body and map alone. -/
-theorem fixUnif_of_no_contact (hp : h.Pure) (hs : (scRuns (thr A)).ValidLab L s K)
+theorem fixUnif_of_not_recurs (hp : h.Pure) (hs : (scRuns (thr A)).ValidLab L s K)
     (ht : CValidLab (.prod K M) t M) (ht' : CValidLab (.prod K M') t' M') (hh : CValidLab M' h M)
     (sq : PoolRelRuns.Lab (.prod K M') (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup))))
       (h.ssubst t') M)
@@ -74,7 +73,7 @@ theorem fixUnif_of_no_contact (hp : h.Pure) (hs : (scRuns (thr A)).ValidLab L s 
       (∀ a, h.den γ a = Tree.ret (τ a)) →
       ¬ Pool.UniformSwap.Contact.Recurs (model A).Mt (thr A).sem (postD M γ o) (supp γ) (t.den γ) τ) :
     PoolRelRuns.Lab L (.fix s t) (h.ssubst (.fix s t')) M :=
-  Ref.UniformSwap.feedback_of_no_contact equivariantD16 noInventD16 Heap.w1 localActD16
+  Ref.UniformSwap.feedback_of_not_recurs equivariantD16 noInventD16 Heap.w1 localActD16
     hp hs ht ht' hh sq (finiteBranching _) no
 
 end SSA.Designated.SC.Std

@@ -2,7 +2,6 @@ module
 
 public import Silmaril.SSA.Refinement.UniformSwap.Contact.Watch.Thms
 public import Silmaril.SSA.KrishnaswamiUnifRuns.Thread.PoolUnifRuns.Thms
-public import Silmaril.SSA.Refinement.UniformSwap.Checkpoint.Thms
 
 /-!
 # The public names of a batch and a necessary contact at feedback

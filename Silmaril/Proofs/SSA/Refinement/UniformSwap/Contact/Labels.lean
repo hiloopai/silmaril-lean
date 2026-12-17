@@ -2,7 +2,6 @@ module
 
 public import Silmaril.SSA.Refinement.UniformSwap.Contact.Order.Thms
 public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thms
-public import Silmaril.SSA.Refinement.UniformDer.Finite.Thms
 
 /-!
 # Uniformity of infinitely marked runs at typed labels
@@ -16,7 +15,6 @@ public section
 
 namespace SSA.Designated.Ref.UniformSwap
 
-open _root_.SSA.Designated.Ref.UniformDer
 
 open _root_.SSA.Ref _root_.SSA.Designated.SC
 open Nom Pool SepAlg
@@ -116,7 +114,7 @@ private theorem label_square (ht : (scRuns T).ValidLab (.prod K M) t M)
     rwa [eq] at step
 
 include he hi hw hl in
-theorem infs_of_no_contact (hp : h.Pure) (ht : (scRuns T).ValidLab (.prod K M) t M)
+theorem feedback_infs_of_not_recurs (hp : h.Pure) (ht : (scRuns T).ValidLab (.prod K M) t M)
     (ht' : (scRuns T).ValidLab (.prod K M') t' M') (hh : (scRuns T).ValidLab M' h M)
     (sq : PoolRelRuns.Lab (.prod K M') (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup))))
       (h.ssubst t') M)

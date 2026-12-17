@@ -36,7 +36,7 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
 namespace Proofs
 
 include he hi hw hl in
-theorem feedback_of_no_contact (hp : h.Pure) (hs : (scRuns T).ValidLab L s K)
+theorem feedback_of_not_recurs (hp : h.Pure) (hs : (scRuns T).ValidLab L s K)
     (ht : CValidLab (.prod K M) t M) (ht' : CValidLab (.prod K M') t' M') (hh : CValidLab M' h M)
     (sq : PoolRelRuns.Lab (.prod K M') (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup))))
       (h.ssubst t') M)
@@ -69,7 +69,7 @@ theorem feedback_of_no_contact (hp : h.Pure) (hs : (scRuns T).ValidLab L s K)
     · intro E act U z j V opt sub st _ fit a yes
       exact (feedback_divAt he hi hw hl hp vi ht ht' hh old hf hx (env.trans sub) st fit).mp yes
     · intro E act U z j V opt sub st _ fit yes
-      apply infs_of_no_contact he hi hw hl hp _ _ _ sq hx (no γ q.2) (env.trans sub) st fit yes
+      apply feedback_infs_of_not_recurs he hi hw hl hp _ _ _ sq hx (no γ q.2) (env.trans sub) st fit yes
       · exact fun a b c d e f g => (ht a b c d e f g).validRuns (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
       · exact fun a b c d e f g => (ht' a b c d e f g).validRuns (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
       · exact fun a b c d e f g => (hh a b c d e f g).validRuns (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)

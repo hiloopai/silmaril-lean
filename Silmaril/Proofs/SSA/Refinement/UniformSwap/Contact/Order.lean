@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformSwap.Contact.Loop.Thms
-public import Silmaril.SSA.KrishnaswamiUnifRuns.Thread.PoolUnifRuns.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Entry.Defs
 public import Silmaril.SSA.LocalDivergence.Orbits.Thms
 public import Silmaril.SSA.PoolTraces.Comparison.Revised.Thms
 
@@ -32,9 +32,7 @@ variable {J : Set (A × Part 𝔸 W Fml)}
   {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
   {c' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')} {τ : A → A'}
 
-variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop}
-  {t : 𝔸} {D_R D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} {q : E.Q}
-  {a : A} {b : A'} {p g₁ : Part 𝔸 W Fml}
+variable {D : Finset 𝔸} {a : A} {p : Part 𝔸 W Fml}
 
 namespace Proofs
 
