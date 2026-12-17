@@ -52,6 +52,10 @@ compares transfer annotations. Here the two annotated terms are
 fixed, there is no read, and the negative claim concerns the
 full total typing. The result makes no claim about RA.
 
+See the [standard SC judgment on runs](standard-semorder.md) for the
+conclusion of Krishnaswami’s soundness theorem and the exact total
+premise refuted by this example.
+
 ## Reproduce
 
 ```lean
