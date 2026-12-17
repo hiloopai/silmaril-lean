@@ -4,6 +4,7 @@ public import Silmaril.SSA.KrishnaswamiRunEffects.Conc.EffOrder.Thms
 public import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffRFrame.Thms
 public import Silmaril.SSA.KrishnaswamiRunTriples.Thread.PoolLawGoalsR.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.SafetyRuns.Thms
+public import Silmaril.SSA.KrishnaswamiErasure.Conc.PostP.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Conc/EffOrderRules.lean
    Revision 8534662a670c931932688fa01a0e2080c3c3ea1b. See docs/ssa/ssa-v2/krishnaswami-run-effects.md. -/

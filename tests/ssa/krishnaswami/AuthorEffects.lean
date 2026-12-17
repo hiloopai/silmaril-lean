@@ -66,4 +66,42 @@ example :
   rw [ret] at sup ⊢
   exact SSA.SC.EffAtR.ret (Machine.supported_ret_subset sup) (Fx.has_one π)
 
+-- Feed a whole acquisition into any suitably typed receiving label.
+open RunEffects.Example RunEffects.Reserved in
+example (hx : (0 : ℚ) < 1) (hu : (1 : ℚ) ≤ 1) {l : SSA.Std.sigD16.LTy}
+    {L : LTyR (thr ℕ).parts context l} {t : CTm (thr ℕ) context (Comp.all _) l (.lab (.arr .unit))}
+    (ht : RunEffects.Reserved.Lab .part L t (after 1 hx hu)) :
+    RunEffects.Reserved.Reg .part L (.slet t takeLock) (before 1 hx hu) Fx.nbOnly :=
+  Reg.slet_of_det_imp_ro SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16
+    ht ((RunEffects.Reserved.Example.nb_iff 1 hx hu).mpr rfl) id
+
+-- A principal stop with a nonempty post, after any valid nonblocking prefix.
+-- No assumption about blocking of other actions on the machine is needed.
+open RunEffects.Blocking in
+example (D : Finset ℕ) (p : Part ℕ (Heap ℕ) PUnit)
+    (c : Tree (thrSigF ℕ PUnit RunEffects.Blocking.sig).R PUnit)
+    (v : ValidRuns machine (fun _ => Set.univ) (fun _ => Set.univ) (fun _ => Set.univ) D c p)
+    (nb : SSA.SC.Pool.NbR machine (fun _ => Set.univ) (fun _ => Set.univ) D c p) :
+    SSA.SC.Pool.NbR machine (fun _ => Set.univ) (fun _ => Set.univ) D
+      (c.bind fun _ => (Tree.stopT : Tree (thrSigF ℕ PUnit RunEffects.Blocking.sig).R PUnit)) p := by
+  let stop : Tree (thrSigF ℕ PUnit RunEffects.Blocking.sig).R PUnit := Tree.stopT
+  have hd : FunSupports (↑D : Set ℕ) (fun _ : PUnit => stop) :=
+    fun π hp _ => Tree.supports_stopT _ π hp
+  have vs (K) (r : Part ℕ (Heap ℕ) PUnit) :
+      ValidRuns machine (fun _ => Set.univ) (fun _ => Set.univ) (fun _ => Set.univ) K stop r := by
+    have hs := Tree.supports_stopT (𝔸 := ℕ) (Fml := PUnit) (S := RunEffects.Blocking.sig)
+      (X := PUnit) (↑K)
+    unfold stop
+    rw [Tree.stopT_eq] at hs ⊢
+    exact ValidRuns.stop (fun _ _ _ => subset_rfl) hs (Set.mem_univ _)
+  have pers := fun a => (RunEffects.Blocking.localAct a).persAct
+  have vc := ValidRuns.bind Heap.w1 pers RunEffects.Blocking.equivariant RunEffects.Blocking.noInvent
+    (fun _ _ _ _ => Set.mem_univ _) hd (Finset.Subset.refl _) v (fun K _ r _ _ _ => vs K r)
+  refine SSA.SC.Pool.NbR.bind Heap.w1 pers RunEffects.Blocking.equivariant RunEffects.Blocking.noInvent
+    (fun _ _ _ _ => Set.mem_univ _) hd (Finset.Subset.refl _) v nb (fun K _ r _ _ _ => ?_) vc
+  have hv := vs K r
+  unfold stop at hv
+  rw [Tree.stopT_eq] at hv ⊢
+  exact RunEffects.Reserved.nb_stop hv
+
 end SSA

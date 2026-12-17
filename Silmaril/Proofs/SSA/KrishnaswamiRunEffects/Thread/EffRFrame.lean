@@ -34,21 +34,21 @@ theorem proof_det_frame_one {c₀ : Tree S.R X} {h g hg : W} (hd : M.Det c₀ {h
 theorem RoR.proof_frame (hW : NomSepAlg.W1 𝔸 W)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
     (h : RoR M sem D c p) (hj : Join p f pf) : RoR M sem D c pf :=
-  h.imp (fun ⟨e, he⟩ => ⟨e, LeRet.frame_runs hW hsem he hj⟩)
-    fun h0 => LeRet.frame_runs hW hsem h0 hj
+  h.imp (fun ⟨e, he⟩ => ⟨e, SSA.SC.Pool.LeRet.frame_runs hW hsem he hj⟩)
+    fun h0 => SSA.SC.Pool.LeRet.frame_runs hW hsem h0 hj
 
 theorem DetR.proof_frame (hW : NomSepAlg.W1 𝔸 W)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
     (h : DetR M sem D c p) (hj : Join p f pf) : DetR M sem D c pf := by
   obtain ⟨s, c₀, hc₀, hd, hle⟩ := h
-  exact ⟨s, c₀, hc₀, proof_det_frame_one hd hj.1, LeRet.frame_runs hW hsem hle hj⟩
+  exact ⟨s, c₀, hc₀, proof_det_frame_one hd hj.1, SSA.SC.Pool.LeRet.frame_runs hW hsem hle hj⟩
 
 theorem NbR.proof_frame (hW : NomSepAlg.W1 𝔸 W)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
     {Post : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
     (hv : ValidRuns M sem Post (fun _ => ∅) D c p) (h : NbR M sem (fun _ => ∅) D c p)
     (hj : Join p f pf) : NbR M sem (fun _ => ∅) D c pf :=
-  ShowsStuckS.frame_runs hW hsem hv
+  SSA.SC.Pool.ShowsStuckS.frame_runs hW hsem hv
     (ValidRuns.bot (fun _ => (Set.univ : Set (X × Part 𝔸 W Fml))) (fun _ => ∅) D p) h hj
 
 theorem UnitR.proof_frame (hW : NomSepAlg.W1 𝔸 W)

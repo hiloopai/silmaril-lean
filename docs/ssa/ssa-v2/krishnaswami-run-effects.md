@@ -49,6 +49,14 @@ for Krishnaswami’s `DetR.nbR`. Silmaril’s
 is about the pool. A typing with an extra `nb` promise also needs the
 destination check. An outcome count alone cannot detect a blocked branch.
 
+Silmaril's [stoup substitution rules][stoup] for partial typings
+apply `NbR.bind` to the earlier rule. They take **no** effect of
+the composite as a premise. Use `SSA.RunEffects.Reserved.Reg.slet_of_det_imp_ro`
+or `Lab.slet_of_det_imp_ro` if each input promising `det` also
+promises `ro`. This admits `nb` alone. The rules use W1, equivariance,
+no invention and locality. I0 is unnecessary here. They leave
+determinacy without read-only open.
+
 For a [principal stop][stop], Silmaril’s
 `SSA.RunEffects.Reserved.nb_stop` requires only validity for the chosen
 stop post. That post need not be empty or monotone. Validity excludes
@@ -95,6 +103,8 @@ share, a stationary observer can hold the complement.
 `Example.author_share_iff` permits exactly the effects with no tags.
 The [client][client] also checks a derived write and a two-exit label
 that forks and joins before returning through the right exit.
+It sequences a whole acquisition with a receiving label and an
+arbitrary nonblocking prefix with a stop at a nonempty post.
 
 ```sh
 lake build --wfail +Silmaril.SSA.KrishnaswamiRunEffects.Thms \
@@ -107,6 +117,7 @@ make check CHECK_TARGETS='+Silmaril.SSA.KrishnaswamiRunEffects.Thms'
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
 
+[stoup]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Sequencing/Thms.lean
 [stop]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Stop/Thms.lean
 [bind]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Thread/EffRBind/Thms.lean
 [blocked]: ../../../Silmaril/SSA/KrishnaswamiRunEffects/Blocking/Thms.lean

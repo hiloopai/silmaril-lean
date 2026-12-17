@@ -40,7 +40,8 @@ The same import includes his ninth module, `lean/SSA/SC/Thread/EffRBind.lean`,
 at `94785256fc1e5de0db30162f6e0627b0279c56d8`. The Git trees are
 `44ff47e46ec93c3f8650e7c0e628cbe461801766` for `lean/` and
 `b0ba5e05d47ac7fef2efc116e3ae2e28e752965f` for `notes/`.
-Silmaril supplies the principal stop rule.
+Silmaril supplies the principal stop rule and partial stoup substitution
+for input effects satisfying `det → ro`.
 
 ## CAS lock and counter
 
