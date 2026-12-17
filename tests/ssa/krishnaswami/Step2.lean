@@ -1,8 +1,6 @@
 module
 
-import Silmaril.SSA.KrishnaswamiStep2.Std.DetConv.Thms
-import Silmaril.SSA.KrishnaswamiStep2.Conc.AssnLaws.Thms
-import Silmaril.SSA.KrishnaswamiStep2.RA.Atomic.StageEff.Thms
+import Silmaril.SSA.KrishnaswamiStep2.Thms
 import Silmaril.SSA.RunEffects.Heap.Thms
 import Silmaril.SSA.KrishnaswamiSwitch.Thms
 
@@ -30,6 +28,10 @@ theorem noAcquire1_false : ¬ (SC.Std.eff A).NoAcquire1 := by
   intro h
   exact h (Γ := context) .nb (.var .z) trivial
 
+theorem standardGuard (R : Bool → SSA.Ref.CRuleD16 → Prop) :
+    (∀ b, R b .acquire1 → (SC.Std.eff A).NoAcquire1) ↔ (∀ b, ¬ R b .acquire1) :=
+  ⟨fun h b hc => noAcquire1_false (h b hc), fun h b hc => (h b hc).elim⟩
+
 -- This set admits acquire₁ and discharges the two remaining standard
 -- soundness premises by excluding fixUnif and roInv.
 abbrev rules (_ : Bool) (c : SSA.Ref.CRuleD16) : Prop := c.NoDetRo
@@ -52,8 +54,8 @@ theorem wholeTyped :
         (.app .stoup .unit : CTm (thr A) context (Comp.all _) (.arr .unit) .reg)
         (held 1 one_pos (le_refl 1)) Fx.one) :=
     Ref.CDerOn.exit inc .part .unit (Fx.le_refl _) (fun _ _ h => h)
-  exact Ref.CDerOn.acquire1 (T := thr A) (ξ := Comp.all context) (permissions false).1 .part (R := lockR.wk) (v := .var .z)
-    (m := 1) (O := ∅) (F := Assn.emp) (fun h => Mode.noConfusion h) jump
+  exact Ref.CDerOn.acquire1 (T := thr A) (ξ := Comp.all context) (permissions false).1 .part
+    (R := lockR.wk) (v := .var .z) (m := 1) (O := ∅) (F := Assn.emp) (fun h => Mode.noConfusion h) jump
 
 theorem wholeSound :
     (scRuns (thr A)).ValidReg (after 1 one_pos (le_refl 1)) takeLock (before 1 one_pos (le_refl 1)) ∧
@@ -62,6 +64,21 @@ theorem wholeSound :
   have h := SC.Std.CDerOn.sound_std (fun _ h => (h.1.2.2 rfl).elim)
     (fun _ h => (h.2 rfl).elim) (wholeTyped (A := A))
   exact ⟨h.1, h.2.subEff (Fx.le_iff.mpr fun π hπ => Fx.has_both.mpr ⟨hπ, Fx.has_one π⟩)⟩
+
+-- The RA pool theorems use the same postcondition on either presentation of Over.
+theorem groupedErasure {S : ActSig.{0}} {W Mem : Type}
+    [∀ k, Nom.Nominal A (S.Arg k)] [∀ k, Nom.Nominal A (S.Ret k)]
+    [NomSepAlg A W] {M : Machine A S W} [NomSepAlg A Mem] (R : SSA.RAV.Over M Mem)
+    {Fml X : Type} (Q : Finset A → Set (X × Part A W Fml)) :
+    R.groupErasure.toErasure.erase = R.erase ∧ R.groupErasure.toErasure.Cur = R.Cur ∧
+      R.groupErasure.toErasure.upQ Q = R.upQ Q :=
+  ⟨rfl, rfl, rfl⟩
+
+theorem standardMachine :
+    (model A).base = (SSA.Std.modelD16 A).base ∧
+    (model A).sig = (SSA.Std.modelD16 A).sig ∧
+    (model A).Mt = (SSA.Std.modelD16 A).Mt :=
+  ⟨rfl, rfl, rfl⟩
 
 end
 end SSA.Vff77e904.Client
