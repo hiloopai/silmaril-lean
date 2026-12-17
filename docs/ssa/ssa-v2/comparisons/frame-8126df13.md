@@ -53,7 +53,7 @@ namespace SSA.Designated.SC
 open Nom SSA.Designated.Ref
 
 example {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
-    {S : Sig} {B : S.BaseDes} {N : S.ThrDes} {I : Model A B W}
+    {S : Sig} {B : S.BaseDes} {N : S.ThrDes} {I : SSA.Designated.Ref.Model A B W}
     {T : ThrModel I.toInterpretation N} (hw : NomSepAlg.W1 A W) :
     RunCong.FrameRule T (PoolRelRuns T) :=
   PoolRelRuns.frame_of hw (RunCong.frame8126df13 hw)
