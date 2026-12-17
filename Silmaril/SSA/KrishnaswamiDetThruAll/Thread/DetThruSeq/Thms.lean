@@ -225,7 +225,7 @@ theorem sreach_fewer {D₀ D D' : Finset 𝔸} {σ σ' : Cfg 𝔸 S W Fml X} {q 
     ∃ D₀', D₀' ⊆ D' ∧ (sys M sem E).SReach (D₀, σ, q) (D₀', σ', q') :=
   Proofs.SC.Pool.sreach_fewer hD h
 
-/-- Recover the postcondition and a named, fitting start from a solo prefix return. -/
+/-- Recover the postcondition, a named start and result support from a solo prefix return. -/
 theorem ValidRuns.done_start {Mid : Finset 𝔸 → Set (Z × Part 𝔸 W Fml)} (hW : NomSepAlg.W1 𝔸 W)
     (hu : ValidRuns M sem Mid (fun _ => ∅) D u p) (hD : D ⊆ D₁) (hK : Start E D₁ T t p o q)
     (hF : Fits sem (Cfg.one T t u p o) (E.part q))
