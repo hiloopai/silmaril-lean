@@ -8,8 +8,9 @@ public import Silmaril.SSA.LocalDivergence.Stationary.Thms
 Adapted from Silmaril's `LocalDivergence` (Switch, Prepare and Boundary)
 and Neel Krishnaswami’s `lean/SSA/Thread/PoolSync.lean`. An arbitrary
 continuation can replace the projected loop. At a feedback boundary
-we only need its comparison with finitely many source rounds and its
-inclusion of autonomous divergence. See `NOTICES/KrishnaswamiSSA`.
+we compare it with finitely many source rounds. The finite path
+argument is shared by the proofs of divergence and well-founded
+mark tests. See `NOTICES/KrishnaswamiSSA`.
 -/
 
 public section

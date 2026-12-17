@@ -20,21 +20,21 @@ variable {A W F X : Type u} [DecidableEq A] [Infinite A] {S : ActSig.{u}}
   [NomSepAlg A W] [Nominal A F] [Nominal A X]
   [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
   {M : Machine A S W} {sem : F → Set (Part A W F)}
-  {D B N : Finset A} {σ σ' : Cfg A S W F X} {g g' : Part A W F} {t : A}
-variable {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q] {q q' : E.Q} {p : Part A W F}
+  {D : Finset A} {σ σ' : Cfg A S W F X} {t : A}
+variable {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q] {q : E.Q} {p : Part A W F}
   {Y : Type u} [Nominal A Y]
   {J : Finset A → Set (Y × Part A W F)}
   {sd : Finset A} {c : Y → Tree (thrSigF A F S).R (X ⊕ Y)}
   {a : Y}
 
-variable {l r : Y → Tree (thrSigF A F S).R X} {ρ : Cfg A S W F (X ⊕ Y)}
+variable {ρ : Cfg A S W F (X ⊕ Y)}
 
 variable (H : UnifHyp M sem J J sd c c id) {d : Y → Tree (thrSigF A F S).R X}
     (ord : ∀ n D a p, sd ⊆ D →
       Supports (↑D : Set A) (Tree.ret a : Tree (thrSigF A F S).R Y) → (a, p) ∈ J D →
       ∀ k, RankAt M sem k D (Tree.cutOff c d n a) (d a) p)
 
-
+-- The joined and split systems differ only in unmarked transitions.
 private theorem beside {Z : Type u} (W : Sys3 Z) (k : Test.{u}) (s : Z) :
     Pass W.joined k s ↔ Pass (W.apart fun _ => False) k s := by
   induction k generalizing s with

@@ -58,6 +58,9 @@ variable (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J)
 
 include he hi hw hl ve vt vu vh sq rank
 
+/-- Compare finite original unrollings with their fallback, the entire
+converted loop. First shorten the continuation to the fallback. Then
+compare the heads under the same continuation on the converted sum. -/
 theorem rounds (γ : I.env Γ) (o : Obs) (n : ℕ) (D : Finset A) (x : I.lab m) (r : Part A W T.Fml)
     (env : supp γ ⊆ D) (ent : Supports (↑D : Set A) (Tree.ret x : T.Tr (I.lab m)))
     (inv : (x, r) ∈ Machine.namesPost (postD J γ o) D) (j : Test) :
