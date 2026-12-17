@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RunCong.Closed.Thms
+public import Silmaril.SSA.RunCong.Closed.TokenNames.Thms
 public import Silmaril.SSA.Refinement.JointPosts.Thms
 public import Silmaril.SSA.Refinement.ClosedOutcomes.Examples.Thms
 import Silmaril.Proofs.SSA.RunCong.Closed.Examples
