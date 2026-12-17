@@ -46,7 +46,7 @@ theorem excludeTransfers (h : ∀ b, ¬ R b .eqEffectReg) (h' : ∀ b, ¬ R b .e
     ¬ Ref.CRule.WithEq R b .eqEffectReg ∧ ¬ Ref.CRule.WithEq R b .eqEffectLab :=
   Ref.CRule.WithEq.noEqEffect h h' b
 
-theorem trueGuardIsWeaker :
+theorem guardAllowsFalse :
     Ref.CRule.EqEffFalse false .eqEffectReg ∧ Ref.CRule.EqEffFalse false .eqEffectLab ∧
       ¬ Ref.CRule.EqEffFalse true .eqEffectReg ∧ ¬ Ref.CRule.EqEffFalse true .eqEffectLab :=
   ⟨.inl rfl, .inl rfl, Ref.CRule.EqEffFalse.noTrue⟩
@@ -87,5 +87,44 @@ theorem segmentContext (hA1 : ∀ b, ¬ R b .acquire1)
       (regTy L P) ∅ (regFill r) (regFill s) :=
   SC.Std.CEq.ctxEq_std_seg hA1 hEE hDet hU e
 
+/-- The inner equation and the surrounding typed context can have separate guards. -/
+theorem typedContext {S : Bool → SSA.Ref.CRuleD16 → Prop}
+    (hA1 : ∀ b, ¬ R b .acquire1)
+    (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab)
+    (hA1' : ∀ b, ¬ S b .acquire1)
+    (hEE' : ¬ S true .eqEffectReg ∧ ¬ S true .eqEffectLab)
+    (e : Der R (.eqReg false L r s P))
+    {Δ : Ctx SSA.Std.sigD16} {ζ : Comp Δ} {l : SSA.Std.sigD16.LTy}
+    {M : LTyR (thr A).parts Δ l} {Q : CAssn (thr A) Δ}
+    {C : CCtx (thr A) Γ ξ k Δ ζ l .reg}
+    (hC : Ref.CCtxDer (specs A).lift (Vff77e904.SC.Std.eff A) (ax A) S L P (.reg M C Q)) :
+    TEqAt M (C.plug r) (C.plug s) Q :=
+  SC.Std.CEq.teqAt_ctx_std_inner hA1 hEE hA1' hEE' e hC
+
+/-- Krishnaswami’s lock example separates the pool preorder from term equality. -/
+theorem lockSeparation :
+    CEqReg (RunOrder.SC.Std.poolEq A) ltyTop (CTm.choice lockL lockLR) lockLR Assn.top ∧
+      ¬ CEqReg (teqEq A) ltyTop (CTm.choice lockL lockLR) lockLR Assn.top :=
+  SC.Std.lockL_le_pool_not_teq
+
 end
 end SSA.Va743ddf4.Client
+
+namespace SSA.Va743ddf4.Client.Generator
+
+inductive Test : Bool → Prop where
+  | plain : Test true
+  | via (b : Bool) : Test b → Test false
+
+abbrev flag (b : Bool) := b
+
+derive_rule_set Test as Rule, On at flag with via
+derive_rule_step Test as Rule, Step at flag with via
+
+theorem usePremise : On (fun b _ => b = true) false :=
+  .via true rfl (.plain rfl)
+
+theorem indexPremise : Step (fun b => b = true) .via true false :=
+  .via true rfl
+
+end SSA.Va743ddf4.Client.Generator
