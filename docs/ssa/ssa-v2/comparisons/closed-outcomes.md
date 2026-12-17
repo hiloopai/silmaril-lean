@@ -12,6 +12,10 @@ observer. The scheduler can also block by selecting a base action with a
 defined, empty set of outcomes. Another thread might still be able to step.
 Both observations are existential. No fairness condition is imposed.
 
+For the original five-clause order and fault-masking `outPlus`, see
+[closed adequacy on valid runs](run-cong-closed.md), including the role of
+names stored in run-token formulas.
+
 ## What transfers
 
 The namespace is `SSA.Refinement.ClosedOutcomes`. Its [`observed`][defs]
