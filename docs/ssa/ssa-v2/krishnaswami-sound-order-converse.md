@@ -73,6 +73,10 @@ and the failed total triple is unchanged. At these names, satisfying
 `hRoT` in the semantic induction therefore requires disabling
 `.roInv` at both flags.
 
+In the [allocate/read/free example](krishnaswami-shared-runs.md),
+Krishnaswami proves the equation with `NoDetRo`, so both guards
+are vacuous.
+
 ## Use the equation theorem
 
 This example admits any subset of the other rules. For a concrete
