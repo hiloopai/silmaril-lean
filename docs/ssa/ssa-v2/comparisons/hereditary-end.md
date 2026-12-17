@@ -108,14 +108,17 @@ leaves a return bound. By [`LeRet.ret_unique` and `supp_ret`][step],
 the value is unique and supported in the original reservation.
 This step places no restriction on exit assertions. Applying
 Krishnaswami’s read-only strengthening theorem in `ro_inv` requires an
-exit assertion insensitive to the lockset.
-Both the invariant and the separating frame may inspect that lockset.
+exit assertion insensitive to the lockset. Both the invariant and
+the separating frame may inspect that lockset.
 Supply `HasStart` once per physical part. A start for the empty
 reservation already gives one for every finite reservation by
 `Pool.HasStart.any`.
 
 Save this client as `Example.lean`. It uses the [effect on runs][eff]
 on the standard SC heap to discharge the pointwise read-only premise.
+Only the `.ro` component of this version of `CEffRegR` is used.
+The library theorem takes `RoR` directly and does not depend on a
+choice of effect flag for equations.
 
 ```lean
 module
