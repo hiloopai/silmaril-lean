@@ -9,6 +9,13 @@ Load private proof bodies before traversing their dependencies. -/
 
 open Lean
 
+-- Ignore eta-expansion of implicit functional arguments, but preserve their order.
+private meta def forwards (target : Name) : Expr → Nat → Bool
+  | .lam _ _ body _, k => forwards target body (k + 1)
+  | body, k =>
+    body.isAppOfArity target k &&
+      (body.getAppArgs.toList.reverse.zipIdx.all fun (arg, i) => arg.eta == .bvar i)
+
 run_cmd do
   let api := `Silmaril.SSA.KrishnaswamiPartialRo
   let proofs := `Silmaril.Proofs.SSA.KrishnaswamiPartialRo
@@ -17,6 +24,16 @@ run_cmd do
     forEachModuleInDir (root.toString.replace "." "/") fun suffix => do
       unless (env.getModuleIdx? (root ++ suffix)).isSome do
         throwError "Umbrella misses {root ++ suffix}"
+  let exported ← getEnv
+  for rev in ["60339516", "65c6efbd"] do
+    let lines ← IO.FS.lines ("tests/ssa/partial-ro/" ++ rev ++ ".tsv")
+    let expected := if rev == "60339516" then 21 else 2
+    unless lines.size == expected + 1 do throwError "Incomplete source inventory at {rev}"
+    for line in lines.toList.tail do
+      let [_, _, name] := line.splitOn "\t" | throwError "Invalid entry at {rev}"
+      let present := if rev == "60339516" then
+        (exported.getModuleIdx? name.toName).isSome else exported.contains name.toName
+      unless present do throwError "Missing public entry {name}"
   let find := fun n => do
     let some c := env.find? n | throwError "Missing constant {n}"
     pure c
@@ -41,9 +58,12 @@ run_cmd do
         if proofs.isPrefixOf m.module then
           let spelling := c.name.toString.replace ".proof_" "." |>.replace ".Proofs." "."
           let wrapper ← find spelling.toName
-          unless wrapper.type == c.type && wrapper.getUsedConstantsAsSet.contains c.name do
+          let some v := wrapper.value? true | throwError "Missing body {wrapper.name}"
+          unless wrapper.type == c.type && forwards c.name v 0 do
             throwError "{wrapper.name} does not expose the proof {c.name}"
           forwarded := forwarded + 1
+        else if !exported.contains c.name then
+          throwError "Missing export {c.name}"
   unless forwarded == 48 && owned.size == 696 do
     throwError "Incomplete inventory of versioned constants or proof headers"
   let families := [`CDer, `CDerOn, `CStep]

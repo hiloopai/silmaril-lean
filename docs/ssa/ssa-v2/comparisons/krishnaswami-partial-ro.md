@@ -60,9 +60,21 @@ accepted 643 constants at the transported source types. This includes
 571 names from the 21 files, 70 from supporting modules and the two
 later corollaries. Constructors and generated recursors count as names.
 The comparison adjusts namespaces, the finite-set union instance and
-definitionally equal standard-model projections. It checks signatures.
-The [audit][audit] also checks all 48 proof forwarders, the three rule
-tables and the transitive axioms. Proof terms can differ across toolchains.
+definitionally equal standard-model projections.
+
+Of 184 constants with values, 176 match after expanding generated helpers
+and applying the [Step2 comparison][compare] to the new namespace.
+The other eight are the following.
+
+* Four induction scripts (`frameOK`, `simAtOK`, `stoupOK`, `substOK`)
+  agree after adjusting name qualifications and making one
+  `MSubst.liftC_val` rewrite explicit. Their elaborated proofs differ.
+* `CStep.safeIn` and `prog3_eq_noRo` use the preceding proofs via the
+  rule inclusions.
+* Lean generates `StoupRules.casesOn` and `StoupRules.recOn`.
+
+The [audit][audit] checks all 48 proof forwarders, the three constructor
+tables, the public exports, unique ownership and the transitive axioms.
 
 Silmaril specializes the preceding constructor types, uses the author's
 revised inductions, and supplies the module split, rule inclusions,
@@ -95,4 +107,5 @@ make check CHECK_TARGETS="+$m"
 [inv]: ../../../../tests/ssa/partial-ro/60339516.tsv
 [later]: ../../../../tests/ssa/partial-ro/65c6efbd.tsv
 [client]: ../../../../tests/ssa/partial-ro/Client.lean
+[compare]: ../../../../tests/ssa/krishnaswami/Step2Audit.lean
 [audit]: ../../../../tests/ssa/partial-ro/Audit.lean
