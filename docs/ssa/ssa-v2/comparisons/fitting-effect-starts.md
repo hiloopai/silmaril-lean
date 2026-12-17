@@ -73,6 +73,11 @@ Unqualified author names are in `SSA.SC.Pool`.
 | L5 | `NbR.fork` checks validity of the node, and validity **and** nonblocking of child and parent at each fresh ID and legal split. The parent receives the handle. The child's stop post uses the handle's formula. |
 | L6 | [`NbR.ret`][eff] compares only joint deadlock with bottom. Silmaril's [`SSA.Pool.hasStart_iff_ret_not_le_bot`][pool] shows that the full comparison of a supported return with bottom fails exactly when a start fits. Full continuation refinement would be too strong a premise for nonblocking sequencing. |
 
+In L3, `RoR.forget` keeps the tree and owned part fixed while shrinking
+the set of known names. To rename all three together, use Krishnaswami's
+later [`RoR.smul`](krishnaswami-perm-runs.md#apply-the-rule). It requires
+machine and formula equivariance and works without W1 or a fitting start.
+
 L4 and L5 use W1 (support of joins), persistent actions, machine and
 formula equivariance and no invention. The indexed-post rule also
 requires `D` to cover the part and prefix validity for that post.
