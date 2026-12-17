@@ -110,6 +110,11 @@ for all rules (P6) from the closed end theorem (P7).
   `.totCl_std_lab` derive hereditary validity via the original
   threadwise induction. `SC.CEqRegRuns.totCl` allows the
   equation and the validity judgement to use different exits.
+- At `cceab225576adaa4a8a80ed5a6635d20e4a0c04d`, §10.4.1
+  corrects the argument on paper. C1 enlarges the reservation,
+  C2 tracks thread tokens and held levels, C3 rules out a cycle
+  of waits and C4 recovers the framed exit from validity on runs.
+  See [how the closed proof uses each step](krishnaswami-hereditary-end.md#how-the-proof-works).
 - `2cf150eaba886f3be0bd3ebb420418dd3dac3aef` proves [**P7**](krishnaswami-hereditary-end.md).
   `SC.Pool.TotCl.run_tripleTotal` gives the closed scheduler
   triple from hereditary validity with a supported postcondition.

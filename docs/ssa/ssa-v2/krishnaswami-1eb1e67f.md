@@ -85,6 +85,16 @@ and deadlock. The semantic end theorem alone needs no uniformity
 hypothesis. [Atomic operations and CAS](current.md#releaseacquire-and-cas)
 have their own guarantees.
 
+**One rewrite, two scheduler guarantees.** In the later edition,
+apply `CEq.sound_std` to the equation and `CDerOn.sound_std`
+to the typing. `CEqRegRuns.totCl` transfers the right-hand
+region’s hereditary validity to the left. Feed that single
+proof to `scTotCl_run_tripleTotal_std` and
+`scTotCl_run_tripleTotal_ra`. The standard heap discharges
+the RA theorem’s nonblocking premise. This gives both triples
+without deriving a total typing of the left-hand region or
+equating the two schedulers’ sets of observations.
+
 ## What F0 proves about uniformity
 
 The [F0 statements and examples](krishnaswami-unif-left.md) are
