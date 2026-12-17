@@ -71,7 +71,14 @@ private def sourceInventory (env : Environment) (rows : Array (Name × Name × N
         throw <| IO.userError s!"Unmapped source declaration: {c.name}"
   unless found.size == expected.toList.length do throw <| IO.userError "Missing source declaration"
 
-private def owners (env exports : Environment) (table : Array (Name × Name × Name × String)) : IO Unit := do
+-- Lean 4.34 can export the original declarations but has no BEq ConstantInfo.
+-- Require the full record comparison in both Silmaril modes. Fail closed there
+-- if the compiler cannot supply it.
+private def recordEquality? : Option (BEq ConstantInfo) := by
+  first | exact some inferInstance | exact none
+
+private def owners [BEq ConstantInfo] (env exports : Environment)
+    (table : Array (Name × Name × Name × String)) : IO Unit := do
   let mut expected : NameMap Name := {}
   let earlier ← importModules #[{module := prior ++ `Thms}] {} (level := .private)
   for (stem, _, n, kind) in table do
@@ -208,7 +215,9 @@ public def main (args : List String) : IO Unit := do
   if orig then
     sourceInventory env rows
   else
-    owners env (← importModules imports {} (level := .exported)) rows
+    let some cmp := recordEquality?
+      | throw <| IO.userError "Port owner check requires BEq ConstantInfo"
+    @owners cmp env (← importModules imports {} (level := .exported)) rows
     let isolated ← importModules #[{module := root ++ `Thms}] {} (level := .private)
     for m in isolated.header.modules do
       unless !(`Silmaril.SSA.GuardedLiberalJoin).isPrefixOf m.module &&
