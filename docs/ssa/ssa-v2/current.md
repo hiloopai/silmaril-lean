@@ -24,7 +24,8 @@ corrected tree laws at `af4f7fae` (notes through `bef25974`).
 The [subsequent proof at `3a3081d7`](#from-totality-to-read-only-discard)
 settles the return premise. [Section 7.13](#two-definitions-of-determinacy)
 changes determinacy in the manuscript at `4bbdd91b` and in Lean at
-`4b3f8f5b`.
+`4b3f8f5b`. **Krishnaswami proves [all the revised standard
+laws](#satisfaction-of-the-revised-laws) at `e04d168e`.**
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -113,7 +114,7 @@ settle the original base rules.
 **Changing the judgement.** Krishnaswami’s [joint induction](comparisons/krishnaswami-sound-runs.md)
 covers safety, equations and effects on runs. See the
 [six original premises](comparisons/soundness-26b65f27.md#the-standard-heap)
-and the [subsequent proofs](#from-totality-to-read-only-discard).
+and the [three that remain in the new source theorem](#satisfaction-of-the-revised-laws).
 In particular, [guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md)
 is proved. Unrestricted semantic `Unif` and `DetSoundOrder` at
 concrete pool equality are separate questions. Enabling
@@ -387,14 +388,39 @@ total predicate `SafeDTotRev True`. At the public cutoff, step 2
 and his three tree laws at `af4f7fae` are **source results**.
 Together they supply both read-only premises of `satOrder_std_ofTrees`.
 
+### Satisfaction of the revised laws
+
+**Proved by Krishnaswami at the standard heap, either flag.**
+The premises of each law use safety and effects on runs.
+Both regions must be valid on runs. These **source results** use
+the [inductive effect](#two-definitions-of-determinacy).
+
+| Revision | What it proves |
+| --- | --- |
+| `8692d8922d19844b1b1c580133001f0ab39d079a` | At a fitting start, validity rules out a first-step fault on the owned part. `poolInnerLawsRuns_std` supplies the heap, choice and observation equations. With read-only discard, duplicate and commute, `satOrder_std_ofFork` leaves the three fork laws. |
+| `e04d168ec2635047a28e811ac3a9ae083c458cab` | `Ref.poolForkLawsRuns` supplies fork-join, fork-first and fork-past under equivariance, no invention, W1, locality and I0. First and past retain totality of the local code being moved. `SC.Std.satOrder_std_laws` gives `SatOrder` without further hypotheses. |
+
+`SC.Std.CDerOn.soundOrder_std_laws` replaces the law argument
+with this proof. Its **three remaining checks** are deterministic
+choice (`DetSoundOrder`), unrestricted loop uniformity (`Unif`)
+and total read-only invariance (`RoInvAtR .tot`), each only where
+its rule is enabled. With those checks and two partial typings,
+`SC.Std.effR_forkJoin_of_der_runs` gives an immediate fork/join
+the effect of the corresponding sequence (E5). The table still
+[excludes acquire-acquire](#which-pool-equality). The source root reaches
+860 Lean modules at `e04d168e` (Lean tree
+`0d460dec894a7eabb96d2c07770df38b2428bfa9`, notes tree
+`11fd894e3e0c4b46825f97840ba156553027304c`).
+
 **Silmaril proves [all eleven standard equations and observe-discard](comparisons/standard-laws-on-runs.md)**
 at either flag, given both run-valid endpoints. At a fitting part,
 test for a fault on the very first step. This recovers the ownership
 needed for write-write and a functional, inhabited family for observe.
 Elsewhere validity and both comparisons follow without such a test.
 Use `ceqReg_ax_runs` and `ceqReg_observeDiscard_runs` in
-`SSA.Designated.SC.Std`. For the other premise of the assembly,
-see the [fork laws](comparisons/run-cong-thread-laws.md).
+`SSA.Designated.SC.Std`. These and Silmaril’s
+[fork laws](comparisons/run-cong-thread-laws.md) have independent
+proofs at the earlier interfaces.
 
 ### Two definitions of determinacy
 
