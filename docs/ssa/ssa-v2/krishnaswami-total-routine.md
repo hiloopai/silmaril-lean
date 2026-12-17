@@ -71,7 +71,9 @@ example : (SSA.Ref.scTotBelow (thr ℕ)).Frame :=
 
 In the [named clients][client], `SSA.TotalRoutineClient.allocation`
 uses R9 on `exit 7` and R7 on Krishnaswami's allocation, read and
-free equation at either flag. `returnsSeven` applies R8 from the
+free equation at either flag. The grade of the return stoup may
+differ from the equation's grade. This proves safety and makes
+no effect claim. `returnsSeven` applies R8 from the
 empty owned heap. `stoup` exercises the label theorem and
 `equalLevels` constructs distinct locks of level zero for R4.
 

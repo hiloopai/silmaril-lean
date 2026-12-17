@@ -39,19 +39,24 @@ private theorem direct :
   rw [mem_isNum, Designated.SC.Std.val_var_z, val_numT]
   exact ⟨rfl, rfl⟩
 
-/-- The program with heap effects inherits pointwise validity by R7 and R9. -/
-theorem allocation (b : Bool) :
-    (scTotBelow (thr N)).ValidReg lty7 prog3 (Designated.Ref.obsA (thr N) [] ⊤ ∅) :=
-  SSA.SC.CEqRegRuns.totBelow SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16
+/-- The equation uses the grade of `lty7`. R7 can use another grade in the
+return stoup, since `ValidReg` here only inspects the return assertion. -/
+theorem allocation (b : Bool) (φ : Fx) :
+    (scTotBelow (thr N)).ValidReg
+      (.arr _ ((Designated.Ref.obsA (thr N) [_] ⊤ ∅).star post7) φ)
+      prog3 (Designated.Ref.obsA (thr N) [] ⊤ ∅) := by
+  have hExit := SSA.SC.Std.CDerOn.sound_std_totBelow uniform (direct (N := N))
+  exact SSA.SC.CEqRegRuns.totBelow SSA.Std.equivariantD16 SSA.Std.noInventD16
+    Heap.w1 SSA.Std.localActD16 (L' := .arr _ ((Designated.Ref.obsA (thr N) [_] ⊤ ∅).star post7) φ)
     (V60339516.SC.Std.CEq.sound_std uniform (j := .reg _ _ _ _) (V60339516.SC.Std.prog3_eq b))
-    (SSA.SC.Std.CDerOn.sound_std_totBelow uniform direct)
+    hExit
 
 /-- From the empty owned heap, R8 gives the framed total scheduler triple. -/
 theorem returnsSeven (b : Bool) :
     (model N).Mt.withSched.TripleTotal (run (St.init ((prog3 (𝔸 := N)).den ()).forget))
       {emp} (Machine.plus (exitPostT (post7 (𝔸 := N)))) := by
   apply SSA.Ref.scTotBelow_run_tripleTotal SSA.Std.equivariantD16 SSA.Std.noInventD16
-    Heap.w1 not_blocked (allocation b)
+    Heap.w1 not_blocked (allocation b Fx.one)
   rintro _ rfl
   exact ⟨rfl, rfl⟩
 
