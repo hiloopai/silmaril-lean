@@ -6,6 +6,14 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
+**Which soundness theorem?** See the [comparison at
+`60339516`](comparisons/decisions-60339516.md) for decisions 72–75,
+all nine rows of refinement §4.15 and the two new totality relations.
+Krishnaswami restricts read-only invariance to partial mode. His
+standard soundness theorem on runs then has one enabled-rule
+hypothesis, unrestricted uniformity. Its total mode still uses
+threadwise safety. The closure relations have separate theorems.
+
 **Decision 72 makes runs the meaning of the SC judgement.**
 The [release at `945d6214`](krishnaswami-switch.md) gives the new
 names and preserves every older spelling. See the [version
@@ -16,7 +24,7 @@ Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 He proves [all the revised standard laws](#satisfaction-of-the-revised-laws)
 at both flags. Silmaril obtains [his joint soundness conclusion](#getting-the-joint-conclusion-from-a-standard-derivation)
-for **every standard derivation under the released rules**, with either definition of
+for **every standard derivation with the earlier rule table and algebra**, with either definition of
 determinacy. Extending the rules to arbitrary semantic premises
 raises separate questions about uniformity and total invariance. [Choose the law table and the equality
 together](#which-pool-equality) and check [which determinacy predicate
@@ -60,6 +68,14 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
+**Source through `60339516`** ·
+The [version comparison](comparisons/decisions-60339516.md)
+separates the new whole-share grade (`ff77e904`), script and
+token proofs (`289d585a`, `e305ed93`), the partial-only invariant
+rule (`ddf4dcc1`) and the two totality relations (`18441d55`,
+`60339516`). For an earlier public name, use the hypotheses of
+its linked release.
+
 **Infinite runs** · [Krishnaswami’s D4 at `4a624ed5`](krishnaswami-rename-run.md)
 reserves names from any infinite set without losing infinite
 marks or divergence. See `Silmaril.SSA.KrishnaswamiRenameRun.Thms`.
@@ -97,11 +113,12 @@ manuscript revision.
 | (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The released standard algebra still gives the generator no tag. |
 | (d) To discard a tree, require `∃ e, c ≤ ret e` | Read-only permits refinement of bottom. [Krishnaswami’s `roEndsTot`](#from-totality-to-read-only-discard) supplies the return bound for total read-only regions. |
 
-Decision 72 leaves open a partial-only invariant rule (Q),
+At `8f8ab9a1` the manuscript left open a partial-only invariant rule (Q),
 the [choice of determinacy predicate](#two-definitions-of-determinacy)
 (Q2), [totality on runs](#total-triples-on-runs) (QT2–QT4) and
-the partial RA reading (QT5). The manuscript uses inductive
-`DetR` while Q2 is open.
+the partial RA reading (QT5). Decisions 73–75 select pointwise total
+witnesses (QT2), restrict the rule (Q) and choose inductive
+`DetR` (Q2). The hereditary alternative (QT7) is separate.
 
 **Third reading of uniformity** · `6c4d10a5469c7167da77163bcb62081540d55578`,
 notes tree `0d9db3b3d807fe41590e2dd2ce5a57618ba27627`.
@@ -496,6 +513,13 @@ The rank cannot increase on a return or a renaming fixing the
 parameters. It must decrease when a return adds a tracked name.
 `Std.unif_of_founded` permits live children and arbitrarily
 many intervening rounds without a decrease.
+
+**Proofs at `e305ed93`.** Krishnaswami proves one-way token
+separation, projected swap and a [conditional E2](comparisons/decisions-60339516.md#which-name-can-the-observer-learn).
+The target’s initial support must avoid the secrets, and observer
+moves cannot introduce them. Transporting earlier supplies to meet
+these premises and matching all marks on one run remain separate
+problems.
 
 **An equivalent one-atom test.** In
 [`ObserverWorld.criterion`](comparisons/observer-world.md),
@@ -1203,6 +1227,10 @@ continuation’s effect clause alone, and total invariance with a
 first-segment test. The extended rules can occur inside proofs.
 
 ### Total triples on runs
+
+See [§10 at `60339516`](comparisons/decisions-60339516.md#when-can-a-total-witness-depend-on-the-input)
+for the pointwise lower closure T↓ and the hereditary closure T⇓.
+The earlier X, O and P labels below belong to §§1–9.
 
 In `notes/concurrent/total-runs.md` at
 `d074be4b2ee66ad5192b7889c8ffc0100a9e300d`, Krishnaswami asks
