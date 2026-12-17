@@ -1,0 +1,7 @@
+path	since_4bbdd91	sha256_at_4b3f8f5	header
+lean/SSA/SC/Thread/EffR.lean	modified	c671a9572c44e068f1d7f5c691666d64ac557b3eb603bf51d0db920534019b2b	Silmaril.SSA.KrishnaswamiDetRuns.Thread.EffR.Thms
+lean/SSA/SC/Thread/EffRBind.lean	modified	10b556e7af12f03f4ebc1f84c90696b9f4cd48d1162e394c81c18513028fa1d9	Silmaril.SSA.KrishnaswamiDetRuns.Thread.EffRBind.Thms
+lean/SSA/SC/Thread/EffRFrame.lean	modified	71e194263ea6b5a67d4f5f17c9f23abe65a4886e6682ad7b2890dfe120cd582d	Silmaril.SSA.KrishnaswamiDetRuns.Thread.EffRFrame.Thms
+lean/SSA/SC/Thread/EffRSeg.lean	modified	b326c0994cfffc864699db0b834051b04dc80bb31d9cf7a5ac4f552786ccafc8	Silmaril.SSA.KrishnaswamiDetRuns.Thread.EffRSeg.Thms
+lean/SSA/SC/Thread/EffRSmul.lean	modified	d271eca97197e5f7bb0404d21590d3240a473020414ed91ce6f3befec4f649dd	Silmaril.SSA.KrishnaswamiDetRuns.Thread.EffRSmul.Thms
+notes/concurrent/invariant-safety.md	modified	fb1741d02099bd025b92d7fdf5ce6bdaafd36f0ceac51eb5fd32f54530130504	-

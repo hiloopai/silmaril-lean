@@ -91,6 +91,8 @@ Krishnaswami subsequently formalizes (F) at
 membership in `Mid` at any larger reservation. His loop clause requires
 support for the initial return at the private reservation. This import
 keeps the independent formulation described above.
+The [versioned Thread import](krishnaswami-det-runs-thread.md) proves the two
+inductive formulations equivalent at every machine by `DetR.iff_closure`.
 
 This result gives no unconditional collapse for arbitrary machines.
 It does not prove the separate reverse-refinement rule
