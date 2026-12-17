@@ -3,8 +3,10 @@ module
 public import Silmaril.SSA.RunCong.ThreadLaws.Defs
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawNewlockR.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawReleaseR.Thms
+public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawDetachR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawJoinR.Thms
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Locks
+import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Detach
 
 /-!
 Laws of the SC order on runs.
@@ -89,5 +91,51 @@ theorem EquivR.join_join_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
   ⟨LeR.join_join_runs hW hE hsem hs hs', LeR.join_join_runs hW hE hsem hs' hs⟩
 
 end Locks
+
+section Detach
+
+variable {t a : 𝔸}
+
+section Node
+
+variable {k : ThrKind.{u}} {v : (thrSigF 𝔸 Fml S).Arg (.inr k)}
+  {κ κ' : (thrSigF 𝔸 Fml S).R ⟨.inr k, v⟩ → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+/-- Detach commutes with each of the six non-fork, non-stop thread nodes. -/
+theorem EquivR.detach_past_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+    {D : Finset 𝔸} (hk : k ≠ .fork) (hk' : k ≠ .stop)
+    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (detachN a (Tree.node ⟨.inr k, v⟩ κ)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D
+      (Tree.node ⟨.inr k, v⟩ fun x => detachN a (κ x)) p) :
+    EquivR M sem Sp D (detachN a (Tree.node ⟨.inr k, v⟩ κ))
+      (Tree.node ⟨.inr k, v⟩ fun x => detachN a (κ x)) p :=
+  RunLaw.detach_past hW hE hsem hk hk' hs hs'
+
+end Node
+
+section Fork
+
+variable {P Qf : Fml}
+  {κ : (thrSigF 𝔸 Fml S).R ⟨.inr .fork, (P, Qf)⟩ → Tree (thrSigF 𝔸 Fml S).R X}
+  {p : Part 𝔸 W Fml}
+
+/-- Detach commutes with a fork, moving only into the parent branch. -/
+theorem EquivR.detach_fork_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+    {D : Finset 𝔸}
+    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D
+      (detachN a (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D
+      (Tree.node ⟨.inr .fork, (P, Qf)⟩ (detachK a κ)) p) :
+    EquivR M sem Sp D (detachN a (Tree.node ⟨.inr .fork, (P, Qf)⟩ κ))
+      (Tree.node ⟨.inr .fork, (P, Qf)⟩ (detachK a κ)) p :=
+  RunLaw.detach_fork hW hE hsem hs hs'
+
+end Fork
+
+end Detach
 
 end SSA.Pool
