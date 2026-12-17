@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.LoopConversion.HeapCoverage.Thms
+public import Silmaril.SSA.LocalDivergence.Runs.Observer.Joined.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Contact.Order.Thms
 
 /-! Composition of supported computations in Neel Krishnaswami's SC order on runs.
 The intermediate types can contain nominal values that are not label parameters. -/
@@ -179,12 +181,13 @@ theorem forward
   rw [ident_seq, assoc, roll] at old
   exact (compare.trans (unif.pre a)).trans old
 
-/-- Reverse simulation when projecting the saved state keeps its names. -/
+/-- For reverse simulation, exclude recurring contact at the
+auxiliary backedge using names or absence of live children. -/
 theorem backward {R₀ : Set (Z × State A)}
     (adm : ∀ D z p, (z, p) ∈ known R₀ D → (f z, p) ∈ Q D)
     (save : Arrow s P (known R₀)) (restore : Arrow s (known R₀) P)
     (stable : ∀ π : FinPerm A, (∀ i ∈ s, π i = i) → ∀ z p, (z, p) ∈ R₀ → (π • z, π • p) ∈ R₀)
-    (names : KeepsNames s R₀ f)
+    (guard : KeepsNames s R₀ f ∨ ∀ x, Pool.UniformSwap.Joined ∅ (((restore.seq c).seq save.edge).run x))
     (undo : Below (ident s P) (save.seq restore))
     (project : Below (save.seq (projection f hs adm)) h)
     (certain : Below (restore.seq h) (projection f hs adm))
@@ -204,7 +207,11 @@ theorem backward {R₀ : Set (Z × State A)}
     intro D z p sub hz m
     change LeRet _ _ _ _ (Tree.bind (Tree.ret (f z)) _) _
     rw [Tree.ret_bind]
-    refine LeRet.unif H stable names ?_ sub hz m
+    have no : ¬ Pool.UniformSwap.Contact.Recurs (model A).Mt (thr A).sem R₀ s b.run f := by
+      rcases guard with names | joined
+      · exact Pool.UniformSwap.Contact.not_recurs_of_keepsNames names
+      exact (Pool.UniformSwap.JoinedBatches.of_joined R₀ joined).not_recurs
+    refine Pool.UniformSwap.Contact.leRet H stable ?_ (finiteBranching _) no sub hz m
     intro U y q i hy hyq
     have atEntry := round U y q i hy hyq
     change LeRet _ _ _ (Tree.bind _ k.edge.run) (Tree.bind (Tree.ret (f y)) d.run) _ at atEntry

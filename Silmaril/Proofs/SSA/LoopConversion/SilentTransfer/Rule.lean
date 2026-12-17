@@ -52,14 +52,19 @@ theorem forward (sq : Ordered J (h.ssubst u) (t.ssubst (Labels.edge h))) :
     subset_rfl (respects subset_rfl) (entry had) (round subset_rfl vt) rfl).1 sq
 
 theorem backward (sq : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u)) (one : Single J h)
-    (names : Retains J h ∨ FeedbackWithin J t) : Ordered J (.fix e t) (h.ssubst (.fix e u)) := by
+    (guard : Retains J h ∨ FeedbackWithin J t ∨ ∀ γ x, Pool.UniformSwap.Joined ∅ (t.den γ x)) :
+    Ordered J (.fix e t) (h.ssubst (.fix e u)) := by
   intro γ x q had D env hp
   have hg := Finset.subset_union_left.trans env
-  rcases names with keep | bound
-  · apply (at_entry ve vt vu vh ph endH had env hp subset_rfl hg
-      subset_rfl (respects subset_rfl) (entry had) (round subset_rfl vt) rfl).2 sq one
+  have useFull := (at_entry ve vt vu vh ph endH had env hp subset_rfl hg
+    subset_rfl (respects subset_rfl) (entry had) (round subset_rfl vt) rfl).2 sq one
+  rcases guard with keep | rest
+  · apply useFull
+    left
     rintro z p ⟨O, m⟩ y v ex
     exact keep γ z (p, q.2.set O) m y v ex
+  obtain joined | bound := rest.symm
+  · exact useFull (.inr (joined γ))
   have mem : (x, q.1) ∈ within D J γ q.2 := by
     refine ⟨entry had, ?_⟩
     rw [supp_prod]
@@ -71,6 +76,7 @@ theorem backward (sq : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u)) (one :
     rwa [eq]
   apply (at_entry ve vt vu vh ph endH had env hp hg subset_rfl (P := within D J γ q.2) (fun _ m => m.1)
     perm mem (limited hg bound) rfl).2 sq one
+  left
   intro z p m y v _
   have small := m.2
   rw [supp_prod, supp_prod] at small
@@ -94,7 +100,8 @@ theorem divAt_iff
   exact Divergence.backward_divAt equivariantD16 noInventD16 Heap.w1 localActD16 ve vt vu vh (finiteBranching _)
     (fun γ x p mem D g v => (sq γ x p mem D g v).2.2.1) (quiet vh ph endH) had env st fit
 
-theorem simulation (ok : u.Local ∨ (Single J h ∧ (Retains J h ∨ FeedbackWithin J t))) :
+theorem simulation (ok : u.Local ∨ (Single J h ∧
+    (Retains J h ∨ FeedbackWithin J t ∨ ∀ γ x, Pool.UniformSwap.Joined ∅ (t.den γ x)))) :
     CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) (h.ssubst (.fix e u)) J := by
   have dir : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u) :=
     fun γ x p mem D g r => (sq γ x p mem D g r).2.2.1

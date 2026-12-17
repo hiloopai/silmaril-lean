@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.LoopConversion.Divergence.Thms
+public import Silmaril.SSA.LocalDivergence.Runs.Observer.Defs
 
 /-!
 # Private heap conversions in the SC loop square

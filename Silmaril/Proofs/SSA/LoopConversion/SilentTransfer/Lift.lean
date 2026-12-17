@@ -26,6 +26,15 @@ variable (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J) (vu : CValidLab
   (vh : CValidLab J' h J) (ph : Private h) (endH : Terminates J h)
   {s D : Finset A} {γ : (model A).env Γ} {x : (model A).lab m} {q : LPart A (Heap A) (thr A).Fml}
   {P : Set ((model A).lab m × State A)}
+theorem joined_lift {V : Type} (v : (model A).T V) :
+    Pool.UniformSwap.Joined ∅ (Tree.thrF v : (thr A).Tr V) :=
+  Pool.UniformSwap.ForkFree.joined (Machine.acts_thrF (fun _ eq => nomatch eq) v)
+
+theorem joined_local (pt : t.Local) (γ : (model A).env Γ) (x : (model A).lab m) :
+    Pool.UniformSwap.Joined ∅ (t.den γ x) := by
+  rw [local_den pt]
+  exact joined_lift _
+
 include ve vt vu vh ph endH
 
 /-- The fixed names may include more than the environment, if the
@@ -37,7 +46,8 @@ theorem at_entry (had : q ∈ J.at γ x) (env : supp γ ∪ supp x ⊆ D) (hp : 
     let new := (h.ssubst (.fix e u)).den γ x
     (Ordered J (h.ssubst u) (t.ssubst (Labels.edge h)) → LeRet (model A).Mt (thr A).sem D new old q.1) ∧
     (Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u) → Single J h →
-      (∀ x p, (x, p) ∈ P → ∀ y v, Ex (base h γ x) p.1 y v → supp x ∪ supp p.1 ⊆ s ∪ supp y ∪ supp (v, p.2)) →
+      ((∀ x p, (x, p) ∈ P → ∀ y v, Ex (base h γ x) p.1 y v → supp x ∪ supp p.1 ⊆ s ∪ supp y ∪ supp (v, p.2)) ∨
+        ∀ x, Pool.UniformSwap.Joined ∅ (t.den γ x)) →
       LeRet (model A).Mt (thr A).sem D old new q.1) := by
   let a := convert ph vh endH hg sub
   let d := round (o := q.2) hg vu
@@ -84,7 +94,7 @@ theorem at_entry (had : q ∈ J.at γ x) (env : supp γ ∪ supp x ⊆ D) (hp : 
       a.lift c d (a.undo perm).1 project.1 pos sq D x q.1 sd sx ⟨mem, hp⟩
     exact le.bind_left Heap.w1 (Model.mt_persAct localActD16 Heap.w1) mt_equivariant mt_noInvent
       (thr A).sem_smul (e.funSupports_den γ) (hg.trans sd) next orig
-  intro cmp one keep
+  intro cmp one mode
   have sq : Arrow.Below (c.seq a.lift.edge) (a.lift.seq d) := by
     intro U z p hs hz m
     obtain ⟨O, hm⟩ := sub m.1
@@ -96,8 +106,21 @@ theorem at_entry (had : q ∈ J.at γ x) (env : supp γ ∪ supp x ⊆ D) (hp : 
     exact one γ z p.1 ⟨p.2, q.2.set O, hm⟩
   have cert := a.certain perm det
   rw [a.lift_proj] at cert
+  have guard : KeepsNames s a.saved Prod.fst ∨ ∀ z, Pool.UniformSwap.Joined ∅
+      ((((a.restore perm).lift.seq c).seq a.save.lift.edge).run z) := by
+    rcases mode with keep | joined
+    · exact .inl (a.kept keep)
+    right
+    intro z
+    refine Pool.UniformSwap.joined_bind (Pool.UniformSwap.joined_bind (joined_lift _) ?_) ?_
+    · intro x
+      rw [body]
+      exact joined x
+    rintro (y | x)
+    · exact Pool.UniformSwap.joined_ret _
+    exact Pool.UniformSwap.joined_bind (joined_lift _) (fun _ => Pool.UniformSwap.joined_ret _)
   have le := Arrow.backward Prod.fst (fun _ _ _ => rfl) a.lift c d a.mem_proj a.save.lift (a.restore perm).lift
-    (a.saved_perm perm) (a.kept keep) (a.undo perm).2 project.2 cert sq D x q.1 sd sx ⟨mem, hp⟩
+    (a.saved_perm perm) guard (a.undo perm).2 project.2 cert sq D x q.1 sd sx ⟨mem, hp⟩
   exact le.bind_left Heap.w1 (Model.mt_persAct localActD16 Heap.w1) mt_equivariant mt_noInvent
     (thr A).sem_smul (e.funSupports_den γ) (hg.trans sd) orig next
 
