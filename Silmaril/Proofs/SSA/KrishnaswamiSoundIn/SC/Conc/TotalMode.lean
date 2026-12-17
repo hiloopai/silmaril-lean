@@ -6,6 +6,7 @@ public import Silmaril.SSA.KrishnaswamiSoundIn.SC.Conc.TotalMode.Defs
 [**Neel Krishnaswami**](../../../../../../NOTICES/KrishnaswamiSSA/README.md), *ssa-v2*,
 `lean/SSA/SC/Conc/SoundRunsOrder.lean` at
 `8360033b656a3b51a45fcdc93550dac5f49a034f`.
+In Krishnaswami’s terminology the total relation “of today” is `scTot`.
 See the [total-mode guide](../../../../../../docs/ssa/ssa-v2/krishnaswami-sound-in.md).
 -/
 
@@ -13,7 +14,8 @@ public section
 
 namespace SSA.V8360033b
 
-open _root_.SSA.Designated _root_.SSA.Designated.Ref
+open _root_.SSA.Designated
+open _root_.SSA.Designated.Ref hiding CJudg CEffAlg CLaw
 open _root_.SSA.Designated.SC
 open _root_.SSA.Vff77e904.Ref (CJudg CEffAlg CLaw)
 open Nom SepAlg
@@ -33,7 +35,8 @@ theorem Proofs.CJudg.safeT_scTot (j : CJudg T 𝓔) : CJudg.SafeT (scTot T) j �
   | eqReg b L r r' P => exact Iff.rfl
   | eqLab b L t t' M => exact Iff.rfl
 
-theorem Proofs.Safety.Moded.ToRuns.toRunsPart {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} (h : Vff77e904.Ref.Safety.Moded.ToRuns 𝒮 𝓔) :
+theorem Proofs.Safety.Moded.ToRuns.toRunsPart {𝒮 : Specified.Ref.Safety.Moded T Sg.lift}
+    (h : Vff77e904.Ref.Safety.Moded.ToRuns 𝒮 𝓔) :
     Safety.Moded.ToRunsPart 𝒮 𝓔 := by
   intro j hj
   cases j with
@@ -48,7 +51,8 @@ theorem Proofs.Safety.Moded.ToRuns.toRunsPart {𝒮 : Specified.Ref.Safety.Moded
   | eqReg b L r r' P => exact h _ hj
   | eqLab b L t t' M => exact h _ hj
 
-theorem Proofs.Safety.Moded.ToRuns.safeT_tot {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} (h : Vff77e904.Ref.Safety.Moded.ToRuns 𝒮 𝓔)
+theorem Proofs.Safety.Moded.ToRuns.safeT_tot {𝒮 : Specified.Ref.Safety.Moded T Sg.lift}
+    (h : Vff77e904.Ref.Safety.Moded.ToRuns 𝒮 𝓔)
     (j : CJudg T 𝓔) (hj : CJudg.SafeT (𝒮.rel .tot).toSafeRel j) : CJudg.SafeT (scTot T) j := by
   cases j with
   | reg μ L r P ε =>

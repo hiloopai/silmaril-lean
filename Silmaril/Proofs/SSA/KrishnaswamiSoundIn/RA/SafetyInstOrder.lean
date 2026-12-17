@@ -14,7 +14,8 @@ public section
 
 namespace SSA.V8360033b
 
-open _root_.SSA.Designated _root_.SSA.Designated.Ref
+open _root_.SSA.Designated
+open _root_.SSA.Designated.Ref hiding CJudg CEffAlg CLaw
 open _root_.SSA.Designated.SC
 open _root_.SSA.Va743ddf4.Ref
 open _root_.SSA.Designated.RAV _root_.SSA.RAV
@@ -38,7 +39,8 @@ theorem Proofs.CDerOn.sound_ra_byThread (E : Bool → EqSemRuns T) {Rl : Bool �
     (hU : ∀ b, Rl b .fixUnif → (E b).Unif)
     (hUN : ∀ b, Rl b .fixUnifN → (E b).UnifN)
     (hRo : ∀ b, ¬ Rl b .roInv)
-    {j : CJudg T 𝓔} (h : Va743ddf4.Ref.CDerOn Sg.lift 𝓔 Ax Rl j) : j.SemIn (Specified.Ref.raSafety R hSg) E := by
+    {j : CJudg T 𝓔} (h : Va743ddf4.Ref.CDerOn Sg.lift 𝓔 Ax Rl j) :
+    j.SemIn (Specified.Ref.raSafety R hSg) E := by
   have bridge := Vff77e904.Ref.raSafety_toRuns (T := T) (𝓔 := 𝓔) R hSg
   exact V8360033b.Ref.CDerOn.soundIn (Specified.Ref.raSafety R hSg) E (mach_equivariant_of_over R)
     (mach_noInvent_of_over R) R.sc_w1 (mach_localAct_of_over R) hSg h𝓔 hnb

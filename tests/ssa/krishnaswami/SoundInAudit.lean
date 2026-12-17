@@ -18,6 +18,16 @@ private def get (env : Environment) (n : Name) : IO ConstantInfo := do
   let some c := env.find? n | throw <| IO.userError s!"Missing {n}"
   return c
 
+-- Compare under identical binder positions, so de Bruijn indices agree.
+private def changedPremises : Expr → Expr → IO (List Name)
+  | .forallE _ t₁ b₁ i₁, .forallE n t₂ b₂ i₂ => do
+    unless i₁ == i₂ do throw <| IO.userError s!"Changed binder kind at {n}"
+    let rest ← changedPremises b₁ b₂
+    return if t₁ == t₂ then rest else n.eraseMacroScopes :: rest
+  | a, b => do
+    unless a == b do throw <| IO.userError "Changed conclusion"
+    return []
+
 private def owners (env : Environment) : IO Unit := do
   let mut expected : Std.HashMap Name Name := {}
   for line in (← IO.FS.lines "docs/ssa/ssa-v2/sound-in-names.tsv")[1:] do
@@ -37,9 +47,10 @@ private def owners (env : Environment) : IO Unit := do
       let orig := old ++ Name.mkSimple n.getString!
       let before ← get env orig
       expected := expected.insert orig (`Silmaril.SSA.KrishnaswamiEqEffect ++ srcStem ++ `Thms)
-      let same := before.levelParams == c.levelParams && before.type == c.type
-      unless same == (n != api ++ `Ref.CDerOn.soundIn) do
-        throw <| IO.userError s!"Unexpected signature comparison at {n}"
+      let changes ← changedPremises before.type c.type
+      let wanted := if n == api ++ `Ref.CDerOn.soundIn then [`hLaw, `hDet, `h𝒮] else []
+      unless before.levelParams == c.levelParams && changes == wanted do
+        throw <| IO.userError s!"Unexpected signature comparison at {n}: {changes}"
   let mut seen : NameHashSet := {}
   for m in env.header.modules, data in env.header.moduleData do
     for c in data.constants do

@@ -15,7 +15,8 @@ See the [total-mode guide](../../../../../docs/ssa/ssa-v2/krishnaswami-sound-in.
 
 namespace SSA.V8360033b
 
-open _root_.SSA.Designated _root_.SSA.Designated.Ref
+open _root_.SSA.Designated
+open _root_.SSA.Designated.Ref hiding CJudg CEffAlg CLaw
 open _root_.SSA.Designated.SC
 open _root_.SSA.Va743ddf4.Ref
 open _root_.SSA.Designated.RAV _root_.SSA.RAV
@@ -39,7 +40,8 @@ theorem CDerOn.sound_ra (E : Bool → EqSemRuns T) {Rl : Bool → CRuleD16 → P
     (hDet : ∀ b, Rl b .det → V4b3f8f5b.SC.EqSemRuns.DetSoundOrder (E b))
     (hU : ∀ b, Rl b .fixUnif → (E b).Unif)
     (hUN : ∀ b, Rl b .fixUnifN → (E b).UnifN)
-    {j : CJudg T 𝓔} (h : Va743ddf4.Ref.CDerOn Sg.lift 𝓔 Ax Rl j) : j.SemIn (V63e9a0d7.Ref.raRunsSafety R hSg) E :=
+    {j : CJudg T 𝓔} (h : Va743ddf4.Ref.CDerOn Sg.lift 𝓔 Ax Rl j) :
+    j.SemIn (V63e9a0d7.Ref.raRunsSafety R hSg) E :=
   Proofs.CDerOn.sound_ra R E hSg h𝓔 hnb hLaw hLe hDet hU hUN h
 
 end Ref

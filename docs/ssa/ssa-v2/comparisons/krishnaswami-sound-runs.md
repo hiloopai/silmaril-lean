@@ -147,5 +147,3 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [rules]: ../../../../Silmaril/SSA/RunEffects/StandardExamples/Defs.lean
 [standard-client]: ../../../../tests/ssa/krishnaswami/StandardSoundRuns.lean
 [g1]: total-invariant-on-runs.md
-
-For the choice of total safety relation, see [the generic induction at 8360033b](../krishnaswami-sound-in.md).
