@@ -13,6 +13,12 @@ have no fault, deadlock or divergence. **No for substitution in all
 contexts observing physical histories.** One subsequent allocation
 can make the two outcomes different.
 
+**Yes after return-history erasure in main-thread contexts.** The
+[continuation theorem](cas-continuation.md) covers any finitely
+supported continuation and classifies the positions of literal
+closed holes in the source syntax. It includes the same allocation
+context used below.
+
 Import [`Silmaril.SSA.CASChoice.Thms`][api]. Names below are in
 `SSA.CASChoice` unless qualified.
 
@@ -110,8 +116,8 @@ does not rule out a relation using a richer resource algebra.
 These are operational theorems. They require neither an axiom for
 the equation nor endpoint derivations. They establish the physical
 empty-to-empty total triple. Deriving a resource typing for both
-forks and joins, proving contextual equivalence with erased heaps in
-an appropriate atomic model, and deriving the equation in the
+forks and joins, proving contextual equivalence for child holes and
+general semantic contexts in an appropriate atomic model, and deriving the equation in the
 calculus are distinct obligations. See the [caller rules](cas-stage.md)
 and the separate [whole-token visibility result](atomic-visibility.md).
 

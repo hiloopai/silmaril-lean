@@ -6,13 +6,14 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Current comparison.** [Public main at `41fc83aaec`](https://github.com/hiloopai/silmaril-lean/commit/41fc83aaec50178794035072dd562d4fb4f4330f)
-includes [Krishnaswami’s R8 and typed CAS proofs](krishnaswami-pool-contexts.md)
-at `9daa368d952fdf2143a269b7e345d5d424755cbb`.
-The [45-note revision at `a441ece4`](#which-pool-equality) has the same
-Lean tree. The [loop comparison](comparisons/loop-retraction.md)
-covers the later argument at `160b1704`. Each guide states which
-rules and model its theorems use.
+**The standard SC equation now includes possible deadlock.**
+Krishnaswami changed the order and removed the law exchanging two
+acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
+The 45 notes at `aec6fb553e800aebde68380dab7b86ef6da49fba`
+have the [same Lean tree](krishnaswami-run-order.md). This guide compares
+[public main at `1349722651`](https://github.com/hiloopai/silmaril-lean/commit/1349722651f0418d0f1ebef5aa8dabf99b1f98ca)
+and Silmaril’s [determinacy proof on runs](comparisons/run-determinacy.md)
+with those notes. [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
 - [Sequential consistency (SC), typing, equations and scheduler outcomes](#sc-typing-and-runs)
@@ -49,16 +50,21 @@ and [record corollaries at `77d14af9`](https://github.com/hiloopai/silmaril-lean
 give no converse from the records to S2. The threaded calculus
 takes the record equations as rules.
 
-**Later concurrent text.** The CAS claims are in `concurrent/ra/cas.md`.
-Signature transport and uniformity concern the concurrent calculus.
+[Owned cells give a direct proof](../../../Silmaril/SSA/EntryExchange/README.md)
+for arbitrary premise derivations. A cell can already hold a missing
+argument name or temporarily store one. `EntryExchange.meet` tests
+the remaining core at each arrow. `ex` tests the minimal heaps after
+hiding. Inputs without enough addressable cells can still escape this
+test. No impossibility result for the final equations follows.
+
+**Concurrent claims.** The switch changes the premises of T2–T3.
+It leaves the original base rules and the atomic signature unchanged.
 
 | Source claim | What still needs proof or a corrected statement |
 | --- | --- |
-| CAS §6, annotated `flip_cas` | The [erased pool result](comparisons/cas-winners.md) settles the competition. The text also claims the whole block types from empty resources to empty resources. Supply the fork and join derivation and specify how to return the test `x = 1`. The [pure instructions](../../../Silmaril/SSA/Krishnaswami/Std/Sig/Thms.lean) have no equality test on stored values. Contextual equality with primitive choice is a further question. |
-| CAS §7.1, exclusive unlock | [Continuous ownership after acquisition](comparisons/cas-winners.md#cas-unlock-in-71) suffices. The claim for **arbitrary typed owners** still needs a proof that all transfers carry enough of the acquisition view to exclude every older readable 0. The [exchange unlock](comparisons/cas-use-23870e57.md) needs no such argument. |
-| Signature transport, theorems §6.6 | X0 asks for annotated term denotations to commute with renaming. X2 asks that restriction preserve model laws and specification validity. X3 then follows by instantiation. X4 asks for correspondence of steps and reflection as well as preservation of safety, outcomes and pool order. [X5](comparisons/designations-311db28d.md) transports **erased** equations when both designations and axiom images match. |
-| Annotated derivations X1 | [**Strict transport**](signature-restriction.md) keeps every rule selection. Match designations, reindex the observation policy and give a source ghost sort for each mapped action. [Inexact transport](signature-transport.md) checks contract entailments, grade permissions and axiom images. A generator bound alone [fails on a read](comparisons/action-grade-bound.md). With just `stoup` and `app`, [exact effect summaries](signature-transport.md#when-is-reflection-necessary) are necessary given forward predicate preservation. |
-| Outer loop uniformity | **False** as an unrestricted semantic principle even with progress. A pure map can forget private names needed by an infinite observer. [Name preservation suffices](comparisons/outer-uniformity.md). [On the standard heap](comparisons/uniform-derivations.md), given a typed outer square, only forward `DivAt` and `Infs` remain for the four-observation implication. An inner square or a source variant suffices. The history counterexample has no inner proof of the square. |
+| Outer loop uniformity | **False** on general SC machines. [Keeping names](comparisons/outer-uniformity.md) suffices. On the standard heap with [the historical outer square](comparisons/uniform-derivations.md), [autonomous divergence agrees](comparisons/uniform-swap.md). Of the four tests, only forward inclusion of infinitely marked runs is open. Failure would distinguish two inputs of the same loop by swapping one private name. See [sufficient cases](comparisons/uniform-reserve.md). The revised table asks for `Unif` with a **fifth** test, possible joint deadlock. |
+| Loop simulation | [Case (b) with a pure map back](comparisons/loop-retraction.md) has a syntactic proof with three composite typings. Can they be dropped for arbitrary proofs using read-only invariance? Case (c), changing the owned part, is a conjecture. |
+| CAS §6, annotated `flip_cas` | The [physical empty-to-empty triple](comparisons/cas-choice.md) holds. The notes also claim a typing of the entire block. Derive the resource typing through both forks, joins and cleanup. The Boolean test uses an extra pure operation. Equality in all contexts observing physical histories is false. Typed contexts observing only erased heaps are a different question. |
 
 Two further hand arguments need more precise premises.
 
@@ -92,47 +98,100 @@ and waiting at thread operations.
 | [J0–J3, union and fork](comparisons/pool-rules-865fa836.md), [sequencing and loops](krishnaswami-guarded.md), [synchronization](comparisons/synchronization-899e2461.md) | Use [sequencing with live children](comparisons/run-bind.md). In §4.11 even two comparisons can leave a [third thread faulting](comparisons/intermediate-fault.md) in the intermediate pool. |
 | [R0–R6](comparisons/run-order-da1f1f58.md), [R7 including fork-first and fork-past](krishnaswami-stage-sound.md#when-a-fork-can-move), [inner equations and individual outer laws](krishnaswami-run-triples.md#sc-pool-equality-on-runs) | [Frame and forget names](comparisons/structural-order.md), [transfer typed observations](comparisons/typed-endpoints.md) or [exclude joint deadlock for a valid base tree under I0](comparisons/base-progress.md). Moving a fork needs total safety of the local code moved on every allowed split. Fork-first also needs `ChildStops` on the parent prefix. |
 | [Ordinary and annotated specifications](krishnaswami-op-specs.md), [K3](krishnaswami-run-safety.md) and [decision 69](krishnaswami-stage-ops.md) | [Segment effects](run-invariance.md) recover the entry token. [Run order alone](comparisons/partial-locksets.md) can lose its lockset. Partial `roInv` requires the added assertion to ignore it. [Guarded SC typing](lockset-runs.md) admits both inner transfers with valid lifted contracts, action effects and input axioms giving equality at the type on valid instances. |
-| [Four versus five observations](comparisons/run-order-d5ca7124.md) and [thread laws](krishnaswami-stage-ops.md#r7-on-pool-runs) | [Fourteen of fifteen laws](comparisons/thread-axioms.md) retain their premises, including the [handle laws](comparisons/handle-order.md) and [fork comparisons](comparisons/thread-order.md). Exchanging acquisitions can change joint deadlock. Equal keys or a full unheld share of either lock suffice for the [guarded swap](comparisons/guarded-equations.md). Outer equality cannot transfer arbitrary segment effects. |
-| [Loop simulation with a pure map back](comparisons/loop-retraction.md) · `ghost.md`, case (b) | Given the two equations in the note, Silmaril derives the rewrite at either flag with three extra typing checks. Dropping them for arbitrary invariant proofs remains open. On runs, use the semantic round trip and body comparison with the name guard on the **new** invariant. Simulation across different owned parts is conjectural. |
-| [Order on valid runs](krishnaswami-erasure.md) | [Reverse below a terminating deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. The [two-cell divergent choice](comparisons/divergent-choice.md) shows why termination matters and corrects the proposed determinism counterexample. [Outer determinacy](comparisons/outer-equations.md) is sound on the standard heap. |
+| [Thread laws](krishnaswami-stage-ops.md#r7-on-pool-runs) and [guarded exchange](comparisons/guarded-equations.md) | The [fourteen historical goals that survive](comparisons/thread-axioms.md) include the [handle laws](comparisons/handle-order.md) and [fork comparisons](comparisons/thread-order.md). Equal keys or a full unheld share of either lock suffice for the guarded swap. |
+| [Loop simulation](comparisons/loop-retraction.md) · equations §4.14 and `ghost.md` | The revision at `aec6fb55` points to the argument at `160b1704`. An immediate backedge tests the necessary equation `h ; ⊥ = ⊥`. Silence alone is one inequality. Case (a) uses uniformity with the name check on the old invariant. In case (b) the pure map goes back, so `onRuns` checks names at the **new** invariant. Neither case makes `fix-sim` a primitive rule. |
+| [Order on valid runs](krishnaswami-erasure.md) | [Reverse below a terminating deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. The [two-cell divergent choice](comparisons/divergent-choice.md) shows why termination matters and corrects the proposed determinism counterexample. [Outer determinacy](comparisons/run-determinacy.md) is sound for five observations under I0, including on the standard heap. |
 | [Equality and erasure](comparisons/dec16-latest.md) | [P5–P6](comparisons/closed-outcomes.md) characterize blocking as joint deadlock or a reachable defined empty action. [Typed SC contexts](comparisons/scheduled-contexts.md) preserve scheduler outcomes including blocking under I0. [Different lock annotations](comparisons/lock-annotations.md) can still distinguish open pools with the same erased program. |
 
 ### Which pool equality?
 
-**R0–R8 are proved with the stage-one premises.** In
-`SSA.Designated.SC.Std`, [`poolEq`](../../../Silmaril/SSA/KrishnaswamiDesignations/Std/EqPool/Thms.lean)
-uses four observations. Choose
-[`poolEqR`](../../../Silmaril/SSA/KrishnaswamiOpSpecs/Std/EqPoolR/Thms.lean)
-for all five. Its extra deadlock test refutes the unguarded acquisition
-swap and distinguishes [N1](comparisons/open-lock.md) at a fractional
-share. The order on runs still uses tree safety at premises such as
-`SafeRet`, `CValidReg` and `Fill.Has`. Run validity alone is weaker.
+**The meaning of `SC.Std.poolEq` depends on the revision.**
+Both meanings require valid endpoints. The order on runs compares
+possible joint deadlock at each observer state as well as the four
+older observations. Tree safety still occurs in `SafeRet`, `CValidReg`
+and `Fill.Has`. R0–R8 prove the stage-one statements.
 
-| Evidence | What follows at `9daa368d` |
+| Krishnaswami’s revision | Equality and laws |
 | --- | --- |
-| An inner derivation or one outer law | [R7](krishnaswami-run-triples.md#sc-pool-equality-on-runs) covers full inner proofs. For a single outer law at valid endpoints, exclude the acquisition swap and supply pool-sound axioms and the fourteen thread laws. |
-| A whole outer derivation | [R8](krishnaswami-pool-contexts.md#starting-from-a-region-equation) uses `CDerOn.sem_poolR`. For each enabled outer rule `law`, `det`, `fixUnif`, supply respectively full law satisfaction, determinacy or unrestricted uniformity **for this equality**. The standard heap refutes the full table. The name-preserving `fixUnifN` needs no extra soundness premise. |
-| Both valid endpoints and pool equality on runs | Under I0 and inhabited formulas, `PoolEqAtR.ctxEqR` preserves [`outPlus`](krishnaswami-pool-contexts.md#what-can-a-typed-sc-context-observe) in typed SC contexts. Fault, blocking, divergence and nominal exit are distinguished. For standard inner derivations use `CEq.ctxEqR_std_inner`. |
+| [`9daa368d`](krishnaswami-pool-contexts.md), [`3548d460`](krishnaswami-pool-laws-r.md), [`69b13850`](krishnaswami-interp-erasure.md) | In `SSA.Designated.SC.Std`, `poolEq` uses four observations and `poolEqR` uses five. The historical `CLaw` includes `acquireAcquire`. Its outer satisfaction for five observations is [false](krishnaswami-pool-laws-r.md#can-the-historical-laws-justify-a-run-equation) even when both endpoints are valid. |
+| [`34bc3cf8`, notes through `aec6fb55`](krishnaswami-run-order.md) | `SSA.RunOrder.SC.Std.poolEq` is the earlier `poolEqR`. `SSA.RunOrder.Ref.CLaw` drops `acquireAcquire`. Check the new table with `SatRun`. `sat_ofPoolR` uses I0, run equality of valid axiom instances and fourteen thread goals for the nine schemas in equations §4.12. The rule tags are unchanged. |
 
-The generic model premises are W1 (support of joins), equivariance,
-no invention of names and locality. Derivation soundness uses lifted
-valid specifications, `ActValid` and input axioms giving equality
-at the type on valid instances. R7 uses I0. R8’s outer
-`sem_poolR` itself does not require I0.
+The [strict inclusions](krishnaswami-pool-laws-r.md#which-equations-survive)
+compare **semantic** equations at the type, on runs and on four
+observations, in that order. For **derivations**, use the
+[adapters](krishnaswami-run-order.md#reusing-earlier-proofs).
+`CDerOn.toHistorical` keeps the entire rule set. In reverse,
+`ofHistorical` suffices when `¬ R true .law`. For a fixed equality,
+inner satisfaction is unchanged. For equality on runs, historical
+outer `Sat` is equivalent to `SatRun` together with `ValidSwaps`.
 
-At `a441ece4e35d27052668bcae6e5d6c80b7911760` only two notes changed.
-`concurrent/refinement.md` §4.14 proposes switching the standard
-equality, removing `CLaw.acquireAcquire` and proving outer law
-satisfaction for the reduced table. `concurrent/signature-proposal.md`
-§1.7 B7 proposes renaming the two families. The Lean tree is still
-`87c3985c60f9415228921b4948e3b97c008c63ca`.
-In the subsequent source at `3548d460`, B5b factors safety out
-of the SC induction and §4.14 adds the conditional results on runs.
-The law table and standard equality are still unchanged. Replacing
-tree-safety premises and extending contextual `outPlus` to RA are
-separate questions. The new RA context argument preserves `out`.
+| Question in the switched notes | Consequence |
+| --- | --- |
+| N1, shared lock | [Neither inequality](comparisons/open-lock.md) holds on runs between acquiring then releasing and immediately returning. With the partner holding the lock, only immediate return can exit and only the acquire can be stuck. `n1_le` survives for four observations only. |
+| T4, effect transfer | N1 no longer refutes transfer for the standard equation. [Whole-lock acquire/release](krishnaswami-pool-laws-r.md#choosing-a-theorem) still refutes transfer of every segment predicate. Unit predicates are preserved. Effect transfer when cuts occur only at external nodes remains a separate question. |
+| T2, outer soundness | Reduced law satisfaction is proved for the standard heap. [Silmaril proves `DetSound` for `EqSem.poolR`](comparisons/run-determinacy.md) with standard effects and I0. The [T2–T3 client](comparisons/run-determinacy.md#using-the-revised-table) excludes only outer `fixUnif`. Enabling it asks for `Unif` on runs. `fixUnifN` checks names locally. |
+| T3, typed contexts | Under I0, [SC `outPlus`](krishnaswami-pool-contexts.md#what-can-a-typed-sc-context-observe) distinguishes fault, blocking, divergence and nominal exit. The non-atomic RA theorem `ctxEq_thr_raR` uses the **underlying SC** order and returns ordinary RA `out`. [Deadlock transfer](comparisons/closed-over.md) already holds for a single valid closed program at a current owned view. RA contextual `outPlus` is a further goal. |
+
+At a general model, check W1, equivariance, no invention of names,
+locality, validity of lifted specifications, `ActValid` and equality
+at the type on valid axiom instances. I0 suffices to lift typed
+equality to runs (P7), identify refinement by choice (P8) and apply
+the segment bridge (P9a). [Without I0](comparisons/typed-endpoints.md)
+a branch can block at a defined empty action. The outer
+[`sem_poolR` induction](krishnaswami-pool-contexts.md#starting-from-a-region-equation)
+can instead take soundness of the enabled rules as premises.
+
+### Changing signatures
+
+- [Strict annotated X1](signature-restriction.md) transfers every selected
+  rule from the **restricted** logic. Match the designations, reindex
+  the observation policy and supply a source ghost sort for each mapped
+  action. For [independent logics](signature-transport.md) a bound on
+  generators alone [fails for a read](comparisons/action-grade-bound.md)
+  with only `op` and `bot`. With `stoup` and `app` alone,
+  [exact effect summaries](signature-transport.md#when-is-reflection-necessary)
+  are necessary given forward predicate preservation.
+- [X0, X2 and X4](comparisons/signature-restriction.md) compare a fixed
+  SC target with its reduct. Contracts must pull back. Closed outcomes
+  and blocking agree up to renaming. A particular step lifts with the
+  same fresh names only if they avoid the source support. X3 instantiates
+  a model theorem with its own premises. For T1 with both inner effect
+  transfers, [`valid_of_innerSat`](comparisons/signature-restriction.md#inner-equations-and-soundness)
+  checks translated user axioms at the type when the inner law rule is
+  enabled and both sides are valid. [X5](comparisons/designations-311db28d.md)
+  transports erased equations with matched designations and axiom images.
+
+[Combine X1 with reflection](comparisons/signature-restriction.md#using-the-strict-x1-restriction)
+using `strict_sem` for lifted specifications. Check the enabled laws,
+determinacy and uniformity in the target. Here `runs := true`
+selects five observations **with the historical law table**.
+Signature restriction alone does not switch to `SatRun`.
 
 ## Release–acquire and CAS
+
+**Erasing a tree and erasing a run require different evidence.**
+[B6a](krishnaswami-interp-erasure.md) gives `CTm.perases_erased`
+over an interpretation alone. In B6c (`signature-proposal.md` §1.7,
+row 15), Krishnaswami prints two further arguments for the atomic
+machine with ghost actions `machW`. At `aec6fb55` neither is in
+the Lean tree.
+
+- `CTm.outR_er_atomic` compares outcomes and transfers fault freedom
+  for a region already known to be fault-free. Identify the ghost
+  actions and use stuttering.
+- `CDerOn.run_triple_er_atomic` transports the closed partial triple
+  under the three typing exclusions below. It needs transfer of
+  `RPoolTripleV` along pool erasure for a general machine with views.
+
+**After the switch**, Krishnaswami proves both statements at
+[`689b6d0e`](https://github.com/hiloopai/silmaril-lean/pull/12996).
+In `RA/Atomic/StageEraseRun.lean`, `outR_er_mach` and
+`run_triple_er_mach` go on to remove ghost actions from the machine.
+The earlier `machG` proof concerns relabelled non-atomic terms.
+Even a total typing here gives only a partial triple. Atomic effect
+semantics, equation soundness and termination remain separate questions.
+Decision 70 drops B6b and keeps the names `Ref.Model` and
+`Ref.Interpretation` (B7 group 1).
 
 | Starting point | Result |
 | --- | --- |
@@ -143,7 +202,8 @@ separate questions. The new RA context argument preserves `out`.
 | A closed typed atomic region | Krishnaswami’s [framed run triples](krishnaswami-run-triples.md#a-closed-program-on-the-atomic-machine) use an arrow exit and a heap precondition with empty protocol cells, empty thread resources and the initial obligation. Start with a current owned part and any compatible frame. No reachable fault. Every nominal exit has a fresh representative preserving the frame. Currency is guaranteed on the returned main part. The three typing exclusions above still apply. |
 | Single CAS, §8.2 item 11 | [`casOnce_der`, `casOnce_run`, `casOnce_returns`](krishnaswami-pool-contexts.md#what-can-the-cas-program-return) cover the lock protocol with effect algebra `aEff`. The triple uses empty axioms. At **any** memory and view there is no RA fault. On exit the result is success or mismatch 1. The theorem neither forces an exit nor decides which branch is reachable. |
 | Two competing CAS operations, §6 | On the [closed erased RA pool](comparisons/cas-winners.md#the-two-forks-in-6) with a fresh zero, exactly one child writes, either can win and unshare returns 1 or 2. The pool finishes in nine steps without a fairness premise. On an existing history both comparisons can miss. |
-| A binary lock with a view-monotone, exclusive resource, §7.1 | [`owner_unlock`](comparisons/cas-winners.md#cas-unlock-in-71) gives a possible success. It is forced exactly when **every** free entry predates the owner’s view. A winning acquisition establishes this while the thread survives and owns the resource at every history change. Every model triple for the returning instruction must allow a miss. |
+| Two-CAS choice versus `flip` | [Closed outcomes agree](comparisons/cas-choice.md) at every memory and view. The numeric comparison uses the original signature. The Boolean comparison adds the pure test `isOne`. A later allocation can publish a private timestamp, separating full physical histories. This test assumes no typing of the context. It leaves the erased-heap question open. |
+| Binary lock, §7.1 | [Forced unlock across transfers](comparisons/guard-transfer.md) on initialized, ownership-compatible runs. Assume a monotone lock protocol with an exclusive guard. Any positive share together with the guard suffices. The owner’s timestamp is strictly past every free entry. An issued `cas(1,0)` is enabled and every reply is success. Applies also to the ghost stage. The [local triple](comparisons/cas-winners.md#cas-unlock-in-71) must still allow a miss in an arbitrary snapshot. |
 | Ghost observations or independent designations | [Decision 68](comparisons/interpreted-actions-2920f0f3.md) requires observable predicates at the atomic stage to survive dropping protocol cells. See Silmaril’s [guarded](comparisons/mixed-derivations.md) and [designated](comparisons/mixed-designations.md) proofs, including the additional `ReadOrbit` premise with `roInv`. |
 
 Earlier clients remain available for [marked terms](comparisons/revisions-dec16.md),
@@ -439,7 +499,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1127 names, 233 individual imports, 81 worked examples**. Set `JOBS` to run
+Expect **1185 names, 245 individual imports, 92 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.

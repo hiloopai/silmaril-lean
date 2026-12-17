@@ -14,6 +14,8 @@ opcodes. It must preserve operation types, the distinguished choice
 operation and the location, thread and lock sorts. The states, atoms,
 formulas, levels and meanings of formulas on resource parts stay fixed.
 
+The [release/acquire comparison](ra-restriction.md) restricts a machine with views and allows the same contractions.
+
 ## Which theorem to use
 
 Names below are in `SSA.SignatureRestriction`. Use

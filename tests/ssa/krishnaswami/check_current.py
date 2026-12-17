@@ -102,7 +102,12 @@ def examples():
         ("comparisons/revisions-dec16", 2),
         ("krishnaswami-pool-contexts", 1), ("comparisons/atomic-stage-adequacy", 1),
         ("comparisons/loop-retraction", 1), ("comparisons/atomic-visibility", 1),
-        ("signature-restriction", 1),
+        ("signature-restriction", 1), ("comparisons/run-determinacy", 2),
+        ("../../../Silmaril/SSA/EntryExchange/README", 1),
+        ("krishnaswami-interp-erasure", 1), ("krishnaswami-pool-laws-r", 1),
+        ("comparisons/signature-restriction", 1), ("comparisons/uniform-reserve", 1),
+        ("comparisons/guard-transfer", 1), ("krishnaswami-run-order", 1),
+        ("comparisons/uniform-swap", 1),
         ("comparisons/base-extra-action", 1), ("comparisons/base-bind-beta", 1),
         ("comparisons/base-abstraction", 1), ("comparisons/base-discard-name", 1),
         ("comparisons/base-loop-naturality", 1), ("comparisons/data-implementation", 2),
@@ -133,6 +138,7 @@ def examples():
                     src += f"\n#print axioms {namespace}.{name}\n"
             yield f"{page}/{i}", src
     for path in [
+        "tests/ssa/cas-choice/Choice.lean",
         "tests/ssa/base-s7/Composition.lean", "tests/ssa/base-s7/Commute.lean",
         "Silmaril/SSA/ReplaceEndpoints/Examples.lean", "Silmaril/SSA/ReplaceFailure/Examples.lean",
         "Silmaril/SSA/ThreadS7/Examples.lean", "Silmaril/SSA/BaseObservations/Examples.lean",
