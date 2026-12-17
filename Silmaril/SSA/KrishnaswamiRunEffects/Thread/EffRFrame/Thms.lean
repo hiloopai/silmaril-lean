@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffR.Thms
-public import Silmaril.SSA.KrishnaswamiFrameRuns.Thms
+public import Silmaril.SSA.KrishnaswamiFrameRuns.Thread.PoolLeRFrameRuns.Thms
 public import Silmaril.SSA.KrishnaswamiGuarded.Thread.PoolValidLoop.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiRunEffects.Thread.EffRFrame
 

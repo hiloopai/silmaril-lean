@@ -3,6 +3,7 @@ module
 import Silmaril.SSA.KrishnaswamiRunEffects.Thms
 import Silmaril.SSA.KrishnaswamiRunOrder.Std.Example.Thms
 import Silmaril.SSA.Refinement.UniformSwap.Example.Thms
+import Silmaril.SSA.RunCong.Choice.Std.Thms
 
 /-! Use Neel Krishnaswami's run predicates, derivation rule and label
 subsumption in the standard heap. See docs/ssa/ssa-v2/krishnaswami-run-effects.md. -/
@@ -30,6 +31,16 @@ open RunEffects.Example in
 example (x : ℚ) (hx : 0 < x) (hu : x ≤ 1) :
     SSA.SC.CEffRegR (after (A := ℕ) x hx hu) takeLock (before x hx hu) Fx.nbOnly ↔ x = 1 :=
   RunEffects.Reserved.Example.author_nb_iff x hx hu
+
+-- Choice absorption gives the lower region the original post and all
+-- tags of the upper region, including determinacy without read-only.
+example {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l : SSA.Std.sigD16.LTy}
+    {L : LTyR (thr ℕ).parts Γ l} {r s : CTm (thr ℕ) Γ ξ l .reg}
+    {P : CAssn (thr ℕ) Γ} {δ : Fx}
+    (absorb : Designated.SC.PoolRelRuns.Reg L (CTm.choice r s) s P)
+    (upper : SSA.SC.CEffRegR L s P δ) : RunEffects.Reserved.Reg .part L r P δ :=
+  let facts := ceqReg_poolEq_runs_le_iff'.mp absorb
+  RunEffects.Reserved.Reg.author_iff.mpr ⟨facts.1, SSA.SC.CEffRegR.of_le Heap.w1 facts.2.2 upper⟩
 
 -- Under I0, validate the destination separately when adding an nb tag.
 example {Γ : Ctx SSA.Std.sigD16} {l : SSA.Std.sigD16.LTy} (L : LTyR (thr ℕ).parts Γ l)

@@ -2,7 +2,9 @@
 
 Import [`Silmaril.SSA.KrishnaswamiRunEffects.Thms`][api] to use
 `SSA.SC.CEffRegR` and `SSA.SC.CEffLabR`. Each promise checks both
-the program and the destination of every return.
+the program and the destination of every return. Decision 71 left the
+read-only bound for multiple exits open. In §7.1 Krishnaswami chooses
+one exit and value per input, common to all observers, or bottom.
 
 **[Neel Krishnaswami][notice]** wrote the nine effect modules and
 proofs indexed here, from *ssa-v2*, `notes/concurrent/invariant-safety.md`
@@ -55,7 +57,8 @@ the composite as a premise. Use `SSA.RunEffects.Reserved.Reg.slet_of_det_imp_ro`
 or `Lab.slet_of_det_imp_ro` if each input promising `det` also
 promises `ro`. This admits `nb` alone. The rules use W1, equivariance,
 no invention and locality. I0 is unnecessary here. They leave
-determinacy without read-only open.
+determinacy without read-only open. For feedback and transfer across
+equations valid on runs, see the [independent typing rules](comparisons/run-effect-judgments.md).
 
 For a [principal stop][stop], Silmaril’s
 `SSA.RunEffects.Reserved.nb_stop` requires only validity for the chosen
@@ -106,6 +109,11 @@ that forks and joins before returning through the right exit.
 It sequences a whole acquisition with a receiving label and an
 arbitrary nonblocking prefix with a stop at a nonempty post.
 
+The same client uses [choice absorption on the standard heap](comparisons/run-cong-choice.md).
+If `r ⊕ s = s` on runs at the required post, the equation gives
+validity of `r` there and `r ≤ s`. Applying `CEffRegR.of_le` then
+gives `r` every tag promised by `s`, even `det` without `ro`.
+
 ## Check the release
 
 After translating historical names, all **166 public types** and
@@ -118,7 +126,8 @@ Generated matcher names and the internal proof terms can differ.
 ```sh
 lake build --wfail +Silmaril.SSA.KrishnaswamiRunEffects.Thms \
   +Silmaril.SSA.KrishnaswamiRunOrder.Std.Example.Thms \
-  +Silmaril.SSA.Refinement.UniformSwap.Example.Thms
+  +Silmaril.SSA.Refinement.UniformSwap.Example.Thms \
+  +Silmaril.SSA.RunCong.Choice.Std.Thms
 awk -F '\t' 'BEGIN { print "module\nimport Silmaril.SSA.KrishnaswamiRunEffects.Thms" }
   NR > 1 { print "#guard ``" $1 " == `" $2 }' docs/ssa/ssa-v2/run-effects-names.tsv |
   lake env lean -DwarningAsError=true --stdin
