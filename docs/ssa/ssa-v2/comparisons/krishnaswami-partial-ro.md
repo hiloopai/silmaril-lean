@@ -45,8 +45,9 @@ into the previous system. The converse is proved when
 `¬ R false .roInv`, the flag of a typing. The new rule does not justify
 the previous total framing premise, change the semantics of total
 typing, or prove [full uniformity][unif]. The [common-token obstruction][token]
-concerns choosing a total witness. Equation-to-effect transfer still takes
-an equation at flag `false`.
+concerns choosing a total witness. At `60339516` and `65c6efbd`,
+equation-to-effect transfer takes an equation at flag `false`. The
+author's later change to accept either flag is outside this version.
 
 ## Sources and checks
 
