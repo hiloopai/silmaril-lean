@@ -110,8 +110,8 @@ theorem many (D : Finset ℕ) (n : ℕ) : Many scheduled (D, atStage (.count n),
   have committed := Sys.SReach.reach ((p.tail (wait_step test 0)).tail (wait_step commit 0))
   exact prepend committed (can_le (spend_marks (n + k) U) (by omega))
 
-theorem unlimited : scheduled.Inf (names, atStage .extra, ⟨.wait, [], 0⟩) := by
-  obtain ⟨V, first⟩ := select extra_eq names true
+theorem unlimited (D : Finset ℕ) : scheduled.Inf (D, atStage .extra, ⟨.wait, [], 0⟩) := by
+  obtain ⟨V, first⟩ := select extra_eq D true
   apply Sys.Inf.of_reach (.step (wait_step first 0))
   let P := fun s => ∃ D i, scheduled.Reach s (D, atStage .serve, ⟨.wait, [], i⟩)
   refine ⟨P, ⟨V, 0, .refl _⟩, ?_⟩

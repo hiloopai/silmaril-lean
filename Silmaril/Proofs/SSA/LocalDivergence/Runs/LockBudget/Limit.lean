@@ -189,7 +189,7 @@ private theorem transition (h : system.tr s t) (a : Waiting s) :
 
 open Sys.MarkBudget
 
-theorem after_mark (r : system.Reach (names, initial, .wait) s) (mv : system.move s true t) :
+theorem after_mark {D : Finset ℕ} (r : system.Reach (D, initial, .wait) s) (mv : system.move s true t) :
     ∃ n, ∀ k, Can system k t → k ≤ n := by
   have inv : Waiting s ∨ ∃ n, Reserve s.2.1 n := by
     clear mv
@@ -204,7 +204,7 @@ theorem after_mark (r : system.Reach (names, initial, .wait) s) (mv : system.mov
   obtain ⟨n, _, ok⟩ := reserve_mark mv a
   exact ⟨n, fun _ h => limit h ok⟩
 
-theorem no_infs : ¬ system.Inf (names, initial, .wait) := by
+theorem no_infs (D : Finset ℕ) : ¬ system.Inf (D, initial, .wait) := by
   intro win
   obtain ⟨_, _, path, mark, more⟩ := win.unfold
   obtain ⟨n, maximum⟩ := after_mark path mark
