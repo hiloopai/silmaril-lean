@@ -217,6 +217,18 @@ records the two revised source files. The Git trees are
 `35b3c77e5dc921030de8b38a919f1d8f0723614d` for `lean/` and
 `422b9d1b6d09d8b8eb7d94fb6b324d3bf8961302` for `notes/`.
 
+## SC scripts and one-way token exclusion
+
+**Neel Krishnaswami** wrote the *ssa-v2* definitions and proofs in
+`lean/SSA/SC/Thread/{PoolNamesMade,PoolScript,PoolSidesOne,PoolUnifSwap}.lean`
+at `289d585a765bc1737371ed5ef57352dee26cf747` and
+`lean/SSA/SC/Thread/PoolUnifSecret.lean` and the revised script replay
+at `e305ed935aa76ad0d3cbd30c7c9f76ce48d1cd1f`.
+The [manifest](../../docs/ssa/ssa-v2/delta-pool-script.tsv) covers both
+revisions, including the imports in `lean/SSA/SC.lean`.
+The [guide](../../docs/ssa/ssa-v2/krishnaswami-pool-script.md) distinguishes
+his proofs from the independent Silmaril results about recorded paths.
+
 ## Token support and heap renaming
 
 **Neel Krishnaswami** wrote the definitions and proofs in
