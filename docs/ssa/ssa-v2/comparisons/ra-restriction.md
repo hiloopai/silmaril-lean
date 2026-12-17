@@ -50,6 +50,49 @@ it automatically. `recordsReply_comap` preserves it along further
 restrictions. Arbitrary extra clauses are not assumed to satisfy it.
 The earlier [injective theorem][extra] needs no such test.
 
+## Observing deadlock
+
+The switch in *ssa-v2*, `notes/concurrent/refinement.md` §4.14 at
+`34bc3cf80b02eafb96fb7b0a80c29d796183b95d`, made mutual run order
+the standard equality and removed the law exchanging two acquisitions.
+The [revised table](run-restriction.md) and the historical table have
+separate satisfaction tests. Neither table is assumed below.
+
+Import `Silmaril.SSA.SignatureRestriction.Thms`. These results use
+Silmaril’s [RA observation for §4.14(c)](closed-over-plus.md) and
+Krishnaswami’s SC `outPlus`. A possible fault masks the whole outcome
+set. Otherwise deadlock, divergence and a bound return have distinct tags.
+
+| Comparison | What Lean proves |
+| --- | --- |
+| [One pool and its image][plus] | `outPlus_eq` for SC and `Viewed.Agrees.outPlus` for raw RA preserve every tag. The scheduler proofs use equivariance and bijective replies. No overlay, (I0), safety or current view is needed. |
+| [Erasing histories][plus] | Given an overlay, `Viewed.erased_eq` preserves the erased outcome. `Viewed.erasure_iff` says that erased RA and SC agree at the restricted input exactly when they agree at its image. A fault from a stale view can still make both comparisons fail. |
+| [Regions and labels][plus] | Apply `ScheduledAt.outPlus` or `Viewed.ScheduledAt.closed` to the corresponding `scheduled_reg` or `scheduled_lab` proof. Only the exit carrier is cast. |
+| [Different regions in all contexts][both] | `Revised.ra_contexts_le_plus` and `ra_contexts_eq_plus` take two stage 1 valid source regions ordered or equal on runs. Assume a target overlay and (I0) on **all** base actions of the target. Conclude inclusion or equality of erased RA outcomes in each language, even for target contexts using additional instructions. |
+
+Names in this table are relative to `SSA.SignatureRestriction`.
+The last row uses the original safe context tests with a current view
+on the owned part. (I0) excludes `some ∅` as an action response.
+It passes to the restricted machine and does not prohibit deadlocks
+on locks or joins. The proof needs no nonemptiness assumption on
+the formula type. See also [open substitution](run-restriction.md#open-programs-with-several-holes)
+for the result before passing to scheduler observations.
+
+The [lock-and-join client][cycle] reconstructs Krishnaswami’s N3 in
+the two-coin language. The mapped term is definitionally his `dlProg`.
+The parent joins a child that needs the lock the parent still holds.
+For every memory and initial view the only outcome is deadlock.
+Adding a choice of immediate return preserves this tag and adds a
+return with unchanged erased heap. The reverse run refinement fails
+in both languages. The [lock equation client][law] checks mutual
+refinement for creating and destroying a fresh lock.
+
+```sh
+lake --wfail build +Silmaril.SSA.SignatureRestriction.Thms +Silmaril.SSA.Refinement.ClosedOverPlus.Examples +Silmaril.SSA.KrishnaswamiPoolOrders.Compatibility.Orders.Thms +Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Standard.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/signature-restriction/Deadlocks.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/signature-restriction/RunOrder.lean
+```
+
 ## Public example
 
 The [client][client] identifies two base sorts and two choice
@@ -96,3 +139,7 @@ lake env leanchecker --fresh Silmaril.SSA.SignatureRestriction.Thms
 [typed]: ../../../../Silmaril/SSA/SignatureRestriction/RA/Typed/Defs.lean
 [terms]: ../../../../Silmaril/SSA/SignatureRestriction/RA/Typed/Thms.lean
 [comp]: ../../../../Silmaril/SSA/SignatureRestriction/RA/Composition/Thms.lean
+[plus]: ../../../../Silmaril/SSA/SignatureRestriction/RunOrder/Observations/Thms.lean
+[both]: ../../../../Silmaril/SSA/SignatureRestriction/RunOrder/ContextsPlus/Thms.lean
+[cycle]: ../../../../tests/ssa/signature-restriction/Deadlocks.lean
+[law]: ../../../../tests/ssa/signature-restriction/RunOrder.lean

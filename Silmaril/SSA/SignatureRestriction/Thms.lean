@@ -8,6 +8,9 @@ public import Silmaril.SSA.SignatureRestriction.RA.Thms
 public import Silmaril.SSA.SignatureRestriction.RunOrder.Strict.Thms
 public import Silmaril.SSA.SignatureRestriction.RunOrder.Meaning.Thms
 public import Silmaril.SSA.SignatureRestriction.RunOrder.Contexts.Thms
+public import Silmaril.SSA.SignatureRestriction.RunOrder.Observations.Thms
+public import Silmaril.SSA.SignatureRestriction.RunOrder.Holes.Thms
+public import Silmaril.SSA.SignatureRestriction.RunOrder.ContextsPlus.Thms
 
 /-!
 # SC and RA models and observations under a signature morphism
