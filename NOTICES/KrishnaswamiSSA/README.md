@@ -6,7 +6,17 @@ text in *ssa-v2*. This adaptation is published with his permission.
 ## Default import
 
 Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean)
-for the current collection. At `710257e1` Krishnaswami proves the
+for the current collection. The [edition through `eacde6ef`](../../docs/ssa/ssa-v2/krishnaswami-eacde6ef.md)
+includes Krishnaswami’s three versions of the forward relation,
+his entry, tight-observer and finite backward proofs, and his
+conditional prefix and guarded merge results. It includes his
+refutation of the first partial equivariance claim and his conditional
+receipt theorem. Silmaril’s client
+combines his merge, marked systems and orbit proof to derive
+divergence at a specified state under explicit hypotheses.
+The guide distinguishes the independent Silmaril proofs.
+
+At `710257e1` Krishnaswami proves the
 [backward simulation with pool steps counted](../../docs/ssa/ssa-v2/krishnaswami-710257e1.md).
 Silmaril derives the marked-move conclusion for a source that can
 keep taking pool steps under the conditions in that guide.
