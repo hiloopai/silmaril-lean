@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.RunEffectRules.Author.Thms
 public import Silmaril.SSA.RunEffectRules.Extended.Thms
 public import Silmaril.SSA.RunEffectRules.Guards.Thms
 public import Silmaril.SSA.RunEffectSound.Contexts.Thms

@@ -54,6 +54,8 @@ one direction. It proves no characterization of [external cuts][cuts]
 and does not infer total safety from a run equation. Soundness for
 arbitrary semantic premises of revised rules is a separate question
 from soundness for derivations in the published calculus.
+See the [simultaneous rule induction](run-effect-rules.md) for
+sufficient conditions and an extension supporting outer effect transfer.
 
 ## Reproduce
 

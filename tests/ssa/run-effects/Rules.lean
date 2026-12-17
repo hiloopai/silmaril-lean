@@ -239,5 +239,28 @@ private theorem readCell : LocalDer (.reg .part (.arr .unit .top Fx.one) get rea
 example : Reserved.Reg .part (.arr .unit .top Fx.one) get readPre (Fx.one.both Fx.one) :=
   localValid readCell
 
+-- At a label the receiving mode can be total while the donor
+-- promises only partial correctness. Retag the same input assertion.
+private def lamPair : CTm T [] .nil k (.lab k) := .lam viaPair
+private def lamId : CTm T [] .nil k (.lab k) := .lam ret
+
+private theorem strongerLab : Extra (.lab .tot out lamPair out) := by
+  let L := out.wk (A := .unit)
+  have st (μ : Mode) : Der (.lab μ L (CTm.stoup (ξ := Comp.c .nil)) L) :=
+    .stoup (fun _ => trivial) μ
+  have fst (μ : Mode) : Der (.lab μ L (CTm.fst (.pair .stoup .stoup) (ξ := Comp.c .nil)) L) :=
+    .fst (fun _ => trivial) μ (.pair (fun _ => trivial) μ (st μ) (st μ))
+  have weak : Der (.lab .tot out lamPair (.arr .unit .top Fx.none)) :=
+    .lam (𝓔 := eff ℕ) (ε := Fx.none) (fun _ => trivial) .tot
+      (.app (fun _ => trivial) .tot (fst .tot) .unit (Fx.le_none _))
+  have eq : Der (.eqLab true out lamPair lamId out) :=
+    .congLam (fun _ => trivial) Fx.one (.congApp (fun _ => trivial)
+      (.andBeta1 (fun _ => trivial) (fst .part) (st .part)) .unit)
+  have donor : Der (.lab .part out lamId out) :=
+    .lam (𝓔 := eff ℕ) (ε := Fx.one) (fun _ => trivial) .part (pureRet .top)
+  exact .eqEffectLab trivial (extend (fromDer weak)) rfl (extend (fromDer eq)) (extend (fromDer donor))
+
+example : Reserved.Lab .tot out lamPair out := extraValid strongerLab
+
 end
 end SSA.RunEffects.Judgment.Client

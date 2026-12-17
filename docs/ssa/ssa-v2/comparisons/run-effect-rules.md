@@ -1,0 +1,135 @@
+# Proving typing and equality together on SC runs
+
+A region can use an effect obtained **from a thread equation** in a
+later sequencing, feedback or fork rule. To justify this recursively,
+interpret all four judgments together. Partial triples require
+validity on runs. Total triples retain total SC safety. Both flags
+of an equation compare pools on runs in both directions. Effects
+check destination tags and the tree predicate.
+
+For a derivation of the [published standard heap rules][standard],
+all four conclusions already hold unconditionally. This page starts
+from **semantic premises on runs**. It gives sufficient conditions for
+each step, including when its premises were obtained by new rules.
+
+## Sources and scope
+
+[Neel Krishnaswami][credit] designed *ssa-v2* and wrote the original
+calculi, models and proofs. See `notes/concurrent/theorems.md` T4 and
+`notes/concurrent/invariant-safety.md` §§7.1, 7.3, 7.9–7.10. The
+[revised rules][syntax] are at `aec6fb553e800aebde68380dab7b86ef6da49fba`.
+We use his [run effects][effects], typing and equality rules, including
+`SC/Conc/EqCongRuns` and `SC/Thread/PoolUnifEqRuns`.
+
+At `85c8a51549491e30ec0193ed6b5333229ba071b8`, Krishnaswami's
+`SC/Conc/SoundOrder` proves the effect clause of typings given
+`DetSeq`, `DetLoop`, exclusion of `roInv` and one-way comparison
+for derivable inner equations when effect transfer is enabled.
+His `EffOrderGen` and `EffOrderFix` supply generator and loop rules.
+At `da05da6f8d7475cbe0d10f7d96104f91d302e04c` he also proves
+`NbR.acquireFull` for the tree. His `SC/Conc/EqFalseOrder` at
+`6b3366834d34a53b474adca390c61f152ba427fc` supplies the two inner
+comparisons under the earlier calculus's soundness assumptions.
+
+Silmaril's [simultaneous induction][der] and [additional rules][extra]
+date from 17 December 2026. They adapt Krishnaswami's `soundIn`,
+keeping `RunOrder.Ref.CStep` and the exchange of frames in the
+lifted operation specifications. They never recover thread-by-thread
+safety from partial validity. [`author_iff`][bridge] identifies the
+interpretation of typings with `CJudg.SafeRuns ∧ CJudg.EffR`.
+At an equation `author` gives both endpoint triples. [`Meaning`][meaning]
+also includes the comparison itself.
+
+## Which instances need a proof?
+
+The model assumptions are W1, equivariance, no invention, locality of
+base actions, nonempty success sets (I0), valid specifications and
+valid action effects. I0 allows faults and waits at thread operations.
+
+| Rule | Additional sufficient condition in [`Guard`][guards] |
+| --- | --- |
+| Action, fresh action, observation, stoup-let, both feedback rules | Only a determinacy promise **without** read-only needs extra composition. Check the actual pair of trees and, for feedback, the body at inhabited entries. A read-only bound suffices for all three tree predicates. Every promised destination tag is still checked. |
+| `roInv` | In partial mode the rule already requires a lockset-free invariant. In total mode [`total_invariant`][inv] requires that any first-segment end from a subpart of an admitted input is a return with unchanged world. This keeps the original lockset and permits lockset-sensitive assertions. |
+| `det` | The upper region is local, or no reachable observer endpoint admits autonomous divergence. [`progress_iff`][choice] proves the latter equivalent to open totality **given nonblocking**. Marked infinite interaction is allowed. |
+| `law` | Prove [agreement of supported base prefixes][prefixes] followed by a common continuation, or a [tree law][threads] at the trivial result post. The induction supplies both typed endpoints. |
+| `fixUnif` | Supply uniformity of the SC pool model on runs. The name-preserving `fixUnifN` needs no extra test. |
+
+All other rules, including the two original `eqEffect` rules and
+the ten action and thread congruences, have no extra test.
+[`regionSeq_of_tags` and `labelSeq_of_tags`][simple] discharge the
+composition tests from `det → ro`. Alternatively, [`bind_model`
+and `iter_det`][laws] specialize the author's model-wide hypotheses.
+`admissible_of_laws` then leaves only the four other rows to check.
+Nonblocking feedback uses Krishnaswami's `NbR.dagger` with the
+returned part's support in the invariant.
+
+## Choosing an entry point
+
+- `sound_step` takes the original step, its test and the semantic
+  judgments at its premises. `sound` applies to `CDerOn` when
+  permitted instances with derivable premises pass the tests.
+- `sound_checked` checks only the instances in one proof. `erase`
+  removes the checks and gives the original `CDerOn`.
+- `extend` embeds such a proof in `ExtendedOn`. This local extension
+  permits the corresponding typing rules to use an equation with
+  flag `true` or advertise nonblocking at a whole lock. The receiving
+  term still supplies its own mode. Label input sets must still agree
+  after removing tags. Whole acquisition keeps the level check for
+  total mode and intersects the generator with the continuation.
+  `sound_extended` validates arbitrary nesting of these rules.
+
+In each case the equation conclusion supplies [T4 and contextual
+transfer][standard]. There is no assumed preservation of segment
+predicates and no converse from a run effect to a test at external
+cuts. The extension does not claim derivability in the frozen syntax.
+The tests above are sufficient. The theorem does not assert model-wide
+determinacy composition or unrestricted semantic uniformity.
+
+## Check the examples
+
+The [client][client] recovers all three predicates at fork/join and
+then sequences the program. It also derives nonblocking fork/detach
+and whole acquisition, uses a read with a weakened residual frame,
+and checks both invariant modes. At a label it imports the donor’s
+tags while retaining the receiver’s total mode. A nonblocking feedback loop denotes
+bottom. Nonblocking alone does not guarantee a return.
+
+```lean
+module
+import Silmaril.SSA.RunEffectRules.Thms
+
+open SSA SSA.Designated.Ref SSA.Designated.SC.Std SSA.RunEffects.Judgment
+
+example {j : CJudg (thr ℕ) (eff ℕ)}
+    (d : ExtendedOn (specs ℕ) (eff ℕ) (ax ℕ) (fun _ _ => True) j) :
+    j.SafeRuns ∧ j.EffR :=
+  author (sound_extended SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1
+    SSA.Std.localActD16 not_blocked specs_valid (eff_actValid ℕ) d)
+```
+
+```sh
+lake build --wfail +Silmaril.SSA.RunEffectRules.Thms \
+  +Silmaril.SSA.KrishnaswamiDesignations.Std.Example.Thms +Silmaril.SSA.RunEffects.ReservedLock.Thms
+lake env lean -DwarningAsError=true tests/ssa/run-effects/Rules.lean
+lake env leanchecker --fresh Silmaril.SSA.RunEffectRules.Thms
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 RunEffectRules
+make check CHECK_TARGETS='+Silmaril.SSA.RunEffectRules.Thms'
+node tests/ssa/krishnaswami/check_docs.cjs
+```
+
+[credit]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[standard]: run-effect-sound.md
+[syntax]: ../krishnaswami-run-order.md
+[effects]: ../krishnaswami-run-effects.md
+[der]: ../../../../Silmaril/SSA/RunEffectRules/Derivation/Thms.lean
+[guards]: ../../../../Silmaril/SSA/RunEffectRules/Derivation/Defs.lean
+[bridge]: ../../../../Silmaril/SSA/RunEffectRules/Author/Thms.lean
+[meaning]: ../../../../Silmaril/SSA/RunEffectSound/Defs.lean
+[extra]: ../../../../Silmaril/SSA/RunEffectRules/Extended/Defs.lean
+[inv]: ../../../../Silmaril/SSA/RunEffectRules/Invariance/Thms.lean
+[choice]: ../../../../Silmaril/SSA/RunEffectRules/Choice/Thms.lean
+[prefixes]: run-cong-choice.md
+[threads]: run-cong-thread-laws.md
+[simple]: ../../../../Silmaril/SSA/RunEffectRules/Guards/Thms.lean
+[laws]: ../../../../Silmaril/SSA/RunEffectRules/Nonblocking/Thms.lean
+[client]: ../../../../tests/ssa/run-effects/Rules.lean
