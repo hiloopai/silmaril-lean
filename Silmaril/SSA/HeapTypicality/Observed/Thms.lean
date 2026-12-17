@@ -76,7 +76,8 @@ theorem Checked.weaken (h : Checked j) (C : sig.Ty) : Proven (wk C j) :=
 
 theorem Checked.der (h : Checked j) : Proven j := by
   have a := Checked.substitute h (Subst.id (ctx j))
-  cases j <;> simp only [subst, ctx, LTyR.substS_id, Assn.substS_id, RuleCorrespondence.subst_identity] at a <;> exact a
+  cases j <;>
+    simp only [subst, ctx, LTyR.substS_id, Assn.substS_id, RuleCorrespondence.subst_identity] at a <;> exact a
 
 /-- Unite the entry domains. The proofs need not have matching cuts. -/
 theorem meet (h : Checked (.eqLab L t u M)) (g : Checked (.eqLab L t u U)) :

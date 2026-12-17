@@ -104,7 +104,8 @@ theorem no_direct {m : Mode} {ε : Fx} (x : N) {U : Assn (model N) [Addr]} (h : 
   rw [wk_eq_subst] at d
   have k := pointer _ d h x
   obtain ⟨y, hy, hv⟩ := (freshExit_iff (Γ := [Addr]) (A := Data) ((), x) (.name x) emp).mp k
-  change emp ∈ (Weakening.result N).sat ((Md).substEnv (Subst.ofRen (Ren.wk (A := Addr))).lift.lift ((((), x), y), .name x)) at hv
+  change emp ∈ (Weakening.result N).sat
+    ((Md).substEnv (Subst.ofRen (Ren.wk (A := Addr))).lift.lift ((((), x), y), .name x)) at hv
   rw [Model.substEnv_lift, Model.substEnv_lift] at hv
   obtain rfl := Val.name.inj ((Weakening.result_iff _ _ _).mp hv).1
   apply hy
@@ -120,8 +121,9 @@ theorem needs_fresh : ¬ On (specs N) (HeapTypicality.effects N) (fun r => r ≠
     refine ⟨rfl, ?_⟩
     change Disjoint (supp (𝔸 := N) x) (supp (𝔸 := N) (() : (Md).env []))
     rw [Weakening.empty_support]; exact Finset.disjoint_empty_right _
-  change On (specs N) (HeapTypicality.effects N) _ (.reg .tot (LTyR.arr Data (freshExit (Weakening.result N)) .one).wk
-    (program N []).wk U Fx.nbOnly) at d
+  change On (specs N) (HeapTypicality.effects N) _
+    (.reg .tot (LTyR.arr Data (freshExit (Weakening.result N)) .one).wk
+      (program N []).wk U Fx.nbOnly) at d
   rw [wk_eq_subst] at d
   have k := number _ (R := fun r => r ≠ .opFresh) (fun e => e rfl) d h
   rw [LTyR.at_wk] at k

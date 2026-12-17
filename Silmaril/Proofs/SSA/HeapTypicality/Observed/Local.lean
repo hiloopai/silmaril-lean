@@ -90,7 +90,8 @@ theorem exact_total (hr : Path A d n r) (hp : Exact P) (ok : LocalPost n r P V) 
       exact .subEffectReg (.narrowReg a (.arr (fun _ _ x => x) ⟨And.right, And.right, And.right⟩))
         ⟨False.elim, False.elim, fun _ => ⟨trivial, trivial⟩⟩
     | new h =>
-      have k := ih _ (Nat.lt_succ_self _) (P := P.wk.and .fresh) h (fun γ _ a _ b => hp γ.1 a.1 b.1) (generate hp ok)
+      have k := ih _ (Nat.lt_succ_self _) (P := P.wk.and .fresh) h
+        (fun γ _ a _ b => hp γ.1 a.1 b.1) (generate hp ok)
       exact .subEffectReg (.new (𝓔 := effects N) (ε := Fx.nbOnly) k)
         ⟨False.elim, False.elim, fun _ => ⟨trivial, trivial⟩⟩
     | let_ v h =>
@@ -118,7 +119,6 @@ theorem exact_total (hr : Path A d n r) (hp : Exact P) (ok : LocalPost n r P V) 
         intro γ b w he
         change (model N).val v γ = Sum.inr b at he
         simp only [RTm.den, he]
-
       · exact Fx.le_both (Fx.le_refl _) (Fx.le_refl _)
 
 theorem total (hr : Path A d n r) (hp : Named P) (ok : LocalPost n r P V) :

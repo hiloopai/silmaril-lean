@@ -43,7 +43,7 @@ An observation keeps one witness and residual frame, but must check every
 compatible footprint for that witness. This calculation is used only on `Path`. -/
 noncomputable def safe : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
     RTm (model N) Γ l i → (model N).env Γ → Set (Heap N)
-  | _, _, _, .app _ _, _ | _, _, _, .abort _, _ => Set.univ
+  | _, _, _, .app .stoup _, _ | _, _, _, .abort _, _ => Set.univ
   | _, _, _, .let_ v r, γ => safe r (γ, (model N).val v γ)
   | _, _, _, .letpair v r, γ => safe r ((γ, ((model N).val v γ).1), ((model N).val v γ).2)
   | _, _, _, .case v r s, γ =>
