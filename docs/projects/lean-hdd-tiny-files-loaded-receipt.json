@@ -1,0 +1,57 @@
+{
+  "schema": "silmaril.hdd-tiny-files.loaded-receipt.v1",
+  "pr": 7445,
+  "matrix_rerun": false,
+  "pairs": [
+    {
+      "artifact": "/work/out/hdd-tiny-files-A-loaded",
+      "scope": "synthetic-only",
+      "samples": 2,
+      "sources": [
+        "synthetic-512",
+        "synthetic-4096"
+      ],
+      "rows": 424,
+      "successful_rows": 424,
+      "loaded_pairs": 156,
+      "groups": 26,
+      "n": [
+        8,
+        16,
+        32
+      ],
+      "cpu_accounting": "verified",
+      "max_rusage_disagreement_seconds": 0.0200000000000012,
+      "max_wall_signal_error_seconds": 0.06320278199949825,
+      "baseline_subtracted_cpu_per_op_min_seconds": -0.018125,
+      "baseline_subtracted_cpu_per_op_max_seconds": 0.0175
+    },
+    {
+      "artifact": "/work/out/hdd-tiny-files-A-complete",
+      "scope": "synthetic-plus-verified-real",
+      "samples": 1,
+      "sources": [
+        "synthetic-512",
+        "synthetic-4096",
+        "sqlite-502",
+        "sqlite-4087"
+      ],
+      "rows": 946,
+      "successful_rows": 946,
+      "loaded_pairs": 156,
+      "groups": 52,
+      "n": [
+        8,
+        16,
+        32
+      ],
+      "cpu_accounting": "verified",
+      "cpu_sum_exceeds_wall_rows": 135,
+      "max_rusage_disagreement_seconds": 0.0200000000000364,
+      "max_wall_signal_error_seconds": 0.0626274059996285,
+      "baseline_subtracted_cpu_per_op_min_seconds": -0.015625,
+      "baseline_subtracted_cpu_per_op_max_seconds": 0.02
+    }
+  ],
+  "interpretation": "CPU deltas retain negative values. Rows with CPU user+system exceeding wall by >50 ms are timing-provisional. Named reuse and import are separate phases."
+}
