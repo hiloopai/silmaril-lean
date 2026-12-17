@@ -27,7 +27,7 @@ results. The following names are relative to `SSA.SC`.
 | [`Pool.TokSame`][defs], [`Std.tk_statePart`, `Std.Body.tk_eq`, `Std.tokSame`][std] | A heap alone contributes no key. Formula satisfaction determines the key set even for separating conjunction and wildcard heap values. The law asserts neither existence of a satisfying part nor equality of heaps or token contents. |
 | [`Pool.TblSides`, `Pool.Sides`][defs] | Entries outside both new sets have formulas supported by the initial names. An entry outside either set stores no key from that set. A selected thread avoids the other side’s keys. Other threads, the environment and the outbox avoid the selected side’s keys. |
 | [`Pool.TAct.sides`, `Pool.EAct.sides`][pool] | A table action adds `l.made` to the acting side. At stop and release, (F) prevents depositing a new key in an old entry. An environment stop requires the run token. |
-| [`Pool.Sides.init`, `.step`, `.move`, `.reach`][pool] | Initialize with no new entries from `Known` and a subset of the known ids. Pool steps can grow the selected side and entry sets. Environment moves can grow only the opposite entry set. |
+| [`Pool.Sides.init`, `.step`, `.move`, `.reach`][pool] | Initialize with no new entries from `Known` and an id set contained in the known names. Pool steps can grow the selected side and entry sets. Environment moves can grow only the opposite entry set. |
 
 In `Sides E D₀ A NA NB s`, `A` selects thread ids, `NA` and
 `NB` track entries made by the two sides, and `s.1` contains
@@ -36,8 +36,8 @@ the selected side when their parent belongs to it. The **statement**
 of `.reach` gives existential supersets and freshness of added ids
 relative to `s.1`. It does not identify the sets with a recorded
 trace of creators. Both entry sets are disjoint from `D₀`, and
-`A` is disjoint from `NB`. Pairwise disjointness of `NA` and
-`NB` is absent from the structure. The fields impose no exclusion
+`A` is disjoint from `NB`. The structure does not assert
+`Disjoint NA NB`. The fields impose no exclusion
 on the pool’s rest or its separate run-token map.
 
 ## Where the return condition matters
