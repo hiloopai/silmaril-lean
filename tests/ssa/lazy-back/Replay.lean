@@ -1,0 +1,71 @@
+module
+
+import Lean
+import Lean.Replay
+import Lean.Util.FoldConsts
+
+/-! Replay all three versions of Neel Krishnaswami's PoolLazy together with the
+independent comparison and clients, including privately imported bodies. -/
+
+open Lean
+
+private def clients := #[`tests.ssa.«lazy-back».Clients, `tests.ssa.«lazy-back».Examples]
+private def topics := [`Silmaril.SSA.KrishnaswamiUnifPrefix.Thread.PoolLazy,
+  `Silmaril.Proofs.SSA.KrishnaswamiUnifPrefix.Thread.PoolLazy,
+  `Silmaril.SSA.KrishnaswamiPoolLazyBack, `Silmaril.Proofs.SSA.KrishnaswamiPoolLazyBack,
+  `Silmaril.SSA.KrishnaswamiPoolLazySeen, `Silmaril.Proofs.SSA.KrishnaswamiPoolLazySeen]
+
+private def generated (n : Name) : Bool :=
+  let k := n.getString!
+  k == "congr_simp" || ["eq_", "congr_eq_", "hcongr_"].any fun pre =>
+    k.startsWith pre && (k.drop pre.length).toString.toNat?.isSome
+
+private def check (order : Array Name) : IO Unit := do
+  let env ← importModules (order.map fun n => {module := n}) {} (level := .private)
+  let mut roots : NameHashSet := {}
+  for m in env.header.modules, data in env.header.moduleData do
+    unless clients.contains m.module || topics.any (·.isPrefixOf m.module) do continue
+    unless m.importAll && m.hasData do throw <| IO.userError s!"Missing private data in {m.module}"
+    for c in data.constants do roots := roots.insert c.name
+
+  let mut todo := roots.toList.toArray
+  let mut all : Std.HashMap Name ConstantInfo := {}
+  let mut axs : NameHashSet := {}
+  while let some n := todo.back? do
+    todo := todo.pop
+    if all.contains n then continue
+    let some c := env.find? n | throw <| IO.userError s!"Missing {n}"
+    all := all.insert n c
+    if c.isAxiom then
+      unless [`propext, `Classical.choice, `Quot.sound].contains n do
+        throw <| IO.userError s!"Unapproved axiom {n}"
+      axs := axs.insert n
+    for dep in c.getUsedConstantsAsSet do todo := todo.push dep
+    if let .inductInfo v := c then
+      for dep in v.all ++ v.ctors do todo := todo.push dep
+    if let .recInfo v := c then
+      for dep in v.all do todo := todo.push dep
+      for r in v.rules do
+        for dep in r.rhs.getUsedConstantsAsSet do todo := todo.push dep
+
+  let mut seen : NameHashSet := {}
+  let mut repeats : NameHashSet := {}
+  for m in env.header.modules, data in env.header.moduleData do
+    for c in data.constants do
+      let some orig := all[c.name]? | continue
+      unless c == orig do throw <| IO.userError s!"Different record for {c.name} in {m.module}"
+      if seen.contains c.name then
+        unless c.isTheorem && generated c.name do throw <| IO.userError s!"Repeated {c.name}"
+        repeats := repeats.insert c.name
+      seen := seen.insert c.name
+  unless all.size == seen.size do throw <| IO.userError "Missing owners"
+  let checked ← (← mkEmptyEnvironment).toKernelEnv.replay all
+  for n in roots.toList do
+    unless (checked.find? n).isSome do throw <| IO.userError s!"Replay omitted {n}"
+  IO.println s!"Replayed {roots.size} roots and checked {all.size} records, \
+    including {repeats.size} identical generated repeats. Axioms {axs.toList}."
+
+public def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  check clients
+  check clients.reverse
