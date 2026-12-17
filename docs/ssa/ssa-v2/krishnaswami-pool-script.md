@@ -18,6 +18,9 @@ each change to the five modules and `lean/SSA/SC.lean`.
 | `289d585a765bc1737371ed5ef57352dee26cf747` | Four imports and 70 declarations, including instances. The Lean baseline is `ff77e9047eafd3ef8dc127ac841d28152639861d`. |
 | `e305ed935aa76ad0d3cbd30c7c9f76ce48d1cd1f` | Adds `PoolUnifSecret` with five theorems and strengthens `Script.replay`. All five thread files remain unchanged through `60339516e2b6f1faa0aac140207081adfca4c53e`. |
 
+For the later finite cut of a loop into readings beside a resuming
+environment, see [SC pool rounds](krishnaswami-pool-rounds.md).
+
 ## One-way exclusion across a result
 
 [PoolSidesOne][sides] implements X-one. Take a known cut with

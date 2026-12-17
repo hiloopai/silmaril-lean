@@ -15,6 +15,9 @@ new author modules and two Silmaril comparisons. The
 [earlier independent proofs](comparisons/total-runs.md) remain in
 `Silmaril.SSA.TotalRuns.Thms`.
 
+For a witness that can vary with each initial state, see Krishnaswami’s
+[pointwise total-closure laws and scheduler theorem](krishnaswami-total-routine.md).
+
 ## P1 · Which program needs a total typing?
 
 Take two closed regions at the same entry. Derive their equation
@@ -46,6 +49,10 @@ free with result 7 by typing only the direct exit in total mode.
 `reduced_rules` uses the author's theorem.
 `different_rules` uses Silmaril's corollary with the earlier
 equation, whose rule set permits read-only invariance.
+
+For the [Decision 76 version of the standard scheduler theorem](krishnaswami-total-mode-sc.md),
+use `SSA.TotalMode.SC.run_tripleTotal_below_std`. Its proof transports
+hereditary total validity across the equation.
 
 ## P2 · What counts as an infinite run?
 

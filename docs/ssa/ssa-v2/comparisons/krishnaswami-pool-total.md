@@ -60,6 +60,9 @@ use `SSA.Machine.SafeDTot.not_divAt hs sub T t o q q'`.
 The table, thread id, token and observer states are arbitrary.
 The theorem needs no fitting start, read-only effect, locality,
 equivariance, W1 or nonblocking assumption.
+For [hereditary totality](../krishnaswami-hereditary-div.md),
+Krishnaswami proves the same exclusion with machine laws, a named
+fitting start and a compatible stop post.
 
 The shared predicate is `Machine.SafeDTotRev True`. The author’s
 `Machine.SafeDTot.not_divAt` resolves to `Machine.SafeDTotRev.not_divAt`.
