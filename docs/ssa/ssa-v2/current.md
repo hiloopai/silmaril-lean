@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger also includes
-[later public releases through `23b2e3854c`](https://github.com/hiloopai/silmaril-lean/commit/23b2e3854cbc20bc1e3381f08032a01dad109953).
+[later public releases through `18a256a281`](https://github.com/hiloopai/silmaril-lean/commit/18a256a2817ef7f83172828a1d44e876e408957a).
 See the [released run rules](#using-sc-congruence-on-runs).
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -76,7 +76,7 @@ settle the original base rules.
 
 | Question | Exact remaining test |
 | --- | --- |
-| Outer loop uniformity | For the **standard heap**, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
+| Outer loop uniformity | On the revised standard heap, [`fixUnif_runs`](comparisons/ranked-derivations.md) takes four partial typings and a **derived** square for a pure map. No name guard is needed. For arbitrary **semantic** squares, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
 | Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. This direction also admits [finite choices of stores](comparisons/loop-alternatives.md). The single-store converse checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
 
 **Run-valid typing.** The [gap for pure maps at `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
@@ -132,7 +132,8 @@ gives the source history. These rules are available on public main.
   The [iteration client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
   extracts both infinite observations.
 - Build Krishnaswami’s [concrete pool equality](comparisons/run-cong-interface.md)
-  with `SSA.SC.EqSemRuns.pool T hE hI hW1 hL`. Supply machine
+  with `SSA.SC.EqSemRuns.pool T hE hI hW1 hL` from
+  `Silmaril.SSA.RunCong.Interface.Thms`. Supply machine
   equivariance, no invention of names, support union on joins and
   locality of each base action. At `5681a2c5`, `SSA.Ref.poolDaggerInf`
   supplies the loop premise of the earlier `EqSemRuns.ofPool`
@@ -186,7 +187,7 @@ outer `Sat` is equivalent to `SatRun` together with `ValidSwaps`.
 | --- | --- |
 | N1, shared lock | [Neither inequality](comparisons/open-lock.md) holds on runs between acquiring then releasing and immediately returning. With the partner holding the lock, only immediate return can exit and only the acquire can be stuck. `n1_le` survives for four observations only. |
 | T4, effect transfer | N1 no longer refutes transfer for the standard equation. [Whole-lock acquire/release](krishnaswami-pool-laws-r.md#choosing-a-theorem) still refutes transfer of every segment predicate. Unit predicates are preserved. [External generator checks also fail](comparisons/external-cuts.md) for semantic run equality in partial mode. A child waits while its parent diverges. The pool cannot jointly deadlock. |
-| T2, outer soundness | Reduced law satisfaction is proved for the standard heap. [Silmaril proves `DetSound` for `EqSem.poolR`](comparisons/run-determinacy.md) with standard effects and I0. The [T2–T3 client](comparisons/run-determinacy.md#using-the-revised-table) excludes only outer `fixUnif`. Enabling it asks for `Unif` on runs. `fixUnifN` checks names locally. |
+| T2, outer soundness | Reduced law satisfaction is proved for the standard heap. [Silmaril proves `DetSound` for `EqSem.poolR`](comparisons/run-determinacy.md) with standard effects and I0. For `sigD16`, the switched table, `(specs A).lift`, `eff A` and `ax A`, [`SSA.RunOrder.SC.Std.sound_runs`](comparisons/ranked-derivations.md) proves T2 with **all** rules. `CEq.ctxEqR_runs` gives T3 in typed SC pool contexts. The proof tracks well-founded tests through derivations, including outer `fixUnif`. |
 | T3, typed contexts | Krishnaswami’s [SC `outPlus`](krishnaswami-pool-contexts.md#what-can-a-typed-sc-context-observe) includes possible blocking. His non-atomic RA theorem `ctxEq_thr_raR` uses SC run order and returns ordinary RA `out`. Silmaril’s [`ClosedOverPlus`](comparisons/closed-over-plus.md) preserves and reflects deadlock-sensitive contextual tests after history erasure. For a derivation in a typed region context, use `plug` with I0, the model premises and the enabled outer uniformity condition. |
 
 [Decision 71](run-effects.md) at `82249052` moves `ro`, `det` and `nb`
