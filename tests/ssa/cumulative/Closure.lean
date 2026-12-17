@@ -68,6 +68,7 @@ public def main (args : List String) : IO Unit := do
   let (root, expected) : Name × (Nat × Nat × Nat) ← match args with
     | ["source-1d6c8bd4"] => pure (`SSA, 899, 36591, 22932)
     | ["source"] => pure (`SSA, 911, 36703, 23021)
+    | ["source-a743ddf4"] | ["source-48b69ab8"] => pure (`SSA, 911, 36710, 23025)
     | ["source-f103e7f4"] => pure (`SSA, 916, 36794, 23090)
     | ["source-dc3d3179"] => pure (`SSA, 926, 37205, 23318)
     | ["source-1eb1e67f"] => pure (`SSA, 927, 37217, 23329)

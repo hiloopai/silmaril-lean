@@ -30,6 +30,16 @@ PINS = {
         "2efe45782d5ca243c780eed431e1f417f48ed0c4115dcb5c9014cd5e3370b788",
         "c6bc60d7be2a044fd9ca474436c916418b8b0524f8744a2cda5f472e02ba3d2a",
     ),
+    "a743ddf4": Inventory(
+        20308, 3214, 36059,
+        "f39baa84b594fef821c27a883cf2b77ddcceccc109a0310d3faa07bfa25d62ec",
+        "526ac4b0e775e0a1ff1cd636ef28de20149dc050b694921d2008bfbddadb638b",
+    ),
+    "48b69ab8": Inventory(
+        20308, 3214, 36059,
+        "941af164c5ac89e0dc9c0979e6cf37f5ed0950a84f89ceeda70052307d9d553d",
+        "df88e4e6afa2828c303ceec1166805d2b0990efee2cd0db06c49d8f5032ae011",
+    ),
     "f103e7f4": Inventory(
         20386, 3226, 36143,
         "278211948295368335e577468b79fd4da32761f091379a4b2369e81823cbe46d",

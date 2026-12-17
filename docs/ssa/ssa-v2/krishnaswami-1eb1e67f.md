@@ -153,6 +153,12 @@ divergence cases, remains open at this pin. See the
 
 ## Declaration coverage
 
+The two [effect-transfer pins](krishnaswami-eq-effect.md) each cover
+911 modules, 20,308 distinct public names with source ranges,
+3,214 definition values, 226 generated rule declarations and
+384 additional helpers. Their separate [inventories][audit] distinguish
+the two replaced signatures even though the counts are equal.
+
 | Source inventory | `f103e7f4` | `dc3d3179` | `1eb1e67f` |
 | --- | ---: | ---: | ---: |
 | SSA modules | 916 | 926 | 927 |

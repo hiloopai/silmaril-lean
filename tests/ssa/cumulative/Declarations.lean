@@ -348,6 +348,9 @@ public def main (args : List String) : IO Unit := do
   | ["dependencies"] => dependencies (← source)
   | "verify" :: path :: base :: roots => verify true path [base] roots
   | "verify-1d6c8bd4" :: path :: base :: roots => verify true path [base] roots (899, 20826, 20833)
+  | "verify-a743ddf4" :: path :: base :: shared :: early :: roots
+  | "verify-48b69ab8" :: path :: base :: shared :: early :: roots =>
+    verify true path [base, shared, early] roots (911, 20918, 20926)
   | "verify-f103e7f4" :: path :: base :: first :: roots =>
     verify true path [base, first] roots (916, 20996, 21004)
   | "verify-dc3d3179" :: path :: base :: first :: last :: roots =>

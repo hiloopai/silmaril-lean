@@ -9,7 +9,9 @@ Run both blocks from the Silmaril root in the same Bash session with
 both toolchains available through elan. Each source pin has a separate
 inventory. The [historical import](../../../docs/ssa/ssa-v2/krishnaswami-2cf150ea.md)
 covers two pins. The [later import](../../../docs/ssa/ssa-v2/krishnaswami-1eb1e67f.md)
-covers three, including the source immediately before F0.
+covers five. They include both revisions of the closed results
+after the change to effect transfer and the source immediately
+before F0.
 
 ## Export under the source toolchain
 
@@ -18,6 +20,11 @@ set -euo pipefail
 t="$PWD/tests/ssa/cumulative"
 out=$(mktemp -d)
 pin=$(git -C "$SSA_V2" rev-parse HEAD)
+if [[ $pin == 855e16a92b3a718e5f7d7d28972118c2f2ec1ad8 ]]; then
+  # The note corrections use the Lean inventory at 48b69ab8.
+  test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = b5b6c2dc354af79eeb77af39dae18db9411387ba
+  pin=48b69ab84aa82be441c36f6c24e1a5456d05460a
+fi
 suffix=-${pin:0:8}
 exporter=export
 m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
@@ -26,6 +33,11 @@ maps=("$t/names.tsv")
 case "$pin" in
   2cf150eaba886f3be0bd3ebb420418dd3dac3aef) suffix='' ;;
   1d6c8bd434038c55485d537832a945dc6a7d673c) ;;
+  a743ddf418004dd17b504a146be59e99a84b64d5|\
+  48b69ab84aa82be441c36f6c24e1a5456d05460a)
+    m=Silmaril.SSA.Krishnaswami1eb1e67f.Thms
+    audit=joint-1eb1e67f
+    maps+=("$t/f103e7f4.tsv" "$t/eq-effect.tsv") ;;
   f103e7f4d8610c940e6caaf04c34d377ca9d05e1|\
   dc3d317947fdbd82d63c40be66322a379f4c297c|\
   1eb1e67f1527e94652b69e5cc936b85c4a3e0011)
@@ -152,14 +164,22 @@ The axiom audit and fresh kernel replay are separate proof checks.
 
 ## Check a new adapter
 
-The files in `maps` run from oldest to newest. Each row gives a
-source and a target, separated by a tab. **Look in the newest file
-first.** Within a file the longest matching prefix ending at a name
-component wins. Append the unmatched suffix to the target. If no
-file mentions the name or a prefix, the name keeps its spelling.
+Each row in `maps` gives a source and a target, separated by a tab.
+**Look in the last file first.** Within a file the longest matching
+prefix ending at a name component wins. Append the unmatched suffix
+to the target. If no file mentions the name or a prefix, the name
+keeps its spelling.
 Duplicate keys in one file are errors. A new family prefix affects
 even a constructor or projection with its own entry in an older map.
 The two grouped model records receive the extra translation above.
+
+The two effect-transfer revisions share [the 112-rule map](f103e7f4.tsv).
+[Seven entries](eq-effect.tsv) select earlier soundness and determinacy
+theorems and the two names ending in `_noRo`. The source inventories
+have the same size but different fingerprints. They check the
+`_noRo` signatures at `a743ddf4` and the `_noUnif` signatures at
+`48b69ab8`, all in `SSA.Va743ddf4`. The manuscript revision
+`855e16a9` has the same Lean tree as `48b69ab8`.
 
 Copy the last map outside the checkout, edit the copy and use it in
 place of the original. Build the additional public headers and append
