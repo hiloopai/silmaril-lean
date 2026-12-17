@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `c2f82169df`](https://github.com/hiloopai/silmaril-lean/commit/c2f82169df7698e362b053626524652381169faa)
+[public releases through `de2c19a1d0`](https://github.com/hiloopai/silmaril-lean/commit/de2c19a1d0a52bd9332b7b5a06817657d6cec722)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
@@ -21,6 +21,9 @@ See the [released congruences](#using-sc-congruence-on-runs) and
 covers §4.15 and §7 through `26b65f27`, with the correction to
 read-only discard at `09a15d4c` and Krishnaswami’s proof of the
 corrected tree laws at `af4f7fae` (notes through `bef25974`).
+The [subsequent proof at `3a3081d7`](#from-totality-to-read-only-discard)
+settles the return premise. [Section 7.13 at `4bbdd91b`](#two-definitions-of-determinacy)
+changes the intended definition of determinacy.
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -103,7 +106,8 @@ settle the original base rules.
 
 **Changing the judgement.** Krishnaswami’s [joint induction](comparisons/krishnaswami-sound-runs.md)
 covers safety, equations and effects on runs. See the
-[premises at the standard heap](comparisons/soundness-26b65f27.md#the-standard-heap).
+[six original premises](comparisons/soundness-26b65f27.md#the-standard-heap)
+and the [subsequent proofs](#from-totality-to-read-only-discard).
 In particular, [guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md)
 is proved. Unrestricted semantic `Unif` and `DetSoundOrder` at
 concrete pool equality are separate questions. Enabling
@@ -250,7 +254,9 @@ can instead take soundness of the enabled rules as premises.
 of the run order. [Krishnaswami’s nine §7 modules](krishnaswami-run-effects.md)
 at `94785256` check the destination tag as well as the tree. Read-only
 code is bounded by one return per input or by bottom. Return uniqueness
-needs a fitting start. A deterministic witness can reserve extra names.
+needs a fitting start. [An inhabited assertion need not admit one](comparisons/fitting-effect-starts.md).
+A whole unheld lock may protect the very cell the thread owns.
+A deterministic witness can reserve extra names.
 Without I0, even a [single outcome and `DetR`](krishnaswami-run-effects.md#why-i0-matters)
 allow a blocked branch. For deterministic base trees under I0, there is
 a [comparison by one common return and final state](comparisons/common-exit.md).
@@ -313,9 +319,6 @@ intermediate value may omit.
 [`RunEffects.DetLoop.standard`](deterministic-loops.md) gives one
 deterministic bound for the entire loop, even if the private names
 in bounds for its finite approximations vary.
-See the [later law assembly](comparisons/soundness-26b65f27.md#laws-and-the-discard-correction)
-for the role of fitting starts in discard, observe-discard and
-write-write.
 
 **Separate release after `34af3519`.** Krishnaswami’s
 [inner-equation comparisons](comparisons/krishnaswami-eq-false-order.md)
@@ -324,6 +327,10 @@ and labels at flag `false`. Silmaril’s `leRet_eqReg_inner`
 and `leRet_eqLab_inner` dispense with the outer rule hypotheses.
 They retain the model laws, I0, valid specifications and action effects,
 and equality at the type for valid primitive axiom instances.
+Krishnaswami’s [L22 at `3e0e5895`](krishnaswami-sound-order-eq.md)
+uses the inner comparison in both modes. For the standard axioms,
+apply `SSA.SC.Std.CDerOn.effR_eq_std` with both determinacy proofs
+and exclude `roInv` at both flags. The conclusion concerns typings.
 
 **Total read-only invariance fails with semantic premises on runs.**
 [Silmaril formalizes Krishnaswami’s fork/join counterexample](comparisons/total-invariant-on-runs.md).
@@ -333,6 +340,67 @@ invariance holds on runs. The outer equation transfers the semantic
 effect. Neither a read-only total typing nor the inner equation is
 derivable in the published calculus. This explains why its all-rules
 soundness theorem above can hold.
+
+### From totality to read-only discard
+
+**Krishnaswami proves `RoEndsTot` for every thread model and effect
+algebra** in *ssa-v2* at `3a3081d7765744e3923f6407a11dfff9a05bec73`.
+It discharges the [premise added when discard was corrected](comparisons/soundness-26b65f27.md#laws-and-the-discard-correction).
+The argument explains why discard and total read-only invariance
+have different answers.
+
+1. `Machine.SafeDTot.not_divAt` excludes autonomous divergence
+   at every reachable observer state. Internal steps decrease the
+   multiset of thread ordinals, even when a fork replaces one
+   thread by two. Observer moves preserve the invariant. This
+   argument alone excludes neither joint deadlock nor an infinite
+   sequence of marked observer moves.
+2. At a fitting start, refinement of bottom entails autonomous
+   divergence. For a total tree, `RoR.ends_of_tot` therefore selects
+   the other read-only alternative, refinement of some return.
+   `Ref.roEndsTot` supplies this bound for a region. It constrains
+   possible runs. The total join rule still checks all permitted
+   deposits, including those no run produces.
+
+At the public cutoff above these are **source proofs** in
+`SC/Thread/PoolTotDiv` and `SC/{Conc,Std}/EqPoolRunsTot`.
+Together with Krishnaswami’s three tree laws at `af4f7fae` they
+supply both read-only premises of `satOrder_std_ofTrees`.
+
+**Silmaril proves [all eleven standard equations and observe-discard](comparisons/standard-laws-on-runs.md)**
+at either flag, given both run-valid endpoints. At a fitting part,
+test for a fault on the very first step. This recovers the ownership
+needed for write-write and a functional, inhabited family for observe.
+Elsewhere validity and both comparisons follow without such a test.
+Use `ceqReg_ax_runs` and `ceqReg_observeDiscard_runs` in
+`SSA.Designated.SC.Std`. For the other premise of the assembly,
+see the [fork laws](comparisons/run-cong-thread-laws.md).
+
+### Two definitions of determinacy
+
+| Revision of Krishnaswami's *ssa-v2* | Meaning of `DetR` |
+| --- | --- |
+| Lean at `3a3081d7`, §7.1 | One deterministic base tree bounds the entire program, possibly reserving extra names. The standard heap proofs of `DetSeq` and `DetLoop` above apply to this definition. |
+| Manuscript at `4bbdd91b34c43309239c59e0f09b17ada8e66c20`, §7.13 (F) | The **least** predicate containing the base case and closed under refinement, sequencing and feedback of deterministic pieces. Each clause can introduce its own finite reservation. |
+
+The manuscript says (F) is in Lean. At this revision only
+`notes/concurrent/invariant-safety.md` changed. The Lean tree
+`dcdb50a97055075d73cedc83ffef0a1f7c19e9b6` is identical at
+both revisions, including the single-witness definition in
+`SC/Thread/EffR`. There are 853 source modules and 45 notes.
+The notes tree at `4bbdd91b` is
+`0e4b084beee337bd7916a92568302d926b7ce079`.
+
+For (F), the remaining general question is **reversal** (C).
+Assume W1, equivariance, no invention of names, locality and I0.
+If `r ≤ s`, `s` satisfies (F) and cannot diverge at any start
+with a motionless observer, does `s ≤ r` follow?
+The proposed proof (M) replays every observation from any silently
+completed pool, up to a permutation fixing the names known at the
+start. See the [existing reversal for an exiting base tree](comparisons/deterministic-pools.md).
+Sequencing must also account for the observer that takes a result
+and resumes the continuation. For a loop, the proposed induction
+uses the finite number of rounds taken to reach the silent end.
 
 ### Getting the joint conclusion from a standard derivation
 
