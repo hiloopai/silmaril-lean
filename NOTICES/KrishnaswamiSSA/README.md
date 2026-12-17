@@ -6,7 +6,12 @@ text in *ssa-v2*. This adaptation is published with his permission.
 ## Default import
 
 Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean)
-for the current collection. At `dd41cec8` and `6807f849`
+for the current collection. At `710257e1` Krishnaswami proves the
+[backward simulation with pool steps counted](../../docs/ssa/ssa-v2/krishnaswami-710257e1.md).
+Silmaril derives the marked-move conclusion for a source that can
+keep taking pool steps under the conditions in that guide.
+
+At `dd41cec8` and `6807f849`
 Krishnaswami proves the [entry and pool-step results](../../docs/ssa/ssa-v2/krishnaswami-6807f849.md).
 Silmaril contributes the invariant comparison and the example
 transferring autonomous divergence between related states. Silmaril

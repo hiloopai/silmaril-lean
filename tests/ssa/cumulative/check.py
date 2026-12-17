@@ -119,6 +119,12 @@ PINS = {
         "c03948867bd159ecb558d7595c21beb599d5ff7750b5de43f0405c3a3f27d1eb",
         tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
     ),
+    "710257e1": Inventory(
+        21146, 3319, 38166,
+        "a60f00997bbeb4081580fe3a038a893e2630c9b4643900a3d95ccfb40bf1529b",
+        "00124083c2f2abf9c543f53a05c626db67386e6d634e34eda28169caaab77285",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
 }
 EQUAL = {"same", "defeq"}
 PROOF_HELPERS = {"SSA.Alg.presAct.eq_1", "SSA.Tm.up.eq_1", "SSA.Tm.up.eq_7", "SSA.Tm.up.eq_8"}

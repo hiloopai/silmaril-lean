@@ -8,7 +8,7 @@ Semantics of SSA* is joint work by **Jad Ghalayini and Neel Krishnaswami**.
 The comparisons with existing Silmaril languages, new models and additional
 proofs are attributed separately below.
 
-Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-6807f849.md)
+Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-710257e1.md)
 for the cumulative import. See the [choice of soundness theorem](krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers)
 for the assumptions on both schedulers.
 The historical file and note index in this guide uses

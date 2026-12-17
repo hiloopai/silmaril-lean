@@ -6,14 +6,29 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-6807f849.md).**
+**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-710257e1.md).**
 Krishnaswami’s [second soundness proof](krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers)
 allows `fixUnif` at `false` without a pool uniformity proof.
 Exclude `acquire1` at both flags and both equation-to-effect rules
 at `true`. To interpret all judgements, also exclude `fixUnif` at
 `true` or supply full uniformity there.
 
-**Full standard uniformity remains open at `6807f849`.**
+**Full standard uniformity remains open at `710257e1`.**
+Krishnaswami [proves backward simulation with pool steps counted](krishnaswami-unif-counting.md)
+for a marking `F`. The run theorem assumes that `F` holds, actions
+are safe, the outbox is empty and displayed tokens agree at every
+reachable source state. The [halt marking](krishnaswami-710257e1.md#does-the-halt-marking-respect-renaming)
+satisfies the permutation premise when the permanent names include
+the names fixed in the orbit. In [the case of pool steps alone](krishnaswami-710257e1.md#pool-steps-alone),
+Silmaril constructs a target with infinitely many marked moves
+beside the liberal observer for each admissible binding list.
+The source must diverge from a marked entry. Pool steps must
+preserve safety and empty outboxes and never reach bottom. The
+[remaining obligations](krishnaswami-710257e1.md#what-remains-for-standard-uniformity)
+include the guarded merge, the prefix, the forward simulation and
+the passage to successive rounds of the original loop.
+
+**The liberal merge at `6807f849`.**
 Krishnaswami [derives the backward entry conditions](krishnaswami-liberal-join.md)
 from a first continuation under `PreStart`, fit, freshness and
 knowledge hypotheses. He transfers bottom and pool steps to the
@@ -22,9 +37,7 @@ uses both results on states already related by `LibJoinX`.
 For observer moves, Silmaril [formalizes Krishnaswami’s counterexample](liberal-join-counterexample.md)
 to the unrestricted `LibJoinOk`. It satisfies the additional clauses
 of `LibJoinX`. The example is unreachable from its plain liberal start.
-See the
-[remaining obligations](krishnaswami-6807f849.md#what-remains-for-uniformity-at-6807f849)
-and [which invariant to use](krishnaswami-6807f849.md#how-to-choose-the-invariant).
+See [which invariant to use](krishnaswami-6807f849.md#how-to-choose-the-invariant).
 
 **What the earlier entry theorem gives at `2e3b0cdc`.**
 Krishnaswami proves the [backward simulation](krishnaswami-lazy-back-ok.md)
@@ -132,6 +145,8 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
+The [step-counting edition](krishnaswami-710257e1.md#verify-this-edition)
+adds a marking parameter to both entry conditions.
 The [two inventories for the liberal merge](krishnaswami-6807f849.md#verify-the-cumulative-import)
 cover the 50-field and 47-field versions of the source invariant.
 The [two guarded observer inventories](krishnaswami-2e3b0cdc.md#declaration-coverage)
