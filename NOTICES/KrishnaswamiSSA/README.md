@@ -125,6 +125,15 @@ three native end theorems in `total-runs.md` §5.2. Silmaril
 supplies the comparison and the clients using its independent
 closed scheduler proofs.
 
+At `ccc6d3b1faa9648dbc227b94780c371d2d76cc27`, **Neel Krishnaswami**
+proves the native RA scheduler theorems from validity on runs.
+The [closed RA guide](../../docs/ssa/ssa-v2/krishnaswami-ra-end-runs.md)
+and [manifest](../../docs/ssa/ssa-v2/delta-ra-end-runs.tsv) identify
+his invariant, step simulation, exit and adequacy proofs.
+The Git trees are `7c636dd34babce1e6022a6b21e57425b943d95f6` for
+`lean/` and `133765e72bc84fde2b97951b9ee97e6d2de2d4de` for `notes/`.
+Silmaril supplies the versioned headers, comparison and heap client.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)
