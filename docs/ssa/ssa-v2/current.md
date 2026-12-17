@@ -183,11 +183,15 @@ the Lean tree.
   under the three typing exclusions below. It needs transfer of
   `RPoolTripleV` along pool erasure for a general machine with views.
 
-The earlier `machG` result concerns non-atomic terms relabelled into
-the stage. The physical machine with no ghost actions is another
-target. The table leaves atomic effect semantics, equation soundness
-and a total triple open. B6b (making machine arguments explicit) and B7 (renaming
-interfaces) are proposals at this pin.
+**After the switch**, Krishnaswami proves both statements at
+[`689b6d0e`](https://github.com/hiloopai/silmaril-lean/pull/12996).
+In `RA/Atomic/StageEraseRun.lean`, `outR_er_mach` and
+`run_triple_er_mach` go on to remove ghost actions from the machine.
+The earlier `machG` proof concerns relabelled non-atomic terms.
+Even a total typing here gives only a partial triple. Atomic effect
+semantics, equation soundness and termination remain separate questions.
+Decision 70 drops B6b and keeps the names `Ref.Model` and
+`Ref.Interpretation` (B7 group 1).
 
 | Starting point | Result |
 | --- | --- |
