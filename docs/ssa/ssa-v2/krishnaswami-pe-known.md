@@ -4,7 +4,7 @@
 claim][old] in *ssa-v2*. He states a replacement and proves that **if
 the replacement holds**, a pool giving a name under the conditions
 below must have received it. The replacement itself remains open at
-this pin.
+this pin. [Krishnaswami proves it at `2d0080c6`](krishnaswami-pe-proved.md).
 
 | Krishnaswami's declaration | Status at `eacde6ef` |
 | --- | --- |
