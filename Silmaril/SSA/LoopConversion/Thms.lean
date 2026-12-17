@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.LoopConversion.Standard.Thms
 public import Silmaril.SSA.LoopConversion.Reset.Thms
 public import Silmaril.SSA.LoopConversion.Cuts.Thms
+public import Silmaril.SSA.LoopConversion.Backup.Thms
 
 /-!
 # Silent loop conversion on an owned footprint
