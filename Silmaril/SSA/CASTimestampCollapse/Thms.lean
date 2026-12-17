@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.CASTimestampCollapse.Defs
-import Silmaril.Proofs.SSA.CASTimestampCollapse.Runs
+import Silmaril.Proofs.SSA.CASTimestampCollapse.Prefix
 
 /-! One-way discard on Neel Krishnaswami's physical atomic RA scheduler. -/
 
@@ -45,5 +45,30 @@ theorem Shift.refines (h : Shift l k c m d n) (safe : ¬ RPoolFaults (Atomic.mac
 /-- Project to the same nominal observation and fault-sensitive order as the mismatch rule. -/
 theorem ErasedLe.observed_le (h : ErasedLe c m d n) : Pool.OutLe (observed c m) (observed d n) :=
   Proofs.observed_le h
+
+variable {V W : RA.View A} {w : Val A} {h : Hist A} {r : Tree (thrSig A (Atomic.asig A)).R X}
+
+/-- A successful same-value write makes the shift available to the singleton
+continuation. The bound is local to the clock for the repeated address. -/
+theorem success_shift (hc : Atomic.Chain m) (e : m.val l = some ⟨h⟩)
+    (b : Bounded (Views.init V) m l h.lastTs) (hs : CASOutcomes.Step l w w V m (.inr .unit) W n) :
+    Shift l h.lastTs (start r V) m (start r W) n :=
+  Proofs.success_shift hc e b hs
+
+/-- The one-way rule with a clock bound only at the addressed cell. The
+prefix may have successful and mismatching branches from the same start. -/
+theorem discard_at (fin : Tree.FinSupp A r) (hc : Atomic.Chain m) (e : m.val l = some ⟨h⟩)
+    (seen : h.firstTs ≤ V.ts l) (b : Bounded (Views.init V) m l h.lastTs)
+    (safe : ¬ RPoolFaults (Atomic.mach A) (start r V) m) :
+    ErasedLe (start (discard l w w r) V) m (start r V) m :=
+  Proofs.discard_at fin hc e seen b safe
+
+/-- On initialized inputs an enabled CAS that repeats its expected value
+can only restrict the erased outcomes of a safe direct continuation. -/
+theorem discard_clocked (fin : Tree.FinSupp A r) (hc : Clocked (Views.init V) m)
+    (e : m.val l = some ⟨h⟩) (seen : h.firstTs ≤ V.ts l)
+    (safe : ¬ RPoolFaults (Atomic.mach A) (start r V) m) :
+    ErasedLe (start (discard l w w r) V) m (start r V) m :=
+  discard_at fin hc.chain e seen (hc.bound l h e) safe
 
 end SSA.CASTimestampCollapse
