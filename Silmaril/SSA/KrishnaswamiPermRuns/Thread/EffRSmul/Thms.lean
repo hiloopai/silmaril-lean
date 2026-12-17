@@ -376,8 +376,8 @@ export _root_.SSA.Pool.EMove (map)
 end SSA.SC.Pool.EMove
 
 namespace SSA.SC.Pool
-export _root_.SSA.Pool (sys_map conj_fixes sys_conj sys_unconj reach_conj reach_unconj dead_conj dead_unconj
-  one_conj one_unconj start_conj)
+export _root_.SSA.Pool (sys_map conj_fixes sys_conj sys_unconj reach_conj reach_unconj
+  dead_conj dead_unconj one_conj one_unconj start_conj)
 end SSA.SC.Pool
 
 namespace SSA.SC.Pool.ConjQ

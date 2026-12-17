@@ -39,7 +39,7 @@ instance ConjQ.instMulAction (π : FinPerm 𝔸) (Q : Type u) [MulAction (FinPer
     show (⟨(π * (τ * τ') * π⁻¹) • q.val⟩ : ConjQ π Q) = ⟨(π * τ * π⁻¹) • (π * τ' * π⁻¹) • q.val⟩
     simp [← mul_smul, mul_assoc]
 
-/-- Pull an observer back by `π`. Parts move by `π⁻¹` and proposed moves are tested in `E` via `π`. -/
+/-- Pull back an observer. Parts move by `π⁻¹` and proposed moves are tested in `E` via `π`. -/
 def Env.conj (E : Env 𝔸 W Fml X) (π : FinPerm 𝔸) : Env 𝔸 W Fml X where
   Q := ConjQ π E.Q
   part q := π⁻¹ • E.part q.val

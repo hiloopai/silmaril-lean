@@ -88,6 +88,13 @@ variable [DecidableEq A] [Infinite A] {M : Machine A S W} {sem : F → Set (Part
 
 include he hs
 
+/-- Both endpoints are transported even when the observer has no action on states. -/
+example (π : FinPerm A) (E : Env A W F X) (σ : Cfg A S W F X) (q r : E.Q) :
+    DivAt M sem (E.conj π) (D.map π⁻¹.toEmbedding) (π⁻¹ • σ) ⟨q⟩ ⟨r⟩ ↔
+      DivAt M sem E D σ q r := by
+  refine ⟨fun h => ?_, SC.Pool.DivAt.conj he hs⟩
+  simpa only [FinPerm.map_inv_map, smul_inv_smul] using SC.Pool.DivAt.unconj he hs h
+
 /-- Specialize the author's two forward inclusions to the posts in `ValidRuns.perm`. -/
 example (π : FinPerm A) (h : ValidRuns M sem Post Sp D c p) :
     ValidRuns M sem (permPost π Post) (permPost π Sp) (D.map π.toEmbedding) (π • c) (π • p) :=
