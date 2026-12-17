@@ -36,6 +36,7 @@ open LockBudget.Proofs (pair pre_sem extra_eq bind_flip idle_parent project)
 open SplitJoin (emptyPost)
 open PoolScripts (Script Line Pass Steps Visible)
 
+/-- Open configurations before binding the feedback continuation. -/
 private abbrev Result := Unit ⊕ Input Unit
 private abbrev again : Result := .inr (.inr ())
 private abbrev child (s : Stage) : (thr ℕ).Tr Result := Tree.bind (LockBudget.run s) (fun _ => ⊥)
@@ -51,6 +52,7 @@ private abbrev posted (s : Stage) := ((pending s).dropThr 2).putOut 2 again emp
 private abbrev after (s : Stage) := ((posted s).dropOut 2).dropTok 2
 private abbrev peers := (entry .extra).sansD16 2
 
+/-- Binding the root and child recovers the very same pair used by the marked-run test. -/
 private theorem closed (s : Stage) :
     PRel (Cont (Tree.go target)) NoRes (pending s) ((pair .extra).ready s) := by
   have child_eq (s : Stage) : Cont (Tree.go target) (child s) (LockBudget.run s) := by
@@ -170,7 +172,8 @@ private theorem setup : Walk (names, first) (D₁, detached) ∧ Good D₁ detac
 
 private abbrev stage (b : Bool) : Stage := if b then .serve else .count 0
 
-private theorem choose (b : Bool) : Walk (names, first) (D₁, pending (stage b)) ∧ Good D₁ (pending (stage b)) := by
+private theorem choose (b : Bool) :
+    Walk (names, first) (D₁, pending (stage b)) ∧ Good D₁ (pending (stage b)) := by
   obtain ⟨path, h⟩ := setup
   obtain ⟨z, f⟩ := h.2
   have ht : detached.pool.val 3 = some (child .extra, share false) := by
@@ -186,7 +189,8 @@ private theorem choose (b : Bool) : Walk (names, first) (D₁, pending (stage b)
     cases b
     · exact .inr rfl
     · exact .inl rfl
-  have heap : supp z.1 ⊆ D₁ := supp_subset fun π fix => congrArg Prod.fst (whole Finset.subset_union_left h f π fix)
+  have heap : supp z.1 ⊆ D₁ :=
+    supp_subset fun π fix => congrArg Prod.fst (whole Finset.subset_union_left h f π fix)
   have learnt : supp (𝔸 := ℕ) (v, z.1) ⊆ D₁ := supp_subset fun π fix => by
     exact Prod.ext (by cases b <;> rfl) (congrArg Prod.fst (whole Finset.subset_union_left h f π fix))
   have a := Step.base (sem := (thr ℕ).sem) ht frame j act j.1
@@ -196,6 +200,7 @@ private theorem choose (b : Bool) : Walk (names, first) (D₁, pending (stage b)
   erw [Finset.union_eq_left.mpr (Finset.union_subset heap learnt)] at st
   exact ⟨path.trans st.1, st.2⟩
 
+/-- Finish the open round, then collect the empty part and projected answer. -/
 private theorem play_step (b : Bool) :
     Pass (model ℕ).Mt (thr ℕ).sem (names, first) (share false) line (D₁, after (stage b)) (share false) := by
   obtain ⟨pre, h⟩ := choose b
@@ -208,7 +213,8 @@ private theorem play_step (b : Bool) :
   have mv := Move.cont (sem := (thr ℕ).sem) res cell (join_emp (share false))
   have finish : Fits (thr ℕ).sem (after s) (share false) :=
     ⟨z, Cfg.bigJoin_cont f.prod res cell (join_emp _), f.agree, f.good, f.out.mono_right (Finset.erase_subset _ _)⟩
-  have sub : supp z.1 ⊆ D₁ := supp_subset fun π fix => congrArg Prod.fst (whole Finset.subset_union_left st.2 f π fix)
+  have sub : supp z.1 ⊆ D₁ :=
+    supp_subset fun π fix => congrArg Prod.fst (whole Finset.subset_union_left st.2 f π fix)
   exact ⟨_, z, pre.trans st.1, f, mv, finish, Finset.disjoint_empty_left _, by
     change D₁ = D₁ ∪ ∅ ∪ supp z.1
     rw [Finset.union_empty, Finset.union_eq_left.mpr sub]⟩

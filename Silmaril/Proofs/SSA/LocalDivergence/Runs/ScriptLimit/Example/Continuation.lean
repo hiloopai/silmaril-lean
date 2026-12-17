@@ -67,7 +67,8 @@ theorem blocks (h : Contrast D good bad) (no : Lands w D bad) (len : ∀ i, w.wo
   obtain ⟨pre, input⟩ := Finset.union_subset_iff.mp sub
   obtain ⟨base, core⟩ := Finset.union_subset_iff.mp pre
   obtain ⟨t, run, _, small, state, fit, landed⟩ :=
-    l.land (E := observer) (s := (names, entry .extra, .wait)) launch_entry LockBudget.Child.square.right ⟨subset_rfl, rfl, rfl⟩
+    l.land (E := observer) (s := (names, entry .extra, .wait)) launch_entry LockBudget.Child.square.right
+      ⟨subset_rfl, rfl, rfl⟩
   have known := (Known.reach Heap.w1 run launch_entry.known).mono (small.trans core)
   rw [Reply.landing_unique landed eq, state, initial_peers place] at known fit
   have head := Reply.landing_head eq

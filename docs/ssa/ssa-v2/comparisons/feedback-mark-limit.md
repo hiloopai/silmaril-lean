@@ -51,7 +51,10 @@ In the [checked example][example] the parent remembers the ID of a
 child after giving it half a lock and detaching. The projection erases
 that ID. The [body square holds][budget]. Two reachable sites share
 the parent, projected return, part, table, reservation, tokens and
-observer state. Only the child tree changes.
+observer state. Only the child tree changes. `Example.shared_query` exhibits both as
+landings of **one source offer**, with the same one-line return and
+identity permutations. Both replies fork, detach, take one turn of
+the child and return. Neither needs a step by a peer or the observer.
 
 - A perpetual sender supports an endless marked offer for every batch
   length. `Stutters.stream` extracts it by cutting a sound execution
@@ -62,7 +65,14 @@ observer state. Only the child tree changes.
   there. `Contrast.no_renewal` excludes even the positive site from
   every renewal predicate of the restricted form above.
 
-The two projected loops in this example agree. The example limits an
+`Contrast.allows` uses uniqueness of the landing to hand over to the
+service plan. `Contrast.blocks` gives a reply to the *same* query
+that cannot advance into **any** plan at any phase. Changing the
+reservation or the preimage cannot salvage that reply. This result
+concerns the one-line test. It places no restriction on a test with
+a suffix that distinguishes the two children.
+
+`LockBudget.Child.same_tree` proves the two closed loops agree. The example limits an
 argument using just the visible return or arbitrarily long finite
 prefixes. It does **not** refute Unif or (O). To conclude the
 unrestricted rule, one must still preserve future contacts between
@@ -106,7 +116,33 @@ example {D : Finset ℕ} {good bad : Config} (h : Contrast D good bad)
     (due : ℕ → Prop) : ¬ Renewal (E := observer) (invariant ℕ) names source erase due F :=
   h.no_renewal init
 
-#check Query.reply
+-- Choose the serving reply at the unmarked launch, then use an endless offer.
+theorem launch_marks : system.Inf (names, LockBudget.Child.entry .extra, .wait) := by
+  obtain ⟨w, _, _, _, _, _, _, yes, _, h⟩ := Example.shared_query
+  obtain ⟨a, step⟩ := h.allows yes
+  let P := fun i v => (i = 0 ∧ v = launchSite) ∨ Service i v
+  apply assemble (P := P) (due := (0 < ·)) LockBudget.Child.square.right
+    (fun i => ⟨i+1, Nat.le_succ i, Nat.zero_lt_succ i⟩) _ launch_entry (.inl ⟨rfl, rfl⟩)
+  rintro i v (⟨rfl, rfl⟩ | ⟨z, side, _, offer, read, marks⟩) e
+  · refine ⟨w, a, ?_⟩
+    rcases step with inf | ⟨k, j, lt, credit, next⟩
+    · exact .inl inf
+    refine .inr ⟨k, j, lt, credit, fun σ land => ?_⟩
+    obtain ⟨U, x, sub, image, inv, serve⟩ := next σ land
+    exact ⟨U, x, sub, image, inv, .inr serve⟩
+  obtain ⟨b⟩ := Query.reply LockBudget.Child.square e offer
+  exact ⟨z, b, .inl ⟨side, read, marks⟩⟩
+
+-- This query does not force the continuation, even with no mark due at first.
+example {D : Finset ℕ} {good bad : Config} (h : Contrast D good bad)
+    {w : Query launchSite (Input Unit)} (counting : Lands w D bad)
+    (len : ∀ i, w.word.active i ↔ i < 1) {due : ℕ → Prop}
+    {P : ℕ → Site observer (Input ℕ) → Prop}
+    (plan : Plan names (invariant ℕ) source target erase due P) :
+    ¬ (∀ a : Reply w target erase, a.advances (invariant ℕ) due P 0) := by
+  obtain ⟨a, reject⟩ := h.blocks counting len
+  exact fun ok => reject _ _ 0 plan (ok a)
+
 #check Cut.land
 #check Cut.fresh_input
 #check assemble

@@ -115,7 +115,8 @@ variable {D : Finset A} {x y : X}
 /-- §4.15 (O), marked case. One plan in this context suffices
 for every supported invariant input with the same image and part. -/
 theorem Plan.same_image (plan : Plan sc J c d τ due P) (sq : Square (poolEqRuns A) Q J J' sc c d τ)
-    (base : sc ⊆ D) (sx : supp x ⊆ D) (sy : supp y ⊆ D) (mx : (x, p) ∈ J) (my : (y, p) ∈ J) (image : τ x = τ y)
+    (base : sc ⊆ D) (sx : supp x ⊆ D) (sy : supp y ⊆ D)
+    (mx : (x, p) ∈ J) (my : (y, p) ∈ J) (image : τ x = τ y)
     {σ : Cfg A (model A).sig (Heap A) (thr A).Fml Y} {t : A} {q : E.Q}
     (ht : σ.pool.val t = some (Tree.dagger c x, p)) (hk : Known E D σ q)
     (hs : Sound (model A).Mt (thr A).sem E (D, σ, q))
