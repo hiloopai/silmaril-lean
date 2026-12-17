@@ -143,9 +143,16 @@ def split(inputs, original):
         if common_defs:
             emit(COMMON, deps, common_defs, exposed=True)
             deps = [COMMON]
-            historical_defs = [(ctx, "\n".join([*mods, adapt(body)]))
-                               for n, _, ctx, mods, body in cmds(original)
-                               if n.removeprefix(POOL) not in SHARED]
+            historical_defs = []
+            for n, _, ctx, mods, body in cmds(original):
+                if n.removeprefix(POOL) in SHARED:
+                    continue
+                if n == POOL + "FwdStartOk":
+                    mods = [m.replace("proposition: it is not proved.",
+                                      "proposition left open at 9a240ab8. See Silmaril’s independent\n"
+                                      "proof in `SSA.Vc314fd3e.SC.Pool.Comparison.originalStart`.")
+                            for m in mods]
+                historical_defs.append((ctx, "\n".join([*mods, adapt(body)])))
             emit(EARLIER + ".Defs", deps, historical_defs, exposed=True, historical=True)
             emit(EARLIER + ".Thms", [EARLIER + ".Defs"], [], historical=True)
         if defs:

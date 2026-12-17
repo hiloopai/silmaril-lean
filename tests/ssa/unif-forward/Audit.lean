@@ -40,6 +40,37 @@ private def get (e : Environment) (n : Name) : IO ConstantInfo :=
 
 private def proofOf (n : Name) := n.getPrefix ++ Name.mkSimple ("proof_" ++ n.getString!)
 
+private def auxiliary (tight : Bool) : List (Name × Name) :=
+  [(`PoolSidesPE, `TakesPool.match_1), (`PoolSidesPE, `TakesPool._sparseCasesOn_1),
+    (`PoolSidesPE, `TakesPool._sparseCasesOn_2)] ++
+  if tight then [(`PoolTight, `Env.tightMulAction._aux_1), (`PoolTight, `Env.tightMulAction._proof_3),
+    (`PoolTight, `Env.tightMulAction._proof_4)] else []
+
+-- The original files use legacy imports. Besides the API and data
+-- auxiliaries, elaboration emits private names and these proof-only lemmas.
+private def sourceInventory (env : Environment) (rows : Array (Name × Name × Name × String)) : IO Unit := do
+  let mut expected : NameMap Name := {}
+  let mut modules : NameHashSet := {}
+  for (stem, n, _, _) in rows do
+    expected := expected.insert n (source stem)
+    modules := modules.insert (source stem)
+  for (stem, k) in auxiliary (modules.contains (source `PoolTight)) do
+    expected := expected.insert (pool ++ k) (source stem)
+  let mut found : NameHashSet := {}
+  for mod in env.header.modules, data in env.header.moduleData do
+    unless modules.contains mod.module do continue
+    for c in data.constants do
+      if let some owner := expected.find? c.name then
+        unless mod.module == owner && !found.contains c.name do
+          throw <| IO.userError s!"Wrong or duplicate source owner: {c.name}"
+        found := found.insert c.name
+      else if !isPrivateName c.name then
+        let k := c.name.getString!
+        unless c.isTheorem && (k.startsWith "_simp_" || k == "congr_simp" ||
+            (pool ++ `Lbl.adj).isPrefixOf c.name && (k.startsWith "eq_" || k == "else_eq")) do
+          throw <| IO.userError s!"Unmapped source declaration: {c.name}"
+  unless found.size == expected.toList.length do throw <| IO.userError "Missing source declaration"
+
 private def owners (env exports : Environment) (table : Array (Name × Name × Name × String)) : IO Unit := do
   let mut expected : NameMap Name := {}
   let shared := [`RoundPool, `Env.goOn, `Env.goOnMulAction, `CopyKept, `FwdHyp]
@@ -62,7 +93,11 @@ private def owners (env exports : Environment) (table : Array (Name × Name × N
     let impl := m.getPrefix
     expected := expected.insert p (impl.replacePrefix `Silmaril.SSA `Silmaril.Proofs.SSA)
     forwards := forwards + 1
-  unless forwards == (if table.any fun row => early.isPrefixOf row.2.2.1 then 0 else 18) do throw <| IO.userError s!"Incomplete proof inventory ({forwards})"
+  let tight := table.any (·.1 == `PoolTight)
+  unless forwards == (if tight then 18 else 0) do
+    throw <| IO.userError s!"Incomplete proof inventory ({forwards})"
+  for (stem, k) in auxiliary tight do
+    expected := expected.insert (ver ++ `SC.Pool ++ k) (root ++ `Thread ++ stem ++ `Defs)
   let mut found : NameHashSet := {}
   for mod in env.header.modules, data in env.header.moduleData do
     for c in data.constants do
@@ -136,9 +171,7 @@ private def dump (env : Environment) (history : NameMap Name) (orig : Bool) (row
       | _, _ => throw <| IO.userError s!"Wrong kind for {n}"
     IO.println (toJson (n, publicName, kind, c.levelParams, params c.type, ← encode f c.type, data)).compress
 
-  let tight := [`Env.tightMulAction._aux_1, `Env.tightMulAction._proof_3, `Env.tightMulAction._proof_4]
-  let aux := [`TakesPool.match_1, `TakesPool._sparseCasesOn_1, `TakesPool._sparseCasesOn_2]
-  for k in aux ++ (if rows.any (·.1 == `PoolTight) then tight else []) do
+  for (_, k) in auxiliary (rows.any (·.1 == `PoolTight)) do
     let n := pool ++ k
     let c ← get env (if orig then n else ren n)
     let value ← match c with
@@ -174,7 +207,9 @@ public def main (args : List String) : IO Unit := do
   let imports := mods.map fun n => ({module := n} : Import)
   let env ← importModules imports {} (level := .private)
   let orig := mode == "source"
-  unless orig do
+  if orig then
+    sourceInventory env rows
+  else
     owners env (← importModules imports {} (level := .exported)) rows
     let branch := if old then earlier else latest
     let isolated ← importModules #[{module := branch}] {} (level := .private)

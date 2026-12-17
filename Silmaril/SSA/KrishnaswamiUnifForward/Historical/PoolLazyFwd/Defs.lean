@@ -98,7 +98,8 @@ structure FwdAt (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E 
 environment that goes on, with no thread of the rest, and the pool of the round read by `τz` beside
 the lazy environment at the state with no thread of the rest, are in the relation, if the lazy state
 has what the first state of the way back asks and the names of the real side are known.  A
-proposition: it is not proved. -/
+proposition left open at 9a240ab8. See Silmaril’s independent
+proof in `SSA.Vc314fd3e.SC.Pool.Comparison.originalStart`. -/
 def FwdStartOk (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E : SSA.Pool.Env 𝔸 W Fml Y)
     [MulAction (FinPerm 𝔸) E.Q] (own : W → Finset 𝔸) (G : Finset 𝔸)
     (Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop) (F : E.Q → Prop)
