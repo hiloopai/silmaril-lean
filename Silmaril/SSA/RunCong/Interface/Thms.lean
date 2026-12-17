@@ -12,7 +12,7 @@ Silmaril's independent proofs on the domain of valid runs, 2026-12-17. -/
 
 @[expose] public section
 namespace SSA.Designated.SC
-open Nom SepAlg SSA.Designated.Ref RunCong
+open Nom SepAlg SSA.Designated.Ref SSA.Designated.SC.RunCong
 open scoped Pointwise ProdAlg
 
 variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
@@ -43,6 +43,9 @@ theorem equiv (h : PoolRelRuns T Q Sp D c d p) : Pool.EquivR I.Mt T.sem Sp D c d
 /-- D8. No monotonicity is needed for the concrete relation. -/
 theorem refl (v : Pool.ValidRuns I.Mt T.sem Q Sp D c p) : PoolRelRuns T Q Sp D c c p :=
   ⟨v, v, Pool.EquivR.refl (RunCong.Proofs.anyPost v)⟩
+
+theorem refl_iff : PoolRelRuns T Q Sp D c c p ↔ Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
+  ⟨valid, refl⟩
 
 theorem symm (h : PoolRelRuns T Q Sp D c d p) : PoolRelRuns T Q Sp D d c p :=
   ⟨h.valid', h.valid, h.equiv.symm⟩
@@ -106,6 +109,15 @@ def EqSemRuns.poolOf (T : ThrModel I.toInterpretation N)
   fork := PoolRelRuns.fork hw hm he hi
   frame := PoolRelRuns.frame_of hw fr
   forget := PoolRelRuns.forget hw he
+
+/-- Use row 3 and the ordinary SC model hypotheses. Only the two
+directional congruences remain as explicit proof inputs. -/
+def EqSemRuns.poolOfBindIter (T : ThrModel I.toInterpretation N)
+    (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+    (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
+    (right : BindRight T) (iter : Iter T) : EqSemRuns T :=
+  poolOf T hw (Model.mt_persAct hl hw) (Model.mt_equivariant he) (Model.mt_noInvent hi hw)
+    right iter (RunCong.frame hw)
 
 namespace PoolRelRuns
 

@@ -39,7 +39,11 @@ Each congruence has its own [proposition][defs] in
 | 3 | `Frame T` | Extend the symmetric comparison at an empty stop post by a common frame. |
 
 [Row 3](run-cong-frame.md) supplies `RunCong.frame` from W1 and
-formula equivariance via `Pool.EquivRet.frame_runs`.
+formula equivariance via `Pool.EquivRet.frame_runs`. Use
+`EqSemRuns.poolOfBindIter` with the ordinary SC model hypotheses
+(equivariance, no invention, W1 and local actions) to supply this
+row and the lifted machine hypotheses automatically. Rows 1 and 2
+are explicit proof inputs to this constructor.
 
 The [proof][proofs] changes the continuation before changing the
 prefix. Row 1 supplies validity of the intermediate tree for the
