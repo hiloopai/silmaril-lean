@@ -44,6 +44,14 @@ def FiniteInternal (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Env A
     ∃ F₀ : Finset (Cfg A S W F Y), ∀ V η,
       (sys M sem E).SReach (U, ρ, z) (V, η, z) → ∃ π : FinPerm A, π • η ∈ F₀
 
+/-- Recurrence of the thread and its descendants at each start of
+the open order. Peers included in the observer are unrestricted. -/
+def RecurrentAt (M : Machine A S W) (sem : F → Set (Part A W F)) (D : Finset A)
+    (u : Tree (thrSigF A F S).R Y) (p : Part A W F) : Prop :=
+  ∀ (E : Env A W F Y) [MulAction (FinPerm A) E.Q] (V : Finset A) (q : E.Q)
+    (t : A) (L : Tbl A W F) (o : Option F), D ⊆ V → Start E V L t p o q →
+    Fits sem (Cfg.one L t u p o) (E.part q) → Recurrent M sem E V (Cfg.one L t u p o) q
+
 /-- One named schedule and one actual internal path at a fixed
 position of that schedule. At every vertex arbitrarily large
 demands are possible. No pool orbit recurs infinitely often. -/
