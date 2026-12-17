@@ -63,9 +63,9 @@ theorem leR (hr : Fill.HasRuns M sem ty sr r) (hr' : Fill.HasRuns M sem ty sr r'
       (fun a ha pc pp hp hj => ihc a ha pc pp hp hj (hsr.trans (Finset.subset_insert _ _)))
       (fun a ha pc pp pp' hp hj hh => ihp a ha pc pp pp' hp hj hh
         (hsr.trans (Finset.subset_insert _ _)))
-  | loop hJ hsC hC hbody ha hm ih =>
+  | loop _ hsC hC hbody ha hm ih =>
     -- The loop order can forget the exit post but must retain the feedback invariant.
-    refine LeRet.dagger_runs hW hM hE hI hsem hJ (hC sr r hr.1) (hC sr r' hr'.1) ?_ ?_
+    refine LeRet.dagger_of_body_runs hW hM hE hI hsem (hC sr r hr.1) (hC sr r' hr'.1) ?_ ?_
       (fun K a q hs ha hm => ih K a q (Finset.subset_union_left.trans hs) ha hm
         (Finset.subset_union_right.trans hs))
       (Finset.union_subset hsC hsr) ha hm

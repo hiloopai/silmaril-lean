@@ -86,8 +86,10 @@ program supplies the other. Transitivity completes this case.
 For a fork, validity supplies both nodes and induction compares
 the child and parent separately. In a loop the body triples can
 forget the exit post while keeping the feedback invariant. The
-[iteration congruence][iter] then compares the entire loops,
-including infinite runs. Krishnaswami proves this loop theorem in
+[Silmaril iteration congruence][iter] `LeRet.dagger_of_body_runs`
+then compares the entire loops,
+including infinite runs. It accepts even a nongrowing invariant.
+Krishnaswami proves the growing-invariant theorem in
 `lean/SSA/SC/Thread/PoolLeRLoopRuns.lean` at
 `5681a2c5c2862dfde90b9e54086289850220bc8f`. His §4.15 still lists
 row 6 as open at that revision. Consequence uses `LeR.stop_mono` directly.
