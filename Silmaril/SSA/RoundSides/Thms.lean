@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RoundSides.Exclusion.Thms
 public import Silmaril.SSA.RoundSides.Standard.Thms
+public import Silmaril.SSA.RoundSides.Transfer.Thms
 public import Silmaril.SSA.RoundSides.Validity.Thms
 
 /-! Independent proofs of Neel Krishnaswami's T0 and of (X-one) with a
