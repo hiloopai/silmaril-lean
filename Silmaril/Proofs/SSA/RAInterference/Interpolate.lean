@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RAInterference.Exact.Defs
 public import Silmaril.Proofs.SSA.RAInterference.Sufficiency
+import Mathlib.Order.Preorder.Finite
 
 /-! Interpolate comparable downward views by changing one coordinate at a time. -/
 
@@ -35,23 +36,6 @@ structure Tick (μ : Mem n V) (a b : View n) : Prop where
   down : Down μ b
   step : ∃ m ∈ μ, a m.loc < m.time ∧ b = Function.update a m.loc m.time
 
-private theorem smallest (S : Mem n V) (h : S.Nonempty) :
-    ∃ m ∈ S, ∀ d ∈ S, d.view ≤ m.view → m.view ≤ d.view := by
-  classical
-  induction S using Finset.induction_on with
-  | empty => simp at h
-  | @insert m S no ih =>
-    by_cases ne : S.Nonempty
-    · obtain ⟨d, hd, low⟩ := ih ne
-      by_cases le : m.view ≤ d.view
-      · refine ⟨m, by simp, fun e he cmp => ?_⟩
-        rcases Finset.mem_insert.mp he with rfl | h
-        · exact le_rfl
-        · exact le.trans (low e h (cmp.trans le))
-      · exact ⟨d, by simp [hd], fun e he cmp =>
-          low e ((Finset.mem_insert.mp he).resolve_left (fun eq => le (eq ▸ cmp))) cmp⟩
-    · simp [Finset.not_nonempty_iff_eq_empty.mp ne]
-
 private noncomputable def ahead (μ : Mem n V) (a b : View n) : Mem n V :=
   letI := Classical.propDecidable
   μ.filter (fun m => a m.loc < m.time ∧ m.view ≤ b)
@@ -78,7 +62,7 @@ theorem interpolate (v : ValidMem μ) (ha : Down μ a) (hb : Down μ b) (le : a 
       obtain ⟨m, hm, key, tm, low⟩ := hb i
       by_contra! gt
       exact no ⟨m, in_ahead.mpr ⟨hm, by simpa [key, tm] using gt, low⟩⟩
-    obtain ⟨m, hit, least⟩ := smallest _ ne
+    obtain ⟨m, hit, least⟩ := Finset.exists_minimalFor Msg.view _ ne
     obtain ⟨hm, gt, below⟩ := in_ahead.mp hit
     let c := a ⊔ m.view
     have hc := join_down ha (v.causal _ hm)
@@ -91,7 +75,7 @@ theorem interpolate (v : ValidMem μ) (ha : Down μ a) (hb : Down μ b) (le : a 
       by_contra! lt
       obtain ⟨d, hd, key, tm, low⟩ := v.causal m hm i
       have mem : d ∈ ahead μ a b := in_ahead.mpr ⟨hd, by rwa [key, tm], low.trans below⟩
-      have views := le_antisymm low (least d mem low)
+      have views := le_antisymm low (least mem low)
       have diff : d ≠ m := fun eq => same (key.symm.trans (congrArg Msg.loc eq))
       have f : Edge μ m d := ⟨hm, hd, diff.symm, by rw [key, tm]⟩
       have g : Edge μ d m := ⟨hd, hm, diff, congrFun views _⟩

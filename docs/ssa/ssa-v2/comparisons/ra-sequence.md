@@ -13,8 +13,9 @@ ESOP 2024, full version, Fig. 5 and §§6–7. See the
 equivalent to inclusion of exact, uninterrupted DKL evaluations.**
 Each such implementation evaluation also belongs to the specification's
 concrete and abstract denotations. For write-read elimination we prove
-inclusion on **all** interrupted traces. General interrupted inclusion
-from exact refinement remains open beyond the [read-prefix theorem][prefix].
+inclusion on **all** interrupted traces. The [general interrupted comparison](ra-interference.md) proves
+abstract inclusion for arbitrary alternation and refutes concrete inclusion
+already at two keys.
 
 ## The two sides of the equivalence
 
@@ -71,7 +72,7 @@ The original `readback i v` writes `v` and returns the subsequent read.
 | A single opening, every clock | `Boundary.initial_exact` passes the reverse test for the sole false message at 0 under every packing and frame. `interruption` adds true at 2 between the write and the read. Even abstract closure cannot make `forward` return true. |
 
 These failures concern weakened tests and the reverse optimization.
-They leave the all-histories forward inclusion question distinct.
+The [two-key separation](ra-interference.md) passes the full all-histories test.
 The [earlier history separation][prefix] refutes the converse comparison
 even if the observer ignores the final reader. CAS, allocation, parallel
 composition, infinite runs and full abstraction are outside this fragment.

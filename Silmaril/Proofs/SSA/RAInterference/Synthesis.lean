@@ -24,6 +24,11 @@ def Test (γ μ F : Mem n V) (p : Prog n V X) (A : View n)
     ∃ U W, Run p T A U W x ∧
       ∀ q B b, Run q T B U W x → Below γ b B → Placed w x q b xs
 
+private theorem all_before (ok : (Trace.mk a ((μ, ρ) :: xs) w).Valid) :
+    ∀ s ∈ (μ, ρ) :: xs, μ ⊆ s.1 :=
+  List.forall_mem_cons.mpr ⟨le_rfl, fun s hs =>
+    (ok.mem _ (.head _)).2.2.trans ((List.pairwise_cons.mp ok.grows).1 s hs)⟩
+
 theorem synthesize (r : Executes w x p a xs) (ok : (Trace.mk a xs w).Valid)
     (v : ValidMem γ) (sub : ∀ s ∈ xs, s.2 ⊆ γ)
     (before : ∀ s ∈ xs, μ ⊆ s.1) (h : Shadows μ S a) (dec : Decodes γ A a) :
@@ -53,9 +58,7 @@ theorem synthesize (r : Executes w x p a xs) (ok : (Trace.mk a xs w).Valid)
     obtain ⟨S', h', future⟩ := (h.more incl).raise u ha hb le_sup_left
     obtain ⟨d, hd, key, val, read, after⟩ := select_read u v up h' dec hit can
     obtain ⟨F, vf, copies, late, test⟩ := ih (residual ok (executes_placed r) u hb) sub
-      (by simpa only [List.forall_mem_cons] using
-        And.intro (show θ ⊆ θ from le_rfl) (fun s hs => growth.trans ((List.pairwise_cons.mp ok.grows).1 s hs)))
-      h' after
+      (all_before ok) h' after
     refine ⟨F, vf, copies, future.trans late le_sup_left, fun T inc vt ht old => ?_⟩
     have yes := inc (late.grows hd)
     obtain ⟨U, W, ev, lift⟩ := test T inc vt (join_down ht (vt.causal _ yes))
@@ -73,8 +76,7 @@ theorem synthesize (r : Executes w x p a xs) (ok : (Trace.mk a xs w).Valid)
     have after := reserve_decodes v hit dec wr
     have mid := residual ok path wr.valid hb
     obtain ⟨F, vf, copies, late, test⟩ := ih mid (by simpa only [List.forall_mem_cons] using sub)
-      (by simpa only [List.forall_mem_cons] using And.intro (show extend θ m ⊆ extend θ m from le_rfl)
-           (fun s hs => (grows path).trans ((List.pairwise_cons.mp ok.grows).1 s hs))) h' after
+      (all_before mid) h' after
     have next : Future S (extend S (shadow m m.view)) a := .add wr.advance
     refine ⟨F, vf, copies, next.trans late (advances wr).le, fun T inc vt ht old => ?_⟩
     have prev : ∀ l ∈ T, l ∉ F → Lower γ θ l := fun l hl no => (old l hl no).more incl
@@ -104,11 +106,7 @@ theorem exact_test (r : Executes w x p a xs) (ok : (Trace.mk a xs w).Valid) :
   | cons t ts =>
     obtain ⟨S, h⟩ := initial (ok.mem t (.head _)).1 (ok.first t (.head _))
     have dec := self_decode v ha
-    obtain ⟨F, vf, _, late, test⟩ := synthesize r ok v top (by
-      intro u hu
-      rcases List.mem_cons.mp hu with rfl | hu
-      · exact le_rfl
-      · exact (ok.mem _ (.head _)).2.2.trans ((List.pairwise_cons.mp ok.grows).1 u hu)) h dec
+    obtain ⟨F, vf, _, late, test⟩ := synthesize r ok v top (all_before ok) h dec
     have down := more late.grows h.down
     obtain ⟨U, W, ev, lift⟩ := test F le_rfl vf down (fun _ yes no => (no yes).elim)
     exact ⟨F, U, W, vf, down, ev, fun q rq => lift q _ _ rq ⟨_, dec, le_rfl⟩⟩

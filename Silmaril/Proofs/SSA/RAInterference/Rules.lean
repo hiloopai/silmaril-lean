@@ -2,7 +2,8 @@ module
 
 public import Silmaril.Proofs.SSA.RAInterference.Environment
 
-/-! All seven concrete rules preserve placement. Pulling only needs monotonicity on occupied endpoints. -/
+/-! All seven concrete rules preserve placement. Pulling only
+needs monotonicity on occupied endpoints. -/
 
 @[expose] public section
 
@@ -60,12 +61,12 @@ private theorem order_suffix (valid : ValidMem μ) (he : e ∈ μ) : Ordered (pu
   · exact (lt.not_ge no).elim
   · exact hi.trans (valid.segment l hl).le
 
-private theorem condense (h : Placed w x p a (xs ++ adjoin [d,e] ys))
-    (dov : Dovetail d e) (val : d.val = e.val) (new : Fresh [d,e] ys)
-    (src : (Trace.mk a (xs ++ adjoin [d,e] ys) w).Valid)
+private theorem condense (h : Placed w x p a (xs ++ adjoin [d, e] ys))
+    (dov : Dovetail d e) (val : d.val = e.val) (new : Fresh [d, e] ys)
+    (src : (Trace.mk a (xs ++ adjoin [d, e] ys) w).Valid)
     (dst : (Trace.mk (pull e a) ((xs ++ adjoin [d] ys).map (changeStep (pull e))) (pull e w)).Valid) :
     Placed (pull e w) x p (pull e a) ((xs ++ adjoin [d] ys).map (changeStep (pull e))) := by
-  have ord : ∀ s ∈ xs ++ adjoin [d,e] ys, Ordered (pull e) s.2 := by
+  have ord : ∀ s ∈ xs ++ adjoin [d, e] ys, Ordered (pull e) s.2 := by
     intro s hs
     have v := (src.mem s hs).2.1
     rcases List.mem_append.mp hs with pre | post
@@ -86,8 +87,8 @@ private theorem condense (h : Placed w x p a (xs ++ adjoin [d,e] ys))
     · subst m; exact ⟨d, by simp, copies⟩
     have eq' := List.mem_singleton.mp eq
     subst m
-    let s := (plus [d,e] u.1, plus [d,e] u.2)
-    have hs : s ∈ xs ++ adjoin [d,e] (u :: us) := List.mem_append_right _ (.head _)
+    let s := (plus [d, e] u.1, plus [d, e] u.2)
+    have hs : s ∈ xs ++ adjoin [d, e] (u :: us) := List.mem_append_right _ (.head _)
     have v := (src.mem s hs).2.1
     have hd := v.causal d (mem_plus.mpr (.inl (by simp)))
     have he := v.causal e (mem_plus.mpr (.inl (by simp)))
@@ -111,12 +112,14 @@ theorem rules {s t : Trace n V} (r : Rule s t) (src : s.Valid) (dst : t.Valid)
   | rewind le => exact relax h le le_rfl
   | forward le => exact relax h le_rfl le
   | loosen e d fresh key val _ hi le =>
-    apply replace_env h src dst (fun m hm => fresh m (by simp_all)) (fun m hm => fresh m (by simp_all))
+    apply replace_env h src dst (fun m hm => fresh m (by simp_all))
+      (fun m hm => fresh m (by simp_all))
     rintro _ hit
     cases List.mem_singleton.mp hit
     exact ⟨d, by simp, key, val, hi, le⟩
   | expel d e _ fresh =>
-    apply replace_env h src dst (fun m hm => fresh m (by simp_all)) (fun m hm => fresh m (List.mem_append_left [_] hm))
+    apply replace_env h src dst (fun m hm => fresh m (by simp_all))
+      (fun m hm => fresh m (List.mem_append_left [_] hm))
     rintro _ hit
     cases List.mem_singleton.mp hit
     exact ⟨e, by simp, rfl, rfl, rfl, le_rfl⟩

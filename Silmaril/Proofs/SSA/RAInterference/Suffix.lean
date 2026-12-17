@@ -40,7 +40,7 @@ private theorem factor (r : Raises d e) (hit : e ∈ μ) (v : ValidMem μ) :
 
 theorem factor_list (r : Raises d e)
     (both : ∀ s ∈ xs, ValidMem s.1 ∧ ValidMem s.2 ∧ e ∈ s.1 ∧ e ∈ s.2) :
-    ∃ ys, xs = adjoin [e] ys ∧ Fresh [d,e] ys := by
+    ∃ ys, xs = adjoin [e] ys ∧ Fresh [d, e] ys := by
   induction xs with
   | nil => exact ⟨[], rfl, by simp [Fresh]⟩
   | cons s xs ih =>
@@ -54,12 +54,12 @@ theorem factor_list (r : Raises d e)
       rcases List.mem_cons.mp ht with rfl | ht
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
         rcases hm with rfl | rfl
-        · exact ⟨nd,nd'⟩
-        · exact ⟨ne,ne'⟩
+        · exact ⟨nd, nd'⟩
+        · exact ⟨ne, ne'⟩
       · exact fresh m hm t ht
 
 private theorem weaker (r : Raises d e) (v : (Trace.mk a (adjoin [e] xs) w).Valid)
-    (fresh : Fresh [d,e] xs) (all : ∀ s ∈ xs, Down (extend s.1 d) d.view) :
+    (fresh : Fresh [d, e] xs) (all : ∀ s ∈ xs, Down (extend s.1 d) d.view) :
     (Trace.mk a (adjoin [d] xs) w).Valid := by
   rw [adjoin_one] at v ⊢
   have no := fresh e (by simp)
@@ -97,13 +97,13 @@ theorem suffix (r : Raises d e) (wr : Publishes μ a d) (new : e ∉ μ)
     intro s hs
     obtain ⟨l, u, sub⟩ := v.mem _ (.tail _ hs)
     have hit := (List.pairwise_cons.mp v.grows).1 s hs (grows h new_mem)
-    exact ⟨l,u,hit,sub hit⟩)
+    exact ⟨l, u, hit, sub hit⟩)
   subst ρ
   subst xs
   let us := (μ, z) :: zs
   have form (m : Msg n V) : adjoin [m] us = (extend μ m, extend z m) :: adjoin [m] zs := by
     simp only [adjoin_one, us, List.map_cons, addPair]
-  have fd : Fresh [d,e] us := by
+  have fd : Fresh [d, e] us := by
     intro m hm s hs
     rcases List.mem_cons.mp hs with rfl | hs
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hm

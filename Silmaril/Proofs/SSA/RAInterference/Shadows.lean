@@ -76,7 +76,8 @@ theorem Shadows.add (v : ValidMem μ) (h : Shadows μ S a) (hb : Down μ b)
     obtain ⟨_, u, hu, loc, _, _, tm, _⟩ := h.copies l hl
     have low : u.time < m.time := tm.symm.trans_lt
       ((h.ceiling l hl l.loc).trans_lt ((congrArg a key).trans_lt gt))
-    rcases v.apart u hu m hit (loc.symm.trans key) (fun eq => low.ne (congrArg Msg.time eq)) with le | no
+    have ne : u ≠ m := fun eq => low.ne (congrArg Msg.time eq)
+    rcases v.apart u hu m hit (loc.symm.trans key) ne with le | no
     · exact .inl (tm.le.trans (le.trans lt.1.le))
     · exact (low.not_ge (no.trans (v.segment _ hu).le)).elim
   obtain ⟨l, hl, key, tm, low⟩ := hb m.loc

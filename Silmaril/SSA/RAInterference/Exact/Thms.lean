@@ -14,6 +14,10 @@ open RADKL RARelease.Sequence
 
 variable {n : ℕ} {V X : Type} {t : Trace n V} {x : X} {p q : Prog n V X}
 
+/-- Exact paths are special cases of placements. -/
+theorem Executes.placed (r : Executes t.last x p t.first t.steps) :
+    Placed t.last x p t.first t.steps := Proofs.executes_placed r
+
 /-- One uninterrupted evaluation suffices to test a particular path
 against *any* specification. Its opening history may differ from the
 one in the trace. The initial view and returned value are unchanged. -/

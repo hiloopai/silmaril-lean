@@ -24,7 +24,7 @@ structure Raises (d e : Msg n V) : Prop where
 
 inductive Tight : List (Transition n V) → List (Transition n V) → Prop
   | here {d e μ ρ xs : _} (r : Raises d e) (no : d ∉ μ) (nd : d ∉ ρ) (ne : e ∉ ρ)
-      (fresh : Fresh [d,e] xs) :
+      (fresh : Fresh [d, e] xs) :
       Tight ((μ, extend ρ d) :: adjoin [d] xs) ((μ, extend ρ e) :: adjoin [e] xs)
   | later {s xs ys : _} (r : Tight xs ys) : Tight (s :: xs) (s :: ys)
 

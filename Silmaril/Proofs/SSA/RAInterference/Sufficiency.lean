@@ -101,9 +101,10 @@ private theorem stutter (tr : p.concrete ⟨a, xs, w⟩ x)
     have pair : ((μ :: us).map (fun z => (z, z))).Pairwise (fun s t => s.2 ⊆ t.1) := ok.grows
     have pw := List.pairwise_map.mp pair
     obtain ⟨s, hs, last⟩ := ok.last
-    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp (show s ∈ (μ :: us).map (fun z => (z,z)) from hs)
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp (show s ∈ (μ :: us).map (fun z => (z, z)) from hs)
     exact ⟨fun _ h => (ok.mem _ (List.mem_map_of_mem (f := fun z => (z, z)) h)).1,
-      pw, fun z h => ok.first (z, z) (List.mem_map_of_mem (f := fun z => (z, z)) h), ⟨z,hz,last⟩, ok.order⟩
+      pw, fun z h => ok.first (z, z) (List.mem_map_of_mem (f := fun z => (z, z)) h),
+      ⟨z, hz, last⟩, ok.order⟩
   | get => exact .step tr (.stutter (xs := [])) ok
   | put => exact .step tr (.stutter (xs := [])) ok
 

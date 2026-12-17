@@ -33,7 +33,8 @@ theorem previous (v : ValidMem ρ) (sub : μ ⊆ ρ) (down : Down μ a)
   have f : Edge ρ m d := ⟨hit, hd, ne.symm, by rw [key, time]⟩
   have g : Edge ρ d m := ⟨hd, hit, ne, congrFun eq _⟩
   obtain ⟨l, hl, lk, lt, _⟩ := down m.loc
-  exact (strict v sub down hit new le).not_ge ((v.minimal m (.tail (.single f) g) l (sub hl) lk).trans_eq lt)
+  have small := v.minimal m (.tail (.single f) g) l (sub hl) lk
+  exact (strict v sub down hit new le).not_ge (small.trans_eq lt)
 
 theorem predecessor (u : ValidMem μ) (v : ValidMem ρ) (sub : μ ⊆ ρ) (down : Down μ a)
     (hit : m ∈ ρ) (new : m ∉ μ) (le : a ≤ m.view)

@@ -29,4 +29,9 @@ def sent : Msg 2 Bool := ⟨1, false, 0, fun _ => 1⟩
 noncomputable def interrupted : Trace 2 Bool :=
   ⟨(base 0).view, [(opening, opening), (heap, extend heap sent)], sent.view⟩
 
+/-- Acquire and forget the payload before returning false. -/
+def discard : Prog 2 Bool Bool := .get 0 (fun _ => .ret false)
+
+def skip : Prog 2 Bool Bool := .ret false
+
 end SSA.RAInterference.Boundary

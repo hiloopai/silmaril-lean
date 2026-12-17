@@ -73,7 +73,8 @@ private theorem adds : Publishes heap high.view sent := by
 theorem cached : cache.concrete interrupted false := by
   have inc : opening ⊆ heap := by simp [opening, heap, Finset.insert_subset_iff]
   have placed : Placed interrupted.last false cache interrupted.first interrupted.steps := by
-    refine .get (base 0) (by simp [opening]) le_rfl (.skip (.put sent adds.new ?_ (.skip (.done le_rfl))))
+    refine .get (base 0) (by simp [opening]) le_rfl
+      (.skip (.put sent adds.new ?_ (.skip (.done le_rfl))))
     intro i; simp [interrupted, base, sent]
   refine concrete_iff.mpr ⟨valid placed ?_ ?_ ?_ ?_, placed⟩
   · simpa [interrupted] using And.intro open_valid (And.intro heap_valid adds.valid)
@@ -89,7 +90,8 @@ private def Accepts (p : Prog 2 Bool Bool) (a : View 2) : Prop :=
   | .put _ _ k => Accepts k sent.view
 
 private theorem accepts {p : Prog 2 Bool Bool} {w a xs} (l : Placed w false p a xs)
-    (mem : ∀ s ∈ xs, s.2 ⊆ extend heap sent ∧ ∀ d ∈ s.2, d ∉ s.1 → d = sent) : Accepts p a := by
+    (mem : ∀ s ∈ xs, s.2 ⊆ extend heap sent ∧ ∀ d ∈ s.2, d ∉ s.1 → d = sent) :
+    Accepts p a := by
   induction l with
   | done => rfl
   | skip _ ih => exact ih (fun s hs => mem s (.tail _ hs))
@@ -110,7 +112,8 @@ theorem excluded : ¬ reload.concrete interrupted false := by
     intro s hs
     simp only [interrupted, List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl
-    · exact ⟨by simp [opening, heap, extend, Finset.insert_subset_iff], fun _ yes no => (no yes).elim⟩
+    · exact ⟨by simp [opening, heap, extend, Finset.insert_subset_iff],
+        fun _ yes no => (no yes).elim⟩
     · exact ⟨le_rfl, fun _ yes no => (mem_add.mp yes).resolve_right no⟩)
   obtain ⟨_, _, _, _, d, hd, key, time, val⟩ := h
   simp only [mem_add, heap, Finset.mem_insert, Finset.mem_singleton] at hd
