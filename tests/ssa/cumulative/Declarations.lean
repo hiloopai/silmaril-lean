@@ -103,7 +103,7 @@ private def writeDecls (env : Environment) : Write Unit := do
       if !n.isInternal then lines := lines.insert n loc.selectionRange.pos.line
     for c in data.constants do
       let some line := lines.find? c.name | continue
-      let sig ← encode c.type
+      let sig ← encode (expand env c.type)
       let value ← if c.isDefinition then c.value?.mapM (fun v => encode (expand env v)) else pure none
       emit (.decl ⟨c.name.toString, line, ← kind c, c.levelParams, sig, value⟩)
 
@@ -118,7 +118,7 @@ private def writeRules (env : Environment) : Write Unit := do
       let some c := env.find? n | throw <| IO.userError s!"Missing {n}"
       unless env.getModuleIdxFor? n == env.getModuleIdx? owner do
         throw <| IO.userError s!"Unexpected module for {n}"
-      emit (.decl ⟨n.toString, 0, ← kind c, c.levelParams, ← encode c.type, none⟩)
+      emit (.decl ⟨n.toString, 0, ← kind c, c.levelParams, ← encode (expand env c.type), none⟩)
 
 private abbrev Renames := Std.HashMap Name Name
 
@@ -287,5 +287,6 @@ public def main (args : List String) : IO Unit := do
   | "verify" :: path :: map :: roots => verify true path map roots
   | "verify-1d6c8bd4" :: path :: map :: roots => verify true path map roots (899, 20216, 20223)
   | "verify-rules" :: path :: map :: roots => verify true path map roots (1, 226, 226)
+  | "verify-fixture" :: path :: map :: root :: [] => verify true path map [root] (1, 5, 5)
   | "report" :: path :: map :: roots => verify false path map roots
   | _ => throw <| IO.userError "Unknown comparison command. See tests/ssa/cumulative/README.md."
