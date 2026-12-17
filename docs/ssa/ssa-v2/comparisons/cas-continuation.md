@@ -14,6 +14,9 @@ scheduling. The continuation can start threads, use locks, allocate,
 perform atomic and ghost operations, fault or diverge. A surrounding
 fork that puts the hole in a child is still open.
 
+The [resource derivations](cas-choice-typing.md) type both endpoints and
+the context that separates full histories.
+
 ## Observation
 
 Import [`Silmaril.SSA.CASContinuation.Thms`][api]. The names below are
