@@ -19,6 +19,14 @@ variable {N : Type} [DecidableEq N] [Infinite N] {D : Finset N} {w u v : Heap N}
   {Γ : Ctx sig} {A : sig.Ty} {P : Assn (model N) (A :: Γ)}
   {γ : (model N).env Γ} {a : (model N).ty A}
 
+/-- Disjointness of the entire heap support implies the weaker pointer condition. -/
+theorem NoIncoming.of_disjoint (h : Disjoint (supp (𝔸 := N) w) D) : NoIncoming D w :=
+  Proofs.of_disjoint h
+
+/-- Rename the protected addresses and the heap together. -/
+theorem NoIncoming.smul (π : FinPerm N) (h : NoIncoming D w) : NoIncoming (D.map π.toEmbedding) (π • w) :=
+  Proofs.smul π h
+
 /-- The condition is preserved by joining and taking separated parts. -/
 theorem NoIncoming.join (h : Join u v w) : NoIncoming D w ↔ NoIncoming D u ∧ NoIncoming D v :=
   Proofs.join h
