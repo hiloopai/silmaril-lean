@@ -42,6 +42,8 @@ moves, and joint deadlock with a live thread at an endpoint. These
 rules require no threadwise `SafeDRev` premise and give no termination
 or fairness guarantee. To carry a comparison at `p` to a larger part,
 see [framing without a principal stop](run-cong-frame.md), stage 2, row 3.
+[Loop uniformity on valid runs](krishnaswami-unif-runs.md), row 5, uses
+`bind_right_runs` to compare successive rounds under a change of loop state.
 
 ## How the return is handled
 

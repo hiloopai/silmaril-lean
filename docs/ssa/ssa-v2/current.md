@@ -9,11 +9,14 @@ For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 **The standard SC equation now includes possible deadlock.**
 Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
-The 45 notes through `b386361f1474bef0a1fa8e1767dde391a16f02b7`
-include the [new pool names](krishnaswami-pool-orders.md),
-[decision 71 on effects](run-effects.md) and
-[physical RA erasure](krishnaswami-relabel-sound.md). This guide covers
-[public main through `250f7ef042`](https://github.com/hiloopai/silmaril-lean/commit/250f7ef0423102a7c7aa78af24616bb4fcbf33e0).
+The [45-note and Lean comparison](comparisons/runs-5681a2c5.md) is pinned at
+`5681a2c5c2862dfde90b9e54086289850220bc8f`. Krishnaswami now proves
+same-input loop congruence from validity on runs.
+The [source-only update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
+adds guarded uniformity, equality rules and nonblocking sequencing.
+This guide records
+[public main through `eb5ad388d2`](https://github.com/hiloopai/silmaril-lean/commit/eb5ad388d2ce4d832a3b0082c797f5c251617ba7).
+The comparison identifies which source proofs have public ports.
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -76,7 +79,14 @@ settle the original base rules.
 | Question | Exact remaining test |
 | --- | --- |
 | Outer loop uniformity | For the **standard heap**, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
-| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md) and [reversible changes of representation](comparisons/loop-factor.md) satisfy all five tests. The general case remains open even for conversions with one outcome. |
+| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. The converse rule checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
+
+**Run-valid typing.** For pure `fix-unif`, the mapping of the
+old invariant into the new one is required even on parts with
+[no fitting start](reserved-effects.md). A run triple can be vacuous
+there. The [§4.15 and §7 update](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
+also identifies the missing deterministic witnesses for sequencing
+and feedback and the obligations for changing the judgement.
 
 **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
 still needs a premise on which resources the other operation uses.
@@ -101,27 +111,34 @@ and waiting at thread operations.
 | [J0–J3, union and fork](comparisons/pool-rules-865fa836.md), [sequencing and loops](krishnaswami-guarded.md), [synchronization](comparisons/synchronization-899e2461.md) | Use [framing on runs at unchanged known names](comparisons/run-cong-frame.md) with W1 and equivariant satisfaction, and [sequencing with live children](comparisons/run-bind.md). In §4.11 even two comparisons can leave a [third thread faulting](comparisons/intermediate-fault.md) in the intermediate pool. |
 | [R0–R6](comparisons/run-order-da1f1f58.md), [R7 including fork-first and fork-past](krishnaswami-stage-sound.md#when-a-fork-can-move), [inner equations and individual outer laws](krishnaswami-run-triples.md#sc-pool-equality-on-runs) | [Frame and forget names](comparisons/structural-order.md), [transfer typed observations](comparisons/typed-endpoints.md) or [exclude joint deadlock for a valid base tree under I0](comparisons/base-progress.md). Moving a fork needs total safety of the local code moved on every allowed split. Fork-first also needs `ChildStops` on the parent prefix. |
 | [Ordinary and annotated specifications](krishnaswami-op-specs.md), [K3](krishnaswami-run-safety.md) and [decision 69](krishnaswami-stage-ops.md) | [Segment effects](run-invariance.md) recover the entry token. [Run order alone](comparisons/partial-locksets.md) can lose its lockset. Partial `roInv` requires the added assertion to ignore it. [Guarded SC typing](lockset-runs.md) admits both inner transfers with valid lifted contracts, action effects and input axioms giving equality at the type on valid instances. |
-| [Thread laws](krishnaswami-stage-ops.md#r7-on-pool-runs) and [guarded exchange](comparisons/guarded-equations.md) | The [fourteen historical goals that survive](comparisons/thread-axioms.md) include the [handle laws](comparisons/handle-order.md) and [fork comparisons](comparisons/thread-order.md). Equal keys or a full unheld share of either lock suffice for the guarded swap. |
+| [Thread laws](krishnaswami-stage-ops.md#r7-on-pool-runs) and [guarded exchange](comparisons/guarded-equations.md) | [All fourteen retained thread laws](comparisons/run-cong-thread-laws.md) hold with run-valid endpoints. Moving local code still requires its total triple. See the [historical fields](comparisons/thread-axioms.md), [handle laws](comparisons/handle-order.md) and [fork comparisons](comparisons/thread-order.md). Equal keys or a full unheld share of either lock suffice for the guarded swap. |
 | [Loop simulation](comparisons/loop-retraction.md) · equations §§4.1, 4.14 and `ghost.md` | In case (b), given the typed premises and exit, the typed equation holds **iff** the substituted right endpoint types. Both tables allow active `roInv`. With substitution-closed laws the intermediate projection needs no extra proof. One zero cell refutes the shorter rule even though the terms agree on runs. The semantic map-back theorem checks names at the **new** invariant. |
 | [Order on valid runs](krishnaswami-erasure.md) | [Reverse below a terminating deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. The [two-cell divergent choice](comparisons/divergent-choice.md) shows why termination matters and corrects the proposed determinism counterexample. [Outer determinacy](comparisons/run-determinacy.md) is sound for five observations under I0, including on the standard heap. |
 | [Equality and erasure](comparisons/dec16-latest.md) | [P5–P6](comparisons/closed-outcomes.md) characterize blocking as joint deadlock or a reachable defined empty action. [Typed SC contexts](comparisons/scheduled-contexts.md) preserve scheduler outcomes including blocking under I0. [Different lock annotations](comparisons/lock-annotations.md) can still distinguish open pools with the same erased program. |
 
-**Iteration on valid runs (§4.15).** For the same feedback type and
-input, [`LeRet.dagger_of_rounds_runs`](comparisons/iteration-on-runs.md)
-proves all five tests. At each supported invariant entry, the two
-round counts may differ but must be arbitrarily large together.
-Each comparison includes infinite behavior within those rounds.
-The [checked client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
-uses validity of the upper body to translate a fault-free comparison
-of rounds, then shows how to extract both infinite clauses for loops
-from `Iter.RoundsHyp`. Build it with
-`lake build --wfail +Silmaril.SSA.Refinement.RunOrder.Pool.Examples`.
+**Stage 2 replaces threadwise safety by validity on runs in the
+premises of congruences.** The [nine rows of §4.15](comparisons/runs-5681a2c5.md#which-congruence-applies)
+identify the author and independent APIs. Choose by task.
 
-Krishnaswami’s later source at `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f`
-takes the two infinite clauses as a premise in row 2 and assumes
-`PoolDaggerInf` for the row 4 instance. This source is beyond the
-release above. To apply the independent iteration theorem to a
-one-round premise, first derive the cofinal comparisons.
+- Compose a [run-valid prefix](comparisons/run-cong-bind.md) or
+  [compare loop bodies](comparisons/iteration-on-runs.md#comparing-bodies).
+  Use [Krishnaswami’s `LeRet.dagger_runs`](comparisons/krishnaswami-loop-runs.md)
+  for a growing invariant. Silmaril’s `LeRet.dagger_of_body_runs`
+  works without growth. Both are in `Silmaril.SSA.RunCong.Iter.Thms`.
+  The [iteration client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
+  extracts both infinite observations.
+- Work with the [equality interface](comparisons/run-cong-interface.md).
+  At `19b93989`, `EqSemRuns.ofPool` asks for `PoolDaggerInf`.
+  At `5681a2c5`, Krishnaswami proves it. This does not replace
+  `EqSem` in the original judgement.
+- [Lift a first-segment agreement or simplify a choice](comparisons/run-cong-choice.md).
+  On the standard heap, `r ⊕ s = s` at the given post means both
+  branches are valid there and `r ≤ s` on all five tests.
+- [Compare two fillings of a program](comparisons/run-cong-holed.md) or
+  [compare scheduler outcomes](comparisons/run-cong-closed.md).
+  The [fork/join client](comparisons/runs-5681a2c5.md#from-a-thread-law-to-scheduler-outputs)
+  uses a thread law followed by closed adequacy. Only the
+  blocking-sensitive comparison needs I0.
 
 ### Which pool equality?
 
@@ -157,9 +174,16 @@ outer `Sat` is equivalent to `SatRun` together with `ValidSwaps`.
 from segments to lower sets of the run order. Silmaril proves partial
 semantic subsumption under W1. Total subsumption needs the lower total
 triple. In the lock example, acquisition is nonblocking exactly at
-a whole share. For multiple exits the note leaves `ro` open. Silmaril
-bounds each entry by bottom or one destination and value, and checks
-the destination’s promised effect.
+a whole share. [Invariant-safety §7](comparisons/runs-5681a2c5.md#effects-in-invariant-safety-7)
+selects one destination and value per input for read-only code,
+or bottom. [Silmaril’s reserved effects](reserved-effects.md) allow
+a deterministic witness extra names and check the destination tags
+separately. Return uniqueness needs a fitting start. Determinism
+alone allows a blocked run when I0 fails.
+[Read-only feedback and T4(b,c)](comparisons/run-effect-judgments.md)
+hold for run effects. W1 and a semantic pool equation transfer
+partial types of regions or labels. Syntactic derivability and
+total safety of the receiver are separate obligations.
 
 At a general model, check W1, equivariance, no invention of names,
 locality, validity of lifted specifications, `ActValid` and equality
