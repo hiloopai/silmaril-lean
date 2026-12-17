@@ -18,9 +18,11 @@ The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
 At `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,
 Krishnaswami gives the finite loop rules and a pool equality instance
-conditional on the two infinite loop observations. The
+conditional on the two infinite loop observations. At
+`5681a2c5c2862dfde90b9e54086289850220bc8f` he proves these
+observations and supplies the instance without a loop premise. The
 [comparison](../../docs/ssa/ssa-v2/comparisons/run-cong-interface.md)
-records the three source blobs and distinguishes his proofs from
+records the source blobs and distinguishes his proofs from
 Silmaril’s typing bridges and client.
 
 ## CAS lock and counter

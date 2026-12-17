@@ -5,9 +5,14 @@ for thread trees satisfying a return post and a stop post on runs.
 At revision `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,
 his constructor takes two infinite observations of loops as a premise.
 He proves the other three observations by finite cutoffs.
+At `5681a2c5c2862dfde90b9e54086289850220bc8f` he proves the
+two infinite clauses and supplies **`EqSemRuns.pool T hE hI hW1 hL`**.
+This is the constructor to use for the SC machine.
 
 Import [`Silmaril.SSA.RunCong.Interface.Thms`][api] for the rules and
-the typing bridges. For a narrower import, append one of these suffixes
+the typing bridges. The [narrow instance header][instance] is
+`Silmaril.SSA.KrishnaswamiLoopRuns.Conc.EqPoolRuns.Thms`.
+For the earlier declarations alone, append one of these suffixes
 to `Silmaril.SSA.RunCong.Interface`.
 
 | Header | Use |
@@ -63,6 +68,16 @@ two sides. Here `LeRet.rounds_runs` compares equal counts.
 
 ## Build the pool interpretation
 
+`SSA.Ref.poolDaggerInf T hE hI hW1 hL` applies Krishnaswami's
+[`Pool.ShowsInfS.dagger_runs`][full] to the lifted thread machine.
+`SSA.SC.EqSemRuns.pool T hE hI hW1 hL` passes this proof to
+`ofPool`. Both names are available in `SSA.SC` and
+`SSA.Designated.SC`. No extra loop comparison is required.
+The D9 rule still asks for a growing invariant and run equality of
+the supported bodies, with no principal stop. The separate
+[Silmaril loop theorem](iteration-on-runs.md) dispenses with growth
+for body comparison. The SC instance here uses Krishnaswami's proof.
+
 `EqSemRuns.ofPool T hE hI hW1 hL hdag` uses machine equivariance,
 no invention of names, W1, local actions and `hdag : PoolDaggerInf T`.
 It sets `Rel` to `PoolRelRuns T`. The model supplies equivariance of
@@ -89,6 +104,7 @@ for the components of the concrete relation. The designated
 `fork`, `frame` and `forget` wrappers accept the abstract premises.
 `EqSemRuns.poolOf` and `poolOfBindIter` retain the earlier client
 arguments. `RunCong.bindRight` and `RunCong.frame` supply rows 1 and 3.
+`RunCong.iter` supplies row 2 from `Pool.LeRet.dagger_runs`.
 `RunCong.Iter.inf` extracts exactly the two infinite clauses from a
 directional loop comparison.
 
@@ -97,7 +113,7 @@ For an arbitrary `E : EqSemRuns T`, use `E.Reg L r r' P` and
 `h.trans h'` composes equations and `h.valid` gives partial SC
 validity of the first term. Under W1, `EqSemRuns.Reg.refl_iff`
 and `EqSemRuns.Lab.refl_iff` characterize the reflexive domain.
-For `E := EqSemRuns.ofPool T hE hI hW1 hL hdag`, these judgments
+For `E := EqSemRuns.pool T hE hI hW1 hL` or the earlier `ofPool`, these judgments
 reduce to the concrete ones below. For example, `PoolRelRuns.Reg.le
 h.symm` gives the reverse order even if the requested output stoup
 differs from `L`. An arbitrary abstract equality need not give a
@@ -134,6 +150,11 @@ are his work at `19b93989`.
 | `Conc/EqSemRuns.lean` | 2 | `a238d6c7e470ed8d4a67bba5cdfb8669c6be5742` |
 | `Conc/EqPoolRuns.lean` | 14 | `786c834cd326346f037713828c297a0beb3faf74` |
 
+At `5681a2c5`, the new blob of `Conc/EqPoolRuns.lean` is
+`b22c4465bdc6df7da8f6e67aa3bfcd87563ae908`. The two additional
+declarations are Krishnaswami's `SSA.Ref.poolDaggerInf` and
+`SSA.SC.EqSemRuns.pool`. The earlier 14 declarations are unchanged.
+
 Silmaril split the headers and proofs on 2026-12-17. In historical
 imports, `S.Des` is `S.BaseDes` and the input to
 `SSA.SC.PoolRel.poolRelRuns` is `SSA.Designated.SC.PoolRelR`.
@@ -168,3 +189,5 @@ lake env leanchecker --fresh "$m"
 [semdefs]: ../../../../Silmaril/SSA/RunCong/Interface/EqSemRuns/Defs.lean
 [concrete]: ../../../../Silmaril/SSA/RunCong/Interface/EqPoolRuns/Thms.lean
 [pooldefs]: ../../../../Silmaril/SSA/RunCong/Interface/EqPoolRuns/Defs.lean
+[instance]: ../../../../Silmaril/SSA/KrishnaswamiLoopRuns/Conc/EqPoolRuns/Thms.lean
+[full]: ../../../../Silmaril/SSA/KrishnaswamiLoopRuns/Thread/PoolLeRLoopRuns/Thms.lean
