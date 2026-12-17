@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Formats.Parser.Event.Thms
+public import Silmaril.Formats.Parser.Event.Thms
 
 /-!
 # A lenient single-record fold
@@ -9,6 +9,8 @@ A present payload is supported. The emitter always writes an end marker.
 The reader also accepts an implicit end at EOF. An absent payload has no
 valid representation. These are structural events with no wire encoding.
 -/
+
+@[expose] public section
 
 namespace Silmaril.Formats.Parser.Event.Examples
 
