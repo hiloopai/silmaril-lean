@@ -50,4 +50,31 @@ example : rules false .roInvTot ∧ rules false .roInv ∧ rules true .fixUnifN 
   unfold rules
   decide
 
+/-- A single derived SC rewrite gives total guarantees on both physical
+schedulers. Only the right-hand region has a total typing. -/
+example {R : Bool → V029ee33c.Ref.CRule → Prop}
+    (off : ∀ b, ¬ R b .fixUnif)
+    {b : Bool} {A : SSA.Std.sigD16.Ty} {Q : CAssn (thr 𝔸) [A]} {φ : Fx} {P : CAssn (thr 𝔸) []}
+    {L : LTyR (thr 𝔸).parts [] (.arr A)} {r r' : CTm (thr 𝔸) [] .nil (.arr A) .reg}
+    {ε : (Vff77e904.SC.Std.eff 𝔸).E []}
+    (heq : V029ee33c.Ref.CDerOn (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) R (.eqReg b L r r' P))
+    (ht : V029ee33c.Ref.CDerOn (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) R
+      (.reg .tot (.arr A ((Designated.Ref.obsA (thr 𝔸) [A] ⊤ ∅).star Q) φ) r' P ε))
+    {Pre : Set (Heap 𝔸)}
+    (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈
+      P.sat (PUnit.unit : (model 𝔸).env [])) :
+    (model 𝔸).Mt.withSched.TripleTotal
+      (SSA.run (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env [])))))
+      Pre (Machine.plus (exitPostT Q)) ∧
+    (RAV.overT 𝔸).PoolTripleTotalV
+      (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env []))))
+      ((RAV.overT 𝔸).upPre Pre) (RAV.plusR ((RAV.overT 𝔸).upQ (fun _ => exitPostT Q) ∅)) := by
+  have hu : ∀ b, R b .fixUnif → (poolEqRuns 𝔸).Unif := fun b hb => (off b hb).elim
+  have he := V029ee33c.SC.Std.CEq.sound_std hu (j := .reg L r r' P) heq
+  have hv := (V029ee33c.SC.Std.CDerOn.sound_std hu ht).1
+  have hr := V5f8fd950.SC.CEqRegRuns.totCl SSA.Std.equivariantD16 SSA.Std.noInventD16
+    Heap.w1 SSA.Std.localActD16 he hv
+  exact ⟨V933cfb5a.SC.Std.scTotCl_run_tripleTotal_std hr hPre,
+    V933cfb5a.Ref.scTotCl_run_tripleTotal_ra (T := thr 𝔸) (RAV.overT 𝔸) not_blocked hr hPre⟩
+
 end SSA.JointClient1eb1e67f

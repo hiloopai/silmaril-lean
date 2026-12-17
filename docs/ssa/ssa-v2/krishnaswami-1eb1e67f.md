@@ -67,7 +67,8 @@ The [SC judgement and scheduler at `933cfb5a`](krishnaswami-started-sc.md)
 use the guarded definition with the **112-rule** derivation. At
 `029ee33c` the inference became a [separate rule](krishnaswami-ro-tot-generic.md).
 
-At `8d3c3398` the plain source names `reg_valid`, `lab_valid`,
+In [the 113-rule SC calculus](krishnaswami-ro-tot-sc.md)
+at `8d3c3398` the plain source names `reg_valid`, `lab_valid`,
 `eqReg_pool` and `ctxEq` use hereditary premises in the laws.
 The corresponding `_lvl` theorems retain determinacy and exclude
 `roInvTot` at `false`. The two pointwise T↓ corollaries (R9)
@@ -84,8 +85,12 @@ frame. The context’s side derivations use the selected rule
 table. A change there can change the predicate’s **body** even
 when its arguments are unchanged.
 
-Use `SSA.V2cf150ea.SC.CtxEqAt` at `2cf150ea` and
-`SSA.Va743ddf4.SC.CtxEqAt` from `a743ddf4` through `f103e7f4`.
+| Rule table at the source pin | Context predicate in Silmaril |
+| --- | --- |
+| `2cf150ea` | [`SSA.V2cf150ea.SC.CtxEqAt`](../../../Silmaril/SSA/KrishnaswamiLift/SC/Conc/EraseLayers/Defs.lean) |
+| `a743ddf4` through `933cfb5a` | [`SSA.Va743ddf4.SC.CtxEqAt`](../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Conc/EraseLayers/Defs.lean) |
+| `029ee33c` through `1eb1e67f` | [`SSA.V029ee33c.SC.CtxEqAt`](../../../Silmaril/SSA/KrishnaswamiRoTot/SC/Conc/EraseLayers/Defs.lean) |
+
 Silmaril’s [earlier adapter](../../../Silmaril/SSA/KrishnaswamiLift/SC/Conc/EraseLayers/Defs.lean)
 transfers equality from the preceding calculus. The reverse transfer
 assumes `¬ R false .roInv`. The
@@ -100,7 +105,8 @@ rules `R'`. Compare the [earlier signature][ctxBefore] with
 [Krishnaswami’s revision][ctxAfter]. Once the equation flag is
 available to the effect rules, this theorem excludes both
 `eqEffectReg` and `eqEffectLab` at `true` **in both sets of
-rules**. Each set has its own `acquire1` premise. The conditional
+rules**. The [113-rule version][ctx113] retains these conditions.
+Each set has its own `acquire1` premise. The conditional
 law, determinacy and uniformity premises at `true` concern `R`.
 These restrictions belong to this route to typed contextual
 equality. The standard scheduler theorem below has its own premises.
@@ -156,7 +162,8 @@ and deadlock. The semantic end theorem alone needs no uniformity
 hypothesis. [Atomic operations and CAS](current.md#releaseacquire-and-cas)
 have their own guarantees.
 
-**One rewrite, two scheduler guarantees.** In the later edition,
+**One rewrite, two scheduler guarantees.** The [paired client][client]
+disables `fixUnif` at both flags. In the later edition,
 apply `CEq.sound_std` to the equation and `CDerOn.sound_std`
 to the typing. `CEqRegRuns.totCl` transfers the right-hand
 region’s hereditary validity to the left. Feed that single
@@ -272,3 +279,4 @@ Lean `nightly-2026-11-05` and Mathlib
 [client]: ../../../tests/ssa/cumulative/Current.lean
 [ctxBefore]: ../../../Silmaril/SSA/KrishnaswamiLift/SC/Conc/EqTEqCtxR/Thms.lean
 [ctxAfter]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Conc/EqTEqCtxR/Thms.lean
+[ctx113]: ../../../Silmaril/SSA/KrishnaswamiRoTot/SC/Conc/EqTEqCtxR/Thms.lean

@@ -7,6 +7,7 @@ public import Silmaril.SSA.KrishnaswamiLocalEnds.Thms
 public import Silmaril.SSA.KrishnaswamiNoUnifEnds.Thms
 public import Silmaril.SSA.KrishnaswamiPoolLiberal.Thms
 public import Silmaril.SSA.KrishnaswamiRoTot.Generic.Thms
+public import Silmaril.SSA.KrishnaswamiRoTot.SC.Thms
 public import Silmaril.SSA.KrishnaswamiSoundIn.Thms
 public import Silmaril.SSA.KrishnaswamiStartedRA.Thms
 public import Silmaril.SSA.KrishnaswamiStartedSC.Thms
