@@ -13,8 +13,7 @@ The 45 notes through `b386361f1474bef0a1fa8e1767dde391a16f02b7`
 include the [new pool names](krishnaswami-pool-orders.md),
 [decision 71 on effects](run-effects.md) and
 [physical RA erasure](krishnaswami-relabel-sound.md). This guide covers
-[public main through `3b4549f7bc`](https://github.com/hiloopai/silmaril-lean/commit/3b4549f7bc608553463b7e0c06bdec59f4cab705)
-and Silmaril’s [new proofs of hiding across cuts](comparisons/label-cuts.md).
+[public main through `250f7ef042`](https://github.com/hiloopai/silmaril-lean/commit/250f7ef0423102a7c7aa78af24616bb4fcbf33e0).
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -76,8 +75,8 @@ settle the original base rules.
 
 | Question | Exact remaining test |
 | --- | --- |
-| Outer loop uniformity | For the **standard heap**, transfer forward inclusion of infinitely marked runs. [Joining the source children or cofinal checkpoints](comparisons/mark-uniformity.md) suffices. [Delay bounds](comparisons/run-uniformity.md) give a necessary and sufficient test. Possible joint deadlock already agrees. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
-| Loop simulation | [Case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md) have precise criteria. Case (c) holds for [confined bodies](comparisons/loop-conversion.md), with finite conversion outcomes sufficient in reverse, and [reversible representation changes with threaded bodies](comparisons/loop-factor.md). Silent terminating conversions that change the owned part need not be reversible. The unrestricted threaded claim, including the reverse with one conversion outcome, remains open. |
+| Outer loop uniformity | For the **standard heap**, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
+| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md) and [reversible changes of representation](comparisons/loop-factor.md) satisfy all five tests. The general case remains open even for conversions with one outcome. |
 
 **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
 still needs a premise on which resources the other operation uses.
@@ -106,6 +105,23 @@ and waiting at thread operations.
 | [Loop simulation](comparisons/loop-retraction.md) · equations §§4.1, 4.14 and `ghost.md` | In case (b), given the typed premises and exit, the typed equation holds **iff** the substituted right endpoint types. Both tables allow active `roInv`. With substitution-closed laws the intermediate projection needs no extra proof. One zero cell refutes the shorter rule even though the terms agree on runs. The semantic map-back theorem checks names at the **new** invariant. |
 | [Order on valid runs](krishnaswami-erasure.md) | [Reverse below a terminating deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. The [two-cell divergent choice](comparisons/divergent-choice.md) shows why termination matters and corrects the proposed determinism counterexample. [Outer determinacy](comparisons/run-determinacy.md) is sound for five observations under I0, including on the standard heap. |
 | [Equality and erasure](comparisons/dec16-latest.md) | [P5–P6](comparisons/closed-outcomes.md) characterize blocking as joint deadlock or a reachable defined empty action. [Typed SC contexts](comparisons/scheduled-contexts.md) preserve scheduler outcomes including blocking under I0. [Different lock annotations](comparisons/lock-annotations.md) can still distinguish open pools with the same erased program. |
+
+**Iteration on valid runs (§4.15).** For the same feedback type and
+input, [`LeRet.dagger_of_rounds_runs`](comparisons/iteration-on-runs.md)
+proves all five tests. At each supported invariant entry, the two
+round counts may differ but must be arbitrarily large together.
+Each comparison includes infinite behavior within those rounds.
+The [checked client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
+uses validity of the upper body to translate a fault-free comparison
+of rounds, then shows how to extract both infinite clauses for loops
+from `Iter.RoundsHyp`. Build it with
+`lake build --wfail +Silmaril.SSA.Refinement.RunOrder.Pool.Examples`.
+
+Krishnaswami’s later source at `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f`
+takes the two infinite clauses as a premise in row 2 and assumes
+`PoolDaggerInf` for the row 4 instance. This source is beyond the
+release above. To apply the independent iteration theorem to a
+one-round premise, first derive the cofinal comparisons.
 
 ### Which pool equality?
 
