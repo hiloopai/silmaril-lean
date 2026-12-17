@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thread.PoolUnifEqRuns.Thms
-public import Silmaril.SSA.Refinement.UniformSwap.Contact.Loop.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Contact.Swap.Thms
 
 /-!
 # Data of the commuting square in the equality on runs
@@ -57,14 +57,28 @@ def MarkTest (T : ThrModel I.toInterpretation N) (D : Finset 𝔸) (u v : T.Tr Y
     D ⊆ U ∧ Start E U L t p o q ∧ Fits T.sem (Cfg.one L t u p o) (E.part q) ∧
     Infs I.Mt T.sem E U (Cfg.one L t u p o) q ∧ ¬ Infs I.Mt T.sem E U (Cfg.one L t v p o) q
 
-/-- A body square with both a marked separation and the necessary
-source obstruction. The two witnesses may use different starts. -/
+/-- A test of just the source loop. One swap outside the parameters,
+the projected value and the part changes an infinitely marked observation.
+Every finite batch followed by projection still agrees on all five tests. -/
+def SourceTest (T : ThrModel I.toInterpretation N) (J : Set (X × Part 𝔸 W T.Fml))
+    (sc : Finset 𝔸) (c : X → T.Tr (Y ⊕ X)) (τ : X → Z) : Prop :=
+  ∃ (D : Finset 𝔸) (x : X) (p : Part 𝔸 W T.Fml) (i j : 𝔸),
+    let y := FinPerm.swap i j • x
+    sc ∪ supp x ⊆ D ∧ j ∈ D ∧ (x, p) ∈ Machine.namesPost J D ∧
+    Pool.UniformSwap.Contact.PrivateSwap sc τ x p i j ∧
+    supp y ⊆ D ∧ (y, p) ∈ Machine.namesPost J D ∧ τ y = τ x ∧
+    (∀ n, EquivRet I.Mt T.sem D (Tree.bind (Tree.rounds c n x) (Tree.rmap τ))
+      (Tree.bind (Tree.rounds c n y) (Tree.rmap τ)) p) ∧
+    MarkTest T D (Tree.dagger c x) (Tree.dagger c y) p
+
+/-- A body square with a marked separation, recurring contacts and
+a single-atom source test. Their starts need not coincide. -/
 def MarkedObstruction (R : EqSemRuns T) : Prop :=
   ∃ (X Y Z : Type) (_ : Nominal 𝔸 X) (_ : Nominal 𝔸 Y) (_ : Nominal 𝔸 Z)
     (Q : Set (Y × Part 𝔸 W T.Fml)) (J : Set (X × Part 𝔸 W T.Fml))
     (J' : Set (Z × Part 𝔸 W T.Fml)) (sc : Finset 𝔸) (c : X → T.Tr (Y ⊕ X))
     (c' : Z → T.Tr (Y ⊕ Z)) (τ : X → Z),
-    Square R Q J J' sc c c' τ ∧ Pool.UniformSwap.Contact.Recurs I.Mt T.sem J sc c τ ∧
+    Square R Q J J' sc c c' τ ∧ SourceTest T J sc c τ ∧ Pool.UniformSwap.Contact.Recurs I.Mt T.sem J sc c τ ∧
     ∃ (D : Finset 𝔸) (x : X) (p : Part 𝔸 W T.Fml), sc ∪ supp x ⊆ D ∧ (x, p) ∈ Machine.namesPost J D ∧
       MarkTest T D (Tree.dagger c x) (Tree.dagger c' (τ x)) p
 

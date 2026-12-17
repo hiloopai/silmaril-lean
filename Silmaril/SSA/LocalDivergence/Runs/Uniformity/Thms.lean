@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.LocalDivergence.Runs.Uniformity.Defs
 public import Silmaril.SSA.LocalDivergence.Runs.Tree.Thms
-import Silmaril.Proofs.SSA.LocalDivergence.Runs.Uniformity
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.Extract
 
 /-!
 # Tests for the law of feedback on valid runs
@@ -40,11 +40,11 @@ theorem alternative (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
     (base : sc ⊆ D) (arg : Supports (↑D : Set 𝔸) (Tree.ret x : T.Tr X)) (mem : (x, p) ∈ Machine.namesPost J D) :
     (EqSemRuns.pool T he hi hw hl).Rel (Machine.namesPost Q) (fun _ => ∅) D
       (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∨
-    MarkTest T D (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∧ Recurs I.Mt T.sem J sc c τ :=
+    MarkTest T D (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∧ SourceTest T J sc c τ ∧ Recurs I.Mt T.sem J sc c τ :=
   Proofs.alternative he hi hw hl hf h base arg mem
 
 /-- A failure of the unrestricted law yields a separating marked
-observer and recurring contact with live descendants. -/
+observer, a one-atom test of the source and recurring live-child contact. -/
 theorem obstruction (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
     (bad : ¬ (EqSemRuns.pool T he hi hw hl).Unif) : MarkedObstruction (EqSemRuns.pool T he hi hw hl) :=
   Proofs.obstruction he hi hw hl hf bad
