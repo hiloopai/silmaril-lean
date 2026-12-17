@@ -39,6 +39,10 @@ rejects the second start if the first list consumes byte 40. Deriving
 this inventory from the single reference under test would provide no
 independent evidence about competing starts.
 
+For GNU v5 view pairs associated with equal-PC location rows, use
+[logical point selection](location-gnu-views.md) before discarding empty
+address intervals.
+
 ## Structural guarantees
 
 The [header grammar](../../../Silmaril/Dwarf/Location/RangeLists/Header/Defs.lean)

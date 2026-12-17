@@ -3,6 +3,8 @@
 Import [Location.Defs](../../../Silmaril/Dwarf/Location/Defs.lean) for executable
 operations or [Location.Thms](../../../Silmaril/Dwarf/Location/Thms.lean) for
 verification. Names below are in `Silmaril.Dwarf.Location`.
+For a GNU v5 local whose value changes at one PC, use
+[separate GNU location views](location-gnu-views.md).
 For independent range bytes, v5 headers and nonpacked starts, use
 [checked range and location lookup](location-ranges.md).
 For direct and indexed references that must reach a complete list boundary,

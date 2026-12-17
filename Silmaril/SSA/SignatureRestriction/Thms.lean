@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.SignatureRestriction.Execution.Thms
-public import Silmaril.SSA.SignatureRestriction.Logic.Thms
+public import Silmaril.SSA.SignatureRestriction.Strict.Thms
 public import Silmaril.SSA.SignatureRestriction.Institution.Thms
 public import Silmaril.SSA.SignatureRestriction.Example.Thms
 
