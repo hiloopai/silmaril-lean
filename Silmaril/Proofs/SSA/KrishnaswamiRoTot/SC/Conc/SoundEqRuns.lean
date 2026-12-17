@@ -25,7 +25,8 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
 
 variable {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
-theorem CDerOn.proof_soundIn_runsSeg (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → SSA.SC.EqSemRuns T) {Es : EffSem I}
+theorem CDerOn.proof_soundIn_runsSeg (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → SSA.SC.EqSemRuns T)
+    {Es : EffSem I}
     {R : Bool → CRule → Prop}
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hL : ∀ a, I.mach.LocalAct a)

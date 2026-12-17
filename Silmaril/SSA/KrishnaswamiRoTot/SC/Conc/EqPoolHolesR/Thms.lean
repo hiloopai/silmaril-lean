@@ -55,7 +55,8 @@ theorem CDerOn.eq_sound_pool_thr_seg {R : Bool → CRule → Prop}
     (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (PoolOrders.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (PoolOrders.SC.EqSem.pool T hE hI hW1 hL).Unif) {j : CEqJ T}
-    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg true j)) : j.Holds (PoolOrders.SC.EqSem.pool T hE hI hW1 hL) := by
+    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg true j)) :
+    j.Holds (PoolOrders.SC.EqSem.pool T hE hI hW1 hL) := by
   have := CDerOn.sem_pool_seg hE hI hW1 hL hSg h𝓔 hAx (hEE := hEE) hA1 hLaw hDet hU h
   cases j <;> exact this
 

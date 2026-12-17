@@ -38,7 +38,8 @@ include hE hI hW1 hnb hL hSg h𝓔 hAx
 theorem CDerOn.eq_sound_pool_inner {R : Bool → CRule → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
     (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab) {j : CEqJ T}
-    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j)) : j.Holds (PoolOrders.SC.EqSem.pool T hE hI hW1 hL) :=
+    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j)) :
+    j.Holds (PoolOrders.SC.EqSem.pool T hE hI hW1 hL) :=
   PoolOrders.Ref.CEqJ.holds_pool_of_teq hE hI hW1 hnb hL (CDerOn.eq_sound_teq hE hI hW1 hL hSg h𝓔 hAx (hEE := hEE) hA1 h)
 
 theorem CDerOn.poolEqAt_inner {R : Bool → CRule → Prop}

@@ -330,10 +330,13 @@ theorem CDerOn.proof_sound_lvl (E : Bool → SSA.SC.EqSemRuns T) {R : Bool → C
     {j : CJudg T 𝓔} (h : CDerOn Sg.lift 𝓔 Ax R j) : TotalMode.Ref.CJudg.SemLvl E j :=
   (Vff77e904.Ref.CJudg.semIn_scRuns hE hI hW1 hL hSg).1
     (CDerOn.proof_soundIn (Specified.Ref.scRunsSafety hE hI hW1 hL hSg) E hE hI hW1 hL hSg h𝓔 hnb
-      (fun b hb => V8360033b.Ref.Safety.Moded.ToRuns.satOrderIn (Vff77e904.Ref.scRunsSafety_toRuns hE hI hW1 hL hSg) (hLaw b hb))
-      hLe (fun b hb => V8360033b.Ref.Safety.Moded.ToRuns.detSoundOrderIn (Vff77e904.Ref.scRunsSafety_toRuns (𝓔 := 𝓔) hE hI hW1 hL hSg) (hDet b hb))
+      (fun b hb => V8360033b.Ref.Safety.Moded.ToRuns.satOrderIn
+        (Vff77e904.Ref.scRunsSafety_toRuns hE hI hW1 hL hSg) (hLaw b hb))
+      hLe (fun b hb => V8360033b.Ref.Safety.Moded.ToRuns.detSoundOrderIn
+        (Vff77e904.Ref.scRunsSafety_toRuns (𝓔 := 𝓔) hE hI hW1 hL hSg) (hDet b hb))
       hU hUN
       (fun _ => V4b3f8f5b.Ref.scRuns_roInvAtR hW1) (fun h => absurd h hRT)
-      (V8360033b.Ref.Safety.Moded.ToRuns.toRunsPart (Vff77e904.Ref.scRunsSafety_toRuns (𝓔 := 𝓔) hE hI hW1 hL hSg)) h)
+      (V8360033b.Ref.Safety.Moded.ToRuns.toRunsPart
+        (Vff77e904.Ref.scRunsSafety_toRuns (𝓔 := 𝓔) hE hI hW1 hL hSg)) h)
 
 end SSA.V029ee33c.Ref

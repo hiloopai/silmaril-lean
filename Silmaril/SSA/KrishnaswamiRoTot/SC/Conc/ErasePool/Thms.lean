@@ -44,9 +44,9 @@ theorem CDerOn.out_er_noEqEffect (h𝓔 : 𝓔.ActValid)
     (h : CDerOn Sg.lift 𝓔 Ax R (.reg μ L r P ε)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
     I.Mt.withSched.out (run (St.init (Tree.forget (r.den γ)))) w =
-        I.Mt.withSched.out (run (St.init (r.er.den T (I.cenv ξ γ)))) w ∧
+        I.Mt.withSched.out (run (St.init (r.erased.tree T (I.cenv ξ γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (r.den γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init (r.er.den T (I.cenv ξ γ)))) w :=
+      ¬ I.Mt.withSched.Faults (run (St.init (r.erased.tree T (I.cenv ξ γ)))) w :=
   CDerOn.proof_out_er_noEqEffect hE hI hW1 hL hSg h𝓔 hA1 hR hR' h γ hp hj
 
 theorem CCtxDer.out_er_plug (h𝓔 : 𝓔.ActValid)
@@ -58,10 +58,10 @@ theorem CCtxDer.out_er_plug (h𝓔 : 𝓔.ActValid)
     (hC : CCtxDer Sg.lift 𝓔 Ax R L' P' (.reg L C P)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
     I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r).den γ)))) w =
-        I.Mt.withSched.out (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w ∧
+        I.Mt.withSched.out (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w :=
-  CValidReg.out_er hE hW1 (CCtxDer.valid_plug hE hI hW1 hL hSg h𝓔 hA1 hR hR' hv hC) γ hp hj
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w :=
+  Vff77e904.SC.CValidReg.out_er hE hW1 (CCtxDer.valid_plug hE hI hW1 hL hSg h𝓔 hA1 hR hR' hv hC) γ hp hj
 
 variable
   (hAx : ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {s s' : CTm T Γ ξ l .reg}
@@ -76,9 +76,9 @@ theorem CDerOn.out_er (h𝓔 : 𝓔.ActValid)
     (h : CDerOn Sg.lift 𝓔 Ax R (.reg μ L r P ε)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
     I.Mt.withSched.out (run (St.init (Tree.forget (r.den γ)))) w =
-        I.Mt.withSched.out (run (St.init (r.er.den T (I.cenv ξ γ)))) w ∧
+        I.Mt.withSched.out (run (St.init (r.erased.tree T (I.cenv ξ γ)))) w ∧
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget (r.den γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init (r.er.den T (I.cenv ξ γ)))) w :=
+      ¬ I.Mt.withSched.Faults (run (St.init (r.erased.tree T (I.cenv ξ γ)))) w :=
   CDerOn.proof_out_er hE hI hW1 hL hSg hAx h𝓔 hA1 hEE h γ hp hj
 
 end Der

@@ -30,7 +30,8 @@ variable {Sg : Specs I.toInterpretation} {𝓔 : CEffAlg T} {Ax : CAx T} {Es : E
 
 include hE hI hW1 hL hSg hG
 
-theorem CDerOn.proof_eq_sound_of (E : EqSem T) (hLaw : Vff77e904.SC.EqSem.Sat E Es 𝓔 Ax b) {R : Bool → CRule → Prop}
+theorem CDerOn.proof_eq_sound_of (E : EqSem T) (hLaw : Vff77e904.SC.EqSem.Sat E Es 𝓔 Ax b)
+    {R : Bool → CRule → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
     (hK : R false .eqEffectReg ∨ R false .eqEffectLab → E.KeepsEff Es)
     (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab)

@@ -95,15 +95,15 @@ theorem CCtxDer.proof_out_er_eq_of_eq_thr (h𝓔 : 𝓔.ActValid) {R R' : Bool �
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
     (hC : CCtxDer Sg.lift 𝓔 Ax R' L' P' (.reg L C P)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
-    I.Mt.withSched.out (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w =
-        I.Mt.withSched.out (run (St.init ((C.plug r').er.den T (I.cenv ξ γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r').er.den T (I.cenv ξ γ)))) w := by
+    I.Mt.withSched.out (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w =
+        I.Mt.withSched.out (run (St.init ((C.plug r').erased.tree T (I.cenv ξ γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r').erased.tree T (I.cenv ξ γ)))) w := by
   obtain ⟨h1, h2⟩ :=
     CCtxDer.proof_out_eq_of_eq_thr hE hI hW1 hL hSg hAx h𝓔 (hEE := hEE) hA1 hA1' hEE' hLaw hDet hU he hC γ hp hj
   have h2' := Machine.not_faults_of_out_eq _ h1 h2
-  obtain ⟨e1, f1⟩ := CTm.out_er_of_not_faults hE hW1 (C.plug r) γ h2
-  obtain ⟨e2, f2⟩ := CTm.out_er_of_not_faults hE hW1 (C.plug r') γ h2'
+  obtain ⟨e1, f1⟩ := Vff77e904.Ref.CTm.out_er_of_not_faults hE hW1 (C.plug r) γ h2
+  obtain ⟨e2, f2⟩ := Vff77e904.Ref.CTm.out_er_of_not_faults hE hW1 (C.plug r') γ h2'
   exact ⟨e1.symm.trans (h1.trans e2), f1, f2⟩
 
 end SSA.V029ee33c.Ref

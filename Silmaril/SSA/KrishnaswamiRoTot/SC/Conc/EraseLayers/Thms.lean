@@ -56,7 +56,7 @@ theorem CCtxDer.out_eq_of_er_eq (h𝓔 : 𝓔.ActValid)
     {R : Bool → CRule → Prop} (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
     (hR : ∀ b, ¬ R b .eqEffectReg)
     (hR' : ∀ b, ¬ R b .eqEffectLab) {r r' : CTm T Γ' ξ' l' .reg} (hv : CValidReg L' r P')
-    (hv' : CValidReg L' r' P') (he : r.er = r'.er) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
+    (hv' : CValidReg L' r' P') (he : r.erased = r'.erased) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
     (hC : CCtxDer Sg.lift 𝓔 Ax R L' P' (.reg L C P)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
     I.Mt.withSched.out (run (St.init (Tree.forget ((C.plug r).den γ)))) w =
@@ -70,10 +70,10 @@ theorem _root_.SSA.V029ee33c.SC.CtxEqAt.out_er {R : Bool → CRule → Prop} {r 
     (h : V029ee33c.SC.CtxEqAt Sg 𝓔 Ax R L' P' r r') {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
     (hC : CCtxDer Sg.lift 𝓔 Ax R L' P' (.reg L C P)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
-    I.Mt.withSched.out (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w =
-        I.Mt.withSched.out (run (St.init ((C.plug r').er.den T (I.cenv ξ γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r').er.den T (I.cenv ξ γ)))) w :=
+    I.Mt.withSched.out (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w =
+        I.Mt.withSched.out (run (St.init ((C.plug r').erased.tree T (I.cenv ξ γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r').erased.tree T (I.cenv ξ γ)))) w :=
   _root_.SSA.V029ee33c.SC.CtxEqAt.proof_out_er hE hW1 h hC γ hp hj
 
 variable
@@ -86,7 +86,7 @@ theorem CCtxDer.out_eq_of_er_eq_any (h𝓔 : 𝓔.ActValid)
     {R : Bool → CRule → Prop} (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
     (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab)
     {r r' : CTm T Γ' ξ' l' .reg}
-    (hv : CValidReg L' r P') (hv' : CValidReg L' r' P') (he : r.er = r'.er)
+    (hv : CValidReg L' r P') (hv' : CValidReg L' r' P') (he : r.erased = r'.erased)
     {C : CCtx T Γ' ξ' l' Γ ξ l .reg} (hC : CCtxDer Sg.lift 𝓔 Ax R L' P' (.reg L C P)) (γ : I.env Γ)
     {h₀ g w : W} {o : Obs} (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ)
     (hj : Join h₀ g w) :
@@ -100,7 +100,7 @@ theorem _root_.SSA.V029ee33c.SC.CtxEqAt.of_er_eq (h𝓔 : 𝓔.ActValid)
     {R : Bool → CRule → Prop} (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
     (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab)
     {r r' : CTm T Γ' ξ' l' .reg}
-    (hv : CValidReg L' r P') (hv' : CValidReg L' r' P') (he : r.er = r'.er) :
+    (hv : CValidReg L' r P') (hv' : CValidReg L' r' P') (he : r.erased = r'.erased) :
     V029ee33c.SC.CtxEqAt Sg 𝓔 Ax R L' P' r r' := fun hC γ _ _ _ _ hp hj =>
   CCtxDer.out_eq_of_er_eq_any hE hI hW1 hL hSg hAx h𝓔 (hEE := hEE) hA1 hv hv' he hC γ hp hj
 
@@ -130,10 +130,10 @@ theorem CCtxDer.out_er_eq_of_eq_inner (h𝓔 : 𝓔.ActValid)
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg false L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
     (hC : CCtxDer Sg.lift 𝓔 Ax R' L' P' (.reg L C P)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
-    I.Mt.withSched.out (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w =
-        I.Mt.withSched.out (run (St.init ((C.plug r').er.den T (I.cenv ξ γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r').er.den T (I.cenv ξ γ)))) w :=
+    I.Mt.withSched.out (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w =
+        I.Mt.withSched.out (run (St.init ((C.plug r').erased.tree T (I.cenv ξ γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r').erased.tree T (I.cenv ξ γ)))) w :=
   CCtxDer.proof_out_er_eq_of_eq_inner hE hI hW1 hL hSg hAx h𝓔 hA1 hEE hA1' hEE' he hC γ hp hj
 
 theorem CCtxDer.out_er_eq_of_eq_thrS (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRule → Prop}
@@ -146,10 +146,10 @@ theorem CCtxDer.out_er_eq_of_eq_thrS (h𝓔 : 𝓔.ActValid) {R R' : Bool → CR
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
     (hC : CCtxDer Sg.lift 𝓔 Ax R' L' P' (.reg L C P)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
-    I.Mt.withSched.out (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w =
-        I.Mt.withSched.out (run (St.init ((C.plug r').er.den T (I.cenv ξ γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).er.den T (I.cenv ξ γ)))) w ∧
-      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r').er.den T (I.cenv ξ γ)))) w :=
+    I.Mt.withSched.out (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w =
+        I.Mt.withSched.out (run (St.init ((C.plug r').erased.tree T (I.cenv ξ γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r).erased.tree T (I.cenv ξ γ)))) w ∧
+      ¬ I.Mt.withSched.Faults (run (St.init ((C.plug r').erased.tree T (I.cenv ξ γ)))) w :=
   CCtxDer.proof_out_er_eq_of_eq_thrS hE hI hW1 hL hSg hAx h𝓔 hA1 hEE hA1' hEE' hLaw hDet hU he hC γ hp hj
 
 end Layers

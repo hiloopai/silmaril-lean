@@ -119,7 +119,8 @@ theorem CDer.run_tripleTotal [Nonempty T.Fml] {Sg : Specs I.toInterpretation}
     (hDet : E₀.DetSound (EffSem.std hE hI hW1 hL)) (hU : E₀.Unif)
     {A : S.Ty} {Q : CAssn T [A]} {φ : Fx}
     {P : CAssn T []} {r : CTm T [] .nil (.arr A) .reg} {ε : 𝓔.E []}
-    (h : CDerOn Sg.lift 𝓔 Ax CRule.EqEffFalse (.reg .tot (.arr A ((Designated.Ref.obsA T [A] ⊤ ∅).star Q) φ) r P ε)) {Pre : Set W}
+    (h : CDerOn Sg.lift 𝓔 Ax CRule.EqEffFalse (.reg .tot (.arr A ((Designated.Ref.obsA T [A] ⊤ ∅).star Q) φ) r P ε))
+    {Pre : Set W}
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 W T.Fml) ∈
       P.sat (PUnit.unit : I.env [])) :
     I.Mt.withSched.TripleTotal
@@ -155,7 +156,8 @@ theorem CDer.run_tripleTotal_model [Nonempty T.Fml] {Sg : Specs I.toInterpretati
     (hDet : E₀.DetSound (EffSem.std hE hI hW1 hL)) (hU : E₀.Unif)
     {A : S.Ty} {Q : CAssn T [A]} {φ : Fx}
     {P : CAssn T []} {r : CTm T [] .nil (.arr A) .reg} {ε : 𝓔.E []}
-    (h : CDerOn Sg.lift 𝓔 Ax CRule.EqEffFalse (.reg .tot (.arr A ((Designated.Ref.obsA T [A] ⊤ ∅).star Q) φ) r P ε)) {Pre : Set W}
+    (h : CDerOn Sg.lift 𝓔 Ax CRule.EqEffFalse (.reg .tot (.arr A ((Designated.Ref.obsA T [A] ⊤ ∅).star Q) φ) r P ε))
+    {Pre : Set W}
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 W T.Fml) ∈
       P.sat (PUnit.unit : I.env [])) :
     I.M.withSched.TripleTotal

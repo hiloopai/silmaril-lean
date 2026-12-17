@@ -62,7 +62,8 @@ theorem CDerOn.teqAt_inner {R : Bool → CRule → Prop}
 theorem CDerOn.eq_sound_poolS_inner {R : Bool → CRule → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
     (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab) {j : CEqJ T}
-    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j)) : j.Holds (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) :=
+    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j)) :
+    j.Holds (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) :=
   PoolOrders.Ref.CEqJ.holds_poolS_of_teq hE hI hW1 hL (CDerOn.eq_sound_teq hE hI hW1 hL hSg h𝓔 hAx (hEE := hEE) hA1 h)
 
 theorem CDerOn.poolEqAtS_inner {R : Bool → CRule → Prop}
@@ -79,7 +80,8 @@ theorem CDerOn.eq_sound_poolS_thr {R : Bool → CRule → Prop}
     (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).Unif) {j : CEqJ T}
-    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg true j)) : j.Holds (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) := by
+    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg true j)) :
+    j.Holds (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) := by
   have := CDerOn.sem_poolS hE hI hW1 hL hSg h𝓔 hAx (hEE := hEE) hA1 hLaw hDet hU h
   cases j <;> exact this
 
