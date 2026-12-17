@@ -139,7 +139,8 @@ There is no proof of the stage or of full `Unif` here.
 
 ## Later changes
 
-On 17 December 2026 Krishnaswami supplied `givenChainOk_of` under
+On 17 December 2026 Krishnaswami supplied
+[`givenChainOk_of`](krishnaswami-forward-chain.md) under
 `PEOkKn` in `lean/SSA/SC/Thread/PoolLazyS4Chain.lean` at
 `12a1dcfa25edb35efda91b7370db4d45d2fa11b1`. At
 `e0e5f17e43374716da33145316c1971267c7fd24` his `PoolLazyFwd.lean`
