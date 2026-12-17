@@ -122,5 +122,28 @@ theorem counterexample (different : i ≠ j) (allowed : o.Allows 0 O) (ℓ a : �
     exact no_common different (names hi).1 (names hi).2 allowed b
       ⟨hb _ (.inl rfl) D Finset.subset_union_left hi, hb _ (.inr rfl) D Finset.subset_union_left hj⟩
 
+/-- Exact boundary for the two numerical contents with explicit
+tokens and no held levels. In particular the initial top ceiling
+permits the probe itself as a common witness. -/
+theorem uniform_iff (different : i ≠ j) (m : WithTop ℕ) (ℓ a : ℕ) (s : Finset ℕ) :
+    Uniform (post ℓ a (.obs m ∅)) s (probe ℓ a)
+      ({input ℓ a (.obs m ∅) (.num i)} ∪ {input ℓ a (.obs m ∅) (.num j)}) ↔ 0 < m := by
+  constructor
+  · intro h
+    by_contra low
+    obtain rfl : m = 0 := le_antisymm (le_of_not_gt low) bot_le
+    exact (counterexample different (Obs.allows_self 0 ∅) ℓ a s).2.2.2 h
+  · intro pos
+    have self (n : ℕ) (D : Finset ℕ) (h : supp (input ℓ a (.obs m ∅) (.num n)).1 ⊆ D) :
+        Bounds (post ℓ a (.obs m ∅)) D (probe ℓ a) (probe ℓ a) (input ℓ a (.obs m ∅) (.num n)) := by
+      obtain ⟨hl, ha⟩ := names h
+      refine ⟨LeR.refl (probe_eq hl ha).1.valid, fun m' O allowed => ?_⟩
+      obtain ⟨rfl, rfl⟩ := Obs.allows_obs.mp allowed
+      exact probe_total pos hl ha
+    refine ⟨probe ℓ a, fun q h D _ cover => ?_⟩
+    rcases h with (rfl : q = input ℓ a (.obs m ∅) (.num i)) | (rfl : q = input ℓ a (.obs m ∅) (.num j))
+    · exact self i D cover
+    · exact self j D cover
+
 end
 end SSA.Pool.SameToken.Example.Proofs

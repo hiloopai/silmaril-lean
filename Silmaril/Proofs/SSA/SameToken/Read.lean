@@ -7,6 +7,7 @@ public import Silmaril.SSA.KrishnaswamiOpSpecs.Std.ModelBlock.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawReleaseR.Thms
 public import Silmaril.SSA.RunCong.Choice.Bridge.Thms
 public import Silmaril.SSA.RunCong.Bind.Thms
+public import Silmaril.SSA.KrishnaswamiRevised.Thread.SafeDTotLaws.Thms
 
 /-! **Neel Krishnaswami**, *ssa-v2*, `notes/concurrent/total-runs.md` §4 (O1)(c),
 revision `95e9c8ce9ffb4a0ef2b90529e09df2e79f50fad2`.
@@ -85,10 +86,25 @@ private theorem taken_sup (hl : ℓ ∈ D) (ha : a ∈ D) : supp (taken ℓ a i)
     rw [hπ a ha]
     rfl
 
-private theorem release_ready (hl : ℓ ∈ D) : Ready D (after ℓ (.num i)) (taken ℓ a i) := by
-  refine Machine.safeD_releaseRev (cl := LCell.full true (protects a (.num i)))
+-- Both continuations owe the exact exit post of the original probe.
+private abbrev Inside (m : WithTop ℕ) (D : Finset ℕ) (ℓ a i : ℕ) (c : T.Tr ((model ℕ).lab K)) :=
+  (model ℕ).Mt.SafeDTotRev True T.sem T.lvl
+    (fun L _ => postPT (post ℓ a (.obs m ∅)) (.obs m ∅) ∅ L) (fun _ _ => ∅) D c (taken ℓ a i) m {0}
+
+private theorem ready_inside {m : WithTop ℕ} {c : T.Tr ((model ℕ).lab K)}
+    (h : Inside m D ℓ a i c) : Ready D c (taken ℓ a i) :=
+  h.safeD.conseq (fun _ => Set.subset_univ _) (fun _ _ hx => hx.choose_spec)
+
+private theorem release_total (m : WithTop ℕ) (hl : ℓ ∈ D) : Inside m D ℓ a i (after ℓ (.num i)) := by
+  refine Machine.safeDTot_releaseRev (cl := LCell.full true (protects a (.num i)))
     (supports_releaseN hl ret_sup) rfl (thr_precise _) taken_join (pR := statePart (Heap.single a (.num i)))
-    rfl (join_emp _) (fun _ _ => Machine.safeD_retRev ret_sup trivial)
+    rfl (join_emp _) (fun _ => thr_noHeld (protects a (.num i)) _ rfl) ?_
+  intro v j
+  obtain rfl := join_func j (join_comm (join_emp _))
+  refine Machine.safeDTot_retRev ret_sup ?_
+  change (_, Obs.obs m (({0} : Finset ℕ).erase 0)) = input ℓ a (.obs m ∅) (.num i) ∧ _
+  rw [Finset.erase_singleton]
+  exact ⟨rfl, fun h => nomatch h⟩
 
 private theorem middle_node (ℓ a : ℕ) :
     middle ℓ a = Tree.node (⟨.inl (.inl SEOpD16.read), a⟩ : (thrSigF ℕ T.Fml (model ℕ).sig).Act)
@@ -103,23 +119,37 @@ private theorem middle_node (ℓ a : ℕ) :
     exact (congrArg (fun r => Tree.bind r d) (Tree.thrF_ret b)).trans (Tree.ret_bind b d)
   exact op (.inl SEOpD16.read) a (after ℓ)
 
-private theorem middle_ready (hl : ℓ ∈ D) (ha : a ∈ D) : Ready D (middle ℓ a) (taken ℓ a i) := by
+private theorem middle_total (m : WithTop ℕ) (hl : ℓ ∈ D) (ha : a ∈ D) : Inside m D ℓ a i (middle ℓ a) := by
   have hs := middle_sup hl ha
   rw [middle_node] at hs ⊢
-  refine Machine.safeD_baseRev hs (fun g w j => ?_)
+  refine Machine.safeDTot_baseRev hs (fun g w j => ?_)
   have h : w.val a = some (.num i) := Heap.join_val (h := Heap.single a (.num i)) j (single_val_self ..)
   obtain ⟨_, defined, _⟩ := (SSA.Std.mt_read_iff h).mpr ⟨rfl, rfl, rfl⟩
-  refine ⟨fun bad => Option.some_ne_none _ (defined.symm.trans bad), fun B b w' step _ => ?_⟩
+  refine ⟨fun bad => Option.some_ne_none _ (defined.symm.trans bad), fun _ => mt_not_blocked _ _,
+    fun B b w' step _ => ?_⟩
   obtain ⟨_, val, rfl⟩ := (SSA.Std.mt_read_iff h).mp step
   subst b
-  exact ⟨_, j, release_ready (Finset.mem_union_left _ (Finset.mem_union_left _ hl))⟩
+  exact ⟨_, j, release_total m (Finset.mem_union_left _ (Finset.mem_union_left _ hl))⟩
+
+/-- With a positive ceiling and no levels held, the probe has the
+threadwise total triple directly. -/
+theorem probe_total {m : WithTop ℕ} (pos : 0 < m) (hl : ℓ ∈ D) (ha : a ∈ D) :
+    SafePT (post ℓ a (.obs m ∅)) D (probe ℓ a) (input ℓ a (.obs m ∅) (.num i)) m ∅ := by
+  refine Machine.safeDTot_acquireRev (cl := LCell.full false (protects a (.num i)))
+    (supports_acquireN hl (middle_sup hl ha)) rfl (join_comm (join_emp _)) (fun _ => ⟨pos, by simp⟩) ?_
+  intro r mem p v j jv
+  obtain rfl : r = statePart (Heap.single a (.num i)) := mem
+  obtain rfl := join_func j (join_comm (join_emp _))
+  obtain rfl := join_func jv (join_comm taken_join)
+  exact middle_total m (Finset.mem_union_left _ hl) (Finset.mem_union_left _ ha)
 
 private theorem middle_eq (hl : ℓ ∈ D) (ha : a ∈ D) :
     EquivRet (model ℕ).Mt T.sem D (middle ℓ a) (after ℓ (.num i)) (taken ℓ a i) := by
   have e : Tree.bind (Tree.thrF (Tree.ret (.num i) : (model ℕ).T (Val ℕ))) (after ℓ) =
       after ℓ (.num i) := by rw [Tree.thrF_ret, Tree.ret_bind]
-  have hv := (middle_ready (i := i) hl ha).validRuns (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
-  have hv' := (release_ready (i := i) (a := a) hl).validRuns
+  have hv := (ready_inside (middle_total (i := i) 1 hl ha)).validRuns
+    (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
+  have hv' := (ready_inside (release_total (i := i) (a := a) 1 hl)).validRuns
     (fun _ _ _ => subset_rfl) (fun _ _ _ => subset_rfl)
   rw [← e] at hv' ⊢
   exact EquivR.bind_thrF_of_agreeNom_runs Heap.w1 mt_equivariant mt_noInvent T.sem_smul mt_not_blocked
@@ -161,7 +191,7 @@ theorem probe_eq (hl : ℓ ∈ D) (ha : a ∈ D) :
     ⟨lift (middle_sup hl ha) hs (fun _ sub => (middle_eq (sub hl) (sub ha)).1),
      lift hs (middle_sup hl ha) (fun _ sub => (middle_eq (sub hl) (sub ha)).2)⟩
   have safe : Ready D (acquireN ℓ (after ℓ (.num i))) p :=
-    with_acquire hl hs (fun _ sub => release_ready (sub hl))
+    with_acquire hl hs (fun _ sub => ready_inside (release_total 1 (sub hl)))
   have ret : Ready D (Tree.ret (.num i)) p := Machine.safeD_retRev ret_sup trivial
   exact eq.trans (EquivR.acquire_release Heap.w1 mt_equivariant T.sem_smul
     (fun _ _ _ => subset_rfl) (join_comm (join_emp p)) safe ret)

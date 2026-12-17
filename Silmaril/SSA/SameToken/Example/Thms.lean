@@ -54,5 +54,13 @@ theorem counterexample (different : i ≠ j) (allowed : o.Allows 0 O) (ℓ a : �
     Pointwise (post ℓ a o) s (probe ℓ a) P ∧ ¬ Uniform (post ℓ a o) s (probe ℓ a) P :=
   Proofs.counterexample different allowed ℓ a s
 
+/-- Exact boundary for the two numerical contents with explicit
+tokens and no held levels. In particular the initial top ceiling
+permits the probe itself as a common witness. -/
+theorem uniform_iff (different : i ≠ j) (m : WithTop ℕ) (ℓ a : ℕ) (s : Finset ℕ) :
+    Uniform (post ℓ a (.obs m ∅)) s (probe ℓ a)
+      ({input ℓ a (.obs m ∅) (.num i)} ∪ {input ℓ a (.obs m ∅) (.num j)}) ↔ 0 < m :=
+  Proofs.uniform_iff different m ℓ a s
+
 end
 end SSA.Pool.SameToken.Example

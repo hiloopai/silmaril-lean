@@ -28,5 +28,11 @@ theorem probe_eq (hl : ℓ ∈ D) (ha : a ∈ D) :
     EquivRet (model ℕ).Mt T.sem D (probe ℓ a) (Tree.ret (.num i)) (input ℓ a o (.num i)).1 :=
   Proofs.probe_eq hl ha
 
+/-- With a positive ceiling and no levels held, the probe has the
+threadwise total triple directly. -/
+theorem probe_total {m : WithTop ℕ} (pos : 0 < m) (hl : ℓ ∈ D) (ha : a ∈ D) :
+    SafePT (post ℓ a (.obs m ∅)) D (probe ℓ a) (input ℓ a (.obs m ∅) (.num i)) m ∅ :=
+  Proofs.probe_total pos hl ha
+
 end
 end SSA.Pool.SameToken.Example
