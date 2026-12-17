@@ -27,14 +27,22 @@ namespace Proofs
 open _root_.SSA.Std (Body single_inj set_single writeAD16 step_write_iffD16)
 variable {X Y : Type}
 
-private theorem bind_flip (l r : (thr ℕ).Tr X) (k : X → (thr ℕ).Tr Y) :
+theorem bind_flip (l r : (thr ℕ).Tr X) (k : X → (thr ℕ).Tr Y) :
     Tree.bind (flip l r) k = flip (Tree.bind l k) (Tree.bind r k) := by
   erw [flip, Tree.bind_node, flip]
   refine congrArg _ (funext ?_)
   rintro (_ | _) <;> rfl
 
 theorem count_eq (n : ℕ) :
-    run (.count n) = flip (run (.count (n + 1))) (run (.spend n)) := by
+    run (.count n) = flip (run (.count (n + 1))) (run (.trial n)) := by
+  conv_lhs => rw [run, Tree.dagger_fix, body, bind_flip, Tree.ret_bind, Tree.ret_bind]
+  rfl
+
+theorem trial_eq (n : ℕ) : run (.trial n) = flip (run (.spend n)) (run (.count 0)) := by
+  conv_lhs => rw [run, Tree.dagger_fix, body, bind_flip, Tree.ret_bind, Tree.ret_bind]
+  rfl
+
+theorem extra_eq : run .extra = flip (run .serve) (run (.count 0)) := by
   conv_lhs => rw [run, Tree.dagger_fix, body, bind_flip, Tree.ret_bind, Tree.ret_bind]
   rfl
 
@@ -42,16 +50,21 @@ theorem idle_eq : run (.spend 0) = flip (run (.spend 0)) (run (.spend 0)) := by
   conv_lhs => rw [run, Tree.dagger_fix, body, bind_flip, Tree.ret_bind]
   rfl
 
-theorem spend_eq (n : ℕ) : run (.spend (n + 1)) = send (run (.spend n)) := by
-  conv_lhs => rw [run, Tree.dagger_fix, body]
+theorem bind_send (c : (thr ℕ).Tr X) (k : X → (thr ℕ).Tr Y) :
+    Tree.bind (send c) k = send (Tree.bind c k) := by
   unfold send acquireN setOne releaseN
   erw [Tree.bind_node]
   refine congrArg _ (funext fun _ => ?_)
   erw [Tree.bind_node]
   refine congrArg _ (funext fun _ => ?_)
   erw [Tree.bind_node]
-  refine congrArg _ (funext fun _ => ?_)
-  erw [Tree.ret_bind]
+
+theorem spend_eq (n : ℕ) : run (.spend (n + 1)) = send (run (.spend n)) := by
+  conv_lhs => rw [run, Tree.dagger_fix, body, bind_send, Tree.ret_bind]
+  rfl
+
+theorem serve_eq : run .serve = send (run .serve) := by
+  conv_lhs => rw [run, Tree.dagger_fix, body, bind_send, Tree.ret_bind]
   rfl
 
 theorem unequal : data (.num 0) ≠ data (.num 1) := by

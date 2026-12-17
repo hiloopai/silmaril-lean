@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.LocalDivergence.Runs.LockBudget.Defs
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Send
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Facts
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Start
 
 /-!
@@ -44,47 +45,50 @@ private theorem lift_walk {s t : Finset ℕ × Config × Phase} (a : system.SRea
     cases st with
     | mk fit turn fresh => exact .mk fit turn fresh
 
-private theorem prepend {Z : Type} {S : Sys Z} {s t : Z} {n : ℕ} (path : S.SReach s t)
+private theorem prepend {Z : Type} {S : Sys Z} {s t : Z} {n : ℕ} (path : S.Reach s t)
     (win : Can S n t) : Can S n s := by
   induction path with
   | refl => exact win
-  | tail _ e ih => exact ih (.pre (.inl e) win)
+  | tail _ e ih => exact ih (.pre e win)
 
 private abbrev reset : Letter observer := ⟨_, _, _, _, _, _, rfl, rfl, .clear⟩
 private abbrev give : Letter observer := ⟨_, _, _, _, _, _, rfl, rfl, .unlock⟩
+
+theorem block {u v : Stage} (h : run u = send (run v)) (D : Finset ℕ) (i : ℕ) :
+    ∃ K a b, scheduled.SReach (D, atStage u, ⟨.wait, [], i⟩) a ∧
+      scheduled.move a true b ∧ scheduled.Reach b (K, atStage v, ⟨.wait, [], i + 1⟩) := by
+  obtain ⟨V, path, z, fit⟩ := send_block h D
+  let c := run v
+  let σ := one signal c (share false)
+  let H := signal.lkIns 0 (predicate, .held)
+  let ρ := σ.withTbl H
+  have a := acquire (.num 1) (T := signal) (FMap.val_insert_self _ _ _)
+  obtain ⟨y, good⟩ := a.fitsAt_env (σ := σ) trivial fit
+  let A := V ∪ ∅ ∪ supp z.1
+  have mark : scheduled.move (V, σ, ⟨.wait, [], i⟩) true (A, ρ, ⟨.clear, [reset, give], i + 1⟩) :=
+    .mk fit (Read.block _ rfl i) (.node (.node trivial a) (by simp [Lbl.new])) ⟨_, good⟩ (by simp)
+  obtain ⟨w, f⟩ := clear_fit good
+  let B := A ∪ ∅ ∪ supp y.1
+  have clear : scheduled.move (A, ρ, ⟨.clear, [reset, give], i + 1⟩) false (B, ρ, ⟨.unlock, [give], i + 1⟩) :=
+    .mk good (Read.letter reset [give] _) (.quiet rfl) ⟨_, f⟩ (by simp)
+  have b := release (.num 0) (T := H) (FMap.val_insert_self _ _ _)
+  have same : H.lkIns 0 (predicate, .free (data (.num 0))) = table := by
+    unfold H signal table
+    rw [Tbl.lkIns_lkIns, Tbl.lkIns_lkIns]
+  rw [same] at b
+  let U := B ∪ ∅ ∪ supp w.1
+  have sendBack : scheduled.move (B, ρ, ⟨.unlock, [give], i + 1⟩) false
+      (U, atStage v, ⟨.wait, [], i + 1⟩) :=
+    .mk f (Read.letter give [] _) (.node (.node trivial b) (by simp [Lbl.new])) (fit_stage _) (by simp)
+  exact ⟨U, _, _, lift_walk path i, mark, (Sys.Reach.move clear).trans (.move sendBack)⟩
 
 private theorem spend (n : ℕ) (D : Finset ℕ) (i : ℕ) :
     Can scheduled n (D, atStage (.spend n), ⟨.wait, [], i⟩) := by
   induction n generalizing D i with
   | zero => exact .zero
   | succ n ih =>
-    obtain ⟨V, path, z, fit⟩ := send_block n D
-    apply prepend (lift_walk path i)
-    let c := run (.spend n)
-    let σ := one signal c (share false)
-    let H := signal.lkIns 0 (predicate, .held)
-    let ρ := σ.withTbl H
-    have a := acquire (.num 1) (T := signal) (FMap.val_insert_self _ _ _)
-    obtain ⟨y, good⟩ := a.fitsAt_env (σ := σ) trivial fit
-    let A := V ∪ ∅ ∪ supp z.1
-    have mark : scheduled.move (V, σ, ⟨.wait, [], i⟩) true (A, ρ, ⟨.clear, [reset, give], i + 1⟩) :=
-      .mk fit (Read.block _ rfl i) (.node (.node trivial a) (by simp [Lbl.new])) ⟨_, good⟩ (by simp)
-    apply Can.more mark
-    obtain ⟨w, f⟩ := clear_fit good
-    let B := A ∪ ∅ ∪ supp y.1
-    have clear : scheduled.move (A, ρ, ⟨.clear, [reset, give], i + 1⟩) false (B, ρ, ⟨.unlock, [give], i + 1⟩) :=
-      .mk good (Read.letter reset [give] _) (.quiet rfl) ⟨_, f⟩ (by simp)
-    apply Can.pre (.inr ⟨false, clear⟩)
-    have b := release (.num 0) (T := H) (FMap.val_insert_self _ _ _)
-    have same : H.lkIns 0 (predicate, .free (data (.num 0))) = table := by
-      unfold H signal table
-      rw [Tbl.lkIns_lkIns, Tbl.lkIns_lkIns]
-    rw [same] at b
-    let U := B ∪ ∅ ∪ supp w.1
-    have sendBack : scheduled.move (B, ρ, ⟨.unlock, [give], i + 1⟩) false
-        (U, atStage (.spend n), ⟨.wait, [], i + 1⟩) :=
-      .mk f (Read.letter give [] _) (.node (.node trivial b) (by simp [Lbl.new])) (fit_stage _) (by simp)
-    exact .pre (.inr ⟨_, sendBack⟩) (ih U (i + 1))
+    obtain ⟨K, _, _, p, mark, q⟩ := block (spend_eq n) D i
+    exact prepend p.reach (.more mark (prepend q (ih K (i + 1))))
 
 theorem spend_marks (n : ℕ) (D : Finset ℕ) : Can scheduled n (D, atStage (.spend n), ⟨.wait, [], 0⟩) :=
   spend n D 0
@@ -97,12 +101,23 @@ theorem many (D : Finset ℕ) (n : ℕ) : Many scheduled (D, atStage (.count n),
     | zero => exact ⟨D, .refl⟩
     | succ k ih =>
       obtain ⟨V, p⟩ := ih
-      obtain ⟨K, go⟩ := select (n + k) V true
+      obtain ⟨K, go⟩ := select (count_eq (n + k)) V true
       exact ⟨K, p.tail (wait_step go 0)⟩
   intro k
   obtain ⟨V, p⟩ := path k
-  obtain ⟨U, commit⟩ := select (n + k) V false
-  exact prepend (p.tail (wait_step commit 0)) (can_le (spend_marks (n + k) U) (by omega))
+  obtain ⟨A, test⟩ := select (count_eq (n + k)) V false
+  obtain ⟨U, commit⟩ := select (trial_eq (n + k)) A true
+  have committed := Sys.SReach.reach ((p.tail (wait_step test 0)).tail (wait_step commit 0))
+  exact prepend committed (can_le (spend_marks (n + k) U) (by omega))
+
+theorem unlimited : scheduled.Inf (names, atStage .extra, ⟨.wait, [], 0⟩) := by
+  obtain ⟨V, first⟩ := select extra_eq names true
+  apply Sys.Inf.of_reach (.step (wait_step first 0))
+  let P := fun s => ∃ D i, scheduled.Reach s (D, atStage .serve, ⟨.wait, [], i⟩)
+  refine ⟨P, ⟨V, 0, .refl _⟩, ?_⟩
+  rintro t ⟨D, i, walk⟩
+  obtain ⟨K, a, b, path, mark, back⟩ := block serve_eq D i
+  exact ⟨a, b, walk.trans path.reach, mark, K, i + 1, back⟩
 
 end Proofs
 end

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.LocalDivergence.Runs.LockBudget.Defs
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Flip
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Facts
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.LockBudget.Start
 
@@ -40,44 +41,20 @@ private theorem act {σ ρ : Config} {N} (fit : Fits (thr ℕ).sem σ (share fal
 
 theorem fit_stage (s : Stage) : Fits (thr ℕ).sem (atStage s) (share false) := fits_one_iff.mp fits
 
-theorem select (n : ℕ) (D : Finset ℕ) (opt : Bool) :
-    ∃ V, system.step (D, atStage (.count n), .wait)
-      (V, atStage (if opt then .count (n + 1) else .spend n), .wait) := by
-  let σ := atStage (.count n)
-  let s := (model ℕ).flipS
-  obtain ⟨_, fit⟩ := fit_stage (.count n)
-  have h : σ.pool.val 2 = some (run (.count n), share false) := FMap.val_single_self _ _
-  obtain ⟨g, parts, j⟩ := fit.prod.take (Cfg.thr_mem_slots.mpr (FMap.mem_dom_of_eq_some h))
-  rw [Cfg.part_thr_of h] at j
-  have st : ∀ w, (model ℕ).Mt.ActStep s.ch w ∅ (if opt then s.l else s.r) w := by
-    intro w
-    refine ⟨_, s.step_eq w, ?_, Finset.empty_subset _, by simp⟩
-    cases opt
-    · exact .inr rfl
-    · exact .inl rfl
-  have node := h
-  rw [count_eq] at node
-  have step := Step.base (sem := (thr ℕ).sem) node parts j (st _) j.1
-  let u := run (if opt then .count (n + 1) else .spend n)
-  have e : Sum.elim (fun _ => run (.count (n + 1))) (fun _ => run (.spend n))
-      (if opt then s.l else s.r) = u := by cases opt <;> rfl
-  erw [e] at step
-  obtain ⟨V, a, _⟩ := act (fit_stage _) step D
-  refine ⟨V, ?_⟩
-  have next : σ.setThr 2 u (share false) = one table u (share false) := one_setThr table ..
-  erw [next] at a
-  exact a
+theorem select {u x y : Stage} (eq : run u = flip (run x) (run y)) (D : Finset ℕ) (opt : Bool) :
+    ∃ V, system.step (D, atStage u, .wait) (V, atStage (if opt then x else y), .wait) := by
+  obtain ⟨_, fit⟩ := fit_stage u
+  exact ⟨_, branch (E := observer) (q := .wait) eq fit opt⟩
 
-theorem send_block (n : ℕ) (D : Finset ℕ) :
-    ∃ V, system.SReach (D, atStage (.spend (n + 1)), .wait)
-      (V, one signal (run (.spend n)) (share false), .wait) ∧
-      Fits (thr ℕ).sem (one signal (run (.spend n)) (share false)) (share false) := by
-  let c := run (.spend n)
-  let σ := atStage (.spend (n + 1))
+theorem send_block {u v : Stage} (e : run u = send (run v)) (D : Finset ℕ) :
+    ∃ V, system.SReach (D, atStage u, .wait) (V, one signal (run v) (share false), .wait) ∧
+      Fits (thr ℕ).sem (one signal (run v) (share false)) (share false) := by
+  let c := run v
+  let σ := atStage u
   let w := one locked (setOne (releaseN 0 c)) (holding (.num 0))
   let r := one locked (releaseN 0 c) (holding (.num 1))
   have e : σ.pool.val 2 = some (send c, share false) := by
-    rw [show send c = run (.spend (n + 1)) from (spend_eq n).symm]
+    rw [show send c = run u from e.symm]
     exact FMap.val_single_self _ _
   have start : Step (model ℕ).Mt (thr ℕ).sem σ (share false) 2 ∅ (supp (data (.num 0))) w := by
     have id : (σ.withTbl locked).setThr 2 (setOne (releaseN 0 c)) (holding (.num 0)) = w := one_setThr table ..

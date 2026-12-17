@@ -42,7 +42,10 @@ def table := (heldTbl (W := Heap ℕ) 0 predicate).lkIns 0 (predicate, .free (da
 committed, the budget can never be increased. -/
 inductive Stage
   | count (n : ℕ)
+  | trial (n : ℕ)
   | spend (n : ℕ)
+  | extra
+  | serve
 
 instance : Nominal ℕ Stage := Nominal.discrete _ _
 
@@ -55,11 +58,20 @@ def setOne {X} (c : (thr ℕ).Tr X) : (thr ℕ).Tr X :=
 def send {X} (c : (thr ℕ).Tr X) : (thr ℕ).Tr X := acquireN 0 (setOne (releaseN 0 c))
 
 def body : Stage → (thr ℕ).Tr (Unit ⊕ Stage)
-  | .count n => flip (Tree.ret (.inr (.count (n + 1)))) (Tree.ret (.inr (.spend n)))
+  | .count n => flip (Tree.ret (.inr (.count (n + 1)))) (Tree.ret (.inr (.trial n)))
+  | .trial n => flip (Tree.ret (.inr (.spend n))) (Tree.ret (.inr (.count 0)))
+  | .extra => flip (Tree.ret (.inr .serve)) (Tree.ret (.inr (.count 0)))
+  | .serve => send (Tree.ret (.inr .serve))
   | .spend 0 => flip (Tree.ret (.inr (.spend 0))) (Tree.ret (.inr (.spend 0)))
   | .spend (n + 1) => send (Tree.ret (.inr (.spend n)))
 
 abbrev run := Tree.dagger body
+
+/-- Cap the perpetual sender, leaving the finite branch intact. -/
+def fallback : Stage → (thr ℕ).Tr Unit
+  | .extra => run (.count 0)
+  | .serve => run (.spend 0)
+  | s => run s
 
 /-- The observer can acquire only when it would receive a one.
 It resets the value to zero before releasing the lock. -/

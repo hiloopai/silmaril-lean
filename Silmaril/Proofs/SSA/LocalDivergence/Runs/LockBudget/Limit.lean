@@ -153,7 +153,7 @@ theorem cap {D : Finset ℕ} {n k : ℕ}
     (blank (R := predicate) (FMap.val_insert_self _ _ _) a).elim⟩
 
 private def Waiting (s : State) :=
-  ∃ n, Solo s.2.1 (run (.count n)) ∧ s.2.2 = .wait ∧ ¬ Charged s.2.1
+  ∃ n, (Solo s.2.1 (run (.count n)) ∨ Solo s.2.1 (run (.trial n))) ∧ s.2.2 = .wait ∧ ¬ Charged s.2.1
 
 private theorem no_move (a : Waiting s) (h : system.move s b t) : False := by
   obtain ⟨_, _, wait, no⟩ := a
@@ -162,7 +162,7 @@ private theorem no_move (a : Waiting s) (h : system.move s b t) : False := by
 
 theorem disabled (D : Finset ℕ) (n : ℕ) (b : Bool) (t : Finset ℕ × Config × Phase) :
     ¬ system.move (D, Cfg.one table 2 (run (.count n)) (share false) none, .wait) b t :=
-  no_move ⟨n, alone _, rfl, blank (R := predicate) (FMap.val_insert_self _ _ _)⟩
+  no_move ⟨n, .inl (alone _), rfl, blank (R := predicate) (FMap.val_insert_self _ _ _)⟩
 
 private theorem transition (h : system.tr s t) (a : Waiting s) :
     Waiting t ∨ ∃ n, Reserve t.2.1 n := by
@@ -171,13 +171,21 @@ private theorem transition (h : system.tr s t) (a : Waiting s) :
   · exact (no_move a mv).elim
   obtain ⟨n, solo, wait, no⟩ := a
   obtain ⟨⟨c, p⟩, ht⟩ := FMap.mem_dom_iff.mp st.mem_pool
-  obtain ⟨rfl, eq⟩ := solo _ _ _ ht
-  subst c
-  rw [count_eq] at ht
-  obtain ⟨_, _, reply, _, _, _, _, _, _, _, rfl⟩ := st.base_inv ht
-  cases reply
-  · exact .inl ⟨n + 1, put solo _ _, wait, no⟩
-  · exact .inr ⟨n, _, n, put solo _ _, .entry n, le_rfl, fun a => (no a).elim⟩
+  rcases solo with chosen | trial
+  · obtain ⟨rfl, eq⟩ := chosen _ _ _ ht
+    subst c
+    rw [count_eq] at ht
+    obtain ⟨_, _, reply, _, _, _, _, _, _, _, rfl⟩ := st.base_inv ht
+    cases reply
+    · exact .inl ⟨n + 1, .inl (put chosen _ _), wait, no⟩
+    · exact .inl ⟨n, .inr (put chosen _ _), wait, no⟩
+  · obtain ⟨rfl, eq⟩ := trial _ _ _ ht
+    subst c
+    rw [trial_eq] at ht
+    obtain ⟨_, _, reply, _, _, _, _, _, _, _, rfl⟩ := st.base_inv ht
+    cases reply
+    · exact .inr ⟨n, _, n, put trial _ _, .entry n, le_rfl, fun a => (no a).elim⟩
+    · exact .inl ⟨0, .inl (put trial _ _), wait, no⟩
 
 open Sys.MarkBudget
 
@@ -186,7 +194,7 @@ theorem after_mark (r : system.Reach (names, initial, .wait) s) (mv : system.mov
   have inv : Waiting s ∨ ∃ n, Reserve s.2.1 n := by
     clear mv
     induction r with
-    | refl => exact .inl ⟨0, alone _, rfl, blank (R := predicate) (FMap.val_insert_self _ _ _)⟩
+    | refl => exact .inl ⟨0, .inl (alone _), rfl, blank (R := predicate) (FMap.val_insert_self _ _ _)⟩
     | tail _ e ih =>
       rcases ih with ok | ⟨n, ok⟩
       · exact transition e ok

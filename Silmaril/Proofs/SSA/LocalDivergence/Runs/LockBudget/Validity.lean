@@ -115,10 +115,7 @@ private theorem post (s : Stage) : valid (send (next s)) (share false) := by
   exact (store v).mono Finset.subset_union_left
 
 private theorem round (s : Stage) : valid (body s) (share false) := by
-  rcases s with n | (_ | n)
-  · exact choose _ _
-  · exact choose _ _
-  · exact post _
+  rcases s with n | n | (_ | n) | _ | _ <;> first | exact choose _ _ | exact post _
 
 theorem validity (s : Stage) : ValidRuns (model ℕ).Mt (thr ℕ).sem
     (fun _ => ∅) (fun _ => ∅) names (run s) (share false) := by
