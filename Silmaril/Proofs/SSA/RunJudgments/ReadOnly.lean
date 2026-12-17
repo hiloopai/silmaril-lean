@@ -88,8 +88,8 @@ theorem ro_dagger [Nominal A X] [Nominal A Y]
     obtain ⟨le,v⟩ := atB z a
     exact ⟨le.mono hd, v.mono hd⟩
   have le : Pool.LeRet M sem D (Tree.dagger c x) (Tree.dagger f x) p := by
-    refine Pool.LeRet.dagger_runs (J := fun _ => B) hw hmach he hi hs
-      (fun _ _ _ => subset_rfl) support hf ?_ ?_ ?_
+    refine Pool.LeRet.dagger_of_body_runs (J := fun _ => B) hw hmach he hi hs
+      support hf ?_ ?_ ?_
       (Finset.Subset.refl D) (Tree.supports_ret_iff.mpr (fun σ fix => smul_eq_of_fixes_supp (fun n hn => fix n (hx hn)))) ⟨hm,hx,rfl⟩
     · intro K z r hd _ h
       obtain ⟨le,v⟩ := bounds K z r hd h
