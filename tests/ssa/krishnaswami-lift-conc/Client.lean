@@ -54,4 +54,18 @@ theorem validSide (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (fun h => nomatch h) (fun h => nomatch h) (fun h => nomatch h)
     (sideTyping (𝓔 := 𝓔) (Ax := Ax) .part)
 
+/-- Remove a ghost observation in front of an embedded computational body.
+The effect of the new partial typing retains all promises of the input effect. -/
+theorem discardObservation {A : S.Ty} (Q : Assn I.toInterpretation (A :: Γ))
+    (u : LTm S ξ.ctx l .reg) {ε : 𝓔.E Γ}
+    (h : Ref.CDerOn Sg.lift 𝓔 Ax (fun _ => CRuleD16.NoRoInv)
+      (.reg .part L (.observe A Q (Designated.LTm.embAt T ξ.g u)) P ε)) :
+    Ref.CDer Sg.lift 𝓔 Ax (.eqReg false L (.observe A Q (Designated.LTm.embAt T ξ.g u))
+      (Designated.LTm.embAt T ξ u) P) ∧
+    ∃ ε' : 𝓔.E Γ, Ref.CDerOn Sg.lift 𝓔 Ax (fun _ => CRuleD16.NoRoInv)
+      (.reg .part L (Designated.LTm.embAt T ξ u) P ε') ∧ (𝓔.fx ε').le (𝓔.fx ε) :=
+  Ref.CDerOn.erase_reg CRuleD16.noRoInv_of_isGen CRuleD16.not_noRoInv
+    (fun e => e.2.1 rfl) (fun e => e.2.2 rfl) CRuleD16.hasPart_noRoInv h (Mode.Below.refl _)
+    (CTm.erase_embAt (ξ := ξ.g (A := A)) u)
+
 end SSA.V2cf150ea.Client
