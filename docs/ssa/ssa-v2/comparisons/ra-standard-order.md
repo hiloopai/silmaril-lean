@@ -16,6 +16,8 @@ The proofs here are independent Silmaril contributions. They use
 [his soundness theorems](krishnaswami-sound-runs.md), the
 [standard SC interpretation](standard-semorder.md) and
 [closed RA adequacy](closed-over-plus.md).
+For the inductive version and a repair of the invariant rule,
+see [native RA typing with inductive determinacy](ra-inductive-order.md).
 
 ## From a typing or equation
 

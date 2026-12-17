@@ -47,13 +47,62 @@ completion entails a base exit. Totality supplies a solo return.
 Determinacy lets the replay use **any** solo completion. These facts do
 not assert termination of all trees or schedules.
 
+## Refinement and auxiliary names
+
+Both conditions have the following laws under W1 and equivariance
+of the machine and formula semantics.
+
+| Law | Premises and result |
+| --- | --- |
+| [`.of_le` (T2)][order] | From `LeRet c d` and replay at `d`, obtain replay at `c`. The revised law also takes `NbR` at `c` with the empty stop post. |
+| [`.forget` (T3)][reserve] | If `D` supports the code, replace the minimum reservation `D ∪ s` by `D`. The part can use further names at a fitting start. |
+| [`.reverse_of_quiet` (T7)][order] | Given `LeRet c d`, replay and nonblocking at `d`, and no autonomous divergence at any fitting quiet start of `d`, conclude `LeRet d c`. |
+
+For T2, freeze moves to transfer the exact endpoint from the lower to
+the upper thread. More and fewer names reconcile the two final
+reservations. For revised T2, `DetThruDone.not_div_of_return` excludes
+divergence whenever the upper thread has a clean solo return. A lower
+thread that cannot diverge or block reaches an empty pool. Its endpoint
+transfers to the upper thread and must therefore be clean.
+
+For T3, enlarging the reservation can change freshly chosen names.
+Replay is transported back under a permutation fixing the original
+names. The observer is again free to move. For T7, the quiet observer
+owns the original observer's part. The lower thread reaches an empty
+endpoint. From there it can replay all the upper thread's observations.
+Upper nonblocking gives the separate comparison of joint deadlock.
+Nondivergence is essential even on the [standard heap][conv].
+
+## Determinacy (T6)
+
+Both [`.of_single` laws][witness] use T1, T2 and T3 with the historical
+`SSA.Pool.DetR`, which supplies a deterministic base bound at a finite
+enlargement. They take W1, equivariance, no invention, persistence for
+all actions, I0 and code support. The same hypotheses give nonblocking
+from this witness.
+
+Import [`Silmaril.SSA.DeterministicThrough.Model.Thms`][model] for
+`SSA.V4b3f8f5b.SC.Pool.DetR`, the inductive version.
+
+* `.of_model` takes the single-witness sequencing and loop laws
+  `SSA.SC.DetSeq` and `SSA.SC.DetLoop` on a designated model.
+* `.standard` needs only code support and inductive determinacy on
+  the standard SC heap. The [released equivalence][iff] supplies the
+  witness. No bind or loop law for arbitrary replay predicates is used.
+
+The [model client][laws] removes a private reservation below a
+deterministic bound and derives two-way refinement given total-mode
+safety. Neither application assumes support of the input part at `D`.
+
 ## Reproduce the checks
 
 ```sh
-p=Silmaril.SSA.DeterministicThrough.Thms
+p=Silmaril.SSA.DeterministicThrough.Model.Thms
+k=Silmaril.SSA.Krishnaswami
 d=tests/ssa/deterministic-through
-make check CHECK_TARGETS="+$p"
+make check CHECK_TARGETS="+$p +${k}DetRuns.Thread.EffRBind.Thms +${k}PoolRunsTot.Thread.PoolTotDiv.Thms"
 lake env lean -DautoImplicit=false -DwarningAsError=true "$d/Base.lean"
+lake env lean -DautoImplicit=false -DwarningAsError=true "$d/Laws.lean"
 lake env lean -DautoImplicit=false -DwarningAsError=true --run "$d/Audit.lean"
 lake env leanchecker --fresh "$p"
 ```
@@ -65,3 +114,10 @@ lake env leanchecker --fresh "$p"
 [ref]: ../../../../Silmaril/SSA/Refinement/DeterministicPools/Through/Thms.lean
 [client]: ../../../../tests/ssa/deterministic-through/Base.lean
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
+[order]: ../../../../Silmaril/SSA/DeterministicThrough/Order/Thms.lean
+[reserve]: ../../../../Silmaril/SSA/DeterministicThrough/Reservation/Thms.lean
+[witness]: ../../../../Silmaril/SSA/DeterministicThrough/Witness/Thms.lean
+[model]: ../../../../Silmaril/SSA/DeterministicThrough/Model/Thms.lean
+[iff]: ../../../../Silmaril/SSA/KrishnaswamiDetRuns/Thread/Compatibility/Thms.lean
+[conv]: ../../../../tests/ssa/krishnaswami/DetConv.lean
+[laws]: ../../../../tests/ssa/deterministic-through/Laws.lean
