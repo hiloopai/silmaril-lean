@@ -72,4 +72,43 @@ theorem sc_step (h : Heap A) {d : Pool A} {n : Heap A} :
     · rw [← joined_pool l a f]
       exact .join (parent_both f) (ready f)
 
+theorem ra_three {C D : Finset A} {u v w : Mem A} {d e f : Pool A × Views A} :
+    (RPoolStep (Atomic.mach A) (Phase.race.pool l a, Phase.race.views V l a t)
+        (Phase.race.mem m V l t ht) B d u ∧
+      RPoolStep (Atomic.mach A) d u C e v ∧ RPoolStep (Atomic.mach A) e v D f w) ↔
+    B = ∅ ∧ C = ∅ ∧ D = ∅ ∧ ∃ i,
+      d = ((Phase.won i).pool l a, (Phase.won i).views V l a t) ∧ u = (Phase.won i).mem m V l t ht ∧
+      e = ((Phase.retry i).pool l a, (Phase.retry i).views V l a t) ∧ v = u ∧
+      f = ((Phase.both i).pool l a, (Phase.both i).views V l a t) ∧ w = (Phase.both i).mem m V l t ht := by
+  constructor
+  · rintro ⟨s₁, s₂, s₃⟩
+    obtain ⟨b, _, win, rfl, rfl⟩ := (ra_step l a m V t ht).1 s₁
+    obtain ⟨c, _, miss, rfl, rfl⟩ := (ra_step l a m V t ht).1 s₂
+    obtain ⟨d, _, hit, rfl, rfl⟩ := (ra_step l a m V t ht).1 s₃
+    cases win; cases miss; cases hit
+    exact ⟨b, c, d, _, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · rintro ⟨rfl, rfl, rfl, i, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨(ra_step l a m V t ht).2 ⟨rfl, _, .win i, rfl, rfl⟩,
+      (ra_step l a m V t ht).2 ⟨rfl, _, .miss i, rfl, rfl⟩,
+      (ra_step l a m V t ht (p := .retry i)).2 ⟨rfl, _, .hit i, rfl, rfl⟩⟩
+
+theorem sc_three (h : Heap A) {C D : Finset A} {u v w : Heap A} {d e f : Pool A} :
+    ((strong A).PoolStep (Phase.race.pool l a) (Phase.race.heap h l) B d u ∧
+      (strong A).PoolStep d u C e v ∧ (strong A).PoolStep e v D f w) ↔
+    B = ∅ ∧ C = ∅ ∧ D = ∅ ∧ ∃ i,
+      d = (Phase.won i).pool l a ∧ u = h.set l (.num 1) ∧
+      e = (Phase.retry i).pool l a ∧ v = u ∧
+      f = (Phase.both i).pool l a ∧ w = h.set l (.num 2) := by
+  constructor
+  · rintro ⟨s₁, s₂, s₃⟩
+    obtain ⟨b, _, win, rfl, rfl⟩ := (sc_step l a h).1 s₁
+    obtain ⟨c, _, miss, rfl, rfl⟩ := (sc_step l a h).1 s₂
+    obtain ⟨d, _, hit, rfl, rfl⟩ := (sc_step l a h).1 s₃
+    cases win; cases miss; cases hit
+    exact ⟨b, c, d, _, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  · rintro ⟨rfl, rfl, rfl, i, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨(sc_step l a h).2 ⟨rfl, _, .win i, rfl, rfl⟩,
+      (sc_step l a h (p := .won i)).2 ⟨rfl, _, .miss i, rfl, rfl⟩,
+      (sc_step l a h (p := .retry i)).2 ⟨rfl, _, .hit i, rfl, rfl⟩⟩
+
 end SSA.CASCounterPair.Proofs

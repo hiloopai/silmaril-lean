@@ -91,6 +91,28 @@ theorem sc_step (h : Heap A) {d : Pool A} {g : Heap A} :
       B = ∅ ∧ ∃ q, Next p q ∧ d = q.pool l a ∧ g = q.heap h l :=
   Proofs.sc_step l a h
 
+/-- Exactly one mismatch separates the two successful CAS steps.
+No scheduling or freshness premise is needed at the post-fork state. -/
+theorem ra_three {C D : Finset A} {u v w : Mem A} {d e f : Pool A × Views A} :
+    (RPoolStep (Atomic.mach A) (Phase.race.pool l a, Phase.race.views V l a t)
+        (Phase.race.mem m V l t ht) B d u ∧
+      RPoolStep (Atomic.mach A) d u C e v ∧ RPoolStep (Atomic.mach A) e v D f w) ↔
+    B = ∅ ∧ C = ∅ ∧ D = ∅ ∧ ∃ i,
+      d = ((Phase.won i).pool l a, (Phase.won i).views V l a t) ∧ u = (Phase.won i).mem m V l t ht ∧
+      e = ((Phase.retry i).pool l a, (Phase.retry i).views V l a t) ∧ v = u ∧
+      f = ((Phase.both i).pool l a, (Phase.both i).views V l a t) ∧ w = (Phase.both i).mem m V l t ht :=
+  Proofs.ra_three l a m V t ht
+
+/-- The same two concrete paths in the view-free pool. -/
+theorem sc_three (h : Heap A) {C D : Finset A} {u v w : Heap A} {d e f : Pool A} :
+    ((strong A).PoolStep (Phase.race.pool l a) (Phase.race.heap h l) B d u ∧
+      (strong A).PoolStep d u C e v ∧ (strong A).PoolStep e v D f w) ↔
+    B = ∅ ∧ C = ∅ ∧ D = ∅ ∧ ∃ i,
+      d = (Phase.won i).pool l a ∧ u = h.set l (.num 1) ∧
+      e = (Phase.retry i).pool l a ∧ v = u ∧
+      f = (Phase.both i).pool l a ∧ w = h.set l (.num 2) :=
+  Proofs.sc_three l a h
+
 /-- Every phase has a counted RA exit for each allowed winner, and only
 those exits. Once the first CAS succeeds the return is fixed. -/
 theorem ra_tail {d : ℕ} {x : Val A} :
