@@ -2,6 +2,7 @@ module
 
 import Silmaril.SSA.RunEffects.Reserved.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.Example.Thms
+import Silmaril.SSA.Refinement.UniformSwap.Example.Thms
 
 /-! Use Neel Krishnaswami's standard signature, a derived write,
 and the §7 interpretation. See `docs/ssa/ssa-v2/reserved-effects.md`. -/
@@ -58,5 +59,31 @@ example {Γ : Ctx SSA.Std.sigD16} {l : SSA.Std.sigD16.LTy} (L : LTyR (thr ℕ).p
     EffAtR .det L D c q ∧ NbR (model ℕ).Mt (thr ℕ).sem (fun _ => ∅) D c q.1 :=
   ⟨⟨tag, s, bound⟩, DetR.nb Heap.w1 (Model.mt_equivariant SSA.Std.equivariantD16)
     mt_not_blocked (thr ℕ).sem_smul tag.sup ⟨s, bound⟩⟩
+
+-- The round forks an empty child, joins it and discards its fresh ID.
+-- Strengthen the published square's empty effects to all three tags on
+-- every admitted input, including at a stoup with two exits.
+open Designated.SC.Std.UniformReserve.Fresh in
+example :
+    let all := fun B : SSA.Std.sigD16.Ty =>
+      LTyR.arr (I := (thr ℕ).parts) (Γ := []) B ⟨fun _ => Set.univ, fun _ _ _ _ => trivial⟩ Fx.one
+    Lab .part (.prod (all .unit) (all .unit)) left (all tid) := by
+  intro all
+  have le : LabLe left right (all tid) := fun γ x q hq D hd hk =>
+    (UniformSwap.square_on_runs γ x q hq D hd hk).2.2.1
+  apply Lab.sub Heap.w1 le
+  have ret (γ : (model ℕ).env []) (x : (model ℕ).lab key) :
+      right.den γ x = Tree.ret (.inr ()) := by cases γ; rfl
+  constructor
+  · intro γ x q hq D hd hk
+    have sup := (le γ x q hq D hd hk).valid'.sup
+    rw [ret] at sup
+    change ValidRuns _ _ _ _ D (right.den γ x) q.1
+    rw [ret]
+    exact .ret sup (fun _ _ => ⟨∅, Set.mem_univ _⟩)
+  · intro π γ x _ q hq D hd hk
+    have sup := (le γ x q hq D hd hk).valid'.sup
+    rw [ret] at sup ⊢
+    exact ⟨.ret sup (fun _ _ => Fx.has_one π), RoR.unit (Ro.ret sup) π⟩
 
 end SSA.RunEffects.Reserved
