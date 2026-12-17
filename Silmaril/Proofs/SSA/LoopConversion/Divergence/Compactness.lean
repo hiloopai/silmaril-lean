@@ -7,7 +7,7 @@ public import Silmaril.SSA.PoolTraces.Comparison.Revised.Thms
 public import Silmaril.SSA.Krishnaswami.Seg.Trees.Thms
 
 /-!
-# Divergence with a fixed observer in Neel Krishnaswami's loop square
+# Compactness for a prefixed loop in Neel Krishnaswami's loop square
 
 Independent extension of the finite cuts in `SSA.LoopConversion.Labels`.
 See *ssa-v2*, `notes/concurrent/ghost.md`, case (c) at

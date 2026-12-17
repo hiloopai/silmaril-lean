@@ -80,3 +80,42 @@ example {M : LTyR (thr ℕ).parts [] loc} (own : HasCell M)
     (finiteBranching _) (finiteBranching _) sq quiet left
 
 end SSA.Designated.SC.Std.PrivateStore
+
+namespace SSA.Designated.SC.Std.Flush.Choice
+open Designated.Ref SSA.Std Nom Pool LoopConversion
+open scoped ProdAlg
+
+-- No uniform bound or termination is needed. The numeric state
+-- makes exactly n immediate backedges and then reaches bottom.
+private noncomputable def countdown : Val ℕ → (thr ℕ).Tr (Val ℕ ⊕ Val ℕ)
+  | .num (n + 1) => Tree.ret (.inr (.num n))
+  | _ => ⊥
+
+private theorem countdown_at (n : ℕ) :
+    Tree.rounds countdown n (.num n) = Tree.ret (.inr (.num 0)) ∧
+    Tree.rounds countdown (n + 1) (.num n) = ⊥ := by
+  induction n with
+  | zero => exact ⟨rfl, Tree.bot_bind _⟩
+  | succ n ih =>
+    have step (k : ℕ) : Tree.rounds countdown (k + 1) (.num (n + 1)) =
+        Tree.rounds countdown k (.num n) := by
+      rw [Tree.rounds_succ, countdown, Tree.ret_bind]
+      rfl
+    exact ⟨(step n).trans ih.1, (step (n + 1)).trans ih.2⟩
+
+example (n : ℕ) (E : Pool.Env ℕ (Heap ℕ) (thr ℕ).Fml (Val ℕ)) (q : E.Q)
+    (move : ∃ B N l b s, E.move q B N l b s)
+    (fit : Fits (thr ℕ).sem
+      (Cfg.one .nil 0 (Tree.rounds countdown (n + 1) (.num n)) (part 0) none) (E.part q)) :
+    Divergence.LiveFeedback (model ℕ).Mt (thr ℕ).sem countdown E (names 0 n) .nil 0 (.num n) (part 0) none q n ∧
+    ¬ Divergence.LiveFeedback (model ℕ).Mt (thr ℕ).sem countdown E (names 0 n) .nil 0 (.num n)
+      (part 0) none q (n + 1) := by
+  constructor
+  · refine ⟨_, _, q, .num 0, part 0, .refl _, ?_, move⟩
+    rw [(countdown_at n).1]
+    exact FMap.val_single_self _ _
+  apply Divergence.no_feedback_of_leftPost _ fit
+  rw [(countdown_at n).2]
+  exact Machine.safeD_bot _ _ _ _
+
+end SSA.Designated.SC.Std.Flush.Choice

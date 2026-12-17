@@ -3,7 +3,7 @@ module
 public import Silmaril.Proofs.SSA.LoopConversion.Divergence.Forward
 
 /-!
-# Divergence after interaction in Neel Krishnaswami's loop square
+# A necessary and sufficient separation for Neel Krishnaswami's loop square
 
 Independent extension of the finite cuts in `SSA.LoopConversion.Labels`.
 See *ssa-v2*, `notes/concurrent/ghost.md`, case (c) at

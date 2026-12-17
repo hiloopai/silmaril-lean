@@ -4,7 +4,7 @@ public import Silmaril.Proofs.SSA.LoopConversion.Divergence.Backward
 public import Silmaril.Proofs.SSA.LoopConversion.Divergence.Frontier
 
 /-!
-# Divergence after interaction in Neel Krishnaswami's loop square
+# Live feedback and marks in Neel Krishnaswami's loop square
 
 Independent extension of the finite cuts in `SSA.LoopConversion.Labels`.
 See *ssa-v2*, `notes/concurrent/ghost.md`, case (c) at

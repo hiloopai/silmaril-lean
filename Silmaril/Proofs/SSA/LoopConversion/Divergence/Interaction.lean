@@ -174,7 +174,8 @@ private theorem walk {u : St S E} {K : Finset A} {v : Cfg A S W F X}
       cases ht with
       | mk hf hs hd =>
         obtain ⟨ρ₁, σ₁, hn, h₁, hk₁, hg₁, back⟩ := prepare H cmp hsd h hk' hg hs
-        obtain ⟨_, _, ht', hs'⟩ := LocalDivergence.sync_actor H.hJ h₁ hn hs (Disjoint.mono_right Finset.subset_union_left hd)
+        obtain ⟨_, _, ht', hs'⟩ :=
+          LocalDivergence.sync_actor H.hJ h₁ hn hs (Disjoint.mono_right Finset.subset_union_left hd)
         have he' := EStep.mk (part := E.part) (h₁.right.fitsAt_iff.mpr (h₁.left.fitsAt_iff.mp hf)) ht' hd
         apply back q'
         apply prefix_div (.step he')
