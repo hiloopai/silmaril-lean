@@ -5,7 +5,6 @@ import Silmaril.SSA.PoolScripts.Runs.Thms
 import Silmaril.SSA.PoolScripts.Replay.Thms
 import Silmaril.SSA.PoolScripts.Schedule.Thms
 import Silmaril.Proofs.SSA.PoolScripts.Names
-import Silmaril.Proofs.SSA.PoolScripts.Pass
 import Silmaril.Proofs.SSA.PoolScripts.Letters
 import Silmaril.Proofs.SSA.PoolScripts.History.Read
 import Silmaril.Proofs.SSA.PoolScripts.History.Ambient
@@ -93,32 +92,5 @@ theorem replay_history (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M
     (fun i hi => (step i hi).1) eq
   have side : ps n • q n = π • q n := eq_on (bound n le_rfl) (agrees eq)
   exact ⟨side ▸ (run n live).1, same, same ▸ path⟩
-
-theorem replace_history (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
-    (he : M.Equivariant) (hf : ∀ (π : FinPerm A) f p, p ∈ sem f → π • p ∈ sem (π • f))
-    (hen : E.Named D) (rc : Recording M sem E w xs q) (tr : Prescribed M sem E w q es)
-    (h₀ : Supports (↑D : Set A) (q 0)) (len : ∀ i, w.active i ↔ i < n)
-    {σ σ' : Cfg A S W F X} {f : Finish A S W F X} (hs : xs 0 = (D, σ))
-    (ord : PoolLeR M sem (w.test D) D σ σ' (w.atPos D 0)) (hj : JRel sem E u₀ (D, σ', q 0))
-    (ht : Steps M sem (w.frame n) (xs n) t) (ho : f.holds M sem (w.test D) (t.withEnv (w.atPos D n))) :
-    ∃ (t' : Core A S W F X) (u₁ : Whole S E),
-      Along M sem (w.test D) (w.history D (fun π => ∀ a ∈ D, π a = a) n)
-        (D, σ', w.atPos D 0) (t'.withEnv (w.atPos D n)) ∧
-      f.holds M sem (w.test D) (t'.withEnv (w.atPos D n)) ∧
-      Along M sem E (ambientHistory es n) u₀ u₁ ∧ JRel sem E u₁ (t'.withEnv (q n)) := by
-  have down := fun j i (lt : j < i) (h : w.active i) => (len j).mpr (lt.trans ((len i).mp h))
-  have live := fun i (hi : i < n) => (len i).mpr hi
-  obtain ⟨ys, ps, t', init, hp, fixed, tailSteps, post⟩ := match_word ord len hs rc.pass ht ho
-  obtain ⟨us, es', _, run⟩ := replay_history hw hm hn he hf hen rc.toBacking tr h₀ down hp
-    (by rw [init]; exact hj)
-  obtain ⟨join, _, path⟩ := (run n live).2 1 (fixed.trans (one_smul _ _).symm)
-  rw [one_smul] at join
-  rw [history_id] at path
-  obtain ⟨u, hu, ambient⟩ := along_tail hw hm path join ((rc.frame n).symm ▸ tailSteps)
-  refine ⟨t', u, ?_, post, ambient, hu⟩
-  have read := hp.reach live
-  rw [init, fixed] at read
-  have projected := (reach_literal_iff (rc.toBacking.visible hw hm hn hen h₀ down)).mp read
-  exact along_stretch projected (steps_lift (f := (w.test D).part) (a := w.atPos D n) rfl tailSteps)
 
 end SSA.PoolScripts.Proofs
