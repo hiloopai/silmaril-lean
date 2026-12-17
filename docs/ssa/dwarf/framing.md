@@ -85,6 +85,10 @@ and the [indirect implicit-constant correction](https://dwarfstd.org/issues/2211
 The [GNU attribute numbers](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/include/llvm/BinaryFormat/Dwarf.def)
 include `DW_AT_GNU_locviews` at 0x2137 and `DW_AT_GNU_entry_view` at 0x2138.
 
+For a full v5 traversal with these attributes, use the
+[optional GNU view profile](gnu-views.md). Its companion check is
+separate from framing and does not interpret location views.
+
 After strict table scanning fails, the framing reader permits opaque
 attribute names in 0x2000–0x3fff inclusive. It accepts standard declared
 forms or indirect selectors. Each actual payload still requires a form
