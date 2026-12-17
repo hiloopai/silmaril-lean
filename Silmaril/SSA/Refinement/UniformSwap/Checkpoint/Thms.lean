@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.UniformSwap.Checkpoint.Defs
 import Silmaril.Proofs.SSA.Refinement.UniformSwap.Checkpoints
+import Silmaril.Proofs.SSA.Refinement.UniformSwap.Overlap
 
 /-!
 # Preserving infinitely marked runs via source checkpoints
@@ -57,5 +58,22 @@ theorem infs_of_checkpoints (H : Square M sem J J' sd c c' τ)
     (yes : Infs M sem E D (Cfg.one T t (Tree.dagger c a) p o) q) :
     Infs M sem E D (Cfg.one T t (Tree.dagger c' (τ a)) p o) q :=
   Proofs.infs_of_checkpoints H points hd hx st fit yes
+
+/-- When finite supports exist, failure singles out one atom in all
+supports on each side of the cut. -/
+theorem not_separated_iff {Q : Type u} [MulAction (FinPerm 𝔸) Q] {e : Q}
+    {w : Tree (thrSigF 𝔸 Fml S).R Y} {v : Cfg 𝔸 S W Fml (Y ⊕ A)} {C P F : Finset 𝔸}
+    (hw : Supports (↑C : Set 𝔸) w) (hv : Supports (↑P : Set 𝔸) (v.dropOut t))
+    (he : Supports (↑P : Set 𝔸) e) :
+    ¬ Separated F w v t e ↔ ∃ i ∉ F,
+      (∀ K : Finset 𝔸, Supports (↑K : Set 𝔸) w → i ∈ K) ∧
+      (∀ V : Finset 𝔸, Supports (↑V : Set 𝔸) (v.dropOut t) → Supports (↑V : Set 𝔸) e → i ∈ V) :=
+  Proofs.not_separated_iff hw hv he
+
+/-- Failure of the guard for a valid square has finite marked witnesses
+at every sufficiently large batch size from one fixed start. -/
+theorem not_checkpoints_iff_overlap (H : Square M sem J J' sd c c' τ) :
+    ¬ Checkpoints M sem J sd c τ ↔ RecurringOverlap M sem J sd c τ :=
+  ⟨Proofs.overlap_of_not_checkpoints H, Proofs.not_checkpoints_of_overlap⟩
 
 end SSA.Pool.UniformSwap

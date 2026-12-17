@@ -55,4 +55,21 @@ def Checkpoints (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
       Fits sem (Cfg.one T t (c a) p o) (E.part q) →
       ∀ n, ∃ m ≥ n, ClearBatch M sem c τ D T t a p o E q m
 
+/-- One fixed fitting start. Every sufficiently long batch has a
+marked prefix with live descendants and an indispensable shared
+atom outside the available names. These paths can be unrelated. -/
+def RecurringOverlap (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (J : Set (A × Part 𝔸 W Fml)) (sd : Finset 𝔸)
+    (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A') : Prop :=
+  ∃ D a p, sd ∪ supp a ⊆ D ∧ (a, p) ∈ J ∧
+    ∃ (E : Env 𝔸 W Fml (Y ⊕ A)) (_ : MulAction (FinPerm 𝔸) E.Q), ∃ T t o q,
+      Start E D T t p o q ∧ Fits sem (Cfg.one T t (c a) p o) (E.part q) ∧
+      ∃ n, ∀ m ≥ n, ∃ v w V σ z x r i,
+        (sys M sem E).Reach (D, Cfg.one T t (Tree.rounds c m a) p o, q) v ∧
+        (sys M sem E).move v true w ∧ (sys M sem E).Reach w (V, σ, z) ∧
+        σ.out.val t = some (Sum.inr x, r) ∧ (x, r) ∈ J ∧ σ.pool.dom.Nonempty ∧
+        i ∈ supp x ∧ i ∉ D ∪ supp (τ x) ∪ supp r ∧
+        (∀ C : Finset 𝔸, Supports (↑C : Set 𝔸) (Tree.dagger c x) → i ∈ C) ∧
+        (∀ P : Finset 𝔸, Supports (↑P : Set 𝔸) (σ.dropOut t) → Supports (↑P : Set 𝔸) z → i ∈ P)
+
 end SSA.Pool.UniformSwap

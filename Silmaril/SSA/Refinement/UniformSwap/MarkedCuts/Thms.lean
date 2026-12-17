@@ -53,6 +53,15 @@ theorem feedback_of_exitCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I
     CEqLab (EqSem.poolR T he hi hw hl) L (.fix s t) (h.ssubst (.fix s t')) M :=
   Proofs.feedback_of_exitCuts he hi hw hl pure hs ht ht' hh eq hf points
 
+omit hs in
+/-- Identify a single fixed context, with an indispensable hidden atom
+at some marked checkpoint of every sufficiently long source batch. -/
+theorem not_markedCuts_iff :
+    ¬ MarkedCuts M t h ↔ ∃ (γ : I.env Γ) (o : Obs) (τ : I.lab m → I.lab m'),
+      (∀ x, h.den γ x = Tree.ret (τ x)) ∧
+        Pool.UniformSwap.RecurringOverlap I.Mt T.sem (postD M γ o) (supp γ) (t.den γ) τ :=
+  Proofs.not_markedCuts_iff he hi hw hl pure ht ht' hh eq
+
 omit he hi hw hl pure hs ht ht' hh eq in
 /-- Checking the source tree at each input suffices. No guard on the
 exit, projected body, map or observer is needed. -/

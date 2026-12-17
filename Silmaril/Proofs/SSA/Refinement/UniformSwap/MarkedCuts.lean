@@ -60,25 +60,34 @@ theorem feedback_of_exitCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I
     rw [CTm.den_ssubst_lab, map, Tree.ret_bind, round_loop]
     exact Pool.UniformSwap.infs_of_checkpoints H (points γ q.2 τ map) (env.trans sub) entry st fit yes
 
+omit he hi hw hl pure hs ht ht' hh eq in
+private theorem identity_valid (K : LTyR T.parts Γ k) :
+    CValidLab K (CTm.stoup : CTm T Γ ξ k (.lab k)) K := by
+  intro γ x q hq D hD _
+  obtain ⟨O, ho⟩ := q.2.exists_set
+  exact Machine.safeD_retRev (supports_ret_of (Finset.subset_union_right.trans hD)) ⟨O, by rw [ho]; exact hq⟩
+
+omit he hi hw hl pure hs ht ht' hh eq in
+private theorem identity_round (t : CTm T Γ ξ (.prod k m) (.lab m)) (γ : I.env Γ) :
+    (withExit .stoup t).den γ = t.den γ := by
+  let i : CTm T Γ ξ k (.lab k) := .stoup
+  funext x
+  change Tree.bind (t.den γ x) ((afterExit i m).den γ) = _
+  have back : (afterExit i m).den γ = Tree.ret := by
+    funext z
+    cases z with
+    | inl y => exact Tree.ret_bind _ _
+    | inr a => rfl
+  rw [back, Tree.bind_ret]
+
 theorem feedback_of_markedCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab k ⊕ I.lab m'))
     (points : MarkedCuts M t h) :
     CEqLab (EqSem.poolR T he hi hw hl) L (.fix s t) (h.ssubst (.fix s t')) M := by
   let i : CTm T Γ ξ k (.lab k) := .stoup
-  have vi : CValidLab K i K := by
-    intro γ x q hq D hD _
-    obtain ⟨O, ho⟩ := q.2.exists_set
-    exact Machine.safeD_retRev (supports_ret_of (Finset.subset_union_right.trans hD)) ⟨O, by rw [ho]; exact hq⟩
+  have vi : CValidLab K i K := identity_valid K
   have ip : MarkedCuts M (withExit i t) h := by
     intro γ o τ map
-    have same : (withExit i t).den γ = t.den γ := by
-      funext x
-      change Tree.bind (t.den γ x) ((afterExit i m).den γ) = _
-      have back : (afterExit i m).den γ = Tree.ret := by
-        funext z
-        cases z with
-        | inl y => exact Tree.ret_bind _ _
-        | inr a => rfl
-      rw [back, Tree.bind_ret]
+    have same := identity_round t γ
     rw [same]
     exact points γ o τ map
   have unif := feedback_of_exitCuts he hi hw hl pure vi ht ht' hh eq hf ip
@@ -93,6 +102,31 @@ theorem feedback_of_markedCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem 
   simp only [left, right] at ok
   rw [CTm.den_ssubst_lab]
   exact ok
+
+omit hs in
+theorem not_markedCuts_iff :
+    ¬ MarkedCuts M t h ↔ ∃ (γ : I.env Γ) (o : Obs) (τ : I.lab m → I.lab m'),
+      (∀ x, h.den γ x = Tree.ret (τ x)) ∧
+        Pool.UniformSwap.RecurringOverlap I.Mt T.sem (postD M γ o) (supp γ) (t.den γ) τ := by
+  have test (γ : I.env Γ) (o : Obs) (τ : I.lab m → I.lab m')
+      (map : ∀ x, h.den γ x = Tree.ret (τ x)) :
+      ¬ Pool.UniformSwap.Checkpoints I.Mt T.sem (postD M γ o) (supp γ) (t.den γ) τ ↔
+        Pool.UniformSwap.RecurringOverlap I.Mt T.sem (postD M γ o) (supp γ) (t.den γ) τ := by
+    obtain ⟨τ', map', sp⟩ := pure.exists_map γ
+    have e : τ' = τ := funext fun x => Tree.ret_inj ((map' x).symm.trans (map x))
+    subst τ'
+    have old := RunUniformity.forget_square he hi hw hl eq
+    have H := typed_square he hi hw hl (identity_valid K) ht ht' hh old γ o τ map sp
+    rw [identity_round, identity_round] at H
+    exact Pool.UniformSwap.not_checkpoints_iff_overlap H
+  constructor
+  · intro fail
+    unfold MarkedCuts at fail
+    push Not at fail
+    obtain ⟨γ, o, τ, map, no⟩ := fail
+    exact ⟨γ, o, τ, map, (test γ o τ map).mp no⟩
+  · rintro ⟨γ, o, τ, map, overlap⟩ ok
+    exact (test γ o τ map).mpr overlap (ok γ o τ map)
 
 end Proofs
 
