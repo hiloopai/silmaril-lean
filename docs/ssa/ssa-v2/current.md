@@ -6,15 +6,19 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**What does total typing guarantee?** At `2cf150ea` Krishnaswami
-proves [the closed scheduler theorem for hereditary validity](krishnaswami-2cf150ea.md#from-a-typed-equation-to-a-total-scheduler-triple).
-A total standard typing gives that validity via threadwise total
-safety. An equation on runs transports it to the other region at
-the same precondition. **The standard derivation theorem still
-requires unrestricted pool uniformity if `fixUnif` is enabled.**
-In the [later author proof](#direct-hereditary-soundness),
-Krishnaswami carries hereditary validity through the induction
-on derivations with that same guard.
+**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-1eb1e67f.md).**
+The [version guide](krishnaswami-1eb1e67f.md#which-soundness-theorem)
+distinguishes the 112-rule calculus at `f103e7f4` from the
+113-rule calculus at `1eb1e67f` and identifies the frozen import.
+
+**What does total typing guarantee?** At `1eb1e67f` Krishnaswami
+proves hereditary validity directly. A standard closed total region
+that returns the full obligation gives a [total scheduler triple
+on SC and non-atomic RA](krishnaswami-1eb1e67f.md#closed-programs).
+The derivation theorem **requires full pool uniformity at each
+flag enabling `fixUnif`**. The [finite-departure result F0](krishnaswami-1eb1e67f.md#what-f0-proves-about-uniformity)
+leaves that hypothesis open. The [earlier scheduler proof](krishnaswami-2cf150ea.md#from-a-typed-equation-to-a-total-scheduler-triple)
+starts with threadwise total safety.
 See the [comparison at `60339516`](comparisons/decisions-60339516.md)
 for decisions 72–75 and the nine rows of refinement §4.15.
 
@@ -79,7 +83,10 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
-**Joint import through `2cf150ea`.** Use
+For the new source inventories, see the [comparison through
+`1eb1e67f`](krishnaswami-1eb1e67f.md#declaration-coverage).
+
+**Historical joint import through `2cf150ea`.** Use
 [`Silmaril.SSA.Krishnaswami2cf150ea.Thms`](krishnaswami-2cf150ea.md).
 The [declaration comparison](krishnaswami-2cf150ea.md#declaration-coverage)
 checks 20,301 distinct public names with source locations,
@@ -221,7 +228,7 @@ exit. The argument that discharged the two fork laws does
 not supply this witness. Decision 78 remains separate from
 the change to the meaning of total typing.
 
-**Silmaril refutes this unrestricted semantic inference**
+**Silmaril refutes this inference for the earlier T⇓**
 on the standard heap in [#13218](https://github.com/hiloopai/silmaril-lean/pull/13218).
 One input admits a start. At the other, destroying a free
 lock replaces it with an inner lock at the same name. The
@@ -241,6 +248,15 @@ for every frame. See [the necessity criterion](comparisons/no-start-ro.md#the-mi
 for the extra requirements on the invariant, deposits and
 levels in `strengthen_iff`.
 
+**Decision 78 after the switch.** At `5f8fd950`, Krishnaswami
+guards each stage of T⇓ by a fitting start. Without a start
+the requirement reduces to name support. The [revised
+inference and rule](krishnaswami-1eb1e67f.md#which-soundness-theorem)
+require lockset-free exits in total mode. The invariant may
+depend on the lockset. In partial mode the invariant must
+ignore the lockset. The earlier counterexample and the
+new theorem use different definitions of T⇓.
+
 ### How the author chose the total mode
 
 **Decision 76** · `f8ab18d15403a6456758b9c69c5b62401c00c94d`
@@ -253,10 +269,12 @@ pointwise T↓ by `SC.CEqRegRuns.totBelow` at `1d6c8bd4`.
 Whether T↓ survives the other rules of a calculus with
 subsumption is a separate question. [Two inputs at one ceiling
 with a common post](comparisons/equal-ceiling-union.md) already
-exclude **one shared** upper tree. X5(c) would have to exclude
-every upper tree at **one input** for acquisition and sequencing.
-Its proposed lock invariant admits two different payloads. The
-standard formula grammar lacks that disjunction.
+exclude **one shared** upper tree. Silmaril’s independent
+[proof of X5(c)](comparisons/acquire-choice.md) excludes
+every upper tree at **one input** for acquisition and sequencing
+in a thread model with a two-case lock invariant. The standard
+formula grammar lacks that disjunction. The pointwise rules for
+that grammar remain open.
 
 **Subsequent source results.** These revisions extend the
 `60339516` comparison. Names in this list are relative to
@@ -797,6 +815,12 @@ Section 4.15 describes a remaining obstacle. A surviving
 child can allocate a location after the other execution
 already knows the chosen name. A fresh allocation must avoid
 known names, so simply renaming the run cannot justify this step.
+
+At `1eb1e67f`, Krishnaswami proves [F0](krishnaswami-1eb1e67f.md#what-f0-proves-about-uniformity)
+without assuming that the feedback map preserves names. A finite
+prefix at which the loop thread has left suffices if the remaining
+pool has an infinite marked run. A run throughout which that
+thread remains present is still an alternative.
 
 **Observer histories.** Silmaril proves [when a round must receive
 a name before disclosing it](../guides/ssa-offer-ni.md), including
@@ -1702,7 +1726,9 @@ With the partial-only invariant rule at `ddf4dcc1`, the author’s
 standard soundness theorem on runs needs only the enabled
 `fixUnif` check. See [the later rule revisions](#which-source-files-changed).
 
-**Native total correctness (§10.8).** The question left at
+**Native total correctness (§10.8).** Krishnaswami proves
+the [native end theorem from hereditary validity](krishnaswami-1eb1e67f.md#closed-programs)
+at `933cfb5a` using the guarded relation. The question left at
 `aa55df56` has an [independent proof in Silmaril](comparisons/native-ra-total.md)
 in [#13211](https://github.com/hiloopai/silmaril-lean/pull/13211).
 Use `SSA.NativeRATotal.closed_below` for T↓ or `.closed_cl`

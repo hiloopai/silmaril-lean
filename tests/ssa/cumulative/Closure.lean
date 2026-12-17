@@ -61,12 +61,15 @@ private def checkExports (env : Environment) : IO Unit := do
   IO.println s!"Checked {count} theorem headers of {families.size} families."
 
 public def main (args : List String) : IO Unit := do
-  let earlier := args == ["source-1d6c8bd4"]
-  let source := earlier || args == ["source"]
-  unless source || args == ["joint"] do
-    throw <| IO.userError "Expected source, source-1d6c8bd4 or joint"
+  let (root, expected) : Name × (Nat × Nat × Nat) ← match args with
+    | ["source-1d6c8bd4"] => pure (`SSA, 899, 36591, 22932)
+    | ["source"] => pure (`SSA, 911, 36703, 23021)
+    | ["source-f103e7f4"] => pure (`SSA, 916, 36794, 23090)
+    | ["source-1eb1e67f"] => pure (`SSA, 927, 37217, 23329)
+    | ["joint"] => pure (`Silmaril.SSA.Krishnaswami2cf150ea.Thms, 7082, 129513, 92508)
+    | _ => throw <| IO.userError "Unknown audit command. See tests/ssa/cumulative/README.md."
+  let source := root == `SSA
   initSearchPath (← findSysroot)
-  let root := if source then `SSA else `Silmaril.SSA.Krishnaswami2cf150ea.Thms
   let inputs : Array Import := #[{module := root}]
   unless source do checkExports (← importModules inputs {} (level := .exported))
   let env ← importModules inputs {} (level := .private)
@@ -87,10 +90,6 @@ public def main (args : List String) : IO Unit := do
       count := count + 1
       if c.isTheorem then thms := thms + 1
   IO.println s!"Audited {count} constants ({thms} theorems) in {files} modules."
-  let expected :=
-    if earlier then (899, 36591, 22932)
-    else if source then (911, 36703, 23021)
-    else (7082, 129513, 92508)
   unless (files, count, thms) == expected do
     throw <| IO.userError "Unexpected audit inventory"
   IO.println s!"Transitive axioms are {allowed.filter seen.contains}."

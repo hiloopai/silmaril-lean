@@ -1,0 +1,130 @@
+# Neel Krishnaswami’s SSA-v2 through 1eb1e67f
+
+**Draft.** The inventories below describe the author’s source. The
+joint comparison with the new public imports is still in progress.
+
+Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`][current] for the
+current collection or [`Silmaril.SSA.Krishnaswami1eb1e67f.Thms`][pin]
+to pin this edition. [**Neel Krishnaswami**][notice] wrote *ssa-v2*,
+including the proofs and the notes. Silmaril supplies the public
+headers, name translations and [comparison][audit].
+
+**Choose the rule table and the meaning of total typing together.**
+A theorem with the same short name can make a different assertion
+in another edition. The [earlier collection](krishnaswami-2cf150ea.md)
+keeps its old imports and checks.
+
+## Which soundness theorem?
+
+In both editions the standard theorem needs full pool uniformity
+at every flag enabling `fixUnif`. Excluding that rule at both flags
+suffices. The restricted rule `fixUnifN` may remain enabled.
+
+| Source | Total typing in the standard SC judgement | Read-only invariant rule |
+| --- | --- | --- |
+| `f103e7f4` · 112 rules | The default is threadwise, indexed by levels. A second induction gives hereditary validity (T⇓) without assuming local termination. | Partial only. A semantic inference for total validity still requires fitting starts. |
+| `1eb1e67f` · 113 rules | The default is hereditary. Each recursive stage asks for a smaller witness at parts admitting a fitting start. At other parts the tree must be supported by the known names. | Partial `roInv` requires a lockset-free invariant. Total `roInvTot` requires every original exit to ignore the lockset. Its invariant may depend on the lockset. |
+
+At `f103e7f4`, a local tree valid in T⇓ has a permissive
+threadwise total triple **if its input admits a start**.
+Fork-first and fork-past only use that case. At an impossible
+part even the bottom tree can satisfy T⇓. See
+[local termination and the five changed signatures](krishnaswami-local-ends.md).
+
+At `5f8fd950` the fitting-start condition moved inside the
+definition of T⇓. This matters for [Silmaril’s counterexample](comparisons/no-start-ro.md)
+to total strengthening under the **earlier** definition. At
+`99f14096` the hereditary inference lost the all-starts premise.
+At `029ee33c` it became a [separate rule](krishnaswami-ro-tot-generic.md).
+
+At `8d3c3398` the plain source names `reg_valid`, `lab_valid`,
+`eqReg_pool` and `ctxEq` use hereditary premises in the laws.
+The corresponding `_lvl` theorems retain determinacy and exclude
+`roInvTot` at `false`. The two pointwise T↓ corollaries (R9)
+also exclude that rule. The [equation-to-effect rules](krishnaswami-eq-effect.md)
+use the **equation’s** flag in both editions. The older segment
+proofs have separate exclusions.
+
+## Closed programs
+
+- **Sequential consistency (SC).** From a derived equation at
+  either flag and a total typing of the right-hand region at the
+  same precondition, obtain a total scheduler triple for the
+  left-hand region. The equation and the typing may specify
+  different exits.
+- **Non-atomic release–acquire (RA).** At `1fa142a6`, the
+  interpretation uses SC validity after erasure, but the closed
+  total triple still uses the level proof. At `933cfb5a`,
+  Krishnaswami derives a native RA total triple from hereditary
+  validity, preserving the frame and checking the exit at the
+  main thread’s view. See also [Silmaril’s independent proof](comparisons/native-ra-total.md)
+  for both earlier lower closures.
+
+In each standard total theorem, every admitted heap must satisfy
+the precondition with empty thread resources, top ceiling and no
+held levels. The exit returns this observation separated from the
+result assertion. The conclusion excludes faults, infinite runs
+and deadlock. The semantic end theorem alone needs no uniformity
+hypothesis. [Atomic operations and CAS](current.md#releaseacquire-and-cas)
+have their own guarantees.
+
+## What F0 proves about uniformity
+
+Consider a loop whose feedback value is mapped by `τ`. Assume
+`UnifHypR`, forward refinement of each related body after mapping
+its result, a supported input in the invariant, and a fitting
+named start. The map has a support. It need not preserve the
+names of each feedback value.
+
+- If a finite prefix reaches a pool **without the loop thread**
+  from which infinitely many marked moves are possible, some
+  finite loop cutoff has this observation. The projected loop
+  has it too, by `LeRet.unif_infs_of_left`.
+- From the infinite observation alone, `LeRet.unif_infs_split`
+  gives a disjunction. Either the projected loop has that
+  observation, or the source admits an infinite marked run
+  throughout which the loop thread is present. Presence does
+  not mean the thread takes infinitely many steps.
+
+The [round readings](krishnaswami-pool-rounds.md),
+[thread colours](krishnaswami-pool-colours.md),
+[sequence of marked moves](krishnaswami-sys-seq.md) and
+[liberal environment](krishnaswami-pool-liberal.md) describe
+other parts of the argument. F0 uses neither the lazy
+environment nor an assumption that the projected value retains
+all names. It settles **one direction of one observation**.
+Full standard uniformity, including persistent-thread and
+divergence cases, remains open at this pin. See the
+[independent sufficient conditions and their limits](current.md#uniformity-and-loop-simulation).
+
+## Declaration coverage
+
+| Source inventory | `f103e7f4` | `1eb1e67f` |
+| --- | ---: | ---: |
+| SSA modules | 916 | 927 |
+| Distinct public names with source ranges | 20,386 | 20,637 |
+| Definition values among those names | 3,226 | 3,277 |
+| Indexed derivations, steps and their constructors | 226 | 228 |
+| Further dependencies after expansion | 384 | 386 |
+
+Between the two pins, 161 ranged signatures and 16 ranged
+definition values change. There are 270 new spellings and 19
+retired ones. These are structural differences in expanded
+expressions. A change of name need not change a proposition.
+Inserting `roInvTot` also changes constructor order and the
+generated eliminators of `CRule`. The lazy state adds
+`LzSt.casesOn` and `LzSt.rec`. F0 adds 12 declarations after
+`dc3d3179`. The [audit][audit] specifies the kernel comparison,
+the separate proof checks and the limits on elaborator and
+external library names.
+
+| Git object | Earlier edition | Later edition |
+| --- | --- | --- |
+| Commit | `f103e7f4d8610c940e6caaf04c34d377ca9d05e1` | `1eb1e67f1527e94652b69e5cc936b85c4a3e0011` |
+| `lean/` | `101f87d7a25ec8ca583e84a8331f8a26674ff4df` | `582b184ce1b542fbfa1bd39c51afd0fbb366ac89` |
+| `notes/` | `a46cf7e5c3ba3dc5a464c390faf6082f3187b211` | `82a17ed6c2ea76f07a020d07881420d8cb271d32` |
+
+[notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
+[current]: ../../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean
+[pin]: ../../../Silmaril/SSA/Krishnaswami1eb1e67f/Thms.lean
+[audit]: ../../../tests/ssa/cumulative/README.md
