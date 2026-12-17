@@ -3,7 +3,7 @@
 `CI` is the automatic entry point. Small reusable workflows keep each check
 readable. The [path filters](../.github/paths-filter.yml) select the checks; a
 manual `CI` run selects all of them. Its optional `seed` input permits a cold
-build; normal runs keep the automatic time limits. Draft pull requests run helper, probe and
+build. Normal runs keep the automatic time limits. Draft pull requests run selected helper, probe and
 development-environment checks, but defer the full Lean build until ready.
 
 | Check | Work | Automatic timeout |
@@ -12,7 +12,7 @@ development-environment checks, but defer the full Lean build until ready.
 | Nightly | The full `make check` on main | 15 minutes |
 | LPS reality probes | Offline fixtures, 49 native probes, mutation/live tests | 5 minutes |
 | Development environments | Docker and Nix cross-tool smoke, in parallel | 10 minutes each |
-| CI helpers | Cache credential/path tests and timing tests | 2 minutes |
+| CI helpers | Python tests for CI, build scope and corpus evidence | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
 | CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
 | SQLite strict replay | `checks`: Python and Git checks of the frozen ledger inputs on pull requests that touch them; `strict`: cold rebuild and kernel replay, nightly on main or by hand | 5 minutes; 75 minutes |
@@ -23,6 +23,15 @@ development-environment checks, but defer the full Lean build until ready.
 the layout, process facts, header, SHA artifact, x86 catalogue and offline LPS
 checks, then all 18 native release suites. These checks use one build tree.
 Independent jobs run in parallel.
+
+On same-repository PRs selecting Lean alone, the [helper filter](../scripts/ci-proof-only.py)
+checks the complete merge diff against the first parent. It can skip the helper runner
+for ordinary additions and edits to SSA, DWARF, Lem, PwT, Parquet or Feather modules
+with listed documentation and test files. Any other path, deletion, rename, mode
+change or missing diff keeps helpers. Forks, main and manual runs keep helpers.
+The `CI` result requires Lean to pass before accepting a skipped helper job.
+The filter leaves Lake targets and `make scope`'s exclusion guard unchanged.
+If a new helper reads files in these topics, narrow the filter when adding the test.
 
 On main and nightly, `make check` runs in full. A pull request runs it on the Lake
 targets that `make scope BASE=HEAD^1` (`cov-lake-cache scope`) chooses:
@@ -52,7 +61,7 @@ first runs `scripts/check-scope-exclusions.py`. It fails when an exclusion (a Gi
 Paths that need not exist yet are matched by Git itself. A file an executable reads only when it
 runs looks like a build input too; do not exclude it, since a check recipe may run that
 executable (as `sqlelf-check` reads `policy.toml`). Accepted inputs are listed with their reason
-in `SCOPE_EXCLUDE_ALLOW`. The CI helpers job runs the same check on the Makefile's list
+in `SCOPE_EXCLUDE_ALLOW`. When selected, CI helpers also test the Makefile's list
 together with the workflow's additions. The Lem, HOL4 and Isabelle drivers and fixtures in
 `tests/lem`, `tests/hol4` and `tests/isabelle` are excluded: the logic guides run them by hand
 against pinned external provers, and no check recipe reads them.
@@ -119,11 +128,11 @@ The collector subtracts the union of compilation intervals inferred from
 timestamped Lake `Built … (duration)` lines in completed job logs. Setup,
 cache restores, no-op Lake walks, and tests still count outside those intervals.
 
-The timing job checks out only `scripts/check-ci-time.py` and fetches the job
-metadata and logs from GitHub with read-only permissions. This sparse checkout
-leaves check coverage and permissions unchanged. The savings are confined to
-checkout on the timing runner. Remote `make check` retains its runtime and
-variance.
+The timing job checks out only `scripts/check-ci-time.py` and reads job metadata
+from GitHub. For a successful PR matching the helper filter, the collector first
+counts all active time, including compilation. If that upper bound fits the
+selected limit, it reports the bound and downloads no logs. Otherwise it
+fetches logs and applies the usual compilation deduction.
 
 ## Cache and first run
 

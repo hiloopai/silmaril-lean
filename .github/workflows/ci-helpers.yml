@@ -2,12 +2,17 @@ name: CI helpers
 
 on:
   workflow_call:
+    inputs:
+      proof-only:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   helpers:
+    if: ${{ !inputs.proof-only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

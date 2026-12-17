@@ -40,6 +40,7 @@ jobs:
     outputs:
       # A main push with no checked and published commit in view selects Lean regardless.
       lean: ${{ steps.paths.outputs.lean == 'true' || steps.paths.outputs.wax-full-text == 'true' || steps.base.outputs.force == 'true' }}
+      proof-only: ${{ steps.proof.outputs.only }}
       probes: ${{ steps.paths.outputs.probes }}
       environments: ${{ steps.paths.outputs.environments }}
       rust: ${{ steps.paths.outputs.rust }}
@@ -51,6 +52,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # For same-repo PRs, inspect the exact merge diff used by make scope.
+          fetch-depth: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && 2 || 1 }}
           # paths-filter reads the rules locally. On PRs it lists changed files via the API; on
           # pushes it fetches the previous tip and diffs the two commits' trees
           # (`git diff --no-renames --name-status`), which needs neither blobs nor a working
@@ -60,6 +63,7 @@ jobs:
             /.github/paths-filter.yml
             /tests/ci/wax-path-filter.py
             /scripts/ci-lake-publication.py
+            /scripts/ci-proof-only.py
           sparse-checkout-cone-mode: false
       # GitHub keeps only the newest waiting CI run on main, so a push can replace pushes whose CI
       # never ran, and comparing with the previous tip alone would miss their changes: a docs-only
@@ -84,12 +88,24 @@ jobs:
           ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || '' }}
       - name: Check the Wax path-filter cases
         run: python3 tests/ci/wax-path-filter.py
+      - name: Identify proof-only merge diffs
+        id: proof
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          steps.paths.outputs.changes == '["lean"]'
+        run: |
+          if python3 -I scripts/ci-proof-only.py; then
+            echo 'only=true' >> "$GITHUB_OUTPUT"
+          fi
 
   helpers:
     # Start alongside the selected jobs, even when path selection failed.
     needs: changes
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/ci-helpers.yml
+    with:
+      proof-only: ${{ needs.changes.result == 'success' && needs.changes.outputs.proof-only == 'true' }}
 
   lean:
     needs: changes
@@ -151,7 +167,12 @@ jobs:
         run: |
           jq -e '
             . as $jobs |
-            .changes.result == "success" and .helpers.result == "success" and
+            .changes.result == "success" and
+            (if .changes.outputs["proof-only"] == "true" and env.FORCE_ALL != "true"
+             then .changes.outputs.lean == "true" and
+                  (.helpers.result == "skipped" or .helpers.result == "success")
+             else .helpers.result == "success"
+             end) and
             all(["lean", "probes", "environments", "rust", "project", "wast-oracle", "wax-conformance"][]; . as $name |
               if $jobs.changes.outputs[$name] == "true" or env.FORCE_ALL == "true"
               then $jobs[$name].result == "success"
@@ -191,7 +212,7 @@ jobs:
 
   time-budget:
     name: CI time budget
-    needs: [result, lean]
+    needs: [result, lean, changes]
     if: >-
       always() && !github.event.pull_request.draft &&
       !(github.event_name == 'workflow_dispatch' && inputs.seed)
@@ -201,3 +222,4 @@ jobs:
     uses: ./.github/workflows/ci-time-budget.yml
     with:
       full-suite: ${{ needs.lean.outputs.full-suite == 'true' }}
+      proof-only: ${{ needs.result.result == 'success' && needs.changes.outputs.proof-only == 'true' }}
