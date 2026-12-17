@@ -15,13 +15,15 @@ derivation types. There is no new RA execution relation.
 
 All [ten RA files][files] have the same bytes at
 `ff77e9047eafd3ef8dc127ac841d28152639861d` and `2cf150ea`.
-The dependencies changed. The judgment and effect algebra are
-`SSA.Vff77e904.Ref.CJudg` and `CEffAlg`. The restricted derivations
-are `SSA.V60339516.Ref.CDerOn`. The latter admits `.roInv` only
-at `.part` and requires the lockset condition there.
+[Decision 72][step2] gives whole-lock acquisition its own effect.
+The judgment and effect algebra are `SSA.Vff77e904.Ref.CJudg` and
+`SSA.Vff77e904.Ref.CEffAlg`. [Decision 74][partial] restricts
+`.roInv` in `SSA.V60339516.Ref.CDerOn` to partial typings. The
+assertion conjoined with the entry and exit assertions must be
+lockset-free.
 
 Silmaril reuses Krishnaswami's preceding proofs via the checked
-inclusion `SSA.V60339516.Ref.CDerOn.toPrevious` in 33 theorems.
+[inclusion `SSA.V60339516.Ref.CDerOn.toPrevious`][translate] in 33 theorems.
 The translation keeps the specifications, algebra, axiom table,
 enabled rules and judgment. It needs no extra premise on `.roInv`.
 In particular, this use of the inclusion needs no reverse translation
@@ -53,22 +55,27 @@ fully qualified name.
 | [Atomic/StageEraseRun][stage-er] | 3 | Partial triples for the erased stage tree, first with ghost actions and then on the physical machine. |
 | [Atomic/StageExample][example] | 1 | `RAV.Atomic.casOnce_der` derives the type of the existing program in either mode with any axiom table. |
 
-The distinctions follow Krishnaswami's decision 72 in
+The distinctions follow Krishnaswami's decisions 72 and 74 in
 `notes/concurrent/invariant-safety.md` §7.12, the interpretations in
 `refinement.md` §4.15, and (RA-T1), (RA-T1′), (RA-E) and (R3) in the
-RA source modules. The [native closed triples on runs][closed] have
-a separate proof. In particular, the segment triples here require
+RA source modules. The [closed triples on runs][closed] have
+a separate proof. The segment triples here require
 valid action specifications and effects, the `.acquire1` side
 condition, and exclusion of both `.eqEffectReg` and `.eqEffectLab`
 at the typing flag. The soundness theorems retain their individual
 hypotheses for enabled laws, effects, determinacy and uniformity.
+At this pin, `.eqEffectReg` and `.eqEffectLab` take an equation at
+flag `false`. Soundness here does not license transfer using
+equations at `true`.
 
 The usual `hA1` reads `∀ b, Rl b .acquire1 → 𝓔.NoAcquire1`. If
 the rule is enabled, no effect predicate may hold of its effect.
 `RAV.ctxEq_thr_std` requires the rule itself to be disabled at both
-flags. `Ref.CDerOn.sound_ra_byThread` uses order effects and has no
-`hA1` premise. Users can select the appropriate result without
-changing the rule table.
+flags. For the standard algebra, the two guards are equivalent.
+The atomic stage algebra satisfies `NoAcquire1` outright. See
+[`standardGuard` and `stageNoAcquire1`][algebras] for proofs.
+`Ref.CDerOn.sound_ra_byThread` uses order effects and has no
+`hA1` premise.
 
 ## What is observed?
 
@@ -93,6 +100,13 @@ changing the rule table.
   possible outputs. These theorems give no claim of branch reachability,
   unrestricted scheduler equivalence or implementation correctness.
 
+The [clients][client] illustrate two uses. `total_erased_stage`
+relabels a total **standard** typing after erasure. `erased_cas`
+instantiates the **native** stage derivation with an empty axiom
+table, and `failure_value` uses the earlier outcome theorem to
+show that a failure exit returns `1`. These results share the
+existing program, postcondition and machine.
+
 ## Check the port
 
 The [public audit][audit] checks the 44 theorem types against the
@@ -109,11 +123,15 @@ d=tests/ssa/krishnaswami-lift-ra
 make check CHECK_TARGETS="+$k +Silmaril.SSA.KrishnaswamiAtomicErasure.Compatibility.CAS.Thms \
   +Silmaril.SSA.KrishnaswamiStageSound.RA.Atomic.StageSound.Thms \
   +Silmaril.SSA.KrishnaswamiStageClauses.RA.Atomic.StageOps.Cases.Thms"
-for f in tests/ssa/krishnaswami/StageSound.lean tests/ssa/krishnaswami/AtomicErasure.lean "$d/Client.lean"; do
+for f in tests/ssa/krishnaswami/StageSound.lean tests/ssa/krishnaswami/AtomicErasure.lean; do
   lake env lean -DautoImplicit=false -DwarningAsError=true "$f"
 done
+lib=.lake/build/lib/lean
+mkdir -p "$lib/$d"
+lake env lean -DautoImplicit=false -DwarningAsError=true -o "$lib/$d/Client.olean" "$d/Client.lean"
 lake env lean -DautoImplicit=false -DwarningAsError=true --run "$d/Audit.lean"
 lake env leanchecker --fresh "$k"
+lake env leanchecker --fresh 'tests.ssa.«krishnaswami-lift-ra».Client'
 python3 tests/ssa/krishnaswami/check_current.py --indices
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
@@ -145,6 +163,10 @@ the larger SSA development.
 [client]: ../../../tests/ssa/krishnaswami-lift-ra/Client.lean
 [audit]: ../../../tests/ssa/krishnaswami-lift-ra/Audit.lean
 [pin]: ../../../tests/ssa/krishnaswami-lift-ra/check_pin.py
-[closed]: krishnaswami-ra-end-runs.md
+[step2]: krishnaswami-step2.md
+[partial]: comparisons/krishnaswami-partial-ro.md
+[algebras]: ../../../tests/ssa/krishnaswami/Step2.lean
+[translate]: ../../../Silmaril/SSA/KrishnaswamiPartialRo/Conc/SafetySound/Thms.lean
+[closed]: ../../../Silmaril/SSA/KrishnaswamiPartialRo/RA/AdequacyRuns/Thms.lean
 [old]: krishnaswami-atomic-erasure.md
 [current]: current.md
