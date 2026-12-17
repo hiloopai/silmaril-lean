@@ -3,7 +3,6 @@ module
 public import Silmaril.SSA.KrishnaswamiUnifFalse.Conc.SoundRunsOrder.Thms
 public import Silmaril.SSA.KrishnaswamiRunTriples.Conc.EqTEqPoolR.Thms
 public import Silmaril.SSA.KrishnaswamiRoTot.SC.Conc.TotClSound.Thms
-public import Silmaril.SSA.KrishnaswamiStartedSC.Conc.TotClSound.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiUnifFalse.Conc.SoundUnifFalse
 
 /-!

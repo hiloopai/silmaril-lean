@@ -1,8 +1,8 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiUnifFalse.Conc.SoundUnifFalse.Thms
-public import Silmaril.SSA.KrishnaswamiDesignations.Std.EqTEqEff.Thms
-public import Silmaril.SSA.KrishnaswamiStartedSC.Std.TotCl.Thms
+public import Silmaril.SSA.KrishnaswamiRoTot.SC.Std.EqTEqEff.Thms
+public import Silmaril.SSA.KrishnaswamiRoTot.SC.Std.TotCl.Thms
 
 /-!
 [**Neel Krishnaswami**](../../../../../NOTICES/KrishnaswamiSSA/README.md), *ssa-v2*,

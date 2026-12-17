@@ -1,8 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiRoTot.SC.Conc.SoundRunsOrder.Defs
-public import Silmaril.SSA.KrishnaswamiRoTot.Generic.Calculus.Conc.SafetySound.Thms
-public import Silmaril.SSA.KrishnaswamiSoundIn.SC.Conc.SoundRunsOrder.Thms
+public import Silmaril.SSA.KrishnaswamiRoTot.SC.Conc.SoundRunsOrder.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiUnifFalse.Conc.SoundRunsOrder
 
 /-!

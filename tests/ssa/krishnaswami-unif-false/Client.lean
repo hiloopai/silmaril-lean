@@ -1,8 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiRoTot.Generic.Calculus.Conc.MetaRules.Thms
-public import Silmaril.SSA.KrishnaswamiUnifFalse.Std.SoundUnifFalse.Thms
-public import Silmaril.SSA.KrishnaswamiStep2.Std.EqTEqEff.Thms
+public import Silmaril.SSA.KrishnaswamiUnifFalse.Thms
 
 /-!
 Independent Silmaril test of [Neel Krishnaswami's concurrent calculus](../../../NOTICES/KrishnaswamiSSA/README.md).
@@ -122,6 +120,35 @@ private theorem onlyTrue : R true .fixUnif → (poolEqRuns ℕ).Unif :=
 theorem oldPremise : (∀ b, R b .fixUnif → (poolEqRuns ℕ).Unif) ↔ (poolEqRuns ℕ).Unif :=
   ⟨fun hu => hu false permissions.1, fun hu _ _ => hu⟩
 
+/-- The rule-set theorem applies without a pool-uniformity hypothesis. -/
+theorem falseRuns : loops.HoldsRuns (poolEqRuns ℕ) :=
+  Vc89fc0e2.SC.Std.CEq.holdsRuns_std_false noAcquire noTransfer loopEqFalse
+
+/-- In the joint induction, a false equation can supply the typing for a true one. -/
+theorem mixedRuns : CEqLabRuns (poolEqRuns ℕ) K (.fix .stoup step) (.fix .stoup step) M :=
+  Vc89fc0e2.SC.Std.CDerOn.sound_std_unifTrue onlyTrue noAcquire noTransfer mixedFlags
+
+/-- A total typing still gets guarded hereditary validity and the order effect. -/
+theorem totalUnit :
+    (V5f8fd950.Ref.scTotCl T).ValidLab (Γ := []) (ξ := .nil) K .stoup K ∧
+    V4b3f8f5b.SC.CEffLabR (Γ := []) (ξ := .nil) K .stoup K := by
+  have h : D R (.lab (Γ := []) (ξ := .nil) .tot K .stoup K) :=
+    .stoup (by unfold R; decide) .tot
+  exact Vc89fc0e2.SC.Std.CDerOn.sound_std_unifTrue onlyTrue noAcquire noTransfer h
+
+private theorem valid {l k : sigD16.LTy} {L : LTyR T.parts [] l} {A : LTyR T.parts [] k}
+    {t : CTm T [] .nil l (.lab k)} (h : D R (.lab .part L t A)) : CValidLab L t A :=
+  CEqLab.left (V029ee33c.SC.Std.CEq.sound_std_teq (j := .lab L t t A) noAcquire noTransfer
+    (.reflLab (by unfold R; decide) h))
+
+/-- Interpret only the premises at thread equality and use the unflagged semantic rule. -/
+theorem directRuns : loops.HoldsRuns (poolEqRuns ℕ) :=
+  Vc89fc0e2.SC.Std.CEqLab.fixUnif_teq_runs (h := erase) (t := step) (t' := retUnit)
+    (.lam (.app .unit .stoup)) (valid (here K)) (valid (constant (left M))) (valid (left K))
+    (valid (constant (here K)))
+    (V029ee33c.SC.Std.CEq.sound_std_teq (j := .lab (.prod K K) _ _ M) noAcquire noTransfer
+      (round false))
+
 /-- Permit the unrestricted rule at both flags. -/
 def both (b : Bool) (c : V029ee33c.Ref.CRule) : Prop := R b c ∨ c = .fixUnif
 
@@ -136,6 +163,22 @@ theorem loopEqTrue : D both (Vff77e904.Ref.CEqJ.judg true loops) :=
   V029ee33c.Ref.CDerOn.fixUnif (h := erase) (t := step) (t' := retUnit)
     (.inr rfl) (.lam (.app .unit .stoup)) (lift (here K)) (lift (constant (left M)))
     (lift (left K)) (lift (constant (here K))) (lift (round true))
+
+/-- Even if the rules allow unrestricted uniformity at true, their false derivations
+still use the threadwise theorem. A true derivation does not fit that argument. -/
+theorem bothFalse : loops.HoldsRuns (poolEqRuns ℕ) := by
+  have na : ∀ b, ¬ both b .acquire1 := by simp [both, R]
+  have ne : ¬ both true .eqEffectReg ∧ ¬ both true .eqEffectLab := by unfold both R; decide
+  fail_if_success exact Vc89fc0e2.SC.Std.CEq.holdsRuns_std_false na ne loopEqTrue
+  exact Vc89fc0e2.SC.Std.CEq.holdsRuns_std_false na ne (lift loopEqFalse)
+
+/-- Apply the previous and new soundness statements to the very same derivation. -/
+theorem oldTrue (hu : (poolEqRuns ℕ).Unif) : loops.HoldsRuns (poolEqRuns ℕ) :=
+  V029ee33c.SC.Std.CDerOn.sound_std (fun _ _ => hu) loopEqTrue
+
+theorem newTrue (hu : (poolEqRuns ℕ).Unif) : loops.HoldsRuns (poolEqRuns ℕ) :=
+  Vc89fc0e2.SC.Std.CDerOn.sound_std_unifTrue (R := both) (fun _ => hu)
+    (by simp [both, R]) (by unfold both R; decide) loopEqTrue
 
 /-- Denying acquire only at false cannot supply the first rule restriction.
 Denying only one kind of transfer cannot supply the second. -/

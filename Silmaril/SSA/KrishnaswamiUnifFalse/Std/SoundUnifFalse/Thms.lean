@@ -1,8 +1,8 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiUnifFalse.Conc.SoundUnifFalse.Thms
-public import Silmaril.SSA.KrishnaswamiDesignations.Std.EqTEqEff.Thms
-public import Silmaril.SSA.KrishnaswamiStartedSC.Std.TotCl.Thms
+public import Silmaril.SSA.KrishnaswamiRoTot.SC.Std.EqTEqEff.Thms
+public import Silmaril.SSA.KrishnaswamiRoTot.SC.Std.TotCl.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiUnifFalse.Std.SoundUnifFalse
 
 /-!
@@ -26,6 +26,16 @@ open Designated.SC.Std (thr specs ax poolEqRuns teqEq specs_valid not_blocked un
 open SSA.Std (sigD16 equivariantD16 noInventD16 localActD16)
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
+
+/-- With no `acquire1` at either flag and no true-flag effect transfer,
+every derivable false equation holds on pool runs, even with unrestricted `fixUnif`. -/
+theorem CEq.holdsRuns_std_false {R : Bool → CRule → Prop} (hA1 : ∀ b, ¬ R b .acquire1)
+    (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab) {j : CEqJ (thr 𝔸)}
+    (h : CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R (Vff77e904.Ref.CEqJ.judg false j)) :
+    j.HoldsRuns (poolEqRuns 𝔸) :=
+  Ref.CEqJ.holdsRuns_pool_of_holds_pool equivariantD16 noInventD16 Heap.w1 localActD16
+    (Designated.Ref.CEqJ.holds_poolR_of_teq equivariantD16 noInventD16 Heap.w1 not_blocked localActD16
+      (V029ee33c.SC.Std.CEq.sound_std_teq hA1 hEE h))
 
 /-- Use a pure simulation, threadwise label typings and commutation at
 thread equality. The fixpoints agree on pool runs without a name-retention premise. -/
@@ -52,5 +62,12 @@ theorem CDerOn.sound_std_ofFalse
     {j : Vff77e904.Ref.CJudg (thr 𝔸) (eff 𝔸)}
     (h : CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R j) : V933cfb5a.Ref.CJudg.Sem (fun _ => poolEqRuns 𝔸) j :=
   Proofs.CDerOn.sound_std_ofFalse hU hF h
+
+/-- Supply `hF` by threadwise soundness under the two rule exclusions.
+Only an enabled `fixUnif` at true needs pool uniformity. -/
+theorem CDerOn.sound_std_unifTrue (hA1 : ∀ b, ¬ R b .acquire1)
+    (hEE : ¬ R true .eqEffectReg ∧ ¬ R true .eqEffectLab) {j : Vff77e904.Ref.CJudg (thr 𝔸) (eff 𝔸)}
+    (h : CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R j) : V933cfb5a.Ref.CJudg.Sem (fun _ => poolEqRuns 𝔸) j :=
+  CDerOn.sound_std_ofFalse hU (fun _ hj => CEq.holdsRuns_std_false hA1 hEE hj) h
 
 end SSA.Vc89fc0e2.SC.Std
