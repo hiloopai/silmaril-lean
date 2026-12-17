@@ -4,6 +4,8 @@
 any `E : SSA.SC.EqSemRuns T`. The rules keep a specified exit stoup
 and validity on runs for both endpoints. They work independently of
 the [concrete pool instance](run-cong-interface.md).
+The [judgment rules](krishnaswami-judg-runs.md) extend these equations
+to actions, threads and locks, and describe when they transport effects.
 
 Import [`Silmaril.SSA.RunCong.EqSemRunsRules.Thms`][thms] and open
 `SSA.SC` or `SSA.Designated.SC`. The [definitions][defs] distinguish four predicates.
