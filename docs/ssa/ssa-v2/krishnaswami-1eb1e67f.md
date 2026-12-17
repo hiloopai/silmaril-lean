@@ -49,6 +49,12 @@ at both flags. Silmaril’s `SSA.V029ee33c.Ref.CDerOn.toPrevious`
 gives the 112-rule derivation. Apply Krishnaswami’s
 `SSA.Vf103e7f4.SC.Std.CDerOn.sound_std_totCl`.
 
+At [`1fa142a6`](krishnaswami-total-mode-sc.md), apply
+`SSA.TotalMode.SC.sound_std` and `SSA.TotalMode.SC.sound_std_lvl`
+to the **same** 112-rule derivation to get the two readings.
+Use `SSA.TotalMode.SC.Sem` explicitly. Field notation on the
+shared judgement type can select an earlier definition.
+
 At `5f8fd950` the fitting-start condition moved inside the
 definition of T⇓. This matters for [Silmaril’s counterexample](comparisons/no-start-ro.md)
 to total strengthening under the **earlier** definition. At

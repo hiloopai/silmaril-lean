@@ -228,6 +228,8 @@ The Lean tree is still that of [`488dd80e`](#uniformity-and-loop-simulation).
 `1fa142a65bbc71a2af6027c6ee2c1b26ea4eb172`, Lean tree
 `dbf6eaa6d063ba7b3c85ebf5bd982ee4b632ed23`.
 Here `CJudg.Sem` and `SC.Std.CDerOn.sound_std` use T⇓.
+Use [`SSA.TotalMode.SC`](krishnaswami-total-mode-sc.md) to
+select this reading on the earlier 112-rule judgement.
 The two T↓ corollaries (R9) now call `sound_std_lvl`.
 In `RA/SafetyRunsTotCl`, Krishnaswami interprets total
 validity via erasure to SC. His native RA scheduler theorem
