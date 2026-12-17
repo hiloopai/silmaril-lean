@@ -30,6 +30,24 @@ def Check (nb : Bool) : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
   | _, _, _, .observe _ P r => Owned P ∧ Check nb r
   | _, _, _, .inhale _ P r => nb = false ∧ Known P ∧ Check nb r
 
+/-- A direct jump to the sole exit, possibly computing a value from the witness. -/
+inductive Jump : {Γ : Ctx sig} → {l : sig.LTy} → RTm (model N) Γ l .reg → Prop
+  | direct {Γ : Ctx sig} {B : sig.Ty} (v : Tm sig .pure Γ B) : Jump (.app .stoup v)
+
+/-- As in `Check`, but allow an observation of arbitrary footprints
+immediately before a direct jump. In particular a label bound by a stoup
+let can receive the observed witness and then change the heap. -/
+def Relayed (nb : Bool) : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
+    RTm (model N) Γ l i → Prop
+  | _, _, _, .stoup | _, _, _, .top | _, _, _, .abort _ | _, _, _, .par .. => True
+  | _, _, _, .fst t | _, _, _, .snd t | _, _, _, .app t _ => Relayed nb t
+  | _, _, _, .slet t u | _, _, _, .fix t u | _, _, _, .pair t u => Relayed nb t ∧ Relayed nb u
+  | _, _, _, .lam r | _, _, _, .op _ _ r | _, _, _, .let_ _ r | _, _, _, .letpair _ r
+  | _, _, _, .exhale _ _ r | _, _, _, .new r => Relayed nb r
+  | _, _, _, .case _ r s => Relayed nb r ∧ Relayed nb s
+  | _, _, _, .observe _ P r => (Owned P ∨ Jump r) ∧ Relayed nb r
+  | _, _, _, .inhale _ P r => nb = false ∧ Known P ∧ Relayed nb r
+
 open BaseStructure Standard Escape Parameters
 variable {Γ Δ : Ctx sig} {A : sig.Ty}
 
@@ -51,5 +69,14 @@ inductive Supported : Site.J N → Prop
   | replace (s : Site N) : (∀ {Δ} (σ : Subst s.Γ Δ), Eligible s.c s.Q σ) →
       Supported s.produce → Supported s.left → Supported s.right → Supported s.equation
   | previous {j} : WithFootprints j → Supported j
+
+/-- Replay original inferences, checking a producer condition at each
+replacement. Earlier certificates can be reused as whole subtrees. -/
+inductive WithSites (ok : Site N → Prop) : Site.J N → Prop
+  | infer {X : Site.J N → Prop} {b j} : NoReplace b → Step (specs N) (HeapTypicality.effects N) X b j →
+      (∀ i, X i → WithSites ok i) → WithSites ok j
+  | replace (s : Site N) : ok s → WithSites ok s.produce → WithSites ok s.left → WithSites ok s.right →
+      WithSites ok s.equation
+  | previous {j} : Supported j → WithSites ok j
 
 end SSA.BasePreservation.ProtectedNames

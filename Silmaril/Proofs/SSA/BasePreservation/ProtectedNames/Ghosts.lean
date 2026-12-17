@@ -35,17 +35,62 @@ theorem exhale (h : g.Good nb (.exhale A P r)) (hd : ∀ γ, (P.fam γ).Determin
   subst a
   exact ⟨⟨hp, rfl⟩, k, hs⟩
 
-theorem observe (h : g.Good nb (.observe A P r)) (hf : ∀ γ, (P.fam γ).Functional)
+/-- At a jump the continuation typing is an entailment, even if it
+was obtained by effect transfer or an active invariant. -/
+private theorem atExit {R : Assn (model N) Γ} {T : Assn (model N) (B :: Γ)}
+    {v : Tm sig .pure Γ B} {φ ε : Fx}
+    (d : Proven (.reg .tot (.arr B T φ) (.app .stoup v) R ε)) : R.Entails (T.subst v) := by
+  intro γ w hw
+  let X := LTyR.arr B T φ
+  have valid := Der.sound Std.equivariant Std.noInvent Heap.w1 Std.w2 Std.specs_valid (fun _ _ _ _ h => h.elim) d
+  have run : (model N).M.Exits (Tree.ret ((model N).val v γ)) w ∅ ((model N).val v γ) w :=
+    (model N).M.exits_ret_iff.mpr ⟨rfl, rfl, rfl⟩
+  obtain ⟨q, j, hq⟩ := (valid γ).triple.exits (X.supports_post γ) hw (join_emp w) run (Finset.disjoint_empty_left _)
+  rw [join_func j (join_emp q)]
+  exact hq
+
+/-- First retain the witness in the frame, so the jump value is safe.
+The offered heap can still vary. The observation and jump together
+are read-only at identity exits, so carry the actual heap separately. -/
+private theorem relay {T : Assn (model N) (B :: Γ)} {φ ε : Fx} (v : Tm sig .pure (A :: Γ) B)
+    (h : g.Good nb (.observe A P (.app .stoup v))) (hf : ∀ γ, (P.fam γ).Functional)
+    (d : Proven (.reg .tot (LTyR.arr B T φ).wk (.app .stoup v) (((P.subst e).star F).wk.and (Assn.eqTop e)) ε)) :
+    Proven (.reg .tot (g.lab nb (.arr B T φ)) (.observe A P (.app .stoup v))
+      (g.cut ((P.subst e).star F)) (grade nb)) := by
+  let S := T.and (.pure g.lift.allow g.lift.closed)
+  let X := LTyR.arr B S Fx.one
+  have call : Proven (.reg .tot X.wk (.app .stoup v)
+      (((P.subst e).star (g.remember F e)).wk.and (Assn.eqTop e)) Fx.one) := by
+    refine .conseq (.app .stoup v (Fx.le_refl _)) ?_
+    rintro ⟨γ, a⟩ w ⟨⟨p, q, hp, ⟨hq, ⟨k, hv⟩, _⟩, j⟩, ha⟩
+    change a = (model N).val e γ at ha
+    subst a
+    exact ⟨atExit d _ ⟨⟨p, q, hp, hq, j⟩, rfl⟩, k, ((h γ k).2.2 _ hv).2⟩
+  have obs := Der.conseq (Der.observe (𝓔 := E) (ε := Fx.one) e hf call)
+    (g.consume e (fun γ k => (h γ k).1) hf)
+  have inv := Der.roInv obs ⟨trivial, trivial⟩ (g.cut .top) .emp (grade nb)
+  rw [Std.star_emp, LTyR.star_emp] at inv
+  refine .subEffectReg (.conseq (.narrowReg inv (.arr ?_ ⟨And.right, And.right, And.right⟩)) ?_) ?_
+  · exact fun _ _ k => ⟨k.1.1, k.1.2, k.2.2.2⟩
+  · exact fun _ _ k => ⟨k, trivial, k.2⟩
+  · exact nonblocking (ε := Fx.one.both Fx.one) ⟨trivial, trivial⟩
+
+theorem observe {ε : Fx}
+    (original : Proven (.reg .tot L.wk r (((P.subst e).star F).wk.and (Assn.eqTop e)) ε))
+    (h : g.Good nb (.observe A P r)) (hf : ∀ γ, (P.fam γ).Functional)
     (d : Proven (.reg .tot (g.lift.lab nb L.wk) r (g.lift.cut (((P.subst e).star F).wk.and (Assn.eqTop e)))
       (grade nb))) :
     Proven (.reg .tot (g.lab nb L) (.observe A P r) (g.cut ((P.subst e).star F)) (grade nb)) := by
+  by_cases jump : Jump r
+  · cases jump with
+    | direct v => cases L; exact g.relay e v h hf original
   refine .conseq (.subEffectReg (.observe (𝓔 := E) (ε := grade nb) e hf
     (.conseq (.narrowReg d (g.under nb L)) ?_)) (nonblocking (ε := .one) trivial))
     (g.consume e (fun γ k => (h γ k).1) hf)
   rintro ⟨γ, a⟩ w ⟨⟨p, q, hp, ⟨hq, ⟨k, hv⟩, hs⟩, j⟩, ha⟩
   change a = (model N).val e γ at ha
   subst a
-  exact ⟨⟨⟨p, q, hp, hq, j⟩, rfl⟩, ⟨k, hv⟩, (join _ j).mpr ⟨(h γ k).2.1 _ _ hv hp, hs⟩⟩
+  exact ⟨⟨⟨p, q, hp, hq, j⟩, rfl⟩, ⟨k, hv⟩, (join _ j).mpr ⟨(h γ k).2.1 jump _ _ hv hp, hs⟩⟩
 
 private theorem loss {u : RTm (model N) Γ l .reg} {ε : Fx}
     (h : ∀ γ, (F.sat γ).Nonempty → nb = false) (d : Proven (.reg .tot L u F ε)) :

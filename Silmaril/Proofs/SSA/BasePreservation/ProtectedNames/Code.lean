@@ -55,11 +55,16 @@ def SafeAt (nb : Bool) (D : Finset N) : {Γ : Ctx sig} → {l : sig.LTy} → {k 
       (∀ a, Safe D a → SafeAt nb D r (γ, a)) ∧ ∀ b, Safe D b → SafeAt nb D s (γ, b)
   | _, _, _, .exhale _ P r, γ => Extracts P D γ ∧ ∀ a, Safe D a → SafeAt nb D r (γ, a)
   | _, _, _, .observe _ P r, γ => Extracts P D γ ∧
-      (∀ a w, Safe D a → w ∈ P.sat (γ, a) → Safe D w) ∧ ∀ a, Safe D a → SafeAt nb D r (γ, a)
+      (¬ Jump r → ∀ a w, Safe D a → w ∈ P.sat (γ, a) → Safe D w) ∧ ∀ a, Safe D a → SafeAt nb D r (γ, a)
   | _, _, _, .inhale _ P r, γ => nb = false ∧
       (∀ a w, w ∈ P.sat (γ, a) → Safe D a ∧ Safe D w) ∧ ∀ a, Safe D a → SafeAt nb D r (γ, a)
 
-theorem check_safe (u : RTm (model N) Γ l i) (h : Check nb u) (γ : (model N).env Γ) (e : Safe D γ) :
+theorem relayed (u : RTm (model N) Γ l i) (h : Check nb u) : Relayed nb u := by
+  induction u with
+  | inhale _ _ _ a => exact ⟨h.1, h.2.1, a h.2.2⟩
+  | _ => simp_all [Check, Relayed]
+
+theorem check_safe (u : RTm (model N) Γ l i) (h : Relayed nb u) (γ : (model N).env Γ) (e : Safe D γ) :
     SafeAt nb D u γ := by
   induction u with
   | stoup | top | abort | par => exact trivial
@@ -73,17 +78,31 @@ theorem check_safe (u : RTm (model N) Γ l i) (h : Check nb u) (γ : (model N).e
     exact ⟨e.mono_left (supp_val v γ), fun _ k => a h.1 _ (cons e k), fun _ k => b h.2 _ (cons e k)⟩
   | exhale _ _ _ a => exact ⟨fun _ _ j => witness j e, fun _ k => a h _ (cons e k)⟩
   | observe _ _ _ a =>
-    exact ⟨fun _ _ j => witness j e, fun _ _ k p => (cons e k).mono_left (h.1 _ _ p),
+    exact ⟨fun _ _ j => witness j e, fun no _ _ k p => (cons e k).mono_left ((h.1.resolve_right no) _ _ p),
       fun _ k => a h.2 _ (cons e k)⟩
   | inhale _ _ _ a =>
     refine ⟨h.1, fun _ _ p => ?_, fun _ k => a h.2.2 _ (cons e k)⟩
     obtain ⟨x, y⟩ := h.2.1 _ _ _ p
     exact ⟨e.mono_left x, e.mono_left y⟩
 
+private theorem jump_subst (u : RTm (model N) Γ l .reg) (σ : Subst Γ Δ) :
+    Jump (u.subst σ) ↔ Jump u := by
+  constructor
+  · intro h
+    cases u with
+    | app t v =>
+      cases t with
+      | stoup => exact .direct v
+      | _ => simp only [RTm.subst] at h; cases h
+    | _ => simp only [RTm.subst] at h; cases h
+  · intro h
+    cases h
+    exact .direct _
+
 theorem safe_subst (u : RTm (model N) Γ l i) (σ : Subst Γ Δ) (δ : (model N).env Δ) :
     SafeAt nb D (u.subst σ) δ ↔ SafeAt nb D u ((model N).substEnv σ δ) := by
   induction u generalizing Δ <;>
-    simp only [SafeAt, Extracts, RTm.subst, *, Model.val_subst, Assn.substS, Assn.map, Model.substEnv_lift (model N)]
+    simp only [SafeAt, Extracts, jump_subst, RTm.subst, *, Model.val_subst, Assn.substS, Assn.map, Model.substEnv_lift (model N)]
 
 theorem heap_check (u : RTm (model N) Γ l i) (h : HeapCode u) : Check true u := by
   induction u <;> simp_all [Check, HeapCode]
