@@ -86,7 +86,7 @@ The algebra is a parameter of the judgement. Changing a field requires
 new instances of the judgement, derivations, meaning predicates and
 their proofs. The [rules header][rules] reindexes the existing
 constructors, checking their order against `SSA.Ref.CRuleD16`. Syntax,
-resources, machines, run effects and the 123 rule tags are shared.
+resources, machines, run effects and the 112 concurrent rule tags are shared.
 All 108 names from [step 1](switch-names.tsv) have the corresponding
 spelling under `SSA.Vff77e904`.
 
@@ -115,7 +115,9 @@ It does not use proof irrelevance to compare bodies.
 
 ```sh
 m=Silmaril.SSA.KrishnaswamiStep2.Thms
-make check CHECK_TARGETS="+$m +Silmaril.SSA.KrishnaswamiSwitch.Thms +Silmaril.SSA.RunEffects.Heap.Thms"
+make check CHECK_TARGETS="+$m +Silmaril.SSA.KrishnaswamiSwitch.Thms \
+  +Silmaril.SSA.RunEffects.Heap.Thms +Silmaril.SSA.KrishnaswamiClosedRuns.Conc.EffOrderGen.Thms \
+  +Silmaril.SSA.KrishnaswamiDetRuns.Compatibility.Thms +Silmaril.SSA.KrishnaswamiRunEffects.Compatibility.Thms"
 for name in Step2 Switch AcquireFull; do
   lake env lean -DautoImplicit=false -DwarningAsError=true "tests/ssa/krishnaswami/$name.lean"
 done
