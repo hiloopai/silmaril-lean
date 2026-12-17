@@ -76,6 +76,8 @@ distinguish a premise required by a rule from one recovered from the equation.
   erase to the same code and agree in typed scheduler contexts, yet
   leave different lock tables.
 - [Equality of SC thread trees on valid runs (§4.15, row 4)](run-cong-interface.md).
+  The [typed rules](eqsem-runs-rules.md) derive sequencing and feedback
+  congruences for regions and labels from any such equality.
 - [Read-only observations at a join (N5)](join-invariant.md). A pool
   can behave like a return even when the handle formula is too weak
   to prove that the initial heap value is preserved.

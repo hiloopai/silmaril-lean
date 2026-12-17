@@ -86,7 +86,8 @@ equations are additional premises. With both directions of the
 square, [isolation by infinitely many marks][pointer] is the exact
 residual test on the standard heap. For [confined bodies][delay]
 the forward rule allows many conversion results and the reverse
-rule works with finite outcomes. The two claims about multiplicity
+rule works with finite outcomes. For arbitrary threaded bodies, a [choice between stores](loop-alternatives.md)
+also satisfies the forward rule. These claims about multiplicity
 concern the **conversion**, independently of choices in a body.
 
 ## A strict refinement with a closed observer

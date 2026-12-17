@@ -13,6 +13,11 @@ His [stage 1 theorem][old] takes two extra structural safety proofs.
 The four corresponding files in `lean/SSA/SC/Thread/` are unchanged
 at the cited revision. The new proof uses no conversion to `SafeD`.
 
+Krishnaswami subsequently supplied [his own proof at `8126df13`](frame-8126df13.md).
+It also frames the four observations and deadlock separately. Both
+proofs can be imported together. The names below still select the
+independent Silmaril proof.
+
 | Source obligation | [Public API][api] | Hypotheses |
 | --- | --- | --- |
 | Move the frame back to the thread on both sides of a pool comparison | `SSA.RunCong.Frame.transport` | Two [related states][rel] at the same observer state and a five-clause `PoolLeR` beside the framed observer |

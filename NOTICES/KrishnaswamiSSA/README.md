@@ -18,9 +18,11 @@ The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
 At `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,
 Krishnaswami gives the finite loop rules and a pool equality instance
-conditional on the two infinite loop observations. The
+conditional on the two infinite loop observations. At
+`5681a2c5c2862dfde90b9e54086289850220bc8f` he proves these
+observations and supplies the instance without a loop premise. The
 [comparison](../../docs/ssa/ssa-v2/comparisons/run-cong-interface.md)
-records the three source blobs and distinguishes his proofs from
+records the source blobs and distinguishes his proofs from
 Silmaril’s typing bridges and client.
 
 ## Effects on SC runs
@@ -90,6 +92,16 @@ The Git trees are `eda557a566eec93a8d2698f1cdb5fd3a3962fce3` for
 The [guide](../../docs/ssa/ssa-v2/comparisons/run-cong-bind.md)
 identifies his proofs and Silmaril’s import, name exports and worked example.
 
+## Loop uniformity on valid runs
+
+Neel Krishnaswami proves the SC pool rules of *ssa-v2*,
+`notes/concurrent/refinement.md` §4.15, row 5, at
+`e71045f52a7cb656dc32970dc2fde64ac5a110ec`.
+The Git trees are `f30ffd8b76f05b34ab8eb94345f0ae6f1ca0a3d7` for
+`lean/` and `a529062cc91b051bb96b30e7056c28d32a00b2b9` for `notes/`.
+The [guide](../../docs/ssa/ssa-v2/comparisons/krishnaswami-unif-runs.md)
+identifies his two source modules, the versioned names and Silmaril’s client.
+
 ## Original import
 
 The original source revision is
@@ -101,6 +113,13 @@ declaration namespace is `SSA`. For `lean/SSA/X/Y.lean`, the public import is
 `Silmaril.SSA.Krishnaswami.X.Y.Thms`.
 The [original guide](../../docs/ssa/guides/ssa-krishnaswami.md) identifies the public
 results, their assumptions, Silmaril's changes and further references.
+
+## Abstract SC equality rules on runs
+
+At `dd6c851bb38845ae472ca052188a7c475d60ca92`, Krishnaswami derives
+the typed equality rules from the abstract run interface. The
+[guide](../../docs/ssa/ssa-v2/comparisons/eqsem-runs-rules.md)
+identifies his proofs, the source blob and Silmaril’s two bridges.
 
 ## Other versions and attribution
 

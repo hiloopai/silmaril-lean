@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.LoopConversion.Cuts.Defs
+public import Silmaril.SSA.LoopConversion.Alternatives.Defs
 public import Silmaril.SSA.LoopConversion.Factor.Thms
 public import Silmaril.SSA.Refinement.UniformSwap.Branching.Thms
 import Silmaril.SSA.Refinement.RunUniformity.Typed.Thms
@@ -24,7 +24,7 @@ variable {E : EqSem T} {L : LTyR T.parts Γ l} {K : LTyR T.parts Γ k}
   {t : CTm T Γ ξ (.prod k m) (.lab m)} {u : CTm T Γ ξ (.prod k m') (.lab m')}
   {a : CTm T Γ ξ z (.lab m)} {r : CTm T Γ ξ m (.lab z)} {π : CTm T Γ ξ m' (.lab z)}
 
-private theorem seq {b b' : CTm T Γ ξ k (.lab m)} {c c' : CTm T Γ ξ l (.lab k)}
+theorem seq {b b' : CTm T Γ ξ k (.lab m)} {c c' : CTm T Γ ξ l (.lab k)}
     (p : CEqLab E K b b' J) (q : CEqLab E L c c' K) : CEqLab E L (b.ssubst c) (b'.ssubst c') J := by
   intro γ x w hw D hd hp
   rw [CTm.den_ssubst_lab, CTm.den_ssubst_lab]
@@ -82,12 +82,12 @@ private theorem project : CEqLab E J' (a.ssubst π) h J := by
 
 -- Separate the original and converted sides of the auxiliary round.
 -- The equalities do not depend on a comparison of the original bodies.
-include vt vh va vr undo forget in
-private theorem original_round :
+include vt vr in
+private theorem saved_round (rep : CEqLab E J' (a.ssubst π) h J) :
     CEqLab E (.prod K J') (((r.ssubst t).ssubst (edge a)).ssubst (edge π))
       (r.ssubst (t.ssubst (edge h))) Z := by
   have f := seq (seq (CEqLab.refl (E := E) he hw vr) (CEqLab.refl he hw vt))
-    (on_edge he hw (project he hw vh va undo forget))
+    (on_edge he hw rep)
   intro γ x w hs D hx hp
   have p := f γ x w hs D hx hp
   rw [assoc r t (edge h), CTm.den_ssubst_lab] at p
@@ -103,7 +103,7 @@ private theorem converted_round : CEqLab E (.prod K J') (π.ssubst u) (r.ssubst 
 include vt vu vh va vr undo forget in
 theorem backup_square (sq : UniformDer.Square E K J J' t u h) :
     UniformDer.Square E K Z J' ((r.ssubst t).ssubst (edge a)) u π :=
-  ((original_round he hw vt vh va vr undo forget).trans (seq (CEqLab.refl he hw vr) sq)).trans
+  ((saved_round he hw vt vr (project he hw vh va undo forget)).trans (seq (CEqLab.refl he hw vr) sq)).trans
     (converted_round he hw vu forget).symm
 
 -- Roll the initial restore around the loop. The save followed by restore
@@ -161,7 +161,7 @@ variable (hi : I.mach.NoInvent) (hl : ∀ b, I.mach.LocalAct b)
   (pure : π.Pure) (sq : UniformDer.Square (PoolOrders.SC.EqSem.pool T he hi hw hl) K J J' t u h)
 
 include hi hl va in
-private theorem prefix_order {v w : CTm T Γ ξ l (.lab z)} (h : Ordered Z v w) :
+theorem prefix_order {v w : CTm T Γ ξ l (.lab z)} (h : Ordered Z v w) :
     Ordered J (a.ssubst v) (a.ssubst w) := by
   intro γ x q hq D hx hp
   rw [CTm.den_ssubst_lab, CTm.den_ssubst_lab]
@@ -259,40 +259,64 @@ private theorem replace_order {a b c d : CTm T Γ ξ l (.lab m)}
   intro γ x p m D s n
   exact ((left γ x p m D s n).2.2.1.trans (cmp γ x p m D s n)).trans (right γ x p m D s n).2.2.2
 
-include va vr trip proj pure
--- Prefix the given comparison by the restore, apply directional uniformity
--- to the auxiliary loop, and prefix the result by the save.
-private theorem directions :
-    (Ordered J (h.ssubst u) (t.ssubst (edge h)) → Ordered J (h.ssubst (.fix e u)) (.fix e t)) ∧
-    (Ordered J (t.ssubst (edge h)) (h.ssubst u) → π.KeepsNames Z →
-      Ordered J (.fix e t) (h.ssubst (.fix e u))) := by
+omit vh
+-- On a restored state, just one of the conversion's possible outcomes
+-- has to reproduce the current projection. Bind the new body to this order.
+include hi hl ve vt vu
+theorem forward_backup (aux : ForwardBackup (PoolOrders.SC.EqSem.pool T he hi hw hl) J J' h)
+    (cmp : Ordered J (h.ssubst u) (t.ssubst (edge h))) :
+    Ordered J (h.ssubst (.fix e u)) (.fix e t) := by
   let R := PoolOrders.SC.EqSem.pool T he hi hw hl
-  have Aeq := project he hw vh va trip proj
-  have old := original_round he hw vt vh va vr trip proj
+  obtain ⟨z, Z, a, r, π, va, vr, vp, pure, undo, rep, possible⟩ := aux
+  have Ueq := CEqLab.refl (E := R) he hw vu
+  have peq := CEqLab.refl (E := R) he hw vp
+  have rh := seq (CEqLab.refl (E := R) he hw vr) (CEqLab.refl he hw rep.right)
+  have old := saved_round he hw vt vr rep
+  have round : Ordered Z (π.ssubst u) (((r.ssubst t).ssubst (edge a)).ssubst (edge π)) := by
+    intro γ x w hs D hx hp
+    have rhs := (prefix_order he hw vr hi hl cmp γ x w hs D hx hp).trans
+      (old γ x w hs D hx hp).2.2.2
+    rw [← assoc r h u, CTm.den_ssubst_lab] at rhs
+    rw [CTm.den_ssubst_lab]
+    exact (Pool.LeRet.bind_left hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
+      (Model.mt_noInvent hi hw) T.sem_smul (u.funSupports_den γ) (Finset.subset_union_left.trans hx)
+      (possible γ x w hs D hx hp) (Ueq.slet peq γ x w hs D hx hp).2.2.1.valid
+      (Ueq.slet rh γ x w hs D hx hp).2.2.1.valid).trans rhs
+  have src := wrap he hw ve vt va vr undo
+  have tgt : CEqLab R L (h.ssubst (.fix e u)) (a.ssubst (π.ssubst (.fix e u))) J := by
+    intro γ x w hs D hx hp
+    rw [← assoc]
+    exact seq rep.symm ((CEqLab.refl he hw ve).fix Ueq) γ x w hs D hx hp
+  apply replace_order he hw hi hl tgt src
+  have feedback := pure_comparisons he hw ve (backup_valid (E := R) he hw vt va vr) vu vp hi hl pure
+  exact prefix_order he hw va hi hl fun γ x w hs D hx hp => (feedback γ x w hs D hx hp).1 round
+
+omit ve vt vu
+include vh va vr trip proj pure
+theorem forward_backup_of_eq : ForwardBackup (PoolOrders.SC.EqSem.pool T he hi hw hl) J J' h :=
+  ⟨_, _, a, r, π, va, vr, proj.right, pure, trip, project he hw vh va trip proj,
+    fun γ x p m D s n => (proj γ x p m D s n).2.2.2⟩
+
+include ve vt vu
+theorem backup_forward_of_le (cmp : Ordered J (h.ssubst u) (t.ssubst (edge h))) :
+    Ordered J (h.ssubst (.fix e u)) (.fix e t) :=
+  forward_backup he hw ve vt vu hi hl (forward_backup_of_eq he hw vh va vr hi hl trip proj pure) cmp
+
+theorem backup_backward_of_le (cmp : Ordered J (t.ssubst (edge h)) (h.ssubst u)) (names : π.KeepsNames Z) :
+    Ordered J (.fix e t) (h.ssubst (.fix e u)) := by
+  let R := PoolOrders.SC.EqSem.pool T he hi hw hl
+  have rep := project he hw vh va trip proj
+  have old := saved_round he hw vt vr rep
   have new := converted_round he hw vu proj
   have src := wrap he hw ve vt va vr trip
   have tgt : CEqLab R L (h.ssubst (.fix e u)) (a.ssubst (π.ssubst (.fix e u))) J := by
     intro γ x w hs D hx hp
     rw [← assoc]
-    exact seq Aeq.symm ((CEqLab.refl he hw ve).fix (CEqLab.refl he hw vu)) γ x w hs D hx hp
+    exact seq rep.symm ((CEqLab.refl he hw ve).fix (CEqLab.refl he hw vu)) γ x w hs D hx hp
   have feedback := pure_comparisons he hw ve (backup_valid (E := R) he hw vt va vr) vu proj.right hi hl pure
-  constructor
-  · intro cmp
-    have round := replace_order he hw hi hl new old (prefix_order he hw vr hi hl cmp)
-    apply replace_order he hw hi hl tgt src
-    exact prefix_order he hw va hi hl fun γ x w hs D hx hp => (feedback γ x w hs D hx hp).1 round
-  · intro cmp names
-    have round := replace_order he hw hi hl old new (prefix_order he hw vr hi hl cmp)
-    apply replace_order he hw hi hl src tgt
-    exact prefix_order he hw va hi hl fun γ x w hs D hx hp => (feedback γ x w hs D hx hp).2 round names
-
-theorem backup_forward_of_le (cmp : Ordered J (h.ssubst u) (t.ssubst (edge h))) :
-    Ordered J (h.ssubst (.fix e u)) (.fix e t) :=
-  (directions he hw ve vt vu vh va vr hi hl trip proj pure).1 cmp
-
-theorem backup_backward_of_le (cmp : Ordered J (t.ssubst (edge h)) (h.ssubst u)) (names : π.KeepsNames Z) :
-    Ordered J (.fix e t) (h.ssubst (.fix e u)) :=
-  (directions he hw ve vt vu vh va vr hi hl trip proj pure).2 cmp names
+  have round := replace_order he hw hi hl old new (prefix_order he hw vr hi hl cmp)
+  apply replace_order he hw hi hl src tgt
+  exact prefix_order he hw va hi hl fun γ x w hs D hx hp => (feedback γ x w hs D hx hp).2 round names
 
 include sq
 theorem backup_forward : Ordered J (h.ssubst (.fix e u)) (.fix e t) :=
