@@ -184,7 +184,8 @@ theorem TotCl.proof_frame (hW : NomSepAlg.W1 𝔸 W)
   have e : Machine.frameStop (fun _ _ => (∅ : Set (Part 𝔸 W Fml))) f = fun _ _ => ∅ := by
     funext O D
     ext y
-    simp [Machine.frameStop]
+    delta Machine.frameStop
+    simp
   have hv : ∀ {Q : PostT 𝔸 W Fml X} {D : Finset 𝔸} {c : Tree (thrSigF 𝔸 Fml S).R X}
       {p pf : Part 𝔸 W Fml},
       ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'})

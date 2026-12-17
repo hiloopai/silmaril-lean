@@ -25,8 +25,8 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
 
-/-- **The end theorem for (T⇓).**  A closed program valid for (T⇓) with the stoup
-`(x : A) ⇒ obs(⊤, ∅) ∗ Q` has the total triple at the scheduler from the states of `P`. -/
+/-- Transfer a closed region with exit assertion `obs(⊤, ∅) ∗ Q` to the total scheduler triple
+on the admitted heaps. -/
 theorem scTotCl_run_tripleTotal (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
     (hnb : ∀ a w, I.mach.step a w ≠ some ∅)

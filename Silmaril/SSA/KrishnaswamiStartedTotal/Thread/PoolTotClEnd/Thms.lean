@@ -41,9 +41,7 @@ theorem GoodCl.sound (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : 
     Sound M sem E (D, σ, q) :=
   GoodCl.proof_sound hW hM hE hI hsem hG hK hfit
 
-/-- **A pool with the invariant shows no divergence and is not stuck**, beside the environment
-that does not move, whose part has no held cell: no run of the pool comes to a state from which
-the threads step for ever or one is at `⊥`, and none comes to a dead state with a thread. -/
+/-- Exclude autonomous divergence and stuck runs beside a still observer with no held locks. -/
 theorem GoodCl.quiet (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
     (hI : M.NoInvent)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
@@ -53,10 +51,8 @@ theorem GoodCl.quiet (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : 
       ¬ StuckAt M sem (SSA.Pool.Env.still X g) D σ PUnit.unit PUnit.unit :=
   GoodCl.proof_quiet hW hM hE hI hsem hg hG hK hfit
 
-/-- **The end theorem for (T⇓).**  A closed tree that is in (T⇓) at each state of the
-precondition, at the top level with no lock, for a thread that does not stop, has the total
-triple at the scheduler: no run faults, a result is in `𝒬` with the frame kept, and no run
-diverges or is blocked. -/
+/-- From top level, empty lockset and an empty stop post, obtain the framed scheduler triple and
+exclude divergence and blocking. -/
 theorem TotCl.run_tripleTotal (hW1 : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a)
     (hE : M.Equivariant) (hI : M.NoInvent)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))

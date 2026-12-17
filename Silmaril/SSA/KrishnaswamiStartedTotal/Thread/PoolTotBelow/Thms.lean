@@ -42,7 +42,7 @@ theorem TotClO.mono_rank {α α' : Ordinal.{u}} (h : α ≤ α')
     (hs : TotClO M sem lvl α Q Sp D c p m O) : TotClO M sem lvl α' Q Sp D c p m O :=
   TotClO.proof_mono_rank h hs
 
-/-- (valid): a tree of (T⇓) is valid on runs. -/
+/-- Forget the rank and the locksets in the hereditary return and stop posts. -/
 theorem TotCl.validRuns (h : TotCl M sem lvl Q Sp D c p m O) :
     ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'}) (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D c
       p :=
@@ -66,15 +66,14 @@ theorem TotCl.unfold (hst : HasStart S X sem D p) (h : TotCl M sem lvl Q Sp D c 
       TotClBelow M sem (TotCl M sem lvl) Q Sp D c p m O :=
   TotCl.proof_unfold hst h
 
-/-- All of (T⇓) is in one stage: the tuples are the elements of a type. -/
+/-- One ordinal bounds all the guarded contracts for a fixed result type. -/
 theorem totCl_stage (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (lvl : Fml → ℕ)
     (X : Type u) [Nominal 𝔸 X] :
     ∃ α : Ordinal.{u}, ∀ (Q : PostT 𝔸 W Fml X) Sp D c p m O,
       TotCl M sem lvl Q Sp D c p m O → TotClO M sem lvl α Q Sp D c p m O :=
   proof_totCl_stage M sem lvl X
 
-/-- (step): a tree that is valid on runs and has one unfolding of the total relation, with
-(T⇓) for what comes after, is in (T⇓). -/
+/-- Use a total step with hereditary continuations, together with run validity. -/
 theorem TotCl.step
     (hv : ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'})
       (fun D' => {r | ∃ O', r ∈ Sp O' D'}) D c p)
@@ -82,8 +81,8 @@ theorem TotCl.step
     TotCl M sem lvl Q Sp D c p m O :=
   TotCl.proof_step hv h
 
-/-- (below): `c₀ ; k`, valid on runs, is in (T⇓) if `c₀ ≤ c₀'` on runs, for a thread that does
-not stop, and `c₀' ; k` is in (T⇓).  The tree above may know more names. -/
+/-- Refine the prefix of a hereditary tree under a supported continuation. The upper tree may
+know extra names. The composite must be valid on runs. -/
 theorem TotCl.below {Y : Type u} [Nominal 𝔸 Y] {c₀ c₀' : Tree (thrSigF 𝔸 Fml S).R Y}
     {k : Y → Tree (thrSigF 𝔸 Fml S).R X} {D₁ : Finset 𝔸}
     (hv : ValidRuns M sem (fun D' => {y | ∃ O', y ∈ Q O' D'})

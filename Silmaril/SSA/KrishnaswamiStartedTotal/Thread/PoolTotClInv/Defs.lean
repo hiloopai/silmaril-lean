@@ -24,16 +24,16 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
   [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {X : Type u}
   [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
 
-/-- The tree `c` is at the stage `α` of (T⇓) with the part `p`, knowing some of the names `D`, for
-postconditions and a level that the run token `o` allows, at a lockset that has the levels of the
-held cells of `p`. -/
+/-- One live thread at rank `α`. The known names cover its reservation, the lockset covers its
+held cells, and the return and stop posts respect its run token. -/
 def ClAt (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (lvl : Fml → ℕ) (D : Finset 𝔸)
     (o : Option Fml) (c : Tree (thrSigF 𝔸 Fml S).R X) (p : Part 𝔸 W Fml) (α : Ordinal.{u}) :
     Prop :=
   ∃ (Q : PostT 𝔸 W Fml X) (Sp : PostP 𝔸 W Fml) (D₀ : Finset 𝔸) (m : WithTop ℕ) (O : Finset ℕ),
     D₀ ⊆ D ∧ TotClO M sem lvl α Q Sp D₀ c p m O ∧ HeldInv lvl p O ∧ ThrPost sem lvl o Q Sp m
 
-/-- **The invariant of a pool whose threads are in (T⇓).** -/
+/-- The closed-pool invariant. Active threads have ranks and matching tokens. Other slots of the
+pool contain no held locks. -/
 structure GoodCl (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (lvl : Fml → ℕ)
     (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml X) (Rk : 𝔸 → Ordinal.{u}) : Prop where
   thr : ∀ t c p, σ.pool.val t = some (c, p) → ClAt M sem lvl D (σ.tok.val t) c p (Rk t)

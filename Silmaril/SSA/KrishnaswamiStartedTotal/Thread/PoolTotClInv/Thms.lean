@@ -43,10 +43,8 @@ theorem ClAt.validRuns {o : Option Fml} {c : Tree (thrSigF 𝔸 Fml S).R X} {p :
       ValidRuns M sem (fun _ => Set.univ) Sp D₀ c p :=
   ClAt.proof_validRuns h
 
-/-- **The thread `t` goes on**, with another tree and part, at a stage below; the run tokens, the
-outbox and the rest are the same, the table has no new thread running, and what its free locks
-keep and its stopped threads left has no held cell.  With the same part and table it is the
-replacement of the clause (below). -/
+/-- Update a live thread at a smaller rank while preserving the token table, outputs and
+residual part. The multiset of live ranks decreases. -/
 theorem GoodCl.goOn {t : 𝔸} {c' : Tree (thrSigF 𝔸 Fml S).R X} {p' : Part 𝔸 W Fml}
     {β : Ordinal.{u}} (hG : GoodCl M sem lvl D σ Rk) (htm : t ∈ σ.pool.dom) (hD : D ⊆ D')
     (hpool : σ'.pool = σ.pool.insert t (c', p')) (htok : σ'.tok = σ.tok) (hout : σ'.out = σ.out)
@@ -60,9 +58,8 @@ theorem GoodCl.goOn {t : 𝔸} {c' : Tree (thrSigF 𝔸 Fml S).R X} {p' : Part �
         (σ.pool.dom.val.map Rk) :=
   GoodCl.proof_goOn hG htm hD hpool htok hout hrest hβ hc hrun hfree hstopped
 
-/-- **The thread `t` leaves the pool.**  The run tokens of the others are the same, the table has
-no new thread running and does not have `t` running, and there is no held cell in what its free
-locks keep, in what its stopped threads left, in the parts of the results and in the rest. -/
+/-- Remove a departing thread while preserving the pool invariant. Deleting its rank decreases
+the multiset. -/
 theorem GoodCl.leave {t : 𝔸} (hG : GoodCl M sem lvl D σ Rk) (htm : t ∈ σ.pool.dom) (hD : D ⊆ D')
     (hpool : σ'.pool = σ.pool.erase t) (htok : ∀ s, s ≠ t → σ'.tok.val s = σ.tok.val s)
     (hrun : ∀ a Q, σ'.th.val a = some (Q, .running) →
@@ -74,10 +71,8 @@ theorem GoodCl.leave {t : 𝔸} (hG : GoodCl M sem lvl D σ Rk) (htm : t ∈ σ.
       Relation.CutExpand (· < ·) (σ'.pool.dom.val.map Rk) (σ.pool.dom.val.map Rk) :=
   GoodCl.proof_leave hG htm hD hpool htok hrun hfree hstopped hout hrest
 
-/-- **A step of a thread that has one unfolding of the total relation keeps the invariant**, at
-other stages, and the multiset of the stages goes down.  The thread `t` has the unfolding, with
-(T⇓) at a stage `β` below its own for what comes after; the other threads are at their stages,
-by (step) or by (below). -/
+/-- One scheduled thread step justified by a lower rank preserves the invariant and decreases
+the multiset, even when it spawns a child. -/
 theorem GoodCl.step {g z : Part 𝔸 W Fml} {t : 𝔸} {B N : Finset 𝔸}
     {c : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml} {Q : PostT 𝔸 W Fml X}
     {Sp : PostP 𝔸 W Fml} {D₀ : Finset 𝔸} {m : WithTop ℕ} {O : Finset ℕ} {β : Ordinal.{u}}
