@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.RoundDisclosure.Gate.Defs
-public import Silmaril.SSA.RoundNames.Receipt.Thms
+public import Silmaril.SSA.RoundDisclosure.Chain.Thms
 import Silmaril.Proofs.SSA.RoundDisclosure.Gate.Names
 import Silmaril.Proofs.SSA.RoundDisclosure.Gate.Parts
 import Silmaril.Proofs.SSA.RoundDisclosure.Gate.Round
@@ -59,10 +59,22 @@ theorem first (v : Val Nat) : ∃ D, Logged (machine Nat) Std.Fml.sem (observer 
     (reserve, initial v, cursor v 0) (D, cut v, cursor v 0) :=
   Proofs.first v
 
+theorem cut_fits (v : Val Nat) : Fits Std.Fml.sem (cut v) (share false) := Proofs.cut_fits v
+
 theorem no_receipt (v : Val Nat) (w : Nat) : ¬ (release v).took Std.Fml.sem w :=
   Proofs.no_receipt v w
 
+/-- The other schedule can return at the backedge. This happens when
+the round takes the handle back before the outside acquires the lock. -/
+theorem can_return (v : Val Nat) (D : Finset Nat) :
+    ∃ D' ts σ, Logged (machine Nat) Std.Fml.sem (observer v) [] ts (D, cut v, cursor v 0)
+      (D', σ, cursor v 0) ∧ σ.toTbl = table v ∧ σ.out.val 0 = some (.inr PUnit.unit, holder) :=
+  Proofs.can_return v D
+
 /-- A lock take followed by a thread take. -/
+theorem chain (v : Val Nat) : Takes Std.Fml.sem (opened v) (share false) (.ent 1) (payload v) :=
+  Proofs.chain v
+
 theorem access (v : Val Nat) {w : Nat} (hw : w ∈ supp (payload v)) :
     Access Std.Fml.sem w (opened v) (share false) := Proofs.access v hw
 
@@ -79,6 +91,13 @@ theorem table_edit : Patch Std.Fml.sem 4 {.ent 1} (table (.name 4)) (table (.nam
 
 theorem stored_iff (v : Val Nat) : Stored 4 (table v) ↔ 4 ∈ v.names :=
   Proofs.stored_iff v
+
+/-- At every supported cache value, the original observer reaches its
+last cursor exactly when that value is name 4. -/
+theorem covers_iff {v : Val Nat} (hv : v.names ⊆ reserve) :
+    Covers (machine Nat) Std.Fml.sem (observer (.name 4)) reserve (initial v)
+      (cursor (.name 4) 0) (cursor (.name 4) 2) ↔ v = .name 4 :=
+  Proofs.covers_iff hv
 
 end SSA.Pool.RoundDisclosure.Gate
 
