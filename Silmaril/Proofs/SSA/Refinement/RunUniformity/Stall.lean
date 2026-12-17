@@ -49,22 +49,6 @@ private theorem append_word {r : List (History.Event E)}
   | move a _ e ih => rw [← List.append_assoc]; exact .move a (ih p) e
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
-private theorem word_of_inf (h : (sys M sem E).Inf s) (n : ℕ) :
-    ∃ w t, History.Along M sem E w s t ∧ n ≤ w.countP History.Event.mark := by
-  induction n generalizing s with
-  | zero => exact ⟨[], _, .refl _, Nat.zero_le _⟩
-  | succ n ih =>
-    obtain ⟨v, u, r, m, hi⟩ := h.unfold
-    obtain ⟨x, pre⟩ := History.reach_iff.mp r
-    obtain ⟨y, t, post, nle⟩ := ih hi
-    cases m with
-    | @mk D σ τ q q' B N l p hf he hm hf' hd =>
-      let a : History.Event E := ⟨q, B, l, true, q'⟩
-      refine ⟨_, _, append_word (pre.move a (.mk hf ⟨he, rfl⟩ hm hf' hd)) post, ?_⟩
-      simp [List.countP_append, a]
-      omega
-
-omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
 private theorem count_word (p : History.Along M sem E w s t) {n : ℕ} (tail : Can (sys M sem E) n t) :
     Can (sys M sem E) (n + w.countP History.Event.mark) s := by
   induction p generalizing n with
@@ -82,12 +66,37 @@ private theorem count_word (p : History.Along M sem E w s t) {n : ℕ} (tail : C
         ih (.more edge tail)
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
-theorem many_of_histories {ρ : Cfg A S W F X} (h : History.FiniteInclusion M sem E D σ ρ q)
-    (yes : Infs M sem E D σ q) : Many (sys M sem E) (D, ρ, q) := by
-  intro n
-  obtain ⟨w, ⟨_, _, _⟩, r, le⟩ := word_of_inf yes n
+private theorem word_of_can {n : ℕ} (h : Can (sys M sem E) n s) :
+    ∃ w t, History.Along M sem E w s t ∧ n ≤ w.countP History.Event.mark := by
+  induction h with
+  | zero => exact ⟨[], _, .refl _, Nat.zero_le _⟩
+  | pre e _ ih =>
+    obtain ⟨x, r⟩ := History.reach_iff.mp (Relation.ReflTransGen.single e)
+    obtain ⟨y, _, h, le⟩ := ih
+    exact ⟨_, _, append_word r h, by rw [List.countP_append]; omega⟩
+  | more m _ ih =>
+    obtain ⟨y, t, path, le⟩ := ih
+    cases m with
+    | @mk D σ τ q q' B N l p hf he hm hf' hd =>
+      let a : History.Event E := ⟨q, B, l, true, q'⟩
+      refine ⟨_, _, append_word ((History.Along.refl _).move a (.mk hf ⟨he, rfl⟩ hm hf' hd)) path, ?_⟩
+      simpa [a] using Nat.succ_le_succ le
+
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
+/-- Exact word coverage preserves a finite mark count even when the
+source itself has no infinitely marked run. -/
+theorem can_of_histories {ρ : Cfg A S W F X} (h : History.FiniteInclusion M sem E D σ ρ q)
+    {n : ℕ} (yes : Can (sys M sem E) n (D, σ, q)) : Can (sys M sem E) n (D, ρ, q) := by
+  obtain ⟨w, ⟨_, _, _⟩, r, le⟩ := word_of_can yes
   obtain ⟨_, _, p⟩ := h.covers _ _ _ _ r
   exact Sys.MarkBudget.can_le (count_word p .zero) (by simpa using le)
+
+omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] [MulAction (FinPerm A) E.Q] in
+theorem many_of_histories {ρ : Cfg A S W F X} (h : History.FiniteInclusion M sem E D σ ρ q)
+    (yes : Infs M sem E D σ q) : Many (sys M sem E) (D, ρ, q) := by
+  obtain ⟨b, bound⟩ := Sys.MarkBudget.bounded_of_inf yes
+  have many := Sys.MarkBudget.many_iff.mpr (fun n => ⟨b, bound n⟩)
+  exact fun n => can_of_histories h (many n)
 
 include he hs hf in
 theorem trace_stall {more : Tail E} {u : Cursor E} (hw : NomSepAlg.W1 A W)
