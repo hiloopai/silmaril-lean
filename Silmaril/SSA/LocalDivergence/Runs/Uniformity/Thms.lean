@@ -1,0 +1,52 @@
+module
+
+public import Silmaril.SSA.LocalDivergence.Runs.Uniformity.Defs
+public import Silmaril.SSA.LocalDivergence.Runs.Tree.Thms
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.Uniformity
+
+/-!
+# Tests for the law of feedback on valid runs
+
+Extends **Neel Krishnaswami**, *ssa-v2*, concurrent refinement §4.15,
+row 5 and the plan at `153324c3c2e422a8ec4db99276edf78bd1c7926d`.
+See `NOTICES/KrishnaswamiSSA`.
+-/
+
+public section
+
+namespace SSA.Designated.Ref.RunLimit
+
+open _root_.SSA.Ref _root_.SSA.Designated.SC
+open Nom Pool SepAlg
+open scoped Pointwise ProdAlg
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {B : S.BaseDes} {N : S.ThrDes}
+  {W : Type} [NomSepAlg 𝔸 W] {I : Model 𝔸 B W} {T : ThrModel I.toInterpretation N}
+  {X Y Z : Type} [Nominal 𝔸 X] [Nominal 𝔸 Y] [Nominal 𝔸 Z]
+
+variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
+  (hw : NomSepAlg.W1 𝔸 W) (hl : ∀ a, I.mach.LocalAct a)
+  {Q : Set (Y × Part 𝔸 W T.Fml)} {J : Set (X × Part 𝔸 W T.Fml)}
+  {J' : Set (Z × Part 𝔸 W T.Fml)} {sc D : Finset 𝔸}
+  {c : X → T.Tr (Y ⊕ X)} {c' : Z → T.Tr (Y ⊕ Z)} {τ : X → Z}
+  {x : X} {p : Part 𝔸 W T.Fml}
+
+open Pool.UniformSwap.Contact
+
+/-- Use the original return post and the order on runs. The
+separating test is extracted at this very entry. -/
+theorem alternative (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
+    (h : Square (EqSemRuns.pool T he hi hw hl) Q J J' sc c c' τ)
+    (base : sc ⊆ D) (arg : Supports (↑D : Set 𝔸) (Tree.ret x : T.Tr X)) (mem : (x, p) ∈ Machine.namesPost J D) :
+    (EqSemRuns.pool T he hi hw hl).Rel (Machine.namesPost Q) (fun _ => ∅) D
+      (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∨
+    MarkTest T D (Tree.dagger c x) (Tree.dagger c' (τ x)) p ∧ Recurs I.Mt T.sem J sc c τ :=
+  Proofs.alternative he hi hw hl hf h base arg mem
+
+/-- A failure of the unrestricted law yields a separating marked
+observer and recurring contact with live descendants. -/
+theorem obstruction (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
+    (bad : ¬ (EqSemRuns.pool T he hi hw hl).Unif) : MarkedObstruction (EqSemRuns.pool T he hi hw hl) :=
+  Proofs.obstruction he hi hw hl hf bad
+
+end SSA.Designated.Ref.RunLimit
