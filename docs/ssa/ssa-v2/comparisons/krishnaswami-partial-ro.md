@@ -55,6 +55,15 @@ See the [author notice][notice], `notes/concurrent/invariant-safety.md`
 are from `65c6efbd780080efc293bff9c46334581a70db0b`. Total closures at
 the former pin are outside this import.
 
+In a comparison with the author's Lean 4.34.0 build, the public kernel
+accepted 643 constants at the transported source types. This includes
+571 names from the 21 files, 70 from supporting modules and the two
+later corollaries. Constructors and generated recursors count as names.
+The comparison adjusts namespaces, the finite-set union instance and
+definitionally equal standard-model projections. It checks signatures.
+The [audit][audit] also checks all 48 proof forwarders, the three rule
+tables and the transitive axioms. Proof terms can differ across toolchains.
+
 Silmaril specializes the preceding constructor types, uses the author's
 revised inductions, and supplies the module split, rule inclusions,
 [client][client] and [audit][audit]. The client applies `roInv` to

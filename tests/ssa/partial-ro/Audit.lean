@@ -22,6 +22,7 @@ run_cmd do
     pure c
   let revision := `SSA.V60339516
   let mut owned : NameHashSet := {}
+  let mut forwarded := 0
   let mut pending := #[]
   for m in env.header.modules, data in env.header.moduleData do
     let ours := api.isPrefixOf m.module || proofs.isPrefixOf m.module
@@ -37,6 +38,14 @@ run_cmd do
             env.getModuleIdxFor? c.name == env.getModuleIdx? m.module do
           throwError "Unexpected owner of {c.name} in {m.module}"
         owned := owned.insert c.name
+        if proofs.isPrefixOf m.module then
+          let spelling := c.name.toString.replace ".proof_" "." |>.replace ".Proofs." "."
+          let wrapper ← find spelling.toName
+          unless wrapper.type == c.type && wrapper.getUsedConstantsAsSet.contains c.name do
+            throwError "{wrapper.name} does not expose the proof {c.name}"
+          forwarded := forwarded + 1
+  unless forwarded == 48 && owned.size == 696 do
+    throwError "Incomplete inventory of versioned constants or proof headers"
   let families := [`CDer, `CDerOn, `CStep]
   for family in families do
     let old := `SSA.Vff77e904.Ref ++ family
