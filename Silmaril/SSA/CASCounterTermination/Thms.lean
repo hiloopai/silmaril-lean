@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.CASCounterTermination.Defs
+public import Silmaril.SSA.CASCounterTermination.Comparison.Thms
 import Silmaril.Proofs.SSA.CASCounterTermination.Counter
 
 /-! Silmaril's total-correctness result for Neel Krishnaswami's
