@@ -1,7 +1,7 @@
 module
 
+public import Silmaril.SSA.RunEffects.Forget.Thms
 public import Silmaril.SSA.RunEffects.ReservedLock.Thms
-public import Silmaril.SSA.RunEffects.Return.Thms
 public import Silmaril.SSA.RunEffects.SegmentBridge.Thms
 
 /-!
