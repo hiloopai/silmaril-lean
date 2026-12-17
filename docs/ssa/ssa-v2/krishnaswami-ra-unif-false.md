@@ -116,8 +116,12 @@ The [name table][names] records every declaration in
 The parent is `c89fc0e23c4af994033f7f6d3bb2d546cc6bde33`.
 The new file has three short proofs and no definitions. The
 [versioned header][api] leaves the earlier imports and declarations
-intact. The author also registered the file in `lean/SSA/RA.lean`
-and updated `lean/LAYOUT.md`.
+intact. In the two triples, the local name `R` fixes the designated
+SC machine type of `overT`. Writing `R.toErasure.upQ` selects the
+source postcondition constructor. These spellings keep Lean from
+inferring earlier versions of the signature and constructor.
+The author also registered the file in `lean/SSA/RA.lean` and
+updated `lean/LAYOUT.md`.
 
 The [audit][audit] checks owners and transitive axioms.
 The [comparison][check] checks the types and proof terms against

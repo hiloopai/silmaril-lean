@@ -18,7 +18,7 @@ namespace SSA.V75aa5910.RAV
 open Designated.Ref Designated.SC Nom SepAlg
 open Designated.SC.Std (thr specs ax specs_valid model poolEqRuns not_blocked)
 open Vff77e904.SC.Std (eff)
-open SSA.RAV (overT plusR)
+open SSA.RAV (Mem Over overT plusR)
 open scoped ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
@@ -44,8 +44,9 @@ theorem run_triple_std_unifTrue {Rl : Bool → V029ee33c.Ref.CRule → Prop}
     {Pre : Set (Heap 𝔸)}
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈
       P.sat (PUnit.unit : (model 𝔸).env [])) :
-    (overT 𝔸).PoolTripleV (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env []))))
-      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
+    letI R : Over (model 𝔸).Mt (Mem 𝔸) := overT 𝔸
+    R.PoolTripleV (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env []))))
+      (R.upPre Pre) (plusR (R.toErasure.upQ (fun _ => exitPost Q (Obs.obs ⊤ ∅)) ∅)) :=
   Vccc6d3b1.Ref.raRuns_run_triple_ra (overT 𝔸) (sound_ra_std_unifTrue hU hA1 hEE h).1 hPre
 
 /-- A closed total typing returning the full obligation also excludes divergence
@@ -59,9 +60,9 @@ theorem run_tripleTotal_std_unifTrue {Rl : Bool → V029ee33c.Ref.CRule → Prop
       (.reg .tot (.arr A ((Designated.Ref.obsA (thr 𝔸) [A] ⊤ ∅).star Q) φ) r P ε)) {Pre : Set (Heap 𝔸)}
     (hPre : ∀ h ∈ Pre, (((h, emp), Obs.obs ⊤ ∅) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈
       P.sat (PUnit.unit : (model 𝔸).env [])) :
-    (overT 𝔸).PoolTripleTotalV
-      (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env []))))
-      ((overT 𝔸).upPre Pre) (plusR ((overT 𝔸).upQ (fun _ => exitPostT Q) ∅)) :=
+    letI R : Over (model 𝔸).Mt (Mem 𝔸) := overT 𝔸
+    R.PoolTripleTotalV (St.init (Tree.forget (r.den (PUnit.unit : (model 𝔸).env []))))
+      (R.upPre Pre) (plusR (R.toErasure.upQ (fun _ => exitPostT Q) ∅)) :=
   V933cfb5a.Ref.raTotCl_run_tripleTotal_ra (overT 𝔸) not_blocked
     (sound_ra_std_unifTrue hU hA1 hEE h).1 hPre
 
