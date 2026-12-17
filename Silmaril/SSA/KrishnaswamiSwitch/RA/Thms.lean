@@ -42,7 +42,7 @@ alias Ref.CDerOn.run_triple_ra_seg := SSA.RunOrder.Ref.CDerOn.run_triple_ra
 alias Ref.CDerOn.sound_ra_seg := SSA.RunOrder.Ref.CDerOn.sound_ra
 alias Ref.CJudg.SemSeg.rSafe := SSA.Designated.Ref.CJudg.Sem.rSafe
 
-/-! ## Run validity and segment effects -/
+/-! ## RA safety by thread, SC equations on runs and segment effects -/
 
 alias RAV.sound_ra_std_runsSeg := SSA.RunOrder.RAV.sound_ra_runs_std
 alias Ref.CDerOn.rsafe_ty_runsSeg := SSA.RunOrder.Ref.CDerOn.rsafe_ty_runs
