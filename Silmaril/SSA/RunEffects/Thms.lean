@@ -4,6 +4,7 @@ public import Silmaril.SSA.RunEffects.Acquire.Thms
 public import Silmaril.SSA.RunEffects.Determinacy.Thms
 public import Silmaril.SSA.RunEffects.Heap.Thms
 public import Silmaril.SSA.RunEffects.Invariant.Thms
+public import Silmaril.SSA.RunEffects.Reserved.Thms
 public import Silmaril.SSA.RunEffects.Stoup.Thms
 
 /-!
