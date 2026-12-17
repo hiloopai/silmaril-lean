@@ -45,6 +45,10 @@ Other soundness premises remain separate.
 
 ## Why discard changed
 
+[Krishnaswami’s read-only tree laws](krishnaswami-pool-runs-ro.md) at
+`af4f7fae` supply the corrected `PoolRoLawsTrees` record in general
+SC models and on the standard heap.
+
 In the [corrected record][defs], discard requires
 `∃ e, Pool.LeRet I.Mt T.sem D c (Tree.ret e) p` as well as
 support and run validity of both endpoints. `RoEndsTot T 𝓔` supplies
