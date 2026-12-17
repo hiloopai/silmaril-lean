@@ -50,6 +50,22 @@ theorem scheduled (tr : Turn p i k q) :
     (p.pool l a).tree (i.id a) = some (attempt l a i (.num k)) :=
   (Proofs.spinning (Proofs.turn_slot tr)).trans (congrArg some (round l a i (.num k)).symm)
 
+/-- Invert an actual CAS offer in the pool. This identifies the actor,
+the location, both operands and the entire continuation. -/
+theorem cas_offer {j : Thr A} {arg : A × Val A × Val A} {K : Val A ⊕ PUnit.{1} → Code A} :
+    (p.pool l a).tree j = some (Tree.node (R := (thrSig A (Atomic.asig A)).R)
+      ⟨.inl (.inr .cas), arg⟩ K) ↔
+    ∃ i k q, Turn p i k q ∧ j = i.id a ∧ arg = (l, .num k, .num (k + 1)) ∧
+      K = Sum.elim (attempt l a i) (fun _ => finish a i (.num k)) :=
+  Proofs.cas_offer l a
+
+omit [Infinite A] in
+/-- The contender sees the timestamp of its expectation. This need not
+be the timestamp of the latest publication. -/
+theorem turn_view (tr : Turn p i k q) :
+    (p.views V l a t).view (i.id a) = V.set l (t + k) :=
+  Proofs.turn_view V l a t tr
+
 /-- Exact RA response, memory and view on every turn, including the
 loser's first comparison at the old view. -/
 theorem ra_turn (tr : Turn p i k q) :

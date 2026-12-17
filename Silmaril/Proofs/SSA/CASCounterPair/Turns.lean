@@ -41,6 +41,24 @@ theorem turn_view (h : Turn p i k q) :
 
 variable [Infinite A] {B : Finset A} {b : Val A ⊕ PUnit.{1}} {U : RA.View A} {n : Mem A}
 
+theorem cas_offer {j : Thr A} {arg : A × Val A × Val A} {K : Val A ⊕ PUnit.{1} → Code A} :
+    (p.pool l a).tree j = some (Tree.node (R := (thrSig A (Atomic.asig A)).R)
+      ⟨.inl (.inr .cas), arg⟩ K) ↔
+    ∃ i k q, Turn p i k q ∧ j = i.id a ∧ arg = (l, .num k, .num (k + 1)) ∧
+      K = Sum.elim (attempt l a i) (fun _ => finish a i (.num k)) := by
+  constructor
+  · intro h
+    rcases focus h with ⟨i, k, rfl, slot, eq⟩ | ⟨_, _, eq, _⟩ | eq | ⟨_, eq⟩
+    · obtain ⟨q, tr⟩ := slot_turn slot
+      rw [round] at eq
+      obtain ⟨rfl, rfl⟩ := Tree.node_mk_inj eq
+      exact ⟨i, k, q, tr, rfl, rfl, rfl⟩
+    · cases congrArg ActSig.Act.kind (Tree.node_act_inj eq)
+    · cases congrArg ActSig.Act.kind (Tree.node_act_inj eq)
+    · exact (Tree.ret_ne_node _ _ _ eq.symm).elim
+  · rintro ⟨i, k, _, tr, rfl, rfl, rfl⟩
+    exact spinning (turn_slot tr)
+
 theorem ra_turn (m : Mem A) (tr : Turn p i k q) :
     (Atomic.mach A).ActStep ⟨.inr .cas, ((l, .num k, .num (k + 1)), (p.views V l a t).view (i.id a))⟩
       (p.mem m V l t ht) B (b, U) n ↔

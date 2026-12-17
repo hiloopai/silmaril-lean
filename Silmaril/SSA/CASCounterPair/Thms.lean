@@ -88,4 +88,12 @@ theorem sc_returns_iff (h : Heap A) :
       x = .num 0 ∨ x = .num 1 :=
   Proofs.sc_returns_iff h
 
+/-- Project returning runs of this client to last values, retaining the
+step count and literal names. A strong SC run lifts exactly when its
+names are also fresh for the initial RA memory and view. -/
+theorem project_iff :
+    (∃ U n, RPoolExitsN9BA (Atomic.mach A) d (St.init (program A), Views.init V) m B x U n ∧ erase n = g) ↔
+      (strong A).PoolExitsN d (St.init (program A)) (erase m) B x g ∧ Disjoint B (supp m ∪ supp V) :=
+  Proofs.project_iff
+
 end SSA.CASCounterPair
