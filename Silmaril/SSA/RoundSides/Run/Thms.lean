@@ -33,6 +33,23 @@ omit [MulAction (FinPerm A) E.Q] [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
 theorem reach_iff : (sys M sem E).Reach s t ↔ ∃ es, Path M sem E s es t :=
   Proofs.reach_iff
 
+omit [MulAction (FinPerm A) E.Q] [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
+/-- Concatenate native paths without discarding actors or allocations. -/
+theorem Path.append {v : State S E} {fs}
+    (h : Path M sem E s es t) (k : Path M sem E t fs v) : Path M sem E s (es ++ fs) v := by
+  induction h with
+  | nil => exact k
+  | cons a _ ih => exact .cons a (ih k)
+
+omit [Infinite A] [NomSepAlg A W] [Nominal A F] [MulAction (FinPerm A) E.Q]
+  [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] [Nominal A X] in
+/-- A later segment can continue tracking with the exact sides learned so far. -/
+theorem track_append (fs : List (Event A W F X × State S E)) :
+    track m (es ++ fs) = track (track m es) fs := by
+  induction es generalizing m with
+  | nil => rfl
+  | cons a _ ih => exact ih
+
 /-- Start either induction at any known cut with a selection of reserved ids. -/
 theorem initial (known : Known E D σ q) {ids : Finset A} (sub : ids ⊆ D) :
     Maintained sem E D sym (Sides.start ids) (D, σ, q) :=

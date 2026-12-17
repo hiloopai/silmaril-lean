@@ -58,13 +58,6 @@ private theorem post : Path machine Std.Fml.sem env (pos reserved returned 3) su
     (Finset.disjoint_empty_left _) (by rw [key_names]; decide)
   exact .cons a.1 (.cons b.1 (.cons c.1 (.nil _)))
 
-private theorem joinPath {x y z : State sig env} {l r}
-    (h : Path machine Std.Fml.sem env x l y) (k : Path machine Std.Fml.sem env y r z) :
-    Path machine Std.Fml.sem env x (l ++ r) z := by
-  induction h with
-  | nil => exact k
-  | cons a _ ih => exact .cons a (ih k)
-
 private theorem sides : track (Sides.start {0}) (prefixRun ++ suffixRun) = ⟨{0, 3}, {3}, {2}⟩ := by
   simp [prefixRun, suffixRun, track, advance, Sides.start, Sides.add, Sides.after, Sides.selected,
     MvLbl.made, Lbl.made, script, forked, Cfg.setTok, Cfg.setThr, Cfg.withTbl, withId, Tbl.thIns]
@@ -73,7 +66,7 @@ public theorem transfer :
     ∃ es t, Path machine Std.Fml.sem (script.test cut) (cut, start, script.atPos cut 0) es t ∧
       track (Sides.start {0}) es = ⟨{0, 3}, {3}, {2}⟩ ∧
       t.2.1.pool.val 0 = some (Tree.ret .unit, keyPart) ∧ 2 ∈ keys keyPart := by
-  exact ⟨_, _, joinPath pre.1 post, sides, FMap.val_single_self _ _, by simp [keyPart]⟩
+  exact ⟨_, _, pre.1.append post, sides, FMap.val_single_self _ _, by simp [keyPart]⟩
 
 public theorem child_result :
     ∃ t, (sys machine Std.Fml.sem (script.test cut)).Reach (cut, start, script.atPos cut 0) t ∧

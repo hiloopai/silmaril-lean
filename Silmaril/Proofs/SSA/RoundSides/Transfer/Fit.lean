@@ -27,7 +27,8 @@ abbrev collected : Resource := (dataPart.1, keyPart.2)
 abbrev issued (t : Nat) (Q : Formula) (r : Resource) : Resource :=
   (r.1, (hdl (Heap Nat) t Q).2.1, r.2.2)
 
-theorem combined : @Join Resource (NomSepAlg.toSepAlg Nat) dataPart keyPart collected := ⟨join_emp _, join_comm (join_emp _)⟩
+theorem combined : @Join Resource (NomSepAlg.toSepAlg Nat) dataPart keyPart collected :=
+  ⟨join_emp _, join_comm (join_emp _)⟩
 
 theorem addRun (t : Nat) (Q : Formula) :
     @Join Resource (NomSepAlg.toSepAlg Nat) collected (runTok (Heap Nat) t Q) (frame dataPart.1 t Q) :=
@@ -116,7 +117,8 @@ theorem stopped_fit (c : Code) (a : Nat) (Q : Formula) {g r : Resource}
     apply FMap.ext_val
     funext b
     by_cases eq : b = a <;> simp [eq]
-  simpa [issued, collected, frame, keyPart, cell, runTok, waiting, Cfg.one, withId, Tbl.thIns, FMap.insert_insert, erase] using ag
+  simpa [issued, collected, frame, keyPart, cell, runTok, waiting, Cfg.one, withId, Tbl.thIns,
+    FMap.insert_insert, erase] using ag
 
 end
 end SSA.Pool.RoundSides.Transfer.Proofs

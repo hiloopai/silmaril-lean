@@ -68,7 +68,7 @@ end SSA.Pool.RoundSides
 
 namespace SSA.SC.Pool.RoundSides
 export _root_.SSA.Pool.RoundSides (keys NamedKeys FixedKeys Sides State Event Tick Path Extends Invariant Maintained
-  advance track Guard Admissible SafeReceipt Retained PostSafe initial init tr_iff reach_iff step move advance_ok
+  advance track track_append Guard Admissible SafeReceipt Retained PostSafe initial init tr_iff reach_iff step move advance_ok
   along symmetric one_way valid_round standard_round standard_fixedKeys tokens_equal named_of_fixed named_of_tokens
   old_results selected_keys other_keys observer_keys result_keys)
 end SSA.SC.Pool.RoundSides
