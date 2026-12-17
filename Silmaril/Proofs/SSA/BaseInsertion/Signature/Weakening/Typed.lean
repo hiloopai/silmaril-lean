@@ -114,8 +114,6 @@ theorem copy_type (Q : Assn Md (value :: Γ)) (x : Var (.unit :: loc :: Γ) loc)
     exact ok γ a b p (Finset.disjoint_left.mp hf (by rw [supp_name]; simp)) hp
   · exact fun γ w h => ⟨emp, w, pre γ, h, join_comm (join_emp w)⟩
 
-theorem weak_sg : withReserve (N := N) BaseStructure.Weakening.alloc = specs N := rfl
-
 theorem exact_sg : withReserve (N := N) Std.allocSpec = exactSpecs N := by
   dsimp only [withReserve, exactSpecs]
   congr 1

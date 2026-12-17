@@ -61,26 +61,27 @@ theorem compare : D (.eqReg (Γ := Γ) Exit (embed Md indirect) (embed Md direct
 
 private abbrev branchFx := (Std.actFx .ch).both (Fx.detNb.both Fx.detNb)
 
-include d in
-private theorem schedule_type :
-    D (.reg (Γ := Γ) .tot Fresh (embed Md scheduled) .emp branchFx) := by
+private theorem schedule_type {L : LTyR Md Γ (.arr value)}
+    (di : D (.reg .tot L (embed Md indirect) .emp Fx.detNb))
+    (dd : D (.reg .tot L (embed Md direct) .emp Fx.detNb)) :
+    D (.reg .tot L (embed Md scheduled) .emp branchFx) := by
   let B : sig.Ty := .sum .unit .unit
   have bit (b : (Md).ty B) : supp (𝔸 := N) b = ∅ :=
     Finset.subset_empty.mp (supp_subset (by intro π _; cases b <;> rfl))
-  have lift (r : RTm Md Γ (.arr value) .reg) (p : D (.reg .tot Fresh r .emp Fx.detNb)) :=
+  have lift (r : RTm Md Γ (.arr value) .reg) (p : D (.reg .tot L r .emp Fx.detNb)) :=
     weaken_nameFree (effectSubst N) (weaken_nameFree (effectSubst N) p B bit) .unit (fun _ => SSA.Std.supp_punit _)
   refine .conseq (.op (Sg := withReserve sp) (𝓔 := Ef) (f := .builtin .ch)
     (F := .emp) (ε := Fx.detNb.both Fx.detNb) .unit .unit ?_) ?_
   · refine .conseq (.case (𝓔 := Ef) (ε := Fx.detNb) (ε' := Fx.detNb) (P := .emp) ?_ ?_) ?_
-    · exact .conseq (lift _ d) (fun _ _ h => h.1)
-    · exact .conseq (lift _ (direct_fresh sp)) (fun _ _ h => h.1)
+    · exact .conseq (lift _ di) (fun _ _ h => h.1)
+    · exact .conseq (lift _ dd) (fun _ _ h => h.1)
     · rintro γ w ⟨p, q, rfl, rfl, j⟩
       exact join_func j (join_emp _)
   · exact fun _ w hw => ⟨w, emp, hw, rfl, join_emp w⟩
 
 include d in
 theorem deterministic : D (.reg (Γ := Γ) .tot Exit (embed Md scheduled) .emp Fx.detNb) := by
-  have h := schedule_type d
+  have h := schedule_type d (direct_fresh sp)
   have e := Der.transReg (normalize h ⟨trivial, trivial, trivial⟩) (.symmReg (normalize d trivial))
   exact .eqEffectReg (relax h) e (.forgetReg (relax d))
 
@@ -93,5 +94,32 @@ include d in
 theorem deterministic_label :
     D (.lab (Γ := Γ) .tot Exit (.lam (embed Md scheduled)) (.arr .unit .emp Fx.detNb)) :=
   .lam (𝓔 := Ef) (ε := Fx.detNb) (weaken_nameFree (effectSubst N) (deterministic d) .unit (fun _ => SSA.Std.supp_punit _))
+
+/-- The old exit can always be met. The hidden witness need only be
+fresh for the empty source context. -/
+theorem indirect_emp :
+    Der (specs N) Ef (.reg (Γ := Γ) .tot Exit (embed Md indirect) .emp Fx.detNb) := by
+  apply copy_type BaseStructure.Weakening.alloc _ (.s .z) .unit (fun _ => rfl)
+  rintro γ a b w _ (h | ⟨c, h⟩) <;> exact ⟨_, h, rfl⟩
+
+theorem direct_emp : Der (specs N) Ef (.reg (Γ := Γ) .tot Exit (embed Md direct) .emp Fx.detNb) :=
+  relax (direct_fresh BaseStructure.Weakening.alloc)
+
+theorem weakened_nb (A : sig.Ty) :
+    Der (specs N) Ef (wk A (regionTyping N .tot Fx.nbOnly)) ∧
+    Der (specs N) Ef (wk A (labelTyping N .tot Fx.nbOnly)) := by
+  have d' := schedule_type (sp := BaseStructure.Weakening.alloc) (Γ := [A])
+    (indirect_emp (N := N)) direct_emp
+  have t := Der.subEffectReg (ε' := Fx.nbOnly) d' ⟨False.elim, False.elim, fun _ => ⟨trivial, trivial, trivial⟩⟩
+  exact ⟨t, .lam (𝓔 := Ef) (ε := Fx.nbOnly) (weaken_nameFree (effectSubst N) t .unit (fun _ => SSA.Std.supp_punit _))⟩
+
+theorem exact_repair (A : sig.Ty) (φ : Fx) :
+    Der (exactSpecs N) Ef (wk A (equation N)) ∧
+    Der (exactSpecs N) Ef (wk A (labelEquation N φ)) ∧
+    Der (exactSpecs N) Ef (wk A (regionTyping N .tot Fx.detNb)) ∧
+    Der (exactSpecs N) Ef (wk A (labelTyping N .tot Fx.detNb)) := by
+  rw [← exact_sg]
+  have t := indirect_exact (Γ := [A]) (N := N)
+  exact ⟨compare t, compare_labels t φ, deterministic t, deterministic_label t⟩
 
 end SSA.BaseInsertion.Signature.Weakening.Proofs
