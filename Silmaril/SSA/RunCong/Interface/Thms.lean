@@ -96,4 +96,45 @@ def EqSemRuns.poolOf (T : ThrModel I.toInterpretation N)
   frame := PoolRelRuns.frame_of hw fr
   forget := PoolRelRuns.forget hw he
 
+namespace PoolRelRuns
+
+variable {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {L : LTyR T.parts Γ l}
+  {r r' : CTm T Γ ξ l .reg} {P : CAssn T Γ}
+  {t t' : CTm T Γ ξ l (.lab k)} {K : LTyR T.parts Γ k}
+
+theorem Reg.symm (h : Reg L r r' P) : Reg L r' r P :=
+  fun γ q hq D hg hp => (h γ q hq D hg hp).symm
+
+theorem Lab.symm (h : Lab L t t' K) : Lab L t' t K :=
+  fun γ e q hq D hg hp => (h γ e q hq D hg hp).symm
+
+theorem Reg.valid (h : Reg L r r' P) : (scRuns T).ValidReg L r P :=
+  fun γ q hq D hg hp => (h γ q hq D hg hp).valid.conseq
+    (fun _ _ hy => hy.1) (fun _ => subset_rfl)
+
+theorem Lab.valid (h : Lab L t t' K) : (scRuns T).ValidLab L t K :=
+  fun γ e q hq D hg hp => (h γ e q hq D hg hp).valid.conseq
+    (fun _ _ hy => hy.1) (fun _ => subset_rfl)
+
+/-- Under W1 the reflexive domain is exactly partial SC validity on runs. -/
+theorem Reg.refl_iff (hw : NomSepAlg.W1 A W) : Reg L r r P ↔ (scRuns T).ValidReg L r P :=
+  ⟨Reg.valid, fun h γ q hq D hg hp => PoolRelRuns.refl
+    (Pool.ValidRuns.names hw (h γ q hq D hg hp))⟩
+
+theorem Lab.refl_iff (hw : NomSepAlg.W1 A W) : Lab L t t K ↔ (scRuns T).ValidLab L t K :=
+  ⟨Lab.valid, fun h γ e q hq D hg hp => PoolRelRuns.refl
+    (Pool.ValidRuns.names hw (h γ e q hq D hg hp))⟩
+
+variable {he : I.mach.Equivariant} {hi : I.mach.NoInvent}
+  {hw : NomSepAlg.W1 A W} {hl : ∀ a, I.mach.LocalAct a}
+
+theorem Reg.of_poolR (h : CEqReg (EqSem.poolR T he hi hw hl) L r r' P) : Reg L r r' P :=
+  fun γ q hq D hg hp => of_poolRelR (monotone_namesPost _) (fun _ _ _ => subset_rfl)
+    (h γ q hq D hg hp)
+
+theorem Lab.of_poolR (h : CEqLab (EqSem.poolR T he hi hw hl) L t t' K) : Lab L t t' K :=
+  fun γ e q hq D hg hp => of_poolRelR (monotone_namesPost _) (fun _ _ _ => subset_rfl)
+    (h γ e q hq D hg hp)
+
+end PoolRelRuns
 end SSA.Designated.SC

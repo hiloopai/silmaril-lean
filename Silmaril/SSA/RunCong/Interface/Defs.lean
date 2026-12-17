@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LawsRuns.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
 
 /-!
@@ -140,4 +141,21 @@ def PoolRelRuns {X : Type} [Nominal A X] (Q : RunCong.Post T X) (Sp : RunCong.St
   Pool.ValidRuns I.Mt T.sem Q Sp D c p ∧ Pool.ValidRuns I.Mt T.sem Q Sp D c' p ∧
     Pool.EquivR I.Mt T.sem Sp D c c' p
 
+namespace PoolRelRuns
+
+variable {T} {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy}
+
+/-- Compare region denotations at the historical names post and empty
+principal stop post. This definition does not require a congruence proof. -/
+def Reg (L : LTyR T.parts Γ l) (r r' : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
+  ∀ γ, ∀ q ∈ P.sat γ, ∀ D : Finset A, supp γ ⊆ D → supp q.1 ⊆ D →
+    PoolRelRuns T (Machine.namesPost (postD L γ q.2)) (fun _ => ∅) D (r.den γ) (r'.den γ) q.1
+
+/-- At a label, reserve the names of the incoming value as well. -/
+def Lab (L : LTyR T.parts Γ l) (t t' : CTm T Γ ξ l (.lab k)) (K : LTyR T.parts Γ k) : Prop :=
+  ∀ γ e, ∀ q ∈ K.at γ e, ∀ D : Finset A, supp γ ∪ supp e ⊆ D → supp q.1 ⊆ D →
+    PoolRelRuns T (Machine.namesPost (postD L γ q.2)) (fun _ => ∅) D
+      (t.den γ e) (t'.den γ e) q.1
+
+end PoolRelRuns
 end SSA.Designated.SC
