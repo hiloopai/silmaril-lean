@@ -4,6 +4,8 @@ public import Silmaril.SSA.CASWorldBridge.Defs
 import Silmaril.Proofs.SSA.CASWorldBridge.Product
 import Silmaril.Proofs.SSA.CASWorldBridge.World
 import Silmaril.Proofs.SSA.CASWorldBridge.Rename
+import Silmaril.Proofs.SSA.CASWorldBridge.Runs
+import Silmaril.Proofs.SSA.CASWorldBridge.Step
 
 public section
 namespace SSA.CASWorldBridge
@@ -74,5 +76,51 @@ theorem Framed.freshen {Q : Set (X × Part A W F)} {G : B}
     (hu : Disjoint U (supp s ∪ supp V ∪ supp m)) :
     ∃ t' D' σ' τ', Framed R sem Q G t' D' (s, V) m σ' τ' ∧ Disjoint U D' :=
   Proofs.freshen hs hq h hu
+
+variable {G : B} {c c' : St A S X × Views A} {n : B} {U : Finset A}
+
+/-- The original invariant persists with more known names. In particular,
+both invariants can use the enlargement chosen by `good`. -/
+theorem enlarge (h : RInv R sem t g D c m σ) (he : D ⊆ E) : RInv R sem t g E c m σ :=
+  Proofs.enlarge h he
+
+/-- Initialize the SC witness from local safety, with an arbitrary physical frame. -/
+theorem Framed.init {r : Tree (thrSigF A F S).R X} {k : B} {v : RA.View A}
+    (ht : t ∈ D) (hs : M.SafeDRev sem (fun _ => Q) (fun _ => ∅) D r (R.erase k, emp))
+    (hj : Join k G m) (hv : R.Cur v k) :
+    Framed R sem Q G t D (St.init (Tree.forget r), Views.init v) m
+      (Cfg.closed t r (R.erase k, emp)) emp :=
+  Proofs.init ht hs hj hv
+
+/-- An actual step with fresh binders preserves the main identifier, return
+assertion, absence of a main run token, and physical frame. -/
+theorem Framed.step (f : F) (h : Framed R sem Q G t D c m σ τ)
+    (hs : RPoolStep R.MR c m U c' n) (hd : Disjoint U D) :
+    ∃ D' σ' τ', Framed R sem Q G t D' c' n σ' τ' :=
+  Proofs.step f h hs hd
+
+/-- Reconstruct the native world with the original return and empty stop posts. -/
+theorem Framed.paired (h : Framed R sem Q G t D c m σ τ) (hd : Detached sem f c.1 σ) :
+    Paired R sem Q f G c m :=
+  Proofs.paired h hd
+
+/-- Every literal finite scheduler prefix, starting in an arbitrary framed
+pool. No hypothesis on the steps' binders or the scheduling of siblings. -/
+theorem Framed.reaches (hs : ∀ (π : FinPerm A) q p, p ∈ sem q → π • p ∈ sem (π • q))
+    (hq : ∀ (π : FinPerm A) y, y ∈ Q → π • y ∈ Q) (he : emp ∈ sem f)
+    (h : Framed R sem Q G t D c m σ τ) (hr : RPoolReaches R.MR c m c' n) :
+    Paired R sem Q f G c' n :=
+  Proofs.reaches hs hq he h hr
+
+/-- The closed-program rule. Currency is needed only on the owned part.
+The conclusion holds before termination and for every reachable pool. -/
+theorem closed {r : Tree (thrSigF A F S).R X} {k : B} {v : RA.View A}
+    (hs : ∀ (π : FinPerm A) q p, p ∈ sem q → π • p ∈ sem (π • q))
+    (hq : ∀ (π : FinPerm A) y, y ∈ Q → π • y ∈ Q) (he : emp ∈ sem f)
+    (safe : M.SafeDRev sem (fun _ => Q) (fun _ => ∅) D r (R.erase k, emp))
+    (hj : Join k G m) (hv : R.Cur v k)
+    (hr : RPoolReaches R.MR (St.init (Tree.forget r), Views.init v) m c' n) :
+    Paired R sem Q f G c' n :=
+  Proofs.closed hs hq he safe hj hv hr
 
 end SSA.CASWorldBridge
