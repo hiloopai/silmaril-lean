@@ -15,6 +15,16 @@ open scoped ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
+/-- After their guards the two versions have the same remaining arguments
+and the same conclusions. The later versions can also admit roInv. -/
+example {R : Bool → SSA.Ref.CRuleD16 → Prop}
+    (hU : ∀ b, ¬ R b .fixUnif) (hRo : ∀ b, ¬ R b .roInv) :
+    @Va743ddf4.SC.Std.CDerOn.run_tripleTotal_below_std_noRo 𝔸 _ _ R hU hRo =
+      @Va743ddf4.SC.Std.CDerOn.run_tripleTotal_below_std_noUnif 𝔸 _ _ R hU ∧
+    @Va743ddf4.RAV.run_triple_std_noRo 𝔸 _ _ R hU hRo =
+      @Va743ddf4.RAV.run_triple_std_noUnif 𝔸 _ _ R hU :=
+  ⟨rfl, rfl⟩
+
 #check SSA.SC.Pool.LeRet.unif_infs_of_left
 #check SSA.SC.Pool.LeRet.unif_infs_split
 

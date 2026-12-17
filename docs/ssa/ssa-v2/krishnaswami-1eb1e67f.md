@@ -65,6 +65,31 @@ proofs have separate exclusions.
 
 ## Closed programs
 
+### Two corollaries in the 112-rule calculus
+
+Krishnaswami changes the equation-to-effect rules at `a743ddf4`.
+At `48b69ab8` he removes one unused premise from each of two
+closed results. [Both revisions](krishnaswami-eq-effect.md#closed-programs)
+are available in **`SSA.Va743ddf4`**.
+
+| Name before the suffix | Conclusion |
+| --- | --- |
+| `SC.Std.CDerOn.run_tripleTotal_below_std` | A **total** SC scheduler triple on the left of an equation, from total typing on the right |
+| `RAV.run_triple_std` | A **partial** RA triple for the typed region |
+
+Append `_noUnif` to either name if the rules exclude `fixUnif`
+at both flags. These forms allow partial `roInv` and `fixUnifN`.
+The earlier `_noRo` forms still take a second explicit argument
+excluding `roInv` at both flags. The [client][client] checks
+that the remaining arguments and conclusions agree.
+
+The six note corrections through `855e16a9` leave the Lean
+tree of `48b69ab8` unchanged. In particular, the revised
+T1r–T4r statements use runs. The earlier restrictions on the
+equation flag in the segment proofs do not apply to T4r.
+
+### Total triples from hereditary validity
+
 - **Sequential consistency (SC).** From a derived equation at
   either flag and a total typing of the right-hand region at the
   same precondition, obtain a total scheduler triple for the
