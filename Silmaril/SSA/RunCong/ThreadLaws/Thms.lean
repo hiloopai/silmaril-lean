@@ -8,11 +8,13 @@ public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawDetachR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawForkForkR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawForkJoinR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawJoinR.Thms
+public import Silmaril.SSA.KrishnaswamiStageSound.Thread.PoolLawForkPastR.Thms
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Locks
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Detach
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkFork
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkJoin
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.JoinFork
+import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkPast
 
 /-!
 Laws of the SC order on runs.
@@ -226,5 +228,66 @@ theorem EquivR.fork_join_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
   ⟨LeR.fork_join_runs hW hE hsem hc hs hs', LeR.join_fork_runs hW hE hsem hc hs hs'⟩
 
 end JoinFork
+
+section ForkPast
+
+variable {t : 𝔸} {P Q : Fml}
+  {cc : Tree (thrSigF 𝔸 Fml S).R X} {Zd : Type u} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
+  {r : 𝔸 → Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+/-- Move a fork past a total local region of the parent. -/
+theorem LeR.fork_past_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
+    {D : Finset 𝔸} (hloc : Machine.Acts (M.LocalNode Fml) d)
+    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
+      ∃ (lvl : Fml → ℕ) (Qd : PostT 𝔸 W Fml Zd) (Sd : PostP 𝔸 W Fml) (m : WithTop ℕ)
+        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qd Sd D d pp m O)
+    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p) :
+    LeR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r))
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p :=
+  RunLaw.fork_past hW hE hI hP hsem hnb hloc htot hs hs'
+
+/-- Perform the fork before a total local region of the parent. -/
+theorem LeR.past_fork_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
+    {D : Finset 𝔸} (hloc : Machine.Acts (M.LocalNode Fml) d)
+    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
+      ∃ (lvl : Fml → ℕ) (Qd : PostT 𝔸 W Fml Zd) (Sd : PostP 𝔸 W Fml) (m : WithTop ℕ)
+        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qd Sd D d pp m O)
+    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p) :
+    LeR M sem (fun _ => ∅) D
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x))
+      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p :=
+  RunLaw.past_fork hW hE hI hP hsem hnb hloc htot hs hs'
+
+/-- Fork-past holds on runs when the moved parent region is local and total. -/
+theorem EquivR.fork_past_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
+    {D : Finset 𝔸} (hloc : Machine.Acts (M.LocalNode Fml) d)
+    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
+      ∃ (lvl : Fml → ℕ) (Qd : PostT 𝔸 W Fml Zd) (Sd : PostP 𝔸 W Fml) (m : WithTop ℕ)
+        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qd Sd D d pp m O)
+    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p) :
+    EquivR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (fpK cc d r))
+      (Tree.bind d fun x => Tree.node ⟨.inr .fork, (P, Q)⟩ (fpR cc r x)) p :=
+  ⟨LeR.fork_past_runs hW hE hI hP hsem hnb hloc htot hs hs',
+    LeR.past_fork_runs hW hE hI hP hsem hnb hloc htot hs hs'⟩
+
+end ForkPast
 
 end SSA.Pool
