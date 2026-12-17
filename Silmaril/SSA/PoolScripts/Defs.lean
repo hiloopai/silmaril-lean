@@ -174,13 +174,19 @@ def Stream (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W 
     (v : Apart S E) (w : Script A W F X) : Prop :=
   ∃ xs q, Recording M sem E w xs q ∧ (∀ i, w.active i) ∧ (xs 0).withEnv (q 0) = v
 
+/-- An ambient label passes through unchanged, except that taking a
+sibling's result appears quiet on the selected side. -/
+def Projects (l projected : MvLbl A W F X) : Prop :=
+  l = projected ∨ (projected = .quiet ∧ ∃ s x p o, l = .cont s x p o)
+
 /-- A segment of a whole-pool run. In the sibling case the last step
 is compulsory. Otherwise the last move has the original external mark. -/
 def Joined (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
-    (u : Whole S E) (kind : Option Bool) (v : Whole S E) : Prop :=
-  ∃ r, (sys M sem E).SReach u r ∧ match kind with
+    (u : Whole S E) (e : Line A W F X) (v : Whole S E) : Prop :=
+  ∃ r, (sys M sem E).SReach u r ∧ match e.outside with
     | none => (sys M sem E).step r v
-    | some b => (sys M sem E).move r b v
+    | some b => EMove sem E.part (fun q B N l q' =>
+        E.move q B N l b q' ∧ B = e.made ∧ N = e.learnt ∧ Projects l e.label) r v
 
 /-- No outside moves. Either finitely many sibling steps suffice to
 reach selected divergence or sibling bottom, or siblings step infinitely often. -/

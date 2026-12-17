@@ -5,6 +5,7 @@ import Silmaril.Proofs.SSA.PoolScripts.Names
 import Silmaril.Proofs.SSA.PoolScripts.Pass
 import Silmaril.Proofs.SSA.PoolScripts.Recover
 import Silmaril.Proofs.SSA.PoolScripts.Cut
+import Silmaril.Proofs.SSA.PoolScripts.Join
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, SC Unif §4.15 (T1–3).
 See the [guide](../../../docs/ssa/ssa-v2/comparisons/pool-scripts.md). -/
@@ -135,5 +136,57 @@ theorem cut_div (hw : NomSepAlg.W1 A W) (hs : Sound M sem E u₀)
     (hj : JRel sem E u₀ v) (hd : u₀.1 = v.1) (hr : (sys M sem E).Div u₀) :
     Divergent M sem E v :=
   Proofs.cut_div hw hs hj hd hr
+
+section Assembly
+
+omit [Nominal A X]
+
+/-- One sibling event or ambient move against a possibly different selected pool. -/
+theorem merge_event (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) {x y : Side S E}
+    (hs : Source M sem E x e y) (hp : Pass M sem s x.2.1 e t y.2.1)
+    (hj : JRel sem E u₀ (s.withEnv x)) :
+    ∃ u₁, Joined M sem E u₀ e u₁ ∧ JRel sem E u₁ (t.withEnv y) :=
+  Proofs.merge_event hw hm hs hp hj
+
+/-- Produce a single whole schedule by joining at every position.
+Each true or false ambient mark, label projection, made set and learnt set is preserved. -/
+theorem Recording.stitch (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
+    (h : Recording M sem E w xs q) (hj : JRel sem E u₀ ((xs 0).withEnv (q 0))) :
+    ∃ us : ℕ → Whole S E, us 0 = u₀ ∧ ∀ i, (∀ k < i, w.active k) →
+      JRel sem E (us i) ((xs i).withEnv (q i)) ∧
+      (w.active i → Joined M sem E (us i) (w.line i) (us (i+1))) :=
+  Proofs.stitch hw hm h hj
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- Extract an ambient move with its original mark. -/
+theorem Joined.move (h : Joined M sem E u₀ e u₁) {b : Bool} (hb : e.outside = some b) :
+    ∃ r, (sys M sem E).SReach u₀ r ∧ (sys M sem E).move r b u₁ :=
+  Proofs.joined_move h hb
+
+omit [∀ k, Nominal A (S.Arg k)] in
+/-- A sibling event always contributes at least one genuine pool step. -/
+theorem Joined.step (h : Joined M sem E u₀ e u₁) (hb : e.outside = none) :
+    ∃ r, (sys M sem E).SReach u₀ r ∧ (sys M sem E).step r u₁ :=
+  Proofs.joined_step h hb
+
+/-- Join a finite word. A sibling-only word uses no ambient moves. -/
+theorem join_word (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) {n : ℕ}
+    (hj : JRel sem E u₀ v) (word : Word M sem E v v' w n) :
+    ∃ u₁, JRel sem E u₁ v' ∧ (sys M sem E).Reach u₀ u₁ ∧
+      ((∀ i < n, (w.line i).outside = none) → (sys M sem E).SReach u₀ u₁) :=
+  Proofs.join_word hw hm hj word
+
+/-- Recover infinitely many genuine ambient marks from the marked stream. -/
+theorem join_inf (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
+    (hj : JRel sem E u₀ v) (stream : Stream M sem E v w) (marks : w.marked) :
+    (sys M sem E).Inf u₀ :=
+  Proofs.join_inf hw hm hj stream marks
+
+/-- All three pool-only cases reconstruct actual divergence. -/
+theorem join_div (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
+    (hj : JRel sem E u₀ v) (h : Divergent M sem E v) : (sys M sem E).Div u₀ :=
+  Proofs.join_div hw hm hj h
+
+end Assembly
 
 end SSA.PoolScripts
