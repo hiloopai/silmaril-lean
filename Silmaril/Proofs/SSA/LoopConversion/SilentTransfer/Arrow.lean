@@ -130,6 +130,20 @@ variable (f : Z → Y) (hs : FunSupports (↑s : Set A) f)
   (a : Arrow s P R) (r : Arrow s R P) (h : Arrow s P Q)
   (c : Arrow s P (branch V P)) (d : Arrow s Q (branch V Q))
 
+include hs mem in
+private theorem uniform (b : Arrow s R (branch V R)) :
+    Pool.UnifHypRev (model A).Mt (thr A).sem R Q s b.run d.run f :=
+  ⟨Heap.w1, Designated.Ref.Model.mt_persAct Std.localActD16 Heap.w1, mt_equivariant, mt_noInvent,
+    (thr A).sem_smul, fun _ _ u => R.monotone u, fun _ _ u => Q.monotone u,
+    b.sup, d.sup, hs, b.safe, d.safe, mem⟩
+
+private theorem edge_projection :
+    ((projection f hs mem).edge (V := V)).run = Tree.rmap f := by
+  funext y
+  cases y with
+  | inl _ => rfl
+  | inr _ => exact Tree.ret_bind _ _
+
 /-- Instrument both sides of a semantic round comparison with a save and an undo.
 The reexecution need only include the chosen outcome. -/
 theorem forward
@@ -148,15 +162,8 @@ theorem forward
     have side := (project.tag (V := V)).pre (r.seq c)
     rw [edge_seq, ← assoc] at side
     exact next.trans side
-  have H : Pool.UnifHypRev (model A).Mt (thr A).sem R Q s b.run d.run f :=
-    ⟨Heap.w1, Designated.Ref.Model.mt_persAct Std.localActD16 Heap.w1, mt_equivariant, mt_noInvent,
-      (thr A).sem_smul, fun _ _ u => R.monotone u, fun _ _ u => Q.monotone u,
-      b.sup, d.sup, hs, b.safe, d.safe, mem⟩
-  have map : (k.edge (V := V)).run = Tree.rmap f := by
-    funext y
-    cases y with
-    | inl _ => rfl
-    | inr _ => exact Tree.ret_bind _ _
+  have H := uniform f hs mem d b
+  have map : (k.edge (V := V)).run = Tree.rmap f := edge_projection f hs mem
   have unif : Below (k.seq d.loop) b.loop := by
     intro D z p sub hz m
     change LeRet _ _ _ (Tree.bind (Tree.ret (f z)) _) _ _
@@ -171,6 +178,42 @@ theorem forward
   have old := (undo.post c).feedback
   rw [ident_seq, assoc, roll] at old
   exact (compare.trans (unif.pre a)).trans old
+
+/-- Reverse simulation when projecting the saved state keeps its names. -/
+theorem backward {R₀ : Set (Z × State A)}
+    (adm : ∀ D z p, (z, p) ∈ known R₀ D → (f z, p) ∈ Q D)
+    (save : Arrow s P (known R₀)) (restore : Arrow s (known R₀) P)
+    (stable : ∀ π : FinPerm A, (∀ i ∈ s, π i = i) → ∀ z p, (z, p) ∈ R₀ → (π • z, π • p) ∈ R₀)
+    (names : KeepsNames s R₀ f)
+    (undo : Below (ident s P) (save.seq restore))
+    (project : Below (save.seq (projection f hs adm)) h)
+    (certain : Below (restore.seq h) (projection f hs adm))
+    (square : Below (c.seq h.edge) (h.seq d)) :
+    Below c.loop (h.seq d.loop) := by
+  let k := projection f hs adm
+  let b := (restore.seq c).seq save.edge
+  have round : Below (b.seq k.edge) (k.seq d) := by
+    have side := (project.tag (V := V)).pre (restore.seq c)
+    rw [edge_seq, ← assoc, assoc restore c h.edge] at side
+    have step := certain.post d
+    rw [assoc] at step
+    exact side.trans ((square.pre restore).trans step)
+  have H := uniform f hs adm d b
+  have map : (k.edge (V := V)).run = Tree.rmap f := edge_projection f hs adm
+  have unif : Below b.loop (k.seq d.loop) := by
+    intro D z p sub hz m
+    change LeRet _ _ _ _ (Tree.bind (Tree.ret (f z)) _) _
+    rw [Tree.ret_bind]
+    refine LeRet.unif H stable names ?_ sub hz m
+    intro U y q i hy hyq
+    have atEntry := round U y q i hy hyq
+    change LeRet _ _ _ (Tree.bind _ k.edge.run) (Tree.bind (Tree.ret (f y)) d.run) _ at atEntry
+    rwa [Tree.ret_bind, map] at atEntry
+  have old := (undo.post c).feedback
+  rw [ident_seq, assoc, roll] at old
+  have compare := project.post d.loop
+  rw [assoc] at compare
+  exact old.trans ((unif.pre save).trans compare)
 
 end Arrow
 end
