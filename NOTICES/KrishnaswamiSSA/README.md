@@ -209,6 +209,18 @@ records the two revised source files. The Git trees are
 `35b3c77e5dc921030de8b38a919f1d8f0723614d` for `lean/` and
 `422b9d1b6d09d8b8eb7d94fb6b324d3bf8961302` for `notes/`.
 
+## Token support and heap renaming
+
+**Neel Krishnaswami** wrote the definitions and proofs in
+`lean/SSA/SC/Thread/PoolTokNamed.lean` and `lean/SSA/SC/Std/TokNamed.lean`
+in *ssa-v2* at `cd7d3314710bc0bb2a140bbb4a6c12b79718d731`.
+The Git trees are `a78f4c0ee3d5accdd93d6d7d599a0c3f19bacc8a` for `lean/`
+and `e06ca2687eb5f1aee50d850de96ef7bc9739a46d` for `notes/`.
+The [file table](../../docs/ssa/ssa-v2/delta-tok-named.tsv) includes
+both new imports in `lean/SSA/SC.lean`. The [comparison](../../docs/ssa/ssa-v2/krishnaswami-tok-named.md)
+covers (F) and (V) in `notes/concurrent/refinement.md` §4.15
+and Silmaril’s application to lock repair.
+
 ## Loop uniformity on valid runs
 
 Neel Krishnaswami proves the SC pool rules of *ssa-v2*,

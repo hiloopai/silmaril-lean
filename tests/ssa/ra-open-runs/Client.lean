@@ -9,7 +9,8 @@ import Silmaril.SSA.Refinement.OpenLock.Standard.Thms
 
 One cell travels to the child and back before the parent reads it. A
 second cell belongs to the observer, which can keep writing the same
-value. These writes advance the observer's timestamp.
+value. These writes advance the observer's timestamp. Every pending
+return keeps the zero cell and has an extending, current view.
 -/
 
 namespace SSA.RAOpenRuns.Example
@@ -106,6 +107,8 @@ private theorem concurrent {l a : ℕ} (ne : a ≠ l) :
     let U := system O sem (writer a) (write a)
     (∀ obs, shows O sem (writer a) (write a) (x, h) obs ↔
       shows O sem (writer a) (external S (writer a)) (x, h) obs) ∧
+    (∀ D τ q H i v p, U.Reach (x, h) ((D, τ, q), H) → τ.out.val i = some (v, p) →
+      i = l ∧ p = cell l ∧ h.view (.thr l) ≤ H.view (.out i) ∧ (O).CurAt (H.view (.out i)) p.1 H.mem) ∧
     ∃ h', U.move (x, h) true (x, h') ∧ (h.view .env).ts a < (h'.view .env).ts a ∧
       U.Inf (x, h') ∧ (∀ v, U.Reach (x, h') v → ¬ FaultAt O sem (writer a) v) ∧
       ∃ τ, τ.out.val l = some ((), cell l) ∧ shows O sem (writer a) (write a) (x, h') (.ends τ ()) := by
@@ -135,7 +138,13 @@ private theorem concurrent {l a : ℕ} (ne : a ≠ l) :
   have hc := compatible a
   have hr' := ready_visit hc hr mv
   refine ⟨fun o => (shows_iff hc hr o).trans (shows_iff external_compatible hr o).symm,
-    h', mv, advances ex, ?_, fun _ run => no_fault hc hr' run, ?_⟩
+    ?_, h', mv, advances ex, ?_, fun _ run => no_fault hc hr' run, ?_⟩
+  · intro D τ q H i v p run ho
+    have valid : ValidRuns M sem (fun _ => {z | z.2 = cell l}) (fun _ => ∅)
+        (names l a) (program l) (cell l) :=
+      eq.1.validRuns Heap.w1 (fun _ _ _ _ _ _ h => h)
+        (ValidRuns.ret eq.2.valid.sup (fun _ _ => rfl))
+    exact outbox_post hc valid (Finset.Subset.refl _) hk (stopOk_empty _) ⟨_, hf⟩ hr.current run ho
   · apply (shows_iff hc hr' .infs).mpr
     refine ⟨(· = x), rfl, ?_⟩
     rintro _ rfl

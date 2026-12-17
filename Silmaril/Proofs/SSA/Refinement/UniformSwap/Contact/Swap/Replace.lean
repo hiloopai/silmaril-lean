@@ -1,6 +1,5 @@
 module
 
-public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Swap.Fresh
 public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Round
 
 /-!
@@ -99,6 +98,32 @@ theorem replace_suffix {v : GState S E A} {R : Finset 𝔸} {x y : A} {i : Bool}
   unfold next
   rw [flags, Bool.true_or]
   exact (gate_open _).inf rfl run
+
+variable {a : A} {b : A'}
+  (hB : BdrySound M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
+
+include H hB in
+/-- This prefix is still on the source side. Read it in the
+combined pool to get soundness at the exact handoff. -/
+theorem merged_prefix {m : ℕ} {v : GState S E A}
+    (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁)
+    (pre : (sys M sem (E.loop M sem c fun _ => False)).Reach
+      (here E D σ t (Tree.rounds c m a) p g₁ q) v) :
+    ∃ d ρ z, BRel sem E (Tree.go c) (v.1, v.2.1, v.2.2.1) (d, ρ, z) ∧
+      Sound M sem E (d, ρ, z) ∧ Known E d ρ z := by
+  have valid := H.toUnifHypR.valid_dagger hB.base hB.supL hB.memL
+  have known := (hB.known.mono hB.sub).setThr hB.thr valid.sup
+  have cmp := showsFin_unif_runs H.toUnifHypR H.round hB.base hB.supL hB.memL
+  rw [show τ a = b from hB.eq] at cmp
+  obtain ⟨_, _, _, fits⟩ := replace_start hB.thr hB.fits
+  have sound := cmp.sound_back H.hW H.hM H.hE H.hI H.hsem (Finset.Subset.refl D) valid
+    (FMap.val_insert_self _ _ _) known (fits _).2 (stopOk_empty _)
+    (by rw [Cfg.setThr_setThr, Cfg.setThr_self hB.thr]; exact hB.sound.mono hB.sub)
+  have br := split_brelD16 (d := Tree.go c) hB.thr hB.fits side (Finset.Subset.refl D) hB.ids (Tree.rounds c m a)
+  rw [← Tree.dagger_rounds] at br
+  obtain ⟨_, path, rfl⟩ := (gate_sim (E₀ := E.resume M sem (Tree.go c) fun _ => False) _).reach rfl pre
+  obtain ⟨⟨d, ρ, z⟩, walk, rel⟩ := (resume_merge H.hW H.hM).reach br (reach_resume_iff.mp path)
+  exact ⟨d, ρ, z, rel, sound.reach walk, Known.reach H.hW walk known⟩
 
 end Proofs
 end SSA.Pool.UniformSwap.Contact

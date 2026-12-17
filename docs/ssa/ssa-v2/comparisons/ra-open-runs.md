@@ -67,6 +67,31 @@ The [simulations][sim] follow successors from the **reached** history.
 They preserve internal steps, bottom and marked moves coinductively.
 `dead_iff` reflects enabledness of both sides of the pool boundary.
 
+## What does a return guarantee?
+
+[Neel Krishnaswami][credit] proposes three **closed** partial triples in
+`notes/concurrent/total-runs.md` §5.2 at
+`d92c7ea60350d4e818fe68f39d23bc43f1a14b41`. The
+[checked targets][targets] start from SC pool validity, closed region
+validity and a standard derivation, respectively.
+The [pool theorem](closed-over.md#choose-a-result) starts with empty
+tokens, an empty stop post, a current view on the owned memory and
+an idle frame. The [typed conclusions][typed] use the entry assertion
+at `obs(⊤, ∅)`. The native triple needs no I0 premise.
+
+| Question | Guarantee |
+| --- | --- |
+| What holds at **every native exit** of a valid closed main? | `ClosedOver.poolTripleV` and `RAErasedRuns.run_triple` exclude faults. `ClosedOver.exits_frame` preserves the idle frame even in the raw exit. In a fresh representative the returned part meets the erased post and the final view extends the entry view and is current on that part. |
+| Is an open endpoint **possible**? | `shows … (.ends σ q)` asks for a run to the specified annotated pool and observer state with no live workers. It hides the final name set and history. The observer may have changed its part or collected a return. |
+| What holds at **every pending return** in an open run? | [`outbox_post`][returns] takes the premises of `start` and a compatible plan. At any reachable prefix, an occupied outbox slot belongs to the initial worker and satisfies its post at the actual name set. Its saved view extends that worker's entry view and is current on the native submemory erasing to the returned heap. |
+
+The last result is an independent Silmaril theorem. [`ViewBound.reach`][returns]
+preserves a common lower bound on live and saved views. Fork copies the
+parent's view, return saves it, and collection removes the slot.
+`ready_reach` supplies currency and the projected SC run supplies the
+post. This needs no sixth observation, equality of clocks across runs,
+or I0. Neither partial guarantee promises termination.
+
 ## Use a derived equation
 
 [The contextual API][context] lifts standard region and label derivations
@@ -91,8 +116,9 @@ example : RAOpenRuns.Equation (RAV.overT ℕ) T.sem (regTy post pre) ∅
 
 The [client][client] puts Krishnaswami's N6 fork/join and subsequent
 read beside a writer on a disjoint cell. After a timestamp-advancing
-write, the program can return its zero cell, the observer can make
-infinitely many marked writes, and no continuation faults. The G4
+write, a return is possible, the observer can make infinitely many
+marked writes, and no continuation faults. On **every** interleaving,
+each pending return has the zero cell and an extending, current view. The G4
 half-share lock test distinguishes opposite acquisition orders at a
 particular observer endpoint. The G1 derivation gives both open
 refinement directions and closed scheduler equality.
@@ -126,5 +152,8 @@ and `lean/SSA/SC/Thread/PoolHolesRuns.lean` at
 [sim]: ../../../../Silmaril/SSA/RAOpenRuns/Simulation/Thms.lean
 [defs]: ../../../../Silmaril/SSA/RAOpenRuns/Order/Defs.lean
 [order]: ../../../../Silmaril/SSA/RAOpenRuns/Order/Thms.lean
+[returns]: ../../../../Silmaril/SSA/RAOpenRuns/Returns/Thms.lean
+[targets]: ../../../../tests/ssa/krishnaswami/RAEndTargets.lean
+[typed]: ../krishnaswami-ra-erased-runs.md#which-native-conclusions-follow
 [context]: ../../../../Silmaril/SSA/RAOpenRuns/Context/Thms.lean
 [client]: ../../../../tests/ssa/ra-open-runs/Client.lean

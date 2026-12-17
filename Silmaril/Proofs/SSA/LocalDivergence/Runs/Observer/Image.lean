@@ -38,7 +38,7 @@ namespace Proofs
 
 /-- Move every peer resource into a quiet observer to witness that
 the invariant transport premise applies at this particular part. -/
-private theorem hasStart_here {v : T.Tr Y} (ht : σ.pool.val t = some (v, p))
+theorem hasStart_here {v : T.Tr Y} (ht : σ.pool.val t = some (v, p))
     (hk : Known E D σ q) (fit : Fits T.sem σ (E.part q)) : HasStart I.sig X T.sem ∅ p := by
   obtain ⟨g, _, fits, _⟩ := replace_start ht fit
   let U := D ∪ supp g
