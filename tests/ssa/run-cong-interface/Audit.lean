@@ -12,8 +12,9 @@ open Lean
 run_cmd do
   let api := `Silmaril.SSA.RunCong.Interface
   let proofs := `Silmaril.Proofs.SSA.RunCong.Interface
+  let pool := `Silmaril.SSA.KrishnaswamiLoopRuns.Conc.EqPoolRuns
   let env ← importModules #[{module := api ++ `Thms}] {} (level := .private)
-  for topic in [api, proofs] do
+  for topic in [api, proofs, pool] do
     forEachModuleInDir (topic.toString.replace "." "/") fun suffix => do
       unless (env.getModuleIdx? (topic ++ suffix)).isSome do
         throwError "Missing module {topic ++ suffix}"
@@ -38,12 +39,18 @@ run_cmd do
       (`SSA.Ref.validRuns_any, api ++ `EqPoolRuns.Thms),
       (`SSA.SC.PoolRel.poolRelRuns, api ++ `EqPoolRuns.Thms),
       (`SSA.SC.EqSemRuns.ofPool, api ++ `EqPoolRuns.Thms),
+      (`SSA.Ref.poolDaggerInf, pool ++ `Thms),
+      (`SSA.SC.EqSemRuns.pool, pool ++ `Thms),
+      (`SSA.Designated.SC.RunCong.iter, api ++ `Thms),
       (`SSA.Designated.SC.EqSemRuns.poolOf, api ++ `Thms)] do
     checkOwner name owner
   for field in [`safe, `refl, `symm, `trans, `bind, `dagger, `fork, `frame, `forget] do
     checkOwner (`SSA.SC.PoolRelRuns ++ field) (api ++ `EqPoolRuns.Thms)
   for suffix in [`EqSemRuns, `EqSemRuns.ofPool, `PoolRelRuns, `PoolRelRuns.symm] do
     checkAlias (`SSA.Designated.SC ++ suffix) (`SSA.SC ++ suffix)
+  checkAlias `SSA.Designated.SC.EqSemRuns.pool `SSA.SC.EqSemRuns.pool
+  checkAlias `SSA.SC.poolDaggerInf `SSA.Ref.poolDaggerInf
+  checkAlias `SSA.Designated.SC.poolDaggerInf `SSA.Ref.poolDaggerInf
   checkAlias `SSA.SC.PoolDaggerInf `SSA.Ref.PoolDaggerInf
   checkAlias `SSA.Designated.SC.PoolDaggerInf `SSA.Ref.PoolDaggerInf
   checkAlias `SSA.Designated.SC.PoolRelR.poolRelRuns `SSA.SC.PoolRel.poolRelRuns
@@ -64,7 +71,7 @@ run_cmd do
       throwError "Loop header depends on {name}"
   let mut pending := #[]
   for m in env.header.modules, data in env.header.moduleData do
-    unless api.isPrefixOf m.module || proofs.isPrefixOf m.module do continue
+    unless [api, proofs, pool].any (·.isPrefixOf m.module) do continue
     unless m.importAll && m.hasData && data.isModule do throwError "Incomplete {m.module}"
     for dep in data.imports do
       if dep.isExported && (`Silmaril.Proofs).isPrefixOf dep.module then
