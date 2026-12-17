@@ -10,6 +10,7 @@
 // with the header fitting the screen, at a desktop, a tablet and a phone width.
 //
 //   node entry.mjs SILMARIL_PROJECT_BINARY [SHOTS_DIR]
+import { checkLeanInstances } from "./lean-instances.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -229,6 +230,7 @@ try {
     check(!errors.length, `${c.name}: no errors (${errors.slice(0, 5).join("; ")})`);
     await context.close();
   }
+  await checkLeanInstances(browser, binary, rootA, cases[0].origin);
   // the named page left the site's own landing page as it was
   for (const p of ["/", "/sub/"]) {
     const body = await fetch(`http://127.0.0.1:${portB}${p}`).then((r) => r.text());

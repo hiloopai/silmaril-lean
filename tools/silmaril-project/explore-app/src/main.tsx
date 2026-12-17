@@ -18,6 +18,7 @@ import { startPrefetch } from "./shell/prefetch";
 import "./views/Summary";
 import "./views/Browse";
 import "./views/Problems";
+import "./views/LeanInstances";
 import "./views/Statuses";
 import "./views/Problem";
 import "./views/Sql";
