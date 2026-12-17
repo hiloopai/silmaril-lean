@@ -17,7 +17,7 @@ derivation** at that interface. [Choose the law table and the equality
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger covers [public releases through `215388df97`](https://github.com/hiloopai/silmaril-lean/commit/215388df97299805f787ad3b87552f93debcbdbd)
+This ledger covers [public releases through `fc00e9dfbe`](https://github.com/hiloopai/silmaril-lean/commit/fc00e9dfbee303a61bfd4bcc1602fcfd4a6e2f3a)
 on 17 December 2026. The source cutoff for notes and Lean is
 `990f4482dfe327f5a27021e26ae4f34469b577f9`. The next commit,
 `64f20713c8112010468463a5306e49e4acf802cb`, changes links in
@@ -84,6 +84,13 @@ choose between input conditions and tests on the premise proof.
   indispensable. For an isolated producer of this form,
   `ObservedBlock.isolated` checks the allocation keys of the block
   alone. The equation still uses the original producer.
+- [When every live fresh address is visible](comparisons/base-visible-addresses.md)
+  in the reply or at an old key, use `Visibility.fresh`. Given the
+  ordinary total nonblocking trial, it suffices to find an equivalent
+  program on the fresh inputs with a **partial** typing at the
+  stronger exit, of any grade. `Visibility.promote` constructs a
+  total representative. Finding the partial representative remains
+  a separate obligation.
 - [Passing observation witnesses to recursive labels](comparisons/base-observation-relays.md)
   covers cuts where a pointer survives freeing its cell. Use
   `ObservationRelay.Checked.weaken` for S2 and `ObservationRelay.meet`
@@ -121,8 +128,13 @@ In particular, [guarded uniformity](comparisons/krishnaswami-fix-unif-runs.md)
 is proved. The proposed argument for unrestricted semantic `Unif`
 in §4.15 at `7b667207` still needs infinite behaviour to agree
 for states with the same image under the loop map. A child that
-outlives its round may still hold a name the map drops. The
-[determinacy question](#two-definitions-of-determinacy) is separate. Enabling
+outlives its round may still hold a name the map drops.
+Silmaril’s [`unif_obstruction`](comparisons/run-limit.md)
+narrows any failure on the standard heap to **one private swap
+and one named observer** that distinguishes every pair of
+unprojected batch lengths. Autonomous divergence transfers at
+every endpoint. The remaining test concerns infinitely many
+marked moves. [Determinacy](#two-definitions-of-determinacy) is separate. Enabling
 [total read-only invariance](comparisons/total-invariant-on-runs.md)
 with arbitrary semantic premises is unsound.
 
@@ -432,9 +444,11 @@ test for a fault on the very first step. This recovers the ownership
 needed for write-write and a functional, inhabited family for observe.
 Elsewhere validity and both comparisons follow without such a test.
 Use `ceqReg_ax_runs` and `ceqReg_observeDiscard_runs` in
-`SSA.Designated.SC.Std`. These and Silmaril’s
-[fork laws](comparisons/run-cong-thread-laws.md) have independent
-proofs at the earlier interfaces.
+`SSA.Designated.SC.Std`. For all three fork fields of the
+corrected assembly, supply [`SSA.RunForkOrder.stdForkLaws`](comparisons/run-fork-order.md).
+It uses Silmaril’s [independent tree laws](comparisons/run-cong-thread-laws.md).
+The generic `forkLaws` takes the five model laws in the table
+above and works with any effect algebra.
 
 ### Two definitions of determinacy
 
@@ -471,6 +485,15 @@ The independent `seq` tests `Mid D′` at `D′` itself. Its `loop`
 allows an initial return unsupported by the private reservation.
 Krishnaswami’s constructors at `4b3f8f5b` use the larger-set test
 above and require support of the initial return.
+
+**The two inductive definitions agree on every machine.** Import
+[`Silmaril.SSA.KrishnaswamiDetRuns.Thread.Thms`](krishnaswami-det-runs-thread.md)
+for Krishnaswami’s five thread modules and Silmaril’s comparison
+proofs. In `SSA.V4b3f8f5b.SC.Pool`, use `DetR.iff_closure`
+for that equivalence or `DetR.standard_iff.mp` to extract a
+single witness on the heap. Extending the reservation before
+applying the continuation and then forgetting the extra names
+avoids any growth requirement on `Mid`.
 
 **Deterministic choice with one witness is proved on semantic
 premises.** Import [`Silmaril.SSA.RunEffects.DetChoice.Thms`](deterministic-choice.md).
@@ -541,6 +564,17 @@ soundness for the published rules.
 above and gives `Fill.CtxEqRuns` for regions at either flag.
 It uses run validity of the hole programs and fillings. The
 earlier `Fill.CtxEqR` still asks for threadwise typings.
+
+The two definitions of `HoledRuns` put different conditions on
+postconditions indexed by known names. Growth means an admitted
+result or part stays admitted as more names become known.
+
+| Constructor | Krishnaswami at `7b667207` | [Silmaril’s independent definition](../../../Silmaril/SSA/RunCong/Holed/Defs.lean) |
+| --- | --- | --- |
+| Sequencing | No growth premise | The intermediate return and final stop posts grow. |
+| Loop | Both the invariant and exit post grow. | Only the invariant must grow. |
+
+Use each theorem with its own class of closing tests.
 
 **Independent public proof.** For a derived region equation at either flag,
 use `ctxEq_std_order d`. For a label equation, each invocation may
