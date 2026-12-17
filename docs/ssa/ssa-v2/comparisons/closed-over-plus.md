@@ -4,6 +4,7 @@
 SC start with a current owned view.** The comparison works in both
 directions even for programs with holes. It distinguishes an infinite
 run from a run that blocks.
+For programs and fillings typed on runs, see [RA contextual order and native safety](ra-standard-order.md).
 
 In *ssa-v2*, `notes/concurrent/refinement.md` §§4.7 and 4.14
 (lines 887–895, 1693–1695 and 1869–1899), Krishnaswami asks for

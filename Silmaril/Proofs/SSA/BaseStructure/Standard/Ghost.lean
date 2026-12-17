@@ -92,6 +92,16 @@ private theorem necessary {j : Judg (Std.model 𝔸) (HeapTypicality.effects �
     exact ⟨p, q, ⟨ih γ x hx hp, hf⟩, hq, hj⟩
   | _ => first | exact trivial | exact fun _ _ h => False.elim h
 
+theorem inhale_probe {l : Std.sig.LTy} {A : Std.sig.Ty} {m : Mode} {ε : Fx}
+    {L : LTyR (Std.model 𝔸) Γ l} {P : Assn (Std.model 𝔸) Γ} {Q : Assn (Std.model 𝔸) (A :: Γ)}
+    {r : RTm (Std.model 𝔸) (A :: Γ) l .reg} {γ : (Std.model 𝔸).env Γ}
+    {a : (Std.model 𝔸).ty A} {x : (Std.model 𝔸).lab l}
+    (d : Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (.reg m L (.inhale A Q r) P ε))
+    (h : emp ∈ Q.sat (γ, a))
+    (e : ∀ (w : Heap 𝔸) (D : Finset 𝔸), ∃ B, (Std.model 𝔸).M.Exits (r.den (γ, a)) w B x w ∧ Disjoint B D) :
+    P.sat γ ⊆ L.at γ x :=
+  necessary d γ x ⟨a, h, e⟩
+
 private abbrev N : Std.sig.Ty := .base .loc
 private abbrev R (c : Rule) : Prop := NoInv c ∧ NoReplace c
 local macro "ok" : term => `(by unfold R NoInv NoReplace; decide)

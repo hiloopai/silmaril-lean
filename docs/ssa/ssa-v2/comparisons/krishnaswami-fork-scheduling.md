@@ -77,7 +77,7 @@ lists all ten additions or changes under `lean/SSA/SC/Thread/` since
 `4b3f8f5b7262073b5b7288ca9a6c4dc4423496b1`, with SHA-256 hashes and
 public imports. Silmaril adapted the layout and names and wrote the
 guide and client. The scope is the SC thread model. The concurrent
-equation instances and standard-model soundness assemblies are separate.
+[equation instances and standard soundness](krishnaswami-fork-assembly.md) use these laws.
 
 The [declaration table][names] records 29 additions in
 `SSA.V4b3f8f5b.SC.Pool`, 31 revisions and 16 proofs of unchanged
@@ -100,7 +100,7 @@ for client in ForkRuns ForkScheduling; do
   lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/$client.lean
 done
 lake env leanchecker --fresh "$p"
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 13 KrishnaswamiForkRuns
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 24 KrishnaswamiForkRuns
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md

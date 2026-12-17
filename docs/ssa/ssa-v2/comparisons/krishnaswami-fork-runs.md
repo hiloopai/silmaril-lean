@@ -93,7 +93,7 @@ p=${s}ForkRuns.Thms
 make check CHECK_TARGETS="+$p +${s}Dec16.Thread.PoolUnbridgeNode.Thms +${s}Runs.Std.ValidNotSafe.Thms"
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/ForkRuns.lean
 lake env leanchecker --fresh "$p"
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 13 KrishnaswamiForkRuns
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 24 KrishnaswamiForkRuns
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md

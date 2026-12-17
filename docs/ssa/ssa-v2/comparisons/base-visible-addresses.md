@@ -68,6 +68,10 @@ The [pointer and witness test](base-pointer-flow.md) constructs the
 partial typing for a class of unbounded ghost witnesses and variable
 footprints. Only the components used by the continuation must be in scope.
 
+The [witness-binding construction](base-witness-programs.md) also
+permits a partial implementation in a larger context. It may use a
+logical witness whose names occur in the reply.
+
 The theorem does **not** construct a partial representative from
 the trial alone. In particular the reachability lemma bounds the
 witness on the actual heap. It does not bound every other footprint
