@@ -14,6 +14,15 @@ and the [comparison with bed92cca](../../docs/ssa/ssa-v2/comparisons/protocols-1
 for the revised allocation rule, model morphisms and proofs about returning runs.
 The [SSA index](../../docs/ssa/README.md) links the earlier imports.
 
+## Equality of SC thread trees on valid runs
+
+At `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f` of *ssa-v2*,
+Krishnaswami gives the finite loop rules and a pool equality instance
+conditional on the two infinite loop observations. The
+[comparison](../../docs/ssa/ssa-v2/comparisons/run-cong-interface.md)
+records the three source blobs and distinguishes his proofs from
+Silmaril’s typing bridges and client.
+
 ## Effects on SC runs
 
 The [SC effect guide](../../docs/ssa/ssa-v2/krishnaswami-run-effects.md)
