@@ -99,7 +99,7 @@ premise**. The round-step theorem needs no proof of this proposition.
 This pin supplies neither a proof of all moves nor the stage/run
 obligation `FwdRunOk` or full `Unif`. The hypothesis `hU` remains.
 
-In the subsequent eighteenth pass, Krishnaswami replaces the heap
+In the [eighteenth pass](krishnaswami-forward-heap.md), Krishnaswami replaces the heap
 field with the real product at `0ec8184a` and proves a revised
 heap obligation at `30ccd958`. The latter asks for equivariance
 of ownership, which the proposition at this pin does not assume.
