@@ -29,6 +29,8 @@ equivariance of the result map `fz : Z → Y`. Then `backHyp` gives all
 reachable-state and initial-state premises of `back_inf` to the caller.
 The same model laws support [finite reachability of a bottom thread
 in the liberal observer](lazy-reach.md) at the later counting interface.
+See [which lock cells the lazy observer shows as held](krishnaswami-free-shown.md)
+for the same model hypotheses with the revised observation.
 
 The key field is `ownAct`. If an action takes heap `w` to `w'` with
 binders `B`, then `w'.dom ⊆ w.dom ∪ B`. A name occurring as a *value*
