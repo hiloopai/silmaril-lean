@@ -122,8 +122,8 @@ inductive LzThr (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E 
       (∀ s₁ : Finset 𝔸, Supports (↑s₁ : Set 𝔸) σ₂ →
         Supports (↑s₁ : Set 𝔸) T₁ ∧ supp k ⊆ s₁ ∪ B) →
       LzThr M sem E G Rs ⟨σ₂, g₁, q, V, P, bd⟩ B N .quiet ⟨σ₂'.setRest r', g₁', q, V, P ∪ B, bd⟩
-  /-- Resume a result as a fresh thread of the rest. For every support of the state containing G, the
-  new code is supported after adding B and the names given by the continuation label. -/
+  /-- Resume at an id absent from the rest pool and its outbox. Each support of the state containing
+  G must support the new code after adding B and the names given by the continuation label. -/
   | resume {σ₂ : Cfg 𝔸 S W Fml Y} {g₁ g₁' : Part 𝔸 W Fml} {q : E.Q} {s : 𝔸} {z : Z}
       {r : Part 𝔸 W Fml} {o : Option Fml} {u : Tree (thrSigF 𝔸 Fml S).R Y} {B V P : Finset 𝔸}
       {bd : List (𝔸 × 𝔸)} :

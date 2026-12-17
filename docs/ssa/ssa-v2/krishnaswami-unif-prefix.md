@@ -1,9 +1,10 @@
 # Which names can a round give to its observer?
 
-An initially reserved name given by the source must lie in a support of
-the initial target pool, or an earlier label must have named it **without
-the pool giving it then**. One history suffices for every next contact
-and every admissible sequence of probes. This is the amended (S2) of
+Fix any finite support of the initial target pool. If the source gives
+an initially reserved name outside that support, an earlier label must
+have named it **without the pool giving it then**. One history suffices
+for every next contact and every admissible sequence of probes.
+This is the amended (S2) of
 [**Neel Krishnaswami**][notice], *ssa-v2*, `notes/concurrent/refinement.md`
 §4.15, third reading, tenth pass.
 
@@ -66,7 +67,8 @@ outbox. Each label avoids both the old and the new waiting set.
 - **Resumption.** `LzThr.resume` requires `Rs z r u`. For *every*
   finite support of the previous state containing `G`, adding the made
   names `B` and the names given by the continuation label must support
-  the new tree `u`. The waiting set grows by `B`.
+  the new tree `u`. The waiting set grows by `B`. Naming the environment
+  does not prove that such a resumption exists at a given cut.
 - **Binding.** `LzBd` swaps a waiting name with one given by the label
   and absent from some support of the current state. It updates the
   waiting set and binding history. The outer [`Env.late`][latedefs]
