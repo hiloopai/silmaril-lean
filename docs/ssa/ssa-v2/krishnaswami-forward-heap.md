@@ -85,7 +85,8 @@ of the same own entry.
 The start, ten round-step cases and continuation are proved again
 for the product relation. At these pins **two liberal environment
 cases and nine rest-thread cases remain open**. The imports do not
-discharge `FwdRunOk` or full `Unif`.
+discharge `FwdRunOk` or full `Unif`. At `cf4d4394` Krishnaswami
+gives a [stage invariant and a conditional run theorem](krishnaswami-stage-invariant.md).
 
 ## Provenance and checks
 
