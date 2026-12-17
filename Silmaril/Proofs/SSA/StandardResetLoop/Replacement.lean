@@ -48,7 +48,8 @@ theorem replacement {P F : Assn I Γ} {R : Assn I (T :: .base I.loc :: Γ)}
     funext x
     rw [RTm.den_exit,Model.val_var]
     rfl
-  change I.M.out ((c.den γ).bind (fun x => (RTm.exit (I := I) (.var .z) : RTm I (T :: Γ) (.arr T) .reg).den (γ,x))) w = _ at hr
+  change I.M.out ((c.den γ).bind (fun x =>
+    (RTm.exit (I := I) (.var .z) : RTm I (T :: Γ) (.arr T) .reg).den (γ,x))) w = _ at hr
   rw [e] at hr
   change I.M.out ((c.den γ).bind Tree.ret) w =
     I.M.out (((RTm.specTm P R).den γ).bind Tree.ret) w at hr

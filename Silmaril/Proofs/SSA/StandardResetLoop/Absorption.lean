@@ -30,7 +30,8 @@ theorem marks (Q : Assn I Γ) (γ : I.env Γ) :
 private theorem uptake {X : Type} (F : Fam ℕ (I.ty U) W) {i j k} {c : I.T X}
     (h : Script c (next (inh U F) i) k j) :
     Script ((I.havocT F).bind fun _ => c) i (¬ Banned (inh U F) ∧ k) j := by
-  rw [Model.havocT,Tree.bind_assoc]
+  unfold Model.havocT
+  rw [Tree.bind_assoc]
   have a := (plain_exhale U F i).bind fun _ => (Script.op (inh U F) i).bind fun _ => h
   rw [true_and] at a
   exact a
@@ -95,7 +96,8 @@ theorem AR.absorb {J : LTyR I Γ l} {P P' R : Assn I Γ} {r : RTm I Γ l .reg}
       apply ne
       apply faults_op_iff.mpr
       change orFault (exhaleSet ((P'.wk (A := U)).fam γ) w) = none
-      simp only [e,orFault,↓reduceIte]
+      unfold orFault
+      simp only [e,↓reduceIte]
     obtain ⟨_,_,f,p,hj',h',_⟩ := nonempty
     have h : w ∈ (Assn.top.star P').sat γ := ⟨f,p,trivial,h',hj'⟩
     have he := ((out_eq_iff'.mp (eq w h _ w (join_emp _))).2 ((vb γ).triple w h _ w (join_emp _)).1).1

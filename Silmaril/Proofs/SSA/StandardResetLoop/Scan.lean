@@ -136,7 +136,9 @@ theorem scan_bit {P} (h : Scan z P i c w) (b : Bool) :
     have e : flag z a (b || i) = (b || flag z a i) := by
       cases z
       · rfl
-      · simp only [flag, next]; split <;> simp
+      · change next a (b || i) = (b || next a i)
+        unfold next
+        split <;> simp
     exact .node ok s fun y v h => e.symm ▸ ih y v h
 
 theorem scan_unbit {P} (h : Scan z P i c w) (b : Bool) :

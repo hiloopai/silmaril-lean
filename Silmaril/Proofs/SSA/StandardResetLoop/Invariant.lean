@@ -21,7 +21,6 @@ theorem AR.inhale {P : Assn I (T :: Γ)} {F : Assn I Γ}
   agree_step (P' := P.star F.wk) γ id (fun _ _ => rfl) (supports_inhale P γ)
     (triple_inhale (M₀ := I.mach) w1 (P.fam γ) (F.supports γ)) hr
 
-set_option maxHeartbeats 3000000 in
 theorem invariant {j} (d : Der sg E j) : Test j := by
   induction d with
   | stoup => exact fun _ x _ _ => Good.ret x _

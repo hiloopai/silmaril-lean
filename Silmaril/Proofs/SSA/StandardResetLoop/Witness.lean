@@ -25,7 +25,7 @@ private theorem permitted : ¬ Banned (inh U small) := by
   rintro ⟨_,F,e,w,h,p,k⟩
   cases e
   obtain ⟨_,_,_,h⟩ := h
-  rcases h with rfl | rfl | rfl <;> simp [edge, Heap.set_val, Heap.single_val] at k <;> grind
+  rcases h with rfl | rfl | rfl <;> unfold edge at k <;> simp [Heap.set_val, Heap.single_val] at k <;> grind
 
 private theorem banned_big : Banned (inh U big) := by
   obtain ⟨F,e,h⟩ := thin_mark
@@ -45,8 +45,8 @@ private theorem names : supp (𝔸 := ℕ) (edge 1 2) ⊆ supp small := by
   exact GhostHeap.supp_subset_supp_fam (𝓟 := small) hs member
 
 private theorem refill : May true (I.havocT small) whole false (fun i _ v => i = true ∧ v = whole) := by
-  rw [Model.havocT]
-  change May true ((Tree.op (exh U small)).bind fun _ => Tree.op (inh U small)) whole false (fun j _ v => j = true ∧ v = whole)
+  change May true ((Tree.op (exh U small)).bind fun _ => Tree.op (inh U small))
+    whole false (fun j _ v => j = true ∧ v = whole)
   rw [←Tree.node_eq_bind,may_node]
   have h : ¬ Banned (exh U small) := by
     rintro ⟨⟨_,e,_⟩,_⟩
@@ -76,7 +76,8 @@ theorem not_quiet : ¬ Quiet (body.den sample .unit) whole := by
   intro h
   let test := fun i (_ : I.lab (.prod L L)) (_ : W) => i = true
   have m : May true (body.den sample .unit) whole false test := by
-    rw [body,reset,may_bind]
+    unfold body
+    rw [reset,may_bind]
     exact may_mono refill fun _ _ _ p => may_ret.mpr p.1
   have raw := (h.2 false ∅ test (fun _ _ _ _ _ p => p)).mp m
   obtain ⟨_,_,_,_,_,rfl,bad⟩ := scan_exists (raw_bit raw)
@@ -84,7 +85,8 @@ theorem not_quiet : ¬ Quiet (body.den sample .unit) whole := by
 
 private theorem unfolds : tree = (I.havocT small).bind fun _ => tree := by
   change Tree.bind (Tree.dagger (body.den sample) .unit) Tree.ret = _
-  rw [Tree.dagger_fix,Tree.bind_assoc,body,reset,Tree.bind_assoc]
+  unfold body
+  rw [Tree.dagger_fix,Tree.bind_assoc,reset,Tree.bind_assoc]
   congr 1
   funext _
   rw [show (RTm.snd .stoup : RTm I ctx (.prod L L) (.lab L)).den sample .unit =
@@ -97,7 +99,9 @@ theorem distinguishes : Productive tree whole ∧ ¬ Productive ((hv wide loop).
     rintro _ _ ⟨rfl,rfl⟩
     nth_rw 2 [unfolds]
     exact may_then (may_mono refill fun _ _ _ ⟨p,q⟩ => .now ⟨p,rfl,q⟩)
-  · rw [reset,Model.havocT,Tree.bind_assoc]
+  · rw [reset]
+    unfold Model.havocT
+    rw [Tree.bind_assoc]
     change ¬ Productive ((Tree.op (exh U big)).bind fun _ =>
       (Tree.op (inh U big)).bind fun _ => tree) whole
     rw [←Tree.node_eq_bind,productive_node]

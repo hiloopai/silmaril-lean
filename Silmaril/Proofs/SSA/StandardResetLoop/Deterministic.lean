@@ -18,11 +18,11 @@ private theorem opposite {a b c : ℕ} {p v : W} (h : p ∈ cycle a b c)
   obtain ⟨ab,_,_,rfl|rfl|rfl⟩ := h
   · exact (Finset.disjoint_left.mp (Heap.join_iff.mp j).1
       (Heap.mem_dom_of_eq_some (a := a) (v := .num 0) (by simp [Heap.single_val]))
-      (Heap.mem_dom_of_eq_some (a := a) (v := .num 0) (by simp [edge,Heap.set_val,Heap.single_val,ab]))).elim
+      (Heap.mem_dom_of_eq_some (a := a) (v := .num 0) (by unfold edge; simp [Heap.set_val,Heap.single_val,ab]))).elim
   · rfl
   · exact (Finset.disjoint_left.mp (Heap.join_iff.mp j).1
       (Heap.mem_dom_of_eq_some (a := a) (v := .num 0) (by simp [Heap.single_val]))
-      (Heap.mem_dom_of_eq_some (a := a) (v := .num 1) (by simp [edge,Heap.set_val]))).elim
+      (Heap.mem_dom_of_eq_some (a := a) (v := .num 1) (by unfold edge; simp [Heap.set_val]))).elim
 
 theorem singleton (γ : I.env ctx) (x : I.ty U) : (header.at γ x).Subsingleton := by
   rw [←same_domain]
@@ -65,7 +65,8 @@ theorem body_agrees : AgreeLab body (.snd .stoup) header := by
   have a := Agree.prefix (withGhost_equivariant Std.equivariant) (withGhost_noInvent Std.noInvent Heap.w1)
     (((entry triangle).funSupports_den γ).apply x) (((RTm.stoup : RTm I ctx L (.lab L)).funSupports_den γ).apply x)
     (jump.funSupports_den γ) (h γ x)
-  rw [body,den_hv]
+  unfold body
+  rw [den_hv]
   change I.M.Agree _ ((Tree.ret x).bind _) _ at a
   rwa [Tree.ret_bind] at a
 

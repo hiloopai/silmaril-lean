@@ -42,7 +42,8 @@ theorem mark_perm {a : A} (h : Mark a) (π : FinPerm ℕ) : Mark (π • a) := b
 theorem next_perm (π : FinPerm ℕ) (a : A) (i) : next (π • a) i = next a i := by
   have e : Mark (π • a) ↔ Mark a :=
     ⟨fun h => inv_smul_smul π a ▸ mark_perm h π⁻¹,fun h => mark_perm h π⟩
-  rw [next,next,propext e]
+  unfold next
+  rw [propext e]
 
 theorem hE : I.M.Equivariant := Machine.withGhost_equivariant equivariant
 theorem hI : I.M.NoInvent := Machine.withGhost_noInvent noInvent w1
