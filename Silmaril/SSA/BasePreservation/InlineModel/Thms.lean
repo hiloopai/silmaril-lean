@@ -69,6 +69,15 @@ theorem endpoints (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
     Proven (wk Addr (.reg .part L (RTm.specTm (input N) (output N k)) (input N) Fx.none)) :=
   Proofs.endpoints N k
 
+/-- The interpretation rejects any comparison of the shifted producer with
+an unchanged partially valid term, provided the input admits the fresh entries. -/
+theorem rejects (k : ℕ) {K M : LTyR Md (Addr :: Params) (.arr .unit)}
+    {u : RTm Md (Addr :: Params) (.arr .unit) .reg} {H : Assn Md (Addr :: Params)}
+    (p : ((input N).wk.and .fresh).Entails H) (d : ValidReg .part M u H ε)
+    (e : ∀ a, instrument a u = u) :
+    ¬ Interpreted (.eqReg K (inlined N k).c.wk u H) :=
+  Proofs.rejects k p d (e _)
+
 /-- At fresh entries no choice of exit assertion or grade makes the equation derivable. -/
 theorem not_at (k : ℕ) (K : LTyR Md (Addr :: Params) (.arr .unit)) :
     ¬ Proven (.eqReg K (inlined N k).c.wk (RTm.specTm (input N) (output N k)).wk
@@ -118,6 +127,17 @@ theorem strict_extension (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
   ⟨(Parameters.Checked.of_base (counterexample N k).1).weaken Addr, not_shifted N k⟩
 
 /-! ## Each judgment form fails separately -/
+
+/-- The direct implementation has a deterministic total proof with no replacement. -/
+theorem direct_type (k : ℕ) :
+    On (specs N) (HeapTypicality.effects N) (fun b => b ≠ Rule.replace)
+      (.reg .tot (.arr .unit (freshExit (output N k)) .one) (direct N k) (input N) Fx.detNb) :=
+  Proofs.direct_type k
+
+/-- Combine total nonblocking implementations by physical scheduler choice. -/
+theorem schedule_type (h : Proven (.reg .tot L r P Fx.nbOnly)) (g : Proven (.reg .tot L s P Fx.nbOnly)) :
+    Proven (.reg .tot L (schedule r s) P Fx.nbOnly) :=
+  Proofs.schedule_type h g
 
 /-- Determinism of a physical scheduler at any exit implies agreement of its
 translated branches, provided both branches have total typings on the input. -/

@@ -17,14 +17,13 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger includes [public releases through `f955624d93`](https://github.com/hiloopai/silmaril-lean/commit/f955624d938a31a2b2e5ca49b56ed99c7e368ca4)
-on 17 December 2026. The [46 notes](#which-source-files-changed)
-are at `8d7296f6e6caf7c4f5494abec892f67037e99179`. All 874 Lean
-modules reachable from `SSA` match `b0560279ae0041ad8f793478473b08c933f2d774`.
-See [deterministic reversal](#two-definitions-of-determinacy)
-and the [closed heap example](#getting-the-joint-conclusion-from-a-standard-derivation)
-for the source proofs and public imports. Silmaril also proves
-[P1 and P2](comparisons/total-runs.md) of the proposed total triples.
+The [public baseline at `d156d95475`](https://github.com/hiloopai/silmaril-lean/commit/d156d95475d971e0a99d2d84704d8f914264a956)
+and the [SC totality release](krishnaswami-total-runs.md) cover
+Krishnaswami’s revision `2a6dc9b04c26ee5d743c6330178da0673a4bf605`.
+The [source changes](#which-source-files-changed) include five new
+modules for [closed totality and finite work on runs](#total-triples-on-runs).
+See also [deterministic reversal](#two-definitions-of-determinacy)
+and the [closed heap example](#getting-the-joint-conclusion-from-a-standard-derivation).
 
 **In the base calculus, S2 fails with the five contracts and no
 region axioms.** [The printed heap table and the two record equations](#remaining-proof-questions)
@@ -50,13 +49,19 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
-In `notes/concurrent/`, Krishnaswami corrects the rule assumptions
+The [increment at `2a6dc9b0`](delta-total-runs.tsv) takes the
+Lean import closure of `SSA` from 874 to 879 modules. Only the
+generic and SC roots change among the older modules.
+In the 46 notes, Krishnaswami updates the concurrent overview,
+Lean guide and proposal for total triples.
+
+At `8d7296f6` in `notes/concurrent/`, Krishnaswami corrects the rule assumptions
 in `README.md` and `equations.md` and those of the heap example
 in `theorems.md` and `total-runs.md`. The other two edits are in
 `lean.md` and `refinement.md`. The notes tree at `8d7296f6` is
 `89c01c04fd1f0d3f247dfd6518d6412a29027b84`.
 
-The only change under `lean/` since `b0560279` is
+From `b0560279` to `8d7296f6` the only change under `lean/` is
 `tools/used_modules.lean`, added at `2e09cf2a`.
 In refinement §4.15 Krishnaswami reports **105 modules** used
 by the selected old and interim theorems but unused by the
@@ -253,9 +258,19 @@ At `8d7296f6`, equations §4.11 and the concurrent overview
 identify this as a hand proof with two unchecked steps.
 Silmaril proves [recording, cutting and replay (T1–T3)](comparisons/pool-scripts.md).
 It joins a compatible reading to the recorded siblings, retaining
-the observer's original marks. Non-interference from coverage
-(T4) and joining successive round replacements (T5) still
-need proofs. The source theorem takes `hU`.
+the observer's original marks. At each reached cursor it
+[recovers both finite histories](comparisons/pool-scripts.md#exact-histories-at-a-finite-prefix),
+including sibling moves visible only to the selected pool.
+
+For [T4 on the standard heap](../guides/ssa-round-names.md),
+a known name missing from the target round can reach the outside
+on the source only from an initial table payload or an earlier
+outside deposit. This also holds for potential disclosure through
+a chain of acquisitions and joins. A lock share may itself be
+inside another lock. `repair_path` restores a payload if an
+actor has a share and a route through free locks. Finding a
+compatible repair and joining successive replacements in one
+run (T5) remain open. The source theorem takes `hU`.
 
 What would a failure on the standard heap require?
 
@@ -302,7 +317,9 @@ reach live feedback at every finite depth.
   infinite observations. The new heap still carries the address.
 - With a [fixed numeric store over a pointer](comparisons/loop-pointer.md),
   a two-way semantic square leaves only marked inclusion if a name
-  disappears.
+  disappears. [A local converted round](comparisons/loop-heap-coverage.md)
+  discharges that inclusion on the standard heap. The original
+  round and exit may still use threads.
 - For a **derived** outer square, [ordinal comparison](comparisons/loop-ranks.md)
   gives the full order from original to converted under silence.
   A forward backup supplies silence and the converse. This proves
@@ -972,8 +989,18 @@ observer to move forever while a thread waits.
   some lockset. A uniform bound must also handle results that
   vary with the owned part.
 
-**[P1 and P2 are proved](comparisons/total-runs.md)** in
-`Silmaril.SSA.TotalRuns.Thms`. Silmaril’s `closed_at`
+**Krishnaswami [proves P1 and P2](krishnaswami-total-runs.md)** at
+`2a6dc9b0`. For a closed equation and a total typing of its
+right side, `run_tripleTotal_below_std` gives the scheduler
+triple of the left side, subject to the two semantic rule guards.
+Silmaril's `TotalRuns.standard_below` removes both guards for
+derivations and permits different rule sets. The author's
+`Sys.StepsInf` counts reachable bottom as well as infinitely
+many steps. `TotalRuns.finiteSteps_iff` identifies its negation
+with Silmaril’s finite work condition.
+
+In the [independent P1–P2 proofs](comparisons/total-runs.md),
+`TotalRuns.closed_at`
 transfers the scheduler’s total triple from a `SafeAtT` witness
 that may vary with the owned world. It includes every compatible
 frame and uses I0 to exclude blocking. `finiteSteps` proves

@@ -104,6 +104,16 @@ the deterministic converse under locality. The [release guide](../../docs/ssa/ss
 identifies his five thread modules and standard heap soundness module
 under `lean/SSA/SC/`, and compares them with Silmaril's independent proofs.
 
+## Total triples on runs
+
+At `2a6dc9b04c26ee5d743c6330178da0673a4bf605`, **Neel Krishnaswami**
+proves closed totality below a witness and finiteness of internal work
+on each run. The [SC guide](../../docs/ssa/ssa-v2/krishnaswami-total-runs.md)
+indexes the five new modules and distinguishes them from Silmaril's
+independent theorems and client. The Git trees are
+`f189e6361bb3357d7e0f69e3785e448b591d71d6` for `lean/` and
+`a6bf01a2ff7ade2a9371f1425b30beff02c89a71` for `notes/`.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)
