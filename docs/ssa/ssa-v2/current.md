@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger also includes
-[later public releases through `d3083e0a04`](https://github.com/hiloopai/silmaril-lean/commit/d3083e0a04f432d28b27cd54b6fe6af571cfc5e8).
+[later public releases through `23b2e3854c`](https://github.com/hiloopai/silmaril-lean/commit/23b2e3854cbc20bc1e3381f08032a01dad109953).
 See the [released run rules](#using-sc-congruence-on-runs).
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -77,14 +77,18 @@ settle the original base rules.
 | Question | Exact remaining test |
 | --- | --- |
 | Outer loop uniformity | For the **standard heap**, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
-| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. The converse rule checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
+| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. This direction also admits [finite choices of stores](comparisons/loop-alternatives.md). The single-store converse checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
 
-**Run-valid typing.** For pure `fix-unif`, the mapping of the
-old invariant into the new one is required even on parts with
-[no fitting start](reserved-effects.md). A run triple can be vacuous
-there. The [§4.15 and §7 update](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
-also identifies the missing deterministic witnesses for sequencing
-and feedback and the obligations for changing the judgement.
+**Run-valid typing.** The [gap for pure maps at `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
+concerns parts with [no fitting start](reserved-effects.md).
+In a **later source proof**, `952a19cc2f180390b1094bccffd6788e76e9a6da`,
+Krishnaswami restricts both invariants to parts with a start.
+`EqSemRuns.pool_unifN` and `CEqLabRuns.fixUnifN` then require
+no start premise from the caller. Supply the four partial run
+typings, the square, purity and `KeepsNames`. The unrestricted
+rule still assumes `E.Unif`. This typed extension is outside the
+public cutoff above. Deterministic sequencing, feedback and the
+full change of judgement in §7 remain distinct obligations.
 
 **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
 still needs a premise on which resources the other operation uses.
