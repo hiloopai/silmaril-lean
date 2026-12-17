@@ -10,14 +10,14 @@ For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 He proves [all the revised standard laws](#satisfaction-of-the-revised-laws)
-at both flags. His [contextual soundness theorem on runs](#getting-the-joint-conclusion-from-a-standard-derivation)
-has three remaining rule checks. Silmaril proves [deterministic choice](deterministic-choice.md)
-for the earlier effect, and the joint conclusion for **every standard
-derivation** at that interface. [Choose the law table and the equality
+at both flags. Silmaril obtains [his joint soundness conclusion](#getting-the-joint-conclusion-from-a-standard-derivation)
+for **every standard derivation**, with either definition of
+determinacy. Extending the rules to arbitrary semantic premises
+raises separate questions about uniformity and total invariance. [Choose the law table and the equality
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger covers [public releases through `d585e4a8e9`](https://github.com/hiloopai/silmaril-lean/commit/d585e4a8e92c2c052b5a5ed1f255ac5320577d24)
+This ledger covers [public releases through `9b48f9a522`](https://github.com/hiloopai/silmaril-lean/commit/9b48f9a522defe0f8dd0868bbcb2bf191c89c56b)
 on 17 December 2026. The Lean pin is
 `990f4482dfe327f5a27021e26ae4f34469b577f9`. The [manuscript
 through `eeb02c8d`](comparisons/replay-eeb02c8d.md) corrects an
@@ -547,8 +547,11 @@ no invention of names. The SC and RA inductions drop `DetSeq` and
 `DetLoop`. The SC heap theorem still checks `law`, `det`, `fixUnif`
 and `roInv` where enabled.
 
-**Which version to import.** The public judgement below uses the
-single-witness predicate. For the manuscript proposal (F), Silmaril
+**Which version to import.** For the [revised SC and RA inductions](krishnaswami-det-runs.md)
+use `Silmaril.SSA.KrishnaswamiDetRuns.Thms`. Write
+`SSA.V4b3f8f5b.Ref.CJudg.ValidOrder j` explicitly. Field notation
+`j.ValidOrder` selects the single-witness version on the shared
+judgement type. For the manuscript proposal (F), Silmaril
 proves [leastness and equivalence to one witness](determinacy-closure.md).
 `SSA.RunEffects.DetClosure.standard_iff` works at every reservation
 on the standard heap, without a termination premise. `iff_single`
@@ -613,17 +616,24 @@ takes [six model or rule hypotheses](comparisons/soundness-26b65f27.md#the-stand
 determinacy. Supply `fun b _ => satOrder_std_single b` for the laws.
 Two semantic rule checks remain where enabled, uniformity and
 total read-only invariance.
-For **any** standard heap derivation
-`d`, use [`SSA.RunEffects.Judgment.standard_semOrder d`](comparisons/standard-semorder.md).
+For **any** standard heap derivation `d`, use [`SSA.RunEffects.Judgment.standard_semOrder d`](comparisons/standard-semorder.md).
 It gives the exact `SemOrder` conclusion even with both effect
 transfers, `roInv` and `fixUnif` enabled. The
 [earlier three-import example](https://github.com/hiloopai/silmaril-lean/blob/de2c19a1d0a52bd9332b7b5a06817657d6cec722/docs/ssa/ssa-v2/current.md#getting-the-joint-conclusion-from-a-standard-derivation)
 shows the proof by cases on the judgement. It uses segment
 soundness for the published rules.
 
-**Rows 6–7 of §4.15.** In the source at
-`7b66720788ec135ba80a428a4c88e7e1df42ce7c`, Krishnaswami proves
-`HoledRuns.equivR` and `EquivRet.outPlus_closed_runs`.
+For the **inductive** effect, apply
+[`SSA.V4b3f8f5b.Ref.CJudg.SemOrder.of_single`](krishnaswami-det-runs.md#migrate-a-judgment)
+to `standard_semOrder d`. This proves the joint conclusion with
+the same equality at both flags. The two judgements agree on
+the heap. The forward implication works on every model, keeping
+the same interpretation of safety and equality.
+
+**Rows 6–7 of §4.15.** For [Krishnaswami’s `HoledRuns.equivR` and
+`EquivRet.outPlus_closed_runs`](comparisons/krishnaswami-closed-contexts.md),
+import `Silmaril.SSA.KrishnaswamiClosedRuns.Thread.PoolAdequacyR.Thms`.
+In the source at `7b66720788ec135ba80a428a4c88e7e1df42ce7c`,
 `CEq.ctxEqR_std_order_laws` takes the three enabled-rule checks
 above and gives `Fill.CtxEqRuns` for regions at either flag.
 It uses run validity of the hole programs and fillings. The
@@ -647,42 +657,59 @@ result or part stays admitted as more names become known.
 | Sequencing | No growth premise | The intermediate return and final stop posts grow. |
 | Loop | Both the invariant and exit post grow. | Only the invariant must grow. |
 
-Use each theorem with its own class of closing tests.
+**One label derivation, both classes of closing tests.** Each call
+may supply a different argument. The first conjunct uses
+[Silmaril’s context theorem](comparisons/run-contexts.md).
+The second gives Krishnaswami’s substitution theorem the two
+filling typings and both directions of the pointwise order.
+This avoids any inclusion assumption between the grammars.
 
-**Independent public proof.** For a derived region equation at either flag,
-use `ctxEq_std_order d`. For a label equation, each invocation may
-supply a different input value. The following client works for every
-selection of rules. Both comparisons give equal, fault-free
-scheduler outcomes including possible blocking in every
-[run-typed closing test](comparisons/run-contexts.md), from a
-token-free initial part in any compatible frame. Recovering the
-earlier contextual relation also requires threadwise typings of the
-fillings. This implication from a derivation to agreement on
-observations gives no converse for the base §1.9 equations.
+At either flag and for any selection of rules, the closing tests
+give equal scheduler outcomes including possible deadlock. Both
+fillings are valid on runs, so the programs are fault-free from
+token-free starts with a compatible frame. For a region equation
+in Silmaril’s tests, use `ctxEq_std_order d`. Recovering the
+earlier contextual relation also requires threadwise typings of
+the fillings. None of these implications gives the converse
+needed to derive the base §1.9 equations from semantic agreement.
 
 Save as `LabelRuns.lean`.
 
 ```lean
 module
-import Silmaril.SSA.RunEffectOrder.Thms
+public import Silmaril.SSA.RunEffectOrder.Thms
+public import Silmaril.SSA.KrishnaswamiClosedRuns.Thread.PoolAdequacyR.Thms
 
 open SSA SSA.Designated SSA.Designated.Ref SSA.Designated.SC.Std
 open SSA.RunEffects.Judgment
 open scoped ProdAlg
 
-example {A : Type} [DecidableEq A] [Infinite A]
+public theorem labelTests {A : Type} [DecidableEq A] [Infinite A]
     {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {k l : SSA.Std.sigD16.LTy}
     {L : LTyR (thr A).parts Γ l} {N : LTyR (thr A).parts Γ k}
     {t u : CTm (thr A) Γ ξ l (.lab k)} {b : Bool} {R : Bool → SSA.Ref.CRuleD16 → Prop}
     (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (.eqLab b L t u N)) :
-    RunContexts.CtxEq (model A).Mt (thr A).sem (Label.ty L N) ∅ (Label.fill t) (Label.fill u) :=
-  Label.semOrder_context SSA.Std.equivariantD16 SSA.Std.noInventD16
-    Heap.w1 SSA.Std.localActD16 not_blocked (standard_semOrder d)
+    RunContexts.CtxEq (model A).Mt (thr A).sem (Label.ty L N) ∅ (Label.fill t) (Label.fill u) ∧
+    V4b3f8f5b.SC.Pool.Fill.CtxEqRuns (model A).Mt (thr A).sem (Label.ty L N) ∅
+      (Label.fill t) (Label.fill u) := by
+  have e : Designated.SC.PoolRelRuns.Lab L t u N := standard_semOrder d
+  constructor
+  · exact Label.semOrder_context SSA.Std.equivariantD16 SSA.Std.noInventD16
+      Heap.w1 SSA.Std.localActD16 not_blocked (standard_semOrder d)
+  · apply V4b3f8f5b.SC.Pool.Fill.ctxEqR_runs Heap.w1 (Model.mt_persAct SSA.Std.localActD16 Heap.w1)
+      (Model.mt_equivariant SSA.Std.equivariantD16) (Model.mt_noInvent SSA.Std.noInventD16 Heap.w1)
+      (Model.mt_not_blocked not_blocked) (thr A).sem_smul
+      (Label.valid_iff.mpr e.valid) (Label.valid_iff.mpr e.symm.valid)
+    intro h z D p hs hz hp hm
+    exact ⟨Label.le_iff.mpr e.le h z D p hs hz hp hm,
+      Label.le_iff.mpr e.symm.le h z D p hs hz hp hm⟩
+
+#print axioms labelTests
 ```
 
 ```sh
-lake build --wfail +Silmaril.SSA.RunEffectOrder.Thms
-lake env lean -DwarningAsError=true LabelRuns.lean
+lake build --wfail +Silmaril.SSA.RunEffectOrder.Thms +Silmaril.SSA.KrishnaswamiClosedRuns.Thread.PoolAdequacyR.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true LabelRuns.lean
 ```
 
 For rules with **semantic** premises, use Silmaril’s
