@@ -14,6 +14,9 @@ alternative or the value 1. Silmaril’s
 also equates the ordinary scheduler outputs of the two programs. Its proof
 uses the annotated program’s triple to discharge the no-fault premise.
 
+See [the two pool orders](krishnaswami-pool-orders.md) for the subsequent
+changes to names and specification parameters.
+
 ## Try the executable theorem
 
 ```lean
