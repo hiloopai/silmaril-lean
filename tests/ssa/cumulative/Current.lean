@@ -36,9 +36,11 @@ example {R : Bool → V029ee33c.Ref.CRule → Prop}
     {L : LTyR (thr 𝔸).parts Γ l} {M : LTyR (thr 𝔸).parts Γ k}
     {t : CTm (thr 𝔸) Γ ξ l (.lab k)}
     (h : V029ee33c.Ref.CDerOn (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) R (.lab .tot L t M)) :
-    (SSA.Ref.scTotCl (thr 𝔸)).ValidLab L t M := by
+    (SSA.Ref.scTotCl (thr 𝔸)).ValidLab L t M ∧
+    (V5f8fd950.Ref.scTotCl (thr 𝔸)).ValidLab L t M := by
   have prev := V029ee33c.Ref.CDerOn.toPrevious hRT h
-  exact (Vf103e7f4.SC.Std.CDerOn.sound_std_totCl (fun b hb => (off b hb).elim) prev).1
+  have hv := (Vf103e7f4.SC.Std.CDerOn.sound_std_totCl (fun b hb => (off b hb).elim) prev).1
+  exact ⟨hv, fun γ e => StartedTotal.validAt_of_legacy (hv γ e)⟩
 
 /-- A set of the revised rules can exclude unrestricted uniformity
 while admitting both invariants and the restricted uniformity rule. -/

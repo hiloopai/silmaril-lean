@@ -266,13 +266,17 @@ for the extra requirements on the invariant, deposits and
 levels in `strengthen_iff`.
 
 **Decision 78 after the switch.** At `5f8fd950`, Krishnaswami
-guards each stage of T⇓ by a fitting start. Without a start
+[guards each stage of T⇓](krishnaswami-started-total.md) by a fitting start. Without a start
 the requirement reduces to name support. The [revised
 inference and rule](krishnaswami-1eb1e67f.md#which-soundness-theorem)
 require lockset-free exits in total mode. The invariant may
 depend on the lockset. In partial mode the invariant must
 ignore the lockset. The earlier counterexample and the
-new theorem use different definitions of T⇓.
+new theorem use different definitions of T⇓. The
+[comparison on the same inputs](krishnaswami-started-total.md#independent-comparisons-and-clients)
+proves that the guarded relation admits this strengthened
+contract. Separation at a single fitting standard part remains
+a distinct question.
 
 ### How the author chose the total mode
 

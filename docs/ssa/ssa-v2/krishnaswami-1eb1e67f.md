@@ -48,6 +48,8 @@ total label derivation. Exclude `roInvTot` at `false` and `fixUnif`
 at both flags. Silmaril’s `SSA.V029ee33c.Ref.CDerOn.toPrevious`
 gives the 112-rule derivation. Apply Krishnaswami’s
 `SSA.Vf103e7f4.SC.Std.CDerOn.sound_std_totCl`.
+Silmaril’s `SSA.StartedTotal.validAt_of_legacy` then gives
+the later T⇓ at every environment and label argument.
 
 At [`1fa142a6`](krishnaswami-total-mode-sc.md), apply
 `SSA.TotalMode.SC.sound_std` and `SSA.TotalMode.SC.sound_std_lvl`
@@ -56,9 +58,11 @@ Use `SSA.TotalMode.SC.Sem` explicitly. Field notation on the
 shared judgement type can select an earlier definition.
 
 At `5f8fd950` the fitting-start condition moved inside the
-definition of T⇓. This matters for [Silmaril’s counterexample](comparisons/no-start-ro.md)
-to total strengthening under the **earlier** definition. At
-`99f14096` the hereditary inference lost the all-starts premise.
+[definition of T⇓](krishnaswami-started-total.md).
+At `99f14096` the hereditary inference lost the all-starts
+premise. On [Silmaril’s example](comparisons/no-start-ro.md), the
+same strengthened contract now holds. The two earlier closures
+both reject it. The difference occurs at an impossible input.
 At `029ee33c` it became a [separate rule](krishnaswami-ro-tot-generic.md).
 
 At `8d3c3398` the plain source names `reg_valid`, `lab_valid`,
