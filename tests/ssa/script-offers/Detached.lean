@@ -54,4 +54,27 @@ theorem live_offer :
   obtain ⟨w, offer, next⟩ := child_plan.2.2.test 0 _ pending h.goodEntry
   exact ⟨D, good, h.goodLive, w, offer, w.reply square h.goodEntry offer, next⟩
 
+/-- The single-line offer at launch has an unusable reply. At the
+very same launch, every sufficiently deep batch supplies a whole
+infinite offer with a reply and without any unusable reply. -/
+theorem launch_offers :
+    (∃ short : Query launchSite (Input Unit), short.rounds = 1 ∧ (∀ i, short.word.active i ↔ i < 1) ∧
+      short.offered source erase ∧ ∃ a : Reply short target erase, ∀ due P i,
+        Plan names (invariant ℕ) source target erase due P → ¬ a.advances (invariant ℕ) due P i) ∧
+    ∃ n, ∀ m ≥ n, ∃ w : Query launchSite (Input Unit), w.rounds = m ∧ (∀ i, w.word.active i) ∧
+      w.offered source erase ∧ Nonempty (Reply w target erase) ∧
+      ∀ a : Reply w target erase, a.advances (invariant ℕ) (fun _ => True) (fun _ => Pending source) 0 := by
+  obtain ⟨short, D, good, _, one, len, offer, _, bad, h⟩ := shared_query
+  refine ⟨⟨short, one, len, offer, h.blocks bad len⟩, ?_⟩
+  have marks : LockBudget.system.Inf (D, good, .wait) := service_plan.infs square h.goodEntry (h.test 0)
+  have run : LockBudget.system.Inf (shadow source launchSite) := by
+    rw [shadow, same_tree, Cfg.setThr_self launch_entry.head]
+    exact Sys.Inf.of_reach h.serving.reach marks
+  obtain ⟨n, extract⟩ := extract_delayed square launch_entry (sound .extra) run
+  refine ⟨n, fun m hm => ?_⟩
+  obtain ⟨r, delayed, _⟩ := extract m hm Set.univ Set.infinite_univ
+  have exposed := r.exposed_of_support square launch_entry fun x p _ => supported x p
+  obtain ⟨w, word, depth, offered, ok⟩ := r.advance square launch_entry (sound .extra) delayed exposed 0
+  exact ⟨w, depth, word.symm ▸ r.run.live, offered, w.reply square launch_entry offered, ok⟩
+
 end SSA.Designated.SC.Std.ScriptOffers.Detached
