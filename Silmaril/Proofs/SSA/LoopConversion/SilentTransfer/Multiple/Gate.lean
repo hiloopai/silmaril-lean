@@ -62,11 +62,11 @@ theorem ready (hx : Supports (↑D : Set A) (Tree.ret x : (thr A).Tr X)) (m : (x
   have init := val.valid Heap.w1 (Finset.Subset.refl D) start (stopOk_empty _) (split_fitsD16 ht gd.fits side _)
   have paths := loop_prefix_runs Heap.w1 (σ₁ := Cfg.one σ.toTbl t (Tree.ret (Sum.inr x)) p (σ.tok.val t))
     (x := (σ.sansD16 t, g, q)) (FMap.val_single_self ..) fr F (by rw [Cfg.setThr_oneD16]; exact init) false hr
-  simp only [Cfg.setThr_oneD16] at paths
   obtain ⟨N, hn⟩ := paths
   refine ⟨N, ?_⟩
   intro n large
   obtain ⟨D₁, τ, y, flag, pre, rel⟩ := hn n large
+  rw [Cfg.setThr_oneD16] at pre
   obtain ⟨bit, ⟨U, ρ, z⟩, edge, real, rel'⟩ := (resume_split_sound Heap.w1).move _ _ _ _ rel mark
   obtain rfl : bit = true := real rfl
   have hit := gate_m (M := (model A).Mt) (sem := (thr A).sem) (d := Tree.go c.run)
