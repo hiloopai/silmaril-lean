@@ -36,8 +36,27 @@ private theorem constantSeven :
   rw [mem_isNum, Designated.SC.Std.val_var_z, val_numT]
   exact ⟨rfl, rfl⟩
 
-/-- Either flag of the allocation equation suffices. The scheduler has
-a framed total triple with the precise result post (7 and empty heap). -/
+/-- The exit assertion describes the reported part, including its tokens. -/
+theorem allocationOwned (v : Val N) (h : Heap N) (τ : Tok N (thr N).Fml) :
+    (v, (h, τ)) ∈ exitPostT (post7 (𝔸 := N)) ↔ v = .num 7 ∧ h = emp ∧ τ = emp := by
+  change (h ∈ (isNum (.var .z) 7).sat ((PUnit.unit, v) : (model N).env [.base .val]) ∧
+    τ = emp ∧ Obs.none = Obs.none) ↔ _
+  rw [mem_isNum, Designated.SC.Std.val_var_z]
+  simp only [eq_self, and_true, and_assoc]
+
+/-- Even with no caller frame the scheduler post admits every physical heap
+at result 7. Membership alone says nothing about reachability. -/
+theorem allocationPhysical (v : Val N) (w : Heap N) :
+    (v, w) ∈ Machine.plus (exitPostT (post7 (𝔸 := N))) ↔ v = .num 7 := by
+  constructor
+  · rintro ⟨h, τ, hp, _⟩
+    exact ((allocationOwned v h τ).mp hp).1
+  · intro hv
+    exact ⟨emp, emp, (allocationOwned v emp emp).mpr ⟨hv, rfl, rfl⟩,
+      w, join_emp w⟩
+
+/-- Either flag suffices for a framed total triple. The exit reports 7
+and empty resources. The physical heap may contain a remainder. -/
 theorem allocationTotal (b : Bool) :
     (model N).Mt.withSched.TripleTotal (run (St.init ((prog3 (𝔸 := N)).den .unit).forget))
       {emp} (Machine.plus (exitPostT post7)) := by

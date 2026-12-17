@@ -82,7 +82,15 @@ a closed return with a top obligation and a nonempty precondition.
 types the constant exit in total mode, transports its precise
 `lty7` contract along Krishnaswami’s allocation/read/free equation
 with `CEqRegRuns.totCl`, then applies the standard end theorem.
-On the empty heap the result post requires 7 and an empty heap.
+The precondition is the empty heap. `allocationOwned` characterizes
+`exitPostT post7` exactly. The value is 7 and the reported heap and
+tokens are empty. `allocationPhysical` proves that
+`Machine.plus (exitPostT post7)` accepts 7 with **any** physical heap,
+since the empty heap is a subheap of every heap. Even with an empty
+caller frame the triple alone cannot establish that the whole final
+heap is empty. This describes the postcondition. It does not assert
+that every such heap is reachable.
+
 The triple quantifies over compatible frames. Either equation flag
 works. The derivations disallow `fixUnif`, discharging the conditional
 uniformity premise of `CDerOn.totCl_std` and `CEq.sound_std`.
