@@ -3,7 +3,6 @@ module
 public import Silmaril.SSA.RunEffects.DetLoop.Nonexit.Thms
 public import Silmaril.SSA.RunEffects.DetSeq.Bind.Thms
 public import Silmaril.SSA.KrishnaswamiEffectGen.Thread.EffRBind.Thms
-
 import Silmaril.Proofs.SSA.RunEffects.DetLoop.Feedback
 
 /-! Determinacy of feedback. A fresh left exit of any deterministic

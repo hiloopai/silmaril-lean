@@ -9,7 +9,6 @@ import Silmaril.SSA.KrishnaswamiGuarded.Thread.PoolValidSeq.Thms
 The test observer carries the configuration left after releasing the heap.
 Its failure to match any single move would be a finite observation. -/
 
-
 namespace SSA.RunEffects.DetLoop.Proofs
 
 universe u
@@ -97,7 +96,6 @@ private theorem named (e : E.Named D) : (monitor S sem E).Named D where
       have known : s ⊆ s ∪ B ∪ l.given := Finset.subset_union_left.trans Finset.subset_union_left
       exact congrArg some (ok.1.supports (cfg.mono (Finset.coe_subset.mpr known))
         (MvLbl.supports_iff.mp label) π fix)
-
 
 private def Tracks (t : A) (k : Tok A F)
     (u : Finset A × Cfg A S W F X × (monitor S sem E).Q) : Prop :=
@@ -219,6 +217,8 @@ private theorem observed (bounds : NonexitBounds M sem D c p)
 
 private abbrev State (S : ActSig.{u}) (E : Pool.Env A W F X) := Finset A × Cfg A S W F X × E.Q
 
+-- Silent steps can be skipped. For observer moves, the smaller
+-- reservation on the released side preserves every freshness test.
 private structure Shadow (M : Machine A S W) (sem : F → Set (Part A W F))
     (start : State S (monitor S sem E)) (u v : State S E) : Prop where
   path : (sys M sem (monitor S sem E)).Reach start (u.1, u.2.1, u.2.2, some v.2.1)
@@ -228,7 +228,8 @@ private structure Shadow (M : Machine A S W) (sem : F → Set (Part A W F))
   fit : Fits sem v.2.1 (E.part v.2.2)
   bot : v.2.1.AtBot
 
-section
+section Simulation
+
 variable {src : State S (monitor S sem E)} {u v u' : State S E}
   (safe : ∀ w : State S (monitor S sem E), (sys M sem (monitor S sem E)).Reach src w → w.2.2.2 ≠ none)
 
@@ -286,7 +287,7 @@ private theorem Shadow.inf (h : Shadow (E := E) M sem src u v) (inf : (sys M sem
   Sys.inf_of (fun _ _ _ => Shadow.reach safe)
     (fun _ _ _ h mv => let ⟨_, mv', h'⟩ := h.move safe mv; ⟨_, _, .refl _, mv', h'⟩) h inf
 
-end
+end Simulation
 
 include hw he hs in
 private theorem follow (bounds : NonexitBounds M sem D c p) (release : Releases M sem D b p)
