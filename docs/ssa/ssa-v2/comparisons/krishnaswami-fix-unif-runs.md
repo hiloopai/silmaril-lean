@@ -119,6 +119,34 @@ lake env leanchecker --fresh "$p"
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
 
+### Compare the source signatures
+
+The [comparison tool][signatures] reads all 18 types and four definition
+bodies from the Lean environment. It translates the source constants
+to their Silmaril names and keeps universes, binder kinds and bound
+variable indices. It omits binder names, metadata and theorem proofs.
+The resulting 22 lines agree byte for byte between the source build
+(Lean 4.34.0) and this port. To check the digest in Silmaril, run
+
+```bash
+set -euo pipefail
+tool="$PWD/tests/ssa/krishnaswami/FixUnifSignatures.lean"
+names="$PWD/docs/ssa/ssa-v2/fix-unif-runs-names.tsv"
+expected=c487e7eacd74950360a5cb38f59d0d11621c1dc12e3a319b0b3da51002ee3407
+digest() {
+  lake env lean -DautoImplicit=false -DwarningAsError=true --run "$tool" "$1" "$names" |
+    sha256sum | cut -d' ' -f1
+}
+test "$(digest port)" = "$expected"
+```
+
+To repeat the source check, use the same shell in the pinned *ssa-v2*
+`lean/` directory, build `+SSA.SC.Thread.PoolUnifEqRuns` with Lake and
+run `test "$(digest source)" = "$expected"`. The source dependency
+closure emits earlier deprecation warnings. Each of the three added
+source files also checks individually with warnings treated as errors.
+
+[signatures]: ../../../../tests/ssa/krishnaswami/FixUnifSignatures.lean
 [pool]: ../../../../Silmaril/SSA/KrishnaswamiFixUnifRuns/Thread/PoolUnifEqRuns/Thms.lean
 [root]: ../../../../Silmaril/SSA/KrishnaswamiFixUnifRuns/Thms.lean
 [client]: ../../../../tests/ssa/krishnaswami/FixUnifRuns.lean
