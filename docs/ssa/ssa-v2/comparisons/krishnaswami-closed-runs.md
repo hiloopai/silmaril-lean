@@ -8,6 +8,9 @@ frame. These are his *ssa-v2* proofs of (K5) and (P5) on runs at
 `notes/concurrent/theorems.md` and `notes/concurrent/refinement.md`
 §§4.6, 4.8 and 4.15, stage 2, row 7.
 
+For substitution into programs with holes, use [his contextual adequacy
+theorem for extended outcomes](krishnaswami-closed-contexts.md).
+
 ## Start with a heap frame
 
 [Import the seven modules][root] through `Thread.PoolAdequacy.Thms`.

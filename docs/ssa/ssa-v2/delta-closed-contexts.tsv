@@ -1,0 +1,3 @@
+path	since_e04d168e	sha256_at_990f4482	header
+lean/SSA/SC/Thread/PoolHolesRuns.lean	added	99cff11e23cb194cb059851f04a45b8d23f89e4594d0e53b3df007e3934266a6	Silmaril.SSA.KrishnaswamiClosedRuns.Thread.PoolHolesRuns.Thms
+lean/SSA/SC/Thread/PoolAdequacyR.lean	modified	ccc23fd94311a81d8992949f94a95c389b512e0bed20d5d18e1775593c5446f5	Silmaril.SSA.KrishnaswamiClosedRuns.Thread.PoolAdequacyR.Thms
