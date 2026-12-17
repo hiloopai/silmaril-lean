@@ -92,7 +92,8 @@ theorem send_block (ok : s.Fitting) {u v : Stage} (e : run u = send (run v)) (D 
     rw [show send c = run u from e.symm]
     exact FMap.val_insert_self _ _ _
   have start : Step (model ℕ).Mt (thr ℕ).sem σ (share false) s.actor ∅ (supp (data (.num 0))) w := by
-    have id : (σ.withTbl locked).setThr s.actor (setOne (releaseN 0 c)) (holding (.num 0)) = w := Cfg.setThr_setThr (s.pool.withTbl locked) ..
+    have id : (σ.withTbl locked).setThr s.actor (setOne (releaseN 0 c)) (holding (.num 0)) = w :=
+      Cfg.setThr_setThr (s.pool.withTbl locked) ..
     rw [← id]
     exact .acquire e (acquire _ (FMap.val_insert_self _ _ _))
   obtain ⟨V, a, z, f⟩ := act (ready_fits ok _) start D
@@ -110,7 +111,8 @@ theorem send_block (ok : s.Fitting) {u v : Stage} (e : run u = send (run v)) (D 
     have tbl : r.toTbl.lkIns 0 (predicate, .free (data (.num 1))) = signal := by
       change locked.lkIns _ _ = _
       rw [locked, Tbl.lkIns_lkIns, table, Tbl.lkIns_lkIns]
-    have update : (r.withTbl signal).setThr s.actor c (share false) = s.place signal c (share false) := Cfg.setThr_setThr (s.pool.withTbl signal) ..
+    have update : (r.withTbl signal).setThr s.actor c (share false) = s.place signal c (share false) :=
+      Cfg.setThr_setThr (s.pool.withTbl signal) ..
     rw [← update, ← tbl]
     exact .release th (release _ (FMap.val_insert_self _ _ _))
   obtain ⟨U, d, good⟩ := act fit rel K

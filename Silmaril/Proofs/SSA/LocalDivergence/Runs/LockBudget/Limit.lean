@@ -184,7 +184,8 @@ theorem cap {D : Finset ℕ} {n k : ℕ}
     (blank (R := predicate) (FMap.val_insert_self _ _ _) a).elim⟩
 
 private def Waiting (s : State) :=
-  ∃ i n, (Controls i s.2.1 (run (.count n)) ∨ Controls i s.2.1 (run (.trial n))) ∧ s.2.2 = .wait ∧ ¬ Charged s.2.1
+  ∃ i n, (Controls i s.2.1 (run (.count n)) ∨ Controls i s.2.1 (run (.trial n))) ∧
+    s.2.2 = .wait ∧ ¬ Charged s.2.1
 
 private theorem no_move (a : Waiting s) (h : system.move s b t) : False := by
   obtain ⟨_, _, _, wait, no⟩ := a

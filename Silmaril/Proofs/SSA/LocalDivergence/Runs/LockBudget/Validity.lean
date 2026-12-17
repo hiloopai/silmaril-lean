@@ -61,11 +61,15 @@ private abbrev valid (c : (thr ℕ).Tr (Unit ⊕ Stage)) (p : Owned) :=
 private theorem ret (s : Stage) : valid (next s) (share false) :=
   ValidRuns.ret (fun π _ => by rw [Tree.smul_ret]; rfl) (fun _ _ => rfl)
 
-private theorem choose (s t : Stage) : valid (flip (next s) (next t)) (share false) := by
+theorem valid_flip {X : Type} [Nominal ℕ X] {P : Finset ℕ → Set (X × Owned)}
+    {V : Finset ℕ} {u v : (thr ℕ).Tr X} {q : Owned} (post : Monotone P)
+    (l : ValidRuns (model ℕ).Mt (thr ℕ).sem P (fun _ => ∅) V u q)
+    (r : ValidRuns (model ℕ).Mt (thr ℕ).sem P (fun _ => ∅) V v q) :
+    ValidRuns (model ℕ).Mt (thr ℕ).sem P (fun _ => ∅) V (flip u v) q := by
   have w := Heap.w1 (𝔸 := ℕ)
   apply ValidRuns.base w (Model.mt_persAct localActD16 w) (Model.mt_equivariant equivariantD16)
-    (Model.mt_noInvent noInventD16 w) (thr ℕ).sem_smul (fun _ _ _ => subset_rfl)
-    (fun _ _ _ => subset_rfl) (supp_flip (ret s).sup (ret t).sup)
+    (Model.mt_noInvent noInventD16 w) (thr ℕ).sem_smul (fun _ _ h => post h)
+    (fun _ _ _ => subset_rfl) (supp_flip l.sup r.sup)
   intro _ z j
   refine ⟨Option.ne_none_iff_exists'.mpr ⟨_, (model ℕ).flipS.step_eq _⟩, ?_⟩
   rintro _ b _ ⟨o, a, e, sub, dis⟩ _
@@ -73,7 +77,12 @@ private theorem choose (s t : Stage) : valid (flip (next s) (next t)) (share fal
     ⟨o, b, a, e, sub, by rw [(model ℕ).flipS.supp_ch]; simp, dis, rfl⟩)).2.1
   rw [same]
   refine ⟨_, j, ?_⟩
-  cases b <;> exact (ret _).mono (Finset.subset_union_left.trans Finset.subset_union_left)
+  cases b
+  · exact l.mono (Finset.subset_union_left.trans Finset.subset_union_left)
+  · exact r.mono (Finset.subset_union_left.trans Finset.subset_union_left)
+
+private theorem choose (s t : Stage) : valid (flip (next s) (next t)) (share false) :=
+  valid_flip (fun _ _ _ => subset_rfl) (ret s) (ret t)
 
 private theorem post (s : Stage) : valid (send (next s)) (share false) := by
   have w := Heap.w1 (𝔸 := ℕ)

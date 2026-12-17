@@ -107,8 +107,8 @@ private theorem valid (hf : ∀ (π : FinPerm ℕ) i, π • f i = f (π i))
     have name : Supports (↑(insert i D) : Set ℕ) (.inr (.inr (f i)) : Unit ⊕ Input X) := by
       intro π fix
       rw [Sum.smul_inr, Sum.smul_inr, hf, fix i (Finset.mem_insert_self ..)]
-    have result : Supports (↑(insert i D) : Set ℕ) (Tree.ret (.inr (.inr (f i))) : (thr ℕ).Tr (Unit ⊕ Input X)) :=
-      supports_ret_selfD16 name
+    have result : Supports (↑(insert i D) : Set ℕ)
+        (Tree.ret (.inr (.inr (f i))) : (thr ℕ).Tr (Unit ⊕ Input X)) := supports_ret_selfD16 name
     apply ValidRuns.detach w pers eqv ni (thr ℕ).sem_smul (fun _ _ h => post h)
       (fun _ _ _ => subset_rfl) _ token (fun _ h => Body.mem_sem_emp.mp h)
     · exact ValidRuns.ret result (fun _ _ => ⟨rfl, supp_subset fun π _ => NomSepAlg.smul_emp π⟩)
@@ -119,20 +119,11 @@ private theorem valid (hf : ∀ (π : FinPerm ℕ) i, π • f i = f (π i))
     rw [show p = emp from mem]
     have name : Supports (↑D : Set ℕ) (.inr (.inr a) : Unit ⊕ Input X) :=
       fun π fix => congrArg Sum.inr (self π fix)
-    apply ValidRuns.base w pers eqv ni (thr ℕ).sem_smul (fun _ _ h => post h)
-      (fun _ _ _ => subset_rfl) support
-    intro _ z j
-    refine ⟨Option.ne_none_iff_exists'.mpr ⟨_, (model ℕ).flipS.step_eq _⟩, ?_⟩
-    rintro _ b _ ⟨o, act, e, sub, dis⟩ _
-    have same := ((model ℕ).flipS.of_step_op (Machine.step_op_iff.mpr
-      ⟨o, b, act, e, sub, by rw [(model ℕ).flipS.supp_ch]; simp, dis, rfl⟩)).2.1
-    rw [same]
-    refine ⟨_, j, ?_⟩
     have ret : ValidRuns (model ℕ).Mt (thr ℕ).sem
         (fun V => sumPost (Machine.namesPost ∅ V) (Machine.namesPost (invariant X) V))
         (fun _ => ∅) D (Tree.ret (.inr (.inr a)) : (thr ℕ).Tr (Unit ⊕ Input X)) emp :=
       ValidRuns.ret (supports_ret_selfD16 name) (fun _ _ => ⟨rfl, supp_subset fun π _ => NomSepAlg.smul_emp π⟩)
-    cases b <;> exact ret.mono (Finset.subset_union_left.trans Finset.subset_union_left)
+    exact valid_flip post ret ret
 
 private theorem erase_support : FunSupports (↑names : Set ℕ) erase := by
   rintro π _ (_ | _) <;> rfl

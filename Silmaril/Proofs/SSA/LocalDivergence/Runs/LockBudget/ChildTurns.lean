@@ -34,7 +34,7 @@ namespace Proofs
 
 open Child Sys.MarkBudget
 
-variable {D V : Finset ℕ} {σ ρ : Config} {s x y : Stage} {i : ℕ}
+variable {D V : Finset ℕ} {σ ρ : Config} {s x : Stage} {i : ℕ}
 
 theorem turn_system (h : Turn D σ i V ρ) : system.step (D, σ, .wait) (V, ρ, .wait) := by
   obtain ⟨_, _, fit, st, rfl⟩ := h
@@ -57,7 +57,7 @@ theorem idle_turn (known : Known observer D σ .wait) (fit : Fits (thr ℕ).sem 
   rw [idle_eq] at head
   have st := flip_step f head true
   simp only [↓reduceIte, Cfg.setThr_self ht] at st
-  exact ⟨z, _, f, st, by rw [Finset.union_eq_left.mpr (known.supp_whole f), Finset.union_eq_left.mpr (known.supp_whole f)]⟩
+  exact ⟨z, _, f, st, by simp only [Finset.union_eq_left.mpr (known.supp_whole f)]⟩
 
 theorem child_turn (known : Known observer D ((pair s).ready x) .wait) (fit : (pair s).Fitting)
     {a b : Stage} (eq : run x = flip (run a) (run b)) (opt : Bool) :
@@ -70,7 +70,7 @@ theorem child_turn (known : Known observer D ((pair s).ready x) .wait) (fit : (p
       (pair s).ready (if opt then a else b) := by
     cases opt <;> exact pair_update ..
   rw [put] at step
-  exact ⟨z, _, f, step, by rw [Finset.union_eq_left.mpr (known.supp_whole f), Finset.union_eq_left.mpr (known.supp_whole f)]⟩
+  exact ⟨z, _, f, step, by simp only [Finset.union_eq_left.mpr (known.supp_whole f)]⟩
 
 theorem child_many : Many scheduled (names, entry (.count 0), ⟨.wait, [], 0⟩) := by
   obtain ⟨K, r, fit⟩ := launch_reach (.count 0)
