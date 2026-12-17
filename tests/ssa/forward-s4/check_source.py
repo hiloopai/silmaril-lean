@@ -6,6 +6,7 @@ from importlib import import_module
 import os
 from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 
 from s4 import PIN, LABEL, PINS, FWD, DEPS, DOC, HISTORY, PROOFS, ROOT, path, split
 
@@ -36,10 +37,15 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
-def export(directory, mode, names=NAMES):
-    return run("lake", "env", "lean", "-R", AUDIT.parent, "-DwarningAsError=true",
-               "-DautoImplicit=false", "--run", AUDIT, mode, names.resolve(),
-               *(p.resolve() for p in HISTORY), cwd=directory)
+def export(directory, mode, names=NAMES, *, driver=AUDIT, history=HISTORY):
+    # Build the shared exporter with the selected project's own Lean.
+    with TemporaryDirectory() as tmp:
+        lean = ["lake", "env", "lean", "-DwarningAsError=true", "-DautoImplicit=false"]
+        run(*lean, "-R", AUDIT.parent, "-o", Path(tmp) / "ForwardAudit.olean",
+            AUDIT.with_name("ForwardAudit.lean"), cwd=directory)
+        return subprocess.check_output(
+            [*lean, "-R", driver.parent, "--run", driver, mode, names.resolve(),
+             *(p.resolve() for p in history)], env=dict(OFFLINE, LEAN_PATH=tmp), cwd=directory)
 
 
 def compare(opts, files, compiled):

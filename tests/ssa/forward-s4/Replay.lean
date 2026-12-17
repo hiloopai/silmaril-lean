@@ -34,13 +34,13 @@ private def generated (n : Name) : Bool :=
   k == "congr_simp" || ["eq_", "congr_eq_", "hcongr_"].any fun pre =>
     k.startsWith pre && (k.drop pre.length).toString.toNat?.isSome
 
-private def check (order : Array Name) : IO (Std.HashMap Name ConstantInfo) := do
+private def check (order tests : Array Name) (families : List Name) : IO (Std.HashMap Name ConstantInfo) := do
   let imports := order.map fun n => ({module := n} : Import)
   let env ← importModules imports {} (level := .private)
   checkComparison env (← importModules imports {} (level := .exported))
   let mut roots : NameHashSet := {}
   for m in env.header.modules, data in env.header.moduleData do
-    unless clients.contains m.module || topics.any (·.isPrefixOf m.module) do continue
+    unless tests.contains m.module || families.any (·.isPrefixOf m.module) do continue
     unless m.importAll && m.hasData do throw <| IO.userError s!"Missing private data in {m.module}"
     for c in data.constants do
       roots := roots.insert c.name
@@ -99,13 +99,27 @@ private def check (order : Array Name) : IO (Std.HashMap Name ConstantInfo) := d
 
   return all
 
-public def main : IO Unit := do
+/-- Optionally add `+Topic` for more SSA proof roots, `tests.ssa.…` for
+clients, or full module names to check ambient copies of dependencies. -/
+public def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
-  let order := #[`Silmaril.SSA.KrishnaswamiForwardS4.Thms,
+  let mut order := #[`Silmaril.SSA.KrishnaswamiForwardS4.Thms,
     `Silmaril.SSA.KrishnaswamiLiberalSound.Thread.PoolLazyFwdStart.Thms,
     `Silmaril.SSA.KrishnaswamiUnifForward.Thms] ++ clients
-  let forward ← check order
-  let backward ← check order.reverse
+  let mut families := topics
+  let mut tests := clients
+  for arg in args do
+    if arg.startsWith "+" then
+      let topic := (arg.drop 1).toString.toName
+      unless topic.isAtomic && !topic.isAnonymous do throw <| IO.userError s!"Invalid topic: {arg}"
+      families := (`Silmaril.SSA ++ topic) :: (`Silmaril.Proofs.SSA ++ topic) :: families
+      order := order.push (`Silmaril.SSA ++ topic ++ `Thms)
+    else
+      let m := arg.toName
+      if (`tests.ssa).isPrefixOf m then tests := tests.push m
+      order := order.push m
+  let forward ← check order tests families
+  let backward ← check order.reverse tests families
   unless forward.size == backward.size do throw <| IO.userError "Import order changed the closure"
   for (n, c) in forward do
     unless backward[n]? == some c do throw <| IO.userError s!"Import order changed {n}"

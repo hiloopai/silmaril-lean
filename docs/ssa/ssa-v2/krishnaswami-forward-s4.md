@@ -150,11 +150,11 @@ Those revisions are outside this import.
 
 ## Reproduce
 
-The [audit][audit] compares 89 and 94 public declarations respectively,
+The [audit][audit] and [shared exporter][exporter] compare 89 and 94 public declarations respectively,
 eight compiler auxiliaries, the entry proof reference and the later
-case-split proof reference. It compares universe parameters, types,
+case-split proof reference. They compare universe parameters, types,
 data values and recursor rules, including the indexed chain and its
-generated `below` family. For structure eliminators it checks a common
+generated `below` family. For structure eliminators they check a common
 recursor application in both kernels. Proof scripts are checked by
 [regeneration][adapter]. Private names and generated equation and
 simplification lemmas are outside the source name tables.
@@ -186,6 +186,14 @@ lake env leanchecker --fresh "$m"
 )
 node tests/ssa/krishnaswami/check_docs.cjs
 ```
+
+The replay walks the proof dependencies of the port, its comparison
+and the clients. It rejects differing copies of any active dependency,
+including generated equation lemmas. To check against further imports,
+build them first, then append their module names to the replay command.
+Use `+Topic` to add all the declarations of an SSA topic and its
+implementation as roots. Additional `tests.ssa.…` modules are also
+roots. Other imports supply records to check against this closure.
 
 The [checker][check] defaults to fingerprints of the source compiler
 exports. For direct comparison use a local Git store and separate
@@ -223,6 +231,7 @@ not appear in the author tables.
 [clients]: ../../../tests/ssa/forward-s4/Clients.lean
 [labels]: ../../../tests/ssa/forward-s4/Labels.lean
 [audit]: ../../../tests/ssa/forward-s4/Audit.lean
+[exporter]: ../../../tests/ssa/forward-s4/ForwardAudit.lean
 [adapter]: ../../../tests/ssa/forward-s4/s4.py
 [check]: ../../../tests/ssa/forward-s4/check_source.py
 [replay]: ../../../tests/ssa/forward-s4/Replay.lean
