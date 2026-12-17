@@ -9,7 +9,6 @@ import Silmaril.SSA.KrishnaswamiGuarded.Thread.PoolValidSeq.Thms
 The test observer carries the configuration left after releasing the heap.
 Its failure to match any single move would be a finite observation. -/
 
-public section
 
 namespace SSA.RunEffects.DetLoop.Proofs
 
@@ -217,5 +216,124 @@ private theorem observed (bounds : NonexitBounds M sem D c p)
     obtain ⟨⟨_, _, eq⟩, -⟩ := tracks_reach v' big (fits_one_iff.mp fit) upper
     rw [eq] at empty'
     exact Finset.singleton_ne_empty _ empty'
+
+private abbrev State (S : ActSig.{u}) (E : Pool.Env A W F X) := Finset A × Cfg A S W F X × E.Q
+
+private structure Shadow (M : Machine A S W) (sem : F → Set (Part A W F))
+    (start : State S (monitor S sem E)) (u v : State S E) : Prop where
+  path : (sys M sem (monitor S sem E)).Reach start (u.1, u.2.1, u.2.2, some v.2.1)
+  same : v.2.2 = u.2.2
+  sub : v.1 ⊆ u.1
+  known : Known E v.1 v.2.1 v.2.2
+  fit : Fits sem v.2.1 (E.part v.2.2)
+  bot : v.2.1.AtBot
+
+section
+variable {src : State S (monitor S sem E)} {u v u' : State S E}
+  (safe : ∀ w : State S (monitor S sem E), (sys M sem (monitor S sem E)).Reach src w → w.2.2.2 ≠ none)
+
+private theorem Shadow.step (h : Shadow (E := E) M sem src u v) (st : (sys M sem E).step u u') :
+    Shadow (E := E) M sem src u' v := by
+  cases st with
+  | mk fit st fresh =>
+    exact ⟨h.path.tail (.inl (.mk fit st fresh)), h.same,
+      (h.sub.trans Finset.subset_union_left).trans Finset.subset_union_left, h.known, h.fit, h.bot⟩
+
+include safe in
+private theorem Shadow.move {acc : Bool} (h : Shadow (E := E) M sem src u v) (mv : (sys M sem E).move u acc u') :
+    ∃ v', (sys M sem E).move v acc v' ∧ Shadow (E := E) M sem src u' v' := by
+  obtain ⟨J, τ, r⟩ := v
+  cases mv with
+  | @mk K σ σ' q q' B N l z fit obs mv fit' fresh =>
+    have eq : r = q := h.same
+    subst r
+    have next (opt : Option (Cfg A S W F X))
+        (test : (monitor S sem E).move (q, some τ) B N l acc (q', opt)) :
+        (sys M sem (monitor S sem E)).Reach src (K ∪ N ∪ supp z.1, σ', q', opt) :=
+      h.path.tail (.inr ⟨acc, .mk fit test mv fit' fresh⟩)
+    obtain ⟨τ', good⟩ : ∃ τ', GoodMove sem τ (E.part q) l τ' (E.part q') := by
+      by_contra fail
+      exact safe _ (next none ⟨obs, τ, rfl, fail⟩) rfl
+    obtain ⟨x, hx⟩ := h.fit
+    have small : supp x.1 ⊆ J := h.known.supp_whole hx
+    have sep := fresh.mono_right ((Finset.union_subset subset_rfl small).trans
+      (h.sub.trans Finset.subset_union_left))
+    have known := h.known.made obs good.1
+    have sub : J ∪ N ∪ supp x.1 ⊆ K ∪ N ∪ supp z.1 :=
+      Finset.union_subset ((Finset.union_subset_union h.sub subset_rfl).trans Finset.subset_union_left)
+        (((small.trans h.sub).trans Finset.subset_union_left).trans Finset.subset_union_left)
+    refine ⟨_, .mk hx obs good.1 good.2 sep, next (some τ') ⟨obs, τ, rfl, good⟩, rfl, sub, ?_, good.2, ?_⟩
+    · exact known.mono ((Finset.union_subset_union subset_rfl (h.known.env.known _ _ _ _ _ _ obs)).trans
+        Finset.subset_union_left)
+    · obtain ⟨i, p, atBot⟩ := h.bot
+      exact ⟨i, p, by rw [good.1.pool_eq]; exact atBot⟩
+
+include safe in
+private theorem Shadow.reach (h : Shadow (E := E) M sem src u v) (path : (sys M sem E).Reach u u') :
+    ∃ v', (sys M sem E).Reach v v' ∧ Shadow (E := E) M sem src u' v' := by
+  induction path with
+  | refl => exact ⟨v, .refl _, h⟩
+  | tail _ tr ih =>
+    obtain ⟨_, r, h'⟩ := ih
+    rcases tr with st | ⟨_, mv⟩
+    · exact ⟨_, r, h'.step st⟩
+    · obtain ⟨_, mv', h''⟩ := h'.move safe mv
+      exact ⟨_, r.trans (.move mv'), h''⟩
+
+include safe in
+private theorem Shadow.inf (h : Shadow (E := E) M sem src u v) (inf : (sys M sem E).Inf u) :
+    (sys M sem E).Inf v :=
+  Sys.inf_of (fun _ _ _ => Shadow.reach safe)
+    (fun _ _ _ h mv => let ⟨_, mv', h'⟩ := h.move safe mv; ⟨_, _, .refl _, mv', h'⟩) h inf
+
+end
+
+include hw he hs in
+private theorem follow (bounds : NonexitBounds M sem D c p) (release : Releases M sem D b p)
+    (sub : D ⊆ K) (st : Start E K T t p o q) (fit : Fits sem (Cfg.one T t c p o) (E.part q)) :
+    PoolLe M sem E K (Cfg.one T t c p o) (Cfg.one T t b.thrF p o) q := by
+  let src := (K, Cfg.one T t c p o, initial (sem := sem) (E := E) S T t p o q)
+  let τ : Cfg A S W F X := Cfg.one T t ⊥ (emp, p.2) o
+  have start := named_start (S := S) hs st
+  have known : Known E K τ q := ⟨st.env, fun π fix =>
+    Option.some.inj (congrArg Prod.snd (start.state π fix)), st.state⟩
+  have emptyFit : Fits sem τ (E.part q) := by
+    obtain ⟨_, hf⟩ := fit
+    obtain ⟨v, hv, -⟩ := hf.hole (t := t) (h := p.1) (k := p.2) (FMap.val_single_self _ _)
+    exact ⟨v, by simpa [τ, Cfg.hole, Cfg.one, Cfg.setThr, fmap_single_insert] using hv⟩
+  have shadow : Shadow (E := E) M sem src (K, Cfg.one T t c p o, q) (K, τ, q) :=
+    ⟨.refl _, rfl, subset_rfl, known, emptyFit, t, _, FMap.val_single_self _ _⟩
+  have safe : ∀ w, (sys M sem (monitor S sem E)).Reach src w → w.2.2.2 ≠ none :=
+    fun _ h => (observed hs hw he bounds sub st fit h).1
+  have clear := release _ _ _ _ _ _ sub st (fits_one_iff.mp fit)
+  have cover : ∀ q', Covers M sem E K (Cfg.one T t c p o) q q' →
+      DivAt M sem E K (Cfg.one T t b.thrF p o) q q' := by
+    rintro q' ⟨_, _, reach⟩
+    obtain ⟨⟨J, ρ, r⟩, path, paired⟩ := shadow.reach safe reach
+    have eq : r = q' := paired.same
+    subst r
+    exact ⟨J, ρ, clear.trans path, .of_bot paired.bot⟩
+  refine ⟨?_, ?_, ?_, fun h => Sys.Inf.of_reach clear (shadow.inf safe h)⟩
+  · rintro _ _ ⟨empty, _, reach⟩
+    obtain ⟨_, _, paired⟩ := shadow.reach safe reach
+    exact ((observed hs hw he bounds sub st fit paired.path).2 empty).elim
+  · intro q' h
+    obtain ⟨J, ρ, path, -⟩ := cover q' h
+    exact ⟨J, ρ, path⟩
+  · rintro q' ⟨J, ρ, reach, -⟩
+    exact cover q' ⟨J, ρ, reach⟩
+
+include hw he hs in
+public theorem nonexit_le (bounds : NonexitBounds M sem D c p) (release : Releases M sem D b p)
+    (valid : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D c p)
+    (upper : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D b.thrF p)
+    (nb : NbR M sem (fun _ => ∅) D c p) : LeRet M sem D c b.thrF p where
+  valid := valid
+  valid' := upper
+  shows.ends _ _ _ _ _ _ _ sub st _ fit := (follow hs hw he bounds release sub st fit).ends
+  shows.covers _ _ _ _ _ _ _ sub st _ fit := (follow hs hw he bounds release sub st fit).covers
+  shows.divAt _ _ _ _ _ _ _ sub st _ fit := (follow hs hw he bounds release sub st fit).divAt
+  shows.infs _ _ _ _ _ _ _ sub st _ fit := (follow hs hw he bounds release sub st fit).infs
+  stuck E _ K q t T o sub st stop fit q' h := (nbR_iff.mp nb E K q t T o sub st stop fit q' h).elim
 
 end SSA.RunEffects.DetLoop.Proofs
