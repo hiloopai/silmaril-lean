@@ -32,7 +32,9 @@ supported unit return on runs. That return preserves the resources and
 obligation, so hereditary validity descends to the program. The left
 branch denotes bottom. Unfolding any original total triple at bottom
 gives a contradiction, even with freely chosen posts, levels and lockset.
-There is no divergent execution from a fitting start.
+At every admitted input with a fitting start, `Counter.left_no_start`
+rules out the left tag and `Counter.den_right` gives the child denotation
+`Tree.ret ()`. This says nothing about termination of other threads.
 
 ## Exact criterion
 
@@ -69,10 +71,14 @@ The [repaired test][repair] is `SSA.Vf103e7f4.Ref.CTotEndsS`.
 | Does the child satisfy the repaired premise? | `Counter.endsS` applies Krishnaswami’s theorem to the same region and assertion. |
 | Is the example derivably total? | `Standard.ends_of_derivation`, `Counter.not_derived` use earlier standard soundness for the selected rules. |
 
-The derivability results assume `∀ b, R b .fixUnif → (poolEqRuns A).Unif`.
-The counterexample needs no uniformity hypothesis. The original total
-typing induction gives `CTotEnds` even without locality. The hereditary
-law premise ranges over all semantically valid regions.
+The derivability results concern `SSA.Va743ddf4.Ref.CDerOn` with the
+standard specifications, effects and axioms. They assume
+`∀ b, R b .fixUnif → (poolEqRuns A).Unif`. The original total typing
+induction gives `CTotEnds` even without locality. The unrestricted
+premise ranges over all hereditarily valid local regions. Its refutation
+needs no uniformity hypothesis. Both `CTotEnds` and `CTotEndsS` allow
+existential posts. `Counter.valid` separately proves the specified
+hereditary return contract.
 
 ## Public import
 
