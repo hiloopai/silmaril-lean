@@ -33,7 +33,7 @@ private theorem settles (nb : ¬ ∃ i, c.1.tree i = some ⊥)
 
 private theorem race_settles (l a : A) (m : Mem A) (V : RA.View A) (t : ℕ) (ht : 0 < t) (p : Phase) :
     Settles (p.pool l a, p.views V l a t) (p.mem m V l t ht) := by
-  generalize e : remaining p = k
+  generalize e : p.remaining = k
   induction k using Nat.strong_induction_on generalizing p with
   | ind k ih =>
     refine settles (not_bot l a p) ?_ ?_
@@ -43,7 +43,7 @@ private theorem race_settles (l a : A) (m : Mem A) (V : RA.View A) (t : ℕ) (ht
     · intro B d n s
       obtain ⟨_, q, move, rfl, rfl⟩ := (ra_step l a m V t ht).1 s
       have cost := tick move
-      exact ih (remaining q) (by omega) q rfl
+      exact ih q.remaining (by omega) q rfl
 
 theorem ra_total (m : Mem A) (V : RA.View A) :
     ¬ RPoolFaults (Atomic.mach A) (St.init (program A), Views.init V) m ∧

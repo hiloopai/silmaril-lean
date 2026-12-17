@@ -36,4 +36,20 @@ noncomputable def client (A : Type) : Annotated A :=
 /-- Erase resource annotations, retaining value-carrying CAS replies. -/
 noncomputable abbrev program (A : Type) : Code A := Tree.forget (client A)
 
+open Nom
+variable [DecidableEq A] [Infinite A]
+
+/-- Concrete RA exit before restriction of private names. Both the
+counter location and the joined thread name are in the binder. -/
+def RAOutcome (m : Mem A) (V : RA.View A) (B : Finset A) (x : Val A)
+    (U : RA.View A) (n : Mem A) : Prop :=
+  (x = .num 0 ∨ x = .num 1) ∧ ∃ l a t, ∃ ht : 0 < t,
+    B = {l, a} ∧ l ∉ supp m ∪ supp V ∧ a ∉ insert l (supp m ∪ supp V) ∧
+    U = V.set l (t + 2) ∧ n = m.insert l ⟨CASCounterTermination.history V l t ht 2⟩
+
+/-- Concrete strong SC exit. Only the new counter cell is written. -/
+def SCOutcome (h : Heap A) (B : Finset A) (x : Val A) (g : Heap A) : Prop :=
+  (x = .num 0 ∨ x = .num 1) ∧ ∃ l a,
+    B = {l, a} ∧ l ∉ supp h ∧ a ∉ insert l (supp h) ∧ g = h.set l (.num 2)
+
 end SSA.CASCounterPair

@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.SSA.CASCounterPair.Schedule.Defs
-import Silmaril.Proofs.SSA.CASCounterPair.Steps
-import Silmaril.Proofs.SSA.CASCounterPair.Fork
+import Silmaril.Proofs.SSA.CASCounterPair.Tails
 
 /-! Concrete linearization of Neel Krishnaswami's increment in this pool.
 The first success returns 0 and the second 1, to their own continuations. -/
@@ -53,6 +52,20 @@ theorem sc_step (h : Heap A) {d : Pool A} {g : Heap A} :
     (strong A).PoolStep (p.pool l a) (p.heap h l) B d g ↔
       B = ∅ ∧ ∃ q, Next p q ∧ d = q.pool l a ∧ g = q.heap h l :=
   Proofs.sc_step l a h
+
+/-- Every phase has a counted RA exit for each allowed winner, and only
+those exits. Once the first CAS succeeds the return is fixed. -/
+theorem ra_tail {d : ℕ} {x : Val A} :
+    RPoolExitsN9BA (Atomic.mach A) d (p.pool l a, p.views V l a t) (p.mem m V l t ht) B x U n ↔
+      d = p.remaining ∧ B = ∅ ∧ (∃ f, p.allows f ∧ x = .num f.result) ∧
+        U = V.set l (t + 2) ∧ n = m.insert l ⟨CASCounterTermination.history V l t ht 2⟩ :=
+  Proofs.ra_tail l a m V t ht
+
+/-- Strong SC has the same remaining steps and allowed winners. -/
+theorem sc_tail (h : Heap A) {d : ℕ} {x : Val A} {g : Heap A} :
+    (strong A).PoolExitsN d (p.pool l a) (p.heap h l) B x g ↔
+      d = p.remaining ∧ B = ∅ ∧ (∃ f, p.allows f ∧ x = .num f.result) ∧ g = h.set l (.num 2) :=
+  Proofs.sc_tail l a h
 
 open Nom
 

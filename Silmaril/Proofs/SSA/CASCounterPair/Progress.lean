@@ -40,14 +40,7 @@ theorem not_bot (p : Phase) : ¬ ∃ i, (p.pool l a).tree i = some ⊥ := by
   · exact Tree.bot_ne_node _ _ eq
   · exact Tree.bot_ne_ret _ eq
 
-def remaining : Phase → ℕ
-  | .race => 4
-  | .won _ => 3
-  | .retry _ => 2
-  | .both _ => 1
-  | .joined _ => 0
-
-theorem tick (e : Next p q) : remaining p = remaining q + 1 := by cases e <;> rfl
+theorem tick (e : Next p q) : p.remaining = q.remaining + 1 := by cases e <;> rfl
 
 theorem advance (p : Phase) : (∃ f, p = .joined f) ∨ ∃ q, Next p q := by
   cases p with

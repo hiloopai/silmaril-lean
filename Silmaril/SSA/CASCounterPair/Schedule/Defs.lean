@@ -70,6 +70,20 @@ def Phase.writes : Phase → ℕ
   | .won _ | .retry _ => 1
   | .both _ | .joined _ => 2
 
+/-- Number of pool steps left, including join. -/
+def Phase.remaining : Phase → ℕ
+  | .race => 4
+  | .won _ => 3
+  | .retry _ => 2
+  | .both _ => 1
+  | .joined _ => 0
+
+/-- Either increment can win initially. The first success fixes the order. -/
+def Phase.allows (p : Phase) (f : Side) : Prop :=
+  match p with
+  | .race => True
+  | .won i | .retry i | .both i | .joined i => f = i
+
 /-- Success, mismatch, success, join. The mismatch and second success
 are both by the other thread. -/
 inductive Next : Phase → Phase → Prop where
