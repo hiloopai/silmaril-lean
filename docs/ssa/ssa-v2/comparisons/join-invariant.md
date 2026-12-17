@@ -43,6 +43,10 @@ See [run posts and N5 with standard heap formulas](outbox.md) for the
 exact return and safety conditions with `l ↦ −` and the effect of
 choosing `l ↦ 0` as the transfer formula.
 
+The [typed total-mode counterexample](total-invariant-on-runs.md)
+uses the standard heap with no read. It also separates the two
+equation flags of the revised calculus.
+
 ## Public client
 
 Build with `lake --wfail build +Silmaril.SSA.JoinInvariant.Thms`.
