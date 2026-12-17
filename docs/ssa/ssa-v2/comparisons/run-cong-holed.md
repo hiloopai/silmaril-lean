@@ -101,6 +101,9 @@ observer state, infinitely marked runs and reachable deadlock. P4
 needs neither a nonblocking hypothesis nor a depth bound. It provides
 the substitution step for typed pool equations.
 
+To change the feedback labels themselves, use Krishnaswami’s
+[name-preserving loop rule on runs](krishnaswami-fix-unif-runs.md).
+
 ## From a region comparison to closed observations
 
 The [contextual client][contexts] starts at the semantic conclusion

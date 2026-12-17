@@ -92,6 +92,17 @@ The Git trees are `eda557a566eec93a8d2698f1cdb5fd3a3962fce3` for
 The [guide](../../docs/ssa/ssa-v2/comparisons/run-cong-bind.md)
 identifies his proofs and Silmaril’s import, name exports and worked example.
 
+## Feedback labels on valid runs
+
+**Neel Krishnaswami** wrote `PoolValidStart`, `EqUnifRuns` and
+`PoolUnifEqRuns` in *ssa-v2* at
+`952a19cc2f180390b1094bccffd6788e76e9a6da`. The Git trees are
+`ee813ceb951146b3df42f84ade91646d7d1f13fd` for `lean/` and
+`4aa9d6267dddb271d45ce530157c0752b369eccc` for `notes/`.
+The [guide](../../docs/ssa/ssa-v2/comparisons/krishnaswami-fix-unif-runs.md)
+covers his name-preserving label rule from §4.15 of
+`notes/concurrent/refinement.md` and Silmaril’s direct pool client.
+
 ## Loop uniformity on valid runs
 
 Neel Krishnaswami proves the SC pool rules of *ssa-v2*,
