@@ -37,6 +37,10 @@ at this pin retain `SC.EqSemRuns.DetSoundOrder` when that rule is enabled.
 | [Pool laws][laws] | `Ref.satOrder_ofPool` uses the fork, read-only and inner laws. `SC.Std.satOrder_std_ofTrees` uses tree laws and a return bound. Supply [`Ref.roEndsTot`][tot] or `SC.Std.roEndsTot_std` for that bound. At a fitting start, total safety rules out the bottom alternative. [Historical assembly](comparisons/krishnaswami-pool-runs-law.md) uses the older typing premises. |
 | [RA][ra] | `Ref.CDerOn.sound_ra_order`, `rsafe_ty_order` and `RAV.sound_ra_order_std` use RA safety with SC effects and run equality. They exclude `roInv`. The safety projection takes `j.IsTy`. |
 
+For the later [nonblocking acquisition rule](krishnaswami-acquire-full.md)
+at `990f4482`, import the separate generator addition. It uses the
+effect predicate defined here.
+
 ## Migrate a judgment
 
 Field notation on the shared types still selects the historical
