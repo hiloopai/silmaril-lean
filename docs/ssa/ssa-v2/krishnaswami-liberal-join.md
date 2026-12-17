@@ -117,6 +117,9 @@ repairs are by hand at this pin.** It gives no Lean refutation or
 reachability witness from `LibSt.start`, nor a counterexample to
 uniformity. There is no theorem covering all liberal moves.
 
+Silmaril separately [formalizes the inherited stop
+counterexample](liberal-join-counterexample.md) on the standard heap.
+
 ## Counting steps
 
 In `lean/SSA/Generic/Machine/Run/SysLive.lean`, [`live S`][live]
@@ -132,6 +135,9 @@ At this pin the SC backward theorem still uses the fixed false predicate
 for marking liberal thread moves and ordinary `Inf`. The generalization
 to arbitrary markings, autonomous divergence and the complete stage
 remain proposals.
+
+The [next edition](krishnaswami-unif-counting.md) proves the conditional
+backward simulation with pool steps counted and a marking parameter.
 
 ## Source coverage and reproduction
 
