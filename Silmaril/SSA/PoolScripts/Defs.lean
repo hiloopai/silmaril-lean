@@ -213,4 +213,19 @@ def Finish.holds (f : Finish A S W F X) (M : Machine A S W)
   | .diverges => (sys M sem E).Div s
   | .stuck => s.2.1.pool.dom ≠ ∅ ∧ (sys M sem E).Dead s
 
+/-- Select entries by id. The predicate is used only at the cut.
+Subsequent forks stay with the pool that took the step. -/
+def mask {Y : Type u} (keep : A → Bool) (m : FMap A Y) : FMap A Y :=
+  ⟨m.dom.filter (fun a => keep a = true), fun a => if keep a then m.val a else none, by
+    intro a
+    by_cases h : keep a = true <;> simp [h, m.hdom]⟩
+
+/-- The selected initial threads, results and run tokens, with the shared table. -/
+def select (keep : A → Bool) (σ : Cfg A S W F X) : Cfg A S W F X :=
+  ⟨σ.toTbl, mask keep σ.pool, mask keep σ.tok, mask keep σ.out, emp⟩
+
+/-- The complementary initial threads, results and tokens, with the rest. -/
+def others (keep : A → Bool) (σ : Cfg A S W F X) : Cfg A S W F X :=
+  ⟨Tbl.nil, mask (!keep ·) σ.pool, mask (!keep ·) σ.tok, mask (!keep ·) σ.out, σ.rest⟩
+
 end SSA.PoolScripts

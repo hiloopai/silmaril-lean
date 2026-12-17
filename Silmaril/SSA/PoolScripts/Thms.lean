@@ -8,6 +8,8 @@ import Silmaril.Proofs.SSA.PoolScripts.Cut
 import Silmaril.Proofs.SSA.PoolScripts.Join
 import Silmaril.Proofs.SSA.PoolScripts.Relabel
 import Silmaril.Proofs.SSA.PoolScripts.Replace
+import Silmaril.Proofs.SSA.PoolScripts.Characterize
+import Silmaril.Proofs.SSA.PoolScripts.Selection
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, SC Unif §4.15 (T1–3).
 See the [guide](../../../docs/ssa/ssa-v2/comparisons/pool-scripts.md). -/
@@ -320,5 +322,47 @@ theorem replace_stream (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M
   Proofs.replace_stream hw hm hn he hf hen rc h₀ live hs ord hj
 
 end Replacement
+
+/-- Joint disabledness tests both pools and the actual environment.
+For stuckness also check that the whole pool has a thread. -/
+theorem dead_iff (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a)
+    (hs : Sound M sem E u₀) (hj : JRel sem E u₀ v) (hd : u₀.1 = v.1) :
+    (sys M sem E).Dead u₀ ↔
+      ¬ v.2.1.AtBot ∧ ¬ v.2.2.1.AtBot ∧
+      (∀ r, ¬ (W3 M sem E).a v r) ∧ (∀ r, ¬ (W3 M sem E).b v r) ∧
+      (∀ b r, ¬ (W3 M sem E).m v b r) :=
+  Proofs.dead_iff hw hm hs hj hd
+
+omit [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] [Nominal A X] in
+/-- An arbitrary set of initial thread ids determines a split. -/
+theorem split (keep : A → Bool) (σ : Cfg A S W F X) : Split σ (select keep σ) (others keep σ) :=
+  Proofs.split keep σ
+
+variable [MulAction (FinPerm A) E.Q]
+
+/-- Build the supported sibling state for a prescribed split and residual part. -/
+theorem start_split {σ₁ σ₂ : Cfg A S W F X} {a : E.Q} (hk : Known E D σ a)
+    (hs : Split σ σ₁ σ₂) (hrest : Supports (↑D : Set A) σ₂.rest) (hf : Fits sem σ (E.part a)) :
+    ∃ g, JRel sem E (D, σ, a) (D, σ₁, (σ₂, g, a)) ∧
+      Supports (↑D : Set A) (σ₂, g, a) ∧ Fits sem σ₁ g :=
+  Proofs.start_split hk hs hrest hf
+
+/-- A named, fitting whole pool supplies a supported initial sibling state for any selection. -/
+theorem start (keep : A → Bool) {a : E.Q} (hk : Known E D σ a) (hf : Fits sem σ (E.part a)) :
+    ∃ g, JRel sem E (D, σ, a) (D, select keep σ, (others keep σ, g, a)) ∧
+      Supports (↑D : Set A) (others keep σ, g, a) ∧ Fits sem (select keep σ) g :=
+  Proofs.start keep hk hf
+
+/-- Exact finite endpoint, infinite marked run and divergence tests for any selection.
+The finite test observes the entire pool and ambient state, with final knowledge existential. -/
+theorem characterize (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (hn : M.NoInvent)
+    (keep : A → Bool) {a : E.Q} (hk : Known E D σ a) (hs : Sound M sem E (D, σ, a)) :
+    ∃ g, let v : Apart S E := (D, select keep σ, (others keep σ, g, a))
+      JRel sem E (D, σ, a) v ∧
+      (∀ τ b, (∃ d, (sys M sem E).Reach (D, σ, a) (d, τ, b)) ↔
+        ∃ w n v' d, Visible w D ∧ Word M sem E v v' w n ∧ JRel sem E (d, τ, b) v') ∧
+      ((sys M sem E).Inf (D, σ, a) ↔ ∃ w, Visible w D ∧ Stream M sem E v w ∧ w.marked) ∧
+      ((sys M sem E).Div (D, σ, a) ↔ Divergent M sem E v) :=
+  Proofs.characterize hw hm hn keep hk hs
 
 end SSA.PoolScripts
