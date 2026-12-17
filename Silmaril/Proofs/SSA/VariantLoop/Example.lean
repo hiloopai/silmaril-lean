@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.VariantLoop.Example.Defs
-public import Silmaril.SSA.VariantLoop.Thms
+public import Silmaril.SSA.VariantLoop.Rule.Thms
 public import Silmaril.SSA.UniformTotal.Example.Thms
 import Silmaril.SSA.KrishnaswamiDec16.Thread.PoolUnbridgeNode.Thms
 

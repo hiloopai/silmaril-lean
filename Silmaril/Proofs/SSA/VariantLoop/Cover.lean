@@ -55,7 +55,7 @@ variable {Γ : Ctx S} {ξ : Comp Γ} {j : S.LTy} {B : S.Ty}
 full type, even one naming private atoms, can be replaced in the lower post. -/
 private theorem covered_plan (he : I.mach.Equivariant) (rk : Rigid A (I.lab k)) (wf : WellFounded r)
     (body : Lab (LTyR.prod H.wk (V.lower r hr)) b.wkG V)
-    {γ : I.env Γ} {C : Set (T.parts.ty B)} (cover : Cover V r γ C) :
+    {γ : I.env Γ} {C : Set (T.parts.ty B)} (cover : Feedback V r γ C) :
     ∃ p : Plan T l k C, p.Supported (supp γ) ∧ p.Covers (fun m => V.at (γ, m.val)) ∧
       (∀ n, PostSupp (supp γ) (post p.less (H.at γ) (fun m => V.at (γ, m.val)) n)) ∧
       p.Rounds (supp γ) (b.den γ) (H.at γ) (fun m => V.at (γ, m.val)) := by
@@ -94,6 +94,21 @@ private theorem covered_plan (he : I.mach.Equivariant) (rk : Rigid A (I.lab k)) 
   intro n x q h D hs hx hq
   exact ⟨∅, by rw [Finset.union_empty]; exact good n x q h D (Finset.union_subset hs hx) hq⟩
 
+theorem fix_on (hW : NomSepAlg.W1 A W) (hE : I.mach.Equivariant)
+    (hI : I.mach.NoInvent) (hL : ∀ a, I.mach.LocalAct a)
+    (rl : Rigid A (I.lab l)) (rk : Rigid A (I.lab k)) (wf : WellFounded r)
+    (exit : Lab F a H) (body : Lab (LTyR.prod H.wk (V.lower r hr)) b.wkG V)
+    {γ : I.env Γ} {C : Set (T.parts.ty B)} (cover : Feedback V r γ C)
+    (x : I.lab k) (P : Set (LPart A W T.Fml)) (entry : P.Nonempty → ∃ n ∈ C, P ⊆ V.at (γ, n) x) :
+    Uniform (F.at γ) (supp γ ∪ supp x) ((CTm.fix a b).den γ x) P := by
+  obtain ⟨p, hs, cov, hm, rd⟩ := covered_plan hE rk wf body cover
+  obtain ⟨d, hd, he⟩ := family hE (postSupp_at F γ) (postSupp_at H γ) (a.funSupports_den γ) rl (exit γ)
+  have en : P.Nonempty → ∃ n : C, P ⊆ V.at (γ, n.val) x := by
+    intro mem
+    obtain ⟨n, hn, hi⟩ := entry mem
+    exact ⟨⟨n, hn⟩, hi⟩
+  exact finish hW hE hI hL (uniform hW hE hI hL hs (b.funSupports_den γ) hm cov rd x P en) hd he
+
 theorem fix_covered (hW : NomSepAlg.W1 A W) (hE : I.mach.Equivariant)
     (hI : I.mach.NoInvent) (hL : ∀ a, I.mach.LocalAct a)
     (rl : Rigid A (I.lab l)) (rk : Rigid A (I.lab k)) (wf : WellFounded r)
@@ -102,17 +117,18 @@ theorem fix_covered (hW : NomSepAlg.W1 A W) (hE : I.mach.Equivariant)
     Lab F (.fix a b) V.ex := by
   intro γ x
   obtain ⟨C, hC⟩ := cover γ
-  obtain ⟨p, hs, cov, hm, rd⟩ := covered_plan hE rk wf body hC
-  obtain ⟨d, hd, he⟩ := family hE (postSupp_at F γ) (postSupp_at H γ) (a.funSupports_den γ) rl (exit γ)
-  have en : (V.ex.at γ x).Nonempty → ∃ n : C, V.ex.at γ x ⊆ V.at (γ, n.val) x := by
-    intro mem
-    obtain ⟨n, hn, hi⟩ := hC.entry x mem
-    exact ⟨⟨n, hn⟩, hi⟩
-  obtain ⟨t, ht⟩ := uniform hW hE hI hL hs (b.funSupports_den γ) hm cov rd x _ en
-  refine ⟨t.bind d, fun q hq D hD hp => ?_⟩
-  have init := ht q hq D hD hp
-  have hd' := Finset.subset_union_left.trans hD
-  exact bind hW hE hI hL (a.funSupports_den γ) hd (postSupp_at H γ) hd' hp init.1 init.2
-    (fun y u E incl hy hu mem => he y u mem E (Finset.union_subset (hd'.trans incl) hy) hu)
+  exact fix_on hW hE hI hL rl rk wf exit body hC.toFeedback x _ (hC.entry x)
+
+theorem fix_pointwise (hW : NomSepAlg.W1 A W) (hE : I.mach.Equivariant)
+    (hI : I.mach.NoInvent) (hL : ∀ a, I.mach.LocalAct a)
+    (rl : Rigid A (I.lab l)) (rk : Rigid A (I.lab k)) (wf : WellFounded r)
+    (exit : Lab F a H) (body : Lab (LTyR.prod H.wk (V.lower r hr)) b.wkG V)
+    {γ : I.env Γ} {C : Set (T.parts.ty B)} (cover : Feedback V r γ C) (x : I.lab k)
+    (entry : ∀ q ∈ V.ex.at γ x, ∃ n ∈ C, q ∈ V.at (γ, n) x) :
+    Pointwise (F.at γ) (supp γ ∪ supp x) ((CTm.fix a b).den γ x) (V.ex.at γ x) := by
+  intro q hq
+  obtain ⟨n, hn, hv⟩ := entry q hq
+  obtain ⟨t, ht⟩ := fix_on hW hE hI hL rl rk wf exit body cover x _ (fun _ => ⟨n, hn, Set.Subset.rfl⟩)
+  exact ⟨t, ht q hv⟩
 
 end SSA.Pool.VariantLoop.Proofs

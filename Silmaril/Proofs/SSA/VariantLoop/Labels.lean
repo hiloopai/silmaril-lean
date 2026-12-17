@@ -59,6 +59,20 @@ theorem rounds_of_lower (γ : I.env Γ) (g : Plan T l k (T.parts.ty B))
   rwa [CTm.den_wkG, eq] at t
 
 include hW hE hI hL in
+theorem finish {γ : I.env Γ} {x : I.lab k} {P : Set (LPart A W T.Fml)}
+    (h : TotalBounds.Uniform (H.at γ) (supp γ ∪ supp x) (Tree.dagger (b.den γ) x) P)
+    {d : I.lab l → T.Tr (I.lab j)} (hd : FunSupports (↑(supp (𝔸 := A) γ) : Set A) d)
+    (he : ∀ y u, u ∈ H.at γ y → ∀ D, supp γ ∪ supp y ⊆ D → supp u.1 ⊆ D →
+      TotalBounds.Bounds (F.at γ) D (a.den γ y) (d y) u) :
+    TotalBounds.Uniform (F.at γ) (supp γ ∪ supp x) ((CTm.fix a b).den γ x) P := by
+  obtain ⟨t, ht⟩ := h
+  refine ⟨t.bind d, fun q hq D hD hp => ?_⟩
+  have init := ht q hq D hD hp
+  have hs := Finset.subset_union_left.trans hD
+  exact bind hW hE hI hL (a.funSupports_den γ) hd (postSupp_at H γ) hs hp init.1 init.2
+    (fun y u E he' hy hu mem => he y u mem E (Finset.union_subset (hs.trans he') hy) hu)
+
+include hW hE hI hL in
 theorem fixLab
     (exit : ∀ γ : I.env Γ, ∃ d : I.lab l → T.Tr (I.lab j), FunSupports (↑(supp (𝔸 := A) γ) : Set A) d ∧
       ∀ x q, q ∈ H.at γ x → ∀ D, supp γ ∪ supp x ⊆ D → supp q.1 ⊆ D →
@@ -71,11 +85,6 @@ theorem fixLab
   intro γ x
   obtain ⟨d, hd, he⟩ := exit γ
   obtain ⟨g, hg, hm, cov, rd⟩ := body γ
-  obtain ⟨t, ht⟩ := uniform hW hE hI hL hg (b.funSupports_den γ) hm cov rd x _ (entry γ x)
-  refine ⟨t.bind d, fun q hq D hD hp => ?_⟩
-  have init := ht q hq D hD hp
-  have hs := Finset.subset_union_left.trans hD
-  exact bind hW hE hI hL (a.funSupports_den γ) hd (postSupp_at H γ) hs hp init.1 init.2
-    (fun y u E he' hy hu mem => he y u mem E (Finset.union_subset (hs.trans he') hy) hu)
+  exact finish hW hE hI hL (uniform hW hE hI hL hg (b.funSupports_den γ) hm cov rd x _ (entry γ x)) hd he
 
 end SSA.Pool.VariantLoop.Proofs

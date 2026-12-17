@@ -80,15 +80,22 @@ holds for the standard model's ordered data and label arguments. -/
 def Rigid (A X : Type) [DecidableEq A] [Infinite A] [Nominal A X] : Prop :=
   ∀ (π : FinPerm A) (x : X), π • x = x → ∀ a ∈ supp x, π a = a
 
-/-- A set of usable upper indices at one environment. Other variants may
-carry private names. Each initial domain and each lower union needs one
-covering slice, chosen before the holding. With no feedback one can
-use the current index since the decrease test is then vacuous. -/
-structure Cover {Γ : Ctx S} {B : S.Ty} (V : LTyR T.parts (B :: Γ) k)
+/-- Usable upper indices at one environment. Other variants may carry
+private names. Each lower union needs a covering slice, chosen before
+the holding. With no feedback one can use the current index since
+the decrease test is then vacuous. -/
+structure Feedback {Γ : Ctx S} {B : S.Ty} (V : LTyR T.parts (B :: Γ) k)
     (r : T.parts.ty B → T.parts.ty B → Prop) (γ : I.env Γ) (C : Set (T.parts.ty B)) : Prop where
   known : ∀ n ∈ C, supp (𝔸 := A) n ⊆ supp γ
-  entry : ∀ x, (V.ex.at γ x).Nonempty → ∃ n ∈ C, V.ex.at γ x ⊆ V.at (γ, n) x
   feedback : ∀ n ∈ C, ∀ x, ∃ t ∈ C,
     ∀ m, r m n → ∀ q ∈ V.at (γ, m) x, r t n ∧ q ∈ V.at (γ, t) x
+
+/-- Uniformity at the hidden entry requires a common witness. A
+sufficient test is a single usable slice for the entire input domain
+at each argument. The empty domain requires no index. -/
+structure Cover {Γ : Ctx S} {B : S.Ty} (V : LTyR T.parts (B :: Γ) k)
+    (r : T.parts.ty B → T.parts.ty B → Prop) (γ : I.env Γ) (C : Set (T.parts.ty B)) : Prop
+    extends Feedback V r γ C where
+  entry : ∀ x, (V.ex.at γ x).Nonempty → ∃ n ∈ C, V.ex.at γ x ⊆ V.at (γ, n) x
 
 end SSA.Pool.VariantLoop
