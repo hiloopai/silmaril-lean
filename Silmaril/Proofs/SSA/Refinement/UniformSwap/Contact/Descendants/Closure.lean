@@ -110,6 +110,54 @@ theorem after_mem (h : After M sem sd c v y) (mem : v ∈ J) : y ∈ J := by
     · exact (back_path H r ih).1
     · exact H.stable π fix _ _ ih
 
+variable {X : Type u}
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] in
+/-- Track all subtrees, including those of descendants. Reusing
+the two-pool step and move lemmas avoids enumerating node kinds. -/
+private theorem invariant {E : Env 𝔸 W Fml X} {s z : State S E}
+    (r : (sys M sem E).Reach s z) (f : X → X) :
+    let R := fun (u w : Tree (thrSigF 𝔸 Fml S).R X) => u = w ∧ Tree.bind u (fun a => Tree.ret (f a)) = u
+    let P := fun (x : X) (_ : X) => f x = x
+    (∃ ρ, PRel R P s.2.1 ρ) → ∃ ρ, PRel R P z.2.1 ρ := by
+  intro R P init
+  induction r with
+  | refl => exact init
+  | tail _ e ih =>
+    obtain ⟨ρ, hr⟩ := ih
+    rcases e with step | ⟨_, move⟩
+    · cases step with
+      | mk _ h _ =>
+        obtain ⟨_, _, rel⟩ := h.rel hr (by
+          intro u w p hu hw nonbot
+          obtain ⟨_, v, rfl, same⟩ := hr.thr hu
+          have eq : u = w := congrArg Prod.fst (Option.some.inj (v.symm.trans hw))
+          subst w
+          rcases Tree.cases u with rfl | ⟨x, rfl⟩ | ⟨a, κ, rfl⟩
+          · exact (nonbot rfl).elim
+          · rw [Tree.ret_bind] at same
+            exact .ret (Tree.ret_inj same)
+          · rw [Tree.bind_node] at same
+            exact .node fun i => ⟨rfl, congrFun (Tree.node_inj same) i⟩)
+        exact ⟨_, rel⟩
+    · cases move with
+      | mk _ _ h _ _ =>
+        obtain ⟨_, _, _, rel, _⟩ := h.rel hr
+        exact ⟨_, rel⟩
+
+omit [∀ k, Nominal 𝔸 (S.Arg k)] in
+theorem fixed (h : Back M sem sd c 1 v y) (f : A → A)
+    (same : Tree.bind (c v.1) (Tree.rmap f) = c v.1) : f y.1 = y.1 := by
+  obtain ⟨E, _, D, q, t, T, o, u, _, _, _, walk, out⟩ := h
+  rw [once] at walk
+  have map : (fun z : Y ⊕ A => Tree.ret (Sum.map id f z) : _ → Tree (thrSigF 𝔸 Fml S).R _) = Tree.rmap f := by
+    funext z
+    cases z <;> rfl
+  rw [← map] at same
+  obtain ⟨_, hr⟩ := invariant walk (Sum.map id f) ⟨_, prel_singleD16 T t v.2 o ⟨rfl, same⟩⟩
+  obtain ⟨_, _, eq, _⟩ := hr.out.left out
+  exact Sum.inr.inj eq
+
 end Proofs
 end Descendants
 end SSA.Pool.UniformSwap.Contact

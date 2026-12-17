@@ -37,6 +37,13 @@ namespace Descendants
 
 variable {v w : A × Part 𝔸 W Fml} {ctx : Trial M sem sd c v} {m : ℕ}
 
+omit [∀ k, Nominal 𝔸 (S.Arg k)] in
+/-- A pure check on return leaves. If this body is unchanged by
+remapping its feedback with f, the returned input is fixed by f. -/
+theorem Back.fixed (h : Back M sem sd c 1 v w) (f : A → A)
+    (same : Tree.bind (c v.1) (Tree.rmap f) = c v.1) : f w.1 = w.1 :=
+  Proofs.fixed h f same
+
 /-- The recorded prefix itself is an execution from one thread. -/
 theorem Trial.hit_back (h : ctx.hit τ m w) : Back M sem sd c m v w :=
   Proofs.hit_back h
