@@ -1,6 +1,7 @@
 module
 
 import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.EqExample.Thms
+import Silmaril.SSA.KrishnaswamiRoTot.Generic.Calculus.Conc.Comparison.Thms
 import Silmaril.SSA.KrishnaswamiSoundRuns.Std.SoundRunsOrder.Defs
 import Silmaril.SSA.NativeRATotal.Thms
 
@@ -10,17 +11,17 @@ The projection example uses the actual unflagged uniformity and effect-transfer 
 namespace SSA.RAUnifClient
 
 open Designated Designated.Ref Designated.SC Designated.SC.Std Nom SepAlg
-open SSA.Ref (CRuleD16)
+open SSA.V029ee33c.Ref (CRule)
 open scoped ProdAlg
 
 noncomputable section
 
 /-- Use every rule allowed without a pool uniformity hypothesis. -/
-abbrev rules (b : Bool) (k : CRuleD16) : Prop :=
+abbrev rules (b : Bool) (k : V029ee33c.Ref.CRule) : Prop :=
   k ≠ .acquire1 ∧ (b = false ∨ (k ≠ .fixUnif ∧ k ≠ .eqEffectReg ∧ k ≠ .eqEffectLab))
 
 theorem flags : rules false .fixUnif ∧ rules false .eqEffectReg ∧ rules false .eqEffectLab ∧
-    rules true .fixUnifN ∧ ¬rules true .fixUnif ∧ ¬rules true .eqEffectReg ∧
+    rules true .fixUnifN ∧ rules false .roInvTot ∧ ¬rules true .fixUnif ∧ ¬rules true .eqEffectReg ∧
     ¬rules true .eqEffectLab ∧ ¬rules false .acquire1 ∧ ¬rules true .acquire1 :=
   by repeat' first | decide | constructor
 
@@ -36,7 +37,7 @@ theorem earlierGuard :
     (∀ b, rules b .fixUnif → (poolEqRuns ℕ).Unif) ↔ (poolEqRuns ℕ).Unif :=
   ⟨fun h => h false (by decide), fun h _ _ => h⟩
 
-private abbrev Der := Va743ddf4.Ref.CDerOn (specs ℕ).lift (Vff77e904.SC.Std.eff ℕ) (ax ℕ) rules
+private abbrev Der := V029ee33c.Ref.CDerOn (specs ℕ).lift (Vff77e904.SC.Std.eff ℕ) (ax ℕ) rules
 
 private abbrev valLabel : SSA.Std.sigD16.LTy := .arr (.base .val)
 private abbrev pairLabel := valLabel.prod valLabel
@@ -72,6 +73,43 @@ private theorem rightTy : Der (.lab .part L right L) :=
 /-- Use the false equation in an effect premise of a typing. -/
 theorem transfer : Der (.lab .part L left L) :=
   .eqEffectLab (b' := false) (by decide) .part (leftTy L) rfl (projection L) (rightTy L)
+
+private abbrev R := RAV.overT ℕ
+private abbrev entry := Designated.Ref.obsA (thr ℕ) [] ⊤ ∅
+private abbrev givenBack := (Designated.Ref.obsA (thr ℕ) [.base .val] ⊤ ∅).star post7
+private abbrev value : Tm SSA.Std.sigD16 .pure [] (.base .val) := SSA.Std.numTD16 7
+private abbrev applyLeft := left.app value
+
+local instance : SepAlg (LPart ℕ (Heap ℕ) (thr ℕ).Fml) := NomSepAlg.toSepAlg ℕ
+
+private theorem entrySeven : entry.Entails (givenBack.subst (value.lg (c := .nil))) := by
+  intro γ q hq
+  rw [subst_sat]
+  refine ⟨q, emp, hq, ⟨?_, rfl, rfl⟩, join_emp q⟩
+  lg_simp
+  rw [mem_isNum, Designated.SC.Std.val_var_z, val_numT]
+  exact ⟨rfl, rfl⟩
+
+private theorem closedLeft : Der (.reg .part lty7 applyLeft entry Fx.one) := by
+  let d : Der (.eqReg false lty7 applyLeft (right.app value) (givenBack.subst (value.lg (c := .nil)))) :=
+    .congApp (by decide) (projection lty7) value
+  refine .conseq (by decide) .part ?_ entrySeven
+  exact .eqEffectReg (ε₀ := Fx.one) (b' := false) (by decide) .part
+    (.app (by decide) .part (transfer lty7) value (Fx.le_refl _)) d
+    (.app (by decide) .part (rightTy lty7) value (Fx.le_refl _))
+
+private theorem seven : Der (.reg .tot lty7 exit7 entry Fx.one) := by
+  unfold exit7 lty7
+  refine .conseq (by decide) .tot ?_ entrySeven
+  exact .app (rules := rules) (by decide) .tot (.stoup (by decide) .tot) _ (Fx.le_refl _)
+
+private theorem allocationDer (b : Bool) : Der (.eqReg b lty7 prog3 exit7 entry) := by
+  apply V029ee33c.Ref.CDerOn.ofPrevious
+  refine (Va743ddf4.SC.Std.prog3_eq b).mono fun b' k hk => ?_
+  have old : V029ee33c.Ref.CRule.NoDetA1 (V029ee33c.Ref.CRule.ofPrevious k) := by
+    revert hk
+    cases k <;> decide
+  exact ⟨old.1.2, .inr ⟨old.2.2, old.1.1⟩⟩
 
 end
 end SSA.RAUnifClient
