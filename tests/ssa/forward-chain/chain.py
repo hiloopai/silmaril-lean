@@ -63,7 +63,8 @@ def adapt(text):
                      .replace("hG.pre_snoc", "Script.Ok.proof_pre_snoc hG"))
 
 
-def split(inputs, previous, pin):
+def generate(inputs, previous, pin, *, root, group, deps_by_stem, fresh, adapt, inherited, extra_opens):
+    """Separate proof bodies and keep earlier owners for unchanged declarations."""
     def unchanged(group):
         return {n: (k, ctx, b) for stem, src in group.items()
                 for n, k, ctx, _, b in cmds(src) if not fresh(stem, n, pin)}
@@ -71,7 +72,7 @@ def split(inputs, previous, pin):
     if unchanged(inputs) != unchanged(previous):
         raise ValueError(f"Changed shared declaration at {pin}")
     files = {}
-    for stem, deps in dependencies(pin).items():
+    for stem, deps in deps_by_stem.items():
         defs, headers, bodies = [], [], []
         earlier = {}
         for full, kind, ctx, mods, text in cmds(inputs[stem]):
@@ -87,9 +88,11 @@ def split(inputs, previous, pin):
                 for before, after in earlier.items():
                     text = re.sub(r"(?<![\w.])" + re.escape(before) + r"(?![\w'])", after, text)
                 # Keep inherited instances even when the proof does not use them.
-                if n in {"IsTake.takesPool", "sdDark.reach_sdSys", "dark_replay"}:
+                if n in inherited:
                     text = explicit(ctx, mods, text)
                     ctx = ()
+                else:
+                    text = "\n".join([*(m for m in mods if m.startswith("omit ")), text])
                 bodies.append((ctx, adapt(text)))
             else:
                 defs.append((ctx, "\n".join([*mods, adapt(text)])))
@@ -107,15 +110,14 @@ def split(inputs, previous, pin):
                          "open _root_.SSA.Ve4af7af9.SC.Pool (slotTblEnv TakesOut)",
                          "open _root_.SSA.V79f482db.SC.Pool hiding FwdAt FwdStepOk FwdStartOk",
                          "open scoped Pointwise ProdAlg"]
-                if pin == CHAIN:
-                    opens += ["open _root_.SSA.Veacde6ef.SC.Pool", "open _root_.SSA.SC.Pool.Script (Mv)"]
+                opens += extra_opens(stem)
                 parts += [("@[expose] " if exposed else "") + "public section", "universe u",
                           "namespace " + ns, "\n".join(opens), render(items), "end " + ns]
             files[Path(module.replace(".", "/") + ".lean")] = (
                 "\n".join(line.rstrip() for line in "\n\n".join(parts).splitlines()) + "\n").encode()
 
-        mod = "." + GROUP[pin] + "." + stem
-        header, private = ROOT + mod, PROOFS + mod
+        mod = "." + group + "." + stem
+        header, private = root + mod, root.replace("Silmaril.SSA.", "Silmaril.Proofs.SSA.") + mod
         if defs:
             emit(header + ".Defs", deps, defs, exposed=True)
             deps = [header + ".Defs"]
@@ -123,4 +125,12 @@ def split(inputs, previous, pin):
             emit(private, deps, bodies)
         if headers or defs:
             emit(header + ".Thms", deps, headers, imp=private if bodies else None)
+    return files
+
+
+def split(inputs, previous, pin):
+    extra = ["open _root_.SSA.Veacde6ef.SC.Pool", "open _root_.SSA.SC.Pool.Script (Mv)"]
+    files = generate(inputs, previous, pin, root=ROOT, group=GROUP[pin], deps_by_stem=dependencies(pin),
+                     fresh=fresh, adapt=adapt, inherited={"IsTake.takesPool", "sdDark.reach_sdSys", "dark_replay"},
+                     extra_opens=lambda _: extra if pin == CHAIN else [])
     return files, table(list(owners(inputs, pin)))
