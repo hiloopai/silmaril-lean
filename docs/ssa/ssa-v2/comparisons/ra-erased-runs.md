@@ -59,7 +59,7 @@ frame, and the returned main part erases to the zero cell. Native
 threadwise safety also tests a join returning a cell containing one,
 so it rejects this strengthened contract. See the [original G1 analysis](total-invariant-on-runs.md).
 
-These results do not construct an order on open RA pools or interpret
+See [open RA pools](ra-open-runs.md) for the RA-R2 comparison. Neither result interprets
 atomic actions. Partial mode alone promises neither termination nor
 freedom from deadlock.
 
