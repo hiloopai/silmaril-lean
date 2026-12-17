@@ -97,6 +97,9 @@ difference in autonomous pool divergence.
 For a different stop condition on the **liberal** observer, see
 [the counterexample to the unguarded liberal join](liberal-join-counterexample.md).
 
+For the opposite direction, see the [split forward relation](krishnaswami-split-s3.md)
+and its standard-heap examples with repeated stand-ins.
+
 ## Reproduce
 
 The [clients][clients] include a heterogeneous result map, the concrete
