@@ -43,7 +43,7 @@ private def signature (f : Name → Name) : Expr → Expr
   | .mdata _ b => signature f b
   | e => e
 
-private def declarations (env : Environment) : IO Unit := do
+private def declarations (env : Environment) : IO NameHashSet := do
   let rows ← IO.FS.lines "tests/ssa/krishnaswami-lift-ra/names.tsv"
   let mut names : NameHashSet := {}
   let mut oldNames : NameHashSet := {}
@@ -60,7 +60,7 @@ private def declarations (env : Environment) : IO Unit := do
     oldNames := oldNames.insert old
     let some x := env.find? old | throw <| IO.userError s!"Missing old declaration {old}"
     let some y := env.find? dest | throw <| IO.userError s!"Missing new declaration {dest}"
-    unless x.isTheorem && y.isTheorem && x.levelParams == y.levelParams &&
+    unless x.levelParams == y.levelParams &&
         (signature liftName x.type).equal (signature id y.type) do
       throw <| IO.userError s!"Signature mismatch at {dest}"
   unless names.size == 44 && oldNames.size == 44 do throw <| IO.userError "Expected 44 pairs"
@@ -78,8 +78,13 @@ private def declarations (env : Environment) : IO Unit := do
       seen := seen.insert c.name
   unless seen.size == 88 do throw <| IO.userError "Incomplete public inventory"
   IO.println "Checked 44 signatures and 88 unique public owners."
+  return seen
 
-private def axioms (env : Environment) : IO Unit := do
+private def axioms (env : Environment) (theorems : NameHashSet) : IO Unit := do
+  -- Exported module data hides theorem bodies. Verify both versions in the full environment.
+  for n in theorems.toList do
+    let some c := env.find? n | throw <| IO.userError s!"Missing body for {n}"
+    unless c.isTheorem do throw <| IO.userError s!"Expected a theorem for {n}"
   let mut todo := #[]
   let mut seen : NameHashSet := {}
   for m in [root, proofs] do
@@ -108,5 +113,5 @@ private def axioms (env : Environment) : IO Unit := do
 public def main : IO Unit := do
   initSearchPath (← findSysroot)
   let imports : Array Import := #[{module := root ++ `Thms}]
-  declarations (← importModules imports {} (level := .exported))
-  axioms (← importModules imports {} (level := .private))
+  let theorems ← declarations (← importModules imports {} (level := .exported))
+  axioms (← importModules imports {} (level := .private)) theorems
