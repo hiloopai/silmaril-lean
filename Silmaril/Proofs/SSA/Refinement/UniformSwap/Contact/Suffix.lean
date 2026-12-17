@@ -39,7 +39,7 @@ namespace Proofs
 open UniformSwap.Proofs
 
 variable {v z : GState S E A} {i : Bool} {x : A} {r g : Part 𝔸 W Fml} {U : Finset 𝔸}
-  (H : Square M sem J J' sd c c' τ)
+  (H : RunSquare M sem J J' sd c c' τ)
 
 include H in
 /-- There is a guess using only the register, image, part and

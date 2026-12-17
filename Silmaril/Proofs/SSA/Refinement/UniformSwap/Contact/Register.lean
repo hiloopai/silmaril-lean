@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.Refinement.UniformSwap.Contact.Loop.Defs
+public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Round
 public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Transfer
 
 /-!
@@ -77,8 +77,8 @@ theorem receipt_sub (l : MvLbl 𝔸 W Fml Y) : receipt l ⊆ l.given := by
 noncomputable instance cacheAction : MulAction (FinPerm 𝔸) (cache M sem E J c τ).Q :=
   inferInstanceAs (MulAction (FinPerm 𝔸) (Finset 𝔸 × (E.loop M sem c fun _ => False).Q))
 
-variable (H : Square M sem J J' sd c c' τ)
-  (hB : BdryD16 M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
+variable (H : RunSquare M sem J J' sd c c' τ)
+  (hB : BdrySound M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
 
 include H in
 private theorem goes_map {V : Finset 𝔸} (π : FinPerm 𝔸) (fix : ∀ i ∈ sd, π i = i)

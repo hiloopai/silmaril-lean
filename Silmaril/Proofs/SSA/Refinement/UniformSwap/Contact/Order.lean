@@ -61,7 +61,7 @@ theorem leRet (H : UnifHypRev M sem (Machine.namesPost J) J' sd c c' τ)
       branch (base.trans sub) (sx.mono (Finset.coe_subset.mpr sub)) (H.hJ D U sub entry) st fit yes
   · intro E _ U q t T o sub st _ fit yes
     have sa := supp_subset fun π hπ => Tree.ret_inj ((Tree.smul_ret π a).symm.trans (sx π hπ))
-    exact infs_of_not_recurs old no ((Finset.union_subset base sa).trans sub) entry.1 st fit yes
+    exact infs_of_not_recurs ⟨H.runs, stable, sq⟩ no ((Finset.union_subset base sa).trans sub) entry.1 st fit yes
   · intro E _ U q t T o sub st sp fit q' stuck
     obtain ⟨n, cut⟩ := stuck_cut (fun x => Tree.dagger c' (τ x)) stuck
     exact (LeRet.unif_cutOff_runs H.runs sq n base sx entry).stuck E U q t T o sub st sp

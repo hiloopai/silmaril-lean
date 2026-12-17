@@ -35,9 +35,9 @@ variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop
   {a : A} {b : A'} {p g₁ : Part 𝔸 W Fml}
 
 /-- One-way semantic comparison of rounds suffices unless one
-source start has productive contacts at every large batch size.
+source start has unavoidable contacts at every large batch size.
 No finite branching, fairness or syntactic derivation is required. -/
-theorem infs_of_not_recurs (H : Square M sem J J' sd c c' τ)
+theorem infs_of_not_recurs (H : RunSquare M sem J J' sd c c' τ)
     (no : ¬ Recurs M sem J sd c τ)
     {T : Tbl 𝔸 W Fml} {o : Option Fml} (hd : sd ∪ supp a ⊆ D) (hx : (a, p) ∈ J)
     (st : Start E D T t p o q) (fit : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))

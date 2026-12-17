@@ -37,20 +37,19 @@ namespace Proofs
 open UniformSwap.Proofs
 
 theorem log_support (en : E.Named D) {Q : Finset 𝔸 → Set (Y × Part 𝔸 W Fml)}
-    (mono : ∀ U V, U ⊆ V → Q U ⊆ Q V)
-    {s w : State S (record E)} (init : KeptRev M sem t Q s.1 s.2.1 (E.part s.2.2.2))
-    (sub : D ⊆ s.2.2.1) (hs : Supports (↑s.2.2.1 : Set 𝔸) s.2.2.2)
+    {s w : State S (record E)} (init : Valid M sem (record E) Q (fun _ => ∅) t s)
+    (tid : t ∈ s.1) (sub : D ⊆ s.2.2.1) (hs : Supports (↑s.2.2.1 : Set 𝔸) s.2.2.2)
     (r : (sys M sem (record E)).Reach s w) :
     (D ⊆ w.2.2.1 ∧ Supports (↑w.2.2.1 : Set 𝔸) w.2.2.2) ∨
-      KeptRev M sem t (fun _ => ∅) w.1 w.2.1 (E.part w.2.2.2) := by
+      Gone t w := by
   induction r with
   | refl => exact .inl ⟨sub, hs⟩
   | @tail v w path e ih =>
     rcases ih with ⟨sub, hs⟩ | gone
     swap
-    · exact .inr (KeptRev.reach (E := record E) (fun _ _ _ => subset_rfl) (.single e) gone)
-    have kept := KeptRev.reach (E := record E) mono path init
-    have next := KeptRev.reach (E := record E) mono (.single e) kept
+    · exact .inr (gone.reach (.single e))
+    have kept := init.reach path
+    have id := reach_names (path.tail e) tid
     rcases e with h | ⟨b, h⟩
     · cases h
       exact .inl ⟨sub, hs⟩
@@ -71,22 +70,13 @@ theorem log_support (en : E.Named D) {Q : Finset 𝔸 → Set (Y × Part 𝔸 W 
         exact ⟨sub.trans (Finset.subset_union_left.trans Finset.subset_union_left), h⟩
       | @cont _ i x p _ out _ _ =>
         right
-        obtain ⟨rfl, _⟩ := kept.out i _ _ out
+        obtain ⟨rfl, _⟩ := kept.here.2.out i _ _ out
         have no : σ.pool.val i = none := FMap.not_mem_dom_iff.mp fun h =>
           Finset.disjoint_left.mp hf.out h (FMap.mem_dom_of_eq_some out)
-        apply next.gone no
-        intro j
-        by_cases eq : j = i
-        · subst j
-          exact FMap.val_erase_self _ _
-        change (σ.out.erase i).val j = none
-        rw [FMap.val_erase_of_ne _ eq]
-        cases h : σ.out.val j with
-        | none => rfl
-        | some u => exact (eq (kept.out j u.1 u.2 h).1).elim
+        exact ⟨id, no, FMap.val_erase_self _ _⟩
 
-variable (H : Square M sem J J' sd c c' τ)
-  (hB : BdryD16 M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
+variable (H : RunSquare M sem J J' sd c c' τ)
+  (hB : BdrySound M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
 
 include H hB in
 /-- Change the allowed guesses only at the cut. Keep exactly the
@@ -95,11 +85,14 @@ theorem project_after {v : GState S E A} {V R : Finset 𝔸} {m : ℕ}
     (log : (sys M sem (record (Choose M sem E ∅ c τ fun _ => False))).Reach
       (logAt D (here E D σ t (Tree.rounds c m a) p g₁ q)) (logAt V v))
     (apart : Disjoint R v.1)
-    (inf : (sys M sem (Choose M sem E (Allowed J (V ∪ R) τ) c τ fun _ => False)).Inf (pad R v)) :
+    (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁)
+    {w' : GState S E A}
+    (after : (sys M sem (Choose M sem E (Allowed J (V ∪ R) τ) c τ fun _ => False)).Reach (pad R v) w')
+    (gone : Gone t w') (yes : (sys M sem (E.loop M sem c fun _ => False)).Inf w') :
     Infs M sem (cache M sem E J c τ) (D ∪ R)
       (Cfg.one σ.toTbl t (Tree.bind (Tree.rounds c m a) (Tree.rmap τ)) p (σ.tok.val t))
       (D ∪ R, (σ.sansD16 t, g₁, q), false) := by
-  have en := pausedNamed (F := fun _ => False) H hB (fun _ _ _ h => h)
+  have en := paused_named (F := fun _ => False) H hB (fun _ _ _ h => h)
   have path := pad_reach (named_record en) log apart
   let w : State S (cache M sem E J c τ) :=
     (D ∪ R, Cfg.one σ.toTbl t (Tree.bind (Tree.rounds c m a) (Tree.rmap τ)) p (σ.tok.val t),
@@ -108,9 +101,29 @@ theorem project_after {v : GState S E A} {V R : Finset 𝔸} {m : ℕ}
   obtain ⟨z, r, eq, rel, ⟨reg, _⟩, _⟩ := sim.reach (u := pad R (logAt D (here E D σ t (Tree.rounds c m a) p g₁ q))) (v := w)
     ⟨rfl, prel_singleD16 _ _ _ _ rfl, ⟨rfl, Set.empty_subset _⟩, trivial⟩ path
   let K := Allowed J (V ∪ R) τ
-  have tail := (log_sim (E := Choose M sem E K c τ fun _ => False) V).inf
-    (v := logAt V (pad R v)) ⟨V, Finset.Subset.refl _, rfl⟩ inf
   have sub : K ⊆ Allowed J z.2.2.1 τ := by rw [reg]
+  -- Project each prefix of the new continuation into the valid
+  -- cache execution. A second return there is impossible.
+  have bd := enlarged H hB (U := D ∪ R) Finset.subset_union_left
+  have st : Start (cache M sem E J c τ) (D ∪ R) σ.toTbl t p (σ.tok.val t) w.2.2 :=
+    bd.start_of (named_cache H bd) fun π hp =>
+      Prod.ext (reg_sup (Finset.Subset.refl _) π hp) (Prod.ext (bd.sup_state side π hp) rfl)
+  have valid := (H.toUnifHypR.valid_rounds_rmap m bd.base bd.supL bd.memL).valid H.hW
+    (Finset.Subset.refl _) st (stopOk_empty _) (split_fitsD16 bd.thr bd.fits side _)
+  have bridge := log_sim (M := M) (sem := sem) (E := Choose M sem E K c τ fun _ => False) V
+  have inf : (sys M sem (Choose M sem E K c τ fun _ => False)).Inf (pad R v) := by
+    apply Sys.Inf.of_reach after
+    rcases (pause (J := K) (τ := τ)).inf yes with same | ⟨u, _, _, pre, _, cut, _⟩
+    · exact same
+    obtain ⟨i, x, r', _, out, _⟩ := cut
+    obtain ⟨_, r₁, U, _, rfl⟩ := bridge.reach (v := logAt V (pad R v))
+      ⟨V, Finset.Subset.refl _, rfl⟩ (after.trans pre)
+    obtain ⟨y, r₂, _, rr, _⟩ := (project_log R K).reach (v := z) ⟨eq, rel, ⟨reg, sub⟩, trivial⟩ r₁
+    obtain ⟨⟨a, p⟩, ho, _⟩ := rr.out.left out
+    have id := ((valid.reach (r.trans r₂)).here.2.out i a p ho).1
+    subst i
+    exact (Option.some_ne_none _ (out.symm.trans (gone.reach pre).2.2)).elim
+  have tail := bridge.inf (v := logAt V (pad R v)) ⟨V, Finset.Subset.refl _, rfl⟩ inf
   exact Sys.Inf.of_reach r ((project_log R K).inf ⟨eq, rel, ⟨reg, sub⟩, trivial⟩ tail)
 
 omit [Infinite 𝔸] [Nominal 𝔸 Fml] in
