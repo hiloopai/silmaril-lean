@@ -3,6 +3,8 @@ module
 public import Silmaril.SSA.Refinement.UniformSwap.Typed.Thms
 public import Silmaril.SSA.LocalDivergence.Orbits.Thms
 public import Silmaril.SSA.PoolTraces.Comparison.Revised.Thms
+import Silmaril.Proofs.SSA.Refinement.UniformSwap.Autonomous
+import Silmaril.Proofs.SSA.Refinement.UniformSwap.Typed
 
 /-!
 # Feedback preserves divergence under finite branching
@@ -63,6 +65,37 @@ theorem feedback_divAt (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l
       inv start fits
   · have rev := (feedback_partial he hi hw hl pure hs ht ht' hh eq γ x q hx D dx start.part).2
     exact rev.shows.divAt E D e i U o (Finset.Subset.refl _) start (stopOk_empty _) (fits_one_iff.mp fits) e'
+
+theorem isolates_iff_marked (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m'))
+    {γ : I.env Γ} {x : I.lab m} {q : LPart A W T.Fml} {y : I.lab m'} {a : A}
+    (hx : q ∈ M.at γ x) (hy : h.den γ x = Tree.ret y) (ha : a ∉ supp γ ∪ supp y ∪ supp q.1) :
+    Pool.UniformSwap.Isolates I.Mt T.sem ((CTm.fix s t).den γ) (supp γ) x q.1 a ↔
+      Pool.UniformSwap.Signal.marked.isolates I.Mt T.sem ((CTm.fix s t).den γ) (supp γ) x q.1 a := by
+  refine ⟨?_, fun v => ⟨.marked, v⟩⟩
+  rintro ⟨_ | _, test⟩
+  · obtain ⟨τ, map, sp⟩ := pure.exists_map γ
+    have H := typed_square he hi hw hl hs ht ht' hh eq γ q.2 τ map sp
+    have body := (withExit_square he hi hw hl hs ht ht' hh eq γ q.2 τ map sp).2
+    have same : τ x = y := Tree.ret_inj ((map x).symm.trans hy)
+    rw [← same] at ha
+    rw [show (CTm.fix s t).den γ = Tree.dagger ((withExit s t).den γ) from funext (round_loop γ)] at test
+    obtain ⟨O, hO⟩ := q.2.exists_set
+    exact (Pool.UniformSwap.Proofs.not_autonomous H (fun a b c d e f => (body a b c d e f).2)
+      hf ⟨O, by rw [hO]; exact hx⟩ ha test).elim
+  · exact test
+
+theorem feedback_iff_no_marked (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m')) :
+    CEqLab (EqSem.pool T he hi hw hl) L (.fix s t) (h.ssubst (.fix s t')) M ↔
+      ∀ γ x q y a, q ∈ M.at γ x → h.den γ x = Tree.ret y →
+        a ∈ supp x → a ∉ supp γ ∪ supp y ∪ supp q.1 →
+        ¬ Pool.UniformSwap.Signal.marked.isolates I.Mt T.sem ((CTm.fix s t).den γ) (supp γ) x q.1 a := by
+  rw [feedback_iff_no_isolation he hi hw hl pure hs ht ht' hh eq]
+  constructor
+  · intro ok γ x q y a hx hy ax ha iso
+    exact ok ⟨γ, x, q, y, a, hx, hy, ax, ha, .marked, iso⟩
+  · rintro ok ⟨γ, x, q, y, a, hx, hy, ax, ha, iso⟩
+    exact ok γ x q y a hx hy ax ha
+      ((isolates_iff_marked he hi hw hl pure hs ht ht' hh eq hf hx hy ha).mp iso)
 
 end Proofs
 

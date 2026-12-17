@@ -60,13 +60,18 @@ def Signal.holds (z : Signal) (M : Machine 𝔸 S W) (sem : Fml → Set (Part �
 /-- One fixed context accepts the source at x, but rejects it for
 *every* fresh replacement of a. Only the indicated input changes.
 The extra name is known, so subsequent allocations must avoid it. -/
-def Isolates (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+def Signal.isolates (z : Signal) (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (u : A → Tree (thrSigF 𝔸 Fml S).R Y) (sd : Finset 𝔸) (x : A) (p : Part 𝔸 W Fml) (a : 𝔸) : Prop :=
   ∃ (E : Env 𝔸 W Fml Y) (_ : MulAction (FinPerm 𝔸) E.Q) (q : E.Q) (t : 𝔸)
-    (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml Y) (z : Signal),
+    (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml Y),
     sd ∪ supp x ∪ supp p ⊆ D ∧ Known E D σ q ∧ GoodRev M sem D σ (E.part q) ∧
     σ.pool.val t = some (u x, p) ∧ z.holds M sem E q D σ ∧
     ∀ b ∉ D, ¬ z.holds M sem E q (insert b D) (σ.setThr t (u (FinPerm.swap a b • x)) p)
+
+/-- Isolation by either infinite test. -/
+def Isolates (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (u : A → Tree (thrSigF 𝔸 Fml S).R Y) (sd : Finset 𝔸) (x : A) (p : Part 𝔸 W Fml) (a : 𝔸) : Prop :=
+  ∃ z : Signal, z.isolates M sem u sd x p a
 
 /-- No admitted private input atom can be isolated by either test. -/
 def NoIsolation (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))

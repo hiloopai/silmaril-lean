@@ -74,4 +74,15 @@ theorem fixUnif_divAt
     (validLabel_of_der dt) (validLabel_of_der dt') (validLabel_of_der dh)
     (sound_rules (j := .lab _ _ _ _) eq) (finiteBranching _) hx dx start fits
 
+/-- The only possible obstruction is a fixed pool in which the original
+input enables infinitely many marks and no fresh replacement does. -/
+theorem fixUnif_iff_no_marked :
+    CEqLab (poolEq A) L (.fix s t) (h.ssubst (.fix s t')) M ↔
+      ∀ γ x q y a, q ∈ M.at γ x → h.den γ x = Tree.ret y →
+        a ∈ supp x → a ∉ supp γ ∪ supp y ∪ supp q.1 →
+        ¬ Pool.UniformSwap.Signal.marked.isolates (model A).Mt (thr A).sem ((CTm.fix s t).den γ) (supp γ) x q.1 a :=
+  feedback_iff_no_marked equivariantD16 noInventD16 Heap.w1 localActD16 pure (validLabel_of_der ds)
+    (validLabel_of_der dt) (validLabel_of_der dt') (validLabel_of_der dh)
+    (sound_rules (j := .lab _ _ _ _) eq) (finiteBranching _)
+
 end SSA.Designated.SC.Std

@@ -195,10 +195,10 @@ theorem divAt_loop (H : Square M sem J J' sd c c' τ)
     ⟨H.toUnifHypRev.mono hsd, fun π hπ => H.stable π (fun k hk => hπ k (hsd hk)),
       fun V a p h => H.round V a p (hsd.trans h)⟩
   have freshD : NoIsolation M sem J D c τ := by
-    rintro x p hx k hk priv ⟨E', act, q, t, V, σ, z, hv, rest⟩
+    rintro x p hx k hk priv ⟨z, E', act, q, t, V, σ, hv, rest⟩
     have inc {a b : Finset 𝔸} : sd ∪ a ∪ b ⊆ D ∪ a ∪ b :=
       Finset.union_subset_union_left (Finset.union_subset_union_left hsd)
-    exact fresh x p hx k hk (fun h => priv (inc h)) ⟨E', act, q, t, V, σ, z, inc.trans hv, rest⟩
+    exact fresh x p hx k hk (fun h => priv (inc h)) ⟨z, E', act, q, t, V, σ, inc.trans hv, rest⟩
   have hKh : Start (E.halt Hh) D T t p o (q, bh) :=
     ⟨hK.env.halt hH, hK.id, hK.tbl, hK.part, hK.tok,
       fun π hπ => Prod.ext (hK.state π hπ) rfl⟩

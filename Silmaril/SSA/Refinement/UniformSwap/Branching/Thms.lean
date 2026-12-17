@@ -53,4 +53,22 @@ theorem feedback_divAt (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l
       DivAt I.Mt T.sem E D (Cfg.one U i ((h.ssubst (.fix s t')).den γ x) q.1 o) e e' :=
   Proofs.feedback_divAt he hi hw hl pure hs ht ht' hh eq hf hx dx start fits
 
+/-- On an admitted input, autonomous divergence cannot isolate any atom
+outside the parameter, projected input and part. -/
+theorem isolates_iff_marked (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m'))
+    {γ : I.env Γ} {x : I.lab m} {q : LPart A W T.Fml} {y : I.lab m'} {a : A}
+    (hx : q ∈ M.at γ x) (hy : h.den γ x = Tree.ret y) (ha : a ∉ supp γ ∪ supp y ∪ supp q.1) :
+    Pool.UniformSwap.Isolates I.Mt T.sem ((CTm.fix s t).den γ) (supp γ) x q.1 a ↔
+      Pool.UniformSwap.Signal.marked.isolates I.Mt T.sem ((CTm.fix s t).den γ) (supp γ) x q.1 a :=
+  Proofs.isolates_iff_marked he hi hw hl pure hs ht ht' hh eq hf hx hy ha
+
+/-- The only possible obstruction is a fixed pool in which the original
+input enables infinitely many marks and no fresh replacement does. -/
+theorem feedback_iff_no_marked (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m')) :
+    CEqLab (EqSem.pool T he hi hw hl) L (.fix s t) (h.ssubst (.fix s t')) M ↔
+      ∀ γ x q y a, q ∈ M.at γ x → h.den γ x = Tree.ret y →
+        a ∈ supp x → a ∉ supp γ ∪ supp y ∪ supp q.1 →
+        ¬ Pool.UniformSwap.Signal.marked.isolates I.Mt T.sem ((CTm.fix s t).den γ) (supp γ) x q.1 a :=
+  Proofs.feedback_iff_no_marked he hi hw hl pure hs ht ht' hh eq hf
+
 end SSA.Designated.Ref.UniformSwap

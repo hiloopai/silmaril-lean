@@ -40,7 +40,7 @@ include he hi hw hl pure hs ht ht' hh eq
 namespace Proofs
 
 omit pure in
-private theorem typed_square (γ : I.env Γ) (o : Obs) (τ : I.lab m → I.lab m')
+theorem typed_square (γ : I.env Γ) (o : Obs) (τ : I.lab m → I.lab m')
     (map : ∀ x, h.den γ x = Tree.ret (τ x)) (sp : FunSupports (↑(supp (𝔸 := A) γ) : Set A) τ) :
     Pool.UniformSwap.Square I.Mt T.sem (postD M γ o) (Machine.namesPost (postD M' γ o))
       (supp γ) ((withExit s t).den γ) ((withExit s t').den γ) τ := by

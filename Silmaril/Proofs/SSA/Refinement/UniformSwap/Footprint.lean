@@ -56,7 +56,7 @@ theorem critical_subset (C : Finset A) (hC : Supports (↑C : Set A) (u.den γ x
     critical u γ x p ⊆ C := by
   intro a ha
   by_contra hn
-  obtain ⟨_, hv, E, act, q, k, D, σ, z, hd, known, _, ht, yes, no⟩ := mem_critical.mp ha
+  obtain ⟨_, hv, z, E, act, q, k, D, σ, hd, known, _, ht, yes, no⟩ := mem_critical.mp ha
   let _ := act
   obtain ⟨b, hb⟩ := Infinite.exists_notMem_finset (C ∪ D)
   let π := FinPerm.swap a b

@@ -80,7 +80,7 @@ private theorem avoid (H : Square M sem J J' sd c c' τ) (step : NoIsolation M s
     by_cases ax : a ∈ supp x
     · have can : ∃ b ∉ D, z.holds M sem E q (insert b D) (σ.setThr t (Tree.dagger c (FinPerm.swap a b • x)) p) := by
         by_contra! no
-        exact step x p hx a ax ap ⟨E, inferInstance, q, t, D, σ, z, hd, known, good, ready, ok, no⟩
+        exact step x p hx a ax ap ⟨z, E, inferInstance, q, t, D, σ, hd, known, good, ready, ok, no⟩
       obtain ⟨b, hb, yes⟩ := can
       let w := FinPerm.swap a b • x
       obtain ⟨hw, he, hs⟩ := swap_entry H hx hd ap hb
@@ -154,7 +154,7 @@ theorem signal_pad (hw : NomSepAlg.W1 𝔸 W) (he : M.Equivariant)
 
 theorem noIsolation (H : Square M sem J J' sd c c' τ) (step : Swaps M sem J sd c τ) :
     NoIsolation M sem J sd c τ := by
-  rintro x p hx a ax privateName ⟨E, act, q, t, D, σ, z, hd, known, good, ht, yes, no⟩
+  rintro x p hx a ax privateName ⟨z, E, act, q, t, D, σ, hd, known, good, ht, yes, no⟩
   let _ := act
   obtain ⟨b, hb⟩ := Infinite.exists_notMem_finset D
   have le := step x p hx D hd a ax privateName b hb
