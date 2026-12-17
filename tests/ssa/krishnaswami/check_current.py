@@ -102,6 +102,7 @@ def examples():
         ("comparisons/revisions-dec16", 2),
         ("krishnaswami-pool-contexts", 1), ("comparisons/atomic-stage-adequacy", 1),
         ("comparisons/loop-retraction", 2), ("comparisons/atomic-visibility", 1),
+        ("comparisons/loop-conversion", 1),
         ("signature-restriction", 1), ("comparisons/run-determinacy", 2),
         ("../../../Silmaril/SSA/EntryExchange/README", 1),
         ("krishnaswami-interp-erasure", 1), ("krishnaswami-pool-laws-r", 1),

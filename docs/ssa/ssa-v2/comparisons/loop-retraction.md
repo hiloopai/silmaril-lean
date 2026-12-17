@@ -206,13 +206,14 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopRetraction
   implement the argument. Here the sufficient name check is on
   the **old** invariant. An isolation test is exact under the
   stated safety, support and loop hypotheses.
-- **Case (c).** A store can change the owned part while preserving
-  the compatible frames. Krishnaswami conjectures simulation for
-  a silent, terminating conversion with one result and no thread
-  former, and a one-way result allowing many results. Matching
-  each finite prefix does not construct one infinite run. Eliminating
-  the store from each round, and the proposed connections to hiding
-  and replacement, remain separate problems.
+- **Case (c).** [`LoopConversion.simulation` and `Store.delay`](loop-conversion.md)
+  permit changes to the owned heap and prove the proposed deferral of
+  private stores to exits. The conversion and both bodies are confined
+  to actions preserving compatible frames, without fresh names or
+  thread formers. The forward direction allows many results. One
+  outcome of the terminating conversion, including its heap, suffices
+  for the reverse. The broader conjecture allowing arbitrary bodies
+  and the proposed connections to hiding and replacement remain open.
 
 The note’s example of copying a heap counter to a parameter *while
 continuing to write the cell* illustrates case (b). The client above

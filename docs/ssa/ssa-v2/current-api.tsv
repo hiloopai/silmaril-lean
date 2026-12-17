@@ -288,3 +288,4 @@ restriction-deadlock	Silmaril.SSA.SignatureRestriction.Thms	SSA.SignatureRestric
 cas-continuation	Silmaril.SSA.CASContinuation.Thms	SSA.CASContinuation	Same.observed after_cas
 cas-typing	Silmaril.SSA.CASChoiceTyping.Thms	SSA.CASChoiceTyping	number_der flipCas_der contend_der primitive_der
 cas-typed-context	Silmaril.SSA.CASTypedContext.Thms	SSA.CASTypedContext	number_context flipCas_context projected_iff child_iff
+loop-conversion	Silmaril.SSA.LoopConversion.Thms	SSA.LoopConversion	forward backward_iff_div simulation Store.delay

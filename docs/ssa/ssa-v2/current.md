@@ -12,7 +12,7 @@ acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 The 45 notes through `4173ea21042244647d00d42c434f76529d35dc65`
 include [atomic erasure](krishnaswami-atomic-erasure.md) and the
 [new pool names](krishnaswami-pool-orders.md). This guide includes
-[public main through `d36cf646f9`](https://github.com/hiloopai/silmaril-lean/commit/d36cf646f9c04063481714513515793830e8d39f)
+[public main through `c7fc626ffa`](https://github.com/hiloopai/silmaril-lean/commit/c7fc626ffab922a274035745ba38661035cc64ea)
 and Silmaril’s [loop typing criterion](comparisons/loop-retraction.md).
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -70,7 +70,7 @@ settle the original base rules.
 | Question | Exact remaining test |
 | --- | --- |
 | Outer loop uniformity | For the **standard heap**, transfer forward inclusion of infinitely marked runs. [`sound_iff_budgets`](comparisons/run-uniformity.md) reduces even nested applications in the revised calculus to finite tests at one named schedule. Choose a bound per mark before the prefix length. Possible joint deadlock already agrees. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
-| Loop simulation | [Case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md) have precise criteria. In case (c) the conversion changes the owned part. For silent, always terminating conversions without thread formers, the note conjectures both directions with one result and the forward direction with many. |
+| Loop simulation | [Case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md) have precise criteria. [Case (c)](comparisons/loop-conversion.md) holds on runs for confined computations, including delaying private stores to exits. The broader conjecture allows thread formers in the bodies and a silent, terminating, part-changing conversion with no thread formers, with one outcome for the reverse direction. |
 | CAS §6 in a child | [Both endpoints type](comparisons/cas-choice-typing.md). At the initial obligation, [inhabited typed contexts agree](comparisons/cas-typed-context.md) after projecting returns to last-value heaps. For a child at level zero with no locks, compare the physical schedules with interleaved sibling steps. Full-history equality is false even with a typed observer. |
 
 Two further hand arguments need more precise premises.
@@ -501,7 +501,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1241 names, 256 individual imports, 105 worked examples**. Set `JOBS` to run
+Expect **1245 names, 257 individual imports, 106 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
