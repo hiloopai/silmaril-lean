@@ -60,7 +60,7 @@ theorem CEq.exits_ctx_std_inner {R R' : Bool → CRuleD16 → Prop}
     {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l : SSA.Std.sigD16.LTy} {L : LTyR (thr 𝔸).parts Γ l}
     {C : CCtx (thr 𝔸) Γ' ξ' l' Γ ξ l .reg} {P : CAssn (thr 𝔸) Γ}
     (hC : CCtxDer (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) R' L' P' (.reg L C P))
-    (γ : (SSA.Std.modelD16 𝔸).env Γ) {h₀ g w : Heap 𝔸} {o : Obs}
+    (γ : (Designated.SC.Std.model 𝔸).toInterpretation.env Γ) {h₀ g w : Heap 𝔸} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
     (∀ x, (SSA.Std.modelD16 𝔸).Mt.withSched.ExitsTo (run (St.init (Tree.forget ((C.plug r).den γ)))) w x ↔
         (SSA.Std.modelD16 𝔸).Mt.withSched.ExitsTo (run (St.init (Tree.forget ((C.plug r').den γ)))) w x) ∧
@@ -97,7 +97,7 @@ theorem CEq.out_ctx_std_inner {R R' : Bool → CRuleD16 → Prop}
     {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l : SSA.Std.sigD16.LTy} {L : LTyR (thr 𝔸).parts Γ l}
     {C : CCtx (thr 𝔸) Γ' ξ' l' Γ ξ l .reg} {P : CAssn (thr 𝔸) Γ}
     (hC : CCtxDer (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) R' L' P' (.reg L C P))
-    (γ : (SSA.Std.modelD16 𝔸).env Γ) {h₀ g w : Heap 𝔸} {o : Obs}
+    (γ : (Designated.SC.Std.model 𝔸).toInterpretation.env Γ) {h₀ g w : Heap 𝔸} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
     (SSA.Std.modelD16 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r).den γ)))) w =
         (SSA.Std.modelD16 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
@@ -155,7 +155,7 @@ theorem CEq.out_ctx_std_of_thr_seg {R R' : Bool → CRuleD16 → Prop}
     {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l : SSA.Std.sigD16.LTy} {L : LTyR (thr 𝔸).parts Γ l}
     {C : CCtx (thr 𝔸) Γ' ξ' l' Γ ξ l .reg} {P : CAssn (thr 𝔸) Γ}
     (hC : CCtxDer (specs 𝔸).lift (Vff77e904.SC.Std.eff 𝔸) (ax 𝔸) R' L' P' (.reg L C P))
-    (γ : (SSA.Std.modelD16 𝔸).env Γ) {h₀ g w : Heap 𝔸} {o : Obs}
+    (γ : (Designated.SC.Std.model 𝔸).toInterpretation.env Γ) {h₀ g w : Heap 𝔸} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 (Heap 𝔸) (thr 𝔸).Fml) ∈ P.sat γ) (hj : Join h₀ g w) :
     (SSA.Std.modelD16 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r).den γ)))) w =
         (SSA.Std.modelD16 𝔸).Mt.withSched.out (run (St.init (Tree.forget ((C.plug r').den γ)))) w ∧
