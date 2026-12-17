@@ -11,6 +11,9 @@ import Silmaril.Proofs.SSA.RunCong.Interface.Rules
 Silmaril's independent proofs on the domain of valid runs, 2026-12-17. -/
 
 @[expose] public section
+namespace SSA.SC.PoolRelRuns
+end SSA.SC.PoolRelRuns
+
 namespace SSA.Designated.SC
 open Nom SepAlg SSA.Designated.Ref SSA.Designated.SC.RunCong
 open scoped Pointwise ProdAlg
@@ -21,9 +24,17 @@ variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
   {Q : RunCong.Post T X} {Sp : RunCong.Stop T} {D : Finset A}
   {c d e : T.Tr X} {p : Part A W T.Fml}
 
-theorem EqSemRuns.valid' (E : EqSemRuns T) (h : E.Rel Q Sp D c d p) :
+theorem _root_.SSA.SC.EqSemRuns.valid (E : EqSemRuns T) (h : E.Rel Q Sp D c d p) :
+    Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
+  E.safe h
+
+theorem _root_.SSA.SC.EqSemRuns.valid' (E : EqSemRuns T) (h : E.Rel Q Sp D c d p) :
     Pool.ValidRuns I.Mt T.sem Q Sp D d p :=
-  E.valid (E.symm h)
+  E.safe' h
+
+namespace EqSemRuns
+export _root_.SSA.SC.EqSemRuns (valid valid')
+end EqSemRuns
 
 /-- Row 3 for the designated thread model. -/
 theorem RunCong.frame (hw : NomSepAlg.W1 A W) : RunCong.Frame T :=
@@ -31,14 +42,16 @@ theorem RunCong.frame (hw : NomSepAlg.W1 A W) : RunCong.Frame T :=
 
 namespace PoolRelRuns
 
-theorem valid (h : PoolRelRuns T Q Sp D c d p) : Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
+theorem _root_.SSA.SC.PoolRelRuns.valid (h : PoolRelRuns T Q Sp D c d p) : Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
   h.1
 
-theorem valid' (h : PoolRelRuns T Q Sp D c d p) : Pool.ValidRuns I.Mt T.sem Q Sp D d p :=
+theorem _root_.SSA.SC.PoolRelRuns.valid' (h : PoolRelRuns T Q Sp D c d p) : Pool.ValidRuns I.Mt T.sem Q Sp D d p :=
   h.2.1
 
-theorem equiv (h : PoolRelRuns T Q Sp D c d p) : Pool.EquivR I.Mt T.sem Sp D c d p :=
+theorem _root_.SSA.SC.PoolRelRuns.equiv (h : PoolRelRuns T Q Sp D c d p) : Pool.EquivR I.Mt T.sem Sp D c d p :=
   h.2.2
+
+export _root_.SSA.SC.PoolRelRuns (valid valid' equiv)
 
 /-- D8. No monotonicity is needed for the concrete relation. -/
 theorem refl (v : Pool.ValidRuns I.Mt T.sem Q Sp D c p) : PoolRelRuns T Q Sp D c c p :=
@@ -47,8 +60,10 @@ theorem refl (v : Pool.ValidRuns I.Mt T.sem Q Sp D c p) : PoolRelRuns T Q Sp D c
 theorem refl_iff : PoolRelRuns T Q Sp D c c p ↔ Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
   ⟨valid, refl⟩
 
-theorem symm (h : PoolRelRuns T Q Sp D c d p) : PoolRelRuns T Q Sp D d c p :=
+theorem _root_.SSA.SC.PoolRelRuns.symm (h : PoolRelRuns T Q Sp D c d p) : PoolRelRuns T Q Sp D d c p :=
   ⟨h.valid', h.valid, h.equiv.symm⟩
+
+export _root_.SSA.SC.PoolRelRuns (symm)
 
 theorem trans (h : PoolRelRuns T Q Sp D c d p) (k : PoolRelRuns T Q Sp D d e p) :
     PoolRelRuns T Q Sp D c e p :=
@@ -100,7 +115,7 @@ def EqSemRuns.poolOf (T : ThrModel I.toInterpretation N)
     (he : I.Mt.Equivariant) (hi : I.Mt.NoInvent)
     (right : BindRight T) (iter : Iter T) (fr : Frame T) : EqSemRuns T where
   Rel := PoolRelRuns T
-  valid := PoolRelRuns.valid
+  safe := PoolRelRuns.valid
   refl _ _ _ h := PoolRelRuns.refl h
   symm := PoolRelRuns.symm
   trans := PoolRelRuns.trans

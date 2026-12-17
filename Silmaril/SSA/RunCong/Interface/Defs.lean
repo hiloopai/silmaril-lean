@@ -1,15 +1,9 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqSem.Thms
-public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeR.Thms
+public import Silmaril.SSA.RunCong.Interface.EqPoolRuns.Defs
 
-/-!
-# Equality of SC thread trees valid on runs
-
-Neel Krishnaswami, *ssa-v2*, notes/concurrent/refinement.md §4.15, row 4
-at 212a869c4e9041f8e76f2ae708ad5dfabe25f039. Independent Silmaril
-formulation, 2026-12-17. The historical EqSem and PoolRelR are unchanged.
--/
+/-! Local rule types and denotational applications of Neel Krishnaswami's
+SC run equality (§4.15). Silmaril, 2026-12-17. -/
 
 @[expose] public section
 namespace SSA.Designated.SC
@@ -115,31 +109,6 @@ abbrev ForgetRule : Prop :=
     R (Machine.namesPost Q₀) (fun _ => ∅) D c c' p
 
 end RunCong
-
-/-- D8–D10 and forgetting on the domain of run-valid trees. -/
-structure EqSemRuns where
-  Rel : RunCong.Relation T
-  valid : ∀ {X : Type} [Nominal A X] {Q Sp D} {c c' : T.Tr X} {p},
-    Rel Q Sp D c c' p → Pool.ValidRuns I.Mt T.sem Q Sp D c p
-  refl : ∀ {X : Type} [Nominal A X] {Q Sp D} {c : T.Tr X} {p},
-    Monotone Q → Monotone Sp → supp p ⊆ D →
-    Pool.ValidRuns I.Mt T.sem Q Sp D c p → Rel Q Sp D c c p
-  symm : ∀ {X : Type} [Nominal A X] {Q Sp D} {c c' : T.Tr X} {p},
-    Rel Q Sp D c c' p → Rel Q Sp D c' c p
-  trans : ∀ {X : Type} [Nominal A X] {Q Sp D} {c c' c'' : T.Tr X} {p},
-    Rel Q Sp D c c' p → Rel Q Sp D c' c'' p → Rel Q Sp D c c'' p
-  bind : RunCong.BindRule T Rel
-  dagger : RunCong.DaggerRule T Rel
-  fork : RunCong.ForkRule T Rel
-  frame : RunCong.FrameRule T Rel
-  forget : RunCong.ForgetRule T Rel
-
-/-- Both results satisfy the actual post. EquivR compares the five
-pool observations in both directions with the same stop post. -/
-def PoolRelRuns {X : Type} [Nominal A X] (Q : RunCong.Post T X) (Sp : RunCong.Stop T)
-    (D : Finset A) (c c' : T.Tr X) (p : Part A W T.Fml) : Prop :=
-  Pool.ValidRuns I.Mt T.sem Q Sp D c p ∧ Pool.ValidRuns I.Mt T.sem Q Sp D c' p ∧
-    Pool.EquivR I.Mt T.sem Sp D c c' p
 
 namespace PoolRelRuns
 

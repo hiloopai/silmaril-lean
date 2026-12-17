@@ -19,8 +19,8 @@ run_cmd do
   for (name, owner) in [
       (`SSA.Designated.SC.EqSem, `Silmaril.SSA.KrishnaswamiDesignations.Conc.EqSem.Defs),
       (`SSA.Designated.SC.PoolRelR, `Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Defs),
-      (`SSA.Designated.SC.EqSemRuns, api ++ `Defs),
-      (`SSA.Designated.SC.PoolRelRuns, api ++ `Defs),
+      (`SSA.SC.EqSemRuns, api ++ `EqSemRuns.Defs),
+      (`SSA.SC.PoolRelRuns, api ++ `EqPoolRuns.Defs),
       (`SSA.Designated.SC.EqSemRuns.poolOf, api ++ `Thms)] do
     let some idx := env.getModuleIdxFor? name | throwError "Missing declaration {name}"
     unless some idx == env.getModuleIdx? owner do throwError "{owner} does not own {name}"
