@@ -39,4 +39,21 @@ representative used in the proof must itself be a legal successor. -/
 def FiniteReps (U : Sys Z) (edge : Z → Prop) : Prop :=
   ∃ F : Finset Z, ∀ t, edge t → ∃ v ∈ F, edge v ∧ ∃ R, U.Sim U R ∧ R t v
 
+/-- A finite path with at least the indicated number of marks. -/
+inductive Can (U : Sys Z) : ℕ → Z → Prop
+  | zero {s} : Can U 0 s
+  | more {n s t} : U.move s true t → Can U n t → Can U (n + 1) s
+  | pre {n s t} : U.tr s t → Can U n t → Can U n s
+
+/-- Each finite demand can be met, without uniform delay bounds. -/
+def Many (U : Sys Z) (s : Z) : Prop := ∀ n, Can U n s
+
+/-- An actual infinite path of pool steps alone. From every state,
+arbitrarily many further marks are possible on finite runs. From the
+first state, taking even one mark loses that property. -/
+def Stall (U : Sys Z) (s : Z) : Prop :=
+  ∃ path : ℕ → Z, U.Reach s (path 0) ∧
+    (∀ i, U.step (path i) (path (i + 1)) ∧ Many U (path i)) ∧
+    ∀ v w, U.Reach (path 0) v → U.move v true w → ¬ Many U w
+
 end SSA.Sys.MarkBudget
