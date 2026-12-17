@@ -9,6 +9,8 @@ Silmaril adds the [comparison of observers][comparison], clients and audits.
 
 **One prediction list works for every related target start.** To actually
 obtain a target run, the caller still needs a start related at that list.
+The [fifteenth pass at `2e3b0cdc`](krishnaswami-lazy-back-start.md)
+constructs one under explicit entry conditions.
 
 ```lean
 module
