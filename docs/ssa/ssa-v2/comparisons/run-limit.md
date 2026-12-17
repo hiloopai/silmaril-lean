@@ -15,6 +15,10 @@ Krishnaswami proves [uniformity with name retention][row], states the
 Here are independent proofs building on his pool, resumption and
 renaming results. **Unrestricted `Unif` is still open.**
 
+For [question (O) and the no-fork rule](same-image.md), the divergence
+proof extends to a thread in a known, sound pool. The marked proof
+also covers children joined across multiple rounds.
+
 ## Which square?
 
 For bodies `c, c'`, a map `τ` of feedback states and a common exit
