@@ -102,6 +102,11 @@ ordinary post, even a reflexive one with unrestricted exits. Yet
 `whole` proves equality of the two allocations, by normalizing both
 at the same exact one-name contract.
 
+If the observation passes its witness to a lambda defined before the
+instruction, [extract the block outside the instruction](observed-block.md).
+This handles a fresh-only guard even when the observation forgets
+the key of an isolated cell and the block changes the heap.
+
 This leaves open a general way to stage below necessary fresh
 allocations. Unconfined inhales and isolated outputs with inhales can
 also escape the test. [Prefixing an unused generator][discard] closes
