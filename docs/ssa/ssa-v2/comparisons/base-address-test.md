@@ -14,7 +14,7 @@ test. To decide unrestricted S2 for all four judgments and all sorts
 it suffices to decide replacement equations on adding **one bare
 location**, restricted to inputs where it is fresh for the old
 environment. This settles the choice of sort left open by the
-[slot test](base-endpoints.md). The universal equation test is still open.
+[slot test](base-endpoints.md). The [inline producer](inline-independence.md) fails this test.
 
 | Syntactic claim | [API in `SSA.BasePreservation.AddressTest`][api] |
 | --- | --- |

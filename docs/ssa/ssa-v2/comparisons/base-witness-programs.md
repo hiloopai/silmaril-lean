@@ -72,8 +72,8 @@ program inhales a location `y` and returns it. The alternate observes
 
 The construction still needs a comparison and a partially typed
 implementation in the witness context. The trial alone has not
-supplied them in general. This leaves unrestricted visible S2, the
-isolated alternative and both [general record equations][records] open.
+supplied them in general. The visible case and both [record equations][records]
+are separate from the [isolated counterexample](inline-independence.md).
 
 Run the [public clients][client] from the project root.
 

@@ -62,8 +62,8 @@ passes after **every** disjoint edit. `comparison` proves the equation.
 The check can still fail when an acquired address is used without
 the projection bound or when an observation changes which pointers
 enter the protected set. Partial promotion may help if there is
-another implementation. These results leave the general visible case,
-[unrestricted S2 and both unrestricted record equations][records] open.
+another implementation. The general visible case and both [record equations][records]
+are separate from the [isolated counterexample](inline-independence.md).
 
 Run the [public clients][client] from the repository root.
 

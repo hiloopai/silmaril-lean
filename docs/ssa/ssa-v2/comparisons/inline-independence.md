@@ -11,10 +11,13 @@ and allowing *any* exit assertion and effect cannot recover the equation.
 [Neel Krishnaswami][notice] wrote *ssa-v2*, the calculus, standard heap,
 replacement rule and semantic soundness proofs. See revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`,
-`notes/lab-assertions.md` §§4.10, 6.1 (S2),
+`notes/lab-assertions.md` §§1.1, 4.7–4.8, 4.10, 6.1 (S2),
 `notes/lab-assertions-{theory,proof}.md` §1.3 and
 `lean/SSA/{Ref/{Replace,Sound},Std/Specs}.lean`.
-The interpretation and independence proof here are new.
+The interpretation and independence proof here are new. The printed
+signature in §1.1 requires heap equations from §§4.7–4.8. The result
+concerns **Lean's empty-table instance** and leaves S2 with those
+additional equations undecided.
 
 ## Exact judgment
 
