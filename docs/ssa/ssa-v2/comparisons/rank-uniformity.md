@@ -13,8 +13,8 @@ the loop or on the delay until the next mark.
 at `4173ea21042244647d00d42c434f76529d35dc65`. These independent
 results use his [revised SC order and rules][rules]. The proofs adapt
 his finite iteration, loop cutoff and fork–join arguments. The ordinal
-inequality is an additional sufficient condition. **It remains open
-whether the fixed standard axioms always imply the loop equation.**
+inequality is an additional sufficient condition. The [proof from the revised rules](ranked-derivations.md) discharges
+this condition for every derivable standard-heap square.
 
 ## What is compared?
 
@@ -89,11 +89,9 @@ as an infinite run.
 [`rank_fork_join` and `rank_join_fork`][laws] discharge both directions
 using Krishnaswami’s indexed simulations. Expansion picks a fresh ID
 and may rename future allocations. [`no_drop`][example] checks the
-changing-ID example directly on the premise terms. No implication
-from the complete law table to the inequality is assumed or proved.
-A rank drop by itself would refute this sufficient condition. It
-would not refute the loop equation. No standard-heap counterexample
-is asserted, with or without binary choice.
+changing-ID example directly on the premise terms. For a square known only to hold on runs,
+a rank drop would defeat this sufficient condition. It would not by
+itself refute the loop equation.
 
 ## Reproduce
 

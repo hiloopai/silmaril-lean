@@ -5,8 +5,8 @@ delay bounds on finite tests.** For one named schedule, choose a bound
 for each successive mark *before* choosing how many marks to test.
 The proofs of the finite tests may choose unrelated fresh names,
 threads and transitions. Lean constructs one run with infinitely many
-marks. Whether the fixed syntactic axioms always transfer such bounds
-remains open. [Marked checkpoints](mark-uniformity.md) prove the
+marks. The [fixed syntactic axioms](ranked-derivations.md) always transfer
+such bounds. [Marked checkpoints](mark-uniformity.md) prove the
 equation for joined source bodies and a wider class with live children.
 
 **Neel Krishnaswami**, [*ssa-v2*][credit], `notes/concurrent/equations.md`
@@ -85,8 +85,9 @@ proof includes `flip`. Removing it leaves scheduler choices. The
 [finitely branching counter][counter] shows why even deterministic
 internal steps and deterministic marked moves can lose the uniform
 bound when interleaved. It is a separate transition system and
-supplies **no** typed standard-heap counterexample. The unrestricted
-question remains open also for programs without `flip`.
+supplies **no** typed standard-heap counterexample. A square known
+only to be semantically true on runs may lack a derivation. Unrestricted
+uniformity from that premise alone remains open.
 
 ## A conversion equivalent to a map
 
