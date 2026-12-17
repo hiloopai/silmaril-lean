@@ -15,6 +15,9 @@ new author modules and two Silmaril comparisons. The
 [earlier independent proofs](comparisons/total-runs.md) remain in
 `Silmaril.SSA.TotalRuns.Thms`.
 
+For a witness that can vary with each initial state, see Krishnaswami’s
+[pointwise total-closure laws and scheduler theorem](krishnaswami-total-routine.md).
+
 ## P1 · Which program needs a total typing?
 
 Take two closed regions at the same entry. Derive their equation
