@@ -7,7 +7,13 @@ preserve autonomous divergence in any fixed good pool**. From original
 to converted, divergence also transfers at the same observer state
 after arbitrary finite interaction.
 
-**What remains open?** In case (c), the converted loop might add
+For a [terminating private conversion](loop-silent-transfer.md)
+the divergence tests agree after interaction, for arbitrary typed
+rounds. Only original-to-converted marks can still separate the
+loops. With a single outcome, joining children in each original
+round suffices even when feedback erases fresh names.
+
+**With silence alone in case (c),** the converted loop might add
 divergence after interaction, or the loops might differ on infinitely
 many marked observer moves. A separating observer must pass a
 [finite test on the original loop][defs] at **every** depth. If even

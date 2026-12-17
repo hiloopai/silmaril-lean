@@ -88,6 +88,12 @@ exit and both feedback types. The finite-history argument itself
 needs no branching bound. Comparing the loops before binding the
 common exit keeps that exit free of locality restrictions.
 
+[Recording writes](loop-silent-transfer.md) now supplies the
+opposite order for any private terminating conversion. This removes
+the backup premise for a local converted round. With a single
+outcome, a joined original round instead allows an unrestricted
+converted round.
+
 **Still open here.** This does not settle case (c) for arbitrary
 threaded converted rounds with no local representative, or construct
 a forward backup for every silent terminating map. The

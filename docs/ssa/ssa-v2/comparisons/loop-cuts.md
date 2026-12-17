@@ -11,6 +11,11 @@ divergence both ways on the standard heap, and divergence after
 interaction from original to converted. For any remaining separation,
 one fixed observer must allow live original feedback at every depth.
 
+On the standard heap, [terminating private conversions](loop-silent-transfer.md)
+also transfer divergence after interaction both ways and infinitely
+many marks from converted to original. See the three additional
+tests there for the other direction.
+
 [Neel Krishnaswami][notice], *ssa-v2*, `notes/concurrent/ghost.md`,
 lines 237–283 and 315–331 at
 `40205948d21147ae5b2b42aff969102051e0c930`.
