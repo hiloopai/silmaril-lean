@@ -1,10 +1,14 @@
 import importlib.util
+import os
 import re
+from contextlib import chdir
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("ci_targets", HERE / "ci-targets.py")
@@ -13,6 +17,78 @@ spec.loader.exec_module(ci)
 
 # The original scoped list that exceeded the prove client's argv limit.
 PR942 = (HERE / "testdata" / "ci-targets-942.txt").read_text().split()
+
+
+class ProofSourceTests(unittest.TestCase):
+    target = "+Silmaril.SSA.Example.Thms"
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    def setUp(self):
+        self.enterContext(chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        self.git("init", "-q")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.org")
+        self.git("config", "commit.gpgsign", "false")
+        self.write("scripts/input.py")
+        self.git("add", ".")
+        self.git("commit", "-qm", "base")
+        self.git("commit", "--allow-empty", "-qm", "topic")
+        self.enterContext(patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request",
+                                     GITHUB_BASE_REF="main", GITHUB_REF="refs/pull/1/merge"))
+        self.write("Silmaril/SSA/Example/Thms.lean")
+
+    def write(self, path):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text("fixture")
+
+    def merge(self):
+        self.git("add", "-A")
+        sha = self.git("commit-tree", self.git("write-tree"), "-p", "HEAD^", "-p", "HEAD",
+                       "-m", "merge")
+        self.git("reset", "-q", "--hard", sha)
+        os.environ["GITHUB_SHA"] = sha
+
+    def test_requires_clean_pr_merge_and_disjoint_consumers(self):
+        self.write("docs/ssa/example/names.tsv")
+        self.write("tests/ssa/example/Client.lean")
+        self.merge()
+        self.assertTrue(ci.isolated_proof_pr([self.target]))
+        for extra in ("Silmaril", "cexplorer-export", "+Silmaril.Logic.ACL2.Tests", "+Silmaril.X86.ABI",
+                      "+Silmaril.Elf.Corpus.SqliteBuildQueries.Thms", "wasm-opt"):
+            self.assertFalse(ci.isolated_proof_pr([self.target, extra]))
+        for env in ({"GITHUB_EVENT_NAME": "push"}, {"GITHUB_SHA": "0" * 40},
+                    {"GITHUB_BASE_REF": "topic"}, {"GITHUB_REF": "refs/heads/main"}):
+            with patch.dict(os.environ, env):
+                self.assertFalse(ci.isolated_proof_pr([self.target]))
+        self.write("untracked")
+        self.assertFalse(ci.isolated_proof_pr([self.target]))
+        Path("untracked").unlink()
+        Path(".git/shallow").write_text(os.environ["GITHUB_SHA"] + "\n")
+        self.assertFalse(ci.isolated_proof_pr([self.target]))
+
+    def test_scope_excluded_input_still_counts(self):
+        self.write("scripts/new-check.py")
+        self.merge()
+        self.assertFalse(ci.isolated_proof_pr([self.target]))
+
+    def test_logic_proof_and_guide(self):
+        Path("Silmaril/SSA/Example/Thms.lean").unlink()
+        self.write("Silmaril/Proofs/Logic/Lem/Example.lean")
+        self.write("docs/projects/logic/lem-example.md")
+        self.merge()
+        self.assertTrue(ci.isolated_proof_pr(["+Silmaril.Logic.Lem.Example.Thms"]))
+
+    def test_renamed_input_keeps_both_paths(self):
+        Path("scripts/input.py").rename("Silmaril/SSA/Example/Defs.lean")
+        self.merge()
+        self.assertFalse(ci.isolated_proof_pr([self.target]))
+
+    def test_symlink_is_not_an_ordinary_proof(self):
+        Path("Silmaril/SSA/Example/Defs.lean").symlink_to("Thms.lean")
+        self.merge()
+        self.assertFalse(ci.isolated_proof_pr([self.target]))
 
 
 class ChunkTests(unittest.TestCase):
@@ -88,6 +164,26 @@ class MakeScopeTests(unittest.TestCase):
                        "tools/compiler-explorer/tests/test_cexplorer.py",
                        "tools/compiler-explorer/tests/view.test.mjs"]:
             self.assertIn(script, plan)
+
+    def test_only_the_verified_proof_handoff_narrows_sources(self):
+        scope = "+Silmaril.SSA.RVSDG.Theta.Thms"
+        for jobs in (2, 3, 4):
+            default = self.check_plan(scope, fragment=ci.PROVE_CHECK_MAKEFILE, jobs=jobs)
+            proof = self.check_plan(scope, jobs=jobs,
+                                    fragment=ci.PROVE_CHECK_MAKEFILE + ci.PROOF_SOURCE_MAKEFILE)
+            for script in ("scripts/check-layout.sh", "tests/ssa/RVSDG.lean",
+                           "+tests.ssa.RVSDGTheta"):
+                self.assertIn(script, proof)
+            for script in ("tests/acl2/check_dependencies.py", "scripts/check-wasm-sim.py",
+                           "tools/compiler-explorer/tests/test_cexplorer.py",
+                           "tools/corpus/check_sqlite_build_query_inputs.py",
+                           "lps_probes.py", "examples/layout/gen-lean.sh"):
+                self.assertIn(script, default)
+                self.assertNotIn(script, proof)
+        self.assertEqual(ci.check_command(ci.PROOF_SOURCE_MAKEFILE)
+                         .replace(ci.PROOF_SOURCE_MAKEFILE, ""), ci.PROVE_CHECK_COMMAND)
+        with patch.dict(os.environ, CHECK_SOURCE_SET="proof"):
+            self.assertIn("lps_probes.py", self.check_plan(scope))
 
     def test_group_build_is_in_prebuild_and_direct_invocation(self):
         scope = "+Silmaril.SSA.RVSDG.Theta.Thms"

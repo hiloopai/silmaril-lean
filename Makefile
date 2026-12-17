@@ -337,6 +337,13 @@ CHECK_TARGETS += silmaril-parse elf-staged +Silmaril.Formats.Email.Partition.Thm
 RELEASE_BINARIES := wasm-opt wasm-as wasm-dis wasm-merge wasm-shell wasm-ctor-eval wasm-metadce wasm-shell-lean
 
 # The prove handoff supplies a second makefile after a strict build of CHECK_TARGETS.
+# Only that handoff exports the proof source set to recursive groups, after
+# scripts/ci-targets.py checks the complete PR diff and the selected consumers.
+ifeq ($(MAKELEVEL),0)
+override CHECK_SOURCE_SET := all
+else ifneq ($(origin CHECK_SOURCE_SET),environment)
+override CHECK_SOURCE_SET := all
+endif
 check: private override CHECK_BUILD_TARGETS = $(CHECK_TARGETS)
 check:
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-source)
@@ -367,6 +374,9 @@ html-browser-conformance:
 .PHONY: check-source
 check-source:
 	scripts/check-layout.sh
+ifeq ($(CHECK_SOURCE_SET),proof)
+	@echo 'Scoped proof PR: no auxiliary source or process inputs changed.'
+else
 	$(PYTHON) -B tests/acl2/check_dependencies.py
 	$(PYTHON) -B tools/acl2-x86isa/check_frontier_dependencies.py
 	$(PYTHON) -B tests/acl2/check_frontier_dependencies.py
@@ -422,6 +432,7 @@ check-source:
 	$(PYTHON) -I tests/logic/acl2/check_toy_defstobj.py
 	$(PYTHON) -I tests/logic/acl2/test_toy_defstobj.py
 	$(if $(filter cexplorer-export CompilesToExamples,$(CHECK_TARGETS)),,$(MAKE) compiler-explorer-unit-check)
+endif
 
 # The checks that read the completed build run as groups, CHECK_JOBS at a time. Each group keeps
 # its lines in order and owns its outputs. logic-graph-check edits a records file and rebuilds
@@ -495,13 +506,17 @@ x86-abi-check:
 	else echo 'Skipping native System V probe outside Linux x86-64'; fi
 
 check-runtime-core:
+ifneq ($(CHECK_SOURCE_SET),proof)
 	$(MAKE) process-gates
+endif
 	$(if $(filter $(X86_ABI_SCOPE),$(CHECK_TARGETS)),$(MAKE) x86-abi-check)
 	$(if $(filter Silmaril +Silmaril.Servers.Redis.Trace.% +Silmaril.Proofs.Servers.Redis.Trace,$(CHECK_TARGETS)),\
 		$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tools/redis-trace/Demo.lean)
 	$(if $(filter Silmaril +Silmaril.Servers.Redis.Trace.Typed.% +Silmaril.Proofs.Servers.Redis.Trace.Typed,$(CHECK_TARGETS)),\
 		$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tools/redis-trace/TypedDemo.lean)
+ifneq ($(CHECK_SOURCE_SET),proof)
 	examples/layout/gen-lean.sh --check
+endif
 	$(if $(filter Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Numeric.TimeZone.Thms +Silmaril.Numeric.TimeZone.Named.Thms +Silmaril.Numeric.TimeZone.Database.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/datetime-falsehoods/Policy.lean)
 	$(if $(filter Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.% +Silmaril.Formats.TZif.LocalTypes.% +Silmaril.Formats.TZif.Defs,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Numeric.TimeZone.Policy.Thms +Silmaril.Formats.TZif.LocalTypes.Defs +Silmaril.Data.IncludeBytes && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/daylight-saving/Regression.lean)
 	$(if $(filter Silmaril +Silmaril.Logic.ACL2.Dependencies.Defs,$(CHECK_TARGETS)),\
