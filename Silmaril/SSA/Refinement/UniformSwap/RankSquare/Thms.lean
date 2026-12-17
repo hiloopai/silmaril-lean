@@ -30,6 +30,37 @@ variable {J : Set (A × Part 𝔸 W Fml)}
   {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
   {c' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')} {τ : A → A'}
 
+section Composition
+
+variable {D : Finset 𝔸} {p : Part 𝔸 W Fml}
+  {a b : Tree (thrSigF 𝔸 Fml S).R Z} {d e : Z → Tree (thrSigF 𝔸 Fml S).R Y}
+  {Q : Finset 𝔸 → Set (Z × Part 𝔸 W Fml)}
+  (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a)
+  (hE : M.Equivariant) (hI : M.NoInvent) (hsem : ∀ (π : FinPerm 𝔸) φ, ∀ p ∈ sem φ, π • p ∈ sem (π • φ))
+
+include hW hM hE hI hsem
+
+/-- Postcompose by a supported continuation at a single rank. -/
+theorem rank_bind_left (k : Test.{u}) (cmp : RankAt M sem k D a b p)
+    (ds : FunSupports (↑sd : Set 𝔸) d) (base : sd ⊆ D)
+    (safe : M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind a d) p) :
+    RankAt M sem k D (Tree.bind a d) (Tree.bind b d) p :=
+  Proofs.compose_left hW hM hE hI hsem k cmp ds base safe
+
+/-- Change a continuation at every admitted result. A mark may
+precede the handoff, so the postcondition covers all smaller demands. -/
+theorem rank_bind_right (k : Test.{u})
+    (post : ∀ j U, sd ⊆ U → ∀ z r, (z, r) ∈ Q U → supp z ⊆ U →
+      M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) U (d z) r ∧ RankAt M sem j U (d z) (e z) r)
+    (mono : ∀ U V, U ⊆ V → Q U ⊆ Q V) (ds : FunSupports (↑sd : Set 𝔸) d) (base : sd ⊆ D)
+    (head : M.SafeDRev sem Q (fun _ => ∅) D a p)
+    (sa : M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind a d) p)
+    (sb : M.SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind a e) p) :
+    RankAt M sem k D (Tree.bind a d) (Tree.bind a e) p :=
+  Proofs.compose_right hW hM hE hI hsem k (Sys.MarkRank.Proofs.within_of_all post k) mono ds base head sa sb
+
+end Composition
+
 variable {J₀ : Finset 𝔸 → Set (A × Part 𝔸 W Fml)} {x : A}
   (H : UnifHypRev M sem J₀ J' sd c c' τ) (test : RoundRank M sem J₀ sd c c' τ)
   {D : Finset 𝔸} {p : Part 𝔸 W Fml}
