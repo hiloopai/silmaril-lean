@@ -3,6 +3,7 @@ import os
 import re
 from contextlib import chdir
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -89,6 +90,58 @@ class ProofSourceTests(unittest.TestCase):
         Path("Silmaril/SSA/Example/Defs.lean").symlink_to("Thms.lean")
         self.merge()
         self.assertFalse(ci.isolated_proof_pr([self.target]))
+
+    def test_hdd_build_and_kernel_command_travel_together(self):
+        self.merge()
+        targets = [self.target, "+Silmaril.SSA.Other.Thms"]
+        for unaffected in (False, True):
+            with patch.object(ci, "hdd_unaffected", return_value=unaffected):
+                command, build = ci.prove_plan(targets)
+            self.assertIn(ci.PROOF_SOURCE_MAKEFILE, command)
+            self.assertEqual(ci.HDD_KERNEL_CHECK in command, not unaffected)
+            self.assertEqual(list(build), targets if unaffected else [*targets, ci.HDD_KERNEL_TARGET])
+        with patch.object(ci, "hdd_unaffected", side_effect=AssertionError):
+            for other in ("Silmaril", ci.HDD_KERNEL_TARGET):
+                command, build = ci.prove_plan([self.target, other])
+                self.assertEqual(command, ci.PROVE_CHECK_COMMAND)
+                self.assertEqual(build.count(ci.HDD_KERNEL_TARGET), 1)
+
+    def test_hdd_requires_verified_generator_and_positive_dependency_evidence(self):
+        self.assertFalse(ci.hdd_unaffected(self.target))
+        self.write("Silmaril/Machine/HDD/Thms.lean")
+        ids = "\n".join(ci.HDD_GENERATOR.values()) + "\n"
+        for response in ("", self.target + " " + ci.HDD_KERNEL_TARGET, "unknown",
+                         subprocess.TimeoutExpired("scope", 2), FileNotFoundError(), self.target):
+            with patch("subprocess.check_output", side_effect=[ids, response]) as run:
+                self.assertEqual(ci.hdd_unaffected(self.target), response == self.target)
+                self.assertEqual(run.call_args.args[0][-2:], [ci.HDD_KERNEL_TARGET, self.target])
+        with patch("subprocess.check_output", return_value="changed") as run:
+            self.assertFalse(ci.hdd_unaffected(self.target))
+            run.assert_called_once()
+
+    @unittest.skipUnless(shutil.which("cov-lake-cache"), "Lake scope tool not installed")
+    def test_hdd_scope_detects_a_transitive_proof_dependency(self):
+        for name in ("lake-manifest.json", "lean-toolchain"):
+            shutil.copy(HERE.parent / name, name)
+        Path("lakefile.toml").write_text(
+            'name = "silmaril"\n[[lean_lib]]\nname = "Silmaril"\nglobs = ["Silmaril.*"]\n')
+        for module, imports in (
+            ("Machine/HDD/Thms", "public import Silmaril.Prelude.Middle"),
+            ("Prelude/Middle", "import Silmaril.SSA.Example.Thms"),
+            ("SSA/Example/Thms", ""), ("SSA/Other", ""),
+        ):
+            path = Path(f"Silmaril/{module}.lean")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"module\n{imports}\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "import graph")
+        pin = {"scripts/input.py": self.git("rev-parse", "HEAD:scripts/input.py")}
+        with patch.object(ci, "HDD_GENERATOR", pin):
+            for module, unaffected in (("Other", True), ("Example/Thms", False)):
+                Path(f"Silmaril/SSA/{module}.lean").write_text("module\n-- edit\n")
+                self.git("commit", "-qam", "edit")
+                target = "+Silmaril.SSA." + module.replace("/", ".")
+                self.assertEqual(ci.hdd_unaffected(target), unaffected)
 
 
 class ChunkTests(unittest.TestCase):

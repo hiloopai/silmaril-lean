@@ -13,17 +13,22 @@ import sys
 
 LIMIT = 4096
 HDD_KERNEL_TARGET = "+Silmaril.Machine.HDD.Thms"
+HDD_KERNEL_CHECK = "lake env python3 tests/tools/lean-hdd/test_lean_hdd.py --kernel\n"
+# At these Git object IDs the tests use synthetic bytes and generated Lean
+# modules whose only repository import is HDD.Thms. Recheck before refreshing.
+HDD_GENERATOR = {
+    "tools/lean-hdd": "4fcafd07f443f66933017051f70e3522b30f2993",
+    "tests/tools/lean-hdd/test_lean_hdd.py": "11d88b9f612fb8b6e6a8fa064e89d19782f5f369",
+}
 PROVE_CHECK_MAKEFILE = "check: private override CHECK_BUILD_TARGETS :=\n"
 PROOF_SOURCE_MAKEFILE = "check: override export CHECK_SOURCE_SET := proof\n"
 
 
-def check_command(extra=""):
+def check_command(extra="", *, hdd=True):
     return """set -e
 jobs=$1; shift
 make -f Makefile -f - check "CHECK_TARGETS=$*" "CHECK_JOBS=$jobs" <<'MAKE'
-""" + PROVE_CHECK_MAKEFILE + extra + """MAKE
-lake env python3 tests/tools/lean-hdd/test_lean_hdd.py --kernel
-"""
+""" + PROVE_CHECK_MAKEFILE + extra + "MAKE\n" + (HDD_KERNEL_CHECK if hdd else "")
 
 
 PROVE_CHECK_COMMAND = check_command()
@@ -81,6 +86,37 @@ def isolated_proof_pr(targets):
         return False
 
 
+def hdd_unaffected(witness):
+    """On a clean isolated PR, check the generator and its current import closure."""
+    root = HDD_KERNEL_TARGET[1:].replace(".", "/") + ".lean"
+    if not os.path.isfile(root) or os.path.islink(root):
+        return False
+    try:
+        ids = subprocess.check_output(
+            ["git", "rev-parse", *(f"HEAD:{p}" for p in HDD_GENERATOR)], text=True)
+        if ids.splitlines() != list(HDD_GENERATOR.values()):
+            return False
+        # make scope already checked the docs exclusion. Compare the two trees
+        # without another worktree diff. Require a positive result for a known
+        # affected module, never infer independence from an empty response.
+        affected = subprocess.check_output(
+            ["cov-lake-cache", "scope", "--base", "HEAD^1..HEAD", "--exclude", "docs/**",
+             "--", HDD_KERNEL_TARGET, witness], text=True, timeout=2)
+        return affected.split() == [witness]
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return False
+
+
+def prove_plan(targets):
+    proof = isolated_proof_pr(targets)
+    hdd = not proof or not hdd_unaffected(targets[0])
+    command = check_command(PROOF_SOURCE_MAKEFILE if proof else "", hdd=hdd)
+    build_targets = tuple(targets)
+    if hdd and HDD_KERNEL_TARGET not in build_targets:
+        build_targets += (HDD_KERNEL_TARGET,)
+    return command, build_targets
+
+
 def chunks(targets, limit=LIMIT):
     chunk = []
     size = 0
@@ -102,14 +138,7 @@ def run_prove_checks(targets, jobs):
     if not targets:
         raise ValueError("an empty scope must use the source-only make check")
     parts = list(chunks(targets))
-    command = PROVE_CHECK_COMMAND
-    if isolated_proof_pr(targets):
-        command = check_command(PROOF_SOURCE_MAKEFILE)
-    # The HDD kernel check runs after every nonempty scope and imports this module
-    # from generated sources. Provision it without expanding the make check scope.
-    build_targets = tuple(targets)
-    if HDD_KERNEL_TARGET not in build_targets:
-        build_targets += (HDD_KERNEL_TARGET,)
+    command, build_targets = prove_plan(targets)
     from hiloop_common.prove import client
 
     submit_job = client.submit_job
