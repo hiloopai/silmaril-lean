@@ -8,8 +8,9 @@ import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlongSteps.Thms
 /-!
 Silmaril clients of [Neel Krishnaswami](../../../NOTICES/KrishnaswamiSSA/README.md)'s
 `ssa-v2` at `1fa142a65bbc71a2af6027c6ee2c1b26ea4eb172`.
-The program and the partial derivation are his `SC/Std/EqExample.lean`.
-Here we adapt that derivation to total mode, with only full uniformity disabled.
+The programs, partial derivations and equation are his `SC/Std/EqExample.lean`.
+We adapt two derivations to total mode, with only full uniformity disabled,
+and exhibit a returning SC schedule.
 -/
 
 namespace SSA.TotalMode.Client
@@ -166,6 +167,49 @@ theorem transitions (l : ℕ) :
       change l ∉ (∅ : Finset ℕ)
       simp
     exact (Heap.erase_set hn _).symm
+
+private abbrev physical := ((prog3' (𝔸 := ℕ)).den .unit).forget
+private abbrev finished := (Tree.ret (Val.num 7) : Tree (thrSig ℕ (model ℕ).sig).R (Val ℕ))
+private abbrev release (l : ℕ) : Tree (thrSig ℕ (model ℕ).sig).R (Val ℕ) :=
+  Tree.node ⟨.inl (freeA l).kind, l⟩ fun _ => finished
+
+private theorem shape : physical = Tree.node ⟨.inl (allocA (.num 7)).kind, Val.num 7⟩ release := by
+  unfold physical
+  rw [actions]
+  simp only [Tree.forget_bind, Tree.forget_thrF, Tree.forget_ret, Tree.op, Tree.thr_node,
+    Tree.bind_node]
+  congr 1
+  funext l
+  erw [Tree.thr_ret, Tree.ret_bind]
+  unfold release
+  congr 1
+  funext x
+  erw [Tree.thr_ret, Tree.ret_bind]
+
+private theorem actual {a : (model ℕ).sig.Act} {h h' : Heap ℕ} {B : Finset ℕ} {x : (model ℕ).sig.R a}
+    (s : (model ℕ).Mt.Step (Tree.op a) h B (Tree.ret x) h') :
+    (model ℕ).Mt.ActStep a h B x h' := by
+  obtain ⟨O, y, ho, hy, hs, _, hd, eq⟩ := Machine.step_op_iff.mp s
+  rw [Tree.ret_inj eq]
+  exact ⟨O, ho, hy, hs, hd⟩
+
+/-- A concrete schedule of the two actions exits with 7 and the entire heap empty. -/
+theorem returns :
+    ∃ l : ℕ, (model ℕ).Mt.withSched.Exits (run (St.init physical)) emp {l} (.num 7) emp := by
+  obtain ⟨l, hl⟩ := Infinite.exists_notMem_finset (supp (𝔸 := ℕ) (St.init physical))
+  have hc : Supports (↑(supp (𝔸 := ℕ) (PUnit.unit : (model ℕ).env [])) : Set ℕ) physical :=
+    Tree.forget_supports ((prog3' (𝔸 := ℕ)).supports_den .unit)
+  have first := St.tree_init_main ⟨_, hc⟩
+  have second := St.tree_init_main ⟨_, Tree.supports_node_sub (shape ▸ hc) l⟩
+  have alloc : (model ℕ).Mt.PoolStep (St.init physical) emp {l} (St.init (release l)) (store l) :=
+    .base (first.trans (congrArg some shape)) (actual (transitions l).1)
+      (Finset.disjoint_singleton_left.mpr hl)
+  have free : (model ℕ).Mt.PoolStep (St.init (release l)) (store l) ∅ (St.init finished) emp :=
+    .base second (actual (transitions l).2) (Finset.disjoint_empty_left _)
+  have done : (St.init finished).Done (.num 7) :=
+    ⟨Tree.fs_val (s := ∅) fun π _ => Tree.smul_ret π _, by simp [St.init]⟩
+  refine ⟨l, Machine.exits_of_poolExits ?_⟩
+  simpa using Machine.PoolExits.step alloc (.step free (.done done))
 
 end
 end SSA.TotalMode.Client
