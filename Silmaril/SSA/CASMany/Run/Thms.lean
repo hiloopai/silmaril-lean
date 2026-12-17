@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.CASMany.Run.Defs
 import Silmaril.Proofs.SSA.CASMany.Returns
+import Silmaril.Proofs.SSA.CASMany.JoinPath
 
 /-! Arbitrary finite contention on an initialized roster of Neel
 Krishnaswami's increment threads. Each successful CAS linearizes
@@ -9,6 +10,12 @@ one call. Mismatches count as steps but never as writes. -/
 
 public section
 namespace SSA.CASMany
+
+theorem Steps.append {A C M : Type} [DecidableEq A] {step : C → M → Finset A → C → M → Prop}
+    {i j : ℕ} {d e f : C} {m n o : M} {B D : Finset A}
+    (u : Steps step i d m B e n) (v : Steps step j e n D f o) :
+    Steps step (i + j) d m (B ∪ D) f o :=
+  Proofs.append_path u v
 
 open RAV Silmaril.SSA.MixedSCBounds
 variable {A : Type} [DecidableEq A] {l : A} {t k j : ℕ} {s : Finset (Thr A)}

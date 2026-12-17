@@ -89,4 +89,27 @@ theorem forked (n : ℕ) (frame : Mem A) (V : RA.View A) (t : ℕ) (ht : 0 < t) 
   rw [St.threads_init, Finset.card_singleton, Nat.add_comm] at size
   exact ⟨B, τ, W, ra, sc, size, init_ra frame ready ht (RA.View.set_ts_self ..) seen⟩
 
+theorem fork_returns (n j : ℕ) (hj : j < n + 1) (frame : Mem A) (V : RA.View A) (t : ℕ) (ht : 0 < t) :
+    let σ := St.init (spawn l n)
+    let P := V.set l t
+    let m := frame.insert l ⟨Hist.one t ht (.num 0, P)⟩
+    let h := (erase frame).set l (.num 0)
+    let k := n + triangular (n + 1)
+    ∃ B U z, RPoolExitsN9BA (Atomic.mach A) k (σ, Views.init P) m B (.num j) U z ∧
+      (strong A).PoolExitsN k σ h B (.num j) (erase z) ∧ erase z = (erase frame).set l (.num (n + 1)) := by
+  dsimp only
+  obtain ⟨B, τ, W, ra, sc, size, inv⟩ := forked l n frame V t ht
+  have allowed : j < τ.threads.card := size.symm ▸ hj
+  obtain ⟨U, z, exit⟩ := ra_attain inv allowed
+  obtain ⟨e, path, stop, ev⟩ := ra_count.1 exit
+  obtain ⟨_, _, _, ⟨H, eq, log⟩, _⟩ := ra_complete inv path stop
+  have last : erase z = (erase frame).set l (.num (n + 1)) := by
+    rw [eq, (frame_values log frame).1, size]
+  obtain ⟨f, path', stop'⟩ := sc_count.1 (sc_attain (erase frame) inv.roster allowed)
+  have a := ra.append path
+  have b := sc.append path'
+  rw [size, Finset.union_empty] at a b
+  rw [← last] at b
+  exact ⟨B, U, z, ra_count.2 ⟨e, a, stop, ev⟩, sc_count.2 ⟨f, b, stop'⟩, last⟩
+
 end SSA.CASMany.Proofs

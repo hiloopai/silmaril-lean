@@ -35,6 +35,12 @@ theorem bound (v : Valid s b) (r : Run sc b k c) :
     Valid s c ∧ c.writes ≤ b.writes + k ∧ k + c.budget ≤ b.budget :=
   Proofs.bound v r
 
+/-- At every prefix, total comparisons less successful writes counts
+all the retries so far. There is room in the budget for every pending success. -/
+theorem Run.prefix_bound (r : Run sc (initial s) k c) :
+    Valid s c ∧ c.writes ≤ k ∧ k - c.writes ≤ s.card * (s.card - 1) / 2 :=
+  Proofs.prefix_bound r
+
 /-- Every assignment of the old values to workers is attainable at the
 maximum length, even if mismatches can only use the current value. -/
 theorem sharp (sc : Bool) {rank : I → ℕ} (cover : ∀ k < s.card, ∃ i ∈ s, rank i = k) :

@@ -60,4 +60,16 @@ theorem bound (v : Valid s b) (r : Run sc b k d) :
     refine ⟨hd, ?_, by omega⟩
     cases tr <;> simp only [Tally.win, Tally.miss] at hw <;> omega
 
+theorem prefix_bound {n : ℕ} (r : Run sc (initial s) n d) :
+    Valid s d ∧ d.writes ≤ n ∧ n - d.writes ≤ s.card * (s.card - 1) / 2 := by
+  obtain ⟨v, lo, hi⟩ := bound start r
+  refine ⟨v, by simpa [initial] using lo, ?_⟩
+  have tri (j : ℕ) : j ≤ triangular j := by
+    cases j <;> simp [triangular]
+  have reserve : d.pending.card ≤ d.budget := (tri _).trans (Nat.le_add_right _ _)
+  have limit : n + d.budget ≤ triangular s.card := by simpa [initial, Tally.budget] using hi
+  have := v.count
+  rw [← retries]
+  omega
+
 end SSA.CASMany.Proofs

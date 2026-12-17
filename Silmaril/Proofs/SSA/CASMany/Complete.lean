@@ -14,14 +14,11 @@ variable {A : Type} [DecidableEq A] {l : A} {t k : ℕ} {s : Finset (Thr A)}
 private theorem full {sc : Bool} (r : Run sc (initial s) k c) (hs : Roster l s c σ) (stop : σ.Done x) :
     s.card ≤ k ∧ k - s.card ≤ s.card * (s.card - 1) / 2 ∧ c.pending = ∅ ∧ c.writes = s.card ∧
       Results s σ c.value ∧ x = .num (c.value Thr.main) := by
-  obtain ⟨v, lo, hi⟩ := bound start r
+  obtain ⟨v, lo, hi⟩ := r.prefix_bound
   obtain ⟨emp, out⟩ := finished hs v stop
   obtain ⟨w, post⟩ := results hs v emp
-  have len : k ≤ triangular s.card := by
-    simpa [initial, Tally.budget] using (Nat.le_add_right k c.budget).trans hi
-  refine ⟨by simpa [initial, w] using lo, ?_, emp, w, post, out⟩
-  rw [← retries]
-  exact Nat.sub_le_sub_right len _
+  rw [w] at lo hi
+  exact ⟨lo, hi, emp, w, post, out⟩
 
 variable [Infinite A]
 
