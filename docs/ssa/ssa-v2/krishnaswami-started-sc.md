@@ -86,6 +86,15 @@ imports. The `lean/SSA/SC` tree at `99f14096` and `933cfb5a` is
 | [Std/TotClEnd][end] | The guarded premise of one scheduler theorem |
 | [Std/ClosedBelow][below] | Two proofs only. Both scheduler statements are unchanged. |
 
+Replacing the lower-level names alone exposes **22 direct mismatches**.
+These are the bodies of `Ref.CJudg.Safe` and `Ref.TotClLocalEnds`
+and 20 theorem types. Seven more depend on those changes. In
+`Ref.CJudg` they are the bodies of `Valid` and `Sem`, then the
+types of `Sem.valid`, `SafeLvl.safe`, `ValidLvl.valid` and `SemLvl.sem`.
+The seventh is `SC.Std.CDerOn.sound_std`. Its conclusion still says
+`Sem`, so checking its type without checking what `Sem` means misses
+the guard. The two scheduler proofs complete the inventory.
+
 The [inventory][inventory] gives source locations, predecessor names
 and the first affected part of each declaration. The [map][map] replaces
 **31 exact keys**. Keep other mappings, including the lower-level

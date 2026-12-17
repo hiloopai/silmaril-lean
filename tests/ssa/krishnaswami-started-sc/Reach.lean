@@ -70,7 +70,9 @@ private def traceSC (env : Environment) (known : NameHashSet) : IO (Array String
     if known.contains n then continue
     let some c := env.find? n | throw <| IO.userError s!"Missing {n}"
     let kind := if !types.contains n then "proof" else if c.isTheorem then "type" else "value"
-    rows := rows.push s!"{m}\t{line}\t{n}\t{kind}"
+    let refs := c.type.getUsedConstants ++ ((c.value?).map Expr.getUsedConstants).getD #[]
+    let dep := if kind == "proof" then "-" else if refs.any known.contains then "direct" else "indirect"
+    rows := rows.push s!"{m}\t{line}\t{n}\t{kind}\t{dep}"
   unless reached == 132 do throw <| IO.userError s!"Unexpected SC dependency count {reached}"
   return rows
 
@@ -89,8 +91,8 @@ public def main (args : List String) : IO Unit := do
     known := known.insert (`SSA.SC.Pool.GoodCl ++ k)
   let mut expected := #[]
   for line in (← IO.FS.lines inventory).toList.drop 1 do
-    let [m, pos, n, _, kind] := line.splitOn "\t" | throw <| IO.userError "Invalid SC row"
-    expected := expected.push (String.intercalate "\t" [m, pos, n, kind])
+    let [m, pos, n, _, kind, dep] := line.splitOn "\t" | throw <| IO.userError "Invalid SC row"
+    expected := expected.push (String.intercalate "\t" [m, pos, n, kind, dep])
   let actual ← traceSC env known
   unless actual.size == 31 && actual.qsort (· < ·) == expected.qsort (· < ·) do
     throw <| IO.userError "Guarded SC inventory differs"

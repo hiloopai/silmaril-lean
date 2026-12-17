@@ -15,6 +15,7 @@ private def api := `Silmaril.SSA.KrishnaswamiStartedSC
 private def impl := `Silmaril.Proofs.SSA.KrishnaswamiStartedSC
 private def ver := `SSA.V933cfb5a
 private def client := `tests.ssa.«krishnaswami-started-sc».Client
+private def lower := [`SSA.Ref.scTotCl, `SSA.Ref.scRunsTotClSafety, `SSA.SC.Pool.TotCl]
 
 private def get (e : Environment) (n : Name) : IO ConstantInfo := do
   let some c := e.find? n | throw <| IO.userError s!"Missing {n}"
@@ -25,7 +26,7 @@ private def get (e : Environment) (n : Name) : IO ConstantInfo := do
 private def guarded (e : Expr) : Expr :=
   e.replace fun
     | .const n us =>
-      if [`SSA.Ref.scTotCl, `SSA.Ref.scRunsTotClSafety, `SSA.SC.Pool.TotCl].contains n then
+      if lower.contains n then
         some (.const (n.replacePrefix `SSA `SSA.V5f8fd950) us)
       else if [`SSA.TotalMode.Ref.CJudg.Safe, `SSA.TotalMode.Ref.CJudg.Valid,
           `SSA.TotalMode.Ref.CJudg.Sem].contains n then
@@ -53,8 +54,9 @@ private def inventory (pub e : Environment) : IO NameHashSet := do
   let rows ← IO.FS.lines "docs/ssa/ssa-v2/started-sc-reached.tsv"
   let mut seen : NameHashSet := {}
   let mut kinds := #[]
+  let mut direct := 0
   for row in rows.extract 1 rows.size do
-    let [m, _, src, prev, kind] := row.splitOn "\t" | throw <| IO.userError "Invalid source row"
+    let [m, _, src, prev, kind, dep] := row.splitOn "\t" | throw <| IO.userError "Invalid source row"
     let n := src.toName.replacePrefix `SSA ver
     let old := prev.toName
     let owner := (m.toName.replacePrefix `SSA.SC api) ++ (if kind == "value" then `Defs else `Thms)
@@ -65,6 +67,10 @@ private def inventory (pub e : Environment) : IO NameHashSet := do
     kinds := kinds.push kind
     let x ← get e old
     let y ← get e n
+    let refs := x.type.getUsedConstants ++ ((x.value?).map Expr.getUsedConstants).getD #[]
+    let mode := if kind == "proof" then "-" else if refs.any lower.contains then "direct" else "indirect"
+    unless dep == mode do throw <| IO.userError s!"Wrong dependency class at {n}"
+    if mode == "direct" then direct := direct + 1
     unless x.levelParams == y.levelParams && (signature (guarded x.type)).equal (signature y.type) do
       throw <| IO.userError s!"Changed signature for {n}"
     if kind == "value" then
@@ -75,7 +81,7 @@ private def inventory (pub e : Environment) : IO NameHashSet := do
     else
       unless x.isTheorem && y.isTheorem && (x.type == y.type) == (kind == "proof") do
         throw <| IO.userError s!"Wrong change class for {n}"
-  unless names.size == 31 && seen.size == 62 && kinds.count "type" == 25 &&
+  unless names.size == 31 && seen.size == 62 && direct == 22 && kinds.count "type" == 25 &&
       kinds.count "value" == 4 && kinds.count "proof" == 2 do
     throw <| IO.userError "Incomplete SC mapping"
   IO.println "Checked 31 predecessor signatures and four definition values."
