@@ -44,7 +44,8 @@ theorem fork_progress {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml X} {t : 𝔸} {q 
     {r : 𝔸 → Tree (thrSigF 𝔸 Fml S).R X}
     (hG : GoodRev M sem D σ (E.part q)) (ht : σ.pool.val t = some (forkN P Q c r, p)) :
     ∃ D' σ' a pc z, (sys M sem E).step (D, σ, q) (D', σ', q) ∧
-      σ'.pool.val a = some (c, pc) ∧ σ'.lk = σ.lk ∧ FitsAt sem σ' (E.part q) z :=
+      σ'.pool.val a = some (c, pc) ∧ (∃ pp, σ'.pool.val t = some (r a, pp)) ∧
+      σ'.lk = σ.lk ∧ FitsAt sem σ' (E.part q) z :=
   Proofs.fork_progress hG ht
 
 /-- A safe fork with a diverging parent cannot exhibit joint deadlock, even

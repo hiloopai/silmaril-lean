@@ -80,7 +80,8 @@ theorem fork_progress {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml X} {t : 𝔸} {q 
     {r : 𝔸 → Tree (thrSigF 𝔸 Fml S).R X}
     (hG : GoodRev M sem D σ (E.part q)) (ht : σ.pool.val t = some (forkN P Q c r, p)) :
     ∃ D' σ' a pc z, (sys M sem E).step (D, σ, q) (D', σ', q) ∧
-      σ'.pool.val a = some (c, pc) ∧ σ'.lk = σ.lk ∧ FitsAt sem σ' (E.part q) z := by
+      σ'.pool.val a = some (c, pc) ∧ (∃ pp, σ'.pool.val t = some (r a, pp)) ∧
+      σ'.lk = σ.lk ∧ FitsAt sem σ' (E.part q) z := by
   obtain ⟨z, hF⟩ := hG.fits
   rcases trichotomy (M := M) hF ht D with hb | hf | hw | ⟨B, N, σ', hs, hd⟩
   · exact (Tree.bot_ne_node _ _ hb.symm).elim
@@ -89,9 +90,11 @@ theorem fork_progress {D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml X} {t : 𝔸} {q 
   · obtain ⟨z', hF'⟩ := hs.fits hG.fits
     obtain ⟨pc, pp, pp', z₀, a, T', _, _, _, _, _, ha, _, haT, _, _, e⟩ := hs.fork_inv ht
     have hat : a ≠ t := fun eq => ha (eq ▸ hs.mem_pool)
-    refine ⟨_, σ', a, pc, z', EStep.mk hF hs hd, ?_, ?_, hF'⟩
+    refine ⟨_, σ', a, pc, z', EStep.mk hF hs hd, ?_, ?_, ?_, hF'⟩
     · rw [e]
       exact (FMap.val_insert_of_ne _ hat _).trans (FMap.val_insert_self _ _ _)
+    · rw [e]
+      exact ⟨pp', FMap.val_insert_self _ _ _⟩
     · obtain ⟨_, _, rfl⟩ := haT.fork_inv
       rw [e]
       rfl
