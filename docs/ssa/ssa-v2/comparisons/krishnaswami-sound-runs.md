@@ -14,6 +14,9 @@ Krishnaswami wrote both inductions and their specializations. Silmaril
 split the public headers from the proofs, adapted names to the common
 library, and added the clients on 17 December 2026.
 
+For the later induction with a choice of total safety relation, see
+[Which total relation does soundness use?](../krishnaswami-sound-in.md).
+
 ## Proof index
 
 Import [`Silmaril.SSA.KrishnaswamiSoundRuns.Thms`][root] or one of
