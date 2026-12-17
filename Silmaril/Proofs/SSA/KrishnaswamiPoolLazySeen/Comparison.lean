@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiPoolLazySeen.Comparison.Defs
+import Silmaril.SSA.KrishnaswamiPoolLazySeen.Thread.PoolLazy.Thms
 
 /- Independent Silmaril comparison of Neel Krishnaswami's lazy observer
    at dc3d3179 and 93091d3d. See NOTICES/KrishnaswamiSSA. -/

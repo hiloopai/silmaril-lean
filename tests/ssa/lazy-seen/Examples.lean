@@ -37,10 +37,11 @@ private theorem startSupport (sn : Finset ℕ) : Supports (↑sn : Set ℕ) (sta
       FMap.supports_empty, fun π _ => NomSepAlg.smul_emp π, FMap.supports_empty⟩
 
 private theorem given (i : ℕ) : (reply i).given = {i} := by
-  simp [MvLbl.given, SSA.supp_unit, NomSepAlg.supp_emp, supp_none]
+  change {i} ∪ (supp () ∪ (supp (emp : R) ∪ supp (none : Option (Std.Fml ℕ)))) = {i}
+  rw [SSA.supp_unit, NomSepAlg.supp_emp, supp_none]
+  simp
 
-private theorem names (i : ℕ) : (reply i).names = {i} := by
-  simp [MvLbl.names, SSA.supp_unit, NomSepAlg.supp_emp, supp_none]
+private theorem names (i : ℕ) : (reply i).names = {i} := given i
 
 /-- The erased state and a state that has never seen 4 can bind 1 to 4.
 Remembering 4 blocks every binding chain at the same label. -/

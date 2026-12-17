@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiPoolLazySeen.Comparison.Defs
+public import Silmaril.SSA.KrishnaswamiPoolLazySeen.Thread.PoolLazy.Thms
 import Silmaril.Proofs.SSA.KrishnaswamiPoolLazySeen.Comparison
 
 /- Independent Silmaril comparison of Neel Krishnaswami's lazy observer
