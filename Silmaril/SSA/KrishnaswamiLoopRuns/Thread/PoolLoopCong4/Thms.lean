@@ -54,6 +54,7 @@ theorem Gone.reach {E : Env 𝔸 W Fml X} {t : 𝔸} {u u' : Finset 𝔸 × Cfg 
     (h : Gone t u) (hr : (sys M sem E).Reach u u') : Gone t u' :=
   Gone.proof_lr_reach h hr
 
+/-- After the principal is gone, even surviving children cannot produce another result. -/
 theorem Valid.noOut {E : Env 𝔸 W Fml X} {Post : Finset 𝔸 → Set (X × Part 𝔸 W Fml)}
     {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} {t : 𝔸} {u : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q}
     (h : Valid M sem E Post Sp t u) (hg : Gone t u) : NoOut M sem E u :=
@@ -311,6 +312,8 @@ export _root_.SSA.Pool.Valid (noOut)
 end SSA.SC.Pool.Valid
 
 namespace SSA.SC.Pool.LoopHypRuns
+export _root_.SSA.Pool.LoopHypRuns (mk rec hW hM hE hI hsem hJ hJ' hcs hcs' hlam hrho hc hc'
+  hK hJK hN hKJ hle hfin)
 export _root_.SSA.Pool.LoopHypRuns (mono goes_smul goes_supports map_rho_smul goesR_smul goesR_supports
   valid_rounds valid_rounds' valid_dagger valid_dagger' valid_rounds_lam valid_rounds_rho)
 end SSA.SC.Pool.LoopHypRuns

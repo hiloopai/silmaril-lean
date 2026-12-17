@@ -63,6 +63,7 @@ theorem divF_loop_runs (H : LoopHypRuns M sem JL JR K₀ sd c c' lam rho) {F : E
     DivF M sem E F (D_R, σ, q) :=
   proof_lr_divF_loop_runs H hF hmk hstuck hB hd
 
+/-- Transfer autonomous pool divergence at the same observer state `q'`. -/
 theorem divAt_loop_runs (H : LoopHypRuns M sem JL JR K₀ sd c c' lam rho) {T : Tbl 𝔸 W Fml}
     {o : Option Fml} (hsd : sd ⊆ D)
     (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))

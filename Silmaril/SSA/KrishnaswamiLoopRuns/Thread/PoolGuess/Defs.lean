@@ -28,6 +28,7 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A] [Nominal 𝔸 A']
   [Nominal 𝔸 X] [Nominal 𝔸 X'] [Nominal 𝔸 Y] [Nominal 𝔸 Z] [Nominal 𝔸 Z'] {M : Machine 𝔸 S W}
 
+/-- Every reachable configuration has an empty outbox. -/
 def NoOut (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E₁ : Env 𝔸 W Fml X)
     (u : Finset 𝔸 × Cfg 𝔸 S W Fml X × E₁.Q) : Prop :=
   (sys M sem E₁).Always (fun w => ∀ s, w.2.1.out.val s = none) u

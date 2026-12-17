@@ -8,7 +8,7 @@ import Silmaril.Proofs.SSA.KrishnaswamiLoopRuns.Thread.PoolLeRLoopRuns
    Revision 5681a2c5c2862dfde90b9e54086289850220bc8f.
    See docs/ssa/ssa-v2/comparisons/krishnaswami-loop-runs.md. -/
 
-/-! Krishnaswami’s unconditional congruences for the SC order on returning threads. -/
+/-! Krishnaswami’s SC loop congruences for a common growing invariant. -/
 
 @[expose] public section
 
@@ -47,14 +47,17 @@ variable (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivarian
 
 include hW hM hE hI hsem hJ hcs hcs' hc hc' hle
 
+/-- Identity feedback maps and a common invariant discharge the representation conditions. -/
 theorem LoopHypRuns.same_runs : LoopHypRuns M sem J J Set.univ sd c c' id id :=
   LoopHypRuns.proof_lr_same_runs hW hM hE hI hsem hJ hcs hcs' hc hc' hle
 
+/-- Transfer divergence at a given observer state and infinitely many marked moves. -/
 theorem ShowsInfS.dagger_runs {D : Finset 𝔸} {a : A} {p : Part 𝔸 W Fml} (hsd : sd ⊆ D)
     (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) (hm : (a, p) ∈ J D) :
     ShowsInfS M sem (fun _ => ∅) D (Tree.dagger c a) (Tree.dagger c' a) p :=
   ShowsInfS.proof_lr_dagger_runs hW hM hE hI hsem hJ hcs hcs' hc hc' hle hsd ha hm
 
+/-- Pointwise refinement of the run-valid bodies lifts to the five observations of the loops. -/
 theorem LeRet.dagger_runs {D : Finset 𝔸} {a : A} {p : Part 𝔸 W Fml} (hsd : sd ⊆ D)
     (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A)) (hm : (a, p) ∈ J D) :
     LeRet M sem D (Tree.dagger c a) (Tree.dagger c' a) p :=
@@ -62,6 +65,7 @@ theorem LeRet.dagger_runs {D : Finset 𝔸} {a : A} {p : Part 𝔸 W Fml} (hsd :
 
 end Loop
 
+/-- The mutual version of `LeRet.dagger_runs`. -/
 theorem EquivRet.dagger_runs (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
     (hI : M.NoInvent)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))

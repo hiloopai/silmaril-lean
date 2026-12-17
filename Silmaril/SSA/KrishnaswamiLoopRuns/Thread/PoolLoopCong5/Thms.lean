@@ -44,6 +44,7 @@ theorem bdry_inf_stage_runs (H : LoopHypRuns M sem JL JR K₀ sd c c' lam rho) {
           (sys M sem E).Inf (D₂, s₃.2.1.setThr t (Tree.dagger c a₂) p₂, s₃.2.2) :=
   proof_lr_bdry_inf_stage_runs H hB hi
 
+/-- Transfer the existence of an interaction with infinitely many marked moves. -/
 theorem infs_loop_runs (H : LoopHypRuns M sem JL JR K₀ sd c c' lam rho) {D : Finset 𝔸} {a : A} {b : A'}
     {p : Part 𝔸 W Fml} {q : E.Q} {T : Tbl 𝔸 W Fml} {o : Option Fml} (hsd : sd ⊆ D)
     (ha : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A))

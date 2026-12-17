@@ -29,9 +29,13 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A] [Nominal 𝔸 A']
   [Nominal 𝔸 C] [Nominal 𝔸 X] [Nominal 𝔸 Y] [Nominal 𝔸 Z] {M : Machine 𝔸 S W}
 
+/-- The name remains reserved after both the thread and its outbox entry disappear. -/
 def Gone {Q : Type u} (t : 𝔸) (v : Finset 𝔸 × Cfg 𝔸 S W Fml X × Q) : Prop :=
   t ∈ v.1 ∧ v.2.1.pool.val t = none ∧ v.2.1.out.val t = none
 
+/-- Run-valid loop bodies with feedback compared through `lam` and `rho`.
+The mapped rounds are compared at each length. The two finite loop observations
+are premises for transferring the two infinite observations. -/
 structure LoopHypRuns (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (JL : Finset 𝔸 → Set (A × Part 𝔸 W Fml)) (JR : Finset 𝔸 → Set (A' × Part 𝔸 W Fml))
     (K₀ : Set (A × Part 𝔸 W Fml)) (sd : Finset 𝔸)
@@ -56,7 +60,9 @@ structure LoopHypRuns (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml
     ValidRuns M sem (fun D => sumPost Set.univ (JR D)) (fun _ => ∅) D (c' b) p
   hK : ∀ π : FinPerm 𝔸, (∀ a ∈ sd, π a = a) → ∀ a p, (a, p) ∈ K₀ → (π • a, π • p) ∈ K₀
   hJK : ∀ D, JL D ⊆ K₀
+  /-- A left feedback name must be visible in the fixed support, its image or its part. -/
   hN : ∀ a p, (a, p) ∈ K₀ → supp a ⊆ sd ∪ supp (lam a) ∪ supp p
+  /-- Recover the left invariant when the images agree and the entry is supported. -/
   hKJ : ∀ D a b p, sd ⊆ D → (a, p) ∈ K₀ → (b, p) ∈ JR D → lam a = rho b →
     Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) → supp p ⊆ D →
     (a, p) ∈ JL D
