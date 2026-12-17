@@ -92,9 +92,11 @@ lake env lean --run "$t/ClosureAudit.lean" 7 KrishnaswamiTotalSound
 lake env bash -c 'LEAN_PATH="$1:$LEAN_PATH" leanchecker --fresh TotalSound' _ "$out"
 ```
 
-The [ownership check][audit] covers the 29 overrides and the four
-generated names under `PoolTotLaws`, and checks the main proof
-dependencies. Apply the tab-separated overrides after the maps through
+Relative to parent `eae673427254f2f9d243d12bc1c63dbdc9057097`,
+22 declarations are new, `DetThru.conv` changes its type and six
+theorems replace their proofs. The [ownership check][audit] covers
+these 29 overrides and the four generated names under `PoolTotLaws`,
+and checks the main proof dependencies. Apply the tab-separated overrides after the maps through
 `8360033b`, replacing existing keys. The longest matching name prefix
 wins. This increment includes three predicate values and the shape of
 one structure. For this scope the comparison from Lean 4.34.0 to
