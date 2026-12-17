@@ -87,12 +87,22 @@ for all rules (P6) from the closed end theorem (P7).
   resources. The postcondition returns that observation. The
   closure theorem by itself has no uniformity premise.
 
-**Independent Silmaril proof.** [Hereditary pools](comparisons/hereditary-end.md)
+**Independent Silmaril proofs.** The [pool induction](comparisons/hereditary-end.md)
 gives both a closed scheduler triple and nondivergence after any
 finite interaction with a named observer. Supply a fitting pool,
 known names and a hereditary proof with a compatible stop post for
 each live thread. The observer may still move infinitely often.
 The client checks these two behaviors together on initialized heaps.
+
+In [the fork and join example G1](comparisons/total-closure-bounds.md#two-standard-heap-programs),
+the strengthened zero-cell post **holds in both lower closures**.
+It still fails threadwise. A separate held-lock example with a
+missing level refutes unrestricted strengthening in both closures,
+even with fitting starts. For read-only regions valid in T↓ on
+the standard heap, [a test on the input holding](comparisons/total-closure-bounds.md#the-test-on-the-holding)
+allows arbitrary exits. Require starts and either no token or
+an allowed ceiling and lockset satisfying `HeldInv`. This includes
+distinct levels for distinct held locks.
 
 **Later source revisions.** These change the calculus or extend the
 proofs after `2cf150ea`. Names here refer to the author source.
@@ -134,8 +144,12 @@ mode still uses `scTot`. Distinguish two issues in the
 decision’s rationale. A region equation **does** preserve
 pointwise T↓ by `SC.CEqRegRuns.totBelow` at `1d6c8bd4`.
 Whether T↓ survives the other rules of a calculus with
-subsumption is a separate question. X5(c) concerns acquisition
-and sequencing.
+subsumption is a separate question. [Two inputs at one ceiling
+with a common post](comparisons/equal-ceiling-union.md) already
+exclude **one shared** upper tree. X5(c) would have to exclude
+every upper tree at **one input** for acquisition and sequencing.
+Its proposed lock invariant admits two different payloads. The
+standard formula grammar lacks that disjunction.
 
 **Subsequent source results.** These revisions extend the
 `60339516` comparison. Names in this list are relative to
