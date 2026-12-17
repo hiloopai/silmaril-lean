@@ -6,6 +6,9 @@
 [declaration index](../declarations.tsv). The proofs and counterexamples in
 `SSA.ContextsComparison` are new Silmaril contributions.
 
+For the later grammar over partial SC run triples, see
+[filling programs typed on runs](run-cong-holed.md).
+
 ## Adequacy
 
 Compare concurrent model §§5.11–5.13, theorems P4, P6–P7 and T1–T5.
