@@ -168,6 +168,52 @@ theorem CCtxDer.proof_cong_aux {R R₂ : Bool → CRuleD16 → Prop} (hR : ∀ b
     intro r r' he
     exact .congDestroy (hEq _ rfl) (ih he)
 
+theorem CCtxDer.proof_mono {R R₂ : Bool → CRuleD16 → Prop} (hR : ∀ b c, R b c → R₂ b c)
+    {J : CCtxJ T Γ' ξ' l'}
+    (h : CCtxDer 𝒪 𝓔 Ax R L' P' J) : CCtxDer 𝒪 𝓔 Ax R₂ L' P' J := by
+  induction h with
+  | hole => exact .hole
+  | conseq _ hP ih => exact .conseq ih hP
+  | narrowReg _ hL ih => exact .narrowReg ih hL
+  | or _ _ ih ih' => exact .or ih ih'
+  | bot => exact .bot
+  | ex _ ih => exact .ex ih
+  | meet _ _ ih ih' => exact .meet ih ih'
+  | exLab _ ih => exact .exLab ih
+  | frameReg _ F ih => exact .frameReg ih F
+  | effReg _ hL ih => exact .effReg ih hL
+  | subLab _ hM ih => exact .subLab ih hM
+  | narrowLab _ hL ih => exact .narrowLab ih hL
+  | frameLab _ F ih => exact .frameLab ih F
+  | effLab _ hL hM ih => exact .effLab ih hL hM
+  | fst _ ih => exact .fst ih
+  | snd _ ih => exact .snd ih
+  | pairL _ hs ih => exact .pairL ih (hs.mono hR)
+  | pairR hs _ ih => exact .pairR (hs.mono hR) ih
+  | lam φ _ ih => exact .lam φ ih
+  | fixL _ hs ih => exact .fixL ih (hs.mono hR)
+  | fixR hs _ ih => exact .fixR (hs.mono hR) ih
+  | sletLabL _ hs ih => exact .sletLabL ih (hs.mono hR)
+  | sletLabR hs _ ih => exact .sletLabR (hs.mono hR) ih
+  | app _ v ih => exact .app ih v
+  | let_ _ ih => exact .let_ ih
+  | letpair _ ih => exact .letpair ih
+  | op a v e hside hex _ ih => exact .op a v e hside hex ih
+  | opFresh a v e hf hside hex _ ih => exact .opFresh a v e hf hside hex ih
+  | caseL _ hs ih => exact .caseL ih (hs.mono hR)
+  | caseR hs _ ih => exact .caseR (hs.mono hR) ih
+  | sletRegL _ hs ih => exact .sletRegL ih (hs.mono hR)
+  | sletRegR hs _ ih => exact .sletRegR (hs.mono hR) ih
+  | observe e hf ho _ ih => exact .observe e hf ho ih
+  | forkL hΦ hent hP _ hs ih => exact .forkL hΦ hent hP ih (hs.mono hR)
+  | forkR hΦ hent hP hs _ ih => exact .forkR hΦ hent hP (hs.mono hR) ih
+  | join _ ih => exact .join ih
+  | detach he _ ih => exact .detach he ih
+  | newlock hP _ ih => exact .newlock hP ih
+  | acquire _ ih => exact .acquire ih
+  | release _ ih => exact .release ih
+  | destroy _ ih => exact .destroy ih
+
 end Ref
 
 end SSA.Va743ddf4

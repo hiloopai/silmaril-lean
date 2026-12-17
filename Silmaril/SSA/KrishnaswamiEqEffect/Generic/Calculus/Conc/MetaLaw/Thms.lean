@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiEqEffect.Generic.Calculus.Conc.MetaFrame.Thms
-public import Silmaril.SSA.KrishnaswamiStep2.Conc.MetaLaw.Thms
+public import Silmaril.SSA.KrishnaswamiLift.Generic.MetaLaw.Thms
 
 /-!
 Neel Krishnaswami, *ssa-v2*, `lean/SSA/Generic/Calculus/Conc/MetaLaw.lean`
@@ -32,6 +32,11 @@ theorem CDer.subst' (hAx : CAx.SubstClosed Ax) {j : CJudg T 𝓔} (h : CDer 𝒪
 theorem CDer.wk' (hAx : CAx.SubstClosed Ax) {j : CJudg T 𝓔} (h : CDer 𝒪 𝓔 Ax j) (A : S.Ty) :
     CDer 𝒪 𝓔 Ax (j.wk A) :=
   h.wk (Vff77e904.Ref.CLaw.substClosed hAx) A
+
+theorem cDer_iff_noFrame' (hAx : CAx.FrameClosed Ax) (hW1 : NomSepAlg.W1 𝔸 W) {j : CJudg T 𝓔} :
+    CDer 𝒪 𝓔 Ax j ↔ CDerOn 𝒪 𝓔 Ax
+      (fun _ c => c ≠ .frameReg ∧ c ≠ .frameLab ∧ c ≠ .eqFrameReg ∧ c ≠ .eqFrameLab) j :=
+  cDer_iff_noFrame (V2cf150ea.Ref.CLaw.frameClosed hAx) hW1
 
 end Ref
 

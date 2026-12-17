@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiEqEffect.Generic.Calculus.Conc.MetaBeta.Thms
+public import Silmaril.SSA.KrishnaswamiLift.Generic.MetaEff.Thms
 public import Silmaril.SSA.KrishnaswamiRunOrder.Conc.MetaBetaLab.Thms
 
 /-!
@@ -23,10 +24,9 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Interpretation 𝔸 𝒟 W} {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : Specified.Ref.OpSpecs T} {Ax : CAx T}
 
-/-- The join calculation from Krishnaswami’s adjacent `MetaEff.lean`. -/
-theorem CEffAlg.fx_join_eq (𝓔 : CEffAlg T) {Γ : Ctx S} (ε ε' : 𝓔.E Γ) : 𝓔.fx (𝓔.join ε ε') = (𝓔.fx ε).both (𝓔.fx ε') := by
-  show Fx.mk _ _ _ = Fx.mk _ _ _
-  congr 1 <;> exact propext ⟨𝓔.pred_join _ _ _, fun h => 𝓔.pred_join_mk _ _ _ h.1 h.2⟩
+namespace CEffAlg
+export SSA.V2cf150ea.Ref.CEffAlg (fx_join_eq)
+end CEffAlg
 
 def FstInv (𝒪 : Specified.Ref.OpSpecs T) (𝓔 : CEffAlg T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) (μ : Mode)
     {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} (L : LTyR T.parts Γ l) :

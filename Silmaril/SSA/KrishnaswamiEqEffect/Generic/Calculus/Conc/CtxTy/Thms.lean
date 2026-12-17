@@ -50,6 +50,11 @@ theorem CCtxDer.cong_cDer (hlaw : Vff77e904.Ref.CLaw.SubstClosed 𝓔 Ax) {R : B
   (CCtxDer.cong (fun _ _ _ => trivial) (fun _ _ => trivial) trivial (fun _ _ => trivial) hlaw
     he.toOn h).toCDer
 
+theorem CCtxDer.mono {R R₂ : Bool → CRuleD16 → Prop} (hR : ∀ b c, R b c → R₂ b c)
+    {J : CCtxJ T Γ' ξ' l'}
+    (h : CCtxDer 𝒪 𝓔 Ax R L' P' J) : CCtxDer 𝒪 𝓔 Ax R₂ L' P' J :=
+  CCtxDer.proof_mono hR h
+
 end Ref
 
 end SSA.Va743ddf4

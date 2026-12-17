@@ -21,9 +21,9 @@ updates the closed results in `lean/SSA/SC/Std/ClosedBelow.lean` and
 ## Which flag does a rule use?
 
 To type a region `r` at the effect of `s`, supply the original typing of
-`r`, an equation from `r` to `s` at flag `b'`, and the typing of `s`.
+`r`, an equation from `r` to `s` at flag `b'`, and a partial typing of `s`.
 The rule needs permission `R b' .eqEffectReg`. The parallel label rule
-needs `R b' .eqEffectLab` and its original compatibility premise on
+needs `R b' .eqEffectLab` and equality after clearing the effects of the two
 label types. The conclusion is a typing judgement with flag `false` in
 either mode. The equality flag is independent of the partial or total mode.
 The premise at `false` remains available.
@@ -57,6 +57,15 @@ The standard interpretation discharges this obligation on runs.
 Krishnaswami's [lock example][lock] separates pool comparison from term
 equality. It does not establish unsoundness of true-flag transfer.
 
+[Hereditary validity][total] also follows for total region and label
+derivations through `SC.Std.CDerOn.totCl_std` and `totCl_std_lab`.
+They use the same `hU` as the judgement on runs. Krishnaswami's
+`lean/SSA/SC/Std/TotCl.lean` is unchanged at the first pin, but its two
+statements depend on the changed inductive. The same applies to
+[validity below total witnesses][below], [derived rules for fork and
+join][fork], and [standard substitution][subst]. The new derivations
+reuse the preceding effect and law lemmas at `SSA.V2cf150ea`.
+
 In `SSA.V48b69ab8`, `RAV.run_triple_std_noUnif` concludes a **partial**
 triple for the erased program under the standard RA machine.
 `SC.Std.CDerOn.run_tripleTotal_below_std_noUnif` transfers a **total**
@@ -78,7 +87,7 @@ set -eu
 m=Silmaril.SSA.Krishnaswami
 t=tests/ssa/krishnaswami
 d=$(mktemp -d)
-make check CHECK_TARGETS="+${m}EqEffect.Thms +${m}NoUnifEnds.Thms +${m}PartialRo.Thms +${m}Step2.Thms"
+make check CHECK_TARGETS="+${m}EqEffect.Thms +${m}NoUnifEnds.Thms +${m}PartialRo.Thms +${m}Step2.Thms +${m}Switch.Thms +Silmaril.SSA.RunEffects.Heap.Thms"
 lake env lean -DautoImplicit=false -DwarningAsError=true --run "$t/EqEffectAudit.lean" map "$d/overlay.tsv"
 for v in EqEffect NoUnifEnds; do
   lake env leanchecker --fresh "${m}$v.Thms"
@@ -107,7 +116,7 @@ additional affected names inside the 70 files. It also covers earlier
 declarations needed to state or prove the new results, including the
 typed-context, generation and congruence families.
 
-The comparison checks 1,180 header signatures plus the two later
+The comparison checks 1,220 header signatures plus the two later
 signatures, including binder names, explicitness, constructor order,
 indices and recursor rules. It expands generated helpers, translates
 historical names and matches nested projections to their earlier fields.
@@ -135,3 +144,7 @@ registrations and on-demand equation lemmas are outside the signature count.
 [endclient]: ../../../tests/ssa/krishnaswami/NoUnifEnds.lean
 [audit]: ../../../tests/ssa/krishnaswami/EqEffectAudit.lean
 [runner]: ../../../tests/ssa/krishnaswami/check_eq_effect.py
+[total]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Std/TotCl/Thms.lean
+[below]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Std/TotBelow/Thms.lean
+[fork]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/Generic/Calculus/Conc/MetaDerived/Thms.lean
+[subst]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Std/MetaAx/Thms.lean

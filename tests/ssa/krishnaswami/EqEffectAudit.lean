@@ -39,7 +39,7 @@ private def rename (n : Name) : Name := Id.run do
     return (s.replace "SSA.Std." "SSA.Ref.").toName
   let bits := s.splitOn "."
   let versions := ["Designated", "Specified", "RunOrder", "Lockset", "LawRuns", "RelabelSound",
-    "Vff77e904", "V60339516", "V4b3f8f5b", "V63e9a0d7", "Vb0560279", "Vccc6d3b1"]
+    "Vff77e904", "V60339516", "V4b3f8f5b", "V63e9a0d7", "Vb0560279", "V2cf150ea", "Vccc6d3b1"]
   if bits.length > 2 && versions.contains bits[1]! then
     s := String.intercalate "." ("SSA" :: bits.drop 2)
   s := s.replace "SSA.RAV.Atomic.Counting." "SSA.RAV.Atomic."
@@ -235,7 +235,7 @@ private def checkPort (env : Environment) : IO (Array ConstantInfo) := do
   let exported ← importModules #[{module := publicMod ++ `Thms}] {} (level := .exported)
   for c in port do
     unless exported.contains c.name do throw <| IO.userError s!"Missing public export {c.name}"
-  unless port.size == 1180 && forwards == 254 do throw <| IO.userError "Incorrect API coverage"
+  unless port.size == 1220 && forwards == 267 do throw <| IO.userError "Incorrect API coverage"
   IO.println s!"Unique declarations: {port.size} in headers, {forwards} forwarded theorems."
   return port
 
@@ -254,6 +254,31 @@ private def sourceModules : IO (Std.HashMap Name Name) := do
     modules := modules.insert mod row[2]!.toName
   unless modules.size == 70 do throw <| IO.userError "Incomplete module table"
   return modules
+
+private def dependents (after : Environment) (start : NameHashSet) (proofs : Bool) : NameHashSet := Id.run do
+  let mut changed := start
+  -- Track each dependency in the pinned modules, even when the spelling
+  -- of the type stays identical after a change to its inductive family.
+  let mut users : Std.HashMap Name (Array Name) := {}
+  for m in after.header.modules, d in after.header.moduleData do
+    unless (`SSA).isPrefixOf m.module do continue
+    for c in d.constants do
+      let mut uses := if proofs || !c.isTheorem then c.getUsedConstantsAsSet
+        else c.type.getUsedConstants.foldl (fun set n => set.insert n) {}
+      if let .inductInfo i := c then
+        for k in i.ctors do uses := uses.insert k
+      for k in uses do
+        if (`SSA).isPrefixOf (privateToUserName k) then
+          users := users.insert (privateToUserName k) ((users[(privateToUserName k)]?.getD #[]).push (name c))
+  let mut queue := changed.toList.toArray
+  let mut i := 0
+  while i < queue.size do
+    for n in users[queue[i]!]?.getD #[] do
+      unless changed.contains n do
+        changed := changed.insert n
+        queue := queue.push n
+    i := i + 1
+  return changed
 
 private def sourceDelta (before after : Environment) : IO NameHashSet := do
   let mut changed : NameHashSet := {}
@@ -282,26 +307,7 @@ private def sourceDelta (before after : Environment) : IO NameHashSet := do
   unless removed.isEmpty do throw <| IO.userError "Lost declarations"
   let direct := changed.size
   unless direct == 545 do throw <| IO.userError "Direct change count mismatch"
-  -- Track each dependency in the pinned modules, even when the spelling
-  -- of the type stays identical after a change to its inductive family.
-  let mut users : Std.HashMap Name (Array Name) := {}
-  for m in after.header.modules, d in after.header.moduleData do
-    unless (`SSA).isPrefixOf m.module do continue
-    for c in d.constants do
-      let mut uses := c.getUsedConstantsAsSet
-      if let .inductInfo i := c then
-        for k in i.ctors do uses := uses.insert k
-      for k in uses do
-        if (`SSA).isPrefixOf (privateToUserName k) then
-          users := users.insert (privateToUserName k) ((users[(privateToUserName k)]?.getD #[]).push (name c))
-  let mut queue := changed.toList.toArray
-  let mut i := 0
-  while i < queue.size do
-    for n in users[queue[i]!]?.getD #[] do
-      unless changed.contains n do
-        changed := changed.insert n
-        queue := queue.push n
-    i := i + 1
+  changed := dependents after changed true
   let mods ← sourceModules
   let mut wanted : NameHashSet := {}
   for m in after.header.modules, d in after.header.moduleData do
@@ -311,6 +317,18 @@ private def sourceDelta (before after : Environment) : IO NameHashSet := do
         wanted := wanted.insert (name c)
   IO.println s!"{direct} direct changes and {wanted.size - direct} dependents within the 70 files."
   unless wanted.size == 1015 do throw <| IO.userError "Source coverage changed"
+  -- Unchanged source files may still state theorems using the new families.
+  -- Trace types, inductive constructors and definition bodies through all
+  -- compiled source modules, including the earlier generic and standard APIs.
+  let mut seeds : NameHashSet := {}
+  for n in [`SSA.Ref.CDer, `SSA.Ref.CDerOn, `SSA.Ref.CStep,
+      `SSA.Ref.CRule.WithEq, `SSA.Ref.CRule.EqEffFalse] do seeds := seeds.insert n
+  let mut signatures := 0
+  for n in (dependents after seeds false).toList do
+    if (`SSA).isPrefixOf n && !generated n then
+      signatures := signatures + 1
+      wanted := wanted.insert n
+  IO.println s!"{signatures} names depend on the rule families through types or definitions."
   return wanted
 
 -- `consC` was a definition in the earlier marking library. Its
@@ -405,7 +423,8 @@ private def comparePort (env src : Environment) (port : Array ConstantInfo) (cha
     let origin := owner src a.name
     -- The four unrestricted equality declarations sit next to CDer.
     let origin := if origin == `SSA.Generic.Calculus.Conc.Eq then
-      `SSA.Generic.Calculus.Conc.Rules else origin
+      `SSA.Generic.Calculus.Conc.Rules
+    else origin
     let tree := if ends.isPrefixOf c.name then endMod else publicMod
     unless origin.replacePrefix `SSA tree == (owner env c.name).getPrefix do
       throw <| IO.userError s!"Incorrect header for {n}"

@@ -70,7 +70,20 @@ def prepare(repo, folder):
             raise ValueError(f"Source digest mismatch at {path}")
     check_scripts(after)
     changed = set(map(module, paths))
-    roots = changed | {"SSA.SC.Std.ClosedBelow"} | {r["source_module"] for r in table("switch-names.tsv")}
+    roots = changed | {"SSA.SC.Std.ClosedBelow", "SSA.SC.Std.TotCl"} | {r["source_module"] for r in table("switch-names.tsv")}
+    roots.update({
+        "SSA.Generic.Calculus.Conc.CtxTy",
+        "SSA.Generic.Calculus.Conc.Embed",
+        "SSA.Generic.Calculus.Conc.MetaDerived",
+        "SSA.Generic.Calculus.Conc.MetaEtaLab",
+        "SSA.Generic.Calculus.Conc.MetaFix",
+        "SSA.Generic.Calculus.Conc.MetaLaw",
+        "SSA.SC.Conc.MetaStd",
+        "SSA.SC.Std.Ctx",
+        "SSA.SC.Std.EffOrderForkRuns",
+        "SSA.SC.Std.MetaAx",
+        "SSA.SC.Std.TotBelow",
+    })
     patches = compatibility()
     patches["SSA.RA.Atomic.StageOps"] = [(300, "def ", "noncomputable def ")]
     if changed & patches.keys():

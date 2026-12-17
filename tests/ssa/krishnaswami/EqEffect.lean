@@ -101,6 +101,13 @@ theorem typedContext {S : Bool → SSA.Ref.CRuleD16 → Prop}
     TEqAt M (C.plug r) (C.plug s) Q :=
   SC.Std.CEq.teqAt_ctx_std_inner hA1 hEE hA1' hEE' e hC
 
+/-- Transfer the total region and label conclusions to hereditary validity. -/
+theorem totalClosure (hU : ∀ b, R b .fixUnif → (poolEqRuns A).Unif)
+    {l : SSA.Std.sigD16.LTy} {t : CTm (thr A) Γ ξ k (.lab l)} {M : LTyR (thr A).parts Γ l}
+    (hr : Der R (.reg .tot L r P ε)) (ht : Der R (.lab .tot L t M)) :
+    (SSA.Ref.scTotCl (thr A)).ValidReg L r P ∧ (SSA.Ref.scTotCl (thr A)).ValidLab L t M :=
+  ⟨SC.Std.CDerOn.totCl_std hU hr, SC.Std.CDerOn.totCl_std_lab hU ht⟩
+
 /-- Krishnaswami’s lock example separates the pool preorder from term equality. -/
 theorem lockSeparation :
     CEqReg (RunOrder.SC.Std.poolEq A) ltyTop (CTm.choice lockL lockLR) lockLR Assn.top ∧
