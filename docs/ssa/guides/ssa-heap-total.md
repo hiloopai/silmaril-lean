@@ -103,6 +103,10 @@ a fork serialization. The total result gives no
 decision procedure for finding a typing or a
 computable global bound. The [counterexample for other specifications](ssa-total-exits.md)
 explains why the choice of standard specifications matters.
+The [operational characterization](../ssa-v2/comparisons/divergent-exits.md)
+identifies the total domain exactly by unframed nondivergence on
+the partial domain. [Two read-only grades](../ssa-v2/comparisons/read-only-exits.md)
+also allow partial lifting when there are diverging runs.
 
 ## Source correspondence and checks
 

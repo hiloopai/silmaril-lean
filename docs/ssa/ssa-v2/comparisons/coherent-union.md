@@ -65,9 +65,9 @@ formula. The standard example supplies these hypotheses. The
 
 The ceilings differ. Raising the whole-lock ceiling to 1 and admitting
 its updated token on exit lets the subject work on both inputs, as
-the client checks. General amalgamation at a common ceiling remains
-outside this result. This example refutes A∪ for compatible holdings.
-It does not construct a loop or a syntactic typing derivation.
+the client checks. The [two-lock construction](equal-ceiling-union.md)
+refutes A∪ even at a common ceiling when the held locksets differ.
+Neither example constructs a loop or a syntactic typing derivation.
 See the [token-only loop counterexample](uniform-total.md) and the
 [uniform loop theorem under coverage](total-variant-loop.md).
 

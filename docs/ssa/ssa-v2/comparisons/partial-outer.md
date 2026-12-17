@@ -12,7 +12,7 @@ a derivation of this example requires at least one law from each row.
 The other eleven outer laws and every inner rule can be present in
 either case. **Whether the two kinds of law together suffice remains
 open.** This is a question about derivations. The two real schedulers
-have the same executions.
+have [literally equal original trees](original-trees.md), even as children of a fork.
 
 [Neel Krishnaswami][notice] wrote *ssa-v2* and its calculi. See revision
 `80df7eaef18731316a51ccf036a32b6eb662b033`,
@@ -29,7 +29,8 @@ names. Full `LEqv` includes pure uniformity. The flag `true` requests
 outer equations. [One total typing][total] suffices even for the inner
 flag. [Two read-only partial typings](read-only-exits.md) also suffice,
 even with divergence. For arbitrary partial typings, [intermediate typability][uniform] is
-already known. The issue is derivability of the equations.
+already known. The [divergence reduction](divergent-exits.md) restricts
+each equation exactly to inputs where both programs may diverge.
 
 | [Public API][thms] in `Silmaril.SSA.RestrictiveExits.Partial` | Scope |
 | --- | --- |

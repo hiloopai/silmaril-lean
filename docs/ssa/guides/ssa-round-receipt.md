@@ -14,6 +14,11 @@ Under the uniform run order, a second test can force a receipt in the
 *given source schedule*. This works if the earlier outside supplies can
 be changed without changing the final publication.
 
+The [(E2) claim in the third reading](ssa-round-disclosure.md) asks about
+chains of outside takes. An initially hidden cache can become readable
+even under the full round premise. The chain theorem explains when a
+second test can still force a source receipt.
+
 ## A cache that separates the two claims
 
 Import [`Silmaril.SSA.RoundNames.CachedName.Thms`](../../../Silmaril/SSA/RoundNames/CachedName/Thms.lean).
@@ -119,6 +124,11 @@ an edited entry, or a publication may reuse an editable slot. The
 sufficient rules need separate justification in such cases. The result
 covers finite prefixes with unbounded forks and a direct read. It
 does not establish (O), T5, or an infinite family of compatible tests.
+
+The [finite payload substitution theorem](ssa-payload-swap.md) constructs
+the second start for standard formulas that omit the name. It covers
+readable publications through guards and reuse of a slot when the
+outside history transfers no copy of the name.
 
 ## Check the development
 

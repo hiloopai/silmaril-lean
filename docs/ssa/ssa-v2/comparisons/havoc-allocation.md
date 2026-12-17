@@ -7,8 +7,10 @@ See the [notice](../../../../NOTICES/KrishnaswamiSSA/README.md).
 adds the proofs below without changing the calculus.
 
 **Allocation satisfies both laws for arbitrarily large precise heap
-parts. Derivability from the smaller Lean table remains open.**
-Two ways of trying to decide it have sharp limits. Opening the fresh
+parts.** In the smaller Lean table the [exact inner cutoff](havoc-depth.md)
+is one incoming cell for each private response equation. A single
+outer derivation on unbounded inputs remains open. Two ways of
+trying to decide that question have sharp limits. Opening the fresh
 name makes the test false for every predicate admitting a nonempty
 heap. Keeping it private gives a test that every interpretation of
 the full outer law table on the standard model must validate.

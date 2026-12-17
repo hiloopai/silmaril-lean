@@ -16,6 +16,15 @@ theorem matching_projection :
     Projection (X := X) (pool 𝔸 F El) (sc 𝔸 F El) erase (fun d n => Atomic.Chain n ∧ Matches d n) :=
   Proofs.SSA.MixedSCBounds.matching_projection
 
+/-- Any invariant giving literal projection of RA steps suffices for
+equality, since nonfaulting RA already lifts every strong SC run. -/
+theorem out_eq_of_projection {P : St 𝔸 (signature 𝔸 F El) X × Views 𝔸 → Mem 𝔸 → Prop}
+    (up : Projection (pool 𝔸 F El) (sc 𝔸 F El) erase P) (h : P c m)
+    (hn : ¬ RPoolFaults (pool 𝔸 F El) c m) :
+    (outR (pool 𝔸 F El) c m).map (fun O => Option.map (over 𝔸).eraseRun '' O) =
+      (sc 𝔸 F El).withSched.out (run c.1) (erase m) :=
+  Proofs.SSA.MixedSCBounds.out_eq_of_projection up h hn
+
 variable (hn : ¬ RPoolFaults (pool 𝔸 F El) c m) (hc : Atomic.Chain m) (hi : Matches c m)
 include hn hc hi
 

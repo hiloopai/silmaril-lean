@@ -96,6 +96,24 @@ theorem full_of_token {p q : APart A Fam Fml} (tok : q ∈ atTok Fml 1 l Q V) (s
     ∃ t, p.1.2.val l = some (ACell.full Q t) :=
   Proofs.full_of_token tok sub
 
+omit [DecidableEq A] [Infinite A] in
+/-- Recover visibility at the physical names after freshening a path. -/
+theorem visible_of_rename (π : FinPerm A) {m : Mem A} {l : A} {V : RA.View A} {hist : Hist A}
+    (e : (π • m).val (π l) = some ⟨hist⟩) (vis : Visible (π l) hist (π • V)) :
+    ∃ h, m.val l = some ⟨h⟩ ∧ Visible l h V :=
+  Proofs.visible_of_rename π e vis
+
+/-- Whole-token visibility uses only the world's product, atomic reserve and
+publication witnesses. In particular this works with ghost kinds and stronger
+local clauses for atomic operations. -/
+theorem visible_of_parts {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+    {σ : St A S X} {vs : Views A} {d : WData A S (CMem A Fam) Fml X} {r : Reserve A Fam Fml}
+    (prod : BigJoin (d.part g) (wslots σ) z) (valid : r.Valid semR app d.x z.1)
+    (cov : Covered σ vs d r) (hi : i ∈ σ.threads)
+    (full : (d.pt i).1.2.val l = some (ACell.full Q t₀)) :
+    ∃ h, z.1.1.val l = some ⟨h⟩ ∧ h.firstTs = t₀ ∧ h.Chain ∧ Visible l h (vs.view i) :=
+  Proofs.visible_of_parts prod valid cov hi full
+
 /-- A whole-cell thread already sees every timestamp and every coordinate
 of every publication in the physical history. -/
 theorem full_visible (fit : Fits semR app Qm Spm g w)

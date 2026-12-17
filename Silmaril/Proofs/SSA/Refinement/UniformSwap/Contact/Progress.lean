@@ -58,12 +58,26 @@ abbrev Resolved (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (J 
   ∀ v ∈ J, ∀ (ctx : Descendants.Trial M sem sd c v) n, ∃ m ≥ n,
     ∀ w ∈ J, ctx.hit τ m w → CanReplace M sem J c τ ctx.names w
 
+/-- Only one direction at a single context and reservation is needed. -/
+abbrev CanCarry (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (J : Set (A × Part 𝔸 W Fml))
+    (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A')
+    (D : Finset 𝔸) (w : A × Part 𝔸 W Fml) : Prop :=
+  ∀ V, D ∪ supp w.1 ∪ supp w.2 ⊆ V → ∃ R y, Disjoint R V ∧ (y, w.2) ∈ Allowed J (D ∪ R) τ ∧
+    τ y = τ w.1 ∧ Carries M sem D V (V ∪ R) (Tree.dagger c w.1) (Tree.dagger c y) w.2
+
+/-- Only unavoidable contacts need a replacement. Choose the batch
+length separately for each named context. -/
+abbrev Carried (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (J : Set (A × Part 𝔸 W Fml))
+    (sd : Finset 𝔸) (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A') : Prop :=
+  ∀ v ∈ J, ∀ (ctx : Descendants.Trial M sem sd c v) n, ∃ m ≥ n,
+    ∀ w ∈ J, ctx.hit τ m w → CanCarry M sem J c τ ctx.names w
+
 include H hB in
 private theorem one_batch (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁)
     {m : ℕ} (hi : (sys M sem (E.loop M sem c fun _ => False)).Inf
       (here E D σ t (Tree.rounds c m a) p g₁ q))
     (ok : ∀ w ∈ J, Incident M sem {w} c τ E D σ.toTbl t a p (σ.tok.val t) (σ.sansD16 t, g₁, q) m →
-      CanReplace M sem J c τ D w) :
+      CanCarry M sem J c τ D w) :
     Advances H E t D_R σ q := by
   let F := fun _ : E.Q => False
   have f : Invariant sd F := fun _ _ _ h => h
@@ -142,9 +156,14 @@ private theorem one_batch (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.s
       intro j hj
       obtain ⟨⟨_, _⟩, ret⟩ := FMap.mem_dom_iff.mp hj
       exact (kept.here.2.out j _ _ ret).1
-    obtain ⟨_, _, _, merged, sound, known⟩ := merged_prefix H hB side pre
+    obtain ⟨_, ρ, _, merged, sound, known, walk⟩ := merged_prefix H hB side pre
+    have token : supp (ρ.tok.val t) ⊆ D := by
+      rcases tok_at walk start.id with h | h
+      · rw [h]; exact supp_subset fun _ _ => rfl
+      · rw [h]; exact (Cfg.supp_tok_val hB.known.pool).trans hB.sub
     exact ⟨R, y, apart, allow, eq,
-      replace_suffix H merged fl out noThread only sides sound known vz apart cmp (eqz ▸ tail)⟩
+      replace_suffix H merged fl out noThread only sides sound known vz
+        (hB.known.env.mono hB.sub) start.id token cmp (eqz ▸ tail)⟩
   let K := Allowed J (U ∪ R) τ
   have accept := replay R K y guess eq
   let w := next v (z.1 ∪ R) i t r g (Tree.dagger c y)
@@ -154,7 +173,7 @@ private theorem one_batch (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.s
   exact target_progress H (enlarged H hB Finset.subset_union_left) side m win
 
 include H in
-private theorem advance (ok : Resolved M sem J sd c τ)
+private theorem advance (ok : Carried M sem J sd c τ)
     (boundary : BdrySound M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
     (hi : (sys M sem E).Inf (D, σ.setThr t (Tree.dagger c a) p, q)) : Advances H E t D_R σ q := by
   obtain ⟨g, side⟩ := split_sideD16 boundary.thr boundary.fits
@@ -169,7 +188,7 @@ private theorem advance (ok : Resolved M sem J sd c τ)
   exact one_batch H boundary side (ready m ge) clear
 
 include H in
-theorem infs_of_resolved (ok : Resolved M sem J sd c τ)
+theorem infs_of_carried (ok : Carried M sem J sd c τ)
     {T : Tbl 𝔸 W Fml} {o : Option Fml} (hd : sd ∪ supp a ⊆ D) (hx : (a, p) ∈ J)
     (st : Start E D T t p o q) (fit : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))
     (yes : Infs M sem E D (Cfg.one T t (Tree.dagger c a) p o) q) :
@@ -180,6 +199,19 @@ theorem infs_of_resolved (ok : Resolved M sem J sd c τ)
   have ma : (a, p) ∈ Machine.namesPost J D := ⟨hx, st.part⟩
   exact infs_of_advances H (advance H ok) base sa (supports_ret_image H.hτs base sa)
     rfl ma (H.hτJ _ _ _ ma) st fit yes
+
+include H in
+theorem infs_of_resolved (ok : Resolved M sem J sd c τ)
+    {T : Tbl 𝔸 W Fml} {o : Option Fml} (hd : sd ∪ supp a ⊆ D) (hx : (a, p) ∈ J)
+    (st : Start E D T t p o q) (fit : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))
+    (yes : Infs M sem E D (Cfg.one T t (Tree.dagger c a) p o) q) :
+    Infs M sem E D (Cfg.one T t (Tree.dagger c' (τ a)) p o) q := by
+  apply infs_of_carried H _ hd hx st fit yes
+  intro v mem ctx n
+  obtain ⟨m, ge, f⟩ := ok v mem ctx n
+  refine ⟨m, ge, fun w hw hit V names => ?_⟩
+  obtain ⟨R, y, dis, good, eq, cmp⟩ := f w hw hit V names
+  exact ⟨R, y, dis, good, eq, carries_of_equiv H dis cmp⟩
 
 include H in
 theorem infs_of_not_recurs (no : ¬ Recurs M sem J sd c τ)

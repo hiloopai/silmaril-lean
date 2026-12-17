@@ -105,11 +105,12 @@ theorem clear_fit {σ : Config} {z : Owned} (fit : FitsAt (thr ℕ).sem σ (hold
   intro e j
   exact ⟨_, ⟨by simpa using j.1, rfl⟩⟩
 
-theorem fits : Fits (thr ℕ).sem initial (share false) := by
-  let c := run (.count 0)
+theorem fits_payload (v : Val ℕ) (c : (thr ℕ).Tr Unit) :
+    Fits (thr ℕ).sem (Cfg.one ((heldTbl 0 predicate).lkIns 0 (predicate, .free (data v)))
+      2 c (share false) none) (share false) := by
   let σ := Cfg.one (heldTbl 0 predicate) 2 c (share false) none
   have f := fitsAt_held (W := Heap ℕ) (t := 2) (ℓ := 0) (_root_.SSA.Std.precise predicate) c
-  have g : Fits (thr ℕ).sem σ (holding (.num 0)) := by
+  have g : Fits (thr ℕ).sem σ (holding v) := by
     apply change_heap f
     intro e j
     have empty : e = emp := join_func (join_comm (join_emp e)) j
@@ -117,7 +118,10 @@ theorem fits : Fits (thr ℕ).sem initial (share false) := by
     exact ⟨_, join_emp _⟩
   obtain ⟨z, h⟩ := g
   have e : σ.lk.val 0 = some (predicate, .held) := FMap.val_single_self _ _
-  exact (release (.num 0) e).fitsAt_env trivial h
+  exact (release v e).fitsAt_env trivial h
+
+theorem fits : Fits (thr ℕ).sem initial (share false) :=
+  fits_payload (.num 0) _
 
 end Proofs
 end
