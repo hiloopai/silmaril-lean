@@ -1,6 +1,9 @@
 module
 
 public import Silmaril.SSA.RunCong.EqSemRunsRules.Defs
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.SafetyRuns.Thms
+public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolValidNames.Thms
+public import Silmaril.SSA.KrishnaswamiGuarded.Thread.PoolValidSeq.Thms
 public import Silmaril.SSA.RunCong.Interface.Defs
 import Silmaril.Proofs.SSA.RunCong.EqSemRunsRules.Rules
 
@@ -407,4 +410,49 @@ theorem _root_.SSA.SC.CEqRegRuns.seqU {P' P : CAssn T Γ} {φ : Fx} {s s' : CTm 
 
 end Rules
 
+/-! ### Silmaril compatibility, 2026-12-17 -/
+
+variable (E : EqSemRuns T) {l k : S.LTy} (L : LTyR T.parts Γ l)
+
+/-- Both forms use the same names post and the same reservations. -/
+theorem _root_.SSA.SC.CEqRegRuns.iff_reg (r r' : CTm T Γ ξ l .reg) (P : CAssn T Γ) :
+    CEqRegRuns E L r r' P ↔ E.Reg L r r' P := Iff.rfl
+
+/-- Both forms reserve the names of the incoming label argument. -/
+theorem _root_.SSA.SC.CEqLabRuns.iff_lab (t t' : CTm T Γ ξ l (.lab k)) (K : LTyR T.parts Γ k) :
+    CEqLabRuns E L t t' K ↔ E.Lab L t t' K := Iff.rfl
+
+export _root_.SSA.Ref (validRegRuns_retVar validAtRuns_ret validRegRuns_retUnit)
 end SSA.Designated.Ref
+
+namespace SSA.Designated.SC.EqSemRuns
+export _root_.SSA.SC.EqSemRuns
+  (post bindN)
+end SSA.Designated.SC.EqSemRuns
+
+-- Register the rooted source namespaces for designated exports.
+namespace SSA.SC.RelAtRuns
+end SSA.SC.RelAtRuns
+
+namespace SSA.Designated.SC.RelAtRuns
+export _root_.SSA.SC.RelAtRuns
+  (validAt symm trans post refl bind forget narrow frame)
+end SSA.Designated.SC.RelAtRuns
+
+namespace SSA.SC.CEqRegRuns
+end SSA.SC.CEqRegRuns
+
+namespace SSA.Designated.SC.CEqRegRuns
+export _root_.SSA.SC.CEqRegRuns
+  (left symm right trans conseq narrow or bot app let_ letpair case refl of_eq frame ex
+   slet seqT seq seqU iff_reg)
+end SSA.Designated.SC.CEqRegRuns
+
+namespace SSA.SC.CEqLabRuns
+end SSA.SC.CEqLabRuns
+
+namespace SSA.Designated.SC.CEqLabRuns
+export _root_.SSA.SC.CEqLabRuns
+  (left symm right trans sub narrow fst snd pair lam refl of_eq frame slet fix fixUnique
+   iff_lab)
+end SSA.Designated.SC.CEqLabRuns
