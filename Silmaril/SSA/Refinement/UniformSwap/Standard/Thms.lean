@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.Refinement.UniformSwap.Footprint.Thms
 public import Silmaril.SSA.Refinement.UniformSwap.Choices.Thms
-public import Silmaril.SSA.Refinement.UniformSwap.Branching.Thms
+public import Silmaril.SSA.Refinement.UniformSwap.Paths.Thms
 public import Silmaril.SSA.Refinement.UniformDer.Standard.Thms
 
 /-!
@@ -19,7 +19,7 @@ namespace SSA.Designated.SC.Std
 open _root_.SSA.Ref _root_.SSA.Std
 open _root_.SSA.Designated.Ref _root_.SSA.Designated.Ref.UniformDer
 open _root_.SSA.Designated.Ref.UniformSwap
-open Nom Pool SepAlg
+open Nom Pool SepAlg Pool.PoolTraces.History
 open scoped Pointwise ProdAlg
 
 variable {A : Type} [DecidableEq A] [Infinite A] {Γ : Ctx sigD16} {ξ : Comp Γ}
@@ -82,6 +82,30 @@ theorem fixUnif_iff_no_marked :
         a ∈ supp x → a ∉ supp γ ∪ supp y ∪ supp q.1 →
         ¬ Pool.UniformSwap.Signal.marked.isolates (model A).Mt (thr A).sem ((CTm.fix s t).den γ) (supp γ) x q.1 a :=
   feedback_iff_no_marked equivariantD16 noInventD16 Heap.w1 localActD16 pure (validLabel_of_der ds)
+    (validLabel_of_der dt) (validLabel_of_der dt') (validLabel_of_der dh)
+    (sound_rules (j := .lab _ _ _ _) eq) (finiteBranching _)
+
+/-- The seven unconditional inclusions on actual observer histories. -/
+theorem fixUnif_histories
+    {γ : (model A).env Γ} {x : (model A).lab m} {q : LPart A (Heap A) (thr A).Fml} (hx : q ∈ M.at γ x)
+    {D : Finset A} (dx : supp γ ∪ supp x ⊆ D)
+    {E : Pool.Env A (Heap A) (thr A).Fml ((model A).lab l)} [MulAction (FinPerm A) E.Q]
+    {U : Tbl A (Heap A) (thr A).Fml} {i : A} {o : Option (thr A).Fml} {z : E.Q}
+    (start : Start E D U i q.1 o z)
+    (fit : Fits (thr A).sem (Cfg.one U i ((CTm.fix s t).den γ x) q.1 o) (E.part z)) :
+    let σ := Cfg.one U i ((CTm.fix s t).den γ x) q.1 o
+    let σ' := Cfg.one U i ((h.ssubst (.fix s t')).den γ x) q.1 o
+    FiniteInclusion (model A).Mt (thr A).sem E D σ σ' z ∧ Inclusion (model A).Mt (thr A).sem E D σ' σ z :=
+  feedback_histories equivariantD16 noInventD16 Heap.w1 localActD16 pure (validLabel_of_der ds)
+    (validLabel_of_der dt) (validLabel_of_der dt') (validLabel_of_der dh)
+    (sound_rules (j := .lab _ _ _ _) eq) (finiteBranching _) hx dx start fit
+
+/-- A counterexample exists for this square exactly when one observer
+distinguishes two admitted inputs of the source differing by one private
+swap, despite equality of all finite histories. -/
+theorem fixUnif_failure_iff :
+    ¬ CEqLab (poolEq A) L (.fix s t) (h.ssubst (.fix s t')) M ↔ SeparatesSwap M (.fix s t) h :=
+  feedback_failure_iff equivariantD16 noInventD16 Heap.w1 localActD16 pure (validLabel_of_der ds)
     (validLabel_of_der dt) (validLabel_of_der dt') (validLabel_of_der dh)
     (sound_rules (j := .lab _ _ _ _) eq) (finiteBranching _)
 
