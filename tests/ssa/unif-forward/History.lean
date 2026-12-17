@@ -1,10 +1,9 @@
 module
 
-import Silmaril.SSA.KrishnaswamiUnifForward.Historical.PoolLazyFwd.Thms
-import Silmaril.SSA.KrishnaswamiUnifForward.Thread.PoolLazyFwd.Thms
+import Silmaril.SSA.KrishnaswamiUnifForward.Comparison.Thms
 
 /-! Compare two of Neel Krishnaswami's forward relations. See NOTICES/KrishnaswamiSSA.
-These are independent comparison proofs with explicit extra hypotheses. -/
+The comparison at an arbitrary state needs more than the comparison at entry. -/
 
 namespace SSA.Vc314fd3e.SC.Pool.Clients
 
@@ -27,6 +26,17 @@ variable {𝔸 W Fml Y Z Zr : Type u} {S : ActSig.{u}} [DecidableEq 𝔸] [Infin
   {x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)}
   {r : Finset 𝔸 × Cfg 𝔸 S W Fml Zr × (Env.goOn M sem E F d).Q}
   {l : Finset 𝔸 × Cfg 𝔸 S W Fml Z × (Env.lazyOf M sem E G Rs F).Q}
+
+/-- The original obligation uses the actual free set. Apply the independent
+comparison with the original premises and no extra heap or free-set assumption. -/
+theorem originalEntry {D sn : Finset 𝔸} {g : Part 𝔸 W Fml} {o : LibSt 𝔸 S W Fml Y E.Q}
+    {σr : Cfg 𝔸 S W Fml Zr} {σ : Cfg 𝔸 S W Fml Z}
+    (pool : RoundPool τz σr σ) (tbl : σr.toTbl = σ.toTbl)
+    (entry : PreStart M sem E G Rs F D σ g o sn) (fit : Fits sem σ g)
+    (known : Known (Env.goOn M sem E F d) D σr ((LzSt.start S Y g o sn).pool, g, o)) :
+    SSA.V9a240ab8.SC.Pool.FwdAt M sem E own G Rs F τz d 1 [] ⟨∅⟩ (LzSt.start S Y g o sn)
+      (D, σr, ((LzSt.start S Y g o sn).pool, g, o)) (D, σ, Sum.inl (LzSt.start S Y g o sn)) := by
+  exact Comparison.originalStart E own G Rs F τz d D σr σ g o sn pool tbl entry fit known
 
 /-- The state relations coincide when erasure does nothing and the two
 renamed heaps agree. No such agreement is presumed along a whole run. -/
