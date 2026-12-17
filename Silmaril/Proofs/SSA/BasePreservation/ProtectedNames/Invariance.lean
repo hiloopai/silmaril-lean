@@ -12,7 +12,7 @@ namespace SSA.BasePreservation.ProtectedNames.Proofs.Fence
 open Ref SSA.Std Escape
 
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig} {l : sig.LTy}
-  (g : Fence N Γ) (nb : Bool) (L : LTyR (model N) Γ l)
+  {H : Guard N} {m : Mode} (g : Fence H Γ) (nb : Bool) (L : LTyR (model N) Γ l)
 
 private noncomputable def args : {k : sig.LTy} → LTyR (model N) Γ k → LTyR (model N) Γ k
   | _, .top => .top
@@ -39,12 +39,12 @@ private theorem narrow (G F : Assn (model N) Γ) :
   | arr =>
     refine .arr ?_ ⟨And.right, And.right, And.right⟩
     rintro ⟨γ, a⟩ _ ⟨p, f, ⟨⟨hp, e⟩, hg, _, hs⟩, ⟨hf, _, ht⟩, j⟩
-    exact ⟨⟨p, f, ⟨hp, hg⟩, hf, j⟩, e, (join _ j).mpr ⟨hs, ht⟩⟩
+    exact ⟨⟨p, f, ⟨hp, hg⟩, hf, j⟩, e, (H.join _ j).mpr ⟨hs, ht⟩⟩
 
 theorem invariant {P : Assn (model N) Γ} {r : RTm (model N) Γ l .reg} {ε : Fx}
-    (d : Proven (.reg .tot L r P ε)) (ro : ε.ro) (G F : Assn (model N) Γ) (δ : Fx)
-    (h : Proven (.reg .tot (g.lab nb L) r (g.cut P) (grade nb))) :
-    Proven (.reg .tot (g.lab nb (((L.and G).star F).seq δ)) r (g.cut ((P.and G).star F)) (grade nb)) := by
+    (d : Proven (.reg m L r P ε)) (ro : ε.ro) (G F : Assn (model N) Γ) (δ : Fx)
+    (h : Proven (.reg m (g.lab nb L) r (g.cut P) (grade nb))) :
+    Proven (.reg m (g.lab nb (((L.and G).star F).seq δ)) r (g.cut ((P.and G).star F)) (grade nb)) := by
   have a := Der.narrowReg h (g.widen nb L)
   have b := Der.conseq (P' := g.cut P) (readOnly L d ro) (fun _ _ hw => hw.1)
   have c := ExitGuard.region (g.restricts L) a b
