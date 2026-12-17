@@ -78,8 +78,16 @@ the converse (C) of §7.13 as `Pool.DetConv` in
 distinguishes his definition from Silmaril’s proof on the standard heap.
 The [choice rule](../../docs/ssa/ssa-v2/krishnaswami-det-order.md)
 indexes his generic and standard `DetOrder` theorems at this revision.
+The [standard soundness supplement](../../docs/ssa/ssa-v2/krishnaswami-sound-order-converse.md)
+credits his two theorems in section `Conv` of `lean/SSA/SC/Std/SoundRunsOrderLaws.lean`.
 The Git trees are `6f3bb770daa9763c29d761b19701a7cebc10ff17` for
 `lean/` and `4adfbba777e2c874d6894b3e183aeba18b76940d` for `notes/`.
+
+At `54a6cc9d1e617a33fcd017ce324b6fc3eac4483d`, **Neel Krishnaswami**
+defines `DetThru` and proves the base-tree, order, converse and choice
+results of §7.14. The [replay guide](../../docs/ssa/ssa-v2/krishnaswami-det-thru.md)
+indexes his four files under `lean/SSA/SC/Thread/` and separates his
+proofs from the independent Silmaril development and clients.
 
 ## CAS lock and counter
 

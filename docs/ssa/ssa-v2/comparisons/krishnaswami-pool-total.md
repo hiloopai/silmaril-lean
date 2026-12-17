@@ -14,6 +14,9 @@ declarations and proofs indexed here at
 at both revisions. Silmaril split headers from proofs, adapted shared
 names and added the clients on 17 December 2026.
 
+For the related question of replay from a prescribed solo return, see
+[sequencing and iteration in §7.14](deterministic-done-bind.md).
+
 ## Get the return bound
 
 Import [`Silmaril.SSA.KrishnaswamiPoolRunsTot.Thms`][all].

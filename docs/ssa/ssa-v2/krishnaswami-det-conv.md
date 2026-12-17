@@ -40,8 +40,11 @@ machine equivariance, no invention of names, equivariant formula
 semantics and (I0), which excludes a step returning `some ∅`.
 The standard instance supplies all six laws and uses
 [`DetR.standard_iff`](krishnaswami-det-runs-thread.md) to recover a
-single deterministic base bound. This proof leaves (C) open for
-general inductive bounds without that reduction.
+single deterministic base bound. For a proof by induction
+without that reduction, use
+[`SSA.Pool.detConv_of_progress`](comparisons/deterministic-through.md)
+under the same six laws. `SSA.Pool.reverse_of_inductive` needs only
+quiet nondivergence at fitting starts and omits part support.
 
 ## How one finite exit suffices
 
