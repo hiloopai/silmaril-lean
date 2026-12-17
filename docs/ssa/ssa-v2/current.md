@@ -270,6 +270,8 @@ overviews, the Lean guide and the theorem list.
 **Earlier RA plan** ·
 `d92c7ea60350d4e818fe68f39d23bc43f1a14b41`, notes tree
 `cac87dd0c9d5674af813ec2d1aee886a9be4819d`.
+This commit adds only the [RA scheduler plan](#ra-validity-and-open-observers)
+in `total-runs.md` §5.2. The O1 and O2 discussion in §4 is unchanged.
 Between `63e9a0d7` and this plan the only new Lean module is
 [`SC/Thread/PoolTotLevels`](delta-pool-levels.tsv) (X4) at
 `95e9c8ce9ffb4a0ef2b90529e09df2e79f50fad2`.
@@ -1408,28 +1410,37 @@ at `ccc6d3b1`, even after the [RA-R1 proofs](#ra-validity-and-open-observers).
 | T-lv · T-fin with the lock levels respected | [Krishnaswami’s X4 theorem](comparisons/krishnaswami-pool-levels.md) compares immediate return with acquiring two whole free locks and releasing them in reverse order. Both protect only the empty part. If their levels fail to decrease, equality holds yet every threadwise total post fails on the four operations. Silmaril’s `standardX4` exhibits a completed heap run. The theorem omits creation and destruction. |
 | T↓ · Refinement of a tree with the existing total triple | At fixed environment and argument, a pointwise tree can depend on the holding, including the obligation token. A uniform tree must work on every admitted holding. The proposal allows semantic trees with no syntax witness. |
 
-**[O1 and O2 fail under the token-only test](comparisons/uniform-total.md).**
-Silmaril’s examples use the standard heap. A held lock's level is
-absent from the entry lockset. Such an input fits an observer but
-fails `HeldInv`. These are counterexamples to closure of the
-semantic premises.
+**[O1 fails for uniform witnesses. O2 can fail even pointwise.](comparisons/uniform-total.md)**
+Import `Silmaril.SSA.UniformTotal.Thms` from
+[#13136](https://github.com/hiloopai/silmaril-lean/pull/13136).
+In `SSA.Pool.TotalBounds`, `Uniform` chooses the tree before the
+holding, `Pointwise` chooses it after the holding, and both require
+`Bounds` at every supporting reservation. `Lab` uses the uniform
+test at each environment and label argument. In both examples a
+held level is absent from the entry lockset. The input fits an
+observer but violates `HeldInv`.
 
 - **O1, uniform iteration.** At `95e9c8ce` Krishnaswami sketches
   a recursive witness `W n x` if the next variant is determined
   by `n` and the value going round. This gives a candidate at
   each **fixed** initial variant. The conclusion hides that
-  variant. In Silmaril’s `no_common` the body exits immediately.
-  Both variant slices have witnesses, yet no tree can meet the
-  two exit-lockset tests on the same physical part. The failure
-  is already at the union of the input slices (A∪). The example
-  still has a pointwise witness.
-- **O2, read-only invariance.** Silmaril's `no_bound` excludes
-  every witness even pointwise. With fitting starts, W1 and
+  variant. In `Example.no_common` the body exits immediately.
+  Each slice has a witness. After hiding, one tree would have
+  to meet conflicting exit-lockset tests on the same physical
+  part. `Example.fixed_ceiling` tests both at ceiling 1 and the
+  empty lockset. `Example.loop_pointwise` still supplies a tree
+  per holding. The failed inference is uniform `fixTotal` at
+  the initial union.
+- **O2, read-only invariance.** `Example.no_bound` excludes
+  every witness for the strengthened return at one input,
+  giving `Example.not_pointwise`. With fitting starts, W1 and
   lockset-insensitive exits, `pointwise_roInv` supplies a
-  return witness. On the standard heap `pointwise_roInv_held`
-  also covers arbitrary exits when each token admits a compatible
-  lockset or is absent. See the [partial lockset rule](comparisons/partial-locksets.md)
-  for the different test in partial mode.
+  return witness. On the standard heap `track` preserves the
+  extra recorded levels. `pointwise_roInv_held` allows arbitrary
+  exits when each token admits a compatible lockset or is absent.
+  See the [partial rule](comparisons/partial-locksets.md) and
+  [the later T↓ proof](comparisons/total-closure-bounds.md), which
+  allows the witness to use a larger reservation.
 
 **[A sufficient condition for uniform iteration](comparisons/total-variant-loop.md)**
 is `VariantLoop.Cover`. At each argument, cover the initial
@@ -1440,7 +1451,7 @@ only names from the environment. `fix_std` constructs a
 supported upper tree by well-founded recursion on these
 indices. The body witnesses can depend on the ghost.
 
-**[Combining witnesses fails even for compatible holdings (O1(c))](comparisons/coherent-union.md).**
+**[Amalgamation (A∪) fails even for compatible holdings (O1(c))](comparisons/coherent-union.md).**
 Silmaril proves Krishnaswami’s proposed lock counterexample.
 Take and release a level-zero lock protecting the empty part.
 On the unheld whole at ceiling 0, returning immediately is a
@@ -1461,8 +1472,14 @@ Two further independent heap proofs rule out common witnesses.
   For this pair a positive ceiling suffices. Uniform iteration
   fails even with compatible holdings.
 
-These results concern uniform witnesses. Pointwise composition
-and strict separation on **derivable** programs are different questions.
+**Scope of the later manuscript claim.** At `aa55df56`, §10.2(e)
+calls O1 false for T↓. Its one-round argument excludes a **uniform**
+tree. Each input still has an upper tree, so this argument leaves
+general pointwise iteration unresolved. Conversely, knowing the
+next variant in §4(a) does not select a common initial witness.
+Krishnaswami proves [iteration for hereditary T⇓](krishnaswami-total-closures.md#sequencing-and-loops-o1)
+without that selection. These are semantic tests. The negatives
+give no underivability result for the original typing rules.
 
 **Krishnaswami [proves P1 and P2](krishnaswami-total-runs.md)** at
 `2a6dc9b0`. For a closed equation and a total typing of its
