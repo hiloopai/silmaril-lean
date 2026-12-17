@@ -45,7 +45,8 @@ theorem stop_cases {b : 𝔸} (h : Move sem σ g (.node (.stop b p)) σ' g') (hf
 
 section Runs
 
-variable [∀ k, Nominal 𝔸 (S.Ret k)] {M : Machine 𝔸 S W} {E : Env 𝔸 W Fml X}
+variable [∀ k, Nominal 𝔸 (S.Ret k)] {M : Machine 𝔸 S W} {t : 𝔸} {D : Finset 𝔸}
+  {E : Env 𝔸 W Fml X}
   {s s' : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q}
 
 /-- A finite run cannot create a run token with no entry and a nontrivial formula.
@@ -69,7 +70,7 @@ theorem token_ids (h : (sys M sem E).Reach s s') (ids : s.2.1.tok.dom ⊆ s.2.1.
   Proofs.token_ids h ids
 
 variable [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] [MulAction (FinPerm 𝔸) E.Q]
-  {D : Finset 𝔸} {t : 𝔸} {q : E.Q}
+  {q : E.Q}
 
 /-- From a fitting start under (F), all keys of parts accumulating in the rest
 belong to the initial domain. Run-token slots have live or returned IDs. -/
@@ -81,12 +82,12 @@ theorem slots_of_start (hF : TokNamed sem) {o : Option Fml} {c : Tree (thrSigF �
 
 end Runs
 
-open SSA.V2a3fbcd1.SC.Pool (LzSt LzThr LzBd lzOf)
-open SSA.V2a3fbcd1.SC.Pool.Env (rest lazy)
+open SSA.V2a3fbcd1.SC.Pool (LzBd lzOf)
+open SSA.V2a3fbcd1.SC.Pool.Env (lazy)
 variable {Y : Type u} {E : Env 𝔸 W Fml Y}
-  {G D₀ D D' B N : Finset 𝔸} {hid : E.Q → Finset 𝔸}
+  {G D B N : Finset 𝔸} {hid : E.Q → Finset 𝔸}
   {Rs : X → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop} {F : E.Q → Prop}
-  {x y : LzSt 𝔸 S W Fml Y E.Q} {acc : Bool} {l : MvLbl 𝔸 W Fml X}
+  {acc : Bool} {l : MvLbl 𝔸 W Fml X}
 variable [∀ i, Nominal 𝔸 (S.Arg i)] [∀ i, Nominal 𝔸 (S.Ret i)] [Nominal 𝔸 Y] [Nominal 𝔸 X]
   [MulAction (FinPerm 𝔸) E.Q] {M : Machine 𝔸 S W}
 
@@ -97,6 +98,18 @@ variable {q q' : (lazy M sem E G hid Rs F).Q}
 theorem guarded_eq : guarded M sem E G hid Rs F =
     (guardedRest M sem E G hid Rs F).late sem (LzBd (S := S) (Y := Y) (Z := X)) :=
   Proofs.guarded_eq
+
+/-- The only additional permission check is on a stop. No binding move can stop. -/
+theorem permission_iff :
+    (guarded M sem E G hid Rs F).move q B N l acc q' ↔
+      (lazy M sem E G hid Rs F).move q B N l acc q' ∧
+        (∀ a p, l = .node (.stop a p) → SSA.SC.Pool.stripTok (lzOf q).priv p = p) :=
+  Proofs.permission_iff
+
+/-- The restricted observer retains the namedness of the historical one. -/
+theorem named (h : (lazy M sem E G hid Rs F).Named D) :
+    (guarded M sem E G hid Rs F).Named D :=
+  Proofs.named h
 
 /-- At a reachable state, the actual pool move ensures that the original permission
 passes the stop check, with the same label, made and learned sets, mark and successor. -/
@@ -111,12 +124,20 @@ theorem permit (hF : TokNamed sem) (hfit : FitsAt sem s.2.1 ((lazy M sem E G hid
   Proofs.permit hF hfit hs hn hk hw hr hf hm per
 
 /-- From an initially fitting pool with supported whole and no rest-private keys,
-the two systems agree throughout every run. The other threads need no support bound. -/
+the two systems agree under (F) if the initial domain contains the stand-ins
+and names the observer. There is no support bound on the trees. -/
 theorem simulate (hF : TokNamed sem) (hf : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
     (hs : Supports (↑s.1 : Set 𝔸) z) (hn : (lazy M sem E G hid Rs F).Named s.1)
     (hk : (lzOf s.2.2).priv = ∅) (hw : (lzOf s.2.2).wait ⊆ s.1) :
     RunAgreement (sys M sem (lazy M sem E G hid Rs F)) (sys M sem (guarded M sem E G hid Rs F)) s :=
   Proofs.simulate hF hf hs hn hk hw
+
+/-- Without any initial nontrivial orphan, agreement allows arbitrary private
+keys. It needs neither (F) nor a named observer. -/
+theorem simulate_no_orphan (hf : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
+    (no : ∀ a Q, ¬ NontrivialOrphan sem s.2.1.toTbl z a Q) :
+    RunAgreement (sys M sem (lazy M sem E G hid Rs F)) (sys M sem (guarded M sem E G hid Rs F)) s :=
+  Proofs.simulate_no_orphan hf no
 
 /-- At a fitting one-thread start, no support of the tree or absence of orphan tokens
 is required. At a lazy start the private set is empty by definition. -/

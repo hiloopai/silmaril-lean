@@ -57,4 +57,11 @@ def guarded (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
   let R := guardedRest M sem E G hid Rs F
   { lazy M sem E G hid Rs F with move := (R.late sem (LzBd (S := S) (Y := Y) (Z := X))).move }
 
+/-- The observer states and their permutation action are unchanged. -/
+instance guardedMulAction (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+    (E : Env 𝔸 W Fml Y) [MulAction (FinPerm 𝔸) E.Q] (G : Finset 𝔸) (hid : E.Q → Finset 𝔸)
+    (Rs : X → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop) (F : E.Q → Prop) :
+    MulAction (FinPerm 𝔸) (guarded M sem E G hid Rs F).Q :=
+  inferInstanceAs (MulAction (FinPerm 𝔸) (lazy M sem E G hid Rs F).Q)
+
 end SSA.Pool.StopOrigin

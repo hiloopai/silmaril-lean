@@ -51,6 +51,7 @@ omit [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] in
 private theorem shown_disjoint : Disjoint (tk x.shown) x.priv := by
   simp only [LzSt.shown, tk, stripTok, markHeld, FMap.mapOn, FMap.without, Finset.disjoint_union_left]
   exact ⟨⟨Finset.sdiff_disjoint, Finset.sdiff_disjoint⟩, Finset.sdiff_disjoint⟩
+
 variable [∀ i, Nominal 𝔸 (S.Arg i)] [∀ i, Nominal 𝔸 (S.Ret i)] [Nominal 𝔸 Y] [Nominal 𝔸 X]
   [MulAction (FinPerm 𝔸) E.Q] {M : Machine 𝔸 S W}
 
@@ -59,11 +60,14 @@ variable {q q' : (lazy M sem E G hid Rs F).Q}
 
 private theorem bd_no_stop (bd : LzBd x l y) (eq : l = .node (.stop a p)) : False := by
   cases bd with
-  | one _ h _ _ | more _ _ h _ => simp [eq, MvLbl.given, Lbl.given] at h
+  | one _ h _ _ | more _ _ h _ =>
+    subst l
+    exact Finset.notMem_empty _ h
 
-theorem permit (hF : TokNamed sem) (hfit : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
-    (hs : Supports (↑s.1 : Set 𝔸) z) (hn : (lazy M sem E G hid Rs F).Named s.1)
-    (hk : (lzOf s.2.2).priv = ∅) (hw : (lzOf s.2.2).wait ⊆ s.1)
+private theorem add_check (hfit : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
+    (init : (∀ a Q, ¬ NontrivialOrphan sem s.2.1.toTbl z a Q) ∨
+      (TokNamed sem ∧ Supports (↑s.1 : Set 𝔸) z ∧ (lazy M sem E G hid Rs F).Named s.1 ∧
+        (lzOf s.2.2).priv = ∅ ∧ (lzOf s.2.2).wait ⊆ s.1))
     (hr : (sys M sem (lazy M sem E G hid Rs F)).Reach s (D, σ, q))
     (hf : FitsAt sem σ ((lazy M sem E G hid Rs F).part q) z')
     (hm : Move sem σ ((lazy M sem E G hid Rs F).part q) l σ' ((lazy M sem E G hid Rs F).part q'))
@@ -76,27 +80,68 @@ theorem permit (hF : TokNamed sem) (hfit : FitsAt sem s.2.1 ((lazy M sem E G hid
     · exact strip_eq (shown_disjoint.mono_left (tk_subset_left (join_comm j)))
     · exact strip_eq (by change Disjoint (∅ ∪ ∅ ∪ ∅ : Finset 𝔸) _; simp)
     · have src := of_reach hr hfit hf ho
+      rcases init with no | ⟨hF, hs, hn, hk, hw⟩
+      · exact (no _ _ src).elim
       have suppQ := tok_support hs src.token
-      have init : Keys s.1 s.1 (lzOf s.2.2) := ⟨subset_rfl, by erw [hk]; simp, hw, by erw [hk]; simp, by erw [hk]; simp⟩
-      have keys := init.reach hn hr
+      have keys₀ : Keys s.1 s.1 (lzOf s.2.2) := by
+        refine ⟨subset_rfl, ?_, hw, ?_, ?_⟩ <;> erw [hk] <;> simp
+      have keys := keys₀.reach hn hr
       exact strip_eq (keys.fresh.symm.mono_left ((tk_subset_supp p).trans ((hF Q p hp).trans suppQ)))
   · obtain ⟨v, bd, mv, ok⟩ := per
     exact ⟨v, bd, ⟨mv, fun _ _ eq => (bd_no_stop bd eq).elim⟩, ok⟩
   · exact per
   · exact per
 
-theorem erase (p : (guarded M sem E G hid Rs F).move q B N l acc q') :
-    (lazy M sem E G hid Rs F).move q B N l acc q' := by
-  rcases q with x | v <;> rcases q' with y | u
-  · exact p.1
-  · obtain ⟨b, bd, mv, ok⟩ := p
-    exact ⟨b, bd, mv.1, ok⟩
-  · exact p
-  · exact p
-
-theorem simulate (hF : TokNamed sem) (hf : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
+theorem permit (hF : TokNamed sem) (hfit : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
     (hs : Supports (↑s.1 : Set 𝔸) z) (hn : (lazy M sem E G hid Rs F).Named s.1)
-    (hk : (lzOf s.2.2).priv = ∅) (hw : (lzOf s.2.2).wait ⊆ s.1) :
+    (hk : (lzOf s.2.2).priv = ∅) (hw : (lzOf s.2.2).wait ⊆ s.1)
+    (hr : (sys M sem (lazy M sem E G hid Rs F)).Reach s (D, σ, q))
+    (hf : FitsAt sem σ ((lazy M sem E G hid Rs F).part q) z')
+    (hm : Move sem σ ((lazy M sem E G hid Rs F).part q) l σ' ((lazy M sem E G hid Rs F).part q'))
+    (per : (lazy M sem E G hid Rs F).move q B N l acc q') :
+    (guarded M sem E G hid Rs F).move q B N l acc q' := by
+  exact add_check hfit (.inr ⟨hF, hs, hn, hk, hw⟩) hr hf hm per
+
+theorem permission_iff :
+    (guarded M sem E G hid Rs F).move q B N l acc q' ↔
+      (lazy M sem E G hid Rs F).move q B N l acc q' ∧
+        (∀ a p, l = .node (.stop a p) → SSA.SC.Pool.stripTok (lzOf q).priv p = p) := by
+  rcases q with x | v <;> rcases q' with y | u
+  · exact Iff.rfl
+  · constructor
+    · rintro ⟨w, bd, mv, ok⟩
+      exact ⟨⟨w, bd, mv.1, ok⟩, fun _ _ eq => (bd_no_stop bd eq).elim⟩
+    · rintro ⟨⟨w, bd, mv, ok⟩, _⟩
+      exact ⟨w, bd, ⟨mv, fun _ _ eq => (bd_no_stop bd eq).elim⟩, ok⟩
+  · refine ⟨fun per => ⟨per, ?_⟩, And.left⟩
+    intro a p eq
+    cases per.2.2.2.1.symm.trans eq
+  · exact ⟨False.elim, And.left⟩
+
+theorem named (h : (lazy M sem E G hid Rs F).Named D) :
+    (guarded M sem E G hid Rs F).Named D := by
+  refine ⟨h.part, ?_, ?_, ?_, ?_⟩
+  · intro π hπ q B N l m q' per
+    obtain ⟨old, check⟩ := permission_iff.mp per
+    apply permission_iff.mpr
+    refine ⟨h.move π hπ _ _ _ _ _ _ old, ?_⟩
+    intro a p eq
+    have e : l = .node (.stop (π⁻¹ a) (π⁻¹ • p)) := by
+      have t := congrArg (π⁻¹ • ·) eq
+      rw [inv_smul_smul] at t
+      exact t
+    have k := congrArg (π • ·) (check _ _ e)
+    rw [SSA.SC.Pool.stripTok_smul, smul_inv_smul] at k
+    cases q <;> exact k
+  · intro _ _ _ _ _ _ per; exact h.known _ _ _ _ _ _ (permission_iff.mp per).1
+  · intro _ _ _ _ _ _ _ gs hs per
+    exact h.made _ _ _ _ _ _ _ gs hs (permission_iff.mp per).1
+  · intro _ _ _ _ _ _ per; exact h.fresh _ _ _ _ _ _ (permission_iff.mp per).1
+
+private theorem agreement (hfit : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
+    (init : (∀ a Q, ¬ NontrivialOrphan sem s.2.1.toTbl z a Q) ∨
+      (TokNamed sem ∧ Supports (↑s.1 : Set 𝔸) z ∧ (lazy M sem E G hid Rs F).Named s.1 ∧
+        (lzOf s.2.2).priv = ∅ ∧ (lzOf s.2.2).wait ⊆ s.1)) :
     RunAgreement (sys M sem (lazy M sem E G hid Rs F)) (sys M sem (guarded M sem E G hid Rs F)) s := by
   let U := sys M sem (lazy M sem E G hid Rs F)
   let V : Sys (Finset 𝔸 × Cfg 𝔸 S W Fml X × (lazy M sem E G hid Rs F).Q) :=
@@ -105,11 +150,11 @@ theorem simulate (hF : TokNamed sem) (hf : FitsAt sem s.2.1 ((lazy M sem E G hid
     intro a r m b mv
     cases mv with
     | mk fit per hm next fresh =>
-      exact EMove.mk fit (permit hF hf hs hn hk hw r fit hm per) hm next fresh
+      exact EMove.mk fit (add_check hfit init r fit hm per) hm next fresh
   have rev : ∀ a m b, V.move a m b → U.move a m b := by
     intro a m b mv
     cases mv with
-    | mk fit per hm next fresh => exact EMove.mk fit (erase per) hm next fresh
+    | mk fit per hm next fresh => exact EMove.mk fit (permission_iff.mp per).1 hm next fresh
   have toV : U.Sim V (fun a b => a = b ∧ U.Reach s a) :=
     { step := by
         rintro a _ b ⟨rfl, r⟩ h
@@ -132,6 +177,17 @@ theorem simulate (hF : TokNamed sem) (hf : FitsAt sem s.2.1 ((lazy M sem E G hid
   · intro h
     obtain ⟨_, hu, rfl⟩ := toU.reach rfl h
     exact hu
+
+theorem simulate (hF : TokNamed sem) (hf : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
+    (hs : Supports (↑s.1 : Set 𝔸) z) (hn : (lazy M sem E G hid Rs F).Named s.1)
+    (hk : (lzOf s.2.2).priv = ∅) (hw : (lzOf s.2.2).wait ⊆ s.1) :
+    RunAgreement (sys M sem (lazy M sem E G hid Rs F)) (sys M sem (guarded M sem E G hid Rs F)) s := by
+  exact agreement hf (.inr ⟨hF, hs, hn, hk, hw⟩)
+
+theorem simulate_no_orphan (hf : FitsAt sem s.2.1 ((lazy M sem E G hid Rs F).part s.2.2) z)
+    (no : ∀ a Q, ¬ NontrivialOrphan sem s.2.1.toTbl z a Q) :
+    RunAgreement (sys M sem (lazy M sem E G hid Rs F)) (sys M sem (guarded M sem E G hid Rs F)) s := by
+  exact agreement hf (.inl no)
 
 private theorem wait_support (h : Supports (↑D : Set 𝔸) q) : (lzOf q).wait ⊆ D := by
   have hs : Supports (↑D : Set 𝔸) (lzOf q) := by

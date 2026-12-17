@@ -35,6 +35,13 @@ theorem twoLayers {sn : Finset 𝔸}
   rw [atRest]
   rfl
 
+/-- The same table, part, token and observer state also satisfy Start
+for the checked observer. This direction needs no fit or private-key premise. -/
+theorem checkedStart (hs : Start (Env.lazyOf M Std.Fml.sem E G Rs) D T t p k q) :
+    Start (guarded M Std.Fml.sem (SSA.SC.Pool.Env.liberal M Std.Fml.sem E fun _ => False)
+      G (fun v => LibSt.free v) Rs fun _ => False) D T t p k q :=
+  ⟨named hs.env, hs.id, hs.tbl, hs.part, hs.tok, hs.state⟩
+
 variable {σ₀ σ : Cfg 𝔸 S (Heap 𝔸) (Std.Fml 𝔸) Z} {acc : Bool}
   {f : ℕ → (Finset 𝔸 × Cfg 𝔸 S (Heap 𝔸) (Std.Fml 𝔸) Z × (Env.lazyOf M Std.Fml.sem E G Rs).Q) × BkGh 𝔸}
 
