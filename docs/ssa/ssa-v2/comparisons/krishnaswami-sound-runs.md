@@ -56,12 +56,48 @@ The equations in these instances are interpreted on the SC machine.
   `DetSoundOrder`, unrestricted `Unif` and total-mode
   `RoInvAtR .tot`. These are hypotheses of the released theorem.
 
-On the standard heap, [`SSA.RunEffects.DetSeq.standard`][seq]
-supplies the sequencing premise. [Krishnaswami’s typed fork/join
+On the standard heap, [`SSA.RunEffects.DetSeq.standard`][seq] and
+[`SSA.RunEffects.DetLoop.standard`][loop] supply both composition
+premises. [Krishnaswami’s typed fork/join
 counterexample][g1] refutes unrestricted total-mode `RoInvAtR`. Thus
 the displayed pool theorem cannot be applied to a rule set enabling
 `roInv` on that heap. See also the [independent transfer proof][independent]
 for the revised standard calculus.
+
+## Use both determinacy proofs
+
+Silmaril’s [standard heap examples][examples] apply Krishnaswami’s
+induction for any infinite name type with decidable equality. Import
+`Silmaril.SSA.RunEffects.StandardExamples.Thms` and open
+`SSA.RunEffects.StandardExamples`.
+
+* `sc d` interprets the derived judgment on runs. `ra ty d` gives
+  release-acquire safety when `ty` proves that the judgment is a typing.
+  Neither client takes a determinacy hypothesis.
+* The [example rules][rules] exclude `.law`, `.det`, `.fixUnif` and
+  `.roInv` at both flags. They allow both inner effect replacements
+  and `.fixUnifN`. The deterministic **effect** remains available.
+  The excluded `.det` **equation rule** has its own choice-absorption
+  premise, `DetSoundOrder`.
+* In `exitLoop t` the body selects `t` from the pair of entry and
+  recursive labels. `unfoldExit` derives equality to `t` by unfolding
+  and projection. `underSlet` lifts it through a label binding at
+  either flag. `transfer` uses flag `false` to give the region with
+  the loop any effect derived for the region without it.
+
+The [worked return][standard-client] starts with `Fx.none` and recovers
+`Fx.one` under a precondition satisfied by every input. It checks SC
+validity, the stronger effect and RA safety. It exhibits a fitting
+observer for the empty heap and extracts the pool predicate `DetR`
+there. Krishnaswami’s [permutation theorem][perm] transports this
+predicate when the known names, tree and owned part are renamed together.
+
+```sh
+m=Silmaril.SSA.RunEffects.StandardExamples.Thms
+lake build --wfail "+$m"
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/StandardSoundRuns.lean
+lake env leanchecker --fresh "$m"
+```
 
 ## Check the release
 
@@ -101,4 +137,9 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [independent]: run-effect-sound.md
 [client]: ../../../../tests/ssa/krishnaswami/AuthorSoundRuns.lean
 [seq]: ../deterministic-sequencing.md
+[loop]: ../deterministic-loops.md
+[perm]: krishnaswami-perm-runs.md
+[examples]: ../../../../Silmaril/SSA/RunEffects/StandardExamples/Thms.lean
+[rules]: ../../../../Silmaril/SSA/RunEffects/StandardExamples/Defs.lean
+[standard-client]: ../../../../tests/ssa/krishnaswami/StandardSoundRuns.lean
 [g1]: total-invariant-on-runs.md
