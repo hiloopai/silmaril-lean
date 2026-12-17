@@ -5,7 +5,7 @@ public import Silmaril.SSA.Refinement.UniformDer.Finite.Thms
 public import Silmaril.SSA.LocalDivergence.Orbits.Thms
 public import Silmaril.SSA.PoolTraces.Comparison.Revised.Thms
 public import Silmaril.SSA.Refinement.UniformSwap.Choices.Thms
-import Silmaril.Proofs.SSA.LoopConversion.Divergence.Stationary
+import Silmaril.Proofs.SSA.LoopConversion.Divergence.Backward
 
 /-!
 # Divergence with a fixed observer in Neel Krishnaswami's loop square
@@ -81,5 +81,17 @@ theorem backward (fin : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ 
     (sys I.Mt T.sem E).Div (D, σ.setThr i ((CTm.fix e t).den γ x) p.1, q) →
       (sys I.Mt T.sem E).Div (D, σ.setThr i ((h.ssubst (.fix e u)).den γ x) p.1, q) :=
   (Proofs.stationary he hi hw hl ve vt vu vh quiet had env part ht hk hg).2 fin sq
+
+/-- Transfer divergence at the same observer state after any finite
+interaction. Only the order from original to converted is used.
+No branching restriction is imposed on the observer. -/
+theorem backward_divAt (fin : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ (I.lab m ⊕ I.lab m')))
+    (sq : Ordered J (t.ssubst (edge h)) (h.ssubst u)) (quiet : SilentAt l J h)
+    (had : p ∈ J.at γ x) (env : supp γ ∪ supp x ⊆ D)
+    {U : Tbl A W T.Fml} {o : Option T.Fml} {q' : E.Q}
+    (hs : Start E D U i p.1 o q) (hf : Fits T.sem (Cfg.one U i ((CTm.fix e t).den γ x) p.1 o) (E.part q)) :
+    DivAt I.Mt T.sem E D (Cfg.one U i ((CTm.fix e t).den γ x) p.1 o) q q' →
+      DivAt I.Mt T.sem E D (Cfg.one U i ((h.ssubst (.fix e u)).den γ x) p.1 o) q q' :=
+  Proofs.backward_divAt he hi hw hl ve vt vu vh fin sq quiet had env hs hf
 
 end SSA.LoopConversion.Divergence
