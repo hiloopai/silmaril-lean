@@ -59,6 +59,8 @@ designated thread model, `DetR.iff_single` takes the historical
 proofs discharge them. The equivalence needs no public support, fitting
 start or termination premise. It does not prove collapse to a single
 witness at arbitrary machines or the converse-refinement rule (m5).
+The [standard converse](krishnaswami-det-conv.md) uses this equivalence
+to discharge the tree-level premise (C) of that rule.
 
 ## Krishnaswami’s five Thread headers
 
