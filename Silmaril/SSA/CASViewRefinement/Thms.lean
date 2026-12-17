@@ -5,6 +5,7 @@ import Silmaril.Proofs.SSA.CASViewRefinement.Action
 import Silmaril.Proofs.SSA.CASViewRefinement.Scheduler
 import Silmaril.Proofs.SSA.CASViewRefinement.Runs
 import Silmaril.Proofs.SSA.CASViewRefinement.Prefix
+import Silmaril.Proofs.SSA.CASViewRefinement.Boundary
 
 /-!
 # One-way CAS refinement on the physical RA scheduler
@@ -84,5 +85,25 @@ theorem discard_refines (fin : Tree.FinSupp A r) (e : m.val l = some ⟨h⟩)
     (safe : ¬ RPoolFaults (Atomic.mach A) (start r V) m) :
     Refines (start (discard l w y r) V) m (start r V) m :=
   Proofs.discard_refines fin e seen only safe
+
+/-- Success at equal expected and desired values preserves the erased heap but
+adds a timestamp. Neither history lies below the other, even with gaps. -/
+theorem same_value_success (hs : CASOutcomes.Step l w w V m (.inr .unit) W n) :
+    erase n = erase m ∧ ¬ MLe m n ∧ ¬ MLe n m :=
+  Proofs.same_value_success hs
+
+/-- Immediate return already tests the exact domain of the stronger refinement
+that orders final histories. This is not a necessity claim for erased inclusion. -/
+theorem discard_ret_iff (x : X) :
+    Refines (start (discard l w w (Tree.ret x)) V) m (start (Tree.ret x) V) m ↔
+      ∃ h, m.val l = some ⟨h⟩ ∧ h.firstTs ≤ V.ts l ∧ MismatchOnly h (V.ts l) w :=
+  Proofs.ret_iff x
+
+/-- In the unprojected scheduler outcome order, any successful same-value CAS
+followed by immediate return gives a nominal exit absent from direct return. -/
+theorem success_raw (x : X) (hs : CASOutcomes.Step l w w V m (.inr .unit) W n) :
+    ¬ Pool.OutLe (outR (Atomic.mach A) (start (discard l w w (Tree.ret x)) V) m)
+      (outR (Atomic.mach A) (start (Tree.ret x) V) m) :=
+  Proofs.success_raw x hs
 
 end SSA.CASViewRefinement
