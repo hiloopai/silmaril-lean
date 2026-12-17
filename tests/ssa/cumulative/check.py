@@ -1,8 +1,10 @@
 """Check a complete, injective comparison against a frozen SSA-v2 inventory."""
 
 import argparse
+from collections import defaultdict, deque
 from hashlib import sha256
 from pathlib import Path
+import sys
 from typing import NamedTuple
 
 
@@ -72,7 +74,27 @@ def fingerprint(lines):
     return sha256("".join(sorted(lines)).encode()).hexdigest()
 
 
-def check(report_path, dependencies_path, pin):
+def trace_dependents(root, report, users):
+    """Print one shortest source path from each affected declaration to root."""
+    if root not in {row[2] for row in report}:
+        raise ValueError(f"Not a compared source name: {root}")
+    # Traverse through unpositioned names as well as the reported names.
+    paths = {root: (root,)}
+    todo = deque([root])
+    while todo:
+        dep = todo.popleft()
+        for name in sorted(users[dep]):
+            if name not in paths:
+                paths[name] = (name, *paths[dep])
+                todo.append(name)
+    print("source_module", "line", "source", "public_module", "target",
+          "type", "value", "path", sep="\t")
+    for row in report:
+        if row[2] in paths:
+            print(*row, " -> ".join(paths[row[2]]), sep="\t")
+
+
+def check(report_path, dependencies_path, pin, trace=None):
     report, generated = [], []
     for row in rows(report_path):
         (generated if row[1] == "0" else report).append(row)
@@ -101,8 +123,12 @@ def check(report_path, dependencies_path, pin):
     # of each inductive, even when the inductive's own type is unchanged.
     names, edges = set(), []
     tags = set()
+    users = defaultdict(set)
     for name, *refs in rows(dependencies_path):
         names.add(name)
+        if trace is not None:
+            for ref in refs:
+                users[ref].add(name)
         if name == "SSA.Ref.CRule":
             tags.update(ref.removeprefix("SSA.Ref.CRule.") for ref in refs
                         if ref.startswith("SSA.Ref.CRule."))
@@ -144,9 +170,12 @@ def check(report_path, dependencies_path, pin):
         raise ValueError("Incomplete or changed transitive helper comparison")
     if len(set(targets.values())) != len(targets):
         raise ValueError("Reused kernel name in generated declarations")
+    if trace is not None:
+        trace_dependents(trace, report + generated, users)
     print(f"{len(report)} occurrences, {pin.names} public names, "
           f"{len(definitions)} definition values, {len(rules)} generated rule declarations, "
-          f"{len(helpers)} further helpers, no mismatches")
+          f"{len(helpers)} further helpers, no mismatches",
+          file=sys.stderr if trace is not None else sys.stdout)
 
 
 if __name__ == "__main__":
@@ -154,5 +183,7 @@ if __name__ == "__main__":
     parser.add_argument("report", type=Path)
     parser.add_argument("dependencies", type=Path)
     parser.add_argument("--pin", choices=PINS, default="2cf150ea")
+    parser.add_argument("--trace", metavar="NAME",
+                        help="after the full check, write a TSV of dependents of this source name")
     args = parser.parse_args()
-    check(args.report, args.dependencies, PINS[args.pin])
+    check(args.report, args.dependencies, PINS[args.pin], args.trace)

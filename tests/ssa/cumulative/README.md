@@ -188,6 +188,34 @@ declaration with the right type can still depend on a changed
 inductive or definition. For instance, recheck `CCtxDer`,
 `GenReg`, `GenLab`, `CJudg.Gen` and `CJudg.Follows` together.
 
+### Which statements depend on a changed context rule?
+
+After the two blocks above, run
+
+```bash
+for name in SSA.Ref.CCtxDer SSA.SC.CtxEqAt; do
+  python3 "$t/check.py" --pin "${pin:0:8}" --trace "$name" \
+    "$out/results.tsv" "$out/deps.tsv" > "$out/${name##*.}.tsv"
+done
+```
+
+Each table includes the named declaration, its direct and indirect
+users, their public targets and one shortest path back to the name.
+The paths follow the source graph of types, inductive constructors
+and definition values. They can cross declarations without ranges.
+The graph omits theorem proofs. The command checks the **whole**
+report before printing any rows, including the standard and RA
+declarations outside the paths.
+
+For example, `SSA.Ref.CDerOn.ctxEqAt_thr` uses `SSA.SC.CtxEqAt`,
+whose body quantifies over `SSA.Ref.CCtxDer`. Inspect the predicate’s
+**value** as well as its type. In the
+[earlier interface](../../../Silmaril/SSA/KrishnaswamiLift/SC/Conc/EraseLayers/Defs.lean),
+`SSA.V2cf150ea.SC.CtxEqAt.ofPrevious` transports equality from
+the preceding calculus. The equivalence `iff_previous` assumes
+`¬ R false .roInv`. Neither adapter replaces the comparison of
+the predicate and its users under the chosen rule table.
+
 ## Compare a later source revision
 
 Reuse the exporter, comparison of expressions and regression fixture.
