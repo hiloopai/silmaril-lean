@@ -34,7 +34,7 @@ branch denotes bottom. Unfolding any original total triple at bottom
 gives a contradiction, even with freely chosen posts, levels and lockset.
 There is no divergent execution from a fitting start.
 
-## Why every part must fit
+## Exact criterion
 
 Suppose the base machine is equivariant and the state satisfies the support
 law W1. Then `all_start_of_ends` shows that unrestricted local ends imply
@@ -49,16 +49,24 @@ part would contradict the unrestricted premise at bottom. This argument
 uses arbitrary semantic assertions. The heap example above uses only the
 usual formula and assertion constructors.
 
+Assume further that base actions invent no names, are local, and never
+return a successful empty result set. Then Krishnaswami's
+`scTotCl_local_endsS` gives the converse. Starts can grow their reservation
+and change result type. Hence the unit-result test at ∅ suffices.
+`totClLocalEnds_iff` combines both directions.
+
 ## Proof index
 
 Names are under `SSA.FittingEnds`. The historical premise and endpoint
 test are `SSA.Vaa55df56.Ref.TotClLocalEnds` and `CTotEnds`.
+The [repaired test][repair] is `SSA.Vf103e7f4.Ref.CTotEndsS`.
 
 | Question | Lean evidence |
 | --- | --- |
 | Does the counterexample meet the semantic total premise of fork-first? | `Counter.isLocal`, `Counter.pure_guard`, `Counter.typed` at the full unit effect |
 | Can the input fit? | `Counter.fitting_input` gives genuine starts. `Counter.failure` gives a supported entry excluding every original total triple. |
 | Is the unrestricted premise true on the standard heap? | `Counter.not_totEnds`, `Counter.not_totClLocalEnds` refute it for every infinite name type with decidable equality. |
+| Does the child satisfy the repaired premise? | `Counter.endsS` applies Krishnaswami’s theorem to the same region and assertion. |
 | Is the example derivably total? | `Standard.ends_of_derivation`, `Counter.not_derived` use earlier standard soundness for the selected rules. |
 
 The derivability results assume `∀ b, R b .fixUnif → (poolEqRuns A).Unif`.
@@ -80,6 +88,10 @@ open scoped ProdAlg
 
 example : ¬ Vaa55df56.Ref.TotClLocalEnds (thr ℕ) := Counter.not_totClLocalEnds
 
+example : Vf103e7f4.Ref.CTotEndsS (Counter.term (A := ℕ)) Counter.pre ∧
+    ¬ Vaa55df56.Ref.CTotEnds (Counter.term (A := ℕ)) Counter.pre :=
+  ⟨Counter.endsS, Counter.not_totEnds⟩
+
 example : ∃ q ∈ (Counter.pre (A := ℕ)).sat (((((), (2 : ℕ)), (1 : ℕ)), (0 : ℕ)), .inr ()),
     ∀ D : Finset ℕ, Pool.HasStart (model ℕ).sig Unit (thr ℕ).sem D q.1 :=
   Counter.fitting_input 0 1 2 (by decide)
@@ -89,3 +101,4 @@ example : ∃ q ∈ (Counter.pre (A := ℕ)).sat (((((), (2 : ℕ)), (1 : ℕ)),
 [defs]: ../../../../Silmaril/SSA/FittingLocalTotal/Defs.lean
 [api]: ../../../../Silmaril/SSA/FittingLocalTotal/Thms.lean
 [starts]: fitting-effect-starts.md
+[repair]: ../../../../Silmaril/SSA/KrishnaswamiLocalEnds/Thms.lean

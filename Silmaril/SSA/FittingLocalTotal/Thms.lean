@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.FittingLocalTotal.Defs
-public import Silmaril.SSA.KrishnaswamiTotalSound.Thms
+public import Silmaril.SSA.KrishnaswamiLocalEnds.Thms
 public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.DetConv.Thms
 import Silmaril.Proofs.SSA.FittingLocalTotal.Counter
 import Silmaril.Proofs.SSA.FittingLocalTotal.Boundary
@@ -40,6 +40,23 @@ theorem all_start_of_ends (he : I.mach.Equivariant) (hw : NomSepAlg.W1 A W)
     (ends : Vaa55df56.Ref.TotClLocalEnds T) (p : Part A W T.Fml) :
     Pool.HasStart I.sig Unit T.sem ∅ p :=
   Proofs.all_start_of_ends he hw ends p
+
+/-- If every part has a fitting start, Krishnaswami's restricted test
+covers all assertion members. Changing the return type and enlarging
+the reservation do not affect existence of a start. -/
+theorem ends_of_all_start (he : I.mach.Equivariant) (hi : I.mach.NoInvent) (hw : NomSepAlg.W1 A W)
+    (hl : ∀ a, I.mach.LocalAct a) (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
+    (starts : ∀ p, Pool.HasStart I.sig Unit T.sem ∅ p) : Vaa55df56.Ref.TotClLocalEnds T :=
+  fun hc hv γ q mem D hg hp =>
+    Vf103e7f4.Ref.scTotCl_local_endsS he hi hw hl h0 hc hv γ q mem D hg hp
+      (((starts q.1).more D).mono Finset.subset_union_right).cast
+
+/-- Under P6's machine conditions, unrestricted local ends hold precisely
+when every part has some fitting start. -/
+theorem totClLocalEnds_iff (he : I.mach.Equivariant) (hi : I.mach.NoInvent) (hw : NomSepAlg.W1 A W)
+    (hl : ∀ a, I.mach.LocalAct a) (h0 : ∀ a w, I.mach.step a w ≠ some ∅) :
+    Vaa55df56.Ref.TotClLocalEnds T ↔ ∀ p, Pool.HasStart I.sig Unit T.sem ∅ p :=
+  ⟨all_start_of_ends he hw, ends_of_all_start he hi hw hl h0⟩
 
 end SSA.FittingEnds
 
@@ -94,6 +111,11 @@ theorem failure (ℓ a : A) :
       ∀ lvl Q Sp m O, ¬ (model A).Mt.SafeDTotRev True (thr A).sem lvl Q Sp D
         ((term (A := A)).den γ) q.1 m O :=
   Proofs.Counter.failure ℓ a
+
+/-- The same region meets Krishnaswami's fitting-start test. -/
+theorem endsS : Vf103e7f4.Ref.CTotEndsS (term (A := A)) pre :=
+  Vf103e7f4.Ref.scTotCl_local_endsS SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1
+    SSA.Std.localActD16 not_blocked isLocal valid
 
 /-- The unrestricted endpoint premise fails for this child. -/
 theorem not_totEnds : ¬ Vaa55df56.Ref.CTotEnds (term (A := A)) pre :=
