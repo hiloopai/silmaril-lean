@@ -9,11 +9,11 @@ For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 **The standard SC equation now includes possible deadlock.**
 Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
-The 45 notes through `b386361f1474bef0a1fa8e1767dde391a16f02b7`
-include the [new pool names](krishnaswami-pool-orders.md),
-[decision 71 on effects](run-effects.md) and
-[physical RA erasure](krishnaswami-relabel-sound.md). This guide covers
-[public main through `250f7ef042`](https://github.com/hiloopai/silmaril-lean/commit/250f7ef0423102a7c7aa78af24616bb4fcbf33e0).
+The [45-note and Lean comparison](comparisons/runs-5681a2c5.md) is pinned at
+`5681a2c5c2862dfde90b9e54086289850220bc8f`. Krishnaswami now proves
+same-input loop congruence from validity on runs. This guide records
+[public main through `8e609ffaf8`](https://github.com/hiloopai/silmaril-lean/commit/8e609ffaf8ed445fde9b4a4f279bb2a08ffe6704).
+The comparison identifies which source proofs have public ports.
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -106,22 +106,23 @@ and waiting at thread operations.
 | [Order on valid runs](krishnaswami-erasure.md) | [Reverse below a terminating deterministic base tree](comparisons/deterministic-pools.md), including fresh allocation. The [two-cell divergent choice](comparisons/divergent-choice.md) shows why termination matters and corrects the proposed determinism counterexample. [Outer determinacy](comparisons/run-determinacy.md) is sound for five observations under I0, including on the standard heap. |
 | [Equality and erasure](comparisons/dec16-latest.md) | [P5–P6](comparisons/closed-outcomes.md) characterize blocking as joint deadlock or a reachable defined empty action. [Typed SC contexts](comparisons/scheduled-contexts.md) preserve scheduler outcomes including blocking under I0. [Different lock annotations](comparisons/lock-annotations.md) can still distinguish open pools with the same erased program. |
 
-**Iteration on valid runs (§4.15).** For the same feedback type and
-input, [`LeRet.dagger_of_rounds_runs`](comparisons/iteration-on-runs.md)
-proves all five tests. At each supported invariant entry, the two
-round counts may differ but must be arbitrarily large together.
-Each comparison includes infinite behavior within those rounds.
-The [checked client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
-uses validity of the upper body to translate a fault-free comparison
-of rounds, then shows how to extract both infinite clauses for loops
-from `Iter.RoundsHyp`. Build it with
-`lake build --wfail +Silmaril.SSA.Refinement.RunOrder.Pool.Examples`.
+**Stage 2 replaces threadwise safety by validity on runs in the
+premises of congruences.** The [nine rows of §4.15](comparisons/runs-5681a2c5.md#which-congruence-applies)
+identify the author and independent APIs. Choose by task.
 
-Krishnaswami’s later source at `19b93989c0e5fa834f9d6f55e99d1fc3b8feda3f`
-takes the two infinite clauses as a premise in row 2 and assumes
-`PoolDaggerInf` for the row 4 instance. This source is beyond the
-release above. To apply the independent iteration theorem to a
-one-round premise, first derive the cofinal comparisons.
+- Compose a [run-valid prefix](comparisons/run-cong-bind.md) or
+  [compare arbitrarily large blocks of loop rounds](comparisons/iteration-on-runs.md).
+  The [iteration client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
+  extracts both infinite observations.
+- Work with the [equality interface](comparisons/run-cong-interface.md).
+  At `19b93989`, `EqSemRuns.ofPool` asks for `PoolDaggerInf`.
+  At `5681a2c5`, Krishnaswami proves it. This does not replace
+  `EqSem` in the original judgement.
+- [Fill a program](comparisons/run-cong-holed.md) or
+  [compare scheduler outcomes](comparisons/run-cong-closed.md).
+  The [fork/join client](comparisons/runs-5681a2c5.md#from-a-thread-law-to-scheduler-outputs)
+  uses a thread law followed by closed adequacy. Only the
+  blocking-sensitive comparison needs I0.
 
 ### Which pool equality?
 
@@ -157,9 +158,12 @@ outer `Sat` is equivalent to `SatRun` together with `ValidSwaps`.
 from segments to lower sets of the run order. Silmaril proves partial
 semantic subsumption under W1. Total subsumption needs the lower total
 triple. In the lock example, acquisition is nonblocking exactly at
-a whole share. For multiple exits the note leaves `ro` open. Silmaril
-bounds each entry by bottom or one destination and value, and checks
-the destination’s promised effect.
+a whole share. [Invariant-safety §7](comparisons/runs-5681a2c5.md#effects-in-invariant-safety-7)
+selects one destination and value per input for read-only code,
+or bottom. [Silmaril’s reserved effects](reserved-effects.md) allow
+a deterministic witness extra names and check the destination tags
+separately. Return uniqueness needs a fitting start. Determinism
+alone allows a blocked run when I0 fails.
 
 At a general model, check W1, equivariance, no invention of names,
 locality, validity of lifted specifications, `ActValid` and equality
