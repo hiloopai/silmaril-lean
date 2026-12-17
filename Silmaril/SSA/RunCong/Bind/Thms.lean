@@ -1,8 +1,7 @@
 module
 
 public import Silmaril.SSA.RunCong.Bind.Defs
-import Silmaril.Proofs.SSA.RunCong.Bind.Merge
-import Silmaril.Proofs.SSA.RunCong.Bind.Until
+import Silmaril.Proofs.SSA.RunCong.Bind.Sync
 
 /-!
 # Right congruence of sequencing on valid runs
@@ -40,6 +39,24 @@ theorem rmerge_move (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) {b : Bool}
     (read : Reads sem E d' u v) (hm : (W3r M sem E d).joined.move v b v') :
     ∃ b' u', (sys M sem E).move u b' u' ∧ (b = true → b' = true) ∧ Reads sem E d' u' v' :=
   Proofs.rmerge_move hW hM read hm
+
+variable [Nominal A Y] [Nominal A Z] [MulAction (FinPerm A) E.Q]
+  {Mid : Finset A → Set (Z × Part A W F)} {Sp : Finset A → Set (Part A W F)}
+  {t : A} {D : Finset A} {gone : Prop}
+
+/-- The paired reading simulates internal steps, observer moves and bottom
+until the principal reaches a return. -/
+theorem SyncV.until (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) :
+    (sys M sem E).Until (sys M sem E)
+      (SyncV M sem E d d' Mid Sp t D gone) (SwV M sem E d d' Mid Sp t D gone) :=
+  Proofs.sync_until hW hM
+
+/-- Off the switch, even joint deadness transfers. The known sets may differ. -/
+theorem SyncV.dead (hW : NomSepAlg.W1 A W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm A) φ p, p ∈ sem φ → π • p ∈ sem (π • φ))
+    (h : SyncV M sem E d d' Mid Sp t D gone u u') (dead : (sys M sem E).Dead u) :
+    (sys M sem E).Dead u' :=
+  Proofs.sync_dead hW hM hE hsem h dead
 
 end SSA.RunCong.Bind
 
