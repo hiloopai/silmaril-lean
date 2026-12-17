@@ -51,16 +51,19 @@ the semantics, namedness of `E` at `G` and stability of `Rs` and `F`
 under permutations fixing `G`. The extra hypothesis equates
 `hid (π • q)` with `(hid q).map π.toEmbedding` for those permutations.
 The [liberal client][clients] uses `fun q => q.free` over the
-[liberal observer][liberal]. Both confinement theorems need none of
-these laws. They protect `wait`, including the saved successor's
-waiting set at a middle state.
+[liberal observer][liberal]. A continuation can use a stand-in in
+`free` even if it is absent from `wait`. The guard blocks the rest
+from exposing it on a label while it remains free. Both confinement
+theorems need none of these laws. They protect `wait`, including
+the saved successor's waiting set at a middle state.
 
 ## First disclosure across a run
 
 Krishnaswami's `LzSt.seen_subset` and `LzBd.one_not_seen` explain the
 local test. For each replacement `u` at a label, both `one` and `more`
 require `u ∈ l.given` and a finite support of the current state omitting
-`u`. Every such support contains `seen`. Being unseen alone is
+`u`. By `MvLbl.given_subset_names`, the current label mentions `u`.
+Every such support contains `seen`. Being unseen alone is
 insufficient.
 
 A binding swaps the stand-in and its replacement throughout the
