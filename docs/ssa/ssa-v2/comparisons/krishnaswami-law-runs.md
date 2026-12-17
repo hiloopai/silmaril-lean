@@ -67,7 +67,8 @@ return. Every segment end must be an exit.
 
 The four other fork laws (`forkJoin`, `forkFork`, `forkFirst` and
 `forkPast`) and the region-level judgment are outside these five
-files. See Silmaril’s independent [fourteen thread laws][independent]
+files. For Krishnaswami’s later two-fork law at arbitrary `Sp`, see
+the [fork supplement](krishnaswami-fork-runs.md). See Silmaril’s independent [fourteen thread laws][independent]
 and [choice and first-segment bridge][choice]. Their declarations in
 `SSA.Pool` remain available.
 
