@@ -10,7 +10,7 @@ public import Silmaril.SSA.KrishnaswamiRoTot.Generic.Thms
 public import Silmaril.SSA.KrishnaswamiSoundIn.Thms
 public import Silmaril.SSA.KrishnaswamiStartedTotal.Thms
 public import Silmaril.SSA.KrishnaswamiSysSeq.Thms
-public import Silmaril.SSA.KrishnaswamiTotalMode.SC.Thms
+public import Silmaril.SSA.KrishnaswamiTotalMode.RA.Thms
 public import Silmaril.SSA.KrishnaswamiUnifLeft.Thms
 public import Silmaril.SSA.KrishnaswamiUnifPrefix.Thms
 

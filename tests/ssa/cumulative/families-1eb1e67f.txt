@@ -10,6 +10,7 @@ Silmaril.SSA.KrishnaswamiRoTot.Generic
 Silmaril.SSA.KrishnaswamiSoundIn
 Silmaril.SSA.KrishnaswamiStartedTotal
 Silmaril.SSA.KrishnaswamiSysSeq
+Silmaril.SSA.KrishnaswamiTotalMode.RA
 Silmaril.SSA.KrishnaswamiTotalMode.SC
 Silmaril.SSA.KrishnaswamiTotalSound
 Silmaril.SSA.KrishnaswamiUnifLeft

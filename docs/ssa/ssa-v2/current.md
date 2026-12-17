@@ -231,8 +231,9 @@ Here `CJudg.Sem` and `SC.Std.CDerOn.sound_std` use T⇓.
 Use [`SSA.TotalMode.SC`](krishnaswami-total-mode-sc.md) to
 select this reading on the earlier 112-rule judgement.
 The two T↓ corollaries (R9) now call `sound_std_lvl`.
-In `RA/SafetyRunsTotCl`, Krishnaswami interprets total
-validity via erasure to SC. His native RA scheduler theorem
+In [the RA interpretation](krishnaswami-ra-total-mode.md),
+Krishnaswami gives both readings of total validity after
+erasure to SC. His native RA scheduler theorem at this pin
 still uses the level proof. See [the separate native
 guarantees](#ra-validity-and-open-observers).
 

@@ -135,9 +135,12 @@ equation flag in the segment proofs do not apply to T4r.
   same precondition, obtain a total scheduler triple for the
   left-hand region. The equation and the typing may specify
   different exits.
-- **Non-atomic release–acquire (RA).** At `1fa142a6`, the
-  interpretation uses SC validity after erasure, but the closed
-  total triple still uses the level proof. At `933cfb5a`,
+- **Non-atomic release–acquire (RA).** At
+  [`1fa142a6`](krishnaswami-ra-total-mode.md),
+  `SSA.TotalMode.RAV.sound_ra_std` interprets total typing by
+  SC hereditary validity after erasure. The native
+  `SSA.TotalMode.RAV.run_tripleTotal_std` still uses the level
+  proof. At `933cfb5a`,
   Krishnaswami derives a native RA total triple from hereditary
   validity, preserving the frame and checking the exit at the
   main thread’s view. See also [Silmaril’s independent proof](comparisons/native-ra-total.md)
