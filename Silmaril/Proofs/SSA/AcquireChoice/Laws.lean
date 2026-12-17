@@ -68,7 +68,7 @@ theorem first_total (ne : k ≠ i) (hk : k ∈ D) :
     SafePT (mid k i) D (first k) (initial k i) 2 ∅ := by
   refine Machine.safeDTot_acquireRev (supports_acquireN hk supports_ret)
     (cl := outer i false) rfl (join_comm (join_emp _))
-    (fun _ => by change Below 1 2 ∅; simp [Below]) ?_
+    (fun _ => outer_below) ?_
   rintro r ⟨b, rfl⟩ a u ja ju
   obtain rfl := join_func ja (join_comm (join_emp _))
   obtain rfl := join_func ju (join_comm (join_cell_cell2 ne _ _))
@@ -100,7 +100,8 @@ theorem mid_supported (hk : k ∈ D) (hi' : i ∈ D) : PostSupp D (mid k i) := b
     rw [supp_some, supp_some, supp_name]; exact Finset.singleton_subset_iff.mpr hi'
   have hu : supp (𝔸 := ℕ) (inner b).fml ⊆ D := by
     have h := supp_parcel i b
-    rw [parcel, supp_cell] at h
+    change supp (𝔸 := ℕ) (cell World i (inner b)) = {i} at h
+    rw [supp_cell] at h
     exact (Finset.subset_insert ..).trans (h.subset.trans (Finset.singleton_subset_iff.mpr hi'))
   have he : Supports (↑D : Set ℕ) (held k i b) := supports_cell2 hk hi' hg hu
   exact ⟨b, Prod.ext (he π hf) rfl⟩
@@ -194,7 +195,7 @@ theorem not_acquire : ¬ pointwise.Acquire True := by
     exact rest_lifted ne (sub hk) (sub hi') b
   have h := law (l := replyTy) (F := .emp) (Rf := formula) (v := outerVar) (m := 2)
     (O := ∅) (hx := half_pos) (hx' := half_le) (γ := env 1 0) (Post := returns 1 0)
-    (c := rest 1 0) (fun _ => by change Below 1 2 ∅; simp [Below]) hv
+    (c := rest 1 0) (fun _ => outer_below) hv
   rw [var_eq] at h
   exact subject_excluded ne D (h (initial 1 0) (initial_mem 1 0) D (env_supp 1 0).subset
     (supports_acquireN hk (supports_rest hk hi')) (supp_start 1 0).subset)
@@ -221,7 +222,7 @@ theorem subject_hereditary (ne : k ≠ i) {D : Finset ℕ} (hk : k ∈ D) (hi' :
   refine SSA.SC.Pool.TotCl.step valid ?_
   refine Machine.safeDTF_acquireRev (supports_acquireN hk (supports_rest hk hi'))
     (cl := outer i false) rfl (join_comm (join_emp _))
-    (fun _ => by change Below 1 2 ∅; simp [Below]) ?_
+    (fun _ => outer_below) ?_
   rintro r ⟨b, rfl⟩ a u ja ju
   obtain rfl := join_func ja (join_comm (join_emp _))
   obtain rfl := join_func ju (join_comm (join_cell_cell2 ne _ _))

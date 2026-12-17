@@ -32,6 +32,8 @@ abbrev safe (tot : Prop) (k i : ℕ) := machine.SafeDTotRev tot sem lvl (post k 
 
 abbrev below (k i : ℕ) := SC.Pool.TotBelow machine sem lvl (post k i)
 
+theorem outer_below : Below 1 2 ∅ := ⟨by simp, by simp⟩
+
 theorem supports_ret : Supports (↑D : Set ℕ) (Tree.ret () : Code) := by
   intro π _; rw [Tree.smul_ret]
 
@@ -57,7 +59,10 @@ theorem rest_safe (ne : k ≠ i) (hk : k ∈ D) (hi' : i ∈ D) (b : Bool) (ht :
   have hh : (inner b).held = false := by cases b <;> rfl
   have he : sem (inner b).fml = {emp} := by cases b <;> rfl
   have hb : tot → Below (lvl (inner b).fml) 2 {1} := by
-    intro h; rw [ht h]; change Below 0 2 {1}; simp [Below]
+    intro h
+    rw [ht h]
+    change Below 0 2 {1}
+    exact ⟨by simp, by simp⟩
   refine Machine.safeDTot_acquireRev (supports_rest hk hi') hh (join_comm (join_cell_cell2 ne _ _)) hb ?_
   intro r mem a u ja ju
   rw [he] at mem
@@ -102,7 +107,7 @@ theorem premise (ne : k ≠ i) (hk : k ∈ D) (hi' : i ∈ D) :
       D (subject k i) (start k i) 2 ∅ := by
   refine Machine.safeDTF_acquireRev (supports_acquireN hk (supports_rest hk hi'))
     (cl := outer i false) rfl (join_comm (join_emp _))
-    (fun _ => by change Below 1 2 ∅; simp [Below]) ?_
+    (fun _ => outer_below) ?_
   rintro r ⟨b, rfl⟩ a u ja ju
   obtain rfl := join_func ja (join_comm (join_emp _))
   obtain rfl := join_func ju (join_comm (join_cell_cell2 ne _ _))
