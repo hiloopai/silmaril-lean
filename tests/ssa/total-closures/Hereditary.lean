@@ -112,4 +112,58 @@ theorem parallel {E : Pool.Env ℕ (Heap ℕ) (Std.Fml ℕ) PUnit} [MulAction (F
   | none => exact fun _ => Set.eq_empty_iff_forall_notMem.mpr fun _ ⟨_, e⟩ => e
   | some _ => exact fun _ _ ⟨_, e⟩ => e.elim
 
+noncomputable section
+local instance : SepAlg Cell := NomSepAlg.toSepAlg ℕ
+
+private def watcher : Pool.Env ℕ (Heap ℕ) (Std.Fml ℕ) PUnit where
+  Q := Bool
+  part _ := emp
+  move b B N k mark b' := B = ∅ ∧ N = ∅ ∧ k = .quiet ∧ mark = true ∧ b' = !b
+
+private instance : MulAction (FinPerm ℕ) watcher.Q where
+  smul _ b := b
+  one_smul _ := rfl
+  mul_smul _ _ _ := rfl
+
+private theorem named (D : Finset ℕ) : watcher.Named D where
+  part π _ _ := (NomSepAlg.smul_emp π).symm
+  move := by
+    rintro π _ b _ _ _ _ b' ⟨rfl, rfl, rfl, rfl, flip⟩
+    exact ⟨Finset.map_empty _, Finset.map_empty _, rfl, rfl, flip⟩
+  known := by rintro _ _ _ _ _ _ ⟨rfl, rfl, _⟩; exact subset_rfl
+  made := by rintro _ _ _ _ _ _ _ _ _ ⟨_, _, rfl, _⟩; exact ⟨fun _ _ => rfl, fun _ _ => rfl⟩
+  fresh := by rintro _ _ _ _ _ _ ⟨rfl, _, rfl, _⟩; exact subset_rfl
+
+private abbrev R := Pool.sys M Std.Fml.sem watcher
+private abbrev cell : Cell := (pre 0, emp)
+private abbrev names := insert 0 (supp (𝔸 := ℕ) cell)
+private abbrev cfg := Cfg.one Tbl.nil 0 ((program 0).bind (fun _ => program 0)) cell none
+private abbrev init (b : Bool) := (names, cfg, (b : watcher.Q))
+
+/-- Beside the initialized double fork and join, the observer can flip its
+bit and mark infinitely often. Neither endpoint permits an autonomous tail. -/
+theorem moving :
+    R.move (init false) true (init true) ∧ R.Inf (init false) ∧
+    (∀ b : watcher.Q, ¬ DivAt M Std.Fml.sem watcher names cfg false b) := by
+  have fit (b : Bool) : FitsAt Std.Fml.sem cfg (watcher.part b) cell := fitsAt_one (join_emp (pre 0))
+  have mv (b : Bool) : R.move (init b) true (init (!b)) := by
+    have e := EMove.mk (D := names) (part := watcher.part)
+      (mv := fun q B N k q' => watcher.move q B N k true q')
+      (q := b) (q' := !b) (l := .quiet) (B := ∅) (N := ∅) (fit b)
+      ⟨rfl, rfl, rfl, rfl, rfl⟩ (Move.quiet rfl) ⟨_, fit (!b)⟩ (Finset.disjoint_empty_left _)
+    have h : supp (𝔸 := ℕ) cell.1 ⊆ names := by
+      unfold names
+      rw [show supp cell = supp cell.1 ∪ supp cell.2 from supp_prod ..]
+      exact Finset.subset_union_left.trans (Finset.subset_insert ..)
+    rw [Finset.union_empty, Finset.union_eq_left.mpr h] at e
+    exact e
+  have start : Start watcher names Tbl.nil 0 cell none false :=
+    ⟨named _, Finset.mem_insert_self .., Tbl.supports_nil, Finset.subset_insert ..,
+      fun _ e => (nomatch e), fun _ _ => rfl⟩
+  refine ⟨mv false, ?_, noAutonomousTail 0 (Finset.mem_insert_self ..) start ⟨_, fit false⟩⟩
+  refine ⟨fun x => ∃ b, x = init b, ⟨false, rfl⟩, ?_⟩
+  rintro _ ⟨b, rfl⟩
+  exact ⟨_, _, .refl _, mv b, !b, rfl⟩
+
+end
 end SSA.TotalRuns.Hereditary.Examples
