@@ -31,7 +31,7 @@ private theorem permitted : ¬ Banned (inh U small) := by
   obtain ⟨_,_,_,h⟩ := h
   rcases h with rfl | rfl | rfl <;> simp [edge, Heap.set_val, Heap.single_val] at k <;> grind
 
-private theorem ban : Banned (inh U big) := by
+private theorem banned_big : Banned (inh U big) := by
   obtain ⟨F,e,h⟩ := thin_mark
   cases e
   exact ⟨⟨big,rfl,spread_mono h fun _ t => .inl t⟩,big,rfl,extra 0 1,
@@ -58,9 +58,9 @@ private theorem names : supp (𝔸 := ℕ) (edge 1 2) ⊆ supp small := by
   rw [eq] at mem
   exact hz.1 (hs _ mem (by rwa [mem_supp_smul,FinPerm.swap_inv,FinPerm.swap_apply_right]))
 
-private theorem refill : May (I.havocT small) whole false (fun i _ v => i = true ∧ v = whole) := by
+private theorem refill : May true (I.havocT small) whole false (fun i _ v => i = true ∧ v = whole) := by
   rw [Model.havocT]
-  change May ((Tree.op (exh U small)).bind fun _ => Tree.op (inh U small)) whole false (fun j _ v => j = true ∧ v = whole)
+  change May true ((Tree.op (exh U small)).bind fun _ => Tree.op (inh U small)) whole false (fun j _ v => j = true ∧ v = whole)
   rw [←Tree.node_eq_bind,may_node]
   have h : ¬ Banned (exh U small) := by
     rintro ⟨⟨_,e,_⟩,_⟩
@@ -108,6 +108,6 @@ theorem distinguishes : Productive tree whole ∧ ¬ Productive ((hv wide loop).
     rintro ⟨_,s⟩
     obtain ⟨_,_,_,_,_,_,_,_,p⟩ := s ∅
     rw [←Tree.node_eq_bind,productive_node] at p
-    exact p.1 ban
+    exact p.1 banned_big
 
 end SSA.StandardResetLoop.Proofs
