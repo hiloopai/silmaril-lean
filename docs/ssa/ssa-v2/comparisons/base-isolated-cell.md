@@ -9,7 +9,8 @@ and `lean/SSA/Ref/{Replace,Sound}.lean`. The classification and proofs here are 
 **An old cell pointing to the private address is as useful for weakening
 as returning the address.** The only obstruction to the [exit test][guard]
 is an *isolated cell* and an extra visible name. This is exact for
-the test. Unrestricted S2 with the original five contracts remains open.
+the test. An [inline producer](inline-independence.md) separately
+refutes unrestricted S2 with the original five contracts.
 
 ## Which inputs need the test?
 
@@ -55,7 +56,9 @@ total rule. The reduction includes partial parallel inferences.
 The [proof][reduction] splits the exact input by an equivariant assertion,
 then restores the original exhale in the syntax before combining the equations.
 The [counterexamples for weaker or additional contracts][protected]
-concern different systems. Neither class above supplies a counterexample.
+concern different systems. [`InlineModel.isolated` and
+`not_fresh`](inline-independence.md) give a counterexample in class 1
+for the original system. The implication for class 2 is separate.
 
 ## Public client
 
