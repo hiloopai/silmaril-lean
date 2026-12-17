@@ -16,8 +16,7 @@ local notation "I" => model 𝔸
 local notation "T" => thr 𝔸
 
 variable {γ : (model 𝔸).env Γ} {z : Box 𝔸} {s : State 𝔸} {A : sig.Ty}
-  {P Q F : CAssn (thr 𝔸) Γ} {L N : LTyR (thr 𝔸).parts Γ l} {K : LTyR (thr 𝔸).parts Γ k}
-  {x : (model 𝔸).lab l} {a b : Prop} {f g : Cmd 𝔸 ((model 𝔸).lab l)}
+  {P : CAssn (thr 𝔸) Γ} {L : LTyR (thr 𝔸).parts Γ l} {a b : Prop}
 
 
 private theorem silent {u : CTm T Γ (.arr A) .reg} {U : CAssn T (A :: Γ)} {n : Meter 𝔸}

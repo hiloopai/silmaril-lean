@@ -113,7 +113,8 @@ theorem rules {j : CJudg T (eff 𝔸)} (d : CDer (specs 𝔸) (eff 𝔸) (ax �
   | roInv _ _ ro _ _ δ ih =>
     intro γ z n s h
     obtain ⟨u, i, a⟩ := h.unframe
-    exact (((ih γ u n s (a.map (fun _ => And.left))).inv ro (a.map (fun _ => And.right))).frame i).then_ δ
+    have h := (ih γ u n s (a.map (fun _ => And.left))).inv ro (a.map (fun _ => And.right))
+    exact (h.frame i).then_ δ
   | eqEffectReg _ _ _ _ ih he ik =>
     exact fun γ z n s h => (ih γ z n s h).transfer (fun t i => (he rfl γ z n t (h.up i)).2) (ik γ z n s h)
   | eqEffectLab _ _ e _ _ ih he ik =>

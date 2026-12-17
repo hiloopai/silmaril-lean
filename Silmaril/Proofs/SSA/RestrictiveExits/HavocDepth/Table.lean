@@ -15,8 +15,7 @@ local notation "I" => model 𝔸
 local notation "T" => thr 𝔸
 
 variable {γ : (model 𝔸).env Γ} {z : Box 𝔸} {s : State 𝔸} {A : sig.Ty}
-  {P Q F : CAssn (thr 𝔸) Γ} {L N : LTyR (thr 𝔸).parts Γ l} {K : LTyR (thr 𝔸).parts Γ k}
-  {x : (model 𝔸).lab l} {a b : Prop} {f g : Cmd 𝔸 ((model 𝔸).lab l)}
+  {P : CAssn (thr 𝔸) Γ} {L : LTyR (thr 𝔸).parts Γ l}
 
 private theorem cell {l : Tm sig .pure Γ (.base .loc)} {w : Tm sig .pure Γ (.base .val)}
     (h : Here γ z (((liftA T (pt l w)).star .top).sat γ) s) :
