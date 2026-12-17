@@ -20,6 +20,28 @@ theorem round (l a : A) (i : Side) (x : Val A) :
       (Sum.elim (attempt l a i) fun _ => finish a i x) :=
   Proofs.round l a i x
 
+/-- All three comparisons in order. There is exactly one retry and it
+belongs to the other thread. These are precisely the edges in the two
+pool step equivalences below. -/
+theorem order {p q r : Phase} (w : Next .race p) (m : Next p q) (s : Next q r) :
+    ∃ f : Side, p = .won f ∧ q = .retry f ∧ r = .both f ∧
+      Turn .race f 0 p ∧ Turn p f.other 0 q ∧ Turn q f.other 1 r := by
+  cases w; cases m; cases s
+  exact ⟨_, rfl, rfl, rfl, .win _, .miss _, .hit _⟩
+
+/-- In the original iteration, a left tag finishes the loop and a right
+tag repeats it. These are the actual continuations of the three CAS
+replies, before the caller consumes or drops a returned number. -/
+theorem linearize (f : Side) :
+    Atomic.incrCont (𝔸 := A) (Atomic.CASUse.IFml A) (.num 0) (Phase.race.reply 0) = Tree.ret (.inl (.num 0)) ∧
+    Atomic.incrCont (𝔸 := A) (Atomic.CASUse.IFml A) (.num 0) ((Phase.won f).reply 0) = Tree.ret (.inr (.num 1)) ∧
+    Atomic.incrCont (𝔸 := A) (Atomic.CASUse.IFml A) (.num 1) ((Phase.retry f).reply 1) = Tree.ret (.inl (.num 1)) :=
+  ⟨rfl, rfl, rfl⟩
+
+/-- There are two distinct scheduled identities even before imposing freshness. -/
+theorem distinct (a : A) (f : Side) : f.id a ≠ f.other.id a := by
+  cases f <;> intro e <;> cases e
+
 variable [DecidableEq A] [Infinite A] (l a : A) (m : Mem A) (V : RA.View A) (t : ℕ) (ht : 0 < t)
     {p q : Phase} {i : Side} {k : ℕ} {B : Finset A} {b : Val A ⊕ PUnit.{1}} {U : RA.View A} {n : Mem A}
 
