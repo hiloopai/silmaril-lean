@@ -6,7 +6,15 @@ text in *ssa-v2*. This adaptation is published with his permission.
 ## Default import
 
 Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean)
-for the current collection. The [edition through `eacde6ef`](../../docs/ssa/ssa-v2/krishnaswami-eacde6ef.md)
+for the current collection. In the
+[edition through `4e6bef02`](../../docs/ssa/ssa-v2/krishnaswami-4e6bef02.md)
+Krishnaswami proves partial equivariance for a known name, the
+receipt and probe-chain theorems, and the continuation case of
+forward simulation. The guide distinguishes the successive
+hypotheses. Silmaril uses his chain theorem to find a pool step
+changing an observer-side entry before a name is given.
+
+The [edition through `eacde6ef`](../../docs/ssa/ssa-v2/krishnaswami-eacde6ef.md)
 includes Krishnaswami’s three versions of the forward relation,
 his entry, tight-observer and finite backward proofs, and his
 conditional prefix and guarded merge results. It includes his
