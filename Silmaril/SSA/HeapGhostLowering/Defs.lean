@@ -90,4 +90,23 @@ inductive Pass : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
 /-- Any finite number of passes, independent of the number of executions. -/
 abbrev Lowers {Γ : Ctx sig} {l : sig.LTy} {i : sig.CTy} (u v : RTm (model N) Γ l i) := Relation.ReflTransGen Pass u v
 
+open BaseStructure ObservationRelay
+
+/-- At a replacement, first lower any number of ghost operations, then
+pass observation replies to labels. The private witness and its contract
+stay fixed. An inhale-free result passes without a visibility test. -/
+def Eligible {Γ : Ctx sig} (p : Parameters.Code N Γ) : Prop :=
+  ∃ v, Lowers p.c v ∧ Ready p (relay true v)
+
+/-- Restrict only the replacement sites used in the derivation. The
+finite path case still accepts an unrestricted original producer proof. -/
+inductive Checked : Site.J N → Prop
+  | infer {X : Site.J N → Prop} {b j} : NoReplace b →
+      Step (RuleCorrespondence.baseSpecs N) (HeapTypicality.effects N) X b j →
+      (∀ i, X i → Checked i) → Checked j
+  | replace (s : Site N) : Eligible (ProducerTest.code s) ∨ Hidden s.Q →
+      Checked s.produce → Checked s.left → Checked s.right → Checked s.equation
+  | finite (s : Site N) {d n} : HeapTypicality.Observed.Path s.A d n s.c →
+      WithHeap s.produce → Checked s.left → Checked s.right → Checked s.equation
+
 end SSA.HeapGhostLowering
