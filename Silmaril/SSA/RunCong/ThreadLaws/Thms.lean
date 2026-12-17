@@ -1,0 +1,93 @@
+module
+
+public import Silmaril.SSA.RunCong.ThreadLaws.Defs
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawNewlockR.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLawReleaseR.Thms
+public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawJoinR.Thms
+import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Locks
+
+/-!
+Laws of the SC order on runs.
+
+Neel Krishnaswami, *ssa-v2*, notes/concurrent/refinement.md §4.15, row 9,
+at 212a869c4e9041f8e76f2ae708ad5dfabe25f039. New Silmaril proofs, 17 December 2026.
+-/
+
+@[expose] public section
+
+universe u
+
+namespace SSA.Pool
+
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
+  {X : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]
+  {M : Machine 𝔸 S W} {E : Env 𝔸 W Fml X}
+
+section Pools
+
+variable {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)} {D : Finset 𝔸}
+  {c c' : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+/-- Compare pools at valid starts to prove refinement. -/
+theorem LeR.of_valid_pools (hW : NomSepAlg.W1 𝔸 W)
+    (hc : ValidRuns M sem (fun _ => Set.univ) Sp D c p)
+    (hc' : ValidRuns M sem (fun _ => Set.univ) Sp D c' p)
+    (h : ValidPools M sem Sp D c c' p) : LeR M sem Sp D c c' p :=
+  RunLaw.of_valid_pools hW hc hc' h
+
+end Pools
+
+section Locks
+
+variable {t a b ℓ : 𝔸} {R : Fml} {r : Tree (thrSigF 𝔸 Fml S).R X}
+  {p : Part 𝔸 W Fml}
+
+
+/-- Acquiring then releasing a whole unlocked cell has no observable effect. -/
+theorem EquivR.acquire_release_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+    {D : Finset 𝔸} {R : Fml} {p₀ : Part 𝔸 W Fml}
+    (hfull : Join p₀ (cell W ℓ (LCell.full false R)) p)
+    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (acquireN ℓ (releaseN ℓ r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D r p) :
+    EquivR M sem Sp D (acquireN ℓ (releaseN ℓ r)) r p :=
+  RunLaw.acquire_release hW hE hsem hfull hs hs'
+
+/-- Creating and destroying a fresh lock has no observable effect. -/
+theorem EquivR.newlock_destroy_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+    {D : Finset 𝔸}
+    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (newlockN R fun ℓ => destroyN ℓ r) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D r p) :
+    EquivR M sem Sp D (newlockN R fun ℓ => destroyN ℓ r) r p :=
+  RunLaw.newlock_destroy hW hE hsem hs hs'
+
+/-- Two successive joins can be scheduled in the opposite order. -/
+theorem LeR.join_join_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+    {D : Finset 𝔸}
+    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (joinN a (joinN b r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D (joinN b (joinN a r)) p) :
+    LeR M sem Sp D (joinN a (joinN b r)) (joinN b (joinN a r)) p :=
+  RunLaw.join_join hW hE hsem hs hs'
+
+/-- Commuting joins at any stop post, in both directions. -/
+theorem EquivR.join_join_runs (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
+    {D : Finset 𝔸}
+    (hs : ValidRuns M sem (fun _ => Set.univ) Sp D (joinN a (joinN b r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) Sp D (joinN b (joinN a r)) p) :
+    EquivR M sem Sp D (joinN a (joinN b r)) (joinN b (joinN a r)) p :=
+  ⟨LeR.join_join_runs hW hE hsem hs hs', LeR.join_join_runs hW hE hsem hs' hs⟩
+
+end Locks
+
+end SSA.Pool
