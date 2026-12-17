@@ -1,0 +1,16 @@
+SSA.RAV.sound_ra_std	SSA.TotalMode.RAV.sound_ra_std
+SSA.RAV.sound_ra_std_lvl	SSA.TotalMode.RAV.sound_ra_std_lvl
+SSA.RAV.sound_ra_std_ofLaws_lvl	SSA.TotalMode.RAV.sound_ra_std_ofLaws_lvl
+SSA.Ref.CDerOn.sound_ra	SSA.TotalMode.Ref.CDerOn.sound_ra
+SSA.Ref.CDerOn.sound_ra_lvl	SSA.TotalMode.Ref.CDerOn.sound_ra_lvl
+SSA.Ref.CJudg.semIn_raRunsTotCl	SSA.TotalMode.Ref.CJudg.semIn_raRunsTotCl
+SSA.Ref.raRunsTotClSafety	SSA.TotalMode.Ref.raRunsTotClSafety
+SSA.Ref.raRunsTotClSafety_safeIn_iff	SSA.TotalMode.Ref.raRunsTotClSafety_safeIn_iff
+SSA.Ref.raRunsTotClSafety_toRunsPart	SSA.TotalMode.Ref.raRunsTotClSafety_toRunsPart
+SSA.Ref.raSectTotCl	SSA.TotalMode.Ref.raSectTotCl
+SSA.Ref.raTotCl	SSA.TotalMode.Ref.raTotCl
+SSA.Ref.raTotClSafety	SSA.TotalMode.Ref.raTotClSafety
+SSA.Ref.raTotCl_safeT	SSA.TotalMode.Ref.raTotCl_safeT
+SSA.Ref.raTotCl_validAt_iff	SSA.TotalMode.Ref.raTotCl_validAt_iff
+SSA.Ref.raTotCl_validLab_sc	SSA.TotalMode.Ref.raTotCl_validLab_sc
+SSA.Ref.raTotCl_validReg_sc	SSA.TotalMode.Ref.raTotCl_validReg_sc

@@ -83,6 +83,10 @@ successor with the final pool.
 
 ## Reserved names and round comparisons
 
+[The amended S2 bound](krishnaswami-unif-prefix.md) uses a single
+generated history to test both real moves and later script probes.
+It also explains the scope of the lazy environment (L2).
+
 * [PoolNamesMade][made] proves the support bound (N) under W1,
   `NoInvent`, persistence of each action and the specified safety
   hypotheses. For a sound run, assume the pool starts supported

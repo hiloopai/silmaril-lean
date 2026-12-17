@@ -22,6 +22,8 @@ The assertion is a separating conjunction of the thread's cell and
 a **lock token**. The cell stored in the lock table is checked when the
 pool fits. This explains how the assertion can have members even when
 none can occur in a starting pool.
+The [local totality example](fitting-local-total.md) uses this distinction
+to test the unrestricted fork premise in P6.
 
 ```lean
 module

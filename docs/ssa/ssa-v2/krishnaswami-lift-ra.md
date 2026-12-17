@@ -11,6 +11,9 @@ Import [`Silmaril.SSA.KrishnaswamiLift.RA.Thms`][all]. For each
 The versioned theorems use the existing machines, judgments and
 derivation types. There is no new RA execution relation.
 
+For the SC interpretation used by later RA proofs, see
+[guarded SC soundness at `933cfb5a`](krishnaswami-started-sc.md).
+
 ## Why unchanged source files need new signatures
 
 All [ten RA files][files] have the same bytes at
