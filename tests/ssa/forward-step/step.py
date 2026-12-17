@@ -2,8 +2,10 @@
 
 import re
 import sys
+from importlib import import_module
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "free-shown"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "forward-guard"))
 import guard
 from guard import DOC, POOL, chain, path, table
@@ -38,21 +40,18 @@ def prior_rows(file):
         for line in file.read_text().splitlines()[1:]:
             yield tuple(line.split("\t")[:4])
         return
-    prior = {n: (s, p, k) for f in HISTORY[:-1] for s, n, p, k in prior_rows(f)}
-    moved = dict(line.split("\t") for line in SHOWN.read_text().splitlines())
-    new = {POOL + "LzSt." + k for k in ("shown_start", "shown_cell_nf", "shown_cell_val")}
-    if moved.keys() - prior.keys() != new:
-        raise ValueError("Unexpected new declaration in the free-copy edition")
-    for n, p in moved.items():
-        s, _, k = prior.get(n, ("PoolLazy", "", "theorem"))
-        yield s, n, p, k
-        if k not in {"structure", "inductive"}:
-            continue
-        # Reindex the generated family only. Named theorems about a
-        # carrier keep their individual owners in the explicit maps.
-        for key, (stem, _, kind) in prior.items():
-            if key.startswith(n + ".") and kind in {"ctor", "rec", "projection", "helper", "derived"}:
-                yield stem, key, p + key[len(n):], kind
+    # A new carrier can also retype *named* lemmas under its prefix.
+    # Expand only names actually declared in this edition's headers:
+    # unrelated extensions of those carriers keep their first owners.
+    shown = import_module("free-shown.check_source")
+    base = Path(shown.ROOT.replace(".", "/")) / "Thread"
+    entries = shown.inventory({p: p.read_bytes() for p in base.rglob("*.lean")})
+    moved = dict(shown.rows(SHOWN))
+    expanded = [(s, n, shown.lookup(n, [moved]), kind) for s, n, kind in entries]
+    digest = "7d2d1a6f8267a8bb5b4bd347fa4c4c0fbc089bfba0d6d3aef8fca21b1b6c8ae5"
+    if len(expanded) != 261 or shown.digest(table(expanded)) != digest:
+        raise ValueError("Different free-copy declaration, first owner, kind or stem")
+    yield from expanded
 
 
 def dependencies(inputs):

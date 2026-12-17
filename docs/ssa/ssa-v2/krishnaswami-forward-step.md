@@ -149,7 +149,11 @@ including the 22 definitions, one abbreviation, 14 inherited
 contracts and 12 compiler-generated helpers. The direct check uses
 262 build inputs. It regenerates 51 modules and the name table. Theorems are checked by regenerating
 their scripts, checking the proof references and replaying them.
-The two compilers need not produce identical theorem proof terms.
+The comparison expands exactly the 261 declared names of the
+[free-copy edition](krishnaswami-free-shown.md), preserving their file
+and kind. It checks both revised `PreStart` lemmas and all three uses
+in the return, phase and quiet environment proofs. The two compilers
+need not produce identical theorem proof terms.
 
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [names]: forward-step-15c66f83-names.tsv

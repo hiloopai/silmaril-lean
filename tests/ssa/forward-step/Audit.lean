@@ -50,11 +50,35 @@ public def main (args : List String) : IO Unit := do
   let imports := mods.map fun n => ({module := n} : Import)
   let env ← importModules imports {} (level := .private)
   let orig := mode == "source"
+  -- A changed carrier prefix can hide an older *exact* entry for a
+  -- named theorem. Check the owners and all three proof-body uses.
+  for (caller, key) in [(`fwdEnv_E_quiet_start, `PreStart.move),
+      (`fwdStep_ret, `PreStart.step_of_free), (`fwdPhase_step, `PreStart.step_of_free)] do
+    let src := `SSA.SC.Pool ++ key
+    let dest := `SSA.Ve2a996fe.SC.Pool ++ key
+    unless preceding.find? src == some (`PoolLazyPreKeep, src, dest, "theorem") &&
+        history.find? src == some dest do throw <| IO.userError s!"Stale owner of {src}"
+    let target := if orig then src else dest
+    let owner := if orig then source `PoolLazyPreKeep
+      else `Silmaril.SSA.KrishnaswamiFreeShown.Thread.PoolLazyPreKeep.Thms
+    let impl := if orig then `SSA.SC.Pool ++ caller else ns ++ Name.mkSimple ("proof_" ++ caller.toString)
+    let some c := env.find? impl | throw <| IO.userError s!"Missing {impl}"
+    unless env.getModuleIdxFor? target == env.getModuleIdx? owner &&
+        c.getUsedConstantsAsSet.contains target do throw <| IO.userError s!"Missing {target} in {impl}"
   if orig then
     let earlier := (preceding.toList.map Prod.snd).filter fun row =>
       [`PoolLazyFwd, `PoolLazyS4].contains row.1
     sourceInventory env (rows ++ earlier.toArray) matchers
   else
+    let mut count := 0
+    for (_, stem, n, p, kind) in preceding.toList do
+      unless (`SSA.Ve2a996fe.SC.Pool).isPrefixOf p do continue
+      let owner := `Silmaril.SSA.KrishnaswamiFreeShown.Thread ++ stem ++
+        (if kind == "theorem" then `Thms else `Defs)
+      unless env.contains p && env.getModuleIdxFor? p == env.getModuleIdx? owner &&
+          history.find? n == some p do throw <| IO.userError s!"Wrong free-copy owner for {n}"
+      count := count + 1
+    unless count == 261 do throw <| IO.userError "Incomplete free-copy history"
     owners env (← importModules imports {} (level := .exported)) rows matchers
       [(ns, release ++ `Thread)]
     for v in [`SSA.V79f482db, `SSA.Ve0e5f17e, `SSA.Vc44d1a9d, `SSA.Ve2a996fe] do
