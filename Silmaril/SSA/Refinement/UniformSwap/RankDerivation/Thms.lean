@@ -4,7 +4,7 @@ public import Silmaril.SSA.Refinement.UniformSwap.RankDerivation.Defs
 import Silmaril.Proofs.SSA.Refinement.UniformSwap.RankDerivation
 
 /-!
-# Reducing standard-heap soundness to the primitive region rules
+# Unrestricted outer uniformity and soundness on standard SC heaps
 
 Extends **Neel Krishnaswami**, *ssa-v2*, concurrent equations §4.6
 and refinement §4.14. Uses the run calculus of
@@ -27,27 +27,69 @@ open _root_.SSA.Designated.Ref.RunUniformity
 
 variable {A : Type} [DecidableEq A] [Infinite A] {R : Bool → CRuleD16 → Prop}
 
-/-- Unrestricted feedback holds on the revised runs with marked tests. -/
+
+/-- The finer model compares all five run observations and well-founded
+mark tests. It validates feedback for any square in that model. -/
 theorem ranked_unif : (rankedEq A).Unif :=
   EqSem.ranked_unif _ _ _ _ _ finiteBranching
 
-/-- Prove every outer equation in the stronger model. Use the author's
-inner equality for effect replacement. No premises on any label rule. -/
-theorem ranked_std (laws : R true .law → (rankedEq A).SatRun (effSem A) (eff A) (ax A) true)
-    (det : R true .det → (rankedEq A).DetSound (effSem A))
-    {j : CJudg (thr A) (eff A)} (hd : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R j) :
+/-- All the fixed axioms, read-only rules and fourteen thread laws of
+the revised calculus preserve the finer equality. -/
+theorem ranked_laws : (rankedEq A).SatRun (effSem A) (eff A) (ax A) true :=
+  Proofs.ranked_laws
+
+/-- Determinacy in the finer model, with the author's original effects
+and totality premises. -/
+theorem ranked_det : (rankedEq A).DetSound (effSem A) :=
+  Proofs.ranked_det
+
+/-- Every derivable outer equation also preserves well-founded mark
+tests. Inner equations use the original equality at a type. -/
+theorem ranked_std {j : CJudg (thr A) (eff A)} (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R j) :
     j.Sem ((teqEq A).pick (rankedEq A)) (effSem A) :=
-  Proofs.ranked_std laws det hd
+  Proofs.ranked_std d
 
-theorem sound_ranked (laws : R true .law → (rankedEq A).SatRun (effSem A) (eff A) (ax A) true)
-    (det : R true .det → (rankedEq A).DetSound (effSem A)) : Sound A R :=
-  Proofs.sound_ranked laws det
+/-- Soundness for every subset of the revised rules, including all
+rules at both flags. Equality on runs tests stuckness in both directions. -/
+theorem sound_runs : Sound A R :=
+  Proofs.sound_runs
 
-/-- Transfer uniform bounds on finite demands for every original
-derivable square once the primitive region rules preserve the tests. -/
-theorem transfer_ranked (laws : R true .law → (rankedEq A).SatRun (effSem A) (eff A) (ax A) true)
-    (det : R true .det → (rankedEq A).DetSound (effSem A)) (x : OuterSquare A R) :
+/-- The unrestricted judgement, with no rule selector or further semantic
+premise. Applies to both equations and typings. -/
+theorem sound_derivation {j : CJudg (thr A) (eff A)} (d : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) j) :
+    j.Sem (fun _ => poolEq A) (effSem A) :=
+  sound_runs _ d.toOn
+
+/-- Every enabled derivable square transfers a budget for a fixed
+observer schedule. The target may use different delay bounds. -/
+theorem transfer_ranked (x : OuterSquare A R) :
     Transfers x.M (.fix x.s x.t) (x.h.ssubst (.fix x.s x.t')) :=
-  sound_iff_budgets.mp (sound_ranked laws det) x
+  sound_iff_budgets.mp sound_runs x
+
+/-- In particular the ordinal obstruction is impossible already at
+the two terms of any derivable outer label equation. -/
+theorem noRankDrop_of_derivation {Γ : Ctx sigD16} {ξ : Comp Γ} {l m : sigD16.LTy}
+    {L : LTyR (thr A).parts Γ l} {M : LTyR (thr A).parts Γ m} {u v : CTm (thr A) Γ ξ l (.lab m)}
+    (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (.eqLab true L u v M)) :
+    NoRankDrop M u v :=
+  Proofs.noRankDrop_of_derivation d
+
+variable {Γ : Ctx sigD16} {ξ : Comp Γ}
+  {l k m m' : sigD16.LTy} {L : LTyR (thr A).parts Γ l} {K : LTyR (thr A).parts Γ k}
+  {M : LTyR (thr A).parts Γ m} {M' : LTyR (thr A).parts Γ m'} {s : CTm (thr A) Γ ξ l (.lab k)}
+  {h : CTm (thr A) Γ ξ m' (.lab m)} {t : CTm (thr A) Γ ξ (.prod k m) (.lab m)}
+  {t' : CTm (thr A) Γ ξ (.prod k m') (.lab m')}
+
+/-- The original typed rule with a derivable square. All five
+premises may themselves use unrestricted outer uniformity. -/
+theorem fixUnif_runs (pure : h.Pure)
+    (ds : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) (.lab .part L s K))
+    (dt : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) (.lab .part (.prod K M) t M))
+    (dt' : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) (.lab .part (.prod K M') t' M'))
+    (dh : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) (.lab .part M' h M))
+    (sq : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) (.eqLab true (.prod K M')
+      (t.ssubst (.pair (.fst .stoup) (h.ssubst (.snd .stoup)))) (h.ssubst t') M)) :
+    CEqLab (poolEq A) L (.fix s t) (h.ssubst (.fix s t')) M :=
+  sound_derivation (.fixUnif pure ds dt dt' dh sq)
 
 end SSA.RunOrder.SC.Std
