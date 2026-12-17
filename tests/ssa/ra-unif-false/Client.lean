@@ -1,8 +1,8 @@
 module
 
+import Silmaril.SSA.KrishnaswamiRAUnifFalse.Thms
 import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.EqExample.Thms
 import Silmaril.SSA.KrishnaswamiRoTot.Generic.Calculus.Conc.Comparison.Thms
-import Silmaril.SSA.KrishnaswamiSoundRuns.Std.SoundRunsOrder.Defs
 import Silmaril.SSA.NativeRATotal.Thms
 
 /-! Independent clients of [Neel Krishnaswami's SSA-v2](../../../NOTICES/KrishnaswamiSSA/README.md).
@@ -11,7 +11,6 @@ The projection example uses the actual unflagged uniformity and effect-transfer 
 namespace SSA.RAUnifClient
 
 open Designated Designated.Ref Designated.SC Designated.SC.Std Nom SepAlg
-open SSA.V029ee33c.Ref (CRule)
 open scoped ProdAlg
 
 noncomputable section
@@ -20,7 +19,7 @@ noncomputable section
 abbrev rules (b : Bool) (k : V029ee33c.Ref.CRule) : Prop :=
   k ≠ .acquire1 ∧ (b = false ∨ (k ≠ .fixUnif ∧ k ≠ .eqEffectReg ∧ k ≠ .eqEffectLab))
 
-theorem flags : rules false .fixUnif ∧ rules false .eqEffectReg ∧ rules false .eqEffectLab ∧
+theorem flags : rules false .acquire ∧ rules false .fixUnif ∧ rules false .eqEffectReg ∧ rules false .eqEffectLab ∧
     rules true .fixUnifN ∧ rules false .roInvTot ∧ ¬rules true .fixUnif ∧ ¬rules true .eqEffectReg ∧
     ¬rules true .eqEffectLab ∧ ¬rules false .acquire1 ∧ ¬rules true .acquire1 :=
   by repeat' first | decide | constructor
@@ -36,6 +35,11 @@ private theorem ee : ¬rules true .eqEffectReg ∧ ¬rules true .eqEffectLab := 
 theorem earlierGuard :
     (∀ b, rules b .fixUnif → (poolEqRuns ℕ).Unif) ↔ (poolEqRuns ℕ).Unif :=
   ⟨fun h => h false (by decide), fun h _ _ => h⟩
+
+/-- Permitting the same rule at true restores the full hypothesis. -/
+theorem whenEnabled {Rl : Bool → V029ee33c.Ref.CRule → Prop} (on : Rl true .fixUnif) :
+    (Rl true .fixUnif → (poolEqRuns ℕ).Unif) ↔ (poolEqRuns ℕ).Unif :=
+  ⟨fun h => h on, fun h _ => h⟩
 
 private abbrev Der := V029ee33c.Ref.CDerOn (specs ℕ).lift (Vff77e904.SC.Std.eff ℕ) (ax ℕ) rules
 
@@ -110,6 +114,45 @@ private theorem allocationDer (b : Bool) : Der (.eqReg b lty7 prog3 exit7 entry)
     revert hk
     cases k <;> decide
   exact ⟨old.1.2, .inr ⟨old.2.2, old.1.1⟩⟩
+
+/-- The projected loops are equal at the SC relation used by RA. -/
+theorem projectionRuns : CEqLabRuns (poolEqRuns ℕ) L left right L :=
+  V75aa5910.RAV.sound_ra_std_unifTrue uniform a1 ee (projection L)
+
+/-- The allocation/read/free equation holds at either flag. -/
+theorem allocationRuns (b : Bool) :
+    CEqRegRuns (poolEqRuns ℕ) lty7 prog3 exit7 entry :=
+  V75aa5910.RAV.sound_ra_std_unifTrue uniform a1 ee (allocationDer b)
+
+/-- The native partial triple uses both transfers and the false uniformity rule. -/
+theorem partialLoop :
+    R.PoolTripleV (St.init (applyLeft.den ()).forget) (R.upPre {emp})
+      (RAV.plusR (R.upQ (fun _ => exitPost givenBack (Obs.obs ⊤ ∅)) ∅)) := by
+  apply V75aa5910.RAV.run_triple_std_unifTrue uniform a1 ee closedLeft
+  rintro _ rfl
+  exact ⟨rfl, rfl⟩
+
+/-- The direct exit returns the full observation required by total mode. -/
+theorem totalSeven :
+    R.PoolTripleTotalV (St.init ((exit7 (𝔸 := ℕ) (Γ := [])).den ()).forget) (R.upPre {emp})
+      (RAV.plusR (R.upQ (fun _ => exitPostT post7) ∅)) := by
+  apply V75aa5910.RAV.run_tripleTotal_std_unifTrue uniform a1 ee seven
+  rintro _ rfl
+  exact ⟨rfl, rfl⟩
+
+/-- The precondition of the total triple has a current initialized history.
+There really is a returning native schedule. -/
+theorem initialized :
+    ∃ B x V n, RAV.RPoolExitsV R.MR
+      (St.init ((exit7 (𝔸 := ℕ) (Γ := [])).den ()).forget, RAV.Views.init (R.vlift emp))
+      (R.lift emp) B x V n :=
+  NativeRATotal.exists_exit R totalSeven ⟨R.erase_lift emp, R.cur_lift emp⟩ (join_emp _)
+
+/-- The preceding rule set and soundness theorem still interpret the same
+allocation equation with the stronger, two-flag guard. -/
+theorem previousAllocation (b : Bool) :
+    CEqRegRuns (poolEqRuns ℕ) lty7 prog3 exit7 entry :=
+  V933cfb5a.RAV.sound_ra_std (fun _ h => (h.2.2 rfl).elim) (Va743ddf4.SC.Std.prog3_eq b)
 
 end
 end SSA.RAUnifClient

@@ -16,6 +16,8 @@ Import [`Silmaril.SSA.KrishnaswamiRAEndRuns.Thms`][api] for the whole
 [`Silmaril.SSA.KrishnaswamiRAEndRuns.RA.AdequacyRuns.Thms`][typed].
 The [client][client] uses partial typing to allocate, free and return 7.
 It also proves total correctness of a direct return of 7.
+See [RA soundness with uniformity at the true flag](krishnaswami-ra-unif-false.md)
+for Krishnaswami’s later route to both scheduler contracts.
 
 ## Choose the premise
 
