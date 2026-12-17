@@ -40,7 +40,8 @@ private theorem witness {A : sig.Ty} {Q : Assn (model N) (A :: Γ)} {t : RTm (mo
   obtain ⟨body, beta⟩ := RootBeta.ValueStep.contract (.arrow t e) call
   have u := Der.observeLaw e t hf enabled (toMode_reg direct (Mode.Below.part _)) body
   have v : WithHeap (.eqReg K (.observe A Q (.app .stoup (.var .z))) (.app .stoup e) R) := by
-    have x := Der.observeLaw (𝓔 := E) (ε' := ε) e (.app .stoup (.var .z)) hf enabled (toMode_reg relay (Mode.Below.part _))
+    have x := Der.observeLaw (𝓔 := E) (ε' := ε) e (.app .stoup (.var .z)) hf enabled
+      (toMode_reg relay (Mode.Below.part _))
     simp only [RTm.subst₁, RTm.subst, Tm.subst, Subst.cons, Tm.up_pure] at x
     exact x a
   have b := Der.stoupBetaReg (.sletReg h a) call

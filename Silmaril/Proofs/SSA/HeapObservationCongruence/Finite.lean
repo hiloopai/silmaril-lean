@@ -168,10 +168,13 @@ private theorem recover {j : Site.J N} (k : WithHeap j) : Finite j := by
     cases h with | new t => cases t
   | _ => exact trivial
 
+theorem partial_at_top (σ : Subst Γ Δ) (path : Observed.Path A d n r) (t : WithHeap (.reg m L r P ε)) :
+    On (specs N) E NoReplace (.reg .part (.arr A .top .one) (r.subst σ) (P.substS σ) Fx.none) :=
+  on_subst (heapSubst N) nr (fun _ => nr) (recover t path).original σ (fun e => (e rfl).elim)
+
 theorem compare (σ : Subst Γ Δ) (path : Observed.Path A d n r) (t : WithHeap (.reg m L r P ε)) :
     WithAlloc (.eqReg (.arr A .top .one) (r.subst σ) (stage true (r.subst σ)) (P.substS σ)) := by
-  have h := (recover t path).original
-  have a := on_subst (heapSubst N) nr (fun _ => nr) h σ (fun e => (e rfl).elim)
+  have a := partial_at_top σ path t
   exact (recover (to_heap (of_base (toDer a))) (path.subst σ)).equation
 
 end SSA.HeapObservationCongruence.Proofs

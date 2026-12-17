@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Proofs.SSA.HeapObservationCongruence.Finite
 public import Silmaril.Proofs.SSA.HeapObservationCongruence.Stage
-public import Silmaril.SSA.RuleCorrespondence.Heap
+import Silmaril.SSA.RuleCorrespondence.Heap
 
 /-! Build a nonblocking implementation using the real unframed runs.
 Compare the original producer in the smaller table. At a general caller

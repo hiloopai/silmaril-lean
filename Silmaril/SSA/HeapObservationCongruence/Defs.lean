@@ -8,7 +8,7 @@ public import Silmaril.SSA.HeapTypicality.Observed.Thms
 New proofs for **Neel Krishnaswami**'s *ssa-v2*, base §§4.7–4.11 and S2.
 See `NOTICES/KrishnaswamiSSA`. -/
 
-public section
+@[expose] public section
 namespace SSA.HeapObservationCongruence
 open Ref SSA.Std BaseStructure BasePreservation Escape AllocationCongruence HeapTypicality
 
@@ -35,4 +35,19 @@ structure Entry {Γ : Ctx sig} {l k : sig.LTy} (L : LTyR (model N) Γ l)
   right : Checked (.lab .part L u (M.set .none))
   equation : Checked (.eqLab L t u M)
 
+namespace Guarded
+variable (N)
+
+/-- The allocated key is the answer. Reject an alias with the generated
+pointer, but accept any pointer as the contents of the keyed cell. -/
+noncomputable def offer : Assn (model N) [Addr, Addr, Addr] :=
+  (Assn.eqTop (.var .z)).and (Assn.fresh.wk.and (Coarse.points N .z))
+
+/-- Generate a pointer, allocate a cell holding it, observe the key,
+then read, free and return the contents. Only the pointer escapes. -/
+noncomputable def code : Parameters.Code N [] :=
+  { Coarse.code N with
+    c := .new (.op .alloc (Weakening.ptr .z) (.observe Addr (offer N) (Weakening.load .z))) }
+
+end Guarded
 end SSA.HeapObservationCongruence
