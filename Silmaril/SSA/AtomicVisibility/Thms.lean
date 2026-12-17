@@ -4,6 +4,7 @@ public import Silmaril.SSA.AtomicVisibility.Runs.Thms
 public import Silmaril.SSA.AtomicVisibility.Example.Thms
 public import Silmaril.SSA.AtomicVisibility.Unlock.Thms
 public import Silmaril.SSA.AtomicVisibility.Guarded.Thms
+public import Silmaril.SSA.AtomicVisibility.Mixed.Thms
 public import Silmaril.SSA.AtomicVisibility.HalfUnlock.Thms
 
 /-!
