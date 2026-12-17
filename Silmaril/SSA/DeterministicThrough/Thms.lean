@@ -1,3 +1,3 @@
 module
 
-public import Silmaril.SSA.DeterministicThrough.Defs
+public import Silmaril.SSA.DeterministicThrough.Base.Thms
