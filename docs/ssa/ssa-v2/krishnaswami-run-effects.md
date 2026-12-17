@@ -67,6 +67,36 @@ For a [principal stop][stop], Silmaril’s
 stop post. That post need not be empty or monotone. Validity excludes
 a faulty stop. A step can then remove the sole live thread.
 
+## Stop after a child returns
+
+Krishnaswami's [`NbR.bind`][bind] accepts a nonempty principal stop
+post. In a fork, the child must leave the resource specified by the
+handle when it stops. His [typed fork rule](comparisons/krishnaswami-effect-gen.md)
+checks this for the child region. For a tree-level proof, import
+[`Silmaril.SSA.RunEffects.ChildStop.Thms`](../../../Silmaril/SSA/RunEffects/ChildStop/Thms.lean).
+
+| Silmaril rule in `SSA.SC.Pool` | How to use it |
+| --- | --- |
+| `NbR.stop hv` | Give validity of `Tree.stopT` for the chosen stop post. No machine laws are needed. |
+| `ValidRuns.stopT mem` | Show that the owned part belongs to the stop post at every extension of the known names. |
+| `NbR.bind_stop` | Give a valid, nonblocking prefix. Allow all its principal stops under the new post. Each supported return admitted by the prefix post must leave a part allowed to stop at that reservation and every extension. |
+| `NbR.child_stop` | The prefix forbids principal stops. For each admitted, supported return, show that its part belongs to `sem Q` for the handle formula `Q`. |
+
+The last two rules return validity and nonblocking of
+`c.bind fun _ => Tree.stopT`. They use W1, persistence, machine and
+formula equivariance, and no invention. The stop post may shrink on
+other parts. The return post is arbitrary, so it can be empty or
+universal as required by the next rule. The [client](../../../tests/ssa/run-effects/ChildStop.lean)
+applies `NbR.child_stop` directly in `NbR.fork` at the fresh ID and
+uses a shrinking stop post on the machine below. These examples require no I0.
+
+```sh
+lake build --wfail +Silmaril.SSA.RunEffects.ChildStop.Thms \
+  +Silmaril.SSA.KrishnaswamiRunEffects.Blocking.Thms
+lake env lean -DwarningAsError=true tests/ssa/run-effects/ChildStop.lean
+lake env leanchecker --fresh Silmaril.SSA.RunEffects.ChildStop.Thms
+```
+
 ## Why I0 matters
 
 Krishnaswami identified a blocked branch in §7.10 (L10) at
