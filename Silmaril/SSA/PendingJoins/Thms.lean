@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.PendingJoins.Defs
-import Silmaril.Proofs.SSA.PendingJoins.Parallel
+import Silmaril.Proofs.SSA.PendingJoins.Context
 
 /-!
 # Outer equations for pending children on the standard heap
@@ -80,4 +80,40 @@ theorem invisible_join (h : FromEmpty r) (k : FromEmpty s)
   exact (detects_join h k observe sound d).elim
     (fun j => j (fork _ _ _ (skip _))) (fun j => j (fork _ _ _ (skip _)))
 
+namespace Cell
+
+/-- Both choices of the freeing thread are partially typed with the same unit exit. -/
+theorem handoff_type (side : Frees) (l : Arg Γ) (F : CAssn (thr N) Γ) :
+    D (.reg .part (done F) (handoff side l) ((owns l).star F) Fx.none) :=
+  Arguments.handoff_type side l F
+
+/-- Under any frame both protocols reduce to the same single free. -/
+theorem handoff_eq (side : Frees) (l : Arg Γ) (F : CAssn (thr N) Γ) :
+    D (.eqReg true (done F) (handoff side l) (clear l) ((owns l).star F)) :=
+  Arguments.handoff_eq side l F
+
+/-- The actual inhale in `borrow` has no outcomes as long as the address is occupied. -/
+theorem blocked (l : Arg Γ) (γ : (model N).env Γ) (w : Heap N) (h : (model N).val l γ ∈ w.dom) :
+    (model N).Mt.step (inhaleA (.unit : sig.Ty) (((ptAny l).wk (A := .unit)).fam γ)) w = some ∅ :=
+  Arguments.blocked l γ w h
+
+variable {k : sig.LTy} {L : LTyR (thr N).parts Γ k} {u v : CTm (thr N) Γ k .reg} {δ : Fx}
+
+/-- The effect promise may weaken. The exit refinement and entry assertion are unchanged. -/
+theorem withCell_type (side : Frees) (h : D (.reg .part L u P ε)) :
+    D (.reg .part L (withCell side u) P Fx.none) :=
+  Arguments.withCell_type side h
+
+/-- Cancel a fresh-cell fork and join before any partially typed continuation. -/
+theorem cancel (side : Frees) (h : D (.reg .part L u P ε)) :
+    D (.eqReg true L (withCell side u) u P) :=
+  Arguments.cancel side h
+
+/-- Independent choices of the freeing thread preserve and reflect outer derivability. -/
+theorem cancel_iff (a b : Frees) (h : D (.reg .part L u P ε)) (j : D (.reg .part L v P δ)) :
+    D (.eqReg true L (withCell a u) (withCell b v) P) ↔ D (.eqReg true L u v P) :=
+  ⟨fun e => .transReg (.symmReg (cancel a h)) (.transReg e (cancel b j)),
+    fun e => .transReg (cancel a h) (.transReg e (.symmReg (cancel b j)))⟩
+
+end Cell
 end Silmaril.SSA.PendingJoins

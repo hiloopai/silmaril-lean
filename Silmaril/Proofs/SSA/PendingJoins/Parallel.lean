@@ -35,7 +35,8 @@ theorem weakened (h : FromEmpty r) (A : sig.Ty) : FromEmpty (r.wk (A := A)) :=
 
 theorem tyJoin (v : Tm sig .pure Γ tid) (h : D (.reg .part .top r P Fx.none)) :
     D (.reg .part .top (.join v r) ((H v).star P) Fx.none) := by
-  have i : (empty (N := N) (Γ := Γ)).assn.star P = P := by rw [show empty.assn = .emp from fml_emp_assn 0, Std.emp_star]
+  have i : (empty (N := N) (Γ := Γ)).assn.star P = P := by
+    rw [show empty.assn = .emp from fml_emp_assn 0, Std.emp_star]
   exact .subEffectReg _ (.join (Q := empty) (F := P) (i.symm ▸ h)) (Fx.le_none _)
 
 theorem tySpawn {u : NoExit N (tid :: Γ)} (h : FromEmpty r)
