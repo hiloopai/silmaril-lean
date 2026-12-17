@@ -4,6 +4,7 @@ public import Silmaril.SSA.LazyStopOrigin.Defs
 public import Silmaril.SSA.KrishnaswamiPoolLazyBack.Thread.PoolLazyBack.Defs
 import Silmaril.Proofs.SSA.LazyStopOrigin.Transitions
 import Silmaril.Proofs.SSA.LazyStopOrigin.Run
+import Silmaril.Proofs.SSA.LazyStopOrigin.Slots
 import Silmaril.Proofs.SSA.LazyStopOrigin.Simulation
 
 /- Independent Silmaril proof (2026-12-17) for the stop restriction in
@@ -53,6 +54,30 @@ theorem of_reach (h : (sys M sem E).Reach s s') (hf : FitsAt sem s.2.1 (E.part s
     (hf' : FitsAt sem s'.2.1 (E.part s'.2.2) z') (hh : NontrivialOrphan sem s'.2.1.toTbl z' a Q) :
     NontrivialOrphan sem s.2.1.toTbl z a Q :=
   Proofs.of_reach h hf hf' hh
+
+/-- The rest changes only by adding parts of the *initial* nontrivial orphans.
+In particular it stays unchanged if there were none. -/
+theorem rest_invariant (A : Part 𝔸 W Fml → Prop) (hf : FitsAt sem s.2.1 (E.part s.2.2) z)
+    (init : A s.2.1.rest)
+    (closed : ∀ a Q p r v, NontrivialOrphan sem s.2.1.toTbl z a Q → p ∈ sem Q → A r → Join p r v → A v)
+    (h : (sys M sem E).Reach s s') : A s'.2.1.rest :=
+  Proofs.rest_invariant A hf init closed h
+
+/-- Pool run-token IDs stay live or in the outbox if initially so. -/
+theorem token_ids (h : (sys M sem E).Reach s s') (ids : s.2.1.tok.dom ⊆ s.2.1.pool.dom ∪ s.2.1.out.dom) :
+    s'.2.1.tok.dom ⊆ s'.2.1.pool.dom ∪ s'.2.1.out.dom :=
+  Proofs.token_ids h ids
+
+variable [∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X] [MulAction (FinPerm 𝔸) E.Q]
+  {D : Finset 𝔸} {t : 𝔸} {q : E.Q}
+
+/-- From a fitting start under (F), all keys of parts accumulating in the rest
+belong to the initial domain. Run-token slots have live or returned IDs. -/
+theorem slots_of_start (hF : TokNamed sem) {o : Option Fml} {c : Tree (thrSigF 𝔸 Fml S).R X}
+    (hs : Start E D T t p o q) (hf : Fits sem (Cfg.one T t c p o) (E.part q))
+    (h : (sys M sem E).Reach (D, Cfg.one T t c p o, q) s') :
+    s'.2.1.tok.dom ⊆ s'.2.1.pool.dom ∪ s'.2.1.out.dom ∧ SSA.V2a3fbcd1.SC.Pool.tkn s'.2.1.rest ⊆ D :=
+  Proofs.slots_of_start hF hs hf h
 
 end Runs
 
