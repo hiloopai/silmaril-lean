@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.AtomicVisibility.Accounting.Defs
 public import Silmaril.Proofs.SSA.AtomicVisibility.Change
 
 /-!
@@ -82,7 +83,7 @@ variable {D : Finset 𝔸} {V : RA.View 𝔸} {p x G Gx z : APart 𝔸 Fam Fml}
     (D : Finset 𝔸) {R : Type} (K : XCont 𝔸 (CMem 𝔸 Fam) Fml R) (b : R) (V' : RA.View 𝔸)
     (m' : Mem 𝔸) (r : Reserve 𝔸 Fam Fml) (p : APart 𝔸 Fam Fml) (V : RA.View 𝔸) : Prop :=
   ∃ (D' : Finset 𝔸) (p' x' Gx' : APart 𝔸 Fam Fml) (zm' : CMem 𝔸 Fam), D ⊆ D' ∧ K D' V' b p' ∧
-    Join x' G Gx' ∧ Join p' Gx' (zm', z.2) ∧ zm'.1 = m' ∧
+    Join x' G Gx' ∧ Join p' Gx' (zm', z.2) ∧ zm'.1 = m' ∧ Accounting.Retained D z.1.2 zm'.2 ∧
     (∃ r' : Reserve 𝔸 Fam Fml, ((p' = p ∧ r' = r) ∨ Change r p V r' p' V') ∧
       r'.Valid semR app x' zm') ∧ supp (𝔸 := 𝔸) zm' ⊆ D' ∧ supp (𝔸 := 𝔸) V' ⊆ D'
 
@@ -166,7 +167,8 @@ theorem extra_allocAt {v : Val 𝔸} {K : XCont 𝔸 (CMem 𝔸 Fam) Fml 𝔸}
   obtain ⟨x', s11, s12⟩ := join_xchg hxG s10
   refine ⟨insert b (D ∪ supp Q), p', x', Gx',
     (z.1.1.insert b ⟨Hist.one t ht (v, V.set b t)⟩, z.1.2.insert b (ACell.full Q t)),
-    hDQ, hgo' p' s5, s12, join_comm s8, rfl, ?_, ?_, ?_⟩
+    hDQ, hgo' p' s5, s12, join_comm s8, rfl,
+    fun a ha _ => FMap.val_insert_of_ne _ (show a ≠ b from fun eq => hbD (eq ▸ ha)) _, ?_, ?_, ?_⟩
   · refine ⟨⟨insert b locs, Function.update part b fl⟩, .inr (.alloc hbl hjp s5 s9),
       BigJoin.put hbl hbig (join_comm s11),
       fun l hl => ?_, fun l hl => ?_⟩
@@ -231,7 +233,7 @@ theorem extra_cas {a : 𝔸 × Val 𝔸 × Val 𝔸} {K : XCont 𝔸 (CMem 𝔸 
     ⟨t, e, hr, hne, rfl, rfl, rfl⟩ | ⟨hw, rfl, rfl, rfl⟩
   · exact ⟨D ∪ supp e.1 ∪ supp e.2, p, x, Gx, z.1,
       Finset.subset_union_left.trans Finset.subset_union_left,
-      hfail e.1 hne (hok.sat t e hr.1) e.2, hxG, hj, rfl, ⟨r, .inl ⟨rfl, rfl⟩, hI⟩,
+      hfail e.1 hne (hok.sat t e hr.1) e.2, hxG, hj, rfl, fun _ _ _ => rfl, ⟨r, .inl ⟨rfl, rfl⟩, hI⟩,
       ((Finset.subset_union_left.trans (le_of_eq (supp_prod z.1 z.2).symm)).trans hz).trans
         (Finset.subset_union_left.trans Finset.subset_union_left),
       hn2.trans (Finset.subset_union_left.trans Finset.subset_union_left)⟩
@@ -241,7 +243,8 @@ theorem extra_cas {a : 𝔸 × Val 𝔸 × Val 𝔸} {K : XCont 𝔸 (CMem 𝔸 
     obtain ⟨x', Gx', hx', hp', r', ch, hI'⟩ :=
       append hl hrest hI hok hcell h7 h10 hE hjp h9 hq hpQ''
     refine ⟨D ∪ supp ρ ∪ supp h.lastVw, p', x', Gx', (_, z.1.2),
-      Finset.subset_union_left.trans Finset.subset_union_left, hK, hx', hp', rfl, ⟨r', .inr ch, hI'⟩, ?_,
+      Finset.subset_union_left.trans Finset.subset_union_left, hK, hx', hp', rfl, fun _ _ _ => rfl,
+      ⟨r', .inr ch, hI'⟩, ?_,
       hn2.trans (Finset.subset_union_left.trans Finset.subset_union_left)⟩
     rw [supp_cmem]
     exact (Finset.union_subset hn1 hz1).trans
@@ -273,7 +276,7 @@ theorem extra_xchg {a : 𝔸 × Val 𝔸} {K : XCont 𝔸 (CMem 𝔸 Fam) Fml (V
     append hl hrest hI hok hcell h7 h10 hE hjp h9 hq hpQ''
   refine ⟨D ∪ supp ρ ∪ supp h.lastVw ∪ supp h.lastVal, p', x', Gx', (_, z.1.2),
     (Finset.subset_union_left.trans Finset.subset_union_left).trans Finset.subset_union_left,
-    hK, hx', hp', rfl, ⟨r', .inr ch, hI'⟩, ?_,
+    hK, hx', hp', rfl, fun _ _ _ => rfl, ⟨r', .inr ch, hI'⟩, ?_,
     hn2.trans ((Finset.subset_union_left.trans Finset.subset_union_left).trans
       Finset.subset_union_left)⟩
   rw [supp_cmem]
@@ -312,8 +315,11 @@ theorem extra_unshare {l : 𝔸} {K : XCont 𝔸 (CMem 𝔸 Fam) Fml (Val 𝔸)}
   refine ⟨D ∪ supp ρ ∪ supp h.lastVw ∪ supp h.lastVal, p', rest, rG, (_, z.1.2.erase l),
     (Finset.subset_union_left.trans Finset.subset_union_left).trans Finset.subset_union_left,
     hgo h.lastVw h.lastVal ρ hok.last t' ht' hlt p₀ρ p' s1 s7, h7, s8, rfl,
+    fun a _ live => FMap.val_erase_of_ne _ (show a ≠ l from fun eq =>
+      live (eq ▸ FMap.val_erase_self _ _)),
     ⟨⟨r.locs.erase l, r.part⟩, .inr (.retire hl hok.join hjp s1 s7
-      ((RA.View.le_sup_right V h.lastVw).trans (RA.View.le_set hlt.le))), hrest, fun l' hl' => ?_, fun l' hl' => ?_⟩, ?_,
+      ((RA.View.le_sup_right V h.lastVw).trans (RA.View.le_set hlt.le))),
+      hrest, fun l' hl' => ?_, fun l' hl' => ?_⟩, ?_,
     hn2.trans ((Finset.subset_union_left.trans Finset.subset_union_left).trans
       Finset.subset_union_left)⟩
   · obtain ⟨hne, hl''⟩ := Finset.mem_erase.1 hl'

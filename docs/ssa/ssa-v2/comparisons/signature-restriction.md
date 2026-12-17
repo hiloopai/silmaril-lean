@@ -24,7 +24,8 @@ Names below are in `SSA.SignatureRestriction`. Use
 | X0, does denotation commute? | [`den`][den] gives equality of trees after relabelling actions and identifying the nominal exit carriers. It is pointwise for labels. The proof includes both recursive label bodies, ghost observations, fork and all handle and lock operations. |
 | X2, which machine and model laws? | [`fullMachine`, `threadMachine`, `observable`][model] identify both ghost machines and the observation policy. The reduct inherits equivariance, no invention of names and locality. The resource algebra and its W1 law are unchanged. |
 | X2, which operation promises? | [`specification_valid`][spec] pulls back a target contract with a mapped ghost sort. [`spec_valid`, `actValid`][contracts] also handle independent ghost sorts and effect algebras under the tests below. |
-| X3, how to use the restricted model? | [`valid_in_reduct`][logic] instantiates guarded T1 with lifted specifications. It proves safety and the standard effect clause in the reduct, and safety of the translated judgment. This instance excludes the two inner equation-to-effect rules. |
+| X2, which equations? | [`innerSat_iff`, `innerSat`][logic] characterize satisfaction of the inner laws and transfer it from a target satisfying the images of the user axioms. |
+| X3, how to use the restricted model? | [`valid_in_reduct`][logic] instantiates guarded T1 with lifted specifications. It proves safety and the standard effect clause in the reduct, and safety of the translated judgment. Use [`valid_of_innerSat`][logic] to admit both inner equation-to-effect rules as well. |
 | X4, which typed judgments? | [`judgment_safe_iff`, `validRegT_iff`, `validLabT_iff`, `eqReg_iff`, `eqLab_iff`, `refinement_iff`, `eqRegR_iff`, `eqLabR_iff`][sc] cover both safety modes, ordinary pool equations, refinement by designated choice and equations on runs. Use `poolLeAt_iff` for the observation order alone. |
 | X4, what does the scheduler see? | [`scheduled_reg`, `scheduled_lab`][execution] compare exits, faults, divergence, blocking and `out` at every input and state. The machine must be equivariant. Neither a safe input nor a typing derivation is required. |
 
@@ -47,6 +48,41 @@ additional rule-selection conditions. The [permission example][example]
 shows why the frozen sequential reduct alone is insufficient. Its default
 allows even a family forbidden by the target.
 
+## Inner equations and soundness
+
+For the guarded calculus, an inner equation (flag `false`) can justify
+a change of effect. Krishnaswami’s [soundness theorem][sound] uses
+**equality at the type** for these equations. Pool agreement alone
+does not supply this premise.
+
+1. [`segment` and `segment_back`][segment] compare the first segments
+   beside the same named environment. A matched exit keeps the private
+   names, environment moves, final part and observer state in each
+   simulation. The two sides of an equation may allocate different
+   private names. The joint known set and the freshness test for their
+   difference are unchanged.
+2. [`teq_iff`][segment] iterates this comparison by coinduction.
+   Returns carry the same value. At a thread node its kind and
+   argument reflect, and `Gives` determines the next known set and
+   part for every continuation, including the child. This uses
+   bijective replies, no invention and W1. It needs support of both
+   original roots for reflection. [`teqAt_iff`, `innerReg_iff` and
+   `innerLab_iff`][sc] discharge the support test for typed programs.
+3. [`innerSat_iff`][logic] gives a necessary and sufficient test for
+   the inner law table with standard SC effects. Whenever both
+   translated sides of a source axiom are valid, they must agree
+   at the translated type. Built-in inner laws follow in the reduct.
+   `innerSat` derives the test from the axiom inclusion used by X1
+   and satisfaction of the target inner laws.
+
+`valid_of_innerSat` needs that test only when the inner law rule is
+enabled. It proves the full typing meaning in the reduct and the
+safety of the image, even with both equation-to-effect rules. The
+older `valid_in_reduct` skips the axiom test when those rules are
+disabled. For the **truth of outer equations**, check the separate
+outer law, determinism and uniformity premises where required by
+`CDerOn.sem_pool`. See also [equations on runs](../krishnaswami-pool-laws-r.md).
+
 ## Why reflection works
 
 * In an [open pool][pool] only the live trees change. Steps keep the
@@ -59,6 +95,13 @@ allows even a family forbidden by the target.
   supported by the known names. The typed judgments supply this from
   the environment and label argument. Run order also tests joint
   deadlock and faults against local frames.
+* [`root_support_matters`][example] uses a raw fork on the standard heap.
+  The child stops. The parent picks an opcode by comparing the new
+  thread id to atom zero. Swapping zero and one changes the original
+  tree. Merging the opcodes makes the test invisible. At the empty
+  known set the image satisfies equality at the type with itself
+  while the original fails the support clause of safety. The [client][client]
+  proves safety of the original with zero known.
 * In the [closed scheduler][closed], a particular target step lifts
   with the same new names **iff** they avoid the source state's support.
   Krishnaswami's fresh-run lemmas let the [scheduler proof][scheduler]
@@ -84,6 +127,8 @@ validate every rule in a logic.
 The [client][client] merges two different coin opcodes into the standard
 heap's choice operation. It checks the valid triple, equality of pools
 and scheduler outcomes, and contracts with a unit or a two-valued ghost.
+It also validates a nonempty family of inner axioms equating regions
+with syntactically identical images, for every source effect algebra.
 
 ```lean
 module
@@ -94,6 +139,7 @@ open scoped SSA.ProdAlg
 
 example : coin false ≠ coin true := different
 example : Designated.SC.PoolEqAt (coin false) (coin true) .emp := coins_equal
+example : Designated.SC.TEqAt exits (coin false) (coin true) .emp := coins_inner
 example (k : Bool) : (Coins.spec k).Valid False := coin_contract k
 ```
 
@@ -126,3 +172,5 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [scheduler]: ../../../../Silmaril/SSA/SignatureRestriction/Scheduler/Thms.lean
 [institution]: ../../../../Silmaril/SSA/SignatureRestriction/Institution/Thms.lean
 [test]: ../../../../Silmaril/SSA/SignatureRestriction/Contracts/Defs.lean
+[sound]: ../../../../Silmaril/SSA/KrishnaswamiStageOps/Conc/EqTEqSound/Thms.lean
+[segment]: ../../../../Silmaril/SSA/SignatureRestriction/Segment/Thms.lean

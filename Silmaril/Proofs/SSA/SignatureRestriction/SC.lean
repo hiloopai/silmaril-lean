@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.SSA.SignatureRestriction.Segment.Thms
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqTEqLaw.Thms
 public import Silmaril.SSA.SignatureRestriction.Runs.Thms
 public import Silmaril.SSA.SignatureRestriction.Total.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
@@ -294,7 +296,6 @@ private theorem poolRelR_tree (e : X = Y) (D : Finset 𝔸) (c d : (T₀).Tr X) 
   erw [leR_iff hb, leR_iff hb]
   exact ⟨fun z => ⟨⟨hc, hd, z.1⟩, ⟨hd, hc, z.2⟩⟩, fun z => ⟨z.1.2.2, z.2.2.2⟩⟩
 
-
 theorem eqLabR_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K))
     (H : LTyR (T₀).parts Γ K) :
     CEqLab targetR (mapL R) (mapR r) (mapR u) (mapL H) ↔ CEqLab sourceR R r u H := by
@@ -302,6 +303,55 @@ theorem eqLabR_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K)
   intro γ a q D hg
   erw [← den h I hf hl T r γ a, ← den h I hf hl T u γ a]
   refine poolRelR_tree h I hf hl T (exitEq L) D _ _ q.1 _ _
+    (lab_support h I hf hl T r γ a hg) (lab_support h I hf hl T u γ a hg) ?_
+  intro A x p
+  exact and_congr (exists_congr fun _ => by erw [label_at h I hf hl T]) Iff.rfl
+
+include hI hW in
+private theorem teq_tree (e : X = Y) (D : Finset 𝔸) (c d : (T₀).Tr X) (p : Part 𝔸 W T.Fml)
+    (Q : Finset 𝔸 → Set (X × Part 𝔸 W T.Fml)) (Q' : Finset 𝔸 → Set (Y × Part 𝔸 W T.Fml))
+    (hc : Supports (↑D : Set 𝔸) c) (hd : Supports (↑D : Set 𝔸) d)
+    (he : ∀ A x r, (elem e x, r) ∈ Q' A ↔ (x, r) ∈ Q A) :
+    I.Mt.TEqRev T.sem Q' (fun _ => ∅) D (tree hb e c) (tree hb e d) p ↔
+      (I₀).Mt.TEqRev (T₀).sem Q (fun _ => ∅) D c d p := by
+  cases e
+  have eq : Q' = Q := funext fun A => Set.ext fun y => he A y.1 y.2
+  subst Q'
+  rw [threadMachine h I hf hl]
+  have hI' := Model.mt_noInvent hI hW
+  exact ⟨teq_back hb hI' hW hc hd, teq hb hI' hW⟩
+
+include hI hW in
+/-- Equality at the type can be tested entirely in the target model. -/
+theorem teqAt_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    TEqAt (mapL R) (mapR r) (mapR u) (mapP H) ↔ TEqAt R r u H := by
+  refine all_reg h I hf hl T H ?_
+  intro γ q D hg
+  have hr := den h I hf hl T r γ
+  have hu := den h I hf hl T u γ
+  erw [← hr, ← hu]
+  refine teq_tree h I hf hl T hI hW (exitEq L) D _ _ q.1 _ _
+    (supports_mono hg (r.supports_den γ)) (supports_mono hg (u.supports_den γ)) ?_
+  intro A x p
+  exact and_congr (exists_congr fun _ => by erw [label_at h I hf hl T]) Iff.rfl
+
+local notation "targetT" => EqSem.ofTEq T hE hI hW
+local notation "sourceT" => EqSem.ofTEq T₀ (equivariant h I hf hl hE) (noInvent h I hf hl hI) hW
+
+theorem innerReg_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    CEqReg targetT (mapL R) (mapR r) (mapR u) (mapP H) ↔ CEqReg sourceT R r u H := by
+  rw [ceqReg_ofTEq_iff_teqAt, ceqReg_ofTEq_iff_teqAt]
+  exact teqAt_iff h I hf hl T hI hW R r u H
+
+theorem innerLab_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K))
+    (H : LTyR (T₀).parts Γ K) :
+    CEqLab targetT (mapL R) (mapR r) (mapR u) (mapL H) ↔ CEqLab sourceT R r u H := by
+  refine all_lab h I hf hl T H ?_
+  intro γ a q D hg
+  change (_ ∧ _ ∧ _) ↔ (_ ∧ _ ∧ _)
+  refine and_congr (iff_of_true (monotone_namesPost _) (monotone_namesPost _)) (and_congr Iff.rfl ?_)
+  erw [← den h I hf hl T r γ a, ← den h I hf hl T u γ a]
+  refine teq_tree h I hf hl T hI hW (exitEq L) D _ _ q.1 _ _
     (lab_support h I hf hl T r γ a hg) (lab_support h I hf hl T u γ a hg) ?_
   intro A x p
   exact and_congr (exists_congr fun _ => by erw [label_at h I hf hl T]) Iff.rfl

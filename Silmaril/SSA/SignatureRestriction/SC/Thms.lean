@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.SSA.SignatureRestriction.Segment.Thms
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqTEqLaw.Thms
 public import Silmaril.SSA.SignatureRestriction.Runs.Thms
 public import Silmaril.SSA.SignatureRestriction.Total.Thms
 public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
@@ -135,5 +137,23 @@ theorem eqLabR_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K)
     (H : LTyR (T₀).parts Γ K) :
     CEqLab targetR (mapL R) (mapR r) (mapR u) (mapL H) ↔ CEqLab sourceR R r u H :=
   Proofs.eqLabR_iff h I hf hl T hE hI hW hL R r u H
+
+include hI hW in
+/-- Equality at the type can be tested entirely in the target model. -/
+theorem teqAt_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    TEqAt (mapL R) (mapR r) (mapR u) (mapP H) ↔ TEqAt R r u H :=
+  Proofs.teqAt_iff h I hf hl T hI hW R r u H
+
+local notation "targetT" => EqSem.ofTEq T hE hI hW
+local notation "sourceT" => EqSem.ofTEq T₀ (equivariant h I hf hl hE) (noInvent h I hf hl hI) hW
+
+theorem innerReg_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    CEqReg targetT (mapL R) (mapR r) (mapR u) (mapP H) ↔ CEqReg sourceT R r u H :=
+  Proofs.innerReg_iff h I hf hl T hE hI hW R r u H
+
+theorem innerLab_iff (R : LTyR (T₀).parts Γ L) (r u : CTm T₀ Γ ξ L (.lab K))
+    (H : LTyR (T₀).parts Γ K) :
+    CEqLab targetT (mapL R) (mapR r) (mapR u) (mapL H) ↔ CEqLab sourceT R r u H :=
+  Proofs.innerLab_iff h I hf hl T hE hI hW R r u H
 
 end SSA.SignatureRestriction

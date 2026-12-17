@@ -18,20 +18,24 @@ open scoped Pointwise ProdAlg
 
 variable {A Fam Fml X : Type} [DecidableEq A] [Infinite A] [Nominal A Fam] [Nominal A Fml]
 
+variable {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+  {M : Machine A (S.withView A) (Mem A)} {MC : Machine A (S.withView A) (CMem A Fam)}
+  {MB : Beside M MC} {E : XFam A S (CMem A Fam) Fml} {Wx : WExt MB E}
+
 variable [Nominal A X]
   {semR : RSem A (CMem A Fam) Fml} {app : Fam → Val A → Fml}
   {Qm : RPostQ A (CMem A Fam) Fml X} {Spm : RPostS A (CMem A Fam) Fml}
-  {D : Finset A} {g z : APart A Fam Fml} {σ : St A (Atomic.asig A) X}
-  {vs : Views A} {m m' : Mem A} {d : WData A (Atomic.asig A) (CMem A Fam) Fml X}
+  {D : Finset A} {g z : APart A Fam Fml} {σ : St A S X}
+  {vs : Views A} {m m' : Mem A} {d : WData A S (CMem A Fam) Fml X}
   {r : Reserve A Fam Fml}
 
 theorem step_fork (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     (hSpm : ∀ D₁ D₂, D₁ ⊆ D₂ → Spm D₁ ⊆ Spm D₂)
-    (h : Protocols.AGood semR app Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
+    (h : Good MB semR Wx Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
     {i : Thr A}
-    {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .fork, PUnit.unit⟩ → Tree (thrSig A (Atomic.asig A)).R X} {a : A}
+    {κ' : (thrSig A S).R ⟨.inr .fork, PUnit.unit⟩ → Tree (thrSig A S).R X} {a : A}
     (ht : σ.tree i = some (Tree.node ⟨.inr .fork, PUnit.unit⟩ κ')) (ha : a ∉ D) :
-    Successor semR app Qm Spm g D σ vs d r
+    Successor Wx semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' (Sum.inl a))).addThr a (κ' (Sum.inr PUnit.unit)))
       (vs.setView (Sum.inl a) (vs.view i)) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
@@ -62,7 +66,8 @@ theorem step_fork (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
         (κ (Sum.inr PUnit.unit))
       pt := Function.update (Function.update d.pt i pp') (Sum.inl a) pc
       qf := Function.update d.qf a Qf },
-    (z.1, z.2.1.insert a ⟨Qf⟩, z.2.2), r, hDD, ?_, valid, .keep ?_⟩
+    (z.1, z.2.1.insert a ⟨Qf⟩, z.2.2), r, hDD, ?_, valid,
+    fun _ _ _ => rfl, Accounting.Proofs.fork hi (fun h => hat (St.inl_mem_threads.1 h)) ha hjp hp1, .keep ?_⟩
   swap
   · intro l U b
     simp only [PoolBears, St.threads_addThr, St.threads_setTree, St.lk_addThr, St.lk_setTree,
@@ -83,7 +88,7 @@ theorem step_fork (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
         exact ⟨s, le⟩
     · exact .inr b
   have hpostS : ∀ j : Thr A, j ≠ Sum.inl a →
-      WData.postS (S := (Atomic.asig A)) (X := X)
+      WData.postS (S := S) (X := X)
         { d with
           ct := Function.update (Function.update d.ct i (κ (Sum.inl a))) (Sum.inl a)
             (κ (Sum.inr PUnit.unit))
@@ -133,7 +138,7 @@ theorem step_fork (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
         by_cases ej : j = Sum.inl a
         · subst ej
           rw [Views.view_setView_self]
-          show RSafeX (machC A Fam) semR (Protocols.atFam semR app) (fun _ => ∅)
+          show RSafeX MC semR E (fun _ => ∅)
             (RAV.stopPost semR (Function.update d.qf a Qf a))
             (insert a D) (vs.view i) _ _
           dsimp only
@@ -182,11 +187,11 @@ theorem step_fork (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
 
 theorem step_join (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     (hSpm : ∀ D₁ D₂, D₁ ⊆ D₂ → Spm D₁ ⊆ Spm D₂)
-    (h : Protocols.AGood semR app Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
+    (h : Good MB semR Wx Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
     {i : Thr A} {a : A}
-    {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .join, a⟩ → Tree (thrSig A (Atomic.asig A)).R X}
+    {κ' : (thrSig A S).R ⟨.inr .join, a⟩ → Tree (thrSig A S).R X}
     (ht : σ.tree i = some (Tree.node ⟨.inr .join, a⟩ κ')) (hr : σ.JoinReady a) :
-    Successor semR app Qm Spm g D σ vs d r
+    Successor Wx semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' PUnit.unit)).dropThr a)
       ((vs.setView i (vs.view i ⊔ vs.view (Sum.inl a))).dropThr a) m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
@@ -219,7 +224,8 @@ theorem step_join (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
   have hsafe := hgo _ _ hpa p' hp1
   have hD : D ⊆ D ∪ supp (d.pt (Sum.inl a)) ∪ supp (vs.view (Sum.inl a)) :=
     Finset.subset_union_left.trans Finset.subset_union_left
-  refine ⟨_, d.setThr i (κ PUnit.unit) p', (z.1, z.2.1.erase a, z.2.2), r, hD, ?_, valid, .keep ?_⟩
+  refine ⟨_, d.setThr i (κ PUnit.unit) p', (z.1, z.2.1.erase a, z.2.2), r, hD, ?_, valid,
+    fun _ _ _ => rfl, Accounting.Proofs.joinThread hi hat hia ⟨_, join_comm hjp⟩ hp1, .keep ?_⟩
   swap
   · intro l U b
     simp only [PoolBears, WData.setThr, St.threads_dropThr, St.threads_setTree, St.lk_dropThr,
@@ -295,11 +301,11 @@ theorem step_join (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
 
 theorem step_detach (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
     (hSpm : ∀ D₁ D₂, D₁ ⊆ D₂ → Spm D₁ ⊆ Spm D₂)
-    (h : Protocols.AGood semR app Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
+    (h : Good MB semR Wx Qm Spm g D σ vs m d z) (valid : r.Valid semR app d.x z.1)
     {i : Thr A} {a : A}
-    {κ' : (thrSig A (Atomic.asig A)).R ⟨.inr .detach, a⟩ → Tree (thrSig A (Atomic.asig A)).R X}
+    {κ' : (thrSig A S).R ⟨.inr .detach, a⟩ → Tree (thrSig A S).R X}
     (ht : σ.tree i = some (Tree.node ⟨.inr .detach, a⟩ κ')) (hr : σ.Joinable a) :
-    Successor semR app Qm Spm g D σ vs d r
+    Successor Wx semR app Qm Spm g z D σ vs d r
       ((σ.setTree i (κ' PUnit.unit)).detach a) vs m := by
   have hW1 : NomSepAlg.W1 A (CMem A Fam) := cmem_w1
   obtain ⟨hi, v₁, κ, hc, hv, rfl⟩ := h.node ht
@@ -313,7 +319,8 @@ theorem step_detach (hQm : ∀ D₁ D₂, D₁ ⊆ D₂ → Qm D₁ ⊆ Qm D₂)
   have hzh : z.2.1.val a = some ⟨Qf⟩ := hdl_sub (Sub.trans ⟨p₀, hjp⟩ ⟨G, join_comm hj⟩)
   obtain ⟨w, hw1, hw2⟩ := join_assoc (join_comm hjp) hj
   obtain rfl : w = _ := join_cancel (join_comm hw2) (join_hdl_erase hzh)
-  refine ⟨D, d.setThr i (κ PUnit.unit) p₀, (z.1, z.2.1.erase a, z.2.2), r, subset_rfl, ?_, valid, .keep ?_⟩
+  refine ⟨D, d.setThr i (κ PUnit.unit) p₀, (z.1, z.2.1.erase a, z.2.2), r, subset_rfl, ?_, valid,
+    fun _ _ _ => rfl, Accounting.Proofs.detach ⟨_, join_comm hjp⟩, .keep ?_⟩
   swap
   · intro l U b
     simp only [PoolBears, WData.setThr, St.threads_detach, St.threads_setTree, St.lk_detach,
