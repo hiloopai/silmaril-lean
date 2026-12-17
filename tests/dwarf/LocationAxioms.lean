@@ -5,6 +5,7 @@ import all Silmaril.Dwarf.Location.SectionTests
 import all Silmaril.Dwarf.Location.Thms
 import all Silmaril.Dwarf.Location.ByteLists.Thms
 import all Silmaril.Dwarf.Location.RangeLists.Thms
+import all Silmaril.Dwarf.Location.GnuViews.Thms
 import all Silmaril.Dwarf.Location.RangeLists.Tests
 import all Silmaril.Dwarf.Location.Control.Thms
 import all Silmaril.Dwarf.Location.Pieces.Thms
