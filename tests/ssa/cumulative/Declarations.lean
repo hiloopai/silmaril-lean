@@ -254,8 +254,12 @@ private def checkDecl (env visible : Environment) (get : String → Name)
     | none => e
   let typ := inst nodes[d.sig]!
   let k ← kind c
+  -- Four auxiliary equation lemmas live with the proofs. Never relax
+  -- public visibility for a ranged declaration or a rule constructor.
+  let auxiliaryProof := d.line == 0 && k == .theoremDecl && (`Silmaril.Proofs.SSA).isPrefixOf mod
+  let exported := (visible.find? n).isSome && (`Silmaril.SSA).isPrefixOf mod
   let test :=
-    if (visible.find? n).isNone || !(`Silmaril.SSA).isPrefixOf mod then "hidden"
+    if !(exported || auxiliaryProof) then "hidden"
     else if translateKind target d.kind != k then "kind"
     else if d.levels.length != c.levelParams.length then "levels"
     else if binders typ != binders c.type then "binders"

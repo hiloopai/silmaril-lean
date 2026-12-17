@@ -29,6 +29,7 @@ PINS = {
 EQUAL = {"same", "defeq"}
 # Both pins have the same transitive inventory of additional generated helpers.
 HELPERS = "b5eb0852210541e12603a8a1b15216a9d6053f2d950986d90223aebb80069852"
+PROOF_HELPERS = {"SSA.Alg.presAct.eq_1", "SSA.Tm.up.eq_1", "SSA.Tm.up.eq_7", "SSA.Tm.up.eq_8"}
 
 
 def rows(path):
@@ -102,7 +103,8 @@ def check(report_path, dependencies_path, pin):
     for src, _, name, mod, dst, sig, val in generated:
         if name in expected:
             continue
-        if (name in targets or name not in names or not mod.startswith("Silmaril.SSA.")
+        prefix = "Silmaril.Proofs.SSA." if name in PROOF_HELPERS else "Silmaril.SSA."
+        if (name in targets or name not in names or not mod.startswith(prefix)
                 or sig not in EQUAL or val not in EQUAL | {"-", "recursor"}):
             raise ValueError(f"Helper mismatch at {name} ({sig}, {val})")
         kind = "definition" if val in EQUAL else ("theoremDecl" if val == "-" else val)

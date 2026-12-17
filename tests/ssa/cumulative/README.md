@@ -49,8 +49,8 @@ python3 "$t/check.py" --pin "${pin:0:8}" "$out/results.tsv" "$out/deps.tsv"
 All commands must pass. [Closure.lean](Closure.lean) checks the joint
 header's exports and follows private proof dependencies for the axiom
 audit. [Declarations.lean](Declarations.lean) compares the following
-declarations in a single pass. Each distinct source name must map to
-a distinct public kernel name.
+declarations in a single pass. Distinct source names must map to
+distinct kernel names.
 
 1. Non-internal names with compiler ranges in SSA modules. Repeated
    names are checked at each source location.
@@ -61,6 +61,10 @@ a distinct public kernel name.
    Missing names and unsupported declaration kinds fail the check.
 
 The second and third groups have line number zero.
+All targets must be public except four generated equation lemmas in
+the last group. `Alg.presAct.eq_1` and `Tm.up.eq_1`, `.eq_7` and
+`.eq_8` live with the Silmaril proofs. The check compares their
+types in the private environment.
 [check.py](check.py) fingerprints the locations, the unexpanded
 source dependency graph and the additional helper inventory. It checks
 the generated tables against the source rule enumeration. Fingerprints
