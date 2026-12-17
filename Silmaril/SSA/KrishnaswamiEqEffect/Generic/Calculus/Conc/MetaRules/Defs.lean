@@ -29,6 +29,27 @@ meta def SSA.Va743ddf4.Ref.ruleFlag (srcName flagName : Name) (exc : List Name) 
     throwError "{sh}: no premise at a flag other than that of the conclusion"
   else pure flC
 
+/-- Krishnaswami's original command descriptor, including its syntax node tag.
+This is data only. Silmaril registers the plain and exception forms separately
+so that importing this version preserves the earlier command elaborator. -/
+meta def SSA.Va743ddf4.Ref.ruleSetSyntax : Lean.ParserDescr :=
+  .node `«commandDerive_rule_set_As_,_At_With_» 1022
+    (.binary `andthen
+      (.binary `andthen
+        (.binary `andthen
+          (.binary `andthen
+            (.binary `andthen
+              (.binary `andthen
+                (.binary `andthen
+                  (.binary `andthen (.symbol "derive_rule_set ") (.const `ident))
+                  (.symbol " as "))
+                (.const `ident))
+              (.symbol ", "))
+            (.const `ident))
+          (.symbol " at "))
+        (.const `ident))
+      (.unary `optional (.binary `andthen (.symbol " with ") (.unary `many1 (.const `ident)))))
+
 syntax "derive_rule_set " ident " as " ident ", " ident " at " ident " with " ident+ :
   command
 

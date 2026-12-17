@@ -40,6 +40,24 @@ the generator on a second inductive. The index examples refute an
 unconditional `flag_eq`. They impose no semantic interpretation of the
 arbitrary premises.
 
+### Command syntax
+
+Krishnaswami's `derive_rule_set I as E, J at f` has an optional
+`with c₁ … cₙ` clause. The unregistered
+`SSA.Va743ddf4.Ref.ruleSetSyntax` stores the original grammar and syntax
+node tag `«commandDerive_rule_set_As_,_At_With_»`. It is a
+`Lean.ParserDescr` value for inspection. It installs no parser.
+The overlay maps the original generated name to this value.
+
+In Silmaril the earlier registered command still handles the plain form.
+The other registered command requires the clause, and can also reuse a
+qualified enumeration. Thus the two live rule-set forms have different
+syntax node tags. `derive_rule_step` accepts the optional clause in one
+command. The client elaborates all four forms in a public section and
+checks their constructor types, including the position of the permission
+argument. The compiler comparison checks both the original rule-set
+descriptor and the live step descriptor against the source.
+
 ## Which hypothesis is needed?
 
 | Result in `SSA.Va743ddf4` | Effect-transfer restriction |
@@ -116,19 +134,20 @@ additional affected names inside the 70 files. It also covers earlier
 declarations needed to state or prove the new results, including the
 typed-context, generation and congruence families.
 
-The comparison checks 1,220 header signatures plus the two later
+The comparison checks 1,221 header signatures plus the two later
 signatures, including binder names, explicitness, constructor order,
 indices and recursor rules. It expands generated helpers, translates
 historical names and matches nested projections to their earlier fields.
-The proof comparison uses expression equality. 639 bodies match at the first pin and both bodies match at the second.
+The proof comparison uses expression equality. 640 bodies match at the first pin and both bodies match at the second.
 Eight proofs additionally
 unfold marking substitutions. For six generic tactics (`substOK`,
 `frameOK`, `stoupOK`, `simAtOK`, `prod_eta_conv` and `sum_eta`),
 the elaborated terms differ. The runner checks the scripts with explicit
 spelling and rewrite changes, and the kernel checks the translated
 original witnesses against the public statements. This comparison covers
-the selected files and their ported support declarations. Global command
-registrations and on-demand equation lemmas are outside the signature count.
+the selected files and their ported support declarations. The original
+rule-set descriptor is included. Live registrations and on-demand equation
+lemmas are outside the signature count.
 
 ## Trace the complete author build
 

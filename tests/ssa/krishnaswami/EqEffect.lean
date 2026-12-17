@@ -117,6 +117,8 @@ theorem lockSeparation :
 end
 end SSA.Va743ddf4.Client
 
+public section
+
 namespace SSA.Va743ddf4.Client.Generator
 
 inductive Test : Bool → Prop where
@@ -133,5 +135,26 @@ theorem usePremise : On (fun b _ => b = true) false :=
 
 theorem indexPremise : Step (fun b => b = true) .via true false :=
   .via true rfl
+
+derive_rule_set Test as PlainRule, PlainOn at flag
+derive_rule_step Test as PlainRule, PlainStep at flag
+
+/-- The exception puts permission after the quantified premise flag. -/
+theorem selectedRule :
+    ∀ {rules : Bool → Rule → Prop} (b : Bool), rules b .via → On rules b → On rules false :=
+  @On.via
+
+theorem selectedStep :
+    ∀ {X : Bool → Prop} (b : Bool), X b → Step X .via b false :=
+  @Step.via
+
+/-- The earlier command checks permission at the fixed conclusion flag first. -/
+theorem plainRule :
+    ∀ {rules : Bool → PlainRule → Prop}, rules false .via → ∀ b, PlainOn rules b → PlainOn rules false :=
+  @PlainOn.via
+
+theorem plainStep :
+    ∀ {X : Bool → Prop} (b : Bool), X b → PlainStep X .via false false :=
+  @PlainStep.via
 
 end SSA.Va743ddf4.Client.Generator

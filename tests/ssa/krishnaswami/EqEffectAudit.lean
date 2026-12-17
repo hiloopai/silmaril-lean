@@ -25,6 +25,7 @@ private def strip (s : String) (suf : String) :=
 -- Va743ddf4 have the spelling *after* the first switch.
 private def rename (n : Name) : Name := Id.run do
   let k := privateToUserName n
+  if k == `SSA.Va743ddf4.Ref.ruleSetSyntax then return `«commandDerive_rule_set_As_,_At_With_»
   if ends.isPrefixOf k then return k.replacePrefix ends `SSA
   if root.isPrefixOf k then
     let s := (k.replacePrefix root `SSA).toString.replace ".proof_" "."
@@ -235,7 +236,7 @@ private def checkPort (env : Environment) : IO (Array ConstantInfo) := do
   let exported ← importModules #[{module := publicMod ++ `Thms}] {} (level := .exported)
   for c in port do
     unless exported.contains c.name do throw <| IO.userError s!"Missing public export {c.name}"
-  unless port.size == 1220 && forwards == 267 do throw <| IO.userError "Incorrect API coverage"
+  unless port.size == 1221 && forwards == 267 do throw <| IO.userError "Incorrect API coverage"
   IO.println s!"Unique declarations: {port.size} in headers, {forwards} forwarded theorems."
   return port
 
@@ -294,10 +295,11 @@ private def traceSource (path : String) : IO Unit := do
   for row in ← IO.FS.lines path do
     let [src, dst] := row.splitOn "\t" | throw <| IO.userError "Invalid map row"
     if ends.isPrefixOf dst.toName then continue
-    unless root.isPrefixOf dst.toName && rename dst.toName == src.toName &&
-          !names.contains src.toName do throw <| IO.userError s!"Invalid target for {src}"
-    names := names.insert src.toName
-  unless names.size == 1220 do throw <| IO.userError "Incomplete overlay"
+    let n := rename dst.toName
+    unless root.isPrefixOf dst.toName && n.toString == src &&
+          !names.contains n do throw <| IO.userError s!"Invalid target for {src}"
+    names := names.insert n
+  unless names.size == 1221 do throw <| IO.userError "Incomplete overlay"
   for proofs in [false, true] do
     let mut count := 0
     for n in (dependents env families proofs).toList do
@@ -480,6 +482,24 @@ private def comparePort (env src : Environment) (port : Array ConstantInfo) (cha
   IO.println s!"Compared {seen.size} signatures and recursor rules."
   IO.println s!"Bodies: {matched} matched, {expanded} expanded, {replayed} witnesses kernel checked."
 
+-- The two live rule-set commands coexist. Only the unregistered
+-- descriptor has the source grammar and node tag in one expression.
+private def checkParsers (env src : Environment) : IO Unit := do
+  let withTag := `«commandDerive_rule_set_As_,_At_With_»
+  let plain := `«commandDerive_rule_set_As_,_At_»
+  let step := `«commandDerive_rule_step_As_,_At_With_»
+  let read (e : Environment) (n : Name) : IO Expr := do
+    let some c := e.find? n | throw <| IO.userError s!"Missing syntax descriptor {n}"
+    unless c.type.isConstOf ``ParserDescr do throw <| IO.userError s!"Not a descriptor: {n}"
+    let some value := c.value? | throw <| IO.userError s!"Missing grammar for {n}"
+    return value
+  let original ← read src withTag
+  unless original == (← read env `SSA.Va743ddf4.Ref.ruleSetSyntax) &&
+      original != (← read env withTag) && original != (← read env plain) &&
+      (← read src step) == (← read env step) do
+    throw <| IO.userError "Incorrect rule command metadata"
+  IO.println "Rule-set descriptor and step grammar checked."
+
 private def endNames :=
   [`SSA.RAV.run_triple_std_noUnif, `SSA.SC.Std.CDerOn.run_tripleTotal_below_std_noUnif]
 
@@ -537,6 +557,7 @@ public def main (args : List String) : IO Unit := do
   | [dir] =>
     let src ← reference dir "after"
     let before ← reference dir "before"
+    checkParsers env src
     let delta ← sourceDelta before src
     comparePort env src port delta
   | _ => throw <| IO.userError "Expected [map <out> | trace <overlay> | ends <dir> | <dir>]"
