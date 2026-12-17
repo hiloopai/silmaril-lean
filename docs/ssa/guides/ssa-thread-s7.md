@@ -271,7 +271,7 @@ of a fork. No assumption of distinct identifiers is needed for delay.
 | `forkJoin` | Partial source at `none`, no target typing. Total source ? | F | `fork_join_contract_fails` uses the child's obligation token for a lock acquisition. The serial caller has no token. `fork_expansions_fail` starts at `one` without the transfer resource. |
 | `forkFork` | ? | ? | Independent second transfer, postcondition and child. The parent swaps the two ID binders. |
 | `forkFirst` | ? | F | Local child with the specified total child typing. `return_child` supplies this premise in `fork_expansions_fail`. The serial source has grade `one`. |
-| `forkPast` | ? | ? | The crossed region is local and totally typed on the frame. Input is transfer times frame. |
+| `forkPast` | F | ? | [Fresh-name generation](../ssa-v2/comparisons/fork-past-typing.md) is local and total on emp. The early fork types at `nbOnly`. Delaying it forces a diagonal pair at the exit. |
 | `joinJoin` | F | F | `join_join_fails`, by exchanging parameters for reverse. First join returns the second handle. Grade `none`. |
 | `detachFork` | N | ? | `Delay.fork` moves the detach into the parent with a weakened argument. |
 | `detachJoin` | N | F | `Delay.join`, `detach_join_back_fails` at `none`. |
