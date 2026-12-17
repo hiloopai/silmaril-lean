@@ -10,8 +10,8 @@ observer moves are the two remaining tests.
 lines 237–283 and 315–331 at
 `40205948d21147ae5b2b42aff969102051e0c930`.
 The following are new proofs for his [order on runs][orders].
-The [confined][local] and [reversible][factor] cases settle all
-five tests. The general case of a silent, total, part-changing
+The [confined][local], [reversible][factor] and
+[numeric overwrite][backup] cases settle all five tests. The general case of a silent, total, part-changing
 conversion with no thread formers remains open, even with one outcome.
 
 ## Direction matters
@@ -191,3 +191,4 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopConversion
 [heads]: ../../../../Silmaril/SSA/Refinement/Context/Cut/Thms.lean
 [save]: ../../../../Silmaril/SSA/LoopConversion/Standard/Thms.lean
 [history]: outer-uniformity.md
+[backup]: loop-backup.md

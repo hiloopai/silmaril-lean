@@ -8,8 +8,9 @@ heap optimization. [`simulation`][rule] is the general two-way rule
 in this fragment. For **typed standard-heap labels**,
 [`Labels.standard`][standard] needs no determinacy premise.
 For **threaded bodies**, see [which three observations transfer
-from the square and silence][cuts] and [when reversible conversion
-preserves all five][factor]. These are new proofs using his semantics.
+from the square and silence][cuts]. [Reversible conversion][factor]
+and [overwriting an unknown number][backup] each preserve all five.
+These are new proofs using his semantics.
 
 The source is `notes/concurrent/ghost.md` at
 `40205948d21147ae5b2b42aff969102051e0c930`.
@@ -261,3 +262,4 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopConversion
 [child]: ../../../../Silmaril/SSA/KrishnaswamiDesignations/Std/Example/Thms.lean
 [factor]: loop-factor.md
 [cuts]: loop-cuts.md
+[backup]: loop-backup.md
