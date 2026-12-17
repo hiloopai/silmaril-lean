@@ -5,7 +5,7 @@ public import Silmaril.SSA.Refinement.UniformDer.Finite.Thms
 public import Silmaril.SSA.LocalDivergence.Orbits.Thms
 public import Silmaril.SSA.PoolTraces.Comparison.Revised.Thms
 public import Silmaril.SSA.Refinement.UniformSwap.Choices.Thms
-import Silmaril.Proofs.SSA.LoopConversion.Divergence.Compactness
+import Silmaril.Proofs.SSA.LoopConversion.Divergence.Stationary
 
 /-!
 # Divergence with a fixed observer in Neel Krishnaswami's loop square
@@ -56,5 +56,30 @@ theorem prefixed_cuts (vh : CValidLab J' h J) (vc : CValidLab (.prod L J') c J')
     run full ↔ ∀ n, run (cut n) :=
   let cuts := Proofs.prefixed_cuts he hi hw hl vh vc had env part ht hk hg
   ⟨cuts.2.2.1, cuts.2.2.2 fin⟩
+
+variable (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J)
+  (vu : CValidLab (.prod K J') u J') (vh : CValidLab J' h J)
+include ve vt vu vh
+
+/-- From the converted loop to the original. Internal branching of the
+original shadow pools must be finite up to renaming. -/
+theorem forward (fin : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m))
+    (sq : Ordered J (h.ssubst u) (t.ssubst (edge h))) (quiet : SilentAt l J h)
+    (had : p ∈ J.at γ x) (env : supp γ ∪ supp x ⊆ D) (part : supp p.1 ⊆ D)
+    (ht : σ.pool.val i = some (v, p.1)) (hk : Known E D σ q) (hg : Good I.Mt T.sem D σ (E.part q)) :
+    (sys I.Mt T.sem E).Div (D, σ.setThr i ((h.ssubst (.fix e u)).den γ x) p.1, q) →
+      (sys I.Mt T.sem E).Div (D, σ.setThr i ((CTm.fix e t).den γ x) p.1, q) :=
+  (Proofs.stationary he hi hw hl ve vt vu vh quiet had env part ht hk hg).1 fin sq
+
+/-- From the original loop to the converted loop. The extra state on the
+right records whether the prefix has run. Neither direction checks which
+names the prefix keeps or counts its outcomes. -/
+theorem backward (fin : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ (I.lab m ⊕ I.lab m')))
+    (sq : Ordered J (t.ssubst (edge h)) (h.ssubst u)) (quiet : SilentAt l J h)
+    (had : p ∈ J.at γ x) (env : supp γ ∪ supp x ⊆ D) (part : supp p.1 ⊆ D)
+    (ht : σ.pool.val i = some (v, p.1)) (hk : Known E D σ q) (hg : Good I.Mt T.sem D σ (E.part q)) :
+    (sys I.Mt T.sem E).Div (D, σ.setThr i ((CTm.fix e t).den γ x) p.1, q) →
+      (sys I.Mt T.sem E).Div (D, σ.setThr i ((h.ssubst (.fix e u)).den γ x) p.1, q) :=
+  (Proofs.stationary he hi hw hl ve vt vu vh quiet had env part ht hk hg).2 fin sq
 
 end SSA.LoopConversion.Divergence
