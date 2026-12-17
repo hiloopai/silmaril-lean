@@ -19,6 +19,7 @@ out=$(mktemp -d)
   test "$(git rev-parse HEAD)" = 2cf150eaba886f3be0bd3ebb420418dd3dac3aef
   test -z "$(git status --porcelain -- .)"
   lake build SSA
+  lake env lean --run "$t/Closure.lean" source
   lake env lean -R "$t" -c "$out/export.c" "$t/Declarations.lean"
   lake env leanc -O2 -o "$out/export" "$out/export.c"
   lake env "$out/export" export > "$out/source.jsonl"

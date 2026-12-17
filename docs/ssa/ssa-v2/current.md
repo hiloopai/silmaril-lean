@@ -86,7 +86,7 @@ and sequencing.
 Krishnaswami’s source namespace `SSA`.
 
 - `773b180849813a2c6b48645439f8c85c8ed5727a` adds
-  `SC/Thread/PoolEnvHeap`. Under W1, action locality,
+  [`SC/Thread/PoolEnvHeap`](krishnaswami-pool-env-heap.md). Under W1, action locality,
   safety and freshness, `Step.valSwap` uses (V) to change
   the observer’s heap by a permutation fixing the owned keys.
   The same pool step and fresh choices work. The set of names
@@ -119,7 +119,7 @@ Krishnaswami’s source namespace `SSA`.
 The [version comparison](comparisons/decisions-60339516.md)
 separates the new whole-share grade (`ff77e904`), script and
 token proofs (`289d585a`, `e305ed93`), the partial-only invariant
-rule (`ddf4dcc1`) and the two totality relations (`18441d55`,
+rule (`ddf4dcc1`) and the [two totality relations](krishnaswami-total-closures.md) (`18441d55`,
 `60339516`). For an earlier public name, use the hypotheses of
 its linked release.
 
@@ -286,6 +286,12 @@ for that instance. There are two distinct questions at the printed table.
   an inhale outside parallel nodes, and either an inhale offers new
   names or some enabled input admits an isolated output. The collision
   in the exit assertion need not be reachable.
+  [Ghost lowering](comparisons/base-heap-ghost-lowering.md) handles
+  more producers, including some with unconfined inhales. The
+  replacement proof keeps exact input and `NoChoice` per private
+  witness. Under a determinate exhale, the separate indexed
+  **region** equation covers unions of exact inputs. General
+  hiding in a label equation is still open.
 - **Other sufficient tests.** For [finite producers
   with functional observations](comparisons/base-observation-congruence.md),
   `of_typing` uses one typing at the fresh exit and the uniqueness
@@ -573,7 +579,17 @@ parameters. It must decrease when a return adds a tracked name.
 `Std.unif_of_founded` permits live children and arbitrarily
 many intervening rounds without a decrease.
 
-**Proofs at `e305ed93`.** Krishnaswami proves one-way token
+**Observer histories.** Silmaril proves [when a round must receive
+a name before disclosing it](../guides/ssa-offer-ni.md), including
+through a second lock if the round last wrote its payload and the
+formula omits the name. Reclaiming the round’s own deposit does not
+count as receipt. For [marked feedback](comparisons/script-offers.md)
+it suffices that the names of the parameters, projected feedback
+value and its part support the resumed source loop at every
+invariant entry. The test includes the remaining run. This gives
+all five observations with live children under the support condition.
+
+**Proofs at `e305ed93`.** [Krishnaswami](krishnaswami-pool-script.md) proves one-way token
 separation, projected swap and a [conditional E2](comparisons/decisions-60339516.md#which-name-can-the-observer-learn).
 For `SidesOne.reach` supply (F), (F⁺), W1 and the initial
 invariant. Every return leaf at every reachable state must have
