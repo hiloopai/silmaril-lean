@@ -1,0 +1,76 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiEqEffect.Generic.Calculus.Conc.MetaThen.Thms
+public import Silmaril.SSA.KrishnaswamiStep2.Conc.MetaGen.Thms
+
+/-!
+Neel Krishnaswami, *ssa-v2*, `lean/SSA/Generic/Calculus/Conc/MetaGen.lean`
+at `a743ddf418004dd17b504a146be59e99a84b64d5`. See `NOTICES/KrishnaswamiSSA`.
+-/
+
+@[expose] public section
+
+namespace SSA.Va743ddf4
+
+open _root_.SSA.Designated _root_.SSA.Designated.Ref
+open _root_.SSA.Ref (CRuleD16)
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+namespace Ref
+
+variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes} {W : Type}
+  [NomSepAlg 𝔸 W]
+  {I : Interpretation 𝔸 𝒟 W} {Γ : Ctx S} {ξ : Comp Γ}
+
+variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : Specified.Ref.OpSpecs T} {Ax : CAx T}
+
+inductive GenReg (𝒪 : Specified.Ref.OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) (X : CJudg T 𝓔 → Prop) :
+    {Γ : Ctx S} → {ξ : Comp Γ} → {l : S.LTy} → Mode → LTyR T.parts Γ l → CTm T Γ ξ l .reg → CAssn T
+    Γ → 𝓔.E Γ → Prop
+  | rule {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ μ₀ : Mode} {L L₀ : LTyR T.parts Γ l}
+      {r : CTm T Γ ξ l .reg}
+      {P P₀ : CAssn T Γ} {ε ε₀ : 𝓔.E Γ} (c : CRuleD16) :
+      R false c → c.isStr = false → CStep 𝒪 𝓔 Ax X c false
+      (.reg μ₀ L₀ r P₀ ε₀) → Mode.Below μ μ₀ → SubD L L₀ →
+      P.Entails P₀ → 𝓔.le P ε₀ ε → GenReg 𝒪 Ax R X μ L r P ε
+  | or {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg}
+      {P P₁ P₂ : CAssn T Γ} {ε : 𝓔.E Γ} :
+      GenReg 𝒪 Ax R X μ L r P₁ ε → GenReg 𝒪 Ax R X μ L r P₂ ε → P.Entails (P₁.or P₂) →
+      GenReg 𝒪 Ax R X μ L r P ε
+  | ex {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg}
+      {A : S.Ty}
+      {P : CAssn T Γ} {P₀ : CAssn T (A :: Γ)} {ε : 𝓔.E Γ} :
+      GenReg 𝒪 Ax R X μ L.wk r.wkG P₀ (𝓔.wk ε) → P.Entails P₀.ex → GenReg 𝒪 Ax R X μ L r P ε
+  | bot {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l}
+      {r : CTm T Γ ξ l .reg}
+      {P : CAssn T Γ} {ε : 𝓔.E Γ} : P.Entails .bot → GenReg 𝒪 Ax R X μ L r P ε
+
+inductive GenLab (𝒪 : Specified.Ref.OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) (X : CJudg T 𝓔 → Prop) :
+    {Γ : Ctx S} → {ξ : Comp Γ} → {l k : S.LTy} → Mode → LTyR T.parts Γ l → CTm T Γ ξ l (.lab k) →
+    LTyR T.parts Γ k →
+    Prop
+  | rule {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {μ μ₀ : Mode} {L L₀ : LTyR T.parts Γ l}
+      {t : CTm T Γ ξ l (.lab k)} {M M₀ : LTyR T.parts Γ k} (c : CRuleD16) :
+      R false c → c.isStr = false → CStep 𝒪 𝓔 Ax X c false
+      (.lab μ₀ L₀ t M₀) → Mode.Below μ μ₀ → SubD L L₀ →
+      SubD M₀ M → GenLab 𝒪 Ax R X μ L t M
+  | meet {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l}
+      {t : CTm T Γ ξ l (.lab k)}
+      {M M₁ M₂ : LTyR T.parts Γ k} :
+      GenLab 𝒪 Ax R X μ L t M₁ → GenLab 𝒪 Ax R X μ L t M₂ → SubD (M₁.meet M₂) M → GenLab 𝒪 Ax R X μ L t M
+  | ex {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {μ : Mode} {L : LTyR T.parts Γ l}
+      {t : CTm T Γ ξ l (.lab k)}
+      {A : S.Ty} {M : LTyR T.parts Γ k} {M₀ : LTyR T.parts (A :: Γ) k} :
+      GenLab 𝒪 Ax R X μ L.wk t.wkG M₀ → SubD M₀.ex M → GenLab 𝒪 Ax R X μ L t M
+
+def CJudg.Gen (𝒪 : Specified.Ref.OpSpecs T) (Ax : CAx T) (R : Bool → CRuleD16 → Prop) (X : CJudg T 𝓔 → Prop) :
+    CJudg T 𝓔 → Prop
+  | .reg μ L r P ε => GenReg 𝒪 Ax R X μ L r P ε
+  | .lab μ L t M => GenLab 𝒪 Ax R X μ L t M
+  | .eqReg b L r r' P => ∃ c, R b c ∧ CStep 𝒪 𝓔 Ax X c b (.eqReg b L r r' P)
+  | .eqLab b L t t' M => ∃ c, R b c ∧ CStep 𝒪 𝓔 Ax X c b (.eqLab b L t t' M)
+
+end Ref
+
+end SSA.Va743ddf4

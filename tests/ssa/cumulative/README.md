@@ -1,0 +1,161 @@
+# Compare Neel Krishnaswami’s SSA-v2 declarations
+
+The compiler of each checkout reads its own object files. The interchange
+file contains expression nodes, source positions and declaration kinds.
+Keep it in a temporary directory. You need a clean checkout of
+[Krishnaswami’s development](../../../NOTICES/KrishnaswamiSSA/README.md)
+at one of the two commits below. Set `SSA_V2` to its absolute path.
+Run both blocks from the Silmaril root in the same Bash session with
+both toolchains available through elan. Each source pin has a separate
+inventory. Both use the same Silmaril import and name map.
+
+## Export under the source toolchain
+
+```sh
+set -eu
+t="$PWD/tests/ssa/cumulative"
+out=$(mktemp -d)
+pin=$(git -C "$SSA_V2" rev-parse HEAD)
+case "$pin" in
+  2cf150eaba886f3be0bd3ebb420418dd3dac3aef) suffix='' ;;
+  1d6c8bd434038c55485d537832a945dc6a7d673c) suffix=-1d6c8bd4 ;;
+  *) echo "Unknown source pin" >&2; exit 1 ;;
+esac
+(
+  cd "$SSA_V2/lean"
+  test -z "$(git status --porcelain -- .)"
+  lake build SSA
+  lake env lean --run "$t/Closure.lean" "source$suffix"
+  lake env lean -DwarningAsError=true -DautoImplicit=false -R "$t" -c "$out/export.c" "$t/Declarations.lean"
+  lake env leanc -O2 -o "$out/export" "$out/export.c"
+  lake env "$out/export" export > "$out/source.jsonl"
+  lake env "$out/export" dependencies > "$out/deps.tsv"
+)
+```
+
+## Compare under the Silmaril toolchain
+
+```sh
+m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
+lake build --wfail "+$m"
+lake env lean -DwarningAsError=true -DautoImplicit=false --run "$t/Closure.lean" joint
+lake env lean -DwarningAsError=true -DautoImplicit=false -c "$out/check.c" "$t/Declarations.lean"
+lake env leanc -O2 -o "$out/check" "$out/check.c"
+lake env python3 "$t/regression.py" "$out/check"
+lake env "$out/check" "verify$suffix" "$out/source.jsonl" "$t/names.tsv" "$m" > "$out/results.tsv"
+python3 "$t/check.py" --pin "${pin:0:8}" "$out/results.tsv" "$out/deps.tsv"
+```
+
+All commands must pass. [Closure.lean](Closure.lean) requires the
+[79 families](families.txt) and checks that the joint import publicly
+exports all 2,924 theorem headers in their directories. It checks the
+module and declaration counts and follows private proof dependencies
+for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
+declarations in a single pass. Distinct source names must map to
+distinct kernel names.
+
+1. Non-internal names with compiler ranges in SSA modules. Repeated
+   names are checked at each source location.
+2. `CDerOn`, `CStep` and the 112 constructors of each.
+3. Every other SSA constant still referenced by the exported types
+   and definition values, recursively. This includes projection
+   parents, constructors and the right-hand sides of recursor rules.
+   Missing names and unsupported declaration kinds fail the check.
+
+The second and third groups have line number zero.
+All targets must be public except four generated equation lemmas in
+the last group. `Alg.presAct.eq_1` and `Tm.up.eq_1`, `.eq_7` and
+`.eq_8` live with the Silmaril proofs. The check compares their
+types in the private environment.
+[check.py](check.py) fingerprints the locations, the unexpanded
+source dependency graph and the additional helper inventory. It checks
+the generated tables against the source rule enumeration. Fingerprints
+check completeness. The Lean comparison checks the target expressions.
+
+### Negative controls
+
+The [regressions](regression.py) also run with just Silmaril installed.
+Set `t="$PWD/tests/ssa/cumulative"` and `out=$(mktemp -d)`, then run
+the three commands above that compile `check.c`, link `check` and run
+`regression.py`. An unchanged fixture must pass. Each of five variants
+must fail at precisely the changed row. They change a constructor field,
+an implicit argument, a private bound used in a proposition, a match
+pattern (`some 0` to `some 1`), and a definition reached through a
+second generated definition. Neither of the latter two definitions
+has a source range.
+
+### Reading the results
+
+For diagnostics at `2cf150ea`, use `report` instead of `verify` to write the same
+table without requiring every comparison to succeed. The columns
+give the source module, line, source name, Silmaril module, kernel
+name, type result and definition value result. Theorem bodies are
+outside this comparison. `same` ignores local names and metadata.
+`defeq` uses the Lean kernel after checking the translated expression.
+`different` means the comparison failed. `untyped` means the
+translated expression did not typecheck. Neither failure proves
+that no adapter exists.
+
+Before encoding types and values, the exporter recursively substitutes
+the bodies of internal SSA constants and matchers where available.
+Thus a reused matcher name cannot hide a change in the cases of a
+proposition. The comparison checks kinds, universe arities, the
+implicit or explicit status of outer arguments, constructor order,
+indices, parameter counts and field counts. `recursor` indicates
+matching parent lists, parameters, indices, motives, minor premises,
+K reduction flag and ordered constructor rules including field counts
+and right-hand sides.
+For `parser`, it checks and renames the quoted syntax tag of
+`lg_simp` before comparing the rest of its descriptor. For the two
+model records it checks the grouped fields and constructors, then
+uses the existing flat presentations in applications.
+
+### Limits
+
+The check compares expressions in Silmaril's kernel after translation.
+It trusts the two pinned compilers and their external libraries. For
+intersection and union it uses `Min.min` and `Max.max` and the
+corresponding `Set` and `Finset` instances. The function-space
+instance becomes `Pi.instOmegaCompletePartialOrder`. These seven
+external aliases and all unchanged external constants are outside the
+recursive SSA comparison.
+
+There is no requirement for identical proofs, local binder names,
+attributes, elaboration, macro expansion, native code or unrelated
+generated and private names. Internal proof terms embedded in exported
+values may be unfolded. The comparison uses Lean proof irrelevance.
+The axiom audit and fresh kernel replay are separate proof checks.
+
+## Check a new adapter
+
+Copy [names.tsv](names.tsv) outside the checkout. Each row is a source
+and a kernel name, separated by a tab. The longest prefix ending at a
+name component wins. Unmatched names keep their spelling. To change one
+entry, replace its row or insert a more specific name. Avoid duplicate
+keys. Substituting a family prefix also affects its constructors and
+projections unless they already have more specific rows.
+
+Build the additional public headers. Pass the new map and append the
+extra module names after `"$m"` on the `verify` command line. A
+declaration with the right type can still depend on a changed
+inductive or definition. For instance, recheck `CCtxDer`,
+`GenReg`, `GenLab`, `CJudg.Gen` and `CJudg.Follows` together.
+
+## Compare a later source revision
+
+Reuse the exporter, comparison of expressions and regression fixture.
+Keep the two inventory checks above intact. For a new revision,
+record its commit, Lean tree, compiler and library versions. Make
+a separate name map, list of public families and joint import.
+Check the source rule enumeration and the generator in `MetaRules`
+before setting the expected constructor counts. A reused rule name
+can have different premises.
+
+Derive the new counts and fingerprints from the **source** inventory.
+Include the declaring module and line for every occurrence, the raw
+dependency edges and the additional names and kinds reached after
+expansion. Review new helper kinds, non-public targets and external
+translations individually. A diagnostic report alone cannot certify
+a new revision. Run the strict comparison, the full axiom audit and
+fresh kernel replay with the new public root. Then rerun the frozen
+tests with their original root and maps.

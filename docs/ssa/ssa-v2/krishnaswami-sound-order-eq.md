@@ -8,6 +8,9 @@ A region or label can inherit a promise from an equal term, in either
 partial or total mode. The receiving term must already be typed in
 that mode. The donor needs only a partial typing.
 
+For the revised rule table at `2cf150ea`, see
+[concurrent SC proofs with partial read-only framing](krishnaswami-lift-conc.md).
+
 ## Why the direction matters
 
 At flag `false`, [inner equality][inner] puts the **receiver below the
