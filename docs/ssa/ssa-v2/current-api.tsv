@@ -269,3 +269,4 @@ interp-erasure	Silmaril.SSA.KrishnaswamiInterpErasure.Conc.EraseDen.Thms	SSA.Des
 law-obstruction	Silmaril.SSA.Refinement.PoolSwitch.Standard.Thms	SSA.Designated.Ref.PoolSwitch	teq_ssubset_poolR poolR_ssubset_pool
 hidden-index	Silmaril.SSA.Refinement.UniformReserve.Standard.Thms	SSA.Designated.SC.Std.UniformReserve	feedback histories histories_of_pool
 reachable-unlock	Silmaril.SSA.AtomicVisibility.Thms	SSA.AtomicVisibility	history_compatible guard_past reaches_unlock Guarded.unlock HalfUnlock.schedule
+cas-choice	Silmaril.SSA.CASChoice.Thms	SSA.CASChoice	flipCas_eq_flip number_eq_pick triples_iff upward publish_ne no_over

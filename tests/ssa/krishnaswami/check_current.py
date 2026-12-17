@@ -137,6 +137,7 @@ def examples():
                     src += f"\n#print axioms {namespace}.{name}\n"
             yield f"{page}/{i}", src
     for path in [
+        "tests/ssa/cas-choice/Choice.lean",
         "tests/ssa/base-s7/Composition.lean", "tests/ssa/base-s7/Commute.lean",
         "Silmaril/SSA/ReplaceEndpoints/Examples.lean", "Silmaril/SSA/ReplaceFailure/Examples.lean",
         "Silmaril/SSA/ThreadS7/Examples.lean", "Silmaril/SSA/BaseObservations/Examples.lean",
