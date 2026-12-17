@@ -9,6 +9,9 @@ proofs and counterexample here are Silmaril's. The [original pin][notice]
 `80df7eaef18731316a51ccf036a32b6eb662b033`, segment judgements and
 [decision 71 implementation](run-effects.md) retain their meanings.
 
+The [author implementation and Silmaril’s equivalence proofs](krishnaswami-run-effects.md)
+connect this API to the author’s region and label effects at `8534662a`.
+
 ## What a typing promises
 
 At each admitted input, take a finite set `D` supporting the arguments
