@@ -14,6 +14,11 @@ many marked observer moves. A separating observer must pass a
 one depth fails the test, all three remaining inclusions hold for that
 input and observer.
 
+For the [revised standard equation rules](loop-ranks.md), a derived
+round equation also transfers infinitely marked runs from original
+to converted. With a forward backup this gives the full loop
+equation, even for a choice of stores that lose names.
+
 These are independent Silmaril proofs of parts of
 `notes/concurrent/ghost.md`, lines 237–283 and 315–331 at
 `40205948d21147ae5b2b42aff969102051e0c930`. The comparisons use

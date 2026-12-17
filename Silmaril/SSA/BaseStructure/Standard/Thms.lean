@@ -330,6 +330,20 @@ end
 
 section
 
+/-- Test every typing at a head inhale. If the empty footprint admits a witness
+and the continuation can return a fixed reply beside every frame, preserving
+the heap and avoiding any finite set of bound names, that reply must fit the exit.
+This includes witnesses that cannot occur in a fresh representative of the entire run. -/
+theorem inhale_probe {l : Std.sig.LTy} {A : Std.sig.Ty} {m : Mode} {ε : Fx}
+    {L : LTyR (Std.model 𝔸) Γ l} {P : Assn (Std.model 𝔸) Γ} {Q : Assn (Std.model 𝔸) (A :: Γ)}
+    {r : RTm (Std.model 𝔸) (A :: Γ) l .reg} {γ : (Std.model 𝔸).env Γ}
+    {a : (Std.model 𝔸).ty A} {x : (Std.model 𝔸).lab l}
+    (d : Der (Std.specs 𝔸) (HeapTypicality.effects 𝔸) (.reg m L (.inhale A Q r) P ε))
+    (h : emp ∈ Q.sat (γ, a))
+    (e : ∀ (w : Heap 𝔸) (D : Finset 𝔸), ∃ B, (Std.model 𝔸).M.Exits (r.den (γ, a)) w B x w ∧ Disjoint B D) :
+    P.sat γ ⊆ L.at γ x :=
+  Proofs.inhale_probe d h e
+
 /-- In a context extended by a location, no proof in the full system can
 certify the same producer at the fresh exit required by replacement. -/
 theorem ghost_no_fresh (𝔸 : Type) [DecidableEq 𝔸] [Infinite 𝔸] (m : Mode) (ε : Fx) :
