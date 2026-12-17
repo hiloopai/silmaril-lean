@@ -20,7 +20,8 @@ theorem unframe (safe : (Atomic.mach A).step a p ≠ none) (j : Join p g m)
   have loc := Atomic.localAct a
   obtain ⟨q, split⟩ := loc.frame safe j st mem sub fr fresh
   obtain ⟨u, Q, ju, st', mem'⟩ :=
-    loc.move safe j st mem sub fr fresh split (join_emp p) (by rw [NomSepAlg.supp_emp]; exact Finset.disjoint_empty_right _)
+    loc.move safe j st mem sub fr fresh split (join_emp p)
+      (by rw [NomSepAlg.supp_emp]; exact Finset.disjoint_empty_right _)
   have e := join_func ju (join_emp q)
   subst u
   rw [mem_w1 _ _ _ j, Finset.disjoint_union_right] at fresh

@@ -55,7 +55,8 @@ theorem split_step (h : Aligned i H l r c d) (jmem : Join p n m)
   case' base j k a κ b U _ _ _ act => have tr := ‹σ.tree j = _›
   case' fork j κ a _ _ _ _ => have tr := ‹σ.tree j = _›
   case' newlock j κ a _ _ _ _ => have tr := ‹σ.tree j = _›
-  case' join j a κ _ check | detach j a κ _ check | acquire j a κ _ check | release j a κ _ check | destroy j a κ _ check => have tr := ‹σ.tree j = _›
+  case' join j a κ _ check | detach j a κ _ check | acquire j a κ _ check |
+      release j a κ _ check | destroy j a κ _ check => have tr := ‹σ.tree j = _›
   all_goals
     have here := St.mem_threads.mpr ⟨_, tr⟩
     have support := St.hasSupp_tree tr
@@ -88,7 +89,9 @@ theorem split_step (h : Aligned i H l r c d) (jmem : Join p n m)
   case join.inr | detach.inr =>
     have name : a ∈ supp τ := by
       have arg := Tree.supports_node_arg (St.supports_tree (supp_supports τ) there)
-      exact supp_subset (show Supports (↑(supp (𝔸 := A) τ) : Set A) a from arg) (by rw [supp_name]; exact Finset.mem_singleton_self a)
+      have bound := supp_subset (show Supports (↑(supp (𝔸 := A) τ) : Set A) a from arg)
+      rw [supp_name] at bound
+      exact bound (Finset.mem_singleton_self a)
     have ha : a ∉ H := fun hit => Finset.disjoint_left.mp hidden hit name
     have mode : σ.mode a = τ.mode a := h.pair.mode a ha
     have pair := h.put inside here (hasSupp_sub support PUnit.unit)

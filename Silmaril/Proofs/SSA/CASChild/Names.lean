@@ -106,8 +106,9 @@ theorem fresh_act {σ : CASChild.Pool A X} {vs : Views A} {i : Thr A}
   apply (Finset.disjoint_union_right.mpr ⟨h, v⟩).mono_right
   apply supp_subset
   intro π fix
-  exact congrArg (fun u : (Atomic.asig A).Arg k × RA.View A => (⟨k, u⟩ : (Atomic.asigV A).Act)) (Prod.ext (ht π fun x hx => fix x (Finset.mem_union_left _ hx))
-    ((supported (Views.supp_view_subset vs i)) π fun x hx => fix x (Finset.mem_union_right _ hx)))
+  exact congrArg (fun u : (Atomic.asig A).Arg k × RA.View A => (⟨k, u⟩ : (Atomic.asigV A).Act))
+    (Prod.ext (ht π fun x hx => fix x (Finset.mem_union_left _ hx))
+      ((supported (Views.supp_view_subset vs i)) π fun x hx => fix x (Finset.mem_union_right _ hx)))
 
 end
 end SSA.CASChild.Proofs
