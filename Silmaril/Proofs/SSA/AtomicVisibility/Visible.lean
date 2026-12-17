@@ -24,6 +24,11 @@ variable {w w' : World A Fam Fml X} {cfg cfg' : St A (Atomic.asig A) X × Views 
 
 variable {l : A} {i : Thr A} {Q : Fam} {t₀ : ℕ}
 
+section AnySignature
+
+variable {S : ActSig.{0}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+  {σ : St A S X} {d : WData A S (CMem A Fam) Fml X}
+
 /-- A full holding is the unique positive holding. An atomic deposit
 contributes a share to the extension slot, so it too would conflict. -/
 private theorem owner (prod : BigJoin (d.part g) (wslots σ) z)
@@ -44,36 +49,45 @@ private theorem owner (prod : BigJoin (d.part g) (wslots σ) z)
     exact ⟨.ext, ext_mem_wslots, (share_join split l).2 (.inl s), Nat.zero_le _, le_rfl⟩
 
 /-- Extract the physical history from the chosen reserve decomposition. -/
-private theorem registered (fit : Fits semR app Qm Spm g w) (hi : i ∈ w.cfg.1.threads)
-    (full : (w.data.pt i).1.2.val l = some (ACell.full Q t₀)) :
-    ∃ h, w.mem.val l = some ⟨h⟩ ∧ h.firstTs = t₀ ∧ h.Chain ∧ w.reserve.Has l h := by
-  obtain ⟨ok, parts, atOk, absent⟩ := fit
-  obtain ⟨rest, _, split⟩ := ok.prod.take (thr_mem_wslots.2 hi)
+private theorem registered (prod : BigJoin (d.part g) (wslots σ) z)
+    (valid : r.Valid semR app d.x z.1) (hi : i ∈ σ.threads)
+    (full : (d.pt i).1.2.val l = some (ACell.full Q t₀)) :
+    ∃ h, z.1.1.val l = some ⟨h⟩ ∧ h.firstTs = t₀ ∧ h.Chain ∧ r.Has l h := by
+  obtain ⟨parts, atOk, absent⟩ := valid
+  obtain ⟨rest, _, split⟩ := prod.take (thr_mem_wslots.2 hi)
   have cell := acell_full_sub (Sub.trans ⟨_, join_acell_erase full⟩ ⟨rest, join_comm split⟩)
-  have live : l ∈ w.reserve.locs := by
+  have live : l ∈ r.locs := by
     by_contra ne
     rw [absent l ne] at cell
     cases cell
   obtain ⟨Q', h, ρ, atok, eq⟩ := atOk l live
   have ts := congrArg ACell.t0 (Option.some.inj (eq.symm.trans cell))
   obtain ⟨_, _, j⟩ := parts.take live
-  obtain ⟨_, _, k⟩ := ok.prod.take ext_mem_wslots
-  have sub : Sub (hpt Fam Fml l h) (w.reserve.part l) := ⟨_, join_comm atok.join⟩
+  obtain ⟨_, _, k⟩ := prod.take ext_mem_wslots
+  have sub : Sub (hpt Fam Fml l h) (r.part l) := ⟨_, join_comm atok.join⟩
   refine ⟨h, ?_, ts, atok.chain, live, hpt_sub sub⟩
-  rw [← ok.mem]
   exact hpt_sub (Sub.trans (Sub.trans sub ⟨_, join_comm j⟩) ⟨_, join_comm k⟩)
 
 /-- A whole-cell thread already sees every timestamp and every coordinate
 of every publication in the physical history. -/
+theorem visible_of_parts (prod : BigJoin (d.part g) (wslots σ) z)
+    (valid : r.Valid semR app d.x z.1) (cov : Covered σ vs d r) (hi : i ∈ σ.threads)
+    (full : (d.pt i).1.2.val l = some (ACell.full Q t₀)) :
+    ∃ h, z.1.1.val l = some ⟨h⟩ ∧ h.firstTs = t₀ ∧ h.Chain ∧ Visible l h (vs.view i) := by
+  obtain ⟨h, mem, ts, hc, live⟩ := registered prod valid hi full
+  refine ⟨h, mem, ts, hc, fun t e msg => ?_⟩
+  obtain ⟨self, b⟩ := cov l h live t e msg
+  have le := owner prod valid.1 hi full b
+  exact ⟨self.trans (le l), le⟩
+
+end AnySignature
+
 theorem full_visible (fit : Fits semR app Qm Spm g w)
     (cov : Covered w.cfg.1 w.cfg.2 w.data w.reserve) (hi : i ∈ w.cfg.1.threads)
     (full : (w.data.pt i).1.2.val l = some (ACell.full Q t₀)) :
     ∃ h, w.mem.val l = some ⟨h⟩ ∧ h.firstTs = t₀ ∧ h.Chain ∧ Visible l h (w.cfg.2.view i) := by
-  obtain ⟨h, mem, ts, hc, live⟩ := registered fit hi full
-  refine ⟨h, mem, ts, hc, fun t e msg => ?_⟩
-  obtain ⟨self, b⟩ := cov l h live t e msg
-  have le := owner fit.1.prod fit.2.1 hi full b
-  exact ⟨self.trans (le l), le⟩
+  rw [← fit.1.mem]
+  exact visible_of_parts fit.1.prod fit.2 cov hi full
 
 /-- (RA-V) for any live thread after any number of compatible steps from
 a world without atomic cells. No final visibility premise. -/
