@@ -68,11 +68,32 @@ valid action effects. I0 allows faults and waits at thread operations.
 All other rules, including the two original `eqEffect` rules and
 the ten action and thread congruences, have no extra test.
 [`regionSeq_of_tags` and `labelSeq_of_tags`][simple] discharge the
-composition tests from `det → ro`. Alternatively, [`bind_model`
-and `iter_det`][laws] specialize the author's model-wide hypotheses.
-`admissible_of_laws` then leaves only the four other rows to check.
+composition tests from `det → ro`. Alternatively, [`DetSeq.bindLaw`][seq]
+and [`iter_det`][laws] specialize the author's model-wide hypotheses.
+On the standard heap `DetSeq.standard_bindLaw .det` discharges
+every sequencing test, including for writes. Feedback requires
+its own proof. Given both laws, `admissible_of_laws` leaves only
+the four other rows to check.
 Nonblocking feedback uses Krishnaswami's `NbR.dagger` with the
 returned part's support in the invariant.
+
+### Whole-lock acquisition and total invariance
+
+Krishnaswami’s §7.12(4), (6) and (7) at
+`26b65f27bbb41acd9277548fd81c824699bcaaa2` propose a change to
+the algebra and the transfer and invariant rules. [`Judgment.acquire1`][acquire]
+proves the requested `CEffRegR` implication. It needs only the
+continuation's effect clause at the held cell and invariant, with
+the frame unchanged. The reservation grows by the support of
+the invariant resource. The result promises `Fx.nbOnly.both δ`.
+There is no additional safety or determinacy premise. The
+[whole-share test][share] explains the restriction to share one.
+The client checks the proposed standard grades satisfy (F7),
+`Fx.nbOnly.le Fx.none`. The original algebra is unchanged.
+
+In partial mode the invariant rule has its original lockset
+condition. The [typed counterexample (G1)][g1] explains the extra
+test on total invariance when admitting outer effect transfer.
 
 ## Choosing an entry point
 
@@ -128,7 +149,7 @@ The result concerns the typed hole grammar.
 
 ## Check the examples
 
-The [client][client] recovers all three predicates at fork/join and
+The [client][client] discharges the standard sequencing tests, recovers all three predicates at fork/join and
 uses them at a different output stoup, then sequences the program. It also derives nonblocking fork/detach
 and whole acquisition, uses a read with a weakened residual frame,
 and checks both invariant modes. At a label it imports the donor’s
@@ -175,6 +196,10 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [threads]: run-cong-thread-laws.md
 [uniform]: krishnaswami-fix-unif-runs.md
 [simple]: ../../../../Silmaril/SSA/RunEffectRules/Guards/Thms.lean
+[seq]: ../deterministic-sequencing.md
+[acquire]: ../../../../Silmaril/SSA/RunEffectRules/Acquire/Thms.lean
+[share]: ../../../../Silmaril/SSA/KrishnaswamiRunEffects/Compatibility/Thms.lean
+[g1]: total-invariant-on-runs.md
 [laws]: ../../../../Silmaril/SSA/RunEffectRules/Nonblocking/Thms.lean
 [labdefs]: ../../../../Silmaril/SSA/RunEffectRules/LabelContext/Defs.lean
 [lab]: ../../../../Silmaril/SSA/RunEffectRules/LabelContext/Thms.lean

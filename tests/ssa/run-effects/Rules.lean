@@ -3,6 +3,7 @@ module
 import Silmaril.SSA.RunEffectRules.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.Example.Thms
 import Silmaril.SSA.RunEffects.ReservedLock.Thms
+import Silmaril.SSA.RunEffects.DetSeq.Thms
 
 /-! Fork, detach, immediate join and invariant clients of Neel Krishnaswami's
 concurrent judgment syntax and the standard SC interpretation. -/
@@ -27,6 +28,10 @@ private theorem valid {a : CJudg T (eff ℕ)} (d : Der a) : Meaning a :=
     specs_valid (eff_actValid ℕ) (fun _ a ok _ => ok a) d
 
 variable {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ}
+
+-- Deterministic writes may be sequenced on the standard heap.
+example {l : SSA.Std.sigD16.LTy} (r : CTm T Γ ξ l .reg) (δ : Fx) : RegionSeq r δ :=
+  regionSeq_of_bind (DetSeq.standard_bindLaw .det)
 
 private abbrev ret : CTm T Γ ξ k .reg := .app .stoup .unit
 private abbrev viaPair : CTm T Γ ξ k .reg := .app (.fst (.pair .stoup .stoup)) .unit
@@ -202,13 +207,17 @@ example : Reserved.Reg .tot (((out.and .emp).star .emp).seq Fx.one)
 
 open SSA.RunEffects.Example
 
+-- The two proposed standard acquisition grades respect (F7).
+example : Fx.nbOnly.le Fx.none := Fx.le_none _
+example : ¬ Fx.nbOnly.det := id
+
 private theorem lock : Extra (.reg .part (after 1 one_pos (le_refl 1)) takeLock
     (before 1 one_pos (le_refl 1)) Fx.nbOnly) := by
   have cont : Der (.reg .part (after 1 one_pos (le_refl 1)) (ret (ξ := Comp.all context))
       (held 1 one_pos (le_refl 1)) Fx.one) :=
     .app (fun _ => trivial) .part (.stoup (fun _ => trivial) .part) .unit (Fx.le_refl _)
   exact .acquire1 trivial (fun bad => by cases bad) (extend (fromDer cont))
-    ⟨False.elim, False.elim, fun _ => ⟨rfl, trivial⟩⟩
+    ⟨False.elim, False.elim, fun _ => ⟨trivial, trivial⟩⟩
 
 example (γ : (model ℕ).env context) : ((before 1 one_pos (le_refl 1)).sat γ).Nonempty ∧
     Reserved.Reg .part (after (A := ℕ) 1 one_pos (le_refl 1)) takeLock (before 1 one_pos (le_refl 1)) Fx.nbOnly :=

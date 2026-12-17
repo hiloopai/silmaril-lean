@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RunJudgments.Sequence.Thms
+import Silmaril.SSA.RunEffects.DetSeq.Thms
 public import Silmaril.SSA.KrishnaswamiEffectGen.Conc.EffOrderFix.Thms
 public import Silmaril.SSA.RunJudgments.Iteration.Defs
 public import Silmaril.SSA.KrishnaswamiRunEffects.Compatibility.Thms
@@ -24,22 +25,8 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
 include he hi hw hl
 
-/-- Model-wide sequencing specializes to the local typed law.
-No extra premise is used at ro or nb. -/
-theorem bind_model {π : Pred} (det : π = .det → SSA.SC.DetSeq T) : BindLaw T π := by
-  intro X Y nx ny c d D p Mid known support v eff next
-  have valid : Pool.ValidRuns I.Mt T.sem (fun _ => Set.univ) (fun _ => ∅) D (Tree.bind c d) p :=
-    Pool.ValidRuns.bind hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
-      (Model.mt_noInvent hi hw) T.sem_smul support (Finset.Subset.refl D) (v.names hw)
-      fun K x r incl hx hr => (next K x r incl (supp_subset (Tree.supports_of_ret hx)) hr.2 hr.1).1
-  rw [Reserved.unitR_eq] at eff ⊢
-  refine SSA.SC.unitR_bind he hi hw hl det support (Finset.Subset.refl D) known v eff ?_ valid
-  rintro K x r incl hx hr ⟨_, _, mem⟩
-  rw [← Reserved.unitR_eq]
-  exact (next K x r incl (supp_subset (Tree.supports_of_ret hx)) hr mem).2
-
-theorem bind_nb : BindLaw T .nb := by
-  exact bind_model he hi hw hl (fun bad => by cases bad)
+theorem bind_nb : BindLaw T .nb :=
+  DetSeq.bindLaw he hi hw hl (fun bad => by cases bad)
 
 /-- Krishnaswami's NbR.dagger on the invariant that records each part's support. -/
 theorem iter_nb : IterLaw T .nb := by

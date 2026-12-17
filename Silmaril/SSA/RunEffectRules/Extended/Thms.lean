@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.RunEffectRules.Acquire.Thms
 public import Silmaril.SSA.RunEffectRules.Derivation.Thms
 public import Silmaril.SSA.RunEffectRules.Extended.Defs
 

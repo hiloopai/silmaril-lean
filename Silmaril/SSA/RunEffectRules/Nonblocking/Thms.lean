@@ -26,11 +26,6 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
 include he hi hw hl
 
-/-- Model-wide sequencing specializes to the local typed law.
-No extra premise is used at ro or nb. -/
-theorem bind_model {π : Pred} (det : π = .det → SSA.SC.DetSeq T) : BindLaw T π :=
-  Proofs.bind_model he hi hw hl det
-
 theorem bind_nb : BindLaw T .nb :=
   Proofs.bind_nb he hi hw hl
 

@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.RunEffectRules.Acquire.Thms
 public import Silmaril.SSA.RunEffectRules.Derivation.Thms
 public import Silmaril.SSA.RunEffectRules.Extended.Defs
 
@@ -48,7 +49,8 @@ theorem sound_extended (d : ExtendedOn Sg 𝓔 Ax R a) : Meaning a := by
     exact ⟨SafeRel.ValidLab.sub src.1 fun γ e => (LTyR.at_eq_of_set_eq same γ e).superset,
       (effLab_iff hw eq).mpr donor.2⟩
   | @acquire1 Γ ξ l μ _ _ _ _ _ _ _ _ _ _ level _ le ih =>
-    refine ⟨?_, ((Reserved.Reg.acquireSeq he hi hw hl (Reserved.Reg.toPart ih)).subEff le).2⟩
+    have e := Judgment.acquire1 he hi hw hl (Reserved.CEffReg.author_iff.mp ih.2)
+    refine ⟨?_, Reserved.CEffReg.author_iff.mpr (e.subEff le)⟩
     let safe := (scRunsSafety (T := T) he hi hw hl spec).rel μ
     cases μ <;> exact SafeRel.ValidReg.acquire safe.acquire level ih.1
 

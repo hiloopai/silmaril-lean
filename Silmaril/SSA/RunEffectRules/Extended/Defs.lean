@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.SSA.RunEffectRules.Derivation.Defs
-public import Silmaril.SSA.RunEffects.Acquire.Defs
 
 /-! Silmaril's additive rules for Neel Krishnaswami's §6 (M3) and §7.9 proposals
 to admit outer equations and the nonblocking whole-lock generator. -/
@@ -57,7 +56,7 @@ inductive ExtendedOn (Sg : Specs I.toInterpretation) (𝓔 : CEffAlg T) (Ax : CA
       allow false .acquire1 → (μ = .tot → Below R.lv m O) →
       ExtendedOn Sg 𝓔 Ax allow (.reg μ L r ((((Designated.Ref.obsA T Γ m (insert R.lv O)).star R.assn).star
         (heldA 1 one_pos (le_refl 1) v.lg R)).star F) ε) →
-      ((acquireFx 1).both (𝓔.fx ε)).le (𝓔.fx ε') →
+      (Fx.nbOnly.both (𝓔.fx ε)).le (𝓔.fx ε') →
       ExtendedOn Sg 𝓔 Ax allow (.reg μ L (.acquire v r)
         (((Designated.Ref.obsA T Γ m O).star (lockA 1 one_pos (le_refl 1) v.lg R)).star F) ε')
 
