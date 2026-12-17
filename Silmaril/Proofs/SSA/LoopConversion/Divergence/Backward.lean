@@ -4,7 +4,7 @@ public import Silmaril.Proofs.SSA.LoopConversion.Divergence.Stationary
 public import Silmaril.Proofs.SSA.LoopConversion.Divergence.Interaction
 
 /-!
-# Divergence with a fixed observer in Neel Krishnaswami's loop square
+# Divergence after interaction in Neel Krishnaswami's loop square
 
 Independent extension of the finite cuts in `SSA.LoopConversion.Labels`.
 See *ssa-v2*, `notes/concurrent/ghost.md`, case (c) at
@@ -39,12 +39,14 @@ variable (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J)
   (vu : CValidLab (.prod K J') u J') (vh : CValidLab J' h J)
 include he hi hw hl ve vt vu vh
 
-private theorem upper (sq : Ordered J (t.ssubst (edge h)) (h.ssubst u))
+theorem orders
     (γ : I.env Γ) (o : Obs) (n : ℕ) (D : Finset A) (x : I.lab m) (r : Part A W T.Fml)
     (env : supp γ ⊆ D) (ent : Supports (↑D : Set A) (Tree.ret x : T.Tr (I.lab m)))
     (inv : (x, r) ∈ Machine.namesPost (postD J γ o) D) :
     let d := (h.ssubst (.fix e u)).den γ
-    Pool.Le I.Mt T.sem D (Tree.cutOff ((UniformDer.withExit e t).den γ) d n x) (d x) r := by
+    let cut := Tree.cutOff ((UniformDer.withExit e t).den γ) d n x
+    (Ordered J (h.ssubst u) (t.ssubst (edge h)) → Pool.Le I.Mt T.sem D (d x) cut r) ∧
+    (Ordered J (t.ssubst (edge h)) (h.ssubst u) → Pool.Le I.Mt T.sem D cut (d x) r) := by
   let eqv := PoolOrders.SC.EqSem.pool T he hi hw hl
   let target := CTm.fix e u
   let y := h.ssubst target
@@ -64,20 +66,25 @@ private theorem upper (sq : Ordered J (t.ssubst (edge h)) (h.ssubst u))
     fun g a p ha U hu hp => (CEqLab.refl (E := eqv) he hw vy g a p ha U hu hp).2.2.1
   obtain ⟨⟨O, hO⟩, hp⟩ := inv
   have hx := Finset.union_subset env (SSA.Ref.supp_of_supports_ret ent)
-  have res := unroll_backward he hi hw hl ve vt vu vh sq valid base n γ x (r, o.set O) hO D hx hp
   have eq : (CTm.fix e u).den γ = Tree.dagger ((UniformDer.withExit e u).den γ) :=
     funext (UniformDer.round_loop γ)
   have loop : (unfoldN e u (.fix e u) n).den γ = (CTm.fix e u).den γ := by
     rw [unfold_den, eq]
     exact funext (Tree.dagger_cutOff _ n)
-  rw [CTm.den_ssubst_lab, loop, ← CTm.den_ssubst_lab] at res
   have safe {a : CTm T Γ ξ l (.lab m)} (va : CValidLab L a J) :
       SafeRet I.Mt T.sem D (a.den γ x) r :=
     (va γ x (r, o.set O) hO D hx hp).toPinned.conseq (fun _ => Set.subset_univ _) (fun _ => subset_rfl)
-  have cmp : Pool.Le I.Mt T.sem D ((unfoldN e t y n).den γ x) (y.den γ x) r :=
-    ⟨safe (vy' n), safe vy, res.shows⟩
-  rw [unfold_den] at cmp
-  exact cmp
+  dsimp only
+  rw [← unfold_den]
+  constructor
+  · intro sq
+    have res := unroll_forward he hi hw hl ve vt vu vh sq valid base n γ x (r, o.set O) hO D hx hp
+    rw [CTm.den_ssubst_lab, loop, ← CTm.den_ssubst_lab] at res
+    exact ⟨safe vy, safe (vy' n), res.shows⟩
+  · intro sq
+    have res := unroll_backward he hi hw hl ve vt vu vh sq valid base n γ x (r, o.set O) hO D hx hp
+    rw [CTm.den_ssubst_lab, loop, ← CTm.den_ssubst_lab] at res
+    exact ⟨safe (vy' n), safe vy, res.shows⟩
 
 theorem backward_divAt (fin : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ (I.lab m ⊕ I.lab m')))
     (sq : Ordered J (t.ssubst (edge h)) (h.ssubst u)) (quiet : SilentAt l J h)
@@ -91,7 +98,8 @@ theorem backward_divAt (fin : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab 
   have inv : (x, p.1) ∈ Machine.namesPost (postD J γ p.2) D := ⟨⟨O, by rw [hO]; exact had⟩, hs.part⟩
   rw [UniformDer.round_loop] at hf ⊢
   intro hd
-  refine observed H (upper he hi hw hl ve vt vu vh sq γ p.2) ?_
+  refine observed H (d := (h.ssubst (.fix e u)).den γ)
+    (fun n D a r hg ha mem => (orders he hi hw hl ve vt vu vh γ p.2 n D a r hg ha mem).2 sq) ?_
     (Finset.subset_union_left.trans env) (SSA.Ref.supports_ret_of (Finset.subset_union_right.trans env))
     inv hs hf hd
   rintro D σ a r hg ha ⟨⟨O, hin⟩, hp⟩ ht hk good div

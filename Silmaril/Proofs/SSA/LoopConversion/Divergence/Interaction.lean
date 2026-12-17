@@ -30,7 +30,7 @@ variable {E : Env A W F X} [MulAction (FinPerm A) E.Q] {q q' : E.Q} {p : Part A 
 
 variable {l r : Y → Tree (thrSigF A F S).R X} {ρ : Cfg A S W F (X ⊕ Y)}
 
-private theorem returns (h : Sync M sem l r t J D ρ σ σ' g)
+theorem returns (h : Sync M sem l r t J D ρ σ σ' g)
     (ht : ρ.pool.val t = some (Tree.ret (Sum.inr a), p)) :
     (a, p) ∈ J D ∧ Supports (↑D : Set A) (Tree.ret a : Tree (thrSigF A F S).R Y) ∧
     σ.pool.val t = some (l a, p) ∧ σ'.pool.val t = some (r a, p) := by
@@ -48,7 +48,7 @@ private theorem lift_binds (v : Tree (thrSigF A F S).R X) (k : Y → Tree (thrSi
   rw [Tree.bind_assoc]
   simp only [Tree.ret_bind, Sum.elim_inl, Tree.bind_ret]
 
-private theorem switched (hw : NomSepAlg.W1 A W) (h : Sync M sem l r t J D ρ σ σ' (E.part q))
+theorem switched (hw : NomSepAlg.W1 A W) (h : Sync M sem l r t J D ρ σ σ' (E.part q))
     (hk : Known E D σ q) (ht : ρ.pool.val t = some (Tree.ret (Sum.inr a), p))
     (hs : SafeRet M sem D (r a) p) :
     PoolLe M sem E D (σ.setThr t (r a) p) σ' q := by
@@ -116,10 +116,10 @@ private theorem prepare (hsd : sd ⊆ D)
   have hd' := (Le.replace H.hW H.hM H.hE H.hI H.hsem le subset_rfl hnew hk' hg').2.2.1 r hd
   rwa [Cfg.setThr_setThr, Cfg.setThr_self hr] at hd'
 
-private abbrev St (S : ActSig.{u}) (E : Env A W F X) := Finset A × Cfg A S W F X × E.Q
+abbrev St (S : ActSig.{u}) (E : Env A W F X) := Finset A × Cfg A S W F X × E.Q
 
 omit [MulAction (FinPerm A) E.Q] [Nominal A X] [∀ k, Nominal A (S.Arg k)] in
-private theorem prefix_div {u v : St S E} (hr : (sys M sem E).Reach u v)
+theorem prefix_div {u v : St S E} (hr : (sys M sem E).Reach u v)
     (hd : DivAt M sem E v.1 v.2.1 v.2.2 q') : DivAt M sem E u.1 u.2.1 u.2.2 q' := by
   obtain ⟨K, w, hv, hd⟩ := hd
   exact ⟨K, w, hr.trans hv, hd⟩
