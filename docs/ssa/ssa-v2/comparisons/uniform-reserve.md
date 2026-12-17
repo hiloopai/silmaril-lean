@@ -11,8 +11,10 @@ One remembers a fixed ghost value. The other can discard a different
 fresh name on every backedge. Both give witnesses for autonomous
 divergence and for individual infinite marked runs.
 
-The [general forward implication][previous] remains open. A proof of the
-projected round gives coherent paths for **that round**. Its backedge
+For the [general forward implication][previous],
+[the private-name criterion](uniform-swap.md) settles autonomous
+divergence and reduces the remaining marked-run test to a single swap.
+A proof of the projected round gives coherent paths for **that round**. Its backedge
 reports only the image of the source entry. The next source continuation
 may need names missing from this image and the returned part. Per-round
 witnesses alone supply no compatible choice of those continuations.
