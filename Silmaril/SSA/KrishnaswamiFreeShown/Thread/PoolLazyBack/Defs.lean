@@ -353,7 +353,9 @@ def ShownAt (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E : SS
     [MulAction (FinPerm 𝔸) E.Q] (G : Finset 𝔸)
     (Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop) (F : E.Q → Prop)
     (q : (Env.lazyOf M sem E G Rs F).Q) : Prop :=
-  ((Env.lazyOf M sem E G Rs F).part q).2 = (LzSt.shown (lzOf q)).2
+  ((Env.lazyOf M sem E G Rs F).part q).2 =
+    (LzSt.shown (lzOf (Q := (Env.rest M sem (SSA.SC.Pool.Env.liberal M sem E F) G
+      (fun q : LibSt 𝔸 S W Fml Y E.Q => q.free) Rs fun x => F x.env).Q) q)).2
 
 /-- The invariants of the source at a state of the system with the ghost. -/
 def BackInvAt (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (E : SSA.Pool.Env 𝔸 W Fml Y)
