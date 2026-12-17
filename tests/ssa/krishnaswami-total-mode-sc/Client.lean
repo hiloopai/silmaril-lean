@@ -2,7 +2,7 @@ module
 
 import Silmaril.SSA.KrishnaswamiTotalMode.SC.Thms
 import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.EqExample.Thms
-import Silmaril.SSA.KrishnaswamiHereditaryEnd.Std.TotClEnd.Thms
+import Silmaril.SSA.KrishnaswamiNoUnifEnds.SC.Std.ClosedBelow.Thms
 import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlongSteps.Thms
 
 /-!
@@ -100,11 +100,37 @@ theorem equation (b : Bool) : CEqRegRuns (poolEqRuns ℕ) lty7 prog3 exit7 entry
   TotalMode.SC.Std.CDerOn.sound_std uniform
     ((Va743ddf4.SC.Std.prog3_eq b).mono fun _ _ h => h.2.2)
 
-/-- The standard scheduler terminates from the empty heap and returns 7 with an empty heap. -/
+/-- The scheduler has the framed total triple with the upward closure of the exit post. -/
 theorem scheduled :
     (model ℕ).Mt.withSched.TripleTotal (run (St.init ((prog3' (𝔸 := ℕ)).den .unit).forget))
       {emp} (Machine.plus (exitPostT post7)) :=
   SSA.SC.Std.scTotCl_run_tripleTotal_std region.1 (by rintro _ rfl; exact initial)
+
+private theorem constantSeven : derives (.reg .tot lty7 exit7 entry Fx.one) := by
+  unfold lty7 exit7 post7
+  refine Va743ddf4.Ref.CDerOn.exit (fun _ h => h.1.2.2) .tot _ (Fx.le_refl _) fun γ q hq => ?_
+  refine ⟨q, emp, hq, ⟨?_, rfl, rfl⟩, join_emp q⟩
+  lg_simp
+  rw [mem_isNum, Designated.SC.Std.val_var_z, val_numT]
+  exact ⟨rfl, rfl⟩
+
+private theorem equalsSeven (b : Bool) : derives (.eqReg b lty7 prog3 exit7 entry) :=
+  (Va743ddf4.SC.Std.prog3_eq b).mono fun _ _ h => h.2.2
+
+private abbrev triple :=
+  (model ℕ).Mt.withSched.TripleTotal (run (St.init ((prog3 (𝔸 := ℕ)).den .unit).forget))
+    {emp} (Machine.plus (exitPostT post7))
+
+/-- Transfer totality to the original allocate/read/free region using only an equation
+at the chosen flag and a total typing of the constant exit. -/
+theorem byEquation (b : Bool) : triple :=
+  TotalMode.SC.run_tripleTotal_below_std_noUnif (fun _ h => h rfl) (equalsSeven b)
+    constantSeven (by rintro _ rfl; exact initial)
+
+/-- The historical scheduler theorem still accepts the same inputs. -/
+theorem byEquationLvl (b : Bool) : triple :=
+  V48b69ab8.SC.Std.CDerOn.run_tripleTotal_below_std_noUnif (fun _ h => h rfl) (equalsSeven b)
+    constantSeven (by rintro _ rfl; exact initial)
 
 /-- These are the two heap actions in the denoted thread, in program order. -/
 theorem actions :

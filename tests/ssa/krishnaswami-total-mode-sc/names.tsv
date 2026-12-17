@@ -22,6 +22,8 @@ SSA.Ref.CJudg.safeT_scTotCl	SSA.TotalMode.Ref.CJudg.safeT_scTotCl
 SSA.Ref.CJudg.semIn_scRunsTotCl	SSA.TotalMode.Ref.CJudg.semIn_scRunsTotCl
 SSA.Ref.CJudg.validT_scTotCl	SSA.TotalMode.Ref.CJudg.validT_scTotCl
 SSA.SC.Std.CDerOn.regT_std	SSA.TotalMode.SC.Std.CDerOn.regT_std
+SSA.SC.Std.CDerOn.run_tripleTotal_below_std	SSA.TotalMode.SC.Std.CDerOn.run_tripleTotal_below_std
+SSA.SC.Std.CDerOn.run_tripleTotal_below_std_noUnif	SSA.TotalMode.SC.Std.CDerOn.run_tripleTotal_below_std_noUnif
 SSA.SC.Std.CDerOn.sound_std	SSA.TotalMode.SC.Std.CDerOn.sound_std
 SSA.SC.Std.CDerOn.sound_std_lvl	SSA.TotalMode.SC.Std.CDerOn.sound_std_lvl
 SSA.SC.Std.CDerOn.sound_std_ofConv_lvl	SSA.TotalMode.SC.Std.CDerOn.sound_std_ofConv_lvl
