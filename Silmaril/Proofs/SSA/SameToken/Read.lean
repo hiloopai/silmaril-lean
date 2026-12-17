@@ -113,7 +113,8 @@ private theorem middle_node (ℓ a : ℕ) :
       (d : (model ℕ).sig.Ret k → T.Tr ((model ℕ).lab K)) :
       Tree.bind (Tree.thrF (Tree.op (⟨k, v⟩ : (model ℕ).sig.Act))) d =
         Tree.node (⟨.inl k, v⟩ : (thrSigF ℕ T.Fml (model ℕ).sig).Act) d := by
-    rw [Tree.op, Tree.thrF_node_mk, Tree.bind_node]
+    change Tree.bind (Tree.thrF (Tree.node (⟨k, v⟩ : (model ℕ).sig.Act) Tree.ret)) d = _
+    rw [Tree.thrF_node_mk, Tree.bind_node]
     congr 1
     funext b
     exact (congrArg (fun r => Tree.bind r d) (Tree.thrF_ret b)).trans (Tree.ret_bind b d)

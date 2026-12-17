@@ -100,10 +100,12 @@ omit [Infinite A] [Nominal A F] in
 theorem retag_cell (ℓ : A) (H : F) (cl : LCell F) :
     retag ℓ H (cell W ℓ cl) = cell W ℓ {cl with fml := H} := by
   refine Prod.ext rfl (Prod.ext rfl (Prod.ext (FMap.ext_val (funext fun a => ?_)) rfl))
+  change ((FMap.single ℓ cl).val a).map (fun c => if a = ℓ then {c with fml := H} else c) =
+    (FMap.single ℓ {cl with fml := H}).val a
   by_cases ha : a = ℓ
   · subst a
-    simp [retag, cell, FMap.val_single_self]
-  · simp [retag, cell, FMap.val_single_of_ne ha]
+    simp [FMap.val_single_self]
+  · simp [FMap.val_single_of_ne ha]
 
 private theorem retag_join (j : Join p r v) :
     Join (retag ℓ H p) (retag ℓ H r) (retag ℓ H v) := by

@@ -67,9 +67,10 @@ uniformly. The [client][client] raises k to level 2, updates its token
 and the post, and checks that the union now has a uniform bound.
 
 The negative result allows different locksets at a common ceiling.
-It leaves amalgamation for identical tokens, the ceiling-zero case,
-and construction of a loop from these holdings open. Fitting starts
-do not assert reachability from an empty heap. The total triple is
+A [protected read with identical tokens](same-token-union.md) refutes
+amalgamation at ceiling zero and realizes a one-round loop on a
+different pair of inputs. Fitting starts here do not assert
+reachability from an empty heap. The total triple is
 required of the upper trees. The subject on the whole is compared
 on runs, with no claim of a direct total typing derivation.
 

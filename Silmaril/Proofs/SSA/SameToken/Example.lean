@@ -100,7 +100,9 @@ theorem no_common (different : i ≠ j) (hl : ℓ ∈ D) (ha : a ∈ D) (allowed
   change retag ℓ (protects a (.num j)) (input ℓ a o (.num i)).1 = (input ℓ a o (.num i)).1 at same
   rw [changeTag] at same
   have atKey := congrArg (fun r : Part ℕ (Heap ℕ) T.Fml => r.2.2.1.val ℓ) same
-  simp only [input, cell, FMap.val_single_self, Option.some.injEq] at atKey
+  change (FMap.single ℓ (LCell.full false (protects a (.num j)))).val ℓ =
+    (FMap.single ℓ (LCell.full false (protects a (.num i)))).val ℓ at atKey
+  simp only [FMap.val_single_self, Option.some.injEq] at atKey
   exact ne (congrArg LCell.fml atKey.symm)
 
 /-- Amalgamation fails with identical tokens, including the explicit
