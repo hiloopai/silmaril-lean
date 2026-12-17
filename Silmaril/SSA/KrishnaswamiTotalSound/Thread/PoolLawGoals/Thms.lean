@@ -20,6 +20,9 @@ open scoped Pointwise ProdAlg
 
 namespace Ref
 
+-- Match the nominal action on the unit return in the authored fork-first triple.
+attribute [local instance high] SSA.Ref.instNominalPUnit
+
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
   {W : Type} [NomSepAlg 𝔸 W] {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
 

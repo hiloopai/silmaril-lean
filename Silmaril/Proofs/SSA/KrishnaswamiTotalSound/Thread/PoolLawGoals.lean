@@ -19,6 +19,9 @@ open scoped Pointwise ProdAlg
 
 namespace Ref
 
+-- Match the nominal action on the unit return in the authored fork-first triple.
+attribute [local instance high] SSA.Ref.instNominalPUnit
+
 open SSA.Vaa55df56.Ref
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
