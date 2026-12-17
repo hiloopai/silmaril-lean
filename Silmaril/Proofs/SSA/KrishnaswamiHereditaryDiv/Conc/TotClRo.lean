@@ -23,7 +23,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg} {P F F' : CAssn T Γ}
 
 theorem _root_.SSA.Ref.proof_scTotCl_roInv (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
-    (hW1 : NomSepAlg.W1 𝔸 W) (hLoc : ∀ a, I.mach.LocalAct a) (hL : ∀ γ e, NoLockset (L.at γ e))
+    (hW1 : NomSepAlg.W1 𝔸 W) (hLoc : ∀ a, I.mach.LocalAct a) (hL : ∀ γ e, SSA.NoLockset (L.at γ e))
     (hst : ∀ γ : I.env Γ, ∀ q ∈ P.sat γ, ∀ D : Finset 𝔸,
       Pool.HasStart I.sig (I.lab l) T.sem D q.1)
     (hv : (scTotCl T).ValidReg L r P)
@@ -39,7 +39,7 @@ theorem _root_.SSA.Ref.proof_scTotCl_roInv (hE : I.mach.Equivariant) (hI : I.mac
 
 theorem _root_.SSA.Ref.proof_scTotCl_roInvAtR (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (hW1 : NomSepAlg.W1 𝔸 W) (hLoc : ∀ a, I.mach.LocalAct a) {δ : Fx}
-    (hL : ∀ γ e, NoLockset (L.at γ e))
+    (hL : ∀ γ e, SSA.NoLockset (L.at γ e))
     (hst : ∀ γ : I.env Γ, ∀ q ∈ P.sat γ, ∀ D : Finset 𝔸,
       Pool.HasStart I.sig (I.lab l) T.sem D q.1)
     (hv : (scTotCl T).ValidReg L r P) (he : V4b3f8f5b.SC.CEffRegR L r P δ) (hro : δ.ro) (φ : Fx) :

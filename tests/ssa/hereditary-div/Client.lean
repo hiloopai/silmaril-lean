@@ -50,7 +50,7 @@ theorem strengthen {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
     {T : ThrModel I.toInterpretation N} {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy}
     {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg} {P J F : CAssn T Γ} {δ : Fx}
     (he : I.mach.Equivariant) (hi : I.mach.NoInvent) (hw : NomSepAlg.W1 A W)
-    (loc : ∀ a, I.mach.LocalAct a) (indep : ∀ γ e, NoLockset (L.at γ e))
+    (loc : ∀ a, I.mach.LocalAct a) (indep : ∀ γ e, SSA.NoLockset (L.at γ e))
     (fits : ∀ γ q, q ∈ P.sat γ → ∃ D, HasStart I.sig (I.lab l) T.sem D q.1)
     (valid : (SSA.Ref.scTotCl T).ValidReg L r P) (eff : V4b3f8f5b.SC.CEffRegR L r P δ)
     (ro : δ.ro) (φ : Fx) :

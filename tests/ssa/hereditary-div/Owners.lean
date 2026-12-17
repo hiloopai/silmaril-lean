@@ -84,6 +84,7 @@ public def main : IO Unit := do
       (`SSA.SC.Pool.DivAt.more, `Silmaril.SSA.KrishnaswamiHereditaryEnd.Thread.PoolTripleRuns.Thms),
       (`SSA.Ref.scTotCl_roInv_of_ends, `Silmaril.SSA.KrishnaswamiTotalClosures.Conc.TotBelowRo.Thms),
       (`SSA.V4b3f8f5b.SC.CEffRegR, `Silmaril.SSA.KrishnaswamiDetRuns.Conc.EffOrder.Defs),
+      (`SSA.NoLockset, `Silmaril.SSA.KrishnaswamiStageOps.Thread.Obs.Defs),
       (`SSA.Pool.RoR, `Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffR.Defs)] do
     unless reached.contains n do throw <| IO.userError s!"Missing dependency {n}"
     expected := expected.insert n owner
