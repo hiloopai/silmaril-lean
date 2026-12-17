@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiDesignations.Conc.ValidTot.Thms
-public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeR.Thms
+public import Silmaril.SSA.UniformTotal.Defs
 
 /-! # Uniform loop witnesses from decreasing ghost variants
 
@@ -72,8 +71,7 @@ Total correctness ranges over every allowed ceiling and lockset. -/
 def Rounds (s : Finset A) (c : I.lab k → T.Tr (I.lab (.prod l k)))
     (K : PostL T l) (J : ι → PostL T k) : Prop :=
   ∀ n x q, q ∈ J n x → ∀ D, s ⊆ D → supp x ⊆ D → supp q.1 ⊆ D → ∃ E : Finset A,
-    LeRet I.Mt T.sem (D ∪ E) (c x) (p.body n x) q.1 ∧
-      (scTot T).safe (post p.less K J n) (D ∪ E) (p.body n x) q
+    TotalBounds.Bounds (post p.less K J n) (D ∪ E) (c x) (p.body n x) q
 
 end Plan
 end SSA.Pool.VariantLoop
