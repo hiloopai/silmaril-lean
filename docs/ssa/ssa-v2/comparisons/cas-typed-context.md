@@ -13,8 +13,8 @@ at `689b6d0ecb6b53ec173fd19382d91d3a749f3f63`.
 typed context agrees on the result and last-value heap.** With a
 level-zero obligation and no locks, the hole can occur in a child.
 For that case the comparison reduces exactly to a comparison on the
-physical, ghost-free scheduler. The general interleaving proof on that
-scheduler remains open. Full-history equality fails even in a typed
+physical, ghost-free scheduler. The [child comparison](cas-child.md) proves this
+equality for all typed placements and framed starts. Full-history equality fails even in a typed
 context and even after removing ghost instructions.
 
 ## Which statement applies?
@@ -84,7 +84,7 @@ placement theorem. It does not identify the two sets of child runs.
    `RAV.Atomic.mach`. This does not assume that a raw ghost guard
    ignores a live extra cell.
 
-## Observation and remaining question
+## Observation and child interleavings
 
 `observed` runs on the annotated machine. `projected` runs the
 instruction erasure on the physical machine. Both apply
@@ -92,17 +92,13 @@ instruction erasure on the physical machine. Both apply
 last value of each allocated address, modulo restriction of fresh
 names. The inner `none` records possible divergence. A possible
 fault masks the set with outer `none`, excluded here by the framed
-typing. Ordinary `outR` has no deadlock marker. The erasure comparison
-makes no claim about equality of the deadlock-extended outputs.
+typing. Ordinary `outR` has no deadlock marker.
 
-For a child, sibling steps can interleave while the private cell and
-its two contenders are live. A proof must match such physical schedules,
-fresh-name restrictions, exit heaps and possible divergence. The
-[existing comparison](cas-continuation.md) handles stale names **after**
-cleanup. The [typed discriminator](cas-choice-typing.md) still
-separates physical histories after ghost-code erasure, but its
-last-value heaps agree. There is no separating projected typed context
-or syntactic equation established here.
+The [child comparison](cas-child.md) handles sibling steps while the
+private cell and both contenders are live. It proves equality after
+projection and separately compares possible deadlock. The
+[typed discriminator](cas-choice-typing.md) still separates full
+histories after ghost-code erasure.
 
 ## Reproduce
 
