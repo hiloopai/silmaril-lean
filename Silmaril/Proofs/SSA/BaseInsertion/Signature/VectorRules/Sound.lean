@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.BaseInsertion.Signature.VectorRules.Call
+public import Silmaril.Proofs.SSA.BaseInsertion.Signature.VectorRules.Project
 public import Silmaril.Proofs.SSA.BaseInsertion.Signature.Inferences
 public import Silmaril.SSA.BaseInsertion.Signature.Thms
 public import Silmaril.SSA.BaseStructure.StepSound.Thms
@@ -34,7 +35,10 @@ theorem vector_sound (h : WithVectors j) : j.Valid := by
     rcases h with h | h
     · exact h.valid a.typ b.typ
     · exact ⟨a.none, b.none, h.agree⟩
-  | total ha _ ih => exact total equivariant noInvent Heap.w1 Std.w2 _ ha ih
+  | @total Γ k A n L F P ε r ha _ ih =>
+    erw [lift_fixed (N := N) (Γ := Γ) n ε] at ih
+    erw [new_fixed (N := N) (Γ := Γ) n ε]
+    exact FreshRefill.total equivariant noInvent Heap.w1 Std.w2 _ ha ih
   | cancel ha hp _ _ a b => exact ⟨a.none, b.none, cancel _ equivariant noInvent Heap.w1 Std.w2 ha hp _ _⟩
   | replace hp hq _ hn _ _ hc a b => exact ⟨a.none, b.none, vector_agree hp hq hc hn _⟩
   | meet _ _ a b => exact RuleCorrespondence.label_meet_iff.mpr ⟨a, b⟩
