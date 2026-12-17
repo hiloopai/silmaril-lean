@@ -116,8 +116,9 @@ private theorem play {j : Site.J N} (d : Proven j) : Replay nb j := by
     exact fun m g h => g.freshAction v e _ h hf (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2 x k.2)
   | exhale e hd _ a =>
     exact fun m g h => g.exhale e h hd (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2 x k.2)
-  | observe e hf _ a =>
-    exact fun m g h => g.observe e h hf (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
+  | observe e hf d a =>
+    rintro rfl g h
+    exact g.observe e d h hf (a rfl g.lift fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
   | inhaleTotal ha _ a =>
     exact fun m g h => g.inhale h ha (a m g.lift fun ⟨γ, x⟩ k => (h γ k.1).2.2 x k.2)
   | refillTotal e hd ha _ a =>

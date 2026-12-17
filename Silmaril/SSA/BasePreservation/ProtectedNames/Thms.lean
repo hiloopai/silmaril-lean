@@ -37,6 +37,22 @@ theorem bounded {u : RTm (model N) Γ l i} (h : Bounded u) : Check false u :=
 
 variable (σ : Subst Γ Δ)
 
+/-- Every earlier code certificate is still sufficient. -/
+theorem Check.relayed {nb : Bool} {u : RTm (model N) Γ l i} (h : Check nb u) : Relayed nb u :=
+  Proofs.relayed u h
+
+/-- Recover totality at the stronger exit with confined inhales and arbitrary observations before direct jumps. No uniqueness or grade premise. -/
+theorem total_relayed (hp : Owned P) (h : Relayed false c)
+    (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :
+    Proven (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one) (c.subst σ) (P.substS σ) Fx.none) :=
+  Proofs.total_relayed σ hp h d
+
+/-- Without inhale, protect both results and heaps and derive nonblocking. -/
+theorem nonblocking_relayed (hp : Owned P) (h : Relayed true c)
+    (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :
+    Proven (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one) (c.subst σ) (P.substS σ) Fx.nbOnly) :=
+  Proofs.nonblocking_relayed σ hp h d
+
 /-- Recover totality at the stronger exit even with confined inhales. No uniqueness or grade premise. -/
 theorem total_exit (hp : Owned P) (h : Check false c)
     (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) (c.subst σ) (P.substS σ) ε)) :
