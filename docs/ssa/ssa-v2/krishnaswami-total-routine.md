@@ -113,6 +113,23 @@ laws and a proposed scheduler theorem. R3 and R8 establish the
 scheduler result for T↓ only. See [current coverage](current.md)
 for work beyond this increment.
 
+## Comparison with the author’s Lean
+
+All 13 elaborated types matched across Lean 4.34.0 and the
+Silmaril toolchain after translating 48 dependency names. The
+comparison retained universes, binder names and kinds, argument
+order and bound-variable indices. It ignored expression metadata
+and macro scopes on binder names. It compared statements only.
+The public proofs are checked by kernel replay.
+
+In particular, `SSA.Machine.SafeDTotRev` is the source's
+`SafeDTot`. The calculus uses `SSA.Designated`, `Sig.BaseDes`
+and `SSA.Std.sigD16`. Its rule names are `SSA.Ref.CRuleD16`.
+R9 refers to the versioned derivations and effects above.
+The three new source modules passed with warnings treated as
+errors. Eight unchanged dependencies emitted warnings in the
+original Lean 4.34.0 build.
+
 ## Reproduce
 
 ```sh
