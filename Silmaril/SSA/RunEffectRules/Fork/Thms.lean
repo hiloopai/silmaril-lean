@@ -1,8 +1,6 @@
 module
 
-public import Silmaril.SSA.RunEffectRules.Fork.Defs
-public import Silmaril.SSA.RunEffects.Structural.Thms
-public import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffRSeq.Thms
+public import Silmaril.SSA.RunEffectRules.Nonblocking.Thms
 
 import Silmaril.Proofs.SSA.RunEffectRules.Fork
 
@@ -31,13 +29,13 @@ variable {L : LTyR T.parts Γ l} {P Q : FmlIn T Γ} {F : CAssn T Γ}
 
 /-- The child gives the promised formula at return. Its logical obligation
 post may be arbitrary, so this also covers a ranked fork. -/
-theorem fork {U : CAssn T (.unit :: Γ)} (stop : StopsNb T)
+theorem fork {U : CAssn T (.unit :: Γ)}
     (prec : ∀ γ, ((P.assn.star F).sat γ).Nonempty → Precise T.sem (P.at γ))
     (deposit : ∀ γ q, q ∈ U.sat γ → q.1 ∈ T.sem (Q.at γ.1))
     (child : Reserved.Reg .part (.arr .unit U φ) c
       (((Designated.Ref.obsA T Γ Q.lv ∅).star P.assn).and (P.assn.star F).ceil) δc)
     (parent : Reserved.CEffReg L.wk r ((handle (.var .z) Q.wk).star F.wk) δ) :
     Reserved.CEffReg L (.fork P Q c r) (P.assn.star F) (Fx.nbOnly.both (δc.both δ)) :=
-  Proofs.fork he hi hw hl stop prec deposit child parent
+  Proofs.fork he hi hw hl prec deposit child parent
 
 end SSA.RunEffects.Judgment

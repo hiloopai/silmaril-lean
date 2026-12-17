@@ -1,8 +1,6 @@
 module
 
-public import Silmaril.SSA.RunEffectRules.Fork.Defs
-public import Silmaril.SSA.RunEffects.Structural.Thms
-public import Silmaril.SSA.KrishnaswamiRunEffects.Thread.EffRSeq.Thms
+public import Silmaril.SSA.RunEffectRules.Nonblocking.Thms
 
 /-! Silmaril lift of Neel Krishnaswami's NbR.fork to the syntax of §7.9.
 The partition and handle calculations adapt his SC/Conc/ThreadRuns. -/
@@ -29,7 +27,7 @@ variable {L : LTyR T.parts Γ l} {P Q : FmlIn T Γ} {F : CAssn T Γ}
 
 /-- The child gives the promised formula at return. Its logical obligation
 post may be arbitrary, so this also covers a ranked fork. -/
-theorem fork {U : CAssn T (.unit :: Γ)} (stop : StopsNb T)
+theorem fork {U : CAssn T (.unit :: Γ)}
     (prec : ∀ γ, ((P.assn.star F).sat γ).Nonempty → Precise T.sem (P.at γ))
     (deposit : ∀ γ q, q ∈ U.sat γ → q.1 ∈ T.sem (Q.at γ.1))
     (child : Reserved.Reg .part (.arr .unit U φ) c
@@ -58,13 +56,7 @@ theorem fork {U : CAssn T (.unit :: Γ)} (stop : StopsNb T)
     have v : Pool.ValidRuns I.Mt T.sem (fun _ => {y | y.2 ∈ T.sem (Q.at γ)}) (fun _ => ∅)
         (insert a D) (c.den γ) u.1 :=
       hv.conseq (fun _ y ⟨O,h⟩ => deposit (γ,y.1) (y.2,w.2.set O) h) (fun _ => subset_rfl)
-    refine ⟨?_, stop _ _ _ _ (pc.trans sub) v hn.2⟩
-    refine Pool.ValidRuns.bind hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
-      (Model.mt_noInvent hi hw) T.sem_smul (sd := ∅) (fun σ _ _ => Tree.smul_stopT σ)
-      (Finset.empty_subset _) (v.conseq (fun _ => subset_rfl) (fun _ _ bad => bad.elim)) ?_
-    intro K x p _ _ h
-    rw [Tree.stopT_eq]
-    exact .stop (fun _ _ _ => subset_rfl) (by rw [← Tree.stopT_eq]; exact Tree.supports_stopT _) h
+    exact bind_stop he hi hw hl v hn.2
   have hparent : ∀ a p, Join f.1 (hdl W a (Q.at γ)) p →
       Reserved.EffAtR .nb L (insert a D) (r.den (γ,T.tidN.of a)) (p,f.2) := by
     intro a p hp
