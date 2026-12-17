@@ -22,6 +22,8 @@ the theorem uses](#two-definitions-of-determinacy).
 from validity on SC runs. The [earlier public comparison](krishnaswami-ra-erased-runs.md)
 checks the statements from his plan using Silmaril’s proofs.
 [Open pools](comparisons/ra-open-runs.md) use a different observer.
+The public baseline for this update is
+[`49fb983f85`](https://github.com/hiloopai/silmaril-lean/commit/49fb983f856d039f75185cd100594d23c4c04989).
 The [46-note comparison](#which-source-files-changed) also covers
 the revision of the [uniformity argument](#uniformity-and-loop-simulation)
 at `cd7d3314`.
@@ -55,8 +57,10 @@ and updated notes through `bef25974`. For later proofs see the
 **Manuscript** · `cd7d3314710bc0bb2a140bbb4a6c12b79718d731`,
 notes tree `e06ca2687eb5f1aee50d850de96ef7bc9739a46d`.
 Krishnaswami revises refinement §4.15, equations §4.11, the
-concurrent overview and the Lean guide. In the source, two SC
-modules and their umbrella add facts about tokens and renaming.
+concurrent overview and the Lean guide. The [SC release](krishnaswami-tok-named.md)
+provides both new modules imported by the SC umbrella. At this revision
+the source Lean tree is
+`a78f4c0ee3d5accdd93d6d7d599a0c3f19bacc8a` with 884 source modules.
 The RA files are unchanged.
 
 **RA release** · `ccc6d3b1faa9648dbc227b94780c371d2d76cc27`,
@@ -314,7 +318,8 @@ table entry can mention a secret in its **immutable formula**.
 Renaming an observer’s memory cannot change the formula. This
 invalidates a step of the argument in general.
 
-In that revision’s SC source, `Std.tokNamed` bounds the tokens
+In the [SC token and renaming proofs](krishnaswami-tok-named.md),
+`Std.tokNamed` bounds the tokens
 of a satisfying part by the formula’s support (F).
 `Std.heap_valSwap` preserves compatibility when a renaming
 fixes the heap’s keys (V). Neither bounds pointer values by
@@ -340,8 +345,18 @@ actor has a share and a route through free locks. Finding a
 compatible repair and joining successive replacements in one
 run (T5) remain open. The source theorem takes `hU`.
 
+A [well-founded rank on inputs and parts](comparisons/contact-descent.md)
+gives another full comparison on the standard heap. Track a
+finite set of available names covering the private input names.
+The rank cannot increase on a return or a renaming fixing the
+parameters. It must decrease when a return adds a tracked name.
+`Std.unif_of_founded` permits live children and arbitrarily
+many intervening rounds without a decrease.
+
 What would a failure on the standard heap require?
 
+- An [infinite chain of separating tests](comparisons/contact-descent.md),
+  each distinguishing one private swap at feedback with live descendants.
 - [Unbounded delay](comparisons/run-uniformity.md),
   [recurring overlap of private names](comparisons/mark-uniformity.md)
   and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md).
@@ -1137,7 +1152,11 @@ Silmaril's `RAOpenRuns.leR_iff` identifies the open order with
 SC `Pool.LeR` on the RA-R1 validity domain. Pool instructions
 operate on native histories. Locks, children and outboxes transfer
 views. All five observations forget clocks. Reflection permits
-abstract exchanges of the observer's owned memory. Restricting
+abstract exchanges of the observer's owned memory. Independently of the comparison,
+[`outbox_post`](comparisons/ra-open-runs.md#what-does-a-return-guarantee)
+checks every pending return of a valid singleton at the **reached**
+name set. The saved worker view extends its input view and is
+current on the returned part. Restricting
 to executable observers, observing clocks and adding atomic CAS
 are separate questions. Neither this open order nor a sixth SC
 observation belongs to the source calculus at this pin.

@@ -86,7 +86,12 @@ leaves full uniformity of arbitrary semantic inputs a separate
 The [independent open-pool comparison](comparisons/ra-open-runs.md)
 equates `RAOpenRuns.leR` with `Pool.LeR` on valid inputs. All five
 tests observe erased resources. Reflection uses abstract exchanges
-of the observer’s own memory. Executable-only observers, tests that
+of the observer’s own memory. The separate
+[`outbox_post`](comparisons/ra-open-runs.md#what-does-a-return-guarantee)
+theorem checks a pending return at each reached name set. Its view
+extends the initial worker view and is current on the native part.
+This guarantee within one run requires no agreement of clocks
+between programs. Executable-only observers, tests that
 read clocks and [atomic CAS](comparisons/cas-winners.md) have
 different premises. The closed theorem uses a fixed external frame.
 
@@ -94,7 +99,10 @@ different premises. The closed theorem uses a fixed external frame.
 
 The [manifest](delta-ra-end-runs.tsv) identifies the five reworked RA
 modules, the new adequacy module, the RA umbrella, layout and five
-notes by SHA-256. Reproofs of `can_*_parts` and `RInv` lemmas use
+notes by SHA-256. Each of the 111 files imported by the source
+RA umbrella has a matching hash and a reachable public header.
+The source adds 49 theorems and four structure projections.
+Reproofs of `can_*_parts` and `RInv` lemmas use
 `SSA.Vccc6d3b1` to preserve existing declarations. In particular,
 the view-carrying relation here is `RPoolExitsN9BA`. The client checks
 both historical exit statements. The typed theorems also live in
