@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RunCong.Closed.Transfer.Thms
+public import Silmaril.SSA.RunCong.Closed.Names.Thms
 import Silmaril.Proofs.SSA.RunCong.Closed.Framed
 
 /-! Closed adequacy on runs (P6), Neel Krishnaswami, ssa-v2 §4.15, row 7.
