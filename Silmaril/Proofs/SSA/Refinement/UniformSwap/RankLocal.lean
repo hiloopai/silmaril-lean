@@ -35,7 +35,7 @@ variable [MulAction (FinPerm 𝔸) E.Q]
 
 /-- The local actor runs alone to the end of its prefix. It need
 not terminate after the prefix. -/
-def LocalTests {Y : Type u} (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
+@[expose] def LocalTests {Y : Type u} (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml))
     (E : Env 𝔸 W Fml X) (s : 𝔸) (D : Finset 𝔸) (σ : Cfg 𝔸 S W Fml X) (q : E.Q)
     (c : Tree (thrSigF 𝔸 Fml S).R Y) (k : Y → Tree (thrSigF 𝔸 Fml S).R X) : Prop :=
   ∀ test, Pass (sys M sem E) test (D, σ, q) →
