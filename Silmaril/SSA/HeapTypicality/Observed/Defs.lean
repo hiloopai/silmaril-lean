@@ -55,4 +55,14 @@ noncomputable def safe : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} →
       ∀ q ∈ H.sat (γ, b), ∀ u, Join q g u → u ∈ safe r (γ, b)}
   | _, _, _, _, _ => ∅
 
+open BasePreservation
+
+/-- At a replacement site, check only its producer. The enclosing
+derivation supplies the original typing. -/
+def passes (s : Site N) : Prop :=
+  (∃ d n, Path s.A d n s.c) ∧ ∀ γ, s.P.sat γ ⊆ safe s.c γ
+
+/-- Apply the heap test at replacements, keeping all other inference rules. -/
+abbrev Checked (j : Site.J N) := ProtectedNames.WithSites passes j
+
 end SSA.HeapTypicality.Observed
