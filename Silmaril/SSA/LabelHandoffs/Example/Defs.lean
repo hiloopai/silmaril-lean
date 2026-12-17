@@ -7,7 +7,6 @@ public import Silmaril.SSA.RecordBasis.Example.Thms
 namespace SSA.LabelHandoffs.Example
 open Ref SSA.Std
 open RecordBasis.Example (Loc)
-open RecordObstruction (Bit)
 
 abbrev I := model ℕ
 abbrev Stop : sig.LTy := .arr .unit
@@ -36,9 +35,11 @@ def bare (Γ : Ctx sig) : RTm I Γ Stop (.lab Next) :=
 
 abbrev either := (RecordBasis.Example.cell 0).or (RecordBasis.Example.cell 1)
 
-/-- At each input the witness specifies the number in the owned cell. -/
-def selected : Assn I [Loc, Bit] :=
-  (((RecordBasis.Example.cell 0).ren Ren.wk.lift).and (Assn.eqTop (.inl .unit)).wk).or
-    (((RecordBasis.Example.cell 1).ren Ren.wk.lift).and (Assn.eqTop (.inr .unit)).wk)
+/-- The witness is the key of the owned cell. The address argument
+can differ from this key. -/
+def selected : Assn I [Loc, Loc] where
+  sat δ := {w | w ∈ either.sat (δ.1.1, δ.2) ∧ (δ.1.2 : ℕ) ∈ w.dom}
+  smul_mem π δ w h :=
+    ⟨either.smul_mem π (δ.1.1, δ.2) w h.1, Heap.smul_dom π w ▸ Finset.mem_map.mpr ⟨_, h.2, rfl⟩⟩
 
 end SSA.LabelHandoffs.Example

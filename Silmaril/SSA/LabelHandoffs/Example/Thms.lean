@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.LabelHandoffs.Example.Defs
+public import Silmaril.SSA.WitnessPackets.Names.Thms
 import Silmaril.Proofs.SSA.LabelHandoffs.Example
 import Silmaril.Proofs.SSA.LabelHandoffs.Depends
 
@@ -34,9 +35,13 @@ theorem uses_witness : ¬ Omits (checked selected) :=
   Proofs.uses_witness
 
 theorem domain_eq : (domain selected).ex = domain either :=
-  Proofs.domain_eq
+  congrArg domain Proofs.hidden_eq
 
-/-- Hiding the bit in a single chain gives the same conclusion as the
+/-- No available determinate packet, of any key sort, covers the location witness. -/
+theorem no_packet {Z : sig.Ty} (q : WitnessPackets.Packet ℕ [] Loc Z) : ¬ q.Covers selected :=
+  Proofs.no_packet q
+
+/-- Hiding the key in a single chain gives the same conclusion as the
 two separate proofs on the entries for 0 and 1. -/
 theorem ex_test : Proven (.eqLab exits (checked either) (bare []) (domain either)) :=
   domain_eq ▸ LabelHandoffs.ex cut

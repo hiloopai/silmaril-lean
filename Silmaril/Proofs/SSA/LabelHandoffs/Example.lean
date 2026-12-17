@@ -6,7 +6,6 @@ public import Silmaril.SSA.LabelHandoffs.Example.Defs
 namespace SSA.LabelHandoffs.Example.Proofs
 open Ref SSA.Std Nom SepAlg BasePreservation.Escape
 open RecordBasis.Example (Loc)
-open RecordObstruction (Bit)
 open scoped ProdAlg
 variable {Γ : Ctx sig} {B : sig.Ty}
 
@@ -98,26 +97,23 @@ theorem meet_test : Proven (.eqLab exits (checked either) (bare []) (domain eith
   exact (LabelHandoffs.meet a b).effEqLab rfl rfl
 
 theorem cut : Flow false (.eqLab exits.wk (checked either).wk (bare []).wk (domain selected)) := by
-  have h : selected.Entails (insert either) := by
-    rintro ⟨⟨γ,y⟩, x⟩ w (⟨a, _⟩ | ⟨a, _⟩)
-    · exact .inl a
-    · exact .inr a
-  change Flow false (.eqLab exits (.slet (RTm.lam (look either)).wk (.lam (send [Bit])))
-    (bare [Bit]) (domain selected))
+  have h : selected.Entails (insert either) := fun _ _ p => p.1
+  change Flow false (.eqLab exits (.slet (RTm.lam (look either)).wk (.lam (send [Loc])))
+    (bare [Loc]) (domain selected))
   rw [moved]
   exact compare selected h
 
-theorem domain_eq : (domain selected).ex = domain either := by
-  apply congrArg (fun P => LTyR.arr Loc P Fx.none)
+theorem hidden_eq : RecordSaturation.hidden selected = either := by
   apply Assn.ext
   rintro ⟨γ,x⟩
   ext w
   constructor
-  · rintro ⟨_, (⟨a, _⟩ | ⟨a, _⟩)⟩
-    · exact .inl a
-    · exact .inr a
-  · rintro (h|h)
-    · exact ⟨.inl (), .inl ⟨h, by simp [Assn.wk, Assn.map, Assn.eqTop, Assn.pure, Model.val]⟩⟩
-    · exact ⟨.inr (), .inr ⟨h, by simp [Assn.wk, Assn.map, Assn.eqTop, Assn.pure, Model.val]⟩⟩
+  · rintro ⟨_, h, _⟩
+    exact h
+  · intro h
+    have key : w.dom.Nonempty := by
+      obtain (⟨b, rfl⟩ | ⟨b, rfl⟩) := h <;> simp
+    obtain ⟨b, hb⟩ := key
+    exact ⟨b, h, hb⟩
 
 end SSA.LabelHandoffs.Example.Proofs
