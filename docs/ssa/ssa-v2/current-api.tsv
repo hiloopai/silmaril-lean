@@ -264,9 +264,13 @@ signature-map	Silmaril.SSA.SignatureTransport.Logic.Thms	SSA.SignatureTransport	
 strict-restriction	Silmaril.SSA.SignatureTransport.Strict.Thms	SSA.SignatureTransport.Restriction	transport transport_of_axioms transport_via
 owned-entries	Silmaril.SSA.EntryExchange.Thms	SSA.EntryExchange	Exchange.equation_iff Capacity.stage meet ex
 run-det	Silmaril.SSA.Refinement.Outer.Runs.Thms	SSA.Designated	Ref.Guarded.det_poolR_of_pool Ref.Guarded.poolR_detSound SC.Std.detSoundR_std
-signature-semantics	Silmaril.SSA.SignatureRestriction.Thms	SSA.SignatureRestriction	den specification_valid actValid valid_in_reduct eqRegR_iff eqLabR_iff scheduled_reg scheduled_lab teqAt_iff innerSat_iff valid_of_innerSat
+signature-semantics	Silmaril.SSA.SignatureRestriction.Thms	SSA.SignatureRestriction	den specification_valid actValid valid_in_reduct eqRegR_iff eqLabR_iff scheduled_reg scheduled_lab teqAt_iff innerSat_iff valid_of_innerSat strict_lift strict_typing strict_sem
 interp-erasure	Silmaril.SSA.KrishnaswamiInterpErasure.Conc.EraseDen.Thms	SSA.Designated.Ref.CTm	erased den_erased perases_erased
 law-obstruction	Silmaril.SSA.Refinement.PoolSwitch.Standard.Thms	SSA.Designated.Ref.PoolSwitch	teq_ssubset_poolR poolR_ssubset_pool
 hidden-index	Silmaril.SSA.Refinement.UniformReserve.Standard.Thms	SSA.Designated.SC.Std.UniformReserve	feedback histories histories_of_pool
 reachable-unlock	Silmaril.SSA.AtomicVisibility.Thms	SSA.AtomicVisibility	history_compatible guard_past reaches_unlock Guarded.unlock HalfUnlock.schedule
 cas-choice	Silmaril.SSA.CASChoice.Thms	SSA.CASChoice	flipCas_eq_flip number_eq_pick triples_iff upward publish_ne no_over
+revised-table	Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Standard.Thms	SSA.RunOrder.SC.Std	poolEq_eq_poolEqR sat_poolEq_proved TwoLocks.separates TwoLocks.not_derivable CEq.sound_std CEq.ctxEqR_std
+historical-proof	Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Derivations.Thms	SSA.RunOrder.Ref	CDerOn.toHistorical CDerOn.ofHistorical
+historical-laws	Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Satisfaction.Thms	SSA.RunOrder.Ref	satRun_inner_iff historical_sat_poolR_iff
+run-table-ra	Silmaril.SSA.KrishnaswamiRunOrder.RA.Adequacy.Thms	SSA.RunOrder	Ref.sat_eqPoolR_ra Ref.CDerOn.ctxEq_thr_raR RAV.ctxEq_thr_std

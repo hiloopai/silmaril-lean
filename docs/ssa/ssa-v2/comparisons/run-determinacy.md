@@ -42,6 +42,66 @@ Unrestricted [outer uniformity](uniform-reserve.md) is a different
 premise. For a [divergent upper region](divergent-choice.md), the
 conclusion can fail.
 
+## Using the revised table
+
+Krishnaswami proposed the switch at `a441ece4` and implemented it at
+`34bc3cf80b02eafb96fb7b0a80c29d796183b95d`. The next three commits
+change only notes. The [release at `aec6fb55`](../krishnaswami-run-order.md)
+has Lean tree `667740e8bcf84b2e8f36f27b51e88b34d12e600b` and notes
+tree `93ae875c1148a74282df9d614a417116c638c801`.
+
+His T2–T3 theorems take a determinacy hypothesis when the outer rule
+is enabled. [`poolEq_eq_poolEqR`][switch] identifies the new standard
+equality with the earlier **five**-observation relation. Thus
+`detSoundR_std` supplies the hypothesis directly. The derivation
+must use the revised law table. Leaving out only outer `fixUnif`
+allows all its laws, both inner effect transfers and `fixUnifN`.
+
+```lean
+module
+import Silmaril.SSA.Refinement.Outer.Runs.Thms
+import Silmaril.SSA.KrishnaswamiRunOrder.RA.Adequacy.Thms
+
+namespace SSA.RunOrder.SC.Std
+open Designated.Ref Designated.SC
+open Designated.SC.Std (thr specs eff effSem ax model detSoundR_std)
+open SSA.Std (sigD16)
+
+variable {A : Type} [DecidableEq A] [Infinite A] {R : Bool → SSA.Ref.CRuleD16 → Prop}
+
+-- The semantics is the same five-observation object. The derivation below uses the new table.
+example : (poolEq A).DetSound (effSem A) := detSoundR_std
+
+-- T2 for regions and labels. All inner rules and outer determinacy remain available.
+example (no : ¬ R true .fixUnif) {j : CEqJ (thr A)}
+    (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (j.judg true)) :
+    j.Holds (poolEq A) :=
+  CEq.sound_std (fun _ => detSoundR_std) (fun f => (no f).elim) d
+
+-- T3. The SC conclusion tests blocking. The RA conclusion compares ordinary outcomes.
+example (no : ¬ R true .fixUnif)
+    {Γ : Ctx sigD16} {ξ : Comp Γ} {k : sigD16.LTy} {L : LTyR (thr A).parts Γ k}
+    {r t : CTm (thr A) Γ ξ k .reg} {P : CAssn (thr A) Γ}
+    (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (.eqReg true L r t P)) :
+    Pool.Fill.CtxEqR (model A).Mt (thr A).sem (regTy L P) ∅ (regFill r) (regFill t) ∧
+    (SSA.RAV.overT A).CtxEq (thr A).sem (regTy L P) ∅ (regFill r) (regFill t) :=
+  ⟨CEq.ctxEqR_std (fun _ => detSoundR_std) (fun f => (no f).elim) d,
+    RunOrder.RAV.ctxEq_thr_std (fun _ => detSoundR_std) (fun f => (no f).elim) d⟩
+
+end SSA.RunOrder.SC.Std
+```
+
+Save as `Switch.lean`. The RA conclusion is for the standard
+non-atomic machine. It gives equality after erasing views and
+timestamps. Neither RA blocking nor atomic operations enter that
+observation.
+
+```sh
+lake build --wfail +Silmaril.SSA.Refinement.Outer.Runs.Thms \
+  +Silmaril.SSA.KrishnaswamiRunOrder.RA.Adequacy.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true Switch.lean
+```
+
 ## Worked example · a missing effect at a shared lock
 
 At half a lock, `n1L` waits to acquire, releases and returns.
@@ -95,3 +155,4 @@ lake env leanchecker --fresh $m
 [proof]: ../../../../Silmaril/Proofs/SSA/Refinement/Outer/Runs.lean
 [i0]: ../../../../Silmaril/SSA/KrishnaswamiOpSpecs/Std/ModelBlock/Thms.lean
 [det]: outer-equations.md
+[switch]: ../../../../Silmaril/SSA/KrishnaswamiRunOrder/Compatibility/Standard/Thms.lean

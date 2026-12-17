@@ -10,8 +10,8 @@ For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 Krishnaswami changed the order and removed the law exchanging two
 acquisitions at `34bc3cf80b02eafb96fb7b0a80c29d796183b95d`.
 The 45 notes at `aec6fb553e800aebde68380dab7b86ef6da49fba`
-describe that same Lean revision. This guide compares
-[public main at `da1937482d`](https://github.com/hiloopai/silmaril-lean/commit/da1937482d8401f4421e6418ef0f6e154e38abdb)
+have the [same Lean tree](krishnaswami-run-order.md). This guide compares
+[public main at `d1a0f169f6`](https://github.com/hiloopai/silmaril-lean/commit/d1a0f169f686fc41dbbf0812b3e51e5d354fc251)
 and Silmaril’s [determinacy proof on runs](comparisons/run-determinacy.md)
 with those notes. [Choose the law table and the equality together](#which-pool-equality).
 
@@ -62,7 +62,7 @@ It leaves the original base rules and the atomic signature unchanged.
 
 | Source claim | What still needs proof or a corrected statement |
 | --- | --- |
-| Outer loop uniformity | **False** as a general semantic principle. A pure map can forget private names needed for infinite interaction. [Keeping the names](comparisons/outer-uniformity.md) suffices. For an [outer square on the standard heap](comparisons/uniform-derivations.md) the **four-observation** test leaves forward divergence and infinite interaction open. [Two further sufficient cases](comparisons/uniform-reserve.md) use a preserved index or an intermediate body. The switched calculus asks for `Unif` of **five** observations. An outer derivation in the historical table need not be one in the new table. |
+| Outer loop uniformity | **False** as a general semantic principle. A pure map can forget private names needed for infinite interaction. [Keeping the names](comparisons/outer-uniformity.md) suffices. For an [outer square on the standard heap](comparisons/uniform-derivations.md) the **four-observation** test reduces the question to forward divergence and infinite interaction. [Two further sufficient cases](comparisons/uniform-reserve.md) use a preserved index or an intermediate body. The switched calculus asks for `Unif` of **five** observations. An outer derivation in the historical table need not be one in the new table. |
 | Loop simulation | [Case (b) with a pure map back](comparisons/loop-retraction.md) has a syntactic proof with three composite typings. Can they be dropped for arbitrary proofs using read-only invariance? Case (c), changing the owned part, is a conjecture. |
 | CAS §6, annotated `flip_cas` | The [physical empty-to-empty triple](comparisons/cas-choice.md) holds. The notes also claim a typing of the entire block. Derive the resource typing through both forks, joins and cleanup. The Boolean test uses an extra pure operation. Equality in all contexts observing physical histories is false. Typed contexts observing only erased heaps are a different question. |
 
@@ -114,21 +114,23 @@ and `Fill.Has`. R0–R8 prove the stage-one statements.
 | Krishnaswami’s revision | Equality and laws |
 | --- | --- |
 | [`9daa368d`](krishnaswami-pool-contexts.md), [`3548d460`](krishnaswami-pool-laws-r.md), [`69b13850`](krishnaswami-interp-erasure.md) | In `SSA.Designated.SC.Std`, `poolEq` uses four observations and `poolEqR` uses five. The historical `CLaw` includes `acquireAcquire`. Its outer satisfaction for five observations is [false](krishnaswami-pool-laws-r.md#can-the-historical-laws-justify-a-run-equation) even when both endpoints are valid. |
-| `34bc3cf8` · refinement §4.14 | In the **source**, `Std.poolEq` means `EqSem.poolR`. `Std.poolEqR` disappears. `CLaw` drops `acquireAcquire`. `sat_ofPoolR` establishes outer satisfaction from run equality of valid axiom instances, I0 and the fourteen thread goals. These implement the nine schemas in equations §4.12. The rule tags are unchanged. |
+| [`34bc3cf8`, notes through `aec6fb55`](krishnaswami-run-order.md) | `SSA.RunOrder.SC.Std.poolEq` is the earlier `poolEqR`. `SSA.RunOrder.Ref.CLaw` drops `acquireAcquire`. Check the new table with `SatRun`. `sat_ofPoolR` uses I0, run equality of valid axiom instances and fourteen thread goals for the nine schemas in equations §4.12. The rule tags are unchanged. |
 
-The switch was proposed in the notes at `a441ece4`. The
-[earlier comparison](krishnaswami-pool-laws-r.md#which-equations-survive)
-proves strict inclusions of **semantic** equations at the type,
-on runs and on four observations, in that order. It gives no
-equivalence of derivations. In particular, deleting an axiom
-changes the premises of other rules that take a derivation.
+The [strict inclusions](krishnaswami-pool-laws-r.md#which-equations-survive)
+compare **semantic** equations at the type, on runs and on four
+observations, in that order. For **derivations**, use the
+[adapters](krishnaswami-run-order.md#reusing-earlier-proofs).
+`CDerOn.toHistorical` keeps the entire rule set. In reverse,
+`ofHistorical` suffices when `¬ R true .law`. For a fixed equality,
+inner satisfaction is unchanged. For equality on runs, historical
+outer `Sat` is equivalent to `SatRun` together with `ValidSwaps`.
 
 | Question in the switched notes | Consequence |
 | --- | --- |
-| N1, shared lock | [Neither inequality](comparisons/open-lock.md) holds on runs between acquiring then releasing and immediately returning. One loses an exit, the other adds possible deadlock. `n1_le` survives for four observations only. |
-| T4, effect transfer | N1 no longer refutes transfer for the standard equation. [Whole-lock acquire/release](krishnaswami-pool-laws-r.md#choosing-a-theorem) still refutes transfer of every segment predicate. Unit predicates are preserved. The proposed reading by cuts only at external nodes remains a separate question. |
-| T2, outer soundness | Reduced law satisfaction is proved for the standard heap. [Silmaril proves `DetSound` for `EqSem.poolR`](comparisons/run-determinacy.md) with standard effects and I0. An enabled unrestricted outer `fixUnif` still asks for `Unif` on runs. `fixUnifN` checks names locally. |
-| T3, typed contexts | Under I0, [SC `outPlus`](krishnaswami-pool-contexts.md#what-can-a-typed-sc-context-observe) distinguishes fault, blocking, divergence and nominal exit. The non-atomic RA theorem `ctxEq_thr_raR` uses the **underlying SC** order and returns ordinary RA `out`. RA contextual `outPlus` is a further goal. |
+| N1, shared lock | [Neither inequality](comparisons/open-lock.md) holds on runs between acquiring then releasing and immediately returning. With the partner holding the lock, only immediate return can exit and only the acquire can be stuck. `n1_le` survives for four observations only. |
+| T4, effect transfer | N1 no longer refutes transfer for the standard equation. [Whole-lock acquire/release](krishnaswami-pool-laws-r.md#choosing-a-theorem) still refutes transfer of every segment predicate. Unit predicates are preserved. Effect transfer when cuts occur only at external nodes remains a separate question. |
+| T2, outer soundness | Reduced law satisfaction is proved for the standard heap. [Silmaril proves `DetSound` for `EqSem.poolR`](comparisons/run-determinacy.md) with standard effects and I0. The [T2–T3 client](comparisons/run-determinacy.md#using-the-revised-table) excludes only outer `fixUnif`. Enabling it asks for `Unif` on runs. `fixUnifN` checks names locally. |
+| T3, typed contexts | Under I0, [SC `outPlus`](krishnaswami-pool-contexts.md#what-can-a-typed-sc-context-observe) distinguishes fault, blocking, divergence and nominal exit. The non-atomic RA theorem `ctxEq_thr_raR` uses the **underlying SC** order and returns ordinary RA `out`. [Deadlock transfer](comparisons/closed-over.md) already holds for a single valid closed program at a current owned view. RA contextual `outPlus` is a further goal. |
 
 At a general model, check W1, equivariance, no invention of names,
 locality, validity of lifted specifications, `ActValid` and equality
@@ -159,8 +161,11 @@ can instead take soundness of the enabled rules as premises.
   enabled and both sides are valid. [X5](comparisons/designations-311db28d.md)
   transports erased equations with matched designations and axiom images.
 
-These proofs use the respective historical calculi. A change of
-signature alone does not change a calculus’s law table.
+[Combine X1 with reflection](comparisons/signature-restriction.md#using-the-strict-x1-restriction)
+using `strict_sem` for lifted specifications. Check the enabled laws,
+determinacy and uniformity in the target. Here `runs := true`
+selects five observations **with the historical law table**.
+Signature restriction alone does not switch to `SatRun`.
 
 ## Release–acquire and CAS
 
@@ -490,7 +495,7 @@ from the repository root with Python 3 and the pinned Lean toolchain.
 lake env python3 tests/ssa/krishnaswami/check_current.py
 ```
 
-Expect **1164 names, 240 individual imports, 89 worked examples**. Set `JOBS` to run
+Expect **1180 names, 244 individual imports, 91 worked examples**. Set `JOBS` to run
 several Lean processes concurrently. The example count is for this
 revision. If a linked page gains clients, the checker also runs those.
 The checks run in three stages.
