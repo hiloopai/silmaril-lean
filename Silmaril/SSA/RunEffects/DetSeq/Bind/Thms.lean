@@ -32,6 +32,20 @@ variable (hw : NomSepAlg.W1 A W) (hm : ∀ a, M.PersAct a) (he : M.Equivariant)
   (hs : ∀ (π : FinPerm A) (φ : F) (r : Part A W F), r ∈ sem φ → π • r ∈ sem (π • φ))
 
 include hw hm he hi hs in
+/-- If the upper base tree terminates, determinacy at one fresh exit
+suffices for the continuation. Its reservation may be arbitrary. -/
+theorem bind_of_fresh_exit
+    (h0 : ∀ a w, M.step a w ≠ some ∅) (replay : Replayable M)
+    (hb : Supports (↑D : Set A) b) (det : M.Det b {p.1}) (le : LeRet M sem D c b.thrF p)
+    (hd : FunSupports (↑D : Set A) d) (hp : supp p ⊆ D)
+    {B K : Finset A} {z : Z} {w : W}
+    (ex : M.Exits b p.1 B z w) (sep : Disjoint B D)
+    (next : Pool.DetR M sem K (d z) (w, p.2))
+    (hv : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D (c.bind d) p) :
+    Pool.DetR M sem D (c.bind d) p :=
+  Proofs.bind_of_fresh_exit hw hm he hi hs h0 replay hb det le hd hp ex sep next hv
+
+include hw hm he hi hs in
 /-- Deterministic sequencing for a replayable machine. The final reply need not retain private
 names. -/
 theorem bind_replayable
