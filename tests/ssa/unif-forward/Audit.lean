@@ -8,6 +8,7 @@ their public owners, including the generated fields and eliminators. -/
 open Lean
 
 private def root := `Silmaril.SSA.KrishnaswamiUnifForward
+private def early := `SSA.V9a240ab8
 private def ver := `SSA.Vc314fd3e
 private def prior := `Silmaril.SSA.KrishnaswamiUnifCounting.Thms
 private def pool := `SSA.SC.Pool
@@ -41,8 +42,12 @@ private def proofOf (n : Name) := n.getPrefix ++ Name.mkSimple ("proof_" ++ n.ge
 
 private def owners (env exports : Environment) (table : Array (Name × Name × Name × String)) : IO Unit := do
   let mut expected : NameMap Name := {}
-  for (stem, _, n, kind) in table do
-    let owner := root ++ `Thread ++ stem ++ (if kind == "theorem" then `Thms else `Defs)
+  let shared := [`RoundPool, `Env.goOn, `Env.goOnMulAction, `CopyKept, `FwdHyp]
+  for (stem, orig, n, kind) in table do
+    let owner :=
+      if early.isPrefixOf n then root ++ `Historical.PoolLazyFwd.Defs
+      else if shared.any (fun k => (pool ++ k).isPrefixOf orig) then root ++ `Thread.PoolLazyFwd.Shared.Defs
+      else root ++ `Thread ++ stem ++ (if kind == "theorem" then `Thms else `Defs)
     expected := expected.insert n owner
   let mut forwards := 0
   for (n, m) in expected.toList do
@@ -57,7 +62,7 @@ private def owners (env exports : Environment) (table : Array (Name × Name × N
     let impl := m.getPrefix
     expected := expected.insert p (impl.replacePrefix `Silmaril.SSA `Silmaril.Proofs.SSA)
     forwards := forwards + 1
-  unless forwards == 18 do throw <| IO.userError s!"Incomplete proof inventory ({forwards})"
+  unless forwards == (if table.any fun row => early.isPrefixOf row.2.2.1 then 0 else 18) do throw <| IO.userError s!"Incomplete proof inventory ({forwards})"
   let mut found : NameHashSet := {}
   for mod in env.header.modules, data in env.header.moduleData do
     for c in data.constants do
@@ -131,8 +136,9 @@ private def dump (env : Environment) (history : NameMap Name) (orig : Bool) (row
       | _, _ => throw <| IO.userError s!"Wrong kind for {n}"
     IO.println (toJson (n, publicName, kind, c.levelParams, params c.type, ← encode f c.type, data)).compress
 
-  for k in [`TakesPool.match_1, `TakesPool._sparseCasesOn_1, `TakesPool._sparseCasesOn_2,
-      `Env.tightMulAction._aux_1, `Env.tightMulAction._proof_3, `Env.tightMulAction._proof_4] do
+  let tight := [`Env.tightMulAction._aux_1, `Env.tightMulAction._proof_3, `Env.tightMulAction._proof_4]
+  let aux := [`TakesPool.match_1, `TakesPool._sparseCasesOn_1, `TakesPool._sparseCasesOn_2]
+  for k in aux ++ (if rows.any (·.1 == `PoolTight) then tight else []) do
     let n := pool ++ k
     let c ← get env (if orig then n else ren n)
     let value ← match c with
@@ -153,15 +159,28 @@ public def main (args : List String) : IO Unit := do
   for line in (← IO.FS.lines path).toList.drop 1 do
     let [stem, n, p, k] := line.splitOn "\t" | throw <| IO.userError line
     rows := rows.push (stem.toName, n.toName, p.toName, k)
-  unless rows.size == 113 && history.toList.length == 606 do
+  let old := rows.any fun row => early.isPrefixOf row.2.2.1
+  unless rows.size == (if old then 86 else 113) && history.toList.length == 606 do
     throw <| IO.userError "Incomplete name tables"
+  let earlier := root ++ `Historical.PoolLazyFwd.Thms
+  let latest := root ++ `Thread.PoolLazyFwd.Thms
+  let order := #[earlier, latest, root ++ `Thms, prior]
   let mods ← match mode with
-    | "source" => pure (#[`PoolLazyBackReach, `PoolLazyFwdStart, `PoolLazyPreKeep, `PoolSidesPE, `PoolTight].map source)
-    | "port" => pure #[root ++ `Thms, prior]
-    | "reverse" => pure #[prior, root ++ `Thms]
+    | "source" => pure <| (if old then #[`PoolLazyFwd, `PoolSidesPE]
+        else #[`PoolLazyBackReach, `PoolLazyFwdStart, `PoolLazyPreKeep, `PoolSidesPE, `PoolTight]).map source
+    | "port" => pure order
+    | "reverse" => pure #[prior, latest, earlier, root ++ `Thms]
     | _ => throw <| IO.userError mode
   let imports := mods.map fun n => ({module := n} : Import)
   let env ← importModules imports {} (level := .private)
   let orig := mode == "source"
-  unless orig do owners env (← importModules imports {} (level := .exported)) rows
+  unless orig do
+    owners env (← importModules imports {} (level := .exported)) rows
+    let branch := if old then earlier else latest
+    let isolated ← importModules #[{module := branch}] {} (level := .private)
+    let absent := (if old then ver else early) ++ `SC.Pool.FwdAt
+    if isolated.contains absent then throw <| IO.userError s!"{branch} imports {absent}"
+    for (stem, _, n, _) in rows do
+      if stem == `PoolLazyFwd && !isolated.contains n then
+        throw <| IO.userError s!"{branch} misses {n}"
   dump env history orig rows
