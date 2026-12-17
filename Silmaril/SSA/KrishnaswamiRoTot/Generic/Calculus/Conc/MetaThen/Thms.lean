@@ -28,11 +28,6 @@ theorem CJudg.ThenOK.der {R : Bool → CRule → Prop} {j : CJudg T 𝓔} (h : C
     CDerOn 𝒪 𝓔 Ax R j :=
   CJudg.ThenOK.proof_der h
 
-local macro "ok " h:ident : term =>
-  `((Or.inl ⟨$h, by decide, by decide⟩ : CRule.NoThen _ _ _))
-
-local macro "se" : term => `((Or.inr (Or.inl ⟨rfl, rfl⟩) : CRule.NoThen _ false CRule.subEffectReg))
-
 theorem CDerOn.thenOK {R : Bool → CRule → Prop} {j : CJudg T 𝓔}
     (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.ThenOK 𝒪 Ax (CRule.NoThen R) j :=
   CDerOn.proof_thenOK h

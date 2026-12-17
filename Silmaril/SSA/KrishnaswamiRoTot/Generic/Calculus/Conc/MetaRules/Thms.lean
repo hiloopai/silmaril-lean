@@ -6,7 +6,6 @@ import Silmaril.Proofs.SSA.KrishnaswamiRoTot.Generic.Calculus.Conc.MetaRules
 /-!
 Neel Krishnaswami, *ssa-v2*, `lean/SSA/Generic/Calculus/Conc/MetaRules.lean`
 at `029ee33c7f2a022ced9aab709519aa7b191b8c63`. See `NOTICES/KrishnaswamiSSA`.
-
 -/
 
 @[expose] public section

@@ -4,7 +4,9 @@
 typed hole and generation for a restricted set of rules. This additive
 port makes both results usable with the [whole-lock acquire rule][step2]
 and the [partial read-only rule][partial]. It also recovers the generic
-laws for reducing, observing and composing terms.
+laws for reducing, observing and composing terms. See the
+[total read-only rule](krishnaswami-ro-tot-generic.md) for the later
+calculus and its revised inversion hypotheses.
 
 The source is `lean/SSA/Generic/Calculus/Conc/` at
 `2cf150eaba886f3be0bd3ebb420418dd3dac3aef`. Its Git tree

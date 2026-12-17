@@ -18,8 +18,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W] {𝒩 : S.ThrDes} {I : Interpretation 𝔸 𝒟 W}
   {T : ThrModel I 𝒩} {Γ : Ctx S}
 
-/-- Reindexing keeps the condition. It is at each environment.  Substitution (`LTyR.substS`) is
-a case. -/
+/-- Equivariant reindexing preserves lockset independence. This includes substitution. -/
 theorem LTyR.LocksetFree.map {Δ : Ctx S} {l : S.LTy} {L : LTyR T.parts Γ l}
     (f : I.env Δ → I.env Γ) (hf : ∀ (π : FinPerm 𝔸) δ, f (π • δ) = π • f δ)
     (hL : LTyR.LocksetFree L) : LTyR.LocksetFree (L.map (I := T.parts) f hf) := fun δ e => by

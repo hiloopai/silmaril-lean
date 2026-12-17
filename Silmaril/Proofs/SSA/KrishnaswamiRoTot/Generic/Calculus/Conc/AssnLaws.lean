@@ -27,9 +27,6 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {Ax : Designated.Ref.CAx T}
   {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : Designated.Ref.LTyR T.parts Γ l}
 
-set_option hygiene false in
-local macro "ok" : term => `(hR _ (by decide))
-
 variable {R : Bool → CRule → Prop}
 
 theorem CDerOn.proof_joinObs (hR : ∀ c, c.NoDetRoA1 → R false c) (μ : Mode) {Q : FmlIn T Γ}

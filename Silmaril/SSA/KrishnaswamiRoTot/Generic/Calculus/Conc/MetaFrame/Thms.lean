@@ -27,9 +27,6 @@ theorem CJudg.FrameOK.apply {R : Bool → CRule → Prop} {j : CJudg T 𝓔} (h 
     (F : CAssn T j.ctx) : CDerOn 𝒪 𝓔 Ax R (j.star F) :=
   CJudg.FrameOK.proof_apply h F
 
-local macro "ok " h:ident : term =>
-  `((⟨$h, by decide, by decide, by decide, by decide⟩ : CRule.NoFrame _ _ _))
-
 theorem CDerOn.frameOK {R : Bool → CRule → Prop} {j : CJudg T 𝓔}
     (hlaw : ∀ b, R b .law → Vff77e904.Ref.CLaw.FrameClosed 𝓔 Ax) (hW : ∀ b, R b .fixUnifN → NomSepAlg.W1 𝔸 W)
     (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.FrameOK 𝒪 Ax (CRule.NoFrame R) j :=
