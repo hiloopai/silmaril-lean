@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.KrishnaswamiSoundRuns.RA.SafetyInstOrder.Thms
+public import Silmaril.SSA.RunEffectOrder.Thms
 
 /-! Native release–acquire typing with SC run effects and equations.
 Independent consequence of Neel Krishnaswami's RA-C and standard run calculus. -/
@@ -38,4 +39,20 @@ theorem native_iff :
     | eqReg | eqLab => exact h
 
 end General
+
+/-- Krishnaswami's fork/join in (G1) refutes native read-only invariance
+on arbitrary semantic premises, in each mode, even with a current view. -/
+theorem not_roInvAtR {U : Type} [NomSepAlg ℕ U] (O : RAV.Over (model ℕ).Mt U) (μ : Mode) :
+    ¬ ((Specified.Ref.raSafety (T := thr ℕ) O specs_valid).rel μ).toSafeRel.RoInvAtR μ := by
+  intro law
+  cases μ with
+  | part =>
+    apply RunEffects.TotalInvariant.not_threadwise_roInvAtR
+    intro Γ ξ l L P J F r δ v e ro lf φ
+    exact (raPart_validReg_sc O).mp (law ((raPart_validReg_sc O).mpr v) e ro lf φ)
+  | tot =>
+    apply RunEffects.TotalInvariant.not_roInvAtR
+    intro Γ ξ l L P J F r δ v e ro lf φ
+    exact (raTot_validReg_sc O).mp (law ((raTot_validReg_sc O).mpr v) e ro lf φ)
+
 end SSA.RAStandardOrder.Proofs

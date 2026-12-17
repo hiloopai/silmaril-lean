@@ -56,3 +56,23 @@ theorem ctxLe (h0 : ∀ a w, M.step a w ≠ some ∅)
     R.sc_equivariant R.sc_noInvent hf h0 a b le)
 
 end SSA.RAStandardOrder
+
+namespace SSA.RAStandardOrder
+
+open Designated Designated.Ref Designated.SC
+open scoped ProdAlg
+
+variable {A W Mem : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W] [NomSepAlg A Mem]
+  {S : Sig} {B : S.BaseDes} {N : S.ThrDes} {I : Model A B W}
+  {T : ThrModel I.toInterpretation N} (R : RAV.Over I.Mt Mem)
+  {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L L' : LTyR T.parts Γ l}
+  {r u : CTm T Γ ξ l .reg} {P P' : CAssn T Γ}
+
+/-- To reuse a pool equation with fewer inputs and a different output contract,
+it is necessary and sufficient to type one filling on runs at that contract. -/
+theorem regionEq_at_iff (h0 : ∀ a w, I.Mt.step a w ≠ some ∅)
+    (eq : PoolRelRuns.Reg L r u P) (sub : ∀ γ, P'.sat γ ⊆ P.sat γ) :
+    CtxEq R T.sem (regTy L' P') ∅ (regFill r) (regFill u) ↔ (scRuns T).ValidReg L' r P' :=
+  Proofs.regionEq_at_iff R h0 eq sub
+
+end SSA.RAStandardOrder

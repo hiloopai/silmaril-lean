@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RAStandardOrder.Context.Defs
+public import Silmaril.SSA.RunContexts.Thms
 public import Silmaril.SSA.Refinement.ClosedOverPlus.Closed
 
 /-! Compare the same closing test on Neel Krishnaswami's SC and RA machines. -/
@@ -49,5 +50,32 @@ theorem ctxLe_iff : CtxLe R sem ty s r r' ↔ RunContexts.CtxLe M sem ty s r r' 
     rw [(holed R hf a.left ctx hd hc).2, (holed R hf a.right ctx hd hc).2]
     obtain ⟨f, hj⟩ := hc.sub_erase
     exact a.test ctx hd (join_comm hj)
+
+end SSA.RAStandardOrder.Proofs
+
+namespace SSA.RAStandardOrder.Proofs
+
+open Designated Designated.Ref Designated.SC
+open scoped ProdAlg
+
+variable {A W Mem : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W] [NomSepAlg A Mem]
+  {S : Sig} {B : S.BaseDes} {N : S.ThrDes} {I : Model A B W}
+  {T : ThrModel I.toInterpretation N} (R : RAV.Over I.Mt Mem)
+  {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L L' : LTyR T.parts Γ l}
+  {r u : CTm T Γ ξ l .reg} {P P' : CAssn T Γ}
+
+/-- To reuse a pool equation with fewer inputs and a different output contract,
+it is necessary and sufficient to type one filling on runs at that contract. -/
+theorem regionEq_at_iff (h0 : ∀ a w, I.Mt.step a w ≠ some ∅)
+    (eq : PoolRelRuns.Reg L r u P) (sub : ∀ γ, P'.sat γ ⊆ P.sat γ) :
+    CtxEq R T.sem (regTy L' P') ∅ (regFill r) (regFill u) ↔ (scRuns T).ValidReg L' r P' := by
+  refine ⟨fun h => regFill_hasRuns_iff.mp h.1.left, fun v => ?_⟩
+  have restricted : PoolRelRuns.Reg L r u P' := fun γ q hq => eq γ q (sub γ hq)
+  have vu := SafeRel.ValidReg.sub_le (scRuns_sub_leRet R.sc_w1) restricted.symm.le v
+  have both := RunContexts.ctxEq R.sc_w1 (fun a => (R.sc_localAct a).persAct)
+    R.sc_equivariant R.sc_noInvent T.sem_smul h0 v.has_runs vu.has_runs
+    (fun k γ D p hd hg hp hq =>
+      ⟨restricted.le.leR_runs k γ D p hd hg hp hq, restricted.symm.le.leR_runs k γ D p hd hg hp hq⟩)
+  exact ⟨(ctxLe_iff R T.sem_smul).2 both.1, (ctxLe_iff R T.sem_smul).2 both.2⟩
 
 end SSA.RAStandardOrder.Proofs

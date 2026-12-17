@@ -52,4 +52,10 @@ theorem standard_all (d : RunOrder.Ref.CDer (specs A).lift (eff A) (ax A) j) :
       j.RSafe (RAV.overT A) :=
   ⟨standard (RAV.overT A) d.toOn, rsafe (RAV.overT A) d.toOn⟩
 
+/-- Krishnaswami's fork/join in (G1) refutes native read-only invariance
+on arbitrary semantic premises, in each mode, even with a current view. -/
+theorem not_roInvAtR {U : Type} [NomSepAlg ℕ U] (O : RAV.Over (model ℕ).Mt U) (μ : Mode) :
+    ¬ ((Specified.Ref.raSafety (T := thr ℕ) O specs_valid).rel μ).toSafeRel.RoInvAtR μ :=
+  Proofs.not_roInvAtR O μ
+
 end SSA.RAStandardOrder
