@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Dwarf.Info.GnuViews.Defs
+public import Silmaril.Dwarf.Info.GnuViews.Wide.Thms
 import Silmaril.Proofs.Dwarf.Info.GnuViews.Forms
 import Silmaril.Proofs.Dwarf.Info.GnuViews.Pairs
 import Silmaril.Proofs.Dwarf.Info.GnuViews.Widths
