@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `5792690260`](https://github.com/hiloopai/silmaril-lean/commit/5792690260e46535f5fda49baa1d8f942d72d12e)
+[public releases through `6d7823d17f`](https://github.com/hiloopai/silmaril-lean/commit/6d7823d17f88d0e07c291a394f80a53eaf14318f)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
@@ -75,6 +75,11 @@ choose between input conditions and tests on the premise proof.
   premise and check the entry condition on the handler records. The
   round trip recovers the handler input. It may discard the caller’s
   private address.
+- [An observation block after a fresh action](comparisons/observed-block.md)
+  can be moved out of the continuation, even when `opFresh` is
+  indispensable. For an isolated producer of this form,
+  `ObservedBlock.isolated` checks the allocation keys of the block
+  alone. The equation still uses the original producer.
 - [Passing observation witnesses to recursive labels](comparisons/base-observation-relays.md)
   covers cuts where a pointer survives freeing its cell. Use
   `ObservationRelay.Checked.weaken` for S2 and `ObservationRelay.meet`
@@ -342,8 +347,13 @@ An actual return preserves the cell. The total join rule checks every
 permitted deposit, including one with a different value. Partial
 invariance holds on runs. The outer equation transfers the semantic
 effect. Neither a read-only total typing nor the inner equation is
-derivable in the published calculus. This explains why its all-rules
-soundness theorem above can hold.
+derivable in the published calculus.
+[Silmaril proves the exact typing criterion](comparisons/standard-semorder.md#exactly-which-typing-steps-preserve-semantic-truth).
+With names `ℕ` and permissions depending only on rule and flag,
+all enabled **typing** steps preserve arbitrary semantic premises
+iff `¬ R false .roInv`. Krishnaswami’s induction checks the rule
+at both flags. Even outer total transfer at this one example is
+incompatible with closure under the original total invariant step.
 
 ### From totality to read-only discard
 
@@ -425,48 +435,49 @@ route to the standard-model result.
 
 Krishnaswami’s [`CDerOn.soundOrder_std` at `91606423`](comparisons/krishnaswami-sound-runs.md)
 takes six model or rule hypotheses. The two `standard` proofs above
-discharge the model hypotheses. For a derivation in this **fixed
-standard calculus**, use the following Silmaril client. It gives the
-same `SemOrder` conclusion for **any selection of rules**, including
-both effect transfers, `roInv` and `fixUnif`. It uses the segment
-theorem for derivations and proves none of the six hypotheses about
-arbitrary semantic inputs. In particular it cannot license a change
-to the premises or flags of a rule.
+discharge the model hypotheses. For **any** standard heap derivation
+`d`, use [`SSA.RunEffects.Judgment.standard_semOrder d`](comparisons/standard-semorder.md).
+It gives the exact `SemOrder` conclusion even with both effect
+transfers, `roInv` and `fixUnif` enabled. The
+[earlier three-import example](https://github.com/hiloopai/silmaril-lean/blob/de2c19a1d0a52bd9332b7b5a06817657d6cec722/docs/ssa/ssa-v2/current.md#getting-the-joint-conclusion-from-a-standard-derivation)
+shows the proof by cases on the judgement. It uses segment
+soundness for the published rules.
 
-Save as `Derived.lean`.
+**Rows 6–7 of §4.15.** For a derived region equation at either flag,
+use `ctxEq_std_order d`. For a label equation, each invocation may
+supply a different input value. The following client works for every
+selection of rules. Both comparisons give equal, fault-free
+scheduler outcomes including possible blocking in every
+[run-typed closing test](comparisons/run-contexts.md), from a
+token-free initial part in any compatible frame. Recovering the
+earlier contextual relation also requires threadwise typings of the
+fillings. This implication from a derivation to agreement on
+observations gives no converse for the base §1.9 equations.
+
+Save as `LabelRuns.lean`.
 
 ```lean
 module
-import Silmaril.SSA.KrishnaswamiSoundRuns.Thms
-import Silmaril.SSA.KrishnaswamiRunEffects.Thms
-import Silmaril.SSA.RunEffectSound.Thms
+import Silmaril.SSA.RunEffectOrder.Thms
 
 open SSA SSA.Designated SSA.Designated.Ref SSA.Designated.SC.Std
+open SSA.RunEffects.Judgment
 open scoped ProdAlg
 
-example {A : Type} [DecidableEq A] [Infinite A] {R : Bool → SSA.Ref.CRuleD16 → Prop}
-    {j : CJudg (thr A) (eff A)} (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R j) :
-    j.SemOrder (fun _ => poolEqRuns A) := by
-  have h := RunEffects.Judgment.standard d
-  cases j with
-  | reg μ _ _ _ _ => cases μ <;> exact RunEffects.Reserved.Reg.author_iff.mp h
-  | lab μ _ _ _ => cases μ <;> exact RunEffects.Reserved.Lab.author_iff.mp h
-  | eqReg => exact h
-  | eqLab => exact h
+example {A : Type} [DecidableEq A] [Infinite A]
+    {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {k l : SSA.Std.sigD16.LTy}
+    {L : LTyR (thr A).parts Γ l} {N : LTyR (thr A).parts Γ k}
+    {t u : CTm (thr A) Γ ξ l (.lab k)} {b : Bool} {R : Bool → SSA.Ref.CRuleD16 → Prop}
+    (d : RunOrder.Ref.CDerOn (specs A).lift (eff A) (ax A) R (.eqLab b L t u N)) :
+    RunContexts.CtxEq (model A).Mt (thr A).sem (Label.ty L N) ∅ (Label.fill t) (Label.fill u) :=
+  Label.semOrder_context SSA.Std.equivariantD16 SSA.Std.noInventD16
+    Heap.w1 SSA.Std.localActD16 not_blocked (standard_semOrder d)
 ```
 
 ```sh
-lake build --wfail +Silmaril.SSA.KrishnaswamiSoundRuns.Thms +Silmaril.SSA.KrishnaswamiRunEffects.Thms +Silmaril.SSA.RunEffectSound.Thms
-lake env lean -DwarningAsError=true Derived.lean
+lake build --wfail +Silmaril.SSA.RunEffectOrder.Thms
+lake env lean -DwarningAsError=true LabelRuns.lean
 ```
-
-For `d` a region equation at **either** flag, import
-`Silmaril.SSA.RunContexts.Thms` and pass
-`RunEffects.Judgment.standard d` to [`RunContexts.regionEq`](comparisons/run-contexts.md).
-This gives equal, fault-free scheduler outcomes including possible
-blocking in every run-typed closing SC program, in every compatible
-frame. Recovering the earlier contextual **relation** also requires
-threadwise types for the fillings.
 
 For rules with **semantic** premises, use Silmaril’s
 [checks on individual applications](comparisons/run-effect-rules.md).
