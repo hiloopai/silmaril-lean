@@ -467,7 +467,7 @@ private theorem back_step_stop_x (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸}
             ⟨(x'.pool.dropThr t).dropTok t, (Eg.1, Eg.2.1, Eg.2.2.1, Eg.2.2.2.erase t), x'.env,
               x'.free \ ∅, x'.priv⟩) :=
         EMove.mk hF' (Or.inl ⟨hlb, fun h => absurd h (by simp)⟩)
-          (Move.node hact (by simp [Lbl.new])) hfits (by simp)
+          (Move.node hact (Finset.disjoint_empty_left _)) hfits (by simp)
       refine ⟨_, _, _, Sys.Reach.move hmv, pre, hbs, hP,
         ⟨hPool.pool, hPool.tok, hPool.out, by rw [hdom1]; exact hPool.rest⟩, ⟨hTbl.lk, ?_⟩, ?_,
         hHeap, hDD, hfits⟩
@@ -594,7 +594,7 @@ private theorem back_step_stop_x (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸}
               (x'.prod.1, x'.prod.2.1, x'.prod.2.2.1, x'.prod.2.2.2.erase t), x'.env,
               x'.free \ ∅, x'.priv⟩) :=
         EMove.mk hF' (Or.inl ⟨hlb, fun h => absurd h (by simp)⟩)
-          (Move.node hact (by simp [Lbl.new])) hfits (by simp)
+          (Move.node hact (Finset.disjoint_empty_left _)) hfits (by simp)
       refine ⟨_, _, _, Sys.Reach.move hmv, pre, hbs, hP,
         ⟨hPool.pool, hPool.tok, hPool.out, hPool.rest⟩, ⟨hTbl.lk, hTbl.th⟩,
         ⟨orElse_erase_map hLib.pool hto, orElse_erase hLib.tok htold, hLib.out, hrest,

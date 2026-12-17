@@ -2269,7 +2269,7 @@ private theorem env_stop_core (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D
       EAct.stop s Q p h1 hσ'r (TAct.stop s Q p hσ'r hpQ h2)
     have hMv : Move sem σ' ((SSA.SC.Pool.Env.liberal M sem E fun _ => False).part x') (.node (.stop s p))
         (σ'.withTbl (σ'.toTbl.thIns s (Q, .stopped p))) (stripTok x'.priv gX) :=
-      Move.node hea' (by simp [Lbl.new])
+      Move.node hea' (Finset.disjoint_empty_left _)
     have hdom : (σ.withTbl (σ.toTbl.thIns s (Q, .stopped p))).th.dom = σ.th.dom := by
       show (σ.th.insert s _).dom = σ.th.dom
       rw [FMap.dom_insert, Finset.insert_eq_of_mem (FMap.mem_dom_of_eq_some hrun)]
@@ -2307,7 +2307,7 @@ private theorem env_stop_core (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D
     have hea' : EAct sem σ'.toTbl ((SSA.SC.Pool.Env.liberal M sem E fun _ => False).part x') (.stop s p) σ'.toTbl
         (stripTok x'.priv gX) := EAct.gone s Q p ht hσ'n hpQ
     have hMv : Move sem σ' ((SSA.SC.Pool.Env.liberal M sem E fun _ => False).part x') (.node (.stop s p))
-        (σ'.withTbl σ'.toTbl) (stripTok x'.priv gX) := Move.node hea' (by simp [Lbl.new])
+        (σ'.withTbl σ'.toTbl) (stripTok x'.priv gX) := Move.node hea' (Finset.disjoint_empty_left _)
     obtain ⟨D'', σ'', x'', hrel, hreach⟩ := env_out_core H hT hDy hzD hfit hout hI (by simp) hx hpl
       hpv hpk hbd (by simp) hNs hPr hI₁ hbsT rfl hgX' hMv hF'' (fun _ _ h1 h2 => ⟨h1, h2⟩) hM hnb
     exact ⟨D'', σ'', x'', hrel, fun _ => hreach, fun h => absurd h (by simp)⟩
@@ -3373,7 +3373,7 @@ theorem proof_back_env_thr_out (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {
   cases hbs with
   | base hs hnf hj hact hj' hdv hsN =>
     exact back_env_out_base H hl hy hprod hkeep hnb hg₂' hs hnf hj hact hj' hdv hsN hx hzD hg
-  | fork hs => simp [MvLbl.made, Lbl.made] at hmade
+  | fork hs => exact (Finset.singleton_ne_empty _ hmade).elim
   | stop hs htk hp =>
     exact back_env_out_stop H hl hy hprod hkeep hnb hs htk hp hg₂' hx hzD hg hstp
   | stopRest hs htk hp hr =>

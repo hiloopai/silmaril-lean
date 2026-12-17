@@ -41,7 +41,7 @@ private theorem bstep_dom {σ₂ σ₂' : Cfg 𝔸 S W Fml Y} {s : 𝔸} {B N : 
   | base hs _ _ _ _ _ _ =>
     simp only [Cfg.setThr, FMap.dom_insert, Finset.insert_eq_of_mem (FMap.mem_dom_of_eq_some hs)]
     exact subset_rfl
-  | fork _ _ _ _ _ _ _ => simp [MvLbl.made, Lbl.made] at hm
+  | fork _ _ _ _ _ _ _ => exact (Finset.singleton_ne_empty _ hm).elim
   | stop _ _ _ => simp only [Cfg.dropThr, Cfg.dropTok, FMap.dom_erase]; exact Finset.erase_subset _ _
   | stopRest _ _ _ _ =>
     simp only [Cfg.dropThr, Cfg.dropTok, Cfg.setRest, FMap.dom_erase]; exact Finset.erase_subset _ _
@@ -155,7 +155,7 @@ private theorem out_tbl {gh : BkGh 𝔸} {D : Finset 𝔸} {σ σ₁ : Cfg 𝔸 
     cases hmv with
     | node hea _ =>
     cases hea with
-    | fork a Q _ _ => simp [MvLbl.made, Lbl.made] at hmade
+    | fork a Q _ _ => exact (Finset.singleton_ne_empty _ hmade).elim
     | gone _ _ _ _ _ _ => exact ⟨fun _ => Or.inl rfl, fun _ => Or.inl rfl⟩
     | stop a Q pq _ hrun hta =>
       cases hta with
@@ -178,7 +178,7 @@ private theorem out_tbl {gh : BkGh 𝔸} {D : Finset 𝔸} {σ σ₁ : Cfg 𝔸 
       cases hta with
       | fork _ _ _ _ => exact absurd hpl id
       | stop _ _ _ _ _ _ => exact absurd hpl id
-      | newlock _ _ _ _ _ _ _ _ => simp [MvLbl.made, Lbl.made] at hmade
+      | newlock _ _ _ _ _ _ _ _ => exact (Finset.singleton_ne_empty _ hmade).elim
       | join a Q pq _ hth _ =>
         refine ⟨fun _ => Or.inl rfl, fun b => ?_⟩
         by_cases hb : b = a
@@ -273,7 +273,7 @@ private theorem move_supp_tok {σ σ₁ : Cfg 𝔸 S W Fml Z} {g g₁ : Part �
     cases hmv with
     | node hea _ =>
     cases hea with
-    | fork a Q _ _ => simp [MvLbl.made, Lbl.made] at hmade
+    | fork a Q _ _ => exact (Finset.singleton_ne_empty _ hmade).elim
     | gone _ _ _ hj _ _ => exact (sub hj).trans Finset.subset_union_left
     | stop a Q pq hj _ hta =>
       cases hta with
@@ -283,7 +283,7 @@ private theorem move_supp_tok {σ σ₁ : Cfg 𝔸 S W Fml Z} {g g₁ : Part �
       cases hta with
       | fork _ _ _ _ => exact absurd hpl id
       | stop _ _ _ _ _ _ => exact absurd hpl id
-      | newlock _ _ _ _ _ _ _ _ => simp [MvLbl.made, Lbl.made] at hmade
+      | newlock _ _ _ _ _ _ _ _ => exact (Finset.singleton_ne_empty _ hmade).elim
       | join a Q pq hj _ hj' =>
         rw [supp_tok_join hj']
         refine Finset.union_subset ((sub hj).trans Finset.subset_union_left) ?_
@@ -796,7 +796,7 @@ private theorem out_prod (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D : Fi
       exact outProd_of_sub H hI hr (hex he)
   | node l' =>
     cases hbs with
-    | fork _ _ _ _ _ _ _ => simp [MvLbl.made, Lbl.made] at hmade
+    | fork _ _ _ _ _ _ _ => exact (Finset.singleton_ne_empty _ hmade).elim
     | stop hs htok _ =>
       obtain ⟨u, hu, hu'⟩ := out_stop_prod hI.prodOk hs htok hprod
       refine (outProd_of_sub H hI hu ?_)
@@ -831,7 +831,7 @@ private theorem out_prod (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D : Fi
       have hB0 : _ := NodeOf.made_subset hn
       refine (out_node H hI hs hprod hact hea hfit hn.plain ?_ (fun ℓ r e => hrel ℓ r (by rw [e]))
         hgc hg₁c).mono (Finset.empty_subset _)
-      simpa [MvLbl.made] using hmade
+      exact hmade
 
 theorem proof_backInv_thr_out (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D : Finset 𝔸}
     {σ σ₁ : Cfg 𝔸 S W Fml Z} {g g₁ z : Part 𝔸 W Fml} {y : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)}

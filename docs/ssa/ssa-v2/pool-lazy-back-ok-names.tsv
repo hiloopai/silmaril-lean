@@ -253,7 +253,7 @@ PoolLazyBackHeap	SSA.SC.Pool.LIx.old	SSA.V35c1ddb8.SC.Pool.LIx.old	ctor
 PoolLazyBackHeap	SSA.SC.Pool.LIx.rec	SSA.V35c1ddb8.SC.Pool.LIx.rec	rec
 PoolLazyBackHeap	SSA.SC.Pool.LIx.rst	SSA.V35c1ddb8.SC.Pool.LIx.rst	ctor
 PoolLazyBackHeap	SSA.SC.Pool.LIx.src	SSA.V35c1ddb8.SC.Pool.LIx.src	ctor
-PoolLazyBackHeap	SSA.SC.Pool.LIx.toR	SSA.V4648594c.SC.Pool.LIx.toR	def
+PoolLazyBackHeap	SSA.SC.Pool.LIx.toR	SSA.V292a0645.SC.Pool.LIx.toR	def
 PoolLazyBackHeap	SSA.SC.Pool.LockE.part_of_isHeld	SSA.V35c1ddb8.SC.Pool.LockE.part_of_isHeld	theorem
 PoolLazyBackHeap	SSA.SC.Pool.RIx	SSA.V35c1ddb8.SC.Pool.RIx	inductive
 PoolLazyBackHeap	SSA.SC.Pool.RIx.fam	SSA.V35c1ddb8.SC.Pool.RIx.fam	def
@@ -264,7 +264,7 @@ PoolLazyBackHeap	SSA.SC.Pool.RIx.r0	SSA.V35c1ddb8.SC.Pool.RIx.r0	ctor
 PoolLazyBackHeap	SSA.SC.Pool.RIx.rec	SSA.V35c1ddb8.SC.Pool.RIx.rec	rec
 PoolLazyBackHeap	SSA.SC.Pool.RIx.srest	SSA.V35c1ddb8.SC.Pool.RIx.srest	ctor
 PoolLazyBackHeap	SSA.SC.Pool.RIx.tgt	SSA.V35c1ddb8.SC.Pool.RIx.tgt	ctor
-PoolLazyBackHeap	SSA.SC.Pool.RIx.toL	SSA.V4648594c.SC.Pool.RIx.toL	def
+PoolLazyBackHeap	SSA.SC.Pool.RIx.toL	SSA.V292a0645.SC.Pool.RIx.toL	def
 PoolLazyBackHeap	SSA.SC.Pool.back_heap_eq	SSA.V292a0645.SC.Pool.back_heap_eq	theorem
 PoolLazyBackHeap	SSA.SC.Pool.bigJoin_fst	SSA.V35c1ddb8.SC.Pool.bigJoin_fst	theorem
 PoolLazyBackHeap	SSA.SC.Pool.heap_cover_lib	SSA.V292a0645.SC.Pool.heap_cover_lib	theorem

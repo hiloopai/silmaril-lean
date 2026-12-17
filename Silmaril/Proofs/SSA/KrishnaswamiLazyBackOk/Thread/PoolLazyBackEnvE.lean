@@ -1849,14 +1849,14 @@ private theorem _root_.SSA.Pool.EAct.stop_sub {T T' : Tbl 𝔸 W Fml} {p p' pq :
     cases hact with
     | stop _ _ _ _ _ hj' => exact Sub.trans (Sub.of_join_right hj') (Sub.of_join_left hj)
   | gone _ _ _ hj _ _ => exact Sub.of_join_left hj
-  | node hl _ => exact absurd hl (by simp [Lbl.plain])
+  | node hl _ => exact False.elim hl
 
 private theorem _root_.SSA.Pool.EAct.stop_run {T T' : Tbl 𝔸 W Fml} {p p' pq : Part 𝔸 W Fml} {a : 𝔸}
     (h : EAct sem T p (.stop a pq) T' p') : a ∈ p.2.2.2.dom := by
   cases h with
   | stop _ _ _ hj _ _ => exact FMap.mem_dom_of_eq_some (runTok_sub ⟨_, hj⟩)
   | gone _ _ _ hj _ _ => exact FMap.mem_dom_of_eq_some (runTok_sub ⟨_, hj⟩)
-  | node hl _ => exact absurd hl (by simp [Lbl.plain])
+  | node hl _ => exact False.elim hl
 
 private theorem stop_tgt {T T₀ T₀' T' T₂ : Tbl 𝔸 W Fml} {g g₁ p p' zT yP xP R pq : Part 𝔸 W Fml}
     {a : 𝔸} {P H : Finset 𝔸}
@@ -1895,7 +1895,7 @@ private theorem stop_tgt {T T₀ T₀' T' T₂ : Tbl 𝔸 W Fml} {g g₁ p p' zT
       subst hpe
       exact ⟨_, .stop a Qs emp hj₀ (hth.trans hths)
         (.stop a Qs emp (hth.trans hths) hpq (join_comm (join_emp p')))⟩
-    | node hl _ => exact absurd hl (by simp [Lbl.plain])
+    | node hl _ => exact False.elim hl
   | gone _ Qs _ hj hths hpqs =>
     cases h₀ with
     | gone _ Q₀ _ hj₀ _ hpq₀ => exact ⟨T₂, .gone a Q₀ pq hj₀ (hth.trans hths) hpq₀⟩
@@ -1913,8 +1913,8 @@ private theorem stop_tgt {T T₀ T₀' T' T₂ : Tbl 𝔸 W Fml} {g g₁ p p' zT
       have e := Option.some.inj ((hth3 : T₀.th.val a = _).symm.trans hth₀)
       obtain rfl : Q₀ = Q₃ := (congrArg Prod.fst e).symm
       exact ⟨T₂, .gone a Q₀ emp hj₀ (hth.trans hths) hpq3⟩
-    | node hl _ => exact absurd hl (by simp [Lbl.plain])
-  | node hl _ => exact absurd hl (by simp [Lbl.plain])
+    | node hl _ => exact False.elim hl
+  | node hl _ => exact False.elim hl
 
 omit [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z] in
 private theorem _root_.SSA.V35c1ddb8.SC.Pool.BackLib.pool_dom {Q : Type u} {U Pc D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Z}
@@ -2442,7 +2442,7 @@ private theorem back_env_E_node (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} 
   -- the new thread
   have hfa : ∀ a ∈ lb.new, bdPerm pre a = a := by
     intro a ha
-    cases lb <;> simp only [Lbl.new, Finset.notMem_empty, Finset.mem_singleton] at ha
+    cases lb <;> first | exact (Finset.notMem_empty _ ha).elim | replace ha := Finset.mem_singleton.mp ha
     subst ha
     exact hfn
   have hnewT : Disjoint lb.new (σ'.pool.dom ∪ σ'.out.dom) := by

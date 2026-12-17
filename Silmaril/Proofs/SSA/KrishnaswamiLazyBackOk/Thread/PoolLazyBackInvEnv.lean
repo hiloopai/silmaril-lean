@@ -827,7 +827,7 @@ private theorem _root_.SSA.Pool.BStep.facts {X : Type u} [Nominal 𝔸 X] {σ σ
     rcases ha with rfl | ha
     · exact this
     · exact ha
-  | fork => simp [MvLbl.made, Lbl.made] at hm
+  | fork => exact (Finset.singleton_ne_empty _ hm).elim
   | stop ht _ _ =>
     refine ⟨?_, Finset.subset_union_right, rfl⟩
     intro a ha
@@ -909,7 +909,7 @@ private theorem _root_.SSA.Pool.BStep.disj {X : Type u} [Nominal 𝔸 X] {σ σ'
     rcases ha with rfl | ha
     · exact hd' this hb
     · exact hd' ha hb
-  | fork => simp [MvLbl.made, Lbl.made] at hm
+  | fork => exact (Finset.singleton_ne_empty _ hm).elim
   | stop =>
     simp only [Cfg.dropTok, Cfg.dropThr, FMap.dom_erase, Finset.mem_erase] at ha hb
     exact hd' ha.2 hb
@@ -1554,7 +1554,7 @@ private theorem backInv_env_core (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸}
         obtain ⟨T₀, T₀', hact0⟩ := hok'
         cases lb with
         | fork b Q₁ =>
-          have hb : b ∈ B := hmade (by rw [hl0]; simp [MvLbl.made, Lbl.made])
+          have hb : b ∈ B := hmade (by rw [hl0]; exact Finset.mem_singleton_self _)
           exact (Finset.disjoint_left.1 hBD hb ((cfg_dom_sub hyP).2.1 ha)).elim
         | stop b pq =>
           rcases hts with ⟨Q₁, -, -, -⟩ | ⟨-, rfl⟩

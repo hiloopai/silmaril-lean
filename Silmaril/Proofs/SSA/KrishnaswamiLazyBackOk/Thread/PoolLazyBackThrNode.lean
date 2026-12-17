@@ -959,7 +959,7 @@ private theorem tgt_stop (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D : Fi
       rw [Cfg.smul_dropTok, Cfg.smul_dropThr, hPool.out]
       rfl
     · exact ⟨r₀, ph, hr1, hr2, hr3⟩
-  | node hpl _ => exact absurd hpl (by simp [Lbl.plain])
+  | node hpl _ => exact False.elim hpl
 
 private theorem tgt_stopRest (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D : Finset 𝔸}
     {pre : List (𝔸 × 𝔸)}
@@ -1055,7 +1055,7 @@ private theorem tgt_stopRest (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D 
       rw [Cfg.smul_dropTok, Cfg.smul_setRest, Cfg.smul_dropThr, hPool.out]
       rfl
     · exact ⟨hf, ph, hf2, hr2, hX2⟩
-  | node hpl _ => exact absurd hpl (by simp [Lbl.plain])
+  | node hpl _ => exact False.elim hpl
 
 theorem proof_back_thr_out_node (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D : Finset 𝔸}
     {σ σ₁ : Cfg 𝔸 S W Fml Z} {g g₁ z : Part 𝔸 W Fml} {y : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)}
@@ -1086,15 +1086,15 @@ theorem proof_back_thr_out_node (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} 
       ((SSA.SC.Pool.Env.liberal M sem E fun _ => False).part x') N := by
     cases hbs with
     | base h => exact absurd h (hnb _ _ _ _)
-    | fork => simp [MvLbl.made, Lbl.made] at hmade
+    | fork => exact (Finset.singleton_ne_empty _ hmade).elim
     | stop ht htok hpQ =>
       cases hl
-      have hg' := hg (by simp [MvLbl.given, Lbl.given])
+      have hg' := hg rfl
       exact tgt_stop H hPool hTbl hInv hF' ht htok hpQ (hstp _ _ rfl) hprod hmv hg'.1 hg'.2
         fun a ha => hP₁.fix (by simp [MvLbl.names, ha]) (Finset.disjoint_left.1 hw₁ ha)
     | stopRest ht htok hpQ hj =>
       cases hl
-      have hg' := hg (by simp [MvLbl.given, Lbl.given])
+      have hg' := hg rfl
       exact tgt_stopRest H hPool hTbl hInv hF' ht htok hpQ hj hprod hmv hg'.1 hg'.2
         fun a ha => hP₁.fix (by simp [MvLbl.names, ha]) (Finset.disjoint_left.1 hw₁ ha)
     | ret ht =>

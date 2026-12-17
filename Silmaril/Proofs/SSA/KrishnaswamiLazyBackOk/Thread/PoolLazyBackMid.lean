@@ -71,7 +71,7 @@ private def Lbl.gv : SSA.Pool.Lbl 𝔸 W Fml → Part 𝔸 W Fml
 
 private theorem Lbl.gives {l : SSA.Pool.Lbl 𝔸 W Fml} {u : 𝔸} (hu : u ∈ l.given) :
     (∃ a p, l = .join a p) ∨ (∃ ℓ r, l = .acquire ℓ r) ∨ (∃ ℓ r, l = .destroy ℓ r) := by
-  cases l <;> simp_all [Lbl.given]
+  cases l <;> first | exact (Finset.notMem_empty _ hu).elim | simp
 
 private theorem _root_.SSA.Pool.TAct.gv_fst {T T' : Tbl 𝔸 W Fml} {p p' : Part 𝔸 W Fml} {l : SSA.Pool.Lbl 𝔸 W Fml}
     (h : TAct sem T p l T' p')
@@ -226,7 +226,7 @@ theorem proof_heapOk_mid (H : BackHyp M sem E fz own G) {gh : BkGh 𝔸} {D : Fi
   -- the label is a node: not a result, since the outbox is empty
   obtain ⟨l', rfl⟩ : ∃ l', l = .node l' := by
     cases l with
-    | quiet => simp [MvLbl.given] at hu
+    | quiet => exact (Finset.notMem_empty _ hu).elim
     | node l' => exact ⟨l', rfl⟩
     | cont t zz p o =>
       cases hmove with
