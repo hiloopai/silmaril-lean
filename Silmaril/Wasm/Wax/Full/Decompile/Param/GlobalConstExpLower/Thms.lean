@@ -46,6 +46,21 @@ theorem gConstI32Exp_compileCore_located (b : BitVec 32) (n : String) (ls : Cons
     RoundTrip.compileCore (gConstExpAstAt b n ls gl el) = .ok (gConstI32Exp b (some n)) :=
   Proofs.Wasm.Wax.Full.Decompile.Param.GlobalConstExpLower.compileCore_located b n ls gl el hn
 
+/-- Exported i32 step for any generated binding and either mutability. -/
+theorem lowerLocatedRec_namedExportI32 (x : String) (m : Bool) (b : BitVec 32) (n : String)
+    (lf lx lo lop li lv la : Loc) (st : Lower.FieldState) (C : Lower.FieldCtx)
+    (fr : List (String × String × Bool)) (cd : Bool)
+    (hcfg : C.cfg = Elab.configWith fr cd) (hforms : C.opts.collectForms = false) :
+    Lower.lowerLocatedRec ⟨.global ⟨x, lx⟩ m (some .i32) (intLitAt b lo lop li)
+        [exportNameAt n lv la], lf⟩ st C =
+      .ok { st with
+        env := { st.env with globals := st.env.globals ++ [(x, m, .i32)] }
+        defined := st.defined ++ [((x, m, .i32), C.path)]
+        out := st.out ++ [.global (some x) ⟨m, .i32⟩ [.const (.i32 (Literal.intSpelling b))] [n]]
+        prov := st.prov ++ [.leaf C.run] } :=
+  Proofs.Wasm.Wax.Full.Decompile.Param.GlobalConstExpLower.namedStep x m b n lf lx lo lop li lv la
+    st C fr cd hcfg hforms
+
 /-- Production's exported constant step with arbitrary preceding fields and parser spans. -/
 theorem lowerLocatedRec_exportI32 (b : BitVec 32) (n : String) (lf lx lo lop li lv la : Loc)
     (st : Lower.FieldState) (C : Lower.FieldCtx) (fr : List (String × String × Bool)) (cd : Bool)
