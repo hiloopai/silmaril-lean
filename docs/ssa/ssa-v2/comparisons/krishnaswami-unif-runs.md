@@ -6,7 +6,7 @@
 state passed to the next round of a loop. **Which way the bodies are
 ordered matters.** Comparing the mapped loop to the original allows
 `τ` to discard private names. The full rule in the other direction
-has a name condition.
+has a name condition. The later [(F0) theorem](../krishnaswami-unif-left.md) drops it for infinite marked moves after the loop thread leaves the pool.
 
 ## Choose a direction
 
