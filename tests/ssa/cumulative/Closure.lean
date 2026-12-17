@@ -1,0 +1,96 @@
+module
+
+import Lean
+import Lean.Util.FoldConsts
+
+/-!
+Audit Krishnaswami's original SSA import or the joint Silmaril import.
+Use private data to follow proofs hidden behind the public interfaces.
+-/
+
+open Lean
+
+private def allowed := [`propext, `Classical.choice, `Quot.sound]
+
+private def visit (env : Environment) (root : ConstantInfo) (seen : NameHashSet) :
+    IO NameHashSet := do
+  let mut seen := seen.insert root.name
+  let mut todo := #[root]
+  while let some c := todo.back? do
+    todo := todo.pop
+    if c.isAxiom && !allowed.contains c.name then
+      throw <| IO.userError s!"{root.name} transitively uses {c.name}"
+    for dep in c.getUsedConstantsAsSet do
+      if seen.contains dep then continue
+      let some info := env.find? dep | throw <| IO.userError s!"Missing dependency {dep}"
+      seen := seen.insert dep
+      todo := todo.push info
+  return seen
+
+private def includeModule (source : Bool) (m : Name) : Bool :=
+  if source then m.getRoot == `SSA
+  else (`Silmaril.SSA).isPrefixOf m || (`Silmaril.Proofs.SSA).isPrefixOf m
+
+/-- Include every theorem header of each imported author family. -/
+private def checkExports (env : Environment) : IO Unit := do
+  let mut families : NameHashSet := {}
+  for m in env.header.modules do
+    if let .str (.str `Silmaril.SSA topic) "Thms" := m.module then
+      if topic.startsWith "Krishnaswami" then
+        families := families.insert m.module.getPrefix
+  families := families.insert `Silmaril.SSA.RunCong.Interface
+  for suffix in [`Generic, `SC.Conc, `SC.Std, `RA] do
+    families := families.insert (`Silmaril.SSA.KrishnaswamiLift ++ suffix)
+  let expected ← IO.FS.lines "tests/ssa/cumulative/families.txt"
+  let actual := (families.toList.map (·.toString)).toArray.qsort (· < ·)
+  unless actual == expected && families.size == 79 do
+    throw <| IO.userError "Public families differ from the frozen inventory"
+  let headers ← IO.mkRef 0
+  for family in families.toList do
+    forEachModuleInDir (family.toString.replace "." "/") fun suffix => do
+      if suffix.getString! == "Thms" then
+        let m := family ++ suffix
+        let some idx := env.getModuleIdx? m |
+          throw <| IO.userError s!"Header missing from public imports: {m}"
+        let imp := env.header.modules[idx.toNat]!
+        unless imp.isExported && imp.hasData do
+          throw <| IO.userError s!"Header is not publicly imported: {m}"
+        headers.modify (· + 1)
+  let count ← headers.get
+  unless count == 2924 do throw <| IO.userError s!"Unexpected number of theorem headers: {count}"
+  IO.println s!"Checked {count} theorem headers of {families.size} families."
+
+public def main (args : List String) : IO Unit := do
+  let earlier := args == ["source-1d6c8bd4"]
+  let source := earlier || args == ["source"]
+  unless source || args == ["joint"] do
+    throw <| IO.userError "Expected source, source-1d6c8bd4 or joint"
+  initSearchPath (← findSysroot)
+  let root := if source then `SSA else `Silmaril.SSA.Krishnaswami2cf150ea.Thms
+  let inputs : Array Import := #[{module := root}]
+  unless source do checkExports (← importModules inputs {} (level := .exported))
+  let env ← importModules inputs {} (level := .private)
+  let mut seen : NameHashSet := {}
+  let mut count := 0
+  let mut thms := 0
+  let mut files := 0
+  for m in env.header.modules, data in env.header.moduleData do
+    if !includeModule source m.module then continue
+    if !m.hasData || !m.importAll then throw <| IO.userError s!"Missing bodies for {m.module}"
+    if (`Silmaril.SSA).isPrefixOf m.module then
+      for dep in data.imports do
+        if dep.isExported && (`Silmaril.Proofs).isPrefixOf dep.module then
+          throw <| IO.userError s!"{m.module} exposes {dep.module}"
+    files := files + 1
+    for c in data.constants do
+      seen ← visit env c seen
+      count := count + 1
+      if c.isTheorem then thms := thms + 1
+  IO.println s!"Audited {count} constants ({thms} theorems) in {files} modules."
+  let expected :=
+    if earlier then (899, 36591, 22932)
+    else if source then (911, 36703, 23021)
+    else (7082, 129513, 92508)
+  unless (files, count, thms) == expected do
+    throw <| IO.userError "Unexpected audit inventory"
+  IO.println s!"Transitive axioms are {allowed.filter seen.contains}."

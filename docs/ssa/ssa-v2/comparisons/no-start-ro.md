@@ -14,6 +14,10 @@ at `cca8a962e129308e1466db1fc2d63aa56455f8c2`. They concern the
 decision 74 and the meaning of totality are unchanged. See the
 [third-party references][papers].
 
+The [guarded interpretation at `5f8fd950` and inference at
+`99f14096`](../krishnaswami-started-total.md#independent-comparisons-and-clients)
+validate this same strengthened contract.
+
 ## One region, two admitted inputs
 
 Import [`Silmaril.SSA.NoStartRO.Thms`][api]. In

@@ -64,6 +64,8 @@ A child can allocate a location late, when the intended replacement
 name is already known. This challenges that proof step. It neither
 proves nor refutes [pool uniformity](current.md#uniformity-and-loop-simulation).
 The release leaves the `Unif` premise in place.
+For the subsequent proof that prepares the last reading before a step,
+see [finite advances and the liberal environment](krishnaswami-pool-liberal.md).
 
 ## A fork across a boundary
 
