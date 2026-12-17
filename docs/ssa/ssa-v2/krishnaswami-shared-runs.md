@@ -50,8 +50,9 @@ In the author’s `SC/Std/EqPoolHolesRuns.lean`, the same exclusions
 discharge the premises of `CEq.ctxEqR_std_order_laws` for the example.
 `prog3_ctxEqR_order_laws` no longer takes `hRoT`. The references to
 that premise in `notes/concurrent/theorems.md` and `total-runs.md`
-describe the earlier signature. The contextual theorem belongs to
-a separate module. See also the [all-rules result for derived
+describe the earlier signature. Import the
+[contextual equality module](comparisons/krishnaswami-shared-contexts.md)
+for both versions. See also the [all-rules result for derived
 equations](comparisons/standard-closed-runs.md), which works even
 though the total read-only premise fails for arbitrary semantic
 typings at natural-number names.

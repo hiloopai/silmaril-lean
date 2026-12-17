@@ -73,7 +73,9 @@ shown to exclude both escaping paths. Their existence alone would
 also fall short of a counterexample. [Divergence at an observer
 state is already settled][same]. The [abstract finite-branching
 counter][counter] rules out inferring infinitely many marks from
-finite demands alone. Fair scheduling would change the run
+finite demands alone. A [standard heap lock test](lock-budget.md)
+exhibits the failure with a detached child and a valid body square,
+even along a path that alternates both actors. Fair scheduling would change the run
 quantifier and does not justify this inference. Krishnaswami's
 later plan replaces individual rounds against scripts of their
 surroundings. This proof does not establish that replacements with
