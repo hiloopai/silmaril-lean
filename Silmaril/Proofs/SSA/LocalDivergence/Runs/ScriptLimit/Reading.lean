@@ -55,7 +55,7 @@ theorem bridge (e : Entry sc J d τ v) (rep : v.represents s)
     (Cfg.ids_of_supportsD16 e.known.pool) (Tree.rounds d w.rounds (τ v.input))
   rwa [Tree.rounds_go, Cfg.setThr_self e.head] at b
 
-private theorem supported (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
+theorem supported (e : Entry sc J d τ v) (hd : FunSupports (↑sc : Set A) d)
     (r : Reading w d live side) (i : ℕ) (pre : ∀ j < i, live j) :
     Supports (↑(w.word.seen v.names i) : Set A) (side i) := by
   induction i with

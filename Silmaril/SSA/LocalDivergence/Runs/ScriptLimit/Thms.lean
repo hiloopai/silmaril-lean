@@ -7,6 +7,7 @@ import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Landing
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Preimage
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Limit
 import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Equation
+import Silmaril.Proofs.SSA.LocalDivergence.Runs.ScriptLimit.Renewal
 
 /-!
 # Feedback from scripts of projected rounds
@@ -127,5 +128,13 @@ theorem PlansAt.equation (plans : PlansAt J sc D c d τ x p) (sq : Square (poolE
     (base : sc ⊆ D) (sx : supp x ⊆ D) (mem : (x, p) ∈ Machine.namesPost J D) :
     (poolEqRuns A).Rel (Machine.namesPost Q) (fun _ => ∅) D (Tree.dagger c x) (Tree.dagger d (τ x)) p :=
   Proofs.equation sq base sx mem plans
+
+/-- A phase predicate on the outside state, projected input and
+returned part suffices. The source tests and their local renewal
+condition do not mention the target body, plays or loops. -/
+theorem Renewal.plan {F : ℕ → E.Q → Z → Owned A → Prop}
+    (h : Renewal (E := E) J sc c τ due F) (sq : Square (poolEqRuns A) Q J J' sc c d τ) :
+    Plan sc J c d τ due (Site.observed (E := E) F τ) :=
+  Proofs.renewal sq h
 
 end SSA.Designated.SC.Std.ScriptLimit

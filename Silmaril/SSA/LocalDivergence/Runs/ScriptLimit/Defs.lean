@@ -179,4 +179,25 @@ def PlansAt (J : Set (X × Owned A)) (sc D : Finset A)
     Infs (model A).Mt (thr A).sem E U (Cfg.one L t (Tree.dagger c x) p o) q →
       ∃ due P, Plan (E := E) sc J c d τ due P ∧ P 0 ⟨U, Cfg.one L t (Tree.dagger d (τ x)) p o, q, t, x, p⟩
 
+/-- The information in a return and a backed observer state. No
+private thread, table entry or unprojected input is tested. -/
+def Site.observed (F : ℕ → E.Q → Z → Owned A → Prop) (τ : X → Z) (i : ℕ) (v : Site E X) : Prop :=
+  F i v.state (τ v.input) v.part
+
+/-- Finite renewal by source offers alone. The test can depend on
+all peers currently present. It has to work in any fitting pool at
+this phase. Only lines before the feedback need backing. -/
+structure Renewal (J : Set (X × Owned A)) (sc : Finset A) (c : X → (thr A).Tr (Y ⊕ X))
+    (τ : X → Z) (due : ℕ → Prop) (F : ℕ → E.Q → Z → Owned A → Prop) : Prop where
+  often : ∀ i, ∃ j ≥ i, due j
+  test : ∀ (i : ℕ) (v : Site E X), sc ⊆ v.names → supp v.input ⊆ v.names → (v.input, v.part) ∈ J →
+    (∃ u, v.pool.pool.val v.root = some (u, v.part)) → Known E v.names v.pool v.state →
+    Fits (thr A).sem v.pool (E.part v.state) → Site.observed F τ i v →
+    ∃ (w : Query v Z) (n k : ℕ) (side : ℕ → Peers E) (z : Z) (p : Owned A) (o : Option (thr A).Fml),
+      w.offered c τ ∧ (∀ j, w.word.active j ↔ j < n) ∧ k < n ∧
+      Reading w (fun _ => ⊥) (· < k) side ∧
+      (∀ j < k, ∀ t r p' o', (w.word.line j).label ≠ .cont t (.inr r) p' o') ∧
+      (w.word.line k).label = .cont v.root (.inr z) p o ∧
+      (due i → ∃ j < k, (w.word.line j).outside = some true) ∧ F (i+1) (side k).2.2 z p
+
 end SSA.Designated.SC.Std.ScriptLimit
