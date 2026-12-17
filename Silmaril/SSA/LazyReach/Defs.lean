@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.KrishnaswamiUnifCounting.Thread.PoolLazyBackStart.Thms
 
 /-! Finite backward simulation for Neel Krishnaswami’s SC lazy observer.
-Independent proofs of the `back_reach` proposal in *ssa-v2*,
+An independent proof for finite paths with endpoint token agreement. See the `back_reach` proposal in *ssa-v2*,
 `notes/concurrent/refinement.md` §4.15 at 710257e12e8dac0ef061768bb347ce4983dafd56.
 See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/lazy-reach.md`. -/
 
@@ -14,7 +14,6 @@ universe u
 namespace SSA.Pool.LazyReach
 
 open Nom
-open SSA.SC.Pool (LibSt)
 open SSA.V710257e1.SC.Pool
 open scoped ProdAlg
 
@@ -26,7 +25,7 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
 abbrev State (S : ActSig.{u}) (E : SSA.Pool.Env 𝔸 W Fml Y) :=
   Finset 𝔸 × Cfg 𝔸 S W Fml Y × E.Q
 
-/-- One finite path, with empty outboxes throughout and safe actions before each transition. -/
+/-- One finite path with an empty source outbox throughout and safe actions before each transition. -/
 def Path (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (L : SSA.Pool.Env 𝔸 W Fml Z)
     (u v : State S L) : Prop :=
   u.2.1.out = FMap.empty ∧ Relation.ReflTransGen

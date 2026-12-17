@@ -27,6 +27,8 @@ infinite atom type with decidable equality, take `(Std.modelD16 A).Mt`,
 equivariance of the result map `fz : Z → Y`. Then `backHyp` gives all
 16 fields of `SSA.V292a0645.SC.Pool.BackHyp`. This leaves the run,
 reachable-state and initial-state premises of `back_inf` to the caller.
+The same model laws support [finite reachability of a bottom thread
+in the liberal observer](lazy-reach.md) at the later counting interface.
 
 The key field is `ownAct`. If an action takes heap `w` to `w'` with
 binders `B`, then `w'.dom ⊆ w.dom ∪ B`. A name occurring as a *value*

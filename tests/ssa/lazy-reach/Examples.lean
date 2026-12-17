@@ -112,7 +112,7 @@ private theorem before {t : State S tgt} {bs : List (ℕ × ℕ)}
 private theorem outside {t : State S tgt} {gh : BkGh ℕ}
     (rel : Related M sem E ∅ Rs F fz [] gh last t) : ¬ (sys M sem tgt).bot t := by
   obtain ⟨pre, eq, _, peer, _⟩ := rel
-  have he : pre = [] := List.append_eq_nil_iff.mp eq.symm |>.1
+  have he : pre = [] := (List.append_eq_nil_iff.mp eq.symm).1
   subst pre
   have hp : t.2.1.pool = rest.pool := by
     have same : t.2.1.pool = ((1 : FinPerm ℕ) • rest).pool := peer.pool
@@ -123,7 +123,7 @@ private theorem outside {t : State S tgt} {gh : BkGh ℕ}
   subst i
   exact Tree.bot_ne_ret _ (congrArg Prod.fst (Option.some.inj (h.symm.trans (FMap.val_single_self 0 _))))
 
-/-- With no marked base state, the first bottom appears after allocating a fresh lock.
+/-- With no marked base state, the first bottom thread appears after allocating a fresh lock.
 The target changes state, yet its system's bottom predicate still fails at the endpoint. -/
 theorem freshLock : ¬ initial.AtBot ∧ (sys M sem src).step first last ∧
     ∃ t t' : State S tgt, Related M sem E ∅ Rs F fz [] ⟨∅⟩ first t ∧

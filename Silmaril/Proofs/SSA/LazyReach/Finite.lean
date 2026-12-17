@@ -3,7 +3,7 @@ module
 public import Silmaril.SSA.LazyReach.Defs
 
 /-! Finite backward simulation for Neel Krishnaswami’s SC lazy observer.
-Independent proofs of the `back_reach` proposal in *ssa-v2*,
+An independent proof for finite paths with endpoint token agreement. See the `back_reach` proposal in *ssa-v2*,
 `notes/concurrent/refinement.md` §4.15 at 710257e12e8dac0ef061768bb347ce4983dafd56.
 See `NOTICES/KrishnaswamiSSA` and `docs/ssa/ssa-v2/lazy-reach.md`. -/
 
@@ -132,8 +132,8 @@ theorem simulate (H : BackHyp M sem E fz own G) (path : Path M sem (Env.lazyOf M
   | refl => exact ⟨gh, inv, fun _ p => ⟨p, fun t r => ⟨t, .refl _, r⟩⟩⟩
   | @tail a b prev last ih =>
     obtain ⟨tr, safe, outB⟩ := last
-    have sh := shown_prev tr shown
     -- Recover the earlier display before propagating the source invariant.
+    have sh := shown_prev tr shown
     obtain ⟨ga, ia, earlier⟩ := ih sh
     have prefixPath : Path M sem (Env.lazyOf M sem E G Rs F) u a := ⟨out, prev⟩
     have outA := Path.out prefixPath
