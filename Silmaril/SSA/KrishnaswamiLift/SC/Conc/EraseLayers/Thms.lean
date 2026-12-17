@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiPoolOrders.Compatibility.Orders.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Conc.EraseLayers.Thms
 public import Silmaril.SSA.KrishnaswamiLift.SC.Conc.EraseLayers.Defs
 import Silmaril.Proofs.SSA.KrishnaswamiLift.SC.Conc.EraseLayers
@@ -128,10 +129,10 @@ theorem CDerOn.ctxEqAt_inner (h𝓔 : 𝓔.ActValid)
 `CCtxDer.out_eq_of_eq_thrS`. -/
 theorem CDerOn.ctxEqAt_thrS (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL)
       (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
-    (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
-    (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
+    (hDet : R true .det → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
+    (hU : R true .fixUnif → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) : SC.CtxEqAt Sg 𝓔 Ax R' L' P' r r' :=
   SC.CtxEqAt.ofPrevious
     (Vff77e904.Ref.CDerOn.ctxEqAt_thrS hE hI hW1 hL hSg hAx h𝓔 hA1 hA1' hLaw hDet hU he.toPrevious)
@@ -156,10 +157,10 @@ theorem CCtxDer.out_er_eq_of_eq_inner (h𝓔 : 𝓔.ActValid)
 `CCtxDer.out_eq_of_eq_thrS`. -/
 theorem CCtxDer.out_er_eq_of_eq_thrS (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL)
       (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
-    (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
-    (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
+    (hDet : R true .det → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
+    (hU : R true .fixUnif → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
     (hC : CCtxDer Sg.lift 𝓔 Ax R' L' P' (.reg L C P)) (γ : I.env Γ) {h₀ g w : W} {o : Obs}
     (hp : (((h₀, emp), o) : LPart 𝔸 W T.Fml) ∈ P.sat γ) (hj : Join h₀ g w) :

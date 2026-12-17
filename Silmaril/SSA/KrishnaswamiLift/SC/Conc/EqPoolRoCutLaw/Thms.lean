@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiPoolOrders.Compatibility.Orders.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Conc.EqPoolRoCutLaw.Thms
 
 /-! **Neel Krishnaswami**, *ssa-v2*, `lean/SSA/SC/Conc/EqPoolRoCutLaw.lean`
@@ -24,7 +25,7 @@ variable (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 �
 theorem sat_ofPoolS_inner {Ax : CAx T}
     (hAx : ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {s s' : CTm T Γ ξ l .reg}
       {P : CAssn T Γ}, Ax L s s' P → CValidReg L s P → CValidReg L s' P → Designated.SC.PoolEqAt s s' P) :
-    Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+    Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL)
       (EffSem.std hE hI hW1 hL) 𝓔 Ax false :=
   (Vff77e904.Ref.sat_ofPoolS_iff hE hI hW1 hL (poolDaggerLe T hE hI hW1 hL)).2
     (fun hl hv hv' => Vff77e904.Ref.hIn_ofPoolS hE hI hW1 hL hAx hl hv hv')

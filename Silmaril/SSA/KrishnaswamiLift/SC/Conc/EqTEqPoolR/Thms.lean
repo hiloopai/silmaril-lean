@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiPoolOrders.Compatibility.Orders.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Conc.EqTEqPoolR.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.Rules.Thms
 
@@ -44,7 +45,7 @@ no action of the model is blocked: it holds of equality at a type, and then (P7)
 theorem CDerOn.eq_sound_pool_inner {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) {j : CEqJ T}
     (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j)) :
-    j.Holds (Designated.SC.EqSem.poolR T hE hI hW1 hL) :=
+    j.Holds (PoolOrders.SC.EqSem.pool T hE hI hW1 hL) :=
   Vff77e904.Ref.CDerOn.eq_sound_pool_inner hE hI hW1 hnb hL hSg h𝓔 hAx hA1 h.toPrevious
 
 /-- An equation between regions derived with no law of threads, with any rules: both sides are

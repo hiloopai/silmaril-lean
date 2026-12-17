@@ -18,6 +18,11 @@ The earlier names keep their original types.
 | Reason about ghost erasure | `EraseLayers` has `SC.CtxEqAt.of_er_eq` and `out_er`. `EraseSound` handles equivalent erased terms. `EraseEq` derives an equation and a new typing when the optional erasure to λ_lab succeeds. |
 | Use the standard model's formula for the empty resource | `MetaStd` has `SC.Std.cder_spawn`. It keeps the precision condition and, in total mode, the no-held-cell condition. |
 
+The [pool orders](krishnaswami-pool-orders.md) use the names in the
+pinned text. Under `SSA.PoolOrders.SC.EqSem`, `pool` compares runs
+and `poolS` uses the four-clause order. The two interpretations have
+different obligations for the thread laws.
+
 Two restrictions are easy to miss. `Ref.CDerOn.effR_eq` allows inner
 equation-to-effect transfer but excludes `roInv` at **both** flags. Its
 premises include validity of action effects, the exclusion of an empty

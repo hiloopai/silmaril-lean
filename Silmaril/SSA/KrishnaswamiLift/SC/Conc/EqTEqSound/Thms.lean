@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiPoolOrders.Compatibility.Orders.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Conc.EqTEqSound.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.Rules.Thms
 
@@ -40,12 +41,12 @@ include hE hI hW1 hL hSg h𝓔 hAx
 /-- Use equality at a type for inner equations and four-clause pool equality for thread
 equations. Only the enabled thread laws, determinacy and uniformity require pool hypotheses. -/
 theorem CDerOn.sem_poolS {R : Bool → CRuleD16 → Prop} (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL)
       (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
-    (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
-    (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {j : CJudg T 𝓔}
+    (hDet : R true .det → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
+    (hU : R true .fixUnif → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).Unif) {j : CJudg T 𝓔}
     (h : CDerOn Sg.lift 𝓔 Ax R j) :
-    j.SemSeg ((EqSem.ofTEq T hE hI hW1).pick (Designated.SC.EqSem.pool T hE hI hW1 hL))
+    j.SemSeg ((EqSem.ofTEq T hE hI hW1).pick (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL))
       (EffSem.std hE hI hW1 hL) :=
   Vff77e904.Ref.CDerOn.sem_poolS hE hI hW1 hL hSg h𝓔 hAx hA1 hLaw hDet hU h.toPrevious
 
@@ -68,7 +69,7 @@ any rules, `eq-effect`, `det` and `fix-unif` too, holds of the equality of pools
 equality at a type, and then (P7). -/
 theorem CDerOn.eq_sound_poolS_inner {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) {j : CEqJ T}
-    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j)) : j.Holds (Designated.SC.EqSem.pool T hE hI hW1 hL) :=
+    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j)) : j.Holds (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) :=
   Vff77e904.Ref.CDerOn.eq_sound_poolS_inner hE hI hW1 hL hSg h𝓔 hAx hA1 h.toPrevious
 
 /-- An equation between regions derived with no law of threads, with any rules: both sides are
@@ -83,11 +84,11 @@ theorem CDerOn.poolEqAtS_inner {R : Bool → CRuleD16 → Prop}
 thread rules. The inner equation-to-effect rules may be used. -/
 theorem CDerOn.eq_sound_poolS_thr {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL)
       (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
-    (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
-    (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {j : CEqJ T}
-    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg true j)) : j.Holds (Designated.SC.EqSem.pool T hE hI hW1 hL) :=
+    (hDet : R true .det → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
+    (hU : R true .fixUnif → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).Unif) {j : CEqJ T}
+    (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg true j)) : j.Holds (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) :=
   Vff77e904.Ref.CDerOn.eq_sound_poolS_thr hE hI hW1 hL hSg h𝓔 hAx hA1 hLaw hDet hU h.toPrevious
 
 /-- **(T1), with any rules.**  A judgement derived with any rules is safe: the equality at the

@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiPoolOrders.Compatibility.Orders.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Conc.EqPoolHolesT3.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.Rules.Thms
 
@@ -50,10 +51,10 @@ theorem CDerOn.ctxEq_inner (h𝓔 : 𝓔.ActValid) {R : Bool → CRuleD16 → Pr
 /-- Use the four-clause pool semantics for a thread equation in programs with holes. -/
 theorem CDerOn.ctxEq_thrS (h𝓔 : 𝓔.ActValid) {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL)
       (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
-    (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
-    (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif)
+    (hDet : R true .det → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
+    (hU : R true .fixUnif → (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).Unif)
     (h : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L r r' P)) :
     SSA.Pool.Fill.CtxEqRev I.Mt T.sem (regTy L P) ∅ (regFill r) (regFill r') :=
   Vff77e904.Ref.CDerOn.ctxEq_thrS hE hI hW1 hL hSg hAx h𝓔 hA1 hLaw hDet hU h.toPrevious
@@ -69,9 +70,9 @@ theorem CEq.ctxEq_inner (h𝓔 : 𝓔.ActValid) (hA1 : 𝓔.NoAcquire1)
 `det` and `fix-unif` ask.  Then a derivable equation of regions is an equality by programs with
 holes. -/
 theorem CEq.ctxEq_thrS (h𝓔 : 𝓔.ActValid) (hA1 : 𝓔.NoAcquire1)
-    (hLaw : Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
-    (hDet : (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
-    (hU : (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) (h : CEq Sg.lift 𝓔 Ax true (.reg L r r' P)) :
+    (hLaw : Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hDet : (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
+    (hU : (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL).Unif) (h : CEq Sg.lift 𝓔 Ax true (.reg L r r' P)) :
     SSA.Pool.Fill.CtxEqRev I.Mt T.sem (regTy L P) ∅ (regFill r) (regFill r') :=
   Vff77e904.Ref.CEq.ctxEq_thrS hE hI hW1 hL hSg hAx h𝓔 hA1 hLaw hDet hU (CEq.toPrevious h)
 

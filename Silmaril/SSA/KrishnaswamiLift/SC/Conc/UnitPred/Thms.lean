@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiPoolOrders.Compatibility.Orders.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Conc.UnitPred.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Conc.EqPool.Thms
 public import Silmaril.SSA.KrishnaswamiStep2.Thread.PoolLawGoals.Thms
@@ -26,7 +27,7 @@ variable (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 �
 
 /-- Each satisfied law between two valid terms preserves the unit predicates in both directions. -/
 theorem CLaw.unit_iffS {Es : EffSem I} {𝓔 : Vff77e904.Ref.CEffAlg T} {Ax : CAx T} {b : Bool}
-    (hSat : Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL) Es 𝓔 Ax b)
+    (hSat : Vff77e904.SC.EqSem.Sat (PoolOrders.SC.EqSem.poolS T hE hI hW1 hL) Es 𝓔 Ax b)
     (hl : Vff77e904.Ref.CLaw 𝓔 Ax (fun j => j.ValidSeg Es) b L r r' P) (hv : CValidReg L r P)
     (hv' : CValidReg L r' P) (π : Pred) : CUnitReg π r P ↔ CUnitReg π r' P :=
   Designated.SC.CEqReg.unit_iff hE hI hW1 hL (hSat hl hv hv') π
