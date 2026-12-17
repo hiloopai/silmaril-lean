@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.SSA.RestrictiveExits.Partial.Defs
+public import Silmaril.SSA.RestrictiveExits.Outer.Thms
+import Silmaril.Proofs.SSA.RestrictiveExits.Partial.Separate
 import Silmaril.Proofs.SSA.RestrictiveExits.Partial.Labels
 
 /-! Partial comparison of real terms on Neel Krishnaswami's threaded heap. -/
@@ -35,5 +37,32 @@ theorem label_iff : LabelS8 N b ↔ Uniform.LoopS8 (specs N) (eff N) (ax N) b :=
 
 theorem region_iff_label : Uniform.RegionS8 (specs N) (eff N) (ax N) b ↔ LabelS8 N b :=
   Uniform.heap_iff.trans label_iff.symm
+
+open Uniform
+variable {U : CAssn (thr N) []} {w : Heap N} {A : Outer.Law → Prop}
+
+/-- Ordinary heap inputs already separate the two layouts despite arbitrary
+inner steps, all eleven outer exchanges and both lock cancellations. -/
+theorem separate (h : stPart T w ∈ U.sat ()) :
+    ¬ Outer.Der (specs N) (eff N) (ax N) withoutForkCancellation
+      (.eqReg true .top (Scheduler.one.emb T) (Scheduler.two.emb T) U) :=
+  HeapTest.Locks.separate h
+
+/-- The label obstruction works at any incoming grade, including the
+common partial grade of the two endpoints. -/
+theorem separate_lab (h : stPart T w ∈ U.sat ()) (φ : Fx) :
+    ¬ Outer.Der (specs N) (eff N) (ax N) withoutForkCancellation
+      (.eqLab true .top ((suspend Scheduler.one).emb T)
+        ((suspend Scheduler.two).emb T) (.arr .unit U.wk φ)) :=
+  HeapTest.Locks.labels h φ
+
+/-- Any selection deriving this real scheduler comparison on an ordinary
+heap must contain a law serializing a forked child. -/
+theorem needs_fork (h : stPart T w ∈ U.sat ())
+    (d : Outer.Der (specs N) (eff N) (ax N) A
+      (.eqReg true .top (Scheduler.one.emb T) (Scheduler.two.emb T) U)) :
+    A .forkJoin ∨ A .forkFirst := by
+  by_contra a
+  exact separate h (d.mono fun _ c => ⟨fun e => a (.inl (e ▸ c)), fun e => a (.inr (e ▸ c))⟩)
 
 end Silmaril.SSA.RestrictiveExits.Partial

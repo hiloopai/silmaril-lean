@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.RestrictiveExits.Uniform.Thms
+public import Silmaril.SSA.RestrictiveExits.Outer.Defs
 
 /-!
 # Partial lifting of equations on Neel Krishnaswami's threaded heap
@@ -27,5 +28,9 @@ def LabelS8 (N : Type) [DecidableEq N] [Infinite N] (b : Bool) : Prop :=
     CDer (specs N) (eff N) (ax N) (.lab .part L (r.emb (thr N)) K) →
     CDer (specs N) (eff N) (ax N) (.lab .part L (s.emb (thr N)) K) →
     CDer (specs N) (eff N) (ax N) (.eqLab b L (r.emb (thr N)) (s.emb (thr N)) K)
+
+/-- Keep all inner judgments, exchanges and lock cancellations. -/
+def withoutForkCancellation (c : Outer.Law) : Prop :=
+  c ≠ .forkJoin ∧ c ≠ .forkFirst
 
 end Silmaril.SSA.RestrictiveExits.Partial
