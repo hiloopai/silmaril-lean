@@ -83,6 +83,30 @@ disabled. For the **truth of outer equations**, check the separate
 outer law, determinism and uniformity premises where required by
 `CDerOn.sem_pool`. See also [equations on runs](../krishnaswami-pool-laws-r.md).
 
+## Using the strict X1 restriction
+
+For a target family of lifted SC specifications, take the
+[restriction certificate and ghost sorts](../signature-restriction.md)
+from X1. [`strict_lift`][strict] identifies its annotated family with
+the lift of `strictSpecs`. The sequential axiom slot is unused.
+X1 pulls back concurrent region axioms separately. `strict_valid`
+and `strict_actValid` discharge the contract and generator tests
+from their target counterparts.
+
+Pass a **source derivation** to [`strict_typing` or `strict_sem`][strict].
+Both assume the SC model laws, valid target specifications and generators,
+and target inner law satisfaction if enabled. `strict_typing` proves
+validity, including effects, **in both models**. For full equations,
+`strict_sem` checks the enabled outer law, determinism and uniformity
+obligations **only in the target**. Set `runs` to `true` for the
+order that tests joint deadlock. The proof transports the derivation
+by X1 and reflects its equation by X4. It does not assert that all
+semantic premises of all possible outer laws transfer.
+
+The [standard heap client][strictclient] derives the first-projection
+equation for a pair of exit labels at both flags and for both orders.
+Only the stoup, pair, projection and product beta rules are enabled.
+
 ## Why reflection works
 
 * In an [open pool][pool] only the live trees change. Steps keep the
@@ -118,9 +142,6 @@ outer law, determinism and uniformity premises where required by
 The comparison concerns the **image programs in a fixed target and its
 reduct**. It does not infer validity of arbitrary target axioms, equate
 specifications on different resource models, or compare SC with RA.
-An axiom whose image holds for the target pool relation holds for the
-source by `eqReg_iff` or `eqRegR_iff`. This argument by itself does not
-validate every rule in a logic.
 
 ## Reproduce
 
@@ -144,8 +165,9 @@ example (k : Bool) : (Coins.spec k).Valid False := coin_contract k
 ```
 
 ```sh
-lake build --wfail +Silmaril.SSA.SignatureRestriction.Thms
+lake build --wfail +Silmaril.SSA.SignatureRestriction.Thms +Silmaril.SSA.KrishnaswamiDesignations.Std.Eff.Thms
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/signature-restriction/Client.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/signature-restriction/Strict.lean
 lake env lean -DwarningAsError=true tests/ssa/signature-restriction/Audit.lean
 lake env leanchecker --fresh Silmaril.SSA.SignatureRestriction.Thms
 make check CHECK_TARGETS=+Silmaril.SSA.SignatureRestriction.Thms
@@ -174,3 +196,5 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [test]: ../../../../Silmaril/SSA/SignatureRestriction/Contracts/Defs.lean
 [sound]: ../../../../Silmaril/SSA/KrishnaswamiStageOps/Conc/EqTEqSound/Thms.lean
 [segment]: ../../../../Silmaril/SSA/SignatureRestriction/Segment/Thms.lean
+[strict]: ../../../../Silmaril/SSA/SignatureRestriction/Strict/Thms.lean
+[strictclient]: ../../../../tests/ssa/signature-restriction/Strict.lean
