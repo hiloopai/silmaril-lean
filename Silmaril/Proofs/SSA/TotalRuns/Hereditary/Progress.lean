@@ -40,7 +40,7 @@ private theorem locate (own : Owners σ) (frame : NoHeld g) (fit : FitsAt sem σ
     cases σ.tok.val i <;> intro _ _ h <;> cases h
   | lock i =>
     apply False.elim (forbidden ?_)
-    rw [Cfg.part]
+    change NoHeld (((σ.lk.val i).map fun e => e.2.part).getD emp)
     cases h : σ.lk.val i with
     | none => exact noHeld_emp
     | some entry =>
@@ -49,7 +49,7 @@ private theorem locate (own : Owners σ) (frame : NoHeld g) (fit : FitsAt sem σ
       · exact noHeld_emp
   | ent i =>
     apply False.elim (forbidden ?_)
-    rw [Cfg.part]
+    change NoHeld (((σ.th.val i).map fun e => e.2.part).getD emp)
     cases h : σ.th.val i with
     | none => exact noHeld_emp
     | some entry =>
@@ -58,7 +58,7 @@ private theorem locate (own : Owners σ) (frame : NoHeld g) (fit : FitsAt sem σ
       · exact own.table.stopped _ _ _ h
   | out i =>
     apply False.elim (forbidden ?_)
-    rw [Cfg.part]
+    change NoHeld (((σ.out.val i).map Prod.snd).getD emp)
     cases h : σ.out.val i with
     | none => exact noHeld_emp
     | some entry => exact own.sent _ _ _ h
