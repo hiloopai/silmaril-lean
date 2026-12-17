@@ -50,6 +50,18 @@ private meta def error (text : String) (limit : Nat := maxSlots.toNat)
 #guard test "4294967295 0 < 2147483647 1 + -7 3 / -7 3 mod" [-1, -2, -2147483648, -1]
 #guard test "5 3 and 5 3 or 5 3 xor rot" [1, 6, 7]
 
+-- Each stock word consumes one step. Only the final depth needs space.
+#guard test "0 0=" [-1] .halt 3 ⟨3, 1, 0⟩
+#guard test "1 0=" [0] .halt 3 ⟨3, 1, 0⟩
+#guard test "1 2 nip" [2] .halt 4 ⟨4, 2, 0⟩
+#guard test "1 2 tuck" [2, 1, 2] .halt 4 ⟨4, 3, 0⟩
+#guard test "1 2 2dup 2drop" [2, 1] .halt 5 ⟨5, 4, 0⟩ {need := (· != 3)}
+#guard test "0=" [] .underflow 1 ⟨2, 0, 0⟩
+#guard test "1 2drop" [1] .underflow
+#guard test "1 2 tuck" [2, 1] .dataLimit 3 ⟨4, 2, 0⟩
+#guard test "1 2 2dup" [2, 1] .dataLimit 3 ⟨4, 3, 0⟩
+#guard test "1 2 2dup" [2, 1] .allocation 3 .growing {need := (· ≤ 3)}
+
 -- Limits and faults preserve the state reached immediately before the refusal.
 #guard test "+ " [] .underflow
 #guard test "if 3 then" [] .underflow
