@@ -73,10 +73,10 @@ private theorem handlers : Proven (.eqLab (exit N) (constant N) .stoup (exit N))
 theorem chain : Chain .bind Proven (exit N) (entry N) (constant N) (observed N) .stoup (direct N) :=
   .trans (.link (.reflLab fixed_type) senders) (.link handlers (.reflLab direct_type))
 
-theorem no_interface (K : LTyR (model N) [Addr] (.arr Data))
-    (a : Proven (.eqLab (exit N) (constant N) .stoup K))
-    (b : Proven (.eqLab K (observed N) (direct N) (entry N))) : False := by
-  have dt := (Endpoints.label (fun _ _ _ _ h => h) b).1
+theorem incompatible (K : LTyR (model N) [Addr] (.arr Data))
+    (dt : Proven (.lab .part K (observed N) (entry N))) :
+    ¬ AgreeLab (constant N) .stoup K := by
+  intro a
   have d := RootBeta.apply_lam dt .unit
   have drop : ((Coarse.inspect N (.z : Var [Addr] Addr)).wk (A := .unit)).subst₁ .unit = Coarse.inspect N .z := by
     rw [RTm.subst₁, wk_eq_subst, subst_subst]
@@ -90,8 +90,14 @@ theorem no_interface (K : LTyR (model N) [Addr] (.arr Data))
   have hw : Heap.single x (.name x) ∈ (cell N).sat γ := by
     simp only [cell, pt, Set.mem_ofPred_eq, Weakening.val_ptr, Model.val, Model.var, γ]
   have bad := Coarse.inspect_exit d hw (points γ hw) y
-  have id := (eqLab_iff.mp (LabelCuts.Proofs.sound a)).2.1
-  have out := LabelCuts.Proofs.returned id bad rfl
-  exact hy (Val.name.inj ((Weakening.result_iff x _ _).mp out).1)
+  have h := a γ (.name y) emp bad emp emp (join_emp emp)
+  simp only [constant, RTm.den, Weakening.val_ptr, Model.var, γ, Machine.out_ret] at h
+  have he := Option.some.inj (Set.singleton_injective (Option.some.inj h))
+  exact hy (Val.name.inj (Prod.mk.inj (Res.eq_of_mk_eq_mk_empty he).1).1.symm)
+
+theorem no_interface (K L : LTyR (model N) [Addr] (.arr Data))
+    (a : Proven (.eqLab L (constant N) .stoup K))
+    (b : Proven (.eqLab K (observed N) (direct N) (entry N))) : False :=
+  incompatible K (Endpoints.label (fun _ _ _ _ h => h) b).1 (LabelCuts.Proofs.sound a).2.2
 
 end SSA.LabelCuts.Observation.Proofs

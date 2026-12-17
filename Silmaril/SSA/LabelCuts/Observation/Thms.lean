@@ -25,11 +25,18 @@ theorem equation :
     Proven (.eqLab (exit N) (.slet (constant N) (observed N)) (.slet .stoup (direct N)) (entry N)) :=
   (chain N).derive (fun _ d => d)
 
+/-- Every admissible exit of the observed sender contains inputs on
+which the two handlers disagree, even semantically. -/
+theorem incompatible (K : LTyR (model N) [Addr] (.arr Coarse.Data))
+    (dt : Proven (.lab .part K (observed N) (entry N))) :
+    ¬ AgreeLab (constant N) .stoup K :=
+  Proofs.incompatible K dt
+
 /-- No refinement or grade makes both operand comparisons derivable.
 Allow unrestricted proofs on both legs. -/
-theorem no_interface (K : LTyR (model N) [Addr] (.arr Coarse.Data)) :
-    ¬ (Proven (.eqLab (exit N) (constant N) .stoup K) ∧
+theorem no_interface (K L : LTyR (model N) [Addr] (.arr Coarse.Data)) :
+    ¬ (Proven (.eqLab L (constant N) .stoup K) ∧
       Proven (.eqLab K (observed N) (direct N) (entry N))) :=
-  fun h => Proofs.no_interface K h.1 h.2
+  fun h => Proofs.no_interface K L h.1 h.2
 
 end SSA.LabelCuts.Observation

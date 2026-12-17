@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.LabelCuts.Defs
 import Silmaril.Proofs.SSA.LabelCuts.Hide
+import Silmaril.Proofs.SSA.LabelCuts.Ordered
 
 /-! # Existential label equations across cuts in a stoup let or loop
 
@@ -39,5 +40,19 @@ terms can depend on the witness, and interfaces can be incomparable. -/
 theorem Chain.ex_record (c : Chain f (Outer RecordRule) L.wk B t.wk r.wk u.wk s.wk)
     (p : Pure r) (q : Pure s) : Proven (.eqLab L (f.apply t r) (f.apply u s) B.ex) :=
   Proofs.record c p q
+
+/-- For two consecutive comparisons at nested interfaces there is no
+purity or support test on either operand. Change the body on the larger
+domain and the handler on the smaller one. The common middle operands
+may both use the witness. Reverse the chain for the opposite inclusion. -/
+theorem ex_ordered {K J : LTyR (model N) (Y :: Γ) k}
+    {v : RTm (model N) (Y :: Γ) l (.lab k)} {w : RTm (model N) (Y :: Γ) (f.target k j) (.lab j)}
+    (p : Outer RecordRule (.eqLab L.wk t.wk v K))
+    (a : Outer RecordRule (.eqLab (f.ports K B) r.wk w B))
+    (q : Outer RecordRule (.eqLab L.wk v u.wk J))
+    (b : Outer RecordRule (.eqLab (f.ports J B) w s.wk B))
+    (h : ∀ γ z, J.at γ z ⊆ K.at γ z) :
+    Proven (.eqLab L (f.apply t r) (f.apply u s) B.ex) :=
+  Proofs.ordered p a q b h
 
 end SSA.LabelCuts
