@@ -25,7 +25,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
 
 variable {T : ThrModel I 𝒩} {𝓔 : CEffAlg T} {𝒪 : Specified.Ref.OpSpecs T} {Ax : CAx T}
 
-def CRuleD16.NoThen (R : Bool → CRuleD16 → Prop) (b : Bool) (c : CRuleD16) : Prop :=
+def CRule.NoThen (R : Bool → CRuleD16 → Prop) (b : Bool) (c : CRuleD16) : Prop :=
   (R b c ∧ c ≠ .thenReg ∧ c ≠ .thenLab) ∨ (b = false ∧ c = .subEffectReg) ∨
     ((R b .eqEffectReg ∨ R b .eqEffectLab) ∧ (c = .effReg ∨ c = .effLab))
 

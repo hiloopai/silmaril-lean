@@ -226,12 +226,12 @@ theorem CDerOn.proof_gen (hS : ∀ c, c.isGen = true → R false c) (hI : ¬ R f
     (hE : ∀ b, ¬ R b .eqEffectReg)
     (hE' : ∀ b, ¬ R b .eqEffectLab) {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) (hj : j.IsTy) :
     CJudg.Gen 𝒪 Ax R (CDerOn 𝒪 𝓔 Ax R) j := by
-  have hsub : ∀ b c, CRuleD16.NoThen (CRuleD16.NoFrame R) b c → R b c := fun b c hc => by
+  have hsub : ∀ b c, CRule.NoThen (CRuleD16.NoFrame R) b c → R b c := fun b c hc => by
     rcases hc with hc | ⟨rfl, rfl⟩ | ⟨he, _⟩
     · exact hc.1.1
     · exact hS _ rfl
     · exact (he.elim (fun h => hE _ h.1) (fun h => hE' _ h.1)).elim
-  have h' := CDerOn.proof_gen_of_noFrame (R := CRuleD16.NoThen (CRuleD16.NoFrame R)) (fun c hc => by
+  have h' := CDerOn.proof_gen_of_noFrame (R := CRule.NoThen (CRuleD16.NoFrame R)) (fun c hc => by
     rcases hc with hc | ⟨_, rfl⟩ | ⟨he, _⟩
     · exact ⟨hc.1.2.1, hc.1.2.2.1, hc.2.1, hc.2.2, fun e => hI (e ▸ hc.1.1)⟩
     · exact ⟨by decide, by decide, by decide, by decide, by decide⟩

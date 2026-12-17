@@ -33,17 +33,17 @@ theorem CJudg.ThenOK.proof_der {R : Bool → CRuleD16 → Prop} {j : CJudg T �
   | eqLab b L t t' M => exact h
 
 local macro "ok " h:ident : term =>
-  `((Or.inl ⟨$h, by decide, by decide⟩ : CRuleD16.NoThen _ _ _))
+  `((Or.inl ⟨$h, by decide, by decide⟩ : CRule.NoThen _ _ _))
 
-local macro "se" : term => `((Or.inr (Or.inl ⟨rfl, rfl⟩) : CRuleD16.NoThen _ false CRuleD16.subEffectReg))
+local macro "se" : term => `((Or.inr (Or.inl ⟨rfl, rfl⟩) : CRule.NoThen _ false CRuleD16.subEffectReg))
 
 theorem CDerOn.proof_thenOK {R : Bool → CRuleD16 → Prop} {j : CJudg T 𝓔}
-    (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.ThenOK 𝒪 Ax (CRuleD16.NoThen R) j := by
+    (h : CDerOn 𝒪 𝓔 Ax R j) : CJudg.ThenOK 𝒪 Ax (CRule.NoThen R) j := by
   have wk1 : ∀ {Γ : Ctx S} {A : S.Ty} {ξ : Comp (A :: Γ)} {l : S.LTy} {L : LTyR T.parts Γ l}
       {μ : Mode} {r : CTm T (A :: Γ) ξ l .reg} {P : CAssn T (A :: Γ)} {ε : 𝓔.E Γ},
-      (∀ δ' : 𝓔.E (A :: Γ), CDerOn 𝒪 𝓔 Ax (CRuleD16.NoThen R)
+      (∀ δ' : 𝓔.E (A :: Γ), CDerOn 𝒪 𝓔 Ax (CRule.NoThen R)
         (.reg μ (L.wk.seq (𝓔.fx δ')) r P (𝓔.seq (𝓔.wk ε) δ'))) →
-      ∀ δ : 𝓔.E Γ, CDerOn 𝒪 𝓔 Ax (CRuleD16.NoThen R)
+      ∀ δ : 𝓔.E Γ, CDerOn 𝒪 𝓔 Ax (CRule.NoThen R)
         (.reg μ (L.seq (𝓔.fx δ)).wk r P (𝓔.wk (𝓔.seq ε δ))) := fun ih δ => by
     have h := ih (𝓔.wk δ)
     rwa [𝓔.fx_wk_eq, ← LTyR.seq_wk, 𝓔.wk_seq] at h
@@ -201,7 +201,7 @@ section Statements
 variable {R : Bool → CRuleD16 → Prop}
 
 theorem CDerOn.proof_noThen {j : CJudg T 𝓔} (h : CDerOn 𝒪 𝓔 Ax R j) :
-    CDerOn 𝒪 𝓔 Ax (CRuleD16.NoThen R) j :=
+    CDerOn 𝒪 𝓔 Ax (CRule.NoThen R) j :=
   h.proof_thenOK.proof_der
 
 theorem proof_cDer_iff_noThen {j : CJudg T 𝓔} :
@@ -219,7 +219,7 @@ section On
 variable {R' : Bool → CRuleD16 → Prop} (H : StoupRules 𝒪 𝓔 Ax R') (hsub : ∀ b c, R b c → R' b c)
 
 include H hsub in
-theorem StoupRules.proof_noThen_sub : ∀ b c, CRuleD16.NoThen R b c → R' b c := by
+theorem StoupRules.proof_noThen_sub : ∀ b c, CRule.NoThen R b c → R' b c := by
   rintro b c (hc | ⟨rfl, rfl⟩ | ⟨h, rfl | rfl⟩)
   · exact hsub _ _ hc.1
   · exact H.gen _ rfl
