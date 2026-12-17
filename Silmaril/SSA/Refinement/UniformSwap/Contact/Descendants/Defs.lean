@@ -12,7 +12,7 @@ Independent proofs for **Neel Krishnaswami**, *ssa-v2*,
 
 @[expose] public section
 
-universe u
+universe u v
 
 namespace SSA.Pool.UniformSwap.Contact
 
@@ -84,6 +84,17 @@ inductive Founded : A × Part 𝔸 W Fml → Prop
   | intro (x : A × Part 𝔸 W Fml) (delay : ∀ y, Trial M sem sd c y → ℕ → ℕ)
       (next : ∀ y, After M sem sd c x y → ∀ ctx n z,
         Trial.hit τ ctx (n + delay y ctx n) z → Founded z) : Founded x
+
+/-- A certificate using only single-round returns. The finite stock
+covers the private input names. One step either spends rank or adds
+nothing to that stock. Neither marks nor the target body occur. -/
+structure Rank (J : Set (A × Part 𝔸 W Fml)) {α : Type v} [Preorder α]
+    (cost : A × Part 𝔸 W Fml → α) (stock : A × Part 𝔸 W Fml → Finset 𝔸) : Prop where
+  private_mem : ∀ x ∈ J, privateNames sd τ x.1 x.2 ⊆ stock x
+  bound : ∀ x ∈ J, stock x ⊆ sd ∪ supp x.1 ∪ supp x.2
+  rename : ∀ x ∈ J, ∀ π : FinPerm 𝔸, (∀ i ∈ sd, π i = i) → cost (π • x) ≤ cost x
+  step : ∀ x ∈ J, ∀ y, Back M sem sd c 1 x y →
+    cost y < cost x ∨ (cost y ≤ cost x ∧ stock y ⊆ stock x)
 
 /-- A sequence of source contact tests. Each stage uses one context
 for *all* sufficiently long batches. `P` records evidence at the

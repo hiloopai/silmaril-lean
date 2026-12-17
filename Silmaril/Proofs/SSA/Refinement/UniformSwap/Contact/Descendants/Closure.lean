@@ -48,6 +48,27 @@ private theorem once (x : A) : Tree.rounds c 1 x = c x := by
     cases z <;> rfl
   rw [e, Tree.bind_ret]
 
+private theorem subpost (H : RunSquare M sem J J' sd c c' τ)
+    (P : A × Part 𝔸 W Fml → Prop) (keep : ∀ v w, P v → Back M sem sd c 1 v w → P w)
+    (D : Finset 𝔸) (x : A) (p : Part 𝔸 W Fml) (base : sd ⊆ D)
+    (arg : Supports (↑D : Set 𝔸) (Tree.ret x : Tree (thrSigF 𝔸 Fml S).R A))
+    (e : (x, p) ∈ Machine.namesPost {v ∈ J | P v} D) :
+    ValidRuns M sem (fun U => sumPost Set.univ (Machine.namesPost {v ∈ J | P v} U))
+      (fun _ => ∅) D (c x) p := by
+  have valid := H.hc D x p base arg ⟨e.1.1, e.2⟩
+  refine ⟨valid.sup, ?_⟩
+  intro E act U q t T o sub st sp fit K σ q' r
+  have ok := valid.runs E U q t T o sub st sp fit K σ q' r
+  refine ⟨ok.nofault, ?_, ok.stop⟩
+  rintro i (a | y) u out
+  · exact (ok.out i _ _ out)
+  obtain ⟨rfl, mem, names⟩ := ok.out i _ _ out
+  refine ⟨rfl, ⟨mem, keep _ _ e.1.2 ?_⟩, names⟩
+  have inD := supp_subset (Tree.supports_of_ret arg)
+  refine ⟨E, act, U, q, i, T, o, (K, σ, q'), (Finset.union_subset base inD).trans sub, st, ?_, ?_, out⟩
+  · rwa [once]
+  · rwa [once]
+
 theorem restrict (H : RunSquare M sem J J' sd c c' τ) (v : A × Part 𝔸 W Fml) :
     RunSquare M sem (cone M sem J sd c v) J' sd c c' τ where
   hW := H.hW
@@ -64,30 +85,20 @@ theorem restrict (H : RunSquare M sem J J' sd c c' τ) (v : A × Part 𝔸 W Fml
   hτJ := fun _ _ _ h => H.hτJ _ _ _ ⟨h.1.1, h.2⟩
   stable := fun π fix a r e => ⟨H.stable π fix a r e.1, e.2.tail (.inr ⟨π, fix, rfl⟩)⟩
   round := fun _ _ _ b s e => H.round _ _ _ b s ⟨e.1.1, e.2⟩
-  hc := by
-    intro D x p base arg e
-    have valid := H.hc D x p base arg ⟨e.1.1, e.2⟩
-    refine ⟨valid.sup, ?_⟩
-    intro E act U q t T o sub st sp fit K σ q' r
-    have ok := valid.runs E U q t T o sub st sp fit K σ q' r
-    refine ⟨ok.nofault, ?_, ok.stop⟩
-    rintro i (a | y) u out
-    · exact (ok.out i _ _ out)
-    obtain ⟨rfl, mem, names⟩ := ok.out i _ _ out
-    refine ⟨rfl, ⟨mem, e.1.2.tail (.inl ?_)⟩, names⟩
-    have inD := supp_subset (Tree.supports_of_ret arg)
-    refine ⟨E, act, U, q, i, T, o, (K, σ, q'), (Finset.union_subset base inD).trans sub, st, ?_, ?_, out⟩
-    · rwa [once]
-    · rwa [once]
+  hc := subpost H _ (fun _ _ r h => r.tail (.inl h))
 
 variable (H : RunSquare M sem J J' sd c c' τ)
 
 include H in
-theorem back_mem {m} (h : Back M sem sd c m v y) (mem : v ∈ J) : y ∈ J := by
+theorem back_path {m} (h : Back M sem sd c m v y) (mem : v ∈ J) :
+    y ∈ J ∧ Relation.ReflTransGen (Back M sem sd c 1) v y := by
   obtain ⟨E, act, D, q, t, T, o, ⟨U, σ, e⟩, bound, start, fit, r, out⟩ := h
   obtain ⟨base, arg⟩ := Finset.union_subset_iff.mp bound
-  have valid := ValidRuns.rounds H.hW H.hM H.hE H.hI H.hsem H.hJ H.hcs H.hc m base
-    (Machine.supports_ret_of_supp arg) ⟨mem, start.part⟩
+  let P := Relation.ReflTransGen (Back M sem sd c 1) v
+  have hc := subpost H P (fun _ _ p r => p.tail r)
+  have valid := ValidRuns.rounds (J := Machine.namesPost {w ∈ J | P w}) H.hW H.hM H.hE H.hI H.hsem
+    (fun _ _ sub _ k => ⟨k.1, k.2.trans sub⟩) H.hcs hc m base
+    (Machine.supports_ret_of_supp arg) ⟨⟨mem, .refl⟩, start.part⟩
   exact ((valid.runs E D q t T o subset_rfl start (stopOk_empty _) fit U σ e r).out t _ _ out).2.1
 
 include H in
@@ -96,7 +107,7 @@ theorem after_mem (h : After M sem sd c v y) (mem : v ∈ J) : y ∈ J := by
   | refl => exact mem
   | tail _ e ih =>
     rcases e with r | ⟨π, fix, rfl⟩
-    · exact back_mem H r ih
+    · exact (back_path H r ih).1
     · exact H.stable π fix _ _ ih
 
 end Proofs
