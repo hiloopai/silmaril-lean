@@ -83,6 +83,12 @@ public def main (args : List String) : IO Unit := do
     | ["source-dd41cec8"] => pure (`SSA, 958, 38730, 24551)
     | ["source-6807f849"] => pure (`SSA, 960, 38827, 24626)
     | ["source-710257e1"] => pure (`SSA, 960, 38839, 24636)
+    | ["source-9a240ab8"] => pure (`SSA, 962, 38928, 24679)
+    | ["source-c5ae4fbf"] => pure (`SSA, 964, 38951, 24696)
+    | ["source-5da8f37b"] => pure (`SSA, 965, 38954, 24699)
+    | ["source-c314fd3e"] => pure (`SSA, 966, 39007, 24749)
+    | ["source-e4af7af9"] => pure (`SSA, 971, 39127, 24844)
+    | ["source-eacde6ef"] => pure (`SSA, 974, 39182, 24891)
     | ["joint"] => pure (`Silmaril.SSA.Krishnaswami2cf150ea.Thms, 7082, 129513, 92508)
     | ["joint-1eb1e67f"] => pure (`Silmaril.SSA.Krishnaswami1eb1e67f.Thms, 7604, 134538, 95600)
     | ["joint-93091d3d"] => pure (`Silmaril.SSA.Krishnaswami93091d3d.Thms, 7613, 134703, 95705)
@@ -92,6 +98,9 @@ public def main (args : List String) : IO Unit := do
     | ["joint-2e3b0cdc"] => pure (`Silmaril.SSA.Krishnaswami2e3b0cdc.Thms, 7746, 138060, 98536)
     | ["joint-6807f849"] => pure (`Silmaril.SSA.Krishnaswami6807f849.Thms, 7809, 140124, 100415)
     | ["joint-710257e1"] => pure (`Silmaril.SSA.Krishnaswami710257e1.Thms, 7869, 141571, 101747)
+    | ["joint-c314fd3e"] => pure (`Silmaril.SSA.KrishnaswamiC314fd3e.Thms, 7891, 141856, 101962)
+    | ["joint-e4af7af9"] => pure (`Silmaril.SSA.KrishnaswamiE4af7af9.Thms, 7910, 142171, 102239)
+    | ["joint-eacde6ef"] => pure (`Silmaril.SSA.KrishnaswamiEacde6ef.Thms, 7922, 142256, 102316)
     | _ => throw <| IO.userError "Unknown audit command. See tests/ssa/cumulative/README.md."
   let source := root == `SSA
   initSearchPath (← findSysroot)
@@ -116,6 +125,18 @@ public def main (args : List String) : IO Unit := do
       checkExports env
         ["1eb1e67f", "93091d3d", "2a3fbcd1", "4648594c", "292a0645", "2e3b0cdc", "6807f849",
          "710257e1"] 117 3324
+    else if args == ["joint-c314fd3e"] then
+      checkExports env
+        ["1eb1e67f", "93091d3d", "2a3fbcd1", "4648594c", "292a0645", "2e3b0cdc", "6807f849",
+         "710257e1", "c314fd3e"] 119 3334
+    else if args == ["joint-e4af7af9"] then
+      checkExports env
+        ["1eb1e67f", "93091d3d", "2a3fbcd1", "4648594c", "292a0645", "2e3b0cdc", "6807f849",
+         "710257e1", "c314fd3e", "e4af7af9"] 121 3343
+    else if args == ["joint-eacde6ef"] then
+      checkExports env
+        ["1eb1e67f", "93091d3d", "2a3fbcd1", "4648594c", "292a0645", "2e3b0cdc", "6807f849",
+         "710257e1", "c314fd3e", "e4af7af9", "eacde6ef"] 123 3348
     else checkExports env ["1eb1e67f"] 100 3201
   let env ← importModules inputs {} (level := .private)
   let mut seen : NameHashSet := {}

@@ -149,7 +149,8 @@ theorem retained_move (named : NamedKeys sem) (h : Invariant sem E D₀ false m 
     · by_cases same : a = t
       · subst t
         right
-        simpa [Sides.add, MvLbl.made] using allow a x p Q (by rw [tok]) own eq
+        unfold MvLbl.made
+        simpa [Sides.add] using allow a x p Q (by rw [tok]) own eq
       · left; simpa [Cfg.dropOut, Cfg.dropTok, same] using tok
     · exact Or.inr safe
 

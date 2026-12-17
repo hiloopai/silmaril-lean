@@ -6,14 +6,36 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-710257e1.md).**
+**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-eacde6ef.md).**
 Krishnaswami’s [second soundness proof](krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers)
 allows `fixUnif` at `false` without a pool uniformity proof.
 Exclude `acquire1` at both flags and both equation-to-effect rules
 at `true`. To interpret all judgements, also exclude `fixUnif` at
 `true` or supply full uniformity there.
 
-**Full standard uniformity remains open at `710257e1`.**
+**Full standard uniformity remains open at `eacde6ef`.**
+Krishnaswami proves [guarded merge for arbitrary moves and runs](krishnaswami-liberal-sound.md).
+Silmaril’s [marked-run client](krishnaswami-eacde6ef.md#recover-the-exact-state)
+uses his merge and halt-orbit argument. Given the merge relation,
+a recipient prefix and the indicated liberal run, it proves
+`DivAt` at the specified observer state. It does not construct
+a round of the recipient loop.
+
+Krishnaswami also proves [forward entry, tight-observer simulations,
+finite backward reachability and conditional prefix preservation](krishnaswami-unif-forward.md).
+See the [three forward relations and independent results](krishnaswami-eacde6ef.md#what-changed-in-the-forward-simulation).
+The [open obligations](krishnaswami-eacde6ef.md#remaining-work-in-refinement-415)
+include forward simulation of steps and moves and the construction
+of successive rounds with the required prefix, resumption and merge.
+At [`eacde6ef`](krishnaswami-pe-known.md), Krishnaswami
+**refutes** the original partial equivariance claim `PEOk` under
+`PEHyp` and derives `GivenTakenOk` from the revised `PEOkKn`.
+His later Lean proofs of `peOkKn`, `givenTakenOk` and `givenChainOk`
+at `2d0080c6` and `77bedd6d` are outside the `eacde6ef` import.
+The guide also dates his proof of the continuation case, his
+change to the displayed heap and the subsequent pool-step proof.
+
+**What the counted simulation gives at `710257e1`.**
 Krishnaswami [proves backward simulation with pool steps counted](krishnaswami-unif-counting.md)
 for a marking `F`. The run theorem assumes that `F` holds, actions
 are safe, the outbox is empty and displayed tokens agree at every
@@ -23,10 +45,9 @@ the names fixed in the orbit. In [the case of pool steps alone](krishnaswami-710
 Silmaril constructs a target with infinitely many marked moves
 beside the liberal observer for each admissible binding list.
 The source must diverge from a marked entry. Pool steps must
-preserve safety and empty outboxes and never reach bottom. The
-[remaining obligations](krishnaswami-710257e1.md#what-remains-for-standard-uniformity)
-include the guarded merge, the prefix, the forward simulation and
-the passage to successive rounds of the original loop.
+preserve safety and empty outboxes and never reach bottom. See
+[what remained at this pin](krishnaswami-710257e1.md#what-remains-for-standard-uniformity)
+for the original merge proposal.
 
 **The liberal merge at `6807f849`.**
 Krishnaswami [derives the backward entry conditions](krishnaswami-liberal-join.md)
@@ -145,6 +166,9 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
+The [six observer inventories](krishnaswami-eacde6ef.md#what-changed-in-the-forward-simulation)
+add 191 public names with source locations and preserve the distinct
+meanings of the forward relation at three revisions.
 The [step-counting edition](krishnaswami-710257e1.md#verify-this-edition)
 adds a marking parameter to both entry conditions.
 The [two inventories for the liberal merge](krishnaswami-6807f849.md#verify-the-cumulative-import)
@@ -1032,6 +1056,17 @@ hypotheses from the general refutations.
 | --- | --- |
 | [Threaded S8](comparisons/partial-outer.md) | [Full λ_lab equality](comparisons/original-trees.md) gives identical annotated trees before erasure and agrees in every concurrent context. For **derivations**, partial lifting for regions and labels is equivalent. In [#13149](https://github.com/hiloopai/silmaril-lean/pull/13149), the [`PartialOuter` client](../../../tests/ssa/PartialOuter.lean) compares two standard heap schedulers differing by an unreachable entry. Deriving their outer equation requires **both** a serialization (`forkJoin` or `forkFirst`) and an exchange (`forkFork` or `forkPast`). Sufficiency remains open, even though the trees are equal. For the full table it suffices to compare [the common inputs admitting divergence](comparisons/divergent-exits.md), which may also admit returns. [One total typing](../guides/ssa-heap-total.md) or [two read-only partial typings](comparisons/read-only-exits.md) suffice at either flag, even with pure uniformity. |
 | [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | [One incoming cell is the exact inner limit](comparisons/havoc-depth.md) for precise exchange and absorption across allocation when returning the fresh address. The outer derivation for unbounded inputs remains open. Check changing writes and choice separately. Exchange across free fails. [Absorption across free](comparisons/havoc-derivations.md#free-absorption-is-independent) is semantically valid but underivable at either flag even in the full original concurrent heap table. The counterexample uses a precise predicate over at most three cells. |
+
+**What an S8 countermodel must detect.**
+In the original threaded heap calculus at the outer flag,
+[Silmaril’s pending-join equations](comparisons/pending-joins.md)
+show that any test respecting those equations and separating the
+scheduler layouts must distinguish joining a child from immediately
+running the parent in at least one orientation of the pair.
+Whichever thread frees a cell while the other tries to inhale it,
+both protocols with a join reduce to a single free under a frame.
+These are finite derivations. The general partial lifting claim
+remains open.
 
 **Base M9 is refuted at the empty table.** With all five standard
 contracts, [a precise reset](comparisons/standard-reset-loop.md)
