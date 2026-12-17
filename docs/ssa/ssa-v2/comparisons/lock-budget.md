@@ -86,7 +86,8 @@ known, sound pool with the parameters and both inputs supported by
 the reservation, does `Infs` persist when one thread changes from
 `c† x` to `c† y`? The [divergence clause][image] and the [case of
 orbit recurrence][recurrence] are proved. Unrestricted (O) remains
-open.
+open. [Induction on live contacts](contact-descent.md) gives a
+single-round test that applies here even when recurrence fails.
 
 Here the source loop ignores the spelling of every remembered ID.
 So the private swap necessary for failure cannot distinguish it.
