@@ -737,20 +737,26 @@ observations, including infinitely many marks on **one run**.
 Children may stay live indefinitely. The laws (F) and (V) supply
 no such rank. **Unrestricted standard pool uniformity remains open.**
 
-**The finite cuts in Krishnaswami’s later source** ·
+**[Krishnaswami’s finite cuts](krishnaswami-pool-rounds.md)** ·
 `488dd80e56e92af0a1f7b2bed52e6e11b609dd8e`, Lean tree
 `9ef83af161d683b2b2eb8bf1a3b3334f06bf8c44`, notes tree
 `7440f541e1898430b6bbbfa0a1f66535d8834c86`.
-In `SC/Thread/PoolRounds`, `RoundAt` relates a loop state
+Import `Silmaril.SSA.KrishnaswamiPoolRounds.Thms`.
+In `SSA.SC.Pool`, `RoundAt` relates a loop state
 to a state of one round. The environment resumes the loop
 and can contain children of earlier rounds. `Rounds.reach`
 advances all these readings along a finite run with the
 same starts. At feedback, `RoundAt.ret` recovers the full
 result with its names known. No name-preservation premise
 on a projection is needed for that step. This proves the
-finite cut (S1) using the data of (S0). The source does
-not yet assign each thread to one reading or transfer an
-infinite marked run to the projected loop.
+finite cut (S1) using the data of (S0). This header does
+not transfer an infinite marked run to the projected loop.
+The later source at `e274cab7fdcc7258dbd1e2fc2fb546ba56e51269`
+assigns threads to disjoint readings in `SC/Thread/PoolColours`.
+Section 4.15 describes a remaining obstacle. A surviving
+child can allocate a location after the other execution
+already knows the chosen name. A fresh allocation must avoid
+known names, so simply renaming the run cannot justify this step.
 
 **Observer histories.** Silmaril proves [when a round must receive
 a name before disclosing it](../guides/ssa-offer-ni.md), including

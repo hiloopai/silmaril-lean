@@ -11,6 +11,7 @@ public import Silmaril.SSA.KrishnaswamiFrameRuns.Thms
 public import Silmaril.SSA.KrishnaswamiJudgRuns.Thms
 public import Silmaril.SSA.KrishnaswamiLawRuns.Thms
 public import Silmaril.SSA.KrishnaswamiLift.Generic.Thms
+public import Silmaril.SSA.KrishnaswamiLift.RA.Thms
 public import Silmaril.SSA.KrishnaswamiPartialRo.Thms
 public import Silmaril.SSA.KrishnaswamiPermRuns.Thms
 public import Silmaril.SSA.KrishnaswamiPoolEnvHeap.Thms
