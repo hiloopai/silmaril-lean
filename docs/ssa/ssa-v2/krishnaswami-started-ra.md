@@ -7,6 +7,8 @@ release–acquire (RA) machine in *ssa-v2* at
 theorems with **`SSA.V933cfb5a`**. The [earlier Decision 76 import][old]
 keeps its original interpretation and end theorems.
 
+A later release adds [RA soundness for the total read-only rule](krishnaswami-ro-tot-ra.md).
+
 ## Which premises do I need?
 
 | Input | Theorem under `SSA.V933cfb5a` | Additional premises |

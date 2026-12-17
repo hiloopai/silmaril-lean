@@ -86,7 +86,9 @@ R9 uses [decision 74's rules](comparisons/krishnaswami-partial-ro.md),
 Read-only invariance in these rules is partial only. The semantic premise is
 `∀ b, R b .fixUnif → (poolEqRuns 𝔸).Unif`. The clients exclude
 that rule. R9 proves neither unrestricted uniformity nor closure
-of T↓ under all the rules.
+of T↓ under all the rules. For a later SC calculus in which false
+equations can use this rule without a pool-uniformity premise, see
+[loop uniformity for false-flag equations](krishnaswami-unif-false.md).
 
 ## Source changes and limits
 
