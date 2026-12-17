@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.LoopConversion.Flush.Defs
 public import Silmaril.SSA.LoopConversion.Reset.Thms
 public import Silmaril.SSA.LoopConversion.Backup.Obstruction
+public import Silmaril.SSA.LoopConversion.Alternatives.Thms
 
 import Silmaril.Proofs.SSA.LoopConversion.Flush
 
@@ -69,6 +70,12 @@ theorem drop_pure : (drop (A := A) (ξ := ξ) (U := U)).Pure := .lam (.letpair _
 theorem retains_iff : Retains l v M ↔ (drop (ξ := ξ)).KeepsNames (snapshot l v M) :=
   Proofs.retains_iff l v
 
+/-- A store can participate in a choice of conversions with the same endpoints. -/
+theorem forwardBackup (upd : Updates l v M N) :
+    Labels.ForwardBackup (PoolOrders.SC.Std.poolEq A) M N (flush l v) :=
+  Labels.ForwardBackup.of_equations (total l v upd).forget (save_valid l v upd) (restore_valid l v)
+    (trip l v upd) (project l v upd) drop_pure
+
 variable {k z : sigD16.LTy} {K : LTyR (thr A).parts Γ k} {L : LTyR (thr A).parts Γ z}
   {e : CTm (thr A) Γ ξ z (.lab k)} {t u : CTm (thr A) Γ ξ (.prod k (.arr U)) (.lab (.arr U))}
   (upd : Updates l v M N) (ve : CValidLab L e K)
@@ -79,8 +86,7 @@ include upd ve vt vu
 value carried a name that the updated heap no longer mentions. -/
 theorem forward (sq : Labels.Ordered M ((flush l v).ssubst u) (t.ssubst (Labels.edge (flush l v)))) :
     Labels.Ordered M ((flush l v).ssubst (.fix e u)) (.fix e t) :=
-  Labels.backup_forward_of_le equivariantD16 noInventD16 Heap.w1 localActD16 ve vt vu
-    (total l v upd).forget (save_valid l v upd) (restore_valid l v) (trip l v upd) (project l v upd) drop_pure sq
+  (forwardBackup l v upd).forward ve vt vu sq
 
 /-- The opposite one-way premise suffices with name retention. -/
 theorem backward (keep : Retains l v M)
