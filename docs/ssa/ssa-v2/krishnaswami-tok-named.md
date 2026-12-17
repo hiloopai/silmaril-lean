@@ -69,6 +69,9 @@ from them or close T5. The [standard soundness theorem][sound] requires
 The [later SC release at `efc4d371`](krishnaswami-pool-sides.md)
 proves the symmetric token invariant (T0) under a return condition
 and equality of token keys for each standard formula (F⁺).
+The [SC pool release at `773b1808`](krishnaswami-pool-env-heap.md)
+lifts (V) to pool fit and replay of one thread step under locality,
+safety and freshness.
 
 ## Reproduce
 

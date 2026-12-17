@@ -36,9 +36,9 @@ theorem FitsAt.env_heap {σ : Cfg 𝔸 S W Fml X} {g g' z z' : Part 𝔸 W Fml}
     FitsAt sem σ g' z' :=
   Proofs.FitsAt.env_heap h hg hz'
 
-/-- **(V), at a pool.**  A pool that fits `g` fits `g` with its state of the model renamed by a
-permutation that fixes the names that the state owns; the names of the new whole are those of the
-old and of the renamed state. -/
+/-- **(V), at a pool.** A pool that fits `g` still fits after renaming its world by a
+permutation fixing the owned names. The support of the new whole world is contained in
+the union of the supports of the old whole world and the renamed environment world. -/
 theorem FitsAt.valSwap (hW : NomSepAlg.W1 𝔸 W) {own : W → Finset 𝔸} (hV : ValSwap own)
     {σ : Cfg 𝔸 S W Fml X} {g z : Part 𝔸 W Fml} (h : FitsAt sem σ g z) (π : FinPerm 𝔸)
     (hπ : ∀ a ∈ own g.1, π a = a) :
@@ -88,8 +88,12 @@ theorem Step.valSwap (hW : NomSepAlg.W1 𝔸 W) (hL : ∀ a, M.LocalAct a) {own 
 
 end SC.Pool
 
--- The original pool types are in SSA.Pool. Keep field notation
--- on those types without introducing duplicate declarations.
+-- The original pool types are in SSA.Pool. Export the six names there
+-- to allow field notation without duplicate declarations.
+namespace Pool
+export _root_.SSA.SC.Pool (prod_tok_env)
+end Pool
+
 namespace Pool.FitsAt
 export _root_.SSA.SC.Pool.FitsAt (env_heap valSwap)
 end Pool.FitsAt

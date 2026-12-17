@@ -33,6 +33,33 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def check_predicates(blob):
+    # These seven source declarations have indented continuations. Compare
+    # the declaration text (including Step constructors) without docstrings.
+    def declaration(text, start):
+        text = re.sub(r"/-.*?-/", "", text, flags=re.S)
+        lines = [line for line in text.splitlines() if line.strip()]
+        i, = [i for i, line in enumerate(lines) if line.startswith(start + " ")]
+        j = i + 1
+        while j < len(lines) and lines[j].startswith(" "):
+            j += 1
+        return lines[i:j]
+
+    for source, header, starts in [
+        ("SC/Thread/PoolParts", "Krishnaswami/Thread/PoolParts",
+         ["structure FitsAt", "def Fits", "inductive Step"]),
+        ("SC/Thread/PoolTokNamed", "KrishnaswamiTokNamed/Thread/PoolTokNamed", ["def ValSwap"]),
+        ("Generic/Machine/Par/Acts", "Krishnaswami/Par/Acts", ["structure LocalAct"]),
+        ("Generic/Machine/Run/Defs", "Krishnaswami/Run/Defs", ["def NomSepAlg.W1"]),
+        ("Generic/Thread/BigJoin", "Krishnaswami/Thread/BigJoin", ["inductive BigJoin"]),
+    ]:
+        src = blob(PIN, f"lean/SSA/{source}.lean").decode()
+        dst = Path("Silmaril/SSA", header, "Defs.lean").read_text(encoding="utf-8")
+        for start in starts:
+            if declaration(src, start) != declaration(dst, start):
+                raise ValueError(f"Changed predicate {start}")
+
+
 def pinned(repo):
     def git(*args):
         return subprocess.check_output(
@@ -87,7 +114,8 @@ def pinned(repo):
     src = blob(PIN, MODULE).decode()
     if re.findall(r"^import (\S+)", src, re.M) != list(DEPS):
         raise ValueError("Unexpected direct imports")
-    print("Verified six changed files and 89 unchanged SSA dependencies.", flush=True)
+    check_predicates(blob)
+    print("Verified six changed files, 89 unchanged SSA dependencies and seven predicate texts.", flush=True)
     return src[src.index("universe u\n"):]
 
 
