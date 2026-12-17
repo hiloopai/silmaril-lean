@@ -103,6 +103,13 @@ The [guide](../../docs/ssa/ssa-v2/comparisons/krishnaswami-fix-unif-runs.md)
 covers his name-preserving label rule from §4.15 of
 `notes/concurrent/refinement.md` and Silmaril’s direct pool client.
 
+At `49fd2e6a887431e970d0ac7d1bf321a7ff42da72`, Krishnaswami makes
+`SSA.Ref.supports_dagger_of` public in `EqUnifRuns`. The
+[update](../../docs/ssa/ssa-v2/comparisons/krishnaswami-fix-unif-runs.md#support-of-a-loop)
+records the two revised source files. The Git trees are
+`35b3c77e5dc921030de8b38a919f1d8f0723614d` for `lean/` and
+`422b9d1b6d09d8b8eb7d94fb6b324d3bf8961302` for `notes/`.
+
 ## Loop uniformity on valid runs
 
 Neel Krishnaswami proves the SC pool rules of *ssa-v2*,

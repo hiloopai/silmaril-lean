@@ -5,8 +5,8 @@ public import Silmaril.SSA.KrishnaswamiFixUnifRuns.Thread.PoolUnifEqRuns.Thms
 /-!
 # Name-preserving loop uniformity on valid SC runs
 
-Neel Krishnaswami, *ssa-v2*, revision `952a19cc2f180390b1094bccffd6788e76e9a6da`.
-The three source modules expose the original names under `SSA.SC`.
+Neel Krishnaswami, *ssa-v2*, revision `49fd2e6a887431e970d0ac7d1bf321a7ff42da72`.
+The original `SSA.SC` rules are accompanied by `SSA.Ref.supports_dagger_of`.
 The following Silmaril bridge (17 December 2026) uses the concrete pool relation.
 See `docs/ssa/ssa-v2/comparisons/krishnaswami-fix-unif-runs.md`.
 -/

@@ -6,7 +6,7 @@ import Lean
 # Compare the pinned fix-unif-N declarations across toolchains
 
 Silmaril client for Neel Krishnaswami’s *ssa-v2* at `952a19cc`, 17 December 2026.
-Run in either project. Output one closed kernel expression per line, in name-table order.
+Run in either project. Append `--with-support` for the public lemma added at `49fd2e6a`.
 See `docs/ssa/ssa-v2/comparisons/krishnaswami-fix-unif-runs.md`.
 -/
 
@@ -38,7 +38,10 @@ private partial def encode (rename : Name → Name) (x : Expr) : Except String J
   | _ => throw "unexpected expression in a fix-unif-N signature"
 
 public def main (args : List String) : IO Unit := do
-  let [mode, table] := args | throw <| IO.userError "Expected source|port and path to name table"
+  let mode :: table :: extra := args
+    | throw <| IO.userError "Expected source|port and path to name table"
+  unless extra.isEmpty || extra == ["--with-support"] do
+    throw <| IO.userError "Only --with-support may follow the name table"
   let (root, rename) ← match mode with
     | "source" => pure (`SSA.SC.Thread.PoolUnifEqRuns, target)
     | "port" => pure (`Silmaril.SSA.KrishnaswamiFixUnifRuns.Thms, id)
@@ -47,6 +50,9 @@ public def main (args : List String) : IO Unit := do
   let env ← importModules #[{module := root}] {} (level := .private)
   let rows ← IO.FS.lines table
   unless rows.size == 19 do throw <| IO.userError "Expected 18 public declarations"
+  let support := "SSA.Ref.supports_dagger_of"
+  let rows := if extra.isEmpty then rows else
+    rows.push s!"{support}\t{support}\tadded\tSSA.SC.Conc.EqUnifRuns"
   for row in rows[1:] do
     let [src, dst, "added", _] := row.splitOn "\t" | throw <| IO.userError "Malformed row"
     let n := (if mode == "source" then src else dst).toName
