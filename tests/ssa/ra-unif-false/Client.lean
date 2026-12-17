@@ -140,13 +140,22 @@ theorem totalSeven :
   rintro _ rfl
   exact ⟨rfl, rfl⟩
 
+/-- The loop of the partial typing immediately takes the return edge. -/
+theorem loopReturns :
+    applyLeft.den () = (exit7 (𝔸 := ℕ) (Γ := [])).den () := by
+  let v := (model ℕ).val (value.lg (c := .nil)) ()
+  change Tree.bind (Tree.dagger (project.den ()) v) Tree.ret = Tree.ret v
+  rw [Tree.bind_ret, Tree.dagger_fix, show project.den () v = Tree.ret (.inl v) from rfl,
+    Tree.ret_bind]
+  rfl
+
 /-- The precondition of the total triple has a current initialized history.
 There really is a returning native schedule. -/
 theorem initialized :
     ∃ B x V n, RAV.RPoolExitsV R.MR
-      (St.init ((exit7 (𝔸 := ℕ) (Γ := [])).den ()).forget, RAV.Views.init (R.vlift emp))
-      (R.lift emp) B x V n :=
-  NativeRATotal.exists_exit R totalSeven ⟨R.erase_lift emp, R.cur_lift emp⟩ (join_emp _)
+      (St.init (applyLeft.den ()).forget, RAV.Views.init (R.vlift emp)) (R.lift emp) B x V n := by
+  rw [loopReturns]
+  exact NativeRATotal.exists_exit R totalSeven ⟨R.erase_lift emp, R.cur_lift emp⟩ (join_emp _)
 
 /-- The preceding rule set and soundness theorem still interpret the same
 allocation equation with the stronger, two-flag guard. -/

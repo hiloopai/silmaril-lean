@@ -84,13 +84,30 @@ def translate(rows):
     def tokens(seq):
         return ["name " + rename(t[5:]) if t.startswith("name ") else t for t in seq]
 
-    return {rename(n): (tokens(t), tokens(v)) for n, (t, v) in rows.items()}
+    result = {rename(n): (tokens(t), tokens(v)) for n, (t, v) in rows.items()}
+    required = {
+        "SSA.V029ee33c.Ref.CRule",
+        "SSA.V029ee33c.Ref.CDerOn",
+        "SSA.V933cfb5a.Ref.CJudg.semIn_raRunsTotCl",
+        "SSA.V933cfb5a.Ref.raRunsTotClSafety",
+        "SSA.V933cfb5a.Ref.raTotCl_run_tripleTotal_ra",
+        "SSA.Vccc6d3b1.Ref.raRuns_run_triple_ra",
+        "SSA.Vc89fc0e2.SC.Std.CDerOn.sound_std_unifTrue",
+    }
+    missing = required.difference(used.values())
+    if missing:
+        raise ValueError(f"Missing historical dependencies {sorted(missing)}")
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, help="also compare with a local, built Lean source project")
     args = parser.parse_args()
+    pairs = [row.split("\t") for row in TABLE.read_text().splitlines()]
+    expected = {n: n.replace("SSA.", "SSA.V75aa5910.", 1) for n in EXPECTED}
+    if len(pairs) != 3 or dict(pairs) != expected:
+        raise ValueError("Invalid public name table")
     with tempfile.TemporaryDirectory() as tmp:
         port = translate(export(ROOT, "port", Path(tmp) / "port"))
         check(port)

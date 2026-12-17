@@ -90,8 +90,12 @@ example {Rl : Bool → V029ee33c.Ref.CRule → Prop}
 The [Silmaril client][client] derives a loop equation by projection,
 uses both effect transfers at `false`, and applies the native partial
 triple. It also checks Krishnaswami’s allocation/read/free equation at
-both flags and a total exit returning 7. The clients and comparison
-tools are independent additions.
+both flags, under the previous and new rule sets, and a total exit
+returning 7. `loopReturns` identifies the projected loop with this
+exit by denotation. `initialized` exhibits a returning schedule from
+the lifted empty heap. `earlierGuard` and `whenEnabled` check when
+the uniformity premise reduces to full `Unif`. The clients and
+comparison tools are independent additions.
 
 ```sh
 m=Silmaril.SSA.KrishnaswamiRAUnifFalse.Thms
