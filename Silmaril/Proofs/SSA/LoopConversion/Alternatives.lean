@@ -36,12 +36,80 @@ private theorem plain_den (γ : I.env Γ) (x : I.ty U) :
 theorem choose_den (h g : CTm T Γ ξ m (.lab (.arr U))) (γ : I.env Γ) (x : I.ty U) :
     (choose h g).den γ x =
       Tree.bind (Tree.thrF (Tree.op I.flipS.ch)) (I.flipS.pick (h.den γ x) (g.den γ x)) := by
-  rw [choose, CTm.den_ssubst_lab]
-  change Tree.bind ((CTm.choice (tag true) (tag false)).den (γ, x)) _ = _
+  change Tree.bind ((CTm.choice (tag true) (tag false)).den (γ, x)) ((h.pair g).den γ) = _
   rw [CTm.den_choice, tag_den, tag_den, Tree.bind_assoc]
   congr 1
   funext b
-  rcases I.flipS_cases b with rfl | rfl <;> simp only [Machine.Sched.pick_l, Machine.Sched.pick_r, Tree.ret_bind] <;> rfl
+  rcases I.flipS_cases b with rfl | rfl <;>
+    simp only [Machine.Sched.pick_l, Machine.Sched.pick_r, Tree.ret_bind] <;> rfl
+
+section Outcomes
+
+variable {h g : CTm T Γ ξ m (.lab (.arr U))}
+
+theorem choose_total {M : LTyR T.parts Γ m} {J : LTyR T.parts Γ (.arr U)}
+    (vh : CValidLabT M h J) (vg : CValidLabT M g J) : CValidLabT M (choose h g) J := by
+  intro γ x q hq D hd hp n O hn
+  have known := (((choose h g).funSupports_den γ).apply x).mono (Finset.coe_subset.mpr hd)
+  rw [choose_den, I.flipS.thrF_op_bind] at known ⊢
+  apply Machine.safeDTot_baseRev known
+  intro f w hj
+  obtain ⟨s, step, hs⟩ := I.flipS.step_nonempty w
+  refine ⟨by rw [step]; exact Option.some_ne_none _, fun _ bad => ?_, ?_⟩
+  · exact hs.ne_empty (Option.some.inj (step.symm.trans bad))
+  rintro B b w' ⟨_, st, hm, hb, _⟩ _
+  obtain ⟨rfl, rfl, side⟩ := I.flipS.mem_inv st hm hb
+  refine ⟨_, hj, ?_⟩
+  have inc : D ⊆ D ∪ supp w' ∪ supp (b, w') := Finset.subset_union_left.trans Finset.subset_union_left
+  rcases side with rfl | rfl
+  · rw [I.flipS.pick_l]
+    exact vh γ x q hq _ (hd.trans inc) (hp.trans inc) n O hn
+  · rw [I.flipS.pick_r]
+    exact vg γ x q hq _ (hd.trans inc) (hp.trans inc) n O hn
+
+private theorem choose_base (γ : I.env Γ) (x : I.ty U) :
+    base (choose h g) γ x = Tree.node I.flipS.ch (I.flipS.pick (base h γ x) (base g γ x)) := by
+  unfold base
+  rw [choose_den, I.flipS.thrF_op_bind, Tree.exits_node]
+  exact congrArg (Tree.node I.flipS.ch) (funext (I.flipS.pick_map Tree.exits _ _))
+
+theorem choose_private (ph : Private h) (pg : Private g) : Private (choose h g) := by
+  refine ⟨⟨⟨ph.1, pg.1⟩, ?_⟩, fun γ x => ?_⟩
+  · exact ⟨trivial, trivial⟩
+  rw [choose_base]
+  have stable : StableAct I.Mt I.flipS.ch := by
+    refine ⟨I.flipS.localAct, ?_⟩
+    intro _ _ _ _ _ st hb hs
+    obtain ⟨rfl, rfl, _⟩ := I.flipS.mem_inv st hb hs
+    exact ⟨rfl, fun _ fit => fit⟩
+  refine Machine.Acts.node_intro stable fun b => ?_
+  rcases I.flipS_cases b with rfl | rfl
+  · rw [I.flipS.pick_l]
+    exact ph.2 γ x
+  · rw [I.flipS.pick_r]
+    exact pg.2 γ x
+
+theorem choose_exits (γ : I.env Γ) (x : I.ty U) (w : W) (D : Finset A) (y : I.lab m) (v : W) :
+    I.Mt.Exits (base (choose h g) γ x) w D y v ↔
+      I.Mt.Exits (base h γ x) w D y v ∨ I.Mt.Exits (base g γ x) w D y v := by
+  have hs := Tree.supports_exits (((choose h g).funSupports_den γ).apply x)
+  change Supports _ (base (choose h g) γ x) at hs
+  rw [choose_base] at hs
+  rw [choose_base, Machine.exits_node_iff]
+  constructor
+  · rintro ⟨F, b, _, G, ⟨_, st, hm, hs, _⟩, _, ex, eq⟩
+    obtain ⟨rfl, rfl, side⟩ := I.flipS.mem_inv st hm hs
+    rw [Finset.empty_union] at eq
+    subst G
+    rcases side with rfl | rfl
+    · exact .inl (by rwa [I.flipS.pick_l] at ex)
+    · exact .inr (by rwa [I.flipS.pick_r] at ex)
+  · rintro (ex | ex)
+    · exact ⟨∅, I.flipS.l, w, D, ⟨_, I.flipS.step_eq w, .inl rfl, Finset.empty_subset _, by simp⟩,
+        ⟨_, hs, Finset.disjoint_empty_left _⟩, by rwa [I.flipS.pick_l], by simp⟩
+    · exact ⟨∅, I.flipS.r, w, D, ⟨_, I.flipS.step_eq w, .inr rfl, Finset.empty_subset _, by simp⟩,
+        ⟨_, hs, Finset.disjoint_empty_left _⟩, by rwa [I.flipS.pick_r], by simp⟩
+end Outcomes
 
 variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a) (h0 : ∀ a w, I.mach.step a w ≠ some ∅)
@@ -106,7 +174,7 @@ private theorem after_choice {q : CTm T Γ ξ m (.lab k)} {b c : CTm T Γ ξ m (
     (f : CEqLab 𝓡 M (h.ssubst q) b J) (s : CEqLab 𝓡 M (g.ssubst q) c J) :
     CEqLab 𝓡 M ((choose h g).ssubst q) (choose b c) J := by
   have tagEq := CEqLab.refl (E := 𝓡) he hw (tag_laws (ξ := ξ) he hi hw hl h0 J).1
-  have join := seq tagEq (f.pair s)
+  have join := (f.pair s).slet tagEq
   intro γ x w hs D hx hp
   have e := join γ x w hs D hx hp
   change RelAt 𝓡 M γ D ((choose (h.ssubst q) (g.ssubst q)).den γ x) _ w at e
@@ -114,8 +182,7 @@ private theorem after_choice {q : CTm T Γ ξ m (.lab k)} {b c : CTm T Γ ξ m (
   rw [CTm.den_ssubst_lab, choose_den, Tree.bind_assoc]
   have eq : (fun v => Tree.bind (I.flipS.pick (h.den γ x) (g.den γ x) v) (q.den γ)) =
       I.flipS.pick (Tree.bind (h.den γ x) (q.den γ)) (Tree.bind (g.den γ x) (q.den γ)) := by
-    funext v
-    rcases I.flipS_cases v with rfl | rfl <;> simp only [Machine.Sched.pick_l, Machine.Sched.pick_r]
+    exact funext fun v => I.flipS.pick_map (Tree.bind · (q.den γ)) _ _ v
   rw [eq]
   exact e
 
@@ -128,7 +195,7 @@ theorem branches (vh : CValidLab K h J) (vg : CValidLab K g J) :
       (vc : CValidLab (.prod J J) c J) (ord : Ordered J c tags) :
       Ordered J (c.ssubst (.pair h g)) (choose h g) := by
     intro γ x p m D s n
-    rw [CTm.den_ssubst_lab, choose, CTm.den_ssubst_lab]
+    rw [CTm.den_ssubst_lab]
     exact Pool.LeRet.bind_left hw (Model.mt_persAct hl hw) (Model.mt_equivariant he)
       (Model.mt_noInvent hi hw) T.sem_smul ((h.pair g).funSupports_den γ) (Finset.subset_union_left.trans s)
       (ord γ x p m D s n) (cont.slet (CEqLab.refl he hw vc) γ x p m D s n).2.2.1.valid
@@ -164,7 +231,7 @@ theorem choice_backup (left : ForwardBackup 𝓡 J K h) (right : ForwardBackup �
   have i := identity (ξ := ξ) he hi hw hl (.prod Z W')
   have ab := (seq (CEqLab.refl he hw va) i.fst).pair (seq (CEqLab.refl he hw vb) i.snd)
   have tagsEq := tag_laws (ξ := ξ) he hi hw hl h0 J
-  have save := seq (CEqLab.refl he hw tagsEq.1) ab
+  have save := ab.slet (CEqLab.refl he hw tagsEq.1)
   refine ⟨.prod z w, .prod Z W', choose A' B', .pair r s, .pair π ρ, save.left,
     ((CEqLab.refl (E := 𝓡) he hw vr).pair (CEqLab.refl he hw vs)).left,
     ((CEqLab.refl (E := 𝓡) he hw vp).pair (CEqLab.refl he hw vq)).left, .pair pp pq, ?_, ?_, ?_⟩

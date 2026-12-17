@@ -16,7 +16,7 @@ variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
   {I : Model A B W} {T : ThrModel I.toInterpretation N}
   {Γ : Ctx S} {ξ : Comp Γ} {l k m m' z : S.LTy}
 
-variable {E : EqSem T} {L : LTyR T.parts Γ l} {K : LTyR T.parts Γ k}
+variable {L : LTyR T.parts Γ l} {K : LTyR T.parts Γ k}
   {J : LTyR T.parts Γ m} {J' : LTyR T.parts Γ m'} {Z : LTyR T.parts Γ z}
   {e : CTm T Γ ξ l (.lab k)} {h : CTm T Γ ξ m' (.lab m)}
   {t : CTm T Γ ξ (.prod k m) (.lab m)} {u : CTm T Γ ξ (.prod k m') (.lab m')}
@@ -47,6 +47,19 @@ theorem choose_den (b c : CTm T Γ ξ k (.lab (.arr U))) (γ : I.env Γ) (x : I.
     (choose b c).den γ x =
       Tree.bind (Tree.thrF (Tree.op I.flipS.ch)) (I.flipS.pick (b.den γ x) (c.den γ x)) :=
   Proofs.choose_den b c γ x
+
+/-- The designated flip terminates without changing the part. -/
+theorem choose_total (vb : CValidLabT K b M) (vc : CValidLabT K c M) : CValidLabT K (choose b c) M :=
+  Proofs.choose_total vb vc
+
+theorem choose_private (pb : Private b) (pc : Private c) : Private (choose b c) :=
+  Proofs.choose_private pb pc
+
+/-- Exact union of base outcomes, including binders and owned states. -/
+theorem choose_exits (γ : I.env Γ) (x : I.ty U) (w : W) (D : Finset A) (y : I.lab k) (v : W) :
+    I.Mt.Exits (base (choose b c) γ x) w D y v ↔
+      I.Mt.Exits (base b γ x) w D y v ∨ I.Mt.Exits (base c γ x) w D y v :=
+  Proofs.choose_exits γ x w D y v
 
 /-- Binary choice preserves the forward condition, even when the two
 backups need different auxiliary types or forget different names. -/

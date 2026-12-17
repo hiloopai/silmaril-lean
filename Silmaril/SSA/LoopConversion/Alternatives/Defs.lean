@@ -35,6 +35,6 @@ noncomputable def tags : CTm T Γ ξ (.prod (.arr U) (.arr U)) (.lab (.arr U)) :
 
 /-- Execute just the chosen label at the current entry. -/
 noncomputable def choose (b c : CTm T Γ ξ n (.lab (.arr U))) : CTm T Γ ξ n (.lab (.arr U)) :=
-  tags.ssubst (.pair b c)
+  .slet (.pair b c) tags
 
 end SSA.LoopConversion.Labels
