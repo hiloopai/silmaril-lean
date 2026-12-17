@@ -142,6 +142,9 @@ Only the stoup, pair, projection and product beta rules are enabled.
 The comparison concerns the **image programs in a fixed target and its
 reduct**. It does not infer validity of arbitrary target axioms, equate
 specifications on different resource models, or compare SC with RA.
+For example, proving that an [unlock CAS must succeed](guard-transfer.md)
+in RA requires an argument about the owner's view of the lock history.
+Renaming operations in an SC model supplies no such history.
 
 ## Reproduce
 
