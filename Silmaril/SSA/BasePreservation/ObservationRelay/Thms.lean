@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.BasePreservation.ObservationRelay.Defs
 public import Silmaril.SSA.BaseRuleRepair.StandardRecords.Thms
+public import Silmaril.SSA.SpawnLaws.Image.Thms
+import Silmaril.Proofs.SSA.BasePreservation.ObservationRelay.NoInhale
 import Silmaril.Proofs.SSA.BasePreservation.ObservationRelay.Producer
 
 /-!
@@ -68,12 +70,30 @@ theorem fresh (h : Ready p (relay false p.c)) (d : Proven (ProtectedNames.trial 
     Proven (ProducerTest.fresh p) :=
   Proofs.fresh (fun _ => rfl) h (toOn d)
 
-/-- Stage under ordinary allocations too. No restriction on the location
-of the private name in the output and no heap-key premise. -/
+/-- Stage under ordinary allocations too. With no inhale, there is no
+restriction on the location of the private name in the output. -/
 theorem fresh_through (no : ¬ R .opFresh) (h : Ready p (relay true p.c))
     (d : On (specs N) (HeapTypicality.effects N) R (ProtectedNames.trial p)) :
     Proven (ProducerTest.fresh p) :=
   Proofs.fresh (fun g => (no g).elim) h d
+
+/-- The full pass handles arbitrary observation footprints throughout
+inhale-free syntax. No restriction on the depth of loops. -/
+theorem relayed_of_noInhale {u : RTm (model N) Γ l i}
+    (h : Silmaril.SSA.SpawnLaws.NoInhale u) : ProtectedNames.Relayed true (relay true u) :=
+  Proofs.noInhale u h
+
+/-- For an inhale-free producer, one trial omitting fresh-action typing
+suffices. The witness may appear in the result, anywhere in the heap, or neither. -/
+theorem fresh_of_noInhale (no : ¬ R .opFresh) (h : Silmaril.SSA.SpawnLaws.NoInhale p.c)
+    (d : On (specs N) (HeapTypicality.effects N) R (ProtectedNames.trial p)) :
+    Proven (ProducerTest.fresh p) :=
+  fresh_through no (.inl (relayed_of_noInhale h)) d
+
+/-- At replacement only the producer needs an ordinary derivation. -/
+theorem passes_of_noInhale {s : Site N} (h : Silmaril.SSA.SpawnLaws.NoInhale s.c)
+    (d : On (specs N) (HeapTypicality.effects N) Ordinary s.produce) : Passes s :=
+  .inr ⟨.inl (relayed_of_noInhale h), d⟩
 
 /-- Earlier edits can, for example, turn an empty-heap location inhale
 into generation. Compare the original producer either way. -/
