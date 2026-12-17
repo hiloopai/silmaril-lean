@@ -2,18 +2,13 @@ module
 
 public import Silmaril.SSA.RunCong.Interface.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LawsRuns.Thms
-public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
-public import Silmaril.SSA.RunCong.Frame.Thms
+public import Silmaril.SSA.RunCong.Interface.EqPoolRuns.Thms
 public import Silmaril.SSA.RunEffects.Typing.Thms
-import Silmaril.Proofs.SSA.RunCong.Interface.Rules
 
 /-! Neel Krishnaswami, *ssa-v2*, refinement §4.15 row 4.
-Silmaril's independent proofs on the domain of valid runs, 2026-12-17. -/
+Local compatibility and run-effect transfer proofs, 2026-12-17. -/
 
 @[expose] public section
-namespace SSA.SC.PoolRelRuns
-end SSA.SC.PoolRelRuns
-
 namespace SSA.Designated.SC
 open Nom SepAlg SSA.Designated.Ref SSA.Designated.SC.RunCong
 open scoped Pointwise ProdAlg
@@ -36,6 +31,17 @@ namespace EqSemRuns
 export _root_.SSA.SC.EqSemRuns (valid valid')
 end EqSemRuns
 
+/-- The run-based sequencing theorem needs neither growth premise. -/
+theorem RunCong.bindRight (hw : NomSepAlg.W1 A W) (hm : ∀ a, I.Mt.PersAct a)
+    (he : I.Mt.Equivariant) (hi : I.Mt.NoInvent) : BindRight T :=
+  fun _ _ hd hd' hsd h hk => Pool.LeR.bind_right_runs hw hm he hi T.sem_smul hd hd' hsd h hk
+
+/-- Only divergence and infinite traces are needed by the author's constructor. -/
+theorem RunCong.Iter.inf (iter : Iter T) : PoolDaggerInf T :=
+  fun hJ hc hc' v v' h _ _ _ hsc hx hp =>
+    let hle := iter hJ hc hc' v v' h hsc hx hp
+    ⟨hle.shows.divAt, hle.shows.infs⟩
+
 /-- Row 3 for the designated thread model. -/
 theorem RunCong.frame (hw : NomSepAlg.W1 A W) : RunCong.Frame T :=
   fun h j => Pool.EquivRet.frame_runs hw T.sem_smul h j
@@ -53,45 +59,31 @@ theorem _root_.SSA.SC.PoolRelRuns.equiv (h : PoolRelRuns T Q Sp D c d p) : Pool.
 
 export _root_.SSA.SC.PoolRelRuns (valid valid' equiv)
 
-/-- D8. No monotonicity is needed for the concrete relation. -/
-theorem refl (v : Pool.ValidRuns I.Mt T.sem Q Sp D c p) : PoolRelRuns T Q Sp D c c p :=
-  ⟨v, v, Pool.EquivR.refl (RunCong.Proofs.anyPost v)⟩
-
 theorem refl_iff : PoolRelRuns T Q Sp D c c p ↔ Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
   ⟨valid, refl⟩
-
-theorem _root_.SSA.SC.PoolRelRuns.symm (h : PoolRelRuns T Q Sp D c d p) : PoolRelRuns T Q Sp D d c p :=
-  ⟨h.valid', h.valid, h.equiv.symm⟩
-
-export _root_.SSA.SC.PoolRelRuns (symm)
-
-theorem trans (h : PoolRelRuns T Q Sp D c d p) (k : PoolRelRuns T Q Sp D d e p) :
-    PoolRelRuns T Q Sp D c e p :=
-  ⟨h.valid, k.valid', h.equiv.trans k.equiv⟩
 
 /-- With growing posts, the historical pool equality implies the new one. -/
 theorem of_poolRelR (hQ : Monotone Q) (hSp : Monotone Sp) (h : PoolRelR T Q Sp D c d p) :
     PoolRelRuns T Q Sp D c d p :=
-  ⟨h.1.validRuns (fun _ _ k => hQ k) (fun _ _ k => hSp k),
-    h.2.1.validRuns (fun _ _ k => hQ k) (fun _ _ k => hSp k), h.2.2⟩
+  _root_.SSA.SC.PoolRel.poolRelRuns hQ hSp h
 
 variable (hw : NomSepAlg.W1 A W) (hm : ∀ a, I.Mt.PersAct a)
   (he : I.Mt.Equivariant) (hi : I.Mt.NoInvent)
 
 include hw hm he hi in
-/-- D9 from row 1 and the existing comparison on the left of bind. -/
-theorem bind_of (right : BindRight T) : BindRule T (PoolRelRuns T) :=
-  RunCong.Proofs.bind hw hm he hi right
+/-- Compatibility form. Row 1 is now built into the concrete rule. -/
+theorem bind_of (_right : BindRight T) : BindRule T (PoolRelRuns T) :=
+  fun _ _ _ hd hd' hsd _ h k => bind hw hm he hi hd hd' hsd h k
 
 include hw hm he hi in
 /-- D9 from row 2. Weakening the exit post for the comparison leaves
 the invariant intact. The conclusion retains the actual exit post. -/
 theorem dagger_of (iter : Iter T) : DaggerRule T (PoolRelRuns T) :=
-  RunCong.Proofs.dagger hw hm he hi iter
+  fun hQ hJ hc hc' h _ _ _ hsc hx _ hp => dagger hw hm he hi iter.inf hQ hJ hc hc' h hsc hx hp
 
 include hw hm he hi in
 theorem fork : ForkRule T (PoolRelRuns T) :=
-  RunCong.Proofs.fork hw hm he hi
+  fun _ _ _ h h' child parent => _root_.SSA.SC.PoolRelRuns.fork hw hm he hi h h' child parent
 
 include hw in
 /-- D10 from row 3 and framing of the two run triples. -/
@@ -100,11 +92,12 @@ theorem frame_of (fr : Frame T) : FrameRule T (PoolRelRuns T) := by
   exact ⟨h.valid.frame hw T.sem_smul j, h.valid'.frame hw T.sem_smul j, fr h.equiv j⟩
 
 include hw in
-theorem frame : FrameRule T (PoolRelRuns T) := frame_of hw (RunCong.frame hw)
+theorem frame : FrameRule T (PoolRelRuns T) :=
+  fun _ _ h j => _root_.SSA.SC.PoolRelRuns.frame hw h j
 
 include hw he in
 theorem forget : ForgetRule T (PoolRelRuns T) :=
-  RunCong.Proofs.forget hw he
+  fun hQ hc hc' _ h => _root_.SSA.SC.PoolRelRuns.forget hw he hQ hc hc' h
 
 end PoolRelRuns
 
@@ -125,14 +118,12 @@ def EqSemRuns.poolOf (T : ThrModel I.toInterpretation N)
   frame := PoolRelRuns.frame_of hw fr
   forget := PoolRelRuns.forget hw he
 
-/-- Use row 3 and the ordinary SC model hypotheses. Only the two
-directional congruences remain as explicit proof inputs. -/
+/-- Compatibility constructor for clients using the ordinary SC hypotheses. -/
 def EqSemRuns.poolOfBindIter (T : ThrModel I.toInterpretation N)
     (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
     (hw : NomSepAlg.W1 A W) (hl : ∀ a, I.mach.LocalAct a)
-    (right : BindRight T) (iter : Iter T) : EqSemRuns T :=
-  poolOf T hw (Model.mt_persAct hl hw) (Model.mt_equivariant he) (Model.mt_noInvent hi hw)
-    right iter (RunCong.frame hw)
+    (_right : BindRight T) (iter : Iter T) : EqSemRuns T :=
+  ofPool T he hi hw hl iter.inf
 
 namespace PoolRelRuns
 
