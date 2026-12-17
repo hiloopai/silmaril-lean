@@ -41,8 +41,8 @@ include he hi hw hl pure hs ht ht' hh eq
 
 namespace Proofs
 
-theorem feedback_of_markedCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m'))
-    (points : MarkedCuts M s t h) :
+theorem feedback_of_exitCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m'))
+    (points : MarkedCuts M (withExit s t) h) :
     CEqLab (EqSem.poolR T he hi hw hl) L (.fix s t) (h.ssubst (.fix s t')) M := by
   apply (RunUniformity.feedback_iff_pool he hi hw hl pure hs ht ht' hh eq).mpr
   have old := RunUniformity.forget_square he hi hw hl eq
@@ -59,6 +59,40 @@ theorem feedback_of_markedCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem 
     rw [round_loop] at fit yes
     rw [CTm.den_ssubst_lab, map, Tree.ret_bind, round_loop]
     exact Pool.UniformSwap.infs_of_checkpoints H (points γ q.2 τ map) (env.trans sub) entry st fit yes
+
+theorem feedback_of_markedCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab k ⊕ I.lab m'))
+    (points : MarkedCuts M t h) :
+    CEqLab (EqSem.poolR T he hi hw hl) L (.fix s t) (h.ssubst (.fix s t')) M := by
+  let i : CTm T Γ ξ k (.lab k) := .stoup
+  have vi : CValidLab K i K := by
+    intro γ x q hq D hD _
+    obtain ⟨O, ho⟩ := q.2.exists_set
+    exact Machine.safeD_retRev (supports_ret_of (Finset.subset_union_right.trans hD)) ⟨O, by rw [ho]; exact hq⟩
+  have ip : MarkedCuts M (withExit i t) h := by
+    intro γ o τ map
+    have same : (withExit i t).den γ = t.den γ := by
+      funext x
+      change Tree.bind (t.den γ x) ((afterExit i m).den γ) = _
+      have back : (afterExit i m).den γ = Tree.ret := by
+        funext z
+        cases z with
+        | inl y => exact Tree.ret_bind _ _
+        | inr a => rfl
+      rw [back, Tree.bind_ret]
+    rw [same]
+    exact points γ o τ map
+  have unif := feedback_of_exitCuts he hi hw hl pure vi ht ht' hh eq hf ip
+  have both := (CEqLab.refl he hw hs).slet unif
+  intro γ x q hx D env part
+  have ok := both γ x q hx D env part
+  change RelAt _ _ _ _ (Tree.bind ((CTm.fix i t).den γ x) (s.den γ))
+    (Tree.bind ((h.ssubst (.fix i t')).den γ x) (s.den γ)) _ at ok
+  rw [CTm.den_ssubst_lab, Tree.bind_assoc] at ok
+  have left : (CTm.fix i t).den γ x = Tree.dagger (t.den γ) x := Tree.bind_ret _
+  have right : ∀ y, (CTm.fix i t').den γ y = Tree.dagger (t'.den γ) y := fun _ => Tree.bind_ret _
+  simp only [left, right] at ok
+  rw [CTm.den_ssubst_lab]
+  exact ok
 
 end Proofs
 

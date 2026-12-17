@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Refinement.UniformSwap.MarkedCuts.Defs
+public import Silmaril.SSA.Refinement.UniformSwap.Joined.Thms
 import Silmaril.Proofs.SSA.Refinement.UniformSwap.MarkedCuts
 
 /-!
@@ -41,9 +42,21 @@ include he hi hw hl pure hs ht ht' hh eq
 
 /-- Uniformity on runs, including possible joint deadlock. Only the
 autonomous divergence argument requires finite branching. -/
-theorem feedback_of_markedCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m'))
-    (points : MarkedCuts M s t h) :
+theorem feedback_of_markedCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab k ⊕ I.lab m'))
+    (points : MarkedCuts M t h) :
     CEqLab (EqSem.poolR T he hi hw hl) L (.fix s t) (h.ssubst (.fix s t')) M :=
   Proofs.feedback_of_markedCuts he hi hw hl pure hs ht ht' hh eq hf points
+
+/-- Alternatively check the composite round that already includes the exit. -/
+theorem feedback_of_exitCuts (hf : LocalDivergence.FiniteBranching I.Mt T.sem (I.lab l ⊕ I.lab m'))
+    (points : MarkedCuts M (withExit s t) h) :
+    CEqLab (EqSem.poolR T he hi hw hl) L (.fix s t) (h.ssubst (.fix s t')) M :=
+  Proofs.feedback_of_exitCuts he hi hw hl pure hs ht ht' hh eq hf points
+
+omit he hi hw hl pure hs ht ht' hh eq in
+/-- Checking the source tree at each input suffices. No guard on the
+exit, projected body, map or observer is needed. -/
+theorem markedCuts_of_joined (joined : ∀ γ x, Pool.UniformSwap.Joined ∅ (t.den γ x)) : MarkedCuts M t h :=
+  fun γ _ _ _ => Pool.UniformSwap.checkpoints_of_joined (joined γ)
 
 end SSA.Designated.Ref.UniformSwap

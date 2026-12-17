@@ -33,7 +33,7 @@ theorem unsound_iff_delay_and_overlap :
     ¬ Sound A R ↔ ∃ x : OuterSquare A R,
       UniformDer.Square (poolEq A) x.K x.M x.M' x.t x.t' x.h ∧
       DelayFailure x.M (.fix x.s x.t) (x.h.ssubst (.fix x.s x.t')) x.h ∧
-      ¬ MarkedCuts x.M x.s x.t x.h := by
+      ¬ MarkedCuts x.M x.t x.h := by
   constructor
   · intro bad
     obtain ⟨x, sq, delay⟩ := unsound_iff_delay.mp bad
