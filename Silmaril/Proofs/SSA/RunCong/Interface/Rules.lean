@@ -1,6 +1,12 @@
 module
 
 public import Silmaril.SSA.RunCong.Interface.Defs
+import Silmaril.SSA.KrishnaswamiGuarded.Thread.PoolValidLoop.Thms
+import Silmaril.SSA.KrishnaswamiPoolLaws.Thread.PoolValidForget.Thms
+import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolValidNames.Thms
+import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeRSeq.Thms
+import Silmaril.SSA.KrishnaswamiErasure.Thread.PoolLeRFork.Thms
+import Silmaril.SSA.KrishnaswamiOpSpecs.Thread.PoolLeRFrame.Thms
 
 /-! Independent proofs for Neel Krishnaswami's §4.15 row 4.
 The two comparisons of a bind share just one intermediate tree. -/
@@ -24,7 +30,7 @@ private theorem anyExit {Q : Post T Y} {J : Post T X} {D c p}
     Pool.ValidRuns I.Mt T.sem (fun D => sumPost Set.univ (J D)) (fun _ => ∅) D c p := by
   apply h.conseq _ (fun _ => subset_rfl)
   rintro d ⟨y | x, r⟩ hr
-  · exact Set.mem_univ _
+  · exact trivial
   · exact hr
 
 variable (hw : NomSepAlg.W1 A W) (hm : ∀ a, I.Mt.PersAct a)

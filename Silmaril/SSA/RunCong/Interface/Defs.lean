@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LawsRuns.Thms
-public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
+public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqSem.Thms
+public import Silmaril.SSA.KrishnaswamiRunSafety.Thread.PoolLeR.Thms
 
 /-!
 # Equality of SC thread trees valid on runs
