@@ -37,7 +37,7 @@ variable {Sg : Specs I.toInterpretation}
 /-- In the moded relation with validity on runs at the partial mode the safety clause is
 `CJudg.SafeRuns`. -/
 theorem _root_.SSA.Ref.CJudg.safeIn_scRuns (j : CJudg T 𝓔) :
-    j.SafeIn (scRunsSafety hE hI hW1 hL hSg) ↔ j.SafeRuns :=
+    SSA.Specified.Ref.CJudg.SafeIn (SSA.Specified.Ref.scRunsSafety hE hI hW1 hL hSg) j ↔ j.SafeRuns :=
   JudgRunsProofs.CJudg.safeIn_scRuns hE hI hW1 hL hSg j
 
 end SafeIn

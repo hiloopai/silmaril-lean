@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiDesignations.Conc.JudgSem.Thms
-public import Silmaril.SSA.KrishnaswamiDesignations.Conc.SafetyRuns.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.JudgSem.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.SafetyRuns.Thms
 
 /- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Conc/JudgSemRuns.lean
    Revision 49fd2e6a887431e970d0ac7d1bf321a7ff42da72.

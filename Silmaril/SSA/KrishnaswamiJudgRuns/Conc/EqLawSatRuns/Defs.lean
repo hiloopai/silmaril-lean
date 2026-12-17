@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqLawSat.Thms
+public import Silmaril.SSA.KrishnaswamiRunOrder.Conc.EqLawSat.Thms
 public import Silmaril.SSA.KrishnaswamiJudgRuns.Conc.JudgSemRuns.Thms
 public import Silmaril.SSA.RunCong.EqSemRunsRules.Thms
 
@@ -27,7 +27,7 @@ def _root_.SSA.SC.EqSemRuns.Sat (E : EqSemRuns T) (Es : EffSem I) (𝓔 : CEffAl
     (b : Bool) : Prop :=
   ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {r r' : CTm T Γ ξ l .reg}
       {P : CAssn T Γ},
-    CLaw 𝓔 Ax (fun j => j.ValidRuns Es) b L r r' P → (scRuns T).ValidReg L r P →
+    SSA.RunOrder.Ref.CLaw 𝓔 Ax (fun j => j.ValidRuns Es) b L r r' P → (scRuns T).ValidReg L r P →
     (scRuns T).ValidReg L r' P → CEqRegRuns E L r r' P
 
 end SSA.Designated.Ref

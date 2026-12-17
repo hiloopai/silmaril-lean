@@ -40,7 +40,7 @@ variable {Sg : Specs I.toInterpretation}
   (hL : ∀ a, I.mach.LocalAct a) (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
 
 theorem JudgRunsProofs.CJudg.safeIn_scRuns (j : CJudg T 𝓔) :
-    j.SafeIn (scRunsSafety hE hI hW1 hL hSg) ↔ j.SafeRuns := by
+    SSA.Specified.Ref.CJudg.SafeIn (SSA.Specified.Ref.scRunsSafety hE hI hW1 hL hSg) j ↔ j.SafeRuns := by
   cases j with
   | reg μ L r P ε => cases μ <;> exact Iff.rfl
   | lab μ L t M => cases μ <;> exact Iff.rfl
