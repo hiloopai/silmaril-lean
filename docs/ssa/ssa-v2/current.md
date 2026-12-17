@@ -18,7 +18,7 @@ together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
 The manuscript comparison uses the [46 notes at `d92c7ea6`](#which-source-files-changed).
-The [public baseline at `4e34867979`](https://github.com/hiloopai/silmaril-lean/commit/4e348679795c6afefdbfa95a795818d6c30079ce)
+The [public baseline at `6c3a5f78a5`](https://github.com/hiloopai/silmaril-lean/commit/6c3a5f78a5901cb480ce2461f054cb02786bf287)
 includes the [SC totality proofs](krishnaswami-total-runs.md) and the
 [lock-level counterexample](comparisons/krishnaswami-pool-levels.md). The
 [RA-R1 release](krishnaswami-ra-erased-runs.md) adds Krishnaswami’s
@@ -63,6 +63,14 @@ at `d92c7ea6` have the same Lean tree
 Its `SSA` root reaches 881 modules. This counts **source imports**.
 The three public releases below cover the seven new proof modules
 since `8d7296f6`. They preserve the earlier APIs.
+
+Of the five other branch tips checked on 17 December 2026, three
+and the `RA-basic` tag are ancestors of this revision. The three
+proof modules added on [`m4`](comparisons/soundness-26b65f27.md)
+have identical bytes here. The alternative
+[`pool-table` model](comparisons/revisions-dec16.md) has one
+separate commit. Its ownership tests differ from the default
+scheduler with run tokens.
 
 The [RA increment at `63e9a0d7`](delta-ra-erased-runs.tsv)
 adds `RA/SafetyRunsErase` to the 879-module source closure.
@@ -267,6 +275,12 @@ Children may also stay live forever. On the standard heap,
 can supply recurrence. From every reachable position, each
 infinite internal path must revisit an orbit of the whole
 configuration arbitrarily late. The reservation may still grow.
+[Finite lock signals](comparisons/lock-budget.md) show why
+arbitrarily long prefixes alone do not suffice. With a detached
+child, one input allows every finite number of marks but no
+infinitely marked run. Another input allows infinitely many
+marks. Every semantic square on that source sends the inputs
+to **distinct** images, so the example still satisfies uniformity.
 
 At `8f748f17` Krishnaswami proposes a new argument in refinement
 §4.15. Record the rest of a run as a script of observer moves
@@ -364,7 +378,7 @@ hypotheses from the general refutations.
 | --- | --- |
 | [Base M9](comparisons/standard-reset.md) | Decide loop elimination of a precise reset under the five standard contracts and the empty equation table. Local removal fails, but its separating observer accepts loops with derivable round premises. |
 | [Threaded S8](comparisons/partial-outer.md) | Partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires `forkJoin` or `forkFirst` even with both lock cancellations and every exchange. Decide the full table. [One total typing suffices](../guides/ssa-heap-total.md). |
-| [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes, choice and absorption across free separately. Exchange across free fails. |
+| [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes and choice separately. Exchange across free fails. [Absorption across free](comparisons/havoc-derivations.md#free-absorption-is-independent) is semantically valid but underivable at either flag even in the full original concurrent heap table. The counterexample uses a precise predicate over at most three cells. |
 
 For directional S7 tests, the [constructor matrix](../guides/ssa-thread-s7.md#cder)
 distinguishes the open typing questions for fork-fork, fork-past and
@@ -869,12 +883,12 @@ At `159258dd064e7c4fbffc2023d795a84327b6c3e7`, Krishnaswami
 [derives the heap equation](krishnaswami-shared-runs.md) using
 `NoDetRo`. His revised `prog3_ctxEqR_order_laws` therefore needs
 **no** invariant premise. In the public `990f4482` version of
-that example, the premise is still part of the type. To recover
-the new conclusion at either flag, import
-`Silmaril.SSA.KrishnaswamiSharedRuns.Std.EqExample.Thms`
-as well and apply the general theorem to
-`SSA.V014e1d3a.SC.Std.prog3_eq_noRo b`. Each check is vacuous
-since `SSA.Ref.CRuleD16.NoDetRo` excludes all three rules.
+that example, the premise is still part of the type. Import
+[`Silmaril.SSA.KrishnaswamiSharedContexts.Thms`](comparisons/krishnaswami-shared-contexts.md)
+for `SSA.V014e1d3a.SC.Std.prog3_ctxEqR_order_laws` with no
+premise. For any derived region equation at either flag,
+`SSA.StandardClosedRuns.CEq.ctxEqR_std_order_laws d` drops
+all three guards.
 The `159258dd` revision changes nine Lean
 files, the layout and two notes. The Lean and notes trees are
 `7e7fdff2c9cec6778f7f50832ed850c787a7c332` and
