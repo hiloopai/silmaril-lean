@@ -61,6 +61,8 @@ fourteen thread laws and excludes exchanging two acquisitions.
    by ordinal rank and infinitely marked states pass all tests.
    There are finitely many internal outcomes up to permutations
    fixing the current known names. The observer may branch infinitely.
+   For permutations moving known names, see [renaming the open
+   order together with its observer](run-equivariance.md).
    This maximum lets a total local prefix [move ahead of the
    observer][advance] even for a family of tests.
 4. [Thread rules][threads] use this argument for fork-first and

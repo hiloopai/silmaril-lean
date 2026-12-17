@@ -25,6 +25,26 @@ observations and supplies the instance without a loop premise. The
 records the source blobs and distinguishes his proofs from
 Silmaril’s typing bridges and client.
 
+## Effects on SC runs
+
+The [SC effect guide](../../docs/ssa/ssa-v2/krishnaswami-run-effects.md)
+indexes Neel Krishnaswami’s eight effect modules at
+`8534662a670c931932688fa01a0e2080c3c3ea1b`. The Git trees are
+`e2f9baa90b9ce8ebb9ccbc5750efceea175dee02` for `lean/` and
+`b510a33a7292d7c911201232dda04f4e37b17ee9` for `notes/`.
+Silmaril supplies the comparison with its earlier implementation
+of §7, the heap-lock threshold and the clients. It also formalizes
+Krishnaswami’s example in §7.10 (L10) at
+`3568018a128efd93f37f645baf815da429f49370` (same Lean tree,
+notes tree `e5752e55c3eb8ba13ca14422215f6f352242f59f`).
+
+The same import includes his ninth module, `lean/SSA/SC/Thread/EffRBind.lean`,
+at `94785256fc1e5de0db30162f6e0627b0279c56d8`. The Git trees are
+`44ff47e46ec93c3f8650e7c0e628cbe461801766` for `lean/` and
+`b0ba5e05d47ac7fef2efc116e3ae2e28e752965f` for `notes/`.
+Silmaril supplies the principal stop rule and partial stoup substitution
+for input effects satisfying `det → ro`.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)
