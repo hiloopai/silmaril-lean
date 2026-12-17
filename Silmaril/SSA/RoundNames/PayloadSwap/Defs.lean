@@ -43,6 +43,11 @@ noncomputable def sources (w : A) (T : Table A) : Finset (Slot A) := by
 def Eligible (w v : A) (K : Finset (Slot A)) (T : Table A) : Prop :=
   ∀ i ∈ K, ∀ Q r, Holds T i Q r → Admissible w v Q r
 
+/-- Every transferable payload has a formula omitting the secret.
+Held and running entries impose no condition. -/
+def Flexible (w : A) (T : Table A) : Prop :=
+  ∀ i Q r, Holds T i Q r → w ∉ supp Q
+
 /-- Apply the substitution only in the designated slots. -/
 noncomputable def atSlot (w v : A) (K : Finset (Slot A)) (i : Slot A) (r : Payload A) :=
   if i ∈ K then replace w v r else r
