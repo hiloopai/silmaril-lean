@@ -96,6 +96,13 @@ theorem full_of_token {p q : APart A Fam Fml} (tok : q ∈ atTok Fml 1 l Q V) (s
     ∃ t, p.1.2.val l = some (ACell.full Q t) :=
   Proofs.full_of_token tok sub
 
+omit [DecidableEq A] [Infinite A] in
+/-- Recover visibility at the physical names after freshening a path. -/
+theorem visible_of_rename (π : FinPerm A) {m : Mem A} {l : A} {V : RA.View A} {hist : Hist A}
+    (e : (π • m).val (π l) = some ⟨hist⟩) (vis : Visible (π l) hist (π • V)) :
+    ∃ h, m.val l = some ⟨h⟩ ∧ Visible l h V :=
+  Proofs.visible_of_rename π e vis
+
 /-- Whole-token visibility uses only the world's product, atomic reserve and
 publication witnesses. In particular this works with ghost kinds and stronger
 local clauses for atomic operations. -/

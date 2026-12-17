@@ -74,20 +74,9 @@ theorem reaches_visible (fit : Mixed.Fits r Q Sp g w)
     rw [show u.cfg.2 = π • d.2 from congrArg Prod.snd ec, Views.smul_view]
   change u.mem.val (π v.1) = some ⟨hist⟩ at e
   change Visible (π v.1) hist (u.cfg.2.view (π • i)) at vis
-  rw [em, FMap.smul_val, FinPerm.inv_apply_self] at e
-  cases h : n.val v.1 with
-  | none => rw [h] at e; cases e
-  | some cell =>
-    rw [h] at e
-    have eh : π • cell.val = hist := congrArg Excl.val (Option.some.inj e)
-    rw [← eh, ev] at vis
-    refine ⟨cell.val, rfl, fun t b hb => ?_⟩
-    have msg : (π • cell.val).msg t = some (π • b) := by rw [Hist.smul_msg, hb]; rfl
-    obtain ⟨ts, le⟩ := vis _ _ msg
-    rw [RA.View.smul_ts_apply] at ts
-    refine ⟨ts, fun a => ?_⟩
-    have lt : (π • b.2).ts (π a) ≤ (π • d.2.view i).ts (π a) := le (π a)
-    simpa only [RA.View.smul_ts_apply] using lt
+  rw [em] at e
+  rw [ev] at vis
+  exact visible_of_rename π e vis
 
 theorem agreement (fit : Mixed.Fits r Q Sp g w) : Matches w.cfg w.mem := by
   rintro d n path i (k | (_ | _ | _ | _)) a κ hn <;> try exact trivial
@@ -177,7 +166,7 @@ theorem exact_of_world (fit : Mixed.Fits r Q Sp g w) : Exact w.cfg w.mem := by
   have up := projection hQ hSp fit
   have low := sc_below (𝔸 := A) F El
   have he := sc_equivariant (𝔸 := A) F El
-  exact ⟨hn, low.not_faults he hn, agreement hQ hSp fit, out_eq_of_projection up (.refl ..) hn,
+  exact ⟨hn, low.not_faults he hn, agreement hQ hSp fit, up, out_eq_of_projection up (.refl ..) hn,
     up.deadlocks (pool_not_blocked F El) (.refl ..), low.deadlocks he (sc_not_blocked F El) hn⟩
 
 end SSA.MixedWholeCAS.Proofs

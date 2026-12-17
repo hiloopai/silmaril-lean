@@ -58,6 +58,7 @@ structure Exact {I X : Type} [Nominal A X] {El : I → Type} [∀ i, Nominal A (
   ra : ¬ RPoolFaults (pool A F El) c m
   scSafe : ¬ (sc A F El).PoolFaults c.1 (erase m)
   agrees : Matches c m
+  projects : Projection (pool A F El) (sc A F El) erase (RPoolReaches (pool A F El) c m)
   outcomes : (outR (pool A F El) c m).map (fun O => Option.map (over A).eraseRun '' O) =
     (sc A F El).withSched.out (run c.1) (erase m)
   deadlocks : RPoolDeadlocks9BA (pool A F El) c m ↔ (sc A F El).PoolDeadlocks c.1 (erase m)

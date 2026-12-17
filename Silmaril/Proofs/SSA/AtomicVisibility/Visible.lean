@@ -119,6 +119,25 @@ theorem full_of_token {p q : APart A Fam Fml} (tok : q ∈ atTok Fml 1 l Q V) (s
   rw [eq] at sub
   exact ⟨c.t0, acell_full_sub sub⟩
 
+omit [DecidableEq A] [Infinite A] in
+theorem visible_of_rename (π : FinPerm A) {m : Mem A} {l : A} {V : RA.View A} {hist : Hist A}
+    (e : (π • m).val (π l) = some ⟨hist⟩) (vis : Visible (π l) hist (π • V)) :
+    ∃ h, m.val l = some ⟨h⟩ ∧ Visible l h V := by
+  rw [FMap.smul_val, FinPerm.inv_apply_self] at e
+  cases eh : m.val l with
+  | none => rw [eh] at e; cases e
+  | some c =>
+    rw [eh] at e
+    have ec : π • c.val = hist := congrArg Excl.val (Option.some.inj e)
+    rw [← ec] at vis
+    refine ⟨c.val, rfl, fun t b hb => ?_⟩
+    have msg : (π • c.val).msg t = some (π • b) := by rw [Hist.smul_msg, hb]; rfl
+    obtain ⟨ts, le⟩ := vis _ _ msg
+    rw [RA.View.smul_ts_apply] at ts
+    refine ⟨ts, fun a => ?_⟩
+    have lt : (π • b.2).ts (π a) ≤ (π • V).ts (π a) := le (π a)
+    simpa only [RA.View.smul_ts_apply] using lt
+
 /-- Pull the physical assertion back through the outcome binder. -/
 private theorem unrename {y : A} {U : RA.View A} {hist : Hist A} {B' : Finset A}
     (he : Res.mk B (l, V, m) = Res.mk B' (y, U, m'))
@@ -128,20 +147,9 @@ private theorem unrename {y : A} {U : RA.View A} {hist : Hist A} {B' : Finset A}
   have el : π l = y := congrArg Prod.fst eq
   have ev : π • V = U := congrArg (fun a => a.2.1) eq
   have em : π • m = m' := congrArg (fun a => a.2.2) eq
-  rw [← em, ← el, FMap.smul_val, FinPerm.inv_apply_self] at e
-  cases eh : m.val l with
-  | none => rw [eh] at e; cases e
-  | some c =>
-    rw [eh] at e
-    have ec : π • c.val = hist := congrArg Excl.val (Option.some.inj e)
-    rw [← el, ← ev, ← ec] at vis
-    refine ⟨c.val, rfl, fun t b hb => ?_⟩
-    have msg : (π • c.val).msg t = some (π • b) := by rw [Hist.smul_msg, hb]; rfl
-    obtain ⟨ts, le⟩ := vis _ _ msg
-    rw [RA.View.smul_ts_apply] at ts
-    refine ⟨ts, fun a => ?_⟩
-    have lt : (π • b.2).ts (π a) ≤ (π • V).ts (π a) := le (π a)
-    simpa only [RA.View.smul_ts_apply] using lt
+  rw [← em, ← el] at e
+  rw [← el, ← ev] at vis
+  exact visible_of_rename π e vis
 
 /-- If the postcondition gives the caller the whole token of its result,
 visibility holds for the actual returned location, view and memory, without
