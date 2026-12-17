@@ -3,6 +3,7 @@ module
 import Silmaril.SSA.KrishnaswamiPoolLazySeen.Thms
 import Silmaril.SSA.KrishnaswamiUnifPrefix.Thread.PoolLazy.Thms
 import Silmaril.SSA.KrishnaswamiDec16.Conc.Mach.Thms
+import Silmaril.SSA.KrishnaswamiDec16.Std.HeapAlongSteps.Thms
 import Silmaril.SSA.Krishnaswami.Model.Heap.Algebra.Thms
 import Silmaril.SSA.KrishnaswamiDec16.Std.Thr.Thms
 import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridge.Thms
@@ -164,6 +165,38 @@ theorem lazyReply :
     cases h with
     | mk hf he hm hf' hd => exact EMove.mk hf he hm hf' hd
   exact lift _ _ enabledReply
+
+abbrev root : Outside := Cfg.one Tbl.nil 0 (Tree.ret ()) emp none
+
+/-- Initialize with both fixed and remembered names. Publishing the real root's
+return and resuming it reaches the new observer state. -/
+theorem initializedReply :
+    Start lazyObserver {0, 4} Tbl.nil 0 emp none (.inl source) ∧
+    (sys M sem lazyObserver).Reach ({0, 4}, root, .inl source)
+      ({0, 4} ∪ {1}, cleared, .inl target) := by
+  have pers := Ref.ModelD16.mt_persAct (I := Std.modelD16 ℕ) Std.localActD16 Heap.w1
+  have named : lazyObserver.Named {0} :=
+    Env.Named.lazy Heap.w1 pers Std.mt_equivariantD16 Std.mt_noInventD16 (Std.thrD16 ℕ).sem_smul
+      (fun _ _ _ _ _ _ => trivial) (SSA.Pool.Env.still_named (by simp [NomSepAlg.supp_emp]))
+      (fun _ _ _ h => h) (fun _ _ _ => (Finset.map_empty _).symm)
+  constructor
+  · exact ⟨named.mono (by simp), by simp, Tbl.supports_nil, by simp [NomSepAlg.supp_emp],
+      fun _ h => (nomatch h), fun π hp => congrArg Sum.inl (startSupport {0, 4} π hp)⟩
+  · have part : lazyObserver.part (.inl source) = emp := rest_part_start (M := M) (sem := sem)
+      (E := E) (G := {0}) (hid := fun _ => ∅) (Rs := allowed) (F := fun _ => False) .unit {0, 4}
+    have fit : FitsAt sem root (lazyObserver.part (.inl source)) emp := by
+      rw [part]
+      exact fitsAt_one (join_emp emp)
+    have step : Step M sem root (lazyObserver.part (.inl source)) 0 ∅ ∅ returned := by
+      rw [show returned = (root.dropThr 0).putOut 0 () emp from
+        (Cfg.one_dropThr_putOut Tbl.nil 0 (Tree.ret ()) emp emp none ()).symm]
+      exact .ret (FMap.val_single_self ..)
+    have h := EStep.mk (part := lazyObserver.part) (q := .inl source) (D := {0, 4})
+      fit step (Finset.disjoint_empty_left _)
+    change (sys M sem lazyObserver).step ({0, 4}, root, .inl source)
+      ({0, 4} ∪ ∅ ∪ supp (emp : Heap ℕ), returned, .inl source) at h
+    rw [NomSepAlg.supp_emp, Finset.union_empty, Finset.union_empty] at h
+    exact .tail (.single (.inl h)) (.inr ⟨false, lazyReply⟩)
 
 end
 end SSA.V93091d3d.SC.Pool.Examples

@@ -10,7 +10,8 @@ underlying observer hide names from the threads of the rest of a loop.
 His [revised definitions][defs] and [proofs][thms] are from
 `lean/SSA/SC/Thread/PoolLazy.lean` at
 `93091d3d380baefbd3b15e7991c3e9470559925d`.
-He credits model assistance on proofs of his statements.
+Krishnaswami fixed the changes to the statements and credits model
+assistance on the proofs. The revision is dated 2026-12-17.
 Silmaril supplies the versioned headers, [comparison theorems][compare],
 examples and checks. The [tenth-pass observer][old] remains available.
 
@@ -102,6 +103,9 @@ original `G`. `hiddenReply` blocks the revised move when 0 is hidden.
 With empty `hid`, `enabledReply` and `lazyReply` consume a real outbox
 result beside a fitting standard SC pool. They check one move from
 the specified outbox, including freshness and the fit after the move.
+`initializedReply` reaches the successor by returning and then taking
+the result. It proves `Start` at known names `{0, 4}` with an empty
+table and a one-thread pool. This start already remembers 4.
 
 ## Boundary at this pin
 
@@ -127,7 +131,8 @@ The earlier `PoolLazy` is byte-identical to that at
 The [name table][names] maps 37 versioned and 10 reused declarations,
 plus 20 constructors, projections and recursors. The narrow import is
 `Silmaril.SSA.KrishnaswamiPoolLazySeen.Thread.PoolLazy.Thms`.
-The unchanged map, held-cell, table and permutation helpers retain
+All 177 imported SSA files and the three build inputs are unchanged.
+The map, held-cell, table and permutation helpers retain
 their historical owners.
 
 The [checker][check] compares restored declaration scripts and
