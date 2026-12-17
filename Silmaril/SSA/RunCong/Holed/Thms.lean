@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.RunCong.Holed.Defs
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqPoolHoles.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.SafetyRuns.Thms
+public import Silmaril.SSA.RunEffects.Typing.Thms
 import Silmaril.Proofs.SSA.RunCong.Holed.Validity
 
 /-!
@@ -83,5 +84,30 @@ theorem SafeRel.ValidReg.has_runs (h : (scRuns T).ValidReg L r P) :
     Pool.Fill.HasRuns I.Mt T.sem (regTy L P) ∅ (regFill r) :=
   ⟨regFill_supports r, fun _ γo D p _ hγ hp hm =>
     (scRuns_validReg.mp h) γo.1 (p, γo.2) hm D (supp_env_subset hγ) hp⟩
+
+private theorem supp_arg {γ : I.env Γ} {D : Finset 𝔸} (o : Obs) (h : supp γ ⊆ D) :
+    supp (γ, o) ⊆ D := by
+  simpa only [supp_prod, Obs.supp_eq, Finset.union_empty] using h
+
+/-- The obligation token carries no names, so the hole test is also sufficient. -/
+theorem regFill_hasRuns_iff :
+    Pool.Fill.HasRuns I.Mt T.sem (regTy L P) ∅ (regFill r) ↔ (scRuns T).ValidReg L r P :=
+  ⟨fun h γ q hm D hγ hp => h.2 PUnit.unit (γ, q.2) D q.1 (Finset.empty_subset D)
+    (supp_arg q.2 hγ) hp hm,
+    SafeRel.ValidReg.has_runs⟩
+
+variable {r' : CTm T Γ ξ l .reg}
+
+/-- Convert a pointwise order of region denotations into the existing order of fillings. -/
+theorem _root_.SSA.RunEffects.RegLe.leR_runs (h : RunEffects.RegLe r r' P) :
+    Pool.Fill.LeR I.Mt T.sem (regTy L P) ∅ (regFill r) (regFill r') :=
+  fun _ γo D p _ hγ hp hm => h γo.1 (p, γo.2) hm D (supp_env_subset hγ) hp
+
+/-- Comparison at the region hole is exactly comparison at the precondition. -/
+theorem regFill_leR_iff :
+    Pool.Fill.LeR I.Mt T.sem (regTy L P) ∅ (regFill r) (regFill r') ↔ RunEffects.RegLe r r' P :=
+  ⟨fun h γ q hm D hγ hp => h PUnit.unit (γ, q.2) D q.1 (Finset.empty_subset D)
+    (supp_arg q.2 hγ) hp hm,
+    RunEffects.RegLe.leR_runs⟩
 
 end SSA.Designated.Ref
