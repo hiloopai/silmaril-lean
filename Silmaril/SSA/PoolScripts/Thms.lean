@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.PoolScripts.Defs
 import Silmaril.Proofs.SSA.PoolScripts.Names
+import Silmaril.Proofs.SSA.PoolScripts.Pass
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, SC Unif §4.15 (T1–3).
 See the [guide](../../../docs/ssa/ssa-v2/comparisons/pool-scripts.md). -/
@@ -56,5 +57,46 @@ theorem event_agrees (h : Visible w D) (hi : w.active i)
     (w.line i).made.map π.toEmbedding = (w.line i).made.map ρ.toEmbedding ∧
       π • (w.line i).label = ρ • (w.line i).label :=
   Proofs.event_agrees h hi he
+
+variable {S : ActSig.{u}} [∀ k, Nominal A (S.Ret k)]
+
+variable {M : Machine A S W} {sem : F → Set (Part A W F)} {E : Pool.Env A W F X}
+  {s t : Core A S W F X} {g : Part A W F} {e : Line A W F X}
+  {allow : FinPerm A → Prop} {xs : ℕ → Core A S W F X} {ps : ℕ → FinPerm A}
+  {q : ℕ → Side S E}
+
+omit [Nominal A X] in
+/-- Exact decomposition of a stretch ending in one move of the observer. -/
+theorem pass_iff {Q : Type u} (f : Q → Part A W F)
+    (mv : Q → Finset A → Finset A → MvLbl A W F X → Q → Prop) (b : Option Bool) {a a' : Q} :
+    (∃ r, Relation.ReflTransGen (EStep M sem f) (s.withEnv a) r ∧
+      EMove sem f mv r (t.withEnv a')) ↔
+    ∃ B N l, mv a B N l a' ∧ Pass M sem s (f a) ⟨B, N, l, b⟩ t (f a') :=
+  Proofs.pass_iff f mv b
+
+/-- Every script letter is realized by actual selected steps followed by one marked move. -/
+theorem Play.step (h : Play M sem w D allow xs ps) (hi : w.active i) :
+    let T := sys M sem (w.env D allow)
+    ∃ r, T.SReach ((xs i).withEnv (ps i • w.atPos D i)) r ∧
+      T.move r true ((xs (i+1)).withEnv (ps (i+1) • w.atPos D (i+1))) :=
+  Proofs.play_step h hi
+
+/-- Every finite prefix reaches its displayed cursor. -/
+theorem Play.reach (h : Play M sem w D allow xs ps) {n : ℕ}
+    (live : ∀ i < n, w.active i) :
+    (sys M sem (w.env D allow)).Reach ((xs 0).withEnv (w.atPos D 0))
+      ((xs n).withEnv (ps n • w.atPos D n)) :=
+  Proofs.play_reach h live
+
+/-- An endless play is an infinite marked run of the tester. -/
+theorem Play.inf (h : Play M sem w D allow xs ps) (live : ∀ i, w.active i) :
+    (sys M sem (w.env D allow)).Inf ((xs 0).withEnv (w.atPos D 0)) :=
+  Proofs.play_inf h live
+
+/-- The entire prefix uses the same images of visible names as its final cursor. -/
+theorem Play.agree (h : Play M sem w D allow xs ps) {j : ℕ} (hij : i ≤ j)
+    (live : ∀ k, i ≤ k → k < j → w.active k) :
+    ∀ a ∈ w.seen D i, ps i a = ps j a :=
+  Proofs.play_agree h hij live
 
 end SSA.PoolScripts

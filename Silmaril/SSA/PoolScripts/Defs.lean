@@ -87,4 +87,64 @@ abbrev Script.literal (w : Script A W F X) (D : Finset A) := w.env D (· = 1)
 /-- Equivariant test for the order on runs. -/
 abbrev Script.test (w : Script A W F X) (D : Finset A) := w.env D (fun π => ∀ a ∈ D, π a = a)
 
+
+variable {S : ActSig.{u}} [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
+
+/-- Change names in one template. The ambient mark does not change. -/
+def Line.rename (e : Line A W F X) (π : FinPerm A) : Line A W F X :=
+  ⟨e.made.map π.toEmbedding, e.learnt.map π.toEmbedding, π • e.label, e.outside⟩
+
+/-- Pool and scheduler knowledge. The environment state is supplied separately. -/
+abbrev Core (A : Type u) (S : ActSig.{u}) (W F X : Type u) := Finset A × Cfg A S W F X
+
+/-- Install an environment state beside the pool. -/
+def Core.withEnv {Q : Type u} (s : Core A S W F X) (q : Q) := (s.1, s.2, q)
+
+/-- An arbitrary finite stretch of selected-pool steps beside one unchanged part. -/
+def Steps (M : Machine A S W) (sem : F → Set (Part A W F)) (g : Part A W F)
+    (s t : Core A S W F X) : Prop :=
+  Relation.ReflTransGen (fun x y : Core A S W F X =>
+    EStep M sem id (x.withEnv g) (y.withEnv g)) s t
+
+/-- One visible letter after zero or more selected steps. This retains the
+two fits, the exact label, name freshness and the scheduler's actual update. -/
+def Pass (M : Machine A S W) (sem : F → Set (Part A W F)) (s : Core A S W F X)
+    (g : Part A W F) (e : Line A W F X) (t : Core A S W F X) (g' : Part A W F) : Prop :=
+  ∃ r z, Steps M sem g s r ∧ FitsAt sem r.2 g z ∧ Move sem r.2 g e.label t.2 g' ∧
+    Fits sem t.2 g' ∧ Disjoint e.made (r.1 ∪ supp z.1) ∧ t.1 = r.1 ∪ e.learnt ∪ supp z.1
+
+/-- Consistent renamings and pool states on a finite word or an infinite stream.
+Each next renaming agrees with the previous one on the current cursor. -/
+structure Play (M : Machine A S W) (sem : F → Set (Part A W F)) (w : Script A W F X)
+    (D : Finset A) (allow : FinPerm A → Prop) (xs : ℕ → Core A S W F X)
+    (π : ℕ → FinPerm A) : Prop where
+  start : π 0 = 1
+  allowed : ∀ i, w.active i → allow (π (i+1))
+  glue : ∀ i, w.active i → π i • w.atPos D i = π (i+1) • w.atPos D i
+  pass : ∀ i, w.active i → Pass M sem (xs i) (π i • w.frame i) ((w.line i).rename (π (i+1)))
+    (xs (i+1)) (π (i+1) • w.frame (i+1))
+
+/-- The private witnesses that justify the script's events, kept *outside*
+the tester. The selected pool owns the shared table. -/
+abbrev Side (S : ActSig.{u}) (E : Pool.Env A W F X) := Cfg A S W F X × Part A W F × E.Q
+
+/-- A classified side event. Taking a sibling's outbox entry is a quiet
+ambient event via `BsEnv.take`. -/
+def Source (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (x : Side S E) (e : Line A W F X) (y : Side S E) : Prop :=
+  match e.outside with
+  | none => BsThr M sem E x e.made e.learnt e.label y
+  | some b => BsEnv sem E x e.made e.learnt e.label b y
+
+/-- Replay evidence for a sibling and the outside environment. No selected
+tree, selected steps or selected part occur in this certificate. -/
+structure Backing (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (w : Script A W F X) (q : ℕ → Side S E) : Prop where
+  frame : ∀ i, (q i).2.1 = w.frame i
+  source : ∀ i, w.active i → Source M sem E (q i) (w.line i) (q (i+1))
+
+/-- Infinitely many *ambient* marks. Script marks on siblings do not count. -/
+def Script.marked (w : Script A W F X) : Prop :=
+  ∀ i, ∃ j, i ≤ j ∧ (w.line j).outside = some true
+
 end SSA.PoolScripts
