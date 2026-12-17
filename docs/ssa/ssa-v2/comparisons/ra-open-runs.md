@@ -71,14 +71,13 @@ They preserve internal steps, bottom and marked moves coinductively.
 
 [Neel Krishnaswami][credit] proposes three **closed** partial triples in
 `notes/concurrent/total-runs.md` §5.2 at
-`d92c7ea60350d4e818fe68f39d23bc43f1a14b41`. The inputs are SC pool
-validity, closed region validity and a standard derivation, respectively.
+`d92c7ea60350d4e818fe68f39d23bc43f1a14b41`. The
+[checked targets][targets] start from SC pool validity, closed region
+validity and a standard derivation, respectively.
 The [pool theorem](closed-over.md#choose-a-result) starts with empty
 tokens, an empty stop post, a current view on the owned memory and
-an idle frame. For the [typed conclusions](ra-erased-runs.md),
-apply `RAErasedRuns.run_triple` to the validity given by
-`RAErasedRuns.region_iff` or `RAErasedRuns.standard` and supply the
-entry assertion at `obs(⊤, ∅)`. The native triple needs no I0 premise.
+an idle frame. The [typed conclusions][typed] use the entry assertion
+at `obs(⊤, ∅)`. The native triple needs no I0 premise.
 
 | Question | Guarantee |
 | --- | --- |
@@ -154,5 +153,7 @@ and `lean/SSA/SC/Thread/PoolHolesRuns.lean` at
 [defs]: ../../../../Silmaril/SSA/RAOpenRuns/Order/Defs.lean
 [order]: ../../../../Silmaril/SSA/RAOpenRuns/Order/Thms.lean
 [returns]: ../../../../Silmaril/SSA/RAOpenRuns/Returns/Thms.lean
+[targets]: ../../../../tests/ssa/krishnaswami/RAEndTargets.lean
+[typed]: ../krishnaswami-ra-erased-runs.md#which-native-conclusions-follow
 [context]: ../../../../Silmaril/SSA/RAOpenRuns/Context/Thms.lean
 [client]: ../../../../tests/ssa/ra-open-runs/Client.lean
