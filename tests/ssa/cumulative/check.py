@@ -161,6 +161,54 @@ PINS = {
         "74f5cb24fbdf3dd8a622292b6ff2cfd7bfcdb26c9a179d176d4df7cbb1d17bcb",
         tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
     ),
+    "79f482db": Inventory(
+        21353, 3349, 38534,
+        "6f09ac038725b219e11615e21a294857a652c31c87fcf29c6430bf07a2432a6b",
+        "262114ed1612de849141bc6c47637125e43adbec5eb6af2f5a6805c84a8dc1ac",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "85664de6": Inventory(
+        21358, 3353, 38539,
+        "404aaf2856097f8dcfd97dc8a9a262116113ac73a199da248b7d27960e29ea1b",
+        "71a26ba513f1fd90005134d5285257b9e1e433e42b51e1213f19513abf1baf80",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "12a1dcfa": Inventory(
+        21367, 3353, 38550,
+        "8429c4e8bcaeb136fe237813da83d178766dd5f029e043ab7a7c3a6bc48179e9",
+        "36183180a3d16528cbad1d2157c481eec413cbffbea720683abaf5c02f7e3eca",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "e0e5f17e": Inventory(
+        21368, 3353, 38551,
+        "94930bd39a8034651375936ea6b16bfe86b24e03023d03b2060a69603ebd0939",
+        "936438e987025a0b3a0db916ff5dcbc155ec27915175deac9820daa24267ec75",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "c44d1a9d": Inventory(
+        21369, 3353, 38552,
+        "33dcb556057d3bf0bcd5cb82c30b7cbe30217c510018b3a5deba0af9f57f3e00",
+        "c1c29720d19714c4b6a6254262acbca535a33d491de7553bb33a5a78ad17a869",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "2d0080c6": Inventory(
+        21551, 3359, 38790,
+        "cdf1131fa127ae8571a0f1639cb8f972344d78e71b3971840f7a57862351439d",
+        "7deb99e57cc934fbb18944e8d1049efeae258d6a242eb506a2f2d4d6f2aaa978",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "77bedd6d": Inventory(
+        21552, 3359, 38791,
+        "3452a5a13842fb46f927c09b8969dbacafd406b11434f67372fcfe6d1cf5013e",
+        "ad80c3ec57a6aac2185ec3348016830457fe017df0df56327bf18078007789be",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "4e6bef02": Inventory(
+        21570, 3360, 38826,
+        "08420014ea8500af64b07c86e0c602e78c063542eb0f3b263746c43e97e919ca",
+        "01d3188f95467fa1822924eaefe5b2b4f292380237ec72a5b3c77b8688b25cf9",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
 }
 EQUAL = {"same", "defeq"}
 PROOF_HELPERS = {"SSA.Alg.presAct.eq_1", "SSA.Tm.up.eq_1", "SSA.Tm.up.eq_7", "SSA.Tm.up.eq_8"}

@@ -18,7 +18,9 @@ and the [liberal merge](../../../docs/ssa/ssa-v2/krishnaswami-6807f849.md)
 add two each. The [simulation with counted steps](../../../docs/ssa/ssa-v2/krishnaswami-710257e1.md)
 adds one. The [forward simulation and guarded merge](../../../docs/ssa/ssa-v2/krishnaswami-eacde6ef.md)
 and [the correction to partial equivariance](../../../docs/ssa/ssa-v2/krishnaswami-pe-known.md)
-add [six inventories](merge-pins.tsv). These observer editions
+add [six inventories](merge-pins.tsv). The
+[probe-chain and continuation proofs](../../../docs/ssa/ssa-v2/krishnaswami-4e6bef02.md)
+add [eight](probe-pins.tsv). These observer editions
 use the same 113 rules. The instructions select
 the permanent import for each pin.
 
@@ -70,7 +72,7 @@ while read -r commit lean_tree notes_tree; do
     pin=$first
     break
   fi
-done < "$t/merge-pins.tsv"
+done < <(cat "$t/merge-pins.tsv" "$t/probe-pins.tsv")
 suffix=-${pin:0:8}
 exporter=export
 m=Silmaril.SSA.Krishnaswami2cf150ea.Thms
@@ -110,12 +112,21 @@ case "$pin" in
   5da8f37b4476efb6f8698b5d7f752c82c8b15273|\
   c314fd3e43d75001809225c02af0b151f555c373|\
   e4af7af9c2c80e8a1127c424e6398732ed3f78bd|\
-  eacde6ef2bf24484bb990e54ee63f9546111c73c)
+  eacde6ef2bf24484bb990e54ee63f9546111c73c|\
+  79f482db6a92dbb0509b36a24a5344ffa65aabf9|\
+  85664de666a61232c550a7f2165b318791325720|\
+  12a1dcfa25edb35efda91b7370db4d45d2fa11b1|\
+  e0e5f17e43374716da33145316c1971267c7fd24|\
+  c44d1a9d3a0624998e63e1219a4112ad1ee31bd5|\
+  2d0080c609ab86c94ceec0991a2a93b69b488fdf|\
+  77bedd6d476ff1e4d0703cf224f424498ba00d88|\
+  4e6bef02fc7818ad1ba39a0316a1411f8fb6bed8)
     exporter=export-113
     maps+=("$t/f103e7f4.tsv" "$t/1eb1e67f.tsv")
     for edition in 93091d3d c89fc0e2 75aa5910 2a3fbcd1 35c1ddb8 4648594c \
                    292a0645 2e3b0cdc dd41cec8 6807f849 710257e1 \
-                   9a240ab8 c5ae4fbf 5da8f37b c314fd3e e4af7af9 eacde6ef; do
+                   9a240ab8 c5ae4fbf 5da8f37b c314fd3e e4af7af9 eacde6ef \
+                   79f482db 85664de6 12a1dcfa e0e5f17e c44d1a9d 2d0080c6 77bedd6d 4e6bef02; do
       maps+=("$t/$edition.tsv")
       if [[ $suffix == "-$edition" ]]; then break; fi
     done
@@ -123,6 +134,7 @@ case "$pin" in
       93091d3d|292a0645|2e3b0cdc|710257e1) root=$edition ;;
       9a240ab8|c5ae4fbf|5da8f37b|c314fd3e) root=c314fd3e ;;
       e4af7af9|eacde6ef) root=$edition ;;
+      79f482db|85664de6|12a1dcfa|e0e5f17e|c44d1a9d|2d0080c6|77bedd6d|4e6bef02) root=4e6bef02 ;;
       dd41cec8|6807f849) root=6807f849 ;;
       c89fc0e2|75aa5910|2a3fbcd1) root=2a3fbcd1 ;;
       35c1ddb8|4648594c) root=4648594c ;;
@@ -170,7 +182,8 @@ edition adds its own list of families
 [710257e1](families-710257e1.txt),
 [c314fd3e](families-c314fd3e.txt),
 [e4af7af9](families-e4af7af9.txt),
-[eacde6ef](families-eacde6ef.txt)). Every theorem header in
+[eacde6ef](families-eacde6ef.txt),
+[4e6bef02](families-4e6bef02.txt)). Every theorem header in
 these directories must be publicly imported. It checks the
 module and declaration counts and follows private proof dependencies
 for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
@@ -405,6 +418,28 @@ EXPECTED
 )
 ```
 
+### Does the earlier move condition suffice?
+
+At `77bedd6d` omit the changes to the inherited-move case and
+its dependents. The comparison must reject **both** changed
+propositions. The earlier case is sufficient in one direction
+by [`restrictBase`](../../../Silmaril/SSA/KrishnaswamiForwardGuard/Comparison/Thms.lean).
+That implication does not identify the two statements.
+
+```bash
+test "${pin:0:8}" = 77bedd6d
+grep -F givenChainOk "$t/77bedd6d.tsv" > "$out/omitted.tsv"
+if lake env "$out/check" verify-77bedd6d "$out/source.jsonl" \
+    "${maps[@]:0:26}" "$out/omitted.tsv" "$m" > "$out/wrong.tsv" 2> "$out/error"; then exit 1; fi
+grep -F '2 mismatches among 22203 occurrences of 22195 names in 985 modules' "$out/error"
+awk -F '\t' '$7 == "different" {print $3, $6, $7}' "$out/wrong.tsv" \
+  | LC_ALL=C sort | diff -u - <(cat <<'EXPECTED'
+SSA.SC.Pool.FwdMoveEnvOk same different
+SSA.SC.Pool.FwdMoveOk same different
+EXPECTED
+)
+```
+
 ### Which copy of a generated equation does a proof use?
 
 [MergeOwners.lean](MergeOwners.lean) runs on the Silmaril toolchain.
@@ -435,6 +470,33 @@ parameters and type, and are theorems named `eq_def`, `eq_N` or
 `congr_eq_N` for a number `N`. [Closure.lean](Closure.lean) checks
 the axioms of the individual proofs. The owner check concerns the
 imports above and makes no claim about unrelated combinations.
+
+For the next edition, use the following two orders.
+
+```bash
+lake build --wfail +Silmaril.SSA.Krishnaswami4e6bef02.Thms +Silmaril.SSA.GuardedLiberalJoin.Detach.Thms
+for order in probes-forward probes-reverse; do
+  lake env lean -DwarningAsError=true -DautoImplicit=false \
+    --run tests/ssa/cumulative/MergeOwners.lean "$order"
+done
+```
+
+This keeps the same baseline at `710257e1` and includes every
+module added by the eight probe and continuation inventories. Both
+orders include Silmaril’s independent `GuardedLiberalJoin.Detach`
+and its dependencies, including the orphan proofs. The second
+loads this family and the author families in reverse order
+before the cumulative root. The traversal follows inductive
+constructors and recursor rule bodies too. Both orders check every copy of
+12,738 active names. The 2,320 identical repeats include
+the orphan proof’s `SSA.Pool.Cfg.withTbl.eq_1` and the
+detach proof’s `SSA.Pool.Tbl.nil.eq_1`. These are generated
+theorems for operations in earlier imports. The [S4 client
+replay](../forward-s4/Replay.lean) can check the same libraries
+by adding `Silmaril.SSA.GuardedLiberalJoin.Detach.Thms` and
+`Silmaril.SSA.Krishnaswami4e6bef02.Thms` to its arguments. The
+96 earlier names with differing proofs are still outside these
+dependencies. The check is specific to these imports.
 
 ## Compare a later source revision
 
