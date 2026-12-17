@@ -42,6 +42,8 @@ On the standard heap, use the [standard rules][std]
 `satOrder_std_ofTrees hF hTrees hEnd hAx hOD b`.
 They supply the law premise for [soundness on runs](krishnaswami-sound-runs.md).
 Other soundness premises remain separate.
+For the original determinacy judgment, the [standard specialization](standard-pool-assembly.md)
+supplies every law input.
 
 ## Why discard changed
 
