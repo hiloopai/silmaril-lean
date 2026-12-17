@@ -56,6 +56,10 @@ def Batch.script (r : Batch v c n) (τ : X → Z) := project (Sum.map id τ) r.w
 def Batch.feedback (r : Batch v c n) (i : ℕ) : Prop :=
   ∃ t x p o, (r.word.line i).label = .cont t (.inr x) p o
 
+/-- Each feedback has a strictly earlier outside mark. -/
+def Batch.delayed (r : Batch v c n) : Prop :=
+  ∀ i, r.feedback i → ∃ j < i, (r.word.line j).outside = some true
+
 /-- The continued source tree can be read using names the projected
 tester has seen by this contact. The input itself may have more names. -/
 def Batch.exposed (r : Batch v c n) (τ : X → Z) : Prop :=
