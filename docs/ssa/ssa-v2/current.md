@@ -18,8 +18,9 @@ together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
 The manuscript comparison uses the [46 notes at `d92c7ea6`](#which-source-files-changed).
-The [public baseline at `3498429d9a`](https://github.com/hiloopai/silmaril-lean/commit/3498429d9a865281d41438f3c4f7726a32aa88ae)
-includes the [SC totality proofs](krishnaswami-total-runs.md). The
+The [public baseline at `4e34867979`](https://github.com/hiloopai/silmaril-lean/commit/4e348679795c6afefdbfa95a795818d6c30079ce)
+includes the [SC totality proofs](krishnaswami-total-runs.md) and the
+[lock-level counterexample](comparisons/krishnaswami-pool-levels.md). The
 [RA-R1 release](krishnaswami-ra-erased-runs.md) adds Krishnaswami’s
 partial interpretation and checks all three proposed **native**
 scheduler conclusions against Silmaril's independent proofs.
@@ -54,13 +55,14 @@ The latest manuscript in this comparison is
 `d92c7ea60350d4e818fe68f39d23bc43f1a14b41`, notes tree
 `cac87dd0c9d5674af813ec2d1aee886a9be4819d`.
 Since `63e9a0d7` the only new Lean module is
-`SC/Thread/PoolTotLevels` (X4) at
+[`SC/Thread/PoolTotLevels`](delta-pool-levels.tsv) (X4) at
 `95e9c8ce9ffb4a0ef2b90529e09df2e79f50fad2`.
 That revision, the link update at `741ca84a` and the RA proof plan
 at `d92c7ea6` have the same Lean tree
 `9a64cc33849163d464f71b0592f054e428125813`.
 Its `SSA` root reaches 881 modules. This counts **source imports**.
-The public headers below distinguish the separate releases.
+The three public releases below cover the seven new proof modules
+since `8d7296f6`. They preserve the earlier APIs.
 
 The [RA increment at `63e9a0d7`](delta-ra-erased-runs.tsv)
 adds `RA/SafetyRunsErase` to the 879-module source closure.
@@ -989,7 +991,7 @@ questions. X1–X4, O1–O2 and P1–P5 below use **that note's numbering**.
 | --- | --- |
 | T0 · Validity and no autonomous divergence at any reachable observer state | In X1 each lock user stops or waits if its partner stops moving. Together the two can alternate forever. X2 has a [closed two-lock deadlock](../guides/ssa-deadlock-outcomes.md) with bounded work. The scheduler example gives no typings for X2. |
 | T-fin · Validity, no bottom and finitely many internal steps on each run | X3 proposes comparing repeated reads of an increasing counter with a single read. The five observations still need proofs. Even T-fin allows an observer to move forever while a thread waits. |
-| T-lv · T-fin with the lock levels respected | At `95e9c8ce` Krishnaswami’s `SC.Pool.equivR_not_safeDTot` proves the middle of X4. Under its two whole free locks protecting only the empty part, acquire both and release in reverse. Equality to return holds, yet nondecreasing levels exclude the total proof at **every** exit. Creation and destruction of both locks are outside that theorem. |
+| T-lv · T-fin with the lock levels respected | [Krishnaswami’s X4 theorem](comparisons/krishnaswami-pool-levels.md) compares immediate return with acquiring two whole free locks and releasing them in reverse order. Both protect only the empty part. If their levels fail to decrease, equality holds yet every threadwise total post fails on the four operations. Silmaril’s `standardX4` exhibits a completed heap run. The theorem omits creation and destruction. |
 | T↓ · Refinement of a tree with the existing total triple | At fixed environment and argument, a pointwise tree can depend on the holding, including the obligation token. A uniform tree must work on every admitted holding. The proposal allows semantic trees with no syntax witness. |
 
 **[O1 and O2 fail under the token-only test](comparisons/uniform-total.md).**
@@ -1064,10 +1066,15 @@ identifies the erased exits, divergence and possible deadlock
 with SC. `triple_of_semInOrder` gives a framed native triple
 directly from the author's partial region judgment.
 
-RA-R2 concerns open RA pools whose locks, children and threads
-transfer views. Neither a native order nor a sixth SC observation
-is part of the source calculus at this pin. Atomic CAS also
-requires a separate machine.
+**[RA-R2 for non-atomic observers of erased resources](comparisons/ra-open-runs.md).**
+Silmaril's `RAOpenRuns.leR_iff` identifies the open order with
+SC `Pool.LeR` on the RA-R1 validity domain. Pool instructions
+operate on native histories. Locks, children and outboxes transfer
+views. All five observations forget clocks. Reflection permits
+abstract exchanges of the observer's owned memory. Restricting
+to executable observers, observing clocks and adding atomic CAS
+are separate questions. Neither this open order nor a sixth SC
+observation belongs to the source calculus at this pin.
 
 ### Changing signatures
 

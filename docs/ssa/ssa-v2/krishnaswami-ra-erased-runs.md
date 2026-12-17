@@ -74,8 +74,9 @@ without assuming the proposed intermediate invariant.
 The [heap client][client] allocates, frees and returns 7. It also
 checks the boundary at G1. The strengthened fork/join is valid
 under `Ref.raRuns` but fails `raPart`. The partial triple alone
-makes no promise of termination. Open RA observers with transfers
-of views (RA-R2) and the atomic CAS machine are separate questions.
+makes no promise of termination. For open RA pools with view
+transfers see Silmaril's [RA-R2 comparison](comparisons/ra-open-runs.md).
+It uses erased observations and excludes atomic CAS.
 See [current coverage](current.md#total-triples-on-runs).
 
 ## Source and checks
