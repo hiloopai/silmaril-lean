@@ -30,6 +30,8 @@ different effect clause.
 The [generic rules][rules] also work one equation at a time.
 `ceqRegRuns_pool_iff` separates the validity of both sides from
 `PoolEqAtRuns`, their pointwise pool equivalence at the precondition.
+The [permutation rules](krishnaswami-perm-runs.md) describe how this
+comparison moves when the names, trees and owned part are renamed together.
 `poolEqAtRuns_of` lifts a tree law `PoolEqTRuns` with both validity
 premises. `AgreeAtAll.poolEqAtRuns` uses agreement of two model
 prefixes along frames before a common supported continuation.
