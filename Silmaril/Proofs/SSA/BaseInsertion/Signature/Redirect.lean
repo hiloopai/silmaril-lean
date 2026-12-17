@@ -20,15 +20,7 @@ open Nom Ref SepAlg BaseStructure
 
 variable {N : Type} [DecidableEq N] [Infinite N] {Γ : Ctx sig}
 
-export Signature (input redirect)
-
-def redirected (j : Judg (model N) (effects N)) :
-    Var (ctx j) (.base .loc) → Judg (model N) (effects N) :=
-  match j with
-  | .reg m L r P ε => fun x => .reg m L (redirect x r) P ε
-  | .lab m L t M => fun x => .lab m L (redirect x t) M
-  | .eqReg L r s P => fun x => .eqReg L (redirect x r) (redirect x s) P
-  | .eqLab L t u M => fun x => .eqLab L (redirect x t) (redirect x u) M
+export Signature (input redirect redirected)
 
 theorem input_post (x : Var Γ (.base .loc)) (f : Op)
     (v : Tm sig .pure Γ (sig.esrc f)) (e : Tm sig .pure Γ ((specs N).sp f).G) :

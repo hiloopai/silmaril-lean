@@ -48,4 +48,13 @@ def redirect : {Γ : Ctx sig} → {l : sig.LTy} → {P : sig.CTy} →
   | _, _, _, x, .new r => .new (redirect (.s x) r)
   | _, _, _, x, .par r s t => .par r s (redirect (.s (.s x)) t)
 
+/-- Redirect the terms of one judgment without changing its assertions, mode or effects. -/
+def redirected (j : Judg (model N) (effects N)) :
+    Var (ctx j) (.base .loc) → Judg (model N) (effects N) :=
+  match j with
+  | .reg m L r P ε => fun x => .reg m L (redirect x r) P ε
+  | .lab m L t M => fun x => .lab m L (redirect x t) M
+  | .eqReg L r s P => fun x => .eqReg L (redirect x r) (redirect x s) P
+  | .eqLab L t u M => fun x => .eqLab L (redirect x t) (redirect x u) M
+
 end SSA.BaseInsertion.Signature

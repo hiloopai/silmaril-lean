@@ -90,9 +90,11 @@ theorem havoc_redirect {P : Assn (model N) Γ} {r s : RTm (model N) Γ l .reg}
 abbrev rich (N : Type) [DecidableEq N] [Infinite N] : Specs (model N) :=
   { specs N with ax := fun L r s P => EqReg L r s P }
 
-structure Both (j : Judg (model N) (effects N)) : Prop where
-  original : Der (rich N) (effects N) j
-  changed : ∀ x, Der (rich N) (effects N) (redirected j x)
+structure Paired (X : Judg (model N) (effects N) → Prop) (j : Judg (model N) (effects N)) : Prop where
+  original : X j
+  changed : ∀ x, X (redirected j x)
+
+abbrev Both (j : Judg (model N) (effects N)) := Paired (Der (rich N) (effects N)) j
 
 theorem lift_step {c} {j : Judg (model N) (effects N)}
     (d : Step (specs N) (effects N) (Der (rich N) (effects N)) c j) :
@@ -102,30 +104,32 @@ theorem lift_step {c} {j : Judg (model N) (effects N)}
   | _ => rule_by_tag SSA.Ref.Der <;> assumption
 
 set_option maxHeartbeats 3600000 in
-theorem red_step {c} {j : Judg (model N) (effects N)}
-    (d : Step (specs N) (effects N) Both c j) (x : Var (ctx j) loc) :
-    Der (rich N) (effects N) (redirected j x) := by
+theorem redirect_step {X : Judg (model N) (effects N) → Prop}
+    (go : ∀ {b i}, Step (specs N) (effects N) X b i → X i)
+    {c} {j : Judg (model N) (effects N)}
+    (d : Step (specs N) (effects N) (Paired X) c j) (x : Var (ctx j) loc) :
+    Step (specs N) (effects N) X c (redirected j x) := by
   cases d with
   | ax _ _ h => exact h.elim
   | par h₁ h₂ ht hu ih => exact .par h₁.original h₂.original ht hu (ih.changed (.s (.s x)))
   | op v e ih =>
     simp only [ctx] at x
     simp only [redirected, redirect, ← input_pre x _ v e]
-    exact Der.op (Sg := rich N) (𝓔 := effects N) (input x _ v) e (.conseq (ih.changed (.s x)) (input_framed x _ v e _))
+    exact .op (input x _ v) e (go (.conseq (ih.changed (.s x)) (input_framed x _ v e _)))
   | opFresh v e hf ih =>
     simp only [ctx] at x
     simp only [redirected, redirect, ← input_pre x _ v e]
-    exact Der.opFresh (Sg := rich N) (𝓔 := effects N) (input x _ v) e hf (.conseq (ih.changed (.s x))
-      (fun γ w h => ⟨input_framed x _ v e _ γ h.1, h.2⟩))
+    exact .opFresh (input x _ v) e hf (go (.conseq (ih.changed (.s x))
+      (fun γ w h => ⟨input_framed x _ v e _ γ h.1, h.2⟩)))
   | @congOp Γ l L f v v' e F r r' hv ih =>
     simp only [ctx] at x
     simp only [redirected, redirect, ← input_pre x f v e]
-    exact Der.congOp (Sg := rich N) (𝓔 := effects N) e (input_eq x f hv) (.conseqEq (ih.changed (.s x)) (input_framed x f v e F))
+    exact .congOp e (input_eq x f hv) (go (.conseqEq (ih.changed (.s x)) (input_framed x f v e F)))
   | exReg ih | exLab ih | exEq ih =>
     simp only [ctx] at x
     have ih := ih.changed (.s x)
     simp only [redirected, redirect_wk] at ih ⊢
-    rule_by_tag SSA.Ref.Der; assumption
+    rule_by_tag SSA.BaseStructure.Step; assumption
   | fixTotal ρ hρ hwf ih ih' =>
     simp only [ctx] at x
     have ih' := ih'.changed (.s x)
@@ -138,11 +142,17 @@ theorem red_step {c} {j : Judg (model N) (effects N)}
     simp only [redirected, redirect_wk, redirect_ssubst, redirect] at iht ih ⊢
     exact .fixUnique ρ hρ hwf iht (ihs.changed x) ih
   | _ =>
-    try casesm* Both _
+    clear go
+    try casesm* Paired _ _
     simp only [ctx] at x
     simp only [ctx, redirected, redirect_ssubst, redirect_wk, redirect_one, redirect_two,
       redirect_pair, redirect_top, redirect_swap, redirect_skip, input_wk, redirect_havoc,
       redirect] at *
-    rule_by_tag SSA.Ref.Der <;> first | assumption | apply_assumption
+    rule_by_tag SSA.BaseStructure.Step <;> first | assumption | apply_assumption
+
+theorem red_step {c} {j : Judg (model N) (effects N)}
+    (d : Step (specs N) (effects N) Both c j) (x : Var (ctx j) loc) :
+    Der (rich N) (effects N) (redirected j x) :=
+  lift_step (redirect_step lift_step d x)
 
 end SSA.BaseInsertion.Signature.Proofs
