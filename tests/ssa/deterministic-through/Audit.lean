@@ -3,7 +3,7 @@ module
 import Lean
 import Lean.Util.FoldConsts
 
-/-! Audit the §7.14 base modules, including hidden proofs and generated constants. -/
+/-! Audit the §7.14 replay and refinement laws, including hidden proofs and generated constants. -/
 
 open Lean
 
@@ -26,17 +26,17 @@ private def checkAxioms (env : Environment) (roots : Array ConstantInfo) : IO Un
         todo := todo.push info
   IO.println s!"Transitive axioms are {allowed.filter seen.contains}."
 
-/-- Visit the exact library and proof modules through the public umbrella. -/
+/-- Visit the exact library and proof modules through the model header. -/
 public def main : IO Unit := do
   initSearchPath (← findSysroot)
   let api := `Silmaril.SSA.DeterministicThrough
   let impl := `Silmaril.Proofs.SSA.DeterministicThrough
-  let stems := [`Base, `Clean]
-  let modules := [api ++ `Defs, api ++ `Thms,
+  let stems := [`Base, `Clean, `Order, `Reservation, `Witness]
+  let modules := [api ++ `Defs, api ++ `Thms, api ++ `Model.Thms,
     `Silmaril.SSA.Refinement.DeterministicPools.Through.Thms,
     `Silmaril.Proofs.SSA.Refinement.DeterministicPools.Through] ++
     stems.flatMap fun k => [api ++ k ++ `Thms, impl ++ k]
-  let env ← importModules #[{module := api ++ `Thms}] {} (level := .private)
+  let env ← importModules #[{module := api ++ `Model.Thms}] {} (level := .private)
   let mut roots : Array ConstantInfo := #[]
   for name in modules do
     let some i := env.getModuleIdx? name | throw <| IO.userError s!"Missing {name}"
