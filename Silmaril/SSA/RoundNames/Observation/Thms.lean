@@ -43,6 +43,17 @@ theorem clean_move {σ τ : Cfg 𝔸 S W Fml X} {l g g'}
 
 variable [MulAction (FinPerm 𝔸) E.Q]
 
+/-- One labelling works for every legal prefix, including all prefixes
+of an infinite run. Global freshness excludes the entire initial budget. -/
+theorem annotate_run (hw : NomSepAlg.W1 𝔸 W)
+    (f : ℕ → Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q)
+    (known : Known E (f 0).1 (f 0).2.1 (f 0).2.2)
+    (safe : ∀ t, (sys M sem E).Reach (f 0) t → ¬ LFault M sem t.1 t.2.1) :
+    ∃ (B : ℕ → Finset 𝔸) (l : ℕ → MvLbl 𝔸 W Fml X), ∀ n,
+      (∀ i ≤ n, (sys M sem E).tr (f i) (f (i+1))) →
+      Tick M sem (f n).2.1 (f (n+1)).2.1 (B n) (l n) ∧ Disjoint (B n) (f 0).1 :=
+  Proofs.annotate_run hw f known safe
+
 /-- Name accounting for a concrete native history. The environmental
 heap may hold the atom throughout. A quiet update does not supply it. -/
 theorem along_source (hw : NomSepAlg.W1 𝔸 W) (hm : ∀ a, M.PersAct a) (hi : M.NoInvent)

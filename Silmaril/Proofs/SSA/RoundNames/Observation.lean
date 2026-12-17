@@ -77,6 +77,44 @@ private theorem prior_snoc {es : List (Event E)} {e} (h : PriorSource w T es)
 
 variable [MulAction (FinPerm 𝔸) E.Q]
 
+/-- One labelling works for every legal prefix, including all prefixes
+of an infinite run. Global freshness excludes the entire initial budget. -/
+theorem annotate_run (hw : NomSepAlg.W1 𝔸 W)
+    (f : ℕ → Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q)
+    (known : Known E (f 0).1 (f 0).2.1 (f 0).2.2)
+    (safe : ∀ t, (sys M sem E).Reach (f 0) t → ¬ LFault M sem t.1 t.2.1) :
+    ∃ (B : ℕ → Finset 𝔸) (l : ℕ → MvLbl 𝔸 W Fml X), ∀ n,
+      (∀ i ≤ n, (sys M sem E).tr (f i) (f (i+1))) →
+      Tick M sem (f n).2.1 (f (n+1)).2.1 (B n) (l n) ∧ Disjoint (B n) (f 0).1 := by
+  classical
+  have edge {s t} (pre : (sys M sem E).Reach (f 0) s) (h : (sys M sem E).tr s t) :
+      ∃ B l, Tick M sem s.2.1 t.2.1 B l ∧ Disjoint B (f 0).1 := by
+    rcases h with step | ⟨_, move⟩
+    · have ks := (Known.reach hw pre known).pool
+      have nf := safe _ pre
+      cases step with
+      | mk _ act dis =>
+        have fresh := dis.mono_right Finset.subset_union_left
+        obtain ⟨l, ownStep, table⟩ := expose_step hw ks nf fresh act
+        exact ⟨_, l, .inl ⟨_, _, ownStep, table⟩, fresh.mono_right (reach_names pre)⟩
+    · cases move with
+      | mk _ _ mv _ _ =>
+        exact ⟨∅, .quiet, .inr ⟨rfl, rfl, _, _, _, mv⟩, Finset.disjoint_empty_left _⟩
+  have prefixReach (n) (steps : ∀ i < n, (sys M sem E).tr (f i) (f (i+1))) :
+      (sys M sem E).Reach (f 0) (f n) := by
+    induction n with
+    | zero => exact .refl _
+    | succ i ih =>
+      exact (ih (fun j hj => steps j (Nat.lt_succ_of_lt hj))).tail (steps i (Nat.lt_succ_self i))
+  have pick (n) : ∃ B l, (∀ i ≤ n, (sys M sem E).tr (f i) (f (i+1))) →
+      Tick M sem (f n).2.1 (f (n+1)).2.1 B l ∧ Disjoint B (f 0).1 := by
+    by_cases h : ∀ i ≤ n, (sys M sem E).tr (f i) (f (i+1))
+    · obtain ⟨B, l, ok⟩ := edge (prefixReach n (fun i hi => h i hi.le)) (h n le_rfl)
+      exact ⟨B, l, fun _ => ok⟩
+    · exact ⟨∅, .quiet, fun steps => (h steps).elim⟩
+  choose B l ok using pick
+  exact ⟨B, l, ok⟩
+
 /-- Name accounting for a concrete native history. The environmental
 heap may hold the atom throughout. A quiet update does not supply it. -/
 theorem along_source (hw : NomSepAlg.W1 𝔸 W) (hm : ∀ a, M.PersAct a) (hi : M.NoInvent)
