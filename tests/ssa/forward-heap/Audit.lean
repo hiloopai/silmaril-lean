@@ -140,6 +140,17 @@ public def main (args : List String) : IO Unit := do
   let imports := mods.map fun n => ({module := n} : Import)
   let env ← importModules imports {} (level := .private)
   let orig := mode == "source"
+  -- The phase proof stays at its first owner. The other two proofs
+  -- were retyped for the product relation and still use the new PreStart.
+  for (who, caller, key) in [(product, `fwdEnv_E_quiet_start, `PreStart.move),
+      (product, `fwdStep_ret, `PreStart.step_of_free),
+      (`SSA.V15c66f83.SC.Pool, `fwdPhase_step, `PreStart.step_of_free)] do
+    let dest := `SSA.Ve2a996fe.SC.Pool ++ key
+    unless history.find? (pool ++ key) == some dest do throw <| IO.userError s!"Stale owner of {key}"
+    let impl := if orig then pool ++ caller else who ++ Name.mkSimple ("proof_" ++ caller.toString)
+    let some c := env.find? impl | throw <| IO.userError s!"Missing {impl}"
+    unless c.getUsedConstantsAsSet.contains (if orig then pool ++ key else dest) do
+      throw <| IO.userError s!"Missing {key} in {impl}"
   if orig then inventory env rows extra
   else
     let visible ← importModules imports {} (level := .exported)
