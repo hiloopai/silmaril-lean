@@ -96,8 +96,17 @@ theorem Batch.offered (vis : PoolScripts.Visible (r.script τ) v.names) :
 omit [Nominal A X] [MulAction (FinPerm A) E.Q] in
 /-- The side of the source is a reading on all non-feedback letters. -/
 theorem Batch.reading (vis : PoolScripts.Visible (r.script τ) v.names) {live : ℕ → Prop}
-    (h : ∀ i, live i → ¬ r.feedback i) : Reading (r.query vis) d live r.side := by
-  exact ⟨r.initial, fun i _ => r.run.live i, fun i _ => (r.run.frame (i+1)).symm,
-    fun i hi => Batch.next r (h i hi)⟩
+    (h : ∀ i, live i → ¬ r.feedback i) : Reading (r.query vis) live r.side := by
+  refine ⟨r.initial, fun i _ => r.run.live i, fun i _ => (r.run.frame (i+1)).symm,
+    fun i hi => Batch.next r (h i hi), ?_⟩
+  intro i hi t z p o eq
+  change mapLabel (Sum.map id τ) (r.word.line i).label = _ at eq
+  cases k : (r.word.line i).label with
+  | quiet => rw [k] at eq; cases eq
+  | node _ => rw [k] at eq; cases eq
+  | cont s val a b =>
+    cases val with
+    | inl y => rw [k] at eq; cases eq
+    | inr x => exact h i hi ⟨s, x, a, b, k⟩
 
 end SSA.Designated.SC.Std.ScriptOffers.Proofs

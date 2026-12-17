@@ -50,7 +50,7 @@ theorem Batch.offered (vis : PoolScripts.Visible (r.script τ) v.names) :
 omit [Nominal A X] [MulAction (FinPerm A) E.Q] in
 /-- The side of the source is a reading on all non-feedback letters. -/
 theorem Batch.reading (vis : PoolScripts.Visible (r.script τ) v.names) {live : ℕ → Prop}
-    (h : ∀ i, live i → ¬ r.feedback i) : Reading (r.query vis) d live r.side :=
+    (h : ∀ i, live i → ¬ r.feedback i) : Reading (r.query vis) live r.side :=
   Proofs.Batch.reading r vis h
 
 end SSA.Designated.SC.Std.ScriptOffers
