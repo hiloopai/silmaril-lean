@@ -27,8 +27,10 @@ supply the embedding, rules and laws used here.
 lifting. With arbitrary partial typings, deleting a dead entry from
 the scheduler loop [fails for the inner flag](../../guides/ssa-heap-cycles.md).
 [Two earlier tests](partial-outer.md) cover selections of outer laws.
-One signals at a fork and the other runs the child first. A derivation
-for this pair must use both fork motion and fork serialization.
+One signals at a fork and the other runs the child first. If the
+precondition admits a heap with empty tokens and any one obligation,
+a derivation for this pair requires both fork motion and fork
+serialization. At the impossible precondition, `eqBot` needs neither.
 
 Here `r` and `s` are arbitrary threaded regions with no ordinary exits
 and partial typings from `emp`. They can contain ghost and thread
