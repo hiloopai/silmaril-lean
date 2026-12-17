@@ -34,7 +34,8 @@ theorem _root_.SSA.Designated.Ref.CJudg.SemOrder.proof_sr_validOrder {E : Bool �
 
 variable {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
-theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.proof_sr_validOrder {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
+theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.proof_sr_validOrder
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
     {j : CJudg T 𝓔} (h : j.SemInOrder 𝒮 E) (hS : 𝒮.ToRuns 𝓔) : j.ValidOrder := by
   cases j with
   | reg μ L r P ε => exact ⟨hS _ h.1, h.2⟩
@@ -44,7 +45,8 @@ theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.proof_sr_validOrder {𝒮 : S
   | eqLab b L t t' M =>
     exact ⟨⟨CEqLabRuns.left (E := E b) h, CEqLabRuns.right (E := E b) h⟩, trivial⟩
 
-theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.proof_sr_tySafe {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
+theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.proof_sr_tySafe
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
     {j : CJudg T 𝓔} (h : j.SemInOrder 𝒮 E) : Lockset.Ref.CJudg.TySafeIn 𝒮 j := by
   cases j with
   | reg => exact h.1
@@ -52,7 +54,8 @@ theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.proof_sr_tySafe {𝒮 : Speci
   | eqReg => exact trivial
   | eqLab => exact trivial
 
-theorem _root_.SSA.Designated.Ref.CJudg.proof_sr_semInOrder_scRuns (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+theorem _root_.SSA.Designated.Ref.CJudg.proof_sr_semInOrder_scRuns
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
     (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f)) {E : Bool → EqSemRuns T} {j : CJudg T 𝓔} :
     j.SemInOrder (Specified.Ref.scRunsSafety hE hI hW1 hL hSg) E ↔ j.SemOrder E := by
@@ -388,7 +391,8 @@ theorem CDerOn.proof_sr_soundOrder (E : Bool → EqSemRuns T) {R : Bool → CRul
     (hRoT : ∀ b, R b .roInv → (scTot T).RoInvAtR .tot)
     {j : CJudg T 𝓔} (h : CDerOn Sg.lift 𝓔 Ax R j) : j.SemOrder E :=
   (CJudg.proof_sr_semInOrder_scRuns hE hI hW1 hL hSg).1
-    (CDerOn.proof_sr_soundInOrder (Specified.Ref.scRunsSafety hE hI hW1 hL hSg) E hE hI hW1 hL hSg h𝓔 hnb hDS hDF hLaw
+    (CDerOn.proof_sr_soundInOrder (Specified.Ref.scRunsSafety hE hI hW1 hL hSg) E hE hI hW1 hL hSg h𝓔 hnb
+    hDS hDF hLaw
       hLe hDet hU hUN
       (fun b hb μ => by
         cases μ with

@@ -31,12 +31,14 @@ theorem _root_.SSA.Designated.Ref.CJudg.SemOrder.validOrder {E : Bool → EqSemR
 variable {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
 /-- Project to run safety and effects when `𝒮` implies run safety. -/
-theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.validOrder {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
+theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.validOrder
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
     {j : CJudg T 𝓔} (h : j.SemInOrder 𝒮 E) (hS : 𝒮.ToRuns 𝓔) : j.ValidOrder :=
   CJudg.SemInOrder.proof_sr_validOrder h hS
 
 /-- Extract safety of the typing judgments. -/
-theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.tySafe {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
+theorem _root_.SSA.Designated.Ref.CJudg.SemInOrder.tySafe
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
     {j : CJudg T 𝓔} (h : j.SemInOrder 𝒮 E) : Lockset.Ref.CJudg.TySafeIn 𝒮 j :=
   CJudg.SemInOrder.proof_sr_tySafe h
 

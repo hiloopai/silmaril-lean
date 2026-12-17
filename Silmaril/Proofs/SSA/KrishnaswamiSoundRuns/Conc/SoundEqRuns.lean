@@ -22,7 +22,8 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩} {𝓔 : CEffAlg T}
 
-theorem _root_.SSA.Designated.Ref.CJudg.SemRuns.proof_sr_validRuns {E : Bool → EqSemRuns T} {Es : EffSem I} {j : CJudg T 𝓔}
+theorem _root_.SSA.Designated.Ref.CJudg.SemRuns.proof_sr_validRuns
+    {E : Bool → EqSemRuns T} {Es : EffSem I} {j : CJudg T 𝓔}
     (h : j.SemRuns E Es) : j.ValidRuns Es := by
   cases j with
   | reg => exact h
@@ -34,7 +35,8 @@ theorem _root_.SSA.Designated.Ref.CJudg.SemRuns.proof_sr_validRuns {E : Bool →
 
 variable {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
-theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.proof_sr_validRuns {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
+theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.proof_sr_validRuns
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
     {Es : EffSem I} {j : CJudg T 𝓔} (h : j.SemInRuns 𝒮 E Es) (hS : 𝒮.ToRuns 𝓔) :
     j.ValidRuns Es := by
   cases j with
@@ -45,7 +47,8 @@ theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.proof_sr_validRuns {𝒮 : Spe
   | eqLab b L t t' M =>
     exact ⟨⟨CEqLabRuns.left (E := E b) h, CEqLabRuns.right (E := E b) h⟩, trivial⟩
 
-theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.proof_sr_tySafe {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
+theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.proof_sr_tySafe
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
     {Es : EffSem I} {j : CJudg T 𝓔} (h : j.SemInRuns 𝒮 E Es) : Lockset.Ref.CJudg.TySafeIn 𝒮 j := by
   cases j with
   | reg => exact h.1
@@ -53,7 +56,8 @@ theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.proof_sr_tySafe {𝒮 : Specif
   | eqReg => exact trivial
   | eqLab => exact trivial
 
-theorem _root_.SSA.Designated.Ref.CJudg.proof_sr_semInRuns_scRuns (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
+theorem _root_.SSA.Designated.Ref.CJudg.proof_sr_semInRuns_scRuns
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)
     (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f)) {E : Bool → EqSemRuns T} {Es : EffSem I}
     {j : CJudg T 𝓔} : j.SemInRuns (Specified.Ref.scRunsSafety hE hI hW1 hL hSg) E Es ↔ j.SemRuns E Es := by
@@ -63,7 +67,8 @@ theorem _root_.SSA.Designated.Ref.CJudg.proof_sr_semInRuns_scRuns (hE : I.mach.E
   | eqReg b L r r' P => exact Iff.rfl
   | eqLab b L t t' M => exact Iff.rfl
 
-theorem CDerOn.proof_sr_soundInRuns (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → EqSemRuns T) {Es : EffSem I}
+theorem CDerOn.proof_sr_soundInRuns
+    (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → EqSemRuns T) {Es : EffSem I}
     {R : Bool → CRuleD16 → Prop}
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hL : ∀ a, I.mach.LocalAct a)

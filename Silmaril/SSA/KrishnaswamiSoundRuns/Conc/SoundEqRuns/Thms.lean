@@ -24,20 +24,23 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩} {𝓔 : CEffAlg T}
 
 /-- Forget the equality witness, retaining validity of both endpoints. -/
-theorem _root_.SSA.Designated.Ref.CJudg.SemRuns.validRuns {E : Bool → EqSemRuns T} {Es : EffSem I} {j : CJudg T 𝓔}
+theorem _root_.SSA.Designated.Ref.CJudg.SemRuns.validRuns
+    {E : Bool → EqSemRuns T} {Es : EffSem I} {j : CJudg T 𝓔}
     (h : j.SemRuns E Es) : j.ValidRuns Es :=
   CJudg.SemRuns.proof_sr_validRuns h
 
 variable {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
 /-- Project to run validity when the moded safety relation implies run safety. -/
-theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.validRuns {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
+theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.validRuns
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
     {Es : EffSem I} {j : CJudg T 𝓔} (h : j.SemInRuns 𝒮 E Es) (hS : 𝒮.ToRuns 𝓔) :
     j.ValidRuns Es :=
   CJudg.SemInRuns.proof_sr_validRuns h hS
 
 /-- Project the safety component of typings in either mode. -/
-theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.tySafe {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
+theorem _root_.SSA.Designated.Ref.CJudg.SemInRuns.tySafe
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} {E : Bool → EqSemRuns T}
     {Es : EffSem I} {j : CJudg T 𝓔} (h : j.SemInRuns 𝒮 E Es) : Lockset.Ref.CJudg.TySafeIn 𝒮 j :=
   CJudg.SemInRuns.proof_sr_tySafe h
 

@@ -43,7 +43,8 @@ def _root_.SSA.Designated.Ref.CEqJ.HoldsRuns (E : EqSemRuns T) : CEqJ T → Prop
 variable {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
 /-- Interpret typings by the chosen safety relation and run effects, and equations on runs. -/
-def _root_.SSA.Designated.Ref.CJudg.SemInOrder (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → EqSemRuns T) :
+def _root_.SSA.Designated.Ref.CJudg.SemInOrder
+    (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → EqSemRuns T) :
     CJudg T 𝓔 → Prop
   | .eqReg b L r r' P => CEqRegRuns (E b) L r r' P
   | .eqLab b L t t' M => CEqLabRuns (E b) L t t' M

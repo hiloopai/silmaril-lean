@@ -65,7 +65,8 @@ open _root_.SSA.RunOrder.Ref
 
 /-- Specialize the RA interpretation with parametric effects to the standard heap. -/
 theorem sound_ra_runs_std {𝓔 : CEffAlg (Designated.SC.Std.thr 𝔸)} {Ax : CAx (Designated.SC.Std.thr 𝔸)}
-    (E : Bool → EqSemRuns (Designated.SC.Std.thr 𝔸)) {Es : EffSem (Designated.SC.Std.model 𝔸)} {Rl : Bool → CRuleD16 → Prop}
+    (E : Bool → EqSemRuns (Designated.SC.Std.thr 𝔸)) {Es : EffSem (Designated.SC.Std.model 𝔸)}
+    {Rl : Bool → CRuleD16 → Prop}
     (hG : EffGens Es (Designated.SC.Std.specs 𝔸) 𝓔)
     (hLaw : ∀ b, Rl b .law → (E b).Sat Es 𝓔 Ax b)
     (hK : Rl false .eqEffectReg ∨ Rl false .eqEffectLab → (E false).KeepsEff Es)

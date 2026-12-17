@@ -31,12 +31,15 @@ variable {R : Bool → CRuleD16 → Prop}
 include hDS hDF hLaw hDet hU hRoT
 
 theorem CDerOn.proof_sr_soundOrder_std {j : CJudg (thr 𝔸) (eff 𝔸)}
-    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R j) : j.SemOrder fun _ => poolEqRuns 𝔸 :=
-  _root_.SSA.RunOrder.Ref.CDerOn.sem_pool_order SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 specs_valid (eff_actValid 𝔸)
+    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R j) :
+    j.SemOrder fun _ => poolEqRuns 𝔸 :=
+  _root_.SSA.RunOrder.Ref.CDerOn.sem_pool_order SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1
+    SSA.Std.localActD16 specs_valid (eff_actValid 𝔸)
     not_blocked hDS hDF hLaw hDet hU hRoT h
 
 theorem CEq.proof_sr_sound_std_order {b : Bool} {j : CEqJ (thr 𝔸)}
-    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R (j.judg b)) : j.HoldsRuns (poolEqRuns 𝔸) := by
+    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R (j.judg b)) :
+    j.HoldsRuns (poolEqRuns 𝔸) := by
   have h' := CDerOn.proof_sr_soundOrder_std hDS hDF hLaw hDet hU hRoT h
   cases j with
   | reg L r r' P => exact h'

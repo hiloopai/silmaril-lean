@@ -74,7 +74,8 @@ theorem sound_ra_order_std {𝓔 : CEffAlg (Designated.SC.Std.thr 𝔸)} {Ax : C
     (hRo : ∀ b, ¬ Rl b .roInv)
     {j : CJudg (Designated.SC.Std.thr 𝔸) 𝓔} (h : CDerOn (Designated.SC.Std.specs 𝔸).lift 𝓔 Ax Rl j) :
     j.SemInOrder (Specified.Ref.raSafety (overT 𝔸) Designated.SC.Std.specs_valid) E :=
-  Ref.CDerOn.sound_ra_order (overT 𝔸) E Designated.SC.Std.specs_valid h𝓔 Designated.SC.Std.not_blocked hDS hDF hLaw hLe hDet
+  Ref.CDerOn.sound_ra_order (overT 𝔸) E Designated.SC.Std.specs_valid h𝓔 Designated.SC.Std.not_blocked
+    hDS hDF hLaw hLe hDet
     hU hUN hRo h
 
 end RAV

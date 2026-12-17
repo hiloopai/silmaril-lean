@@ -42,7 +42,8 @@ def _root_.SSA.SC.EqSemRuns.pick (E₀ E₁ : EqSemRuns T) : Bool → EqSemRuns 
 variable {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
 /-- Every judgment safe in the chosen moded relation satisfies the SC safety clause on runs. -/
-def _root_.SSA.Specified.Ref.Safety.Moded.ToRuns (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (𝓔 : CEffAlg T) : Prop :=
+def _root_.SSA.Specified.Ref.Safety.Moded.ToRuns
+    (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (𝓔 : CEffAlg T) : Prop :=
   ∀ j : CJudg T 𝓔, Specified.Ref.CJudg.SafeIn 𝒮 j → j.SafeRuns
 
 /-- The SC relation with partial validity on runs satisfies `ToRuns`. -/
@@ -52,7 +53,8 @@ theorem _root_.SSA.Specified.Ref.scRunsSafety_toRuns (hE : I.mach.Equivariant) (
   fun j => (CJudg.safeIn_scRuns hE hI hW1 hL hSg j).1
 
 /-- Inclusion in SC safety implies inclusion in run safety. -/
-theorem _root_.SSA.Specified.Ref.Safety.Moded.ToSC.toRuns {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} (h : 𝒮.ToSC 𝓔) : 𝒮.ToRuns 𝓔 :=
+theorem _root_.SSA.Specified.Ref.Safety.Moded.ToSC.toRuns
+    {𝒮 : Specified.Ref.Safety.Moded T Sg.lift} (h : 𝒮.ToSC 𝓔) : 𝒮.ToRuns 𝓔 :=
   fun j hj => (h j hj).safeRuns
 
 /-- Structural SC safety implies the safety clause on runs. -/
@@ -62,7 +64,8 @@ theorem _root_.SSA.Specified.Ref.scSafety_toRuns (hE : I.mach.Equivariant) (hI :
   (Specified.Ref.scSafety_toSC hE hI hW1 hL hSg).toRuns
 
 /-- Interpret typings using `𝒮` and `Es`, and equations on runs. -/
-def _root_.SSA.Designated.Ref.CJudg.SemInRuns (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → EqSemRuns T) (Es : EffSem I) :
+def _root_.SSA.Designated.Ref.CJudg.SemInRuns
+    (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → EqSemRuns T) (Es : EffSem I) :
     CJudg T 𝓔 → Prop
   | .eqReg b L r r' P => CEqRegRuns (E b) L r r' P
   | .eqLab b L t t' M => CEqLabRuns (E b) L t t' M

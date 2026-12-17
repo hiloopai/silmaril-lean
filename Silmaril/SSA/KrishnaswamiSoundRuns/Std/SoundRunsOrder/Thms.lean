@@ -33,12 +33,14 @@ include hDS hDF hLaw hDet hU hRoT
 
 /-- Standard heap instance with the six remaining semantic premises explicit. -/
 theorem CDerOn.soundOrder_std {j : CJudg (thr 𝔸) (eff 𝔸)}
-    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R j) : j.SemOrder fun _ => poolEqRuns 𝔸 :=
+    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R j) :
+    j.SemOrder fun _ => poolEqRuns 𝔸 :=
   CDerOn.proof_sr_soundOrder_std hDS hDF hLaw hDet hU hRoT h
 
 /-- A derived standard heap equation holds in the pool equality at either flag. -/
 theorem CEq.sound_std_order {b : Bool} {j : CEqJ (thr 𝔸)}
-    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R (j.judg b)) : j.HoldsRuns (poolEqRuns 𝔸) :=
+    (h : _root_.SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R (j.judg b)) :
+    j.HoldsRuns (poolEqRuns 𝔸) :=
   CEq.proof_sr_sound_std_order hDS hDF hLaw hDet hU hRoT h
 
 /-- Extract partial region validity and run effects on the standard heap. -/
