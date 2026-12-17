@@ -13,6 +13,10 @@ import Silmaril.Proofs.SSA.RunCong.Interface.EqPoolRuns
    See docs/ssa/ssa-v2/comparisons/run-cong-interface.md. -/
 
 @[expose] public section
+-- Register the source namespaces for exports across historical releases.
+namespace SSA.SC.PoolRel
+end SSA.SC.PoolRel
+
 namespace SSA.SC.PoolRelRuns
 end SSA.SC.PoolRelRuns
 
@@ -156,3 +160,7 @@ export _root_.SSA.SC.PoolRelRuns (safe refl symm trans bind dagger)
 end PoolRelRuns
 
 end SSA.Designated.SC
+
+namespace SSA.Designated.SC.PoolRelR
+export _root_.SSA.SC.PoolRel (poolRelRuns)
+end SSA.Designated.SC.PoolRelR

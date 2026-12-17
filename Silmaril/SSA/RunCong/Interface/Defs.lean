@@ -128,3 +128,7 @@ def Lab (L : LTyR T.parts Γ l) (t t' : CTm T Γ ξ l (.lab k)) (K : LTyR T.part
 
 end PoolRelRuns
 end SSA.Designated.SC
+
+namespace SSA.SC.PoolRelRuns
+export _root_.SSA.Designated.SC.PoolRelRuns (Reg Lab)
+end SSA.SC.PoolRelRuns

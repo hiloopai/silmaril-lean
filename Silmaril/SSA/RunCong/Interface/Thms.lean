@@ -49,7 +49,7 @@ theorem RunCong.frame (hw : NomSepAlg.W1 A W) : RunCong.Frame T :=
 namespace PoolRelRuns
 
 theorem _root_.SSA.SC.PoolRelRuns.valid (h : PoolRelRuns T Q Sp D c d p) : Pool.ValidRuns I.Mt T.sem Q Sp D c p :=
-  h.1
+  h.safe
 
 theorem _root_.SSA.SC.PoolRelRuns.valid' (h : PoolRelRuns T Q Sp D c d p) : Pool.ValidRuns I.Mt T.sem Q Sp D d p :=
   h.2.1
@@ -186,3 +186,15 @@ theorem Lab.of_poolR (h : CEqLab (EqSem.poolR T he hi hw hl) L t t' K) : Lab L t
 
 end PoolRelRuns
 end SSA.Designated.SC
+
+namespace SSA.SC.PoolRelRuns
+export _root_.SSA.Designated.SC.PoolRelRuns (refl_iff of_poolRelR)
+
+namespace Reg
+export _root_.SSA.Designated.SC.PoolRelRuns.Reg (symm valid refl_iff le partial_iff of_poolR)
+end Reg
+
+namespace Lab
+export _root_.SSA.Designated.SC.PoolRelRuns.Lab (symm valid refl_iff le partial_iff of_poolR)
+end Lab
+end SSA.SC.PoolRelRuns
