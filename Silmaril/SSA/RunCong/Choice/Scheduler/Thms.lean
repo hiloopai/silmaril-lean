@@ -49,5 +49,36 @@ theorem validRuns_choice_iff :
       ValidRuns M sem Q Sp D c p ∧ ValidRuns M sem Q Sp D c' p :=
   ⟨𝒮.validRuns_of_choice, fun h => 𝒮.validRuns_choice h.1 h.2⟩
 
+/-- A flip can return only one of its two declared outcomes, with the initial part. -/
+theorem validRuns_flip (Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)) (D : Finset 𝔸) (p : Part 𝔸 W Fml) :
+    ValidRuns M sem (fun _ => {v : S.R 𝒮.ch × Part 𝔸 W Fml |
+      (v.1 = 𝒮.l ∨ v.1 = 𝒮.r) ∧ v.2 = p}) Sp D (Tree.thrF (Tree.op 𝒮.ch)) p :=
+  RunChoice.validRuns_flip 𝒮 Sp D p
+
 end Machine.Sched
+
+namespace Pool
+
+variable (𝒮 : M.Sched) {a a' : Tree (thrSigF 𝔸 Fml S).R X}
+
+/-- Scheduler choice is monotone in both arguments, for any indexed stop post. -/
+theorem LeR.choice_runs (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a)
+    (hE : M.Equivariant) (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hl : LeR M sem Sp D c a p) (hr : LeR M sem Sp D c' a' p) :
+    LeR M sem Sp D (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick c c'))
+      (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick a a')) p :=
+  RunChoice.choice_runs 𝒮 hW hM hE hI hsem hl hr
+
+/-- Scheduler choice preserves mutual run refinement. -/
+theorem EquivR.choice_runs (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a)
+    (hE : M.Equivariant) (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hl : EquivR M sem Sp D c a p) (hr : EquivR M sem Sp D c' a' p) :
+    EquivR M sem Sp D (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick c c'))
+      (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick a a')) p :=
+  ⟨LeR.choice_runs 𝒮 hW hM hE hI hsem hl.1 hr.1,
+    LeR.choice_runs 𝒮 hW hM hE hI hsem hl.2 hr.2⟩
+
+end Pool
 end SSA

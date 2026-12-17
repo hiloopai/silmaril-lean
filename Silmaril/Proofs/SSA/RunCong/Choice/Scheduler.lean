@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.KrishnaswamiErasure.Thread.PoolLeRCut.Thms
 public import Silmaril.SSA.Krishnaswami9BA.Thread.SafeDChoice.Thms
+public import Silmaril.SSA.RunCong.Bind.Thms
 public import Silmaril.SSA.KrishnaswamiExtensions.Thread.PoolUnbridge.Thms
 public import Silmaril.SSA.Refinement.LocalOutcomes.Compatibility.Thms
 
@@ -154,5 +155,90 @@ theorem RunChoice.validRuns_of_choice
   rw [𝒮.pick_r] at r
   exact ⟨l, r⟩
 
+/-- Directly track the outbox after a return. This avoids any dependence on
+structural safety, even for the scheduler's trivial postcondition. -/
+private theorem ret_post {x : X} {R : Set (X × Part 𝔸 W Fml)}
+    (hs : Supports (↑D : Set 𝔸) (Tree.ret x : Tree (thrSigF 𝔸 Fml S).R X))
+    (hm : (x, p) ∈ R) : ValidRuns M sem (fun _ => R) Sp D (Tree.ret x) p := by
+  refine ⟨hs, ?_⟩
+  intro E _ D₁ q t T o _ _ _ _ D' σ' q' hr
+  have track (u : Finset 𝔸 × Cfg 𝔸 S W Fml X × E.Q)
+      (run : (sys M sem E).Reach (D₁, Cfg.one T t (Tree.ret x) p o, q) u) :
+      (∀ s e, u.2.1.pool.val s = some e → s = t ∧ e = (Tree.ret x, p)) ∧
+      (∀ s e, u.2.1.out.val s = some e → s = t ∧ e = (x, p)) := by
+    induction run with
+    | refl =>
+      refine ⟨?_, fun _ _ h => by cases h⟩
+      intro s e h
+      have eq : s = t := Finset.mem_singleton.1 (FMap.mem_dom_of_eq_some h)
+      subst s
+      exact ⟨rfl, Option.some.inj (h.symm.trans (FMap.val_single_self ..))⟩
+    | tail _ tr ih =>
+      rcases tr with step | ⟨_, move⟩
+      · cases step with
+        | @mk G σ σ₁ q₁ s B N z _ st _ =>
+          obtain ⟨e, hit⟩ := FMap.mem_dom_iff.1 st.mem_pool
+          obtain ⟨eq, rfl⟩ := ih.1 s e hit
+          obtain ⟨_, _, rfl⟩ := st.ret_inv hit
+          constructor
+          · intro a v hv
+            change (σ.pool.erase s).val a = some v at hv
+            by_cases h : a = s
+            · subst a
+              simp at hv
+            · exact ih.1 a v (by simpa [FMap.val_erase, h] using hv)
+          · intro a v hv
+            change (σ.out.insert s (x, p)).val a = some v at hv
+            by_cases h : a = s
+            · subst a
+              exact ⟨eq, Option.some.inj (hv.symm.trans (FMap.val_insert_self ..))⟩
+            · exact ih.2 a v (by simpa [FMap.val_insert, h] using hv)
+      · cases move with
+        | mk _ _ mv _ _ =>
+          exact ⟨fun s e h => ih.1 s e (mv.pool_eq ▸ h), fun s e h => ih.2 s e (mv.out_sub h)⟩
+  obtain ⟨threads, out⟩ := track _ hr
+  refine ⟨?_, ?_, ?_⟩
+  · rintro ⟨s, c₀, r, hit, fault⟩
+    rw [(Prod.mk.inj (threads _ _ hit).2).1] at fault
+    cases fault <;> exact Tree.ret_ne_node _ _ _ (by assumption)
+  · intro s y r hit
+    obtain ⟨id, eq⟩ := out _ _ hit
+    exact ⟨id, eq.symm ▸ hm⟩
+  · intro κ r hit
+    exact (Tree.ret_ne_node _ _ _ (Prod.mk.inj (threads _ _ hit).2).1.symm).elim
+
+theorem RunChoice.validRuns_flip (Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)) (D : Finset 𝔸) (p : Part 𝔸 W Fml) :
+    ValidRuns M sem (fun _ => {v : S.R 𝒮.ch × Part 𝔸 W Fml |
+      (v.1 = 𝒮.l ∨ v.1 = 𝒮.r) ∧ v.2 = p}) Sp D (Tree.thrF (Tree.op 𝒮.ch)) p := by
+  rw [← Tree.bind_ret (Tree.thrF (Tree.op 𝒮.ch) : Tree (thrSigF 𝔸 Fml S).R (S.R 𝒮.ch))]
+  refine valid_pick 𝒮 (fun π _ x => Tree.smul_ret π x) fun b hb => ?_
+  have hs : supp (𝔸 := 𝔸) b ⊆ D := by rw [𝒮.supp_res]; exact Finset.empty_subset _
+  exact ret_post (supports_ret_of_supp hs) ⟨hb, rfl⟩
+
 end Machine.Sched
+
+namespace Pool
+
+variable (𝒮 : M.Sched) {a a' : Tree (thrSigF 𝔸 Fml S).R X}
+
+theorem RunChoice.choice_runs (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a)
+    (hE : M.Equivariant) (hI : M.NoInvent)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hl : LeR M sem Sp D c a p) (hr : LeR M sem Sp D c' a' p) :
+    LeR M sem Sp D (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick c c'))
+      (Tree.bind (Tree.thrF (Tree.op 𝒮.ch)) (𝒮.pick a a')) p := by
+  refine LeR.bind_right_runs hW hM hE hI hsem
+    (𝒮.funSupports_pick hl.valid.sup hr.valid.sup)
+    (𝒮.funSupports_pick hl.valid'.sup hr.valid'.sup) (Finset.Subset.refl D)
+    (Machine.Sched.RunChoice.validRuns_flip 𝒮 Sp D p) ?_
+  intro D' b r sub _ post
+  obtain ⟨sides, eq⟩ : (b = 𝒮.l ∨ b = 𝒮.r) ∧ r = p := post
+  subst r
+  rcases sides with rfl | rfl
+  · rw [𝒮.pick_l, 𝒮.pick_l]
+    exact hl.mono sub
+  · rw [𝒮.pick_r, 𝒮.pick_r]
+    exact hr.mono sub
+
+end Pool
 end SSA
