@@ -1,0 +1,88 @@
+module
+
+public import Silmaril.SSA.CASCounterPair.Schedule.Defs
+import Silmaril.Proofs.SSA.CASCounterPair.Steps
+import Silmaril.Proofs.SSA.CASCounterPair.Fork
+
+/-! Concrete linearization of Neel Krishnaswami's increment in this pool.
+The first success returns 0 and the second 1, to their own continuations. -/
+
+public section
+namespace SSA.CASCounterPair
+
+open RAV Silmaril.SSA.MixedSCBounds
+variable {A : Type}
+
+/-- Source iteration, with both possible reply tags. A failed comparison
+retries with the observed value. A successful one passes the number replaced. -/
+theorem round (l a : A) (i : Side) (x : Val A) :
+    attempt l a i x = Tree.node (R := (thrSig A (Atomic.asig A)).R)
+      ⟨.inl (.inr .cas), (l, x, Atomic.vsucc x)⟩
+      (Sum.elim (attempt l a i) fun _ => finish a i x) :=
+  Proofs.round l a i x
+
+variable [DecidableEq A] [Infinite A] (l a : A) (m : Mem A) (V : RA.View A) (t : ℕ) (ht : 0 < t)
+    {p q : Phase} {i : Side} {k : ℕ} {B : Finset A} {b : Val A ⊕ PUnit.{1}} {U : RA.View A} {n : Mem A}
+
+/-- Identify each actor and CAS on the actual thread roster. -/
+theorem scheduled (tr : Turn p i k q) :
+    (p.pool l a).tree (i.id a) = some (attempt l a i (.num k)) :=
+  (Proofs.spinning (Proofs.turn_slot tr)).trans (congrArg some (round l a i (.num k)).symm)
+
+/-- Exact RA response, memory and view on every turn, including the
+loser's first comparison at the old view. -/
+theorem ra_turn (tr : Turn p i k q) :
+    (Atomic.mach A).ActStep ⟨.inr .cas, ((l, .num k, .num (k + 1)), (p.views V l a t).view (i.id a))⟩
+      (p.mem m V l t ht) B (b, U) n ↔
+    B = ∅ ∧ b = p.reply k ∧ U = V.set l (t + k + 1) ∧ n = q.mem m V l t ht :=
+  Proofs.ra_turn V l a t ht m tr
+
+theorem sc_turn (h : Heap A) {g : Heap A} (tr : Turn p i k q) :
+    (strong A).ActStep ⟨.inr .cas, (l, .num k, .num (k + 1))⟩ (p.heap h l) B b g ↔
+      B = ∅ ∧ b = p.reply k ∧ g = q.heap h l :=
+  Proofs.sc_turn l h tr
+
+/-- All legal RA pool steps between fork and return, in both directions. -/
+theorem ra_step {d : Pool A × Views A} :
+    RPoolStep (Atomic.mach A) (p.pool l a, p.views V l a t) (p.mem m V l t ht) B d n ↔
+      B = ∅ ∧ ∃ q, Next p q ∧ d = (q.pool l a, q.views V l a t) ∧ n = q.mem m V l t ht :=
+  Proofs.ra_step l a m V t ht
+
+/-- Strong SC has exactly the same transitions at the heap of last values. -/
+theorem sc_step (h : Heap A) {d : Pool A} {g : Heap A} :
+    (strong A).PoolStep (p.pool l a) (p.heap h l) B d g ↔
+      B = ∅ ∧ ∃ q, Next p q ∧ d = q.pool l a ∧ g = q.heap h l :=
+  Proofs.sc_step l a h
+
+open Nom
+
+/-- Allocation may choose any fresh name and positive time. -/
+theorem ra_alloc (m : Mem A) (V : RA.View A) {d : Pool A × Views A} {n : Mem A} :
+    RPoolStep (Atomic.mach A) (St.init (program A), Views.init V) m B d n ↔
+      ∃ l t, ∃ ht : 0 < t, B = {l} ∧ l ∉ supp m ∪ supp V ∧
+        d = (St.init (Tree.forget (contend l)), Views.init (V.set l t)) ∧
+        n = wr m l t ht (.num 0) V :=
+  Proofs.ra_alloc m V
+
+/-- The new child inherits the parent view and shares the same location. -/
+theorem ra_fork (m : Mem A) (V : RA.View A) (t : ℕ) (ht : 0 < t) (hl : l ∉ supp m ∪ supp V)
+    {d : Pool A × Views A} {n : Mem A} :
+    RPoolStep (Atomic.mach A) (St.init (Tree.forget (contend l)), Views.init (V.set l t))
+      (wr m l t ht (.num 0) V) B d n ↔
+      ∃ a, B = {a} ∧ a ∉ insert l (supp m ∪ supp V) ∧
+        d = (Phase.race.pool l a, Phase.race.views V l a t) ∧ n = Phase.race.mem m V l t ht :=
+  Proofs.ra_fork l m V t ht hl
+
+/-- Strong SC allocates using the support of the initial heap. -/
+theorem sc_alloc (h : Heap A) {d : Pool A} {g : Heap A} :
+    (strong A).PoolStep (St.init (program A)) h B d g ↔
+      ∃ l, B = {l} ∧ l ∉ supp h ∧ d = St.init (Tree.forget (contend l)) ∧ g = h.set l (.num 0) :=
+  Proofs.sc_alloc h
+
+/-- The thread name must also avoid the allocated address. -/
+theorem sc_fork (h : Heap A) (hl : l ∉ supp h) {d : Pool A} {g : Heap A} :
+    (strong A).PoolStep (St.init (Tree.forget (contend l))) (h.set l (.num 0)) B d g ↔
+      ∃ a, B = {a} ∧ a ∉ insert l (supp h) ∧ d = Phase.race.pool l a ∧ g = Phase.race.heap h l :=
+  Proofs.sc_fork l h hl
+
+end SSA.CASCounterPair

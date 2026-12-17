@@ -78,6 +78,16 @@ inductive Next : Phase → Phase → Prop where
   | hit (i) : Next (.retry i) (.both i)
   | join (i) : Next (.both i) (.joined i)
 
+/-- The actor, expected value and next phase of each CAS. -/
+inductive Turn : Phase → Side → ℕ → Phase → Prop where
+  | win (i) : Turn .race i 0 (.won i)
+  | miss (i) : Turn (.won i) i.other 0 (.retry i)
+  | hit (i) : Turn (.retry i) i.other 1 (.both i)
+
+/-- Both successful comparisons replace the current number. -/
+def Phase.reply (p : Phase) (k : ℕ) : Val A ⊕ PUnit.{1} :=
+  if k = p.writes then .inr .unit else .inl (.num p.writes)
+
 variable [DecidableEq A]
 
 abbrev Pool (A : Type) [DecidableEq A] := St A (Atomic.asig A) (Val A)
