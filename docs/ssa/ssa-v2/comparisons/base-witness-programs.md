@@ -36,6 +36,10 @@ frame. `promote` preserves totality and grade even without exactness or
 nonblocking, provided one witness per enabled environment works for
 every input heap there.
 
+For [finite heap blocks with observations](base-observed-heaps.md),
+a backward safety check supplies both the comparison and a total
+implementation, even when every trial proof needs fresh allocation.
+
 ## How the witness disappears
 
 The [program][defs] inhales the empty footprint with **any** witness
