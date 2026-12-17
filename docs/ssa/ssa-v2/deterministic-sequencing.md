@@ -4,7 +4,8 @@
 *ssa-v2*, `lean/SSA/SC/Conc/EffOrderGen.lean` and
 `notes/concurrent/invariant-safety.md` §§7.3, 7.10 at
 `d3fc7e26a9140566dfc09284fab29b798806d60e`. His [rules][rules] take
-it as a premise. **Silmaril proves it** for the standard heap, including
+it as a premise in the [effect release](comparisons/krishnaswami-effect-gen.md).
+**Silmaril proves it** for the standard heap, including
 programs whose intermediate result hides a fresh cell.
 
 ```lean
@@ -58,7 +59,9 @@ In the [allocation client][client], each allocation returns unit.
 The new address is still in the resulting heap. A continuation
 witness can mention that address even though unit has empty support.
 Choosing a base witness as a function of the final reply alone would
-need a separate proof of support.
+need a separate proof of support. The client also chooses one fresh
+cell **before** the continuation is given. For any supported continuation
+with a valid composite, determinacy at that cell suffices.
 
 1. [`admitted_exit`][bounds] uses a fitting start, progress and a quiet
    observer to find a fresh exit of the upper base tree in the lower

@@ -43,11 +43,9 @@ private theorem hidden (D : Finset A) (w : Heap A) (v : Val A) (hv : supp v ⊆ 
   · exact (Finset.singleton_ne_empty x skip.1).elim
   · exact replay.1
 
-private theorem allocation (D : Finset A) (v : Val A) (hv : supp v ⊆ D)
-    (p : Part A (Heap A) (thr A).Fml) :
-    ValidRuns (model A).Mt (thr A).sem (fun _ => Set.univ) (fun _ => ∅) D (allocate v).thrF p ∧
-    Pool.DetR (model A).Mt (thr A).sem D (allocate v).thrF p := by
-  obtain ⟨_, _, _, _, _, det⟩ := hidden D p.1 v hv
+private theorem base (D : Finset A) (v : Val A) (hv : supp v ⊆ D) (w : Heap A) :
+    Supports (↑D : Set A) (allocate v) ∧ (model A).Mt.Det (allocate v) {w} := by
+  obtain ⟨_, _, _, _, _, det⟩ := hidden D w v hv
   have ha : Supports (↑D : Set A) (Tree.op (allocA v)) := Tree.supports_op ((supp_supports (allocA v)).mono
     (Finset.coe_subset.mpr (by rw [supp_allocA]; exact hv)))
   have sup := Tree.supports_bind ha (discard_supported D)
@@ -55,6 +53,14 @@ private theorem allocation (D : Finset A) (v : Val A) (hv : supp v ⊆ D)
   have hm := Model.mt_persAct (I := model A) SSA.Std.localActD16 Heap.w1
   have h := Machine.psiDet_bind mt_equivariant mt_noInvent Heap.w1 hm ha (discard_supported D) det
     (fun K _ w _ => Machine.psiDet_ret (D := K) PUnit.unit w)
+  exact ⟨sup, h⟩
+
+private theorem allocation (D : Finset A) (v : Val A) (hv : supp v ⊆ D)
+    (p : Part A (Heap A) (thr A).Fml) :
+    ValidRuns (model A).Mt (thr A).sem (fun _ => Set.univ) (fun _ => ∅) D (allocate v).thrF p ∧
+    Pool.DetR (model A).Mt (thr A).sem D (allocate v).thrF p := by
+  obtain ⟨sup, h⟩ := base D v hv p.1
+  have hm := Model.mt_persAct (I := model A) SSA.Std.localActD16 Heap.w1
   have ok := valid_base Heap.w1 hm (thr A).sem_smul (p := p) sup h
   exact ⟨ok, ∅, allocate v, by rwa [Finset.union_empty], h,
     by rw [Finset.union_empty]; exact .refl ok⟩
@@ -70,5 +76,23 @@ example (D : Finset A) (v : Val A) (hv : supp v ⊆ D)
     mt_equivariant mt_noInvent (thr A).sem_smul hd subset_rfl valid
     (fun K _ r h _ _ => (allocation K v (hv.trans h) r).1)
   exact standard hd subset_rfl hp valid det (fun K _ r h _ _ _ => (allocation K v (hv.trans h) r).2) both
+
+-- Choose one cell before the continuation is given. Its determinacy
+-- witness can depend on the chosen cell despite the unit reply.
+example (D : Finset A) (v : Val A) (hv : supp v ⊆ D)
+    (p : Part A (Heap A) (thr A).Fml) (hp : supp p ⊆ D) {Y : Type} [Nominal A Y] :
+    ∃ x ∉ D, x ∈ supp (p.1.set x v) ∧ ∀ (d : PUnit → (thr A).Tr Y),
+      FunSupports (↑D : Set A) d →
+      Pool.DetR (model A).Mt (thr A).sem (insert x D) (d .unit) (p.1.set x v, p.2) →
+      ValidRuns (model A).Mt (thr A).sem (fun _ => Set.univ) (fun _ => ∅) D ((allocate v).thrF.bind d) p →
+      Pool.DetR (model A).Mt (thr A).sem D ((allocate v).thrF.bind d) p := by
+  obtain ⟨x, fresh, ex, live, _⟩ := hidden D p.1 v hv
+  refine ⟨x, fresh, live, ?_⟩
+  intro d hd next both
+  obtain ⟨sup, det⟩ := base D v hv p.1
+  exact bind_of_fresh_exit Heap.w1 (Model.mt_persAct SSA.Std.localActD16 Heap.w1)
+    mt_equivariant mt_noInvent (thr A).sem_smul mt_not_blocked standard_replayable
+    sup det (.refl (allocation D v hv p).1) hd hp ex (Finset.disjoint_singleton_left.mpr fresh)
+    next both
 
 end SSA.RunEffects.DetSeq.Client
