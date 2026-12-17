@@ -113,7 +113,8 @@ public owner of each theorem. No existing Lean declaration changed.
 At this pin X5 remains an argument on paper. The standard-model
 questions about pointwise acquisition and sequencing remain open
 in the note. The hereditary relation T⇓ (`TotCl`) has separate
-laws and a proposed scheduler theorem. R3 and R8 establish the
+[laws and typing corollaries](krishnaswami-hereditary-laws.md)
+and a proposed scheduler theorem. R3 and R8 establish the
 scheduler result for T↓ only. See [current coverage](current.md)
 for work beyond this increment.
 
