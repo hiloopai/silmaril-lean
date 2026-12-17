@@ -1,0 +1,73 @@
+;;; Observe the common input prefix of the two certified translation wrappers.
+(in-package "ACL2")
+
+(load (merge-pathnames "peripheral-physical-write.lisp" *load-truename*))
+
+(defun c3-linear-address-prefix (body)
+  (let* ((prefix (copy-tree (third (car body))))
+         (address-binding (third prefix))
+         (access-binding (third (car address-binding))))
+    (setf (third (car access-binding))
+          '(c3-translation-continuation x86isa::lin-addr x86isa::r-w-x x86isa::x86))
+    prefix))
+
+(defun c3-linear-input-eval (body formals args world)
+  (multiple-value-bind (errorp value)
+      (ev-w body (pairlis$ formals args) world nil nil t nil nil)
+    (when errorp (error "Logical address input observation failed: ~s" value))
+    value))
+
+(defun c3-export-linear-address-inputs (source output)
+  (let* ((state *the-live-state*)
+         (world (w state))
+         (parents '(x86isa::ia32e-la-to-pa x86isa::ia32e-la-to-pa-without-tlb))
+         (rows (loop for name in parents collect
+                     (list (c3-schema-signature name world) (c3-schema-body name world))))
+         (member (list (c3-schema-signature 'member-equal world)
+                       (c3-schema-body 'member-equal world)))
+         (prefix (c3-linear-address-prefix (second (first rows))))
+         (aliases '((x86isa::app-view . x86isa::app-view$a)
+                    (c3-translation-continuation
+                     lambda (x86isa::lin-addr x86isa::r-w-x x86isa::x86)
+                     (cons x86isa::lin-addr (cons x86isa::r-w-x (cons x86isa::x86 'nil))))))
+         (logical (c3-peripheral-logical-term prefix world aliases nil))
+         (off (c3-peripheral-entry :app-view nil nil))
+         (system (list (list off)))
+         (bad-tail (cons (list off) :tail))
+         (bound (expt 2 47))
+         (cases (list (list 19 :r system)
+                      (list -17 :w system)
+                      (list 9 :x system)
+                      (list 9 :other system)
+                      (list 9 'w system)
+                      (list 9 '(:x) system)
+                      (list (1- bound) :r system)
+                      (list bound :x system)
+                      (list (- bound) :r system)
+                      (list (1- (- bound)) :w system)
+                      (list (+ (expt 2 48) 5) :w system)
+                      (list :address :x system)
+                      (list 3/2 :x bad-tail)
+                      (list -1 nil bad-tail)
+                      (list 4 :w nil)
+                      (list :address :access :malformed)
+                      (list 4 :x (list (list (c3-peripheral-entry :app-view nil 0))))))
+         (member-cases '((:w (:r :w :x)) (:x (:r :w :x)) (w (:r :w :x))
+                         (:r (:r . :tail)) (:x (:r . :tail)) (:r :atomic))))
+    (c3-logical-certificate source state)
+    (c3-logical-certificate (namestring (merge-pathnames "paging.lisp" source)) state)
+    (unless (and (equal prefix (c3-linear-address-prefix (second (second rows))))
+                 (equal (c3-schema-body 'x86isa::app-view world)
+                        (cons 'x86isa::app-view$a (formals 'x86isa::app-view world))))
+      (error "Unexpected logical translation prefix or application-view wrapper"))
+    (with-open-file (out output :direction :output :if-exists :error :external-format :utf-8)
+      (c3-json-term
+       (list rows member prefix
+             (loop for args in cases collect
+                   (append args (list (c3-linear-input-eval
+                                       logical (formals (first parents) world) args world))))
+             (loop for args in member-cases collect
+                   (append args (list (c3-linear-input-eval
+                                       (second member) (formals 'member-equal world) args world)))))
+       out)
+      (terpri out))))
