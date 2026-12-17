@@ -87,6 +87,13 @@ for all rules (P6) from the closed end theorem (P7).
   resources. The postcondition returns that observation. The
   closure theorem by itself has no uniformity premise.
 
+**Independent Silmaril proof.** [Hereditary pools](comparisons/hereditary-end.md)
+gives both a closed scheduler triple and nondivergence after any
+finite interaction with a named observer. Supply a fitting pool,
+known names and a hereditary proof with a compatible stop post for
+each live thread. The observer may still move infinitely often.
+The client checks these two behaviors together on initialized heaps.
+
 **Later source revisions.** These change the calculus or extend the
 proofs after `2cf150ea`. Names here refer to the author source.
 
@@ -97,6 +104,27 @@ proofs after `2cf150ea`. Names here refer to the author source.
 | `0a48f25b`, notes through `6c9229fe` | `TotCl.not_divAt` excludes divergence at a fixed observer state from a fitting singleton with a start and compatible stop posts, under the model hypotheses. `scTotCl_roInvAtR` proves a semantic total invariant inference with starts and lockset-insensitive **exits**. The syntax still concludes partial typing only. |
 | `8360033b`, P6 | `CDerOn.soundIn` now takes `ToRunsPart`, and law satisfaction and determinacy at the chosen total relation. Its standard instance still uses threadwise total safety. Instantiating it directly at hereditary validity requires the corresponding standard laws and determinacy. |
 | `eae67342`, decisions 77–78, notes only | Pursue the proof of full uniformity. Restore total `roInv` with an exit restriction **after** switching the meaning of total typing. Both are decisions about future proofs or rules at this revision. |
+
+**Direct hereditary induction in the author source** ·
+`aa55df56b101537cecd84b3411535fad12ca07fb`, Lean tree
+`1a62ff166a140d266b3a9adec333d90c24c56a7f`, notes tree
+`4d367d9e46f3e2f60eb8ad25e3e33bfc2015a8a8`.
+Krishnaswami proves `SC.Std.detSoundOrderIn_totCl_std` and
+discharge of the total premise for discard. For determinacy,
+`DetConvStart` only needs nondivergence from a fitting start.
+`SC.Std.CDerOn.sound_std_totCl` gives **P6 conditionally**.
+Besides the enabled-rule uniformity guard it takes
+`Ref.TotClLocalEnds` for fork-first and fork-past.
+
+That condition concerns the **local region itself**. At each
+allowed environment, part and reservation, `CTotEnds` asks
+for threadwise total safety with *some* level assignment,
+posts, ceiling and lockset. T⇓ can justify a local tree by
+refinement of a tree with threads. P7 only treats closed inputs
+and gives an operational triple. It does not supply this local
+threadwise premise. The default `CJudg.Sem` still uses
+threadwise total safety. See `total-runs.md` §10.7 (P6) for the
+revised status of the induction discussed in §10.4.2.
 
 **Decision 76** · `f8ab18d15403a6456758b9c69c5b62401c00c94d`
 (notes only). Krishnaswami chooses the hereditary closure T⇓
@@ -185,7 +213,7 @@ manuscript revision.
 | --- | --- |
 | (a) Partial safety on runs, total safety thread by thread, effects on the run order in both modes. Both equation flags compare pools on runs. | In `SSA.V945d6214.Ref.CJudg`, use `Sem` for the former [`SemOrder`](#getting-the-joint-conclusion-from-a-standard-derivation). `SemRunsSeg` and `SemSeg` both use segment effects. |
 | (b) Either flag at equation-to-effect transfer | Through `2cf150ea` the source constructors use `false`. See [the later rule change](#which-source-files-changed). Silmaril’s [`sound_extended`](comparisons/run-effect-rules.md#choosing-an-entry-point) admits partial subsumption and outer total transfer with checks on the enabled steps. Total transfer retains the receiver's own total typing. Adding it alongside unrestricted total `roInv` breaks soundness by [G1](comparisons/total-invariant-on-runs.md). |
-| (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The released standard algebra still gives the generator no tag. |
+| (c) Whole-share acquisition promises only nonblocking | [Krishnaswami’s `CEffRegR.acquire1`](krishnaswami-acquire-full.md) yields `Fx.nbOnly.both δ` at continuation effect `δ`. The [standard algebra at `ff77e904`](krishnaswami-step2.md) gives the whole-share generator exactly that tag. Earlier algebras and the atomic generator retain their earlier grades. |
 | (d) To discard a tree, require `∃ e, c ≤ ret e` | Read-only permits refinement of bottom. [Krishnaswami’s `roEndsTot`](#from-totality-to-read-only-discard) supplies the return bound for total read-only regions. |
 
 At `8f8ab9a1` the manuscript left open a partial-only invariant rule (Q),
