@@ -29,7 +29,22 @@ variable (H : UnifHypR M sem J J' sd c c' τ)
   (hf : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))
   (hi : Infs M sem E D (Cfg.one T t (Tree.dagger c a) p o) q)
 
-include H body hs ha hm hk hf hi
+include H body hs ha hm hk hf
+
+/-- A finite certificate suffices when the suffix repeats. The cycle
+runs from `v` to `w` and closes with a marked environment move. -/
+theorem markedCycleAfterDeparture
+    {v w : Finset N × Cfg N S W Fml Y × E.Q}
+    (prefixRun : (sys M sem E).Reach (D, Cfg.one T t (Tree.dagger c a) p o, q) v)
+    (absent : t ∉ v.2.1.pool.dom) (segment : (sys M sem E).Reach v w)
+    (back : (sys M sem E).move w true v) :
+    Infs M sem E D (Cfg.one T t (Tree.dagger c' (τ a)) p o) q := by
+  apply SC.Pool.LeRet.unif_infs_of_left H body hs ha hm Finset.Subset.rfl hk hf prefixRun absent
+  refine ⟨(· = v), rfl, ?_⟩
+  rintro _ rfl
+  exact ⟨w, _, segment, back, rfl⟩
+
+include hi
 
 /-- If reachable marked moves land outside the principal thread's lifetime,
 one unfolding supplies both the departure witness and an infinite suffix. -/
