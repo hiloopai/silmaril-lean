@@ -52,7 +52,7 @@ noncomputable def safety : Specified.Ref.Safety.Moded T Sg.lift where
 
 variable
   {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {L : LTyR T.parts Γ l} {M : LTyR T.parts Γ k}
-  {r u : CTm T Γ ξ l .reg} {t v : CTm T Γ ξ l (.lab k)} {P : CAssn T Γ}
+  {r : CTm T Γ ξ l .reg} {t : CTm T Γ ξ l (.lab k)} {P : CAssn T Γ}
 
 /-- At each admitted environment, SC validity on runs characterizes the
 partial RA interpretation exactly. -/

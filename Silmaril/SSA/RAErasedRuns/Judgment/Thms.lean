@@ -26,6 +26,11 @@ variable {A W Mem : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W] [NomSepAl
 theorem safe_iff : Specified.Ref.CJudg.SafeIn (safety R hs) j ↔ j.SafeRuns :=
   Proofs.safe_iff R hs
 
+/-- Native RA safety implies erased-run safety at every judgment.
+At a partial typing the converse can fail. -/
+theorem of_native (h : j.RSafe R) : Specified.Ref.CJudg.SafeIn (safety R hs) j :=
+  (safe_iff R hs).2 ((CJudg.rSafe_iff R j).1 h).safeRuns
+
 /-- Equations use the supplied SC equality at their flag. Effects use
 Krishnaswami's inductive deterministic run predicate. -/
 theorem sem_iff :
@@ -80,7 +85,6 @@ theorem sound (act : 𝓔.ActValid) (i0 : ∀ a w, I.mach.step a w ≠ some ∅)
     V4b3f8f5b.Ref.CJudg.SemInOrder (safety R hs) E j :=
   V4b3f8f5b.Ref.CDerOn.soundInOrder _ E (mach_equivariant_of_over R) (mach_noInvent_of_over R)
     R.sc_w1 (mach_localAct_of_over R) hs act i0 laws ord det unif named
-    (fun b h μ => by cases μ; exact partial_inv R; exact (total_inv_iff R).2 (tot b h))
-    (fun _ => (safe_iff R hs).1) d
+    (fun b h μ => by cases μ; exact partial_inv R; exact (total_inv_iff R).2 (tot b h)) (fun _ => (safe_iff R hs).1) d
 
 end SSA.RAErasedRuns
