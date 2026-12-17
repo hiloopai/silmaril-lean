@@ -22,9 +22,7 @@ open scoped ProdAlg
 variable {A : Type} [DecidableEq A] [Infinite A] {S : ActSig.{0}}
   [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)]
   {W B F X : Type} [NomSepAlg A W] [NomSepAlg A B] [Nominal A F] [Nominal A X]
-  {M : Machine A S W} {R : Over M B}
-  {sem : F → Set (Part A W F)} {t : A} {g : Part A W F} {D E : Finset A}
-  {s : St A S X} {V : Views A} {m : B} {σ : Cfg A S W F X} {τ : Tok A F}
+  {M : Machine A S W}
 
 /-- Where a native slot gets its SC part. A child that has left the pool
 uses its table entry. A missing entry denotes the unit. The extension
@@ -96,7 +94,7 @@ structure Framed (R : Over M B) (sem : F → Set (Part A W F)) (Q : Set (X × Pa
   frame : Sub G m
 
 /-- Both invariants at the *same* names, physical endpoint and environment.
-Only the SC pool, its main identifier and the logical decomposition are hidden. -/
+The names, main identifier, SC pool, tokens and parts are existential witnesses. -/
 def Paired (R : Over M B) (sem : F → Set (Part A W F)) (Q : Set (X × Part A W F))
     (f : F) (G : B) (c : St A S X × Views A) (m : B) : Prop :=
   ∃ t D σ τ p, Framed R sem Q G t D c m σ τ ∧

@@ -69,7 +69,7 @@ private theorem live (h : RInv R sem t g D (s, V) m σ) (hf : FitsAt sem σ g (R
     exact hh
 
 omit [Infinite A] [NomSepAlg A W] [Nominal A F] in
-private theorem mainAbsent (hc : Corr t D s σ) : t ∉ σ.th.dom := by
+theorem main_absent (hc : Corr t D s σ) : t ∉ σ.th.dom := by
   intro ht
   have h := (hc.th t).2 ht
   simp [St.mode, FMap.val_eq_none hc.fresh] at h
@@ -88,7 +88,7 @@ private theorem stopped (h : RInv R sem t g D (s, V) m σ) (hf : FitsAt sem σ g
     (V.view i, p (.thr i)) ∈ (data t σ f p).postS (R.semUp sem) (R.upS fun _ => Sp) i E := by
   cases i with
   | inr u =>
-    rw [empty_part hp hi hn (mainAbsent h.rel.corr)]
+    rw [empty_part hp hi hn (main_absent h.rel.corr)]
     exact ⟨(R.eraseP_emp (Fml := F)).symm ▸ hm.stopped hn ho, R.cur_emp _⟩
   | inl a =>
     change a ∉ σ.pool.dom at hn
@@ -144,7 +144,7 @@ theorem thread (h : RInv R sem t g D (s, V) m σ) (hf : FitsAt sem σ g (R.erase
     subst i
     have hc : (data t σ f p).ct Thr.main = Tree.ret x := by
       simp [data, FMap.val_eq_none hn, ho]
-    rw [hc, empty_part hp hi hn (mainAbsent h.rel.corr)]
+    rw [hc, empty_part hp hi hn (main_absent h.rel.corr)]
     have hx := supports_mono hD (Tree.supports_ret_iff.mp (h.rel.corr.sup _ _ e))
     refine ⟨(Tree.forget_ret x).symm, rSafeX_none_iff.mpr (rSafeD_ret_iff.mpr
       ⟨Tree.supports_ret_iff.mpr hx, hv, ?_, R.cur_emp _⟩)⟩

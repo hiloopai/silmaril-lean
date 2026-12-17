@@ -10,6 +10,13 @@ import Silmaril.Proofs.SSA.CASWorldBridge.Step
 import Silmaril.Proofs.SSA.CASWorldBridge.Typed
 import Silmaril.Proofs.SSA.CASWorldBridge.Detached
 
+/-!
+# Step-one invariant and native RA worlds
+
+Silmaril proofs of the corrected claim in Neel Krishnaswami's *ssa-v2*,
+`notes/concurrent/ra/cas.md` §4.5. See the [guide](../../../docs/ssa/ssa-v2/comparisons/cas-world-bridge.md).
+-/
+
 public section
 namespace SSA.CASWorldBridge
 
@@ -90,7 +97,7 @@ theorem rename (hs : ∀ (π : FinPerm A) q p, p ∈ sem q → π • p ∈ sem 
 
 /-- Move hidden pool names away from an allocation. This fixes the scheduler,
 all views, the memory and the specified physical frame. -/
-theorem Framed.freshen {Q : Set (X × Part A W F)} {G : B}
+theorem Framed.freshen {G : B}
     (hs : ∀ (π : FinPerm A) q p, p ∈ sem q → π • p ∈ sem (π • q))
     (hq : ∀ (π : FinPerm A) y, y ∈ Q → π • y ∈ Q)
     (h : Framed R sem Q G t D (s, V) m σ τ) {U : Finset A}

@@ -85,7 +85,8 @@ theorem detached_counterexample (R : Over M B) (f : F) (x : X) :
     St.mode_detach_self (by simp [St.thr_dom_addThr]), ?_⟩
   intro E Q Sp G d z hw
   have tr : s'.tree (.inl a) = some (Tree.forget child) :=
-    (St.tree_detach ..).trans (St.tree_addThr_self _ _ ⟨D, Tree.forget_supports (Machine.stopTree_supports _)⟩)
+    (St.tree_detach ..).trans
+      (St.tree_addThr_self _ _ ⟨D, Tree.forget_supports (Machine.stopTree_supports _)⟩)
   have eq := (hw.tree _ _ tr).symm.trans
     (Tree.forget_node (𝔸 := A) (S := S) (Fml := F) (X := X) (.inr .stop) PUnit.unit (fun _ => ⊥))
   obtain ⟨u, κ, hct, _⟩ := Tree.forget_eq_node eq

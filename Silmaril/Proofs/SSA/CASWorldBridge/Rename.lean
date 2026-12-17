@@ -135,7 +135,7 @@ theorem rename (hs : ∀ (π : FinPerm A) q p, p ∈ sem q → π • p ∈ sem 
     (fun a _ _ (eq : a = t) => congrArg π.toPerm eq) h.rel.good
   refine ⟨⟨corr_map π h.rel.corr, ⟨_, hf'⟩, hg.safe, ?_⟩, all_map π h.cur⟩
   intro τ' hf''
-  obtain rfl := Prod.mk.inj (hf''.prod.func hf'.prod) |>.2
+  obtain rfl := (Prod.mk.inj (hf''.prod.func hf'.prod)).2
   change (π • τ.2.2).dom ⊆ _
   rw [FMap.smul_dom, Finset.map_subset_map]
   exact h.rel.runs τ hf
@@ -161,8 +161,9 @@ theorem freshen {Q : Set (X × Part A W F)} {G : B}
     by_cases hz : b ∈ Z
     · rw [fixed b hz] at hb
       exact Finset.disjoint_left.mp hu hb hz
-    · exact Finset.disjoint_left.mp apart (Finset.mem_map.mpr ⟨b, Finset.mem_sdiff.mpr ⟨hD, hz⟩, rfl⟩)
-        (Finset.mem_union_left Z hb)
+    · have moved : π b ∈ (D \ Z).map π.toEmbedding :=
+        Finset.mem_map.mpr ⟨b, Finset.mem_sdiff.mpr ⟨hD, hz⟩, rfl⟩
+      exact Finset.disjoint_left.mp apart moved (Finset.mem_union_left Z hb)
   have es : π • s = s := smul_eq_of_fixes_supp fun a ha => fixed a (by simp [Z, ha])
   have ev : π • V = V := smul_eq_of_fixes_supp fun a ha => fixed a (by simp [Z, ha])
   have em : π • m = m := smul_eq_of_fixes_supp fun a ha => fixed a (by simp [Z, ha])

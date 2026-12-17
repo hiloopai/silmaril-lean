@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.CASWorldBridge.Defs
+import Silmaril.Proofs.SSA.CASWorldBridge.Threads
 
 public section
 namespace SSA.CASWorldBridge.Proofs
@@ -17,12 +18,6 @@ variable {A : Type} [DecidableEq A] [Infinite A] {S : ActSig.{0}}
 variable {p : WSlot A → Part A B F} {f : F}
   {Q : Set (X × Part A W F)} {Sp : Set (Part A W F)}
 variable {G : B} {c c' : St A S X × Views A} {n : B} {U : Finset A}
-
-private theorem main_none (h : RInv R sem t g D c m σ) : σ.th.val t = none := by
-  apply FMap.val_eq_none
-  intro ht
-  have he := (h.rel.corr.th t).mpr ht
-  simp [St.mode, FMap.val_eq_none h.rel.corr.fresh] at he
 
 /-- With a new fitting product, only the bound on run tokens needs rechecking. -/
 private theorem reframe (h : RInv R sem t g D c m σ) {g' : Part A W F}
@@ -47,7 +42,7 @@ theorem step (f : F) (h : Framed R sem Q G t D c m σ τ)
   obtain ⟨g', hg', hz⟩ := join_assoc (join_comm hj) add
   change Join g (runTok W t f) g' at hg'
   have fits : FitsAt sem σ g' (R.erase m, υ) := by
-    refine ⟨?_, h.fits.agree.runIns (main_none h.inv) f, h.fits.good, h.fits.out⟩
+    refine ⟨?_, h.fits.agree.runIns (FMap.val_eq_none (main_absent h.inv.rel.corr)) f, h.fits.good, h.fits.out⟩
     rw [σ.part_env g g']
     exact BigJoin.replace Cfg.env_mem_slots hr (join_comm hz)
   have bound : υ.2.2.dom ⊆ D := by
@@ -66,7 +61,7 @@ theorem step (f : F) (h : Framed R sem Q G t D c m σ τ)
     · rw [σ'.part_env g' g]
       exact BigJoin.replace Cfg.env_mem_slots hr' hw
     · intro q
-      rw [main_none inv]
+      rw [FMap.val_eq_none (main_absent inv.rel.corr)]
       simp
   have dom : τ'.2.2.dom = υ'.2.2.dom.erase t := FMap.dom_erase _ _
   refine ⟨D', σ', τ', reframe inv finalFits ?_, finalFits, ⟨⟨_, finalFits⟩, post.safe⟩,

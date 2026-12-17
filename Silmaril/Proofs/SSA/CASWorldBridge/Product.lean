@@ -39,7 +39,7 @@ private theorem gather {I J L : Type} [DecidableEq I] [DecidableEq J] [SepAlg L]
       tauto
     exact ⟨w, r, .insert hi hy hw, eq.symm ▸ hr, hjw⟩
 
-/-- Split an actual memory, rather than synthesizing unrelated histories with `liftP`. -/
+/-- Split the existing memory so each factor inherits its histories. -/
 theorem split_product {I : Type} [DecidableEq I] (R : Over M B)
     {u : Finset I} {f : I → Part A W F} {z : Part A B F}
     (h : BigJoin f u (R.eraseP z)) :
@@ -101,7 +101,6 @@ theorem frame_eq {p : WSlot A → Part A B F} (hp : Decomposition R t g s σ (m,
   have eq : R.eraseP (p .env) = R.eraseP G := (hp.slot _ env_mem_wslots (by simp)).trans he.symm
   obtain ⟨_, _, hj⟩ := hp.prod.take env_mem_wslots
   have et := congrArg Prod.snd eq
-  exact Prod.ext (R.part_unique (Sub.of_join_left hj).fst hs (congrArg Prod.fst eq))
-    et
+  exact Prod.ext (R.part_unique (Sub.of_join_left hj).fst hs (congrArg Prod.fst eq)) et
 
 end SSA.CASWorldBridge.Proofs
