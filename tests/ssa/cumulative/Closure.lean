@@ -41,14 +41,24 @@ private def checkExports (env : Environment) : IO Unit := do
   families := families.insert `Silmaril.SSA.RunCong.Interface
   for suffix in [`Generic, `SC.Conc, `SC.Std, `RA] do
     families := families.insert (`Silmaril.SSA.KrishnaswamiLift ++ suffix)
-  unless families.size == 79 do throw <| IO.userError s!"Found {families.size} public families"
+  let expected ← IO.FS.lines "tests/ssa/cumulative/families.txt"
+  let actual := (families.toList.map (·.toString)).toArray.qsort (· < ·)
+  unless actual == expected && families.size == 79 do
+    throw <| IO.userError "Public families differ from the frozen inventory"
+  let headers ← IO.mkRef 0
   for family in families.toList do
     forEachModuleInDir (family.toString.replace "." "/") fun suffix => do
       if suffix.getString! == "Thms" then
         let m := family ++ suffix
-        unless (env.getModuleIdx? m).isSome do
+        let some idx := env.getModuleIdx? m |
           throw <| IO.userError s!"Header missing from public imports: {m}"
-  IO.println s!"Checked theorem headers of {families.size} families."
+        let imp := env.header.modules[idx.toNat]!
+        unless imp.isExported && imp.hasData do
+          throw <| IO.userError s!"Header is not publicly imported: {m}"
+        headers.modify (· + 1)
+  let count ← headers.get
+  unless count == 2924 do throw <| IO.userError s!"Unexpected number of theorem headers: {count}"
+  IO.println s!"Checked {count} theorem headers of {families.size} families."
 
 public def main (args : List String) : IO Unit := do
   let earlier := args == ["source-1d6c8bd4"]
@@ -76,8 +86,11 @@ public def main (args : List String) : IO Unit := do
       seen ← visit env c seen
       count := count + 1
       if c.isTheorem then thms := thms + 1
-  let expected := if earlier then (899, 36591, 22932) else (911, 36703, 23021)
-  if source && (files, count, thms) != expected then
-    throw <| IO.userError "Unexpected source inventory"
   IO.println s!"Audited {count} constants ({thms} theorems) in {files} modules."
+  let expected :=
+    if earlier then (899, 36591, 22932)
+    else if source then (911, 36703, 23021)
+    else (7082, 129513, 92508)
+  unless (files, count, thms) == expected do
+    throw <| IO.userError "Unexpected audit inventory"
   IO.println s!"Transitive axioms are {allowed.filter seen.contains}."

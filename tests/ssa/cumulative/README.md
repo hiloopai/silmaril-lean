@@ -46,9 +46,11 @@ lake env "$out/check" "verify$suffix" "$out/source.jsonl" "$t/names.tsv" "$m" > 
 python3 "$t/check.py" --pin "${pin:0:8}" "$out/results.tsv" "$out/deps.tsv"
 ```
 
-All commands must pass. [Closure.lean](Closure.lean) checks the joint
-header's exports and follows private proof dependencies for the axiom
-audit. [Declarations.lean](Declarations.lean) compares the following
+All commands must pass. [Closure.lean](Closure.lean) requires the
+[79 families](families.txt) and checks that the joint import publicly
+exports all 2,924 theorem headers in their directories. It checks the
+module and declaration counts and follows private proof dependencies
+for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
 declarations in a single pass. Distinct source names must map to
 distinct kernel names.
 
