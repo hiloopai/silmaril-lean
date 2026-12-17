@@ -42,6 +42,22 @@ variable (hW : NomSepAlg.W1 A W) (hP : ∀ a, M.PersAct a) (hE : M.Equivariant)
 
 include hW hP hE hI hsem
 
+/-- Cross a clean prefix using soundness at this start for the original and frozen observers. -/
+theorem advance_sound (hdG : FunSupports (↑G : Set A) d)
+    (valid : ValidRuns M sem Mid (fun _ => ∅) D c p)
+    (through : DetThruDone M sem D c p)
+    (sub : D ⊆ G) (hk : Start E G T t p o q)
+    (hv : Sound M sem E (G, Cfg.one T t (Tree.bind c d) p o, q))
+    (hv' : Sound M sem E.noMv (G, Cfg.one T t (Tree.bind c d) p o, q))
+    (done : (sys M sem (Env.quiet A W F Z)).SReach (G, Cfg.one T t c p o, E.part q)
+      (K, Cfg.oneRet T t z r o, E.part q)) :
+    (z, r) ∈ Mid K ∧ Supports (↑K : Set A) z ∧ Start E K T t r o q ∧
+    Fits sem (Cfg.one T t (d z) r o) (E.part q) ∧
+    (sys M sem E).SReach (G, Cfg.one T t (Tree.bind c d) p o, q) (K, Cfg.one T t (d z) r o, q) ∧
+    ShLeB387 M sem E G (G, Cfg.one T t (Tree.bind c d) p o, q) (K, Cfg.one T t (d z) r o, q) ∧
+    ShLeB387 M sem E.noMv G (G, Cfg.one T t (Tree.bind c d) p o, q) (K, Cfg.one T t (d z) r o, q) :=
+  Proofs.advance_sound hW hP hE hI hsem hdG valid through sub hk hv hv' done
+
 /-- Cross a clean prefix at its exact reservation, both with and without observer moves. -/
 theorem advance (hd : FunSupports (↑D : Set A) d)
     (valid : ValidRuns M sem Mid (fun _ => ∅) D c p)
