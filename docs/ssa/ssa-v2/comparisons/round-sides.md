@@ -89,6 +89,11 @@ These finite invariants provide no simultaneous renaming of payloads
 or infinite marked execution. They do not discharge `hU` for full
 [uniformity][uniform].
 
+Krishnaswami subsequently proved [one-way exclusion and finite script
+replay](../krishnaswami-pool-script.md). His one-way reachability theorem
+allows selected returns when every reachable return tree has an id from
+the original reservation. It gives existential sets at the endpoint.
+
 ## Starting at a reachable cut
 
 Import [`Silmaril.SSA.RoundSidesCut.Thms`][cut] to use the two APIs

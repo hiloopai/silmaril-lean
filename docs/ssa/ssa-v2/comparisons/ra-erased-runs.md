@@ -15,6 +15,10 @@ at `4b3f8f5b7262073b5b7288ca9a6c4dc4423496b1`.
 The new interpretation, rule analysis and operational consequences are
 independent Silmaril work. The original relations remain available.
 
+For the two lower closures in §10.8, see
+[native RA total correctness](native-ra-total.md). That independent
+extension gives termination and deadlock exclusion for closed programs.
+
 ## What changes in partial mode?
 
 [Import][api] `Silmaril.SSA.RAErasedRuns.Thms`. In `SSA.RAErasedRuns`
