@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.SSA.RoundNames.Repair.Thms
+public import Silmaril.SSA.RoundNames.Guard.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Std.HeapAlong.Thms
 public import Silmaril.SSA.Krishnaswami.Thread.PoolLawNewlock.Thms
 
@@ -61,5 +61,22 @@ def table (x w a b : 𝔸) : Tbl 𝔸 (Heap 𝔸) (Formula 𝔸) :=
 
 noncomputable def buried (t x w a b : 𝔸) :=
   Cfg.one (table x w a b) t (destroyN b (destroyN a (clear x))) (key b (.inr (a, x))) none
+
+/-- The other side can give w to the table while both locks are
+free. It deposits its own heap cell y in a third, fresh lock. -/
+def offer (y w : 𝔸) : Env 𝔸 (Heap 𝔸) (Formula 𝔸) PUnit where
+  Q := Option 𝔸
+  part
+    | none => point y (.name w)
+    | some c => key c (.inl y)
+  move q B N l m q' :=
+    q = none ∧ m = true ∧ ∃ c, q' = some c ∧ B = {c} ∧ N = {c} ∧
+      l = .node (.newlock c (.inl y) (point y (.name w)))
+
+instance offer.action (y w : 𝔸) : MulAction (FinPerm 𝔸) (offer y w).Q :=
+  inferInstanceAs (MulAction (FinPerm 𝔸) (Option 𝔸))
+
+def offered (y w c : 𝔸) : PoolTraces.History.Event (offer y w) :=
+  ⟨none, {c}, .node (.newlock c (.inl y) (point y (.name w))), true, some c⟩
 
 end SSA.Pool.RoundNames.Nested
