@@ -37,6 +37,10 @@ over each signature. For [deadlock-sensitive RA outcomes and contexts](ra-restri
 the hypotheses depend on whether one compares a pool with its image
 or two different programs. Neither result infers open order from closed tests.
 
+For an application of X4’s five tests within one signature, see
+[external cuts and nonblocking](external-cuts.md). An individual wait
+can occur even in a region that never exhibits joint deadlock.
+
 ## Open programs with several holes
 
 The [B7 names](../krishnaswami-pool-orders.md) `SSA.PoolOrders.SC.PoolLeAt`
