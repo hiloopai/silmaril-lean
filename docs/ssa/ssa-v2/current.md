@@ -40,8 +40,11 @@ checks SC validity on runs after erasing RA histories and
 proves a framed guarantee on the native scheduler. Krishnaswami
 proves [soundness for this interpretation](krishnaswami-ra-erased-runs.md) at
 `63e9a0d7` and the [closed scheduler theorems](krishnaswami-ra-end-runs.md)
-at `ccc6d3b1`. See [RA-R1 and RA-R2](#ra-validity-and-open-observers)
-for the rule hypotheses and what open observers can see.
+at `ccc6d3b1`. Silmaril also proves [native total correctness
+from either SC lower closure](comparisons/native-ra-total.md)
+for closed programs returning the full obligation. See
+[RA-R1 and RA-R2](#ra-validity-and-open-observers) for the
+rule hypotheses and what open observers can see.
 
 The public baseline of the `60339516` comparison is
 [`18379beddc`](https://github.com/hiloopai/silmaril-lean/commit/18379beddc1ac8379a64aab090f4fdc501fd644e).
@@ -1650,8 +1653,27 @@ interpretation and requires the full observation back.
 With the partial-only invariant rule at `ddf4dcc1`, the author’s
 standard soundness theorem on runs needs only the enabled
 `fixUnif` check. See [the later rule revisions](#which-source-files-changed).
-The native total guarantee from T↓ or T⇓ alone is a separate
-question in §10.8 at `aa55df56`.
+
+**Native total correctness (§10.8).** The question left at
+`aa55df56` has an [independent proof in Silmaril](comparisons/native-ra-total.md)
+in [#13211](https://github.com/hiloopai/silmaril-lean/pull/13211).
+Use `SSA.NativeRATotal.closed_below` for T↓ or `.closed_cl`
+for T⇓. Validity in the RA interpretation is equivalent to
+SC validity on erasure. The conclusion concerns schedules on
+the **non-atomic RA machine itself**.
+
+Require nonempty outcomes for every defined base action (I0).
+At every admitted heap the main thread must be able to start
+alone with empty thread resources, top ceiling and no held
+levels. Each allowed return gives back the full obligation.
+The initial RA view must be current on the owned part. The
+frame may be stale. Under these conditions `RPoolTripleTotalV`
+excludes faults, divergence and deadlocks, and preserves the
+frame on return. `exists_exit` gives an actual returning
+schedule. The [G1 client](../../../tests/ssa/native-ra-total/Client.lean)
+uses a strengthened post where threadwise total validity fails.
+The theorem concerns closed non-atomic runs. RA-R2 below treats
+the open observations.
 
 **[RA-R2 for non-atomic observers of erased resources](comparisons/ra-open-runs.md).**
 In [#13143](https://github.com/hiloopai/silmaril-lean/pull/13143)
