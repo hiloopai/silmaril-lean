@@ -69,6 +69,8 @@ private theorem subpost (H : RunSquare M sem J J' sd c c' τ)
   · rwa [once]
   · rwa [once]
 
+/-- The source post stays inside the cone because it contains ordinary
+returns. Permutation edges allow the original name changes as well. -/
 theorem restrict (H : RunSquare M sem J J' sd c c' τ) (v : A × Part 𝔸 W Fml) :
     RunSquare M sem (cone M sem J sd c v) J' sd c c' τ where
   hW := H.hW

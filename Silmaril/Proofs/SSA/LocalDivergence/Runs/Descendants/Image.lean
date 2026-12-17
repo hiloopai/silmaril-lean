@@ -35,7 +35,7 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   {x : X} {p : Part 𝔸 W T.Fml}
 
 variable {y : X} {E : Pool.Env 𝔸 W T.Fml Y} [MulAction (FinPerm 𝔸) E.Q]
-  {σ : Cfg 𝔸 I.sig W T.Fml Y} {t : 𝔸} {q z : E.Q}
+  {σ : Cfg 𝔸 I.sig W T.Fml Y} {t : 𝔸} {q : E.Q}
 
 open UniformSwap.Contact.Descendants
 

@@ -37,6 +37,7 @@ variable (hf : Pool.RunLimit.FiniteOutcomes I.Mt) (h : Square (EqSemRuns.pool T 
   (no : ¬ SourceTest T J sc c τ)
 
 include hf h in
+/-- Isolate the witness for this particular ordered pair of names. -/
 theorem compare_swap {i j : 𝔸} (sub : sc ∪ supp x ⊆ D) (add : j ∈ D)
     (mem : (x, p) ∈ Machine.namesPost (admitted T J) D) (ok : PrivateSwap sc τ x p i j)
     (same : ¬ SwapWitness T J sc c τ D x p i j) :

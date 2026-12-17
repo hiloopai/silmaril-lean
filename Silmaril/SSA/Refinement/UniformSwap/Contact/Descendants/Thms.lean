@@ -113,10 +113,12 @@ variable {P : Finset 𝔸 → A × Part 𝔸 W Fml → Prop} (B : A × Part 𝔸
     ∀ m ≥ n, ∃ w, ctx.hit τ m w ∧ P ctx.names w ∧ B w)
 
 include bad more in
+/-- A repeatable separating test contradicts the induction criterion. -/
 theorem not_founded : ¬ Founded M sem sd c τ v :=
   Proofs.not_founded B bad more
 
 include bad more in
+/-- Choose one return per stage, keeping all larger batch witnesses. -/
 theorem chain : ∃ x a m ctx, Chain M sem sd c τ P v x a m ctx ∧ ∀ i, B (x i) :=
   Proofs.chain B bad more
 

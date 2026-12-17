@@ -33,7 +33,7 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   {x : X} {p : Part 𝔸 W T.Fml}
 
 variable {y : X} {E : Pool.Env 𝔸 W T.Fml Y} [MulAction (FinPerm 𝔸) E.Q]
-  {σ : Cfg 𝔸 I.sig W T.Fml Y} {t : 𝔸} {q z : E.Q}
+  {σ : Cfg 𝔸 I.sig W T.Fml Y} {t : 𝔸} {q : E.Q}
 
 open UniformSwap.Contact.Descendants
 
@@ -104,7 +104,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
   {c : X → (thr 𝔸).Tr (Y ⊕ X)} {c' : Z → (thr 𝔸).Tr (Y ⊕ Z)} {τ : X → Z}
   {x y : X} {p : Part 𝔸 (Heap 𝔸) (thr 𝔸).Fml}
   {E : Pool.Env 𝔸 (Heap 𝔸) (thr 𝔸).Fml Y} [MulAction (FinPerm 𝔸) E.Q]
-  {σ : Cfg 𝔸 (model 𝔸).sig (Heap 𝔸) (thr 𝔸).Fml Y} {t : 𝔸} {q z : E.Q}
+  {σ : Cfg 𝔸 (model 𝔸).sig (Heap 𝔸) (thr 𝔸).Fml Y} {t : 𝔸} {q : E.Q}
 
 variable (sq : Square (poolEqRuns 𝔸) Q J J' sc c c' τ)
   (base : sc ⊆ D) (sx : supp x ⊆ D) (sy : supp y ⊆ D)

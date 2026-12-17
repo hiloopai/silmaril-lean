@@ -46,10 +46,13 @@ variable (H : RunSquare M sem J J' sd c c' τ)
 /-- A replacement when changing the spelling alone would block the run.
 The reservation V can already contain the new private names. -/
 abbrev CanReplace (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (J : Set (A × Part 𝔸 W Fml))
-    (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A') (D : Finset 𝔸) (w : A × Part 𝔸 W Fml) : Prop :=
+    (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A')
+    (D : Finset 𝔸) (w : A × Part 𝔸 W Fml) : Prop :=
   ∀ V, D ∪ supp w.1 ∪ supp w.2 ⊆ V → ∃ R y, Disjoint R V ∧ (y, w.2) ∈ Allowed J (D ∪ R) τ ∧
     τ y = τ w.1 ∧ EquivRet M sem (V ∪ R) (Tree.dagger c w.1) (Tree.dagger c y) w.2
 
+/-- Only unavoidable contacts need a replacement. Choose the batch
+length separately for each named context. -/
 abbrev Resolved (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (J : Set (A × Part 𝔸 W Fml))
     (sd : Finset 𝔸) (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A') : Prop :=
   ∀ v ∈ J, ∀ (ctx : Descendants.Trial M sem sd c v) n, ∃ m ≥ n,

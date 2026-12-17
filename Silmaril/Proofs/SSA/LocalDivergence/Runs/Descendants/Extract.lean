@@ -32,17 +32,11 @@ variable (he : I.mach.Equivariant) (hi : I.mach.NoInvent)
   {c : X → T.Tr (Y ⊕ X)} {c' : Z → T.Tr (Y ⊕ Z)} {τ : X → Z}
   {x : X} {p : Part 𝔸 W T.Fml}
 
-variable {y : X} {E : Pool.Env 𝔸 W T.Fml Y} [MulAction (FinPerm 𝔸) E.Q]
-  {σ : Cfg 𝔸 I.sig W T.Fml Y} {t : 𝔸} {q z : E.Q}
-
 open UniformSwap.Contact.Descendants
 
 variable (hf : Pool.RunLimit.FiniteOutcomes I.Mt)
   (sq : Square (EqSemRuns.pool T he hi hw hl) Q J J' sc c c' τ)
-  (base : sc ⊆ D) (sx : supp x ⊆ D) (sy : supp y ⊆ D)
-  (mx : (x, p) ∈ J) (my : (y, p) ∈ J) (image : τ x = τ y)
-  (ht : σ.pool.val t = some (Tree.dagger c x, p))
-  (hk : Known E D σ q) (hs : Sound I.Mt T.sem E (D, σ, q))
+  (base : sc ⊆ D)
 
 namespace Proofs
 
