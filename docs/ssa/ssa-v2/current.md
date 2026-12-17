@@ -6,14 +6,32 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-eacde6ef.md).**
+**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-4e6bef02.md).**
 Krishnaswami’s [second soundness proof](krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers)
 allows `fixUnif` at `false` without a pool uniformity proof.
 Exclude `acquire1` at both flags and both equation-to-effect rules
 at `true`. To interpret all judgements, also exclude `fixUnif` at
 `true` or supply full uniformity there.
 
-**Full standard uniformity remains open at `eacde6ef`.**
+**Full standard uniformity remains open.** In the import through
+`4e6bef02`, Krishnaswami proves [partial equivariance for known
+names](krishnaswami-pe-proved.md), the [probe-chain theorem and
+the continuation case of the forward simulation](krishnaswami-forward-guard.md).
+The [earlier chain proof](krishnaswami-forward-chain.md) was conditional.
+The [original and label-indexed move statements](krishnaswami-forward-s4.md)
+remain available. Silmaril’s [worked example](krishnaswami-4e6bef02.md#locate-the-first-table-change)
+starts with ordinary reachability. If the last probe takes from the pool side and gives a known
+name outside the comparison support, a pool step before the probes
+changed an observer-side entry whose old part named it.
+
+[Later author proofs through `f0941925`](krishnaswami-4e6bef02.md#later-changes-outside-this-import)
+cover pool steps, the heap relation, framing takes and two kinds of
+rest-thread moves. The observer and forward relation change.
+Krishnaswami gives objections to two observer obligations in
+the notes. The other rest cases, preservation of `S4Inv`
+and the passage to infinite runs remain open there.
+
+**The preceding edition at `eacde6ef`.**
 Krishnaswami proves [guarded merge for arbitrary moves and runs](krishnaswami-liberal-sound.md).
 Silmaril’s [marked-run client](krishnaswami-eacde6ef.md#recover-the-exact-state)
 uses his merge and halt-orbit argument. Given the merge relation,
@@ -24,7 +42,7 @@ a round of the recipient loop.
 Krishnaswami also proves [forward entry, tight-observer simulations,
 finite backward reachability and conditional prefix preservation](krishnaswami-unif-forward.md).
 See the [three forward relations and independent results](krishnaswami-eacde6ef.md#what-changed-in-the-forward-simulation).
-The [open obligations](krishnaswami-eacde6ef.md#remaining-work-in-refinement-415)
+The [obligations at that revision](krishnaswami-eacde6ef.md#remaining-work-in-refinement-415)
 include forward simulation of steps and moves and the construction
 of successive rounds with the required prefix, resumption and merge.
 At [`eacde6ef`](krishnaswami-pe-known.md), Krishnaswami
@@ -166,6 +184,8 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
+The [eight probe and continuation inventories](krishnaswami-4e6bef02.md#why-the-edition-matters)
+add 233 public names with source locations to the preceding import.
 The [six observer inventories](krishnaswami-eacde6ef.md#what-changed-in-the-forward-simulation)
 add 191 public names with source locations and preserve the distinct
 meanings of the forward relation at three revisions.
@@ -581,6 +601,18 @@ is a finite derivation in the original calculus from arbitrary proofs.
 | Meet | From `eqLab L t u M` and `eqLab L t u N`, derive `eqLab L t u (M.meet N)`. Meet takes the **union** of entry domains at an arrow. [Disjoint minimal heaps](../../../Silmaril/SSA/RecordBasis/README.md) suffice to test failure. |
 | Existential | From `eqLab L.wk t.wk u.wk B` in the witness context, derive `eqLab L t u B.ex` outside it. [One entry and one unrestricted exit](release.md#outstanding-statement-checks) suffice. The remaining witness sorts are location, value, thread id and lock. |
 
+**[A positive meet rule and a smaller test](comparisons/rooted-meet.md).**
+Silmaril proves `SSA.RootedMeet.meet_of_numerals` at one arrow with the
+five standard actions and an empty equation table. At each input,
+following pointers from a common root must reach one number in all
+left heaps and a distinct number in all right heaps. Paths can be
+arbitrarily long. For general predicates, if the environment and
+argument together support at most one name on the unknown domain,
+`meet_iff` selects residual heaps by two edges of common-frame
+compatibility. One equation on **all** selected heaps is still
+needed. Two names can defeat the two-edge test, and even with one
+name the test can retain the entire union.
+
 **The general weakening route fails with an empty equation table.**
 [Silmaril’s S2 counterexample](comparisons/inline-independence.md)
 uses an isolated allocation. Its unshifted equation is derivable.
@@ -879,6 +911,9 @@ repair at every change of access.
 [Literal E2 fails](../guides/ssa-round-disclosure.md) even with
 identical projected rounds. The source can unlock access to an
 old payload before returning or receiving the forgotten name.
+The [later chain theorem](krishnaswami-4e6bef02.md#locate-the-first-table-change)
+requires a final take from the pool side. The stopped thread
+in this example retains its initial entry until the final join.
 [Removing cached supplies](../guides/ssa-payload-swap.md) from
 a good, finitely supported table requires covering every copy
 and preserving the immutable formulas. Realizing that edit
@@ -1005,13 +1040,31 @@ that the converted loop refines the original on the standard
 heap, even with multiple outcomes.
 Divergence therefore agrees at **each** observer state under
 the square. Only transfer of infinitely many marks from the
-original remains. With a unique conversion result and final heap, it suffices to
-retain names, bound original feedback by the entry reservation,
-join the children in each original round, or prove
+original remains in general.
+
+**[Several conversion outcomes](comparisons/loop-multiple-outcomes.md).**
+In [#13185](https://github.com/hiloopai/silmaril-lean/pull/13185),
+Silmaril proves `SSA.LoopConversion.SilentTransfer.simulation_of_drained`
+on the standard SC heap. Both bodies, the conversion and the common
+exit must be valid in partial mode. The conversion must be private
+and terminating, and the round square must hold in both directions.
+For each admitted, named, fitting start of the original body, there
+must be arbitrarily long batches in which **every reachable state
+with the root’s feedback result posted has an empty live pool**.
+The lengths may depend on the start. Children may survive
+intermediate rounds. The converted body and common exit need
+no drain condition. The conclusion is equality on all five
+observations, even with different conversion results and final
+heaps. `backward_of_drained` gives original-to-converted refinement
+from that direction of the square alone. Joining children in
+every original round suffices. A local converted round is another
+sufficient condition, independent of drain.
+
+With a unique result and final heap, it also suffices to retain
+names, bound original feedback by the entry reservation, or prove
 [well-founded descent on newly lost names](comparisons/loop-loss-descent.md).
 In the last case children may remain live. For these single-outcome
-conversions, pure-map uniformity also suffices. With any number
-of outcomes a local converted round also suffices.
+conversions, pure-map uniformity also suffices.
 Any separating observer lets the original reach live feedback
 at every finite depth.
 

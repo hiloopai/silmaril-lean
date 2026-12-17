@@ -14,6 +14,9 @@ open Lean
 private def previous := `Silmaril.SSA.Krishnaswami710257e1.Thms
 private def joint := `Silmaril.SSA.KrishnaswamiEacde6ef.Thms
 
+private def probe := `Silmaril.SSA.Krishnaswami4e6bef02.Thms
+private def detach := `Silmaril.SSA.GuardedLiberalJoin.Detach.Thms
+
 private def importsOf (env : Environment) (root : Name) : IO NameHashSet := do
   let mut mods : NameHashSet := {}
   let mut todo := #[root]
@@ -36,6 +39,12 @@ private def reachable (env : Environment) (roots : Array Name) : IO NameHashSet 
     let some c := env.find? n | throw <| IO.userError s!"Missing {n}"
     for dep in c.getUsedConstantsAsSet do
       if !active.contains dep then todo := todo.push dep
+    if let .inductInfo v := c then
+      for dep in v.all ++ v.ctors do todo := todo.push dep
+    if let .recInfo v := c then
+      for dep in v.all do todo := todo.push dep
+      for r in v.rules do
+        for dep in r.rhs.getUsedConstantsAsSet do todo := todo.push dep
   return active
 
 private def equation (n : Name) : Bool :=
@@ -53,6 +62,7 @@ private def audit (env : Environment) (report : Bool) : IO Unit := do
     if m.module.getRoot != `Silmaril || older.contains m.module then continue
     unless m.hasData && m.importAll do throw <| IO.userError s!"Missing bodies for {m.module}"
     roots := roots ++ data.constants.map (·.name)
+  let probes := (env.getModuleIdx? probe).isSome
   let active ← reachable env roots
   let mut seen : NameHashSet := {}
   let mut first : NameMap (Name × ConstantInfo) := {}
@@ -85,8 +95,10 @@ private def audit (env : Environment) (report : Bool) : IO Unit := do
     let some (_, c) := first.find? n | throw <| IO.userError s!"No record for {n}"
     unless env.find? n == some c do throw <| IO.userError s!"Different effective declaration {n}"
   unless seen.size == active.size do throw <| IO.userError "Missing owners"
-  unless (roots.size, active.size, repeated, inactive.size) == (685, 10791, 1547, 96) do
-    throw <| IO.userError "The eacde6ef ownership inventory changed"
+  let expected := if probes then (1916, 12738, 2320, 96) else (685, 10791, 1547, 96)
+  let observed := (roots.size, active.size, repeated, inactive.size)
+  unless observed == expected do
+    throw <| IO.userError s!"Ownership inventory changed: {observed}, expected {expected}"
   IO.println s!"Checked {active.size} active names from {roots.size} entries, {repeated} identical repeats."
   IO.println s!"Different proofs of {inactive.size} earlier, unused equation names."
 
@@ -98,6 +110,11 @@ public def main (args : List String) : IO Unit := do
     | ["reverse"] => pure #[`Silmaril.SSA.KrishnaswamiPEKnown.Thms,
         `Silmaril.SSA.KrishnaswamiLiberalSound.Thms,
         `Silmaril.SSA.KrishnaswamiUnifForward.Thms, joint]
-    | _ => throw <| IO.userError "Expected forward or reverse"
+    | ["probes-forward"] => pure #[probe, detach]
+    | ["probes-reverse"] => pure #[detach, `Silmaril.SSA.KrishnaswamiForwardGuard.Thms,
+        `Silmaril.SSA.KrishnaswamiPEProved.Thms, `Silmaril.SSA.KrishnaswamiForwardChain.Thms,
+        `Silmaril.SSA.KrishnaswamiForwardS4.Thms, `Silmaril.SSA.KrishnaswamiPEKnown.Thms,
+        `Silmaril.SSA.KrishnaswamiLiberalSound.Thms, `Silmaril.SSA.KrishnaswamiUnifForward.Thms, probe]
+    | _ => throw <| IO.userError "Expected forward, reverse, probes-forward or probes-reverse"
   let env ← importModules (order.map fun m => { module := m }) {} (level := .private)
   audit env report

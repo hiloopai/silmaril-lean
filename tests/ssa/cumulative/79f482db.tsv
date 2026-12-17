@@ -1,0 +1,14 @@
+SSA.SC.Pool.CopyKept	SSA.V79f482db.SC.Pool.CopyKept
+SSA.SC.Pool.Env.roundEnv	SSA.V79f482db.SC.Pool.Env.roundEnv
+SSA.SC.Pool.FwdAt	SSA.V79f482db.SC.Pool.FwdAt
+SSA.SC.Pool.FwdMoveOk	SSA.V79f482db.SC.Pool.FwdMoveOk
+SSA.SC.Pool.FwdRunOk	SSA.V79f482db.SC.Pool.FwdRunOk
+SSA.SC.Pool.FwdStartOk	SSA.V79f482db.SC.Pool.FwdStartOk
+SSA.SC.Pool.FwdStepOk	SSA.V79f482db.SC.Pool.FwdStepOk
+SSA.SC.Pool.GivenChainOk	SSA.V79f482db.SC.Pool.GivenChainOk
+SSA.SC.Pool.IsTake	SSA.V79f482db.SC.Pool.IsTake
+SSA.SC.Pool.StageOk	SSA.V79f482db.SC.Pool.StageOk
+SSA.SC.Pool.StepDark	SSA.V79f482db.SC.Pool.StepDark
+SSA.SC.Pool.TakeChain	SSA.V79f482db.SC.Pool.TakeChain
+SSA.SC.Pool.fwdStartOk	SSA.V79f482db.SC.Pool.fwdStartOk
+SSA.SC.Pool.sdDark	SSA.V79f482db.SC.Pool.sdDark
