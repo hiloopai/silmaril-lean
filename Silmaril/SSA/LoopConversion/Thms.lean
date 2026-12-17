@@ -1,0 +1,11 @@
+module
+
+public import Silmaril.SSA.LoopConversion.Store.Thms
+
+/-!
+# Silent loop conversion on an owned footprint
+
+Case (c) of Neel Krishnaswami's *ssa-v2*. See
+`docs/ssa/ssa-v2/comparisons/loop-conversion.md` for the exact fragment
+of the run order, examples and limits.
+-/
