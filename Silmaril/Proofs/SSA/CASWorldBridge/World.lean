@@ -98,4 +98,10 @@ theorem good (h : RInv R sem t g D (s, V) m σ) (hm : MainPost M sem Q Sp t D σ
   exact ⟨τ, p, hf, hp, forward h hf hp hm hd (Finset.subset_union_left.trans Finset.subset_union_left)
     (Finset.subset_union_right.trans Finset.subset_union_left) Finset.subset_union_right⟩
 
+theorem not_faults (h : RInv R sem t g D (s, V) m σ) (hd : Detached sem f s σ) :
+    ¬ RPoolFaults R.MR (s, V) m := by
+  obtain ⟨_, _, _, _, hw⟩ := good h (main_univ h) hd
+  exact RAV.Good.not_faults R.equivariant R.w1
+    (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl) hw
+
 end SSA.CASWorldBridge.Proofs

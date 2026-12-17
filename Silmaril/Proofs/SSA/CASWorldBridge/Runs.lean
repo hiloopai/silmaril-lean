@@ -95,4 +95,14 @@ theorem closed {r : Tree (thrSigF A F S).R X} {k : B} {v : RA.View A}
     (fun _ _ _ => Set.Subset.rfl) (fun _ _ _ => Set.Subset.rfl)
   exact reaches hs hq he (init (Finset.mem_insert_self ..) safe' hj hv) hr
 
+theorem done (h : Paired R sem Q f G c m) {x : X} (hx : c.1.Done x) :
+    ∃ (q : Part A B F) (r b : B), (x, R.eraseP q) ∈ Q ∧
+      R.Cur (c.2.view Thr.main) q.1 ∧ Join q.1 r b ∧ Join b G m := by
+  obtain ⟨_, _, _, _, p, _, hp, env, hw⟩ := h
+  have out := (hw.done hx).1
+  obtain ⟨r, b, _, hr, _, hb⟩ := hp.prod.take2 env_mem_wslots
+    (thr_mem_wslots.mpr c.1.main_mem_threads) (by simp)
+  rw [env] at hb
+  exact ⟨p (.thr Thr.main), r.1, b.1, out.1, out.2, hr.1, join_comm hb.1⟩
+
 end SSA.CASWorldBridge.Proofs

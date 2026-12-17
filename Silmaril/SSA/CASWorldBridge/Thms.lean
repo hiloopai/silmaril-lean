@@ -8,6 +8,7 @@ import Silmaril.Proofs.SSA.CASWorldBridge.Rename
 import Silmaril.Proofs.SSA.CASWorldBridge.Runs
 import Silmaril.Proofs.SSA.CASWorldBridge.Step
 import Silmaril.Proofs.SSA.CASWorldBridge.Typed
+import Silmaril.Proofs.SSA.CASWorldBridge.Detached
 
 public section
 namespace SSA.CASWorldBridge
@@ -62,6 +63,24 @@ theorem good (h : RInv R sem t g D (s, V) m σ) (hm : MainPost M sem Q Sp t D σ
     ∃ τ p, FitsAt sem σ g (R.erase m, τ) ∧ Decomposition R t g s σ (m, τ) p ∧
       World R sem Q Sp (p .env) (D ∪ supp V ∪ supp (m, τ)) s V m (data t σ f p) (m, τ) :=
   Proofs.good h hm hd
+
+/-- Second proof via the native world. Neither SC fault freedom
+nor an a priori bound on view or memory support is required. -/
+theorem not_faults (h : RInv R sem t g D (s, V) m σ) (hd : Detached sem f s σ) :
+    ¬ RPoolFaults R.MR (s, V) m :=
+  Proofs.not_faults h hd
+
+/-- An unrestricted snapshot with no satisfiable formula. Both supports
+are bounded, yet no world exists at any names or with any choice of parts
+or main posts. This makes no reachability claim. -/
+theorem detached_counterexample (R : Over M B) (f : F) (x : X) :
+    let sem : F → Set (Part A W F) := fun _ => ∅
+    ∃ (t a : A) (D : Finset A) (s : St A S X) (V : Views A) (σ : Cfg A S W F X),
+      RInv R sem t emp D (s, V) emp σ ∧ FitsAt sem σ emp (R.erase emp, emp) ∧
+      supp V ⊆ D ∧ supp (emp : Part A B F) ⊆ D ∧ s.mode a = some .detached ∧
+      ∀ E Q Sp G d z, ¬ RAV.Good (Beside.refl R.MR) (R.semUp sem)
+        (WExt.none (Beside.refl R.MR)) Q Sp G E s V emp d z :=
+  Proofs.detached_counterexample R f x
 
 /-- Equivariance of the step-one relation, including its pool correspondence and currency. -/
 theorem rename (hs : ∀ (π : FinPerm A) q p, p ∈ sem q → π • p ∈ sem (π • q))
@@ -124,6 +143,12 @@ theorem closed {r : Tree (thrSigF A F S).R X} {k : B} {v : RA.View A}
     (hr : RPoolReaches R.MR (St.init (Tree.forget r), Views.init v) m c' n) :
     Paired R sem Q f G c' n :=
   Proofs.closed hs hq he safe hj hv hr
+
+/-- Recover the return assertion and a current part disjoint from the unchanged frame. -/
+theorem Paired.done (h : Paired R sem Q f G c m) {x : X} (hx : c.1.Done x) :
+    ∃ (q : Part A B F) (r b : B), (x, R.eraseP q) ∈ Q ∧
+      R.Cur (c.2.view Thr.main) q.1 ∧ Join q.1 r b ∧ Join b G m :=
+  Proofs.done h hx
 
 open _root_.SSA.Designated.SC _root_.SSA.Designated.Ref
 
