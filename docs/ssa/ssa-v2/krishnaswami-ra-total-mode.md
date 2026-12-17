@@ -2,9 +2,11 @@
 
 [**Neel Krishnaswami**][notice] chose hereditary total validity (T⇓)
 as the default in *ssa-v2* at `1fa142a65bbc71a2af6027c6ee2c1b26ea4eb172`.
-For release–acquire (RA), the test for totality is on **sequentially
-consistent (SC) runs of the erased part**. To conclude that the native
-RA scheduler terminates, use a separate adequacy theorem.
+For release–acquire (RA), a total typing tests the **sequentially
+consistent (SC) hereditary lower closure at the erased part**, for
+every level ceiling and lockset allowed by the observation. To
+conclude that the native RA scheduler terminates, use a separate
+adequacy theorem.
 
 Import [`Silmaril.SSA.KrishnaswamiTotalMode.RA.Thms`][api] and qualify
 the names with **`SSA.TotalMode`**. This selects the author's new default
@@ -34,10 +36,9 @@ when the indicated rule is enabled.
 | `det` | `DetSoundOrderIn` with total premises read in `scTotCl T` |
 | `fixUnif`, `fixUnifN` | `Unif`, `UnifN` respectively |
 
-The standard theorem requires just the derivation and
-`∀ b, Rl b .fixUnif → (poolEqRuns A).Unif`. This is also the signature
-of the level form with respect to uniformity. The older source overview
-in `SafetyRunsErase` mentions two hypotheses, but its standard theorem
+Both `sound_ra_std` and `sound_ra_std_lvl` require just the derivation
+and `∀ b, Rl b .fixUnif → (poolEqRuns A).Unif`. The overview in
+`SafetyRunsErase` still mentions two hypotheses. Its Lean signature
 at this pin takes only `hU`. The rule `roInv` is partial. No additional
 local-termination, determinism or read-only hypothesis is required.
 
@@ -119,7 +120,7 @@ do not change those files. The final `lean/SSA/RA.lean` adds an import.
 | `AdequacyRuns` | 10 unchanged statements from `Vccc6d3b1`, `Va743ddf4` and `V48b69ab8`, including `run_triple_std_noUnif`. |
 
 The [two-column name map][map] replaces the 16 exact source keys in
-the preceding overlay before longest-prefix lookup. Keep the SC map
+the preceding overlay before longest-prefix lookup. Keep the [SC map][scmap]
 alongside it. The other 24 names use the earlier kernel declarations.
 The [audit][audit] checks exports, unique owners, proof forwarding,
 the independent composition and transitive axiom use.
@@ -147,6 +148,7 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [audit]: ../../../tests/ssa/ra-total-mode/Audit.lean
 [native]: comparisons/native-ra-total.md
 [sc]: krishnaswami-total-mode-sc.md
+[scmap]: ../../../tests/ssa/krishnaswami-total-mode-sc/names.tsv
 [induction]: krishnaswami-sound-in.md
 [effect]: krishnaswami-eq-effect.md
 [map]: ra-total-mode-names.tsv
