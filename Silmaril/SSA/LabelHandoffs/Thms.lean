@@ -4,6 +4,7 @@ public import Silmaril.SSA.LabelHandoffs.Defs
 public import Silmaril.SSA.RecordDerivations.Thms
 public import Silmaril.SSA.BasePreservation.ChangeExits.Thms
 import Silmaril.Proofs.SSA.LabelHandoffs.Records
+import Silmaril.Proofs.SSA.LabelHandoffs.Inline
 
 /-! # Normalizing label equations across stoup lets and loops
 
@@ -41,6 +42,21 @@ theorem Flow.forward {s v : RTm (model N) (A :: Γ) l .reg} {P : Assn (model N) 
     (d : Proven (.reg .part (Names.arg.inputs L.wk) v P δ)) (e : Proven (.eqReg H s v P)) :
     Flow true (.eqLab L (.lam s) (.lam v) (.arr A P φ)) :=
   .congLam (BasePreservation.ChangeExits.region a d e)
+
+/-- Compare a stoup let to one region by changing both operands and
+inlining the changed handler. All three region equations are unrestricted.
+Only the two senders need forwarding typings. -/
+theorem Flow.inlineVia {B : sig.Ty}
+    {P : Assn (model N) (A :: Γ)} {Q : Assn (model N) (B :: Γ)}
+    {h v : RTm (model N) (B :: Γ) l .reg} {u : RTm (model N) (A :: Γ) l .reg}
+    {r s : RTm (model N) (A :: Γ) (.arr B) .reg} {H : LTyR (model N) (A :: Γ) (.arr B)}
+    (e : Proven (.eqReg L.wk h v Q))
+    (a : Proven (.reg .part (Names.arg.inputs (LTyR.arr B Q .none).wk) r P Fx.none))
+    (d : Proven (.reg .part (Names.arg.inputs (LTyR.arr B Q .none).wk) s P Fx.none))
+    (f : Proven (.eqReg H r s P))
+    (g : Proven (.eqReg L.wk (s.ssubst (RTm.lam v).wk) u P)) :
+    Flow false (.eqLab L (.slet (.lam h) (.lam r)) (.lam u) (.arr A P .none)) :=
+  Proofs.inlineVia e a d f g
 
 /-- Forget the annotations without changing any judgement. -/
 theorem Flow.derive (a : Flow b j) : Proven j :=
