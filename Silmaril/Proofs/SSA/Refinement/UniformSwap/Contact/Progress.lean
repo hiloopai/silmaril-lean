@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.SSA.Refinement.UniformSwap.Contact.Descendants.Defs
+public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Swap.Replace
 public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Suffix
 public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Target
 public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Drained
@@ -41,11 +43,24 @@ open UniformSwap.Proofs
 variable (H : RunSquare M sem J J' sd c c' τ)
   (hB : BdrySound M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
 
+/-- A replacement when changing the spelling alone would block the run.
+The reservation V can already contain the new private names. -/
+abbrev CanReplace (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (J : Set (A × Part 𝔸 W Fml))
+    (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A') (D : Finset 𝔸) (w : A × Part 𝔸 W Fml) : Prop :=
+  ∀ V, D ∪ supp w.1 ∪ supp w.2 ⊆ V → ∃ R y, Disjoint R V ∧ (y, w.2) ∈ Allowed J (D ∪ R) τ ∧
+    τ y = τ w.1 ∧ EquivRet M sem (V ∪ R) (Tree.dagger c w.1) (Tree.dagger c y) w.2
+
+abbrev Resolved (M : Machine 𝔸 S W) (sem : Fml → Set (Part 𝔸 W Fml)) (J : Set (A × Part 𝔸 W Fml))
+    (sd : Finset 𝔸) (c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)) (τ : A → A') : Prop :=
+  ∀ v ∈ J, ∀ (ctx : Descendants.Trial M sem sd c v) n, ∃ m ≥ n,
+    ∀ w ∈ J, ctx.hit τ m w → CanReplace M sem J c τ ctx.names w
+
 include H hB in
 private theorem one_batch (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁)
     {m : ℕ} (hi : (sys M sem (E.loop M sem c fun _ => False)).Inf
       (here E D σ t (Tree.rounds c m a) p g₁ q))
-    (no : ¬ Incident M sem J c τ E D σ.toTbl t a p (σ.tok.val t) (σ.sansD16 t, g₁, q) m) :
+    (ok : ∀ w ∈ J, Incident M sem {w} c τ E D σ.toTbl t a p (σ.tok.val t) (σ.sansD16 t, g₁, q) m →
+      CanReplace M sem J c τ D w) :
     Advances H E t D_R σ q := by
   let F := fun _ : E.Q => False
   have f : Invariant sd F := fun _ _ _ h => h
@@ -103,43 +118,55 @@ private theorem one_batch (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.s
     exact supp_subset (Cfg.supports_prod (Cfg.supports_putTok head (dp start.id)
       (supports_iff_supp.mpr (tok.trans dp))) (supports_iff_supp.mpr state) (sides ⊥))
   have removed : z.2.1.out.val t = none := by rw [eqz]; exact FMap.val_erase_self _ _
-  have clean : (watch M sem L).Inf (z, ↑(privateNames U τ x r)) := by
-    by_contra blocked
-    exact no ⟨v, z, U, i, x, r, actual, fl, Finset.nonempty_iff_ne_empty.mpr done, out, mem.1,
-      edge, removed, tail, du, sx.trans vz, kz,
-      by rw [eqz]; exact FMap.val_insert_self _ _ _, by rw [eqz]; exact part, blocked⟩
-  obtain ⟨R, y, apart, guess, eq, yes⟩ := guess_suffix H k.env kz hB.base start.id du (uv.trans vz)
-    peer tok part eqz mem.1 (sx.trans vz) (br.trans vz) clean
-  let K := Allowed J (U ∪ R) τ
-  have accept := replay R K y guess eq
-  let w := next v (z.1 ∪ R) i t r g (Tree.dagger c y)
   have noThread : v.2.1.pool.val t = none := by
     obtain ⟨_, fit⟩ := kept.sound.here.1
     exact FMap.not_mem_dom_iff.mp fun h => Finset.disjoint_left.mp fit.out h (FMap.mem_dom_of_eq_some out)
+  obtain ⟨R, y, apart, guess, eq, yes⟩ :
+      ∃ R y, Disjoint R z.1 ∧ (y, r) ∈ Allowed J (U ∪ R) τ ∧ τ y = τ x ∧
+        (sys M sem L).Inf (next v (z.1 ∪ R) i t r g (Tree.dagger c y)) := by
+    by_cases clean : (watch M sem L).Inf (z, ↑(privateNames U τ x r))
+    · exact guess_suffix H k.env kz hB.base start.id du (uv.trans vz)
+        peer tok part eqz mem.1 (sx.trans vz) (br.trans vz) clean
+    have sub := Finset.union_subset (Finset.union_subset (du.trans uv) sx) br
+    obtain ⟨R, y, apart, legal, eq, cmp⟩ := ok (x, r) mem.1
+      ⟨v, z, U, i, x, r, actual, fl, Finset.nonempty_iff_ne_empty.mpr done, out, rfl,
+        edge, removed, tail, du, sx.trans vz, kz,
+        by rw [eqz]; exact FMap.val_insert_self _ _ _, by rw [eqz]; exact part, clean⟩ z.1 (sub.trans vz)
+    have allow : (y, r) ∈ Allowed J (U ∪ R) τ :=
+      ⟨legal.1, legal.2.trans (Finset.union_subset_union_left
+        (Finset.union_subset_union_left (Finset.union_subset_union_left du)))⟩
+    have only : ∀ j ∈ v.2.1.out.dom, j = t := by
+      intro j hj
+      obtain ⟨⟨_, _⟩, ret⟩ := FMap.mem_dom_iff.mp hj
+      exact (kept.here.2.out j _ _ ret).1
+    obtain ⟨_, _, _, merged, sound, known⟩ := merged_prefix H hB side pre
+    exact ⟨R, y, apart, allow, eq,
+      replace_suffix H merged fl out noThread only sides sound known vz apart cmp (eqz ▸ tail)⟩
+  let K := Allowed J (U ∪ R) τ
+  have accept := replay R K y guess eq
+  let w := next v (z.1 ∪ R) i t r g (Tree.dagger c y)
   have gone : Gone t w :=
     ⟨Finset.mem_union_left _ (vz (reach_names pre start.id)), noThread, FMap.val_erase_self _ _⟩
   have win := project_after H hB log (apart.mono_right vz) side (Sys.Reach.move accept) gone yes
   exact target_progress H (enlarged H hB Finset.subset_union_left) side m win
 
 include H in
-private theorem advance (no : ¬ Recurs M sem J sd c τ)
+private theorem advance (ok : Resolved M sem J sd c τ)
     (boundary : BdrySound M sem E (Machine.namesPost J) J' sd c' τ id t D_R D σ q a b p)
     (hi : (sys M sem E).Inf (D, σ.setThr t (Tree.dagger c a) p, q)) : Advances H E t D_R σ q := by
   obtain ⟨g, side⟩ := split_sideD16 boundary.thr boundary.fits
   obtain ⟨n, ready⟩ := ready H boundary side hi
-  by_contra blocked
-  apply no
   have sx := supp_subset fun π hp => Tree.ret_inj ((Tree.smul_ret π a).symm.trans (boundary.supL π hp))
   have k := round_known (F := fun _ => False) H boundary H.hcs (fun _ _ _ h => h) side
     (source_rounds H boundary n).sup
-  refine ⟨E, inferInstance, D, σ.toTbl, t, a, p, σ.tok.val t, (σ.sansD16 t, g, q),
-    Finset.union_subset boundary.base sx, boundary.memL.1, k.start, split_fitsD16 boundary.thr boundary.fits side _,
-    n, fun m hm => ?_⟩
-  by_contra clean
-  exact blocked (one_batch H boundary side (ready m hm) clean)
+  let ctx : Descendants.Trial M sem sd c (a, p) :=
+    ⟨E, inferInstance, D, σ.toTbl, t, σ.tok.val t, (σ.sansD16 t, g, q),
+      Finset.union_subset boundary.base sx, k.start, split_fitsD16 boundary.thr boundary.fits side _⟩
+  obtain ⟨m, ge, clear⟩ := ok _ boundary.memL.1 ctx n
+  exact one_batch H boundary side (ready m ge) clear
 
 include H in
-theorem infs_of_not_recurs (no : ¬ Recurs M sem J sd c τ)
+theorem infs_of_resolved (ok : Resolved M sem J sd c τ)
     {T : Tbl 𝔸 W Fml} {o : Option Fml} (hd : sd ∪ supp a ⊆ D) (hx : (a, p) ∈ J)
     (st : Start E D T t p o q) (fit : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))
     (yes : Infs M sem E D (Cfg.one T t (Tree.dagger c a) p o) q) :
@@ -148,8 +175,24 @@ theorem infs_of_not_recurs (no : ¬ Recurs M sem J sd c τ)
   have sa : Supports (↑D : Set 𝔸) (Tree.ret a : Tree (thrSigF 𝔸 Fml S).R A) :=
     supports_ret_selfD16 (supports_iff_supp.mpr names)
   have ma : (a, p) ∈ Machine.namesPost J D := ⟨hx, st.part⟩
-  exact infs_of_advances H (advance H no) base sa (supports_ret_image H.hτs base sa)
+  exact infs_of_advances H (advance H ok) base sa (supports_ret_image H.hτs base sa)
     rfl ma (H.hτJ _ _ _ ma) st fit yes
+
+include H in
+theorem infs_of_not_recurs (no : ¬ Recurs M sem J sd c τ)
+    {T : Tbl 𝔸 W Fml} {o : Option Fml} (hd : sd ∪ supp a ⊆ D) (hx : (a, p) ∈ J)
+    (st : Start E D T t p o q) (fit : Fits sem (Cfg.one T t (Tree.dagger c a) p o) (E.part q))
+    (yes : Infs M sem E D (Cfg.one T t (Tree.dagger c a) p o) q) :
+    Infs M sem E D (Cfg.one T t (Tree.dagger c' (τ a)) p o) q := by
+  apply infs_of_resolved H _ hd hx st fit yes
+  rintro ⟨a, p⟩ mem ctx n
+  by_contra fail
+  push Not at fail
+  apply no
+  refine ⟨ctx.env, ctx.action, ctx.names, ctx.table, ctx.root, a, p, ctx.token, ctx.state,
+    ctx.bound, mem, ctx.start, ctx.fits, n, fun m ge => ?_⟩
+  obtain ⟨w, hw, ⟨v, z, U, i, x, r, walk, flag, live, out, rfl, rest⟩, _⟩ := fail m ge
+  exact ⟨v, z, U, i, x, r, walk, flag, live, out, hw, rest⟩
 
 end Proofs
 end SSA.Pool.UniformSwap.Contact
