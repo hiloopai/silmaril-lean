@@ -29,23 +29,25 @@ variable {T T' : Tbl 𝔸 W Fml} {a : 𝔸} {Q : Fml} {l : Pool.Lbl 𝔸 W Fml} 
 theorem orphan_node (act : TAct sem T g l T' g') (agree : T.Agree z)
     (o : Orphan T' (l.adj z) a Q) : Orphan T z a Q ∨ RunningEmpty sem T a Q := by
   obtain ⟨ha, hr⟩ := o
+  -- Unfold the shared label operation without generating new simp equations for it.
+  unfold Lbl.adj at hr
   cases act with
   | fork b _ _ _ | stop b _ _ _ _ _ =>
     have ne : a ≠ b := by rintro rfl; simp [Tbl.thIns] at ha
     left
-    simpa [Orphan, Tbl.thIns, Lbl.adj, ne] using And.intro ha hr
+    simpa [Orphan, Tbl.thIns, ne] using And.intro ha hr
   | join b _ _ _ entry _ =>
-    have ne : a ≠ b := by rintro rfl; simp [Lbl.adj, agree.stopped _ _ _ entry] at hr
+    have ne : a ≠ b := by rintro rfl; simp [agree.stopped _ _ _ entry] at hr
     left
-    simpa [Orphan, Tbl.thDel, Lbl.adj, ne] using And.intro ha hr
+    simpa [Orphan, Tbl.thDel, ne] using And.intro ha hr
   | detach b Q' e _ empty entry _ =>
     by_cases ne : a ≠ b
     · left
-      simpa [Orphan, Tbl.thDel, Lbl.adj, ne] using And.intro ha hr
+      simpa [Orphan, Tbl.thDel, ne] using And.intro ha hr
     have : a = b := not_ne_iff.mp ne
     subst b
     cases e with
-    | stopped p => simp [Lbl.adj, agree.stopped _ _ _ entry] at hr
+    | stopped p => simp [agree.stopped _ _ _ entry] at hr
     | running =>
       have eq : Q' = Q := congrArg Excl.val (Option.some.inj ((agree.runs _ _ entry).symm.trans hr))
       subst Q'
@@ -65,8 +67,9 @@ theorem orphan_move {lab : MvLbl 𝔸 W Fml X} (mv : Move sem σ g lab σ' g')
     | fork _ _ h _ | stop _ _ _ _ _ h | node _ h =>
       exact orphan_node h fit.agree ⟨ha, hr⟩
     | gone b _ _ _ _ _ =>
-      have ne : a ≠ b := by rintro rfl; simp [Lbl.adj] at hr
-      exact .inl ⟨ha, by simpa [Lbl.adj, ne] using hr⟩
+      unfold Lbl.adj at hr
+      have ne : a ≠ b := by rintro rfl; simp at hr
+      exact .inl ⟨ha, by simpa [ne] using hr⟩
 
 private theorem slot_run {ι : Type*} [DecidableEq ι] {s : Finset ι} {f : ι → Part 𝔸 W Fml}
     (prod : BigJoin f s z) (hr : z.2.2.2.val a = some ⟨Q⟩) :
