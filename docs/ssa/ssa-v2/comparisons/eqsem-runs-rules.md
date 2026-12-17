@@ -50,6 +50,9 @@ The respective right sides are `E.Reg L r r' P` and `E.Lab L t t' M`.
 In the pool interpretation these reduce to `PoolRelRuns.Reg` and
 `PoolRelRuns.Lab`, so the existing directional rules apply directly.
 An arbitrary `E` need not entail a pool comparison.
+For example, the [choice characterization](run-cong-choice.md)
+uses the concrete five-observation order to compare the two branches
+at the specified exit stoup.
 
 These are rules about denotations. They leave the historical
 `soundIn` over `EqSem` unchanged. They do not turn partial validity
