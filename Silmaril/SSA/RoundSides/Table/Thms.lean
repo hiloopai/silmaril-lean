@@ -24,13 +24,13 @@ theorem holds_join (h : Join p q r) :
   Proofs.holds_join h
 
 /-- Store a satisfying stopped part under the id and transfer conditions. -/
-theorem stop_table (named : TokNamed sem) (sep : m.Separate D₀) (h : Table sem D₀ m sym T)
+theorem stop_table (named : NamedKeys sem) (sep : m.Separate D₀) (h : Table sem D₀ m sym T)
     (e : T.th.val a = some (Q, .running)) (sat : p ∈ sem Q) (hp : m.holds sym i p)
     (ok : m.canStop sym i (.stop a p)) : Table sem D₀ m sym (T.thIns a (Q, .stopped p)) :=
   Proofs.stop_table named sep h e sat hp ok
 
 /-- Preserve the table and acting part through any of the eight native actions. -/
-theorem action (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+theorem action (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (sep : m.Separate D₀) (h : Table sem D₀ m sym T)
     (act : TAct sem T p l U q) (src : m.holds sym i p)
     (alloc : m.assigned i l) (stop : m.canStop sym i l) :

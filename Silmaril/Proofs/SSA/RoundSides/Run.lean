@@ -54,7 +54,7 @@ theorem initial (known : Known E D σ q) {ids : Finset A} (sub : ids ⊆ D) :
   intro _ a _ own
   simp [Sides.start] at own
 
-theorem advance_ok (hW : NomSepAlg.W1 A W) (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+theorem advance_ok (hW : NomSepAlg.W1 A W) (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Maintained sem E D₀ sym m s) (tick : Tick M sem E s e t) (guard : Guard sem sym m s.2.1 e t.2.1) :
     Extends m (advance m e t.2.1) ∧ Maintained sem E D₀ sym (advance m e t.2.1) t := by
   cases tick with
@@ -70,7 +70,7 @@ theorem advance_ok (hW : NomSepAlg.W1 A W) (named : TokNamed sem) (fixed : sym =
     exact retained_move named h.toInvariant (h.retained rfl) mv
       ((fresh.mono_left sub).mono_right Finset.subset_union_left) (guard rfl)
 
-theorem along (hW : NomSepAlg.W1 A W) (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+theorem along (hW : NomSepAlg.W1 A W) (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Maintained sem E D₀ sym m s) (path : Path M sem E s es t) (guard : Admissible sem sym m s es) :
     Extends m (track m es) ∧ Maintained sem E D₀ sym (track m es) t := by
   induction path generalizing m with

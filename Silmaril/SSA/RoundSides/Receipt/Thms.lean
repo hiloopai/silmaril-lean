@@ -30,13 +30,13 @@ theorem retained_stop (keep : Retained sem m σ) (fit : FitsAt sem σ g z)
   Proofs.retained_stop keep fit mv
 
 /-- Native steps keep run tokens attached to running inside entries. -/
-theorem retained_step (named : TokNamed sem) (kn : Known E D σ q) (keep : Retained sem m σ)
+theorem retained_step (named : NamedKeys sem) (kn : Known E D σ q) (keep : Retained sem m σ)
     (st : Step M sem σ (E.part q) t B N τ) (dis : Disjoint B D) :
     Retained sem (m.after t B τ) τ :=
   Proofs.retained_step named kn keep st dis
 
 /-- Observer receipt may remove such a token when its postcondition is safe. -/
-theorem retained_move (named : TokNamed sem) (h : Invariant sem E D₀ false m (D, σ, q))
+theorem retained_move (named : NamedKeys sem) (h : Invariant sem E D₀ false m (D, σ, q))
     (keep : Retained sem m σ) (mv : Move sem σ g l τ g') (dis : Disjoint l.made D)
     (allow : SafeReceipt sem m σ.toTbl l) :
     Retained sem (m.add false l.made ∅) τ :=

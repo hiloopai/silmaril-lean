@@ -62,7 +62,7 @@ private theorem separate (h : m.Separate D₀) (hr : Reserved D₀ m D) (hb : Di
       Finset.disjoint_union_left.mpr ⟨h.entries, hb.mono_right hr.outside⟩,
       Finset.disjoint_union_left.mpr ⟨h.threads, hc.mono_right hr.outside⟩⟩
 
-theorem refresh (named : TokNamed sem) (h : Invariant sem E D₀ sym m (D, σ, q))
+theorem refresh (named : NamedKeys sem) (h : Invariant sem E D₀ sym m (D, σ, q))
     (hb : Disjoint B D) (hc : Disjoint C D) :
     Separated sem D₀ (m.add i B C) sym σ (E.part q) := by
   let n := m.add i B C
@@ -102,7 +102,7 @@ theorem refresh (named : TokNamed sem) (h : Invariant sem E D₀ sym m (D, σ, q
     | free r => exact (keys_part r).trans (LockE.supp_of_free he)
   · intro a Q e eq mode own p hp
     obtain ⟨ha, hQ, _⟩ := Tbl.supports_lk ht eq
-    exact keep _ _ p ((keys_tokens p).trans ((named _ _ hp).trans hQ))
+    exact keep _ _ p ((named _ _ hp).trans hQ)
       (tbl.future _ _ _ eq mode ((left a ha).mp own) _ hp)
   · intro t c p eq
     obtain ⟨ha, _, hp⟩ := Cfg.supports_thr known.pool eq

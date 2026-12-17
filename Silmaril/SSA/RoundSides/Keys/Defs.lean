@@ -21,6 +21,11 @@ variable {A W F : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal 
 Names occurring only in a stored value or inside a token formula do not count. -/
 def keys (p : Part A W F) : Finset A := p.2.1.dom ∪ p.2.2.1.dom ∪ p.2.2.2.dom
 
+/-- The part's token keys occur among the formula's names. We do not
+need the larger bound on the support of the full tokens. -/
+def NamedKeys (sem : F → Set (Part A W F)) : Prop :=
+  ∀ φ p, p ∈ sem φ → keys p ⊆ supp φ
+
 /-- (F⁺) The token keys are the same in every pair of models of a formula.
 This is a uniqueness condition. It does not supply a satisfying part. -/
 def FixedKeys (sem : F → Set (Part A W F)) : Prop :=

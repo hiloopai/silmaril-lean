@@ -38,7 +38,7 @@ theorem reserve (h : Reserved D₀ m D) {D' : Finset A} (hd : D ⊆ D') (hb : B 
   Proofs.reserve h hd hb hc
 
 /-- Fresh allocations can be recorded before executing the actor. -/
-theorem refresh (named : TokNamed sem) (h : Invariant sem E D₀ sym m (D, σ, q))
+theorem refresh (named : NamedKeys sem) (h : Invariant sem E D₀ sym m (D, σ, q))
     (hb : Disjoint B D) (hc : Disjoint C D) :
     Separated sem D₀ (m.add i B C) sym σ (E.part q) :=
   Proofs.refresh named h hb hc

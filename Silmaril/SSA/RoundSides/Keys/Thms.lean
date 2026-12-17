@@ -25,6 +25,16 @@ omit [NomSepAlg A W] in
 theorem keys_tokens (p : Part A W F) : keys p ⊆ supp (𝔸 := A) p.2 :=
   Proofs.keys_tokens p
 
+omit [NomSepAlg A W] in
+/-- Krishnaswami's (F) bounds keys, even without equivariance. -/
+theorem named_of_tokens {sem : F → Set (Part A W F)} (h : TokNamed sem) : NamedKeys sem :=
+  fun φ p hp => (keys_tokens p).trans (h φ p hp)
+
+/-- For equivariant interpretations (F⁺) also implies the key bound. -/
+theorem named_of_fixed {sem : F → Set (Part A W F)} (fixed : FixedKeys sem)
+    (equiv : ∀ (π : FinPerm A) φ p, p ∈ sem φ → π • p ∈ sem (π • φ)) : NamedKeys sem :=
+  Proofs.named_of_fixed fixed equiv
+
 /-- In particular, a key occurs in the support of the whole part. -/
 theorem keys_part (p : Part A W F) : keys p ⊆ supp (𝔸 := A) p := by
   rw [show supp (𝔸 := A) p = supp p.1 ∪ supp p.2 from supp_prod p.1 p.2]

@@ -71,7 +71,7 @@ private theorem threadStop (h : Separated sem D₀ m sym σ g) (ht : σ.pool.val
     simp [Sides.canStop, Sides.selected, Sides.permits, hs, notIn]
 
 omit [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] [Nominal A X] in
-private theorem threadAction (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+private theorem threadAction (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Separated sem D₀ m sym σ g) {l : Lbl A W F} {U : Tbl A W F}
     {d : Tree (thrSigF A F S).R X} {p' : Part A W F} (ht : σ.pool.val t = some (c, p))
     (act : TAct sem σ.toTbl p l U p') (alloc : m.assigned (m.selected t) l)
@@ -82,7 +82,7 @@ private theorem threadAction (named : TokNamed sem) (fixed : sym = false → Fix
   exact ⟨h.disjoint, tab, setThread ⟨h.threads.live, h.threads.result⟩ who dst, h.observer⟩
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
-private theorem execute (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+private theorem execute (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Separated sem D₀ m sym σ g) (st : Step M sem σ g t B N τ)
     (alloc : B ∩ (τ.th.dom ∪ τ.lk.dom) ⊆ if m.selected t then m.inside else m.outside)
     (child : ∀ a ∈ B ∩ τ.pool.dom, m.selected a = m.selected t)
@@ -125,7 +125,7 @@ private theorem execute (named : TokNamed sem) (fixed : sym = false → FixedKey
     have second := setThread (c := κ (.inl a)) first who dst
     exact ⟨h.disjoint, tab, ⟨second.live, second.result⟩, h.observer⟩
 
-theorem step (hW : NomSepAlg.W1 A W) (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+theorem step (hW : NomSepAlg.W1 A W) (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Invariant sem E D₀ sym m (D, σ, q)) {z : Part A W F} (fit : FitsAt sem σ (E.part q) z)
     (st : Step M sem σ (E.part q) t B N τ) (fresh : Disjoint B (D ∪ supp z.1))
     (guard : sym = true → t ∈ m.ids → t ∉ τ.out.dom) :

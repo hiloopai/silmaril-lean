@@ -27,7 +27,7 @@ private theorem run {a : A} {Q : F} :
     m.holds sym false (runTok W a Q) ↔ m.permits sym false a := by simp [Sides.holds]
 
 omit [Nominal A X] in
-private theorem external (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+private theorem external (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     {T U : Tbl A W F} {l : Lbl A W F} (sep : m.Separate D₀) (tbl : Table sem D₀ m sym T)
     (src : m.holds sym false g) (act : EAct sem T g l U g') (alloc : m.assigned false l)
     (guard : sym = false → SafeStop m T (.node l : MvLbl A W F X)) :
@@ -68,7 +68,7 @@ private theorem receive (h : Separated sem D₀ m sym σ g) {t : A} {x : X} {p p
   · exact h.threads.result _ _ _ (by simpa [Cfg.dropOut, Cfg.dropTok, ha] using eq)
 
 omit [∀ k, Nominal A (S.Arg k)] [∀ k, Nominal A (S.Ret k)] [Nominal A X] in
-private theorem outside (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+private theorem outside (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Separated sem D₀ m sym σ g) (mv : Move sem σ g l τ g')
     (alloc : l.made ⊆ m.outside) (guard : sym = false → SafeStop m σ.toTbl l) :
     Separated sem D₀ m sym τ g' := by
@@ -83,7 +83,7 @@ private theorem outside (named : TokNamed sem) (fixed : sym = false → FixedKey
     exact ⟨h.disjoint, tab, ⟨h.threads.live, h.threads.result⟩, dst⟩
   | cont e j k => exact receive h e j k
 
-theorem move (M : Machine A S W) (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+theorem move (M : Machine A S W) (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Invariant sem E D₀ sym m (D, σ, q)) {z : Part A W F} (fit : FitsAt sem σ (E.part q) z)
     (act : E.move q B N l acc q') (mv : Move sem σ (E.part q) l τ (E.part q'))
     (dst : Fits sem τ (E.part q')) (fresh : Disjoint B (D ∪ supp z.1))

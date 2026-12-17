@@ -24,7 +24,7 @@ variable {A W F : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal 
 variable {N : Finset A} {t : A} {c : Tree (thrSigF A F S).R X} {p : Part A W F}
 
 /-- Track a native step. Symmetric mode excludes a selected return. -/
-theorem step (hW : NomSepAlg.W1 A W) (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+theorem step (hW : NomSepAlg.W1 A W) (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Invariant sem E D₀ sym m (D, σ, q)) {z : Part A W F} (fit : FitsAt sem σ (E.part q) z)
     (st : Step M sem σ (E.part q) t B N τ) (fresh : Disjoint B (D ∪ supp z.1))
     (guard : sym = true → t ∈ m.ids → t ∉ τ.out.dom) :

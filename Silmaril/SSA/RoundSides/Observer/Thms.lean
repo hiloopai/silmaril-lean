@@ -24,7 +24,7 @@ variable {A W F : Type u} [DecidableEq A] [Infinite A] [NomSepAlg A W] [Nominal 
 variable {N : Finset A} {l : MvLbl A W F X} {q' : E.Q} {acc : Bool}
 
 /-- Track an observer move, including transfer of an outbox and its optional run token. -/
-theorem move (M : Machine A S W) (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+theorem move (M : Machine A S W) (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (h : Invariant sem E D₀ sym m (D, σ, q)) {z : Part A W F} (fit : FitsAt sem σ (E.part q) z)
     (act : E.move q B N l acc q') (mv : Move sem σ (E.part q) l τ (E.part q'))
     (dst : Fits sem τ (E.part q')) (fresh : Disjoint B (D ∪ supp z.1))

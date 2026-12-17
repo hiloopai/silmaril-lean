@@ -53,7 +53,7 @@ theorem retained_stop (keep : Retained sem m σ) (fit : FitsAt sem σ g z)
           cases Option.some.inj e
           exact safe _ sat
 
-private theorem refresh_retained (named : TokNamed sem) (kn : Known E D σ q)
+private theorem refresh_retained (named : NamedKeys sem) (kn : Known E D σ q)
     (keep : Retained sem m σ) (dis : Disjoint B D) :
     Retained sem (m.add i B C) σ := by
   intro a Q own entry
@@ -65,7 +65,7 @@ private theorem refresh_retained (named : TokNamed sem) (kn : Known E D σ q)
   · right
     intro p hp b hb
     have old := safe p hp b hb
-    have known := hQ (named Q p hp (keys_tokens p hb))
+    have known := hQ (named Q p hp hb)
     cases i <;> simpa [Sides.permits, Sides.add, Finset.disjoint_right.mp dis known] using old
 
 private theorem running {T U : Tbl A W F} {l : Lbl A W F} (st : TAct sem T g l U g')
@@ -117,7 +117,7 @@ private theorem thread_retained (keep : Retained sem m σ) (st : Step M sem σ g
     · exact keep _ _ own old
     · cases bad
 
-theorem retained_step (named : TokNamed sem) (kn : Known E D σ q) (keep : Retained sem m σ)
+theorem retained_step (named : NamedKeys sem) (kn : Known E D σ q) (keep : Retained sem m σ)
     (st : Step M sem σ (E.part q) t B N τ) (dis : Disjoint B D) :
     Retained sem (m.after t B τ) τ :=
   thread_retained (refresh_retained named kn keep (dis.mono_left Finset.inter_subset_left)) st
@@ -132,7 +132,7 @@ private theorem outside_running {T U : Tbl A W F} {l : Lbl A W F} (act : EAct se
     · exact Or.inl old
     · right; rw [made]; simp [Lbl.made]
 
-theorem retained_move (named : TokNamed sem) (h : Invariant sem E D₀ false m (D, σ, q))
+theorem retained_move (named : NamedKeys sem) (h : Invariant sem E D₀ false m (D, σ, q))
     (keep : Retained sem m σ) (mv : Move sem σ g l τ g') (dis : Disjoint l.made D)
     (allow : SafeReceipt sem m σ.toTbl l) :
     Retained sem (m.add false l.made ∅) τ := by

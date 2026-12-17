@@ -72,13 +72,13 @@ private theorem lkDel (h : Table sem D₀ m sym T) : Table sem D₀ m sym (T.lkD
       first | exact h.lock b R f hb | exact h.future b R f hb
 
 omit [NomSepAlg A W] in
-private theorem deposit (named : TokNamed sem) (sep : m.Separate D₀)
+private theorem deposit (named : NamedKeys sem) (sep : m.Separate D₀)
     (old : a ∉ m.inside → a ∉ m.outside → supp Q ⊆ D₀) (sat : p ∈ sem Q)
     (access : m.permits sym i a) (sender : m.holds sym i p)
     (back : i = false → a ∈ m.inside → m.holds sym true p) : Entry D₀ m sym a Q p := by
   refine ⟨old, ?_⟩
   intro k ok b hb
-  have bound := named Q p sat (keys_tokens p hb)
+  have bound := named Q p sat hb
   cases i <;> cases k
   · exact sender b hb
   · by_cases own : a ∈ m.inside
@@ -88,7 +88,7 @@ private theorem deposit (named : TokNamed sem) (sep : m.Separate D₀)
     exact Finset.disjoint_left.mp sep.initialIn (old (ok two) access bound)
   · exact sender b hb
 
-theorem stop_table (named : TokNamed sem) (sep : m.Separate D₀) (h : Table sem D₀ m sym T)
+theorem stop_table (named : NamedKeys sem) (sep : m.Separate D₀) (h : Table sem D₀ m sym T)
     (e : T.th.val a = some (Q, .running)) (sat : p ∈ sem Q) (hp : m.holds sym i p)
     (ok : m.canStop sym i (.stop a p)) : Table sem D₀ m sym (T.thIns a (Q, .stopped p)) :=
   thIns h (deposit named sep (h.thread _ _ _ e).original sat ok.1 hp ok.2)
@@ -100,7 +100,7 @@ private theorem made (sep : m.Separate D₀) (ha : a ∈ if i then m.inside else
   · exact ⟨fun _ => Finset.disjoint_right.mp sep.entries ha, Or.inr ha⟩
   · exact ⟨Finset.disjoint_left.mp sep.entries ha, Or.inl ha⟩
 
-theorem action (named : TokNamed sem) (fixed : sym = false → FixedKeys sem)
+theorem action (named : NamedKeys sem) (fixed : sym = false → FixedKeys sem)
     (sep : m.Separate D₀) (h : Table sem D₀ m sym T)
     (act : TAct sem T p l U q) (src : m.holds sym i p)
     (alloc : m.assigned i l) (stop : m.canStop sym i l) :
