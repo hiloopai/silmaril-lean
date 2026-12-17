@@ -11,6 +11,8 @@ proofs and counterexample here are Silmaril's. The [original pin][notice]
 
 The [author implementation and Silmaril’s equivalence proofs](krishnaswami-run-effects.md)
 connect this API to the author’s region and label effects at `8534662a`.
+The [deterministic sequencing proof](deterministic-sequencing.md) extends
+stoup substitution to all three tags on the standard heap in either mode.
 
 ## What a typing promises
 
