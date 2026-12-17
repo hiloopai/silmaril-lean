@@ -12,6 +12,9 @@ A total standard typing gives that validity via threadwise total
 safety. An equation on runs transports it to the other region at
 the same precondition. **The standard derivation theorem still
 requires unrestricted pool uniformity if `fixUnif` is enabled.**
+In the [later author proof](#direct-hereditary-soundness),
+Krishnaswami carries hereditary validity through the induction
+on derivations with that same guard.
 See the [comparison at `60339516`](comparisons/decisions-60339516.md)
 for decisions 72–75 and the nine rows of refinement §4.15.
 
@@ -119,7 +122,9 @@ proofs after `2cf150ea`. Names here refer to the author source.
 | `8360033b`, P6 | `CDerOn.soundIn` now takes `ToRunsPart`, and law satisfaction and determinacy at the chosen total relation. Its standard instance still uses threadwise total safety. Instantiating it directly at hereditary validity requires the corresponding standard laws and determinacy. |
 | `eae67342`, decisions 77–78, notes only | Pursue the proof of full uniformity. Restore total `roInv` with an exit restriction **after** switching the meaning of total typing. Both are decisions about future proofs or rules at this revision. |
 
-**Direct hereditary induction in the author source** ·
+### Direct hereditary soundness
+
+**First induction in the author source** ·
 `aa55df56b101537cecd84b3411535fad12ca07fb`, Lean tree
 `1a62ff166a140d266b3a9adec333d90c24c56a7f`, notes tree
 `4d367d9e46f3e2f60eb8ad25e3e33bfc2015a8a8`.
@@ -136,9 +141,41 @@ for threadwise total safety with *some* level assignment,
 posts, ceiling and lockset. T⇓ can justify a local tree by
 refinement of a tree with threads. P7 only treats closed inputs
 and gives an operational triple. It does not supply this local
-threadwise premise. The default `CJudg.Sem` still uses
-threadwise total safety. See `total-runs.md` §10.7 (P6) for the
-revised status of the induction discussed in §10.4.2.
+threadwise premise.
+
+**P6 with just the uniformity guard** ·
+`f103e7f4d8610c940e6caaf04c34d377ca9d05e1`, Lean tree
+`101f87d7a25ec8ca583e84a8331f8a26674ff4df`, notes tree
+`a46cf7e5c3ba3dc5a464c390faf6082f3187b211`.
+Krishnaswami removes `TotClLocalEnds` from five theorems.
+Two facts explain why the weaker premise suffices.
+
+- With a fitting start, `SC.Pool.TotCl.safeDTot_of_local`
+  gives a local tree a threadwise total triple with
+  permissive posts. Supply T⇓ with empty stop post, known
+  input names, W1, persistent actions, equivariance, no
+  invention and no defined empty action. Locality concerns
+  the nodes of the tree. Validity on runs excludes faults
+  and nondivergence makes induction on steps possible.
+  `HasStart.of_join` gives a start for the local part of
+  a composite input.
+- Without a start there is no run to compare. In
+  `SC.Std.totCl_bot_no_start_std`, a whole free lock requires
+  two exclusive copies of the same heap cell. The bottom tree
+  satisfies T⇓ at this part but has no threadwise total triple.
+  This Lean counterexample is about **trees**. The manuscript
+  gives the argument for a region by hand.
+
+Thus `Ref.scTotCl_local_endsS` gives `CTotEndsS` on the parts
+used by fork-first and fork-past. In `SC.Std`,
+`satOrderIn_totCl_std` proves satisfaction at both flags.
+`CDerOn.sound_std_totCl` and `.regT_std_totCl` take only
+the enabled-rule uniformity guard. They use `SemIn`.
+The default `CJudg.Sem` still uses threadwise total safety.
+In `total-runs.md`, §10.7 (P6) reflects this proof.
+Section 9 still lists the older extra premise.
+
+### How the author chose the total mode
 
 **Decision 76** · `f8ab18d15403a6456758b9c69c5b62401c00c94d`
 (notes only). Krishnaswami chooses the hereditary closure T⇓
@@ -669,6 +706,21 @@ adds a tracked name. In `SSA.Designated.SC.Std`, use
 observations, including infinitely many marks on **one run**.
 Children may stay live indefinitely. The laws (F) and (V) supply
 no such rank. **Unrestricted standard pool uniformity remains open.**
+
+**The finite cuts in Krishnaswami’s later source** ·
+`488dd80e56e92af0a1f7b2bed52e6e11b609dd8e`, Lean tree
+`9ef83af161d683b2b2eb8bf1a3b3334f06bf8c44`, notes tree
+`7440f541e1898430b6bbbfa0a1f66535d8834c86`.
+In `SC/Thread/PoolRounds`, `RoundAt` relates a loop state
+to a state of one round. The environment resumes the loop
+and can contain children of earlier rounds. `Rounds.reach`
+advances all these readings along a finite run with the
+same starts. At feedback, `RoundAt.ret` recovers the full
+result with its names known. No name-preservation premise
+on a projection is needed for that step. This proves the
+finite cut (S1) using the data of (S0). The source does
+not yet assign each thread to one reading or transfer an
+infinite marked run to the projected loop.
 
 **Observer histories.** Silmaril proves [when a round must receive
 a name before disclosing it](../guides/ssa-offer-ni.md), including
