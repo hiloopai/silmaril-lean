@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.BasePreservation.ProtectedNames.Visibility.Thms
+public import Silmaril.SSA.BasePreservation.ObservationRelay.Defs
 
 /-! # Pointer and witness dependencies of base SSA code
 
@@ -59,5 +60,13 @@ inductive Checked : {Γ : Ctx sig} → {l : sig.LTy} → {i : sig.CTy} → RTm (
       Agrees P ∨ ProtectedNames.Jump r → Checked r → Checked (.observe A P r)
   | acquire {Γ Δ l A} {P : Assn (model N) (A :: Γ)} (σ : Subst Δ (A :: Γ)) {r : RTm (model N) Δ l .reg} :
       Acquires P σ → Checked r → Checked (.inhale A P (r.subst σ))
+
+/-- Check only replacement sites. The two callers and the producer typing
+are transported by induction. Existing supported subderivations can be reused. -/
+def Passes (s : Escape.Site N) : Prop :=
+  (∀ γ, (s.P.sat γ).Nonempty → ¬ IsolatedCell.Hidden s.Q γ) ∧
+    (Checked s.c ∨ ∃ v, ChangeExits.Edit s.c v ∧ Checked (ObservationRelay.relay false v))
+
+abbrev WithSites (j : Escape.Site.J N) := ProtectedNames.WithSites Passes j
 
 end SSA.BasePreservation.PointerFlow

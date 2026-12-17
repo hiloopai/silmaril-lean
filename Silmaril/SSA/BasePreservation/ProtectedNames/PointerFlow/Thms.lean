@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.SSA.BasePreservation.ProtectedNames.PointerFlow.Defs
-import Silmaril.Proofs.SSA.BasePreservation.ProtectedNames.PointerFlow.Transport
+public import Silmaril.SSA.BaseRuleRepair.StandardRecords.Thms
+import Silmaril.Proofs.SSA.BasePreservation.ProtectedNames.PointerFlow.Records
 
 /-! # Recover freshness by tracking how ghost witnesses are used
 
@@ -71,5 +72,37 @@ theorem compare (ht : Checked t) (ok : ∀ γ, (p.P.sat γ).Nonempty → ¬ Hidd
 theorem fresh (hc : Checked p.c) (ok : ∀ γ, (p.P.sat γ).Nonempty → ¬ Hidden p.Q γ)
     (d : Proven (ProtectedNames.trial p)) : Proven (ProducerTest.fresh p) :=
   compare hc ok d (.reflReg (.forgetReg d))
+
+/-- Apply an earlier typed edit and stage observations before allocation. -/
+theorem staged (edit : ChangeExits.Edit p.c t) (h : Checked (ObservationRelay.relay false t))
+    (ok : ∀ γ, (p.P.sat γ).Nonempty → ¬ Hidden p.Q γ) (d : Proven (ProtectedNames.trial p)) :
+    Proven (ProducerTest.fresh p) :=
+  Proofs.staged edit h ok d
+
+/-! ## Weakening and the two record equations -/
+
+variable {j : Site.J N} {l k : sig.LTy} {L : LTyR (model N) Γ l} {X Y : LTyR (model N) Γ k}
+  {u v : RTm (model N) Γ l (.lab k)} {B : LTyR (model N) (A :: Γ) k}
+
+/-- Allow every inference. At each replacement check the code and enabled outputs. -/
+theorem WithSites.substitute (d : WithSites j) (τ : Subst (ctx j) Δ) : Proven (subst (heapSubst N) j τ) :=
+  ProtectedNames.WithSites.substitute Proofs.passes d τ
+
+theorem WithSites.weaken (d : WithSites j) (C : sig.Ty) : Proven (wk C j) :=
+  wk_subst j C ▸ WithSites.substitute d (Subst.ofRen (Ren.wk (A := C)))
+
+theorem WithSites.der (d : WithSites j) : Proven j := by
+  have h := WithSites.substitute d (Subst.id (ctx j))
+  cases j <;> simp only [subst, ctx, LTyR.substS_id, Assn.substS_id, RuleCorrespondence.subst_identity] at h <;> exact h
+
+/-- No restriction on the overlap of record domains. -/
+theorem meet (a : WithSites (.eqLab L u v X)) (b : WithSites (.eqLab L u v Y)) :
+    Proven (.eqLab L u v (X.meet Y)) :=
+  BaseRuleRepair.meet_at_arguments a.der b.der (fun C _ => a.weaken C) (fun C _ => b.weaken C)
+
+/-- Hide an arbitrary witness, including one with names. -/
+theorem ex (d : WithSites (.eqLab L.wk u.wk v.wk B)) :
+    Proven (.eqLab L u v B.ex) :=
+  BaseRuleRepair.ex_at_arguments d.der (fun C _ => d.weaken C)
 
 end SSA.BasePreservation.PointerFlow
