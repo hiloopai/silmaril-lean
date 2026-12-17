@@ -32,12 +32,34 @@ Names beginning with `Revised` belong to `SSA.SignatureRestriction`.
 | X4, order and equations | [`poolLeAtR_iff`][sc] compares the five tests, including possible joint deadlock, without typing or (I0). [`Revised.refinement_iff`][laws] compares the two choice equations. With source (I0), `refinement_test` identifies the target equation with validity of both source endpoints and the source order. The region and label equality tests `eqRegR_iff` and `eqLabR_iff` are unchanged. |
 | RA contexts in both languages | [`Revised.ra_contexts`][ctx] takes source validity of both regions and source run equality. A target overlay and a nonempty formula type suffice for ordinary RA contextual equality in both languages, including target contexts using additional instructions. |
 
-The RA conclusion uses Krishnaswami’s adequacy theorem separately over
-each signature after transferring the pool comparison. It does not infer
-open comparison from closed observations. For direct RA scheduler and
-safety naturality, including contractions and private names, see
-[the viewed machine](ra-restriction.md). The context theorem uses
-ordinary outputs and makes no claim about RA `out⁺`.
+The last row uses Krishnaswami’s ordinary RA adequacy theorem separately
+over each signature. For [deadlock-sensitive RA outcomes and contexts](ra-restriction.md#observing-deadlock)
+the hypotheses depend on whether one compares a pool with its image
+or two different programs. Neither result infers open order from closed tests.
+
+## Open programs with several holes
+
+The [B7 names](../krishnaswami-pool-orders.md) `SSA.PoolOrders.SC.PoolLeAt`
+and `PoolEqAt` denote the five-clause order and its symmetric part. The
+older `SSA.Designated.SC` names for these end in `R`. For a family of
+holes, both releases use `Pool.Fill.LeR` and `EquivR`.
+
+Import [`RunOrder.Holes.Thms`][holes]. Keep each hole’s argument and
+exit types, precondition and postcondition. `Holes.map` changes the
+instructions in each filling tree by an action map with bijective replies.
+`map_id` and `map_comp` give literal equality of the families.
+
+- `Holes.has_iff` characterizes typing in the restricted machine by
+  typing of the image **and** support of the original family by the
+  specified names. A contraction can hide dependence on a name.
+- `Holes.le_iff` and `equiv_iff` preserve and reflect the open tests
+  for supported families, without requiring stage 1 typing. The hole
+  arguments and known names supply the support needed at each tree.
+- `Holes.target_le` substitutes two typed, ordered families into **any**
+  safe target context. It uses W1, persistence, equivariance, no invention,
+  equivariant formula semantics and a monotone stop post. The conclusion
+  is open run order, including where the whole pool and its observer
+  are stuck. It needs no (I0).
 
 ## Transport from semantics alone
 
@@ -138,3 +160,4 @@ lake env leanchecker --fresh Silmaril.SSA.SignatureRestriction.Thms
 [pi]: ../../../../Silmaril/SSA/SignatureRestriction/Effects/Safety/Thms.lean
 [effects]: ../../../../Silmaril/SSA/SignatureRestriction/Effects/Typed/Thms.lean
 [effclient]: ../../../../tests/ssa/signature-restriction/Effects.lean
+[holes]: ../../../../Silmaril/SSA/SignatureRestriction/RunOrder/Holes/Thms.lean
