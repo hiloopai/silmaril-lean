@@ -1,0 +1,104 @@
+module
+
+public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Swap.Fresh
+public import Silmaril.Proofs.SSA.Refinement.UniformSwap.Contact.Round
+
+/-!
+# Test a changed parent in the presence of the live children
+
+Extends **Neel Krishnaswami**, *ssa-v2*, concurrent refinement §4.15,
+row 5 and the plan at `153324c3c2e422a8ec4db99276edf78bd1c7926d`.
+See `NOTICES/KrishnaswamiSSA`.
+-/
+
+public section
+
+universe u
+
+namespace SSA.Pool.UniformSwap.Contact
+
+open Nom SepAlg
+open scoped Pointwise ProdAlg
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {sem : Fml → Set (Part 𝔸 W Fml)}
+  {A A' Y : Type u} [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 A]
+  [Nominal 𝔸 A'] [Nominal 𝔸 Y] {M : Machine 𝔸 S W}
+
+variable {J : Set (A × Part 𝔸 W Fml)}
+  {J' : Finset 𝔸 → Set (A' × Part 𝔸 W Fml)} {sd : Finset 𝔸}
+  {c : A → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A)}
+  {c' : A' → Tree (thrSigF 𝔸 Fml S).R (Y ⊕ A')} {τ : A → A'}
+
+variable {E : Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q]
+  {t : 𝔸} {D_R D : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Y} {q : E.Q}
+  {p g₁ : Part 𝔸 W Fml}
+
+namespace Proofs
+open UniformSwap.Proofs
+
+variable (H : RunSquare M sem J J' sd c c' τ)
+
+include H in
+/-- Enlarge the reservation on one existing infinitely marked run.
+New names on the run can be renamed as and when they are made. -/
+private theorem pad_inf {R : Finset 𝔸} (k : Known E D σ q) (apart : Disjoint R D)
+    (h : Infs M sem E D σ q) : Infs M sem E (D ∪ R) σ q := by
+  have w : (watch M sem E).Inf ((D, σ, q), ↑(∅ : Finset 𝔸)) := by
+    by_contra fail
+    obtain ⟨i, hi, _⟩ := exposed_of_blocked h fail
+    exact Finset.notMem_empty i hi
+  simpa only [List.prod_nil, one_smul] using Contact.infs_reserved H.hW H.hE H.hsem k.env k apart.symm []
+    (by simp) (by simp) (by simp) (by simp) w
+
+include H in
+/-- Merge the actual suffix, change just the parent, then split
+again. The reverse finite comparison restores soundness in the
+changed pool. No renaming is applied to any sibling or resource. -/
+theorem replace_suffix {v : GState S E A} {R : Finset 𝔸} {x y : A} {i : Bool}
+    (br : BRel sem E (Tree.go c) (v.1, v.2.1, v.2.2.1) (D_R, σ, q))
+    (flags : v.2.2.2 = true) (out : v.2.1.out.val t = some (.inr x, p))
+    (free : v.2.1.pool.val t = none) (only : ∀ j ∈ v.2.1.out.dom, j = t)
+    (side : ∀ w, let u := (v.2.2.1.1.setThr t w p).putTok t (v.2.1.tok.val t)
+      BigJoin (u.part (E.part v.2.2.1.2.2)) u.slots g₁)
+    (sound : Sound M sem E (D_R, σ, q)) (k : Known E D_R σ q)
+    (sub : v.1 ⊆ D) (apart : Disjoint R D)
+    (cmp : EquivRet M sem (D ∪ R) (Tree.dagger c x) (Tree.dagger c y) p)
+    (yes : (sys M sem (E.loop M sem c fun _ => False)).Inf (next v D i t p g₁ (Tree.dagger c x))) :
+    (sys M sem (E.loop M sem c fun _ => False)).Inf (next v (D ∪ R) i t p g₁ (Tree.dagger c y)) := by
+  let u := Tree.dagger c x
+  let w := Tree.dagger c y
+  obtain ⟨thr, rfl, back⟩ := BRel.take (D₂ := D) (D_L := D) br out free only (side u)
+  change σ.pool.val t = some (u, p) at thr
+  have small := br.subD16.trans sub
+  obtain ⟨_, _, _, fits⟩ := replace_start thr sound.here.fits
+  have orig := back (fits _).2 sub (Finset.Subset.refl D)
+  rw [Cfg.setThr_self thr] at orig
+  have inf := (resume_merge H.hW H.hM).inf orig (goal_inf (.inl yes))
+  have target := pad_inf H (k.mono small) apart inf
+  let V := D ∪ R
+  have larger : D_R ⊆ V := small.trans Finset.subset_union_left
+  have known := k.mono larger
+  have real := sound.mono larger
+  have repl := cmp.1.shows.replace H.hW H.hM H.hE H.hI H.hsem cmp.1.valid'.sup (Finset.Subset.refl V)
+    thr known real (stopOk_empty _)
+  have live := repl.2.2.2 target
+  have valid := cmp.2.valid
+  have sound' : Sound M sem E (V, σ.setThr t w p, v.2.2.1.2.2) := by
+    apply cmp.2.shows.sound_back H.hW H.hM H.hE H.hI H.hsem (Finset.Subset.refl V) valid
+      (FMap.val_insert_self _ _ _) (known.setThr thr valid.sup) (fits w).2 (stopOk_empty _)
+    rwa [Cfg.setThr_setThr, Cfg.setThr_self thr]
+  obtain ⟨_, _, forward⟩ := BRel.take (D₂ := V) (D_L := V) br out free only (side w)
+  have rel := forward (fits w).2 (sub.trans Finset.subset_union_left) (Finset.Subset.refl V)
+  have emp : ((v.2.1.dropOut t).dropTok t).out.dom = ∅ := by
+    change (v.2.1.out.erase t).dom = ∅
+    rw [FMap.dom_erase]
+    exact Finset.eq_empty_iff_forall_notMem.mpr fun j h => (Finset.mem_erase.mp h).1 (only _ (Finset.mem_erase.mp h).2)
+  have tail := (resume_split_sound H.hW).inf (rel.frel emp sound') live
+  have run := (inf_resume_iff (E := E) (F := fun _ => False)).mpr (Sys3.inf_apart_false_iff.mpr tail)
+  unfold next
+  rw [flags, Bool.true_or]
+  exact (gate_open _).inf rfl run
+
+end Proofs
+end SSA.Pool.UniformSwap.Contact

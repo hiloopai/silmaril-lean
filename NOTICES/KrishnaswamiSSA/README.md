@@ -53,6 +53,14 @@ at `94785256fc1e5de0db30162f6e0627b0279c56d8`. The Git trees are
 Silmaril supplies the principal stop rule and partial stoup substitution
 for input effects satisfying `det → ro`.
 
+At `4b3f8f5b7262073b5b7288ca9a6c4dc4423496b1`, **Neel Krishnaswami**
+defines the inductive predicate (F) of §7.13 and proves its thread rules.
+The [Thread guide](../../docs/ssa/ssa-v2/krishnaswami-det-runs-thread.md)
+indexes his five revised files under `lean/SSA/SC/Thread/` and distinguishes
+Silmaril’s equivalence proofs and client. The Git trees are
+`9ec5e0eb2bbd73f44660075b3796e4f8affebc80` for `lean/` and
+`4929b92de908576a5419ea4ecb0ffd63c9989cf5` for `notes/`.
+
 ## CAS lock and counter
 
 The [comparison at `23870e57b5cdd0dd9ca090d0188d955921877f3e`](../../docs/ssa/ssa-v2/comparisons/cas-use-23870e57.md)
