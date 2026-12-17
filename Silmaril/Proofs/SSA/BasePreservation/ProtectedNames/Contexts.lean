@@ -69,4 +69,18 @@ theorem derive (d : Supported j) : Proven j := eliminate (toDer (encode d))
 theorem substitute (d : Supported j) (σ : Subst (ctx j) Δ) : Proven (subst (heapSubst N) j σ) :=
   instanceAt (encode d) σ
 
+theorem substituteSites {ok : Site N → Prop}
+    (solve : ∀ {Θ} (s : Site N), ok s → ∀ τ : Subst s.Γ Θ,
+      Proven (subst (heapSubst N) s.produce τ) →
+      Proven (subst (heapSubst N) (ProducerTest.equation (ProducerTest.code s)) τ))
+    (d : WithSites ok j) (σ : Subst (ctx j) Δ) : Proven (subst (heapSubst N) j σ) := by
+  suffices ∀ {i : Site.J N}, WithSites ok i → Encoded i from instanceAt (this d) σ
+  intro i a
+  induction a with
+  | previous h => exact encode h
+  | infer hn h _ ih => exact ordinary hn (step_mono ih h)
+  | replace s h _ _ _ c l r =>
+    exact encodeSite s (fun τ => ProducerTest.substitute s τ (solve s h τ (instanceAt c τ))
+      (instanceAt l τ) (instanceAt r τ))
+
 end SSA.BasePreservation.ProtectedNames.Proofs

@@ -16,6 +16,14 @@ variable {N : Type} [DecidableEq N] [Infinite N] {Γ Δ : Ctx sig} {l : sig.LTy}
   {r : RTm (model N) Γ l .reg} {L : LTyR (model N) Γ l} {P : Assn (model N) Γ}
   {p : Code N Γ} {m : Mode} {ε : Fx} {b : Bool} {R : Rule → Prop}
 
+/-- Stage just the head. The witness and premise are those of the original observation rule. -/
+theorem at_witness {A : sig.Ty} {Q : Assn (model N) (A :: Γ)} {t : RTm (model N) (A :: Γ) l .reg}
+    (e : Tm sig .pure Γ A) (hf : ∀ γ, (Q.fam γ).Functional)
+    (d : Proven (.reg m L.wk t (((Q.subst e).star P).wk.and (Assn.eqTop e)) ε)) :
+    Proven (.reg m L (bind Q t) ((Q.subst e).star P) (Fx.one.both ε)) ∧
+      Proven (.eqReg L (.observe A Q t) (bind Q t) ((Q.subst e).star P)) :=
+  Proofs.atWitness e hf d
+
 /-- No free or bound witness is captured by the new label. -/
 theorem stage_subst (b : Bool) (t : RTm (model N) Γ l i) (σ : Subst Γ Δ) :
     stage b (t.subst σ) = (stage b t).subst σ :=

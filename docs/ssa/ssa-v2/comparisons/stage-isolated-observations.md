@@ -50,6 +50,9 @@ action congruence. Crossing allocation here requires a derivation excluding
 `opFresh`, even in auxiliary premises. The subsequent retyping can use
 `opFresh`. Other inhales, observations inside labels and observations
 behind a necessary fresh allocation can still fail the key test.
+[Passing witnesses to recursive labels](base-observation-relays.md)
+also handles observations inside labels and pointers in returned
+values or stored words, even when the private cell is absent.
 Unrestricted S2 remains open.
 
 ## Public client

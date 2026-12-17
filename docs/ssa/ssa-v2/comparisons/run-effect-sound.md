@@ -37,6 +37,9 @@ The parallel program inherits them all, at an inhabited input with a
 fitting start. A second derivation uses the actual `eqEffectReg` rule
 with flag `false`.
 
+For the original transfer rules in general SC models, see
+[Krishnaswami’s two inner comparisons](krishnaswami-eq-false-order.md).
+
 ## Under a program context
 
 [The context rules][ctx] also work in other SC models. They need
