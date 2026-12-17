@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiRoTot.SC.Conc.SoundRunsOrder.Defs
 public import Silmaril.SSA.KrishnaswamiRoTot.Generic.Calculus.Conc.SafetySound.Thms
 public import Silmaril.SSA.KrishnaswamiSoundIn.SC.Conc.SoundRunsOrder.Thms
 
@@ -22,6 +23,7 @@ open V8360033b.Ref.Safety.Moded (ToRunsPart)
 open V4b3f8f5b.Ref.SafeRel (RoInvAtR)
 open Nom SepAlg
 open scoped Pointwise ProdAlg
+open V029ee33c.Ref.SafeRel (RoInvTotAtR)
 open V4b3f8f5b.SC (CEffRegR CEffLabR)
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
@@ -40,10 +42,7 @@ theorem Proofs.CDerOn.soundIn_step (𝒮 : Specified.Ref.Safety.Moded T Sg.lift)
     (hU : c = .fixUnif → (E b).Unif)
     (hUN : ∀ b, R b .fixUnifN → (E b).UnifN)
     (hRo : R false .roInv → RoInvAtR (𝒮.rel .part).toSafeRel .part)
-    (hRoT : R false .roInvTot → ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {P F' F : CAssn T Γ}
-      {r : CTm T Γ ξ l .reg} {δ : Fx}, (𝒮.rel .tot).toSafeRel.ValidReg L r P →
-      V4b3f8f5b.SC.CEffRegR L r P δ → δ.ro →
-      V029ee33c.Ref.LTyR.LocksetFree L → ∀ φ : Fx, (𝒮.rel .tot).toSafeRel.ValidReg (((L.and F').star F).seq φ) r ((P.and F').star F))
+    (hRoT : R false .roInvTot → RoInvTotAtR (𝒮.rel .tot).toSafeRel)
     (h𝒮 : ToRunsPart 𝒮 𝓔)
     (hc : R b c) (hs : CStep Sg.lift 𝓔 Ax (fun j => j.SemIn 𝒮 E) c b j) : j.SemIn 𝒮 E := by
   have hG := Vff77e904.SC.EffGens.std hE hI hW1 hL hSg 𝓔 h𝓔

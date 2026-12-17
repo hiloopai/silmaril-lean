@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.KrishnaswamiUnifFalse.Conc.SoundRunsOrder.Thms
 public import Silmaril.SSA.KrishnaswamiRunTriples.Conc.EqTEqPoolR.Thms
+public import Silmaril.SSA.KrishnaswamiRoTot.SC.Conc.TotClSound.Thms
+public import Silmaril.SSA.KrishnaswamiStartedSC.Conc.TotClSound.Thms
 
 /-!
 [**Neel Krishnaswami**](../../../../../NOTICES/KrishnaswamiSSA/README.md), *ssa-v2*,
@@ -22,6 +24,10 @@ open V8360033b.Ref.Safety.Moded (ToRunsPart)
 open V4b3f8f5b.Ref.SafeRel (RoInvAtR)
 open Nom SepAlg
 open scoped Pointwise ProdAlg
+open V029ee33c.Ref.SafeRel (RoInvTotAtR)
+open V933cfb5a.Ref (scTotCl scRunsTotClSafety scRunsTotClSafety_toRunsPart)
+open V4b3f8f5b.Ref (scRuns_roInvAtR)
+open V029ee33c.Ref (scTotCl_roInvTotAtR)
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
   {W : Type} [NomSepAlg 𝔸 W] {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
@@ -58,10 +64,7 @@ theorem Proofs.CDerOn.soundIn_ofFalse (𝒮 : Specified.Ref.Safety.Moded T Sg.li
     (hU : R true .fixUnif → (E true).Unif)
     (hUN : ∀ b, R b .fixUnifN → (E b).UnifN)
     (hRo : R false .roInv → RoInvAtR (𝒮.rel .part).toSafeRel .part)
-    (hRoT : R false .roInvTot → ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {P F' F : CAssn T Γ}
-      {r : CTm T Γ ξ l .reg} {δ : Fx}, (𝒮.rel .tot).toSafeRel.ValidReg L r P →
-      V4b3f8f5b.SC.CEffRegR L r P δ → δ.ro →
-      V029ee33c.Ref.LTyR.LocksetFree L → ∀ φ : Fx, (𝒮.rel .tot).toSafeRel.ValidReg (((L.and F').star F).seq φ) r ((P.and F').star F))
+    (hRoT : R false .roInvTot → RoInvTotAtR (𝒮.rel .tot).toSafeRel)
     (h𝒮 : ToRunsPart 𝒮 𝓔)
     (hF : ∀ j : CEqJ T, CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j) → j.HoldsRuns (E false))
     {j : CJudg T 𝓔} (h : CDerOn Sg.lift 𝓔 Ax R j) : j.SemIn 𝒮 E := by
@@ -85,5 +88,22 @@ theorem Proofs.CDerOn.soundIn_ofFalse (𝒮 : Specified.Ref.Safety.Moded T Sg.li
       cases b with
       | false => exact (hj' _ _ _ _ rfl).elim
       | true => exact hU hc
+
+theorem Proofs.CDerOn.sound_ofFalse (E : Bool → EqSemRuns T) {R : Bool → CRule → Prop}
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+    (h𝓔 : 𝓔.ActValid) (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
+    (hLaw : ∀ b, R b .law → SatOrderIn (E b) 𝓔 Ax (scTotCl T) b)
+    (hLe : ∀ b, R b .eqEffectReg ∨ R b .eqEffectLab → (E b).InOrder)
+    (hDet : ∀ b, R b .det → DetSoundOrderIn (E b) (scTotCl T))
+    (hU : R true .fixUnif → (E true).Unif)
+    (hUN : ∀ b, R b .fixUnifN → (E b).UnifN)
+    (hF : ∀ j : CEqJ T, CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j) → j.HoldsRuns (E false))
+    {j : CJudg T 𝓔} (h : CDerOn Sg.lift 𝓔 Ax R j) : V933cfb5a.Ref.CJudg.Sem E j :=
+  (V933cfb5a.Ref.CJudg.semIn_scRunsTotCl hE hI hW1 hL hSg).1
+    (Proofs.CDerOn.soundIn_ofFalse (scRunsTotClSafety hE hI hW1 hL hSg) E hE hI hW1 hL hSg h𝓔 hnb hLaw
+      hLe hDet hU hUN (fun _ => scRuns_roInvAtR hW1) (fun _ => scTotCl_roInvTotAtR hE hI hW1 hL)
+      (scRunsTotClSafety_toRunsPart hE hI hW1 hL hSg) hF h)
 
 end SSA.Vc89fc0e2.Ref
