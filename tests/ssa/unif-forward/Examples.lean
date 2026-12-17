@@ -71,17 +71,18 @@ private theorem knownReal : Known realEnv D source realState.2.2 := by
   exact ⟨real.mono (Finset.empty_subset _), pre.known.pool,
     supports_pair (LibSt.supports_iff.mp oldKnown).1 (supports_pair empKnown oldKnown)⟩
 
+private theorem round : RoundPool id source source := by
+  refine ⟨?_, fun _ => rfl, rfl, rfl⟩
+  intro t
+  by_cases h : t = 3
+  · subst t
+    simp [source, Cfg.one, Tree.ret_bind]
+  · simp [source, Cfg.one, h]
+
 /-- Forward entry for a returning thread, with the empty rest and identity result map. -/
 theorem forwardEntry :
     FwdAt M sem E owns ∅ Rs F id next 1 [] ⟨∅⟩ beginRest realState lazyState := by
-  have pool : RoundPool id source source := by
-    refine ⟨?_, fun _ => rfl, rfl, rfl⟩
-    intro t
-    by_cases h : t = 3
-    · subst t
-      simp [source, Cfg.one, Tree.ret_bind]
-    · simp [source, Cfg.one, h]
-  exact fwdStartOk E owns ∅ Rs F id next D source source emp old D pool rfl pre pre.known
+  exact fwdStartOk E owns ∅ Rs F id next D source source emp old D round rfl pre pre.known
     pre.libConf pre.tkFree pre.gFree ⟨emp, fitsAt_one (join_emp emp)⟩ knownReal
 
 /-- On this concrete entry both readings hold. This does not assume
@@ -89,9 +90,46 @@ either of the unproved forward transition laws. -/
 theorem historicalEntry :
     SSA.V9a240ab8.SC.Pool.FwdAt M sem E owns ∅ Rs F id next 1 [] ⟨∅⟩
       beginRest realState lazyState := by
-  apply (Clients.agreeAt rfl ?_).mpr forwardEntry
-  change ((1 : FinPerm ℕ) • (emp : R)).1 = (1 : FinPerm ℕ) • (emp : R).1
-  rw [one_smul, one_smul]
+  exact Clients.originalEntry round rfl pre ⟨emp, fitsAt_one (join_emp emp)⟩ knownReal
+
+abbrev withFree : LibSt ℕ S (Heap ℕ) (Std.Fml ℕ) (Val ℕ) E.Q := { old with free := {3} }
+abbrev startFree := LzSt.start S (Val ℕ) (emp : R) withFree D
+
+/-- The free set can contain the running thread ID at a corrected entry.
+Both alternatives of the historical phase rule this out. This separates
+the relations on states without claiming reachability from a previous stage. -/
+theorem differentPhases :
+    FwdAt M sem E owns ∅ Rs F id next 1 [] ⟨∅⟩ startFree
+      (D, source, (old.pool, emp, withFree)) (D, source, Sum.inl startFree) ∧
+    ¬ SSA.V9a240ab8.SC.Pool.FwdAt M sem E owns ∅ Rs F id next 1 [] ⟨∅⟩ startFree
+      (D, source, (old.pool, emp, withFree)) (D, source, Sum.inl startFree) := by
+  constructor
+  · obtain ⟨pool, prod, env, _, priv⟩ := LibSt.supports_iff.mp oldKnown
+    have hs : Supports (↑D : Set ℕ) withFree :=
+      LibSt.supports_iff.mpr ⟨pool, prod, env, by decide, priv⟩
+    have hx : Supports (↑D : Set ℕ) startFree :=
+      LzSt.supports_iff.mpr ⟨pool, empKnown, hs, Finset.empty_subset _, Finset.empty_subset _,
+        by simp [startFree, LzSt.start], subset_rfl, empKnown⟩
+    refine fwdStartOk E owns ∅ Rs F id next D source source emp withFree D round rfl pre
+      ⟨pre.known.env, pre.known.pool, fun π h => congrArg Sum.inl (hx π h)⟩
+      ?_ ?_ (Finset.disjoint_empty_left _) ⟨emp, fitsAt_one (join_emp emp)⟩
+      ⟨knownReal.env, knownReal.pool, supports_pair pool (supports_pair empKnown hs)⟩
+    · refine ⟨∅, ?_, fun π _ => NomSepAlg.smul_emp π, Finset.disjoint_empty_left _⟩
+      exact Cfg.supports_iff.mpr ⟨Tbl.supports_nil, FMap.supports_empty, FMap.supports_empty,
+        fun π _ => NomSepAlg.smul_emp π, FMap.supports_empty⟩
+    · rw [tkn_emp]
+      exact Finset.disjoint_empty_left _
+  · intro h
+    have bad (s : Finset ℕ) (supp : Supports (↑s : Set ℕ) source)
+        (avoid : Disjoint s withFree.free) : False := by
+      have hit := FMap.dom_subset_of_supports (Cfg.supports_iff.mp supp).2.1
+      exact Finset.disjoint_left.mp avoid (hit (show 3 ∈ source.pool.dom by simp [source, Cfg.one]))
+        (by decide)
+    rcases h.phase with ⟨_, _, _, p⟩ | inv
+    · obtain ⟨s, supp, avoid⟩ := p.conf
+      exact bad s supp avoid
+    · obtain ⟨s, supp, avoid⟩ := inv.conf
+      exact bad s supp (avoid.mono_right Finset.subset_union_right)
 
 /-- PreOut allows a result in the current outbox. It compares the running IDs
 with the old outbox. Even this valid prefix entry fails global outbox emptiness. -/
