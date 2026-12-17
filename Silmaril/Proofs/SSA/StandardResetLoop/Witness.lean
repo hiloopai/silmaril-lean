@@ -2,7 +2,8 @@ module
 
 public import Silmaril.Proofs.SSA.StandardResetLoop.Productive
 public import Silmaril.Proofs.SSA.StandardResetLoop.Domain
-public import Silmaril.Proofs.SSA.StandardResetLoop.Names
+public import Silmaril.Proofs.SSA.StandardResetLoop.Select
+import Silmaril.SSA.Krishnaswami.Model.GhostHeap.Thms
 
 /-! Repeated refill on an inhabited input distinguishes the actual trees. -/
 
@@ -41,17 +42,7 @@ private theorem names : supp (𝔸 := ℕ) (edge 1 2) ⊆ supp small := by
     · exact Finset.subset_union_left.trans Finset.subset_union_left
     · exact Finset.subset_union_right.trans Finset.subset_union_left
     · exact Finset.subset_union_right
-  intro a ha
-  by_contra hn
-  obtain ⟨z,hz⟩ := Infinite.exists_notMem_finset (s ∪ supp small)
-  rw [Finset.mem_union,not_or] at hz
-  have eq : FinPerm.swap a z • small = small := smul_eq_of_fixes_supp fun b hb =>
-    FinPerm.swap_apply_of_ne_of_ne (fun e => hn (e ▸ hb)) (fun e => hz.2 (e ▸ hb))
-  have mem : FinPerm.swap a z • edge 1 2 ∈ (FinPerm.swap a z • small).sat .unit := by
-    rw [Fam.smul_sat]
-    exact Set.smul_mem_smul_set member
-  rw [eq] at mem
-  exact hz.1 (hs _ mem (by rwa [mem_supp_smul,FinPerm.swap_inv,FinPerm.swap_apply_right]))
+  exact GhostHeap.supp_subset_supp_fam (𝓟 := small) hs member
 
 private theorem refill : May true (I.havocT small) whole false (fun i _ v => i = true ∧ v = whole) := by
   rw [Model.havocT]
@@ -80,6 +71,16 @@ private theorem reset {k : sig.LTy} (Q : Assn I (U :: ctx)) (t : RTm I ctx k (.l
   change (RTm.havoc Q (.app t.wk (.var .z))).den (sample,.unit) = _
   rw [RTm.den_havoc]
   exact congrArg (fun c => Tree.bind _ fun _ => c) (congrFun (RTm.den_lam_eta t sample) .unit)
+
+theorem not_quiet : ¬ Quiet (body.den sample .unit) whole := by
+  intro h
+  let test := fun i (_ : I.lab (.prod L L)) (_ : W) => i = true
+  have m : May true (body.den sample .unit) whole false test := by
+    rw [body,reset,may_bind]
+    exact may_mono refill fun _ _ _ p => may_ret.mpr p.1
+  have raw := (h.2 false ∅ test (fun _ _ _ _ _ p => p)).mp m
+  obtain ⟨_,_,_,_,_,rfl,bad⟩ := scan_exists (raw_bit raw)
+  exact Bool.false_ne_true bad
 
 private theorem unfolds : tree = (I.havocT small).bind fun _ => tree := by
   change Tree.bind (Tree.dagger (body.den sample) .unit) Tree.ret = _

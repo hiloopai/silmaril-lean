@@ -133,7 +133,10 @@ theorem AR.fresh_cancel {P : Assn I (T :: .base I.loc :: Γ)} {F : Assn I Γ}
       (supports_postOf R γ I.ofName I.ofName_smul) (triple_new_fresh equivariant F γ)
       (plain_new.good _) ?_
     rintro n u ⟨_,fresh⟩ g w _
-    have hn : n ∉ supp (𝔸 := ℕ) γ := Finset.disjoint_left.mp fresh (by change n ∈ supp (𝔸 := ℕ) n; rw [supp_name]; exact Finset.mem_singleton_self _)
+    have hn : n ∉ supp (𝔸 := ℕ) γ := Finset.disjoint_left.mp fresh (by
+      change n ∈ supp (𝔸 := ℕ) n
+      rw [supp_name]
+      exact Finset.mem_singleton_self _)
     have hf := free_avoids (P := P) (γ,I.ofName n) n prec (fun w hw => hav γ w n hn hw)
     have p : Plain (it.den (γ,I.ofName n)) := Plain.bind (Plain.op hf)
       fun _ => Plain.bind (plain_exhale _ _) fun _ => Plain.ret _

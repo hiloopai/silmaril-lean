@@ -50,8 +50,8 @@ theorem AR.inhaleInhale {A B : sig.Ty} {P : Assn I (A :: Γ)}
     (a := inhA (actSigOf sig I.base) A (P.fam γ)) (b := inhA (actSigOf sig I.base) B (Q.fam γ))
     (f := fun (x : I.ty A) (y : I.ty B) => (x, y)) (fun _ _ _ => rfl)
     (funSupports_cont₂ r γ id id (fun _ _ => rfl) fun _ _ => rfl) ?_ ?_ fun w o =>
-      ⟨exitsTo_inhale_comm w1 (withGhost_equivariant equivariant) (withGhost_noInvent noInvent w1) _ _ (fun _ _ _ => rfl),
-        exitsTo_inhale_comm w1 (withGhost_equivariant equivariant) (withGhost_noInvent noInvent w1) _ _ (f := fun (y : I.ty B) (x : I.ty A) => (x, y))
+      ⟨exitsTo_inhale_comm w1 hE hI _ _ (fun _ _ _ => rfl),
+        exitsTo_inhale_comm w1 hE hI _ _ (f := fun (y : I.ty B) (x : I.ty A) => (x, y))
           (fun _ _ _ => rfl)⟩
   · refine Eq.trans ?_ (Machine.two_bind _).symm
     show Tree.bind (I.inhale A (P.fam γ)) (fun a => Tree.bind
@@ -80,8 +80,8 @@ theorem AR.exhaleExhale {A B : sig.Ty} {P : Assn I (A :: Γ)}
     (a := exhA (actSigOf sig I.base) A (P.fam γ)) (b := exhA (actSigOf sig I.base) B (Q.fam γ))
     (f := fun (x : I.ty A) (y : I.ty B) => (x, y)) (fun _ _ _ => rfl)
     (funSupports_cont₂ r γ id id (fun _ _ => rfl) fun _ _ => rfl) ?_ ?_ fun w o =>
-      ⟨exitsTo_exhale_comm w1 (withGhost_equivariant equivariant) (withGhost_noInvent noInvent w1) (hdP γ) (hdQ γ) (fun _ _ _ => rfl),
-        exitsTo_exhale_comm w1 (withGhost_equivariant equivariant) (withGhost_noInvent noInvent w1) (hdQ γ) (hdP γ)
+      ⟨exitsTo_exhale_comm w1 hE hI (hdP γ) (hdQ γ) (fun _ _ _ => rfl),
+        exitsTo_exhale_comm w1 hE hI (hdQ γ) (hdP γ)
           (f := fun (y : I.ty B) (x : I.ty A) => (x, y)) (fun _ _ _ => rfl)⟩
   · refine Eq.trans ?_ (Machine.two_bind _).symm
     show Tree.bind (I.exhale A (P.fam γ)) (fun a => Tree.bind
@@ -110,7 +110,7 @@ theorem agree_new_comm {lhs rhs : RTm I Γ l .reg} {R : Assn I Γ} (γ : I.env �
       fun y x => (x, y)) k) :
     Same (lhs.den γ) (rhs.den γ) (R.sat γ) :=
   agree_two (R := R) γ (fun _ _ _ => rfl) hk e₁ e₂ fun w o =>
-    exitsTo_new_comm (withGhost_equivariant equivariant) (withGhost_noInvent noInvent w1) b (fun _ _ _ => rfl) w o
+    exitsTo_new_comm hE hI b (fun _ _ _ => rfl) w o
 
 theorem AR.newCommOp {f : sig.EOp} {v : Tm sig .pure Γ (sig.esrc f)}
     {R : Assn I Γ} {r : RTm I (sig.etrg f :: .base I.loc :: Γ) l .reg} :

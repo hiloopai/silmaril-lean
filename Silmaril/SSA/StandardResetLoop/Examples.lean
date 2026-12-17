@@ -27,4 +27,16 @@ theorem earlier_test :
     ¬ Der sg E (.eqLab header loop (hv wide loop) header) :=
   ⟨agreement.2,not_derived header⟩
 
+/-- Semantic determinism of this totally typed round cannot supply
+the syntactic annotation needed by direct simulation. -/
+theorem deterministic_gap :
+    Der sg E (.lab .tot exits body header) ∧
+    ValidLab .part (exits.set Fx.one) body (header.set Fx.one) ∧
+    ¬ Der sg E (.lab .part (exits.set Fx.one) body (header.set Fx.detNb)) :=
+  ⟨total_round,semantic_effects,no_effect (φ := Fx.detNb) (π := .det) trivial _⟩
+
+/-- Even the broad reset is nominally pure here. -/
+theorem broad_identity : AgreeLab (entry wide) .stoup header :=
+  reset_identity StandardResetLoop.precise singleton
+
 end SSA.StandardResetLoop.Examples
