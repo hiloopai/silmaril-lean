@@ -14,9 +14,7 @@ open Nom SepAlg Pool
 open scoped ProdAlg
 
 universe u
-variable {A F W X : Type u} [DecidableEq A] [Infinite A] [Nominal A F] {S : ActSig.{u}}
-  [NomSepAlg A W] [Nominal A X] {sem : F → Set (Part A W F)}
-  {D : Finset A} {ℓ : A} {R : F} {w v y : W}
+variable {A F W : Type u} [DecidableEq A] [Infinite A] [Nominal A F] [NomSepAlg A W]
 
 /-- A machine state with one whole, unheld lock and no other tokens. -/
 def withLock (w : W) (ℓ : A) (R : F) : Part A W F :=

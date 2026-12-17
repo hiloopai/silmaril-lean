@@ -27,6 +27,14 @@ Silmaril’s typing bridges and client.
 
 ## Effects on SC runs
 
+Neel Krishnaswami introduced `EffR`, `EffREnd` and `EffRSeq` under
+`lean/SSA/SC/Thread/` at `9ec707a6a204412aa593cb94d6ebdd81dbcd44e3`.
+The Git trees are `2967348b2998ed093ff513043ed068b5a5794bc5` for
+`lean/` and `2db13314a5d35eb0939d543e5f3441556d3be44b` for `notes/`.
+The [§7.10 comparison](../../docs/ssa/ssa-v2/comparisons/fitting-effect-starts.md)
+identifies the shared imports and distinguishes Silmaril's fitting-start
+criterion, heap counterexample and indexed read-only rule.
+
 The [SC effect guide](../../docs/ssa/ssa-v2/krishnaswami-run-effects.md)
 indexes Neel Krishnaswami’s eight effect modules at
 `8534662a670c931932688fa01a0e2080c3c3ea1b`. The Git trees are

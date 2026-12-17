@@ -12,7 +12,9 @@ proofs indexed here, from *ssa-v2*, `notes/concurrent/invariant-safety.md`
 SHA-256 and public import at `94785256fc1e5de0db30162f6e0627b0279c56d8`
 (17 December 2026).
 
-- The first three files are unchanged from `4b7f6b5085ac930ff26a10957c82338f8e0799eb`.
+- The first three files originate at [`9ec707a6`](comparisons/fitting-effect-starts.md).
+  See that comparison for §7.10 (L1–L6) and why an inhabited heap
+  assertion can lack a fitting start. The files are unchanged at `4b7f6b5085ac930ff26a10957c82338f8e0799eb`.
 - The first eight are unchanged from `8534662a670c931932688fa01a0e2080c3c3ea1b`.
 - The ninth, `EffRBind`, adds nonblocking sequencing and the implication
   from determinacy under I0. The [name table](run-effects-names.tsv)

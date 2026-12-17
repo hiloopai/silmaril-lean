@@ -14,7 +14,7 @@ namespace SSA.RunEffects.Starts
 open Nom Pool SepAlg Designated Designated.Ref Designated.SC.Std
 open scoped ProdAlg
 
-variable {A X : Type} [DecidableEq A] [Infinite A] [Nominal A X]
+variable {A : Type} [DecidableEq A] [Infinite A]
 
 /-- An unheld lock protects one heap cell, with unrestricted contents. -/
 def protectedCell (b : A) : SSA.Std.Fml A := ⟨.ptAny b, 0⟩
