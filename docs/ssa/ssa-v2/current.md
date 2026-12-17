@@ -15,7 +15,7 @@ same-input loop congruence from validity on runs.
 The [source-only update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
 adds guarded uniformity, equality rules and nonblocking sequencing.
 This guide records
-[public main through `31e71a6af8`](https://github.com/hiloopai/silmaril-lean/commit/31e71a6af8066bae3e6c21ca0482c13a04045a24).
+[public main through `eb5ad388d2`](https://github.com/hiloopai/silmaril-lean/commit/eb5ad388d2ce4d832a3b0082c797f5c251617ba7).
 The comparison identifies which source proofs have public ports.
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -122,7 +122,9 @@ identify the author and independent APIs. Choose by task.
 
 - Compose a [run-valid prefix](comparisons/run-cong-bind.md) or
   [compare loop bodies](comparisons/iteration-on-runs.md#comparing-bodies).
-  Silmaril’s `LeRet.dagger_of_body_runs` needs no growth of the common invariant.
+  Use [Krishnaswami’s `LeRet.dagger_runs`](comparisons/krishnaswami-loop-runs.md)
+  for a growing invariant. Silmaril’s `LeRet.dagger_of_body_runs`
+  works without growth. Both are in `Silmaril.SSA.RunCong.Iter.Thms`.
   The [iteration client](../../../Silmaril/SSA/Refinement/RunOrder/Pool/Examples.lean)
   extracts both infinite observations.
 - Work with the [equality interface](comparisons/run-cong-interface.md).
