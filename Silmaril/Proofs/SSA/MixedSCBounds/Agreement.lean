@@ -57,10 +57,10 @@ theorem cas_agrees_iff (u : Val 𝔸) (e : m.val l = some ⟨h⟩) (hc : h.Chain
       exact Sum.inl.inj (congrArg Prod.fst eq.symm)
   · exact fun hi _ _ _ _ hs => project_cas e (.inl hc) hi hs
 
-/-- CAS mismatches are the only possible obstruction to projecting
-a successful action on a chain to the strong machine. -/
-theorem strong_project (k : (Atomic.asig 𝔸).Kind) (a : (Atomic.asig 𝔸).Arg k)
-    {b : (Atomic.asig 𝔸).Ret k} (hc : Atomic.Chain m) (hi : CheckCAS k a V m)
+/-- For projection it suffices that the history actually accessed is consecutive. -/
+theorem strong_project_at (k : (Atomic.asig 𝔸).Kind) (a : (Atomic.asig 𝔸).Arg k)
+    {b : (Atomic.asig 𝔸).Ret k}
+    (hc : ∀ l h, historyAddr k a = some l → m.val l = some ⟨h⟩ → h.Chain) (hi : CheckCAS k a V m)
     (hs : (Atomic.mach 𝔸).ActStep ⟨k, (a, V)⟩ m B (b, U) n) :
     (strong 𝔸).ActStep ⟨k, a⟩ (erase m) B b (erase n) := by
   cases k with
@@ -73,24 +73,32 @@ theorem strong_project (k : (Atomic.asig 𝔸).Kind) (a : (Atomic.asig 𝔸).Arg
     | cas =>
       obtain ⟨l, w, u⟩ := a
       obtain ⟨h, e, _⟩ := Atomic.cas_ne_none hn
-      exact project_cas e (.inl (hc l h e)) (hi h e) ⟨O, he, hm, hb, hd⟩
+      exact project_cas e (.inl (hc l h rfl e)) (hi h e) ⟨O, he, hm, hb, hd⟩
     | xchg =>
       obtain ⟨l, u⟩ := a
       obtain ⟨h, e, _⟩ := Atomic.xchg_ne_none hn
       obtain ⟨_, rfl, _⟩ := Atomic.xchg_mem e he hm hb
-      obtain ⟨rfl, _, rfl⟩ := Atomic.xchg_mem_chain (hc l h e) e he hm hb
+      obtain ⟨rfl, _, rfl⟩ := Atomic.xchg_mem_chain (hc l h rfl e) e he hm hb
       refine xchg_iff.mpr ⟨rfl, ?_⟩
       rw [exchange, erase_val_some e, erase_insert, Hist.lastVal_add _ _ _ (Nat.lt_succ_self _)]
       rfl
     | unshare =>
       obtain ⟨h, e, _⟩ := Atomic.unshare_ne_none hn
       obtain ⟨_, rfl, _⟩ := Atomic.unshare_mem e he hm hb
-      obtain ⟨rfl, t, ht, _, _, _, rfl⟩ := Atomic.unshare_mem_chain (hc a h e) e he hm hb
+      obtain ⟨rfl, t, ht, _, _, _, rfl⟩ := Atomic.unshare_mem_chain (hc a h rfl e) e he hm hb
       erw [erase_insert, Hist.lastVal_one, heap_set_self (erase_val_some e)]
       refine ⟨{Res.mk ∅ (h.lastVal, erase m)}, ?_, rfl, Finset.empty_subset _, Finset.disjoint_empty_left _⟩
       change Std.stepD16 (𝔸 := 𝔸) .read a (erase m) = _
       simp only [Std.stepD16, erase_val_some e, Option.map_some]
       rfl
+
+/-- CAS mismatches are the only possible obstruction to projecting
+a successful action on a chain to the strong machine. -/
+theorem strong_project (k : (Atomic.asig 𝔸).Kind) (a : (Atomic.asig 𝔸).Arg k)
+    {b : (Atomic.asig 𝔸).Ret k} (hc : Atomic.Chain m) (hi : CheckCAS k a V m)
+    (hs : (Atomic.mach 𝔸).ActStep ⟨k, (a, V)⟩ m B (b, U) n) :
+    (strong 𝔸).ActStep ⟨k, a⟩ (erase m) B b (erase n) :=
+  strong_project_at k a (fun l h _ e => hc l h e) hi hs
 
 /-- When the view covers the last timestamp, both directions hold
 on arbitrary histories, including gaps. The reply and heap are

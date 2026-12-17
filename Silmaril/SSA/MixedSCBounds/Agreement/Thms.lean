@@ -24,6 +24,14 @@ theorem cas_agrees_iff (u : Val 𝔸) (e : m.val l = some ⟨h⟩) (hc : h.Chain
       (strong 𝔸).ActStep ⟨.inr .cas, (l, w, u)⟩ (erase m) B b (erase n)) ↔ LastMismatch h (V.ts l) w :=
   Proofs.SSA.MixedSCBounds.cas_agrees_iff u e hc hv
 
+/-- For projection it suffices that the history actually accessed is consecutive. -/
+theorem strong_project_at (k : (Atomic.asig 𝔸).Kind) (a : (Atomic.asig 𝔸).Arg k)
+    {b : (Atomic.asig 𝔸).Ret k}
+    (hc : ∀ l h, historyAddr k a = some l → m.val l = some ⟨h⟩ → h.Chain) (hi : CheckCAS k a V m)
+    (hs : (Atomic.mach 𝔸).ActStep ⟨k, (a, V)⟩ m B (b, U) n) :
+    (strong 𝔸).ActStep ⟨k, a⟩ (erase m) B b (erase n) :=
+  Proofs.SSA.MixedSCBounds.strong_project_at k a hc hi hs
+
 /-- CAS mismatches are the only possible obstruction to projecting
 a successful action on a chain to the strong machine. -/
 theorem strong_project (k : (Atomic.asig 𝔸).Kind) (a : (Atomic.asig 𝔸).Arg k)
