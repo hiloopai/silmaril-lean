@@ -4,6 +4,7 @@ public import Silmaril.SSA.FittingLocalTotal.Defs
 public import Silmaril.SSA.KrishnaswamiTotalSound.Thms
 public import Silmaril.SSA.KrishnaswamiEqEffect.SC.Std.DetConv.Thms
 import Silmaril.Proofs.SSA.FittingLocalTotal.Counter
+import Silmaril.Proofs.SSA.FittingLocalTotal.Boundary
 
 /-!
 # Where unrestricted local totality fails
@@ -30,6 +31,15 @@ variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
 theorem spin_den (T : ThrModel I.toInterpretation N) {Γ : Ctx S} (ξ : Comp Γ) (γ : I.env Γ) :
     (spin T Γ ξ).den γ = ⊥ :=
   Proofs.spin_den T ξ γ
+
+variable {T : ThrModel I.toInterpretation N}
+
+/-- Unrestricted ends for local regions force every resource part to fit some pool.
+The proof uses a closed unit loop and an equivariant semantic assertion. -/
+theorem all_start_of_ends (he : I.mach.Equivariant) (hw : NomSepAlg.W1 A W)
+    (ends : Vaa55df56.Ref.TotClLocalEnds T) (p : Part A W T.Fml) :
+    Pool.HasStart I.sig Unit T.sem ∅ p :=
+  Proofs.all_start_of_ends he hw ends p
 
 end SSA.FittingEnds
 

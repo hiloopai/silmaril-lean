@@ -34,6 +34,21 @@ branch denotes bottom. Unfolding any original total triple at bottom
 gives a contradiction, even with freely chosen posts, levels and lockset.
 There is no divergent execution from a fitting start.
 
+## Why every part must fit
+
+Suppose the base machine is equivariant and the state satisfies the support
+law W1. Then `all_start_of_ends` shows that unrestricted local ends imply
+`∀ p, Pool.HasStart I.sig Unit T.sem ∅ p`. Here ∅ is a lower bound on the
+reservation. A start includes enough names to support the actual input.
+
+The return-versus-bottom test and equivariance of the order make absence of
+a start an equivariant predicate on parts. Use this predicate as the
+precondition of a closed unit loop with unrestricted post. Every admitted
+part makes the loop hereditarily valid by comparison to a return. Any such
+part would contradict the unrestricted premise at bottom. This argument
+uses arbitrary semantic assertions. The heap example above uses only the
+usual formula and assertion constructors.
+
 ## Proof index
 
 Names are under `SSA.FittingEnds`. The historical premise and endpoint
