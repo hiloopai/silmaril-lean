@@ -60,8 +60,16 @@ and identity maps, `LoopHypRuns.same_runs` proves all these premises.
 | [`PoolUnif2`][uniform] | `UnifHypRev.loopHyp_runs` retains `KeepsNames` in the forward direction. `loopHyp_rev_runs` constructs the reverse hypotheses. Both start from the earlier safety-based uniformity premises. |
 | `PoolLoopCong3`, `PoolValidLoop`, `PoolValidSafe` | Reuse `Cfg.one_outD16`, `Step.pool_val_other`, `ValidRuns.rounds` and the existing implication from safety to run validity. |
 
-The [port][root] covers these nine changed thread files. The Git tree
-of `lean/SSA/SC/Thread` is `756851e03411b26f1cc59bc40852d9f163bb19f4`.
+The [versioned header][root] covers these nine changed thread files
+and [`lean/SSA/SC/Conc/EqPoolRuns.lean`][pool]. In the latter,
+`SSA.Ref.poolDaggerInf` supplies the two infinite clauses to
+`SSA.SC.EqSemRuns.ofPool`. The resulting constructor
+`SSA.SC.EqSemRuns.pool T hE hI hW1 hL` retains model equivariance,
+`NoInvent`, W1 and locality of the base actions. See the
+[SC equality interface](run-cong-interface.md) for its use.
+
+The Git tree of `lean/SSA/SC/Thread` is
+`756851e03411b26f1cc59bc40852d9f163bb19f4`.
 The source `LoopHyp` becomes `LoopHypRuns`. The existing `BdrySound`
 represents `Bdry`. Changed lemmas on that boundary have a `_runs`
 suffix. Older safety-based records and rules retain their meanings.
@@ -80,12 +88,13 @@ that application. The exact cell invariant is constant in the names.
 m=Silmaril.SSA.RunCong.Iter.Thms
 make check CHECK_TARGETS="+$m"
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/LoopRuns.lean
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 9 KrishnaswamiLoopRuns
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 10 KrishnaswamiLoopRuns
 lake env leanchecker --fresh "$m"
 ```
 
-The client checks the owning headers of 50 declarations, the SC
-exports, record fields and selected earlier names. The closure audit
+The client checks the owning headers of 50 thread declarations, the SC
+exports, record fields and selected earlier names. The [interface audit][owners]
+checks the two pool declarations. The closure audit covers all ten topics,
 follows dependencies through implementation modules and only permits
 `propext`, `Classical.choice` and `Quot.sound`.
 
@@ -93,6 +102,8 @@ follows dependencies through implementation modules and only permits
 [test]: ../../../../tests/ssa/krishnaswami/LoopRuns.lean
 [iter]: ../../../../Silmaril/SSA/RunCong/Iter/Thms.lean
 [root]: ../../../../Silmaril/SSA/KrishnaswamiLoopRuns/Thms.lean
+[pool]: ../../../../Silmaril/SSA/KrishnaswamiLoopRuns/Conc/EqPoolRuns/Thms.lean
+[owners]: ../../../../tests/ssa/run-cong-interface/Audit.lean
 [api]: ../../../../Silmaril/SSA/KrishnaswamiLoopRuns/Thread/PoolLeRLoopRuns/Thms.lean
 [proof]: ../../../../Silmaril/Proofs/SSA/KrishnaswamiLoopRuns/Thread/PoolLeRLoopRuns.lean
 [hyp]: ../../../../Silmaril/SSA/KrishnaswamiLoopRuns/Thread/PoolLoopCong4/Defs.lean
