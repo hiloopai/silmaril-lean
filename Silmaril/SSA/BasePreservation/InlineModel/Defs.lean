@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.BasePreservation.InlineModel.Selector.Thms
 public import Silmaril.SSA.Krishnaswami.Std.Fml.Defs
+public import Silmaril.SSA.BasePreservation.JointExits.Example.Defs
 
 /-! # An interpretation that records selected allocations
 
@@ -100,5 +101,35 @@ def Interpreted : Site.J N → Prop
       EqReg (L.star (a.cells none)) (instrument a r) (instrument a s) (P.star (a.cells none))
   | .eqLab L t u K => ∀ (a : Keys _),
       EqLab (L.star (a.cells none)) (instrument a t) (instrument a u) (K.star (a.cells none))
+
+/-! ## Witnesses for the other three judgment forms -/
+
+/-- The physical scheduler chooses between the two regions. -/
+def schedule (r s : RTm Md Γ l .reg) : RTm Md Γ l .reg :=
+  .op .ch .unit (.case (.var .z) r.wk.wk s.wk.wk)
+
+open ObservedBlock.Example
+
+variable (N) (k : ℕ)
+
+/-- Allocate and free directly, omitting the ghost observation. -/
+def direct : RTm Md Params (.arr .unit) .reg :=
+  .op .alloc (numT k) (.op .free (.var (.s .z)) (.app .stoup .unit))
+
+/-- A physical choice between two implementations of the same one-name contract. -/
+def program : RTm Md Params (.arr .unit) .reg := schedule (inlined N k).c (direct N k)
+
+/-- A constant address label for each side of the original equation. -/
+def labelEquation (φ : Fx) : Site.J N :=
+  .eqLab (.arr .unit .top .one) (.lam (inlined N k).c.wk)
+    (.lam (RTm.specTm (input N) (output N k)).wk) (.arr Addr (input N).wk φ)
+
+/-- The physical choice with an unrestricted unit return. -/
+def regionTyping (m : Mode) (ε : Fx) : Site.J N :=
+  .reg m (.arr .unit .top .one) (program N k) (input N) ε
+
+/-- The same choice inside a constant address label. -/
+def labelTyping (m : Mode) (ε : Fx) : Site.J N :=
+  .lab m (.arr .unit .top .one) (.lam (program N k).wk) (.arr Addr (input N).wk ε)
 
 end SSA.BasePreservation.InlineModel

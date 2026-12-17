@@ -41,5 +41,20 @@ example {Γ : Ctx sig} {l k : sig.LTy} {L : LTyR (model ℕ) Γ l} {M : LTyR (mo
     AgreeLab (instrument a t) (instrument a u) (M.star (a.cells none)) :=
   (InlineModel.sound d a).2.2
 
+-- Equality of the constant labels holds at every grade in the parameter context.
+example (k : ℕ) (φ : Fx) :
+    let j := labelEquation ℕ k φ
+    Proven j ∧ (wk Addr j).Valid ∧ ¬ Proven (wk Addr j) :=
+  label_counterexample ℕ k φ
+
+-- Preserving nonblocking is possible. Retaining determinism fails even in partial mode.
+example (k : ℕ) :
+    Proven (regionTyping ℕ k .tot .detNb) ∧ Proven (labelTyping ℕ k .tot .detNb) ∧
+    Proven (wk Addr (regionTyping ℕ k .tot .nbOnly)) ∧
+    ¬ Proven (wk Addr (regionTyping ℕ k .part .detNb)) ∧
+    ¬ Proven (wk Addr (labelTyping ℕ k .part .detNb)) :=
+  let h := typing_counterexamples ℕ k
+  ⟨h.1.1, h.2.1, region_nb ℕ k, no_determinism ℕ k .part .detNb trivial⟩
+
 #print axioms SSA.BasePreservation.InlineModel.sound
 #print axioms SSA.BasePreservation.InlineModel.counterexample

@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.BasePreservation.InlineModel.Defs
 public import Silmaril.SSA.BasePreservation.JointExits.Example.Thms
-import Silmaril.Proofs.SSA.BasePreservation.InlineModel.Separation
+import Silmaril.Proofs.SSA.BasePreservation.InlineModel.Scheduler
 
 /-! # A sound interpretation and a counterexample to syntactic weakening
 
@@ -116,5 +116,45 @@ theorem strict_extension (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
     let j := wk Addr (ProducerTest.equation (inlined N k))
     Parameters.Checked j ∧ ¬ Proven j :=
   ⟨(Parameters.Checked.of_base (counterexample N k).1).weaken Addr, not_shifted N k⟩
+
+/-! ## Each judgment form fails separately -/
+
+/-- Determinism of a physical scheduler at any exit implies agreement of its
+translated branches, provided both branches have total typings on the input. -/
+theorem schedule_agree {K M : LTyR Md Γ l} {m : Mode} {φ ψ : Fx}
+    (hr : Proven (.reg .tot L r P φ)) (hs : Proven (.reg .tot K s P ψ))
+    (h : Proven (.reg m M (schedule r s) P ε)) (hd : ε.det) (a : Keys Γ) :
+    AgreeReg (instrument a r) (instrument a s) (P.star (a.cells none)) :=
+  Proofs.schedule_agree hr hs h hd a
+
+/-- At any grade, equality of the constant address labels fails to weaken.
+Calling them on the new address would recover the forbidden body equation. -/
+theorem label_counterexample (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) (φ : Fx) :
+    let j := labelEquation N k φ
+    Proven j ∧ (wk Addr j).Valid ∧ ¬ Proven (wk Addr j) :=
+  let d := Proofs.label_comparison (N := N) k φ
+  ⟨d, Weakening.valid_wk (heapSubst N) (Proofs.valid d) Addr,
+    fun h => not_shifted N k (Abstraction.reflect h)⟩
+
+/-- The scheduler retains a total nonblocking typing after adding an address. -/
+theorem region_nb (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
+    Proven (wk Addr (regionTyping N k .tot .nbOnly)) :=
+  Proofs.region_nb k
+
+/-- No deterministic grade works for the shifted region or label, even in partial mode. -/
+theorem no_determinism (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) (m : Mode) (ε : Fx) (hd : ε.det) :
+    ¬ Proven (wk Addr (regionTyping N k m ε)) ∧ ¬ Proven (wk Addr (labelTyping N k m ε)) :=
+  ⟨Proofs.no_region_det k m ε hd, fun h => Proofs.no_region_det k m ε hd (Abstraction.reflect_type h)⟩
+
+/-- Deterministic total typings of both the scheduler and its constant label are
+derivable in the old context. Weakening preserves their semantics but loses derivability. -/
+theorem typing_counterexamples (N : Type) [DecidableEq N] [Infinite N] (k : ℕ) :
+    let j := regionTyping N k .tot .detNb
+    let i := labelTyping N k .tot .detNb
+    (Proven j ∧ (wk Addr j).Valid ∧ ¬ Proven (wk Addr j)) ∧
+    (Proven i ∧ (wk Addr i).Valid ∧ ¬ Proven (wk Addr i)) :=
+  let e := no_determinism N k .tot .detNb trivial
+  ⟨⟨Proofs.region_total k, Weakening.valid_wk (heapSubst N) (Proofs.valid (Proofs.region_total k)) Addr, e.1⟩,
+    ⟨Proofs.label_total k, Weakening.valid_wk (heapSubst N) (Proofs.valid (Proofs.label_total k)) Addr, e.2⟩⟩
 
 end SSA.BasePreservation.InlineModel

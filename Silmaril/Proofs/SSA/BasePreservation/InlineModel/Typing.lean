@@ -106,7 +106,8 @@ theorem regions {c : Rule} (n : Unframed c) (v : Next c (.reg m L r P ε)) : Int
     exact ValidReg.let_ b
   | letpair h =>
     have b := h.2 a.wk.wk i p.wk.wk
-    rw [Keys.cells_wk, Keys.cells_wk, ← LTyR.wk_star, ← LTyR.wk_star, ← Assn.pure_wk₂_eq (Assn.isPure_pairTop _)] at b
+    rw [Keys.cells_wk, Keys.cells_wk, ← LTyR.wk_star, ← LTyR.wk_star,
+      ← Assn.pure_wk₂_eq (Assn.isPure_pairTop _)] at b
     exact ValidReg.letpair b
   | op v e h =>
     apply instrumentOp_valid _ _ _ (.op v e h.1) p
