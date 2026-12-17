@@ -13,6 +13,12 @@ full designated sequentially consistent heap, including allocation.
 It uses [Silmaril's deterministic sequencing theorem](deterministic-sequencing.md).
 The region and label clients `reg_effR` and `lab_effR` supply both
 determinacy premises to Krishnaswami's soundness theorems.
+The [deterministic choice theorem](deterministic-choice.md) supplies
+the separate equality premise for SC soundness on runs.
+
+Together the two laws also identify
+[Krishnaswami’s §7.13 determinacy closure](determinacy-closure.md)
+with a single deterministic witness on the standard heap.
 
 ## What the law says
 
