@@ -1,0 +1,211 @@
+module
+
+public import Silmaril.SSA.KrishnaswamiUnifCounting.Thread.PoolLazyBackLem.Thms
+
+/- Neel Krishnaswami · ssa-v2 · lean/SSA/SC/Thread/PoolLazyBackHeap.lean
+   Revision 710257e12e8dac0ef061768bb347ce4983dafd56. See NOTICES/KrishnaswamiSSA. -/
+
+public section
+
+universe u
+
+namespace SSA.V710257e1.SC.Pool
+
+open _root_.SSA.Pool Nom SepAlg
+open _root_.SSA.SC.Pool (LibSt LbThr markHeld markHeld_empty markHeld_smul stripTok stripTok_empty stripTok_smul)
+open scoped Pointwise ProdAlg
+
+section
+
+variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W : Type u}
+  [NomSepAlg 𝔸 W] {Fml : Type u} [Nominal 𝔸 Fml] {Y Z : Type u}
+  {sem : Fml → Set (Part 𝔸 W Fml)}
+  [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]
+  {M : Machine 𝔸 S W}
+
+variable {E : SSA.Pool.Env 𝔸 W Fml Y} [MulAction (FinPerm 𝔸) E.Q] {F : E.Q → Prop} {fz : Z → Y}
+  {own : W → Finset 𝔸} {G : Finset 𝔸}
+  {Rs : Z → Part 𝔸 W Fml → Tree (thrSigF 𝔸 Fml S).R Y → Prop} {bs : List (𝔸 × 𝔸)}
+
+theorem proof_back_heap_eq {gh : BkGh 𝔸} {D U : Finset 𝔸} {σ : Cfg 𝔸 S W Fml Z}
+    {x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)} {σ' : Cfg 𝔸 S W Fml Y}
+    {x' : LibSt 𝔸 S W Fml Y E.Q} {pre : List (𝔸 × 𝔸)}
+    (hP : Proph pre x) (hPool : BackPool (bdPerm pre) σ x σ')
+    (hTbl : BackTbl (bdPerm pre) gh.Pc σ x σ')
+    (hLib : BackLib fz U gh.Pc D σ x.env (E.part x.env.env) x')
+    (hInv : BackInv sem own G gh D σ x ((SSA.SC.Pool.Env.liberal M sem E F).part x.env)
+      (E.part x.env.env))
+    (hout : σ.out = FMap.empty) {g₀ cc z' : Part 𝔸 W Fml}
+    (hcc : BigJoin (σ.part g₀) (σ.slots.erase .env) cc)
+    (hz' : BigJoin (σ'.part ((SSA.SC.Pool.Env.liberal M sem E F).part x')) σ'.slots z') :
+    Join cc.1 (bdPerm pre • x.prod.1) z'.1 := by
+  classical
+  set ρ := bdPerm pre with hρ
+  set gE := E.part x.env.env with hgE
+  set gL : Part 𝔸 W Fml := stripTok x.env.priv x.env.prod with hgL
+  have hgLe : (SSA.SC.Pool.Env.liberal M sem E F).part x.env = gL := rfl
+  have hgx : (SSA.SC.Pool.Env.liberal M sem E F).part x' = stripTok x'.priv x'.prod := rfl
+  rw [hgx] at hz'
+  rw [hgLe] at hInv
+  set gx : Part 𝔸 W Fml := stripTok x'.priv x'.prod with hgxd
+  -- the permutation fixes the part of the liberal environment, and the names of the own table
+  obtain ⟨s0, -, hs0, hs0seen, hs0w⟩ := hInv.libFix
+  have hρgL : ρ • gL = gL := hP.fix_smul (lib_part_supports hs0) hs0seen hs0w
+  have hTsupp := Tbl.supports_iff.1 (Cfg.supports_iff.1 hInv.seenPool).1
+  have hfixL : ∀ ℓ ∈ x.pool.lk.dom, ρ ℓ = ℓ := fun ℓ hℓ =>
+    hP.fix (FMap.dom_subset_of_supports hTsupp.1 hℓ)
+      (Finset.disjoint_left.1 hInv.ownWait (Finset.mem_union_left _ hℓ))
+  have hfixT : ∀ a ∈ x.pool.th.dom, ρ a = a := fun a ha =>
+    hP.fix (FMap.dom_subset_of_supports hTsupp.2 ha)
+      (Finset.disjoint_left.1 hInv.ownWait (Finset.mem_union_right _ ha))
+  have hlk : ∀ ℓ, (ρ • x.pool).lk.val ℓ = (x.pool.lk.val ℓ).map (ρ • ·) :=
+    FMap.smul_val_fix hfixL
+  have hth : ∀ a, (ρ • x.pool).th.val a = (x.pool.th.val a).map (ρ • ·) :=
+    FMap.smul_val_fix hfixT
+  -- the target, as a product over `RIx`
+  obtain ⟨r₀, ph, hr₀, hph, hrest'⟩ := hPool.rest
+  set Fp := (x.pool.th.dom.filter fun a => a ∉ x.priv ∧ a ∉ σ.th.dom).image (fun a => ρ a)
+    with hFp
+  set Fr : RIx 𝔸 → W := RIx.fam (fun i => (σ'.part gx i).1) (fun i => (x'.pool.part gE i).1)
+    (fun a => ((ρ • x.pool).part gL (.ent a)).1) (ρ • r₀).1 x.env.pool.rest.1 σ.rest.1 with hFr
+  set tl := ({RIx.orest} ∪ {RIx.srest} : Finset (RIx 𝔸)) ∪ (x'.pool.slots.erase .rest).image RIx.lib
+    with htl
+  set tr := ({RIx.r0} ∪ Fp.image RIx.ph : Finset (RIx 𝔸)) ∪
+    ((σ'.slots.erase .env).erase .rest).image RIx.tgt with htr
+  have hR : BigJoin Fr (tl ∪ tr) z'.1 := by
+    have hz1 := bigJoin_fst hz'
+    obtain ⟨a1, ha1, hj1⟩ := hz1.take Cfg.env_mem_slots
+    obtain ⟨a2, ha2, hj2⟩ := ha1.take
+      (Finset.mem_erase.2 ⟨by simp, Cfg.rest_mem_slots⟩)
+    have hx1 := bigJoin_fst hLib.prod
+    obtain ⟨a3, ha3, hj3⟩ := hx1.take Cfg.rest_mem_slots
+    have hph' := bigJoin_fst (hph.smul ρ (φ := fun a => ρ a) (MulAction.injective ρ)
+      (f' := fun a => (ρ • x.pool).part gL (.ent a)) fun a => by
+        have := Cfg.part_smul ρ x.pool gL (.ent a)
+        rw [hρgL] at this
+        exact this)
+    have hTl : BigJoin Fr tl x'.prod.1 := by
+      refine BigJoin.union ?_ (BigJoin.union ?_ (BigJoin.singleton Fr RIx.orest)
+        (BigJoin.singleton Fr RIx.srest) hLib.rest.1)
+        (ha3.image RIx.lib (fun _ _ _ _ h => _root_.SSA.V35c1ddb8.SC.Pool.RIx.lib.inj h) Fr fun _ _ => rfl) hj3
+      · simp [Finset.disjoint_left]
+      · simp
+    have hTr : BigJoin Fr tr a1 := by
+      refine BigJoin.union ?_ (BigJoin.union ?_ (BigJoin.singleton Fr RIx.r0)
+        (hph'.image RIx.ph (fun _ _ _ _ h => _root_.SSA.V35c1ddb8.SC.Pool.RIx.ph.inj h) Fr fun _ _ => rfl) hrest'.1)
+        (ha2.image RIx.tgt (fun _ _ _ _ h => _root_.SSA.V35c1ddb8.SC.Pool.RIx.tgt.inj h) Fr fun _ _ => rfl) hj2
+      · simp [Finset.disjoint_left]
+      · simp
+    refine BigJoin.union ?_ hTl hTr hj1
+    rw [Finset.disjoint_left]
+    rintro _ h1 h2
+    simp only [tl, tr, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at h1 h2
+    rcases h1 with (rfl | rfl) | ⟨k, -, rfl⟩ <;>
+      rcases h2 with (h | ⟨k', -, h⟩) | ⟨k', -, h⟩ <;> cases h
+  -- the source side, as a product over `LIx`
+  set Fl : LIx 𝔸 → W := LIx.fam (fun i => (σ.part g₀ i).1) (fun i => (x.env.pool.part gE i).1)
+    (fun i => ((ρ • x.pool).part gL i).1) with hFl
+  set sl := (σ.slots.erase .env).image LIx.src with hsl
+  set sr := x.env.pool.slots.image LIx.old ∪ ((ρ • x.pool).slots.erase .env).image LIx.rst
+    with hsr
+  obtain ⟨rl, hrl⟩ : ∃ rl : 𝔸 → Prop, ∀ ℓ, rl ℓ ↔ ∃ e0, x.pool.lk.val ℓ = some e0 ∧
+    (ℓ ∈ x.priv ∨ e0.2.isHeld = false) := ⟨_, fun _ => Iff.rfl⟩
+  have hr0 : (ρ • r₀).1 = ((ρ • x.pool).part gL .rest).1 := by
+    show ρ • r₀.1 = ρ • x.pool.rest.1
+    have := hr₀.1
+    rw [hInv.parkHeap] at this
+    rw [join_func this (join_emp _)]
+  have mem_lib : ∀ k, k ≠ .rest → k ∈ x'.pool.slots → RIx.lib k ∈ tl ∪ tr := fun k h1 h2 => by
+    simp only [tl, Finset.mem_union, Finset.mem_image, Finset.mem_erase]
+    exact Or.inl (Or.inr ⟨k, ⟨h1, h2⟩, rfl⟩)
+  have mem_tgt : ∀ k, k ≠ .env → k ≠ .rest → k ∈ σ'.slots → RIx.tgt k ∈ tl ∪ tr :=
+    fun k h1 h2 h3 => by
+    simp only [tr, Finset.mem_union, Finset.mem_image, Finset.mem_erase]
+    exact Or.inr (Or.inr ⟨k, ⟨h2, h1, h3⟩, rfl⟩)
+  have mem_ph : ∀ a ∈ Fp, RIx.ph a ∈ tl ∪ tr := fun a ha => by
+    simp only [tr, Finset.mem_union, Finset.mem_image]
+    exact Or.inr (Or.inl (Or.inr ⟨a, ha, rfl⟩))
+  have mem_ph' : ∀ a ∈ x.pool.th.dom, a ∉ x.priv → a ∉ σ.th.dom → RIx.ph a ∈ tl ∪ tr :=
+    fun a ha h1 h2 => mem_ph a (by
+      rw [hFp, Finset.mem_image]
+      exact ⟨a, Finset.mem_filter.2 ⟨ha, h1, h2⟩, hfixT a ha⟩)
+  have mem_r0 : RIx.r0 ∈ tl ∪ tr := by simp only [tr, Finset.mem_union, Finset.mem_singleton]; tauto
+  have mem_orest : RIx.orest ∈ tl ∪ tr := by
+    simp only [tl, Finset.mem_union, Finset.mem_singleton]; tauto
+  have mem_srest : RIx.srest ∈ tl ∪ tr := by
+    simp only [tl, Finset.mem_union, Finset.mem_singleton]; tauto
+  have mem_src : ∀ k, k ≠ .env → k ∈ σ.slots → LIx.src k ∈ sl ∪ sr := fun k h1 h2 => by
+    simp only [sl, Finset.mem_union, Finset.mem_image, Finset.mem_erase]
+    exact Or.inl ⟨k, ⟨h1, h2⟩, rfl⟩
+  have mem_old : ∀ k ∈ x.env.pool.slots, LIx.old k ∈ sl ∪ sr := fun k h1 => by
+    simp only [sr, Finset.mem_union, Finset.mem_image]
+    exact Or.inr (Or.inl ⟨k, h1, rfl⟩)
+  have mem_rst : ∀ k, k ≠ .env → k ∈ (ρ • x.pool).slots → LIx.rst k ∈ sl ∪ sr := fun k h1 h2 => by
+    simp only [sr, Finset.mem_union, Finset.mem_image, Finset.mem_erase]
+    exact Or.inr (Or.inr ⟨k, ⟨h1, h2⟩, rfl⟩)
+  have h1 : ∀ i ∈ sl ∪ sr, Fl i = emp ∨
+      (LIx.toR gh.Pc x.priv σ.th.dom i ∈ tl ∪ tr ∧
+        RIx.toL gh.Pc x.priv x.env.pool.pool.dom x.pool.th.dom σ.th.dom rl
+          (LIx.toR gh.Pc x.priv σ.th.dom i) = i ∧
+        Fr (LIx.toR gh.Pc x.priv σ.th.dom i) = Fl i) := by
+    intro i hi
+    simp only [sl, sr, Finset.mem_union, Finset.mem_image, Finset.mem_erase] at hi
+    rcases hi with ⟨k, ⟨hkenv, hk⟩, rfl⟩ | ⟨k, hk, rfl⟩ | ⟨k, ⟨hkenv, hk⟩, rfl⟩
+    · exact heap_src hTbl hLib hInv hout hlk hth mem_lib mem_tgt mem_srest (fun _ => rfl)
+        (fun _ => rfl) rfl rl hrl k hkenv hk
+    · exact heap_old hLib hInv mem_lib mem_orest (fun _ => rfl) rfl rl k hk
+    · exact heap_rst hPool hTbl hlk hth mem_tgt mem_ph' mem_r0 (fun _ => rfl) (fun _ => rfl) hr0
+        rl hrl k hkenv hk
+  have h3 : ∀ j ∈ tl ∪ tr, Fr j = emp ∨
+      (RIx.toL gh.Pc x.priv x.env.pool.pool.dom x.pool.th.dom σ.th.dom rl j ∈ sl ∪ sr ∧
+        LIx.toR gh.Pc x.priv σ.th.dom
+          (RIx.toL gh.Pc x.priv x.env.pool.pool.dom x.pool.th.dom σ.th.dom rl j) = j ∧
+        Fr j = Fl (RIx.toL gh.Pc x.priv x.env.pool.pool.dom x.pool.th.dom σ.th.dom rl j)) := by
+    intro j hj
+    simp only [tl, tr, Finset.mem_union, Finset.mem_image, Finset.mem_erase,
+      Finset.mem_singleton] at hj
+    rcases hj with ((rfl | rfl) | ⟨k, ⟨hkr, hk⟩, rfl⟩) | ((rfl | ⟨a, ha, rfl⟩) | ⟨k, ⟨hkr, hke, hk⟩, rfl⟩)
+    · exact Or.inr ⟨mem_old _ Cfg.rest_mem_slots, rfl, rfl⟩
+    · exact Or.inr ⟨mem_src _ (by simp) Cfg.rest_mem_slots, rfl, rfl⟩
+    · exact heap_cover_lib hLib mem_src mem_old (fun _ => rfl) (fun _ => rfl) rl k hkr hk
+    · exact Or.inr ⟨mem_rst _ (by simp) Cfg.rest_mem_slots, rfl, hr0⟩
+    · rw [hFp, Finset.mem_image] at ha
+      obtain ⟨b, hb, rfl⟩ := ha
+      obtain ⟨hbR, hbp, hbs⟩ := Finset.mem_filter.1 hb
+      rw [hfixT b hbR]
+      have hbd : b ∈ (ρ • x.pool).th.dom := by
+        rw [FMap.hdom, hth]
+        obtain ⟨e0, he0⟩ := Option.ne_none_iff_exists'.1 ((x.pool.th.hdom b).1 hbR)
+        rw [he0]
+        exact Option.some_ne_none _
+      have hc : ¬ (b ∈ x.priv ∨ b ∈ σ.th.dom) := by tauto
+      refine Or.inr ⟨mem_rst _ (by simp) (Cfg.ent_mem_slots.2 hbd), ?_, rfl⟩
+      change (if b ∈ x.priv ∨ b ∈ σ.th.dom then RIx.tgt (.ent b) else RIx.ph b) = _
+      rw [ite_eq_right hc]
+    · exact heap_cover_tgt hPool hTbl hInv hlk hth mem_src mem_rst (fun _ => rfl) (fun _ => rfl)
+        rl hrl k hke hkr hk
+  have hL : BigJoin Fl (sl ∪ sr) z'.1 := SSA.V35c1ddb8.BigJoin.transfer
+    (LIx.toR gh.Pc x.priv σ.th.dom)
+    (RIx.toL gh.Pc x.priv x.env.pool.pool.dom x.pool.th.dom σ.th.dom rl) h1 h3 hR
+  obtain ⟨c1, c2, hc1, hc2, hc⟩ := hL.split (by
+    rw [Finset.disjoint_left]
+    rintro _ h1 h2
+    simp only [sl, sr, Finset.mem_union, Finset.mem_image] at h1 h2
+    obtain ⟨k, -, rfl⟩ := h1
+    rcases h2 with ⟨k', -, h⟩ | ⟨k', -, h⟩ <;> cases h)
+  have e1 : c1 = cc.1 := hc1.func ((bigJoin_fst hcc).image LIx.src
+    (fun _ _ _ _ h => _root_.SSA.V35c1ddb8.SC.Pool.LIx.src.inj h) Fl fun _ _ => rfl)
+  have e2 : c2 = ρ • x.prod.1 := by
+    have hpr := Cfg.prod_smul ρ hInv.prodOk
+    rw [hρgL, ← Cfg.slots_smul] at hpr
+    obtain ⟨b4, hb4, hj4⟩ := (bigJoin_fst hpr).take Cfg.env_mem_slots
+    refine hc2.func (BigJoin.union ?_ ((bigJoin_fst hInv.libProd).image LIx.old
+      (fun _ _ _ _ h => _root_.SSA.V35c1ddb8.SC.Pool.LIx.old.inj h) Fl fun _ _ => rfl)
+      (hb4.image LIx.rst (fun _ _ _ _ h => _root_.SSA.V35c1ddb8.SC.Pool.LIx.rst.inj h) Fl fun _ _ => rfl) hj4)
+    simp [Finset.disjoint_left]
+  rw [e1, e2] at hc
+  exact hc
+
+end
+
+end SSA.V710257e1.SC.Pool
