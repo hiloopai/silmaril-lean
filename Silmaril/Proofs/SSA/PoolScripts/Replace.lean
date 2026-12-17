@@ -40,7 +40,7 @@ theorem test_order (hv : Visible w D) {d : Finset A} {T : Tbl A W F} {a : A} {o 
   exact h.poolLeR_one _ hd ⟨named hv, ha, ht, hp, ho, supports_at (i := 0) hv.initial⟩ hs hf
 
 omit [∀ k, Nominal A (S.Arg k)] [Nominal A X] in
-private theorem finite_order {u v : E.Q} (h : PoolLeR M sem E D σ σ' u)
+theorem finite_order {u v : E.Q} (h : PoolLeR M sem E D σ σ' u)
     (hr : (sys M sem E).Reach (D, σ, u) (t.withEnv v)) (hf : out.holds M sem E (t.withEnv v)) :
     ∃ t' : Core A S W F X, (sys M sem E).Reach (D, σ', u) (t'.withEnv v) ∧
       out.holds M sem E (t'.withEnv v) := by
