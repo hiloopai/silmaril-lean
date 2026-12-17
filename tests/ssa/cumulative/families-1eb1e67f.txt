@@ -7,6 +7,7 @@ Silmaril.SSA.KrishnaswamiPoolColours
 Silmaril.SSA.KrishnaswamiPoolLiberal
 Silmaril.SSA.KrishnaswamiPoolRounds
 Silmaril.SSA.KrishnaswamiRoTot.Generic
+Silmaril.SSA.KrishnaswamiRoTot.RA
 Silmaril.SSA.KrishnaswamiRoTot.SC
 Silmaril.SSA.KrishnaswamiSoundIn
 Silmaril.SSA.KrishnaswamiStartedRA

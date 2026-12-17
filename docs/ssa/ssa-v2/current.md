@@ -132,7 +132,14 @@ The client checks these two behaviors together on initialized heaps.
 
 In [the fork and join example G1](comparisons/total-closure-bounds.md#two-standard-heap-programs),
 the strengthened zero-cell post **holds in both lower closures**.
-It still fails threadwise. A separate held-lock example with a
+It still fails threadwise. [Compare the two original exits](krishnaswami-started-total.md#independent-comparisons-and-clients).
+At `25ea5482` Krishnaswami’s exit accepts any contents of the
+cell and ignores the lockset. The observation token goes in
+the frame. Silmaril’s client includes the empty-lockset
+observation in the exit itself. This stronger contract uses
+the independent result for fitting inputs with no held locks.
+
+A separate held-lock example with a
 missing level refutes unrestricted strengthening in both closures,
 even with fitting starts. For read-only regions valid in T↓ on
 the standard heap, [a test on the input holding](comparisons/total-closure-bounds.md#the-test-on-the-holding)

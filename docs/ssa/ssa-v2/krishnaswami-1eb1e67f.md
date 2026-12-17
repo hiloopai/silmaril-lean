@@ -1,8 +1,5 @@
 # Neel Krishnaswami’s SSA-v2 through 1eb1e67f
 
-**Draft.** The inventories below describe the author’s source. The
-joint comparison with the new public imports is still in progress.
-
 Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`][current] for the
 current collection or [`Silmaril.SSA.Krishnaswami1eb1e67f.Thms`][pin]
 to pin this edition. [**Neel Krishnaswami**][notice] wrote *ssa-v2*,
@@ -173,6 +170,30 @@ the RA theorem’s nonblocking premise. This gives both triples
 without deriving a total typing of the left-hand region or
 equating the two schedulers’ sets of observations.
 
+### What carries over to compare-and-swap?
+
+The [113-rule RA guide](krishnaswami-ro-tot-ra.md#which-rule-sets-are-allowed)
+lists the restrictions for each interpretation. The plain non-atomic total theorem allows
+both invariant rules. Its level counterpart excludes `roInvTot`
+at `false`. The atomic stage theorems exclude **both** invariants
+there and both equation-to-effect rules at both flags.
+
+In [Krishnaswami’s single CAS example][cas], `casOnce_der` gives
+a typing in either mode. `casOnce_run` and `casOnce_er_run`
+give **partial** triples, with and without the ghost step.
+`casOnce_returns` and `casOnce_er_returns` exclude faults and
+restrict any return to unit or the integer 1. Neither asserts
+termination or success of the comparison. See the
+[ledger on atomic actions](current.md#releaseacquire-and-cas)
+for the order guarantees and independent protocols.
+
+The [RA name table](ro-tot-ra-names.tsv) selects
+`SSA.V029ee33c` except for
+`SSA.V8d3c3398.RAV.run_triple_std_ofLaws_lvl`.
+Its earlier name, `SSA.V029ee33c.RAV.run_triple_std_ofLaws`,
+is still available. Both use level hypotheses to give a
+partial triple.
+
 ## What F0 proves about uniformity
 
 At [`dc3d3179`](krishnaswami-unif-prefix.md), Krishnaswami
@@ -220,6 +241,13 @@ divergence cases, remains open at this pin. See the
 
 ## Declaration coverage
 
+The pinned Silmaril import exposes **3,201 theorem headers in
+100 families**. The transitive axiom check traverses 134,538
+entries including 95,600 theorems in 7,604 SSA and proof
+modules. The smaller source counts below count names by edition.
+The kernel comparison checks each signature and the supported
+definition values. Theorem proofs are replayed separately.
+
 The two [effect-transfer pins](krishnaswami-eq-effect.md) each cover
 911 modules, 20,308 distinct public names with source ranges,
 3,214 definition values, 226 generated rule declarations and
@@ -258,8 +286,8 @@ From the Silmaril root, run
 
 ```sh
 t=tests/ssa/cumulative
-m=Silmaril.SSA.KrishnaswamiCurrent.Thms
-lake build --wfail "+$m"
+m=Silmaril.SSA.Krishnaswami1eb1e67f.Thms
+lake build --wfail "+$m" +Silmaril.SSA.KrishnaswamiCurrent.Thms
 lake env lean -DwarningAsError=true -DautoImplicit=false "$t/Current.lean"
 lake env lean -DwarningAsError=true -DautoImplicit=false --run "$t/Closure.lean" joint-1eb1e67f
 lake env leanchecker --fresh "$m"
@@ -280,3 +308,4 @@ Lean `nightly-2026-11-05` and Mathlib
 [ctxBefore]: ../../../Silmaril/SSA/KrishnaswamiLift/SC/Conc/EqTEqCtxR/Thms.lean
 [ctxAfter]: ../../../Silmaril/SSA/KrishnaswamiEqEffect/SC/Conc/EqTEqCtxR/Thms.lean
 [ctx113]: ../../../Silmaril/SSA/KrishnaswamiRoTot/SC/Conc/EqTEqCtxR/Thms.lean
+[cas]: ../../../Silmaril/SSA/KrishnaswamiRoTot/RA/Atomic/StageExample/Thms.lean

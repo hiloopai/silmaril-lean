@@ -142,7 +142,11 @@ matching parent lists, parameters, indices, motives, minor premises,
 K reduction flag and ordered constructor rules including field counts
 and right-hand sides.
 For `parser`, it checks and renames the quoted syntax tag of
-`lg_simp` before comparing the rest of its descriptor. For the two
+`lg_simp` before comparing the rest of its descriptor. From
+`a743ddf4`, the `derive_rule_set` descriptor maps to
+[`SSA.Va743ddf4.Ref.ruleSetSyntax`](../../../Silmaril/SSA/KrishnaswamiEqEffect/Generic/Calculus/Conc/MetaRules/Defs.lean).
+The check compares the original optional `with` clause as data.
+Silmaril registers the two command forms separately. For the two
 model records it checks the grouped fields and constructors, then
 uses the existing flat presentations in applications.
 
