@@ -54,12 +54,12 @@ NOTHING_TO_DO = re.compile(r"^g?make(\[\d+\])?: Nothing to be done for '[^']*'\.
 class MakeScopeTests(unittest.TestCase):
     ROOT = "+Silmaril.Logic.ATP.LRAT.Examples"
 
-    def check_plan(self, targets, *, fragment=None):
+    def check_plan(self, targets, *, fragment=None, jobs=2):
         files = [] if fragment is None else ["-f", "Makefile", "-f", "-"]
         return subprocess.check_output(
             ["make", "-n", "--no-print-directory", *files,
              f"SHELL={HERE / 'check-build-targets.sh'}", "LAKE=:", "PYTHON=:",
-             f"CHECK_TARGETS={targets}", "CHECK_BUILD_TARGETS=", "check"],
+             f"CHECK_TARGETS={targets}", f"CHECK_JOBS={jobs}", "CHECK_BUILD_TARGETS=", "check"],
             cwd=HERE.parent, input=fragment, text=True,
         )
 
@@ -81,6 +81,13 @@ class MakeScopeTests(unittest.TestCase):
         self.assertIn('elif [ -n "" ]; then', plan)
         with self.assertRaisesRegex(ValueError, "source-only make check"):
             ci.run_prove_checks([], 2)
+
+    def test_explorer_scope_keeps_source_unit_and_evidence_checks(self):
+        plan = self.check_plan("cexplorer-export", fragment=ci.PROVE_CHECK_MAKEFILE, jobs=4)
+        for script in ["scripts/check-layout.sh", "tools/compiler-explorer/check.sh",
+                       "tools/compiler-explorer/tests/test_cexplorer.py",
+                       "tools/compiler-explorer/tests/view.test.mjs"]:
+            self.assertIn(script, plan)
 
     def test_group_build_is_in_prebuild_and_direct_invocation(self):
         scope = "+Silmaril.SSA.RVSDG.Theta.Thms"

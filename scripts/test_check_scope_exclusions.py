@@ -283,6 +283,69 @@ path = "vendor/local"
         self.assertEqual(self.paths("docs/**"), {"lakefile.lean"})
 
 
+class ExplorerReplay(Fixture):
+    script = "tools/compiler-explorer/replay.sh"
+    unit_path = "tools/compiler-explorer/tests/test_cexplorer.py"
+    config = LAKEFILE + """
+[[lean_exe]]
+name = "cexplorer-export"
+needs = ["compilerExplorerTools"]
+
+[[input_dir]]
+name = "compilerExplorerTools"
+path = "tools/compiler-explorer"
+filter = { extension = ["py", "sh"] }
+"""
+    files = FILES | {"lakefile.toml": config, script: "true", unit_path: "pass"}
+
+    def setUp(self):
+        super().setUp()
+        self.base = guard.run_git(self.root, "write-tree").strip()
+        (self.root / self.script).write_text("exit 0")
+
+    def selected(self):
+        result = self.run_guard("--explorer-base", self.base, "--", "docs/**")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def test_replay_inputs_and_docs_select_the_exporter(self):
+        self.assertEqual(self.selected(), "cexplorer-export")
+        (self.root / self.unit_path).write_text("print(1)")
+        (self.root / "docs/guide.md").write_text("replay")
+        self.assertEqual(self.selected(), "cexplorer-export")
+        (self.root / self.script).write_text(self.files[self.script])
+        self.assertEqual(self.selected(), "cexplorer-export")
+        self.assertEqual(self.paths(self.script, self.unit_path), {self.script, self.unit_path})
+
+    def test_other_inputs_still_go_through_normal_scope(self):
+        for path in ["Probe/Reader.lean", "lean-toolchain", "tools/compiler-explorer/new.sh"]:
+            with self.subTest(path=path):
+                f = self.root / path
+                f.write_text("changed")
+                self.assertEqual(self.selected(), "")
+                if path in self.files:
+                    f.write_text(self.files[path])
+                else:
+                    f.unlink()
+        (self.root / self.unit_path).unlink()
+        self.assertEqual(self.selected(), "")
+
+    def test_changed_ownership_or_another_reader_uses_normal_scope(self):
+        for path, content in [
+            ("Probe/Reader.lean", 'def s := include_str "../tools/compiler-explorer/replay.sh"'),
+            ("lakefile.toml", self.config.replace('"py", "sh"', '"py"')),
+            ("lakefile.toml", self.config.replace('name = "Probe"',
+                                                  'name = "Probe"\nneeds = ["compilerExplorerTools"]')),
+        ]:
+            with self.subTest(path=path):
+                (self.root / path).write_text(content)
+                guard.run_git(self.root, "add", path)
+                self.base = guard.run_git(self.root, "write-tree").strip()
+                self.assertEqual(self.selected(), "")
+                (self.root / path).write_text(self.files[path])
+                guard.run_git(self.root, "add", path)
+
+
 class Lexing(Fixture):
     files = {
         "lakefile.toml": 'name = "lexing"\n\n[[lean_lib]]\nname = "P"\nglobs = ["P.+"]\n',

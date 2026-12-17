@@ -172,9 +172,12 @@ SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64 \
 # Print CHECK_TARGETS, narrowed to what the change from BASE can affect when BASE is set.
 scope:
 	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)" -- $(SCOPE_FULL); then \
-		$(PYTHON) -I scripts/check-scope-exclusions.py $(addprefix --allow ,$(SCOPE_EXCLUDE_ALLOW)) \
-			-- $(SCOPE_EXCLUDE) && \
-		targets=$$(cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS)) || exit; \
+		targets=$$($(PYTHON) -I scripts/check-scope-exclusions.py \
+			$(if $(filter cexplorer-export,$(CHECK_TARGETS)),--explorer-base "$(BASE)") \
+			$(addprefix --allow ,$(SCOPE_EXCLUDE_ALLOW)) -- $(SCOPE_EXCLUDE)) || exit; \
+		if [ -z "$$targets" ]; then \
+			targets=$$(cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS)) || exit; \
+		fi; \
 		if ! git diff --quiet "$(BASE)" -- $(X86_ABI_TESTS); then \
 			case " $$targets " in *" Silmaril "*|*" +Silmaril.X86.ABI "*) ;; \
 				*) targets="$${targets:+$$targets }+Silmaril.X86.ABI" ;; esac; \

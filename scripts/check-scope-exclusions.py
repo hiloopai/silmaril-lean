@@ -31,6 +31,8 @@ are matched by Git itself, through a scratch index, so they match as `cov-lake-c
 A `lakefile.lean` cannot be modelled, so its presence fails the check.
 
 `--allow PATH` accepts one known covered input; it fails once that path no longer needs it.
+With `--explorer-base BASE`, a successful check also prints the exporter target if its
+replay inputs account for the entire non-excluded diff. Empty output leaves scope to Lake.
 """
 
 import argparse
@@ -297,9 +299,10 @@ def parents(path):
         yield path
 
 
-def covered_reads(root, globs):
+def covered_reads(root, globs, lake=None):
     """{path: reason} for each Lake input some exclusion covers."""
-    lake = Lake(tomllib.loads((root / "lakefile.toml").read_text(encoding="utf-8")))
+    if lake is None:
+        lake = Lake(tomllib.loads((root / "lakefile.toml").read_text(encoding="utf-8")))
     cached, untracked = files(root)
     covered = listed(root, globs, untracked)
     reads = {path: why for path in sorted(covered) if (why := lake.owner(path) or lake.needs(path))}
@@ -333,12 +336,42 @@ def violations(root, globs, allow=(), reads=None):
     return [(glob, path, unallowed[path]) for glob, hit in zip(globs, hits) for path in sorted(hit)]
 
 
+def explorer_replay_only(root, base, globs):
+    """The pinned scope tool follows lean_lib needs, but misses lean_exe needs.
+    Specialize only modifications of the two replay inputs, with no other
+    unaccounted changes. Neither input is added to SCOPE_EXCLUDE.
+    """
+    paths = ["tools/compiler-explorer/replay.sh", "tools/compiler-explorer/tests/test_cexplorer.py"]
+    diff = ("diff", "--name-only", "--no-renames", "-z")
+    modified = git(root, *diff, "--diff-filter=M", base, "--", *paths)
+    if not modified or not set(modified) <= set(paths):
+        return False
+    remaining = [":(top)", *(f":(top,glob,exclude){g}" for g in globs)]
+    if (git(root, *diff, base, "--", *remaining) != modified
+            or git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", *remaining)):
+        return False
+
+    config = tomllib.loads((root / "lakefile.toml").read_text(encoding="utf-8"))
+    name = "compilerExplorerTools"
+    users = [(kind, t["name"]) for kind in ("lean_lib", "lean_exe")
+             for t in config.get(kind, []) if name in t.get("needs", [])]
+    dirs = [d for d in config.get("input_dir", []) if d["name"] == name]
+    if users != [("lean_exe", "cexplorer-export")] or len(dirs) != 1:
+        return False
+    if dirs[0]["path"] != "tools/compiler-explorer" or not {".sh", ".py"} <= (extensions(dirs[0]) or set()):
+        return False
+    # Account for this one declared consumer, then look for any other reader.
+    config["input_dir"].remove(dirs[0])
+    return not covered_reads(root, modified, Lake(config))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--allow", action="append", default=[], metavar="PATH",
                         help="a Lake input an exclusion may cover (exact repository path)")
+    parser.add_argument("--explorer-base", help="print cexplorer-export for a replay-only diff")
     parser.add_argument("globs", nargs="*", help="the SCOPE_EXCLUDE Git globs")
     args = parser.parse_args()
     allow = {posixpath.normpath(path) for path in args.allow}
@@ -358,6 +391,8 @@ def main():
         status = 1
         print(f"--allow {path}: no exclusion covers it as a Lake input any more; drop the "
               "allowance", file=sys.stderr)
+    if not status and args.explorer_base and explorer_replay_only(root, args.explorer_base, args.globs):
+        print("cexplorer-export")
     return status
 
 
