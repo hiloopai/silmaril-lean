@@ -15,7 +15,7 @@ same-input loop congruence from validity on runs.
 The [source-only update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256)
 adds guarded uniformity, equality rules and nonblocking sequencing.
 This guide records
-[public main through `cf9cb984fb`](https://github.com/hiloopai/silmaril-lean/commit/cf9cb984fbc80e2795fed5e9ea4a1e85059a9927).
+[public main through `31e71a6af8`](https://github.com/hiloopai/silmaril-lean/commit/31e71a6af8066bae3e6c21ca0482c13a04045a24).
 The comparison identifies which source proofs have public ports.
 [Choose the law table and the equality together](#which-pool-equality).
 
@@ -79,7 +79,7 @@ settle the original base rules.
 | Question | Exact remaining test |
 | --- | --- |
 | Outer loop uniformity | For the **standard heap**, forward inclusion of infinitely marked runs remains open. Any failure needs [unbounded delay](comparisons/run-uniformity.md), [recurring overlap of private names](comparisons/mark-uniformity.md) and a [drop in ordinal rank over one round](comparisons/rank-uniformity.md). The three witnesses may use different observers. The [historical four tests](comparisons/uniform-swap.md) have a separate theorem. [General SC uniformity is false](comparisons/outer-uniformity.md). |
-| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For an [overwritten pointer](comparisons/loop-pointer.md), one direction always holds. Only marked inclusion remains if an old name disappears. The general case remains open even for conversions with one outcome. |
+| Loop simulation | See [case (a)](comparisons/run-uniformity.md#a-conversion-equivalent-to-a-map) and [case (b)](comparisons/loop-retraction.md). In case (c), the typed square and silence give [all three finite observations](comparisons/loop-cuts.md) for arbitrary valid threaded bodies. In both directions it remains to transfer autonomous divergence at each observer state and infinite marked runs. [Confined bodies](comparisons/loop-conversion.md), [reversible conversions](comparisons/loop-factor.md) and [overwriting an unknown number](comparisons/loop-backup.md) satisfy all five tests. For a [store passing on the parameter](comparisons/loop-flush.md), the converted loop refines the original given that direction on rounds. The converse rule checks retention of names. For a [fixed numeric store over a pointer](comparisons/loop-pointer.md), the two-way square leaves only marked inclusion if a name disappears. The general case remains open even for conversions with one outcome. |
 
 **Run-valid typing.** For pure `fix-unif`, the mapping of the
 old invariant into the new one is required even on parts with
@@ -132,7 +132,7 @@ identify the author and independent APIs. Choose by task.
 - [Lift a first-segment agreement or simplify a choice](comparisons/run-cong-choice.md).
   On the standard heap, `r ⊕ s = s` at the given post means both
   branches are valid there and `r ≤ s` on all five tests.
-- [Fill a program](comparisons/run-cong-holed.md) or
+- [Compare two fillings of a program](comparisons/run-cong-holed.md) or
   [compare scheduler outcomes](comparisons/run-cong-closed.md).
   The [fork/join client](comparisons/runs-5681a2c5.md#from-a-thread-law-to-scheduler-outputs)
   uses a thread law followed by closed adequacy. Only the
@@ -178,6 +178,10 @@ or bottom. [Silmaril’s reserved effects](reserved-effects.md) allow
 a deterministic witness extra names and check the destination tags
 separately. Return uniqueness needs a fitting start. Determinism
 alone allows a blocked run when I0 fails.
+[Read-only feedback and T4(b,c)](comparisons/run-effect-judgments.md)
+hold for run effects. W1 and a semantic pool equation transfer
+partial types of regions or labels. Syntactic derivability and
+total safety of the receiver are separate obligations.
 
 At a general model, check W1, equivariance, no invention of names,
 locality, validity of lifted specifications, `ActValid` and equality
