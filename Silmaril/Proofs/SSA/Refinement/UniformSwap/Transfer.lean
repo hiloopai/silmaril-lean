@@ -122,7 +122,7 @@ theorem project_pool (hF : Invariant sd F)
 
 /-- Once both observers can choose only supported continuations,
 map the feedback label and apply the equation for finitely many rounds. -/
-theorem project (hF : Invariant sd F)
+private theorem project (hF : Invariant sd F)
     (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁) (m : ℕ) :
     Sys.XLe (sys M sem (Choose M sem E (Allowed J D τ) c τ F))
       (sys M sem (E.loopCD16 M sem (Allowed J D τ) c τ F))
@@ -135,6 +135,25 @@ theorem project (hF : Invariant sd F)
     ⟨rfl, prel_singleD16 _ _ _ _ rfl, ⟨rfl, rfl⟩, trivial⟩
   exact first.trans (project_pool H hB hF side m (.inr rfl)).xleD16
 
+theorem project_win (hF : Invariant sd F)
+    (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁) (m : ℕ)
+    (h : Goal F (sys M sem (Choose M sem E (Allowed J D τ) c τ F)) (here E D σ t (Tree.rounds c m a) p g₁ q)) :
+    Goal F (sys M sem (E.loop M sem c' F)) (here E D σ t (Tree.rounds c' m b) p g₁ q) ∨
+      ∃ v acc w, (sys M sem (E.loop M sem c' F)).Reach (here E D σ t (Tree.rounds c' m b) p g₁ q) v ∧
+          (sys M sem (E.loopCD16 M sem (Allowed J D τ) c τ F)).move v acc w ∧
+          Take E (GoesD16 (Allowed J D τ) c τ) (AtEnd F) v acc w ∧
+          (KeptRev M sem t (fun _ => ∅) w.1 w.2.1 w.2.2.1.2.1 → Goal F (sys M sem (E.loop M sem c' F)) w) := by
+  let Rs := GoesD16 (Allowed J D τ) c τ
+  have cmp := project H hB hF side m
+  have hA := guess_agree (M := M) (sem := sem) (E := E) (Rs := Rs) (d := Tree.go c')
+    (fun _ _ _ h => h) F (AtEnd F)
+  rcases Win.agree hA (goal_transfer cmp h) with same | ⟨v, i, w, pre, move, take, rest⟩
+  · exact .inl same
+  · refine .inr ⟨v, i, w, pre, move, take, fun gone => ?_⟩
+    have sim := guess_sim_goneD16 (M := M) (sem := sem) (E := E) (Rs := Rs) (d := Tree.go c')
+      (fun _ _ _ h => h) F (AtEnd F) t
+    exact goal_transfer (Sys.XLe.of_sim sim (fun _ _ he => congrArg (·.2.2) he.1) ⟨rfl, gone⟩) rest
+
 theorem transfer (fresh : NoIsolation M sem J sd c τ) (hF : Invariant sd F)
     (mode : (F = fun _ => False) ∨ Halted E F)
     (side : BigJoin ((σ.sansD16 t).part (E.part q)) (σ.sansD16 t).slots g₁) (m : ℕ)
@@ -146,17 +165,7 @@ theorem transfer (fresh : NoIsolation M sem J sd c τ) (hF : Invariant sd F)
           Take E (GoesD16 (Allowed J U τ) c τ) (AtEnd F) v acc w ∧
           (KeptRev M sem t (fun _ => ∅) w.1 w.2.1 w.2.2.1.2.1 → Goal F (sys M sem (E.loop M sem c' F)) w)) := by
   obtain ⟨U, sub, h⟩ := reserve H fresh hB hF mode side m win
-  let Rs := GoesD16 (Allowed J U τ) c τ
-  have cmp := project H (grow H hB sub) hF side m
-  have hA := guess_agree (M := M) (sem := sem) (E := E) (Rs := Rs) (d := Tree.go c')
-    (fun _ _ _ h => h) F (AtEnd F)
-  refine ⟨U, sub, ?_⟩
-  rcases Win.agree hA (goal_transfer cmp h) with same | ⟨v, i, w, pre, move, take, rest⟩
-  · exact .inl same
-  · refine .inr ⟨v, i, w, pre, move, take, fun gone => ?_⟩
-    have sim := guess_sim_goneD16 (M := M) (sem := sem) (E := E) (Rs := Rs) (d := Tree.go c')
-      (fun _ _ _ h => h) F (AtEnd F) t
-    exact goal_transfer (Sys.XLe.of_sim sim (fun _ _ he => congrArg (·.2.2) he.1) ⟨rfl, gone⟩) rest
+  exact ⟨U, sub, project_win H (grow H hB sub) hF side m h⟩
 
 end Proofs
 
