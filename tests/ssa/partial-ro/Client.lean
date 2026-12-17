@@ -51,6 +51,20 @@ theorem exitSoundRA :
         (V63e9a0d7.Ref.raRunsSafety (SSA.RAV.overT A) specs_valid) (fun _ => poolEqRuns A) :=
   RAV.sound_ra_std (fun _ h => (h rfl).elim) exitTyped
 
+/-- Decision 74 still strengthens total inputs if the caller needs only a partial result. -/
+theorem strengthenToPartial {R : Bool → SSA.Ref.CRuleD16 → Prop}
+    (forget : R false .forgetReg) (inv : R false .roInv)
+    {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l : SSA.Std.sigD16.LTy}
+    {L : LTyR (thr A).parts Γ l} {r : CTm (thr A) Γ ξ l .reg}
+    {P : CAssn (thr A) Γ} {ε : (Vff77e904.SC.Std.eff A).E Γ}
+    (h : Ref.CDerOn (specs A).lift (Vff77e904.SC.Std.eff A) (ax A) R (.reg .tot L r P ε))
+    (ro : (Vff77e904.SC.Std.eff A).pred .ro ε)
+    (F' F : CAssn (thr A) Γ) (free : F'.LocksetFree) (δ : (Vff77e904.SC.Std.eff A).E Γ) :
+    Ref.CDerOn (specs A).lift (Vff77e904.SC.Std.eff A) (ax A) R
+      (.reg .part (((L.and F').star F).seq ((Vff77e904.SC.Std.eff A).fx δ))
+        r ((P.and F').star F) ((Vff77e904.SC.Std.eff A).seq ε δ)) :=
+  .roInv inv (.forgetReg forget h) ro F' F free δ
+
 /-- This is a restriction on the last rule, independent of the premise relation. -/
 theorem noTotalStep {X : Ref.CJudg (thr A) (Vff77e904.SC.Std.eff A) → Prop}
     {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l : SSA.Std.sigD16.LTy}

@@ -18,7 +18,10 @@ Given a partial region typing at `L, P, ε` and `𝓔.pred .ro ε`, the
 separate frame `F`, then appends effect `δ`. It requires
 `F'.LocksetFree`. The conclusion is partial and the region term is
 unchanged. The preceding rule also allowed total typings, with the
-lockset condition needed only at partial mode.
+lockset condition needed only at partial mode. Where both rules are
+enabled, `strengthenToPartial` in the [client][client] uses
+`forgetReg` followed by `roInv` on a total input. It gives precisely the
+partial conclusion described in the [decision table](decisions-60339516.md).
 
 | Source in `lean/SSA/` | Theorem or constructor | What to check |
 | --- | --- | --- |
