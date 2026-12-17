@@ -8,6 +8,7 @@ public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawDetachR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawForkForkR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawForkJoinR.Thms
 public import Silmaril.SSA.KrishnaswamiStageOps.Thread.PoolLawJoinR.Thms
+public import Silmaril.SSA.KrishnaswamiStageSound.Thread.PoolLawForkFirstR.Thms
 public import Silmaril.SSA.KrishnaswamiStageSound.Thread.PoolLawForkPastR.Thms
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Locks
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.Detach
@@ -15,6 +16,7 @@ import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkFork
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkJoin
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.JoinFork
 import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkPast
+import Silmaril.Proofs.SSA.RunCong.ThreadLaws.ForkFirst
 
 /-!
 Laws of the SC order on runs.
@@ -289,5 +291,66 @@ theorem EquivR.fork_past_runs [Nominal 𝔸 Zd] (hW : NomSepAlg.W1 𝔸 W) (hE :
     LeR.past_fork_runs hW hE hI hP hsem hnb hloc htot hs hs'⟩
 
 end ForkPast
+
+section ForkFirst
+
+variable {t : 𝔸} {P Q : Fml}
+  {κs : (thrSigF 𝔸 Fml S).R ⟨.inr .stop, PUnit.unit⟩ → Tree (thrSigF 𝔸 Fml S).R X}
+  {Zc Zd : Type u} {c : Tree (thrSigF 𝔸 Fml S).R Zc} {d : Tree (thrSigF 𝔸 Fml S).R Zd}
+  {r : Zd → Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
+
+/-- Run the local total child first, then the parent and the continuation. -/
+theorem LeR.fork_first_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
+    {D : Finset 𝔸} (hd : Tree.ChildStops d) (hloc : Machine.Acts (M.LocalNode Fml) c)
+    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
+      ∃ (lvl : Fml → ℕ) (Qc : PostT 𝔸 W Fml Zc) (Sc : PostP 𝔸 W Fml) (m : WithTop ℕ)
+        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qc Sc D c pc m O)
+    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.bind c fun _ => Tree.bind d r) p) :
+    LeR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r))
+      (Tree.bind c fun _ => Tree.bind d r) p :=
+  RunLaw.fork_first hW hE hI hP hsem hnb hd hloc htot hs hs'
+
+/-- Simulate sequential execution with the child spawned and joined. -/
+theorem LeR.first_fork_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
+    {D : Finset 𝔸} (hd : Tree.ChildStops d) (hloc : Machine.Acts (M.LocalNode Fml) c)
+    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
+      ∃ (lvl : Fml → ℕ) (Qc : PostT 𝔸 W Fml Zc) (Sc : PostP 𝔸 W Fml) (m : WithTop ℕ)
+        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qc Sc D c pc m O)
+    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.bind c fun _ => Tree.bind d r) p) :
+    LeR M sem (fun _ => ∅) D (Tree.bind c fun _ => Tree.bind d r)
+      (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p :=
+  RunLaw.first_fork hW hE hI hP hsem hnb hd hloc htot hs hs'
+
+/-- Fork-first holds on runs with the original local total child and nested-child condition. -/
+theorem EquivR.fork_first_runs [Nominal 𝔸 Zc] (hW : NomSepAlg.W1 𝔸 W) (hE : M.Equivariant)
+    (hI : M.NoInvent) (hP : ∀ a, M.PersAct a)
+    (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
+    (hnb : ∀ (a : S.Act) (w : W), M.step a w ≠ some ∅)
+    {D : Finset 𝔸} (hd : Tree.ChildStops d) (hloc : Machine.Acts (M.LocalNode Fml) c)
+    (htot : ∀ pc pp : Part 𝔸 W Fml, pc ∈ sem P → Join pc pp p →
+      ∃ (lvl : Fml → ℕ) (Qc : PostT 𝔸 W Fml Zc) (Sc : PostP 𝔸 W Fml) (m : WithTop ℕ)
+        (O : Finset ℕ), M.SafeDTotRev True sem lvl Qc Sc D c pc m O)
+    (hs : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r)) p)
+    (hs' : ValidRuns M sem (fun _ => Set.univ) (fun _ => ∅) D
+      (Tree.bind c fun _ => Tree.bind d r) p) :
+    EquivR M sem (fun _ => ∅) D (Tree.node ⟨.inr .fork, (P, Q)⟩ (ffK κs c d r))
+      (Tree.bind c fun _ => Tree.bind d r) p :=
+  ⟨LeR.fork_first_runs hW hE hI hP hsem hnb hd hloc htot hs hs',
+    LeR.first_fork_runs hW hE hI hP hsem hnb hd hloc htot hs hs'⟩
+
+end ForkFirst
 
 end SSA.Pool
