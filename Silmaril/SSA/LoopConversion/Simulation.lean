@@ -43,6 +43,21 @@ theorem forward
     Below M sem s x w (Tree.bind (m x) (Tree.dagger d)) (Tree.dagger c x) :=
   Proofs.forward L a b k sq hi
 
+/-- For a completed run, choose converted entries from the last round back. -/
+theorem backward_exit
+    (sq : ∀ x w, I x w → Below M sem s x w (Tree.bind (c x) (hat m)) (Tree.bind (m x) d))
+    (hi : I x w) (ex : M.Exits (Tree.dagger c x) w ∅ y r) :
+    M.Exits (Tree.bind (m x) (Tree.dagger d)) w ∅ y r :=
+  Proofs.backward_exit L a b k sq hi ex
+
+/-- With any number of conversion outcomes, the only remaining test is a whole divergent loop from one of them. -/
+theorem backward_iff_div
+    (sq : ∀ x w, I x w → Below M sem s x w (Tree.bind (c x) (hat m)) (Tree.bind (m x) d))
+    (hi : I x w) :
+    Below M sem s x w (Tree.dagger c x) (Tree.bind (m x) (Tree.dagger d)) ↔
+      (M.Diverges (Tree.dagger c x) w → ∃ j t, M.Exits (m x) w ∅ j t ∧ M.Diverges (Tree.dagger d j) t) :=
+  Proofs.backward_iff_div L a b k sq hi
+
 /-- Reverse inclusion uses uniqueness of the full conversion outcome at each entry. -/
 theorem backward
     (sq : ∀ x w, I x w → Below M sem s x w (Tree.bind (c x) (hat m)) (Tree.bind (m x) d))
@@ -60,5 +75,14 @@ theorem simulation
       (Tree.thrF (Tree.dagger c x)) (Tree.thrF (Tree.bind (m x) (Tree.dagger d))) (w, emp) :=
   ⟨backward L a b k (fun i u hi => (sq i u hi).1) one hi,
     forward L a b k (fun i u hi => (sq i u hi).2) hi⟩
+
+/-- Deterministic original rounds and progress of the converted body suffice
+even for nonterminating loops and many-result conversions. Only the forward square is needed. -/
+theorem deterministic
+    (sq : ∀ x w, I x w → Below M sem s x w (Tree.bind (m x) d) (Tree.bind (c x) (hat m)))
+    (one : ∀ x w, I x w → M.OneOut (c x) w) (hi : I x w) :
+    Pool.EquivRet M sem (s ∪ supp x ∪ supp w)
+      (Tree.thrF (Tree.dagger c x)) (Tree.thrF (Tree.bind (m x) (Tree.dagger d))) (w, emp) :=
+  Proofs.deterministic L a b k sq one hi
 
 end SSA.LoopConversion
