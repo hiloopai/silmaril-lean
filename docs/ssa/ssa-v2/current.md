@@ -171,7 +171,8 @@ used by fork-first and fork-past. In `SC.Std`,
 `satOrderIn_totCl_std` proves satisfaction at both flags.
 `CDerOn.sound_std_totCl` and `.regT_std_totCl` take only
 the enabled-rule uniformity guard. They use `SemIn`.
-The default `CJudg.Sem` still uses threadwise total safety.
+Through `488dd80e`, the default `CJudg.Sem` still uses
+threadwise total safety.
 In `total-runs.md`, §10.7 (P6) reflects this proof.
 Section 9 still lists the older extra premise.
 
@@ -181,6 +182,25 @@ At `cb95f52ceb86e61b691bc53e65c265988910891c`,
 reading after the switch. This is a **manuscript plan**.
 The notes tree is `eae6b3daa204b1cb46197c9eafa8858257e245e6`.
 The Lean tree is still that of [`488dd80e`](#uniformity-and-loop-simulation).
+
+**The switch in the author source** ·
+`1fa142a65bbc71a2af6027c6ee2c1b26ea4eb172`, Lean tree
+`dbf6eaa6d063ba7b3c85ebf5bd982ee4b632ed23`.
+Here `CJudg.Sem` and `SC.Std.CDerOn.sound_std` use T⇓.
+The two T↓ corollaries (R9) now call `sound_std_lvl`.
+In `RA/SafetyRunsTotCl`, Krishnaswami interprets total
+validity via erasure to SC. His native RA scheduler theorem
+still uses the level proof. See [the separate native
+guarantees](#ra-validity-and-open-observers).
+
+At `cca8a962e129308e1466db1fc2d63aa56455f8c2`, notes tree
+`48720f0d7d9dd2b63ec8c795f540fa0eb7bf4008`, the Lean
+tree is unchanged. In §10.5 Krishnaswami leaves `roInv`
+partial. At a part without a start, run comparisons are
+vacuous. T⇓ can still require a witness for the strengthened
+exit. The argument that discharged the two fork laws does
+not supply this witness. Decision 78 remains separate from
+the change to the meaning of total typing.
 
 ### How the author chose the total mode
 
