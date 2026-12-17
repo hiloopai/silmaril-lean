@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.CASViewRefinement.Defs
+public import Silmaril.SSA.CASViewRefinement.Examples.Thms
 import Silmaril.Proofs.SSA.CASViewRefinement.Action
 import Silmaril.Proofs.SSA.CASViewRefinement.Scheduler
 import Silmaril.Proofs.SSA.CASViewRefinement.Runs
