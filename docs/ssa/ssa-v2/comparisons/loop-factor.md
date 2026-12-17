@@ -14,8 +14,9 @@ conversion with no thread formers, with one outcome for the
 reverse comparison. **Those conditions alone for a genuinely
 part-changing conversion and arbitrary threaded bodies remain
 open.** See the [two directions and effect alternatives][local]
-for confined bodies. A [decreasing source variant][variant] is
-another independent criterion.
+for confined bodies. An [auxiliary parameter][backup] also allows
+**irreversible** overwrites. A [decreasing source variant][variant]
+is another independent criterion.
 
 ## Which equations suffice?
 
@@ -184,3 +185,4 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopConversion
 [put]: ../../../../Silmaril/SSA/LoopConversion/Reset/Defs.lean
 [reset]: ../../../../Silmaril/SSA/LoopConversion/Reset/Thms.lean
 [fork]: ../../../../Silmaril/SSA/Refinement/UniformReserve/Fork/Thms.lean
+[backup]: loop-backup.md
