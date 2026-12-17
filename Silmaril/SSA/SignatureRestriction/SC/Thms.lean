@@ -4,7 +4,7 @@ public import Silmaril.SSA.SignatureRestriction.Segment.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqTEqLaw.Thms
 public import Silmaril.SSA.SignatureRestriction.Runs.Thms
 public import Silmaril.SSA.SignatureRestriction.Total.Thms
-public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.LePoolR.Thms
 public import Silmaril.SSA.SignatureRestriction.Den.Thms
 public import Silmaril.SSA.SignatureRestriction.Safety.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LePool.Thms
@@ -120,6 +120,11 @@ theorem judgment_safe_iff {E : CEffAlg T₀} {G : CEffAlg T}
     (u : ∀ {Δ : Ctx s}, E.E Δ → G.E (h.ctx Δ)) (j : CJudg T₀ E) :
     ((annotations h I hf hl T).image u j).Safe ↔ j.Safe :=
   Proofs.judgment_safe_iff h I hf hl T u j
+
+/-- The one-way comparison includes possible stuckness. No (I0) or typing premise. -/
+theorem poolLeAtR_iff (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    PoolLeAtR (mapR r) (mapR u) (mapP H) ↔ PoolLeAtR r u H :=
+  Proofs.poolLeAtR_iff h I hf hl T r u H
 
 theorem poolEqAtR_iff (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
     PoolEqAtR (mapR r) (mapR u) (mapP H) ↔ PoolEqAtR r u H :=

@@ -4,7 +4,7 @@ public import Silmaril.SSA.SignatureRestriction.Segment.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqTEqLaw.Thms
 public import Silmaril.SSA.SignatureRestriction.Runs.Thms
 public import Silmaril.SSA.SignatureRestriction.Total.Thms
-public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.EqPoolR.Thms
+public import Silmaril.SSA.KrishnaswamiOpSpecs.Conc.LePoolR.Thms
 public import Silmaril.SSA.SignatureRestriction.Den.Thms
 public import Silmaril.SSA.SignatureRestriction.Safety.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.LePool.Thms
@@ -262,14 +262,17 @@ private theorem stuck_tree (e : X = Y) (D : Finset 𝔸) (c d : (T₀).Tr X) (p 
   rw [threadMachine h I hf hl]
   exact showsStuck_iff hb
 
-theorem poolEqAtR_iff (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
-    PoolEqAtR (mapR r) (mapR u) (mapP H) ↔ PoolEqAtR r u H := by
+/-- The one-way comparison includes possible stuckness. No (I0) or typing premise. -/
+theorem poolLeAtR_iff (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    PoolLeAtR (mapR r) (mapR u) (mapP H) ↔ PoolLeAtR r u H := by
   refine all_reg h I hf hl T H ?_
   intro γ q D _
   erw [← den h I hf hl T r γ, ← den h I hf hl T u γ]
-  exact and_congr
-    (and_congr (shows_tree h I hf hl T (exitEq L) D _ _ _) (stuck_tree h I hf hl T (exitEq L) D _ _ _))
-    (and_congr (shows_tree h I hf hl T (exitEq L) D _ _ _) (stuck_tree h I hf hl T (exitEq L) D _ _ _))
+  exact and_congr (shows_tree h I hf hl T (exitEq L) D _ _ _) (stuck_tree h I hf hl T (exitEq L) D _ _ _)
+
+theorem poolEqAtR_iff (r u : CTm T₀ Γ ξ L .reg) (H : CAssn T₀ Γ) :
+    PoolEqAtR (mapR r) (mapR u) (mapP H) ↔ PoolEqAtR r u H := by
+  rw [poolEqAtR_iff_le, poolEqAtR_iff_le, poolLeAtR_iff, poolLeAtR_iff]
 
 local notation "targetR" => EqSem.poolR T hE hI hW hL
 local notation "sourceR" => EqSem.poolR T₀ (equivariant h I hf hl hE)
