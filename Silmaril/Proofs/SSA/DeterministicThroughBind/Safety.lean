@@ -52,18 +52,18 @@ private theorem worker_safe (hl : ℓ ∈ D) :
   obtain rfl : v = share ℓ false := join_func j (join_comm (join_emp _))
   exact finish_safe
 
-variable {Q : Set (X × Resource A)}
+variable {Q : Finset A → Set (X × Resource A)}
 
 theorem unlock_safe (hl : ℓ ∈ D) (hx : Supports (↑D : Set A) (Tree.ret x : Code A X))
-    (h : owns ℓ p) (post : ∀ q, (x, q) ∈ Q) :
-    (mach).SafeDRev sem (fun _ => Q) (fun _ => ∅) D (unlock ℓ x) p := by
+    (h : owns ℓ p) (post : ∀ q, (x, q) ∈ Q D) :
+    (mach).SafeDRev sem Q (fun _ => ∅) D (unlock ℓ x) p := by
   obtain ⟨q, hq⟩ := h
   exact Machine.safeD_releaseRev (cl := half true R) (supports_releaseN hl hx) rfl (Std.precise _)
     hq (pR := emp) rfl (join_comm (join_emp _)) fun v _ => Machine.safeD_retRev hx (post v)
 
 private theorem spawn_safe {c : Code A X} (hl : ℓ ∈ D) (hc : Supports (↑D : Set A) c)
-    (par : ∀ K, D ⊆ K → ∀ v, owns ℓ v → (mach).SafeDRev sem (fun _ => Q) (fun _ => ∅) K c v) :
-    (mach).SafeDRev sem (fun _ => Q) (fun _ => ∅) D (spawn ℓ c) (whole ℓ) := by
+    (par : ∀ K, D ⊆ K → ∀ v, owns ℓ v → (mach).SafeDRev sem Q (fun _ => ∅) K c v) :
+    (mach).SafeDRev sem Q (fun _ => ∅) D (spawn ℓ c) (whole ℓ) := by
   have hs : Supports (↑D : Set A) (spawn ℓ c) := by
     refine supports_node_fun ?_ ?_ (Finset.Subset.refl D)
     · intro π hπ
@@ -80,9 +80,9 @@ private theorem spawn_safe {c : Code A X} (hl : ℓ ∈ D) (hc : Supports (↑D 
     fun v j => par _ (Finset.subset_insert ..) v ⟨_, join_comm j⟩⟩
 
 theorem first_safe (hl : ℓ ∈ D) (hx : Supports (↑D : Set A) (Tree.ret x : Code A X))
-    (post : ∀ q, owns ℓ q → (x, q) ∈ Q) :
-    (mach).SafeDRev sem (fun _ => Q) (fun _ => ∅) D (first ℓ x) (whole ℓ) :=
-  spawn_safe hl hx fun _ sub v h => Machine.safeD_retRev (hx.mono sub) (post v h)
+    (post : ∀ K, D ⊆ K → ∀ q, owns ℓ q → (x, q) ∈ Q K) :
+    (mach).SafeDRev sem Q (fun _ => ∅) D (first ℓ x) (whole ℓ) :=
+  spawn_safe hl hx fun _ sub v h => Machine.safeD_retRev (hx.mono sub) (post _ sub v h)
 
 theorem together_safe (hl : ℓ ∈ D) (hx : Supports (↑D : Set A) (Tree.ret x : Code A X)) :
     (mach).SafeDRev sem (fun _ => Set.univ) (fun _ => ∅) D (together ℓ x) (whole ℓ) :=

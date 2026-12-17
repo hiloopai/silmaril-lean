@@ -57,8 +57,23 @@ def unlock (ℓ : A) (x : X) : Code A X := releaseN ℓ (Tree.ret x)
 /-- The continuation can release the lock before the child stops. -/
 def together (ℓ : A) (x : X) : Code A X := spawn ℓ (unlock ℓ x)
 
-/-- The precise information passed to the next round includes the held share. -/
+/-- The parent retains a held half, possibly with additional resources. -/
 def owns (ℓ : A) (p : Resource A) : Prop :=
   ∃ q, Join q (share ℓ true) p
+
+/-- The intermediate post is independent of the known names and of the fresh handle. -/
+def mid (ℓ : A) (_ : Finset A) : Set (Unit × Resource A) := {v | owns ℓ v.2}
+
+/-- The same continuation works at every intermediate post, including later reservations. -/
+def next (ℓ : A) (_ : Unit) : Code A Unit := unlock ℓ ()
+
+/-- Round zero forks and continues. Round one releases and exits. -/
+def body (ℓ : A) : Bool → Code A (Unit ⊕ Bool)
+  | false => first ℓ (.inr true)
+  | true => unlock ℓ (.inl ())
+
+/-- Both rounds know the lock name. Only the first needs the full lock. -/
+def invariant (ℓ : A) (K : Finset A) : Set (Bool × Resource A) :=
+  {v | ℓ ∈ K ∧ if v.1 then owns ℓ v.2 else v.2 = whole ℓ}
 
 end SSA.DeterministicThroughBind.Lock
