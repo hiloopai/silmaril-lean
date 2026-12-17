@@ -1,7 +1,7 @@
 module
 
+public import Silmaril.SSA.KrishnaswamiUnifFalse.Conc.SoundRunsOrder.Thms
 public import Silmaril.SSA.KrishnaswamiRunTriples.Conc.EqTEqPoolR.Thms
-public import Silmaril.SSA.KrishnaswamiSoundRuns.Conc.SoundRunsOrder.Defs
 
 /-!
 [**Neel Krishnaswami**](../../../../../NOTICES/KrishnaswamiSSA/README.md), *ssa-v2*,
@@ -14,12 +14,18 @@ public section
 
 namespace SSA.Vc89fc0e2.Ref
 
-open Designated Designated.Ref Designated.SC
+open Designated Designated.SC
+open Designated.Ref hiding CJudg CEffAlg CLaw
+open V029ee33c.Ref (CJudg CEffAlg CRule CDerOn CStep)
+open V8360033b.SC.EqSemRuns (SatOrderIn DetSoundOrderIn)
+open V8360033b.Ref.Safety.Moded (ToRunsPart)
+open V4b3f8f5b.Ref.SafeRel (RoInvAtR)
 open Nom SepAlg
 open scoped Pointwise ProdAlg
 
 variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.BaseDes} {𝒩 : S.ThrDes}
   {W : Type} [NomSepAlg 𝔸 W] {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
+  {𝓔 : CEffAlg T} {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
 theorem Proofs.CEqJ.holdsRuns_pool_of_holds_pool (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a) {j : CEqJ T}
@@ -39,5 +45,45 @@ theorem Proofs.CEqJ.holdsRuns_pool_of_holds_pool (hE : I.mach.Equivariant) (hI :
         (fun _ _ _ => subset_rfl) h1,
       Machine.SafeDRev.validRuns (fun _ _ hh => monotone_namesPost _ hh) (fun _ _ _ => subset_rfl) h2,
       h3⟩
+
+theorem Proofs.CDerOn.soundIn_ofFalse (𝒮 : Specified.Ref.Safety.Moded T Sg.lift) (E : Bool → EqSemRuns T)
+    {R : Bool → CRule → Prop}
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hL : ∀ a, I.mach.LocalAct a)
+    (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))
+    (h𝓔 : 𝓔.ActValid) (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
+    (hLaw : ∀ b, R b .law → SatOrderIn (E b) 𝓔 Ax (𝒮.rel .tot).toSafeRel b)
+    (hLe : ∀ b, R b .eqEffectReg ∨ R b .eqEffectLab → (E b).InOrder)
+    (hDet : ∀ b, R b .det → DetSoundOrderIn (E b) (𝒮.rel .tot).toSafeRel)
+    (hU : R true .fixUnif → (E true).Unif)
+    (hUN : ∀ b, R b .fixUnifN → (E b).UnifN)
+    (hRo : R false .roInv → RoInvAtR (𝒮.rel .part).toSafeRel .part)
+    (hRoT : R false .roInvTot → ∀ {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {P F' F : CAssn T Γ}
+      {r : CTm T Γ ξ l .reg} {δ : Fx}, (𝒮.rel .tot).toSafeRel.ValidReg L r P →
+      V4b3f8f5b.SC.CEffRegR L r P δ → δ.ro →
+      V029ee33c.Ref.LTyR.LocksetFree L → ∀ φ : Fx, (𝒮.rel .tot).toSafeRel.ValidReg (((L.and F').star F).seq φ) r ((P.and F').star F))
+    (h𝒮 : ToRunsPart 𝒮 𝓔)
+    (hF : ∀ j : CEqJ T, CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg false j) → j.HoldsRuns (E false))
+    {j : CJudg T 𝓔} (h : CDerOn Sg.lift 𝓔 Ax R j) : j.SemIn 𝒮 E := by
+  refine V029ee33c.Ref.CDerOn.induction_step (motive := fun j => j.SemIn 𝒮 E) (fun c b j hc hs => ?_) h
+  have hd : CDerOn Sg.lift 𝓔 Ax R j := V029ee33c.Ref.CStep.toOn hc (hs.mono fun _ hj => hj.1)
+  by_cases hj : ∃ je : CEqJ T, j = Vff77e904.Ref.CEqJ.judg false je
+  · obtain ⟨je, rfl⟩ := hj
+    have h1 := hF je hd
+    cases je with
+    | reg L r r' P => exact h1
+    | lab L t t' M => exact h1
+  · refine CDerOn.soundIn_step 𝒮 E hE hI hW1 hL hSg h𝓔 hnb hLaw hLe hDet ?_ hUN hRo hRoT h𝒮 hc
+      (hs.mono fun _ hj => hj.2)
+    have hj' : ∀ {Γ : Ctx S} {ξ : Comp Γ} {l m : S.LTy} (L : LTyR T.parts Γ l)
+        (t t' : CTm T Γ ξ l (.lab m)) (M : LTyR T.parts Γ m), j ≠ .eqLab false L t t' M :=
+      fun L t t' M e => hj ⟨.lab L t t' M, e⟩
+    intro hcu
+    subst hcu
+    cases hs with
+    | fixUnif =>
+      cases b with
+      | false => exact (hj' _ _ _ _ rfl).elim
+      | true => exact hU hc
 
 end SSA.Vc89fc0e2.Ref
