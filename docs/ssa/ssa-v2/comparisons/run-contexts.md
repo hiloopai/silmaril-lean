@@ -67,6 +67,9 @@ These are semantic contexts. The result assumes a pool comparison or
 semantic equation. It neither derives a calculus equation nor claims
 that contextual tests recover the open pool order.
 
+The [fork-law client](run-fork-order.md) applies `regionEq` to an owned
+write and exhibits the updated heap as a reachable scheduler result.
+
 ## Reproduce
 
 ```lean

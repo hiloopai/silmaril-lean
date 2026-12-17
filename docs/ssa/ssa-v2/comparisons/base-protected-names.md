@@ -13,6 +13,10 @@ escaping allocations is insufficient. This holds for the base
 `Ref.Der`, `Std.specs` with its empty equation table,
 `HeapTypicality.effects` and infinite decidable names.
 
+For [visible outputs](base-visible-addresses.md), a partial implementation
+provably equal to the producer can supply the stronger exit. The
+construction recovers totality and the original grade.
+
 ## What weakens
 
 | Claims and hypotheses | [Public API in `SSA.BasePreservation.ProtectedNames`][api] |
