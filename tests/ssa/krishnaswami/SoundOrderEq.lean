@@ -1,6 +1,7 @@
 module
 
 import Silmaril.SSA.KrishnaswamiSoundOrderEq.Thms
+import Silmaril.SSA.RunEffects.DetLoop.Thms
 meta import Lean.Elab.Command
 
 /-!
@@ -46,10 +47,13 @@ private theorem regions (μ : Mode) : Der (.reg μ L (.app receiver .unit) (Assn
     (.congApp (by decide) equation .unit)
     (.app (by decide) .part (donor .part) .unit (Fx.le_refl _))
 
-example (μ : Mode) (seq : DetSeq T) (loop : DetLoop T) :
-    CEffLabR L receiver L ∧ CEffRegR L (.app receiver .unit) (Assn.top.subst .unit) Fx.one :=
-  ⟨SSA.SC.Std.CDerOn.lab_effR_eq_std seq loop (fun _ no => no rfl) (labels μ),
-   SSA.SC.Std.CDerOn.reg_effR_eq_std seq loop (fun _ no => no rfl) (regions μ)⟩
+example (μ : Mode) :
+    CEffLabR L receiver L ∧ CEffRegR L (.app receiver .unit) (Assn.top.subst .unit) Fx.one := by
+  have seq : DetSeq T := RunEffects.DetSeq.standard
+  have loop : DetLoop T := RunEffects.DetLoop.standard
+  have noInv : ∀ b, ¬ R b .roInv := fun _ no => no rfl
+  exact ⟨SSA.SC.Std.CDerOn.lab_effR_eq_std seq loop noInv (labels μ),
+    SSA.SC.Std.CDerOn.reg_effR_eq_std seq loop noInv (regions μ)⟩
 
 end
 end SSA.SoundOrderEqClient

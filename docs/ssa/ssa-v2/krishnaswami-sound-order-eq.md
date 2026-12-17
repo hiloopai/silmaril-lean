@@ -18,6 +18,8 @@ supplies it to the [effect induction][effects]. The flag belongs to
 the equation used in the transfer. There is no need to disable outer
 rules or assume their soundness. Both `TySafeIn` and `EffR` reduce
 to `True` on equation judgments, so L22 itself proves no new equality.
+To rename an instantiated `LeRet` comparison, [permute the reservation,
+both trees and the owned part together](comparisons/krishnaswami-perm-runs.md).
 
 ## Select a theorem
 
@@ -34,10 +36,18 @@ feedback, and exclusion of `roInv` at both flags. It uses the
 original derivation system. For derivations checked directly on
 valid runs, see [soundness on runs](comparisons/krishnaswami-sound-runs.md).
 
-In the heap client, the arguments `seq` and `loop` are the precise
-interfaces for Silmaril’s independent [sequencing](deterministic-sequencing.md)
-and [feedback](https://github.com/hiloopai/silmaril-lean/pull/13066)
-proofs. The L22 headers keep the author’s parameterized statements.
+For the heap, import `Silmaril.SSA.RunEffects.DetLoop.Thms` alongside
+`Silmaril.SSA.KrishnaswamiSoundOrderEq.Thms`. Given the rule exclusion
+`hRo` and derivation `h`, use
+
+```lean
+SSA.SC.Std.CDerOn.effR_eq_std
+  SSA.RunEffects.DetSeq.standard SSA.RunEffects.DetLoop.standard hRo h
+```
+
+These independent [sequencing](deterministic-sequencing.md) and
+[feedback](deterministic-loops.md) proofs leave only the rule
+exclusion for the fixed axioms. The author’s signatures are unchanged.
 
 ## Reproduce
 
@@ -51,7 +61,7 @@ promises on the first projection of a pair, then restores them by
 
 ```sh
 m=Silmaril.SSA.KrishnaswamiSoundOrderEq.Thms
-make check CHECK_TARGETS="+$m"
+make check CHECK_TARGETS="+$m +Silmaril.SSA.RunEffects.DetLoop.Thms"
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/krishnaswami/SoundOrderEq.lean
 lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 2 KrishnaswamiSoundOrderEq
 lake env leanchecker --fresh "$m"
