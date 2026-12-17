@@ -1,5 +1,7 @@
 module
 
+public import Silmaril.Dwarf.Info.GnuViews.Width
+
 /-!
 # DWARF 4/5 attribute classes
 
@@ -16,9 +18,10 @@ inductive Version where
   deriving DecidableEq, Repr
 
 /-- GNU flags are opt-in. `gnuViews` additionally retains two v5 raw
-view attributes. Their applicability and destinations require separate checks. -/
+view attributes. `gnuViewsWide` permits four fixed entry-view widths.
+Applicability and destinations require separate checks. -/
 inductive Profile where
-  | standard | gnuFlags | gnuViews
+  | standard | gnuFlags | gnuViews | gnuViewsWide
   deriving DecidableEq, Repr
 
 /-- Section pointers distinguish destination tables even when encoded by the same form. -/
@@ -75,7 +78,7 @@ def baselineClasses (p : Profile) (v : Version) (name : Nat) : List Class :=
 /-- GNU view offsets point into the location-list section. This class
 carries no assertion about a list start or about the bytes there. -/
 def classes (p : Profile) (v : Version) (name : Nat) : List Class :=
-  if p = .gnuViews then
+  if p = .gnuViews ∨ p = .gnuViewsWide then
     if v = .v5 ∧ name = 0x2137 then [.loclistsptr]
     else if v = .v5 ∧ name = 0x2138 then [.constant]
     else baselineClasses .gnuFlags v name
@@ -101,7 +104,9 @@ def formClasses (v : Version) (form : Nat) : List Class :=
 
 /-- Disambiguate a section offset using the attribute name. -/
 def attributeClass (p : Profile) (v : Version) (name form : Nat) : Option Class :=
-  if p = .gnuViews ∧ ((name = 0x2137 ∧ form ≠ 0x17) ∨ (name = 0x2138 ∧ form ≠ 0x0b)) then
+  if (p = .gnuViews ∧ ((name = 0x2137 ∧ form ≠ 0x17) ∨ (name = 0x2138 ∧ form ≠ 0x0b))) ∨
+      (p = .gnuViewsWide ∧ ((name = 0x2137 ∧ form ≠ 0x17) ∨
+        (name = 0x2138 ∧ GnuViews.Width.ofForm form = none))) then
     none
   else (classes p v name).find? (formClasses v form).contains
 

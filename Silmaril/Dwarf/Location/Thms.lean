@@ -5,6 +5,7 @@ public import Silmaril.Dwarf.Location.Defs
 public import Silmaril.Dwarf.Location.ByteLists.Thms
 public import Silmaril.Dwarf.Location.RangeLists.Thms
 public import Silmaril.Dwarf.Location.GnuViews.Thms
+public import Silmaril.Dwarf.Location.GnuClient.Thms
 import Silmaril.Proofs.Dwarf.Location.Evaluation
 import Silmaril.Proofs.Dwarf.Location.Correspondence
 import Silmaril.Proofs.Dwarf.Location.Selection

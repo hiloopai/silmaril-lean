@@ -14,6 +14,9 @@ Silmaril added the compatibility theorems below and the
 fourteen thread and lock laws hold on runs. For the first time this supplies
 outer law satisfaction for the standard run equality.
 
+The next release proves [erasure on the atomic stage](krishnaswami-atomic-erasure.md)
+using this calculus.
+
 ## Which names to use
 
 | Meaning | Earlier release | This release |

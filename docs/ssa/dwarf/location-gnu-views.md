@@ -25,6 +25,11 @@ addresses and excludes every view at `later`.
 
 ## Bind the two byte streams
 
+For a single CU whose GNU packets cover the contribution, the
+[whole-section client](location-gnu-client.md) derives the DIE
+association and prefix from the three sections. For other layouts,
+use the following explicit inputs.
+
 1. Obtain both section-relative offsets, the CU, the initial address
    and the location-list contribution independently. Validate the
    DIE, companion fields and association with the intended local

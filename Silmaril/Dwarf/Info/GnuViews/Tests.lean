@@ -61,7 +61,7 @@ example : attributeClass .gnuViews .v4 0x2137 0x17 = none := by decide +kernel
 example : attributeClass .gnuViews .v4 0x2138 0x0b = none := by decide +kernel
 example : attributeClass .gnuViews .v5 0x2134 0x19 = some .flag := by decide +kernel
 
-example {p e src obj sp idx u d a} (old : p ≠ Profile.gnuViews)
+example {p e src obj sp idx u d a} [GnuViews.Original p] (old : p ≠ Profile.gnuViews)
     (trace : Traversal.Complete p e src obj sp idx) (hu : u ∈ idx.units)
     (hd : d ∈ u.entries) (ha : a ∈ d.attrs) :
     ¬ (a.name = 0x2137 ∨ a.name = 0x2138) :=

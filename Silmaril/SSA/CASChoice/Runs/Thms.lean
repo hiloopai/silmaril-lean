@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.CASChoice.Runs.Defs
 import Silmaril.Proofs.SSA.CASChoice.Runs
+import Silmaril.Proofs.SSA.CASChoice.Toss
 
 /-! Operational equality for Neel Krishnaswami's §6 example, with the
 entire incoming history memory as frame. No typing premises. -/
@@ -65,5 +66,21 @@ theorem cas_clean (h : RPoolExitsV (machine A) (casPool A, Views.init V) m B b U
     n = m ∧ Disjoint B (supp (𝔸 := A) m) ∧ V ≤ U ∧ Disjoint B (supp (𝔸 := A) V) ∧
       ∃ l ∈ B, ∃ t : ℕ, 0 < t ∧ U = V.set l t :=
   Flip.clean (Flip.supported fun π w => ((tested A).equiv none π w).symm) (cas_run.1 h)
+
+variable {X : Type} [Nominal A X] {f : Bit → X} {x : X}
+
+omit [Infinite A] in
+theorem toss_supported (fixed : ∀ (π : FinPerm A) b, π • f b = f b) :
+    HasSupp (toss (A := A) f) :=
+  Proofs.toss_supported fixed
+
+theorem toss_isolated (hs : HasSupp (toss (A := A) f)) (V : RA.View A) (m : Mem A) :
+    Flip.Isolated (St.init (toss f), Views.init V) m :=
+  Proofs.toss_isolated hs V m
+
+theorem toss_exits (hs : HasSupp (toss (A := A) f)) :
+    RPoolExitsV (Atomic.mach A) (St.init (toss f), Views.init V) m B x U n ↔
+      B = ∅ ∧ U = V ∧ n = m ∧ ∃ b, x = f b :=
+  Proofs.toss_exits hs
 
 end SSA.CASChoice

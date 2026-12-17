@@ -8,6 +8,7 @@ import Silmaril.Proofs.SSA.CASWinners.Flip.Total
 import Silmaril.Proofs.SSA.CASWinners.Flip.Support
 import Silmaril.Proofs.SSA.CASWinners.Flip.Exits
 import Silmaril.Proofs.SSA.CASWinners.Flip.Forks
+import Silmaril.Proofs.SSA.CASWinners.Flip.Isolated
 
 /-! Silmaril proofs of the `flip_cas` calculation in §6 of Neel
 Krishnaswami’s `notes/concurrent/ra/cas.md`, *ssa-v2*. -/
@@ -76,6 +77,12 @@ theorem clean (support : HasSupp (program out))
     n = m ∧ Disjoint B (supp (𝔸 := A) m) ∧ V ≤ U ∧ Disjoint B (supp (𝔸 := A) V) ∧
       ∃ l ∈ B, ∃ t : ℕ, 0 < t ∧ U = V.set l t :=
   Proofs.clean support run
+
+/-- The prefix joins all children and restores the empty thread and lock
+registries before exposing any return to a continuation. -/
+theorem isolated (hs : HasSupp (program out)) (V : RA.View A) (m : Mem A) :
+    Isolated (St.init (program out), Views.init V) m :=
+  Proofs.isolated hs V m
 
 /-- Every exiting schedule can run with an equivariant continuation
 installed. Main reaches the continuation with exactly the original

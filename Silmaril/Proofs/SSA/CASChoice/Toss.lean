@@ -134,4 +134,16 @@ theorem toss_total (ht : HasSupp (toss (A := A) f)) (m : Mem A) (V : RA.View A) 
     · exact Tree.bot_ne_ret _ (main_only (Tree.finSupp_ret (f b)) bot).2
     · exact ret_no_step hs
 
+theorem toss_isolated (hs : HasSupp (toss (A := A) f)) (V : RA.View A) (m : Mem A) :
+    Flip.Isolated (St.init (toss f), Views.init V) m := by
+  refine .more ?_ ⟨_, _, St.tree_init_main hs,
+    St.enabledT_node _ Sum.inl_ne_inr Sum.inl_ne_inr Sum.inl_ne_inr⟩
+    (action_no_fault hs ((RAV.step_flip PUnit.unit V m).trans_ne (Option.some_ne_none _))) ?_
+  · intro i t h
+    rw [(main_only hs h).2]
+    exact .act
+  · intro _ _ _ s
+    obtain ⟨_, _, rfl, rfl⟩ := step hs s
+    exact .ret
+
 end SSA.CASChoice.Proofs

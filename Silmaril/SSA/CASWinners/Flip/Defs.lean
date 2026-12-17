@@ -57,4 +57,21 @@ inductive Counted : St A (Atomic.asig A) X × Views A → Mem A → Finset A →
     RPoolStep (Atomic.mach A) c m B c' m' → Counted c' m' C x V n k →
     Counted c m (B ∪ C) x V n (writes m m' + k)
 
+/-- Before reaching its return, the prefix uses only atomic-machine
+actions, fork, join and stop. In particular no child returns a value. -/
+inductive Head : Program A X → Prop where
+  | act {k v κ} : Head (Tree.node ⟨.inl k, v⟩ κ)
+  | fork {κ} : Head (Tree.node ⟨.inr .fork, PUnit.unit⟩ κ)
+  | join {a κ} : Head (Tree.node ⟨.inr .join, a⟩ κ)
+  | stop {κ} : Head (Tree.node ⟨.inr .stop, PUnit.unit⟩ κ)
+
+/-- A well-founded fork/join prefix, with a singleton pool at return.
+There is an enabled thread at each nonterminal state. -/
+inductive Isolated : St A (Atomic.asig A) X × Views A → Mem A → Prop where
+  | ret {V x m} : Isolated (St.init (Tree.ret x), Views.init V) m
+  | more {σ vs m} (heads : ∀ i t, σ.tree i = some t → Head t)
+      (enabled : ∃ i, σ.Enabled i) (safe : ¬ RPoolFault (Atomic.mach A) (σ, vs) m)
+      (next : ∀ B d n, RPoolStep (Atomic.mach A) (σ, vs) m B d n → Isolated d n) :
+      Isolated (σ, vs) m
+
 end SSA.CASWinners.Flip

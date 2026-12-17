@@ -8,6 +8,15 @@ public import Silmaril.Dwarf.Info.Traversal.Defs
 @[expose] public section
 namespace Silmaril.Dwarf.Info.GnuViews
 
+/-- Domain of the original exact-form theorems. Concrete clients of
+the three original profiles infer this witness automatically. -/
+class Original (p : Profile) : Prop where
+  narrow : p ≠ .gnuViewsWide
+
+instance : Original .standard := ⟨by decide⟩
+instance : Original .gnuFlags := ⟨by decide⟩
+instance : Original .gnuViews := ⟨by decide⟩
+
 /-- Opaque GNU data and its companion on the same DIE. No section
 contents, location list, line row or resolved DIE is implied. -/
 inductive Pair where
