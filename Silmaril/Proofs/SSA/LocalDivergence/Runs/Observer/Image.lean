@@ -82,35 +82,36 @@ theorem same_image_sound :
   exact ⟨known, middle, back.sound_back H.hW H.hM H.hE H.hI H.hsem (Finset.Subset.refl D) vy
     (FMap.val_insert_self _ _ _) known (fits _).2 (stopOk_empty _) (by rwa [Cfg.setThr_setThr])⟩
 
-include hf sq base sx sy mx my image ht hk hs in
-private theorem via_image (yes : DivAt I.Mt T.sem E D σ q z) :
-    DivAt I.Mt T.sem E D (σ.setThr t (Tree.dagger c y) p) q z := by
+include hf sq base sx mx ht hk hs in
+theorem projection_divAt :
+    DivAt I.Mt T.sem E D σ q z ↔ DivAt I.Mt T.sem E D (σ.setThr t (Tree.dagger c' (τ x)) p) q z := by
   let H := restrict_square he hi hw hl sq
   have st := hasStart_here (X := X) ht hk hs.here.fits
   have part := (Cfg.supports_thr hk.pool ht).2.2
-  obtain ⟨_, middle, _⟩ := same_image_sound he hi hw hl sq base sx sy mx my image ht hk hs
-  have forward := Pool.RunLimit.divAt_setThr H.toUnifHypR H.round hf base
-    (Machine.supports_ret_of_supp sx) ⟨⟨mx, st⟩, part⟩ ht hk middle yes
-  have back := reverse he hi hw hl sq base (Machine.supports_ret_of_supp sy) ⟨⟨my, st⟩, part⟩
-  rw [← image] at back
-  have target := back.shows.replace H.hW H.hM H.hE H.hI H.hsem back.valid'.sup (Finset.Subset.refl D)
+  have mem : (x, p) ∈ Machine.namesPost (admitted T J) D := ⟨⟨mx, st⟩, part⟩
+  have arg := Machine.supports_ret_of_supp (S := thrSigF 𝔸 T.Fml I.sig) sx
+  obtain ⟨_, middle, _⟩ := same_image_sound he hi hw hl sq base sx sx mx mx rfl ht hk hs
+  refine ⟨Pool.RunLimit.divAt_setThr H.toUnifHypR H.round hf base arg mem ht hk middle, fun yes => ?_⟩
+  have back := reverse he hi hw hl sq base arg mem
+  have cmp := back.shows.replace H.hW H.hM H.hE H.hI H.hsem back.valid'.sup (Finset.Subset.refl D)
     (FMap.val_insert_self _ _ _) (hk.setThr ht back.valid.sup) middle (stopOk_empty _)
-  simpa only [Cfg.setThr_setThr] using target.2.2.1 z forward
+  simpa only [Cfg.setThr_setThr, Cfg.setThr_self ht] using cmp.2.2.1 z yes
 
 include hf sq base sx sy mx my image ht hk hs in
 theorem same_image_divAt :
     DivAt I.Mt T.sem E D σ q z ↔ DivAt I.Mt T.sem E D (σ.setThr t (Tree.dagger c y) p) q z := by
-  refine ⟨via_image he hi hw hl hf sq base sx sy mx my image ht hk hs, fun yes => ?_⟩
   obtain ⟨k, _, s⟩ := same_image_sound he hi hw hl sq base sx sy mx my image ht hk hs
-  have win := via_image he hi hw hl hf sq base sy sx my mx image.symm (FMap.val_insert_self _ _ _) k s yes
-  rwa [Cfg.setThr_setThr, Cfg.setThr_self ht] at win
+  have left := projection_divAt (z := z) he hi hw hl hf sq base sx mx ht hk hs
+  have right := projection_divAt (z := z) he hi hw hl hf sq base sy my (FMap.val_insert_self _ _ _) k s
+  rw [← image, Cfg.setThr_setThr] at right
+  exact left.trans right.symm
 
 include hf sq base sx in
 theorem equation_of_joinedBatches (joined : Pool.UniformSwap.JoinedBatches J c)
     (e : (x, p) ∈ Machine.namesPost J D) :
     (EqSemRuns.pool T he hi hw hl).Rel (Machine.namesPost Q) (fun _ => ∅) D
       (Tree.dagger c x) (Tree.dagger c' (τ x)) p := by
-  rcases _root_.SSA.Designated.Ref.RunLimit.alternative he hi hw hl hf sq base (Machine.supports_ret_of_supp sx) e with win | ⟨_, _, live⟩
+  rcases alternative he hi hw hl hf sq base (Machine.supports_ret_of_supp sx) e with win | ⟨_, _, live⟩
   · exact win
   exact (joined.not_recurs live).elim
 

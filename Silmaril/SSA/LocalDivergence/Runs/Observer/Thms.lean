@@ -59,6 +59,13 @@ theorem equation_of_joinedBatches (joined : Pool.UniformSwap.JoinedBatches J c)
       (Tree.dagger c x) (Tree.dagger c' (τ x)) p :=
   Proofs.equation_of_joinedBatches he hi hw hl hf sq base sx joined e
 
+include hf sq base sx mx ht hk hs in
+/-- In a sound source pool, the semantic square alone compares the
+endpoint observations of the source loop and the projected loop. -/
+theorem projection_divAt :
+    DivAt I.Mt T.sem E D σ q z ↔ DivAt I.Mt T.sem E D (σ.setThr t (Tree.dagger c' (τ x)) p) q z :=
+  Proofs.projection_divAt he hi hw hl hf sq base sx mx ht hk hs
+
 include hf sq base sx sy mx my image ht hk hs in
 /-- Divergence at exactly the same observer state in the two pools.
 No restriction on the forks or the map. -/
