@@ -128,6 +128,8 @@ and `roInv`. In a separate derivation, `chosenTotal` applies
 `soundIn` directly to the jump with **any** moded safety whose
 partial relation is `scRuns`. It uses `partialRuns` and keeps
 `roInv` enabled, excluding `law`, `det` and `fixUnif`.
+`hereditaryJump` instantiates it at `scRunsTotClSafety`, using
+T⇓ throughout that derivation.
 The [audit][audit] checks public owners, old and new types, direct
 proof dependencies and transitive axioms.
 
@@ -135,7 +137,8 @@ proof dependencies and transitive axioms.
 m=Silmaril.SSA.KrishnaswamiSoundIn.Thms
 s=Silmaril.SSA.KrishnaswamiStep2.Std
 le=Silmaril.SSA.KrishnaswamiEqEffect.Generic.Calculus.Conc.Le.Thms
-make check CHECK_TARGETS="+$m +$s.SoundRunsOrderLaws.Thms +$s.Le.Thms +$le"
+cl=Silmaril.SSA.KrishnaswamiHereditaryLaws.Conc.TotClSafety.Thms
+make check CHECK_TARGETS="+$m +$s.SoundRunsOrderLaws.Thms +$s.Le.Thms +$le +$cl"
 lake env lean -DwarningAsError=true tests/ssa/krishnaswami/SoundIn.lean
 lake env lean -DwarningAsError=true --run tests/ssa/krishnaswami/SoundInAudit.lean
 lake env leanchecker --fresh "$m"

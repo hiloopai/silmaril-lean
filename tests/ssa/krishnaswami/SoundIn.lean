@@ -1,6 +1,7 @@
 module
 
 import Silmaril.SSA.KrishnaswamiSoundIn.Thms
+import Silmaril.SSA.KrishnaswamiHereditaryLaws.Conc.TotClSafety.Thms
 import Silmaril.SSA.KrishnaswamiStep2.Std.SoundRunsOrderLaws.Thms
 import Silmaril.SSA.KrishnaswamiStep2.Std.Le.Thms
 import Silmaril.SSA.KrishnaswamiEqEffect.Generic.Calculus.Conc.Le.Thms
@@ -128,6 +129,12 @@ theorem chosenTotal (𝒮 : Specified.Ref.Safety.Moded T (specs ℕ).lift)
     (fun _ h => (h.1 rfl).elim) (fun b _ => order b (by simp [rules]))
     (fun _ h => (h.2.1 rfl).elim) (fun _ h => (h.2.2 rfl).elim)
     (fun b _ => unifN b (by simp [rules])) (fun _ _ => hr) (partialRuns 𝒮 alg hp) d
+
+-- The induction itself uses hereditary safety at every total premise.
+theorem hereditaryJump :
+    (SSA.Ref.scTotCl T).ValidReg out jump pre ∧ V4b3f8f5b.SC.CEffRegR out jump pre Fx.one :=
+  chosenTotal (SSA.Ref.scRunsTotClSafety SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1
+    SSA.Std.localActD16 specs_valid) rfl
 
 end
 end SSA.SoundInClient
