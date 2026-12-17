@@ -108,6 +108,15 @@ the relevant rules enabled, the next step is to prove
 Thus this revision proves step (1) of §7.12. It does not discharge
 the hereditary law and determinism premises or establish all of (P6).
 
+Krishnaswami takes the next step at
+`aa55df56b101537cecd84b3411535fad12ca07fb`, outside this port.
+See `lean/SSA/SC/Conc/TotClSound.lean` and
+`lean/SSA/SC/Std/TotCl.lean` at that revision.
+`detSoundOrderIn_totCl_std` supplies determinism.
+`satOrderIn_totCl_std` assumes `TotClLocalEnds`, and
+`CDerOn.sound_std_totCl` also assumes uniformity wherever
+`fixUnif` is enabled.
+
 ## Reproduce the checks
 
 The [independent client][client] projects a paired continuation and
