@@ -28,6 +28,8 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩} {𝓔 : CEffAlg T}
   {Sg : Specs I.toInterpretation} {Ax : CAx T}
 
+/-- Interpret partial typings by validity on runs and total typings by total safety.
+The premises about effects and equality reflect the enabled rules. -/
 theorem CDerOn.soundRuns (E : Bool → EqSem T) {Es : EffSem I} {R : Bool → CRuleD16 → Prop}
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hL : ∀ a, I.mach.LocalAct a)
@@ -59,6 +61,7 @@ theorem CDerOn.semIn_runs {j : CJudg T 𝓔} (h : CDerOn Sg.lift 𝓔 Ax R j) :
     j.SemInSeg (Specified.Ref.scRunsSafety hE hI hW1 hL hSg) (fun _ => EqSem.ofSafe T hE hW1) Es :=
   Vff77e904.Ref.CDerOn.semIn_runs hE hI hW1 hL hSg hG hA1 hR hR' h.toPrevious
 
+/-- A region typed in either mode without the inner equation-to-effect rules is valid on runs. -/
 theorem CDerOn.reg_validRuns {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {μ : Mode}
     {L : LTyR T.parts Γ l} {r : CTm T Γ ξ l .reg} {P : CAssn T Γ} {ε : 𝓔.E Γ}
     (h : CDerOn Sg.lift 𝓔 Ax R (.reg μ L r P ε)) : (scRuns T).ValidReg L r P :=

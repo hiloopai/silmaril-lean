@@ -28,6 +28,8 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩} {Sg : Specs I.toInterpretation}
   {𝓔 : CEffAlg T} {Ax : CAx T}
 
+/-- Recover safety and the effect clause on runs with equation-to-effect rules enabled.
+Read-only framing is excluded at both flags. -/
 theorem CDerOn.effR_eq {R : Bool → CRuleD16 → Prop}
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hL : ∀ a, I.mach.LocalAct a) (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f))

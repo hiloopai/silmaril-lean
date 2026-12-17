@@ -47,9 +47,11 @@ theorem CDerOn.ctxEq_inner (h𝓔 : 𝓔.ActValid) {R : Bool → CRuleD16 → Pr
     SSA.Pool.Fill.CtxEqRev I.Mt T.sem (regTy L P) ∅ (regFill r) (regFill r') :=
   Vff77e904.Ref.CDerOn.ctxEq_inner hE hI hW1 hL hSg hAx h𝓔 hA1 h.toPrevious
 
+/-- Use the four-clause pool semantics for a thread equation in programs with holes. -/
 theorem CDerOn.ctxEq_thrS (h𝓔 : 𝓔.ActValid) {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif)
     (h : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L r r' P)) :

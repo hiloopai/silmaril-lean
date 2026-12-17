@@ -44,7 +44,8 @@ omit [Nonempty T.Fml] in
 of the equality of pools on runs. -/
 theorem CCtxDer.pool_plug_of_eq_thr (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
@@ -59,7 +60,8 @@ theorem CCtxDer.pool_plug_of_eq_thr (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRu
 fault. -/
 theorem CCtxDer.out_eq_of_eq_thr (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
@@ -75,7 +77,8 @@ theorem CCtxDer.out_eq_of_eq_thr (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD
 hypotheses of `CCtxDer.out_eq_of_eq_thr`. -/
 theorem CDerOn.ctxEqAt_thr (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) : SC.CtxEqAt Sg 𝓔 Ax R' L' P' r r' :=
@@ -86,7 +89,8 @@ theorem CDerOn.ctxEqAt_thr (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 →
 of `CCtxDer.out_eq_of_eq_thr`. -/
 theorem CCtxDer.out_er_eq_of_eq_thr (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}

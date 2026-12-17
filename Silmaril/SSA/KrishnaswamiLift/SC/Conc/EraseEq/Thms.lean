@@ -71,10 +71,12 @@ theorem CDerOn.erase_reg {r : CTm T Γ ξ l .reg} {u : LTm S ξ.ctx l .reg} {P :
 theorem CDerOn.erase_lab {k : S.LTy} {t : CTm T Γ ξ l (.lab k)} {u : LTm S ξ.ctx l (.lab k)}
     {M : LTyR T.parts Γ k} (h : CDerOn Sg.lift 𝓔 Ax R (.lab μ L t M)) (hν : Mode.Below ν μ)
     (hu : t.erase = some u) :
-    CDer Sg.lift 𝓔 Ax (.eqLab b L t (Designated.LTm.embAt T ξ u) M) ∧ CDerOn Sg.lift 𝓔 Ax R (.lab ν L (Designated.LTm.embAt T ξ u) M) :=
+    CDer Sg.lift 𝓔 Ax (.eqLab b L t (Designated.LTm.embAt T ξ u) M) ∧
+      CDerOn Sg.lift 𝓔 Ax R (.lab ν L (Designated.LTm.embAt T ξ u) M) :=
   CDerOn.follows_steps_lab hS hI hE hE' hP CTm.ObsDiscard.substClosed
     (CTm.ObsDiscard.follows hS hI hE hE') h hν (CTm.erase_steps hu)
 
+/-- Successful erasure yields equality in programs with holes on the thread machine. -/
 theorem CDerOn.erase_ctxEq [Nonempty T.Fml] (hEq : I.mach.Equivariant) (hNI : I.mach.NoInvent)
     (hW1 : NomSepAlg.W1 𝔸 W) (hLoc : ∀ a, I.mach.LocalAct a)
     (hSg : ∀ f, (Sg.sp f).Valid (Sg.fresh f)) (h𝓔 : 𝓔.ActValid) (hA1 : 𝓔.NoAcquire1)

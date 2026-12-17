@@ -51,6 +51,8 @@ theorem CEq.sound_inner (E : EqSem T) (hA1 : 𝓔.NoAcquire1) (hLaw : Vff77e904.
     j.Holds E :=
   Vff77e904.Ref.CEq.sound_inner hE hI hW1 hL hSg hG E hA1 hLaw hK hDet hU (CEq.toPrevious h)
 
+/-- Interpret a restricted equation with one equality at both flags. Effect preservation
+is required if an inner equation-to-effect rule is enabled. -/
 theorem CDerOn.eq_sound_of (E : EqSem T) (hLaw : Vff77e904.SC.EqSem.Sat E Es 𝓔 Ax b) {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
     (hK : R false .eqEffectReg ∨ R false .eqEffectLab → E.KeepsEff Es)

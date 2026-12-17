@@ -41,7 +41,8 @@ that does not stop, at each part of the precondition: the hypothesis `hEqR` of `
 hypotheses are those of `CDerOn.sem_pool_seg`, and that no action blocks. -/
 theorem CDerOn.leRet_eqReg_false {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif)
     {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {r r' : CTm T Γ ξ l .reg}
@@ -54,7 +55,8 @@ theorem CDerOn.leRet_eqReg_false {R : Bool → CRuleD16 → Prop}
 of each exit: the hypothesis `hEqL` of `CDerOn.effR`. -/
 theorem CDerOn.leRet_eqLab_false {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif)
     {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {L : LTyR T.parts Γ l} {t t' : CTm T Γ ξ l (.lab k)}

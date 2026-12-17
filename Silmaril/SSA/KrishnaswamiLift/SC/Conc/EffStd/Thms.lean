@@ -39,6 +39,8 @@ theorem CDerOn.valid_std {Sg : Specs I.toInterpretation} (hE : I.mach.Equivarian
     (h : CDerOn Sg.lift 𝓔 Ax R j) : j.ValidSeg (EffSem.std hE hI hW1 hL) :=
   Vff77e904.Ref.CDerOn.valid_std hE hI hW1 hL hSg h𝓔 hA1 hR hR' h.toPrevious
 
+/-- With all rules enabled, recover safety and the standard effect predicates from an
+inner equality that satisfies the laws, preserves effects and supports determinacy and uniformity. -/
 theorem CDer.valid_std {Sg : Specs I.toInterpretation} (hE : I.mach.Equivariant)
     (hI : I.mach.NoInvent)
     (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a)

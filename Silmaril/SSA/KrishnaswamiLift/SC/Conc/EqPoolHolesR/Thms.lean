@@ -39,9 +39,12 @@ variable (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 �
 
 include hE hI hW1 hL hSg h𝓔 hAx
 
+/-- Interpret inner equations by equality at a type and thread equations by pool equality
+on runs. The thread rule obligations depend on the enabled rules. -/
 theorem CDerOn.sem_pool_seg {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif) {j : CJudg T 𝓔}
     (h : CDerOn Sg.lift 𝓔 Ax R j) :
@@ -53,7 +56,8 @@ theorem CDerOn.sem_pool_seg {R : Bool → CRuleD16 → Prop}
 the rules `R` holds of the equality of pools on runs, under the hypotheses of `CDerOn.sem_pool_seg`. -/
 theorem CDerOn.eq_sound_pool_thr_seg {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif) {j : CEqJ T}
     (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg true j)) : j.Holds (Designated.SC.EqSem.poolR T hE hI hW1 hL) :=
@@ -64,16 +68,20 @@ theorem CDerOn.eq_sound_pool_thr_seg {R : Bool → CRuleD16 → Prop}
 at each part of the precondition, under the hypotheses of `CDerOn.sem_pool_seg`. -/
 theorem CDerOn.poolEqAt_thr_seg {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif)
     (h : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L r r' P)) :
     CValidReg L r P ∧ CValidReg L r' P ∧ Designated.SC.PoolEqAtR r r' P :=
   Vff77e904.Ref.CDerOn.poolEqAt_thr_seg hE hI hW1 hL hSg h𝓔 hAx hA1 hLaw hDet hU h.toPrevious
 
+/-- A thread equation gives equality of scheduler outcomes in programs with holes,
+using the hypotheses on pool equality on runs. -/
 theorem CDerOn.ctxEq_thr_seg [Nonempty T.Fml] {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif)
     (h : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L r r' P)) :
@@ -97,7 +105,8 @@ theorem CDerOn.ctxEqR_inner_seg {R : Bool → CRuleD16 → Prop}
 /-- **(T3) for `out⁺`, with the laws of threads**, under the hypotheses of `CDerOn.sem_pool_seg`. -/
 theorem CDerOn.ctxEqR_thr_seg {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.poolR T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.poolR T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.poolR T hE hI hW1 hL).Unif)
     (h : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L r r' P)) :

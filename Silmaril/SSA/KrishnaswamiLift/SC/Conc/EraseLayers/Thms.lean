@@ -31,12 +31,14 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {Γ' : Ctx S} {ξ' : Comp Γ'} {l' : S.LTy} {L' : LTyR T.parts Γ' l'} {P' : CAssn T Γ'}
   {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l} {P : CAssn T Γ}
 
+/-- Swap the two outcomes and their fault-freedom proofs in every test. -/
 theorem _root_.SSA.V2cf150ea.SC.CtxEqAt.symm {R : Bool → CRuleD16 → Prop} {r r' : CTm T Γ' ξ' l' .reg}
     (h : SC.CtxEqAt Sg 𝓔 Ax R L' P' r r') : SC.CtxEqAt Sg 𝓔 Ax R L' P' r' r :=
   fun hC γ _ _ _ _ hp hj => by
     obtain ⟨h1, h2, h3⟩ := h hC γ hp hj
     exact ⟨h1.symm, h3, h2⟩
 
+/-- Compose comparisons in the same test and retain fault freedom of both endpoints. -/
 theorem _root_.SSA.V2cf150ea.SC.CtxEqAt.trans {R : Bool → CRuleD16 → Prop} {r r' r'' : CTm T Γ' ξ' l' .reg}
     (h : SC.CtxEqAt Sg 𝓔 Ax R L' P' r r') (h' : SC.CtxEqAt Sg 𝓔 Ax R L' P' r' r'') :
     SC.CtxEqAt Sg 𝓔 Ax R L' P' r r'' :=
@@ -126,7 +128,8 @@ theorem CDerOn.ctxEqAt_inner (h𝓔 : 𝓔.ActValid)
 `CCtxDer.out_eq_of_eq_thrS`. -/
 theorem CDerOn.ctxEqAt_thrS (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) : SC.CtxEqAt Sg 𝓔 Ax R' L' P' r r' :=
@@ -153,7 +156,8 @@ theorem CCtxDer.out_er_eq_of_eq_inner (h𝓔 : 𝓔.ActValid)
 `CCtxDer.out_eq_of_eq_thrS`. -/
 theorem CCtxDer.out_er_eq_of_eq_thrS (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}

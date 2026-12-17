@@ -61,6 +61,8 @@ variable
 
 include hAx
 
+/-- Plugging preserves equality at a type even with equation-to-effect rules enabled,
+provided valid axiom instances respect equality at the type. -/
 theorem CCtxDer.teqAt_plug (h𝓔 : 𝓔.ActValid) {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) {r r' : CTm T Γ' ξ' l' .reg}
     (he : TEqAt L' r r' P') {C : CCtx T Γ' ξ' l' Γ ξ l .reg}
@@ -138,6 +140,8 @@ theorem CCtxDer.out_eq_of_teqAt (h𝓔 : 𝓔.ActValid)
       ¬ I.Mt.withSched.Faults (run (St.init (Tree.forget ((C.plug r).den γ)))) w :=
   Vff77e904.Ref.CCtxDer.out_eq_of_teqAt hE hI hW1 hL hSg hAx h𝓔 hA1 he hC.toPrevious γ hp hj
 
+/-- An inner equation gives the same scheduler outcomes when plugged into an admitted
+context, without a hypothesis about the thread laws. -/
 theorem CCtxDer.out_eq_of_eq_inner (h𝓔 : 𝓔.ActValid)
     {R R' : Bool → CRuleD16 → Prop} (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
     (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1) {r r' : CTm T Γ' ξ' l' .reg}
@@ -150,9 +154,12 @@ theorem CCtxDer.out_eq_of_eq_inner (h𝓔 : 𝓔.ActValid)
   Vff77e904.Ref.CCtxDer.out_eq_of_eq_inner hE hI hW1 hL hSg hAx h𝓔 hA1 hA1' he.toPrevious hC.toPrevious γ hp
     hj
 
+/-- Use the four-clause pool semantics for a thread equation and compare the outcomes
+of its two plugs. The context may use a different set of rules. -/
 theorem CCtxDer.out_eq_of_eq_thrS (h𝓔 : 𝓔.ActValid) {R R' : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1) (hA1' : ∀ b, R' b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {r r' : CTm T Γ' ξ' l' .reg}
     (he : CDerOn Sg.lift 𝓔 Ax R (.eqReg true L' r r' P')) {C : CCtx T Γ' ξ' l' Γ ξ l .reg}

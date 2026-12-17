@@ -37,8 +37,11 @@ variable (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 �
 
 include hE hI hW1 hL hSg h𝓔 hAx
 
+/-- Use equality at a type for inner equations and four-clause pool equality for thread
+equations. Only the enabled thread laws, determinacy and uniformity require pool hypotheses. -/
 theorem CDerOn.sem_poolS {R : Bool → CRuleD16 → Prop} (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {j : CJudg T 𝓔}
     (h : CDerOn Sg.lift 𝓔 Ax R j) :
@@ -76,9 +79,12 @@ theorem CDerOn.poolEqAtS_inner {R : Bool → CRuleD16 → Prop}
     CValidReg L r P ∧ CValidReg L r' P ∧ Designated.SC.PoolEqAt r r' P :=
   Vff77e904.Ref.CDerOn.poolEqAtS_inner hE hI hW1 hL hSg h𝓔 hAx hA1 h.toPrevious
 
+/-- A thread equation holds for four-clause pool equality when it supports the enabled
+thread rules. The inner equation-to-effect rules may be used. -/
 theorem CDerOn.eq_sound_poolS_thr {R : Bool → CRuleD16 → Prop}
     (hA1 : ∀ b, R b .acquire1 → 𝓔.NoAcquire1)
-    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL) (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
+    (hLaw : R true .law → Vff77e904.SC.EqSem.Sat (Designated.SC.EqSem.pool T hE hI hW1 hL)
+      (EffSem.std hE hI hW1 hL) 𝓔 Ax true)
     (hDet : R true .det → (Designated.SC.EqSem.pool T hE hI hW1 hL).DetSound (EffSem.std hE hI hW1 hL))
     (hU : R true .fixUnif → (Designated.SC.EqSem.pool T hE hI hW1 hL).Unif) {j : CEqJ T}
     (h : CDerOn Sg.lift 𝓔 Ax R (Vff77e904.Ref.CEqJ.judg true j)) : j.Holds (Designated.SC.EqSem.pool T hE hI hW1 hL) :=
