@@ -41,6 +41,9 @@ on the runs being compared.
 
 ## What the bridge needs
 
+For [standard heap equations and observe-discard](standard-laws-on-runs.md),
+it suffices to test first-segment agreement on parts admitting a fitting start.
+
 For deterministic base lifts, [one common nominal exit](common-exit.md)
 suffices to construct the agreement used by the bridge under the
 machine laws stated there.
