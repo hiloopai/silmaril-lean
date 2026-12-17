@@ -36,7 +36,9 @@ theorem Batch.cut (pub : r.exposed τ) (a : Reply (r.query vis) d τ)
     (eq : (r.word.line i).label = .cont v.root (.inr x) p o) :
     ∃ k : Cut a, k.pos = i ∧ k.side = r.side ∧
       k.image = τ (a.perms (i+1) • x) ∧ k.part = a.perms (i+1) • p ∧ k.token = a.perms (i+1) • o ∧
-      k.continues J (fun u => (sys (model A).Mt (thr A).sem E).Inf (shadow c u)) :=
+      k.continues J (fun u => u.input = a.perms (i+1) • x ∧
+        u.names = (a.cores (i+1)).1 ∪ supp u.input ∧
+        (sys (model A).Mt (thr A).sem E).Inf (shadow c u)) :=
   Proofs.Batch.cut r sq e pub a eq
 
 end SSA.Designated.SC.Std.ScriptOffers
