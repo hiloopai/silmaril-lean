@@ -1,14 +1,21 @@
 # Changing a loop’s representation with a pure map back
 
-[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md)
-gives a derivation by hand in *ssa-v2*, `notes/concurrent/ghost.md`,
-case (b), lines 293–318 at `160b170496130716d9d78849209f18feb0a1a2ce`.
-Only this note changed from `3548d4609196fb85f5663512b73679f7edd3fe5a`.
-Both have Lean tree `32a3dc5f020d880d7877349d0983d1034889f428`.
+**Case (b) is derivable with the typing convention of equations §4.1.**
+For substitution-closed laws, given the typed premises and the common
+exit, exactly one check remains.
+Can the new loop be substituted into the forward map at the old entry?
+Silmaril proves the equivalence for both law tables. **The displayed
+premises alone do not suffice.** One cell gives a counterexample even
+when both premise equations have fully typed endpoints.
 
-Silmaril proves the [syntactic rule with explicit typing premises and
-its five-observation SC counterpart][api]. Neither adds a rule to the
-calculus. The forward map can have effects and several results.
+[Neel Krishnaswami](../../../../NOTICES/KrishnaswamiSSA/README.md)
+gives the argument in *ssa-v2*, `notes/concurrent/ghost.md`, lines
+293–318 at `160b170496130716d9d78849209f18feb0a1a2ce`. Case (b)
+and the typing convention in `notes/concurrent/equations.md` apply
+at the [switch](../krishnaswami-run-order.md) and the
+[renaming of the pool orders](../krishnaswami-pool-orders.md).
+The derivability proofs, the typing test and its counterexample below
+are Silmaril’s. The original terms and rules are unchanged.
 
 ## What to prove at one iteration
 
@@ -21,49 +28,119 @@ map back. In `h.ssubst π`, execution starts with `h`. Let `t` and
 2. At `M'`, run `u` and apply `π` to its backedge only. This must
    equal applying `π` first and running `t`.
 
-Then the old loop `x = fix s t` equals `h` followed by the new
+With the right endpoint typed, the old loop `x = fix s t` equals `h` followed by the new
 loop `y = fix s u`. Uniformity first gives `y = π.ssubst x`.
 Putting `h` in front cancels the round trip. There is no requirement
 that `π` followed by `h` be the identity.
 
-## Choosing a theorem
+## Which premises suffice?
 
-Import `Silmaril.SSA.LoopRetraction.Thms` and use `SSA.LoopRetraction`.
-Both routes check the exit, both bodies, both maps and the two equations.
-The note’s displayed rule leaves the typing of `s` implicit.
+Import `Silmaril.SSA.LoopObservation.Thms` and use `SSA.LoopRetraction`.
+An [`Endpoint`][typing] is a partial typing allowing different
+effect annotations at both interfaces, with the same assertions.
+`Endpoint.of_lab` accepts an ordinary partial typing.
+`TypedEq` packages two such typings and the equation at the specified
+annotations and flag. A bare Lean equation need not supply both typings.
 
-| Evidence | Additional premises | Result |
-| --- | --- | --- |
-| [Guarded derivations][rules] at either equation flag | `Steps R b`, either `fixUnif` or `fixUnifN` with `π.KeepsNames M'`, and the three typings below | `derive` constructs the exact `CDerOn` equation at the same flag, specifications, effects, axiom family and rule selection. |
-| Valid labels and equations in `EqSem.poolR` | Equivariance, no invention of names, W1, locality and `π.KeepsNames M'` | `onRuns` gives mutual comparison including joint deadlock. It needs no syntactic substitution, I0 or assumption that all outer rules are sound. |
+1. Fill in `MapBack` with the five label typings, purity of `π`,
+   the typed round trip and the single-round equation above. The
+   round-trip typing of `h.ssubst π` is implicit in §4.1. No separate
+   typing of either side of the single-round equation is needed.
+2. Check only `Endpoint D L (h.ssubst (.fix s u)) M`.
+3. Apply [`simulation_iff` or `simulationRun_iff`][typed-api] from
+   right to left. Project `.eq` to obtain the literal conclusion with
+   the original rule selection, equation flag, contracts, effects and
+   user axioms. The converse projects the right typing of `TypedEq`.
 
-**Why the typing checks matter.** The equation rules can change effect
-annotations. An equation need not supply separate partial typings at
-the displayed effects. [`Composites`][defs] checks `h.ssubst π`,
-`π.ssubst x` and `h.ssubst y`. The proof keeps a binding explicit
-in the middle, so it never asks for a typing of `h.ssubst (π.ssubst x)`.
+| Proof system | Conditions |
+| --- | --- |
+| `Lockset.Ref.CDerOn` or `RunOrder.Ref.CDerOn` | Use the corresponding `StoupRules`, `Steps R b`, the pure typing rules and `effLab`. Enable `fixUnif`, or `fixUnifN` with `π.KeepsNames M'`. For all rules, `StoupRules.all` takes substitution closure of the laws, which follows from closure of the user axioms. No restriction on `roInv` or either effect transfer. |
+| [Earlier syntactic API][api] | With exact typings, `derive` takes [`Composites`][defs] and needs fewer closure premises. `cancel` works with explicit bindings. [S4][s4] supplies the composites when the two map typings omit `roInv`. |
+| [SC equality on runs][api] | `onRuns` takes valid labels, both semantic equations, equivariance, no invention of names, W1, locality and `π.KeepsNames M'`. It compares all five observations including joint deadlock. No syntactic substitution premise, I0 or global soundness assumption. |
 
-- Supply the three typings directly, including proofs with active
-  read-only invariance. For equations written with explicit bindings,
-  `cancel` needs only the projected typing in addition to those of
-  `x`, `h` and `π`.
-- Alternatively, `Composites.of_noRoInv` builds all three by
-  [concurrent S4][s4]. Only the typings of `h` and `π` need a
-  subset of the target rules excluding `roInv`. Supply `StoupRules`
-  for the target. For all rules, `StoupRules.all` takes substitution
-  closure of the laws. No restriction on the loop bodies is needed.
+**How the intermediate typing is obtained.** A pure path preserves the
+entire input part, including the thread obligation, at its chosen exit.
+`projection` reconstructs a typing using only pure and structural rules,
+even if the original proof uses active invariance. It keeps the exit
+and drops the entry effect guarantees. For an arbitrary effect algebra,
+the grade for joining an unused ghost thread id supplies `Fx.none`.
+Existential hiding removes the id. No thread operation is inserted.
+`Endpoint.erase` and `eraseRun` put the other premises at common
+annotations. S4 can now insert `x` into `π`. Keeping the binding of
+`h` explicit avoids a typing of `h.ssubst (π.ssubst x)`. The equation
+rule `effLab` restores the requested annotations.
 
-Whether the shorter syntactic premises in the note always suffice
-with active `roInv` remains open. These typing tests are sufficient.
-Failure of a test would not exclude every derivation of the equation.
+**Why the name check is on the new entries.** Uniformity runs from
+the second loop to the first. Each name of an admitted new entry must
+occur in the environment, the projected entry or the owned part.
+Purity alone does not imply this. See [Krishnaswami’s theorem][unif],
+the [general counterexample](outer-uniformity.md) and the
+[standard-heap question](run-uniformity.md).
 
-**Why the name check is on the new entries.** Uniformity is used with
-the loops in reverse order. At each admitted new entry the names in
-that entry must occur in the environment, the projected entry or the
-owned part. Purity alone does not imply this condition. See
-[Krishnaswami’s uniformity theorem][unif], the
-[general counterexample](outer-uniformity.md) and the
-[standard-heap tests](uniform-derivations.md).
+## A forward map that needs read-only invariance
+
+In [`Observation.Example`][ex], both entries require a single cell
+holding zero. The exit accepts any part. The projection is identity.
+The forward map observes unit on a cell holding **any** number and
+jumps. Read-only invariance retains the fact that the number was zero.
+`needs_invariance` shows that a partial typing of this map at these
+interfaces requires the rule when the laws are substitution-closed.
+
+- For a body that immediately exits, `success` derives the equation.
+- For a body that first observes unit on a **zero** cell, `premises`
+  and `premisesRun` give both premise equations at either flag, total
+  typings of both maps, exit and bodies, and the harmless intermediate
+  typings. The conclusion fails even as a bare equation.
+
+The second case violates the test in
+[`Observation.necessary` and `necessaryRun`][bound]. At an observation
+the continuation must pass the test for every part in the same reply
+fiber that fits the local frame. The only cell exhausts the heap.
+Replace zero by one. This leaves the first observation enabled but
+defeats the second. `first_round` lets the test pass through either
+uniformity rule. `no_typing` excludes all modes, exits and effect
+algebras. `no_endpoint` also excludes changing the entry effects.
+`no_equation` excludes every historical proof, even with arbitrary
+specifications and user axioms. The revised proofs embed in that
+calculus. No fact about retyping alone is used to exclude equations.
+
+Both programs still agree on runs. The replacement by one belongs to
+the typing test. The actual execution leaves the cell unchanged. This client uses
+Krishnaswami’s standard SC specifications, effects and axioms.
+
+```lean
+module
+import Silmaril.SSA.LoopObservation.Thms
+import Silmaril.SSA.KrishnaswamiRunOrder.Conc.MetaLaw.Thms
+import Silmaril.SSA.KrishnaswamiDesignations.Std.MetaAx.Thms
+
+namespace SSA.LoopRetraction.Observation.Example
+open SSA.Designated.SC.Std
+
+example : RunOrder.Ref.CDer (specs ℕ).lift (eff ℕ) (ax ℕ)
+    (.eqLab true (L ℕ) (immediate ℕ) ((h ℕ).ssubst (immediate ℕ)) (M ℕ)) :=
+  (success (Sg := (specs ℕ).lift) (RunOrder.Ref.CLaw.substClosed ax_substClosed) true).eq.toCDer
+
+example : Premises ℕ (RunOrder.Ref.CDerOn (specs ℕ).lift (eff ℕ) (ax ℕ) Rules) true ∧
+    ¬ RunOrder.Ref.CDer (specs ℕ).lift (eff ℕ) (ax ℕ)
+      (.eqLab true (L ℕ) (loop ℕ) ((h ℕ).ssubst (loop ℕ)) (M ℕ)) :=
+  ⟨premisesRun true, no_equationRun true⟩
+
+example : Designated.SC.CEqLab (RunOrder.SC.Std.poolEq ℕ) (L ℕ) (loop ℕ)
+    ((h ℕ).ssubst (loop ℕ)) (M ℕ) := semantic
+
+end SSA.LoopRetraction.Observation.Example
+```
+
+Save as `Client.lean` and run from the repository root.
+
+```sh
+m=Silmaril.SSA.LoopObservation.Thms
+lake build --wfail +$m +Silmaril.SSA.KrishnaswamiRunOrder.Conc.MetaLaw.Thms +Silmaril.SSA.KrishnaswamiDesignations.Std.MetaAx.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true Client.lean
+lake env leanchecker --fresh $m
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopObservation
+```
 
 ## Worked derivation
 
@@ -124,18 +201,19 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopRetraction
 
 ## Limits of the other two arguments
 
-- **Case (a).** If the forward conversion equals a pure map, the
-  note proposes composing existing congruences with [uniformity][unif].
-  Reverse refinement `LeRet.unif'` has no name guard. Forward
-  `LeRet.unif` and two-way `EquivRet.unif` require it on the source
-  invariant. Both directions retain the stated loop hypotheses.
-- **Case (c).** A store can change the owned part while preserving
-  the compatible frames. Krishnaswami conjectures simulation for
-  a silent, terminating conversion with one result and no thread
-  former, and a one-way result allowing many results. Matching
-  each finite prefix does not construct one infinite run. Eliminating
-  the store from each round, and the proposed connections to hiding
-  and replacement, remain separate problems.
+- **Case (a).** For an effectful conversion equal on runs to a
+  map of entries, [`sim_map` and `sim_map_iff`](run-uniformity.md#a-conversion-equivalent-to-a-map)
+  implement the argument. Here the sufficient name check is on
+  the **old** invariant. An isolation test is exact under the
+  stated safety, support and loop hypotheses.
+- **Case (c).** [`LoopConversion.simulation` and `Store.delay`](loop-conversion.md)
+  permit changes to the owned heap and prove the proposed deferral of
+  private stores to exits. The conversion and both bodies are confined
+  to actions preserving compatible frames, without fresh names or
+  thread formers. The forward direction allows many results. One
+  outcome of the terminating conversion, including its heap, suffices
+  for the reverse. The broader conjecture allowing arbitrary bodies
+  and the proposed connections to hiding and replacement remain open.
 
 The note’s example of copying a heap counter to a parameter *while
 continuing to write the cell* illustrates case (b). The client above
@@ -144,6 +222,9 @@ program or assume unrestricted [outer soundness](../current.md#which-pool-equali
 
 [api]: ../../../../Silmaril/SSA/LoopRetraction/Thms.lean
 [defs]: ../../../../Silmaril/SSA/LoopRetraction/Defs.lean
-[rules]: ../../../../Silmaril/SSA/KrishnaswamiStageOps/Conc/Rules/Thms.lean
+[typing]: ../../../../Silmaril/SSA/LoopObservation/Projection/Defs.lean
+[typed-api]: ../../../../Silmaril/SSA/LoopObservation/Projection/Thms.lean
+[ex]: ../../../../Silmaril/SSA/LoopObservation/Example/Defs.lean
+[bound]: ../../../../Silmaril/SSA/LoopObservation/Thms.lean
 [s4]: ../../../../Silmaril/SSA/KrishnaswamiStageOps/Conc/MetaThen/Thms.lean
 [unif]: ../../../../Silmaril/SSA/KrishnaswamiPoolContexts/Thread/PoolUnifR/Thms.lean

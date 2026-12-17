@@ -11,8 +11,8 @@ source language. The calculus and its rules are unchanged.
 position of a literal closed region hole.** This holds from arbitrary
 physical memory and view, with the continuation installed *before*
 scheduling. The continuation can start threads, use locks, allocate,
-perform atomic and ghost operations, fault or diverge. A surrounding
-fork that puts the hole in a child is still open.
+perform atomic and ghost operations, fault or diverge. For a surrounding
+fork, see the [typed child comparison](cas-child.md) on framed inputs.
 
 The [resource derivations](cas-choice-typing.md) type both endpoints and
 the context that separates full histories.

@@ -6,7 +6,8 @@ for each successive mark *before* choosing how many marks to test.
 The proofs of the finite tests may choose unrelated fresh names,
 threads and transitions. Lean constructs one run with infinitely many
 marks. Whether the fixed syntactic axioms always transfer such bounds
-remains open.
+remains open. [Marked checkpoints](mark-uniformity.md) prove the
+equation for joined source bodies and a wider class with live children.
 
 **Neel Krishnaswami**, [*ssa-v2*][credit], `notes/concurrent/equations.md`
 §4.6, `refinement.md` §4.14 and `ghost.md`, “`fix-unif` and `fix-sim` on
