@@ -50,6 +50,10 @@ the next program. Resources of the other threads instead contribute
 to its observer part. Introducing a new frame on a triple is a
 separate rule (J1).
 
+To **compare two continuations** after the same run-valid prefix,
+use Krishnaswami's [sequencing congruences](run-cong-bind.md).
+They preserve all five observations of the order on runs.
+
 ## Why the children remain covered
 
 1. [Project each transition][projection] onto both sides of a split.
