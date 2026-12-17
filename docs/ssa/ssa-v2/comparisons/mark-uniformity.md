@@ -72,7 +72,7 @@ an infinite source suffix still available. Repeating this step yields
 one infinitely marked run. No bound, fixed infinite reserve, fairness
 or decreasing loop variant is assumed.
 
-## What remains open?
+## Limits of the separation argument
 
 An [ordinal comparison on a single projected round](rank-uniformity.md)
 also suffices when hidden names remain shared with live children.
@@ -88,11 +88,10 @@ support of the surroundings. The atom and path can vary with batch
 length. The two obstructions can use different observers and starts.
 Overlap alone does not refute uniformity.
 
-The unrestricted implication from a derivable square remains open,
-including without `flip`. The separation proof cannot rename such an
-atom on just one side. Finite matching prefixes alone give no common
-bound on the delay until the next mark. No standard-heap counterexample
-is known here.
+The separation proof cannot rename such an atom on just one side.
+Finite matching prefixes alone give no common delay bound.
+[Induction on the revised derivation](ranked-derivations.md) proves
+unrestricted outer uniformity even with overlap and `flip`.
 
 ## Reproduce
 
