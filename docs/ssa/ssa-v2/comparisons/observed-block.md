@@ -105,7 +105,9 @@ of a movable label. Introducing that call inside the allocation by
 ordinary congruence would again require the disabled reply. Swapping
 two private keys in the output contract does not supply the missing
 syntactic comparison. The two cells can coexist in one framed heap,
-which defeats the [exit test][test]. Unconfined inhales in the block
+which defeats the [exit test][test]. For the [inline free](inline-loss.md),
+even postcomposing with an arbitrary totally typed label cannot
+recover any one-name replacement premise. Unconfined inhales in the block
 also remain outside the comparison criteria. No counterexample to
 the shifted equation or new inference rule is claimed.
 
