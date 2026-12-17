@@ -1,9 +1,11 @@
 module
 
 public import Silmaril.SSA.BasePreservation.ProtectedNames.Visibility.Defs
+public import Silmaril.SSA.BasePreservation.IsolatedCell.Thms
+import Silmaril.Proofs.SSA.BasePreservation.ProtectedNames.Visibility.Promotion
 import Silmaril.Proofs.SSA.BasePreservation.ProtectedNames.Visibility.Heap
 
-/-! # What a functional ghost observation can reveal
+/-! # Visible fresh outputs and total representatives
 
 Independent proofs for **Neel Krishnaswami**'s *ssa-v2*, base §§4.10–4.11.
 See `NOTICES/KrishnaswamiSSA`.
@@ -32,5 +34,72 @@ theorem functional (hf : (P.fam γ).Functional) (hp : w ∈ P.sat (γ, a))
 theorem reachable (hf : (P.fam γ).Functional) (hp : w ∈ P.sat (γ, a)) {b : N}
     (hb : b ∈ supp (𝔸 := N) a) : Reachable (supp γ) w b :=
   Proofs.reachable hf hp hb
+
+/-! ## Restricting an exit by redirecting collisions -/
+
+open BaseStructure Standard Escape IsolatedCell CallDomain
+
+variable {Δ : Ctx sig} {Q : Assn (model N) (A :: Addr :: Γ)} {f g t : Heap N}
+
+/-- At a fixed return value, two admissible footprints in one whole are equal.
+The private name need not be allocated or even live. -/
+theorem precise (q : NoChoice Q) (vis : ¬ Hidden Q γ)
+    (x : w ∈ (freshExit Q).sat (γ, a)) (y : v ∈ (freshExit Q).sat (γ, a))
+    (i : Join f w t) (j : Join g v t) : w = v :=
+  Proofs.precise q vis x y i j
+
+variable (σ : Subst Γ Δ) {R : Assn (model N) Δ} {z : N}
+
+/-- Reserve one fresh key. The old output can then be moved inside the available keys,
+without any uniqueness or visibility premise. -/
+theorem relocate (δ : (model N).env Δ) (h : w ∈ ((freshExit Q).substS σ.lift).sat (δ, a))
+    (hz : z ∉ supp δ) (unused : z ∉ w.dom) :
+    ∃ (b : (model N).ty A) (u : Heap N),
+      u ∈ (freshExit (Q.substS σ.lift.lift)).sat (δ, b) ∧ u.dom ⊆ insert z w.dom :=
+  Proofs.relocate σ δ h hz unused
+
+/-- A total label accepts the old exits on enabled inputs, returns at the stronger exit,
+and equals the stoup there. The broad entry has no effect promises. -/
+theorem adapter (q : NoChoice Q)
+    (ok : ∀ δ, (R.sat δ).Nonempty → ¬ IsolatedCell.Hidden Q ((model N).substEnv σ δ)) :
+    let L := LTyR.arr A (freshExit (Q.substS σ.lift.lift)) .one
+    ∃ s, Proven (.lab .tot L s (.arr A (((freshExit Q).substS σ.lift).and (enabled R).wk) .none)) ∧
+      Proven (.eqLab L s .stoup L) :=
+  Proofs.adapter σ q ok
+
+variable {r t : RTm (model N) Δ (.arr A) .reg} {J : LTyR (model N) Δ (.arr A)} {ε η : Fx}
+
+/-- Promote a merely partial representative to a total representative with the original grade.
+Neither input code needs to be totally typable at the restricted exit. -/
+theorem promote (q : NoChoice Q)
+    (ok : ∀ δ, (R.sat δ).Nonempty → ¬ IsolatedCell.Hidden Q ((model N).substEnv σ δ))
+    (d : Proven (.reg .tot (.arr A ((freshExit Q).substS σ.lift) .one) r R ε))
+    (b : Proven (.reg .part (.arr A (freshExit (Q.substS σ.lift.lift)) .one) t R η))
+    (e : Proven (.eqReg J r t R)) :
+    ∃ u, Proven (.reg .tot (.arr A (freshExit (Q.substS σ.lift.lift)) .one) u R ε) ∧
+      Proven (.eqReg (.arr A ((freshExit Q).substS σ.lift) .one) r u R) :=
+  Proofs.promote σ q ok d b e
+
+variable {p : Parameters.Code N Γ} {v : RTm (model N) Δ (.arr p.A) .reg} {K : LTyR (model N) Δ (.arr p.A)}
+
+/-- Compare a producer with its specification under simultaneous substitution.
+Only the alternate implementation needs a restricted exit, in partial mode at any grade. -/
+theorem equation (ok : ∀ γ, (p.P.sat γ).Nonempty → ¬ IsolatedCell.Hidden p.Q γ)
+    (d : Proven (subst (heapSubst N) p.typing σ))
+    (b : Proven (.reg .part (.arr p.A (freshExit (p.Q.substS σ.lift.lift)) .one) v (p.P.substS σ) η))
+    (e : Proven (.eqReg K (p.c.subst σ) v (p.P.substS σ))) :
+    Proven (subst (heapSubst N) (ProducerTest.equation p) σ) :=
+  Proofs.equation σ ok d b e
+
+variable {v : RTm (model N) (Addr :: Γ) (.arr p.A) .reg} {K : LTyR (model N) (Addr :: Γ) (.arr p.A)}
+
+/-- In the single-address test the alternate typing and the equation are needed only
+on the fresh inputs. Recover the original specification including its original exhale. -/
+theorem fresh (ok : ∀ γ, (p.P.sat γ).Nonempty → ¬ IsolatedCell.Hidden p.Q γ)
+    (d : Proven (ProtectedNames.trial p))
+    (b : Proven (.reg .part (.arr p.A (freshExit (p.Q.substS (Subst.ofRen Ren.wk).lift.lift)) .one)
+      v (p.P.wk.and .fresh) η))
+    (e : Proven (.eqReg K p.c.wk v (p.P.wk.and .fresh))) : Proven (ProducerTest.fresh p) :=
+  Proofs.fresh ok d b e
 
 end SSA.BasePreservation.Visibility
