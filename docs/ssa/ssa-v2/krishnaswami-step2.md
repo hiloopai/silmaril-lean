@@ -74,6 +74,67 @@ chooses the least inductive determinacy predicate (F), already
 predicate nor extends the `false` equation flag of effect transfer to
 both flags. It does not settle general uniformity.
 
+## Source comparison
+
+The [49-file inventory](delta-step2.tsv) maps each changed Lean
+source to a public header and pins its bytes by SHA-256. The parent
+is `4a624ed5280b4ac5e75b33e45f8e074778a19d78`. At `ff77e904` the
+`lean/` tree is `742eca48983167eb622c706faad460f1d841912c` and the
+`notes/` tree is `007648e105432d088cec7f0bdf91dfa9a93eb560`.
+
+The algebra is a parameter of the judgement. Changing a field requires
+new instances of the judgement, derivations, meaning predicates and
+their proofs. The [rules header][rules] reindexes the existing
+constructors, checking their order against `SSA.Ref.CRuleD16`. Syntax,
+resources, machines, run effects and the 123 rule tags are shared.
+All 108 names from [step 1](switch-names.tsv) have the corresponding
+spelling under `SSA.Vff77e904`.
+
+The [comparison][audit] checks declaration kinds, universes, calling
+conventions, types, recursor equations and implementation bodies.
+It resolves historical spellings and record projections, expands
+generated helpers, and checks the forwarding theorems separately.
+It does not use proof irrelevance to compare bodies.
+
+* In §7.12 Krishnaswami reports 205 changes in a dump of types and
+  definition values. Comparing the two pins gives 190 changed types,
+  10 changed types of generated helpers of `eff` and `aEff`, and
+  5 changed definition values at unchanged types. There are also
+  26 proof-only changes, 8 additions and one removal, `not_acquire1`.
+* The comparison covers all 229 added or changed declarations outside
+  the helpers. The helpers are compared in their parent expressions.
+  The port has 1,331 matching signatures and 210 checked forwarders.
+  Of the 814 declarations with bodies, 808 match as expressions.
+* Six proofs from **unchanged** prerequisite files elaborate
+  differently. The [reference builder][builder] compares their
+  scripts with the individual spelling and tactic adaptations listed
+  in `check_scripts`. The expression check permits no such exception
+  in a changed file. Kernel replay includes all six.
+
+## Reproduce
+
+```sh
+m=Silmaril.SSA.KrishnaswamiStep2.Thms
+make check CHECK_TARGETS="+$m +Silmaril.SSA.KrishnaswamiSwitch.Thms +Silmaril.SSA.RunEffects.Heap.Thms"
+for name in Step2 Switch AcquireFull; do
+  lake env lean -DautoImplicit=false -DwarningAsError=true "tests/ssa/krishnaswami/$name.lean"
+done
+lake env lean --run tests/ssa/krishnaswami/Step2Audit.lean
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 102 KrishnaswamiStep2
+lake env leanchecker --fresh "$m"
+node tests/ssa/krishnaswami/check_docs.cjs
+```
+
+To compare with the author source, set `SSA_V2` to a local Git
+checkout containing both pins and run
+`lake env python3 tests/ssa/krishnaswami/check_step2.py "$SSA_V2"`.
+The script builds both references in temporary directories using
+Silmaril's toolchain. All 49 files compile verbatim. The script lists
+the elaboration adjustments for ten unchanged dependencies of the
+Lean 4.34 source.
+
+[audit]: ../../../tests/ssa/krishnaswami/Step2Audit.lean
+[builder]: ../../../tests/ssa/krishnaswami/check_step2.py
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [api]: ../../../Silmaril/SSA/KrishnaswamiStep2/Thms.lean
 [alg]: ../../../Silmaril/SSA/KrishnaswamiStep2/Conc/EffAlg/Defs.lean
