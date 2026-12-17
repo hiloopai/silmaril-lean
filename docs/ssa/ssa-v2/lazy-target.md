@@ -97,6 +97,11 @@ is needed for the target. For the full relation, it suffices that
 run-token IDs are live, no live ID is private to the old observer,
 and the rest slot has no run tokens.
 
+For a standard pool reached from a one-thread configuration with
+no result pending, [conservation of run tokens](lazy-stop-origin.md)
+discharges both extra premises from separation of live thread IDs
+and the old observer's private keys.
+
 ## A fitting handoff with peers
 
 In [`peerJoin`][example] the observer starts with old thread 5.

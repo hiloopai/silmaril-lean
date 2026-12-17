@@ -64,6 +64,22 @@ class TimeBudgetTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("::error::CI exceeded 600 seconds", out)
 
+    def test_upper_bound_requires_logs_only_above_the_selected_limit(self):
+        for full, limit in [(False, 300), (True, 600)]:
+            start = self.now - timedelta(seconds=limit)
+            jobs = [job("lean", start.isoformat(), self.now.isoformat()),
+                    job("budget", self.now.isoformat(), None)]
+            status, out = quiet(ci_time.check, self.attempt, jobs, self.now, (), full, True)
+            self.assertEqual(status, 0)
+            self.assertIn("even counting all compilation", out)
+            later = self.now + timedelta(milliseconds=1)
+            status, out = quiet(ci_time.check, self.attempt, jobs, later, (), full, True)
+            self.assertEqual(status, 1)
+            self.assertNotIn("::error::", out)
+            self.assertEqual(quiet(ci_time.check, self.attempt, jobs, later, (), full)[0], 1)
+            log = "2026-01-01T00:10:00Z ✔ [1/1] Built Example (1s)"
+            self.assertEqual(quiet(ci_time.check, self.attempt, jobs, later, [log], full)[0], 0)
+
     def test_waiting_for_a_runner_does_not_count(self):
         # main after #93 (run 43357817902): `lean / check` waited 213 s for a 16-vCPU runner.
         run = {"run_started_at": "2026-11-13T03:16:11Z"}

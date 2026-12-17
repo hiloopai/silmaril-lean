@@ -95,7 +95,7 @@ def compile_seconds(lines, start, end):
     return total
 
 
-def check(run, jobs, now, lines=(), full_suite=False):
+def check(run, jobs, now, lines=(), full_suite=False, upper_bound=False):
     limit = FULL_SUITE_LIMIT_SECONDS if full_suite else SCOPED_LIMIT_SECONDS
     timestamp(run["run_started_at"])
     intervals = running_intervals(jobs, now)
@@ -104,11 +104,19 @@ def check(run, jobs, now, lines=(), full_suite=False):
     running = union_seconds(intervals)
     first = min(began for began, _ in intervals)
     waited = (now - first).total_seconds() - running
-    compiled = compile_seconds(lines, first, now)
-    counted = running - compiled
     message = (f"CI attempt: {running:.1f}s with a job running ({waited:.1f}s with none, "
-               f"waiting for runners, not counted), of which {compiled:.1f}s compiled "
-               f"modules; {counted:.1f}s counts against the {limit}s limit.")
+               "waiting for runners, not counted)")
+    if upper_bound:
+        if running > limit:
+            print("Need job logs to subtract compilation time.")
+            return 1
+        counted = running
+        message += f". Within the {limit}s limit even counting all compilation. No logs needed."
+    else:
+        compiled = compile_seconds(lines, first, now)
+        counted = running - compiled
+        message += (f", of which {compiled:.1f}s compiled modules; "
+                    f"{counted:.1f}s counts against the {limit}s limit.")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with Path(summary).open("a") as report:
@@ -124,6 +132,8 @@ def check(run, jobs, now, lines=(), full_suite=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full-suite", action="store_true")
+    parser.add_argument("--upper-bound", action="store_true",
+                        help="succeed only if active time alone fits the limit")
     parser.add_argument("run", type=Path)
     parser.add_argument("jobs", type=Path)
     parser.add_argument("logs", type=Path, nargs="*")
@@ -131,4 +141,5 @@ if __name__ == "__main__":
     run = json.loads(args.run.read_text())
     jobs = [job for page in json.loads(args.jobs.read_text()) for job in page["jobs"]]
     lines = [line for log in args.logs for line in log.read_text(errors="replace").splitlines()]
-    raise SystemExit(check(run, jobs, datetime.now(timezone.utc), lines, full_suite=args.full_suite))
+    raise SystemExit(check(run, jobs, datetime.now(timezone.utc), lines,
+                           full_suite=args.full_suite, upper_bound=args.upper_bound))
