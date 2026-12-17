@@ -17,10 +17,11 @@ raises separate questions about uniformity and total invariance. [Choose the law
 together](#which-pool-equality) and check [which determinacy predicate
 the theorem uses](#two-definitions-of-determinacy).
 
-This ledger covers [public releases through `78cd7e6b6c`](https://github.com/hiloopai/silmaril-lean/commit/78cd7e6b6cc6607f427a54b970e9664a75876028)
-on 17 December 2026. The source comparison reaches
-`54a6cc9d1e617a33fcd017ce324b6fc3eac4483d` (46 notes and 870 Lean
-modules). Krishnaswami corrects a [replay argument about live
+This ledger covers [public releases through `2a4af3e1e8`](https://github.com/hiloopai/silmaril-lean/commit/2a4af3e1e84453e09f479d63e89d40738509db0b)
+on 17 December 2026. The source pins are
+`8f748f171b5da6d8445bcfbf3fd90d1a9a075193` for the 46 notes and
+`54a6cc9d1e617a33fcd017ce324b6fc3eac4483d` for the 870 Lean
+modules. Krishnaswami corrects a [replay argument about live
 children](comparisons/replay-eeb02c8d.md) and proves six of its
 nine steps. His [proposal for total triples](#total-triples-on-runs)
 leaves the calculus unchanged.
@@ -99,8 +100,12 @@ choose between input conditions and tests on the premise proof.
   supplies the typing for checked code with no incoming pointer
   to a protected address on entry. Inhales may discard arbitrary
   witness components. The check can be applied at each replacement
-  to derive weakening and both record equations. Finding such a
-  representative for arbitrary code remains open.
+  to derive weakening and both record equations.
+  [`WitnessPrograms.fresh`](comparisons/base-witness-programs.md)
+  even allows the partial implementation and its comparison to
+  depend on an existential witness of any sort. Fix the stronger
+  exit **before** introducing the witness. No pure selector is
+  required. Finding the implementation for arbitrary code remains open.
 - [Passing observation witnesses to recursive labels](comparisons/base-observation-relays.md)
   covers cuts where a pointer survives freeing its cell. Use
   `ObservationRelay.Checked.weaken` for S2 and `ObservationRelay.meet`
@@ -138,6 +143,16 @@ comparisons it suffices that arbitrarily late batches of source
 rounds join all children before returning or stopping. In particular,
 a fork-free source works even if the target and exit fork.
 
+At `8f748f17` Krishnaswami proposes a new argument in refinement
+§4.15. Record the rest of a run as a script of observer moves
+starting **at each round**. Names shared with earlier children
+can already be known there. Match rounds in order and join the
+matches into one infinite run. The argument still needs to show
+that a forgotten name cannot escape to the script, including
+through a lock, and that the chosen parts continue to fit.
+These five proposed steps are separate from §7.14. The Lean
+tree and the hypothesis `hU` are unchanged.
+
 What would a failure on the standard heap require?
 
 - [Unbounded delay](comparisons/run-uniformity.md),
@@ -174,8 +189,13 @@ reach live feedback at every finite depth.
   retention of names.
 - With a [fixed numeric store over a pointer](comparisons/loop-pointer.md),
   a two-way semantic square leaves only marked inclusion if a name
-  disappears. General simulation remains open even for conversions
-  with one outcome.
+  disappears.
+- For a **derived** outer square, [ordinal comparison](comparisons/loop-ranks.md)
+  gives the full order from original to converted under silence.
+  A forward backup supplies silence and the converse. This proves
+  simulation for owned stores and finite choices of them, even
+  when the overwritten pointer was the last copy of a name.
+  General simulation remains open even for conversions with one outcome.
 
 ### Other proof questions
 
@@ -485,8 +505,10 @@ the continuation refines bottom.
 
 **Proved by Krishnaswami at the standard heap, either flag.**
 The premises of each law use safety and effects on runs.
-Both regions must be valid on runs. These **source results** use
-the [inductive effect](#two-definitions-of-determinacy).
+Both regions must be valid on runs. For the
+[inductive effect](#two-definitions-of-determinacy), import
+[`Silmaril.SSA.KrishnaswamiForkRuns.Std.SoundRunsOrderLaws.Thms`](comparisons/krishnaswami-fork-assembly.md).
+The names in the table are relative to `SSA.V4b3f8f5b`.
 
 | Revision | What it proves |
 | --- | --- |
@@ -834,6 +856,7 @@ on two machines. It supplies no arbitrary atomic equation.
 | Starting point | Result |
 | --- | --- |
 | Closed, non-atomic SC program valid on runs | [Transfer to RA](comparisons/closed-over.md) at a current owned view and an empty principal stop post. Erased outcomes and possible deadlock agree. The [withdrawn race example](comparisons/resource-bounds-5f29657e.md) already fails the SC premise. |
+| Any derived standard heap judgement, either flag | [`SSA.RAStandardOrder.standard` and `rsafe`](comparisons/ra-standard-order.md) give joint soundness and native safety, including both endpoints of equations. `regionEq` and `labelEq` give deadlock-sensitive equality after erasure in Silmaril’s run-typed non-atomic RA tests. The universal native `roInv` premise fails in **both** modes on the heap with natural-number names. |
 | Step-one pool to native RA world, CAS §4.5 | [`CASWorldBridge.typed_closed`](comparisons/cas-world-bridge.md) gives both invariants at the same known names at every reachable state of a closed, resource-valid standard program from a valid framed start. For arbitrary snapshots, `world_iff` checks support of views, memory and tokens and a fallback formula for detached children. Enlarging the known names alone can fail. |
 | Program mixing ordinary and atomic operations | [Strong SC ⊆ RA ⊆ SC♭](comparisons/mixed-sc-bounds.md) for successful behaviors. Exclude reachable RA faults for the lower bound. Use consecutive histories for the upper. With both premises, agreement of each readable CAS mismatch with the latest value suffices for exact strong-SC outcomes and deadlock. Both inclusions can be strict. |
 | An atomic operation | Krishnaswami’s [nine clauses](krishnaswami-stage-clauses.md) include allocation, compare-and-swap (CAS), exchange and unshare. [Caller rules and Sail replies](comparisons/cas-stage.md) distinguish ownership transfer on success from a pure mismatch fact. [Discarding a CAS](comparisons/cas-discard.md) can change the next reply. |
