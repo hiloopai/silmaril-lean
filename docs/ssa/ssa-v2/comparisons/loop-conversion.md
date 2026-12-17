@@ -7,7 +7,8 @@ frames and infinite runs. [`Store.delay`][store] proves the proposed
 heap optimization. [`simulation`][rule] is the general two-way rule
 in this fragment. For **typed standard-heap labels**,
 [`Labels.standard`][standard] needs no determinacy premise.
-These are new proofs using his semantics.
+For **threaded bodies**, see [reversible conversion and a
+fork–join example][factor]. These are new proofs using his semantics.
 
 The source is `notes/concurrent/ghost.md` at
 `40205948d21147ae5b2b42aff969102051e0c930`.
@@ -111,7 +112,7 @@ laws in item 4. Binary choices are allowed.
 Only the core computations being compared must be confined.
 The observers are arbitrary named pool environments.
 The note only rules out thread formers in the conversion. The
-proof also restricts the bodies and excludes fresh allocation,
+confined proof also restricts the bodies and excludes fresh allocation,
 deallocation and synchronization inside them. It does not derive a
 new syntactic rule, a general hiding or replacement principle, or
 soundness from silence alone.
@@ -257,3 +258,4 @@ lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopConversion
 [standard]: ../../../../Silmaril/SSA/LoopConversion/Standard/Thms.lean
 [choices]: ../../../../Silmaril/SSA/Refinement/UniformSwap/Choices/Thms.lean
 [child]: ../../../../Silmaril/SSA/KrishnaswamiDesignations/Std/Example/Thms.lean
+[factor]: loop-factor.md
