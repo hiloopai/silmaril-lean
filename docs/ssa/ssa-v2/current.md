@@ -13,7 +13,7 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `a984d18d81`](https://github.com/hiloopai/silmaril-lean/commit/a984d18d819c54960b01f3bb8a443590c6f4ef9f)
+[public releases through `dbbbeb0dea`](https://github.com/hiloopai/silmaril-lean/commit/dbbbeb0dea96228f59eaaadff88ae25bbaa95665)
 on 17 December 2026.
 See the [released congruences](#using-sc-congruence-on-runs) and
 [effects on runs](#effects-of-derived-sc-programs). The
@@ -59,6 +59,11 @@ takes the record equations as rules.
 Use the [record checklist](release.md#base-19-record-equations) to
 choose between input conditions and tests on the premise proof.
 
+- [Partial effect grades cannot separate a meet](../../../Silmaril/SSA/RecordEntailment/Grade/README.md).
+  Given the two derivable equations, every model closed under the
+  123 rules accepts the same partial grades for both labels on
+  every subdomain of the union at the original exits. For hiding,
+  `Closed.ex_grades` still needs typings in the witness context.
 - [Clients that forget input data](../../../Silmaril/SSA/RecordEntailment/README.md)
   can use `SSA.RecordEntailment.meet` or `.ex` with arbitrary premise
   proofs. Both clients share an entry map. Give it a section for each
@@ -182,6 +187,11 @@ gives the source history. These rules are available on public main.
   for all the new proofs, including the detach helpers that take one
   unfolding of safety. Some `SSA.SC.Pool` aliases select older helpers.
   The independent laws remain in `SSA.Pool`.
+- [Swap two forks](comparisons/krishnaswami-fork-runs.md) at **any**
+  indexed principal stop post by importing
+  `Silmaril.SSA.KrishnaswamiForkRuns.Thms`. Krishnaswami’s
+  `SSA.SC.Pool.EquivR.fork_fork_runs` needs validity of both orders.
+  The independent `SSA.Pool` theorem uses the empty stop post.
 - [Compare two fillings of a program](comparisons/run-cong-holed.md) or
   [compare scheduler outcomes](comparisons/run-cong-closed.md).
   The [fork/join client](comparisons/runs-5681a2c5.md#from-a-thread-law-to-scheduler-outputs)
@@ -289,11 +299,11 @@ partial and total rules’ posts.
 | `d3fc7e26` and `85c8a515` · effects | `NbR.dagger` and `RoR.dagger` prove loop closure. The [direct `CDerOn.effR` induction](comparisons/krishnaswami-effect-gen.md#from-a-pool-promise-to-a-typing) works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs refinement from receiver to donor at flag `false`. The effect clause of an equation is `True`. |
 | `34af3519` · whole locks | [`NbR.acquireFull`](comparisons/krishnaswami-effect-gen.md#pool-guarantees) needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) can block at every proper share. |
 
-For the proposed change of judgement, `DetSeq` and `DetLoop` remain
-assumptions. Composing deterministic witnesses for `DetSeq` requires
-a finitely supported family indexed by the return value. The available
-witnesses can also depend on the returned resource. `DetLoop` asks for
-one witness for the entire loop.
+Krishnaswami assumes `DetSeq` and `DetLoop` at this pin.
+[Silmaril proves `SSA.SC.DetSeq` on the standard heap](deterministic-sequencing.md).
+The proof replays one terminating path to recover a fresh name
+that the intermediate value may omit. `DetLoop` asks for one
+deterministic witness for the entire loop.
 For `EqSemRuns.Sat` at the concrete pool, the all-frame agreement
 proofs of observe-discard and write-write ask for safety on the part
 alone. Run validity guarantees fault freedom at fitting starts.
@@ -306,6 +316,15 @@ and labels at flag `false`. Silmaril’s `leRet_eqReg_inner`
 and `leRet_eqLab_inner` dispense with the outer rule hypotheses.
 They retain the model laws, I0, valid specifications and action effects,
 and equality at the type for valid primitive axiom instances.
+
+**Total read-only invariance fails with semantic premises on runs.**
+[Silmaril formalizes Krishnaswami’s fork/join counterexample](comparisons/total-invariant-on-runs.md).
+An actual return preserves the cell. The total join rule checks every
+permitted deposit, including one with a different value. Partial
+invariance holds on runs. The outer equation transfers the semantic
+effect. Neither a read-only total typing nor the inner equation is
+derivable in the published calculus. This explains why its all-rules
+soundness theorem above can hold.
 
 ### Changing signatures
 
