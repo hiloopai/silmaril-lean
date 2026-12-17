@@ -187,7 +187,7 @@ with [errata](https://dwarfstd.org/errata-dwarf5.html) and
 | V5 §§7.5.5, 7.26, 7.34 | Inline, local, line, supplementary and indexed strings. Contiguous tables, version 5, zero padding, whole entries and matching format. Select the exact base, or a single DWO table if its base is absent. No inherited string base ([221203.1](https://dwarfstd.org/issues/221203.1.html)). |
 | V4/5 §§3.3, 5.1 | Direct or single-origin subprogram and ordered parameter types, limited to a base type with positive constant byte size and standard encoding. |
 | Optional extension | `.gnuFlags` additionally accepts v4 GNU all-tail-call-sites and all-call-sites flags, numbers 0x2116 and 0x2117, and v4/v5 GNU pubnames (0x2134, flag or flag_present). See [LLVM's encoding registry](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/include/llvm/BinaryFormat/Dwarf.def). No other vendor codes in that profile. |
-| GNU view attributes | [The opt-in `.gnuViews` profile](gnu-views.md) retains v5 GNU locviews and entry_view with exact forms. Check applicability separately. |
+| GNU view attributes | [The opt-in `.gnuViews` profile](gnu-views.md) retains v5 GNU locviews and entry_view with exact forms. For data2, data4 and data8 inline views select [.gnuViewsWide](gnu-views.md#wider-entry-views). Check applicability separately. |
 
 `Info.decode` checks the referenced abbreviation table, including unused
 declarations. Only `Traversal.decode` requires a start in the complete
@@ -282,7 +282,7 @@ The comparison requires a GNU readelf that prints form names under
 `--wide` and at least one compiler that emits implicit constants.
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Info.GnuViews.Tests +Silmaril.Dwarf.Info.Legality.Tests +Silmaril.Dwarf.Info.Packed.Tests +Silmaril.Dwarf.Info.Framing.Tests +Silmaril.Dwarf.Info.Traversal.Tests +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
+lake build --wfail +Silmaril.Dwarf.Info.GnuViews.Wide.Tests +Silmaril.Dwarf.Info.GnuViews.Tests +Silmaril.Dwarf.Info.Legality.Tests +Silmaril.Dwarf.Info.Packed.Tests +Silmaril.Dwarf.Info.Framing.Tests +Silmaril.Dwarf.Info.Traversal.Tests +Silmaril.Dwarf.Info.Payload.Tests +Silmaril.Dwarf.Info.Tests +Silmaril.Wasm.Tools.Dwarf.Info.Checked.Thms
 lake env lean -DwarningAsError=true tests/dwarf/InfoAxioms.lean
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Traversal.Tests
 lake env leanchecker --fresh Silmaril.Dwarf.Info.Payload.Tests

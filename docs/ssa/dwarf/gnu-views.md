@@ -4,7 +4,8 @@ Optimized GCC output can use two extra attributes to distinguish source
 positions at the same instruction address. Import
 [GnuViews.Defs](../../../Silmaril/Dwarf/Info/GnuViews/Defs.lean)
 for execution and [GnuViews.Thms](../../../Silmaril/Dwarf/Info/GnuViews/Thms.lean)
-for the contracts. The new profile is opt-in.
+for the contracts. Both GNU view profiles are opt-in. For data2,
+data4 or data8 entry views use the [wider profile](#wider-entry-views).
 
 ## Select the evidence you need
 
@@ -16,13 +17,13 @@ for the contracts. The new profile is opt-in.
 | `GnuViews.decode endian sections objectId space` | The same index, with the tag and companion rules below checked for every present GNU view attribute. |
 | `Legality.decode .gnuViews inputs` and `GnuViews.check cat.units` | Combine [DIE target checks](legality.md) with the companion checks. Require success of both. |
 
-The raw profile inherits the GNU flags and adds only these two
+The original raw profile inherits the GNU flags and adds only these two
 names in v5. Use the ordinary Info and Abbrev section bytes after
 relocations. The final form is checked even after an indirect selector.
 All other names use the same form and class rules as `.gnuFlags`.
-V4 inputs still reject the view names in all three strict profiles.
+V4 inputs still reject the view names in every profile.
 
-## Applicability policy
+## Original applicability policy
 
 The additional check accepts these shapes in ordinary DWARF 5
 compilation units. It requires unique attribute names and both
@@ -79,6 +80,77 @@ example {e : Wire.Endian} {src : Sections} {obj : Nat} {idx : Traversal.Index}
   (GnuViews.decode_iff.mp ok).2 u hu d hd a ha (.inl name)
 ```
 
+## Wider entry views
+
+A view number can exceed 255 even with a DWARF32 header.
+[GCC 14.2's emitter](https://gcc.gnu.org/git/?p=gcc.git;a=blob_plain;f=gcc/dwarf2out.cc;hb=releases/gcc-14.2.0)
+uses fixed unsigned sizes for symbolic views and ordinary unsigned
+values in `value_format`. The following opt-in policy covers those
+sizes. It requires no relationship between the entry-view width and
+the unit's address or offset width.
+
+| Final form | Code | Bytes | Unsigned view bound |
+| --- | --- | --- | --- |
+| `DW_FORM_data1` | 0x0b | 1 | less than 2⁸ |
+| `DW_FORM_data2` | 0x05 | 2 | less than 2¹⁶ |
+| `DW_FORM_data4` | 0x06 | 4 | less than 2³² |
+| `DW_FORM_data8` | 0x07 | 8 | less than 2⁶⁴ |
+
+Use `Traversal.decode .gnuViewsWide` for raw retention or
+[Wide.decode](../../../Silmaril/Dwarf/Info/GnuViews/Wide/Defs.lean)
+for contextual checks. The latter still requires the inline tag,
+direct entry PC and ordinary v5 compilation unit. With
+`Legality.decode .gnuViewsWide`, additionally require
+`GnuViews.Wide.check cat.units` for the same checks.
+
+`GnuViews.Wide.project` returns `.inlineEntry width view entryPC`
+or `.locations viewsOffset locationOffset`. The actual
+[width](../../../Silmaril/Dwarf/Info/GnuViews/Width.lean) is retained,
+including after indirection and when a smaller form would suffice.
+Signed, LEB, implicit-constant and 16-byte forms are excluded.
+All names other than entry_view retain the original profile's rules.
+For location-stream evidence see the independent
+[Location reader](location-gnu-views.md).
+
+### Compatibility and proofs
+
+The original `.gnuViews`, `GnuViews.Pair`, `Applies`, `project`,
+`check`, `decode` and their contextual theorems keep their
+one-byte entry rule. The [wide theorems](../../../Silmaril/Dwarf/Info/GnuViews/Wide/Thms.lean)
+include `project_lift` and `check_extends`. The first works in both
+directions, so a client can keep using the original projection for
+location offsets after selecting the wider traversal.
+
+```lean
+open Silmaril.Dwarf.Info
+
+example {h : Header} {d : Die} {a : Attribute} {v loc : Nat} :
+    GnuViews.Wide.project h d a = some (.locations v loc) ↔
+      GnuViews.project h d a = some (.locations v loc) :=
+  GnuViews.Wide.project_lift (old := .locations v loc)
+```
+
+The `Profile` enumeration gained a constructor. Exhaustive matches
+must account for it. Four exact theorems in `GnuViews` now take
+`[Original p]` to restrict their domain to the three original
+profiles. Concrete uses infer that witness automatically. In abstract
+proofs using `baseline`, `locviews_iff`, `entry_view_iff` or `raw`,
+add `[GnuViews.Original p]` or construct it from
+`old : p ≠ .gnuViewsWide` with `have : GnuViews.Original p := ⟨old⟩`.
+For unrestricted profiles use `locviews_all`, `entry_view_all`,
+`raw_all` and `other_names`. The original data1 conclusion
+still holds when the selected profile is `.gnuViews`.
+
+The [width regression](../../../tests/dwarf/entry_width.py)
+generates a small linked C program. Extra source statements at one
+address produce view 282 with GCC 14.2. The
+[client](../../../examples/dwarf/EntryWidth.lean) compares DIE
+positions, widths, values and companion PCs with readelf at both
+offset widths. The real fixtures exercise data1 and data2.
+[Kernel vectors](../../../Silmaril/Dwarf/Info/GnuViews/Wide/Tests.lean)
+add data4 and data8, indirect and non-minimal widths, overflow,
+truncation and incorrect placement.
+
 ## References and tests
 
 [DWARF 5](https://dwarfstd.org/doc/DWARF5.pdf) §§7.1 and 7.5
@@ -102,9 +174,11 @@ and Abbrev and separately checks ordinary DIE links. These compiler
 comparisons run outside the kernel.
 
 ```sh
-lake build --wfail +Silmaril.Dwarf.Info.GnuViews.Tests +Silmaril.Dwarf.Info.Legality.Defs
+lake build --wfail +Silmaril.Dwarf.Info.GnuViews.Wide.Tests +Silmaril.Dwarf.Info.GnuViews.Tests +Silmaril.Dwarf.Info.Legality.Defs
 lake env leanchecker --fresh Silmaril.Dwarf.Info.GnuViews.Tests
+lake env leanchecker --fresh Silmaril.Dwarf.Info.GnuViews.Wide.Tests
 python3 -I tests/dwarf/gnu_views.py
+python3 -I tests/dwarf/entry_width.py
 ```
 
 See [Info](info.md#reproduce) for the joint axiom audit.
