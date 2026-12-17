@@ -5,6 +5,7 @@ public import Silmaril.SSA.KrishnaswamiDesignations.Conc.EqPoolHoles.Thms
 public import Silmaril.SSA.KrishnaswamiDesignations.Conc.SafetyRuns.Thms
 public import Silmaril.SSA.RunEffects.Typing.Thms
 import Silmaril.Proofs.SSA.RunCong.Holed.Validity
+import Silmaril.Proofs.SSA.RunCong.Holed.Comparison
 
 /-!
 # Substitution into programs typed on runs
@@ -65,6 +66,29 @@ at every part in the judgment. The names supporting the filling must be known. -
 theorem HoledRuns.validRuns (hr : Fill.HasRuns M sem ty sr r) (h : HoledRuns M sem ty Φ Q Sp D p)
     (hsr : sr ⊆ D) : ValidRuns M sem Q Sp D (Φ r) p :=
   RunCong.Holed.Proofs.validRuns hW hM hE hI hsem hr h hsr
+
+variable {r' : Fill 𝔸 S Fml H}
+
+/-- (P4) on runs. Pointwise refinement of typed fillings is preserved in
+every program of the grammar, at its declared stop post. -/
+theorem HoledRuns.leR_runs (hr : Fill.HasRuns M sem ty sr r) (hr' : Fill.HasRuns M sem ty sr r')
+    (hle : Fill.LeR M sem ty sr r r') (h : HoledRuns M sem ty Φ Q Sp D p) (hsr : sr ⊆ D) :
+    LeR M sem Sp D (Φ r) (Φ r') p :=
+  RunCong.Holed.Proofs.leR hW hM hE hI hsem hr hr' hle h hsr
+
+/-- Substitution also holds at any larger stop post, including a nonmonotone one. -/
+theorem HoledRuns.leR_above_runs (hr : Fill.HasRuns M sem ty sr r) (hr' : Fill.HasRuns M sem ty sr r')
+    (hle : Fill.LeR M sem ty sr r r') (h : HoledRuns M sem ty Φ Q Sp D p) (hsr : sr ⊆ D)
+    (Sp' : Finset 𝔸 → Set (Part 𝔸 W Fml)) (hS : ∀ K, Sp K ⊆ Sp' K) :
+    LeR M sem Sp' D (Φ r) (Φ r') p :=
+  (HoledRuns.leR_runs hW hM hE hI hsem hr hr' hle h hsr).stop_mono hS
+
+/-- (P4) for mutual refinement, with the five observations in both directions. -/
+theorem HoledRuns.equivR_runs (hr : Fill.HasRuns M sem ty sr r) (hr' : Fill.HasRuns M sem ty sr r')
+    (heq : Fill.EquivR M sem ty sr r r') (h : HoledRuns M sem ty Φ Q Sp D p) (hsr : sr ⊆ D) :
+    EquivR M sem Sp D (Φ r) (Φ r') p :=
+  ⟨HoledRuns.leR_runs hW hM hE hI hsem hr hr' (fun k γ K b s a q m => (heq k γ K b s a q m).1) h hsr,
+    HoledRuns.leR_runs hW hM hE hI hsem hr' hr (fun k γ K b s a q m => (heq k γ K b s a q m).2) h hsr⟩
 
 end SSA.Pool
 
