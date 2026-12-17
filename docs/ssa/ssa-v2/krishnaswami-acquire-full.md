@@ -20,6 +20,9 @@ It preserves the frame and enlarges the reservation by the support of
 the invariant resource. No global prohibition on blocked base steps,
 determinacy law or termination hypothesis is needed.
 
+The [step 2 release](krishnaswami-step2.md) applies this generator to
+typed standard judgements and states the guards for segment effects.
+
 ## A boundary you can test
 
 For the [standard heap example][heap], the program acquires a lock and
