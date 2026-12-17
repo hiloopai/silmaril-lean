@@ -41,6 +41,10 @@ on the runs being compared.
 
 ## What the bridge needs
 
+For deterministic base lifts, [one common nominal exit](common-exit.md)
+suffices to construct the agreement used by the bridge under the
+machine laws stated there.
+
 The earlier [`AgreeAt`][old] supplies agreement conditionally on
 structural safety of the lifted base prefixes. [`AgreeAtRuns`][defs]
 asks for agreement when those prefixes are valid on runs. The endpoint
