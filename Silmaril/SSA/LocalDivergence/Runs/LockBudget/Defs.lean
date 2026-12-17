@@ -110,5 +110,50 @@ def initial := atStage (.count 0)
 abbrev system := sys (model ℕ).Mt (thr ℕ).sem observer
 abbrev scheduled := sys (model ℕ).Mt (thr ℕ).sem (along names word)
 
+namespace Child
+
+/-- Transfer the entire half-share to a child. Its parent detaches
+and keeps running with the empty part. -/
+def pre : (thr ℕ).Fml := ⟨.lock (1 / 2) (by norm_num) (by norm_num) 0 (.ptAny 1) 0, 0⟩
+
+/-- At entry, choose the service mode. Later, only a remembered value
+crosses feedback. -/
+abbrev Input (X : Type) := Stage ⊕ X
+
+def invariant (X : Type) : Set (Input X × Owned) :=
+  {z | z.2 = z.1.elim (fun _ => share false) (fun _ => emp)}
+
+def detach {X} (i : ℕ) (u : (thr ℕ).Tr X) : (thr ℕ).Tr X :=
+  Tree.node ⟨.inr .detach, i⟩ (fun _ => u)
+
+def launch {X} (k : ℕ → (thr ℕ).Tr X) (u : (thr ℕ).Tr X) : (thr ℕ).Tr X :=
+  Tree.node ⟨.inr .fork, (pre, SplitJoin.emptyPost)⟩ (Sum.elim (fun i => detach i (k i)) (fun _ => u))
+
+def parent {X : Type} (remember : ℕ → X) : Input X → (thr ℕ).Tr (Unit ⊕ Input X)
+  | .inl s => launch (fun i => Tree.ret (.inr (.inr (remember i)))) (Tree.bind (run s) (fun _ => ⊥))
+  | .inr x => flip (Tree.ret (.inr (.inr x))) (Tree.ret (.inr (.inr x)))
+
+/-- Forget the child ID after detach. Preserve the mode at entry. -/
+def erase : Input ℕ → Input Unit := Sum.map id (fun _ => ())
+
+abbrev source := parent id
+abbrev target := parent (fun _ => ())
+
+def entry (s : Stage) : Config := Cfg.one table 2 (Tree.dagger target (.inl s)) (share false) none
+
+/-- The forked child has no handle in the table and retains its run
+token. Its parent owns nothing and can always take another turn. -/
+def Live (σ : Config) (s : Stage) : Prop :=
+  σ.pool.val 3 = some (run s, share false) ∧ σ.pool.val 2 = some (run (.spend 0), emp) ∧
+    σ.tok.val 3 = some SplitJoin.emptyPost ∧ σ.th.val 3 = none
+
+/-- An actual turn of actor `i` with the observer waiting,
+including the reservation update. -/
+def Turn (D : Finset ℕ) (σ : Config) (i : ℕ) (V : Finset ℕ) (ρ : Config) : Prop :=
+  ∃ z N, FitsAt (thr ℕ).sem σ (share false) z ∧ Step (model ℕ).Mt (thr ℕ).sem σ (share false) i ∅ N ρ ∧
+    V = D ∪ N ∪ supp z.1
+
+end Child
+
 end
 end SSA.Designated.SC.Std.LockBudget
