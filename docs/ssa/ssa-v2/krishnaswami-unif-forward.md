@@ -11,6 +11,8 @@ Krishnaswami also proves preservation of prefix conditions with a heap
 guard, finite backward simulation (S6), and simulations for an observer
 that reports only the names each move makes.
 
+See the [next forward revision and liberal observer soundness](krishnaswami-liberal-sound.md).
+
 This edition of *ssa-v2* ends at
 `c314fd3e43d75001809225c02af0b151f555c373`. The source is
 `lean/SSA/SC/Thread/` and `notes/concurrent/refinement.md` §4.15,
