@@ -36,7 +36,8 @@ private theorem updated (old : Clear w T) (act : TAct Std.Fml.sem T g m U g')
     have good := fresh a Q r rfl
     cases i <;> simp_all [Holds, Tbl.lkIns, FMap.insert]; grind
   | _ =>
-    cases i <;> simp only [Holds, Tbl.thIns, Tbl.lkIns, Tbl.thDel, Tbl.lkDel, FMap.insert, FMap.erase] at h prev <;> grind
+    cases i <;>
+      simp only [Holds, Tbl.thIns, Tbl.lkIns, Tbl.thDel, Tbl.lkDel, FMap.insert, FMap.erase] at h prev <;> grind
 
 private theorem take_clean (old : Clear w T) (act : TAct Std.Fml.sem T g m U g')
     (off : w ∉ supp g) : w ∉ m.given := by

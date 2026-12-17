@@ -81,4 +81,12 @@ structure Protected (w : A) (K : Set (Slot A)) (σ : Cfg A S (Heap A) (Std.Fml A
     ∃ Q, Holds σ.toTbl i Q r ∧ supp (𝔸 := A) Q ⊆ supp g.2 ∧
       (i ∈ K → w ∈ supp r → w ∈ supp Q)
 
+/-- An outside letter carrying the exact payload for this slot. A
+detached stop alone need not store its payload. -/
+def Carries (l : MvLbl A (Heap A) (Std.Fml A) X) (i : Slot A) (r : Payload A) : Prop :=
+  match l with
+  | .node (.stop a p) => i = .ent a ∧ p = r
+  | .node (.newlock a _ p) | .node (.release a p) => i = .lock a ∧ p = r
+  | _ => False
+
 end SSA.Pool.OfferNI
