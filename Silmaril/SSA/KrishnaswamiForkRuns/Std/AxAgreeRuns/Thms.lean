@@ -39,3 +39,7 @@ theorem poolInnerLawsRuns_std : PoolInnerLawsRuns (thr 𝔸) (ax 𝔸) :=
   poolInnerLawsRuns_ofAx SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 not_blocked agreeAtRuns_ax
 
 end SSA.V4b3f8f5b.SC.Std
+
+namespace SSA.SC.Std
+export _root_.SSA.V4b3f8f5b.SC.Std (poolEqAtRuns_ax poolEqAtRuns_flipNot poolInnerLawsRuns_std)
+end SSA.SC.Std

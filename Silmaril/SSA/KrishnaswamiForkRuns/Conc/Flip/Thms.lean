@@ -77,3 +77,8 @@ theorem _root_.SSA.Ve04d168e.Ref.agreeAt_flipCommute (g : S.EOp) (u : Tm S .pure
   (agreeAtRuns_flipCommute g u r P).agreeAt
 
 end SSA.V4b3f8f5b.Ref
+
+namespace SSA.Ref
+export _root_.SSA.V4b3f8f5b.Ref (agreeAtRuns_flipDiscard agreeAtRuns_choice_self
+  agreeAtRuns_flipSwap agreeAtRuns_flipAssoc agreeAtRuns_flipCommute)
+end SSA.Ref

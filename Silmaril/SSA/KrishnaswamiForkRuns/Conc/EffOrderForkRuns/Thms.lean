@@ -33,3 +33,7 @@ theorem effR_forkJoin_runs (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W)
   proof_effR_forkJoin_runs hE hW1 P Q c r hv hv' h
 
 end SSA.V4b3f8f5b.Ref
+
+namespace SSA.Ref
+export _root_.SSA.V4b3f8f5b.Ref (effR_forkJoin_runs)
+end SSA.Ref

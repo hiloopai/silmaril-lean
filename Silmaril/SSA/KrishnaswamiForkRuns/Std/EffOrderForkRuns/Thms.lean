@@ -37,3 +37,7 @@ theorem effR_forkJoin_of_der_runs {R : Bool → CRuleD16 → Prop}
   proof_effR_forkJoin_of_der_runs hDet hU hRoT P Q c r h h'
 
 end SSA.V4b3f8f5b.SC.Std
+
+namespace SSA.SC.Std
+export _root_.SSA.V4b3f8f5b.SC.Std (effR_forkJoin_of_der_runs)
+end SSA.SC.Std

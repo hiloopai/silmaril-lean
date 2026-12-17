@@ -97,8 +97,8 @@ theorem not_faultsNow_act_inv {f : S.EOp} {a : I.ty (S.esrc f)} {X : Type}
 
 /-- A safe thread tree that starts with an `observe` of a functional family: the state has a part
 in the family. -/
-theorem _root_.SSA.Ve04d168e.Ref.safeRet_observe_inv {A : S.Ty} {𝓟 : Fam 𝔸 (I.ty A) W} (hf : 𝓟.Functional) {X : Type}
-    [Nominal 𝔸 X] {κ : I.ty A → I.T X} {D : Finset 𝔸} {p : Part 𝔸 W T.Fml}
+theorem _root_.SSA.Ve04d168e.Ref.safeRet_observe_inv {A : S.Ty} {𝓟 : Fam 𝔸 (I.ty A) W}
+    (hf : 𝓟.Functional) {X : Type} [Nominal 𝔸 X] {κ : I.ty A → I.T X} {D : Finset 𝔸} {p : Part 𝔸 W T.Fml}
     (hs : Pool.SafeRetRev I.Mt T.sem D (Tree.thrF (Tree.bind (I.observe A 𝓟) κ)) p) :
     ∃ e : I.ty A, p.1 ∈ SepAlg.star (𝓟.sat e) Set.univ :=
   not_faultsNow_observe_inv hf (Machine.SafeDRev.not_faultsNow hs)
@@ -142,3 +142,8 @@ theorem _root_.SSA.Ve04d168e.Ref.agreeAt_observeDiscard (hW1 : NomSepAlg.W1 𝔸
   (agreeAtRuns_observeDiscard hW1 P r).agreeAt
 
 end SSA.V4b3f8f5b.Ref
+
+namespace SSA.Ref
+export _root_.SSA.V4b3f8f5b.Ref (agreeAtRuns_observe not_faultsNow_observe_inv
+  not_faultsNow_act_inv not_faultsNow_observe_fun agreeAtRuns_observeDiscard)
+end SSA.Ref

@@ -107,3 +107,8 @@ theorem poolForkLawsRuns (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
   proof_poolForkLawsRuns hE hI hW1 hL hnb 𝓔
 
 end SSA.V4b3f8f5b.Ref
+
+namespace SSA.Ref
+export _root_.SSA.V4b3f8f5b.Ref (poolLawRuns_forkJoin forkFirst_totT poolLawRuns_forkFirst
+  precise_of_validRuns_fork forkPast_totT poolLawRuns_forkPast poolForkLawsRuns)
+end SSA.Ref

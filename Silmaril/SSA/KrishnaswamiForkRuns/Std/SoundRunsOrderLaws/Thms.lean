@@ -26,8 +26,8 @@ theorem poolRoLawsOrder_std : Ref.PoolRoLawsOrder (thr 𝔸) (eff 𝔸) :=
 the heap equations, the equations of `flip`, `observe`, `observe-discard`. -/
 theorem satOrder_std_ofFork (hF : Ref.PoolForkLawsRuns (thr 𝔸) (eff 𝔸)) (b : Bool) :
     EqSemRuns.SatOrder (poolEqRuns 𝔸) (eff 𝔸) (ax 𝔸) b :=
-  Ref.satOrder_ofPool SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 hF poolRoLawsOrder_std
-    (poolInnerLawsRuns_std 𝔸) b
+  Ref.satOrder_ofPool SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16
+    hF poolRoLawsOrder_std (poolInnerLawsRuns_std 𝔸) b
 
 /-- **The laws hold of the equality of pools on runs, at the standard model.**  Each instance of a
 law (`CLaw`) whose typing premises are valid on runs with the effect clause on the order, and whose
@@ -47,7 +47,8 @@ runs, one of the total mode is safe in the total mode, and each has the effect c
 on runs; an equation, at either flag, holds of the equality of pools on runs.  No hypothesis on the
 laws. -/
 theorem CDerOn.soundOrder_std_laws {j : CJudg (thr 𝔸) (eff 𝔸)}
-    (h : SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R j) : Ref.CJudg.SemOrder (fun _ => poolEqRuns 𝔸) j :=
+    (h : SSA.RunOrder.Ref.CDerOn (specs 𝔸).lift (eff 𝔸) (ax 𝔸) R j) :
+    Ref.CJudg.SemOrder (fun _ => poolEqRuns 𝔸) j :=
   CDerOn.soundOrder_std (fun b _ => satOrder_std_laws b) hDet hU hRoT h
 
 /-- **(T2) on runs at the standard model, with the laws proved**: an equation derived with the
@@ -65,3 +66,15 @@ theorem CDerOn.reg_order_std_laws {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {k : 
   CDerOn.reg_order_std (fun b _ => satOrder_std_laws b) hDet hU hRoT h
 
 end SSA.V4b3f8f5b.SC.Std
+
+namespace SSA.SC.Std
+export _root_.SSA.V4b3f8f5b.SC.Std (poolRoLawsOrder_std satOrder_std_ofFork satOrder_std_laws)
+end SSA.SC.Std
+
+namespace SSA.SC.Std.CDerOn
+export _root_.SSA.V4b3f8f5b.SC.Std.CDerOn (soundOrder_std_laws reg_order_std_laws)
+end SSA.SC.Std.CDerOn
+
+namespace SSA.SC.Std.CEq
+export _root_.SSA.V4b3f8f5b.SC.Std.CEq (sound_std_order_laws)
+end SSA.SC.Std.CEq

@@ -37,3 +37,7 @@ theorem _root_.SSA.Ve04d168e.SC.Std.agreeAt_ax {L : LTyR (thr 𝔸).parts Γ k} 
   (agreeAtRuns_ax h).agreeAt
 
 end SSA.V4b3f8f5b.SC.Std
+
+namespace SSA.SC.Std
+export _root_.SSA.V4b3f8f5b.SC.Std (agreeAtRuns_ax)
+end SSA.SC.Std

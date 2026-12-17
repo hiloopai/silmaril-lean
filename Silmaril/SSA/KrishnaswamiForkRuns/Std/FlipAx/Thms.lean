@@ -33,3 +33,7 @@ theorem _root_.SSA.Ve04d168e.SC.Std.agreeAt_flipNot (r : CTm (thr 𝔸) (.sum .u
   (agreeAtRuns_flipNot r P).agreeAt
 
 end SSA.V4b3f8f5b.SC.Std
+
+namespace SSA.SC.Std
+export _root_.SSA.V4b3f8f5b.SC.Std (agreeAtRuns_flipNot)
+end SSA.SC.Std

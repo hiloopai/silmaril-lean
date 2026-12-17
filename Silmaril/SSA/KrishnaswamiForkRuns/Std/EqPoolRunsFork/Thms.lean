@@ -19,6 +19,11 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸]
 
 /-- **The three laws of `fork` with their premises on runs, at the standard model.** -/
 theorem poolForkLawsRuns_std : Ref.PoolForkLawsRuns (thr 𝔸) (eff 𝔸) :=
-  Ref.poolForkLawsRuns SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 not_blocked (eff 𝔸)
+  Ref.poolForkLawsRuns SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16
+    not_blocked (eff 𝔸)
 
 end SSA.V4b3f8f5b.SC.Std
+
+namespace SSA.SC.Std
+export _root_.SSA.V4b3f8f5b.SC.Std (poolForkLawsRuns_std)
+end SSA.SC.Std

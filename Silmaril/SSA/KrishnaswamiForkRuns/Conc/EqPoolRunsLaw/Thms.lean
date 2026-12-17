@@ -118,3 +118,8 @@ theorem poolInnerLawsRuns_ofAx (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (poolEqAtRuns_observeDiscard hE hI hW1 hnb)
 
 end SSA.V4b3f8f5b.Ref
+
+namespace SSA.Ref
+export _root_.SSA.V4b3f8f5b.Ref (not_faultsNow_of_validRuns equivRet_thrF_bind
+  poolEqAtRuns_observeDiscard poolInnerLawsRuns_ofAx)
+end SSA.Ref
