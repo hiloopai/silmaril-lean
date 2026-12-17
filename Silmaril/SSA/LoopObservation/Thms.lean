@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.LoopObservation.Defs
 public import Silmaril.SSA.LoopObservation.Example.Defs
+public import Silmaril.SSA.KrishnaswamiRunOrder.Std.EqPoolThr.Thms
+import Silmaril.Proofs.SSA.LoopObservation.Semantic
 import Silmaril.Proofs.SSA.LoopObservation.Example
 import Silmaril.Proofs.SSA.LoopObservation.Premises
 import Silmaril.Proofs.SSA.LoopObservation.Domain
@@ -77,5 +79,10 @@ theorem no_equation (b : Bool) : ¬ Lockset.Ref.CDer Sg E Ax (.eqLab b K y ((h A
 /-- No derivation with the revised laws either. -/
 theorem no_equationRun (b : Bool) : ¬ RunOrder.Ref.CDer Sg E Ax (.eqLab b K y ((h A).ssubst (loop A)) (M A)) :=
   fun d => no_equation b d.toHistorical
+
+/-- The two terms are semantically equal on all five SC observations. -/
+theorem semantic : Designated.SC.CEqLab (RunOrder.SC.Std.poolEq A) (L A) (loop A)
+    ((h A).ssubst (loop A)) (M A) :=
+  Proofs.semantic
 
 end SSA.LoopRetraction.Observation.Example
