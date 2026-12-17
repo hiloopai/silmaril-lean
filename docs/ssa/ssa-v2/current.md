@@ -13,9 +13,11 @@ The [nine-row comparison](comparisons/runs-5681a2c5.md) records the 45 notes
 and Lean at `5681a2c5c2862dfde90b9e54086289850220bc8f`, with a
 [separate source update through `94785256`](comparisons/runs-5681a2c5.md#source-only-update-through-94785256).
 Its public column stops at `eb5ad388d2`. This ledger covers
-[public releases through `126361722f`](https://github.com/hiloopai/silmaril-lean/commit/126361722f84f58f2e6596c9431677b40a276169).
+[public releases through `abfa5cf90f`](https://github.com/hiloopai/silmaril-lean/commit/abfa5cf90f7a7a5c3c204ad3140cf86d150cceef).
 See the [released congruences](#using-sc-congruence-on-runs) and
-[effects on runs](#effects-of-derived-sc-programs).
+[effects on runs](#effects-of-derived-sc-programs). The
+[source comparison at `34af3519`](#later-source-results-at-34af3519)
+records additional proofs and open premises.
 [Choose the law table and the equality together](#which-pool-equality).
 
 - [Remaining proof questions](#remaining-proof-questions)
@@ -56,6 +58,12 @@ takes the record equations as rules.
 Use the [record checklist](release.md#base-19-record-equations) to
 choose between input conditions and tests on the premise proof.
 
+- [Clients that forget input data](../../../Silmaril/SSA/RecordEntailment/README.md)
+  can use `SSA.RecordEntailment.meet` or `.ex` with arbitrary premise
+  proofs. Both clients share an entry map. Give it a section for each
+  premise and check the entry condition on the handler records. The
+  round trip recovers the handler input. It may discard the caller’s
+  private address.
 - [Hiding across transitivity](comparisons/label-cuts.md) permits
   witness-dependent middle operands and discarded addresses.
   For pure endpoint bodies compare handlers on actual replies.
@@ -225,6 +233,54 @@ table of T2 above. It includes `roInv` and both effect transfers.
 [T4(b,c)](comparisons/run-effect-judgments.md) transfer a semantic
 partial type along a pool equation under W1. Total safety of the receiver
 and a syntactic derivation of the transferred type are separate obligations.
+
+To extract Krishnaswami’s effect clause for a label in either mode,
+save this as `Client.lean`.
+
+```lean
+module
+import Silmaril.SSA.KrishnaswamiRunEffects.Thms
+import Silmaril.SSA.RunEffectSound.Thms
+
+open SSA SSA.Designated SSA.Designated.Ref SSA.Designated.SC.Std
+open scoped ProdAlg
+
+example {Γ : Ctx SSA.Std.sigD16} {ξ : Comp Γ} {l k : SSA.Std.sigD16.LTy}
+    {L : LTyR (thr ℕ).parts Γ l} {N : LTyR (thr ℕ).parts Γ k}
+    {t : CTm (thr ℕ) Γ ξ l (.lab k)} {μ : Mode}
+    (d : RunOrder.Ref.CDer (specs ℕ).lift (eff ℕ) (ax ℕ) (.lab μ L t N)) :
+    SSA.SC.CEffLabR L t N :=
+  (RunEffects.Reserved.Lab.author_iff.mp (RunEffects.Judgment.standard_all d)).2
+```
+
+```sh
+lake build --wfail +Silmaril.SSA.KrishnaswamiRunEffects.Thms +Silmaril.SSA.RunEffectSound.Thms
+lake env lean -DwarningAsError=true Client.lean
+```
+
+### Later source results at `34af3519`
+
+The following comparison uses Krishnaswami’s *ssa-v2* at
+`34af351999ebc09302b5b98103b3078a7c7ba77e`, in
+`notes/concurrent/refinement.md` §4.15 and `invariant-safety.md` §7.10.
+The new author declarations here are **outside the public cutoff above**.
+
+| Source revision | What the proof covers |
+| --- | --- |
+| `49fd2e6a` · equations | `CJudg.ValidRuns` changes partial safety and retains the segment effect clause. `EqSemRuns.ofValid` identifies any two valid trees. Its `Sat`, `DetSound` and unrestricted `Unif` proofs apply to that relation. Behavioral pool equality has five additional tests. |
+| `0112d1bc` · rows 8–9 | `PoolLawRuns` gives ten thread laws, three laws with **segment** read-only premises and the base-tree bridge. Silmaril also covers [the four fork laws](comparisons/run-cong-thread-laws.md), [choice and lifted base prefixes](comparisons/run-cong-choice.md), [typed holes](comparisons/run-cong-holed.md) and [closed outcomes](comparisons/run-cong-closed.md). |
+| `d3fc7e26` and `85c8a515` · effects | `NbR.dagger` and `RoR.dagger` prove loop closure. The direct `CDerOn.effR` induction works in both modes under the model and specification laws, `ActValid`, I0, `DetSeq` and `DetLoop`. It excludes `roInv`. Each enabled effect transfer needs false-flag refinement from receiver to donor. The effect clause of an equation is `True`. |
+| `34af3519` · whole locks | `NbR.acquireFull` needs W1, ownership of the whole unlocked cell and validity of the acquire node. The algebra still assigns no tag to `acquire1`. Silmaril’s [direct typing rule](../../../Silmaril/SSA/RunEffects/EffectRules/Thms.lean) uses a partially typed continuation. The [heap example](run-effects.md#whole-and-shared-acquisition) blocks at every proper share. |
+
+For the proposed change of judgement, `DetSeq` and `DetLoop` remain
+assumptions. Composing deterministic witnesses for `DetSeq` requires
+a finitely supported family indexed by the return value. The available
+witnesses can also depend on the returned resource. `DetLoop` asks for
+one witness for the entire loop.
+For `EqSemRuns.Sat` at the concrete pool, the all-frame agreement
+proofs of observe-discard and write-write ask for safety on the part
+alone. Run validity guarantees fault freedom at fitting starts.
+This gap in the proof leaves the laws themselves open.
 
 ### Changing signatures
 
