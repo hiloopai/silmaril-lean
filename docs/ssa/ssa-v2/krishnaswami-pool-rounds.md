@@ -42,6 +42,9 @@ infinite history or comparing two loops requires further arguments.
 [Pool uniformity](current.md#uniformity-and-loop-simulation)
 (`Unif`) remains an explicit premise wherever required at this pin.
 
+For the later thread-membership invariant and the two transitions at
+a round boundary, see [SC pool colours](krishnaswami-pool-colours.md).
+
 ## A pool that actually returns
 
 ```lean
