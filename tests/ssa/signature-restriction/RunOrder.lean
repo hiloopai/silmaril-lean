@@ -2,6 +2,7 @@ module
 
 import Silmaril.SSA.SignatureRestriction.RunOrder.Strict.Thms
 import Silmaril.SSA.SignatureRestriction.Example.Thms
+import Silmaril.SSA.SignatureRestriction.RunOrder.Contexts.Thms
 import Silmaril.SSA.KrishnaswamiRunOrder.Compatibility.Standard.Thms
 
 /-! The revised outer law creating and destroying a fresh lock, under a contraction. -/
@@ -67,13 +68,22 @@ local notation "i₀" => noInvent (B := baseDes) merge heap rfl rfl SSA.Std.noIn
 local notation "l₀" => localActions (B := baseDes) merge heap rfl rfl SSA.Std.localActD16
 
 -- The revised table is available even though its historical counterpart fails on this target.
-example : PoolEqAtR roundTrip done preL ∧
+private theorem sound : CValidReg result roundTrip preL ∧ CValidReg result (done (ξ := .nil)) preL ∧
+    PoolEqAtR roundTrip done preL ∧
     PoolEqAtR ((a).term roundTrip) ((a).term done) ((a).assn preL) := by
   obtain ⟨x, y⟩ := Revised.strict_sem (N := thrDes) p std ghosts G Ay SSA.Std.equivariantD16
     SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16 Designated.SC.Std.specs_valid
     (Designated.SC.Std.eff_actValid ℕ) (by simp [rules]) (fun _ => RunOrder.SC.Std.sat_poolEq_proved)
     (by simp [rules]) (by simp [rules]) derivation
-  exact ⟨((ceqReg_poolR_iff e₀ i₀ Heap.w1 l₀).mp x).2.2,
+  obtain ⟨hr, hu, he⟩ := (ceqReg_poolR_iff e₀ i₀ Heap.w1 l₀).mp x
+  exact ⟨hr, hu, he,
     ((ceqReg_poolR_iff SSA.Std.equivariantD16 SSA.Std.noInventD16 Heap.w1 SSA.Std.localActD16).mp y).2.2⟩
+
+-- Even contexts using heap operations absent from the source cannot distinguish the two images.
+example : (Viewed.restricted p (RAV.overT ℕ)).CtxEq thr.sem (regTy result preL) ∅
+      (regFill roundTrip) (regFill (done (ξ := .nil))) ∧
+    (RAV.overT ℕ).CtxEq std.sem (regTy ((a).label result) ((a).assn preL)) ∅
+      (regFill ((a).term roundTrip)) (regFill ((a).term (done (ξ := .nil)))) :=
+  Revised.ra_contexts (N := thrDes) p std (RAV.overT ℕ) sound.1 sound.2.1 sound.2.2.1
 
 end

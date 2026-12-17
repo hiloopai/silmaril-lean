@@ -5,6 +5,8 @@ public import Silmaril.SSA.SignatureRestriction.Strict.Thms
 public import Silmaril.SSA.SignatureRestriction.Institution.Thms
 public import Silmaril.SSA.SignatureRestriction.Example.Thms
 public import Silmaril.SSA.SignatureRestriction.RA.Thms
+public import Silmaril.SSA.SignatureRestriction.RunOrder.Strict.Thms
+public import Silmaril.SSA.SignatureRestriction.RunOrder.Contexts.Thms
 
 /-!
 # SC and RA models and observations under a signature morphism

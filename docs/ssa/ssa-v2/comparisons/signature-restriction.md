@@ -15,6 +15,7 @@ operation and the location, thread and lock sorts. The states, atoms,
 formulas, levels and meanings of formulas on resource parts stay fixed.
 
 The [release/acquire comparison](ra-restriction.md) restricts a machine with views and allows the same contractions.
+The [revised law table](run-restriction.md) supports derivation transport, satisfaction and refinement for the order on runs.
 
 ## Which theorem to use
 
