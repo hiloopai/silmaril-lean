@@ -75,4 +75,30 @@ example {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
     (eq : SSA.SC.PoolRelRuns.Lab L t t' K) : RunEffects.LabLe t' t K :=
   eq.symm.le
 
+variable {A W : Type} [DecidableEq A] [Infinite A] [NomSepAlg A W]
+  {S : Sig} {B : S.BaseDes} {N : S.ThrDes} {I : Model A B W}
+  {T : ThrModel I.toInterpretation N} {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy}
+  {L : LTyR T.parts Γ l} {r r' : CTm T Γ ξ l .reg} {P : CAssn T Γ}
+  {t t' : CTm T Γ ξ l (.lab k)} {K : LTyR T.parts Γ k}
+  {he : I.mach.Equivariant} {hi : I.mach.NoInvent} {hw : NomSepAlg.W1 A W}
+  {hl : ∀ a, I.mach.LocalAct a} {hinf : SSA.Ref.PoolDaggerInf T}
+
+example (E : EqSemRuns T) (h : E.Reg L r r' P) : (scRuns T).ValidReg L r' P :=
+  (h.symm.trans h).valid
+
+example (E : EqSemRuns T) (h : (scRuns T).ValidLab L t K) (w : NomSepAlg.W1 A W) :
+    E.Lab L t t K :=
+  (SSA.SC.EqSemRuns.Lab.refl_iff w).mpr h
+
+-- Both interpretations reduce without a transport lemma or a safety conversion.
+example : (EqSemRuns.ofPool T he hi hw hl hinf).Reg L r r' P ↔ PoolRelRuns.Reg L r r' P :=
+  Iff.rfl
+
+example : (EqSemRuns.ofPool T he hi hw hl hinf).Lab L t t' K ↔ PoolRelRuns.Lab L t t' K :=
+  Iff.rfl
+
+example (h : (EqSemRuns.ofPool T he hi hw hl hinf).Reg L r r' P) :
+    RunEffects.RegLe r' r P :=
+  PoolRelRuns.Reg.le h.symm
+
 end SSA.Designated.SC

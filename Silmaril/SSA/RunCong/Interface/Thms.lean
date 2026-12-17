@@ -130,11 +130,48 @@ def EqSemRuns.poolOfBindIter (T : ThrModel I.toInterpretation N)
   let _ : BindRight T := @right
   ofPool T he hi hw hl iter.inf
 
-namespace PoolRelRuns
-
 variable {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy} {L : LTyR T.parts Γ l}
-  {r r' : CTm T Γ ξ l .reg} {P : CAssn T Γ}
-  {t t' : CTm T Γ ξ l (.lab k)} {K : LTyR T.parts Γ k}
+  {r r' r'' : CTm T Γ ξ l .reg} {P : CAssn T Γ}
+  {t t' t'' : CTm T Γ ξ l (.lab k)} {K : LTyR T.parts Γ k}
+
+namespace EqSemRuns
+
+variable {E : EqSemRuns T}
+
+theorem Reg.symm (h : Reg E L r r' P) : Reg E L r' r P :=
+  fun γ q hq D hg hp => E.symm (h γ q hq D hg hp)
+
+theorem Lab.symm (h : Lab E L t t' K) : Lab E L t' t K :=
+  fun γ e q hq D hg hp => E.symm (h γ e q hq D hg hp)
+
+theorem Reg.trans (h : Reg E L r r' P) (h' : Reg E L r' r'' P) : Reg E L r r'' P :=
+  fun γ q hq D hg hp => E.trans (h γ q hq D hg hp) (h' γ q hq D hg hp)
+
+theorem Lab.trans (h : Lab E L t t' K) (h' : Lab E L t' t'' K) : Lab E L t t'' K :=
+  fun γ e q hq D hg hp => E.trans (h γ e q hq D hg hp) (h' γ e q hq D hg hp)
+
+theorem Reg.valid (h : Reg E L r r' P) : (scRuns T).ValidReg L r P :=
+  fun γ q hq D hg hp => (E.safe (h γ q hq D hg hp)).conseq
+    (fun _ _ hy => hy.1) (fun _ => subset_rfl)
+
+theorem Lab.valid (h : Lab E L t t' K) : (scRuns T).ValidLab L t K :=
+  fun γ e q hq D hg hp => (E.safe (h γ e q hq D hg hp)).conseq
+    (fun _ _ hy => hy.1) (fun _ => subset_rfl)
+
+/-- W1 records the returned part's names, giving exactly the domain of D8. -/
+theorem Reg.refl_iff (hw : NomSepAlg.W1 A W) : Reg E L r r P ↔ (scRuns T).ValidReg L r P :=
+  ⟨Reg.valid, fun h γ q hq D hg hp =>
+    E.refl (monotone_namesPost _) (fun _ _ _ => subset_rfl) hp
+      (Pool.ValidRuns.names hw (h γ q hq D hg hp))⟩
+
+theorem Lab.refl_iff (hw : NomSepAlg.W1 A W) : Lab E L t t K ↔ (scRuns T).ValidLab L t K :=
+  ⟨Lab.valid, fun h γ e q hq D hg hp =>
+    E.refl (monotone_namesPost _) (fun _ _ _ => subset_rfl) hp
+      (Pool.ValidRuns.names hw (h γ e q hq D hg hp))⟩
+
+end EqSemRuns
+
+namespace PoolRelRuns
 
 theorem Reg.symm (h : Reg L r r' P) : Reg L r' r P :=
   fun γ q hq D hg hp => (h γ q hq D hg hp).symm
@@ -203,3 +240,13 @@ namespace Lab
 export _root_.SSA.Designated.SC.PoolRelRuns.Lab (symm valid refl_iff le partial_iff of_poolR)
 end Lab
 end SSA.SC.PoolRelRuns
+
+namespace SSA.SC.EqSemRuns
+namespace Reg
+export _root_.SSA.Designated.SC.EqSemRuns.Reg (symm trans valid refl_iff)
+end Reg
+
+namespace Lab
+export _root_.SSA.Designated.SC.EqSemRuns.Lab (symm trans valid refl_iff)
+end Lab
+end SSA.SC.EqSemRuns

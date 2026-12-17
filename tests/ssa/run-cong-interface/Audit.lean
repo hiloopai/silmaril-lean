@@ -49,6 +49,14 @@ run_cmd do
   checkAlias `SSA.Designated.SC.PoolRelR.poolRelRuns `SSA.SC.PoolRel.poolRelRuns
   for suffix in [`Reg, `Lab, `Reg.le, `Lab.le, `Reg.partial_iff, `Lab.partial_iff] do
     checkAlias (`SSA.SC.PoolRelRuns ++ suffix) (`SSA.Designated.SC.PoolRelRuns ++ suffix)
+  for kind in [`Reg, `Lab] do
+    let source := `SSA.SC.EqSemRuns ++ kind
+    let target := `SSA.Designated.SC.EqSemRuns ++ kind
+    checkOwner target (api ++ `Defs)
+    checkAlias source target
+    for rule in [`symm, `trans, `valid, `refl_iff] do
+      checkOwner (target ++ rule) (api ++ `Thms)
+      checkAlias (source ++ rule) (target ++ rule)
   -- Iter may itself import the finite rules. Keep this dependency one-way.
   let leaf ← importModules #[{module := api ++ `PoolLeRLoopRuns.Thms}] {} (level := .private)
   for name in leaf.header.moduleNames do

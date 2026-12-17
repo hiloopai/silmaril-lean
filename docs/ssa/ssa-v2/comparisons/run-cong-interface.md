@@ -88,6 +88,17 @@ arguments. `RunCong.bindRight` and `RunCong.frame` supply rows 1 and 3.
 `RunCong.Iter.inf` extracts exactly the two infinite clauses from a
 directional loop comparison.
 
+For an arbitrary `E : EqSemRuns T`, use `E.Reg L r r' P` and
+`E.Lab L t t' K`. In both cases `h.symm` reverses the equation,
+`h.trans h'` composes equations and `h.valid` gives partial SC
+validity of the first term. Under W1, `EqSemRuns.Reg.refl_iff`
+and `EqSemRuns.Lab.refl_iff` characterize the reflexive domain.
+For `E := EqSemRuns.ofPool T hE hI hW1 hL hdag`, these judgments
+reduce to the concrete ones below. For example, `PoolRelRuns.Reg.le
+h.symm` gives the reverse order even if the requested output stoup
+differs from `L`. An arbitrary abstract equality need not give a
+pool order.
+
 - At growing posts, `PoolRelRuns.of_poolRelR` takes the historical
   [pool equality][old] to the new one. The new rules do not infer
   threadwise `SafeD` from `ValidRuns`.

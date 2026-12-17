@@ -108,26 +108,55 @@ abbrev ForgetRule : Prop :=
     supp p ⊆ D → R (fun _ => Q₀) (fun _ => ∅) (D ∪ s) c c' p →
     R (Machine.namesPost Q₀) (fun _ => ∅) D c c' p
 
-end RunCong
+variable {T} {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy}
 
-namespace PoolRelRuns
+/-- Lift a thread relation to regions at the names post of the stoup,
+with no principal stop. -/
+def Relation.Reg (R : Relation T) (L : LTyR T.parts Γ l)
+    (r r' : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
+  ∀ γ, ∀ q ∈ P.sat γ, ∀ D : Finset A, supp γ ⊆ D → supp q.1 ⊆ D →
+    R (Machine.namesPost (postD L γ q.2)) (fun _ => ∅) D (r.den γ) (r'.den γ) q.1
+
+/-- At a label, reserve the names of the incoming value as well. -/
+def Relation.Lab (R : Relation T) (L : LTyR T.parts Γ l)
+    (t t' : CTm T Γ ξ l (.lab k)) (K : LTyR T.parts Γ k) : Prop :=
+  ∀ γ e, ∀ q ∈ K.at γ e, ∀ D : Finset A, supp γ ∪ supp e ⊆ D → supp q.1 ⊆ D →
+    R (Machine.namesPost (postD L γ q.2)) (fun _ => ∅) D (t.den γ e) (t'.den γ e) q.1
+
+end RunCong
 
 variable {T} {Γ : Ctx S} {ξ : Comp Γ} {l k : S.LTy}
 
-/-- Compare region denotations at the historical names post and empty
-principal stop post. This definition does not require a congruence proof. -/
-def Reg (L : LTyR T.parts Γ l) (r r' : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
-  ∀ γ, ∀ q ∈ P.sat γ, ∀ D : Finset A, supp γ ⊆ D → supp q.1 ⊆ D →
-    PoolRelRuns T (Machine.namesPost (postD L γ q.2)) (fun _ => ∅) D (r.den γ) (r'.den γ) q.1
+namespace EqSemRuns
 
-/-- At a label, reserve the names of the incoming value as well. -/
+/-- The region equality judgment interpreted by an abstract run relation. -/
+def Reg (E : EqSemRuns T) (L : LTyR T.parts Γ l)
+    (r r' : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
+  RunCong.Relation.Reg E.Rel L r r' P
+
+/-- The label equality judgment for the same semantics. -/
+def Lab (E : EqSemRuns T) (L : LTyR T.parts Γ l)
+    (t t' : CTm T Γ ξ l (.lab k)) (K : LTyR T.parts Γ k) : Prop :=
+  RunCong.Relation.Lab E.Rel L t t' K
+
+end EqSemRuns
+
+namespace PoolRelRuns
+
+/-- Concrete region equality is available even before assembling an instance. -/
+def Reg (L : LTyR T.parts Γ l) (r r' : CTm T Γ ξ l .reg) (P : CAssn T Γ) : Prop :=
+  RunCong.Relation.Reg (PoolRelRuns T) L r r' P
+
+/-- Concrete label equality at the incoming stoup. -/
 def Lab (L : LTyR T.parts Γ l) (t t' : CTm T Γ ξ l (.lab k)) (K : LTyR T.parts Γ k) : Prop :=
-  ∀ γ e, ∀ q ∈ K.at γ e, ∀ D : Finset A, supp γ ∪ supp e ⊆ D → supp q.1 ⊆ D →
-    PoolRelRuns T (Machine.namesPost (postD L γ q.2)) (fun _ => ∅) D
-      (t.den γ e) (t'.den γ e) q.1
+  RunCong.Relation.Lab (PoolRelRuns T) L t t' K
 
 end PoolRelRuns
 end SSA.Designated.SC
+
+namespace SSA.SC.EqSemRuns
+export _root_.SSA.Designated.SC.EqSemRuns (Reg Lab)
+end SSA.SC.EqSemRuns
 
 namespace SSA.SC.PoolRelRuns
 export _root_.SSA.Designated.SC.PoolRelRuns (Reg Lab)
