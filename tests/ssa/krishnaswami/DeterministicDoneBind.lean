@@ -54,4 +54,41 @@ example {b : Z → Tree (thrSigF A F S).R (Y ⊕ Z)} {sd L : Finset A} {a : Z}
   have h := DetThruDone.dagger hW hP hE hI hsem body valid through hsd ha hm
   exact h.thru E G q t T o sub st fit L σ run empty
 
+-- The direct T5 accepts a body whose behaviour outside the invariant
+-- depends on an unknown index. This body has no function support at D.
+example {y : Y} (hy : Supports (↑D : Set A) y) :
+    ∃ a : A, ¬ Supports (↑D : Set A) a ∧
+    ∃ b : A → Tree (thrSigF A F S).R (Y ⊕ A), ¬ FunSupports (↑D : Set A) b ∧
+      DetThruDone M sem D (Tree.dagger b a) p := by
+  obtain ⟨a, fresh⟩ := Infinite.exists_notMem_finset D
+  have unknown : ¬ Supports (↑D : Set A) a := by
+    intro h
+    exact fresh (by simpa only [supp_name, Finset.singleton_subset_iff] using supports_iff_supp.mp h)
+  refine ⟨a, unknown, ?_⟩
+  let b : A → Tree (thrSigF A F S).R (Y ⊕ A) := fun i => if i = a then Tree.ret (.inl y) else ⊥
+  have good : b a = Tree.ret (.inl y) := ite_eq_left rfl
+  refine ⟨b, ?_, ?_⟩
+  · intro sup
+    apply unknown
+    intro π hp
+    by_contra ne
+    have bad : b (π • a) = ⊥ := ite_eq_right ne
+    have e := sup π hp a
+    rw [good, bad, Tree.smul_ret] at e
+    exact Tree.bot_ne_ret _ e.symm
+  let J : Finset A → Set (A × Part A W F) := fun _ => {(a, p)}
+  have h : Supports (↑D : Set A) (Sum.inl y : Y ⊕ A) := fun π hp => congrArg Sum.inl (hy π hp)
+  refine SC.Pool.DetThruDone.loop hW hP hE hI hsem (J := J) (Post := fun _ => Set.univ) ?_ ?_ rfl ?_
+  · intro K i r sub mem
+    obtain rfl := (Prod.mk.inj mem).1
+    rw [good]
+    exact ValidRuns.ret (Tree.supports_ret_iff.mpr (h.mono (Finset.coe_subset.mpr sub)))
+      (fun _ _ => True.intro)
+  · intro K i r sub mem
+    obtain rfl := (Prod.mk.inj mem).1
+    rw [good]
+    exact DetThruDone.ret hW hE hsem hI (h.mono (Finset.coe_subset.mpr sub))
+  · rw [Tree.dagger_fix, good, Tree.ret_bind]
+    exact ValidRuns.ret (Tree.supports_ret_iff.mpr hy) (fun _ _ => True.intro)
+
 end SSA.Pool

@@ -48,6 +48,11 @@ The [client][client] proves a choice equation and uses the soundness
 theorem with `det` allowed at either flag. These results do not assume
 a general proof of (C) for arbitrary machines.
 
+The [standard soundness supplement](krishnaswami-sound-order-converse.md)
+uses the proved laws and (C). It distinguishes the two remaining
+guards in Krishnaswami’s induction from the all-rules result
+for derived judgments.
+
 ## Reproduce the checks
 
 ```lean

@@ -42,11 +42,12 @@ variable (hW : NomSepAlg.W1 A W) (hP : ∀ a, M.PersAct a) (hE : M.Equivariant)
 
 include hW hP hE hI hsem
 
-theorem advance (hd : FunSupports (↑D : Set A) d)
+theorem advance_sound (hdG : FunSupports (↑G : Set A) d)
     (valid : ValidRuns M sem Mid (fun _ => ∅) D c p)
     (through : DetThruDone M sem D c p)
-    (bound : ValidRuns M sem Post (fun _ => ∅) D (Tree.bind c d) p)
-    (sub : D ⊆ G) (hk : Start E G T t p o q) (hf : Fits sem (Cfg.one T t (Tree.bind c d) p o) (E.part q))
+    (sub : D ⊆ G) (hk : Start E G T t p o q)
+    (hv : Sound M sem E (G, Cfg.one T t (Tree.bind c d) p o, q))
+    (hv' : Sound M sem E.noMv (G, Cfg.one T t (Tree.bind c d) p o, q))
     (done : (sys M sem (Env.quiet A W F Z)).SReach (G, Cfg.one T t c p o, E.part q)
       (K, Cfg.oneRet T t z r o, E.part q)) :
     (z, r) ∈ Mid K ∧ Supports (↑K : Set A) z ∧ Start E K T t r o q ∧
@@ -58,7 +59,7 @@ theorem advance (hd : FunSupports (↑D : Set A) d)
     ⟨Env.quiet_named G, hk.id, hk.tbl, hk.part, hk.tok,
       supports_iff_supp.mpr (hk.env.supp_part (Finset.Subset.refl _) hk.state)⟩
   have fit : Fits sem (Cfg.one T t c p o) (E.part q) := by
-    obtain ⟨g, hg⟩ := hf
+    obtain ⟨g, hg⟩ := hv.here.fits
     exact ⟨g, fitsAt_one_cast hg⟩
   have kn := st.known (valid.sup.mono (Finset.coe_subset.mpr sub))
   have out : (Cfg.oneRet T t z r o : Cfg A S W F Z).out.val t = some (z, r) :=
@@ -67,13 +68,26 @@ theorem advance (hd : FunSupports (↑D : Set A) d)
   obtain ⟨_, hz, hr⟩ := Cfg.supports_out (Known.reach hW done.reach kn).pool out
   have k := hk.mono (reach_names done.reach)
   have path := follow_done (d := d) (E := E) (q := q) hW done kn rfl
-  have hv := (bound.valid hW sub hk (stopOk_empty o) hf).sound
-  have hv' := (bound.valid hW sub hk.noMv (stopOk_empty o) hf).sound
   have fits := (hv.reach path.reach).here.fits
-  have hdG := hd.mono (Finset.coe_subset.mpr sub)
   exact ⟨(ok.out _ _ _ out).2, supports_iff_supp.mpr hz, ⟨k.env, k.id, k.tbl, hr, k.tok, k.state⟩,
     fits, path, prefix_shows hW hP hE hI hsem hdG through sub hk hv done fits,
     prefix_shows hW hP hE hI hsem hdG through sub hk.noMv hv' done fits⟩
+
+theorem advance (hd : FunSupports (↑D : Set A) d)
+    (valid : ValidRuns M sem Mid (fun _ => ∅) D c p)
+    (through : DetThruDone M sem D c p)
+    (bound : ValidRuns M sem Post (fun _ => ∅) D (Tree.bind c d) p)
+    (sub : D ⊆ G) (hk : Start E G T t p o q) (hf : Fits sem (Cfg.one T t (Tree.bind c d) p o) (E.part q))
+    (done : (sys M sem (Env.quiet A W F Z)).SReach (G, Cfg.one T t c p o, E.part q)
+      (K, Cfg.oneRet T t z r o, E.part q)) :
+    (z, r) ∈ Mid K ∧ Supports (↑K : Set A) z ∧ Start E K T t r o q ∧
+    Fits sem (Cfg.one T t (d z) r o) (E.part q) ∧
+    (sys M sem E).SReach (G, Cfg.one T t (Tree.bind c d) p o, q) (K, Cfg.one T t (d z) r o, q) ∧
+    ShLeB387 M sem E G (G, Cfg.one T t (Tree.bind c d) p o, q) (K, Cfg.one T t (d z) r o, q) ∧
+    ShLeB387 M sem E.noMv G (G, Cfg.one T t (Tree.bind c d) p o, q) (K, Cfg.one T t (d z) r o, q) :=
+  advance_sound hW hP hE hI hsem (hd.mono (Finset.coe_subset.mpr sub)) valid through sub hk
+    (bound.valid hW sub hk (stopOk_empty o) hf).sound
+    (bound.valid hW sub hk.noMv (stopOk_empty o) hf).sound done
 
 theorem bind (hd : FunSupports (↑D : Set A) d)
     (valid : ValidRuns M sem Mid (fun _ => ∅) D c p)
