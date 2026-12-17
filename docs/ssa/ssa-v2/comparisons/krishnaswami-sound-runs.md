@@ -55,7 +55,13 @@ The equations in these instances are interpreted on the SC machine.
   by the enabled rules at each flag. They are law satisfaction (`SatOrder`),
   `DetSoundOrder`, unrestricted `Unif` and total-mode
   `RoInvAtR .tot`. These are hypotheses of the released theorem.
-  [Independent results][independent] have their own statements and scopes.
+
+On the standard heap, [`SSA.RunEffects.DetSeq.standard`][seq]
+supplies the sequencing premise. [Krishnaswami’s typed fork/join
+counterexample][g1] refutes unrestricted total-mode `RoInvAtR`. Thus
+the displayed pool theorem cannot be applied to a rule set enabling
+`roInv` on that heap. See also the [independent transfer proof][independent]
+for the revised standard calculus.
 
 ## Check the release
 
@@ -94,3 +100,5 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [unif]: krishnaswami-fix-unif-runs.md
 [independent]: run-effect-sound.md
 [client]: ../../../../tests/ssa/krishnaswami/AuthorSoundRuns.lean
+[seq]: ../deterministic-sequencing.md
+[g1]: total-invariant-on-runs.md
