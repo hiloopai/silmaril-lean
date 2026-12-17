@@ -1,13 +1,11 @@
 module
 
-public import Silmaril.SSA.RunCong.Choice.Defs
-public import Silmaril.SSA.RunCong.Choice.Bridge.Thms
-public import Silmaril.SSA.RunCong.Choice.Flip.Thms
-public import Silmaril.SSA.RunCong.Choice.Scheduler.Thms
-import Silmaril.Proofs.SSA.RunCong.Choice.Regions
+public import Silmaril.SSA.RunCong.Choice.Order.Thms
+public import Silmaril.SSA.RunCong.Interface.Thms
+import Silmaril.Proofs.SSA.RunCong.Choice.Typed
 
 /-!
-Choice, run refinement, and the region bridge of SC/Conc/LePoolR.
+Typed run equality and the two characterizations of refinement.
 
 Neel Krishnaswami, *ssa-v2*, notes/concurrent/refinement.md §4.15, row 8,
 at 212a869c4e9041f8e76f2ae708ad5dfabe25f039. Silmaril extension, 17 December 2026.
@@ -28,80 +26,54 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   {Γ : Ctx S} {ξ : Comp Γ} {l : S.LTy} {L : LTyR T.parts Γ l}
   {r r' u v : CTm T Γ ξ l .reg} {P : CAssn T Γ}
 
-/-- A choice satisfies the run triple at the original label post exactly when both branches do. -/
-theorem cValidReg_choice_runs_iff :
-    (scRuns T).ValidReg L (CTm.choice r r') P ↔
-      (scRuns T).ValidReg L r P ∧ (scRuns T).ValidReg L r' P :=
-  RunChoice.cValidReg_choice_runs_iff
+/-- Retain the original label post, including knowledge of the returned names,
+when interpreting a pool equation. This applies also to the fourteen SC thread laws. -/
+theorem ceqReg_pool_runs_iff (hW1 : NomSepAlg.W1 𝔸 W) :
+    PoolRelRuns.Reg L r r' P ↔
+      (scRuns T).ValidReg L r P ∧ (scRuns T).ValidReg L r' P ∧ PoolEqAtR r r' P :=
+  RunChoice.ceqReg_pool_runs_iff hW1
 
-/-- The observational order between run-valid regions includes both validity clauses of `LeRet`. -/
-theorem _root_.SSA.Designated.SC.PoolLeAtR.leR_runs
-    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P) (h : PoolLeAtR r r' P)
-    (γ : I.env Γ) (q : LPart 𝔸 W T.Fml) (hq : q ∈ P.sat γ) (D : Finset 𝔸)
-    (hg : supp γ ⊆ D) (hp : supp q.1 ⊆ D) :
-    Pool.LeRet I.Mt T.sem D (r.den γ) (r'.den γ) q.1 :=
-  RunChoice.leR_runs hv hv' h γ q hq D hg hp
-
-/-- Only the left branch has to be valid for this directional inclusion. -/
-theorem poolLeAt_choice_left_runs
+/-- The first-segment bridge at the typed post. Neither locality nor loop congruence is needed. -/
+theorem _root_.SSA.Designated.SC.AgreeAtRuns.ceqReg
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
-    (hv : (scRuns T).ValidReg L r P) (r' : CTm T Γ ξ l .reg) :
-    PoolLeAtR r (CTm.choice r r') P :=
-  RunChoice.poolLeAt_choice_left_runs hE hI hW1 hnb hv r'
+    (h : AgreeAtRuns r r' P) (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P) :
+    PoolRelRuns.Reg L r r' P :=
+  RunChoice.ceqReg hE hI hW1 hnb h hv hv'
 
-/-- Only the right branch has to be valid for this directional inclusion. -/
-theorem poolLeAt_choice_right_runs
+/-- At the requested label post, absorption by the right branch means precisely
+that both branches are valid on runs and the left refines the right. -/
+theorem ceqReg_pool_runs_le_iff
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
-    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
-    (r : CTm T Γ ξ l .reg) (hv' : (scRuns T).ValidReg L r' P) :
-    PoolLeAtR r' (CTm.choice r r') P :=
-  RunChoice.poolLeAt_choice_right_runs hE hI hW1 hnb r hv'
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅) (hL : ∀ a, I.mach.LocalAct a) :
+    PoolRelRuns.Reg L (CTm.choice r r') r' P ↔
+      (scRuns T).ValidReg L r P ∧ (scRuns T).ValidReg L r' P ∧ PoolLeAtR r r' P :=
+  RunChoice.ceqReg_pool_runs_le_iff hE hI hW1 hnb hL
 
-/-- Discarding an unused choice preserves all five observations. -/
-theorem poolEqAt_choice_self_runs
+/-- The same characterization with `Pool.LeRet` at every entry of the precondition. -/
+theorem ceqReg_pool_runs_le_iff'
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
-    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
-    (hv : (scRuns T).ValidReg L r P) : PoolEqAtR (CTm.choice r r) r P :=
-  RunChoice.poolEqAt_choice_self_runs hE hI hW1 hnb hv
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅) (hL : ∀ a, I.mach.LocalAct a) :
+    PoolRelRuns.Reg L (CTm.choice r r') r' P ↔
+      (scRuns T).ValidReg L r P ∧ (scRuns T).ValidReg L r' P ∧ RunEffects.RegLe r r' P :=
+  RunChoice.ceqReg_pool_runs_le_iff' hE hI hW1 hnb hL
 
-/-- Choice preserves both directional comparisons. Nonblocking is unnecessary here. -/
-theorem _root_.SSA.Designated.SC.PoolLeAtR.choice_mono_runs
+/-- Typed equality is equivalent to the two directional absorption equations. -/
+theorem ceqReg_pool_runs_iff_le
+    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
+    (hnb : ∀ a w, I.mach.step a w ≠ some ∅) (hL : ∀ a, I.mach.LocalAct a) :
+    PoolRelRuns.Reg L r r' P ↔
+      PoolRelRuns.Reg L (CTm.choice r r') r' P ∧ PoolRelRuns.Reg L (CTm.choice r' r) r P :=
+  RunChoice.ceqReg_pool_runs_iff_le hE hI hW1 hnb hL
+
+/-- Both branches of a typed choice can be changed simultaneously.
+This congruence does not require nonblocking. -/
+theorem _root_.SSA.Designated.SC.PoolRelRuns.Reg.choice
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
     (hL : ∀ a, I.mach.LocalAct a)
-    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
-    (hu : (scRuns T).ValidReg L u P) (hw : (scRuns T).ValidReg L v P)
-    (h₁ : PoolLeAtR r u P) (h₂ : PoolLeAtR r' v P) :
-    PoolLeAtR (CTm.choice r r') (CTm.choice u v) P :=
-  RunChoice.choice_mono_runs hE hI hW1 hL hv hv' hu hw h₁ h₂
-
-/-- Choice is a least upper bound for the observational order on valid regions. -/
-theorem poolLeAt_choice_runs_iff
-    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
-    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
-    (hL : ∀ a, I.mach.LocalAct a)
-    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
-    (hu : (scRuns T).ValidReg L u P) :
-    PoolLeAtR (CTm.choice r r') u P ↔ PoolLeAtR r u P ∧ PoolLeAtR r' u P :=
-  RunChoice.poolLeAt_choice_runs_iff hE hI hW1 hnb hL hv hv' hu
-
-/-- The original choice elimination rule on runs. -/
-theorem _root_.SSA.Designated.SC.PoolLeAtR.choice_runs
-    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
-    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
-    (hL : ∀ a, I.mach.LocalAct a)
-    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P)
-    (h : PoolLeAtR r r' P) : PoolLeAtR (CTm.choice r r') r' P :=
-  RunChoice.choice_runs hE hI hW1 hnb hL hv hv' h
-
-/-- On two valid regions, the absorption equation is precisely directional refinement. -/
-theorem poolEqAt_choice_runs_iff
-    (hE : I.mach.Equivariant) (hI : I.mach.NoInvent) (hW1 : NomSepAlg.W1 𝔸 W)
-    (hnb : ∀ a w, I.mach.step a w ≠ some ∅)
-    (hL : ∀ a, I.mach.LocalAct a)
-    (hv : (scRuns T).ValidReg L r P) (hv' : (scRuns T).ValidReg L r' P) :
-    PoolEqAtR (CTm.choice r r') r' P ↔ PoolLeAtR r r' P :=
-  RunChoice.poolEqAt_choice_runs_iff hE hI hW1 hnb hL hv hv'
+    (a : PoolRelRuns.Reg L r u P) (b : PoolRelRuns.Reg L r' v P) :
+    PoolRelRuns.Reg L (CTm.choice r r') (CTm.choice u v) P :=
+  RunChoice.choice hE hI hW1 hL a b
 
 end Ref
 end SSA.Designated
