@@ -78,6 +78,10 @@ bottom and rules out steps of either pool and every real ambient move.
 
 ## Replacing the selected run
 
+For the third reading of (T1), see [scripts with no permanent names](named-run-scripts.md).
+That observer accepts the same runs from the literal start and allows a
+cut to resume even when the initial names have been renamed.
+
 The literal test fixes every spelling. `Script.test D` admits
 permutations fixing `D`, so the order on runs can quantify over this
 test. Cursor keys are the original names used as indices. Their
