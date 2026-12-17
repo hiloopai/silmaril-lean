@@ -105,4 +105,18 @@ producer claim. Use locals.check with an independent expected value. -/
 def Index.lookup (idx : Index) (pos : Nat) : Option Binding :=
   idx.bindings.find? (fun b => b.owner.die.pos == pos)
 
+/-- The list-side reader's prefix is now a conclusion. The DIE record
+and both offsets are identified in the same object's section bytes. -/
+def Linked (src : Info.Sections) (obj : Nat) (u : Info.DebugUnit) (pos : Nat)
+    (b : Binding) : Prop :=
+  Declared u b.owner ∧ ∃ tables data size low prior rest,
+    let ix : Info.Traversal.Index := ⟨tables, [u]⟩
+    Info.Traversal.Complete .gnuViews .little src obj .info ix ∧
+    ix.atStart pos = some (.event u.header.id (.entry b.owner.die)) ∧
+    src .loclists = some data ∧ Supported u size low ∧
+    GnuViews.Bound
+      { ctx := context size, format := u.header.format, src := .ofBytes data,
+        views := ⟨.loclists, b.owner.views⟩, locations := ⟨.loclists, b.owner.listPos⟩,
+        initial := some low, prior } b.locals rest
+
 end Silmaril.Dwarf.Location.GnuClient
