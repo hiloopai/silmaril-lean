@@ -6,7 +6,30 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-1eb1e67f.md).**
+**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-4648594c.md).**
+Krishnaswami’s [second soundness proof](krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers)
+allows `fixUnif` at `false` without a pool uniformity proof.
+Exclude `acquire1` at both flags and both equation-to-effect rules
+at `true`. To interpret all judgements, also exclude `fixUnif` at
+`true` or supply full uniformity there.
+
+**Full standard uniformity remains open.** At `4648594c` the
+[backward simulation](krishnaswami-4648594c.md#what-remains-of-the-backward-simulation)
+separates source invariant preservation from the two transition
+properties. The [notes through `306d3868`](krishnaswami-4648594c.md#which-proposed-guards-still-need-proofs)
+propose further guards. S5 still needs a run under the new guard
+on announced names. The [manuscript addendum](krishnaswami-4648594c.md#manuscript-addendum-of-17-december-2026)
+also restricts which tokens may remain at a stop.
+The [destroyed-lock example](krishnaswami-pool-lazy-inv.md)
+refutes the earlier invariant on a reachable state. The
+[independent prediction theorem](lazy-prophecy.md) constructs a
+common list of future bindings under an exact condition at entry.
+Silmaril [constructs an initial target for that list](lazy-target.md)
+when the handoff satisfies the product and separation hypotheses.
+Matching the boundary of each round and preserving the relation
+along the run remain open.
+
+**Earlier soundness and scheduler results.**
 The [version guide](krishnaswami-1eb1e67f.md#which-soundness-theorem)
 distinguishes the 112-rule calculus at `f103e7f4` from the
 113-rule calculus at `1eb1e67f` and identifies the frozen import.
@@ -83,7 +106,9 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
-For the new source inventories, see the [comparison through
+For the six [observer inventories](krishnaswami-4648594c.md#audit-each-edition),
+the check separates the Lean revisions from the later manuscript.
+For changes to the typing and equation rules, see the [comparison through
 `1eb1e67f`](krishnaswami-1eb1e67f.md#declaration-coverage).
 
 **Historical joint import through `2cf150ea`.** Use

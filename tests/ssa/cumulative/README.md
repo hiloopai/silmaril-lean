@@ -12,6 +12,9 @@ covers two pins. The [later import](../../../docs/ssa/ssa-v2/krishnaswami-1eb1e6
 covers five. They include both revisions of the closed results
 after the change to effect transfer and the source immediately
 before F0.
+The [observer editions](../../../docs/ssa/ssa-v2/krishnaswami-4648594c.md)
+add six checks using the same 113 rules. The instructions select
+the permanent import for each pin.
 
 ## Export under the source toolchain
 
@@ -24,6 +27,14 @@ if [[ $pin == 855e16a92b3a718e5f7d7d28972118c2f2ec1ad8 ]]; then
   # The note corrections use the Lean inventory at 48b69ab8.
   test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = b5b6c2dc354af79eeb77af39dae18db9411387ba
   pin=48b69ab84aa82be441c36f6c24e1a5456d05460a
+fi
+if [[ $pin == 1e82f20eee2c7bb50d592d0b1e80aaf1c300166f ||
+      $pin == 5ec76cfadc4ce16a70a93eed060b7fa315f6ca82 ||
+      $pin == 306d386898fa159505c5824572a3a00526983201 ||
+      $pin == acc83fbe422fbbfd473dd95b4902e70a8811e6bc ]]; then
+  # These readings change only the notes.
+  test "$(git -C "$SSA_V2" rev-parse HEAD:lean)" = 6646d114e24ca4311aee6875a9055a9098d978c1
+  pin=4648594c6300d96144a76f874f32d20dd76526cc
 fi
 suffix=-${pin:0:8}
 exporter=export
@@ -48,6 +59,25 @@ case "$pin" in
       maps+=("$t/1eb1e67f.tsv")
       exporter=export-113
     fi ;;
+  93091d3d380baefbd3b15e7991c3e9470559925d|\
+  c89fc0e23c4af994033f7f6d3bb2d546cc6bde33|\
+  75aa59107120adcbee0f0e0c519e08f731ad7f66|\
+  2a3fbcd13e38ad185ed8acbcb285670799c42afa|\
+  35c1ddb8d54016a819c931eaf954b576c48e3f1d|\
+  4648594c6300d96144a76f874f32d20dd76526cc)
+    exporter=export-113
+    maps+=("$t/f103e7f4.tsv" "$t/1eb1e67f.tsv")
+    for edition in 93091d3d c89fc0e2 75aa5910 2a3fbcd1 35c1ddb8 4648594c; do
+      maps+=("$t/$edition.tsv")
+      if [[ $suffix == "-$edition" ]]; then break; fi
+    done
+    case "$edition" in
+      93091d3d) root=93091d3d ;;
+      c89fc0e2|75aa5910|2a3fbcd1) root=2a3fbcd1 ;;
+      35c1ddb8|4648594c) root=4648594c ;;
+    esac
+    m="Silmaril.SSA.Krishnaswami${root}.Thms"
+    audit="joint-$root" ;;
   *) echo "Unknown source pin" >&2; exit 1 ;;
 esac
 (
@@ -78,7 +108,11 @@ lake env leanchecker --fresh "$m"
 All commands must pass. [Closure.lean](Closure.lean) requires the
 [79 historical families](families.txt) and checks all 2,924 of their
 theorem headers. For the later import it also requires the
-[additional families](families-1eb1e67f.txt). Every theorem header in
+[additional families](families-1eb1e67f.txt). Each observer
+edition adds its own list of families
+([93091d3d](families-93091d3d.txt),
+[2a3fbcd1](families-2a3fbcd1.txt),
+[4648594c](families-4648594c.txt)). Every theorem header in
 these directories must be publicly imported. It checks the
 module and declaration counts and follows private proof dependencies
 for the axiom audit. [Declarations.lean](Declarations.lean) compares the following
@@ -88,7 +122,7 @@ distinct kernel names.
 1. Non-internal names with compiler ranges in SSA modules. Repeated
    names are checked at each source location.
 2. `CDerOn`, `CStep` and their constructors. Each has 112 through
-   `f103e7f4` and 113 at `dc3d3179` and `1eb1e67f`.
+   `f103e7f4` and 113 from `dc3d3179` onwards.
 3. Every other SSA constant still referenced by the exported types
    and definition values, recursively. This includes projection
    parents, constructors and the right-hand sides of recursor rules.

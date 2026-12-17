@@ -59,6 +59,42 @@ PINS = {
         "78cd522e745e84e533fbb2ca3f97d456cce4b355389913eb700de19485265f99",
         tags=113, helpers="1743a14ae90f9db749ced08c3271863e6db7ae3062d2c225a94304f87fbe8ed2",
     ),
+    "93091d3d": Inventory(
+        20640, 3278, 36566,
+        "ce87c1c087c3c7bdd1c045e5b9d631f4b131e041d62ca3c2376c3f1c4ff74b97",
+        "9f1ba06158d0a5247436838e292146140b2b14072590a51d4de72d38e02968cf",
+        tags=113, helpers="1743a14ae90f9db749ced08c3271863e6db7ae3062d2c225a94304f87fbe8ed2",
+    ),
+    "c89fc0e2": Inventory(
+        20648, 3278, 36574,
+        "85f3b003fadce8907b7151bb4721a30ce8d7fe432309bdef76867c71b7398f8a",
+        "0d494dd41e9c2988d8eaa60c383c32166df1dc2cfd3be70bb39efd18ca397057",
+        tags=113, helpers="1743a14ae90f9db749ced08c3271863e6db7ae3062d2c225a94304f87fbe8ed2",
+    ),
+    "75aa5910": Inventory(
+        20651, 3278, 36577,
+        "265a2e507dab9b164849afae3144d26c7737642333d83708feaa843fb27b9af8",
+        "47b3b2e7d1ab79613981eef7b5a37930670799a2e4eacc754995c3a8bc880360",
+        tags=113, helpers="1743a14ae90f9db749ced08c3271863e6db7ae3062d2c225a94304f87fbe8ed2",
+    ),
+    "2a3fbcd1": Inventory(
+        20753, 3291, 36734,
+        "fc9fc265e9cf4268e81352d30b38493aca978a6193799f909ff78ac975798e0c",
+        "7e7cee27a5e1179c8c36de75c1cb6108a93d4e33a14ff63e0dacbf22e0585039",
+        tags=113, helpers="1743a14ae90f9db749ced08c3271863e6db7ae3062d2c225a94304f87fbe8ed2",
+    ),
+    "35c1ddb8": Inventory(
+        20836, 3300, 37009,
+        "90bb37e6a3bce4df04533775c95eea0f913645a8e6fbdc38d287e6773f317f7e",
+        "d26e752ace5ee23af88a1ab77e275732e5440eb38cc3ef4044dce8a6038d44c2",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
+    "4648594c": Inventory(
+        20837, 3302, 37012,
+        "3dbc233c59fa7b765c756bd924bc505863f523e1734856b824e1217e047c615c",
+        "4872b07b9be406add633c0e7e28703bfc129f6f2a790998fd7f944ffa35adf90",
+        tags=113, helpers="df3a6c8117b3aed84e91baf79fb9471171d103e38a4a5dd3a9f43322cb4087b2",
+    ),
 }
 EQUAL = {"same", "defeq"}
 PROOF_HELPERS = {"SSA.Alg.presAct.eq_1", "SSA.Tm.up.eq_1", "SSA.Tm.up.eq_7", "SSA.Tm.up.eq_8"}

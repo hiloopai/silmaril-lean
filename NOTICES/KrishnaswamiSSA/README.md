@@ -6,7 +6,13 @@ text in *ssa-v2*. This adaptation is published with his permission.
 ## Default import
 
 Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean)
-for the current collection. The [edition through `1eb1e67f`](../../docs/ssa/ssa-v2/krishnaswami-1eb1e67f.md)
+for the current collection. The [observer editions](../../docs/ssa/ssa-v2/krishnaswami-4648594c.md)
+cover Krishnaswami’s results on false-flag uniformity and the
+backward simulation through Lean revision `4648594c` and
+manuscript revision `306d3868`, with an addendum at `acc83fbe`. Silmaril contributes the
+cumulative imports, comparison tools and paired scheduler clients.
+
+The [edition through `1eb1e67f`](../../docs/ssa/ssa-v2/krishnaswami-1eb1e67f.md)
 identifies Krishnaswami's source revisions, their Lean and manuscript trees,
 the rule tables and Silmaril's declaration checks.
 

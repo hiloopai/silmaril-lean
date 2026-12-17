@@ -72,8 +72,17 @@ public def main (args : List String) : IO Unit := do
     | ["source-f103e7f4"] => pure (`SSA, 916, 36794, 23090)
     | ["source-dc3d3179"] => pure (`SSA, 926, 37205, 23318)
     | ["source-1eb1e67f"] => pure (`SSA, 927, 37217, 23329)
+    | ["source-93091d3d"] => pure (`SSA, 927, 37220, 23331)
+    | ["source-c89fc0e2"] => pure (`SSA, 929, 37228, 23339)
+    | ["source-75aa5910"] => pure (`SSA, 930, 37231, 23342)
+    | ["source-2a3fbcd1"] => pure (`SSA, 933, 37389, 23427)
+    | ["source-35c1ddb8"] => pure (`SSA, 938, 37664, 23632)
+    | ["source-4648594c"] => pure (`SSA, 938, 37667, 23631)
     | ["joint"] => pure (`Silmaril.SSA.Krishnaswami2cf150ea.Thms, 7082, 129513, 92508)
     | ["joint-1eb1e67f"] => pure (`Silmaril.SSA.Krishnaswami1eb1e67f.Thms, 7604, 134538, 95600)
+    | ["joint-93091d3d"] => pure (`Silmaril.SSA.Krishnaswami93091d3d.Thms, 7613, 134703, 95705)
+    | ["joint-2a3fbcd1"] => pure (`Silmaril.SSA.Krishnaswami2a3fbcd1.Thms, 7634, 135061, 95932)
+    | ["joint-4648594c"] => pure (`Silmaril.SSA.Krishnaswami4648594c.Thms, 7676, 135891, 96584)
     | _ => throw <| IO.userError "Unknown audit command. See tests/ssa/cumulative/README.md."
   let source := root == `SSA
   initSearchPath (← findSysroot)
@@ -81,6 +90,12 @@ public def main (args : List String) : IO Unit := do
   unless source do
     let env ← importModules inputs {} (level := .exported)
     if args == ["joint"] then checkExports env [] 79 2924
+    else if args == ["joint-93091d3d"] then
+      checkExports env ["1eb1e67f", "93091d3d"] 102 3205
+    else if args == ["joint-2a3fbcd1"] then
+      checkExports env ["1eb1e67f", "93091d3d", "2a3fbcd1"] 106 3217
+    else if args == ["joint-4648594c"] then
+      checkExports env ["1eb1e67f", "93091d3d", "2a3fbcd1", "4648594c"] 109 3237
     else checkExports env ["1eb1e67f"] 100 3201
   let env ← importModules inputs {} (level := .private)
   let mut seen : NameHashSet := {}

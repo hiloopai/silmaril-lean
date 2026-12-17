@@ -338,6 +338,14 @@ private def dependencies (env : Environment) : IO Unit := do
       IO.println <| String.intercalate "\t" (c.name.toString ::
         ((deps ++ c.type.getUsedConstants).toList.map (·.toString)))
 
+/-- Later editions add one name map per source pin. The remaining
+arguments select the public imports. -/
+private def verifyLayers (path : String) (args : List String) (nMaps : Nat)
+    (counts : Nat × Nat × Nat) : IO Unit := do
+  unless args.length > nMaps do
+    throw <| IO.userError s!"Expected {nMaps} name maps and at least one import."
+  verify true path (args.take nMaps) (args.drop nMaps) counts
+
 public def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   let source := importModules #[{module := `SSA}] {} (level := .private)
@@ -357,6 +365,12 @@ public def main (args : List String) : IO Unit := do
     verify true path [base, first, last] roots (926, 21239, 21247)
   | "verify-1eb1e67f" :: path :: base :: first :: last :: roots =>
     verify true path [base, first, last] roots (927, 21251, 21259)
+  | "verify-93091d3d" :: path :: args => verifyLayers path args 4 (927, 21254, 21262)
+  | "verify-c89fc0e2" :: path :: args => verifyLayers path args 5 (929, 21262, 21270)
+  | "verify-75aa5910" :: path :: args => verifyLayers path args 6 (930, 21265, 21273)
+  | "verify-2a3fbcd1" :: path :: args => verifyLayers path args 7 (933, 21367, 21375)
+  | "verify-35c1ddb8" :: path :: args => verifyLayers path args 8 (938, 21479, 21487)
+  | "verify-4648594c" :: path :: args => verifyLayers path args 9 (938, 21480, 21488)
   | ["verify-fixture", path, base, root] => verify true path [base] [root] (1, 8, 8)
   | ["verify-fixture", path, base, next, root] => verify true path [base, next] [root] (1, 8, 8)
   | "report" :: path :: base :: roots => verify false path [base] roots
