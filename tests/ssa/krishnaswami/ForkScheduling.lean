@@ -141,7 +141,7 @@ example (l : A) (D : Finset A) (hl : l ∈ D) :
   have hk : Start E (D ∪ supp p) Tbl.nil l p none .unit :=
     ⟨Pool.Env.still_named (by rw [supp_emp]; exact Finset.empty_subset _),
       Finset.mem_union_left _ hl, Tbl.supports_iff.2 ⟨FMap.supports_empty, FMap.supports_empty⟩,
-      Finset.subset_union_right, fun _ e => by cases e, fun _ _ => rfl⟩
+      Finset.subset_union_right, (fun _ e => nomatch e), fun _ _ => rfl⟩
   have hf : Fits (thrD16 A).sem (Cfg.one Tbl.nil l (readRet l) p none) (E.part .unit) :=
     ⟨_, fitsAt_one (join_emp _)⟩
   have hs := HasStart.of_start Finset.subset_union_left hk hf
