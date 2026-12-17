@@ -74,7 +74,9 @@ example (l : ℕ) (V : RA.View ℕ) (m : Mem ℕ) (h : Hist ℕ)
 The separation concerns returning executions with no intervening
 thread. It refutes unrestricted discard. The proposed **one-way**
 inclusion for every continuation and simulation along larger views
-are different claims. See the [revision guide](dec16-latest.md)
+are different claims. The [one-way rule](cas-view-refinement.md) proves
+inclusion for a mismatch-only prefix and a safe direct continuation.
+See the [revision guide](dec16-latest.md)
 for the source and the limits of the atomic triples.
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md

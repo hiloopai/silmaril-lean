@@ -119,8 +119,12 @@ theorem action_safe (hv : V ≤ W) (hm : MLe m n)
   | inr k =>
     cases k with
     | allocAt => exact (msgOrder A).nofault .alloc a hv hm hs
-    | cas => obtain ⟨l, x, y⟩ := a; exact acc_safe hv hm hs
-    | xchg => obtain ⟨l, y⟩ := a; exact acc_safe hv hm hs
+    | cas =>
+      obtain ⟨l, x, y⟩ := a
+      exact acc_safe hv hm hs
+    | xchg =>
+      obtain ⟨l, y⟩ := a
+      exact acc_safe hv hm hs
     | unshare => exact acc_safe hv hm hs
 
 /-- Match the reply and binder below, ordering the resulting view and every message. -/
@@ -133,8 +137,12 @@ theorem action_step {b : (Atomic.asig A).Ret k} (hv : V ≤ W) (hm : MLe m n)
   | inr k =>
     cases k with
     | allocAt => exact (msgOrder A).step .alloc a B b Z p hv hm hs run
-    | cas => obtain ⟨l, x, y⟩ := a; exact acc_step (R := Val A ⊕ PUnit.{1}) cas_updates hv hm hs run
-    | xchg => obtain ⟨l, y⟩ := a; exact acc_step (R := Val A) xchg_updates hv hm hs run
+    | cas =>
+      obtain ⟨l, x, y⟩ := a
+      exact acc_step (R := Val A ⊕ PUnit.{1}) cas_updates hv hm hs run
+    | xchg =>
+      obtain ⟨l, y⟩ := a
+      exact acc_step (R := Val A) xchg_updates hv hm hs run
     | unshare => exact acc_step (R := Val A) unshare_updates hv hm hs run
 
 end SSA.CASViewRefinement.Proofs

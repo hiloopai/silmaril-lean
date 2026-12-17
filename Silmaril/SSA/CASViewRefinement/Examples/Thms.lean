@@ -12,7 +12,7 @@ open Nom RAV
 variable {A : Type} [DecidableEq A] [Infinite A] {l : A} {m : Mem A}
 
 /-- Krishnaswami's two-message example gives strict inclusion on the physical
-scheduler. The prefix returns through the new reply, while the direct test
+scheduler. The prefixed test returns the new value, while the direct test
 can also return the old one. -/
 theorem strict (e : m.val l = some ⟨CASDiscard.history l (.num 0) (.num 1)⟩) :
     let V := RA.View.pt l 1

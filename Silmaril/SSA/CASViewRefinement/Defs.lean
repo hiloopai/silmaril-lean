@@ -4,7 +4,7 @@ public import Silmaril.SSA.CASOutcomes.Thms
 public import Silmaril.SSA.KrishnaswamiB387.RA.ViewUpStd.Part1.Thms
 public import Silmaril.SSA.Krishnaswami9BA.RA.Sched.Thms
 public import Silmaril.SSA.KrishnaswamiDec16.RA.Out.Thms
-public import Silmaril.SSA.Krishnaswami.Thread.PoolHolesAdequacy.Defs
+public import Silmaril.SSA.Krishnaswami.Thread.PoolHolesAdequacy.Thms
 public import Silmaril.SSA.Krishnaswami.Model.Node.Thms
 
 /-!
