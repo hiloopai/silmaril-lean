@@ -145,6 +145,49 @@ structure Backing (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.E
 
 /-- Infinitely many *ambient* marks. Script marks on siblings do not count. -/
 def Script.marked (w : Script A W F X) : Prop :=
-  ∀ i, ∃ j, i ≤ j ∧ (w.line j).outside = some true
+  ∀ i, ∃ j, i ≤ j ∧ w.active j ∧ (w.line j).outside = some true
+
+/-- The literal script of a two-pool run. Between positions the selected
+pool may take arbitrarily many steps. -/
+structure Recording (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (w : Script A W F X) (xs : ℕ → Core A S W F X) (q : ℕ → Side S E) : Prop
+    extends Backing M sem E w q where
+  pass : ∀ i, w.active i → Pass M sem (xs i) (w.frame i) (w.line i) (xs (i+1)) (w.frame (i+1))
+
+/-- A script in the names of a particular play. -/
+def Script.relabel (w : Script A W F X) (ps : ℕ → FinPerm A) : Script A W F X :=
+  ⟨fun i => ps i • w.frame i, fun i => (w.line i).rename (ps (i+1)), w.active⟩
+
+/-- The two state spaces of the author's side-by-side construction. -/
+abbrev Whole (S : ActSig.{u}) (E : Pool.Env A W F X) := Finset A × Cfg A S W F X × E.Q
+abbrev Apart (S : ActSig.{u}) (E : Pool.Env A W F X) := Finset A × Cfg A S W F X × Side S E
+
+/-- A finite cut, including the last stretch after the final read. -/
+def Word (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (v v' : Apart S E) (w : Script A W F X) (n : ℕ) : Prop :=
+  ∃ xs q t, Recording M sem E w xs q ∧ (∀ i, w.active i ↔ i < n) ∧
+    (xs 0).withEnv (q 0) = v ∧ Steps M sem (w.frame n) (xs n) t ∧ t.withEnv (q n) = v'
+
+/-- One coherent infinite cut. Progress of the *original* environment
+is a separate property, `Script.marked`. -/
+def Stream (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (v : Apart S E) (w : Script A W F X) : Prop :=
+  ∃ xs q, Recording M sem E w xs q ∧ (∀ i, w.active i) ∧ (xs 0).withEnv (q 0) = v
+
+/-- A segment of a whole-pool run. In the sibling case the last step
+is compulsory. Otherwise the last move has the original external mark. -/
+def Joined (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (u : Whole S E) (kind : Option Bool) (v : Whole S E) : Prop :=
+  ∃ r, (sys M sem E).SReach u r ∧ match kind with
+    | none => (sys M sem E).step r v
+    | some b => (sys M sem E).move r b v
+
+/-- No outside moves. Either finitely many sibling steps suffice to
+reach selected divergence or sibling bottom, or siblings step infinitely often. -/
+def Divergent (M : Machine A S W) (sem : F → Set (Part A W F)) (E : Pool.Env A W F X)
+    (v : Apart S E) : Prop :=
+  (∃ v' w n, Word M sem E v v' w n ∧ (∀ i < n, (w.line i).outside = none) ∧
+    (((W3 M sem E).apart fun _ => False).Div v' ∨ v'.2.2.1.AtBot)) ∨
+  ∃ w, Stream M sem E v w ∧ ∀ i, (w.line i).outside = none
 
 end SSA.PoolScripts

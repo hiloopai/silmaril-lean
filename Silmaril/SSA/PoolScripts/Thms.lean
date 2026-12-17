@@ -4,6 +4,7 @@ public import Silmaril.SSA.PoolScripts.Defs
 import Silmaril.Proofs.SSA.PoolScripts.Names
 import Silmaril.Proofs.SSA.PoolScripts.Pass
 import Silmaril.Proofs.SSA.PoolScripts.Recover
+import Silmaril.Proofs.SSA.PoolScripts.Cut
 
 /-! Silmaril proofs for Neel Krishnaswami's *ssa-v2*, SC Unif §4.15 (T1–3).
 See the [guide](../../../docs/ssa/ssa-v2/comparisons/pool-scripts.md). -/
@@ -112,5 +113,27 @@ theorem inf_iff :
     (sys M sem (w.env D allow)).Inf (s.withEnv (w.atPos D 0)) ↔
       (∀ i, w.active i) ∧ ∃ xs ps, xs 0 = s ∧ Play M sem w D allow xs ps :=
   Proofs.inf_iff
+
+variable [∀ k, Nominal A (S.Arg k)]
+
+variable {v v' : Apart S E} {u₀ u₁ : Whole S E}
+
+/-- Cut a finite, sound whole-pool run. The endpoint retains the exact scheduler knowledge. -/
+theorem cut_word (hw : NomSepAlg.W1 A W) (hs : Sound M sem E u₀)
+    (hj : JRel sem E u₀ v) (hd : u₀.1 = v.1) (hr : (sys M sem E).Reach u₀ u₁) :
+    ∃ v' w n, Word M sem E v v' w n ∧ JRel sem E u₁ v' ∧ u₁.1 = v'.1 :=
+  Proofs.cut_word hw hs hj hd hr
+
+/-- Cut an infinite run with infinitely many genuine ambient marks. -/
+theorem cut_inf (hw : NomSepAlg.W1 A W) (hs : Sound M sem E u₀)
+    (hj : JRel sem E u₀ v) (hd : u₀.1 = v.1) (hr : (sys M sem E).Inf u₀) :
+    ∃ w, Stream M sem E v w ∧ w.marked :=
+  Proofs.cut_inf hw hs hj hd hr
+
+/-- Cut a pool-only divergence, keeping the two kinds of infinite tail and both kinds of bottom. -/
+theorem cut_div (hw : NomSepAlg.W1 A W) (hs : Sound M sem E u₀)
+    (hj : JRel sem E u₀ v) (hd : u₀.1 = v.1) (hr : (sys M sem E).Div u₀) :
+    Divergent M sem E v :=
+  Proofs.cut_div hw hs hj hd hr
 
 end SSA.PoolScripts
