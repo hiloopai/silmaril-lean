@@ -33,6 +33,9 @@ and reachable joint deadlock. The rule is for lifted base trees.
 Agreement on return values alone or determinism tested only without
 frames does not supply its premises.
 
+For the determinacy premises of the typing and equation rules, see
+[Krishnaswami’s soundness on runs](krishnaswami-sound-runs.md).
+
 ## Why one exit suffices
 
 1. The exit rules out autonomous divergence by determinism. Fault
