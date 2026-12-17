@@ -50,7 +50,7 @@ private def closure (env : Environment) (trees : List Name) : IO Unit := do
   let mut own : NameHashSet := {}
   let mut todo := #[]
   let mut mods := 0
-  for pre in trees do
+  for pre in [api, impl] do
     forEachModuleInDir (pre.toString.replace "." "/") fun suffix => do
       unless (env.getModuleIdx? (pre ++ suffix)).isSome do
         throw <| IO.userError s!"Unreached file {pre ++ suffix}"
@@ -139,12 +139,15 @@ private def checkPort (env visible : Environment) : IO Unit := do
       let h := if impl.isPrefixOf m.module then (c.name.toString.replace ".proof_" ".").toName
         else c.name
       unless wanted.contains h do throw <| IO.userError s!"Unmapped {c.name}"
-  unless wanted.size == 272 && aliases == 13 do throw <| IO.userError "Incomplete inventory"
+  unless wanted.size == 272 && aliases == 13 && forwards == 103 do
+    throw <| IO.userError "Incomplete inventory"
   IO.println s!"{wanted.size} public owners, {forwards} proof forwarders, {aliases} aliases."
 
-public def main : IO Unit := do
+public def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
-  let imports : Array Import := #[{module := api ++ `Thms}]
+  unless args == [] || args == ["Client"] do throw <| IO.userError "Expected no argument or Client"
+  let clients := args.map String.toName
+  let imports : Array Import := ((api ++ `Thms) :: clients).toArray.map fun n => {module := n}
   let env ← importModules imports {} (level := .private)
   checkPort env (← importModules imports {} (level := .exported))
-  closure env [api, impl]
+  closure env ([api, impl] ++ clients)
