@@ -25,16 +25,14 @@ variable {𝔸 : Type u} [DecidableEq 𝔸] [Infinite 𝔸] {S : ActSig.{u}} {W 
   {Post : Finset 𝔸 → Set (X × Part 𝔸 W Fml)} {Sp : Finset 𝔸 → Set (Part 𝔸 W Fml)}
   {D D' : Finset 𝔸} {c : Tree (thrSigF 𝔸 Fml S).R X} {p : Part 𝔸 W Fml}
 
-/-- **"Has a start" is kept by the permutations**, for formulas whose meaning is equivariant. -/
+/-- When formula interpretation is equivariant, a fitting part still fits after renaming. -/
 theorem HasStart.smul
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))
     (π : FinPerm 𝔸) (h : HasStart S X sem D p) : HasStart S X sem D' (π • p) :=
   FixUnifProofs.smul hsem π h
 
-/-- **A tree that is valid on runs is valid for its postcondition cut down to the parts that have a
-start.**  The tree is `c ; ret`, and the rule of `;` asks the continuation `ret z` at each result
-`(z, r)`: if `r` has a start, `ret z` is valid for the postcondition cut down; if not, every tree is
-valid at `r`. -/
+/-- Strengthen a growing return post to parts that admit a start. Bind to `ret` and
+split on whether the returned part admits a start. The stop post is unchanged. -/
 theorem ValidRuns.hasStart (hW : NomSepAlg.W1 𝔸 W) (hM : ∀ a, M.PersAct a) (hE : M.Equivariant)
     (hI : M.NoInvent)
     (hsem : ∀ (π : FinPerm 𝔸) (φ : Fml) (p : Part 𝔸 W Fml), p ∈ sem φ → π • p ∈ sem (π • φ))

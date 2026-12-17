@@ -21,8 +21,7 @@ variable {𝔸 : Type} [DecidableEq 𝔸] [Infinite 𝔸] {S : Sig} {𝒟 : S.Ba
   [NomSepAlg 𝔸 W]
   {I : Model 𝔸 𝒟 W} {T : ThrModel I.toInterpretation 𝒩}
 
-/-- **The equality of pools on runs, with the triples on runs, has what `fix-unif` asks, for the maps
-that keep the names of the states of the invariant.** -/
+/-- The SC pool equality on valid runs satisfies name-preserving uniformity. -/
 theorem _root_.SSA.SC.EqSemRuns.pool_unifN (T : ThrModel I.toInterpretation 𝒩)
     (hE : I.mach.Equivariant) (hI : I.mach.NoInvent)
     (hW1 : NomSepAlg.W1 𝔸 W) (hL : ∀ a, I.mach.LocalAct a) :
@@ -36,8 +35,8 @@ variable {Γ : Ctx S} {ξ : Comp Γ} {l k m m' : S.LTy}
 variable (hE : I.mach.Equivariant) (hW1 : NomSepAlg.W1 𝔸 W)
 include hE hW1
 
-/-- **The rule `fix-unif` holds of the equality of pools on runs, with the triples on runs**, for a
-pure `h` that keeps the names of `M`. -/
+/-- Change feedback states under the SC pool equality. The four typings are
+partial judgments on runs. The map `h` is pure and keeps the names of `M`. -/
 theorem _root_.SSA.SC.CEqLabRuns.fixUnif_pool (hI : I.mach.NoInvent)
     (hL : ∀ a, I.mach.LocalAct a)
     {L : LTyR T.parts Γ l} {K : LTyR T.parts Γ k} {M : LTyR T.parts Γ m}

@@ -23,14 +23,14 @@ section Rules
 
 variable {E : EqSemRuns T} {Γ : Ctx S} {ξ : Comp Γ} {l k k' : S.LTy} {L : LTyR T.parts Γ l}
 
-/-- The rule `eq-meet`: an equation at `M` and at `M'` is one at `M ∧ M'`. -/
+/-- An equation at both entry records holds at their meet. -/
 theorem _root_.SSA.SC.CEqLabRuns.meet {M M' : LTyR T.parts Γ k} {t t' : CTm T Γ ξ l (.lab k)}
     (h : CEqLabRuns E L t t' M) (h' : CEqLabRuns E L t t' M') : CEqLabRuns E L t t' (M.meet M') :=
   fun γ e q hq D hD hqD => by
     rw [LTyR.at_meet] at hq
     exact hq.elim (fun h1 => h γ e q h1 D hD hqD) fun h1 => h' γ e q h1 D hD hqD
 
-/-- The rule `eq-∃` for label terms. -/
+/-- Hide a witness in the entry record of an equation between weakened labels. -/
 theorem _root_.SSA.SC.CEqLabRuns.exLab {A : S.Ty} {M : LTyR T.parts (A :: Γ) k}
     {t t' : CTm T Γ ξ l (.lab k)}
     (h : CEqLabRuns E L.wk t.wkG t'.wkG M) : CEqLabRuns E L t t' M.ex :=
@@ -39,10 +39,9 @@ theorem _root_.SSA.SC.CEqLabRuns.exLab {A : S.Ty} {M : LTyR T.parts (A :: Γ) k}
 variable (hW1 : NomSepAlg.W1 𝔸 W)
 include hW1
 
-/-- **The rule `fix-unif`**, of an equality with `EqSemRuns.UnifOn P`.  `h` is pure, so it is a map
-`τ` of exits, and `P` is asked of it, with the names of the environment and the invariant `M`; the
-typing of `h` puts the invariant `M` inside `M'` along `τ`; the typings of `t` and `t'` say that
-the bodies are safe from their invariants; and the premise is the equation of the bodies. -/
+/-- Lift tree uniformity to label terms. Purity gives the feedback map `τ`.
+The run typing of `h` transports the invariant at parts that admit a start.
+The equation compares one round followed by the map with the map followed by one round. -/
 theorem _root_.SSA.SC.CEqLabRuns.fixUnifOn
     {P : ∀ {X Z : Type} [Nominal 𝔸 X] [Nominal 𝔸 Z],
       Finset 𝔸 → Set (X × Part 𝔸 W T.Fml) → (X → Z) → Prop}
@@ -60,8 +59,8 @@ theorem _root_.SSA.SC.CEqLabRuns.fixUnifOn
     CEqLabRuns E L (.fix s t) (h.ssubst (.fix s t')) M :=
   FixUnifProofs.fixUnifOn hW1 hU hp hk hs ht ht' hh he
 
-/-- **The rule `fix-unif`**, of an equality with `EqSemRuns.Unif`: nothing is asked of `h` but that it
-is pure. -/
+/-- For a semantics satisfying `Unif`, the feedback map needs purity and a run typing.
+There is no name-retention premise. -/
 theorem _root_.SSA.SC.CEqLabRuns.fixUnif (hU : E.Unif) {m m' : S.LTy} {K : LTyR T.parts Γ k}
     {M : LTyR T.parts Γ m} {M' : LTyR T.parts Γ m'} {s : CTm T Γ ξ l (.lab k)}
     {h : CTm T Γ ξ m' (.lab m)} {t : CTm T Γ ξ (.prod k m) (.lab m)}
@@ -73,8 +72,8 @@ theorem _root_.SSA.SC.CEqLabRuns.fixUnif (hU : E.Unif) {m m' : S.LTy} {K : LTyR 
     CEqLabRuns E L (.fix s t) (h.ssubst (.fix s t')) M :=
   _root_.SSA.SC.CEqLabRuns.fixUnifOn hW1 hU hp (fun _ _ _ _ => trivial) hs ht ht' hh he
 
-/-- **The rule `fix-unif` for names**, of an equality with `EqSemRuns.UnifN`, for a pure `h` that
-keeps the names of `M` (`CTm.KeepsNames`, `Generic/Calculus/Conc/TermPure.lean`). -/
+/-- Apply name-preserving uniformity to a pure, run-typed label term
+that keeps the names of entries in `M`. -/
 theorem _root_.SSA.SC.CEqLabRuns.fixUnifN (hU : E.UnifN) {m m' : S.LTy} {K : LTyR T.parts Γ k}
     {M : LTyR T.parts Γ m} {M' : LTyR T.parts Γ m'} {s : CTm T Γ ξ l (.lab k)}
     {h : CTm T Γ ξ m' (.lab m)} {t : CTm T Γ ξ (.prod k m) (.lab m)}

@@ -30,14 +30,12 @@ omit [(k : S.Kind) → Nominal 𝔸 (S.Arg k)] [(k : S.Kind) → Nominal 𝔸 (S
 theorem HasStart.any (h : HasStart S X sem D p) : HasStart S X sem D' p :=
   (h.more D').mono Finset.subset_union_right
 
-/-- **At a part with no start every tree is valid on runs**, of those that the names known support:
-no pool of one thread with the part fits. -/
+/-- If no one-thread pool fits at the part, every supported tree is valid on runs there. -/
 theorem ValidRuns.of_not_hasStart (h : ¬ HasStart S X sem D p) (hc : Supports (↑D : Set 𝔸) c) :
     ValidRuns M sem Post Sp D c p :=
   ⟨hc, fun _ _ _ _ _ _ _ hD hK _ hF => (h (HasStart.of_start hD hK hF)).elim⟩
 
-/-- **A `ret x` that is valid on runs at a part with a start has its result in the postcondition**,
-knowing some names that have `D`: `LeRet.mem_post` at `ret x ≤ ret x`. -/
+/-- At a fitting part, a valid return satisfies its post at some reservation extending `D`. -/
 theorem ValidRuns.ret_mem_of_hasStart {x : X} (hs : HasStart S X sem D p)
     (h : ValidRuns M sem Post (fun _ => ∅) D (Tree.ret x) p) : ∃ D', D ⊆ D' ∧ (x, p) ∈ Post D' :=
   LeRet.mem_post hs (LeR.refl (h.conseq (fun _ _ _ => trivial) fun _ => subset_rfl)) h
