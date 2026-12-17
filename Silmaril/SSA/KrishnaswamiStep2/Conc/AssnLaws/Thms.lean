@@ -66,6 +66,27 @@ theorem CDerOn.exit (hR : ∀ c, c.NoDetRoA1 → R false c) (μ : Mode) {A : S.T
     (CDerOn.app (hR _ (by decide)) μ (CDerOn.stoup (hR _ (by decide)) μ) v hφ)
     fun γ q hq => by rw [subst_sat]; exact h γ hq
 
+/-- `join`, as syntax.md 3.11 writes it, for all the rules. -/
+theorem CDer.joinObs (μ : Mode) {Q : FmlIn T Γ} {F : CAssn T Γ}
+    {v : Tm S .pure ξ.ctx (.base T.tid)} {r : CTm T Γ ξ l .reg} {m : WithTop ℕ} {O : Finset ℕ}
+    {ε : 𝓔.E Γ} (hb : Below Q.lv m O)
+    (h : CDer 𝒪 𝓔 Ax (.reg μ L r (((Designated.Ref.obsA T Γ m O).star Q.assn).star F) ε)) :
+    CDer 𝒪 𝓔 Ax (.reg μ L (.join v r) (((Designated.Ref.obsA T Γ m O).star (handle v.lg Q)).star F)
+      (𝓔.seq (𝓔.joinT v.lg) ε)) :=
+  (CDerOn.joinObs (fun _ _ => trivial) μ hb h.toOn).toCDer
+
+/-- `fork`, as syntax.md 3.11 writes it, for all the rules. -/
+theorem CDer.forkObs (μ : Mode) {P Q : FmlIn T Γ} {F Φ : CAssn T Γ} {φ : Fx}
+    {c : CTm T Γ ξ (.arr .unit) .reg} {r : CTm T (.base T.tid :: Γ) ξ.c l .reg} {εc ε : 𝓔.E Γ}
+    (hΦ : Φ.IsPure) (hent : (P.assn.star F).Entails Φ)
+    (hP : ∀ γ, ((P.assn.star F).sat γ).Nonempty → Precise T.sem (P.at γ))
+    (hP' : ∀ γ, ((P.assn.star F).sat γ).Nonempty → ∀ p ∈ T.sem (P.at γ), NoHeld p)
+    (hc : CDer 𝒪 𝓔 Ax (.reg μ (.arr .unit ((Designated.Ref.obsA T (.unit :: Γ) Q.lv ∅).star Q.wk.assn) φ) c
+      (((Designated.Ref.obsA T Γ Q.lv ∅).star P.assn).and Φ) εc))
+    (hr : CDer 𝒪 𝓔 Ax (.reg μ L.wk r ((handle (.var .z) Q.wk).star F.wk) (𝓔.wk ε))) :
+    CDer 𝒪 𝓔 Ax (.reg μ L (.fork P Q c r) (P.assn.star F) (𝓔.seq 𝓔.fork (𝓔.par εc ε))) :=
+  (CDerOn.forkObs (fun _ _ => trivial) μ hΦ hent hP hP' hc.toOn hr.toOn).toCDer
+
 end Rules
 
 end Ref
