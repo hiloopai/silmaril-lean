@@ -23,7 +23,7 @@ variable {c c' : Tree (thrSigF A F S).R X}
   {E : Pool.Env A W F X} [MulAction (FinPerm A) E.Q]
   {K L : Finset A} {T : Tbl A W F} {t : A} {o : Option F} {q : E.Q} {σ : Cfg A S W F X}
 
-/-- Every autonomous empty endpoint of a revised through-tree is a single return
+/-- Every autonomous empty endpoint under the revised predicate is a single return
 with the original table, id and token. No machine law is required. -/
 theorem DetThruDone.clean (h : DetThruDone M sem D c p)
     (sub : D ⊆ K) (st : Start E K T t p o q) (fit : Fits sem (Cfg.one T t c p o) (E.part q))

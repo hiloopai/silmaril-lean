@@ -34,7 +34,7 @@ private theorem return_smul {π : FinPerm A} (st : Start E K T t p o q)
   rw [st.tbl π fix, FMap.smul_empty, tok, FMap.smul_single, fix t st.id, NomSepAlg.smul_emp]
   rfl
 
-/-- Every autonomous empty endpoint of a revised through-tree is a single return
+/-- Every autonomous empty endpoint under the revised predicate is a single return
 with the original table, id and token. No machine law is required. -/
 theorem DetThruDone.clean (h : DetThruDone M sem D c p)
     (sub : D ⊆ K) (st : Start E K T t p o q) (fit : Fits sem (Cfg.one T t c p o) (E.part q))
