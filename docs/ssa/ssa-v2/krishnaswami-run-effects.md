@@ -27,6 +27,10 @@ Silmaril supplies the imports, [compatibility proofs][compat] and
 remain available. This is a release of the SC **effect modules** at this pin.
 The source derivation system still uses its earlier effect clause.
 
+For inductive determinacy and the associated typing rules, see the
+[SC and RA soundness release at `4b3f8f5b`](krishnaswami-det-runs.md).
+It includes the comparison with the single-witness predicate used here.
+
 ## Which claims transfer?
 
 Write `c ≤ d` for [`Pool.LeRet`](krishnaswami-pool-orders.md) at a part

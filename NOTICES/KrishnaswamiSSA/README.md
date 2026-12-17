@@ -67,6 +67,10 @@ indexes his five revised files under `lean/SSA/SC/Thread/` and distinguishes
 Silmaril’s equivalence proofs and client. The Git trees are
 `9ec5e0eb2bbd73f44660075b3796e4f8affebc80` for `lean/` and
 `4929b92de908576a5419ea4ecb0ffd63c9989cf5` for `notes/`.
+The [joint release](../../docs/ssa/ssa-v2/krishnaswami-det-runs.md)
+includes Krishnaswami’s downstream SC and RA soundness proofs and
+the law premises that use his revised effects. Silmaril supplies the
+comparison with historical judgments and the loop client.
 
 At `990f4482dfe327f5a27021e26ae4f34469b577f9`, Krishnaswami states
 the converse (C) of §7.13 as `Pool.DetConv` in
