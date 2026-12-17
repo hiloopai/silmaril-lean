@@ -41,4 +41,16 @@ noncomputable def observed (c : CASChoice.Pool A X × Views A) (m : Mem A) :
     Option (Set (Option (Res A (X × Heap A)))) :=
   (outR (CASChoice.machine A) c m).map (fun O => Option.map (over A).eraseRun '' O)
 
+/-- Returning observations before a possible fault masks the outcome set. -/
+def Returns (c : CASChoice.Pool A X × Views A) (m : Mem A) (z : Res A (X × Heap A)) : Prop :=
+  ∃ B x n, RPoolExits (CASChoice.machine A) c m B x n ∧ Res.mk B (x, erase n) = z
+
+/-- Compare the four kinds of runs independently, even on unsafe inputs. -/
+structure Same (c : CASChoice.Pool A X × Views A) (m : Mem A)
+    (d : CASChoice.Pool A X × Views A) (n : Mem A) : Prop where
+  returns : ∀ z, Returns c m z ↔ Returns d n z
+  faults : RPoolFaults (CASChoice.machine A) c m ↔ RPoolFaults (CASChoice.machine A) d n
+  diverges : RPoolDiverges (CASChoice.machine A) c m ↔ RPoolDiverges (CASChoice.machine A) d n
+  deadlocks : RPoolDeadlocks9BA (CASChoice.machine A) c m ↔ RPoolDeadlocks9BA (CASChoice.machine A) d n
+
 end SSA.CASContinuation
