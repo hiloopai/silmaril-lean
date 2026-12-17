@@ -28,7 +28,7 @@ from validity on SC runs. The [earlier public comparison](krishnaswami-ra-erased
 checks the statements from his plan using Silmaril’s proofs.
 [Open pools](comparisons/ra-open-runs.md) use a different observer.
 The public baseline for this update is
-[`57b9ea5a8a`](https://github.com/hiloopai/silmaril-lean/commit/57b9ea5a8a9c396aaffcdf02c5e43792c517e601).
+[`dcca803a44`](https://github.com/hiloopai/silmaril-lean/commit/dcca803a44657cef6114d4fa661c53e087474e3e).
 The [third reading of refinement §4.15](#uniformity-and-loop-simulation)
 leaves semantic uniformity open on the standard heap.
 See [P1–P5 and the counterexamples to O1–O2](#total-triples-on-runs)
@@ -203,7 +203,16 @@ for that instance. There are two distinct questions at the printed table.
   available. Adding an unused location loses both equations and
   both deterministic grades. Specifying the stored value restores
   these four judgments.
-- **Only the five built-in actions.** For [finite producers
+- **Only the five built-in actions.** [Recursive heap producers](comparisons/base-heap-weakening.md)
+  need no bound on feedback, no visibility of the result and no
+  constraint on choice if replacement producers omit inhales.
+  `SSA.HeapWeakening.failure` localizes any failure to a replacement
+  that admits all three premises at every substitution. Its old exit
+  allows a name visible only in the larger context. The producer has
+  an inhale outside parallel nodes, and either an inhale offers new
+  names or some enabled input admits an isolated output. The collision
+  in the exit assertion need not be reachable.
+- **Other sufficient tests.** For [finite producers
   with functional observations](comparisons/base-observation-congruence.md),
   `of_typing` uses one typing at the fresh exit and the uniqueness
   conditions of replacement. Separately typed allocation expansion
@@ -492,7 +501,10 @@ Divergence therefore agrees at **each** observer state under
 the square. Only transfer of infinitely many marks from the
 original remains. With a unique conversion result and final heap, it suffices to
 retain names, bound original feedback by the entry reservation,
-or join the children in each original round. With any number
+join the children in each original round, or prove
+[well-founded descent on newly lost names](comparisons/loop-loss-descent.md).
+In the last case children may remain live. For these single-outcome
+conversions, pure-map uniformity also suffices. With any number
 of outcomes a local converted round also suffices.
 Any separating observer lets the original reach live feedback
 at every finite depth.
@@ -537,12 +549,13 @@ hypotheses from the general refutations.
 | Question | What is still missing |
 | --- | --- |
 | [Base M9](comparisons/standard-reset.md) | Decide loop elimination of a precise reset under the five standard contracts and the empty equation table. Local removal fails, but its separating observer accepts loops with derivable round premises. |
-| [Threaded S8](comparisons/partial-outer.md) | Partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires **both** a serialization (`forkJoin` or `forkFirst`) and an exchange (`forkFork` or `forkPast`), even with all remaining laws. For the full table it suffices to compare [the common inputs admitting divergence](comparisons/divergent-exits.md), which may also admit returns. [One total typing](../guides/ssa-heap-total.md) or [two read-only partial typings](comparisons/read-only-exits.md) suffice at either flag, even with pure uniformity. |
-| [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | Seek one derivation across allocation for unbounded outer inputs or larger inner inputs. Check changing writes and choice separately. Exchange across free fails. [Absorption across free](comparisons/havoc-derivations.md#free-absorption-is-independent) is semantically valid but underivable at either flag even in the full original concurrent heap table. The counterexample uses a precise predicate over at most three cells. |
+| [Threaded S8](comparisons/partial-outer.md) | [Full λ_lab equality](comparisons/original-trees.md) gives identical annotated trees before erasure and agrees in every concurrent context. For **derivations**, partial lifting for regions and labels is equivalent. On the standard heap, erasing a dead scheduler entry at the outer flag requires **both** a serialization (`forkJoin` or `forkFirst`) and an exchange (`forkFork` or `forkPast`), even with all remaining laws. For the full table it suffices to compare [the common inputs admitting divergence](comparisons/divergent-exits.md), which may also admit returns. [One total typing](../guides/ssa-heap-total.md) or [two read-only partial typings](comparisons/read-only-exits.md) suffice at either flag, even with pure uniformity. |
+| [Concurrent L1](concurrent.md#havoc-in-the-original-concurrent-table) | [One incoming cell is the exact inner limit](comparisons/havoc-depth.md) for precise exchange and absorption across allocation when returning the fresh address. The outer derivation for unbounded inputs remains open. Check changing writes and choice separately. Exchange across free fails. [Absorption across free](comparisons/havoc-derivations.md#free-absorption-is-independent) is semantically valid but underivable at either flag even in the full original concurrent heap table. The counterexample uses a precise predicate over at most three cells. |
 
 For directional S7 tests, the [constructor matrix](../guides/ssa-thread-s7.md#cder)
-distinguishes the open typing questions for fork-fork, fork-past and
-total forward fork-join. Equations requiring two well-typed
+records the [failure of delaying a fork](comparisons/fork-past-typing.md)
+even from a total nonblocking typing. Both directions of fork-fork,
+reverse fork-past and total forward fork-join still need separate tests. Equations requiring two well-typed
 endpoints do not supply a missing typing at the original grade.
 
 **Refinement §4.3.** [Moving a whole-lock acquire past another thread operation](comparisons/open-lock.md)
@@ -1210,12 +1223,19 @@ arbitrary exit post. Both inputs fit and satisfy `HeldInv`.
 The comparison on the half forces possible blocking before
 return, incompatible with totality on the whole at ceiling 0.
 
-This refutes amalgamation (A∪) across ceilings. At ceiling 1
-the program works on both with the adjusted exit. The example
-does not decide amalgamation at a common ceiling, compatible
-iteration without a cover or uniform strengthening with varying
-results. General pointwise iteration and separation of the
-two readings on **derivable** programs are also distinct questions.
+At ceiling 1 the program works on both with the adjusted exit.
+Two further independent heap proofs rule out common witnesses.
+
+- [At equal ceilings](comparisons/equal-ceiling-union.md) two
+  exact held locksets suffice, even at an unbounded ceiling.
+- [With the same token and empty lockset](comparisons/same-token-union.md),
+  vary only the number protected by the whole lock. Each input
+  has a return witness. At ceiling zero no tree works on both.
+  For this pair a positive ceiling suffices. Uniform iteration
+  fails even with compatible holdings.
+
+These results concern uniform witnesses. Pointwise composition
+and strict separation on **derivable** programs are different questions.
 
 **Krishnaswami [proves P1 and P2](krishnaswami-total-runs.md)** at
 `2a6dc9b0`. For a closed equation and a total typing of its
@@ -1347,12 +1367,14 @@ on two machines. It supplies no arbitrary atomic equation.
 | Native RA with inductive determinacy | [`SSA.RAInductiveOrder.standard`](comparisons/ra-inductive-order.md) covers every standard derivation. For **arbitrary true native premises** on natural-number names, `typing_steps_iff` requires disabling `roInv` at flag `false`. First-segment restoration suffices at individual uses. |
 | Step-one pool to native RA world, CAS §4.5 | [`CASWorldBridge.typed_closed`](comparisons/cas-world-bridge.md) gives both invariants at the same known names at every reachable state of a closed, resource-valid standard program from a valid framed start. For arbitrary snapshots, `world_iff` checks support of views, memory and tokens and a fallback formula for detached children. Enlarging the known names alone can fail. |
 | Program mixing ordinary and atomic operations | [Strong SC ⊆ RA ⊆ SC♭](comparisons/mixed-sc-bounds.md) for successful behaviors. Exclude reachable RA faults for the lower bound. Use consecutive histories for the upper. With both premises, agreement of each readable CAS mismatch with the latest value suffices for exact strong-SC outcomes and deadlock. Both inclusions can be strict. |
+| Mixed program typed with the whole share at each CAS | [Silmaril’s stronger CAS contract](comparisons/mixed-whole-cas.md) gives equality with strong SC after projection, including divergence and deadlock, from a current owned view and a valid heap input free of protocol and thread resources. The frame may be stale. Other operations can use fractions. The atomic typing exclusions below still apply. |
 | An atomic operation | Krishnaswami’s [nine clauses](krishnaswami-stage-clauses.md) include allocation, compare-and-swap (CAS), exchange and unshare. [Caller rules and Sail replies](comparisons/cas-stage.md) distinguish ownership transfer on success from a pure mismatch fact. [Discarding a CAS](comparisons/cas-discard.md) can change the next reply. |
 | A region or label typed at the atomic stage | [Stage validity](krishnaswami-stage-sound.md) at either mode excludes `roInv`, `eqEffectReg` and `eqEffectLab` at flag `false`. [Generic safety](lockset-runs.md) needs only the first exclusion. Silmaril’s [physical RA and strong SC triples](comparisons/atomic-stage-adequacy.md) cover each region or label input from a heap precondition with empty cells and thread resources. RA requires a current owned part. The frame may be stale. Neither mode guarantees termination. |
 | A closed typed atomic region | Krishnaswami’s [framed run triples](krishnaswami-run-triples.md#a-closed-program-on-the-atomic-machine) use an arrow exit and a heap precondition with empty protocol cells, empty thread resources and the initial obligation. Start with a current owned part and any compatible frame. No reachable fault. Every nominal exit has a fresh representative preserving the frame. Currency is guaranteed on the returned main part. The three typing exclusions above still apply. |
 | Single CAS, §8.2 items 11–12 | Krishnaswami’s [`casOnce_returns`](krishnaswami-pool-contexts.md#what-can-the-cas-program-return) and [`casOnce_er_returns`](krishnaswami-atomic-erasure.md) exclude faults from **any** memory and view. On exit, success or mismatch 1. Silmaril’s `casOnce_outR_eq_erased` equates the ordinary scheduler outputs. The triple uses `aEff` and empty axioms. It does not force an exit. |
 | Ignoring a mismatching CAS, §5.4 | [Silmaril’s `discard_refines`](comparisons/cas-view-refinement.md) permits any safe direct continuation. Require visibility of the first timestamp and exclude every successful comparison. Prefixed outcomes after erasure and possible deadlocks are included in the direct ones. The reverse can fail. Even a same-value success changes the raw history. |
 | Krishnaswami’s two sequential increments, §7.3 | [Silmaril proves termination and exact exits](../../../Silmaril/SSA/CASCounterTermination/README.md) on RA and strong SC for the closed `counterUse`. Four RA steps return 1 and leave 2 at the fresh cell. SC♭ and a heap with spurious CAS failure also admit divergence. There are no other writers. |
+| Finite pool of `N` concurrent increments, §7.3 | On RA and strong SC, [all workers finish](comparisons/cas-many.md) with distinct returns 0 through `N−1` and final counter `N`. Any winner order can attain the sharp `N(N−1)/2` mismatch bound. All start expecting zero at one initialized cell. RA starts with one message at a positive timestamp seen there by each worker. [Two workers](../../../Silmaril/SSA/CASCounterPair/README.md) retry exactly once between them. |
 | Two competing CAS operations, §6 | On the [closed erased RA pool](comparisons/cas-winners.md#the-two-forks-in-6) with a fresh zero, exactly one child writes, either can win and unshare returns 1 or 2. The pool finishes in nine steps without a fairness premise. On an existing history both comparisons can miss. |
 | Resource typing of CAS choice | [`CASChoiceTyping`](comparisons/cas-choice-typing.md) splits the token, types both children, joins and cleans up. Both programs preserve the frame at `Fx.none` in partial mode without an axiom or effect transfer. The numeric pair uses the original signature. The Boolean pair adds `isOne`. |
 | Two-CAS choice versus `flip` | [Typed placements including nested children](comparisons/cas-child.md) agree on projected returns, possible divergence and joint deadlock. Both are fault free. Use `number_context` or `flipCas_context` at the common closed hole judgment, a partial context with the three stage exclusions and a current owned part at the initial obligation. The [main-thread comparison](comparisons/cas-continuation.md) works at any start. A [typed observer](comparisons/cas-choice-typing.md#what-a-typed-observer-sees) distinguishes full histories. |
