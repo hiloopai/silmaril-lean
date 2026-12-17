@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Proofs.SSA.StandardResetLoop.Productive
 public import Silmaril.Proofs.SSA.StandardResetLoop.Domain
+public import Silmaril.Proofs.SSA.StandardResetLoop.Names
 
 /-! Repeated refill on an inhabited input distinguishes the actual trees. -/
 
@@ -15,12 +16,6 @@ open scoped Pointwise
 private abbrev small := (triangle.wk (A := U)).fam (sample,.unit)
 private abbrev big := (wide.wk (A := U)).fam (sample,.unit)
 abbrev tree := loop.den sample .unit
-
-theorem spread_mono {P Q : Set W} (s : Spread P) (h : P ⊆ Q) : Spread Q := by
-  refine ⟨fun p => s.1 (fun _ x _ y => p (h x) (h y)),?_⟩
-  intro n
-  obtain ⟨w,m,a,b⟩ := s.2 n
-  exact ⟨w,h m,a,b⟩
 
 private theorem thin_mark : Mark (inh U small) :=
   ⟨small,rfl,StandardReset.spread (a := 0) (b := 1) (c := 2) (by decide) (by decide) (by decide)⟩

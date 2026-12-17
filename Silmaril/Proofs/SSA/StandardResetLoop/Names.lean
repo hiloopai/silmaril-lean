@@ -19,6 +19,12 @@ theorem w1 : NomSepAlg.W1 ℕ W := Heap.w1
 theorem nominal_sound {j : Judg I E} (h : Der sg E j) : j.Valid :=
   Der.sound equivariant noInvent w1 Std.w2 Std.specs_valid (fun _ _ _ _ h => h.elim) h
 
+theorem spread_mono {P Q : Set W} (s : Spread P) (h : P ⊆ Q) : Spread Q := by
+  refine ⟨fun p => s.1 (fun _ x _ y => p (h x) (h y)),?_⟩
+  intro n
+  obtain ⟨w,m,a,b⟩ := s.2 n
+  exact ⟨w,h m,a,b⟩
+
 theorem spread_perm {P} (h : Spread P) (π : FinPerm ℕ) : Spread (π • P) := by
   constructor
   · intro s
