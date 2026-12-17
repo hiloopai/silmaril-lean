@@ -10,9 +10,11 @@ in this fragment. For **typed standard-heap labels**,
 For **threaded bodies**, see [which three observations transfer
 from the square and silence][cuts]. [Reversible conversion][factor]
 and [overwriting an unknown number][backup] each preserve all five.
-For [an owned cell containing a pointer](loop-pointer.md), all five
-tests transfer from converted to original. Equality has an exact
-condition on forgotten names. These are new proofs using his semantics.
+For [a store of the current parameter](loop-flush.md), each
+direction uses just its own round order. The direction from
+original to converted checks the names retained by the store.
+With a two-way round equation there is also an
+[exact test on forgotten names](loop-pointer.md). These are new proofs using his semantics.
 
 The source is `notes/concurrent/ghost.md` at
 `40205948d21147ae5b2b42aff969102051e0c930`.
@@ -236,7 +238,7 @@ make check CHECK_TARGETS="+$m"
 lake env lean -DautoImplicit=false -DwarningAsError=true Client.lean
 lake env lean -DautoImplicit=false -DwarningAsError=true Typed.lean
 lake env leanchecker --fresh "$m"
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopConversion
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 1 LoopConversion
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md

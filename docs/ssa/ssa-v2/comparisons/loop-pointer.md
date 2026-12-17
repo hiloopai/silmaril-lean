@@ -30,6 +30,8 @@ Assume partial validity of the common exit `e` and the bodies
 Here `;` is stoup substitution and `edge` converts backedges
 only. The bodies may use threads or make nondeterministic choices.
 There is no termination or empty-token hypothesis on them.
+See [the directional store rule](loop-flush.md) when only one
+half of the round equation is available.
 
 | Theorem | Conclusion about `X = fix e t` and `Y = h ; fix e u` |
 | --- | --- |
@@ -191,7 +193,7 @@ m=Silmaril.SSA.LoopConversion.Thms
 make check CHECK_TARGETS="+$m"
 lake env lean -DautoImplicit=false -DwarningAsError=true Pointer.lean
 lake env leanchecker --fresh "$m"
-lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 0 LoopConversion
+lake env lean --run tests/ssa/krishnaswami/ClosureAudit.lean 1 LoopConversion
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
