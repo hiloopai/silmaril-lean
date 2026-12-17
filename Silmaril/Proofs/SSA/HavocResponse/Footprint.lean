@@ -64,6 +64,12 @@ theorem precise (γ : (I).env ctx) : (((Q).wk (A := .unit)).fam γ).Determinate 
   rw [bp] at j'
   exact ⟨rfl, join_cancel j j'⟩
 
+theorem bound (γ : (I).env ctx) {p : Heap 𝔸} (hp : p ∈ (Q).sat γ) : p.dom.card ≤ 3 := by
+  obtain ⟨⟨⟨_, x⟩, y⟩, l⟩ := γ
+  obtain ⟨ne, ⟨_, _, rfl, _⟩ | ⟨nx, ny, rfl⟩⟩ := (members (x := x) (y := y) (l := l)).mp hp
+  · simp [twoCells, ne]
+  · simp [triple, twoCells, ne, nx.symm, ny.symm]
+
 theorem row_mem (ne : x ≠ y) (l : 𝔸) (v : Val 𝔸) : twoCells x y (.num 1) v ∈ (Q).sat (args x y l) :=
   members.mpr ⟨ne, .inl ⟨_, _, rfl, .inl rfl⟩⟩
 

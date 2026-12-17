@@ -3,6 +3,8 @@ module
 public import Silmaril.SSA.HavocResponse.Defs
 public import Silmaril.SSA.Krishnaswami.Std.MetaAx.Thms
 
+/-! # Substitution and locality under the refill interpretation -/
+
 public section
 
 namespace SSA.HavocResponse.Proofs

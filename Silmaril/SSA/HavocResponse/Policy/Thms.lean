@@ -20,6 +20,13 @@ theorem select_smul_mem (π : FinPerm 𝔸) (hp : p ∈ select S) :
     π • p ∈ select (π • S) :=
   Proofs.select_smul_mem π hp
 
+/-- Selection never empties an inhabited predicate. Blocking can still
+occur when all selected parts conflict with the surrounding heap. -/
+theorem select_nonempty (hp : p ∈ S) : (select S).Nonempty := by
+  by_cases h : Selectable S
+  · obtain ⟨q, hq, z⟩ := h.1; exact ⟨q, hq, fun _ => z⟩
+  · exact ⟨p, hp, fun hs => (h hs).elim⟩
+
 /-- Partial maps that agree on common keys extend to a common heap.
 Precision thus admits at most one such part. -/
 theorem eq_of_overlap (hd : Q.Determinate) (hp : p ∈ Q.sat ()) (hq : q ∈ Q.sat ())

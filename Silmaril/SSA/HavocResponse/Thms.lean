@@ -34,12 +34,12 @@ At either flag, no exit contract permits absorption at this input. -/
 theorem obstruction {Q : Assn (model 𝔸) Γ} {a : Tm sig .pure Γ (.base .loc)}
     {γ : (model 𝔸).env Γ} {p : Heap 𝔸} {L : LTyR (thr 𝔸).parts Γ (.arr .unit)}
     (hd : ((Q.wk (A := .unit)).fam γ).Determinate) (hp : p ∈ Q.sat γ)
-    (absent : (model 𝔸).val a γ ∉ p.dom) (has : ((selected Q).sat γ).Nonempty)
+    (absent : (model 𝔸).val a γ ∉ p.dom)
     (need : ∀ q ∈ (selected Q).sat γ, (model 𝔸).val a γ ∈ q.dom) (b : Bool) :
     ¬ D (.eqReg b L (Placement.both.region Q .free a (response .unit))
       (Placement.after.region Q .free a (response .unit))
       (liftA (thr 𝔸) (Q.star ((sp).preAt a .unit)))) :=
-  fun h => Proofs.separation hd hp absent has need (region h).2.2
+  fun h => Proofs.separation hd hp absent (select_nonempty hp) need (region h).2.2
 
 variable (𝔸)
 local notation "Q" => footprint 𝔸
@@ -47,6 +47,10 @@ local notation "Q" => footprint 𝔸
 /-- The ghost predicate determines the split, including at aliased inputs. -/
 theorem precise (γ : (model 𝔸).env ctx) : (((Q).wk (A := .unit)).fam γ).Determinate :=
   Proofs.precise γ
+
+/-- The part need not have a fixed domain, but its size is uniformly bounded. -/
+theorem bound (γ : (model 𝔸).env ctx) {p : Heap 𝔸} (hp : p ∈ (Q).sat γ) : p.dom.card ≤ 3 :=
+  Proofs.bound γ hp
 
 /-- Each placement has an original partial typing at the exact response contract. -/
 theorem typed (p : Placement) : D (.reg .part (target 𝔸) (program 𝔸 p) (entry 𝔸) Fx.none) :=
@@ -62,6 +66,11 @@ theorem standard :
 theorem separated :
     ¬ PoolEqAt (interpret (program 𝔸 .both)) (interpret (program 𝔸 .after)) (entry 𝔸) :=
   Proofs.separated 𝔸
+
+/-- Some environment and owned part satisfy the exact split precondition. -/
+theorem entry_inhabited : ∃ γ, ((entry 𝔸).sat γ).Nonempty := by
+  by_contra h
+  exact separated 𝔸 (fun γ q hq => (h ⟨γ, q, hq⟩).elim)
 
 /-- The precise, separated response equation fails in the full original table
 at each flag. There are no additional hypotheses on the interpretation. -/

@@ -2,6 +2,8 @@ module
 
 public import Silmaril.SSA.HavocResponse.Defs
 
+/-! # Availability, single cells and precise supersets under selection -/
+
 public section
 
 namespace SSA.HavocResponse.Proofs
