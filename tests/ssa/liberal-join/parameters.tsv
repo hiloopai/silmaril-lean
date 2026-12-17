@@ -1,0 +1,173 @@
+module	name	instances	ignored
+PoolLazyBackBind	BackInv.bind_one	-	huD
+PoolLazyBackEnv	BackLib.mrg	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackEnv	back_env_out_node	-	hnew hprod hold
+PoolLazyBackEnv	back_env_thr_own	-	hprod
+PoolLazyBackEnv	env_out_fit	-	H hCs hg
+PoolLazyBackEnv	own_acq_free	[∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackEnv	own_lift	[Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackEnv	own_lift_tact	[Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackEnv	part_lkIns_setThr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackEnv	prod_setThr_swap	[Nominal 𝔸 Y]	-
+PoolLazyBackEnv	slots_lkIns	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackEnv	stripTok_run_some	[NomSepAlg 𝔸 W]	-
+PoolLazyBackEnvE	BackLib.pool_dom	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackEnvE	EntOk.congr	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackEnvE	Tbl.ext'	[DecidableEq 𝔸]	-
+PoolLazyBackEnvE	back_env_E_quiet_fit	-	H hCs hg hok
+PoolLazyBackEnvE	back_env_E_take	-	hpr hprod
+PoolLazyBackEnvE	tbl_eq	[Nominal 𝔸 Z]	-
+PoolLazyBackEnvE	tkn_runTok'	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+PoolLazyBackInvEnv	Step.disj	[∀ k, Nominal 𝔸 (S.Arg k)]	-
+PoolLazyBackInvEnv	Step.facts	[∀ k, Nominal 𝔸 (S.Arg k)]	-
+PoolLazyBackInvEnv	backInv_env_E	-	hnew
+PoolLazyBackInvEnv	backInv_env_thr	-	hnew
+PoolLazyBackInvEnv	bj_env_split	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackInvEnv	move_cases	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackInvEnv	park_apart	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvEnv	tkn_shown_sub	[NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvStep	backInv_step	-	hout
+PoolLazyBackInvStep	disj_add	[Infinite 𝔸]	-
+PoolLazyBackInvStep	disj_add2	[Infinite 𝔸]	-
+PoolLazyBackInvStep	disj_empty	[Infinite 𝔸]	-
+PoolLazyBackInvStep	disj_empty2	[Infinite 𝔸]	-
+PoolLazyBackInvStep	disj_of_sub	[Infinite 𝔸]	-
+PoolLazyBackInvStep	dropThr_val	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackInvStep	fit_env_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackInvStep	sdiff_empty_of	[Infinite 𝔸]	-
+PoolLazyBackInvStep	setThr_val	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackInvStep	tkn_eq_of_snd	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackInvThr	OutProd.mono	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [MulAction (FinPerm 𝔸) E.Q]	-
+PoolLazyBackInvThr	backInv_thr_out	-	hstp
+PoolLazyBackInvThr	bstep_detach	[Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	bstep_dom	[Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	bstep_release	[Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	bstep_rest	[Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	bstep_stop	[Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	bstep_tbl	[Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	fit_slot	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Z]	-
+PoolLazyBackInvThr	move_same	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackInvThr	move_supp_tok	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	out_ret_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	out_stopRest_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	out_stop_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_act	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_clash	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_dom_eq	[DecidableEq 𝔸] [Infinite 𝔸]	-
+PoolLazyBackInvThr	own_dom_none	[DecidableEq 𝔸] [Infinite 𝔸]	-
+PoolLazyBackInvThr	own_dom_setThr	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_fit_cell	[Nominal 𝔸 Z] [MulAction (FinPerm 𝔸) E.Q]	-
+PoolLazyBackInvThr	own_fit_hdl	[Nominal 𝔸 Z] [MulAction (FinPerm 𝔸) E.Q]	-
+PoolLazyBackInvThr	own_fit_run	[Nominal 𝔸 Z] [MulAction (FinPerm 𝔸) E.Q] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_k0	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_kind_destroy	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_kind_detach	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_kind_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_kind_plain	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_kind_rel	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_kind_ret	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_kind_stop	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_node_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_part_emp	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_acquire	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_destroy	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_detach	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_fork	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_newlock	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_release	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_ret	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_stop	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_prod_stopRest	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_setRest	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_shown_run	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_slots_lkDel	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_slots_lkIns	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_slots_thDel	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_sum	[∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_thr_sub	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_tok_sub	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackInvThr	own_withTbl_prod	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackMid	heapOk_mid	-	hDx hDσ hd hfit hsh
+PoolLazyBackOwn	BackTbl.update_at	[Infinite 𝔸] [Nominal 𝔸 Z]	-
+PoolLazyBackOwn	Lbl.ent_smul	[DecidableEq 𝔸]	-
+PoolLazyBackOwn	Lbl.isLk_smul	[DecidableEq 𝔸]	-
+PoolLazyBackOwn	lk_of_held_cell	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackOwn	own_deferRel	-	h1 h2 hLib hyD hfit hg
+PoolLazyBackOwn	own_deferStop	-	hLib hσD hyD hfit hg
+PoolLazyBackOwn	own_destroy	-	h2 hLib hF' hyD hfit hg
+PoolLazyBackOwn	own_detach	-	h2 hLib hyD hfit hg
+PoolLazyBackOwn	own_join	-	h2 hLib hyD hfit hg
+PoolLazyBackOwn	own_node	[Nominal 𝔸 Z]	-
+PoolLazyBackOwn	own_plain_fork	-	hfit hg
+PoolLazyBackOwn	own_plain_stopRest	-	hLib hσD hyD hfit hg
+PoolLazyBackOwn	shown_cell_false	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackOwn	shown_hdl_false	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackOwn	sub_whole_of_thr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackOwn	th_of_hdl	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackOwn	thr_rest_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackPub	backInv_inr	-	H
+PoolLazyBackPub	back_move_inr_at	-	hpr
+PoolLazyBackPub	back_pub_at	-	hhid
+PoolLazyBackShared	BackLib.split	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackShared	BackTbl.update	[Infinite 𝔸] [Nominal 𝔸 Z]	-
+PoolLazyBackShared	FMap.pick_val	[Infinite 𝔸]	-
+PoolLazyBackShared	FMap.smul_val_fixed	[DecidableEq 𝔸] [Infinite 𝔸]	-
+PoolLazyBackShared	FMap.supports_of_vals	[DecidableEq 𝔸]	-
+PoolLazyBackShared	FMap.without_insert	[Infinite 𝔸]	-
+PoolLazyBackShared	FMap.without_of_disjoint	[Infinite 𝔸]	-
+PoolLazyBackShared	LzSt.shown_cell_out	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackShared	LzSt.shown_hdl	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackShared	NodeOf.bind	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackShared	TAct.fit_frame	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackShared	TAct.prodAt	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackShared	TokEq.symm	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	TokEq.trans	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	bdPerm_seen	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackShared	mem_tkn_cell	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	mem_tkn_hdl	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	phantom_congr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y] [Nominal 𝔸 Z]	-
+PoolLazyBackShared	rhs_lk_eq	[Infinite 𝔸]	-
+PoolLazyBackShared	rhs_th_eq	[Infinite 𝔸]	-
+PoolLazyBackShared	stripTok_mono	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	stripTok_of_disjoint	[NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	stripTok_union_fresh	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	tkn_cell	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	tkn_hdl	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+PoolLazyBackShared	tkn_runTok	[Infinite 𝔸] [Nominal 𝔸 Fml]	-
+PoolLazyBackStepOut	NodeOf.made_learnt	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackStepOut	thr_env_join	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackStepOwn	Lbl.made_subset_ent	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackStepOwn	NodeOf.bind_ne	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackStepOwn	NodeOf.made_eq	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackStepOwn	NodeOf.made_sub	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackStepOwn	tbl_after	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackThrNode	EntOk.congr	[DecidableEq 𝔸] [Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLazyBackThrNode	TAct.retable_node	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 Y]	-
+PoolLazyBackThrNode	tgt_ret	[Nominal 𝔸 Z]	-
+PoolLazyBackThrNode	thIns_th_ne	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml] [∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackThrNode	thr_park_apart	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLazyBackThrNode	thr_sub	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)]	-
+PoolLiberalJoinOk	LibMg.mgRel	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	LibMg.spl	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.dropOut	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.dropThr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.dropTok	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.libMg	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.putOut	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.setRest	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.setThr	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.setTok	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	MgRel.withTbl	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	Mix.supports	[DecidableEq 𝔸] [Infinite 𝔸]	-
+PoolLiberalJoinOk	Spl.core_disj	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	Spl.core_eq	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	Spl.part_of	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	Step.doms	[∀ k, Nominal 𝔸 (S.Arg k)] [Nominal 𝔸 X]	-
+PoolLiberalJoinOk	TblMg.lkDel	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLiberalJoinOk	TblMg.lkIns	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLiberalJoinOk	TblMg.lk_of	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLiberalJoinOk	TblMg.thDel	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLiberalJoinOk	TblMg.thIns	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLiberalJoinOk	TblMg.th_of	[Infinite 𝔸] [NomSepAlg 𝔸 W] [Nominal 𝔸 Fml]	-
+PoolLiberalJoinOk	whole_fst	[∀ k, Nominal 𝔸 (S.Arg k)] [∀ k, Nominal 𝔸 (S.Ret k)] [Nominal 𝔸 X]	-

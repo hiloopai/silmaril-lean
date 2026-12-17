@@ -6,6 +6,9 @@ an infinite marked run in *ssa-v2*, `notes/concurrent/refinement.md`
 He credits model assistance on the proofs of his statements. This
 release adapts his three new modules in `lean/SSA/SC/Thread/`.
 Silmaril adds the clients, examples and audits.
+The [follow-up at `6807f849`](krishnaswami-liberal-join.md) derives the
+entry from a first continuation under explicit preconditions and tests
+the proposed liberal merge.
 
 **Given the entry and model hypotheses, a target exists for each admissible
 binding list.** The [previous theorem](krishnaswami-lazy-back-ok.md)
