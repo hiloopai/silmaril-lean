@@ -979,7 +979,7 @@ SSA.Ref.sat_ofPoolS_inner	SSA.PoolOrders.Ref.sat_ofPoolS_inner
 SSA.Ref.sat_ofPoolS_of_thr	SSA.Vff77e904.Ref.sat_ofPoolS_of_thr
 SSA.Ref.sat_ofPool_inner	SSA.Vff77e904.Ref.sat_ofPool_inner
 SSA.Ref.sat_ofTEq_inner	SSA.Vff77e904.Ref.sat_ofTEq_inner
-SSA.Ref.sat_poolS_iff	SSA.PoolOrders.Ref.sat_poolS_iff
+SSA.Ref.sat_poolS_iff	SSA.V2cf150ea.Ref.sat_poolS_iff
 SSA.Ref.sat_pool_iff	SSA.Vff77e904.Ref.sat_pool_iff
 SSA.Ref.scPart_op	SSA.Specified.Ref.scPart_op
 SSA.Ref.scRunsSafety	SSA.Specified.Ref.scRunsSafety

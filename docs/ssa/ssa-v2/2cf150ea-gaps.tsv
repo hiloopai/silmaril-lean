@@ -408,4 +408,3 @@ SSA.SC.Std.UnitPred	SSA.SC.Std.CEq.unit_iff_std	SSA.Vff77e904.SC.Std.CEq.unit_if
 SSA.SC.Std.UnitPred	SSA.SC.Std.n1L_der	SSA.Vff77e904.SC.Std.n1L_der	different
 SSA.SC.Std.UnitPred	SSA.SC.Std.n1R_der	SSA.Vff77e904.SC.Std.n1R_der	different
 SSA.SC.Std.UnitPred	SSA.SC.Std.unit_forkJoin_of_der	SSA.Vff77e904.SC.Std.unit_forkJoin_of_der	different
-SSA.SC.Thread.PoolLoopCong7	SSA.Ref.sat_poolS_iff	SSA.PoolOrders.Ref.sat_poolS_iff	different

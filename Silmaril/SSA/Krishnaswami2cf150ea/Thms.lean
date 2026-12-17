@@ -26,11 +26,13 @@ public import Silmaril.SSA.KrishnaswamiSharedContexts.Thms
 public import Silmaril.SSA.KrishnaswamiSharedRuns.Thms
 public import Silmaril.SSA.KrishnaswamiSoundOrderEq.Thms
 public import Silmaril.SSA.KrishnaswamiSoundRuns.Thms
+public import Silmaril.SSA.KrishnaswamiStep2.Thms
 public import Silmaril.SSA.KrishnaswamiSwitch.Thms
 public import Silmaril.SSA.KrishnaswamiTokNamed.Thms
 public import Silmaril.SSA.KrishnaswamiTotalClosures.Thms
 public import Silmaril.SSA.KrishnaswamiTotalRuns.Thms
 public import Silmaril.SSA.KrishnaswamiUnifRuns.Thms
+public import Silmaril.SSA.Krishnaswami2cf150ea.Thread.PoolLoopCong7.Thms
 public import Silmaril.SSA.Krishnaswami2cf150ea.Thread.PoolValidLoop.Thms
 
 /-!
