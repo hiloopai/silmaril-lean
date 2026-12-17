@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.RoundNames.Guard.Defs
 import Silmaril.Proofs.SSA.RoundNames.Guard
+import Silmaril.Proofs.SSA.RoundNames.Routes
 
 public section
 namespace SSA.Pool.RoundNames
@@ -12,6 +13,13 @@ variable {𝔸 Fml X : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 Fm
   {sem : Fml → Set (Part 𝔸 (Heap 𝔸) Fml)}
 
 variable {G D : Finset 𝔸} {g g' r : Part 𝔸 (Heap 𝔸) Fml} {a : 𝔸} {T T' : Tbl 𝔸 (Heap 𝔸) Fml}
+
+/-- Exact graph test for reversible access to a share. Cycles need no
+special condition. A starting share is essential. -/
+theorem lockPath_iff {σ : Cfg 𝔸 S (Heap 𝔸) Fml X} (fit : Fits sem σ g) :
+    LockPath sem a σ.toTbl g ↔
+      ∃ b ∈ g.2.2.1.dom, Relation.ReflTransGen (Guards σ.toTbl) b a :=
+  Proofs.lockPath_iff fit
 
 variable [Nominal 𝔸 X] {l : MvLbl 𝔸 (Heap 𝔸) Fml X}
 

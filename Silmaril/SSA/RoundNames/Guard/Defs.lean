@@ -12,6 +12,11 @@ open scoped Pointwise ProdAlg
 variable {𝔸 Fml X : Type} [DecidableEq 𝔸] [Infinite 𝔸] [Nominal 𝔸 Fml] {S : ActSig}
   {sem : Fml → Set (Part 𝔸 (Heap 𝔸) Fml)}
 
+/-- An edge in the graph of free locks. Opening b gives a share of a.
+Held locks have no outgoing edges. -/
+def Guards (T : Tbl 𝔸 (Heap 𝔸) Fml) (b a : 𝔸) : Prop :=
+  ∃ Q r, T.lk.val b = some (Q, .free r) ∧ a ∈ r.2.2.1.dom
+
 /-- A finite way to reach a share of a by opening other free locks.
 No join of a stopped thread is permitted here because it consumes the handle. -/
 inductive LockPath (sem : Fml → Set (Part 𝔸 (Heap 𝔸) Fml)) (a : 𝔸) :
