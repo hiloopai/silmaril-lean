@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.CASChoiceTyping.Defs
+public import Silmaril.SSA.CASChoiceTyping.Publish.Thms
 import Silmaril.Proofs.SSA.CASChoiceTyping.Primitive
 import Silmaril.Proofs.SSA.CASChoiceTyping.Contend
 
