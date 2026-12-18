@@ -102,12 +102,16 @@ the same gate from the same flag, including its entire unmarked tail.
 The proof uses only the weak fields of `SSA.Vf590ad4c.SC.Pool.FwdAt`.
 It does not identify the first lazy label with the real label.
 
-The result still needs a real move that passes the gate. Choosing a
-positive batch on an arbitrary real run so that feedback waits for a
-mark remains open here. [Positive batching of the trees][link] alone
-does not choose that batch. This development does not derive safety
-from validity, construct a tree-valued reader, absorb the observer or
-prove the full stage, `LinkOk` or unrestricted `Unif`.
+The result still needs a real move that passes the gate.
+[StageBatch][batch] supplies a strictly gated infinite marked run
+for every sufficiently large positive batch. It starts with a
+**single original loop thread**, its ID in the reservation, W1,
+soundness at the original start and an infinite marked run there.
+The bound can depend on the input. This leaves open how to preserve
+a prescribed infinite schedule or select a batch without those
+hypotheses. StagePrefix does not derive safety from validity,
+construct a tree-valued reader, absorb the observer or prove the
+full stage, `LinkOk` or unrestricted `Unif`.
 
 ## Concrete checks
 
@@ -161,6 +165,7 @@ lake env leanchecker --fresh 'tests.ssa.«stage-prefix».Replay'
 [runs]: ../../../../Silmaril/SSA/StagePrefix/Runs/Thms.lean
 [keep]: ../../../../Silmaril/SSA/StagePrefix/Keep/Thms.lean
 [link]: stage-link.md
+[batch]: stage-batch.md
 [response]: ../../../../Silmaril/SSA/StagePrefix/Split/Thms.lean
 [criterion]: ../../../../Silmaril/SSA/StagePrefix/Gate/Thms.lean
 [live]: ../../../../tests/ssa/stage-prefix/Round.lean
