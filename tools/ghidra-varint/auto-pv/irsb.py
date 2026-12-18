@@ -1,4 +1,6 @@
 """Lower AutoPV output to flat AMD64 IRSBs. No source opcodes are decoded here."""
+import multiprocessing
+
 import archinfo
 import pyvex as vex
 from pyvex import expr as E, stmt as S, const as C, pvc
@@ -184,6 +186,11 @@ class Builder:
         raise ValueError(body)
 
     def build(self, block):
+        b = self._build(block)
+        check(b)
+        return b
+
+    def _build(self, block):
         try:
             dest = self.body(block["body"], block["address"] + block["length"])
         except Fault as fault:
@@ -191,11 +198,10 @@ class Builder:
         b = vex.IRSB.empty_block(ARCH, self.addr, statements=self.code,
                                  nxt=k(self.label(dest)), tyenv=self.types,
                                  jumpkind="Ijk_Boring")
-        check(b)
         return b
 
 
-def check(b):
+def _check_native(b):
     if not b.typecheck():
         raise ValueError("IRSB typecheck failed")
     c = pvc.emptyIRSB()
@@ -235,6 +241,37 @@ def check(b):
     pvc.sanityCheckIRSB(c, b"AutoPV", 1, pvc.Ity_I64)
 
 
+# LibVEX allocates the C IR in a process-local arena. Validate complete
+# blocks in short-lived children, without serializing or rebuilding the IR.
+_BATCH_STATEMENTS = 8192
+
+
+def _validate_batch(blocks, completed):
+    for b in blocks:
+        _check_native(b)
+    completed.value = True
+
+
+def _check_batch(blocks):
+    ctx = multiprocessing.get_context("fork")
+    completed = ctx.RawValue("b", False)
+    worker = ctx.Process(target=_validate_batch, args=(blocks, completed))
+    worker.start()
+    try:
+        worker.join()
+        if worker.exitcode != 0 or not completed.value:
+            raise ValueError(f"IRSB validation failed (child exit {worker.exitcode})")
+    finally:
+        if worker.is_alive():
+            worker.terminate()
+            worker.join()
+        worker.close()
+
+
+def check(b):
+    _check_batch([b])
+
+
 def lower(blocks, pc):
     """Return actual pyvex.IRSB objects, relocation table and entry address."""
     labels = {}
@@ -244,8 +281,19 @@ def lower(blocks, pc):
 
     entry = label(pc)
     code = {}
+    batch = []
+    size = 0
     for block in blocks:
         addr = label(block["address"])
         if addr not in code:
-            code[addr] = Builder(addr, label).build(block)
+            b = Builder(addr, label)._build(block)
+            if batch and size + len(b.statements) > _BATCH_STATEMENTS:
+                _check_batch(batch)
+                batch = []
+                size = 0
+            batch.append(b)
+            size += len(b.statements)
+            code[addr] = b
+    if batch:
+        _check_batch(batch)
     return code, {v: key for key, v in labels.items()}, entry

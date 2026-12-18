@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
+from irsb import lower
 from run import compare, raw_request
 from sleigh import lift, operation
 from test import CMD, HERE
@@ -84,6 +85,13 @@ class SleighTests(unittest.TestCase):
         output = subprocess.check_output(CMD, input="\n".join(map(json.dumps, requests)),
                                          text=True)
         check = os.getenv("AUTOPV_ANGR") == "1"
+        # Reuse the same trusted Lean output. Each lower must complete both
+        # structural checks without accumulating C IR in this process.
+        blocks = json.loads(output.splitlines()[1])["blocks"]
+        for _ in range(8):
+            code, labels, entry = lower(blocks, codec["pc"])
+            self.assertEqual(len(code), 194)
+            self.assertEqual(labels[entry], 192)
         a, b, decoded, *faults = [compare(q, json.loads(line), angr_check=check)["result"]
                          for q, line in zip(requests, output.splitlines(), strict=True)]
         self.assertEqual([(e["kind"], e["value"]) for e in a["memory"]["events"]],
