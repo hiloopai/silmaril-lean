@@ -121,3 +121,7 @@ General guard derivation after round steps, S4 preservation through
 arbitrary steps or collection, occupied-rest moves and full uniformity
 remain open here. These results do not discharge the universal
 `Moves` or `S4KeepOk` premises of `loop_inf_of_split`.
+
+[The occupied-rest extension](stage-occupied.md) matches changes
+of the lower observer's heap and transfers active marked suffixes
+when the visible round has retired and the resumed work uses a private table.
