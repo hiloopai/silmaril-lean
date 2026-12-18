@@ -12,6 +12,11 @@ is exactly the continuation already running.
 argument, including entry into Krishnaswami's split simulation.
 The full comparison of infinite runs remains open at this pin.
 
+[StagePrefix](stage-prefix.md) independently proves the first-collection
+alternative for an already gated lazy run. It also lifts a matched
+split response if the real move passes a gate with no exception.
+Choosing a positive batch on an arbitrary real run remains open.
+
 ## What the feedback theorem gives
 
 Use [`SSA.Pool.StageLink.feedback`][feedback] at a lazy collection of
@@ -126,9 +131,9 @@ clauses and the reverse direction already work without it.
 | Status | Scope |
 | --- | --- |
 | Reported proved conditionally | `LBdry.start`, coinduction in `infs_of_stage` and `divF_of_stage`, transfer through tightening and halting, then `LeRet.unif_runs_of_stage`, `EqSemRuns.pool_unif_of_stage` and `unif_std_of_stage`. The infinite-run stage reduction `stageInfOk_of` takes two halves and, in (g), locality and `TokNamed`. The last two exceed `UnifHypR`. |
-| Entry stated, forward progress open | The note reports a statement for `LFirst.fwd_start`. `enter` proves concrete entry for the [split relation][split]. The [stage reduction][stage] still takes `S4KeepOk`. `FwdRunOk` also needs transition obligations quantified over observers, chain hypotheses and body refinement. Matching marks alone does not stipulate matching collection kinds. |
+| Entry stated, forward progress open | The note reports a statement for `LFirst.fwd_start`. `enter` proves concrete entry for the [split relation][split]. The [stage reduction][stage] still takes `S4KeepOk`. `FwdRunOk` also needs transition obligations quantified over observers, chain hypotheses and body refinement. Matching marks alone does not specify the collection kind. StagePrefix uses the two split endpoints and permutation agreement to show which feedback keys survive the block. |
 | Superseded choices | In (a), support of the loop can hide a name used by a round. In (e), a value reader can fail to exist or yield the wrong literal child tree. The [examples][hidden] verify both obstructions and the sharp restriction at batch size zero. One round need not produce a mark. The tree identity does not prove gate progress or a positive choice of batch on a run. |
-| Still open | The full `LinkOk`, a tree-valued backward reader and absorption into `LibJoinF` with enlarged knowledge, a first-collection prefix and marked finite transfer through [liberal soundness][lib]. The transition and suffix safety premises still need derivation from validity. For divergence the note leaves the two halves unstated. It flags the use of `LibFut`, progress when the initial observer already satisfies the marking, and sharing `LibJoinF` with the false marking as unchecked. |
+| Still open | The full `LinkOk`, a tree-valued backward reader and absorption into `LibJoinF` with enlarged knowledge, selection of a positive batch that passes the gate and marked finite transfer through [liberal soundness][lib]. The transition and suffix safety premises still need derivation from validity. For divergence the note leaves the two halves unstated. It flags the use of `LibFut`, progress when the initial observer already satisfies the marking, and sharing `LibJoinF` with the false marking as unchecked. |
 
 This leaves `StageFwdInfOk`, `StageBackInfOk` and `StageDivOk` open.
 No result here proves or refutes unrestricted `Unif` or removes `hU`.
