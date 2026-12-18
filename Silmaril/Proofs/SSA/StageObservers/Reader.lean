@@ -37,8 +37,9 @@ open StageForward (Launch)
 
 namespace Proofs
 
-/-- At the filtered external observer, only reachable reader boundaries
-with no bottom cutoff with infinitely many marks for the original liberal loop require launches. -/
+/-- Remove external collections. Request launches only at reachable reader
+boundaries where the original liberal loop needs the principal and no
+finite bottom cutoff admits infinitely many marks. -/
 theorem loop_inf
     (h : UnifHypR M sem (Machine.namesPost J₀) J' sd c b τ)
     (cmp : Compare M sem (Machine.namesPost J₀) sd c b τ)
