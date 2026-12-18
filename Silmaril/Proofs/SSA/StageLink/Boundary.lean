@@ -91,7 +91,8 @@ private theorem resumed_tokens {P : Finset 𝔸} {z : Z} {whole publicPart w : P
     exact Finset.disjoint_empty_left _
   | env => exact shown
 
-theorem collected {K D₁ B N : Finset 𝔸} {bs : List (𝔸 × 𝔸)} {fz : Z → Y} {z : Z}
+theorem collected_of_ids {Z₁ : Type u} {η : Cfg 𝔸 S W Fml Z₁}
+    {K D₁ B N : Finset 𝔸} {bs : List (𝔸 × 𝔸)} {fz : Z₁ → Y} {z : Z}
     {u : Tree (thrSigF 𝔸 Fml S).R Y} {σ' : Cfg 𝔸 S W Fml Z} {whole : Part 𝔸 W Fml}
     {x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)} {o' : LibSt 𝔸 S W Fml Y E.Q}
     (named : E.Named G) (ok : LibOk E G o')
@@ -99,7 +100,8 @@ theorem collected {K D₁ B N : Finset 𝔸} {bs : List (𝔸 × 𝔸)} {fz : Z 
     (cont : LzThr M sem (SSA.SC.Pool.Env.liberal M sem E F) G R
       (LzSt.start S Y g o sn) B N (.cont t z p tk) x)
     (mv : Move sem σ g (.cont t z p tk) σ' (LzSt.shown x))
-    (rel : LzBackT M sem E F fz bs ⟨∅⟩ D₁ σ' (LzSt.shown x) x K (Cfg.one σ'.toTbl t u p tk) o')
+    (ids : η.pool.dom ⊆ σ'.pool.dom)
+    (rel : LzBackT M sem E F fz bs ⟨∅⟩ D₁ η (LzSt.shown x) x K (Cfg.one σ'.toTbl t u p tk) o')
     (known : Known (SSA.SC.Pool.Env.liberal M sem E F) K (Cfg.one σ'.toTbl t u p tk) o') :
     let L := SSA.SC.Pool.Env.liberal M sem E F
     Start L K σ'.toTbl t p tk o' ∧ o'.free ⊆ K ∧
@@ -119,8 +121,10 @@ theorem collected {K D₁ B N : Finset 𝔸} {bs : List (𝔸 × 𝔸)} {fz : Z 
   simp only [Finset.mem_union, not_or] at clear
   have notPool : t ∉ o'.pool.pool.dom := by
     apply FMap.not_mem_dom_iff.mpr
-    rw [lib.pool, mv.pool_eq, FMap.val_eq_none clear.1.1,
-      FMap.val_eq_none (Finset.disjoint_left.mp pre.outThr out)]
+    have off : t ∉ η.pool.dom := by
+      rw [mv.pool_eq] at ids
+      exact fun ht => Finset.disjoint_left.mp pre.outThr out (ids ht)
+    rw [lib.pool, FMap.val_eq_none clear.1.1, FMap.val_eq_none off]
     rfl
   refine ⟨known.start, (LibSt.supports_iff.mp known.state).2.2.2.1, ?_, shown_tokens named ok, ?_⟩
   · rw [lib.out, priv]
@@ -131,6 +135,23 @@ theorem collected {K D₁ B N : Finset 𝔸} {bs : List (𝔸 × 𝔸)} {fz : Z 
   rw [pending.2] at h
   exact resumed_tokens fit (priv.symm ▸ pre.oldTok whole fit) pending.1
     (priv.symm ▸ clear.2) (fee_tkn_strip _ _).2 h
+
+theorem collected {K D₁ B N : Finset 𝔸} {bs : List (𝔸 × 𝔸)} {fz : Z → Y} {z : Z}
+    {u : Tree (thrSigF 𝔸 Fml S).R Y} {σ' : Cfg 𝔸 S W Fml Z} {whole : Part 𝔸 W Fml}
+    {x : LzSt 𝔸 S W Fml Y (LibSt 𝔸 S W Fml Y E.Q)} {o' : LibSt 𝔸 S W Fml Y E.Q}
+    (named : E.Named G) (ok : LibOk E G o')
+    (pre : PreStart M sem E G R F D σ g o sn) (apart : Apart σ o) (fit : FitsAt sem σ g whole)
+    (cont : LzThr M sem (SSA.SC.Pool.Env.liberal M sem E F) G R
+      (LzSt.start S Y g o sn) B N (.cont t z p tk) x)
+    (mv : Move sem σ g (.cont t z p tk) σ' (LzSt.shown x))
+    (rel : LzBackT M sem E F fz bs ⟨∅⟩ D₁ σ' (LzSt.shown x) x K (Cfg.one σ'.toTbl t u p tk) o')
+    (known : Known (SSA.SC.Pool.Env.liberal M sem E F) K (Cfg.one σ'.toTbl t u p tk) o') :
+    let L := SSA.SC.Pool.Env.liberal M sem E F
+    Start L K σ'.toTbl t p tk o' ∧ o'.free ⊆ K ∧
+    t ∉ o'.pool.pool.dom ∪ o'.pool.out.dom ∪ o'.priv ∧ Disjoint (tkn (L.part o')) o'.free ∧
+    ∀ v : Tree (thrSigF 𝔸 Fml S).R Y, Fits sem (Cfg.one σ'.toTbl t v p tk) (L.part o') ∧
+      ∀ w, FitsAt sem (Cfg.one σ'.toTbl t v p tk) (L.part o') w → Disjoint (tkn w) o'.priv :=
+  collected_of_ids named ok pre apart fit cont mv subset_rfl rel known
 
 end Proofs
 end SSA.Pool.StageLink

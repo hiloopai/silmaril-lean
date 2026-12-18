@@ -15,7 +15,9 @@ The full comparison of infinite runs remains open at this pin.
 [StagePrefix](stage-prefix.md) independently proves the first-collection
 alternative for an already gated lazy run. It also lifts a matched
 split response if the real move passes a gate with no exception.
-Choosing a positive batch on an arbitrary real run remains open.
+[StageBatch](stage-batch.md) obtains a gated batch of the original
+loop. [StageReader](stage-reader.md) proves the backward marked stage
+and pinpoints the remaining forward comparison of gated batches.
 
 ## What the feedback theorem gives
 
@@ -134,10 +136,13 @@ clauses and the reverse direction already work without it.
 | Entry stated, forward progress open | The note reports a statement for `LFirst.fwd_start`. `enter` proves concrete entry for the [split relation][split]. The [stage reduction][stage] still takes `S4KeepOk`. `FwdRunOk` also needs transition obligations quantified over observers, chain hypotheses and body refinement. Matching marks alone does not specify the collection kind. StagePrefix uses the two split endpoints and permutation agreement to show which feedback keys survive the block. |
 | Superseded choices | In (a), support of the loop can hide a name used by a round. In (e), a value reader can fail to exist or yield the wrong literal child tree. The [examples][hidden] verify both obstructions and the sharp restriction at batch size zero. One round need not produce a mark. The tree identity does not prove gate progress or a positive choice of batch on a run. |
 | Absorption at collection | [StageAbsorption](stage-absorption.md) implements the tree reader at the first collection. Given the prior `BRel` and `LibJoinF`, an empty post-collection outbox and the stated backward laws, it preserves the external join at every larger liberal reservation. |
-| Still open | The full `LinkOk`, transfer of a marked infinite suffix through the tree reader, selection of a positive batch that passes the gate and marked finite transfer through [liberal soundness][lib]. The transition and suffix safety premises still need derivation from validity. For divergence the note leaves the two halves unstated. It flags the use of `LibFut`, progress when the initial observer already satisfies the marking, and sharing `LibJoinF` with the false marking as unchecked. |
+| Backward marked stage | [StageValid](stage-valid.md) derives the reachable suffix guards in the unchanged lazy system. [StageReader](stage-reader.md) transports them through the tree reader, projects an earlier external mark on feedback and renews the boundary. Its loop theorem takes a gated public batch premise at each reachable boundary. |
+| Still open here | The forward comparison producing those public batches, the full `LinkOk` and the divergence stage. For divergence the note leaves the two halves unstated and flags the use of `LibFut`, progress when the initial observer already satisfies the marking, and sharing `LibJoinF` with the false marking. |
 
-This leaves `StageFwdInfOk`, `StageBackInfOk` and `StageDivOk` open.
-No result here proves or refutes unrestricted `Unif` or removes `hU`.
+The independent backward result uses the false auxiliary marking and
+a gate with no exception. Correspondence with the unavailable author
+predicates `StageBackInfOk`, `StageFwdInfOk` and `StageDivOk` is
+unverified. Unrestricted `Unif` and removal of `hU` remain open here.
 
 ## Reproduce
 
@@ -193,4 +198,3 @@ lake env leanchecker --fresh 'tests.ssa.«stage-link».Replay'
 [runs]: krishnaswami-unif-runs.md
 [split]: ../krishnaswami-split-s3.md
 [stage]: ../krishnaswami-stage-invariant.md
-[lib]: ../krishnaswami-liberal-sound.md
