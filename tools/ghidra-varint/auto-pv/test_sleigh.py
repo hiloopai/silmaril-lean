@@ -3,14 +3,61 @@ import argparse
 import json
 import os
 import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
 import unittest
 
 from run import compare, raw_request
-from sleigh import lift
+from sleigh import lift, operation
 from test import CMD, HERE
 
 
 class SleighTests(unittest.TestCase):
+    def test_negate_rejections(self):
+        for data, alias in [("66f7d0", "AX"), ("48f7d3", "RBX")]:
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError, "INT_NEGATE.*"+alias):
+                lift(bytes.fromhex(data), 0)
+
+        # Plain Python records for malformed shapes. No native pointers.
+        def unique(n, offset=0):
+            return SimpleNamespace(space=SimpleNamespace(name="unique"), size=n, offset=offset)
+
+        for inputs in ([], [unique(4)], [unique(8), unique(8)], [unique(8, 1)]):
+            with self.subTest(inputs=inputs), self.assertRaises(ValueError):
+                operation(SimpleNamespace(opcode=SimpleNamespace(name="INT_NEGATE"),
+                                          output=unique(8), inputs=inputs))
+
+    def test_negate(self):
+        check = os.getenv("AUTOPV_ANGR") == "1"
+        mask = 2**64 - 1
+        cases = [("48f7d0c3", x, mask ^ x) for x in (0, mask, 2**63, 2**63-1)]
+        cases += [("f7d0c3", 2**63+1, 2**32-2), ("f617c3", 7, 7)]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "not.hex"
+            cmd = [sys.executable, HERE/"run.py", "--require-success", "--sleigh", "hex",
+                   "--fuel", "2", "--buffer", "80", "--reg", "cf=1", "--reg", "sf=1",
+                   "--reg", "pf=1", "--reg", "of_=1", "--reg", "zf=1"]
+            if check:
+                cmd.append("--angr")
+            for data, x, expected in cases:
+                with self.subTest(data=data, x=x):
+                    path.write_text(data)
+                    out = json.loads(subprocess.check_output(cmd + ["--reg", f"rax={x}", path]))
+                    if check:
+                        self.assertTrue(out["angr_checked"])
+                    self.assertEqual(out["result"]["regs"], out["request"]["regs"] | {"rax": expected})
+                    events = out["result"]["memory"]["events"]
+                    self.assertEqual([(e["kind"], e["value"]) for e in events],
+                                     [("load", 128), ("store", 127)] if data == "f617c3" else [])
+
+            # AL reads are supported, but Codec deliberately faults on AL writes.
+            path.write_text("f6d0c3")
+            failed = subprocess.run(cmd + [path], capture_output=True, text=True)
+            self.assertEqual(failed.returncode, 1)
+            self.assertEqual(json.loads(failed.stdout)["result"]["error"], "unsupported")
+
     def test_rejections(self):
         for data, message in [("0fbcc1", "CBRANCH.*relative"), ("89d8", "COPY.*EBX"),
                               ("66b80100", "COPY.*AX"), ("ffd0", "CALLIND"),

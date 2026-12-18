@@ -48,3 +48,6 @@ private meta def operators : List Binary :=
 #guard agrees [.STORE_RAM (.k 8 999) .RAX]
 #guard agrees [.LOAD_RAM .CF (.k 8 999)]
 #guard (Native.translate ⟨0,1,[.STORE_RAM .RDI (.k 2 1)]⟩).isNone
+
+#print axioms negate_xor
+#print axioms negate_rax

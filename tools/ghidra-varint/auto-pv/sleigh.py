@@ -34,6 +34,12 @@ def operation(op):
         if dst.space.name not in ("register", "unique"):
             raise ValueError(f"unsupported destination space {dst.space.name}")
         d = node(dst)
+        if name == "INT_NEGATE":
+            if len(args) != 1 or args[0].size != dst.size:
+                raise ValueError("expected one input matching the destination width")
+            # SLEIGH ones complement. Keep subsequent slice/flag operations intact.
+            mask = {"k": dict(bytes=dst.size, value=(1 << (8 * dst.size)) - 1)}
+            return {"binary": dict(op="INT_XOR", dst=d, a=node(args[0]), b=mask)}
         if name in profile.UNARY and len(args) == 1:
             return {"unary": dict(op=name, dst=d, a=node(args[0]))}
         if name in profile.BINARY and len(args) == 2:

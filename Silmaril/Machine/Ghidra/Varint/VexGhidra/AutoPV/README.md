@@ -144,3 +144,10 @@ a different vocabulary from Codec.Instr. See the
 [Ghidra CLI](../../../../../../tools/ghidra-varint/auto-vp/README.md) for physical export
 and [AutoFlat](../AutoFlat/README.md) for compilation back to an
 executable graph and the semantic round-trip proof boundary.
+
+The [SLEIGH importer](../../../../../../tools/ghidra-varint/auto-pv/README.md)
+lowers equal-width INT_NEGATE to INT_XOR with an all-ones constant.
+For bounded input, negate_xor proves the bitwise complement identity.
+negate_rax proves that the lowered operation preserves all other registers,
+flags, caller state and fallthrough. These lemmas cover Codec execution.
+The importer and angr adapter have separate differential tests.

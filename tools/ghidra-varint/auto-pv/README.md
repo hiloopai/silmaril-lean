@@ -146,6 +146,15 @@ and is rejected. Missing targets (including instruction interiors)
 remain missing PCs. Unknown spaces, aliases and opcodes fail import
 even in unreachable code. No operation is silently dropped.
 
+SLEIGH INT_NEGATE (bitwise NOT) requires one input of the same byte
+width as its destination. Import emits one INT_XOR with a same-width
+all-ones constant. It adds no flag writes and retains any following
+zero extension, as in NOT EAX. NOT AX fails the width check. NOT AL
+still faults on the unsupported byte-register write. The
+[Lean lemmas](../../../Silmaril/Machine/Ghidra/Varint/VexGhidra/AutoPV/Thms.lean)
+prove the bounded scalar identity and the complete lowered NOT RAX
+operation. The Python importer and emitted IRSBs are tested separately.
+
 **Selecting --sleigh selects Codec.execute semantics.** Import preserves
 representable syntax and operation order. Execution can still fault on
 unsupported operand combinations, word loads, nonfinal branches or
