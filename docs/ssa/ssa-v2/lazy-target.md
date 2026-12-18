@@ -54,6 +54,11 @@ resumed trees.
 | `target` | Entry facts, empty source outbox, source fit, old observer product, separation described below, and `PrAt bs x`. | The target for this particular `bs`, with its exact domain, free set and fitting whole. |
 | `target_of_seq` | A transition sequence of `bkSys` starting in an ordinary state with empty ghost, empty outboxes throughout, entry facts, old product and separation. | A stabilized list predicting every index and an initial target for it. The first transition supplies fit. |
 
+For a reachable collection from a valid round,
+[validity across feedback](comparisons/stage-valid.md) proves that the
+source outbox stays empty and model actions stay safe throughout the
+suffix, even with live children.
+
 The [run proof][run] does not need infinitely many marks, safe
 actions or the two simulation propositions. The stage can use
 `target` even when a different theorem chooses its list.
