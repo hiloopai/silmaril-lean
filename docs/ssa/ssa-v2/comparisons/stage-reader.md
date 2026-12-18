@@ -79,8 +79,9 @@ Increasing the width cannot help.
 
 This independent argument shows why `BatchProgress` can fail even
 when the external conclusion holds. The [StageBatch clients][batchWork]
-check demand and resumption. The lazy obstruction here is a proof
-sketch. It leaves the additional guarded split hypotheses untested.
+check demand and resumption. [StageDemand](stage-demand.md) proves
+the lazy obstruction and states the precise implication it refutes.
+The additional guarded split hypotheses remain untested here.
 
 **A possible weaker premise.** At each reachable `Next` boundary,
 allow either a direct proof of external `Inf` there or a positive

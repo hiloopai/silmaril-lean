@@ -21,6 +21,7 @@ under the stated observer laws. Its loop theorem requires a public
 lazy batch at each reachable boundary. Even identical bodies can
 [lack such a batch](stage-reader.md#when-the-first-mark-needs-an-exit)
 when the first external mark requires collecting the final result.
+[StageDemand](stage-demand.md) gives the checked counterexample.
 
 ## What the feedback theorem gives
 
