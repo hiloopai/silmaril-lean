@@ -8,10 +8,35 @@ VP = Path(__file__).resolve().parents[1] / "auto-vp"
 sys.path.insert(0, str(VP))
 from lift import lift, base_request, inferred_calls_request
 from run import translate
-from test import example, put, op, Q, C, flag
+from test import example, put, op, Q, C, flag, get, store, load, W
+
+
+def side_exits():
+    q = json.loads((VP / "calls-context.json").read_text())
+    q["state"]["bytes"][0] = 7
+    q["fuel"] = 2
+    branch = dict(
+        exit=dict(guard=op("CmpEQ64", get(16), Q(1)), target=1, jumpKind="Ijk_Boring", ipOffset=184)
+    )
+    head = dict(address=0, types=[8], next=Q(1), jumpKind="Ijk_Boring", ipOffset=184)
+    end = dict(
+        address=1,
+        types=[],
+        next=Q(1024),
+        jumpKind="Ijk_Ret",
+        ipOffset=184,
+        statements=[put(16, op("8Uto64", load(Q(40))))],
+    )
+    q["blocks"] = [dict(raw=b, continuation=None) for b in (head, end)]
+    for name, effect in [("store", store(Q(40), C(8, 91))), ("load", W(0, load(Q(80))))]:
+        head["statements"] = [branch, effect]
+        for taken in (0, 1):
+            q["guest"]["rax"] = taken
+            yield f"side-{name}-{taken}", q
 
 
 def fixtures():
+    yield from side_exits()
     q = json.loads((VP / "context.json").read_text())
     image = bytes.fromhex("0fb607 4883f800 7404 4883c009 8806 c3")
     blocks = list(lift(image, 0, [0, 9, 13]))

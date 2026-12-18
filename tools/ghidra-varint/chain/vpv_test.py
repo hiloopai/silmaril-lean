@@ -67,6 +67,29 @@ def sqlite(artifact):
     print("SQLite: 13 PUT/GET pairs, lengths 1 through 9")
 
 
+def side_exits(saved):
+    bounds = {"mem": {"f": {"bounds": dict(kind="load", addr=80, size=1)}}}
+    for effect in ("store", "load"):
+        for taken in (0, 1):
+            a = saved[f"side-{effect}-{taken}"]
+            r = vpv.chain(a)["result"]
+            faults = effect == "load" and not taken
+            if faults:
+                assert r == {"error": {"vex": {"fault": bounds}}}
+            else:
+                value = 7 if taken else 91
+                assert r["ok"]["guest"]["rax"] == value
+                events = r["ok"]["memory"]["events"]
+                expected = [("load", 7)] if taken else [("store", 91), ("load", 91)]
+                assert [(e["kind"], e["value"]) for e in events] == expected
+            # The untaken load still faults within one source step. All
+            # other paths need a second fetch to execute the return block.
+            a["context"]["fuel"] = 1
+            assert vpv.chain(a)["result"] == {
+                "error": {"vex": {"fault": bounds if faults else "exhausted"}}
+            }
+
+
 def test(directory):
     saved = {}
     for path in sorted(directory.glob("*.json")):
@@ -77,6 +100,7 @@ def test(directory):
         assert out["trace"] and out["result"] == x["result"], path.stem
         saved[path.stem] = stripped
     print(len(saved), "stripped AutoVP artifact comparisons")
+    side_exits(saved)
     a = saved["254"]
     out, _ = cli(directory, a, 0)
     g, m = out["result"]["ok"]

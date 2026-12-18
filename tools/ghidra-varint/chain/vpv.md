@@ -39,9 +39,11 @@ for arbitrary p-code or a sandbox.
   INT_NEGATE is bitwise complement. SUBPIECE supports the emitted zero
   byte offset. Expanded flag computations use ordinary scalar operations.
 * Constant-space conditional edges skip one COPY or fault userop.
-  Segments split at local destinations. RAM branches leave the source
+  Every conditional ends its segment. Local destinations and fallthroughs
+  start new segments so infeasible angr paths cannot fire memory hooks.
+  Taken RAM branches leave the source
   block. Fuel counts source fetches, including failed lookups, with no
-  charge for local edges. Base uses first-match lookup and abstract
+  charge for internal segments. Base uses first-match lookup and abstract
   return. Calls checks unique lookup and layout before stepping, supports
   indirect targets, and checks return PCs against the continuation stack.
   A terminal service label carries monitor metadata or a fault descriptor.
@@ -74,7 +76,9 @@ python tools/ghidra-varint/chain/vpv_test.py "$VP_PYTHON"
 The producer subprocess lifts local fixtures and obtains Lean/Ghidra
 agreement. The consumer strips results before chaining. Tests cover both
 outcomes of the load/branch/add-9/store example, nested and indirect
-calls, local guards, faults and strict CLI status. Changing the saved
+calls, local guards, faults and strict CLI status. Calls side exits test
+skipped stores and faulting loads on both paths with one and two fuel units.
+Changing the saved
 add to subtract changes RAX from 263 to 245. A second mutation checks
 complement. SQLite uses one emitted code table for 13 PUT/GET pairs,
 checking an independent encoding and decoding the actual written bytes.

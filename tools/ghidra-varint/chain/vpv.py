@@ -207,14 +207,22 @@ class Program:
         monitor = dict(block["monitor"])
         # Only forward skip-one edges occur in the materialized profile.
         starts = {0}
+        skipped = set()
         for i, (name, _, args) in enumerate(ops):
-            if name == "CBRANCH" and args[0][0] == "const":
+            if name != "CBRANCH":
+                continue
+            # angr can evaluate an infeasible fallthrough before pruning it.
+            # Keep all subsequent effects behind a separate successors call.
+            require(i + 1 < len(ops), "missing conditional fallthrough")
+            starts.add(i + 1)
+            if args[0][0] == "const":
                 require(
                     args[0] == ["const", 2, 4]
                     and i + 2 < len(ops)
                     and ops[i + 1][0] in ("COPY", "CALLOTHER"),
                     "invalid local edge",
                 )
+                skipped.add(i + 1)
                 starts.add(i + 2)
         local = {i: self.label(kind="segment", pc=pc, index=i) for i in sorted(starts)}
         self.entries.setdefault(pc, []).append(local[0])
@@ -233,7 +241,7 @@ class Program:
             if dst is not None:
                 space, off, n = node(dst)
                 # A skipped COPY cannot establish a new definite definition.
-                if space == "unique" and off not in REG and i + 1 not in starts:
+                if space == "unique" and off not in REG and i not in skipped:
                     defined[off] = max(defined.get(off, 0), n)
             hint = monitor.pop(str(i), None)
             if name in ("CALL", "CALLIND", "RETURN", "BRANCH", "BRANCHIND"):
