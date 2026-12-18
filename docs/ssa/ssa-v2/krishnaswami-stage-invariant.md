@@ -7,6 +7,9 @@ for the forward simulation of a stage of the loop and proves
 `S4KeepOk → FwdRunOk`. Establishing and preserving that invariant
 are the obligations in `S4KeepOk`.
 
+For Krishnaswami’s next forward proofs and two independent checks of
+the historical premises, see [the environment cases at f0941925](krishnaswami-fwd-env-rest.md).
+
 Silmaril's independent [framed probe theorem][comparison] combines
 the frame lemma with Krishnaswami's [known-name chain theorem][guard].
 It lets a caller use the pool-side information at the end of the
