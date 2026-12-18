@@ -74,8 +74,10 @@ theorem foldl_patches_get_mem : ∀ {patches : List Patch} {d d' : Bytes},
       · rw [foldl_patches_get hpw' h i, applyPatch_get he]
         · simp only [hc, ite_true]
         · intro r hr hrc
-          have := hdisj r hr
-          simp only [Covers, Patch.Disjoint] at hc hrc this
+          -- Use the bounds directly to avoid generating a second ELF equation lemma.
+          have : q'.offset + q'.bytes.size ≤ r.offset ∨
+              r.offset + r.bytes.size ≤ q'.offset := hdisj r hr
+          simp only [Covers] at hc hrc
           omega
       · exact foldl_patches_get_mem hpw' h q' hmem i hc
 
@@ -181,14 +183,14 @@ theorem addressAt_of_mem : ∀ {layout : Layout} {placement : Placement},
   | [], _, h, _ => by simp at h
   | q :: qs, placement, h, hnd => by
     simp only [List.map_cons, List.nodup_cons, List.mem_map] at hnd
+    delta addressAt
     rcases List.mem_cons.mp h with rfl | hmem
-    · simp [addressAt]
+    · simp
     · have hne : (q.key == placement.key) = false := by
         simp only [beq_eq_false_iff_ne]; intro he
         exact hnd.1 ⟨placement, hmem, he.symm⟩
-      have ih := addressAt_of_mem hmem hnd.2
-      simp only [addressAt, List.find?_cons, hne] at ih ⊢
-      exact ih
+      simp only [List.find?_cons, hne]
+      exact addressAt_of_mem hmem hnd.2
 
 /-- A resolved relocation's place is its target section's base plus its offset. -/
 theorem resolveRelocations_mem {objects : List ObjectFile} {layout : Layout}
