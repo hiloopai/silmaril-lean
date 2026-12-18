@@ -13,7 +13,9 @@ Full forward progress and standard loop uniformity remain open.
 | Only the split simulation and its dependencies | [`Silmaril.SSA.KrishnaswamiSplitTransitions.Thms`][steps] |
 | The frozen probe and continuation edition | [`Silmaril.SSA.Krishnaswami4e6bef02.Thms`][probe] |
 
-These imports are optional. The default `Silmaril` build is unchanged.
+These imports are optional. The [Lake settings and default targets][lake]
+and the [umbrella imports][umbrella] are unchanged. The existing
+`Silmaril.SSA.+` glob includes the new header in the default build.
 The pinned collection re-exports the probe edition. It leaves historical
 kernel names in place, including earlier forms of the same proposition.
 For equational soundness, see the [two routes to both schedulers][sound]
@@ -119,10 +121,22 @@ the remaining progress and infinite-run questions.
 [StagePrefix](comparisons/stage-prefix.md) treats first collection
 on an already gated lazy run. [StageValid](comparisons/stage-valid.md)
 derives empty outboxes and action safety for the suffix from state
-validity at collection. Choosing a positive batch that passes the
-gate on an arbitrary real run is still open. All three are independent
-Silmaril developments outside this import and the author counts
-below. Declaration coverage does not establish every claim in the notes.
+validity at collection.
+
+For a single loop thread with reserved ID (`t ∈ D`), assume `W1`
+and both `Sound` and `Inf` at the original start.
+[`SSA.Pool.StageBatch.eventually_inf`][batch] gives a threshold
+`n > 0` such that for every batch width `m ≥ n`, the system starting
+with the gate shut admits a run with infinitely many marked moves.
+Preserving a prescribed infinite schedule and extending the result
+to general starting configurations remain open. In the
+[countdown example][countdown], width `m` works for input `k`
+exactly when `k < m`. No single width works for every input, even with
+the body and observer fixed.
+
+These independent Silmaril results are outside the cumulative import
+and the author counts below. Declaration coverage does not establish
+every claim in the notes.
 
 ## Declaration coverage
 
@@ -264,6 +278,8 @@ Lean import.
 [notice]: ../../../NOTICES/KrishnaswamiSSA/README.md
 [current]: ../../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean
 [root]: ../../../Silmaril/SSA/KrishnaswamiF590ad4c/Thms.lean
+[lake]: ../../../lakefile.toml
+[umbrella]: ../../../Silmaril.lean
 [steps]: ../../../Silmaril/SSA/KrishnaswamiSplitTransitions/Thms.lean
 [probe]: krishnaswami-4e6bef02.md
 [sound]: krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers
@@ -274,6 +290,8 @@ Lean import.
 [run]: ../../../Silmaril/SSA/KrishnaswamiSplitTransitions/Thread/PoolLazyS4Inv/Thms.lean
 [client]: ../../../tests/ssa/split-transitions/Clients.lean
 [stage]: comparisons/stage-link.md#status-of-the-full-argument-at-the-pin
+[batch]: https://github.com/hiloopai/silmaril-lean/blob/d77be2f36d1d5bc3a375e4269ebd0b51e0bd29ab/docs/ssa/ssa-v2/comparisons/stage-batch.md#choosing-a-batch
+[countdown]: https://github.com/hiloopai/silmaril-lean/blob/d77be2f36d1d5bc3a375e4269ebd0b51e0bd29ab/docs/ssa/ssa-v2/comparisons/stage-batch.md#a-sharp-threshold-on-the-standard-heap
 [pins]: ../../../tests/ssa/cumulative/split-pins.tsv
 [counts]: ../../../tests/ssa/cumulative/split-inventories.tsv
 [tests]: ../../../tests/ssa/cumulative/README.md#split-edition
