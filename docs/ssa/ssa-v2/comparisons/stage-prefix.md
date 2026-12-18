@@ -113,6 +113,12 @@ hypotheses. StagePrefix does not derive safety from validity,
 construct a tree-valued reader, absorb the observer or prove the
 full stage, `LinkOk` or unrestricted `Unif`.
 
+When the principal stays active on marked infinite suffixes,
+[StageForward](stage-forward.md) applies the gate argument to
+sufficiently large batches with a guarded simulation.
+[Singleton entry](stage-entry.md) matches guarded moves from an
+empty real rest pool.
+
 ## Concrete checks
 
 The clients reuse the StageLink fixtures for Krishnaswami's standard

@@ -110,6 +110,9 @@ The conclusion is the forward infinite-mark implication for the
 singleton. This pilot leaves general S3 moves, S4 preservation and
 full uniformity open.
 
+[Singleton entry](stage-entry.md) proves the guarded move case for an
+empty rest and initializes S4 at every positive batch width.
+
 ## Clients
 
 The [active model](../../../../tests/ssa/stage-forward/Active.lean)
