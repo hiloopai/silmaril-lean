@@ -1,14 +1,14 @@
 module
 
 public import Silmaril.Machine.Link.Defs
-public import Silmaril.Raw.Machine.X86.Linking.Relocation
+public import Silmaril.X86.Linking.Thms
 
 /-! # x86-64 static RELA relocation profile (header)
 
-Re-exports `an earlier development` `Silmaril/X86/Linking/Relocation.lean`
-(`Silmaril.Raw.Machine.X86.Linking.Relocation`, namespace
-`Silmaril.X86.Linking.Relocation`), whose only source change is its import of
-the shared linker through `Silmaril.Machine.Link.Defs`.
+Compatibility header for `Silmaril.X86.Linking.Relocation`. Re-exporting
+the canonical theorem header also preserves the parser, encoding and patch
+lemmas available here. Call decoding and the linked object fixture remain
+in `Silmaril.Machine.X86.Reloc.Thms`.
 
 Kinds: `R_X86_64_64` (1), `PC32` (2), `PLT32` (4), `32` (10), `32S` (11).
 `value r = S + A - P` for PC32/PLT32 and `S + A` otherwise; `Fits` is the

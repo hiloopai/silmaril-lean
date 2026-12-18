@@ -3,13 +3,11 @@ module
 public import Silmaril.Machine.X86.Reloc.Defs
 public import Silmaril.Machine.Link.Thms
 public import Silmaril.Proofs.Machine.X86.Reloc.CallDecode
-public import Silmaril.Raw.Machine.X86.Linking.Checks
 public import Silmaril.Raw.Machine.X86.Linking.Fixture
 
 /-! # x86-64 static relocation: theorems (header)
 
-Imported unchanged from `an earlier development` (PROVED there and
-re-checked here):
+The canonical linking header and the retained object fixture supply the following results.
 
 * `Silmaril.X86.Linking.Relocation`: `patch_spec`, `patch_decoded`,
   `decodeLE_encodeLE`, `decodeLE_encoded`, `encoded_size`, `unsupported`,

@@ -30,7 +30,9 @@ Note: DESIGN.md WP-L1 says the target is `S + A`; the exact statement is
 
 namespace Silmaril.Machine.X86.Reloc
 
-open Silmaril.Formats.ELF Silmaril.Formats.ELF.Link Silmaril.X86.Linking.Relocation
+open Silmaril.Formats.ELF Silmaril.X86.Linking.Relocation
+open Silmaril.Formats.ELF.Link (AbsoluteSymbols Layout LinkedSection Patch Placement
+  ResolvedRelocation applyPatch linkSection resolveRelocations sectionAt)
 open Silmaril.Machine.Link
 
 theorem encode_call (rel : BitVec 32) :
