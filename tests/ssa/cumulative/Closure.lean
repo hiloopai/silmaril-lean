@@ -64,7 +64,24 @@ private def checkExports (env : Environment) (additions : List String)
   unless count == nHeaders do throw <| IO.userError s!"Unexpected number of theorem headers: {count}"
   IO.println s!"Checked {count} theorem headers of {families.size} families."
 
+/-- Include client proofs and all their dependencies, even for private examples. -/
+private def checkClients (roots : List String) : IO Unit := do
+  let modules := roots.map String.toName
+  unless modules.eraseDups.length == 42 do throw <| IO.userError "Incomplete client list"
+  let inputs := modules.toArray.map fun m => ({ module := m } : Import)
+  let env ← importModules inputs {} (level := .private)
+  let mut seen : NameHashSet := {}
+  for m in modules do
+    let some idx := env.getModuleIdx? m | throw <| IO.userError s!"Missing {m}"
+    let imp := env.header.modules[idx.toNat]!
+    unless imp.hasData && imp.importAll do throw <| IO.userError s!"Missing bodies for {m}"
+    for c in env.header.moduleData[idx.toNat]!.constants do
+      seen ← visit env c seen
+  IO.println s!"Audited {modules.length} clients. Transitive axioms are {allowed.filter seen.contains}."
+
 public def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  if let "clients" :: roots := args then return ← checkClients roots
   let (root, expected) : Name × (Nat × Nat × Nat) ← match args with
     | ["source-1d6c8bd4"] => pure (`SSA, 899, 36591, 22932)
     | ["source"] => pure (`SSA, 911, 36703, 23021)
@@ -97,6 +114,17 @@ public def main (args : List String) : IO Unit := do
     | ["source-2d0080c6"] => pure (`SSA, 985, 39479, 25118)
     | ["source-77bedd6d"] => pure (`SSA, 985, 39480, 25119)
     | ["source-4e6bef02"] => pure (`SSA, 988, 39520, 25155)
+    | ["source-e2a996fe"] => pure (`SSA, 988, 39523, 25158)
+    | ["source-15c66f83"] => pure (`SSA, 1009, 39679, 25281)
+    | ["source-0ec8184a"] => pure (`SSA, 1010, 39672, 25275)
+    | ["source-30ccd958"] => pure (`SSA, 1012, 39815, 25358)
+    | ["source-cf4d4394"] => pure (`SSA, 1014, 39896, 25383)
+    | ["source-f0941925"] => pure (`SSA, 1025, 39953, 25433)
+    | ["source-086d6bf5"] => pure (`SSA, 1026, 40004, 25484)
+    | ["source-96c4f21a"] => pure (`SSA, 1026, 40016, 25496)
+    | ["source-13afee2b"] => pure (`SSA, 1045, 40180, 25624)
+    | ["source-3d458426"] => pure (`SSA, 1046, 40206, 25649)
+    | ["source-f590ad4c"] => pure (`SSA, 1046, 40199, 25642)
     | ["joint"] => pure (`Silmaril.SSA.Krishnaswami2cf150ea.Thms, 7082, 129513, 92508)
     | ["joint-1eb1e67f"] => pure (`Silmaril.SSA.Krishnaswami1eb1e67f.Thms, 7604, 134538, 95600)
     | ["joint-93091d3d"] => pure (`Silmaril.SSA.Krishnaswami93091d3d.Thms, 7613, 134703, 95705)
@@ -110,9 +138,9 @@ public def main (args : List String) : IO Unit := do
     | ["joint-e4af7af9"] => pure (`Silmaril.SSA.KrishnaswamiE4af7af9.Thms, 7910, 142171, 102239)
     | ["joint-eacde6ef"] => pure (`Silmaril.SSA.KrishnaswamiEacde6ef.Thms, 7922, 142256, 102316)
     | ["joint-4e6bef02"] => pure (`Silmaril.SSA.Krishnaswami4e6bef02.Thms, 8007, 143139, 103076)
+    | ["joint-f590ad4c"] => pure (`Silmaril.SSA.KrishnaswamiF590ad4c.Thms, 8736, 149281, 108395)
     | _ => throw <| IO.userError "Unknown audit command. See tests/ssa/cumulative/README.md."
   let source := root == `SSA
-  initSearchPath (← findSysroot)
   let inputs : Array Import := #[{module := root}]
   unless source do
     let env ← importModules inputs {} (level := .exported)
@@ -150,6 +178,10 @@ public def main (args : List String) : IO Unit := do
       checkExports env
         ["1eb1e67f", "93091d3d", "2a3fbcd1", "4648594c", "292a0645", "2e3b0cdc", "6807f849",
          "710257e1", "c314fd3e", "e4af7af9", "eacde6ef", "4e6bef02"] 128 3383
+    else if args == ["joint-f590ad4c"] then
+      checkExports env
+        ["1eb1e67f", "93091d3d", "2a3fbcd1", "4648594c", "292a0645", "2e3b0cdc", "6807f849",
+         "710257e1", "c314fd3e", "e4af7af9", "eacde6ef", "4e6bef02", "f590ad4c"] 138 3705
     else checkExports env ["1eb1e67f"] 100 3201
   let env ← importModules inputs {} (level := .private)
   let mut seen : NameHashSet := {}

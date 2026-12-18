@@ -1,5 +1,98 @@
 # Compare Neel Krishnaswami’s SSA-v2 declarations
 
+## Split edition
+
+The [edition through `f590ad4c`](../../../docs/ssa/ssa-v2/krishnaswami-f590ad4c.md)
+adds eleven whole-source comparisons after `4e6bef02`. From the
+Silmaril root with the pinned dependencies installed, run
+
+```bash
+bash tests/ssa/cumulative/check-split.sh
+```
+
+This runs scoped `make check`, checks the guide and its links, rechecks
+the historical and new closure inventories, and compares exports and
+owners in both orders. It compiles 42 clients and fixtures separately
+and again with their author imports replaced by the current collection
+or the reversed family imports followed by the pinned root. It audits
+their axioms and runs the split proof and [operator controls](../split-transitions/Pair.lean).
+It ends with fresh kernel replay of the preceding, pinned and current
+imports. No source repository is required.
+Set `JOBS` to run independent checks concurrently if memory permits.
+
+### Compare the original Lean builds
+
+Set `SSA_V2` to a local Git store with the [pinned history](split-pins.tsv).
+The three columns are the commit and the `lean/` and `notes/` tree IDs.
+Only Git metadata and Lean inputs are read. [history.py](history.py)
+checks the uninterrupted parent chain and prints the first commit for
+each of the 12 Lean trees, including the preceding edition.
+`b8884ccb` changes only the notes.
+
+```bash
+t=tests/ssa/cumulative
+python3 -B "$t/history.py" "$SSA_V2"
+```
+
+Set `BUILDS` to a directory of prepared projects, one per printed
+commit, at `$BUILDS/<first-eight-digits>/lean`. Use Lean **4.34.0**
+and the exact package revisions in each original manifest, including
+Mathlib `5ed2965256430c3649e86755f9576b54eca72435`.
+The checker verifies the Lean input blobs and compiler and runs
+`lake build SSA` in each project. Install the pinned packages first.
+The original source emits warnings. The Silmaril build and all
+comparison drivers treat warnings as errors.
+
+Each project can be a sparse Git worktree restricted to `lean/`.
+The check runs offline. For the final pin, keep the Git blobs for
+the Lean files at `3d458426` locally too. The split check reads
+those earlier inputs even in single-pin mode.
+
+After the public checks, run
+
+```bash
+python3 -u -B "$t/split_edition.py" --source "$SSA_V2" --builds "$BUILDS"
+```
+
+For a separate fresh kernel replay of each original import, run
+
+```bash
+set -euo pipefail
+pins=$(python3 -B "$t/history.py" "$SSA_V2")
+while read -r commit; do
+  (cd "$BUILDS/${commit:0:8}/lean" && lake env leanchecker --fresh SSA)
+done <<< "$pins"
+```
+
+Alternatively run one revision at a time. With a checkout at
+`f590ad4c` and the project in `$SSA_V2/lean`, for example, use
+
+```bash
+python3 -u -B "$t/split_edition.py" --source "$SSA_V2" --pin f590ad4c
+```
+
+The full run checks the [inventories](split-inventories.tsv) and the
+source axiom closure at each pin. The first row also uses the frozen
+`4e6bef02` import and fingerprints. Each successive map comes from
+the [released per-command layers](../split-transitions/inventory.py).
+The final layer retains older owners for methods outside the split.
+`locations`, `dependencies` and `generated` use the sorted
+fingerprints in [check.py](check.py). `dag` and `report` hash the raw
+export and the strict, ordered comparison including public names and
+declaring modules. The two orders must produce the same report.
+For the cross-edition totals in the guide, take the union of column
+3 (source) or 5 (target) of the 12 reports where column 2 is nonzero.
+
+The [split driver](split_edition.py) specializes the cumulative
+exporter and checker in a temporary directory using the
+[shipped typed operator checks](../split-transitions/operators.py).
+It strips all six blanket set aliases from each map. It also reruns
+the [two-way comparison](../split-transitions/compare.py) of the
+affected split records and regenerates the split from pinned Lean
+inputs. Only the older commands below use the original alias maps.
+
+## Frozen editions through 4e6bef02
+
 The compiler of each checkout reads its own object files. The interchange
 file contains expression nodes, source positions and declaration kinds.
 Keep it in a temporary directory. You need a clean checkout of

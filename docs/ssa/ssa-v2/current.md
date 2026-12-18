@@ -6,15 +6,37 @@ The [28-note reference](release.md#claims-in-the-28-notes) remains
 `80df7eaef18731316a51ccf036a32b6eb662b033`.
 For λSSA see [Jad Ghalayini and Neel Krishnaswami](papers.md).
 
-**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-4e6bef02.md).**
+**Start with [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](krishnaswami-f590ad4c.md).**
+To freeze the exports, use `Silmaril.SSA.KrishnaswamiF590ad4c.Thms`.
+The [18 December 2026 guide](krishnaswami-f590ad4c.md) compares the
+eleven Lean revisions after `4e6bef02`, gives a runnable client and
+distinguishes Krishnaswami's proofs from Silmaril's comparisons.
+
+**Which forward transitions are proved?** In
+`SSA.Vf590ad4c.SC.Pool`, Krishnaswami matches a guarded round-pool
+step, a continuation and five of the nine kinds of rest-thread move.
+A stop requires the renamed thread ID to be private. The
+[move and run premises](krishnaswami-split-transitions.md#what-remains-conditional)
+still include environment moves, binding and flushing, and preservation
+of the stage invariant. Full progress and standard loop uniformity remain open.
+
+For the later notes revision `b8884ccb`, see the **independent**
+[StageLink status of §4.15](comparisons/stage-link.md)
+([#13279](https://github.com/hiloopai/silmaril-lean/pull/13279)).
+It treats feedback and re-entry under explicit hypotheses. The Lean tree
+is unchanged from `f590ad4c`. StageLink has its own import and is
+outside the author inventory.
+
+**Which soundness theorem applies?**
 Krishnaswami’s [second soundness proof](krishnaswami-4648594c.md#two-routes-from-an-equation-to-both-schedulers)
 allows `fixUnif` at `false` without a pool uniformity proof.
 Exclude `acquire1` at both flags and both equation-to-effect rules
 at `true`. To interpret all judgements, also exclude `fixUnif` at
 `true` or supply full uniformity there.
 
-**Full standard uniformity remains open.** In the import through
-`4e6bef02`, Krishnaswami proves [partial equivariance for known
+**The frozen probe edition.** In
+[`Silmaril.SSA.Krishnaswami4e6bef02.Thms`](krishnaswami-4e6bef02.md),
+Krishnaswami proves [partial equivariance for known
 names](krishnaswami-pe-proved.md), the [probe-chain theorem and
 the continuation case of the forward simulation](krishnaswami-forward-guard.md).
 The [earlier chain proof](krishnaswami-forward-chain.md) was conditional.
@@ -24,12 +46,9 @@ starts with ordinary reachability. If the last probe takes from the pool side an
 name outside the comparison support, a pool step before the probes
 changed an observer-side entry whose old part named it.
 
-[Later author proofs through `f0941925`](krishnaswami-4e6bef02.md#later-changes-outside-this-import)
-cover pool steps, the heap relation, framing takes and two kinds of
-rest-thread moves. The observer and forward relation change.
-Krishnaswami gives objections to two observer obligations in
-the notes. The other rest cases, preservation of `S4Inv`
-and the passage to infinite runs remain open there.
+The [historical environment objections](krishnaswami-fwd-env-rest.md)
+use an earlier state relation. Later hypotheses exclude those
+[particular states](krishnaswami-forward-names.md#what-changed-in-the-relation).
 
 **The preceding edition at `eacde6ef`.**
 Krishnaswami proves [guarded merge for arbitrary moves and runs](krishnaswami-liberal-sound.md).
@@ -184,6 +203,17 @@ and updated notes through `bef25974`. For later proofs see the
 
 ## Which source files changed?
 
+The [eleven forward inventories](krishnaswami-f590ad4c.md#declaration-coverage)
+add **1,469 distinct public targets with source locations** to the
+preceding inventory. They retain the historical observers, move guards
+and stage predicates.
+At `f590ad4c` the comparison covers **22,629 occurrences of
+22,621 names** in 1,046 source modules. It includes 21,965 locations
+of 21,957 names, 228 generated rule declarations and 436 other
+helpers. The guide lists the intermediate counts and the separate
+public export, client, axiom and replay checks.
+The [split check](krishnaswami-split-transitions.md#attribution-and-reproduction)
+also compares 259 affected compiler records and 2,347 named proof uses.
 The [eight probe and continuation inventories](krishnaswami-4e6bef02.md#why-the-edition-matters)
 add 233 public names with source locations to the preceding import.
 The [six observer inventories](krishnaswami-eacde6ef.md#what-changed-in-the-forward-simulation)

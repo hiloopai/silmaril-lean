@@ -6,7 +6,16 @@ text in *ssa-v2*. This adaptation is published with his permission.
 ## Default import
 
 Use [`Silmaril.SSA.KrishnaswamiCurrent.Thms`](../../Silmaril/SSA/KrishnaswamiCurrent/Thms.lean)
-for the current collection. In the
+for the current collection. The
+[edition through `f590ad4c`](../../docs/ssa/ssa-v2/krishnaswami-f590ad4c.md)
+includes Krishnaswami's successive lazy observers and forward simulations,
+including the split state relation, guarded step and continuation proofs
+and conditional stage theorem. It preserves the earlier editions.
+Silmaril supplies the cumulative imports, comparisons between versions,
+clients and checks. The [independent StageLink proofs](../../docs/ssa/ssa-v2/comparisons/stage-link.md)
+have a separate import.
+
+In the
 [edition through `4e6bef02`](../../docs/ssa/ssa-v2/krishnaswami-4e6bef02.md)
 Krishnaswami proves partial equivariance for a known name, the
 receipt and probe-chain theorems, and the continuation case of
