@@ -17,7 +17,10 @@ alternative for an already gated lazy run. It also lifts a matched
 split response if the real move passes a gate with no exception.
 [StageBatch](stage-batch.md) obtains a gated batch of the original
 loop. [StageReader](stage-reader.md) proves the backward marked stage
-and pinpoints the remaining forward comparison of gated batches.
+under the stated observer laws. Its loop theorem requires a public
+lazy batch at each reachable boundary. Even identical bodies can
+[lack such a batch](stage-reader.md#when-the-first-mark-needs-an-exit)
+when the first external mark requires collecting the final result.
 
 ## What the feedback theorem gives
 
@@ -137,12 +140,13 @@ clauses and the reverse direction already work without it.
 | Superseded choices | In (a), support of the loop can hide a name used by a round. In (e), a value reader can fail to exist or yield the wrong literal child tree. The [examples][hidden] verify both obstructions and the sharp restriction at batch size zero. One round need not produce a mark. The tree identity does not prove gate progress or a positive choice of batch on a run. |
 | Absorption at collection | [StageAbsorption](stage-absorption.md) implements the tree reader at the first collection. Given the prior `BRel` and `LibJoinF`, an empty post-collection outbox and the stated backward laws, it preserves the external join at every larger liberal reservation. |
 | Backward marked stage | [StageValid](stage-valid.md) derives the reachable suffix guards in the unchanged lazy system. [StageReader](stage-reader.md) transports them through the tree reader, projects an earlier external mark on feedback and renews the boundary. Its loop theorem takes a gated public batch premise at each reachable boundary. |
-| Still open here | The forward comparison producing those public batches, the full `LinkOk` and the divergence stage. For divergence the note leaves the two halves unstated and flags the use of `LibFut`, progress when the initial observer already satisfies the marking, and sharing `LibJoinF` with the false marking. |
+| Still open here | A forward argument allowing either external infinite marks directly or a positive public lazy batch, the full `LinkOk` and the divergence stage. For divergence the note leaves the two halves unstated and flags the use of `LibFut`, progress when the initial observer already satisfies the marking, and sharing `LibJoinF` with the false marking. |
 
 The independent backward result uses the false auxiliary marking and
 a gate with no exception. Correspondence with the unavailable author
 predicates `StageBackInfOk`, `StageFwdInfOk` and `StageDivOk` is
-unverified. Unrestricted `Unif` and removal of `hU` remain open here.
+unverified. Failure of Silmaril's batch premise leaves the guarded
+split comparison, unrestricted `Unif` and removal of `hU` undecided.
 
 ## Reproduce
 

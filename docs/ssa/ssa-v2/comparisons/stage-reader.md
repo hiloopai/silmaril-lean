@@ -51,8 +51,44 @@ with the **resuming** observer. The [comparison client][compare]
 shows that a transfer at each positive width to the **public** batch
 with the **lazy** observer would suffice.
 [StagePrefix][prefix] preserves the gate for a matching split response.
-The client assumes this transfer. Deriving it from refinement of
-the bodies and simulation of the two observers remains open here.
+The client assumes the comparison. Body equivalence alone does not
+ensure that the two observers admit the same marks.
+
+### When the first mark needs an exit
+
+Consider the standard heap with [`demand`][demand] waiting for
+thread 0 to return `.num 0`. Start at input `0 : ℕ` with empty
+table and part and no token. Take `D = G = {0}`, `sd = ∅`,
+`τ = id`, `J₀ = Set.univ` and `J' = Machine.namesPost J₀`.
+Both bodies always return `.inl (.num 0)`. Body `EquivRet` holds
+at every part and `τ` satisfies `KeepsNames`. The other hypotheses
+of `loop_inf` below and the initial `Next` all hold.
+
+The external loops are identical. Collecting their result marks once
+and enables marked quiet moves forever. Every positive original batch
+also works. The shut gate permits an exit, and the resuming observer
+can take the result from the rest pool.
+
+No public lazy batch can make the first mark. With false auxiliary
+marking, the liberal observer must leave its initial `wait` state
+by a `.cont` move. [`LRel NoRes`][labels] cannot pass that label
+through [`Env.rest`][rest]. [`BsEnv.take`][beside] could present
+it as quiet, but would remove a present outbox entry. The observer
+clause of `Env.rest` requires the entire rest pool to stay unchanged.
+Increasing the width cannot help.
+
+This independent argument shows why `BatchProgress` can fail even
+when the external conclusion holds. The [StageBatch clients][batchWork]
+check demand and resumption. The lazy obstruction here is a proof
+sketch. It leaves the additional guarded split hypotheses untested.
+
+**A possible weaker premise.** At each reachable `Next` boundary,
+allow either a direct proof of external `Inf` there or a positive
+public lazy batch as above. In the second case `stage_rounds` gives
+external `Inf` or re-entry after a mark. The [coinduction][coind]
+can use the first case immediately. Deriving this disjunction from
+the proposed forward hypotheses remains open here. The published
+`loop_inf` takes the stronger batch premise.
 
 ### Other hypotheses
 
@@ -158,6 +194,10 @@ node tests/ssa/krishnaswami/check_docs.cjs
 [abs]: stage-absorption.md
 [batchWork]: stage-batch.md
 [compare]: ../../../../tests/ssa/stage-reader/Comparison.lean
+[demand]: ../../../../tests/ssa/stage-batch/Delayed.lean
+[labels]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolRel/Defs.lean
+[rest]: ../../../../Silmaril/SSA/KrishnaswamiFreeShown/Thread/PoolLazy/Defs.lean
+[beside]: ../../../../Silmaril/SSA/Krishnaswami/Thread/PoolBeside/Defs.lean
 [unif]: ../../../../Silmaril/SSA/KrishnaswamiUnifRuns/Thread/PoolUnifRuns/Defs.lean
 [back]: ../../../../Silmaril/SSA/KrishnaswamiLazyBackOk/Thread/PoolLazyBack/Defs.lean
 [restart]: ../../../../Silmaril/SSA/StageLink/Restart/Thms.lean
