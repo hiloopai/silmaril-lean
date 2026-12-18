@@ -567,6 +567,7 @@ private theorem evalOp_not1_c (a : Nat) : Vex.evalOp "Iop_Not1" [(1, a)] = .ok (
 
 private theorem evalOp_1arg_mem_c {name : String} {wa va wr vr : Nat}
     (hop : Vex.evalOp name [(wa, va)] = .ok (wr, vr)) :
+    name = "Iop_Not64" ∨
     name = "Iop_1Uto8" ∨ name = "Iop_1Uto32" ∨ name = "Iop_1Uto64" ∨ name = "Iop_Not1" ∨
     name = "Iop_8Uto32" ∨ name = "Iop_8Uto64" ∨ name = "Iop_8Sto32" ∨ name = "Iop_8Sto64" ∨
     name = "Iop_32Uto64" ∨ name = "Iop_32Sto64" ∨ name = "Iop_32to8" ∨ name = "Iop_32to1" ∨
@@ -648,7 +649,9 @@ private theorem lowerOpC_1arg_sim {l : Layout} {e e' : EmitC}
           hbbOut, by rw [runMemOpsC_append h5]; exact runMemOpsC_of_pure hbRun, h6.trans hbExt,
           hwr.symm, hbSz, hbBd, hbRd, by rw [hwr]; exact hlt⟩
       · simp [hw, throw, throwThe, MonadExceptOf.throw] at hdo
-  rcases evalOp_1arg_mem_c hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases evalOp_1arg_mem_c hop with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · have hno : lowerOpC e "Iop_Not64" [a] = .error (.unsupportedOp "Iop_Not64" 1) := rfl
+    rw [hno] at hlo; cases hlo
   · -- Iop_1Uto8
     change (do
       let (wA, vA, eA) ← lowerExprC e a

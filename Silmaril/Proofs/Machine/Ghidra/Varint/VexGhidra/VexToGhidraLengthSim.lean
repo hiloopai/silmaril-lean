@@ -226,6 +226,7 @@ private theorem lowerExprL_eval_2arg
 
 private theorem evalOp_1arg_mem {name : String} {wa va wr vr : Nat}
     (hop : Vex.evalOp name [(wa, va)] = .ok (wr, vr)) :
+    name = "Iop_Not64" ∨
     name = "Iop_1Uto8" ∨ name = "Iop_1Uto32" ∨ name = "Iop_1Uto64" ∨ name = "Iop_Not1" ∨
     name = "Iop_8Uto32" ∨ name = "Iop_8Uto64" ∨ name = "Iop_8Sto32" ∨ name = "Iop_8Sto64" ∨
     name = "Iop_32Uto64" ∨ name = "Iop_32Sto64" ∨ name = "Iop_32to8" ∨ name = "Iop_32to1" ∨
@@ -616,7 +617,9 @@ private theorem lowerOpL_1arg_sim
     have hno : lowerOpL e "Iop_32Sto64" [a] = .error (.unsupportedOp "Iop_32Sto64" 1) := rfl
     rw [hno] at hlo; cases hlo
   have hmem := evalOp_1arg_mem hop
-  rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · have hno : lowerOpL e "Iop_Not64" [a] = .error (.unsupportedOp "Iop_Not64" 1) := rfl
+    rw [hno] at hlo; cases hlo
   all_goals exact absurd rfl ‹_›
 
 private theorem evalOp_2arg_mem {name : String} {wa va wb vb wr vr : Nat}
