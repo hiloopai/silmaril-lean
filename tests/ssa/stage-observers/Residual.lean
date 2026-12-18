@@ -20,9 +20,9 @@ open scoped ProdAlg Pointwise
 noncomputable section
 attribute [local instance] SplitJoin.nominalFormula SplitJoin.nominalTokens SplitJoin.sepOwned
 
-abbrev Tagged := ℕ × Stage
-abbrev project : Tagged → Stage := Prod.snd
-abbrev label (n : ℕ) : Unit ⊕ Stage → (thr ℕ).Tr (Unit ⊕ Tagged) := Tree.rmap (fun a => (n, a))
+abbrev Tagged := ℕ × LockBudget.Stage
+abbrev project : Tagged → LockBudget.Stage := Prod.snd
+abbrev label (n : ℕ) : Unit ⊕ LockBudget.Stage → (thr ℕ).Tr (Unit ⊕ Tagged) := Tree.rmap (fun a => (n, a))
 def tagged (z : Tagged) := Tree.bind (LockBudget.body z.2) (label z.1)
 abbrev Inv (X : Type) := Machine.namesPost (HalfShare X)
 
@@ -33,19 +33,19 @@ private theorem reading (z : Tagged) :
   refine congrArg _ (funext ?_)
   rintro (y | a) <;> exact Tree.ret_bind ..
 
-private theorem bodyValid (K : Finset ℕ) (sub : names ⊆ K) (a : Stage) :
-    ValidRuns (model ℕ).Mt (thr ℕ).sem (fun L => sumPost Set.univ (Inv Stage L))
+private theorem bodyValid (K : Finset ℕ) (sub : names ⊆ K) (a : LockBudget.Stage) :
+    ValidRuns (model ℕ).Mt (thr ℕ).sem (fun L => sumPost Set.univ (Inv LockBudget.Stage L))
       (fun _ => ∅) K (LockBudget.body a) (share false) := by
   refine (((validRound a).mono sub).names Heap.w1).conseq ?_ (fun _ => subset_rfl)
   rintro _ ⟨y | x, p⟩ h
   · exact True.intro
   · exact h
 
-private theorem equivLabel (π : FinPerm ℕ) (n : ℕ) (y : Unit ⊕ Stage) :
+private theorem equivLabel (π : FinPerm ℕ) (n : ℕ) (y : Unit ⊕ LockBudget.Stage) :
     π • label n y = label (π n) y := by
   cases y <;> exact Tree.smul_ret π _
 
-theorem laws : UnifHypR (model ℕ).Mt (thr ℕ).sem (Inv Tagged) (Inv Stage) names
+theorem laws : UnifHypR (model ℕ).Mt (thr ℕ).sem (Inv Tagged) (Inv LockBudget.Stage) names
     tagged LockBudget.body project := by
   have w := Heap.w1 (𝔸 := ℕ)
   have pers := Model.mt_persAct (I := model ℕ) SSA.Std.localActD16 w
@@ -108,7 +108,7 @@ theorem erased : ¬ (supp (𝔸 := ℕ) input ⊆ names ∪ supp (project input)
 /-- All the residual test hypotheses hold simultaneously. The actual public
 loop also marks infinitely, so this example gives no failure of transfer. -/
 theorem residual :
-    UnifHypR (model ℕ).Mt (thr ℕ).sem (Inv Tagged) (Inv Stage) names tagged LockBudget.body project ∧
+    UnifHypR (model ℕ).Mt (thr ℕ).sem (Inv Tagged) (Inv LockBudget.Stage) names tagged LockBudget.body project ∧
     StageForward.Compare (model ℕ).Mt (thr ℕ).sem (Inv Tagged) names tagged LockBudget.body project ∧
     ¬ KeepsNames names (HalfShare Tagged) project ∧ names ⊆ D ∧
     Supports (↑D : Set ℕ) input ∧ (input, share false) ∈ Inv Tagged D ∧

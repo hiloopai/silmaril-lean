@@ -76,7 +76,7 @@ private theorem node {a : (thrSigF ℕ (thr ℕ).Fml (model ℕ).sig).Act} {κ}
     rw [Tree.bind_ret] at child
     exact all x _ q alone child tail
 
-private theorem finite (n : ℕ) (s : Stage) : EndsMarks (Tree.cutOff LockBudget.body (fun _ => ⊥) n s) := by
+private theorem finite (n : ℕ) (s : LockBudget.Stage) : EndsMarks (Tree.cutOff LockBudget.body (fun _ => ⊥) n s) := by
   induction n generalizing s with
   | zero =>
     have eq : Tree.cutOff LockBudget.body (fun _ => ⊥) 0 s = ⊥ :=
@@ -86,12 +86,12 @@ private theorem finite (n : ℕ) (s : Stage) : EndsMarks (Tree.cutOff LockBudget
   | succ n ih =>
     rw [Tree.cutOff_succ]
     let next := Tree.cutOff LockBudget.body (fun _ => ⊥) n
-    have choice (x y : Stage) : EndsMarks
+    have choice (x y : LockBudget.Stage) : EndsMarks
         (Tree.bind (flip (Tree.ret (.inr x)) (Tree.ret (.inr y))) (Sum.elim Tree.ret next)) := by
       erw [LockBudget.flip, Tree.bind_node]
       refine node (fun h => nomatch h) (fun h => nomatch h) ?_
       rintro (_ | _) <;> erw [Tree.ret_bind] <;> exact ih _
-    have post (x : Stage) : EndsMarks (Tree.bind (send (Tree.ret (.inr x))) (Sum.elim Tree.ret next)) := by
+    have post (x : LockBudget.Stage) : EndsMarks (Tree.bind (send (Tree.ret (.inr x))) (Sum.elim Tree.ret next)) := by
       unfold send acquireN setOne releaseN
       erw [Tree.bind_node]
       refine node (fun h => nomatch h) (fun h => nomatch h) (fun _ => ?_)

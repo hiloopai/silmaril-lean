@@ -16,12 +16,12 @@ noncomputable section
 
 attribute [local instance] SplitJoin.nominalFormula SplitJoin.nominalTokens SplitJoin.sepOwned
 
-abbrev c : Stage → (thr ℕ).Tr (Unit ⊕ Stage) := Tree.dagger (Tree.lift LockBudget.body)
-abbrev J (_ : Finset ℕ) : Set (Stage × SplitJoin.Owned) := {z | z.2 = share false}
+abbrev c : LockBudget.Stage → (thr ℕ).Tr (Unit ⊕ LockBudget.Stage) := Tree.dagger (Tree.lift LockBudget.body)
+abbrev J (_ : Finset ℕ) : Set (LockBudget.Stage × SplitJoin.Owned) := {z | z.2 = share false}
 
 -- The outer body only has left results. The inner unbounded service
 -- is exactly the existing program. Activity counts steps, not rounds.
-private theorem program (a : Stage) : Tree.dagger c a = LockBudget.run a := by
+private theorem program (a : LockBudget.Stage) : Tree.dagger c a = LockBudget.run a := by
   rw [Tree.dagger_fix, c, Tree.dagger_lift, Tree.bind_assoc]
   simp only [Tree.ret_bind, Sum.elim_inl, Tree.bind_ret]
 
@@ -30,7 +30,7 @@ private theorem hyp : UnifHypR (model ℕ).Mt (thr ℕ).sem J J names c c id := 
   have pers := Model.mt_persAct (I := model ℕ) SSA.Std.localActD16 w
   have eqv := Model.mt_equivariant (I := model ℕ) SSA.Std.equivariantD16
   have ni := Model.mt_noInvent (I := model ℕ) SSA.Std.noInventD16 w
-  have val (a : Stage) : ValidRuns (model ℕ).Mt (thr ℕ).sem
+  have val (a : LockBudget.Stage) : ValidRuns (model ℕ).Mt (thr ℕ).sem
       (fun L => sumPost Set.univ (J L)) (fun _ => ∅) names (c a) (share false) := by
     have orig := (validity a).conseq (fun _ => Set.subset_univ _) (fun _ => subset_rfl)
     have left := validRuns_dagger_lift w pers eqv ni (thr ℕ).sem_smul orig
@@ -48,14 +48,14 @@ theorem inhabited :
     let σ := Cfg.one table 2 (Tree.dagger c .extra) (share false) none
     UnifHypR (model ℕ).Mt (thr ℕ).sem J J names c c id ∧
     StageForward.Compare (model ℕ).Mt (thr ℕ).sem J names c c id ∧
-    Supports (↑names : Set ℕ) Stage.extra ∧ (.extra, share false) ∈ J names ∧
+    Supports (↑names : Set ℕ) LockBudget.Stage.extra ∧ (.extra, share false) ∈ J names ∧
     Start observer names table 2 (share false) none .wait ∧ Fits (thr ℕ).sem σ (observer.part .wait) ∧
     Noncollecting observer ∧ system.Inf (names, σ, .wait) ∧
     NeedsPrincipal (model ℕ).Mt (thr ℕ).sem observer 2 (names, σ, .wait) := by
   rw [program]
   refine ⟨hyp, ?_, fun _ _ => rfl, rfl, start, fits_payload _ _, necessary⟩
   intro K a p sub sup mem
-  have read : (Tree.rmap id : Unit ⊕ Stage → (thr ℕ).Tr (Unit ⊕ Stage)) = Tree.ret := by
+  have read : (Tree.rmap id : Unit ⊕ LockBudget.Stage → (thr ℕ).Tr (Unit ⊕ LockBudget.Stage)) = Tree.ret := by
     funext x
     cases x <;> rfl
   rw [read, Tree.bind_ret]
@@ -63,7 +63,7 @@ theorem inhabited :
 
 /-- The principal is needed but one outer round suffices.
 Every positive cutoff has the very same marked run. -/
-theorem everyWidth (n : ℕ) (d : Stage → (thr ℕ).Tr Unit) :
+theorem everyWidth (n : ℕ) (d : LockBudget.Stage → (thr ℕ).Tr Unit) :
     Infs (model ℕ).Mt (thr ℕ).sem observer names
       (Cfg.one table 2 (Tree.cutOff c d (n + 1) .extra) (share false) none) .wait := by
   have same : Tree.cutOff c d (n + 1) .extra = LockBudget.run .extra := by

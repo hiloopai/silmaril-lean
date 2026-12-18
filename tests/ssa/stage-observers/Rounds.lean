@@ -18,15 +18,15 @@ noncomputable section
 attribute [local instance] SplitJoin.nominalFormula SplitJoin.nominalTokens SplitJoin.sepOwned
 
 abbrev HalfShare (X : Type) : Set (X × SplitJoin.Owned) := {z | z.2 = share false}
-abbrev ValidRound (u : (thr ℕ).Tr (Unit ⊕ Stage)) (p : SplitJoin.Owned) :=
-  ValidRuns (model ℕ).Mt (thr ℕ).sem (fun _ => sumPost Set.univ (HalfShare Stage)) (fun _ => ∅) names u p
+abbrev ValidRound (u : (thr ℕ).Tr (Unit ⊕ LockBudget.Stage)) (p : SplitJoin.Owned) :=
+  ValidRuns (model ℕ).Mt (thr ℕ).sem (fun _ => sumPost Set.univ (HalfShare LockBudget.Stage)) (fun _ => ∅) names u p
 
-private abbrev next (s : Stage) : (thr ℕ).Tr (Unit ⊕ Stage) := Tree.ret (.inr s)
+private abbrev next (s : LockBudget.Stage) : (thr ℕ).Tr (Unit ⊕ LockBudget.Stage) := Tree.ret (.inr s)
 
-private theorem feedback (s : Stage) : ValidRound (next s) (share false) :=
+private theorem feedback (s : LockBudget.Stage) : ValidRound (next s) (share false) :=
   ValidRuns.ret (fun π _ => Tree.smul_ret π _) (fun _ _ => rfl)
 
-private theorem choice (s t : Stage) : ValidRound (flip (next s) (next t)) (share false) := by
+private theorem choice (s t : LockBudget.Stage) : ValidRound (flip (next s) (next t)) (share false) := by
   have h := (model ℕ).flipS.validRuns_choice (feedback s) (feedback t)
   have pick : (model ℕ).flipS.pick (next s) (next t) = Sum.elim (fun _ => next s) (fun _ => next t) := by
     funext u
@@ -49,7 +49,7 @@ private theorem write {g w : Heap ℕ} {v : Val ℕ} (j : Join (Heap.single 1 v)
 
 -- The acquire/write/release proof follows the validity proof for LockBudget.
 -- Only the sender's unlocked half-share goes to the next round.
-private theorem transmit (s : Stage) : ValidRound (send (next s)) (share false) := by
+private theorem transmit (s : LockBudget.Stage) : ValidRound (send (next s)) (share false) := by
   have w := Heap.w1 (𝔸 := ℕ)
   have pers := Model.mt_persAct (I := model ℕ) SSA.Std.localActD16 w
   have eqv := Model.mt_equivariant (I := model ℕ) SSA.Std.equivariantD16
@@ -96,7 +96,7 @@ private theorem transmit (s : Stage) : ValidRound (send (next s)) (share false) 
   rw [join_func j (combine v)]
   exact (store v).mono Finset.subset_union_left
 
-theorem validRound (s : Stage) : ValidRound (LockBudget.body s) (share false) := by
+theorem validRound (s : LockBudget.Stage) : ValidRound (LockBudget.body s) (share false) := by
   rcases s with n | n | (_ | n) | _ | _ <;> first | exact choice _ _ | exact transmit _
 
 end
