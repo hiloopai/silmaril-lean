@@ -324,6 +324,7 @@ def evalOp (name : String) (args : List (Nat × Nat)) : Except Fault (Nat × Nat
     | _ => .error (.unsupportedOp name 1)
   | [(64, a)] =>
     match name with
+    | "Iop_Not64" => .ok (64, (a &&& (bitMod 64 - 1)) ^^^ (bitMod 64 - 1))
     | "Iop_64to32" => .ok (32, a % bitMod 32)
     | "Iop_64to8" => .ok (8, a % 256)
     | "Iop_64to1" => .ok (1, a % 2)

@@ -17,6 +17,11 @@ IMAGE = bytes.fromhex("e801000000 c3 e801000000 c3 4883f800 7404 4883c005 c3")
 
 def test():
     context = json.loads(Path(__file__).with_name("calls-context.json").read_text())
+    # A real callee complements RAX and returns through the monitored stack.
+    neg = inferred_calls_request(bytes.fromhex("e801000000 c3 48f7d0c3"), 0, [0, 5, 6], context)
+    out = json.loads(json.dumps(translate(neg)))
+    assert engine.execute(out["program"], out["context"]) == out["result"]
+    assert out["result"]["ok"]["guest"]["rax"] == ((1 << 64) - 1) ^ context["guest"]["rax"]
     blocks = list(lift(IMAGE, 0, [0, 5, 6, 11, 12, 18, 22]))
     for bad in [{}, {0: 5, 6: 12}, {0: 5, 6: 11, 5: 6}]:
         try:

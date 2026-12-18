@@ -42,9 +42,22 @@ def test():
             assert message in str(exc), str(exc)
         else:
             raise AssertionError(message)
-    out = translate(base_request(single("48f7d0c3"), context))
+    complement = base_request(single("48f7d0c3"), context)
+    flags = dict(ccOp=99, ccDep1=0x1234, ccDep2=5, ccNdep=7)
+    mask = (1 << 64) - 1
+    for value in (0, mask, 0x8000000000000001):
+        complement["guest"] = dict(context["guest"], rax=value, **flags)
+        out = json.loads(json.dumps(translate(complement)))
+        assert engine.execute(out["program"], out["context"]) == out["result"]
+        guest, memory = out["result"]["ok"]
+        assert guest["rax"] == value ^ mask
+        assert all(guest[k] == v for k, v in flags.items())
+        assert memory == complement["state"]
+        assert {"INT_AND", "INT_XOR"} <= {op for op, _, _ in out["program"][0]["ops"]}
+
+    out = translate(base_request(single("f7d0c3"), context))
     assert out["result"] == {
-        "error": {"unsupportedOp": {"name": "Iop_Not64", "arity": 1}}
+        "error": {"unsupportedOp": {"name": "Iop_Not32", "arity": 1}}
     }
     context["guest"]["rax"] = 0x1234
     al = base_request(single("0fb6c0c3"), context)
@@ -63,16 +76,20 @@ def test():
     with TemporaryDirectory() as tmp:
         src, dest = Path(tmp) / "in.json", Path(tmp) / "out.json"
         cmd = [sys.executable, Path(__file__).with_name("run.py"), src, dest]
-        src.write_text(json.dumps(base_request(single("48f7d0c3"), context)))
+        src.write_text(json.dumps(base_request(single("f7d0c3"), context)))
         for flags, status in [([], 0), (["--require-success"], 1)]:
             run = subprocess.run(cmd + flags, capture_output=True, text=True)
             assert (
                 run.returncode == status
                 and "source fault" in run.stderr
-                and "Iop_Not64" in run.stderr
+                and "Iop_Not32" in run.stderr
             )
             assert "unsupportedOp" in json.loads(dest.read_text())["result"]["error"]
             dest.unlink()
+        src.write_text(json.dumps(complement))
+        subprocess.run(cmd + ["--require-success"], check=True)
+        assert json.loads(dest.read_text())["result"]["ok"][0]["rax"] == 0x7FFFFFFFFFFFFFFE
+        dest.unlink()
         src.write_text(json.dumps(al))
         subprocess.run(cmd + ["--require-success"], check=True)
         assert "ok" in json.loads(dest.read_text())["result"]

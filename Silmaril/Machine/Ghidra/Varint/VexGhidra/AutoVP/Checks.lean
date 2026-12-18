@@ -66,3 +66,17 @@ private def loop : Raw.Block := sample
 #print axioms PCode.scalar_correct
 #print axioms PCode.unique_write
 #print axioms PCode.straight_walk
+
+-- Complement exactly the low 64 bits, leaving the entire lazy flag tuple untouched.
+#guard let g : Guest := {rax := 2^80 + 2^63, ccOp := 99, ccDep1 := 1, ccDep2 := 2, ccNdep := 3}
+  let ss := [Raw.Stmt.put offRAX (.op "Iop_Not64" [.get offRAX 64])]
+  agrees ss g && match execBlock .withMemory {} (sample ss) g {} with
+    | .ok (.next 5 h s) => decide (h = {g with rax := 2^63-1, rip := 5} ∧ s = {})
+    | _ => false
+
+#guard [[], [(32,0)], [(64,0),(64,1)]].all fun vs =>
+  match evalOp "Iop_Not64" vs with
+  | .error (.unsupportedOp name arity) => name == "Iop_Not64" && arity == vs.length
+  | _ => false
+#guard agrees [.put offRAX (.op "Iop_Not64" [.const 32 0])]
+#guard agrees [.put offRAX (.op "Iop_Not64" [.const 64 0,.tmp 9])]

@@ -20,7 +20,7 @@ Import Step for execution or Thms for theorems. Names below are relative to Auto
   immutable constants or live unique slots above the next free offset. It
   tracks canonical booleans, so a native nonzero branch implements the source
   test for one. Scalar proofs cover every accepted signature and the default
-  error cases. The two multi-operation sequences (bit extraction and eager
+  error cases. The multi-operation sequences (bit extraction, 64-bit complement and eager
   selection) account for repeated writes to the same fresh slot.
 * `body_correct` accepts a custom linear continuation with canonical one-bit
   literals. `same_image` permits checking a reconstructed program by recompilation

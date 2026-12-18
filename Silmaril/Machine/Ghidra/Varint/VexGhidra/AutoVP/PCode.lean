@@ -49,6 +49,10 @@ def binary (n : String) : String :=
 def scalar (n : String) (u : Node) : List Node → List Op
   | [a] =>
     if n == "Iop_Not1" then [emit "BOOL_NEGATE" u [a]]
+    else if n == "Iop_Not64" then
+      -- Guest slots can contain oversized naturals. Discard high bits before complementing.
+      let mask := constant 64 (bitMod 64 - 1)
+      [emit "INT_AND" u [a,mask], emit "INT_XOR" u [u,mask]]
     else if u.bits == 1 then
       [emit "SUBPIECE" u [a,constant 32 0], emit "INT_AND" u [u,constant 8 1]]
     else if u.bits < a.bits then [emit "SUBPIECE" u [a,constant 32 0]]

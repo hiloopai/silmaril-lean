@@ -120,7 +120,9 @@ with block and location diagnostics. Base ingestion accepts only Ijk_Boring
 and Ijk_Ret. Representable but unsupported operations retain their names
 and fault when reached, preserving earlier faults and untaken paths.
 The lift CLI saves the agreed fault and exits nonzero on execution failure.
-For example, NOT RAX lifts to unsupported Iop_Not64. An unused lazy flag
+NOT RAX lifts to Iop_Not64 and lowers to INT_AND and INT_XOR with a
+64-bit all-ones mask. It preserves the lazy flags. NOT EAX still faults
+on unsupported Iop_Not32. An unused lazy flag
 code can be stored even if evaluating that code would fault.
 
 `lift.extract_blocks(irsbs)` is independent of the execution profile and
