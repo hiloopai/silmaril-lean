@@ -92,6 +92,9 @@ separate upstream files are outside this import. The [whole-stage
 statement][run] retains its full hypotheses. No general forward
 simulation, `S4KeepOk` or full `Unif` follows from this core.
 
+The [transition proofs and comparison with `3d458426`](krishnaswami-split-transitions.md)
+are available in a separate import at the same pin.
+
 ## Independent checks
 
 Silmaril’s [generic clients][clients] rule out nonprivate thread-table
