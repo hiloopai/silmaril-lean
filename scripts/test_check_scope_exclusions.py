@@ -414,6 +414,19 @@ def makefile_exclusions(root):
 class RepositoryExclusions(unittest.TestCase):
     """The exclusions `make scope` uses pass its guard, every allowance still needed."""
 
+    def test_ghidra_handoff_exclusions_keep_proofs_and_unknown_inputs(self):
+        root = HERE.parent
+        adapters = {"tools/ghidra-varint/auto-pv/sleigh.py",
+                    "tools/ghidra-varint/auto-vp/test_calls.py",
+                    "tools/ghidra-varint/chain/sample.S",
+                    "tools/ghidra-varint/chain/test_chain.py"}
+        kept = {"Silmaril/Machine/Ghidra/Varint/VexGhidra/Vex.lean",
+                "Silmaril/Proofs/Machine/Ghidra/Varint/VexGhidra/Checks.lean",
+                "tools/ghidra-varint/length.hex", "tools/ghidra-varint/auto-vp/Main.lean",
+                "tools/ghidra-varint/chain/new.py"}
+        globs, _ = ci_exclusions(root)
+        self.assertEqual(guard.matched(root, [globs], adapters | kept), [adapters])
+
     def test_makefile_exclusions_cover_no_lake_input(self):
         globs, allow = makefile_exclusions(HERE.parent)
         self.assertTrue({"tests/lem/**", "tests/hol4/**", "tests/isabelle/**"} <= set(globs))

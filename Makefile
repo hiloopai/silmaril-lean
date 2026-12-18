@@ -155,6 +155,16 @@ SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs
 	'tools/c-tv/**' 'tools/x86-lift/**' 'tools/litmus-x86/**' 'tools/litmus-run/**' 'examples/litmus-c/**' \
 	'tools/sqlite-call-graph/**' 'references.bib' 'tests/lem/**' 'tests/hol4/**' 'tests/isabelle/**' \
 	regions.toml $(foreach dir,$(X86_ABI_TESTS),'$(dir)/**')
+# These standalone VEX/p-code adapters and handoff tests consume Lean outputs.
+# No Lake target or make check recipe reads them. Keep the helper tests, Lean
+# modules and fixtures in their usual scopes. New tool inputs still default to full.
+SCOPE_EXCLUDE += $(addprefix tools/ghidra-varint/,\
+	auto-pv/irsb.py auto-pv/sleigh.py auto-pv/test_sleigh.py \
+	auto-vp/test_calls.py auto-vp/test_lift.py vex-ghidra/replay_bridge.py \
+	chain/pvp.py chain/pvp_listing.py chain/pvp_test.py \
+	chain/vpv.py chain/vpv_fixtures.py chain/vpv_test.py \
+	chain/random_pvp.py chain/random_vpv.py chain/random_selftest.py chain/test_random.py \
+	chain/sample.S chain/sweep.py chain/test_chain.py)
 # `cov-lake-cache scope --exclude` drops even a file Lake reads, so `make scope` first checks that
 # no exclusion covers a Lake configuration file, a module, a `needs` input or a file a module
 # names (scripts/check-scope-exclusions.py). Accepted: the wasmComponentsBlobs directory hashes
