@@ -73,6 +73,9 @@ prove `FwdStepOk`, `FwdMoveEnvOk`, `FwdMoveThrOk` or `FwdRunOk`.
 The notes discuss further case work. No general forward simulation or
 full `Unif` follows here, and the soundness rules still require `hU`.
 
+For later proofs of lock creation and detach by a thread of the rest,
+see the [forward thread cases](krishnaswami-forward-threads.md).
+
 ## Authorship and verification
 
 Krishnaswami supplied the definitions and proofs in
