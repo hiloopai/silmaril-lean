@@ -59,6 +59,10 @@ that outbox falls outside the clause. The counterexample leaves the guarded comp
 reported `StageFwdInfOk` and unrestricted loop uniformity undecided.
 Both external loops in the example satisfy the conclusion of `loop_inf`.
 
+[StageObservers](stage-observers.md) proves external marked transfer
+for waiting observers and reduces the remaining test to observers that
+never collect results.
+
 ## Test another observer
 
 Choose a set of observer states closed under swaps. Show that the
