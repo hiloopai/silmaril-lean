@@ -40,14 +40,18 @@ theorem encode_call (rel : BitVec 32) :
 
 theorem encodeLE_four (v : Nat) :
     encodeLE 4 v = Silmaril.X86.imm32Bytes (BitVec.ofNat 32 v) := by
-  simp only [encodeLE, Silmaril.X86.imm32Bytes, List.cons.injEq, and_true]
+  -- Use local equations so this module does not generate shared relocation lemmas.
+  have zero (x : Nat) : encodeLE 0 x = [] := rfl
+  have step (n x : Nat) : encodeLE (n + 1) x = BitVec.ofNat 8 x :: encodeLE n (x / 256) := rfl
+  simp only [step, zero, Silmaril.X86.imm32Bytes, List.cons.injEq, and_true]
   refine ⟨?_, ?_, ?_, ?_⟩ <;> apply BitVec.eq_of_toNat_eq <;>
     simp [BitVec.toNat_ofNat, BitVec.extractLsb'_toNat] <;> omega
 
 /-- Every 4-byte field is the decoder's little-endian `imm32` of `v mod 2^32`. -/
 theorem encoded_rel32 {kind : Nat} (hk : kind ≠ 1) (v : Int) :
     (encoded kind v).toList = Silmaril.X86.imm32Bytes (BitVec.ofInt 32 v) := by
-  simp only [encoded, width, hk, ite_false, List.toList_toArray]
+  change encodeLE (width kind) (v % (256 ^ width kind)).toNat = _
+  simp only [width, hk, ite_false]
   rw [encodeLE_four]
   congr 1
   apply BitVec.eq_of_toNat_eq
