@@ -100,6 +100,10 @@ For a different stop condition on the **liberal** observer, see
 For the opposite direction, see the [split forward relation](krishnaswami-split-s3.md)
 and its standard-heap examples with repeated stand-ins.
 
+The [loop re-entry example](comparisons/stage-link.md) uses this heap
+instance after a feedback result is collected. The re-entry theorem
+requires separation of both active and returned thread IDs.
+
 ## Reproduce
 
 The [clients][clients] include a heterogeneous result map, the concrete
