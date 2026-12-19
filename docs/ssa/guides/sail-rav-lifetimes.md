@@ -6,6 +6,9 @@ machine and scheduler, and the verified single-cell program `prog1`.
 This opt-in Silmaril extension connects his current program semantics and
 Silmaril's [native contracts](native-run-contracts.md) to the checked Sail allocator.
 
+The [serial worker extension](sail-serial-workers.md) proves the handoff
+for any finite list of workers sharing one live byte.
+
 In the two-worker program below the parent **reads and returns 1**.
 Both machines preserve the passive frame. Sail spends two generations. RAV retains the final timestamps at both retired
 addresses in the parent's view. The comparison works for **every** pair
