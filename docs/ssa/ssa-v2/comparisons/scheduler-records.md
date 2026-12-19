@@ -6,6 +6,10 @@ For two consecutive calls, the matching order can change
 with the input heap. All 123 rules remain available in the premise
 proofs. Both unrestricted record questions remain open.
 
+For recursive programs see [meet inside recursive handlers](feedback-meet.md).
+The proof can keep a shared group of handlers inside a loop, even when
+finite propagation fails on overlapping one-cell inputs.
+
 ## Try two heaps that require different orders
 
 [Two programs][exchange-cells] ask for two bits. Both return 2 for
