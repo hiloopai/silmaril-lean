@@ -21,6 +21,10 @@ names, the five `Std.specs` contracts, the empty region axiom table
 and `HeapTypicality.effects`. The labels, exits and premise proofs
 are unrestricted. No new inference rule is used.
 
+For the **unrooted** 0/1 singletons, see [binary meet for handler
+chains](handler-chains.md). That proof checks the label derivations
+and can build a third middle label at the union.
+
 ## Which heaps still need a proof?
 
 Use the [definitions][defs] and [theorems][api] in `SSA.RootedMeet`.
