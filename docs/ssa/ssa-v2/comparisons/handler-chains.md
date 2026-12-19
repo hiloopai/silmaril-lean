@@ -13,6 +13,9 @@ meet remains open, even for the single-location inputs used here.
 For the other record equation, see [hiding a witness by reversible
 observation](../witness-views.md).
 
+For proofs with arbitrary cuts, see [meet and hiding across scheduler
+choices](scheduler-records.md). The tests there apply to the endpoints.
+
 ## Try the one-cell example
 
 In an empty data context, [`cell i`][cells] admits a singleton containing
