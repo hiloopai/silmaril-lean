@@ -92,8 +92,8 @@ open HandlerChains
 variable (T : Specs (model N))
 local notation "EE" => TypedEquation (extended T) (effects N)
 
--- Hide only the address of the temporary cell. With an additional
--- table use the witness itself as a reversible key for that address.
+-- Hide the original witness while keeping
+-- the temporary address as the argument.
 private theorem key_ex {s v : RTm (model N) Γ l (.lab (.arr Loc))}
     (hs : T = specs N ∨ ∃ b, Y = .base b)
     (d : EE L.wk s.wk v.wk (.arr Loc (wrapped c P) .none)) :
