@@ -17,6 +17,9 @@ The passive history can be stale at the parent's view.
 Import [`Silmaril.Machine.MemInterface.V2.Sail.RAVLifetime.Relay`][api].
 The namespace is `Silmaril.Machine.MemInterface.V2.Sail.RAVLifetime.Relay`.
 
+The [disjoint worker comparison](sail-interleavings.md) permits overlapping
+lifetimes and preserves the intermediate states of both executions.
+
 ## Program and observations
 
 [The two closed terms][defs] take an initializer and a list of payloads.
