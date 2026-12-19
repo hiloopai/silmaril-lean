@@ -11,6 +11,9 @@ premise proof may use any of the original rules. For inputs that fail
 this test there is an exact reduction, which can leave every input in
 place. Unrestricted finite derivability [remains open][status].
 
+For [finite specialization and fresh cells](witness-elimination.md),
+see the entry tests and the reduction for a fixed table of region equations.
+
 ## Which equation?
 
 Use [`Silmaril.SSA.WitnessViews.Thms`][api]. The judgment is
