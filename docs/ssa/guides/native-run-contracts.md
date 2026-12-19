@@ -12,6 +12,10 @@ safety, or [`Silmaril.SSA.NativeRunContracts.RA`][ra] for both SC and RA.
 The namespace is `SSA.NativeRunContracts`. Neither import replaces the
 [earlier concurrent adapter](ssa-institution-adapters.md).
 
+For a concrete program, see [two dynamic workers on Sail and RAV](sail-rav-lifetimes.md).
+It applies native safety to the erased program and matches allocation, transfer and
+retirement against checked Sail calls.
+
 ## Choose the contract
 
 The carrier is [`SSA.Vff77e904.Ref.CJudg`][judg]. The current SC predicates
