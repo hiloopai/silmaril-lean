@@ -113,7 +113,22 @@ run typings. `simulation_ra_of_detached` gives an open equation.
 Apply `RAOpenRuns.Equation.holed` at a run-typed test or
 `RAOpenRuns.Equation.closed` with equivariance and standard
 nonblocking to compare closing outcomes. The observer sees erased
-resources and closing tests use current initial histories.
+resources.
+
+In a [closing test][closing], Krishnaswami’s [`R.CurAt V w m`][current]
+requires a part of the initial history `m` that erases to the owned
+heap `w` and is current at view `V`. The passive frame can be stale.
+
+For example, call either loop in the [client][client] with its cell
+at address 0. Use its canonical history and view. Add the passive cell
+at address 9 with timestamp 5 from the [Sail worker test][sail].
+The lifted view has timestamp 0 at address 9. It is stale on the
+whole history, yet the part at address 0 witnesses `CurAt`. The
+client’s `ra.test` gives equal erased outcomes. The Sail test extends
+Krishnaswami’s fork/join example. Its `actual_runs` exhibits a
+run on a fixed list of binder sets with the initial history at
+exit. The loop equation specifies neither the binder list nor
+the raw history at exit.
 
 These are semantic results. They do not assert atomic refinement,
 equality of raw histories or a syntactic derivation. The general
@@ -176,6 +191,9 @@ lake env leanchecker --fresh "$m.RA.Thms"
 [batch]: loop-multiple-outcomes.md
 [one]: loop-directional.md
 [bridge]: ra-open-runs.md
+[closing]: ../../../../Silmaril/SSA/RARunContexts/Defs.lean
+[current]: ../../../../Silmaril/SSA/KrishnaswamiDec16/RA/Inv/Defs.lean
+[sail]: https://github.com/hiloopai/silmaril-lean/blob/274e0e677e5c9b7ae014b2dd5f1b445959f193dc/Silmaril/Proofs/Machine/MemInterface/V2/Sail/RAVLifetime/Regression.lean
 [order]: ../../../../Silmaril/SSA/LoopConversion/Cuts/Defs.lean
 [api]: ../../../../Silmaril/SSA/LoopConversion/SilentTransfer/Detached/Thms.lean
 [defs]: ../../../../Silmaril/SSA/LoopConversion/SilentTransfer/Detached/Defs.lean
