@@ -33,6 +33,10 @@ loop in [case (c)][coverage]. We check absence from the thread
 table only at live worker IDs. Other thread and lock entries
 may remain present.
 
+The [stopping-worker rule](loop-stopping.md) also admits attached workers
+with the same well-founded base code. It includes a marked feedback
+example where an enabled worker can never finish.
+
 ## Choose the premise
 
 Work in `SSA.LoopConversion.SilentTransfer` on the designated
