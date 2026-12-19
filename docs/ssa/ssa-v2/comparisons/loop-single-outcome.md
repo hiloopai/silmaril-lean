@@ -5,6 +5,7 @@ designated standard heap, a terminating private conversion can discard
 fresh names on every backedge while detached children stay live. Given
 the two-way equation for one round and the four partial typings below,
 the two loops agree on all five open SC observations.
+For a single round inequality, see [one-way loop refinement](loop-directional.md).
 
 [Neel Krishnaswami][notice] proposed the directional simulations in
 *SSA-v2*, `notes/concurrent/ghost.md`, lines 237–283 and 315–331 at
