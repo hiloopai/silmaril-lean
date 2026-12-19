@@ -244,8 +244,10 @@ does not infer a single derivation by an infinitary rule.
 
 ## Limits
 
-For a named cell, exchange across changing writes and choice with
-an arbitrary suffix remains open here. For general precise
+[Changing writes](write-excursion.md) derives exchange under allocation
+of the destination. For a pre-owned destination and a reset of one
+unrestricted cell, it reduces the full split schema to one restoring
+equation. That equation and exchange across choice remain open. For general precise
 predicates these proofs do not settle either placement across
 changing writes or choice. The free separation uses release of
 an address, so it does not settle those questions. For [allocation](havoc-allocation.md)
