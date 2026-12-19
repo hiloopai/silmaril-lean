@@ -22,6 +22,25 @@ variable {E : Watch A Y} [MulAction (FinPerm A) E.Q] {q : E.Q}
   (c : Arrow s (known P) (branch Y (known P))) (d : Arrow s (known Q) (branch Y (known Q)))
   (a : LocalMap s P Q) (sq : Arrow.Below (c.seq a.lift.edge) (a.lift.seq d))
 
+-- The cut can be extended before choosing the conversion outcome.
+-- Only cuts with an infinitely marked suffix need an empty endpoint.
+def Finishes (s : Finset A) (P : Set (X × State A)) (b : X → (thr A).Tr (Y ⊕ X)) : Prop :=
+  ∀ (E : Watch A (Y ⊕ X)) [MulAction (FinPerm A) E.Q] D T t x p o q,
+    s ∪ supp x ⊆ D → (x, p) ∈ P → Start E D T t p o q →
+    Fits (thr A).sem (Cfg.one T t (b x) p o) (E.part q) →
+    ∀ n : ℕ, ∃ m ≥ n, ∀ V σ r y w,
+      (system E).Reach (D, Cfg.one T t (Tree.rounds b m x) p o, q) (V, σ, r) →
+      σ.out.val t = some (Sum.inr y, w) → Known E V σ r →
+      GoodRev (model A).Mt (thr A).sem V σ (E.part r) → (system E).Inf (V, σ, r) →
+      ∃ U τ, (system E).SReach (V, σ, r) (U, τ, r) ∧ τ.out = σ.out ∧
+        τ.pool.dom = ∅ ∧ (system E).Inf (U, τ, r)
+
+theorem Finishes.drained {b : X → (thr A).Tr (Y ⊕ X)} (h : DrainedBatches s P b) : Finishes s P b := by
+  intro E _ D T t x p o q names mem st fit n
+  obtain ⟨m, large, done⟩ := h E D T t x p o q names mem st fit n
+  exact ⟨m, large, fun V σ r y w path out _ _ tail =>
+    ⟨V, σ, .refl, rfl, done V σ r y w path out, tail⟩⟩
+
 include sq
 
 private theorem after_batch (n : ℕ) (sub : s ⊆ D)
@@ -47,7 +66,7 @@ private theorem after_batch (n : ℕ) (sub : s ⊆ D)
   rw [Cfg.setThr_setThr] at le
   exact le.le.infs inf
 
-theorem lift_marks (drain : DrainedBatches s P c.run) (k : Test)
+theorem lift_finished (drain : Finishes s P c.run) (k : Test)
     (sub : s ⊆ D) (hx : Supports (↑D : Set A) (Tree.ret x : (thr A).Tr X)) (m : (x, p) ∈ known P D)
     (ht : σ.pool.val t = some (w, p)) (kn : Known E D σ q)
     (gd : GoodRev (model A).Mt (thr A).sem D σ (E.part q))
@@ -75,7 +94,19 @@ theorem lift_marks (drain : DrainedBatches s P c.run) (k : Test)
       exact ((init.reach hr).here.2.out j y z h).1
     obtain ⟨eq, mem⟩ := (init.reach path).here.2.out i _ _ out
     subst i
-    have drained := empty _ _ _ _ _ path out
+    have good := good_one_of_safeDRev (safe.conseq (fun _ => Set.subset_univ _) (fun _ => subset_rfl))
+      (Finset.Subset.refl D) (stopOk_empty _) (split_fitsD16 ht gd.fits side _)
+    -- Finish before merging. The observer still has its mark and the
+    -- original root's outbox is unchanged. Recompute names at this endpoint.
+    obtain ⟨v, path, fl, out, drained, tail⟩ :
+        ∃ v : GState E X,
+          (system (gate E c.run)).Reach (beginAt E D σ t ((batches c n).run x) p g q) v ∧
+          v.2.2.2 = true ∧ v.2.1.out.val t = some (Sum.inr b, r) ∧
+          v.2.1.pool.dom = ∅ ∧ (system (gate E c.run)).Inf v := by
+      obtain ⟨U, τ, steps, same, done, yes⟩ := empty _ _ _ _ _ path out
+        (Known.reach Heap.w1 path (st.known safe.supports)) (GoodRev.reach path good) tail
+      exact ⟨(U, τ, v.2.2), path.trans steps.reach, fl, same ▸ out, done, yes⟩
+    have mem := ((init.reach path).here.2.out t _ _ out).2
     have kv := Known.reach Heap.w1 path (st.known safe.supports)
     obtain ⟨_, hb, hp⟩ := Cfg.supports_out kv.pool out
     have sx : Supports (↑v.1 : Set A) (Tree.ret b : (thr A).Tr X) :=
@@ -116,6 +147,14 @@ theorem lift_marks (drain : DrainedBatches s P c.run) (k : Test)
     have same := matched.func update
     rw [same, ← eq] at post
     exact ⟨u₁, u₂, pre, hit, pass_of_reach k post (done V)⟩
+
+theorem lift_marks (drain : DrainedBatches s P c.run) (k : Test)
+    (sub : s ⊆ D) (hx : Supports (↑D : Set A) (Tree.ret x : (thr A).Tr X)) (m : (x, p) ∈ known P D)
+    (ht : σ.pool.val t = some (w, p)) (kn : Known E D σ q)
+    (gd : GoodRev (model A).Mt (thr A).sem D σ (E.part q))
+    (yes : (system E).Inf (D, σ.setThr t (c.loop.run x) p, q)) :
+    Pass (system E) k (D, σ.setThr t ((a.lift.seq d.loop).run x) p, q) :=
+  lift_finished c d a sq (Finishes.drained drain) k sub hx m ht kn gd yes
 
 end
 end SSA.LoopConversion.SilentTransfer.Proofs.Multiple

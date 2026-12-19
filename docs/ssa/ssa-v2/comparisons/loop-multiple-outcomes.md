@@ -84,6 +84,8 @@ we select an outcome **after** determining which test the suffix must pass.
 
 ## Limits
 
+For live workers with only base actions to stop, see [the detached-worker rule](loop-detached.md).
+
 If children remain live at feedback, the constructed endpoint may
 fail the empty-pool premise of `Ends`. Finite coverage alone does
 not identify the surviving threads. General transfer of marks in

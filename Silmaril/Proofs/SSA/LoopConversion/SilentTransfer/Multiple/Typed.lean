@@ -72,9 +72,9 @@ theorem of_joined {X Y : Type} [Nominal A X] [Nominal A Y] {s : Finset A}
 
 variable (ve : CValidLab L e K) (vt : CValidLab (.prod K J) t J) (vu : CValidLab (.prod K J') u J')
   (vh : CValidLab J' h J) (ph : Private h) (ends : Terminates J h)
-  (guard : ∀ γ o, DrainedBatches (supp γ) (postD J γ o) (t.den γ))
+  (finishes : ∀ γ o, Finishes (supp γ) (postD J γ o) (t.den γ))
 
-include vt vu vh ph ends guard in
+include vt vu vh ph ends finishes in
 private theorem bare (sq : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u)) :
     Ordered J (.fix .stoup t) (h.ssubst (.fix .stoup u)) := by
   let idk : CTm (thr A) Γ ξ k (.lab k) := .stoup
@@ -115,16 +115,16 @@ private theorem bare (sq : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u)) :
   have gd := good_one_of_safeDRev safe subset_rfl (stopOk_empty o) fit
   apply Sys.MarkRank.inf_iff.mpr
   intro k
-  have step := lift_marks c d a cmp (guard γ p.2) k sub sx mem (FMap.val_single_self ..) kn gd
+  have step := lift_finished c d a cmp (finishes γ p.2) k sub sx mem (FMap.val_single_self ..) kn gd
   rw [Cfg.setThr_oneD16, Cfg.setThr_oneD16] at step
   exact step yes
 
-include ve vt vu vh ph ends guard
+include ve vt vu vh ph ends finishes
 
-theorem backward (sq : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u)) :
+theorem backward_finished (sq : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u)) :
     Ordered J (.fix e t) (h.ssubst (.fix e u)) := by
   intro γ x p adm D hx hp
-  have pre := bare vt vu vh ph ends guard sq γ x p adm D hx hp
+  have pre := bare vt vu vh ph ends finishes sq γ x p adm D hx hp
   have un {m} (b : CTm (thr A) Γ ξ (.prod k m) (.lab m)) :
       (CTm.fix .stoup b).den γ = Tree.dagger (b.den γ) := funext fun _ => Tree.bind_ret _
   rw [CTm.den_ssubst_lab, un t, un u] at pre
@@ -140,6 +140,14 @@ theorem backward (sq : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u)) :
   rw [assoc] at v₂
   exact pre.bind_left Heap.w1 pers mt_equivariant mt_noInvent (thr A).sem_smul (e.funSupports_den γ)
     (Finset.subset_union_left.trans hx) v₁ v₂
+
+omit finishes
+variable (guard : ∀ γ o, DrainedBatches (supp γ) (postD J γ o) (t.den γ))
+include guard
+
+theorem backward (sq : Ordered J (t.ssubst (Labels.edge h)) (h.ssubst u)) :
+    Ordered J (.fix e t) (h.ssubst (.fix e u)) :=
+  backward_finished ve vt vu vh ph ends (fun γ o => Finishes.drained (guard γ o)) sq
 
 theorem simulation (sq : UniformDer.Square (PoolOrders.SC.Std.poolEq A) K J J' t u h) :
     CEqLab (PoolOrders.SC.Std.poolEq A) L (.fix e t) (h.ssubst (.fix e u)) J := by

@@ -78,6 +78,9 @@ distinguish a premise required by a rule from one recovered from the equation.
 - [Equality of SC thread trees on valid runs (§4.15, row 4)](run-cong-interface.md).
   The [typed rules](eqsem-runs-rules.md) derive sequencing and feedback
   congruences for regions and labels from any such equality.
+- [Effectful loop simulation with live detached workers](loop-detached.md).
+  Compare both directions of the aggregate square, including several
+  conversion outcomes, on SC and non-atomic release/acquire runs.
 - [Who can acquire a fresh SC token (§4.15, T0 and X-one)](round-sides.md)
   covers selected descendants, results and the exception for untyped child returns.
 - [Replaying SC observations through a solo return (§7.14)](deterministic-through.md).
