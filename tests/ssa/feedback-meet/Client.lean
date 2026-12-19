@@ -19,7 +19,7 @@ open Ref
 
 section
 variable {N W : Type} [DecidableEq N] [Infinite N] [NomSepAlg N W] {S : Sig}
-    {I : Model N S W} {Γ : Ctx S} {l j d z : S.LTy} {Sg : Specs I} {E : EffAlg I}
+    {I : SSA.Ref.Model N S W} {Γ : Ctx S} {l j d z : S.LTy} {Sg : Specs I} {E : EffAlg I}
     {L : LTyR I Γ l} {K : LTyR I Γ j} {s : RTm I Γ l (.lab j)}
     {P Q : LTyR I Γ d} {U T : LTyR I Γ z}
     {f : RTm I Γ (.prod j (.prod d z)) (.lab d)}

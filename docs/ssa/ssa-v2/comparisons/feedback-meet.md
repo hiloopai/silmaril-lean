@@ -2,17 +2,34 @@
 
 **A common group of recursive handlers can use the union of the two
 entry domains, even when finite backward propagation fails.**
-[Neel Krishnaswami’s unrestricted question][question] remains open.
-See *ssa-v2*, `notes/lab-assertions.md` §4.11 and
-`notes/lab-assertions-theory.md` §1.9 at
+
+Neel Krishnaswami states the [general meet claim][question] in *ssa-v2*,
+`notes/lab-assertions.md` §4.11, lines 1830–1855. See also
+`notes/lab-assertions-theory.md` §1.9. All three notes cited here are at
 [`1eabe0e321b0c303a8405ad3c13431e4d40012a0`][pin].
 
-Fix the exits L and programs x and y. Given finite [derivations][rules]
-of `eqLab L x y M` and `eqLab L x y V`, derive
-`eqLab L x y (M.meet V)`. At an arrow, the [meet][records] uses
-`P.or Q` and `φ.both ψ`. [Semantic agreement][semantic] on the
-union is already known. The constructions below return derivations
-in the original calculus, with no new rule.
+Fix the exits `L` and labels `x` and `y`. The goal is to turn arbitrary
+finite [derivations][rules] of `eqLab L x y M` and `eqLab L x y V` into
+a finite derivation of `eqLab L x y (M.meet V)` in the same calculus.
+[Semantic agreement][semantic] on the union is known. **Unrestricted
+derivability remains open in Silmaril.**
+
+Krishnaswami’s §1.9 proof sketch (`notes/lab-assertions-proof.md`,
+lines 255–257) predates the move of effects into label types
+(`notes/lab-assertions.md`, lines 54–58). It uses `cong-jump`,
+disjunction and arrow extensionality.
+
+Take `M = arr A P φ` and `V = arr A Q ψ`. Their [meet][records] is
+`arr A (P.or Q) (φ.both ψ)`. To follow the sketch, extend the context
+by a fresh argument variable `a : A` and weaken the exits to `L.wk`.
+The sketch needs two region equations `x(a) = y(a)` there, one
+under `P` and one under `Q`. The jumps use `x.wk` and `y.wk`.
+
+Given the required typings, disjunction combines these equations under
+`P.or Q` and extensionality recovers the label equation. We do not
+establish [both jump equations](../release.md#base-19-record-equations)
+from arbitrary premise proofs here. Failure of this step does not
+refute meet. The proofs below use additional hypotheses and add no rule.
 
 ## Try the one-cell overlap
 
@@ -53,6 +70,13 @@ records][programs] allow just the second entry on the zero side and
 just the third on the one side, in addition to their one-cell inputs.
 [Unfolding][unfold] compares the two remaining entries through the
 seed. [Each premise][join] then follows separately at its own color.
+
+At the recurrent entry, fix the argument at 6. In `{9 ↦ 0, 10 ↦ 1}`,
+either singleton can be the owned part with the other as its frame.
+Only the zero side admits `{9 ↦ 0}`. Only the one side admits `{10 ↦ 1}`.
+An observable cover cannot assign parts of the same heap to opposite
+sides. So the whole record has no such cover (`Overlap.no_cover`).
+`Overlap.projected` still derives the meet.
 
 ## Construct a new cut
 
