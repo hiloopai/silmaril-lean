@@ -23,6 +23,10 @@ The Sail guides cover [source typing](sail/sail-source.md), [records](sail/sail-
   — User-mode machines (`Ext` to `Str9`, `Sse9`, `Atomic9`), function contracts, segment VCs,
   block certificates, a separation logic, the loose specification and x86 institution, static
   linking, memory models, the ELF ladder proofs, and the process slice.
+- **[AArch64 user-mode integer core](aarch64.md)** — A handwritten model of 18 Armv8.0 integer
+  instructions of user programs, with rules proved to agree with its step function, three
+  compiled C functions proved to return their specified values, litmus tests, and a replay of
+  tests recorded on an Apple M1 Pro.
 - **[Dynamically linked processes](dyn.md)** — An x86-64 process linked against glibc 2.39
   with library functions as atomic contract steps, the C runtime, block certificates, library
   modules, the program API with standard executables and their tactics, and hello world, `cat`
