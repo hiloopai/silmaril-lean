@@ -213,6 +213,11 @@ classify an inhale as local or assume that it always succeeds.
 
 ### Unbounded precise parts
 
+[Unbounded removal](unbounded-removal.md) derives outer exhale
+exchange on a split input for read, changing write, free and binary
+choice. It keeps the removed part in the parent. For full havoc,
+the guide isolates the remaining obligations involving refill.
+
 [`cover_iff`](../../../../Silmaril/SSA/HavocDerivations/Boundary/Thms.lean)
 characterizes the use of **one existential over a standard value
 type** to cover the input by heap predicates represented by thread
