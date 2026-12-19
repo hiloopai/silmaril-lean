@@ -6,8 +6,8 @@ for a terminating private conversion with any number of outcomes.
 There is no separate condition on workers that survive feedback.
 The exit can be partial and the loops can run forever.
 
-[Neel Krishnaswami][notice] proposed [case (c)][original] of *SSA-v2*,
-unchanged at [1eabe0e3][later]. He asks for both directions with one
+[Neel Krishnaswami][notice] proposed [case (c)][original] in *SSA-v2*
+(`notes/concurrent/ghost.md` at `40205948`). He asks for both directions with one
 result and the forward direction with any number of results.
 He authored the [concurrent model][model], label judgments and
 observers for sequencing and iteration. The proof below and its
@@ -121,8 +121,7 @@ lake env leanchecker --fresh "$api"
 ```
 
 [notice]: ../../../../NOTICES/KrishnaswamiSSA/README.md
-[original]: https://github.com/neel-krishnaswami/ssa-v2/blob/40205948d21147ae5b2b42aff969102051e0c930/notes/concurrent/ghost.md#L237-L331
-[later]: https://github.com/neel-krishnaswami/ssa-v2/blob/1eabe0e321b0c303a8405ad3c13431e4d40012a0/notes/concurrent/ghost.md#L315-L331
+[original]: loop-flush.md#why-the-two-directions-work
 [model]: ../current-model.md
 [order]: ../../../../Silmaril/SSA/LoopConversion/Cuts/Defs.lean
 [private]: ../../../../Silmaril/SSA/LoopConversion/Labels/Defs.lean
