@@ -21,6 +21,7 @@ import struct
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("cexplorer", HERE.parent / "cexplorer.py")
@@ -81,6 +82,64 @@ class Base(unittest.TestCase):
 
     def rejections(self) -> list[str]:
         return [r["reason"] for r in self.db.execute("SELECT reason FROM rejections")]
+
+
+class ExporterBatches(Base):
+    def setUp(self):
+        super().setUp()
+        m = json.loads((MANIFESTS / "decompiled--scale.json").read_bytes())
+        m["lean"]["modules"].append("Init")
+        self.first = self.write("first.json", m)
+        m["title"] += " (variant)"
+        self.variant = self.write("variant.json", m)
+        m["lean"]["modules"].reverse()
+        self.reversed = self.write("reversed.json", m)
+        self.batches = []
+        self.codes = iter([0, 0])
+        self.enterContext(patch.object(cx, "git_commit", return_value="0" * 40))
+        self.enterContext(patch.object(cx.subprocess, "run", side_effect=self.export))
+
+    def export(self, args, *, cwd, env, timeout):
+        self.assertEqual(args[:4], ["lake", "env", str(ROOT / ".lake/build/bin/cexplorer-export"), "--batch"])
+        snapshots = []
+        jobs = iter(args[4:])
+        for source, out, digest in zip(jobs, jobs, jobs, strict=True):
+            path = pathlib.Path(source)
+            snapshots.append(path.read_bytes())
+            self.assertEqual(cx.sha256(snapshots[-1]), digest)
+            pathlib.Path(out).write_text(json.dumps(evidence_for(path)))
+        self.batches.append((snapshots, timeout))
+        return subprocess.CompletedProcess(args, next(self.codes))
+
+    def test_group_by_ordered_imports_preserving_each_snapshot(self):
+        paths = [self.first, self.reversed, self.variant, self.first]
+        with patch.object(cx.time, "monotonic", side_effect=[10, 10, 30]):
+            self.assertEqual(cx.verify(self.db, paths), 0)
+        self.assertEqual(self.batches, [
+            ([self.first.read_bytes(), self.variant.read_bytes(), self.first.read_bytes()], 300),
+            ([self.reversed.read_bytes()], 280),
+        ])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM verification").fetchone()[0], 3)
+
+    def test_later_success_does_not_hide_earlier_failure(self):
+        self.codes = iter([7, 0])
+        self.assertEqual(cx.verify(self.db, [self.first, self.reversed]), 7)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM verification").fetchone()[0], 2)
+
+    def test_invalid_manifest_does_not_skip_either_batch(self):
+        m = json.loads(self.variant.read_bytes())
+        m["obligations"].append(m["obligations"][0])
+        invalid = self.write("invalid.json", m)
+        with patch("sys.stderr"):
+            self.assertEqual(cx.verify(self.db, [self.first, invalid, self.reversed]), 1)
+        self.assertIn("duplicate", self.rejections()[0])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM verification").fetchone()[0], 2)
+
+    def test_expired_deadline_stops_before_next_batch(self):
+        with patch.object(cx.time, "monotonic", side_effect=[0, 0, 300]):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                cx.verify(self.db, [self.first, self.reversed])
+        self.assertEqual(len(self.batches), 1)
 
 
 class Ingest(Base):

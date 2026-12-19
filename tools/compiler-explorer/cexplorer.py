@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import http.server
+import itertools
 import json
 import os
 import pathlib
@@ -41,6 +42,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 import urllib.parse
 import urllib.request
@@ -1447,15 +1449,28 @@ def verify(db: sqlite3.Connection, manifests: list[pathlib.Path], lake: str = "l
                 jobs.append((path, snapshot, out, version, manifest, sha256(raw)))
         if not jobs:
             return status
-        jobs.sort(key=lambda job: tuple(job[4]["lean"]["modules"]))
-        args = [arg for _, snapshot, out, _, _, digest in jobs for arg in (str(snapshot), str(out), digest)]
+
+        def modules(job):
+            return tuple(job[4]["lean"]["modules"])
+
+        jobs.sort(key=modules)
         env = dict(os.environ, EXPLORER_GIT_COMMIT=git_commit())
-        proc = subprocess.run([lake, "env", str(ROOT / ".lake" / "build" / "bin" / "cexplorer-export"),
-                               "--batch", *args], cwd=ROOT, env=env, timeout=300)
+        command = [lake, "env", str(ROOT / ".lake" / "build" / "bin" / "cexplorer-export"), "--batch"]
+        # Release Lean's imported regions before loading a different environment.
+        # Keep one time budget and validate every result, even after a batch fails.
+        deadline = time.monotonic() + 300
+        export_status = 0
+        for _, group in itertools.groupby(jobs, key=modules):
+            args = [arg for _, snapshot, out, _, _, digest in group for arg in (str(snapshot), str(out), digest)]
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(command, 300)
+            proc = subprocess.run([*command, *args], cwd=ROOT, env=env, timeout=remaining)
+            export_status = export_status or proc.returncode
         for path, _, out, version, manifest, digest in jobs:
             try:
                 if not out.exists():
-                    raise reject(db, f"verify {path}", f"the exporter produced no output (exit {proc.returncode})")
+                    raise reject(db, f"verify {path}", f"the exporter produced no output (exit {export_status})")
                 ev = json.loads(out.read_bytes())
                 if ev.get("manifest_sha256") != digest:
                     raise reject(db, f"verify {path}", "the exporter returned evidence for another manifest")
@@ -1467,7 +1482,7 @@ def verify(db: sqlite3.Connection, manifests: list[pathlib.Path], lake: str = "l
             except Rejected as exc:
                 print(f"rejected: {exc}", file=sys.stderr)
                 status = 1
-        return status or proc.returncode
+        return status or export_status
 
 
 def check_rendered_artifacts(db, path: pathlib.Path, manifest: dict, evidence: dict) -> None:
