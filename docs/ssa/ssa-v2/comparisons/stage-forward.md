@@ -9,6 +9,10 @@ are essential here. The forward-stage proofs and heap clients in this
 topic are independent Silmaril additions. They extend the separate
 [reader](stage-reader.md) and use its construction of the next boundary.
 
+For the later S4 theorem see [Krishnaswami's released correction](../krishnaswami-7f394f5c.md).
+A [one-lock counterexample](stage-self-lock.md) explains why the historical
+invariant could fail even though the historical run simulation holds.
+
 ## Two ways to continue
 
 Start an original singleton loop at reservation `D` with a supported
