@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import tomllib
 import unittest
 
 HERE = Path(__file__).resolve().parent
@@ -415,24 +416,62 @@ def makefile_exclusions(root):
     return out[0].split(), out[1].split()
 
 
-class RepositoryExclusions(unittest.TestCase):
-    """The exclusions `make scope` uses pass its guard, every allowance still needed."""
+def admission_rules(root):
+    """Only positive string rules, *, whole-component ** and one list of literals."""
+    filters = (root / ".github/paths-filter.yml").read_text(encoding="utf-8")
+    for name in ("lean", "wax-full-text"):
+        block, = re.findall(rf"^{name}:\n((?:  .*\n)+)", filters, re.M)
+        for line in block.splitlines():
+            if line.strip().startswith("#"):
+                continue
+            # Git's :(glob) matches path components, including dotfiles. Expand only literal alternatives.
+            rule = re.fullmatch(r"  - '([\w./*-]+)(?:\{([\w-]+(?:,[\w-]+)+)\}([\w./*-]*))?'", line)
+            if not rule:
+                raise ValueError(f"unsupported {name} rule: {line}")
+            prefix, choices, suffix = rule.groups("")
+            for choice in choices.split(","):
+                pattern = prefix + choice + suffix
+                if any("**" in part and part != "**" for part in pattern.split("/")):
+                    raise ValueError(f"unsupported globstar: {pattern}")
+                yield pattern
 
-    def test_standalone_python_inputs_select_lean(self):
+
+class RepositoryExclusions(unittest.TestCase):
+    """CI must admit checked inputs before `make scope` can select consumers."""
+
+    def test_declared_inputs_select_lean(self):
         root = HERE.parent
-        _, inputs = workflow_exclusions(root)
-        filters = (root / ".github/paths-filter.yml").read_text(encoding="utf-8")
-        lean = re.search(r"^lean:\n((?:  .*\n)+)", filters, re.M)[1]
-        rules = re.findall(r"^  - '([^']+)'$", lean, re.M)
+        rules = list(admission_rules(root))
         self.assertIn("tools/**", rules)
         self.assertIn("scripts/**", rules)
-        # Guide-only edits need not start Lean. Require literal, status-independent
-        # rules for the remaining inputs: Picomatch's *.lean cannot cross a slash.
-        standalone = [p for p in inputs.split() if not p.startswith(("tools/", "scripts/"))
-                      and not (p.startswith("docs/") and p.endswith(".md"))]
-        for path in standalone:
-            self.assertRegex(path, r"^tests/languages/python/[A-Za-z0-9_./-]+$")
-        self.assertCountEqual(standalone, [p for p in rules if p.startswith("tests/languages/python/")])
+        _, inputs = workflow_exclusions(root)
+        guides = {p for p in inputs.split() if p.startswith("docs/") and p.endswith(".md")}
+        lake = guard.Lake(tomllib.loads((root / "lakefile.toml").read_text(encoding="utf-8")))
+        required = (set(inputs.split()) - guides) | set(lake.probes()) | set(guard.CONFIG)
+        tracked = set(guard.git(root, "ls-files", "-z"))
+        admitted = guard.listed(root, [r for r in rules if "*" in r], required - tracked)
+        admitted.update(r for r in rules if "*" not in r)
+        self.assertFalse(guides & admitted)
+        for path in tracked - admitted:
+            if lake.needs(path) or (path.endswith(".lean") and lake.owner(path)):
+                required.add(path)
+
+        # Literal test files and directories (including loops and discovery).
+        # Skip the two opt-in recipes. A second reference elsewhere still counts.
+        make = (root / "Makefile").read_text(encoding="utf-8").replace("\\\n", " ")
+        make = re.sub(r"^(ecmascript-differential|html-browser-conformance):\n\t.*", "", make, flags=re.M)
+        refs = {p.rstrip("/") for line in make.splitlines() if not line.startswith(("#", "SCOPE_EXCLUDE"))
+                for p in re.findall(r"(?<![\w./-])tests/[\w./-]+", line)}
+        # tla-import-check reads the models and checksum sets, not the oracle generators.
+        quint = "tests/semantics/tla-quint"
+        refs.discard(quint)
+        refs.update(f"{quint}/{p}" for p in ("*.lean", "*.tla", ".gitattributes"))
+        for name in ("SHA256SUMS", "CallFair.sha256"):
+            required.add(f"{quint}/{name}")
+            for row in (root / quint / name).read_text(encoding="utf-8").splitlines():
+                required.add(f"{quint}/{row.split(maxsplit=1)[1]}")
+        required.update(guard.listed(root, sorted(refs), set()))
+        self.assertEqual(sorted(required - admitted), [], "checked paths missing from CI filters")
 
     def test_ghidra_handoff_exclusions_keep_proofs_and_unknown_inputs(self):
         root = HERE.parent
