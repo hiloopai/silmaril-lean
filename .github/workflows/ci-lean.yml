@@ -363,6 +363,7 @@ jobs:
         # rename detection lists only a renamed file's new path, so the worker kept the old one
         # (#8198's PreGen/Run.lean). Without rename detection a rename is a deletion and an add.
         env:
+          SILMARIL_FULL_SUITE: ${{ steps.targets.outputs.full-suite }}
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: diff.renames
           GIT_CONFIG_VALUE_0: "false"
