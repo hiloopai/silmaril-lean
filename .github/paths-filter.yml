@@ -27,6 +27,7 @@ lean:
   - 'tests/formats/sqlite-{tranche,vacuum}/run.sh'
   - 'tests/formats/sqlite-vacuum/snapshot*'
   - 'tests/formats/sqlite-vacuum/deep.py'
+  - 'tests/formats/sqlite-shell/check_{file,matrix,memory,rowid,transactions}.py'
   - 'tests/languages/python/{closure-compiler,integer-local-compiler,source-module-entry,source-scope}/check_*.py'
   - 'tests/logic/abstraction/**'
   - 'tests/logic/acl2/check_{bit_selection,prefixes,toy_defstobj}.py'

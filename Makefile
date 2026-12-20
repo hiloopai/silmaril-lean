@@ -157,6 +157,14 @@ SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs
 	'tools/c-tv/**' 'tools/x86-lift/**' 'tools/litmus-x86/**' 'tools/litmus-run/**' 'examples/litmus-c/**' \
 	'tools/sqlite-call-graph/**' 'references.bib' 'tests/lem/**' 'tests/hol4/**' 'tests/isabelle/**' \
 	regions.toml $(foreach dir,$(X86_ABI_TESTS),'$(dir)/**')
+# check.py loads check_memory for both modes. Only the shell suite starts
+# transactions, file and rowid, which also imports matrix. Keep the exact
+# inputs in the exclusion audit before routing them to their consumers.
+SQLITE_SHELL_MEMORY := tests/formats/sqlite-shell/check_memory.py
+SQLITE_SHELL_HELPERS := tests/formats/sqlite-shell/check_file.py tests/formats/sqlite-shell/check_matrix.py \
+	tests/formats/sqlite-shell/check_rowid.py tests/formats/sqlite-shell/check_transactions.py
+SCOPE_EXCLUDE += $(SQLITE_SHELL_MEMORY) $(SQLITE_SHELL_HELPERS)
+LOGIC_GRAPH_PROBE := scripts/logic-graph/test-incremental.sh
 # These standalone VEX/p-code adapters and handoff tests consume Lean outputs.
 # No Lake target or make check recipe reads them. Keep the helper tests, Lean
 # modules and fixtures in their usual scopes. New tool inputs still default to full.
@@ -199,6 +207,9 @@ while IFS= read -r input; do \
 		tests/acl2/Check*.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Defs ;; \
 		tests/formats/arrow-ipc/Axioms.lean) target=arrow_ipc_metadata_tests ;; \
 		tests/formats/DatetimeInterop.lean) target=+Silmaril.Formats.DatetimeInterop.Thms ;; \
+		$(SQLITE_SHELL_MEMORY)) target='sqlite_lean sqlite_write_profile_tests' ;; \
+		$(foreach f,$(SQLITE_SHELL_HELPERS),$(call fixture-owner,$(f),sqlite_lean)) \
+		$(LOGIC_GRAPH_PROBE)) target=+Silmaril.LogicGraph.Hets.Defs ;; \
 		tests/formats/sqlite-shell/SqliteWriteProfile.lean) target=sqlite_write_profile_tests ;; \
 		tests/formats/sqlar/*.lean) target=sqlar-lean ;; \
 		tests/formats/sqlite-vacuum/Snapshot.lean) target=sqlite_vacuum_lean ;; \
@@ -230,7 +241,7 @@ fixture-owners:
 # Keep all Lake targets and add each required owner once.
 define scope_fixtures
 if [ "$$targets" != "$(CHECK_TARGETS)" ]; then \
-	changed=$$(git diff --no-renames --name-only "$(BASE)" -- 'tests/*.lean' 'examples/*.lean' 'tools/*.lean' scripts) || exit; \
+	changed=$$(git diff --no-renames --name-only "$(BASE)" -- 'tests/*.lean' 'examples/*.lean' 'tools/*.lean' scripts $(SQLITE_SHELL_HELPERS) $(SQLITE_SHELL_MEMORY)) || exit; \
 	if [ -n "$$changed" ]; then \
 		owners=$$(printf '%s\n' "$$changed" | $(fixture_owners)) || exit; \
 		for target in $$owners; do \
@@ -1071,7 +1082,7 @@ compiler-explorer-serve:
 # The logic graph's records files: editing a records file
 # rebuilds its loader incrementally (docs/projects/logic-graph.md).
 logic-graph-check:
-	LAKE="$(LAKE)" scripts/logic-graph/test-incremental.sh
+	LAKE="$(LAKE)" $(LOGIC_GRAPH_PROBE)
 
 .PHONY: multipart-jsonl-check multipart-jsonl-build multipart-jsonl-replay
 multipart-jsonl-check: multipart-jsonl-build

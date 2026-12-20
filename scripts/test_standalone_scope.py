@@ -192,6 +192,35 @@ class StandaloneScope(unittest.TestCase):
                             self.assertIn(action, plan)
                 companion.unlink()
 
+    def test_editing_a_driver_or_helper_selects_only_its_consumers(self):
+        cases = {
+            "scripts/logic-graph/test-incremental.sh": {"+Silmaril.LogicGraph.Hets.Defs"},
+            **{f"tests/formats/sqlite-shell/check_{name}.py": {"sqlite_lean"}
+               for name in ("file", "matrix", "rowid", "transactions")},
+            "tests/formats/sqlite-shell/check_memory.py": {"sqlite_lean", "sqlite_write_profile_tests"},
+        }
+        for path, expected in cases.items():
+            with self.subTest(path=path):
+                dest = self.root / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(ROOT / path, dest)
+                self.command("git", "add", path)
+                if shutil.which("cov-lake-cache"):
+                    selected = self.select()
+                else:
+                    probe = 'probe:;@targets=; $(scope_fixtures); echo "$$targets"'
+                    selected = self.command("make", "-s", "probe", "BASE=" + self.base, "--eval=" + probe)
+                self.assertEqual(set(selected.split()), expected)
+                plan = self.plan(selected, "check")
+                self.assertEqual("tests/formats/sqlite-shell/check.py --writer" in plan,
+                                 "sqlite_write_profile_tests" in expected)
+                if "sqlite_lean" in expected:
+                    self.assertTrue(any(line.endswith("tests/formats/sqlite-shell/check.py")
+                                        for line in plan.splitlines()))
+                else:
+                    self.assertIn(path, plan)
+                self.command("git", "rm", "-f", path)
+
     def test_key_module_selects_its_own_validators(self):
         targets = self.select(KEY)
         self.assertIn("+Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests", targets.split())
