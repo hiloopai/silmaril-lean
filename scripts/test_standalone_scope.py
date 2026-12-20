@@ -129,6 +129,8 @@ class StandaloneScope(unittest.TestCase):
     def test_probe_include_cannot_hide_full_fallback(self):
         full = self.command("make", "-s", "scope")
         for fixture, asset in ((LOOP, "tests/semantics/tla-quint/CallSpec.tla"),
+                               ("tests/acl2/CheckPackageRecursion.lean",
+                                "tests/acl2/package-recursive/setup.lsp"),
                                ("tests/numeric/daylight-saving/Regression.lean",
                                 "tests/numeric/daylight-saving/Dublin-2025.tzif")):
             with self.subTest(asset=asset):
@@ -139,6 +141,8 @@ class StandaloneScope(unittest.TestCase):
                 self.base = self.command("git", "write-tree")
                 self.assertEqual(self.select(asset), full)
                 self.assertEqual(self.select(KEY), full)
+                (self.root / asset).unlink()
+                self.assertEqual(self.select(), full)
 
     def test_newly_reachable_import_keeps_owner_and_asset_fallback(self):
         (self.root / WASM).write_text("module\nimport Side\n")
