@@ -439,7 +439,7 @@ check:
 	$(if $(CJSON_BUILD),$(LAKE) build --wfail $(CJSON_BUILD))
 	$(MAKE) check-prebuild
 	$(if $(and $(CHECK_GROUPS_SPLIT),$(MULTIPART_JSONL_CHECK)),$(MAKE) multipart-jsonl-build)
-	$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(strip $(CHECK_GROUPS))
+	$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(addprefix $(check-group-prefix),$(CHECK_GROUPS))
 	$(if $(LOGIC_GRAPH_CHECK),$(MAKE) logic-graph-check)
 	$(if $(CHECK_GROUPS_SPLIT),,$(if $(MULTIPART_JSONL_CHECK),$(MAKE) multipart-jsonl-check))
 
@@ -563,6 +563,25 @@ CHECK_GROUPS := check-runtime check-integrations-tools check-integrations-operat
 endif
 ifneq ($(sort $(CHECK_GROUPS)),$(sort $(CHECK_RUNTIME_GROUPS) $(CHECK_INTEGRATION_GROUPS) $(CHECK_EXTRA_GROUPS)))
 $(error CHECK_GROUPS must list all check groups)
+endif
+
+# Profile only the full split suite. Keep dry runs and prerequisite extraction
+# on the original goals. Compare with the default scope only for broad checks.
+override check-group-prefix :=
+ifeq ($(strip $(foreach flag,n q t,$(findstring $(flag),$(firstword -$(MAKEFLAGS))))),)
+ifneq ($(and $(filter check,$(MAKECMDGOALS)),$(CHECK_GROUPS_SPLIT),$(filter Silmaril,$(CHECK_TARGETS))),)
+ifeq ($(strip $(CHECK_TARGETS)),$(shell python3 -IS tools/time-check-group.py scope $(MAKE_COMMAND) $(CHECK_JOBS) $(CHECK_GROUPS)))
+# --eval can add dependencies unseen by the probe. It appears in MAKEFLAGS at recipe expansion.
+override check-group-prefix = $(if $(findstring --eval,$(MAKEFLAGS)),,timed-)
+endif
+endif
+
+ifneq ($(filter timed-%,$(MAKECMDGOALS)),)
+override group-clock := $(shell python3 -IS -c 'import time; print(time.monotonic())')
+.PHONY: $(addprefix timed-,$(CHECK_GROUPS))
+$(addprefix timed-,$(CHECK_GROUPS)): timed-%:
+	+@python3 -IS tools/time-check-group.py "$(group-clock)" $(MAKE) $*
+endif
 endif
 
 # Build the groups' explicit prerequisites in one strict Lake invocation. After
