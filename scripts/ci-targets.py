@@ -119,10 +119,13 @@ def hdd_unaffected(witness):
         return False
 
 
-def prove_plan(targets):
+def prove_plan(targets, *, full=False):
     proof = isolated_proof_pr(targets)
     hdd = not proof or not hdd_unaffected(targets[0])
-    command = check_command(PROOF_SOURCE_MAKEFILE if proof else "", hdd=hdd)
+    extra = PROOF_SOURCE_MAKEFILE if proof else ""
+    if full:
+        extra += "check: private override group-times := yes\n"
+    command = check_command(extra, hdd=hdd)
     build_targets = tuple(targets)
     if hdd and HDD_KERNEL_TARGET not in build_targets:
         build_targets += (HDD_KERNEL_TARGET,)
@@ -150,7 +153,7 @@ def run_prove_checks(targets, jobs):
     if not targets:
         raise ValueError("an empty scope must use the source-only make check")
     parts = list(chunks(targets))
-    command, build_targets = prove_plan(targets)
+    command, build_targets = prove_plan(targets, full=os.environ.get("SILMARIL_FULL_SUITE") == "true")
     from hiloop_common.prove import client
 
     submit_job = client.submit_job
