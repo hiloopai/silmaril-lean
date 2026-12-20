@@ -17,7 +17,7 @@ TABLE = "CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER,w INTEGER CHECK(w>0),pa
 MODES = ("quick_check", "integrity_check")
 
 
-def map_controls(build, sql, oracle):
+def map_controls(build, sql, oracle_caps):
     """Measure reference diagnostics independently of strict map agreement."""
     orders = {"absent": [6, 5, 3, 4, 1], "middle": [6, 5, 0, 3, 4, 1],
               "leading": [0, 6, 5, 3, 4, 1]}
@@ -71,14 +71,14 @@ def map_controls(build, sql, oracle):
                     main = [json.loads(op["p4"]) for op in ops
                             if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
                     assert main == [roots], (file, mode, main)
-                    for cap in (None, "0", "1", "2", "all"):
-                        rows = oracle(file, mode, cap)
+                    caps = (None, "0", "1", "2", "all")
+                    for cap, rows in oracle_caps(file, mode, caps):
                         assert rows == [row], (file, mode, cap, rows)
                         observations += 1
     return observations
 
 
-def rootless_controls(tmp, build, sql, oracle):
+def rootless_controls(tmp, build, sql, oracle_caps):
     table = "CREATE TABLE t(id INTEGER PRIMARY KEY,v INTEGER NOT NULL);"
     spare = table.replace(" t(", " a(")
     view = "CREATE VIEW vt AS SELECT v FROM t;"
@@ -109,8 +109,12 @@ def rootless_controls(tmp, build, sql, oracle):
                         if op["opcode"] == "IntegrityCk" and op["p5"] == 0]
                 assert main == [data["roots"]], (file.name, mode, main, data["roots"])
             assert set(data[mode]) == {"default", "0", "1", "2", "3", "4", "all"}
-            for cap, obs in data[mode].items():
-                rows = None if refusal and strict else oracle(file, mode, None if cap == "default" else cap)
+            if refusal and strict:
+                expected = ((cap, None) for cap in data[mode])
+            else:
+                expected = oracle_caps(file, mode, data[mode])
+            for cap, rows in expected:
+                obs = data[mode][cap]
                 if not refusal:
                     counts["comparisons"] += 1
                 assert obs["reference"] == (None if refusal else rows), (file.name, mode, cap, obs)
@@ -418,7 +422,7 @@ def combined_images(build, tables, require_value):
                 yield file, n, order, bad
 
 
-def resize_controls(tmp, build, sql, oracle):
+def resize_controls(tmp, build, sql, oracle_caps):
     """Compare the opt-in path with the shell and isolated library allocation histories."""
     stats = {"images": 0, "shell rows": 0, "library rows": 0, "stops": 0}
     assert "MALLOC_SOFT_LIMIT=1024" in sql(":memory:", "PRAGMA compile_options")
@@ -473,9 +477,9 @@ def resize_controls(tmp, build, sql, oracle):
             limits = (range(total + 2) if total <= 31 else
                       [0, 1, 2, 3, 4, 29, 30, 31, 99, 100, 101, total-1, total, total+1])
             assert set(a[mode]) == {str(i) for i in limits} | {"all"}
-            for cap in [None, *a[mode]]:
+            for cap, rows in oracle_caps(file, mode, [None, *a[mode]]):
                 cut = cap != "all" and (int(cap or 0) or 100) < total
-                want = {"rows": oracle(file, mode, cap), "total": total, "truncated": cut}
+                want = {"rows": rows, "total": total, "truncated": cut}
                 assert a[mode][cap or "0"] == want, (file, mode, cap)
                 stats["shell rows"] += 1
 
@@ -611,10 +615,13 @@ def compare(tmp):
     (tmp / "libsqlite3.so.0").symlink_to(ORACLE / "libsqlite3.so")
 
     def sql(file, *args):
-        return subprocess.run(
+        proc = subprocess.run(
             [ORACLE / "sqlite3", "-batch", "-bail", "-init", "/dev/null", "-json", file, *args],
             env={**os.environ, "LD_PRELOAD": "", "LD_LIBRARY_PATH": str(tmp)},
-            text=True, check=True, capture_output=True).stdout
+            text=True, check=True, capture_output=True)
+        # A failed .open can fall back to an empty database and still exit zero.
+        assert not proc.stderr, (file, proc.stderr)
+        return proc.stdout
 
     assert SOURCE in sql(":memory:", "SELECT sqlite_source_id()")
 
@@ -630,10 +637,26 @@ def compare(tmp):
     def copy(path):
         return Path(shutil.copyfile(DATA / path, tmp / Path(path).name))
 
+    def oracle_caps(file, mode, caps):
+        # Share the shell for one image and mode, but load a fresh writable
+        # schema for every cap. A bare separator line cannot occur in JSON.
+        assert caps and len(set(caps)) == len(caps), (file, mode, caps)
+        reopen = f".open {file.absolute().as_uri()}?mode=rw"
+        args = []
+        for cap in caps:
+            if args:
+                args.extend((".print ---", reopen))
+            limit = "2147483647" if cap == "all" else cap
+            argument = "" if cap in (None, "default") else f"({limit})"
+            args.append(f"PRAGMA {mode}{argument}")
+        results = sql(file, *args).split("\n---\n")
+        assert len(results) == len(caps), (file, mode, caps)
+        for cap, result in zip(caps, results):
+            yield cap, [row[mode] for row in json.loads(result)]
+
     def oracle(file, mode, cap):
-        limit = "2147483647" if cap == "all" else cap
-        argument = "" if limit is None else f"({limit})"
-        return [row[mode] for row in json.loads(sql(file, f"PRAGMA {mode}{argument}"))]
+        (_, rows), = oracle_caps(file, mode, [cap])
+        return rows
 
     comparisons = 0
 
@@ -653,9 +676,10 @@ def compare(tmp):
                 continue
             n = len(expected)
             assert data[mode].keys() == {"all"} | {str(i) for i in range(n + 2)}
-            for cap, view in data[mode].items():
+            for cap, rows in oracle_caps(file, mode, data[mode]):
+                view = data[mode][cap]
                 truncated = cap != "all" and (int(cap) or 100) < n
-                want = {"rows": oracle(file, mode, cap), "total": n, "truncated": truncated}
+                want = {"rows": rows, "total": n, "truncated": truncated}
                 assert view == want, (file.name, mode, cap, view, want)
                 comparisons += 1
         return data
@@ -733,9 +757,9 @@ def compare(tmp):
     assert set(refused) == {"physicalStop"} and "secondReference" in refused["physicalStop"]
     original = comparisons
     order_controls(build, sql, oracle, inspect)
-    resize, combined = resize_controls(tmp, build, sql, oracle)
-    observations = map_controls(build, sql, oracle)
-    rootless = rootless_controls(tmp, build, sql, oracle)
+    resize, combined = resize_controls(tmp, build, sql, oracle_caps)
+    observations = map_controls(build, sql, oracle_caps)
+    rootless = rootless_controls(tmp, build, sql, oracle_caps)
     hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in tmp.glob("*.db")}
     pins = Path(__file__).with_name("fixtures.sha256").read_text().splitlines()
     assert hashes == {name: digest for digest, name in map(str.split, pins)}, hashes
