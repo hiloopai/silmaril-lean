@@ -641,10 +641,11 @@ check-runtime-tla:
 
 # Lake narrows a library to its affected +Module consumers, including importers.
 # Filter the recipe's own ordered fixtures; most CerberusTests modules have no main.
-cerberus-selected = $(strip $(foreach s,$(1),$(if $(filter CerberusTests +tests.cerberus.$(s),$(CHECK_TARGETS)),$(s))))
-cerberus-batch = $(if $(1),$(LAKE) env /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh $(1:%=tests/cerberus/%.lean))
+# Keep literal file paths in the batches so CI can audit every test input.
+cerberus-selected = $(strip $(foreach s,$(1),$(if $(filter CerberusTests +tests.cerberus.$(basename $(notdir $(s))),$(CHECK_TARGETS)),$(s))))
+cerberus-batch = $(if $(1),$(LAKE) env /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh $(1))
 cerberus-run = $(call cerberus-batch,$(call cerberus-selected,$(1)))
-cerberus-observe = $(if $(call cerberus-selected,$(1)),$(LAKE) env lean -DwarningAsError=true tests/cerberus/$(1).lean)
+cerberus-observe = $(if $(call cerberus-selected,$(1)),$(LAKE) env lean -DwarningAsError=true $(1))
 cerberus-native = $(if $(filter CerberusTests +tests.cerberus.$(1) $(2),$(CHECK_TARGETS)),$(2))
 CJSON_SIZE := $(call cerberus-native,CjsonArraySizeContext,ci_cjson_array_size_context)
 CJSON_ITEM := $(call cerberus-native,CjsonArrayItemContext,ci_cjson_array_item_context)
@@ -655,27 +656,33 @@ CJSON_BUILD := $(if $(filter CerberusTests,$(CHECK_TARGETS)),$(CJSON_BINARIES),$
 CJSON_ITEM_CHECK := $(or $(CJSON_ITEM),$(CJSON_MACHINE),$(call cerberus-selected,CjsonArrayItemObservation))
 
 check-runtime-cerberus:
-	$(call cerberus-run,NullPointerEquality BitwiseRuntime MemberRuntime ShiftRuntime \
-		CjsonPredicateContext GnuDefaultVisibility MimallocOsContext MimallocOsFlagsContext \
-		SqliteBuildQueriesContext SqliteGlobalVersionExecution SqliteGlobalVersionMachine DarkhttpdLogEncodingContext)
+	$(call cerberus-run, \
+		tests/cerberus/NullPointerEquality.lean tests/cerberus/BitwiseRuntime.lean \
+		tests/cerberus/MemberRuntime.lean tests/cerberus/ShiftRuntime.lean \
+		tests/cerberus/CjsonPredicateContext.lean tests/cerberus/GnuDefaultVisibility.lean \
+		tests/cerberus/MimallocOsContext.lean tests/cerberus/MimallocOsFlagsContext.lean \
+		tests/cerberus/SqliteBuildQueriesContext.lean tests/cerberus/SqliteGlobalVersionExecution.lean \
+		tests/cerberus/SqliteGlobalVersionMachine.lean tests/cerberus/DarkhttpdLogEncodingContext.lean)
 	$(if $(CJSON_SIZE),.lake/build/bin/$(CJSON_SIZE))
-	$(call cerberus-run,CjsonSuffixContext)
+	$(call cerberus-run,tests/cerberus/CjsonSuffixContext.lean)
 	$(if $(call cerberus-selected,CjsonSuffixContext),$(PYTHON) -I tools/corpus/check_cjson_suffix_native.py)
-	$(call cerberus-run,CjsonDetachContext CjsonDetachMachine)
-	$(call cerberus-observe,CjsonArrayItemObservation)
+	$(call cerberus-run, \
+		tests/cerberus/CjsonDetachContext.lean tests/cerberus/CjsonDetachMachine.lean)
+	$(call cerberus-observe,tests/cerberus/CjsonArrayItemObservation.lean)
 	$(if $(CJSON_ITEM),.lake/build/bin/$(CJSON_ITEM))
 	$(if $(CJSON_MACHINE),.lake/build/bin/$(CJSON_MACHINE))
 	$(if $(CJSON_ITEM_CHECK),$(PYTHON) -I tools/corpus/check_cjson_array_item_native.py)
-	$(call cerberus-observe,CjsonInsertObservation)
-	$(call cerberus-run,CjsonInsertContext CjsonInsertMachine)
+	$(call cerberus-observe,tests/cerberus/CjsonInsertObservation.lean)
+	$(call cerberus-run, \
+		tests/cerberus/CjsonInsertContext.lean tests/cerberus/CjsonInsertMachine.lean)
 	$(if $(call cerberus-selected,CjsonInsertObservation CjsonInsertContext CjsonInsertMachine),$(PYTHON) -I tools/corpus/check_cjson_insert_native.py)
 	$(if $(CJSON_ITEM_CHECK),$(PYTHON) -I tools/corpus/check_cjson_array_item_inputs.py)
-	$(call cerberus-run,CjsonArrayEquivalence)
+	$(call cerberus-run,tests/cerberus/CjsonArrayEquivalence.lean)
 	$(if $(call cerberus-selected,CjsonArrayEquivalence),$(PYTHON) -I tools/corpus/check_cjson_array_equivalence_native.py)
-	$(call cerberus-run,CjsonDetachEquivalence)
+	$(call cerberus-run,tests/cerberus/CjsonDetachEquivalence.lean)
 	$(if $(call cerberus-selected,CjsonDetachEquivalence),$(PYTHON) -I tools/corpus/check_cjson_detach_equivalence_native.py)
 	$(if $(call cerberus-selected,CjsonDetachContext CjsonDetachMachine CjsonDetachEquivalence),$(PYTHON) -I tools/corpus/check_cjson_detach_native.py)
-	$(call cerberus-run,LoopControl)
+	$(call cerberus-run,tests/cerberus/LoopControl.lean)
 
 # Theta and interprocedural RVSDG regressions read the prebuilt modules.
 check-runtime-rvsdg:
