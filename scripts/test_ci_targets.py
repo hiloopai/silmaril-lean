@@ -279,6 +279,40 @@ class MakeScopeTests(unittest.TestCase):
                        "tools/compiler-explorer/tests/view.test.mjs"]:
             self.assertIn(script, plan)
 
+    def test_explorer_consumers_match_the_strict_evidence_build(self):
+        script = (HERE.parent / "tools/compiler-explorer/check.sh").read_text()
+        build, = (line.split() for line in script.replace("\\\n", " ").splitlines()
+                  if line.startswith('"$LAKE" build '))
+        self.assertEqual(build[:4], ['"$LAKE"', "build", "--wfail", "cexplorer-export"])
+        roots = subprocess.check_output(
+            ["make", "-s", "-f", "Makefile", "-f", "-", "roots"],
+            cwd=HERE.parent, text=True, input="roots: ; @echo $(EXPLORER_EVIDENCE_ROOTS)\n",
+        )
+        self.assertCountEqual(roots.split(), build[4:])
+
+    def test_lake_module_plans_keep_explorer_and_pending_replays(self):
+        evidence = "tools/compiler-explorer/check.sh"
+        probe = "scripts/logic-graph/test-incremental.sh"
+        hets = "+Silmaril.LogicGraph.Audit.Defs +Silmaril.LogicGraph.Catalogue.Defs +Silmaril.LogicGraph.Hets.Defs"
+        for targets, explorer, pending in [
+            ("+Silmaril.Project.Shapes.CompilesTo.Explorer.Thms +CompilesToExamples.Explorer.Rows", 1, 0),
+            ("+CompilesToExamples.Explorer.Rows", 1, 0),
+            ("+Silmaril.Compiler.Explorer.Text.Thms", 1, 0),
+            ("+Silmaril.LogicGraph.Hets.Defs", 0, 1),
+            (hets, 0, 1),
+            (hets + " +CompilesToExamples.Explorer.C2C.Runs +CompilesToExamples.CompactLayout.Checks", 1, 1),
+            ("+CompilesToExamples.CompactLayoutScalar.Checks +Silmaril.LogicGraph.Catalogue.Defs", 0, 0),
+        ]:
+            for jobs, fragment in [(2, None), (4, ci.PROVE_CHECK_MAKEFILE)]:
+                with self.subTest(targets=targets, jobs=jobs):
+                    plan = self.check_plan(targets, jobs=jobs, fragment=fragment)
+                    self.assertEqual(plan.count(evidence), explorer)
+                    self.assertEqual(plan.count("tools/compiler-explorer/tests/test_cexplorer.py"), 1)
+                    self.assertEqual(plan.count("tools/compiler-explorer/tests/view.test.mjs"), 1)
+                    self.assertEqual(plan.count(probe), pending)
+                    if explorer and pending:
+                        self.assertLess(plan.index(evidence), plan.index(probe))
+
     def test_only_the_verified_proof_handoff_narrows_sources(self):
         scope = "+Silmaril.SSA.RVSDG.Theta.Thms"
         for jobs in (2, 3, 4):

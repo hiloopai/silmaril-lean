@@ -367,7 +367,7 @@ check:
 	$(MAKE) check-prebuild
 	$(if $(and $(CHECK_GROUPS_SPLIT),$(MULTIPART_JSONL_CHECK)),$(MAKE) multipart-jsonl-build)
 	$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(strip $(CHECK_GROUPS))
-	$(if $(filter SilmarilLogicGraphData,$(CHECK_TARGETS)),$(MAKE) logic-graph-check)
+	$(if $(LOGIC_GRAPH_CHECK),$(MAKE) logic-graph-check)
 	$(if $(CHECK_GROUPS_SPLIT),,$(if $(MULTIPART_JSONL_CHECK),$(MAKE) multipart-jsonl-check))
 
 # Opt-in: differential check of Silmaril.Parse.EcmaScript against pinned acorn and
@@ -442,7 +442,7 @@ else
 	$(PYTHON) -I tests/logic/acl2/test_prefixes.py
 	$(PYTHON) -I tests/logic/acl2/check_toy_defstobj.py
 	$(PYTHON) -I tests/logic/acl2/test_toy_defstobj.py
-	$(if $(filter cexplorer-export CompilesToExamples,$(CHECK_TARGETS)),,$(MAKE) compiler-explorer-unit-check)
+	$(if $(EXPLORER_CHECK),,$(MAKE) compiler-explorer-unit-check)
 endif
 
 # The checks that read the completed build run as groups, CHECK_JOBS at a time. Each group keeps
@@ -450,6 +450,15 @@ endif
 # its loader, so it runs alone afterwards. Two slots is the overlap `make check` had before.
 CHECK_JOBS ?= 2
 CHECK_GROUP_BUILD = $(LAKE) build --wfail
+# Library scopes select +modules. Keep these roots in sync with the strict build
+# in tools/compiler-explorer/check.sh, which also prepares a cold scoped replay.
+EXPLORER_EVIDENCE_ROOTS := CompilesToExamples.CompactLayout.Checks \
+	$(addprefix CompilesToExamples.Explorer.,Blocks Builds C2C.Elaborates C2C.Runs Code Compact.Core Decompiled Rows TypeError) \
+	Silmaril.Compiler.Explorer.Det.Thms Silmaril.Compiler.Explorer.Text.Thms \
+	Silmaril.Project.Shapes.CompilesTo.Explorer.Thms
+EXPLORER_CHECK := $(filter cexplorer-export CompilesToExamples $(addprefix +,$(EXPLORER_EVIDENCE_ROOTS)),$(CHECK_TARGETS))
+# The incremental probe reads pending.toml through Hets.Defs.
+LOGIC_GRAPH_CHECK := $(filter SilmarilLogicGraphData +Silmaril.LogicGraph.Hets.Defs,$(CHECK_TARGETS))
 MULTIPART_JSONL_CHECK := $(filter MultipartJsonlPages MultipartJsonlConcordance +MultipartJsonlExample.% +Silmaril.Formats.Multipart.%,$(CHECK_TARGETS))
 CHECK_INTEGRATION_GROUPS := check-integrations-ssa check-integrations-operational \
 	check-integrations-python check-integrations-python-functions check-integrations-tools
@@ -747,7 +756,7 @@ arrow-ipc-metadata-check:
 
 check-integrations:
 	$(MAKE) -j1 $(CHECK_INTEGRATION_GROUPS)
-	$(if $(filter SilmarilLogicGraphData,$(CHECK_TARGETS)),$(MAKE) logic-graph-check)
+	$(if $(LOGIC_GRAPH_CHECK),$(MAKE) logic-graph-check)
 
 # RVSDG and LambdaSSA, Wasm component and Cerberus oracle regressions.
 check-integrations-ssa:
@@ -910,7 +919,7 @@ check-integrations-release-core:
 	$(if $(filter storeld-preflight,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tools/storeld-preflight/tests/RuntimeImports.lean)
 
 check-integrations-explorer:
-	$(if $(filter cexplorer-export CompilesToExamples,$(CHECK_TARGETS)),$(MAKE) compiler-explorer-check)
+	$(if $(EXPLORER_CHECK),$(MAKE) compiler-explorer-check)
 
 .PHONY: sqlite-lemon-check
 sqlite-lemon-check:
