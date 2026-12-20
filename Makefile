@@ -33,7 +33,8 @@ CERBERUS_TARGETS := CerberusTests cerb-lean ail-lean core-lean core-elab cfront 
 	ci_cerberus_parameter_call ci_cjson_array_size_context ci_cjson_array_item_context ci_cjson_array_item_machine
 # The C compiler's executables (docs/projects/compilers/ccomp.md).
 CCOMP_TARGETS := ccomp ccomp-legacy ccomp-verified csem decompile
-CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean sqlite_image_lean sqlite_vacuum_lean Silmaril SilmarilSpecTec SilmarilSpecTecMeta SilmarilWasiWit SilmarilWasmProject SilmarilLogicGraphData ProjectSelfTest wasm-pages elf-pages sqlelf-pages wasm-region-map $(WASM_TOOLS) wasm-shell-lean $(CERBERUS_TARGETS) SysVTvExample CompilesToExamples cexplorer-export $(CCOMP_TARGETS)
+SQLITE_WRITER_TARGETS := sqlite_image_lean sqlite_write_profile_tests
+CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean $(SQLITE_WRITER_TARGETS) sqlite_vacuum_lean Silmaril SilmarilSpecTec SilmarilSpecTecMeta SilmarilWasiWit SilmarilWasmProject SilmarilLogicGraphData ProjectSelfTest wasm-pages elf-pages sqlelf-pages wasm-region-map $(WASM_TOOLS) wasm-shell-lean $(CERBERUS_TARGETS) SysVTvExample CompilesToExamples cexplorer-export $(CCOMP_TARGETS)
 MULTIPART_JSONL_TARGETS := MultipartJsonlPages MultipartJsonlConcordance \
 	+Silmaril.Formats.Multipart.Jsonl.Concordance.Thms \
 	+Silmaril.Formats.Multipart.Jsonl.Concordance.Capture
@@ -180,6 +181,52 @@ SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64 \
 	tests/ssa/RVSDG.lean tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean \
 	tests/ssa/RVSDGLambdaSSASerialCuts.lean tests/ssa/RVSDGLambdaSSALoopDiamond.lean
 
+# A fixture declares its path, triggers (first the concrete Lake owner),
+# strict prerequisites, optional Lean flags and an optional follow-up check.
+# The same declaration is a shell case arm in scope and a check everywhere else.
+check-fixture = $(if $(filter $(2),$(CHECK_TARGETS)),$(if $(3),$(CHECK_GROUP_BUILD) $(3) && )$(LAKE) env lean $(strip $(filter-out --run,$(4)) -DwarningAsError=true $(filter --run,$(4))) $(1)$(if $(5), && $(5)))
+fixture-owner = $(1)) target=$(firstword $(2)) ;;
+FIXTURE_GROUPS := redis time ssa-registry lambda-ssa formats profiles brookes wasm-component wasm-lift \
+	entry policy operational python python-runs wasm storeld
+
+# Keep Lake's selection and add owners of changed standalone inputs, including
+# removed files. Suites with their own driver or loop select that whole suite.
+define scope_fixtures
+if [ "$$targets" != "$(CHECK_TARGETS)" ]; then \
+	changed=$$(git diff --no-renames --name-only "$(BASE)" -- 'tests/*.lean' 'examples/*.lean' 'tools/*.lean' scripts) || exit; \
+	set -f; \
+	for input in $$changed; do \
+		case "$$input" in \
+			$(strip $(foreach g,$(FIXTURE_GROUPS),$(call $(g)-fixtures,fixture-owner))) \
+			tests/acl2/CheckPackageRecursion.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms ;; \
+			tests/acl2/Check*.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Defs ;; \
+			tests/formats/arrow-ipc/Axioms.lean) target=arrow_ipc_metadata_tests ;; \
+			tests/formats/DatetimeInterop.lean) target=+Silmaril.Formats.DatetimeInterop.Thms ;; \
+			tests/formats/sqlite-shell/SqliteWriteProfile.lean) target=sqlite_write_profile_tests ;; \
+			tests/formats/sqlar/*.lean) target=sqlar-lean ;; \
+			tests/formats/sqlite-vacuum/Snapshot.lean) target=sqlite_vacuum_lean ;; \
+			tests/formats/sqlite-virtual-table/*.lean) target=+Silmaril.Formats.Sqlite.VirtualTable.Backed.Thms ;; \
+			tests/logic/abstraction/*.lean) target=+Silmaril.Logic.Abstraction ;; \
+			tests/semantics/tla-acp-source-acceptance/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataBridge.Thms ;; \
+			tests/semantics/tla-collection-binders/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs ;; \
+			tests/semantics/tla-integer-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.IntegerSource.Defs ;; \
+			tests/semantics/tla-named-functions/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms ;; \
+			tests/semantics/tla-parser/*.lean) target=+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs ;; \
+			tests/semantics/tla-quint/*.lean) target=+Silmaril.Logic.Temporal.TLA.Import.Defs ;; \
+			tests/semantics/tla-real-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.RealSource.Thms ;; \
+			tests/semantics/tla-sequence-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms ;; \
+			tests/semantics/tla-temporal-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms ;; \
+			tests/wasm/binaryen-intrinsic/*.lean) target=+Silmaril.Wasm.Binaryen.Intrinsic.Observations.Thms ;; \
+			scripts/elf-reader/gen.sh|scripts/elf-reader/test-pages.sh) target=elf-pages ;; \
+			scripts/check-python-finite-numeric-equality.py|scripts/check-python-mixed-finite-addition.py) target=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms ;; \
+			scripts/check-sqlite-translation-record.py) target=+Silmaril.Elf.Corpus.SqliteTranslationRecord.Checks ;; \
+			*) continue ;; \
+		esac; \
+		case " $$targets " in *" $$target "*) ;; *) targets="$${targets:+$$targets }$$target" ;; esac; \
+	done; \
+fi
+endef
+
 # Print CHECK_TARGETS, narrowed to what the change from BASE can affect when BASE is set.
 scope:
 	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)" -- $(SCOPE_FULL); then \
@@ -193,6 +240,7 @@ scope:
 			case " $$targets " in *" Silmaril "*|*" +Silmaril.X86.ABI "*) ;; \
 				*) targets="$${targets:+$$targets }+Silmaril.X86.ABI" ;; esac; \
 		fi; \
+		$(scope_fixtures); \
 		printf '%s\n' "$$targets"; \
 	else \
 		echo $(CHECK_TARGETS); \
@@ -280,6 +328,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.RecordTests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.EnvironmentTests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.TlbTests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.LongModeCandidate.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.Pure.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.BitSelection.Tests
@@ -525,20 +574,68 @@ x86-abi-check:
 		else echo 'Skipping AVX-512F probe on this CPU'; fi; \
 	else echo 'Skipping native System V probe outside Linux x86-64'; fi
 
+define redis-fixtures
+$(call $(1),tools/redis-trace/Demo.lean,+Silmaril.Servers.Redis.Trace.Defs Silmaril +Silmaril.Servers.Redis.Trace.% +Silmaril.Proofs.Servers.Redis.Trace,,-DautoImplicit=false --run)
+$(call $(1),tools/redis-trace/TypedDemo.lean,+Silmaril.Proofs.Servers.Redis.Trace.Typed Silmaril +Silmaril.Servers.Redis.Trace.Typed.%,,-DautoImplicit=false --run)
+endef
+
+define time-fixtures
+$(call $(1),tests/numeric/datetime-falsehoods/Policy.lean,+Silmaril.Numeric.TimeZone.Database.Thms Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.%,+Silmaril.Numeric.TimeZone.Thms +Silmaril.Numeric.TimeZone.Named.Thms +Silmaril.Numeric.TimeZone.Database.Thms,-DautoImplicit=false)
+$(call $(1),tests/numeric/daylight-saving/Regression.lean,+Silmaril.Formats.TZif.Defs Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.% +Silmaril.Formats.TZif.LocalTypes.%,+Silmaril.Numeric.TimeZone.Policy.Thms +Silmaril.Formats.TZif.LocalTypes.Defs +Silmaril.Data.IncludeBytes,-DautoImplicit=false)
+endef
+
+define ssa-registry-fixtures
+$(call $(1),tests/ssa/IRRegistry.lean,+Silmaril.LogicGraph.Nodes.SSA.MLIR.Defs Silmaril +Silmaril.Project.Registry.IR.Defs,+Silmaril.LogicGraph.Nodes.SSA.MLIR.Defs +Silmaril.SSA.MLIR.Institution.Arith.Thms,-DautoImplicit=false)
+$(call $(1),tests/ssa/SeaOfNodesPure.lean,+Silmaril.SSA.SeaOfNodes.Pure.Defs Silmaril +Silmaril.SSA.SeaOfNodes.Pure.% +Silmaril.Proofs.SSA.SeaOfNodes.Pure.%,+Silmaril.SSA.SeaOfNodes.Pure.Thms,-DautoImplicit=false)
+endef
+
+define lambda-ssa-fixtures
+$(call $(1),tests/ssa/LambdaSSAEffectfulReplacement.lean,+Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Thms Silmaril +Silmaril.SSA.Isotope.LambdaSSA.% +Silmaril.Proofs.SSA.Isotope.LambdaSSA.%,+Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Thms +Silmaril.SSA.Isotope.LambdaSSA.Thms,-DautoImplicit=false)
+$(call $(1),tests/ssa/LambdaSSANeutralPacking.lean,+Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Packing.Roundtrip.Thms Silmaril +Silmaril.SSA.Isotope.LambdaSSA.% +Silmaril.Proofs.SSA.Isotope.LambdaSSA.%,+Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Packing.Roundtrip.Thms,-DautoImplicit=false)
+$(call $(1),tests/ssa/LambdaSSAPaperImports.lean,+Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.Category.Coproducts.Thms Silmaril +Silmaril.SSA.Isotope.LambdaSSA.% +Silmaril.Proofs.SSA.Isotope.LambdaSSA.%,+Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.Category.Feedback.Thms +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.Category.Singleton.Coproducts.Thms +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithBoundEntryEta.Example.Thms +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.Category.Singleton.Denotation.Functor.ITree.Reflection.Defs,-DautoImplicit=false)
+$(call $(1),tests/ssa/LambdaSSAUnaryReturn.lean,+Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.BoundSimulation.InstructionFree.Thms Silmaril +Silmaril.SSA.Isotope.LambdaSSA.% +Silmaril.Proofs.SSA.Isotope.LambdaSSA.%,+Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.UnaryReturn.Thms +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.BoundSimulation.InstructionFree.Thms,-DautoImplicit=false)
+endef
+
+define formats-fixtures
+$(call $(1),tests/crypto/Blake3Range.lean,+Silmaril.Containers.Cas.Blake3.Thms Silmaril +Silmaril.Crypto.Blake3.Range.Check.Defs,+Silmaril.Crypto.Blake3.Range.Check.Defs +Silmaril.Containers.Cas.Blake3.Thms,-DautoImplicit=false)
+$(call $(1),tests/crypto/Blake3ObservationExtension.lean,+Silmaril.Crypto.Blake3.Range.Extension.Counterexample.Thms Silmaril +Silmaril.Crypto.Blake3.Range.Extension.Thms,+Silmaril.Crypto.Blake3.Range.Extension.Counterexample.Thms,-DautoImplicit=false)
+$(call $(1),tests/formats/Blake3Cas.lean,+Silmaril.Containers.Cas.Blake3Wire.Thms Silmaril +Silmaril.Formats.Blake3Cas.Thms +Silmaril.Formats.Iroh.Vectors,+Silmaril.Containers.Cas.Blake3Wire.Thms +Silmaril.Formats.Iroh.Vectors,-DautoImplicit=false)
+$(call $(1),tests/formats/tzif/database/Regression.lean,+Silmaril.Formats.TZif.Database.Thms Silmaril,+Silmaril.Data.IncludeBytes,-DautoImplicit=false)
+$(call $(1),tests/formats/DrislDebug.lean,+Silmaril.Formats.Cbor.Drisl.Debug.Text.Thms Silmaril,+Silmaril.Formats.Cbor.Drisl.Model.Thms,--run)
+$(call $(1),tests/formats/Car.lean,+Silmaril.Formats.Dasl.Car.Thms Silmaril +Silmaril.Formats.Car.Thms +Silmaril.Formats.Cbor.Drisl.Model.Thms,+Silmaril.Formats.Cbor.Drisl.Model.Thms,-DautoImplicit=false)
+$(call $(1),examples/containers/Stage2.lean,+Silmaril.Containers.Adapter.Examples.Thms Silmaril,,--run)
+$(call $(1),tests/formats/DaslDatabase.lean,+Silmaril.ProofFormats.DaslSyntax.Database.Examples.Thms Silmaril)
+$(call $(1),tests/formats/DaslIndexSequence.lean,+Silmaril.Formats.Dasl.IndexSequence.Thms Silmaril,,--run)
+$(call $(1),tests/formats/TokenizationMonadic.lean,+Silmaril.Formats.Tokenization.MonadicPolyThms Silmaril +Silmaril.Formats.Tokenization.MonadicThms +Silmaril.Formats.Tokenization.StatefulThms +Silmaril.Formats.Tokenization.StatefulRelThms +Silmaril.Proofs.Formats.Tokenization.%,+Silmaril.Formats.Tokenization.MonadicThms +Silmaril.Formats.Tokenization.StatefulThms +Silmaril.Formats.Tokenization.MonadicPolyThms +Silmaril.Formats.Tokenization.StatefulRelThms,--run)
+$(call $(1),tests/wasm/profiles/V1Intrinsic.lean,+Silmaril.Wasm.V1.Intrinsic.Scalar.Thms Silmaril)
+$(call $(1),tests/wasm/profiles/LimeFloat.lean,+Silmaril.Wasm.Lime1.Execution.Callout Silmaril +Silmaril.Wasm.Lime1.Execution.Instantiation +Silmaril.Wasm.Lime1.ToCore,+Silmaril.Wasm.Lime1.Execution.Callout +Silmaril.Wasm.Lime1.Execution.Instantiation +Silmaril.Wasm.Lime1.ToCore)
+$(call $(1),tests/wasm/inductive-generic/Regression.lean,+Silmaril.Wasm.Validation.Generic.Thms Silmaril,+Silmaril.Wasm.Binaryen.ModuleParts.Thms +Silmaril.Wasm.SSA.Bridge.Thms +Silmaril.Wasm.SSA.OutOfSSA.Thms +Silmaril.Wasm.SSA.Translate.Thms +Silmaril.Wasm.Validation.Intrinsic.ReifyThms +Silmaril.Wasm.Validation.ModuleParts.Thms)
+$(call $(1),tests/wasm/inductive-generic/TypeBoundary.lean,+Silmaril.Wasm.Validation.Generic.SSA.Thms Silmaril +Silmaril.Wasm.Validation.Generic.Signature.Lowering,+Silmaril.Wasm.Validation.Generic.SSA.Thms +Silmaril.Wasm.Validation.Intrinsic.ReifyThms +Silmaril.Wasm.Validation.Generic.Signature.Lowering +Silmaril.Wasm.SSA.Translate.Thms +Silmaril.Wasm.SSA.Fragment.Thms +Silmaril.SSA.Isotope.Types.Thms)
+$(call $(1),tests/wasm/profiles/Regression.lean,+Silmaril.Wasm.Profiles.Binary Silmaril +Silmaril.Wasm.Profiles.Thms)
+$(call $(1),tests/wasm/profiles/ISA.lean,+Silmaril.Wasm.Profiles.ISA.Versions Silmaril +Silmaril.Wasm.Profiles.ISA.Binary,+Silmaril.Wasm.Profiles.ISA.Binary)
+$(call $(1),tests/wasm/profiles/Functional.lean,+Silmaril.Wasm.Profiles.Functional.Thms Silmaril,+Silmaril.Wasm.Validation.Check.Validate)
+$(call $(1),examples/containers/SyncComponent.lean,+Silmaril.Containers.SyncComponent.Thms Silmaril,,--run)
+endef
+
+define profiles-fixtures
+$(call $(1),tests/wasm/profiles/Injections.lean,+Silmaril.Wasm.Profiles.Injections.Thms Silmaril,+Silmaril.Wasm.V1.Validation.Examples)
+$(call $(1),tests/wasm/profiles/IndexedSyntax.lean,+Silmaril.Wasm.Profiles.Syntax.LimeScalar.Thms Silmaril +Silmaril.Wasm.Profiles.Syntax.Thms,+Silmaril.Wasm.Profiles.Syntax.LimeScalar.Thms +Silmaril.Wasm.Validation.Intrinsic.Reify +Silmaril.Wasm.Verify.Kernel.Defs +Silmaril.Wasm.Lime1.Execution.Callout +Silmaril.Wasm.Lime1.Execution.Instantiation)
+$(call $(1),tests/wasm/profiles/Sublanguages.lean,+Silmaril.Wasm.Sublanguages.Link.Thms Silmaril,+Silmaril.Wasm.V1.Validation.Examples +Silmaril.Wasm.Verify.Kernel.Defs)
+$(call $(1),tests/wasm/profiles/OpenStrict.lean,+Silmaril.Wasm.Sublanguages.Strict.Link.Thms Silmaril +Silmaril.Wasm.Sublanguages.Strict.Thms,+Silmaril.Wasm.Sublanguages.Strict.Link.Thms +Silmaril.Wasm.Verify.Kernel.Defs)
+$(call $(1),tests/formats/GuardedEGraph.lean,+Silmaril.Formats.PER.EGraph.Thms Silmaril,,--run)
+$(call $(1),tests/formats/DaslEGraphBridge.lean,+Silmaril.Formats.Dasl.EGraph.Thms Silmaril,,--run)
+endef
+
 check-runtime-core:
 ifneq ($(CHECK_SOURCE_SET),proof)
 	$(MAKE) process-gates
 endif
 	$(if $(filter $(X86_ABI_SCOPE),$(CHECK_TARGETS)),$(MAKE) x86-abi-check)
-	$(if $(filter Silmaril +Silmaril.Servers.Redis.Trace.% +Silmaril.Proofs.Servers.Redis.Trace,$(CHECK_TARGETS)),\
-		$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tools/redis-trace/Demo.lean)
-	$(if $(filter Silmaril +Silmaril.Servers.Redis.Trace.Typed.% +Silmaril.Proofs.Servers.Redis.Trace.Typed,$(CHECK_TARGETS)),\
-		$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tools/redis-trace/TypedDemo.lean)
+	$(call redis-fixtures,check-fixture)
 ifneq ($(CHECK_SOURCE_SET),proof)
 	examples/layout/gen-lean.sh --check
 endif
-	$(if $(filter Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Numeric.TimeZone.Thms +Silmaril.Numeric.TimeZone.Named.Thms +Silmaril.Numeric.TimeZone.Database.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/datetime-falsehoods/Policy.lean)
-	$(if $(filter Silmaril +Silmaril.Numeric.TimeZone.% +Silmaril.Proofs.Numeric.TimeZone.% +Silmaril.Formats.TZif.LocalTypes.% +Silmaril.Formats.TZif.Defs,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Numeric.TimeZone.Policy.Thms +Silmaril.Formats.TZif.LocalTypes.Defs +Silmaril.Data.IncludeBytes && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/daylight-saving/Regression.lean)
+	$(call time-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.Logic.ACL2.Dependencies.Defs,$(CHECK_TARGETS)),\
 		$(CHECK_GROUP_BUILD) +Silmaril.Logic.ACL2.X86Run.Source && \
 		LAKE="$(LAKE)" $(PYTHON) -B tools/acl2-x86isa/check_dependencies.py --lean)
@@ -555,17 +652,13 @@ endif
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-runtime-tla)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Institution.% +Silmaril.Proofs.SSA.RVSDG.Institution.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGInstitution)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.% +Silmaril.Proofs.SSA.RVSDG.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDG.lean)
-	$(if $(filter Silmaril +Silmaril.Project.Registry.IR.Defs +Silmaril.LogicGraph.Nodes.SSA.MLIR.Defs,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.LogicGraph.Nodes.SSA.MLIR.Defs +Silmaril.SSA.MLIR.Institution.Arith.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/IRRegistry.lean)
-	$(if $(filter Silmaril +Silmaril.SSA.SeaOfNodes.Pure.% +Silmaril.Proofs.SSA.SeaOfNodes.Pure.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.SeaOfNodes.Pure.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/SeaOfNodesPure.lean)
+	$(call ssa-registry-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Petri.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Petri.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGNestedPetri)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Petri.% +Silmaril.Proofs.SSA.RVSDG.Petri.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGPetri)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.Isomorphism.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGIsomorphism)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSA)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Region.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Region.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGSingleExit)
-	$(if $(filter Silmaril +Silmaril.SSA.Isotope.LambdaSSA.% +Silmaril.Proofs.SSA.Isotope.LambdaSSA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Thms +Silmaril.SSA.Isotope.LambdaSSA.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/LambdaSSAEffectfulReplacement.lean)
-	$(if $(filter Silmaril +Silmaril.SSA.Isotope.LambdaSSA.% +Silmaril.Proofs.SSA.Isotope.LambdaSSA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Packing.Roundtrip.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/LambdaSSANeutralPacking.lean)
-	$(if $(filter Silmaril +Silmaril.SSA.Isotope.LambdaSSA.% +Silmaril.Proofs.SSA.Isotope.LambdaSSA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.Category.Feedback.Thms +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.Category.Singleton.Coproducts.Thms +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithBoundEntryEta.Example.Thms +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.Category.Singleton.Denotation.Functor.ITree.Reflection.Defs && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/LambdaSSAPaperImports.lean)
-	$(if $(filter Silmaril +Silmaril.SSA.Isotope.LambdaSSA.% +Silmaril.Proofs.SSA.Isotope.LambdaSSA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.UnaryReturn.Thms +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.BoundSimulation.InstructionFree.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/LambdaSSAUnaryReturn.lean)
+	$(call lambda-ssa-fixtures,check-fixture)
 	$(if $(filter sqlite_file_format_compatibility,$(CHECK_TARGETS)),bash tests/formats/sqlite-tranche/run.sh)
 	$(if $(filter sqlite-resolved-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-resolved/check.py)
 	$(if $(filter sqlite-whole-image-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-whole-image/check.py)
@@ -594,39 +687,13 @@ endif
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Isomorphism.% +Silmaril.SSA.RVSDG.NestedTheta.Partial.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Partial.Isomorphism.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGNestedThetaIsomorphism)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Petri.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Petri.Isomorphism.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGNestedPetriIsomorphism)
 	$(if $(filter sqlite_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Cli.Spec.LeanSqliteShell.Thms && $(PYTHON) -I tests/formats/sqlite-shell/check.py)
-	$(if $(filter sqlite_image_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_lean sqlite_write_profile_tests && $(PYTHON) -I tests/formats/sqlite-shell/check.py --writer)
+	$(if $(filter $(SQLITE_WRITER_TARGETS),$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_lean $(SQLITE_WRITER_TARGETS) && $(PYTHON) -I tests/formats/sqlite-shell/check.py --writer)
 	$(if $(filter sqlite_vacuum_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_vacuum_lean +Silmaril.Formats.Sqlite.Vacuum.Thms && tests/formats/sqlite-vacuum/run.sh)
 	$(if $(filter Silmaril +Silmaril.Formats.Sqlite.VirtualTable.% +Silmaril.Proofs.Formats.Sqlite.VirtualTable.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" tests/formats/sqlite-virtual-table/run.sh)
 	$(if $(filter Silmaril +Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.% +Silmaril.Proofs.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" tests/formats/sqlite-split-leaf/run.sh)
-	$(if $(filter Silmaril +Silmaril.Crypto.Blake3.Range.Check.Defs +Silmaril.Containers.Cas.Blake3.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Crypto.Blake3.Range.Check.Defs +Silmaril.Containers.Cas.Blake3.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/crypto/Blake3Range.lean)
-	$(if $(filter Silmaril +Silmaril.Crypto.Blake3.Range.Extension.Thms +Silmaril.Crypto.Blake3.Range.Extension.Counterexample.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Crypto.Blake3.Range.Extension.Counterexample.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/crypto/Blake3ObservationExtension.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.Blake3Cas.Thms +Silmaril.Containers.Cas.Blake3Wire.Thms +Silmaril.Formats.Iroh.Vectors,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Containers.Cas.Blake3Wire.Thms +Silmaril.Formats.Iroh.Vectors && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/formats/Blake3Cas.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.TZif.Database.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Data.IncludeBytes && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/formats/tzif/database/Regression.lean)
-	$(if $(filter Silmaril,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/formats/DrislDebug.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.Car.Thms +Silmaril.Formats.Dasl.Car.Thms +Silmaril.Formats.Cbor.Drisl.Model.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/formats/Car.lean)
-	$(if $(filter Silmaril,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run examples/containers/Stage2.lean)
-	$(if $(filter Silmaril +Silmaril.ProofFormats.DaslSyntax.Database.Examples.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/formats/DaslDatabase.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.Dasl.IndexSequence.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/formats/DaslIndexSequence.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.Tokenization.MonadicThms +Silmaril.Formats.Tokenization.StatefulThms +Silmaril.Formats.Tokenization.MonadicPolyThms +Silmaril.Formats.Tokenization.StatefulRelThms +Silmaril.Proofs.Formats.Tokenization.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Formats.Tokenization.MonadicThms +Silmaril.Formats.Tokenization.StatefulThms +Silmaril.Formats.Tokenization.MonadicPolyThms +Silmaril.Formats.Tokenization.StatefulRelThms && $(LAKE) env lean -DwarningAsError=true --run tests/formats/TokenizationMonadic.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.V1.Intrinsic.Scalar.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/V1Intrinsic.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Lime1.Execution.Callout +Silmaril.Wasm.Lime1.Execution.Instantiation +Silmaril.Wasm.Lime1.ToCore,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Lime1.Execution.Callout +Silmaril.Wasm.Lime1.Execution.Instantiation +Silmaril.Wasm.Lime1.ToCore && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/LimeFloat.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Validation.Generic.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/inductive-generic/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Validation.Generic.SSA.Thms +Silmaril.Wasm.Validation.Generic.Signature.Lowering,$(CHECK_TARGETS)),\
-		$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Validation.Generic.SSA.Thms +Silmaril.Wasm.Validation.Intrinsic.ReifyThms \
-		+Silmaril.Wasm.Validation.Generic.Signature.Lowering +Silmaril.Wasm.SSA.Translate.Thms \
-		+Silmaril.Wasm.SSA.Fragment.Thms +Silmaril.SSA.Isotope.Types.Thms && \
-		$(LAKE) env lean -DwarningAsError=true tests/wasm/inductive-generic/TypeBoundary.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Profiles.Thms +Silmaril.Wasm.Profiles.Binary,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Profiles.ISA.Binary +Silmaril.Wasm.Profiles.ISA.Versions,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/ISA.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Profiles.Functional.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/Functional.lean)
-	$(if $(filter Silmaril,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run examples/containers/SyncComponent.lean)
+	$(call formats-fixtures,check-fixture)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-runtime-cerberus)
-	$(if $(filter Silmaril +Silmaril.Wasm.Profiles.Injections.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.V1.Validation.Examples && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/Injections.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Profiles.Syntax.Thms +Silmaril.Wasm.Profiles.Syntax.LimeScalar.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Profiles.Syntax.LimeScalar.Thms +Silmaril.Wasm.Validation.Intrinsic.Reify +Silmaril.Wasm.Verify.Kernel.Defs +Silmaril.Wasm.Lime1.Execution.Callout +Silmaril.Wasm.Lime1.Execution.Instantiation && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/IndexedSyntax.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Sublanguages.Link.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.V1.Validation.Examples +Silmaril.Wasm.Verify.Kernel.Defs && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/Sublanguages.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Sublanguages.Strict.Thms +Silmaril.Wasm.Sublanguages.Strict.Link.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Sublanguages.Strict.Link.Thms +Silmaril.Wasm.Verify.Kernel.Defs && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/OpenStrict.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.PER.EGraph.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/formats/GuardedEGraph.lean)
-	$(if $(filter Silmaril +Silmaril.Formats.Dasl.EGraph.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/formats/DaslEGraphBridge.lean)
+	$(call profiles-fixtures,check-fixture)
 
 # The TLA+ source checks and the Cerberus runs of check-runtime-core, in their own order. With
 # CHECK_JOBS of 4 or more they are groups of their own; otherwise check-runtime-core runs them in
@@ -751,7 +818,7 @@ tla-import-check:
 arrow-ipc-metadata-check:
 	$(PYTHON) -I tests/formats/arrow-ipc/fixture.py
 	.lake/build/bin/arrow_ipc_metadata_tests
-	$(CHECK_GROUP_BUILD) +Silmaril.Formats.Arrow.Framing.Thms +Silmaril.Formats.Arrow.Layout.Thms +Silmaril.Formats.Arrow.Body.Thms +Silmaril.Formats.Arrow.Writer.Thms +Silmaril.Formats.Arrow.MetadataWriter.Thms +Silmaril.Formats.Arrow.StreamWriter.Thms
+	$(CHECK_GROUP_BUILD) +Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Axioms +Silmaril.Formats.Arrow.Framing.Thms +Silmaril.Formats.Arrow.Layout.Thms +Silmaril.Formats.Arrow.Body.Thms +Silmaril.Formats.Arrow.Writer.Thms +Silmaril.Formats.Arrow.MetadataWriter.Thms +Silmaril.Formats.Arrow.StreamWriter.Thms
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/formats/arrow-ipc/Axioms.lean
 
 check-integrations:
@@ -759,26 +826,32 @@ check-integrations:
 	$(if $(LOGIC_GRAPH_CHECK),$(MAKE) logic-graph-check)
 
 # RVSDG and LambdaSSA, Wasm component and Cerberus oracle regressions.
+define brookes-fixtures
+$(call $(1),tests/ssa/BrookesLetParIterPureStructuralLaws.lean,+Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.Axioms Silmaril +Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.% +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.%,+Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.Axioms +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Regression,-DautoImplicit=false)
+$(call $(1),tests/ssa/LetParIterRefinement.lean,+Silmaril.SSA.Isotope.LetParIter.Refinement.Thms Silmaril +Silmaril.SSA.Isotope.LetParIter.Refinement.% +Silmaril.Proofs.SSA.Isotope.LetParIter.Refinement.%,+Silmaril.SSA.Isotope.LetParIter.Refinement.Thms,-DautoImplicit=false)
+$(call $(1),tests/ssa/BrookesLetParIterStructuralLaws.lean,+Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Axioms Silmaril +Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.% +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.%,+Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Axioms,-DautoImplicit=false)
+endef
+
+define wasm-component-fixtures
+$(call $(1),tests/wasm/profiles/LimeFunctionPorts.lean,+Silmaril.Wasm.Component.Reference.Validation.FunctionPorts.Thms Silmaril,+Silmaril.Wasm.Component.Reference.Validation.FunctionPorts.Thms)
+$(call $(1),tests/wasm/profiles/ComponentSyntax.lean,+Silmaril.Wasm.Profiles.Syntax.Components.Thms Silmaril,+Silmaril.Wasm.Component.Reference.Litmus.Thms +Silmaril.Wasm.Sublanguages.Thms +Silmaril.Wasm.Validation.Check.ValidateFinal)
+$(call $(1),tests/wasm/inductive-component/Regression.lean,+Silmaril.Wasm.Component.IntrinsicWiring.Lift.Thms Silmaril +Silmaril.Wasm.Component.IntrinsicWiring.Thms +Silmaril.Wasm.Component.IntrinsicWiring.Lift.Observation.Thms +Silmaril.Wasm.Component.Reference.DirectLift.Init.Thms +Silmaril.Wasm.Institution.DirectLiftTerminal.Thms,+Silmaril.Wasm.Component.IntrinsicWiring.Lift.Thms +Silmaril.Wasm.Validation.Intrinsic.ReifyThms +Silmaril.Wasm.ModuleParts.Thms +Silmaril.Wasm.Component.Reference.Thms +Silmaril.Wasm.Component.Reference.Embedding.Thms +Silmaril.Wasm.Component.Reference.Example.Defs +Silmaril.Wasm.Component.Reference.DirectLift.Init.Thms +Silmaril.Wasm.Execution.Core.Entry.Thms +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff +Silmaril.Wasm.Execution.Core.Exec.ValCheck +Silmaril.Wasm.Game.Machine.Thms +Silmaril.Wasm.Game.Strategy.Thms +Silmaril.Wasm.Institution.DirectLiftTerminal.Thms +Silmaril.Wasm.SingleThreaded.Exec.CheckedRun +Silmaril.Wasm.Verify.Kernel.Thms)
+endef
+
+define wasm-lift-fixtures
+$(call $(1),tests/wasm/inductive-component/Exposure.lean,+Silmaril.Wasm.Component.IntrinsicWiring.Lift.Observation.Thms Silmaril,+Silmaril.Wasm.Component.Reference.Litmus.Thms +Silmaril.Wasm.Validation.Intrinsic.ReifyThms)
+$(call $(1),tests/wasm/inductive-component/DirectLift.lean,+Silmaril.Wasm.Component.Reference.DirectLift.Thms Silmaril)
+endef
+
 check-integrations-ssa:
-	$(if $(filter Silmaril +Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.% +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.Axioms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetParIterPureStructuralLaws.lean)
-	$(if $(filter Silmaril +Silmaril.SSA.Isotope.LetParIter.Refinement.% +Silmaril.Proofs.SSA.Isotope.LetParIter.Refinement.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.Isotope.LetParIter.Refinement.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/LetParIterRefinement.lean)
-	$(if $(filter Silmaril +Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.% +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Axioms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetParIterStructuralLaws.lean)
+	$(call brookes-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.ActionScript.% +Silmaril.Proofs.SSA.RVSDG.ActionScript.% +Silmaril.Languages.Rust.ActionScript.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGActionScript)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.OrderedRuntime.% +Silmaril.Proofs.SSA.RVSDG.OrderedRuntime.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGOrderedRuntime)
 	$(if $(CERBERUS_REPLAYS),$(MAKE) check-cerberus-oracle)
-	$(if $(filter Silmaril +Silmaril.Wasm.Component.Reference.Validation.FunctionPorts.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Component.Reference.Validation.FunctionPorts.Thms && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/LimeFunctionPorts.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Profiles.Syntax.Components.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Component.Reference.Litmus.Thms +Silmaril.Wasm.Sublanguages.Thms +Silmaril.Wasm.Validation.Check.ValidateFinal && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/ComponentSyntax.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Component.IntrinsicWiring.Thms +Silmaril.Wasm.Component.IntrinsicWiring.Lift.Thms +Silmaril.Wasm.Component.IntrinsicWiring.Lift.Observation.Thms +Silmaril.Wasm.Component.Reference.DirectLift.Init.Thms +Silmaril.Wasm.Institution.DirectLiftTerminal.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) \
-		+Silmaril.Wasm.Component.IntrinsicWiring.Lift.Thms +Silmaril.Wasm.Validation.Intrinsic.ReifyThms +Silmaril.Wasm.ModuleParts.Thms \
-		+Silmaril.Wasm.Component.Reference.Thms +Silmaril.Wasm.Component.Reference.Embedding.Thms +Silmaril.Wasm.Component.Reference.Example.Defs +Silmaril.Wasm.Component.Reference.DirectLift.Init.Thms \
-		+Silmaril.Wasm.Execution.Core.Entry.Thms +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff +Silmaril.Wasm.Execution.Core.Exec.ValCheck \
-		+Silmaril.Wasm.Game.Machine.Thms +Silmaril.Wasm.Game.Strategy.Thms +Silmaril.Wasm.Institution.DirectLiftTerminal.Thms \
-		+Silmaril.Wasm.SingleThreaded.Exec.CheckedRun +Silmaril.Wasm.Verify.Kernel.Thms && \
-		$(LAKE) env lean -DwarningAsError=true tests/wasm/inductive-component/Regression.lean)
+	$(call wasm-component-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.OrderedRuntime.Structured.% +Silmaril.Proofs.SSA.RVSDG.OrderedRuntime.Structured.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGStructuredRuntime)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.OrderedRuntime.Structured.Theta.% +Silmaril.Proofs.SSA.RVSDG.OrderedRuntime.Structured.Theta.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGStructuredRuntimeTheta)
-	$(if $(filter Silmaril +Silmaril.Wasm.Component.IntrinsicWiring.Lift.Observation.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Component.Reference.Litmus.Thms +Silmaril.Wasm.Validation.Intrinsic.ReifyThms && $(LAKE) env lean -DwarningAsError=true tests/wasm/inductive-component/Exposure.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Component.Reference.DirectLift.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/inductive-component/DirectLift.lean)
+	$(call wasm-lift-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.TwoBlock.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.TwoBlock.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSATwoExit)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.ThreeBlock.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.ThreeBlock.% +Silmaril.SSA.RVSDG.LambdaSSA.LinearChain.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.LinearChain.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSAThreeBlock)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Diamond.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Diamond.% +Silmaril.SSA.RVSDG.LambdaSSA.LinearChain.Categorical.Dispatcher.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSADiamond)
@@ -793,63 +866,83 @@ check-integrations-ssa:
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.TwoBlock.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.TwoBlock.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSATwoBlock)
 
 # Wasm operational, semantics and Python core regressions.
+define entry-fixtures
+$(call $(1),tests/wasm/module-entry/Regression.lean,+Silmaril.Wasm.Execution.Core.Entry.Program.Thms Silmaril +Silmaril.Wasm.Execution.Core.Entry.Thms,+Silmaril.Wasm.Execution.Core.Exec.InstantiateIff +Silmaril.Wasm.Validation.Intrinsic.Thms +Silmaril.Wasm.Execution.Core.Entry.Program.Thms)
+$(call $(1),tests/wasm/operational-program/Version.lean,+Silmaril.Wasm.Execution.Core.Entry.Program.Versions.Thms Silmaril,+Silmaril.Wasm.Execution.Core.Exec.InstantiateIff)
+$(call $(1),tests/wasm/intrinsic-machine/Regression.lean,+Silmaril.Wasm.Execution.Core.Intrinsic.Normalize.Thms Silmaril)
+$(call $(1),tests/wasm/intrinsic-machine/LiveLift.lean,+Silmaril.Wasm.Execution.Core.Intrinsic.LiveLift.Thms Silmaril)
+$(call $(1),tests/wasm/intrinsic-machine/Observation.lean,+Silmaril.Wasm.Execution.Core.Intrinsic.Observation.Thms Silmaril)
+endef
+
+define policy-fixtures
+$(call $(1),tests/semantics/operational-policy/Regression.lean,+Silmaril.Semantics.Operational.Policy.Thms Silmaril +Silmaril.Wasm.Execution.Core.Intrinsic.OpSem.Thms)
+$(call $(1),tests/semantics/operational-program/Regression.lean,+Silmaril.Semantics.Operational.Program.Thms Silmaril)
+$(call $(1),tests/languages/python/Regression.lean,+Silmaril.Languages.Python.Core.Thms Silmaril,,-DautoImplicit=false)
+$(call $(1),tests/languages/python/integer-local-compiler/Regression.lean,+Silmaril.Languages.Python.Compile.Locals.Thms Silmaril,,-DautoImplicit=false,LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/integer-local-compiler/check_branches.py)
+$(call $(1),tests/languages/python/sos/Regression.lean,+Silmaril.Languages.Python.Core.Rules.Thms Silmaril,+Silmaril.Logic.Operational.SOS.Marked.Policy.Thms +Silmaril.Logic.Operational.Thms,-DautoImplicit=false)
+$(call $(1),tests/languages/python/closure-compiler/Call.lean,+Silmaril.Languages.Python.Compile.Closure.Call.Thms Silmaril,,-DautoImplicit=false)
+$(call $(1),tests/semantics/operational-institutions/Regression.lean,+Silmaril.Logic.Operational.Machines.Thms Silmaril +Silmaril.X86.OperationalInstitution.Thms +Silmaril.Wasm.Institution.Operational.Thms,+Silmaril.Logic.Operational.Machines.Thms +Silmaril.X86.OperationalInstitution.Thms +Silmaril.Wasm.Institution.Operational.Thms)
+$(call $(1),tests/wasm/direct-call-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallResolution.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.%,+Silmaril.Wasm.Institution.Operational.CallResolution.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/indirect-call-resolution/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.Indirect.%,+Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/indirect-call-context/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Context.Resume.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Context.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.Indirect.Context.%,+Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Context.Resume.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/indirect-call-source/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Source.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Source.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.Indirect.Source.%,+Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Source.Thms +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Context.Resume.Thms,-DautoImplicit=false)
+endef
+
+define operational-fixtures
+$(call $(1),tests/wasm/memory32-grow-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.MemoryGrow.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.MemoryGrow.% +Silmaril.Proofs.Wasm.Institution.Operational.MemoryGrow.%,+Silmaril.Wasm.Institution.Operational.MemoryGrow.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/typed-call-frame-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallFrame.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallFrame.% +Silmaril.Proofs.Wasm.Institution.Operational.CallFrame.%,+Silmaril.Wasm.Institution.Operational.CallFrame.Native.Thms +Silmaril.Wasm.Institution.Operational.CallResolution.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/call-continuation-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/straight-line-call-continuation/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.StraightLine.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/checked-direct-call-sequence/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.Sequence.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Declaration.% +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.% +Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.Sequence.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.StraightLine.Sequence.% +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.DirectSequence.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.DirectSequence.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.Sequence.Native.Thms +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/rank-recursive-calls/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.Graph.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.Graph.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/nested-call-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.Nested.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.Nested.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.Nested.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.Nested.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/typed-outer-call-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/computed-inner-call-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/compositional-call-arguments/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.% +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Prefix.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Prefix.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/composed-outer-call-continuation/Regression.lean,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Composed.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Composed.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Composed.%,+Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Composed.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/guarded-division-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.Division.Thms Silmaril +Silmaril.Wasm.Institution.Operational.Division.% +Silmaril.Proofs.Wasm.Institution.Operational.Division.%,+Silmaril.Wasm.Institution.Operational.Division.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/memory32-query-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.MemoryQuery.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.MemoryQuery.% +Silmaril.Proofs.Wasm.Institution.Operational.MemoryQuery.%,+Silmaril.Wasm.Institution.Operational.MemoryQuery.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/memory32-write-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.MemoryWrite.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.MemoryWrite.% +Silmaril.Proofs.Wasm.Institution.Operational.MemoryWrite.%,+Silmaril.Wasm.Institution.Operational.MemoryWrite.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/v1-division-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.LegacyDivision.V1.Thms Silmaril +Silmaril.Wasm.Institution.Operational.LegacyDivision.% +Silmaril.Proofs.Wasm.Institution.Operational.LegacyDivision.%,+Silmaril.Wasm.Institution.Operational.LegacyDivision.V1.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/lime1-division-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.LegacyDivision.Transport.Thms Silmaril +Silmaril.Wasm.Institution.Operational.LegacyDivision.% +Silmaril.Proofs.Wasm.Institution.Operational.LegacyDivision.%,+Silmaril.Wasm.Institution.Operational.LegacyDivision.Transport.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/typed-locals-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.Locals.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.Locals.% +Silmaril.Proofs.Wasm.Institution.Operational.Locals.%,+Silmaril.Wasm.Institution.Operational.Locals.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/scalar-block-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.Blocks.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.Blocks.% +Silmaril.Proofs.Wasm.Institution.Operational.Blocks.%,+Silmaril.Wasm.Institution.Operational.Blocks.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/indexed-block-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.Blocks.Indexed.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.Blocks.% +Silmaril.Proofs.Wasm.Institution.Operational.Blocks.%,+Silmaril.Wasm.Institution.Operational.Blocks.Indexed.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/structured-label-context/Regression.lean,+Silmaril.Wasm.Institution.Operational.Blocks.Context.Thms Silmaril +Silmaril.Wasm.Institution.Operational.Blocks.% +Silmaril.Proofs.Wasm.Institution.Operational.Blocks.% +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.%,+Silmaril.Wasm.Institution.Operational.Blocks.Context.Thms +Silmaril.Wasm.Institution.Operational.Blocks.Native.Thms +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.Graph.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/nested-branch-sos/Regression.lean,+Silmaril.Wasm.Institution.Operational.BranchExit.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.BranchExit.% +Silmaril.Proofs.Wasm.Institution.Operational.BranchExit.%,+Silmaril.Wasm.Institution.Operational.BranchExit.Native.Thms,-DautoImplicit=false)
+$(call $(1),tests/wasm/scalar-loop-native/Regression.lean,+Silmaril.Wasm.Institution.Operational.Loops.Native.Thms Silmaril +Silmaril.Wasm.Institution.Operational.Loops.% +Silmaril.Proofs.Wasm.Institution.Operational.Loops.%,+Silmaril.Wasm.Institution.Operational.Loops.Native.Thms +Silmaril.Wasm.V1.Validation.Instructions,-DautoImplicit=false)
+$(call $(1),tests/semantics/sos/Regression.lean,+Silmaril.Logic.Operational.SOS.Thms Silmaril +Silmaril.Semantics.SOS.% +Silmaril.Proofs.Semantics.SOS.% +Silmaril.Logic.Operational.SOS.% +Silmaril.Proofs.Logic.Operational.SOS.%,+Silmaril.Logic.Operational.SOS.Thms +Silmaril.Logic.Operational.Thms,-DautoImplicit=false)
+$(call $(1),tests/semantics/sos-marked/Regression.lean,+Silmaril.Logic.Operational.SOS.Marked.Policy.Thms Silmaril +Silmaril.Logic.Operational.SOS.Marked.% +Silmaril.Proofs.Logic.Operational.SOS.Marked.%,+Silmaril.Logic.Operational.SOS.Marked.Policy.Thms +Silmaril.Logic.Operational.Thms,-DautoImplicit=false --run)
+$(call $(1),tests/semantics/rv64-operational/Regression.lean,+Silmaril.RiscV.OperationalInstitution.LPS.Thms Silmaril +Silmaril.RiscV.OperationalInstitution.LPS.%,+Silmaril.RiscV.OperationalInstitution.LPS.Thms +Silmaril.X86.OperationalInstitution.Thms +Silmaril.Wasm.Institution.Operational.Thms)
+$(call $(1),tests/semantics/operational-determinism/Regression.lean,+Silmaril.Semantics.Operational.Determinism.Fuel.Thms Silmaril)
+endef
+
 check-integrations-operational:
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.Thms +Silmaril.Wasm.Execution.Core.Entry.Program.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff +Silmaril.Wasm.Validation.Intrinsic.Thms +Silmaril.Wasm.Execution.Core.Entry.Program.Thms && $(LAKE) env lean -DwarningAsError=true tests/wasm/module-entry/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.Program.Versions.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff && $(LAKE) env lean -DwarningAsError=true tests/wasm/operational-program/Version.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Intrinsic.Normalize.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/intrinsic-machine/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Intrinsic.LiveLift.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/intrinsic-machine/LiveLift.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Intrinsic.Observation.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/intrinsic-machine/Observation.lean)
+	$(call entry-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Theta.Institution.% +Silmaril.Proofs.SSA.RVSDG.Theta.Institution.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGThetaInstitution)
-	$(if $(filter Silmaril +Silmaril.Semantics.Operational.Policy.Thms +Silmaril.Wasm.Execution.Core.Intrinsic.OpSem.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/semantics/operational-policy/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Semantics.Operational.Program.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/semantics/operational-program/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Core.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Locals.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/integer-local-compiler/Regression.lean && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/integer-local-compiler/check_branches.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Core.Rules.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Logic.Operational.SOS.Marked.Policy.Thms +Silmaril.Logic.Operational.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.Call.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/closure-compiler/Call.lean)
-	$(if $(filter Silmaril +Silmaril.Logic.Operational.Machines.Thms +Silmaril.X86.OperationalInstitution.Thms +Silmaril.Wasm.Institution.Operational.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Logic.Operational.Machines.Thms +Silmaril.X86.OperationalInstitution.Thms +Silmaril.Wasm.Institution.Operational.Thms && $(LAKE) env lean -DwarningAsError=true tests/semantics/operational-institutions/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallResolution.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/direct-call-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.Indirect.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/indirect-call-resolution/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Context.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.Indirect.Context.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Context.Resume.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/indirect-call-context/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Source.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.Indirect.Source.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Source.Thms +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.Context.Resume.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/indirect-call-source/Regression.lean)
+	$(call policy-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.GraphEntry.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.Indirect.GraphEntry.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) WasmIndirectGraphEntryTests)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.MemoryGrow.% +Silmaril.Proofs.Wasm.Institution.Operational.MemoryGrow.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.MemoryGrow.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/memory32-grow-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallFrame.% +Silmaril.Proofs.Wasm.Institution.Operational.CallFrame.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallFrame.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/typed-call-frame-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/call-continuation-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.StraightLine.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/straight-line-call-continuation/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Declaration.% +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.% +Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.Sequence.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.StraightLine.Sequence.% +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.DirectSequence.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.DirectSequence.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.StraightLine.Sequence.Native.Thms +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/checked-direct-call-sequence/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.Graph.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/rank-recursive-calls/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.Nested.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.Nested.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.Nested.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/nested-call-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/typed-outer-call-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/computed-inner-call-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.% +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Prefix.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Prefix.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/compositional-call-arguments/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Composed.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Composed.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Computed.Sequence.Composed.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/composed-outer-call-continuation/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.Division.% +Silmaril.Proofs.Wasm.Institution.Operational.Division.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.Division.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/guarded-division-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.MemoryQuery.% +Silmaril.Proofs.Wasm.Institution.Operational.MemoryQuery.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.MemoryQuery.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/memory32-query-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.MemoryWrite.% +Silmaril.Proofs.Wasm.Institution.Operational.MemoryWrite.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.MemoryWrite.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/memory32-write-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.LegacyDivision.% +Silmaril.Proofs.Wasm.Institution.Operational.LegacyDivision.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.LegacyDivision.V1.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/v1-division-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.LegacyDivision.% +Silmaril.Proofs.Wasm.Institution.Operational.LegacyDivision.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.LegacyDivision.Transport.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/lime1-division-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.Locals.% +Silmaril.Proofs.Wasm.Institution.Operational.Locals.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.Locals.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/typed-locals-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.Blocks.% +Silmaril.Proofs.Wasm.Institution.Operational.Blocks.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.Blocks.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/scalar-block-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.Blocks.% +Silmaril.Proofs.Wasm.Institution.Operational.Blocks.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.Blocks.Indexed.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/indexed-block-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.Blocks.% +Silmaril.Proofs.Wasm.Institution.Operational.Blocks.% +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.% +Silmaril.Proofs.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.Blocks.Context.Thms +Silmaril.Wasm.Institution.Operational.Blocks.Native.Thms +Silmaril.Wasm.Institution.Operational.CallContinuation.OuterCall.Ranked.Graph.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/structured-label-context/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.BranchExit.% +Silmaril.Proofs.Wasm.Institution.Operational.BranchExit.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.BranchExit.Native.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/nested-branch-sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.Loops.% +Silmaril.Proofs.Wasm.Institution.Operational.Loops.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Institution.Operational.Loops.Native.Thms +Silmaril.Wasm.V1.Validation.Instructions && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/wasm/scalar-loop-native/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Semantics.SOS.% +Silmaril.Proofs.Semantics.SOS.% +Silmaril.Logic.Operational.SOS.% +Silmaril.Proofs.Logic.Operational.SOS.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Logic.Operational.SOS.Thms +Silmaril.Logic.Operational.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/sos/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Logic.Operational.SOS.Marked.% +Silmaril.Proofs.Logic.Operational.SOS.Marked.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Logic.Operational.SOS.Marked.Policy.Thms +Silmaril.Logic.Operational.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/semantics/sos-marked/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.RiscV.OperationalInstitution.LPS.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.RiscV.OperationalInstitution.LPS.Thms +Silmaril.X86.OperationalInstitution.Thms +Silmaril.Wasm.Institution.Operational.Thms && $(LAKE) env lean -DwarningAsError=true tests/semantics/rv64-operational/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Semantics.Operational.Determinism.Fuel.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/semantics/operational-determinism/Regression.lean)
+	$(call operational-fixtures,check-fixture)
 
 # The Python source and closure compilers and module entry.
+define python-fixtures
+$(call $(1),tests/languages/python/source-scope/Regression.lean,+Silmaril.Languages.Python.Source.Scope.Thms Silmaril,,-DautoImplicit=false,LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-scope/check_intake.py)
+$(call $(1),tests/languages/python/source-closure/Regression.lean,+Silmaril.Languages.Python.Source.Closure.Thms Silmaril,,-DautoImplicit=false)
+$(call $(1),tests/languages/python/source-frame-layout/Regression.lean,+Silmaril.Languages.Python.Source.Closure.Frame.Thms Silmaril,,-DautoImplicit=false)
+$(call $(1),tests/languages/python/closure-compiler/Regression.lean,+Silmaril.Languages.Python.Compile.Closure.Thms Silmaril,,-DautoImplicit=false)
+$(call $(1),tests/languages/python/closure-compiler/BodyTheorems.lean,+Silmaril.Languages.Python.Compile.Closure.Body.Thms Silmaril,,-DautoImplicit=false,LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-scope/check_intake.py --closure-bodies)
+$(call $(1),tests/languages/python/closure-compiler/Link.lean,+Silmaril.Languages.Python.Compile.Closure.Link.Thms Silmaril,,-DautoImplicit=false)
+endef
+
+define python-runs-fixtures
+$(call $(1),tests/languages/python/closure-compiler/RunnerTheorems.lean,+Silmaril.Languages.Python.Compile.Closure.Run.Thms Silmaril,,-DautoImplicit=false,LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_runs.py && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_freevars.py && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_cellvars.py)
+$(call $(1),tests/languages/python/closed-source/Regression.lean,+Silmaril.Languages.Python.Compile.Closed.Thms Silmaril,,-DautoImplicit=false,LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-scope/check_intake.py --closed-compiler)
+endef
+
 check-integrations-python:
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Source.Scope.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/source-scope/Regression.lean && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-scope/check_intake.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Source.Closure.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/source-closure/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Source.Closure.Frame.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/source-frame-layout/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/closure-compiler/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.Body.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/closure-compiler/BodyTheorems.lean && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-scope/check_intake.py --closure-bodies)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.Link.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/closure-compiler/Link.lean)
+	$(call python-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.CodeNames.Defs +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Languages.Python.Compile.Closure.CodeNames.Defs +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Defs && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_conames.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.Run.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/closure-compiler/RunnerTheorems.lean && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_runs.py && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_freevars.py && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_cellvars.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closed.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/languages/python/closed-source/Regression.lean && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-scope/check_intake.py --closed-compiler)
+	$(call python-runs-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_intake.py)
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Run.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_run.py)
 
@@ -886,6 +979,15 @@ check-integrations-tools:
 
 # The SQLite Lemon and Wasm machine checks of check-integrations-tools, a group of their own with
 # CHECK_JOBS of 4 or more (check-integrations-tools runs them in place otherwise).
+define wasm-fixtures
+$(call $(1),tests/wasm/operational-determinism/Regression.lean,+Silmaril.Wasm.Execution.Core.Entry.Determinism.Thms Silmaril)
+$(call $(1),tests/wasm/global-profile/Regression.lean,+Silmaril.Wasm.Execution.Core.GlobalProfile.Thms Silmaril)
+$(call $(1),tests/wasm/closed-functional/Regression.lean,+Silmaril.Wasm.Execution.Core.Entry.ClosedFunctional.Thms Silmaril,+Silmaril.Wasm.Det.NaN.Litmus.Thms +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff)
+$(call $(1),tests/wasm/intrinsic-machine/OpSem.lean,+Silmaril.Wasm.Execution.Core.Intrinsic.OpSem.Thms Silmaril,+Silmaril.Wasm.Execution.Core.Intrinsic.Call.Thms)
+$(call $(1),tests/wasm/intrinsic-machine/Call.lean,+Silmaril.Wasm.Execution.Core.Intrinsic.OpSem.Thms Silmaril)
+$(call $(1),tests/wasm/memory-profile/Regression.lean,+Silmaril.Wasm.Execution.Core.MemoryProfile.Thms,,--run)
+endef
+
 check-integrations-lemon-wasm:
 	$(if $(filter sqlite-lemon-tables $(SQLITE_LEMON_CONTROL),$(CHECK_TARGETS)),\
 	  $(CHECK_GROUP_BUILD) sqlite-lemon-tables && bash tools/sqlite-lemon/check.sh --push,\
@@ -897,11 +999,7 @@ check-integrations-lemon-wasm:
 	      $(if $(filter $(SQLITE_LEMON_LOOKAHEAD_TARGET),$(CHECK_TARGETS)),--lookahead-only) \
 	      $(if $(filter $(SQLITE_LEMON_ACTIONS_TARGET),$(CHECK_TARGETS)),--actions-only)))
 	$(if $(filter $(SQLITE_LEMON_LOGICAL_TARGET),$(CHECK_TARGETS)),LAKE="$(LAKE)" PYTHON="$(PYTHON)" bash tools/sqlite-lemon/normalized-input.sh --check-order)
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.Determinism.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/operational-determinism/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.GlobalProfile.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/global-profile/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.ClosedFunctional.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Det.NaN.Litmus.Thms +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff && $(LAKE) env lean -DwarningAsError=true tests/wasm/closed-functional/Regression.lean)
-	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Intrinsic.OpSem.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/intrinsic-machine/OpSem.lean && $(LAKE) env lean -DwarningAsError=true tests/wasm/intrinsic-machine/Call.lean)
-	$(if $(filter +Silmaril.Wasm.Execution.Core.MemoryProfile.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/wasm/memory-profile/Regression.lean)
+	$(call wasm-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.Wasm.Binaryen.Intrinsic.% +Silmaril.Proofs.Wasm.Binaryen.Intrinsic.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" bash tests/wasm/binaryen-intrinsic/check.sh)
 
 # Lower-parallelism runs still run the release and explorer checks in order.
@@ -909,14 +1007,18 @@ check-integrations-lemon-wasm:
 check-integrations-release: check-integrations-release-core
 	$(MAKE) check-integrations-explorer
 
+define storeld-fixtures
+$(call $(1),tools/storeld-preflight/tests/Clock.lean,storeld-preflight,+Silmaril.Elf.Link.Storeld.Example.Files.Defs)
+$(call $(1),tools/storeld-preflight/tests/RuntimeImports.lean,storeld-preflight,,--run)
+endef
+
 check-integrations-release-core:
 	$(if $(filter wasm-opt,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) $(RELEASE_BINARIES) && $(MAKE) release-check)
 	$(if $(filter elf-pages,$(CHECK_TARGETS)),$(MAKE) elf-check)
 	$(if $(filter silmaril-parse,$(CHECK_TARGETS)),$(PYTHON) -B -m unittest discover -s tests/tools/binja-silmaril -v)
 	$(if $(filter sqlelf-pages,$(CHECK_TARGETS)),$(MAKE) sqlelf-check)
 	$(if $(filter storeld-preflight,$(CHECK_TARGETS)),bash tools/storeld-preflight/tests/offline.sh .lake/build/bin/storeld-preflight)
-	$(if $(filter storeld-preflight,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tools/storeld-preflight/tests/Clock.lean)
-	$(if $(filter storeld-preflight,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tools/storeld-preflight/tests/RuntimeImports.lean)
+	$(call storeld-fixtures,check-fixture)
 
 check-integrations-explorer:
 	$(if $(EXPLORER_CHECK),$(MAKE) compiler-explorer-check)
