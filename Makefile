@@ -532,12 +532,11 @@ ecmascript-differential:
 html-browser-conformance:
 	LAKE="$(LAKE)" tests/parse/html-browser-conformance/run.sh
 
-.PHONY: check-source
-check-source:
+.PHONY: check-source check-source-layout check-source-aux
+check-source-layout:
 	scripts/check-layout.sh
-ifeq ($(CHECK_SOURCE_SET),proof)
-	@echo 'Scoped proof PR: no auxiliary source or process inputs changed.'
-else
+
+check-source-aux:
 	$(PYTHON) -B tests/acl2/check_dependencies.py
 	$(PYTHON) -B tools/acl2-x86isa/check_frontier_dependencies.py
 	$(PYTHON) -B tests/acl2/check_frontier_dependencies.py
@@ -592,8 +591,6 @@ else
 	$(PYTHON) -I tests/logic/acl2/test_prefixes.py
 	$(PYTHON) -I tests/logic/acl2/check_toy_defstobj.py
 	$(PYTHON) -I tests/logic/acl2/test_toy_defstobj.py
-	$(if $(EXPLORER_CHECK),,$(MAKE) compiler-explorer-unit-check)
-endif
 
 # The checks that read the completed build run as groups, CHECK_JOBS at a time. Each group keeps
 # its lines in order and owns its outputs. logic-graph-check edits a records file and rebuilds
@@ -608,6 +605,17 @@ EXPLORER_EVIDENCE_ROOTS := CompilesToExamples.CompactLayout.Checks \
 	Silmaril.Project.Shapes.CompilesTo.Explorer.Thms
 FIELD_CAST_TARGET := +Silmaril.Compiler.C.Sem.C2Activation.Defs
 EXPLORER_CHECK := $(filter cexplorer-export CompilesToExamples $(addprefix +,$(EXPLORER_EVIDENCE_ROOTS)),$(CHECK_TARGETS))
+# Use spare group slots in narrow scopes. The full suite runs Explorer units
+# with its evidence check and keeps the source checks in a single slot.
+ifeq ($(CHECK_SOURCE_SET),proof)
+check-source: check-source-layout
+	@echo 'Scoped proof PR: no auxiliary source or process inputs changed.'
+else ifneq ($(EXPLORER_CHECK),)
+check-source: check-source-aux
+check-source-aux: check-source-layout
+else
+check-source: check-source-layout check-source-aux compiler-explorer-unit-check
+endif
 # The incremental probe reads pending.toml through Hets.Defs.
 LOGIC_GRAPH_CHECK := $(filter SilmarilLogicGraphData +Silmaril.LogicGraph.Hets.Defs,$(CHECK_TARGETS))
 MULTIPART_JSONL_CHECK := $(filter MultipartJsonlPages MultipartJsonlConcordance +MultipartJsonlExample.% +Silmaril.Formats.Multipart.%,$(CHECK_TARGETS))

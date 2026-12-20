@@ -310,8 +310,9 @@ class MakeScopeTests(unittest.TestCase):
                     self.assertEqual(plan.count("tools/compiler-explorer/tests/test_cexplorer.py"), 1)
                     self.assertEqual(plan.count("tools/compiler-explorer/tests/view.test.mjs"), 1)
                     self.assertEqual(plan.count(probe), pending)
-                    if explorer and pending:
-                        self.assertLess(plan.index(evidence), plan.index(probe))
+                    if pending:
+                        # The probe edits the checkout after all source and evidence readers finish.
+                        self.assertIn(probe, recipe_lines(plan)[-1])
 
     def test_only_the_verified_proof_handoff_narrows_sources(self):
         scope = "+Silmaril.SSA.RVSDG.Theta.Thms"
