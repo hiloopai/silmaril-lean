@@ -189,41 +189,54 @@ fixture-owner = $(1)) target=$(firstword $(2)) ;;
 FIXTURE_GROUPS := redis time ssa-registry lambda-ssa formats profiles brookes wasm-component wasm-lift \
 	entry policy operational python python-runs wasm storeld
 
-# Keep Lake's selection and add owners of changed standalone inputs, including
-# removed files. Suites with their own driver or loop select that whole suite.
+# Both scope and the proof-only shortcut use this lookup. Read complete
+# paths, including deletions, without expanding glob characters in the diff.
+define fixture_owners
+while IFS= read -r input; do \
+	case "$$input" in \
+		$(strip $(foreach g,$(FIXTURE_GROUPS),$(call $(g)-fixtures,fixture-owner))) \
+		tests/acl2/CheckPackageRecursion.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms ;; \
+		tests/acl2/Check*.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Defs ;; \
+		tests/formats/arrow-ipc/Axioms.lean) target=arrow_ipc_metadata_tests ;; \
+		tests/formats/DatetimeInterop.lean) target=+Silmaril.Formats.DatetimeInterop.Thms ;; \
+		tests/formats/sqlite-shell/SqliteWriteProfile.lean) target=sqlite_write_profile_tests ;; \
+		tests/formats/sqlar/*.lean) target=sqlar-lean ;; \
+		tests/formats/sqlite-vacuum/Snapshot.lean) target=sqlite_vacuum_lean ;; \
+		tests/formats/sqlite-virtual-table/*.lean) target=+Silmaril.Formats.Sqlite.VirtualTable.Backed.Thms ;; \
+		tests/logic/abstraction/*.lean) target=+Silmaril.Logic.Abstraction ;; \
+		tests/semantics/tla-acp-source-acceptance/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataBridge.Thms ;; \
+		tests/semantics/tla-collection-binders/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs ;; \
+		tests/semantics/tla-integer-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.IntegerSource.Defs ;; \
+		tests/semantics/tla-named-functions/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms ;; \
+		tests/semantics/tla-parser/*.lean) target=+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs ;; \
+		tests/semantics/tla-quint/*.lean) target=+Silmaril.Logic.Temporal.TLA.Import.Defs ;; \
+		tests/semantics/tla-real-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.RealSource.Thms ;; \
+		tests/semantics/tla-sequence-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms ;; \
+		tests/semantics/tla-temporal-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms ;; \
+		tests/wasm/binaryen-intrinsic/*.lean) target=+Silmaril.Wasm.Binaryen.Intrinsic.Observations.Thms ;; \
+		scripts/elf-reader/gen.sh|scripts/elf-reader/test-pages.sh) target=elf-pages ;; \
+		scripts/check-python-finite-numeric-equality.py|scripts/check-python-mixed-finite-addition.py) target=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms ;; \
+		scripts/check-sqlite-translation-record.py) target=+Silmaril.Elf.Corpus.SqliteTranslationRecord.Checks ;; \
+		*) continue ;; \
+	esac; \
+	printf '%s\n' "$$target"; \
+done
+endef
+
+.PHONY: fixture-owners
+fixture-owners:
+	@$(fixture_owners)
+
+# Keep all Lake targets and add each required owner once.
 define scope_fixtures
 if [ "$$targets" != "$(CHECK_TARGETS)" ]; then \
 	changed=$$(git diff --no-renames --name-only "$(BASE)" -- 'tests/*.lean' 'examples/*.lean' 'tools/*.lean' scripts) || exit; \
-	set -f; \
-	for input in $$changed; do \
-		case "$$input" in \
-			$(strip $(foreach g,$(FIXTURE_GROUPS),$(call $(g)-fixtures,fixture-owner))) \
-			tests/acl2/CheckPackageRecursion.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms ;; \
-			tests/acl2/Check*.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Defs ;; \
-			tests/formats/arrow-ipc/Axioms.lean) target=arrow_ipc_metadata_tests ;; \
-			tests/formats/DatetimeInterop.lean) target=+Silmaril.Formats.DatetimeInterop.Thms ;; \
-			tests/formats/sqlite-shell/SqliteWriteProfile.lean) target=sqlite_write_profile_tests ;; \
-			tests/formats/sqlar/*.lean) target=sqlar-lean ;; \
-			tests/formats/sqlite-vacuum/Snapshot.lean) target=sqlite_vacuum_lean ;; \
-			tests/formats/sqlite-virtual-table/*.lean) target=+Silmaril.Formats.Sqlite.VirtualTable.Backed.Thms ;; \
-			tests/logic/abstraction/*.lean) target=+Silmaril.Logic.Abstraction ;; \
-			tests/semantics/tla-acp-source-acceptance/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataBridge.Thms ;; \
-			tests/semantics/tla-collection-binders/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs ;; \
-			tests/semantics/tla-integer-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.IntegerSource.Defs ;; \
-			tests/semantics/tla-named-functions/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms ;; \
-			tests/semantics/tla-parser/*.lean) target=+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs ;; \
-			tests/semantics/tla-quint/*.lean) target=+Silmaril.Logic.Temporal.TLA.Import.Defs ;; \
-			tests/semantics/tla-real-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.RealSource.Thms ;; \
-			tests/semantics/tla-sequence-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms ;; \
-			tests/semantics/tla-temporal-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms ;; \
-			tests/wasm/binaryen-intrinsic/*.lean) target=+Silmaril.Wasm.Binaryen.Intrinsic.Observations.Thms ;; \
-			scripts/elf-reader/gen.sh|scripts/elf-reader/test-pages.sh) target=elf-pages ;; \
-			scripts/check-python-finite-numeric-equality.py|scripts/check-python-mixed-finite-addition.py) target=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms ;; \
-			scripts/check-sqlite-translation-record.py) target=+Silmaril.Elf.Corpus.SqliteTranslationRecord.Checks ;; \
-			*) continue ;; \
-		esac; \
-		case " $$targets " in *" $$target "*) ;; *) targets="$${targets:+$$targets }$$target" ;; esac; \
-	done; \
+	if [ -n "$$changed" ]; then \
+		owners=$$(printf '%s\n' "$$changed" | $(fixture_owners)) || exit; \
+		for target in $$owners; do \
+			case " $$targets " in *" $$target "*) ;; *) targets="$${targets:+$$targets }$$target" ;; esac; \
+		done; \
+	fi; \
 fi
 endef
 

@@ -1,10 +1,14 @@
 """Exercise the real scope binary and Make plans without building any targets."""
 
+import os
+import runpy
 import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import chdir
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 WASM = "tests/wasm/global-profile/Regression.lean"
@@ -112,6 +116,10 @@ class StandaloneScope(unittest.TestCase):
         self.assertTrue(rows)
         entries = dict(row.split(":") for row in rows)
         self.assertEqual(len(entries), len(rows), "duplicate standalone input")
+        # The sparse helpers job has no Makefile. Its companion allowlist
+        # must remain disjoint from the real fixtures registered here.
+        helpers = runpy.run_path(str(ROOT / "scripts/ci-proof-only.py"))
+        self.assertFalse([p for p in entries if helpers["COMPANION"].fullmatch(p.encode())])
         full = self.command("make", "-s", "scope").split()
         groups = self.command("make", "-s", "CHECK_JOBS=4", "groups",
                               "--eval=groups:;@echo $(CHECK_RUNTIME_GROUPS) $(CHECK_INTEGRATION_GROUPS)").split()
@@ -140,6 +148,49 @@ class StandaloneScope(unittest.TestCase):
         built = self.command("scripts/check-build-targets.sh", "CHECK_JOBS=4",
                              "CHECK_TARGETS=" + parent, "check-integrations-lemon-wasm").split()
         self.assertIn("+Silmaril.Wasm.Execution.Core.Intrinsic.Call.Thms", built)
+
+    def test_proof_with_required_ssa_fixture_keeps_gates_on_both_runners(self):
+        ci = runpy.run_path(str(ROOT / "scripts/ci-targets.py"))
+        helpers = runpy.run_path(str(ROOT / "scripts/ci-proof-only.py"))
+        witness = "+Silmaril.SSA.Example.Thms"
+        fixture = "tests/ssa/BrookesLetParIterPureStructuralLaws.lean"
+        proof = self.root / "Silmaril/SSA/Example/Thms.lean"
+        self.command("git", "config", "user.email", "test@example.invalid")
+        self.command("git", "config", "user.name", "Test")
+        base = self.command("git", "commit-tree", self.base, "-m", "base")
+        proof.parent.mkdir(parents=True)
+        proof.write_text("module\n")
+        for path, required in (("tests/ssa/example/Client.lean", False), (fixture, True)):
+            with self.subTest(path=path):
+                companion = self.root / path
+                companion.parent.mkdir(parents=True, exist_ok=True)
+                companion.write_text("import Lean\n")
+                self.command("git", "add", "-A")
+                tree = self.command("git", "write-tree")
+                topic = self.command("git", "commit-tree", tree, "-p", base, "-m", "topic")
+                merge = self.command("git", "commit-tree", tree, "-p", base, "-p", topic, "-m", "merge")
+                self.command("git", "update-ref", "HEAD", merge)
+                diff = self.command("git", "diff", "--raw", "-z", "--no-renames", base, merge)
+                self.assertEqual(helpers["proof_only"](diff.encode()), not required)
+                probe = 'probe:;@targets=' + witness + '; $(scope_fixtures); echo "$$targets"'
+                selected = self.command("make", "-s", "probe", "BASE=" + self.base, "--eval=" + probe)
+                self.assertEqual(len(selected.split()), 2 if required else 1)
+                if shutil.which("cov-lake-cache"):
+                    self.assertEqual(set(self.select().split()), set(selected.split()))
+                with chdir(self.root), patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request",
+                                                  GITHUB_BASE_REF="main", GITHUB_REF="refs/pull/1/merge",
+                                                  GITHUB_SHA=merge):
+                    cmd, build = ci["prove_plan"](selected.split())
+                self.assertEqual(ci["PROOF_SOURCE_MAKEFILE"] in cmd, not required)
+                if required:
+                    self.assertIn(ci["HDD_KERNEL_CHECK"], cmd)
+                    self.assertTrue(any(t.endswith(".StructuralLaws.Pure.Axioms") for t in build))
+                    fork = self.command("env", "CHECK_TARGETS=" + selected, "make", "-ns", "check",
+                                        "LAKE=:", "PYTHON=:", f"SHELL={self.root}/scripts/check-build-targets.sh")
+                    for plan in (self.plan(selected, "check"), fork):
+                        for action in (fixture, "tests/acl2/check_tlb.py", "tools/process-release/facts.py"):
+                            self.assertIn(action, plan)
+                companion.unlink()
 
     def test_key_module_selects_its_own_validators(self):
         targets = self.select(KEY)

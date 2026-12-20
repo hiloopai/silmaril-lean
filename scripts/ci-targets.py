@@ -71,6 +71,7 @@ def isolated_proof_pr(targets):
         if diff.pop() or len(diff) % 2:
             return False
         module = False
+        fixtures = []
         for entry, path in zip(diff[::2], diff[1::2]):
             # Only additions and edits of ordinary source files. A rename
             # includes a deletion, even when its destination is eligible.
@@ -79,6 +80,17 @@ def isolated_proof_pr(targets):
             if path.endswith(".lean") and PROOF_MODULE.fullmatch(path[:-5]):
                 module = True
             elif not PROOF_COMPANION.fullmatch(path):
+                return False
+            elif path.startswith("tests/"):
+                fixtures.append(path)
+        # An executable fixture can have an ordinary proof module as its owner.
+        # Its presence in an otherwise isolated diff still requires all gates.
+        if module and fixtures:
+            makefile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Makefile")
+            if subprocess.check_output(
+                ["make", "-s", "-f", makefile, "fixture-owners"],
+                input=("\n".join(fixtures) + "\n").encode("ascii"),
+            ):
                 return False
         return module and not git("status", "--porcelain", "--untracked-files=normal",
                                   "--ignore-submodules=none")
