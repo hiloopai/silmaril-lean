@@ -144,6 +144,24 @@ class StandaloneScope(unittest.TestCase):
                 (self.root / asset).unlink()
                 self.assertEqual(self.select(), full)
 
+    def test_asset_guard_needs_only_parent_tree_entries(self):
+        asset = self.root / "tests/semantics/tla-quint/CallSpec.tla"
+        for value in ("old", "new"):
+            asset.write_text(value)
+            self.command("git", "add", ".")
+            self.command("git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                         "commit", "-qm", value)
+        self.command("git", "config", "uploadpack.allowFilter", "true")
+        self.command("git", "clone", "-q", "--depth=2", "--filter=blob:none",
+                     self.root.as_uri(), "checkout")
+        self.root /= "checkout"
+        missing = "?" + self.command("git", "rev-parse", "HEAD^1:tests/semantics/tla-quint/CallSpec.tla")
+        probe = ('probe:;@affected=fixture; targets=partial; lake_scope() { echo original; }; '
+                 '$(preserve_asset_scope); echo "$$targets"')
+        self.assertEqual(self.command("make", "-s", "probe", "BASE=HEAD^1", "--eval=" + probe),
+                         "original")
+        self.assertIn(missing, self.command("git", "rev-list", "--objects", "--missing=print", "HEAD"))
+
     def test_newly_reachable_import_keeps_owner_and_asset_fallback(self):
         (self.root / WASM).write_text("module\nimport Side\n")
         (self.root / "Side.lean").write_text('module\ndef value := include_str "side.txt"\n')

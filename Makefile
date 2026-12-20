@@ -296,11 +296,13 @@ check-scope-paths = case "$$targets" in */*) echo "unexpected path in scope" >&2
 # strict roots (possibly full). Retain all probe hits for mixed diffs.
 # The pinned tool ignores unowned Lean source files. Discovering one
 # on a Lean-only diff can add consumers without hiding a full fallback.
+# Names suffice. A quiet diff can fetch old blobs in a partial checkout.
 define preserve_asset_scope
 if [ -n "$$affected" ] && [ "$$targets" != "$(strip $(CHECK_TARGETS))" ]; then \
 	set -- . ':(top,glob,exclude)**/*.lean' $(foreach g,$(SCOPE_EXCLUDE),':(top,glob,exclude)'$(g)); \
 	other=$$(git ls-files --others --exclude-standard -- "$$@") || exit; \
-	if [ -n "$$other" ] || ! git diff --quiet --no-renames "$(BASE)" -- "$$@"; then \
+	[ -n "$$other" ] || other=$$(git diff --name-only --no-renames "$(BASE)" -- "$$@") || exit; \
+	if [ -n "$$other" ]; then \
 		targets=$$(lake_scope) || exit; \
 		$(check-scope-paths); \
 	fi; \
