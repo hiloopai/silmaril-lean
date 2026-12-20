@@ -224,7 +224,7 @@ jobs:
       - name: Choose the Lake targets
         # A pull request checks what its diff can change (HEAD^1 is the base of the
         # merge commit).
-        run: |
+        run: &lake-targets |
           base="${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}"
           read -ra python_inputs <<< "$PYTHON_SOURCE_CHECK_INPUTS"
           targets=$(make -s scope BASE="$base" --eval="$SCOPE_WORKFLOW_EXCLUSIONS $PYTHON_SOURCE_CHECK_INPUTS")
@@ -257,7 +257,13 @@ jobs:
           if [[ '${{ inputs.wax-full-text }}' == 'true' && " $targets " != *" wax-full-lean "* ]]; then
             targets="${targets:+$targets }wax-full-lean"
           fi
+          full=$(make -s scope)
           echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
+          full_suite=false
+          if [ -n "$targets" ] && [ "$targets" = "$full" ]; then
+            full_suite=true
+          fi
+          echo "full-suite=$full_suite" >> "$GITHUB_OUTPUT"
           echo "Lake targets: ${targets:-none, so only the source gates run}"
       - name: Install independent Wasm execution oracle
         if: contains(format(' {0} ', env.CHECK_TARGETS), ' wasm-opt ')
@@ -318,47 +324,7 @@ jobs:
         id: targets
         # A pull request checks what its diff can change. HEAD^1 is the base
         # of the merge commit.
-        run: |
-          base="${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}"
-          read -ra python_inputs <<< "$PYTHON_SOURCE_CHECK_INPUTS"
-          targets=$(make -s scope BASE="$base" --eval="$SCOPE_WORKFLOW_EXCLUSIONS $PYTHON_SOURCE_CHECK_INPUTS")
-          if [[ -n "$base" && " $targets " != *" Silmaril "* ]] &&
-             ! git diff --quiet "$base" -- "${python_inputs[@]}"; then
-            for target in $PYTHON_SOURCE_TARGETS; do
-              if [[ " $targets " != *" $target "* ]]; then
-                targets="${targets:+$targets }$target"
-              fi
-            done
-          fi
-          if [[ -n "$base" && " $targets " != *" $SQLITE_NAMED_BAG_TARGET "* ]] &&
-             { [[ " $targets " == *" +Silmaril.Elf.Corpus.SqliteLinkedFatalCall.Thms "* ]] ||
-               ! git diff --quiet "$base" -- examples/sqlite-named-bag; }; then
-            targets="${targets:+$targets }$SQLITE_NAMED_BAG_TARGET"
-          fi
-          if [[ -n "$base" && " $targets " != *" $JSON_KERNEL_BENCH_TARGET "* &&
-                " $targets " != *" Silmaril "* ]] &&
-             ! git diff --quiet "$base" -- benchmarks/json-kernel-bench; then
-            targets="${targets:+$targets }$JSON_KERNEL_BENCH_TARGET"
-          fi
-          if [[ -n "$base" && " $targets " != *" Silmaril "* ]] &&
-             ! git diff --quiet "$base" -- benchmarks/blake3-chunk-perf benchmarks/blake3-paged-packed; then
-            for target in $BLAKE3_KERNEL_BENCH_TARGETS; do
-              if [[ " $targets " != *" $target "* ]]; then
-                targets="${targets:+$targets }$target"
-              fi
-            done
-          fi
-          if [[ '${{ inputs.wax-full-text }}' == 'true' && " $targets " != *" wax-full-lean "* ]]; then
-            targets="${targets:+$targets }wax-full-lean"
-          fi
-          full=$(make -s scope)
-          echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
-          full_suite=false
-          if [ -n "$targets" ] && [ "$targets" = "$full" ]; then
-            full_suite=true
-          fi
-          echo "full-suite=$full_suite" >> "$GITHUB_OUTPUT"
-          echo "Lake targets: ${targets:-none, so only the source gates run}"
+        run: *lake-targets
       - name: Run the source gates
         if: env.CHECK_TARGETS == ''
         run: make check CHECK_TARGETS=''
