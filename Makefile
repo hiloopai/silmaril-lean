@@ -289,6 +289,24 @@ if [ "$$targets" != "$(strip $(CHECK_TARGETS))" ]; then \
 fi
 endef
 
+check-scope-paths = case "$$targets" in */*) echo "unexpected path in scope" >&2; exit 1 ;; esac
+
+# A probe can make a previously unknown asset look like a known include.
+# On a probe hit with non-excluded data, ask the original graph for the
+# strict roots (possibly full). Retain all probe hits for mixed diffs.
+# The pinned tool ignores unowned Lean source files. Discovering one
+# on a Lean-only diff can add consumers without hiding a full fallback.
+define preserve_asset_scope
+if [ -n "$$affected" ] && [ "$$targets" != "$(strip $(CHECK_TARGETS))" ]; then \
+	set -- . ':(top,glob,exclude)**/*.lean' $(foreach g,$(SCOPE_EXCLUDE),':(top,glob,exclude)'$(g)); \
+	other=$$(git ls-files --others --exclude-standard -- "$$@") || exit; \
+	if [ -n "$$other" ] || ! git diff --quiet --no-renames "$(BASE)" -- "$$@"; then \
+		targets=$$(lake_scope) || exit; \
+		$(check-scope-paths); \
+	fi; \
+fi
+endef
+
 # Print CHECK_TARGETS, narrowed to what the change from BASE can affect when BASE is set.
 scope:
 	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)" -- $(SCOPE_FULL); then \
@@ -304,7 +322,8 @@ scope:
 					*[!a-zA-Z0-9_./-]*) echo 'invalid fixture path' >&2; exit 1 ;; esac; \
 				set -- "$$@" "+$${path%.lean}"; \
 			done; \
-			targets=$$(cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- "$$@" $(CHECK_TARGETS)) || exit; \
+			lake_scope() { cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- "$$@" $(CHECK_TARGETS); }; \
+			targets=$$(lake_scope "$$@") || exit; \
 			probes=" $$* "; set -f; set -- $$targets; \
 			while [ "$$#" -ne 0 ]; do \
 				case "$$probes" in \
@@ -313,7 +332,8 @@ scope:
 				esac; \
 			done; \
 			targets=$$*; \
-			case " $$targets " in */*) echo "unexpected path in scope" >&2; exit 1 ;; esac; \
+			$(check-scope-paths); \
+			$(preserve_asset_scope); \
 		fi; \
 		if ! git diff --quiet "$(BASE)" -- $(X86_ABI_TESTS); then \
 			case " $$targets " in *" Silmaril "*|*" +Silmaril.X86.ABI "*) ;; \

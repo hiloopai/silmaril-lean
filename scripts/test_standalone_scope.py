@@ -126,6 +126,30 @@ class StandaloneScope(unittest.TestCase):
         (self.root / leaf).unlink()
         self.assertCountEqual(self.select().split(), targets.split())
 
+    def test_probe_include_cannot_hide_full_fallback(self):
+        full = self.command("make", "-s", "scope")
+        for fixture, asset in ((LOOP, "tests/semantics/tla-quint/CallSpec.tla"),
+                               ("tests/numeric/daylight-saving/Regression.lean",
+                                "tests/numeric/daylight-saving/Dublin-2025.tzif")):
+            with self.subTest(asset=asset):
+                for path in (fixture, asset):
+                    (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(ROOT / path, self.root / path)
+                self.command("git", "add", ".")
+                self.base = self.command("git", "write-tree")
+                self.assertEqual(self.select(asset), full)
+                self.assertEqual(self.select(KEY), full)
+
+    def test_newly_reachable_import_keeps_owner_and_asset_fallback(self):
+        (self.root / WASM).write_text("module\nimport Side\n")
+        (self.root / "Side.lean").write_text('module\ndef value := include_str "side.txt"\n')
+        self.command("git", "add", ".")
+        self.base = self.command("git", "write-tree")
+        # No ordinary Lake target imports Side. A pure edit must still
+        # select the fixture. Its untracked data is unknown to that graph.
+        self.assertEqual(self.select("Side.lean"), "+Silmaril.Wasm.Execution.Core.GlobalProfile.Thms")
+        self.assertEqual(self.select("side.txt"), self.command("make", "-s", "scope"))
+
     def test_data_only_and_mixed_import_keep_library_and_fixture(self):
         records = "silmaril/logic-graph/hets.toml"
         loader = "Silmaril/LogicGraph/Hets/Defs.lean"

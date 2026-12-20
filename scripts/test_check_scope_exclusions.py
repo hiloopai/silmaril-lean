@@ -462,6 +462,8 @@ class RepositoryExclusions(unittest.TestCase):
         make = re.sub(r"^(ecmascript-differential|html-browser-conformance):\n\t.*", "", make, flags=re.M)
         refs = {p.rstrip("/") for line in make.splitlines() if not line.startswith(("#", "SCOPE_EXCLUDE"))
                 for p in re.findall(r"(?<![\w./-])tests/[\w./-]+", line)}
+        # The daylight-saving regression embeds these files with include_bytes.
+        refs.add("tests/numeric/daylight-saving/*.tzif")
         # tla-import-check reads the models and checksum sets, not the oracle generators.
         quint = "tests/semantics/tla-quint"
         refs.discard(quint)

@@ -15,6 +15,7 @@ lean:
   - 'tests/formats/sqlite-*/*.lean'
   - 'tests/formats/tzif/database/**'
   - 'tests/languages/python/**/*.lean'
+  - 'tests/numeric/daylight-saving/*.tzif'
   - 'tests/ssa/LetIterPackingImports/**/*.lean'
   # Check drivers, their input directories and pinned fixtures.
   - 'tests/acl2/check_{dependencies,closure_dependencies,frontier_dependencies,logical_schema,pure_helpers}.py'
