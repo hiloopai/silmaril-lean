@@ -101,6 +101,82 @@ class StandaloneScope(unittest.TestCase):
         (self.root / WRITER).unlink()
         self.assertIn("sqlite_write_profile_tests", self.select().split())
 
+    def test_transitive_import_survives_pruning_once_in_both_modes(self):
+        leaf = "Silmaril/SSA/Leaf.lean"
+        middle = "Silmaril/SSA/Middle.lean"
+        outer = "Silmaril/SSA/Outer.lean"
+        for name, header in ((leaf, ""), (middle, "public import Silmaril.SSA.Leaf"),
+                             (outer, "import Silmaril.SSA.Middle"),
+                             (WASM, "public meta import Silmaril.SSA.Middle"),
+                             (SQLAR, "import all Silmaril.SSA.Middle")):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("module\n" + header + "\n")
+        self.command("git", "add", ".")
+        self.base = self.command("git", "write-tree")
+        self.assertEqual(self.select(), "")
+        targets = self.select(leaf)
+        self.assertEqual(targets.split(), ["+Silmaril.SSA.Outer", "sqlar-lean",
+                                           "+Silmaril.Wasm.Execution.Core.GlobalProfile.Thms"])
+        for jobs in (2, 4):
+            plan = self.plan(targets, "CHECK_JOBS=" + str(jobs), "check")
+            for fixture in (WASM, "tests/formats/sqlar/reference.sh"):
+                self.assertEqual(plan.count(fixture), 1)
+        self.assertCountEqual(self.select(WASM).split(), targets.split())
+        (self.root / leaf).unlink()
+        self.assertCountEqual(self.select().split(), targets.split())
+
+    def test_data_only_and_mixed_import_keep_library_and_fixture(self):
+        records = "silmaril/logic-graph/hets.toml"
+        loader = "Silmaril/LogicGraph/Hets/Defs.lean"
+        for name in (records, loader):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("")
+        (self.root / WASM).write_text("module\nimport Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests\n")
+        (self.root / SQLAR).write_text("module\nimport Silmaril.LogicGraph.Hets.Defs\n")
+        self.command("git", "add", ".")
+        self.base = self.command("git", "write-tree")
+        data = self.select(records).split()
+        self.assertEqual(data, ["+Silmaril.LogicGraph.Hets.Defs", "sqlar-lean"])
+        mixed = self.select(KEY).split()
+        self.assertCountEqual(mixed, data + ["+Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests",
+                                              "+Silmaril.Wasm.Execution.Core.GlobalProfile.Thms"])
+
+    def test_shared_scratch_fixture_reaches_both_checks(self):
+        path = self.root / "examples/sqlite-source-spec/SqliteSourceSpec/Checks.lean"
+        path.parent.mkdir(parents=True)
+        path.write_text("module\nimport Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests\n")
+        self.command("git", "add", ".")
+        self.base = self.command("git", "write-tree")
+        plan = self.plan(self.select(KEY), "check-integrations-tools")
+        self.assertIn("examples/sqlite-source-spec/check.sh", plan)
+        self.assertIn("examples/sqlite-named-bag/check.sh", plan)
+
+    def test_full_fallback_has_no_scope_probes(self):
+        full = self.command("make", "-s", "scope")
+        self.assertEqual(self.select("lakefile.toml"), full)
+
+    def test_unknown_and_misordered_paths_are_not_build_targets(self):
+        tool = self.root / "cov-lake-cache"
+        for answer in ("+tests/Unknown", "+Silmaril.Foo +" + WASM[:-5]):
+            tool.write_text('#!/bin/sh\necho "' + answer + '"\n')
+            tool.chmod(0o755)
+            result = subprocess.run(["make", "-s", "scope", "BASE=" + self.base],
+                                    cwd=self.root, env=dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}"),
+                                    text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("unexpected path in scope", result.stderr)
+
+    def test_cast_only_and_full_explorer_each_run_the_probe_once(self):
+        activation = "+Silmaril.Compiler.C.Sem.C2Activation.Defs"
+        for jobs in (2, 4):
+            for other in ("", " +CompilesToExamples.Explorer.Rows"):
+                plan = self.plan(activation + other, "CHECK_JOBS=" + str(jobs), "check")
+                self.assertEqual(plan.count("tools/compiler-explorer/check.sh"), bool(other))
+                self.assertEqual(plan.count("tools/compiler-explorer/field-cast-runtime/check.sh"),
+                                 not other)
+
     def test_groups_are_in_the_scope_table(self):
         groups = self.command("make", "-s", "groups", "--eval=groups:;@echo "
                               "$(sort $(filter %-fixtures,$(.VARIABLES))) && "

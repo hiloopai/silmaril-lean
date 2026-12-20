@@ -197,34 +197,72 @@ fixture-owner = $(1)) target=$(firstword $(2)) ;;
 FIXTURE_GROUPS := redis time ssa-registry lambda-ssa formats profiles brookes wasm-component wasm-lift \
 	entry policy operational python python-runs wasm storeld
 
+# Suites invoked by a script, loop or dedicated recipe. Use the same owners
+# for direct edits/deletions and for changes to imports read by a fixture.
+define suite-inputs
+$(call $(1),benchmarks/json-kernel-bench/JsonFixture.lean,+Silmaril.Formats.JsonDemo.KParser.Defs)
+$(call $(1),examples/sqlite-named-bag/SqliteNamedBag.lean,$(SQLITE_NAMED_BAG_TARGET))
+$(call $(1),examples/sqlite-source-spec/SqliteSourceSpec/Checks.lean,$(firstword $(SQLITE_SOURCE_SPEC_TARGETS)) $(SQLITE_NAMED_BAG_TARGET))
+$(call $(1),examples/sqlite-source-spec/SqliteSourceSpec/Negative.lean,$(firstword $(SQLITE_SOURCE_SPEC_TARGETS)))
+$(call $(1),examples/sqlite-source-spec/SqliteSourceSpec/Timeout.lean,$(SQLITE_TIMEOUT_SOURCE_TARGET))
+$(call $(1),tools/sqlite-diagnostic-predicates/DiagnosticPredicateResults.lean,$(firstword $(SQLITE_DIAGNOSTIC_PREDICATE_TARGETS)) $(SQLITE_NAMED_BAG_TARGET))
+$(call $(1),tools/sqlite-leaf-bundle/SqliteLeafBundleChecks.lean,+Silmaril.Elf.LeafBundle.Thms)
+$(call $(1),tools/sqlite-lemon/normalization-order.lean,$(SQLITE_LEMON_LOGICAL_TARGET))
+$(call $(1),tools/sqlite-pure-leaf/Checks.lean,+Silmaril.X86.PureLeaf.Thms)
+$(call $(1),tools/sqlite-pure-leaf/PosixError.lean,+Silmaril.X86.PureLeaf.CFG.Thms)
+$(call $(1),tools/sqlite-pure-leaf/Timeout.lean,+Silmaril.X86.PureLeaf.Thms)
+$(call $(1),tests/automata/life-universality/Audit.lean,+Silmaril.Automata.CA.Life.Universality.Thms)
+$(call $(1),tests/formats/sqlite-split-leaf/SplitLeaf.lean,+Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.Thms)
+$(call $(1),tests/acl2/CheckPackageRecursion.lean,+Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms)
+$(call $(1),tests/acl2/Check*.lean,+Silmaril.ProofFormats.ACL2.Packages.Defs)
+$(call $(1),tests/formats/arrow-ipc/Axioms.lean,arrow_ipc_metadata_tests)
+$(call $(1),tests/formats/DatetimeInterop.lean,+Silmaril.Formats.DatetimeInterop.Thms)
+$(call $(1),tests/formats/sqlite-shell/SqliteWriteProfile.lean,sqlite_write_profile_tests)
+$(call $(1),tests/formats/sqlar/*.lean,sqlar-lean)
+$(call $(1),tests/formats/sqlite-vacuum/Snapshot.lean,sqlite_vacuum_lean)
+$(call $(1),tests/formats/sqlite-virtual-table/*.lean,+Silmaril.Formats.Sqlite.VirtualTable.Backed.Thms)
+$(call $(1),tests/logic/abstraction/*.lean,+Silmaril.Logic.Abstraction)
+$(call $(1),tests/semantics/tla-acp-source-acceptance/*.lean,+Silmaril.Logic.Temporal.TLA.DataBridge.Thms)
+$(call $(1),tests/semantics/tla-collection-binders/*.lean,+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs)
+$(call $(1),tests/semantics/tla-integer-source/*.lean,+Silmaril.Logic.Temporal.TLA.DataElab.IntegerSource.Defs)
+$(call $(1),tests/semantics/tla-named-functions/*.lean,+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms)
+$(call $(1),tests/semantics/tla-parser/*.lean,+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs)
+$(call $(1),tests/semantics/tla-quint/*.lean,+Silmaril.Logic.Temporal.TLA.Import.Defs)
+$(call $(1),tests/semantics/tla-real-source/*.lean,+Silmaril.Logic.Temporal.TLA.DataElab.RealSource.Thms)
+$(call $(1),tests/semantics/tla-sequence-source/*.lean,+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms)
+$(call $(1),tests/semantics/tla-temporal-source/*.lean,+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms)
+$(call $(1),tests/wasm/binaryen-intrinsic/*.lean,+Silmaril.Wasm.Binaryen.Intrinsic.Observations.Thms)
+$(call $(1),tests/ssa/RVSDG.lean,+Silmaril.SSA.RVSDG.Thms)
+$(call $(1),tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean,+Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Categorical.Wires.Thms)
+$(call $(1),tests/ssa/RVSDGLambdaSSASerialCuts.lean,+Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Serial.Recognize.Thms)
+$(call $(1),tests/ssa/RVSDGLambdaSSALoopDiamond.lean,+Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.LoopDiamond.Reverse.Thms)
+$(call $(1),tests/x86/abi-linux/Contract.lean,+Silmaril.X86.ABI)
+$(call $(1),tests/x86/abi-linux/Regression.lean,+Silmaril.X86.ABI)
+$(call $(1),tests/x86/abi-indexed/Axioms.lean,+Silmaril.X86.ABI)
+$(call $(1),tools/compiler-explorer/field-cast-runtime/Probe.lean,$(FIELD_CAST_TARGET))
+endef
+
+# The pinned selector accepts explicit +module roots even for files outside
+# library globs. Affected explicit roots survive pruning of intermediate
+# library modules. Use slashes for these scope-only roots so they cannot collide
+# with an ordinary dotted +module that Lake selected for the strict build.
+# The Check*.lean pattern includes the separately owned recursion test.
+# SQLAR's Spelling.lean is not read by its reference checks.
+fixture-path = $(1)
+fixture-inputs = $(foreach g,$(FIXTURE_GROUPS),$(call $(g)-fixtures,fixture-path)) \
+	$(call suite-inputs,fixture-path)
+suite-owners = $(1)) target='$(2)' ;;
+
 # Both scope and the proof-only shortcut use this lookup. Read complete
 # paths, including deletions, without expanding glob characters in the diff.
 define fixture_owners
 while IFS= read -r input; do \
 	case "$$input" in \
 		$(strip $(foreach g,$(FIXTURE_GROUPS),$(call $(g)-fixtures,fixture-owner))) \
-		tests/acl2/CheckPackageRecursion.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms ;; \
-		tests/acl2/Check*.lean) target=+Silmaril.ProofFormats.ACL2.Packages.Defs ;; \
-		tests/formats/arrow-ipc/Axioms.lean) target=arrow_ipc_metadata_tests ;; \
-		tests/formats/DatetimeInterop.lean) target=+Silmaril.Formats.DatetimeInterop.Thms ;; \
+		$(strip $(call suite-inputs,suite-owners)) \
 		$(SQLITE_SHELL_MEMORY)) target='sqlite_lean sqlite_write_profile_tests' ;; \
 		$(foreach f,$(SQLITE_SHELL_HELPERS),$(call fixture-owner,$(f),sqlite_lean)) \
 		$(LOGIC_GRAPH_PROBE)) target=+Silmaril.LogicGraph.Hets.Defs ;; \
-		tests/formats/sqlite-shell/SqliteWriteProfile.lean) target=sqlite_write_profile_tests ;; \
-		tests/formats/sqlar/*.lean) target=sqlar-lean ;; \
-		tests/formats/sqlite-vacuum/Snapshot.lean) target=sqlite_vacuum_lean ;; \
-		tests/formats/sqlite-virtual-table/*.lean) target=+Silmaril.Formats.Sqlite.VirtualTable.Backed.Thms ;; \
-		tests/logic/abstraction/*.lean) target=+Silmaril.Logic.Abstraction ;; \
-		tests/semantics/tla-acp-source-acceptance/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataBridge.Thms ;; \
-		tests/semantics/tla-collection-binders/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs ;; \
-		tests/semantics/tla-integer-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.IntegerSource.Defs ;; \
-		tests/semantics/tla-named-functions/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms ;; \
-		tests/semantics/tla-parser/*.lean) target=+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs ;; \
-		tests/semantics/tla-quint/*.lean) target=+Silmaril.Logic.Temporal.TLA.Import.Defs ;; \
-		tests/semantics/tla-real-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.RealSource.Thms ;; \
-		tests/semantics/tla-sequence-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms ;; \
-		tests/semantics/tla-temporal-source/*.lean) target=+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms ;; \
-		tests/wasm/binaryen-intrinsic/*.lean) target=+Silmaril.Wasm.Binaryen.Intrinsic.Observations.Thms ;; \
 		scripts/elf-reader/gen.sh|scripts/elf-reader/test-pages.sh) target=elf-pages ;; \
 		scripts/check-python-finite-numeric-equality.py|scripts/check-python-mixed-finite-addition.py) target=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms ;; \
 		scripts/check-sqlite-translation-record.py) target=+Silmaril.Elf.Corpus.SqliteTranslationRecord.Checks ;; \
@@ -240,10 +278,10 @@ fixture-owners:
 
 # Keep all Lake targets and add each required owner once.
 define scope_fixtures
-if [ "$$targets" != "$(CHECK_TARGETS)" ]; then \
-	changed=$$(git diff --no-renames --name-only "$(BASE)" -- 'tests/*.lean' 'examples/*.lean' 'tools/*.lean' scripts $(SQLITE_SHELL_HELPERS) $(SQLITE_SHELL_MEMORY)) || exit; \
-	if [ -n "$$changed" ]; then \
-		owners=$$(printf '%s\n' "$$changed" | $(fixture_owners)) || exit; \
+if [ "$$targets" != "$(strip $(CHECK_TARGETS))" ]; then \
+	changed=$$(git diff --no-renames --name-only "$(BASE)" -- 'benchmarks/*.lean' 'tests/*.lean' 'examples/*.lean' 'tools/*.lean' scripts $(SQLITE_SHELL_HELPERS) $(SQLITE_SHELL_MEMORY)) || exit; \
+	if [ -n "$$changed$$affected" ]; then \
+		owners=$$(printf '%s\n' "$$changed" $$affected | $(fixture_owners)) || exit; \
 		for target in $$owners; do \
 			case " $$targets " in *" $$target "*) ;; *) targets="$${targets:+$$targets }$$target" ;; esac; \
 		done; \
@@ -257,8 +295,25 @@ scope:
 		targets=$$($(PYTHON) -I scripts/check-scope-exclusions.py \
 			$(if $(filter cexplorer-export,$(CHECK_TARGETS)),--explorer-base "$(BASE)") \
 			$(addprefix --allow ,$(SCOPE_EXCLUDE_ALLOW)) -- $(SCOPE_EXCLUDE)) || exit; \
+		affected=; \
 		if [ -z "$$targets" ]; then \
-			targets=$$(cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS)) || exit; \
+			set --; \
+			for path in $(filter-out tests/acl2/CheckPackageRecursion.lean,$(sort $(fixture-inputs))); do \
+				[ -f "$$path" ] || continue; \
+				case "$$path" in tests/formats/sqlar/Spelling.lean) continue ;; \
+					*[!a-zA-Z0-9_./-]*) echo 'invalid fixture path' >&2; exit 1 ;; esac; \
+				set -- "$$@" "+$${path%.lean}"; \
+			done; \
+			targets=$$(cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- "$$@" $(CHECK_TARGETS)) || exit; \
+			probes=" $$* "; set -f; set -- $$targets; \
+			while [ "$$#" -ne 0 ]; do \
+				case "$$probes" in \
+					*" $$1 "*) affected="$$affected $${1#+}.lean"; shift ;; \
+					*) break ;; \
+				esac; \
+			done; \
+			targets=$$*; \
+			case " $$targets " in */*) echo "unexpected path in scope" >&2; exit 1 ;; esac; \
 		fi; \
 		if ! git diff --quiet "$(BASE)" -- $(X86_ABI_TESTS); then \
 			case " $$targets " in *" Silmaril "*|*" +Silmaril.X86.ABI "*) ;; \
@@ -529,6 +584,7 @@ EXPLORER_EVIDENCE_ROOTS := CompilesToExamples.CompactLayout.Checks \
 	$(addprefix CompilesToExamples.Explorer.,Blocks Builds C2C.Elaborates C2C.Runs Code Compact.Core Decompiled Rows TypeError) \
 	Silmaril.Compiler.Explorer.Det.Thms Silmaril.Compiler.Explorer.Text.Thms \
 	Silmaril.Project.Shapes.CompilesTo.Explorer.Thms
+FIELD_CAST_TARGET := +Silmaril.Compiler.C.Sem.C2Activation.Defs
 EXPLORER_CHECK := $(filter cexplorer-export CompilesToExamples $(addprefix +,$(EXPLORER_EVIDENCE_ROOTS)),$(CHECK_TARGETS))
 # The incremental probe reads pending.toml through Hets.Defs.
 LOGIC_GRAPH_CHECK := $(filter SilmarilLogicGraphData +Silmaril.LogicGraph.Hets.Defs,$(CHECK_TARGETS))
@@ -1044,8 +1100,10 @@ check-integrations-release-core:
 	$(if $(filter storeld-preflight,$(CHECK_TARGETS)),bash tools/storeld-preflight/tests/offline.sh .lake/build/bin/storeld-preflight)
 	$(call storeld-fixtures,check-fixture)
 
+# check.sh already runs this probe when the evidence suite is selected.
 check-integrations-explorer:
 	$(if $(EXPLORER_CHECK),$(MAKE) compiler-explorer-check)
+	$(if $(EXPLORER_CHECK),,$(if $(filter $(FIELD_CAST_TARGET),$(CHECK_TARGETS)),LAKE="$(LAKE)" tools/compiler-explorer/field-cast-runtime/check.sh))
 
 .PHONY: sqlite-lemon-check
 sqlite-lemon-check:
