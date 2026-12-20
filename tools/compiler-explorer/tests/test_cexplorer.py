@@ -21,6 +21,7 @@ import struct
 import tempfile
 import threading
 import unittest
+from contextlib import closing
 from unittest.mock import patch
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -476,11 +477,19 @@ class Project(Base):
     """The adapter to a `sil project` database, on the real schema: the golden database of
     tools/silmaril-project/tests/project/ok, plus the rows of one build."""
 
+    @classmethod
+    def setUpClass(cls):
+        # Preserve the SQL transaction boundaries because evidence hashes the file.
+        tmp = cls.enterClassContext(tempfile.TemporaryDirectory())
+        cls.golden = pathlib.Path(tmp) / "project.sqlite"
+        sql = ROOT / "tools" / "silmaril-project" / "tests" / "project" / "ok" / "project.sql"
+        with closing(sqlite3.connect(cls.golden)) as db:
+            db.executescript(sql.read_text())
+
     def project_db(self, edit=None) -> pathlib.Path:
         path = self.tmp / "project.sqlite"
+        shutil.copyfile(self.golden, path)
         pdb = sqlite3.connect(path)
-        pdb.executescript((ROOT / "tools" / "silmaril-project" / "tests" / "project" / "ok" /
-                           "project.sql").read_text())
         m = json.loads(STRAIGHT_O0.read_bytes())
         fn = m["lean"]["vars"]["fn"]
         edges = {e["id"]: e for e in m["edges"]}
