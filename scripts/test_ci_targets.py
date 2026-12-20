@@ -197,6 +197,67 @@ class MakeScopeTests(unittest.TestCase):
         self.assertIn(f'elif [ -n "{self.ROOT}" ]; then', plan)
         self.assertIn(f": build --wfail {self.ROOT}", plan)
 
+    def test_cerberus_runtime_selection_and_failure(self):
+        # Import edits put the affected consumers in scope, in Lake's order.
+        scope = ("+Silmaril.Cerberus.Core.Thms +tests.cerberus.ShiftRuntime "
+                 "+tests.cerberus.NullPointerEquality +tests.cerberus.ShiftRuntime")
+        for fragment in (None, ci.PROVE_CHECK_MAKEFILE):
+            plan = self.check_plan(scope, fragment=fragment)
+            self.assertIn("lean -DwarningAsError=true --run", plan)
+            self.assertEqual(re.findall(r"tests/cerberus/(\w+)\.lean", plan),
+                             ["NullPointerEquality", "ShiftRuntime"])
+            self.assertNotIn("ci_cjson_", plan)
+        # A successful build is insufficient. A failing runtime must fail Make.
+        result = subprocess.run(
+            ["make", "check-runtime-cerberus", f"CHECK_TARGETS={scope}", "LAKE=false"],
+            cwd=HERE.parent, capture_output=True, text=True,
+        )
+        self.assertIn("--run", result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_cerberus_modules_cover_the_library_recipe_once(self):
+        def runtime(targets):
+            return subprocess.check_output(
+                ["make", "-n", "check-runtime-cerberus", f"CHECK_TARGETS={targets}"],
+                cwd=HERE.parent, text=True,
+            )
+        modules = (HERE.parent / "tests" / "cerberus").glob("*.lean")
+        scope = " ".join(f"+tests.cerberus.{p.stem}" for p in modules)
+        full = runtime("CerberusTests")
+        self.assertEqual(runtime(scope), full)
+        self.assertEqual(runtime(f"CerberusTests {scope}"), full)
+        self.assertEqual(runtime("+tests.cerberus.BmcAsserted"), runtime(""))
+
+    def test_cerberus_native_consumer_and_companions_run_once(self):
+        module, exe = "+tests.cerberus.CjsonArrayItemMachine", "ci_cjson_array_item_machine"
+        for scope in (module, exe, f"{module} {exe}"):
+            plan = self.check_plan(scope, fragment=ci.PROVE_CHECK_MAKEFILE)
+            self.assertEqual(re.findall(r"\.lake/build/bin/(ci_cjson_\w+)", plan), [exe])
+            self.assertEqual(f": build --wfail {exe}" in plan, scope == module)
+            self.assertEqual(plan.count("check_cjson_array_item_native.py"), 1)
+            self.assertEqual(plan.count("check_cjson_array_item_inputs.py"), 1)
+            self.assertNotIn("tests/cerberus/", plan)
+
+    def test_cerberus_oracle_replays_selected_executable(self):
+        exe = "ci_cerberus_parameter_call"
+        plan = self.check_plan(f"{exe} {exe}", fragment=ci.PROVE_CHECK_MAKEFILE)
+        self.assertEqual(re.findall(r"\.lake/build/bin/(ci_cerberus_\w+)", plan), [exe])
+        self.assertIn("oracle/call-id/core.sexp.gz", plan)
+        # The genuine oracle retains the complete replay. Build only missing siblings.
+        siblings = subprocess.check_output(
+            ["make", "-s", "check-prebuild", "LAKE=echo", "CHECK_JOBS=4",
+             f"CHECK_TARGETS=ci_cerberus_genuine_oracle {exe}"], cwd=HERE.parent, text=True,
+        )
+        self.assertIn("build --wfail ci_cerberus_elaboration_oracle ci_cerberus_integer_cast", siblings)
+        self.assertNotIn(exe, siblings)
+        standalone = subprocess.check_output(
+            ["make", "-n", "cerberus-oracle", "CHECK_TARGETS="], cwd=HERE.parent, text=True,
+        )
+        replays = re.findall(r"\.lake/build/bin/ci_cerberus_\w+", standalone)
+        self.assertEqual(len(set(replays)), 4)
+        genuine = self.check_plan(f"ci_cerberus_genuine_oracle {exe}")
+        self.assertEqual(re.findall(r"\.lake/build/bin/ci_cerberus_\w+", genuine), replays)
+
     def test_verified_handoff_shares_the_check_recipe(self):
         ordinary = self.check_plan(self.ROOT)
         hosted = self.check_plan(self.ROOT, fragment=ci.PROVE_CHECK_MAKEFILE)

@@ -363,7 +363,7 @@ check:
 	elif [ -n "$(strip $(CHECK_BUILD_TARGETS))" ]; then \
 		$(LAKE) build --wfail $(CHECK_BUILD_TARGETS); \
 	fi
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) build --wfail ci_cjson_array_size_context ci_cjson_array_item_context ci_cjson_array_item_machine)
+	$(if $(CJSON_BUILD),$(LAKE) build --wfail $(CJSON_BUILD))
 	$(MAKE) check-prebuild
 	$(if $(and $(CHECK_GROUPS_SPLIT),$(MULTIPART_JSONL_CHECK)),$(MAKE) multipart-jsonl-build)
 	$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(strip $(CHECK_GROUPS))
@@ -639,34 +639,43 @@ check-runtime-tla:
 		+Silmaril.Logic.Temporal.TLA.DataElab.WriteThroughCache.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-temporal-source/check.py)
 	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.Import.% +Silmaril.Logic.Temporal.TLA.Surface.Parser.% +Silmaril.Logic.Temporal.TLA.Elaborator.% +Silmaril.Logic.Temporal.TLA.SortConstraints.% +Silmaril.Proofs.Logic.Temporal.TLA.SortConstraints +Silmaril.Logic.Temporal.TLA.SortInference.% +Silmaril.Proofs.Logic.Temporal.TLA.SortInference +Silmaril.Logic.Temporal.TLA.Kernel.% +Silmaril.Logic.Temporal.TLA.Encoding.% +Silmaril.Proofs.Logic.Temporal.TLA.Encoding +Silmaril.Logic.Temporal.TLA.PassReference.% +Silmaril.Proofs.Logic.Temporal.TLA.PassReference +Silmaril.Proofs.Logic.Temporal.TLA.PassReference.% +Silmaril.Formats.Sqlite.Commit.%,$(CHECK_TARGETS)),$(MAKE) tla-import-check)
 
+# Lake narrows a library to its affected +Module consumers, including importers.
+# Filter the recipe's own ordered fixtures; most CerberusTests modules have no main.
+cerberus-selected = $(strip $(foreach s,$(1),$(if $(filter CerberusTests +tests.cerberus.$(s),$(CHECK_TARGETS)),$(s))))
+cerberus-batch = $(if $(1),$(LAKE) env /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh $(1:%=tests/cerberus/%.lean))
+cerberus-run = $(call cerberus-batch,$(call cerberus-selected,$(1)))
+cerberus-observe = $(if $(call cerberus-selected,$(1)),$(LAKE) env lean -DwarningAsError=true tests/cerberus/$(1).lean)
+cerberus-native = $(if $(filter CerberusTests +tests.cerberus.$(1) $(2),$(CHECK_TARGETS)),$(2))
+CJSON_SIZE := $(call cerberus-native,CjsonArraySizeContext,ci_cjson_array_size_context)
+CJSON_ITEM := $(call cerberus-native,CjsonArrayItemContext,ci_cjson_array_item_context)
+CJSON_MACHINE := $(call cerberus-native,CjsonArrayItemMachine,ci_cjson_array_item_machine)
+CJSON_BINARIES := $(strip $(CJSON_SIZE) $(CJSON_ITEM) $(CJSON_MACHINE))
+# Scope includes the executables. A manual +Module selection may need to build one.
+CJSON_BUILD := $(if $(filter CerberusTests,$(CHECK_TARGETS)),$(CJSON_BINARIES),$(filter-out $(CHECK_TARGETS),$(CJSON_BINARIES)))
+CJSON_ITEM_CHECK := $(or $(CJSON_ITEM),$(CJSON_MACHINE),$(call cerberus-selected,CjsonArrayItemObservation))
+
 check-runtime-cerberus:
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh \
-		tests/cerberus/NullPointerEquality.lean tests/cerberus/BitwiseRuntime.lean \
-		tests/cerberus/MemberRuntime.lean tests/cerberus/ShiftRuntime.lean \
-		tests/cerberus/CjsonPredicateContext.lean tests/cerberus/GnuDefaultVisibility.lean \
-		tests/cerberus/MimallocOsContext.lean tests/cerberus/MimallocOsFlagsContext.lean \
-		tests/cerberus/SqliteBuildQueriesContext.lean tests/cerberus/SqliteGlobalVersionExecution.lean \
-		tests/cerberus/SqliteGlobalVersionMachine.lean tests/cerberus/DarkhttpdLogEncodingContext.lean)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),.lake/build/bin/ci_cjson_array_size_context)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/cerberus/CjsonSuffixContext.lean)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(PYTHON) -I tools/corpus/check_cjson_suffix_native.py)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh \
-		tests/cerberus/CjsonDetachContext.lean tests/cerberus/CjsonDetachMachine.lean)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/cerberus/CjsonArrayItemObservation.lean)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),.lake/build/bin/ci_cjson_array_item_context)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),.lake/build/bin/ci_cjson_array_item_machine)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(PYTHON) -I tools/corpus/check_cjson_array_item_native.py)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/cerberus/CjsonInsertObservation.lean)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh \
-		tests/cerberus/CjsonInsertContext.lean tests/cerberus/CjsonInsertMachine.lean)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(PYTHON) -I tools/corpus/check_cjson_insert_native.py)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(PYTHON) -I tools/corpus/check_cjson_array_item_inputs.py)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/cerberus/CjsonArrayEquivalence.lean)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(PYTHON) -I tools/corpus/check_cjson_array_equivalence_native.py)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/cerberus/CjsonDetachEquivalence.lean)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(PYTHON) -I tools/corpus/check_cjson_detach_equivalence_native.py)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(PYTHON) -I tools/corpus/check_cjson_detach_native.py)
-	$(if $(filter CerberusTests,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true --run tests/cerberus/LoopControl.lean)
+	$(call cerberus-run,NullPointerEquality BitwiseRuntime MemberRuntime ShiftRuntime \
+		CjsonPredicateContext GnuDefaultVisibility MimallocOsContext MimallocOsFlagsContext \
+		SqliteBuildQueriesContext SqliteGlobalVersionExecution SqliteGlobalVersionMachine DarkhttpdLogEncodingContext)
+	$(if $(CJSON_SIZE),.lake/build/bin/$(CJSON_SIZE))
+	$(call cerberus-run,CjsonSuffixContext)
+	$(if $(call cerberus-selected,CjsonSuffixContext),$(PYTHON) -I tools/corpus/check_cjson_suffix_native.py)
+	$(call cerberus-run,CjsonDetachContext CjsonDetachMachine)
+	$(call cerberus-observe,CjsonArrayItemObservation)
+	$(if $(CJSON_ITEM),.lake/build/bin/$(CJSON_ITEM))
+	$(if $(CJSON_MACHINE),.lake/build/bin/$(CJSON_MACHINE))
+	$(if $(CJSON_ITEM_CHECK),$(PYTHON) -I tools/corpus/check_cjson_array_item_native.py)
+	$(call cerberus-observe,CjsonInsertObservation)
+	$(call cerberus-run,CjsonInsertContext CjsonInsertMachine)
+	$(if $(call cerberus-selected,CjsonInsertObservation CjsonInsertContext CjsonInsertMachine),$(PYTHON) -I tools/corpus/check_cjson_insert_native.py)
+	$(if $(CJSON_ITEM_CHECK),$(PYTHON) -I tools/corpus/check_cjson_array_item_inputs.py)
+	$(call cerberus-run,CjsonArrayEquivalence)
+	$(if $(call cerberus-selected,CjsonArrayEquivalence),$(PYTHON) -I tools/corpus/check_cjson_array_equivalence_native.py)
+	$(call cerberus-run,CjsonDetachEquivalence)
+	$(if $(call cerberus-selected,CjsonDetachEquivalence),$(PYTHON) -I tools/corpus/check_cjson_detach_equivalence_native.py)
+	$(if $(call cerberus-selected,CjsonDetachContext CjsonDetachMachine CjsonDetachEquivalence),$(PYTHON) -I tools/corpus/check_cjson_detach_native.py)
+	$(call cerberus-run,LoopControl)
 
 # Theta and interprocedural RVSDG regressions read the prebuilt modules.
 check-runtime-rvsdg:
@@ -740,7 +749,7 @@ check-integrations-ssa:
 	$(if $(filter Silmaril +Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.% +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Axioms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetParIterStructuralLaws.lean)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.ActionScript.% +Silmaril.Proofs.SSA.RVSDG.ActionScript.% +Silmaril.Languages.Rust.ActionScript.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGActionScript)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.OrderedRuntime.% +Silmaril.Proofs.SSA.RVSDG.OrderedRuntime.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGOrderedRuntime)
-	$(if $(filter ci_cerberus_genuine_oracle,$(CHECK_TARGETS)),$(MAKE) cerberus-oracle)
+	$(if $(CERBERUS_REPLAYS),$(MAKE) check-cerberus-oracle)
 	$(if $(filter Silmaril +Silmaril.Wasm.Component.Reference.Validation.FunctionPorts.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Component.Reference.Validation.FunctionPorts.Thms && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/LimeFunctionPorts.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Profiles.Syntax.Components.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Wasm.Component.Reference.Litmus.Thms +Silmaril.Wasm.Sublanguages.Thms +Silmaril.Wasm.Validation.Check.ValidateFinal && $(LAKE) env lean -DwarningAsError=true tests/wasm/profiles/ComponentSyntax.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Component.IntrinsicWiring.Thms +Silmaril.Wasm.Component.IntrinsicWiring.Lift.Thms +Silmaril.Wasm.Component.IntrinsicWiring.Lift.Observation.Thms +Silmaril.Wasm.Component.Reference.DirectLift.Init.Thms +Silmaril.Wasm.Institution.DirectLiftTerminal.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) \
@@ -1174,9 +1183,16 @@ help:
 
 # The Cerberus oracle replays over benchmarks/cerberus-elaboration/oracle (docs/projects/cerberus.md).
 CERBERUS_ORACLE := benchmarks/cerberus-elaboration/oracle
-.PHONY: cerberus-oracle
-cerberus-oracle:
-	.lake/build/bin/ci_cerberus_genuine_oracle $(CERBERUS_ORACLE)
-	.lake/build/bin/ci_cerberus_elaboration_oracle $(CERBERUS_ORACLE)
-	.lake/build/bin/ci_cerberus_integer_cast $(CERBERUS_ORACLE)
-	.lake/build/bin/ci_cerberus_parameter_call $(CERBERUS_ORACLE)/call-id/core.sexp.gz
+CERBERUS_ORACLES := $(filter ci_cerberus_%,$(CERBERUS_TARGETS))
+# Keep the genuine oracle's complete replay, including on a fresh scoped build.
+CERBERUS_REPLAYS := $(if $(filter ci_cerberus_genuine_oracle,$(CHECK_TARGETS)),$(CERBERUS_ORACLES),$(filter $(CERBERUS_ORACLES),$(CHECK_TARGETS)))
+cerberus-replay = $(if $(filter $(1),$(CERBERUS_REPLAYS)),.lake/build/bin/$(1) $(CERBERUS_ORACLE)$(2))
+.PHONY: cerberus-oracle check-cerberus-oracle
+cerberus-oracle: private CERBERUS_REPLAYS := $(CERBERUS_ORACLES)
+check-cerberus-oracle: private CERBERUS_ORACLE_BUILD := $(filter-out $(CHECK_TARGETS),$(CERBERUS_REPLAYS))
+cerberus-oracle check-cerberus-oracle:
+	$(if $(CERBERUS_ORACLE_BUILD),$(CHECK_GROUP_BUILD) $(CERBERUS_ORACLE_BUILD))
+	$(call cerberus-replay,ci_cerberus_genuine_oracle)
+	$(call cerberus-replay,ci_cerberus_elaboration_oracle)
+	$(call cerberus-replay,ci_cerberus_integer_cast)
+	$(call cerberus-replay,ci_cerberus_parameter_call,/call-id/core.sexp.gz)
