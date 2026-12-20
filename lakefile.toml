@@ -494,6 +494,12 @@ supportInterpreter = true
 name = "WasmAutoTests"
 globs = ["tests.wasm.auto.+", "tests.wasm.auto2.+"]
 
+[[lean_lib]]
+name = "WasmIndirectGraphEntryTests"
+srcDir = "tests/wasm/indirect-graph-entry"
+roots = ["Regression", "Nested", "Loop", "LoopResume"]
+leanOptions = { autoImplicit = false, warningAsError = true }
+
 # Check the host-clock and event traces from the datetime falsehoods demo.
 [[lean_lib]]
 name = "DatetimeFalsehoodClockTests"

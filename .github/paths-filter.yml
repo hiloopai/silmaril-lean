@@ -5,6 +5,7 @@ lean:
   - 'benchmarks/**'
   - 'tools/**'
   - 'tests/tools/lean-hdd/**'
+  - 'tests/wasm/indirect-graph-entry/**'
   - 'tests/calculi/blc_turing/**'
   - 'tests/calculi/duoidal/**'
   - 'tests/ssa/RVSDG*.lean'

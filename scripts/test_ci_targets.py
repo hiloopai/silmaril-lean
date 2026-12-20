@@ -274,6 +274,27 @@ class MakeScopeTests(unittest.TestCase):
             self.assertNotIn(path, plan)
             self.assertNotRegex((HERE.parent / path).read_text(), r"#eval\b|\b(?:IO\.|include_str|include_bytes)")
 
+    def test_graph_entry_proofs_use_the_strict_build(self):
+        config = tomllib.loads((HERE.parent / "lakefile.toml").read_text())
+        name = "WasmIndirectGraphEntryTests"
+        library, = (lib for lib in config["lean_lib"] if lib["name"] == name)
+        self.assertEqual(library["srcDir"], "tests/wasm/indirect-graph-entry")
+        self.assertCountEqual(library["roots"], ["Regression", "Nested", "Loop", "LoopResume"])
+        self.assertNotIn("globs", library)
+        self.assertEqual(library["leanOptions"], {"autoImplicit": False, "warningAsError": True})
+        full = subprocess.check_output(["make", "-s", "scope"], cwd=HERE.parent, text=True)
+        self.assertIn(name, full.split())
+        scope = "+Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.GraphEntry.Control.Thms"
+        plan = self.check_plan(scope)
+        self.assertIn(f": {name}", plan)
+        self.assertNotIn(library["srcDir"], plan)
+        self.assertIn("env lean -DautoImplicit=false -DwarningAsError=true "
+                      "tests/wasm/indirect-call-resolution/Regression.lean", plan)
+        runtime = self.check_plan("+Silmaril.Wasm.Execution.Core.MemoryProfile.Thms wasm-opt")
+        self.assertNotIn(name, runtime)
+        self.assertIn("env lean -DwarningAsError=true --run tests/wasm/memory-profile/Regression.lean", runtime)
+        self.assertIn("--report build/wasm-checks.json", runtime)
+
     def test_prebuilt_is_not_a_make_goal(self):
         result = subprocess.run(["make", "-n", "check-prebuilt"], cwd=HERE.parent,
                                 capture_output=True, text=True)

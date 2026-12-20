@@ -34,8 +34,9 @@ find Silmaril -name '*.lean' -print0 | xargs -0 awk '
 # `SilmarilSpecTecMeta`, `SilmarilWasiWit`, `SilmarilWasmProject` and `SilmarilLogicGraphData`
 # (lakefile.toml lists `Silmaril`'s globs because Lake globs cannot exclude).
 python3 -I - <<'PY' || status=1
-import pathlib, tomllib
-libs = {l["name"]: l["globs"] for l in tomllib.load(open("lakefile.toml", "rb"))["lean_lib"]
+import pathlib, re, tomllib
+libraries = tomllib.load(open("lakefile.toml", "rb"))["lean_lib"]
+libs = {l["name"]: l["globs"] for l in libraries
         if l["name"] in ("Silmaril", "SilmarilSpecTec", "SilmarilSpecTecMeta", "SilmarilWasiWit", "SilmarilWasmProject", "SilmarilLogicGraphData")}
 def hit(g, m):
     if g.endswith(".*"): return m == g[:-2] or m.startswith(g[:-1])
@@ -48,6 +49,18 @@ for p in sorted(pathlib.Path("Silmaril").rglob("*.lean")) + [pathlib.Path("Silma
     if len(owners) != 1:
         print(f"error: {p} is matched by {owners or 'no'} library globs in lakefile.toml", file=__import__("sys").stderr)
         bad = 1
+# These Wasm tests can reuse strict builds only while they are proof-only.
+graph, = (lib for lib in libraries if lib["name"] == "WasmIndirectGraphEntryTests")
+directory = pathlib.Path(graph["srcDir"])
+fixtures = [directory / (root + ".lean") for root in graph["roots"]]
+if set(directory.rglob("*.lean")) != set(fixtures):
+    raise SystemExit(f"error: {directory} fixtures differ from the Lake roots")
+effects = re.compile(r"#\w+|\b(?:IO|unsafe|(?:builtin_)?initialize|run_cmd|run_tac|run_elab|"
+                     r"(?:elab|macro)(?:_rules)?|include_str|include_bytes|dbg_trace|logInfo|"
+                     r"set_option|axiom|native_decide)\b")
+for p in fixtures:
+    if match := effects.search(p.read_text()):
+        raise SystemExit(f"error: {p} uses {match[0]} in a proof-only Lake fixture")
 raise SystemExit(bad)
 PY
 # The generated format-language examples are up to date with the format modules (their names
