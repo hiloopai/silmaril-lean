@@ -696,8 +696,12 @@ The driver intentionally omits `module` because the pinned `LeanChecker` is a le
 module; this is an explicit compatibility exception for this leaf only, which no
 library imports. No proof or axiom policy exception applies.
 
-The stock CLI scans every installed olean for each target. The driver resolves those
-paths once; workers call the same kernel operation without repeating discovery.
+The stock CLI scans every installed olean for each target. The driver scans once
+against a completed build. Keep search roots, symlinks and oleans stable through
+replay. For this scan only, the driver uses normalized real paths to rule out
+non-prefix roots. Failed hints never exclude a candidate. Lean still checks directory
+boundaries and derives the module name in search order. Workers call the same
+kernel operation without repeating discovery.
 Separate processes also avoid the pinned multi-target CLI crash observed in CI.
 `tests/test_replay.py` compares stock and driver selection and outcomes on positive,
 unknown, corrupt and malformed-proof fixtures, including the normal-mode import

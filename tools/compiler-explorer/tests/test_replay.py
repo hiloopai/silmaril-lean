@@ -46,20 +46,42 @@ class KernelReplayTests(unittest.TestCase):
         return self.call([self.lean, "-DwarningAsError=true", str(DRIVER)],
                          {**self.env, **mode})
 
-    def test_target_and_descendant_selection_matches_stock(self):
-        stock = self.call([self.checker, "--verbose", "Group", "Group.Child"])
+    def check_selection(self, targets, expected_names):
+        stock = self.call([self.checker, "--verbose", *targets.split()])
         self.assertEqual(stock.returncode, 0, stock.stdout + stock.stderr)
         expected = {line.removeprefix("replaying ") for line in stock.stdout.splitlines()
                     if line.startswith("replaying ")}
-        selected = self.driver(SILMARIL_REPLAY_TARGETS="Group Group.Child")
+        selected = self.driver(SILMARIL_REPLAY_TARGETS=targets)
         self.assertEqual(selected.returncode, 0, selected.stdout + selected.stderr)
         names = selected.stdout.splitlines()
-        self.assertEqual(set(names), {"Group", "Group.Child"})
+        self.assertEqual(set(names), expected_names)
         self.assertEqual(set(names), expected)
         self.assertEqual(len(names), len(set(names)))
         for name in names:
             result = self.driver(SILMARIL_REPLAY_MODULE=name)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        return names
+
+    def test_target_and_descendant_selection_matches_stock(self):
+        self.check_selection("Group Group.Child", {"Group", "Group.Child"})
+
+    def test_first_canonical_root_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            alias = Path(tmp) / "alias"
+            alias.symlink_to(self.root / "Group", target_is_directory=True)
+            missing = Path(tmp) / "missing"
+            # Both walks visit Child.olean. Only the first containing root names it.
+            self.env["LEAN_PATH"] = os.pathsep.join(map(str, [missing, self.root, alias]))
+            self.check_selection("Group", {"Group", "Group.Child"})
+            self.env["LEAN_PATH"] = os.pathsep.join(map(str, [missing, alias, self.root]))
+            names = self.check_selection("Group Child Group", {"Group", "Child"})
+            self.assertEqual(names, ["Child", "Group"])
+            for result in (self.call([self.checker, "Group", "Group.Child"]),
+                           self.driver(SILMARIL_REPLAY_TARGETS="Group Group.Child")):
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Could not find any oleans for: Group.Child",
+                              result.stdout + result.stderr)
 
     def test_unknown_and_corrupt_modules_fail_closed(self):
         (self.root / "Corrupt.olean").write_bytes(b"not an olean")

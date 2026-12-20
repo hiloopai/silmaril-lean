@@ -31,9 +31,18 @@ unsafe def runReplay : IO Unit := do
     if targets.isEmpty then throw <| IO.userError "empty replay targets"
     let sp ← searchPathRef.get
     let paths ← SearchPath.findAllWithExt sp "olean"
+    -- Filter impossible roots in search order. Lean still resolves the file and
+    -- checks directory boundaries. Failed hints must never exclude a root.
+    let roots ← sp.mapM fun root => do
+      let dir ← try pure (← realPathNormalized root).toString catch _ => pure ""
+      pure (root, dir)
     let mut available : List Name := []
     for path in paths do
-      if let some m ← searchModuleNameOfFileName path sp then
+      let candidates ← try
+        let full := (← realPathNormalized path).toString
+        pure <| roots.filterMap fun (root, dir) => if dir.isPrefixOf full then some root else none
+      catch _ => pure sp
+      if let some m ← searchModuleNameOfFileName path candidates then
         available := m :: available
     let mut selected : List Name := []
     for target in targets do
