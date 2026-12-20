@@ -300,8 +300,8 @@ check-scope-paths = case "$$targets" in */*) echo "unexpected path in scope" >&2
 define preserve_asset_scope
 if [ -n "$$affected" ] && [ "$$targets" != "$(strip $(CHECK_TARGETS))" ]; then \
 	set -- . ':(top,glob,exclude)**/*.lean' $(foreach g,$(SCOPE_EXCLUDE),':(top,glob,exclude)'$(g)); \
-	other=$$(git ls-files --others --exclude-standard -- "$$@") || exit; \
-	[ -n "$$other" ] || other=$$(git diff --name-only --no-renames "$(BASE)" -- "$$@") || exit; \
+	other=$$(git diff --name-only --no-renames "$(BASE)" -- "$$@" && \
+		git ls-files --others --exclude-standard -- "$$@") || exit; \
 	if [ -n "$$other" ]; then \
 		targets=$$(lake_scope) || exit; \
 		$(check-scope-paths); \

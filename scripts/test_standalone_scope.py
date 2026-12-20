@@ -19,6 +19,8 @@ SCRIPT = "scripts/check-sqlite-translation-record.py"
 PREDICATES = "tests/semantics/tla-named-functions/CachePredicates.lean"
 KEY = "Silmaril/Logic/ACL2/X86Run/Status/TlbKey/Tests.lean"
 UNUSED = "tests/acl2/BookSource.lean"
+ASSET_PROBE = ('probe:;@affected=fixture; targets=partial; lake_scope() { echo original; }; '
+               '$(preserve_asset_scope); echo "$$targets"')
 
 
 class StandaloneScope(unittest.TestCase):
@@ -156,11 +158,33 @@ class StandaloneScope(unittest.TestCase):
                      self.root.as_uri(), "checkout")
         self.root /= "checkout"
         missing = "?" + self.command("git", "rev-parse", "HEAD^1:tests/semantics/tla-quint/CallSpec.tla")
-        probe = ('probe:;@affected=fixture; targets=partial; lake_scope() { echo original; }; '
-                 '$(preserve_asset_scope); echo "$$targets"')
-        self.assertEqual(self.command("make", "-s", "probe", "BASE=HEAD^1", "--eval=" + probe),
+        self.assertEqual(self.command("make", "-s", "probe", "BASE=HEAD^1", "--eval=" + ASSET_PROBE),
                          "original")
         self.assertIn(missing, self.command("git", "rev-list", "--objects", "--missing=print", "HEAD"))
+
+    def test_asset_guard_accepts_missing_blobs_but_rejects_a_missing_tree(self):
+        asset = "tests/semantics/tla-quint/CallSpec.tla"
+        (self.root / asset).write_text("old asset\n")
+        self.command("git", "update-index", "--add", "--info-only", asset)
+        self.base = self.command("git", "write-tree", "--missing-ok")
+        (self.root / asset).write_text("new asset\n")
+        self.command("git", "add", asset)
+        probe = ["make", "-s", "probe", "--eval=" + ASSET_PROBE]
+        result = subprocess.run([*probe, "BASE=" + self.base], cwd=self.root,
+                                text=True, capture_output=True, check=True)
+        self.assertEqual(result.stdout.strip(), "original")
+        self.assertNotIn("fatal:", result.stderr)
+        if shutil.which("cov-lake-cache"):
+            full = self.command("make", "-s", "scope")
+            self.assertEqual(self.select(), full)
+            self.assertEqual(self.select(KEY), full)
+
+        # An untracked input must not hide an error reading the tracked diff.
+        (self.root / "extra.txt").touch()
+        result = subprocess.run([*probe, "BASE=missing-tree"],
+                                cwd=self.root, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
 
     def test_newly_reachable_import_keeps_owner_and_asset_fallback(self):
         (self.root / WASM).write_text("module\nimport Side\n")
