@@ -751,7 +751,7 @@ endif
 	$(if $(filter arrow_ipc_metadata_tests,$(CHECK_TARGETS)),$(MAKE) arrow-ipc-metadata-check)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-runtime-tla)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Institution.% +Silmaril.Proofs.SSA.RVSDG.Institution.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGInstitution)
-	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.% +Silmaril.Proofs.SSA.RVSDG.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDG.lean)
+	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.% +Silmaril.Proofs.SSA.RVSDG.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.Thms +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Check.Defs && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDG.lean)
 	$(call ssa-registry-fixtures,check-fixture)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Petri.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Petri.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGNestedPetri)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Petri.% +Silmaril.Proofs.SSA.RVSDG.Petri.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGPetri)

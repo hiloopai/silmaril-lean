@@ -244,6 +244,16 @@ class StandaloneScope(unittest.TestCase):
         selected = self.command("make", "-s", "probe", "BASE=" + self.base, "--eval=" + probe)
         self.assertEqual(set(selected.split()), set(entries.values()))
 
+    def test_bare_rvsdg_owner_prebuilds_nested_theta_check(self):
+        owner = "+Silmaril.SSA.RVSDG.Thms"
+        nested = "+Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Check.Defs"
+        for jobs in (2, 4):
+            built = self.command("scripts/check-build-targets.sh", f"CHECK_JOBS={jobs}",
+                                 "CHECK_TARGETS=" + owner, "check-runtime-core").split()
+            self.assertIn(owner, built)
+            self.assertIn(nested, built)
+        self.assertNotIn(nested, self.plan("+Silmaril.SSA.LazyTarget.Thms", "check-runtime-core"))
+
     def test_parent_selects_both_intrinsic_checks_with_strict_prerequisites(self):
         parent = "+Silmaril.Wasm.Execution.Core.Intrinsic.OpSem.Thms"
         plan = self.plan(parent, "check")
