@@ -1,0 +1,158 @@
+"""Exercise the real scope binary and Make plans without building any targets."""
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WASM = "tests/wasm/global-profile/Regression.lean"
+SQLAR = "tests/formats/sqlar/Catalog.lean"
+WRITER = "tests/formats/sqlite-shell/SqliteWriteProfile.lean"
+LOOP = "tests/semantics/tla-quint/CallSpec.lean"
+SCRIPT = "scripts/check-sqlite-translation-record.py"
+PREDICATES = "tests/semantics/tla-named-functions/CachePredicates.lean"
+KEY = "Silmaril/Logic/ACL2/X86Run/Status/TlbKey/Tests.lean"
+UNUSED = "tests/acl2/BookSource.lean"
+
+
+class StandaloneScope(unittest.TestCase):
+    def command(self, *args):
+        return subprocess.check_output(args, cwd=self.root, text=True).strip()
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        for name in ("Makefile", "lean-toolchain", "lakefile.toml", "lake-manifest.json",
+                     "scripts/check-scope-exclusions.py", "scripts/check-build-targets.sh",
+                     "examples/wasm-components/README.md",
+                     WASM, WRITER, SQLAR, LOOP, SCRIPT, UNUSED, PREDICATES, KEY):
+            dest = self.root / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / name, dest)
+        self.command("git", "init", "-q")
+        self.command("git", "add", ".")
+        self.base = self.command("git", "write-tree")
+
+    def select(self, *paths):
+        if not shutil.which("cov-lake-cache"):
+            self.skipTest("Lake scope tool not installed")
+        for name in paths:
+            with (self.root / name).open("a") as stream:
+                stream.write("\n")
+        return self.command("make", "-s", "scope", "BASE=" + self.base)
+
+    def plan(self, targets, *groups):
+        return self.command("make", "-ns", "LAKE=:", "PYTHON=:",
+                            f"SHELL={self.root}/scripts/check-build-targets.sh",
+                            "CHECK_JOBS=4", "CHECK_TARGETS=" + targets, *groups)
+
+    def test_mixed_inputs_keep_the_lake_target_and_standalone_runs(self):
+        targets = self.select(WRITER, WASM, LOOP, SCRIPT)
+        self.assertNotIn("Silmaril", targets.split())
+        self.assertIn("sqlite_write_profile_tests", targets.split())
+        plan = self.plan(targets, "check-runtime-core", "check-runtime-tla",
+                         "check-integrations-tools", "check-integrations-lemon-wasm")
+        for expected in (WASM, 'CallSpec ', 'tests/semantics/tla-quint/$suite.lean', SCRIPT, "sqlite_image_lean",
+                         "tests/formats/sqlite-shell/check.py --writer"):
+            self.assertIn(expected, plan)
+
+    def test_fork_environment_and_prove_arguments_reach_the_consumers(self):
+        # The helpers runner has no cov-lake-cache. Exercise the added recipe
+        # directly with the writer root supplied by Lake in the mixed test.
+        with (self.root / SQLAR).open("a") as fixture:
+            fixture.write("\n")
+        probe = ('probe:;@targets=sqlite_write_profile_tests; '
+                 '$(scope_fixtures); echo "$$targets"')
+        targets = self.command("make", "-s", "probe", "BASE=" + self.base, "--eval=" + probe)
+        self.assertIn("sqlar-lean", targets.split())
+        self.assertNotIn("Silmaril", targets.split())
+        fork = self.command("env", "CHECK_TARGETS=" + targets, "make", "-ns", "check",
+                            "LAKE=:", "PYTHON=:", f"SHELL={self.root}/scripts/check-build-targets.sh")
+        for plan in (fork, self.plan(targets, "check")):
+            self.assertIn("tests/formats/sqlar/reference.sh", plan)
+            self.assertIn("tests/formats/sqlite-shell/check.py --writer", plan)
+
+    def test_shared_indirect_input_keeps_both_drivers(self):
+        targets = self.select(PREDICATES)
+        self.assertNotIn("Silmaril", targets.split())
+        plan = self.plan(targets, "check-runtime-tla")
+        for suite in ("tla-named-functions", "tla-temporal-source"):
+            self.assertIn(f"tests/semantics/{suite}/check.py", plan)
+
+    def test_no_consumer_does_not_widen_scope(self):
+        self.assertEqual(self.select(UNUSED), "")
+
+    def test_removed_or_changed_imports_keep_the_check_and_other_lake_targets(self):
+        first = self.select(WASM, KEY)
+        self.assertIn("+Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests", first.split())
+        self.assertNotIn("Silmaril", first.split())
+        self.assertIn(WASM, self.plan(first, "check"))
+        (self.root / WASM).write_text("import Lean\n")
+        self.assertEqual(self.select(), first)
+        (self.root / WASM).unlink()
+        self.assertEqual(self.select(), first)
+        (self.root / WRITER).unlink()
+        self.assertIn("sqlite_write_profile_tests", self.select().split())
+
+    def test_groups_are_in_the_scope_table(self):
+        groups = self.command("make", "-s", "groups", "--eval=groups:;@echo "
+                              "$(sort $(filter %-fixtures,$(.VARIABLES))) && "
+                              "echo $(sort $(addsuffix -fixtures,$(FIXTURE_GROUPS)))")
+        declared, registered = groups.splitlines()
+        self.assertEqual(declared, registered)
+
+    def test_every_declared_fixture_has_a_concrete_owner_and_runs_for_it(self):
+        # Read the declarations through Make, including new groups and fixtures.
+        query = ("pair = $(1):$(firstword $(2))\n"
+                 "pairs:;@echo $(strip $(foreach g,$(FIXTURE_GROUPS),$(call $(g)-fixtures,pair)))")
+        rows = self.command("make", "-s", "--eval=" + query, "pairs").split()
+        self.assertTrue(rows)
+        entries = dict(row.split(":") for row in rows)
+        self.assertEqual(len(entries), len(rows), "duplicate standalone input")
+        full = self.command("make", "-s", "scope").split()
+        groups = self.command("make", "-s", "CHECK_JOBS=4", "groups",
+                              "--eval=groups:;@echo $(CHECK_RUNTIME_GROUPS) $(CHECK_INTEGRATION_GROUPS)").split()
+        for path, owner in entries.items():
+            self.assertTrue((ROOT / path).is_file(), path)
+            if owner.startswith("+"):
+                module = ROOT / (owner[1:].replace(".", "/") + ".lean")
+                self.assertTrue(module.is_file(), (path, owner))
+            else:
+                self.assertIn(owner, full, path)
+                self.assertNotEqual(owner, "Silmaril", path)
+            self.assertIn(path, self.plan(owner, *groups), owner)
+            dest = self.root / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text("import Lean\n")
+        self.command("git", "add", ".")
+        probe = 'probe:;@targets=; $(scope_fixtures); echo "$$targets"'
+        selected = self.command("make", "-s", "probe", "BASE=" + self.base, "--eval=" + probe)
+        self.assertEqual(set(selected.split()), set(entries.values()))
+
+    def test_parent_selects_both_intrinsic_checks_with_strict_prerequisites(self):
+        parent = "+Silmaril.Wasm.Execution.Core.Intrinsic.OpSem.Thms"
+        plan = self.plan(parent, "check")
+        for name in ("OpSem", "Call"):
+            self.assertIn("tests/wasm/intrinsic-machine/" + name + ".lean", plan)
+        built = self.command("scripts/check-build-targets.sh", "CHECK_JOBS=4",
+                             "CHECK_TARGETS=" + parent, "check-integrations-lemon-wasm").split()
+        self.assertIn("+Silmaril.Wasm.Execution.Core.Intrinsic.Call.Thms", built)
+
+    def test_key_module_selects_its_own_validators(self):
+        targets = self.select(KEY)
+        self.assertIn("+Silmaril.Logic.ACL2.X86Run.Status.TlbKey.Tests", targets.split())
+        self.assertNotIn("tests/acl2/check_tlb_key.py", self.plan("", "check-source"))
+        self.assertIn("tests/acl2/check_tlb_key.py", self.plan(targets, "check-source"))
+
+    def test_full_suite_includes_conditional_tlb_key_validators(self):
+        full = self.command("make", "-s", "scope")
+        plan = self.plan(full, "check-source")
+        for directory in ("tests/acl2", "tools/acl2-x86isa"):
+            self.assertIn(directory + "/check_tlb_key.py", plan)
+
+
+if __name__ == "__main__":
+    unittest.main()
