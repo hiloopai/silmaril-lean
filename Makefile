@@ -719,15 +719,12 @@ tla-import-check:
 		+Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Thms +Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Quote \
 		+Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Thms +Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Quote
 	cd tests/semantics/tla-quint && sha256sum -c SHA256SUMS && sha256sum -c CallFair.sha256
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/semantics/tla-quint/Import.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/Temporal.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/ServiceCycle.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/ServiceCycleApply.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/ServiceCycleSpecApply.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/CallSpec.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/CallSpecFair.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/CallFair.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/semantics/tla-quint/SqliteFileCommit.lean
+	$(LAKE) env /bin/sh -ec '\
+		lean -DautoImplicit=false -DwarningAsError=true --run tests/semantics/tla-quint/Import.lean; \
+		for suite in Temporal ServiceCycle ServiceCycleApply ServiceCycleSpecApply \
+			CallSpec CallSpecFair CallFair SqliteFileCommit; do \
+			lean -DautoImplicit=false -DwarningAsError=true "tests/semantics/tla-quint/$$suite.lean"; \
+		done'
 
 .PHONY: arrow-ipc-metadata-check
 arrow-ipc-metadata-check:
