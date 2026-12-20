@@ -383,16 +383,20 @@ class Lexing(Fixture):
         self.assertEqual(self.found("scope-probe", "[m-z]*", "P/scope-probe"), set())
 
 
-def ci_exclusions(root):
-    """The SCOPE_EXCLUDE globs and SCOPE_EXCLUDE_ALLOW paths `make scope` sees in ci-lean.yml's
-    jobs: the Makefile's, plus the workflow's --eval additions."""
+def workflow_exclusions(root):
     workflow = (root / ".github/workflows/ci-lean.yml").read_text(encoding="utf-8")
 
     def block(key):
         match = re.search(rf"^(\s*){key}: >-\n((?:\1  .*\n)+)", workflow, re.M)
         return " ".join(line.strip() for line in match.group(2).splitlines())
 
-    extra = f"{block('SCOPE_WORKFLOW_EXCLUSIONS')} {block('PYTHON_SOURCE_CHECK_INPUTS')}"
+    return block("SCOPE_WORKFLOW_EXCLUSIONS"), block("PYTHON_SOURCE_CHECK_INPUTS")
+
+
+def ci_exclusions(root):
+    """The SCOPE_EXCLUDE globs and SCOPE_EXCLUDE_ALLOW paths `make scope` sees in ci-lean.yml's
+    jobs: the Makefile's, plus the workflow's --eval additions."""
+    extra = " ".join(workflow_exclusions(root))
     assert extra.startswith("scope: SCOPE_EXCLUDE += "), extra[:40]
     out = subprocess.run(
         ["make", "-s", "-C", str(root), "-f", "Makefile", "-f", "-",
@@ -413,6 +417,22 @@ def makefile_exclusions(root):
 
 class RepositoryExclusions(unittest.TestCase):
     """The exclusions `make scope` uses pass its guard, every allowance still needed."""
+
+    def test_standalone_python_inputs_select_lean(self):
+        root = HERE.parent
+        _, inputs = workflow_exclusions(root)
+        filters = (root / ".github/paths-filter.yml").read_text(encoding="utf-8")
+        lean = re.search(r"^lean:\n((?:  .*\n)+)", filters, re.M)[1]
+        rules = re.findall(r"^  - '([^']+)'$", lean, re.M)
+        self.assertIn("tools/**", rules)
+        self.assertIn("scripts/**", rules)
+        # Guide-only edits need not start Lean. Require literal, status-independent
+        # rules for the remaining inputs: Picomatch's *.lean cannot cross a slash.
+        standalone = [p for p in inputs.split() if not p.startswith(("tools/", "scripts/"))
+                      and not (p.startswith("docs/") and p.endswith(".md"))]
+        for path in standalone:
+            self.assertRegex(path, r"^tests/languages/python/[A-Za-z0-9_./-]+$")
+        self.assertCountEqual(standalone, [p for p in rules if p.startswith("tests/languages/python/")])
 
     def test_ghidra_handoff_exclusions_keep_proofs_and_unknown_inputs(self):
         root = HERE.parent
