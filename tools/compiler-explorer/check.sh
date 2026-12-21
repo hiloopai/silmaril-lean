@@ -17,6 +17,7 @@ LAKE="${LAKE:-lake}"
 PYTHON="${PYTHON:-python3}"
 out="${1:-.lake/compiler-explorer}"
 mkdir -p "$out"
+build_start=$SECONDS
 "$LAKE" build --wfail cexplorer-export Silmaril.Compiler.Explorer.Det.Thms \
   Silmaril.Project.Shapes.CompilesTo.Explorer.Thms CompilesToExamples.Explorer.Builds \
   CompilesToExamples.Explorer.Code CompilesToExamples.Explorer.Rows CompilesToExamples.Explorer.Decompiled \
@@ -25,7 +26,9 @@ mkdir -p "$out"
   CompilesToExamples.Explorer.Compact.Core \
   CompilesToExamples.CompactLayout.Checks \
   Silmaril.Compiler.Explorer.Text.Thms
+cast_start=$SECONDS
 LAKE="$LAKE" tools/compiler-explorer/field-cast-runtime/check.sh
+cast_end=$SECONDS
 regen="$(mktemp -d)"
 replay_pid=
 cleanup() {
@@ -41,6 +44,7 @@ cleanup() {
 trap cleanup EXIT
 # Replay reads the completed build; manifest/exporter checks and temporary negative
 # fixtures do not modify its oleans. Keep all bounded workers and join their verdict.
+foreground_start=$SECONDS
 LAKE="$LAKE" tools/compiler-explorer/replay.sh &
 replay_pid=$!
 "$PYTHON" -I tools/compiler-explorer/fixtures.py manifests --out "$regen" > /dev/null
@@ -52,14 +56,22 @@ if ! diff -r "$regen" examples/compiler-explorer/manifests > /dev/null; then
   exit 1
 fi
 rm -f "$out/explorer.sqlite"
+verify_start=$SECONDS
 LAKE="$LAKE" "$PYTHON" -I tools/compiler-explorer/cexplorer.py verify "$out/explorer.sqlite" \
   examples/compiler-explorer/manifests/*.json
+verify_end=$SECONDS
 "$PYTHON" -I tools/compiler-explorer/cexplorer.py status "$out/explorer.sqlite" > "$out/status.txt"
 if ! diff -u examples/compiler-explorer/expected-status.txt "$out/status.txt"; then
   echo "error: the statuses differ from examples/compiler-explorer/expected-status.txt" >&2
   exit 1
 fi
 "$LAKE" env "$PYTHON" -I tools/compiler-explorer/tests/test_replay.py
+join_start=$SECONDS
 wait "$replay_pid"
 replay_pid=
+join_end=$SECONDS
+# Isolate a broken diagnostic pipe from the verdict and cleanup.
+(printf '\nexplorer-check build_s=%d field_cast_s=%d foreground_s=%d verify_s=%d join_s=%d\n' \
+  "$((cast_start-build_start))" "$((cast_end-cast_start))" "$((join_start-foreground_start))" \
+  "$((verify_end-verify_start))" "$((join_end-join_start))" >&2) || :
 echo "compiler explorer: ok ($(grep -c ' proved ' "$out/status.txt") proved obligations)"

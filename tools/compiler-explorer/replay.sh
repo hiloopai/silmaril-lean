@@ -44,8 +44,10 @@ if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
 fi
 # Fail before launching any workers if discovery fails; never use process
 # substitution here (its exit status would be lost).
+discovery_start=$SECONDS
 selection=$(timeout 1200 env -u SILMARIL_REPLAY_MODULE SILMARIL_REPLAY_TARGETS="${modules[*]}" \
   "$LAKE" env lean -DwarningAsError=true "$driver")
+discovery_end=$SECONDS
 if [ -z "$selection" ]; then
   echo "kernel replay selected no modules" >&2
   exit 1
@@ -106,4 +108,9 @@ done
 for pid in "${pids[@]}"; do
   if ! wait "$pid"; then failed=1; fi
 done
+if (( failed == 0 )); then
+  replay_end=$SECONDS
+  (printf '\nexplorer-replay discovery_s=%d workers_s=%d\n' \
+    "$((discovery_end-discovery_start))" "$((replay_end-discovery_end))" >&2) || :
+fi
 exit "$failed"
