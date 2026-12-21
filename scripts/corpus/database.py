@@ -115,9 +115,9 @@ CREATE TABLE corpus_timings(run_id TEXT PRIMARY KEY, build_id TEXT, stage TEXT N
                 (key, artifact['project'], artifact['version'], artifact['build']['target'], artifact['optimization'],
                  artifact['stripping'], path.name, artifact['sha256'], artifact['path'], artifact['source_id'], artifact['build_id'],
                  json.dumps(artifact), census, json.dumps(sources)))
+            candidates = [s for s in formal if artifact['path'] in s['artifact_sha256']]
             for ordinal, function in enumerate(functions):
-                concrete = [s for s in formal if s.get('function_symbol') == function.get('symbol', function.get('name'))
-                            and artifact['path'] in s['artifact_sha256']
+                concrete = [s for s in candidates if s.get('function_symbol') == function.get('symbol', function.get('name'))
                             and ('function_address' not in s or function['value'] == s['function_address'])
                             and ('function_addresses' not in s or function['value'] == s['function_addresses'][artifact['path']])
                             and ('function_size' not in s or function['size'] == s['function_size'])]
