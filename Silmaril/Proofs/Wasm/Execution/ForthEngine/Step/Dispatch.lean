@@ -9,20 +9,20 @@ public section
 namespace Silmaril.Wasm.Execution.ForthEngine.Step.Proofs
 
 theorem choices_pick (tag : Cell) : choices.pick tag = Op.decode tag := by
-  by_cases h : tag.toNat < 22
-  · have small : ∀ i : Fin 22, choices.pick (BitVec.ofNat 32 i.val) =
+  by_cases h : tag.toNat < 28
+  · have small : ∀ i : Fin 28, choices.pick (BitVec.ofNat 32 i.val) =
         Op.decode (BitVec.ofNat 32 i.val) := by decide
     simpa using small ⟨tag.toNat, h⟩
   · have invalid : Op.decode tag = none := by
       cases hd : Op.decode tag with
       | none => rfl
       | some o =>
-        have lt : o.tag.toNat < 22 := by cases o <;> decide
+        have lt : o.tag.toNat < 28 := by cases o <;> decide
         rw [(Op.decode_eq_some_iff tag o).mp hd] at lt
         contradiction
     rw [invalid]
-    simp [choices, Choice.pick, h, show ¬ tag.toNat < 12 by omega,
-      show ¬ tag.toNat < 18 by omega, show ¬ tag.toNat < 21 by omega]
+    simp [choices, Choice.pick, h, show ¬ tag.toNat < 16 by omega,
+      show ¬ tag.toNat < 23 by omega, show ¬ tag.toNat < 26 by omega]
 
 private theorem choice_plan (tree : Choice) (b : Bounds) (im : Image) :
     (tree.command b).plan im [] =
@@ -144,6 +144,30 @@ private theorem instruction_preserves (live : Live im pages) (op : Op) :
   | halt | builtin => trivial
   | lit => exact push_advance imm
   | dup | over => exact require_preserves (by decide) (fun _ => push_advance _)
+  | zeroEq =>
+    exact require_preserves (n := 1) (by decide) fun _ =>
+      test_preserves (fun _ => ⟨trivial, trivial, trivial⟩) (fun _ => ⟨trivial, trivial, trivial⟩)
+  | nip => exact require_preserves (n := 2) (by decide) (fun h => reduce_preserves live h)
+  | tuck =>
+    exact require_preserves (n := 2) (by decide) fun _ =>
+      push_preserves _ _ ⟨trivial, trivial, trivial, trivial⟩
+  | twoDup =>
+    apply require_preserves (n := 2) (by decide)
+    intro _
+    refine test_preserves ?_ trivial
+    intro space
+    exact ⟨trivial, trivial, successor (space (im (.hdr .sp) + 1) rfl), trivial, trivial⟩
+  | twoDrop =>
+    simp only [instruction, require, Cmd.plan]
+    split
+    · trivial
+    · rename_i ok
+      have hn : (2 : Cell) ≤ im (.hdr .sp) :=
+        Nat.le_of_not_gt fun h => ok (decide_eq_true h)
+      have bound : (im (.hdr .sp) - 2).toNat < pages * 4096 := by
+        rw [BitVec.toNat_sub_of_le hn]
+        exact Nat.lt_of_le_of_lt (Nat.sub_le ..) live.data
+      exact fun _ => ⟨bound, trivial, trivial⟩
   | add | sub | mul | and | or | xor => exact binary_preserves live _
   | eq | lt => exact flag_preserves live _
   | div =>
