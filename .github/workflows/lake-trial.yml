@@ -1,0 +1,62 @@
+name: Staging Lake trial
+
+# Separate history keeps trial receipts out of the production comparison base.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of the checked main push
+        required: true
+        type: string
+      checked_run:
+        description: Successful CI push run ID
+        required: true
+        type: string
+
+run-name: Lake pool ${{ inputs.commit }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lake-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish main's Lake build
+    concurrency:
+      group: main-lake-worker
+      cancel-in-progress: false
+    if: github.repository == 'hiloopai/silmaril-lean' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/ci-lake-publication.py
+            /.github/actions/prove-trial/
+          sparse-checkout-cone-mode: false
+      - name: Decide whether to publish
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+          CHECKED_RUN: ${{ inputs.checked_run }}
+        run: >-
+          python3 -I scripts/ci-lake-publication.py --repo "$GITHUB_REPOSITORY" --guard "$COMMIT"
+          --branch-head "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --checked-run "$CHECKED_RUN" --trial
+          --output "$GITHUB_OUTPUT"
+      - name: Build and publish main's Lake outputs on prove
+        if: steps.guard.outputs.publish == 'true'
+        uses: ./.github/actions/prove-trial
+        with:
+          operation: record
+          commit: ${{ steps.guard.outputs.commit }}
+          checked-run: ${{ inputs.checked_run }}
