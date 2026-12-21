@@ -5,16 +5,29 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 status=0
-if grep -rnE '^\s*(private |protected )?axiom ' Silmaril --include='*.lean'; then
-  echo "error: axiom declarations are not allowed (policy.toml)" >&2; status=1
+if [[ ! -f Silmaril.lean || ! -r Silmaril.lean ]]; then
+  echo "error: missing or unreadable Silmaril.lean" >&2
+  status=1
 fi
-if grep -rnw 'native_decide' Silmaril --include='*.lean'; then
-  echo "error: native_decide is not allowed" >&2; status=1
-fi
+# Both grep rules require a literal substring. Walk the tree once, then
+# apply the original locale-sensitive expressions only to possible matches.
+{ LC_ALL=C grep -rlaFZ --include='*.lean' -e 'axiom ' -e native_decide Silmaril || [ "$?" -eq 1 ]; } |
+  xargs -0 -r bash -c '
+    status=0
+    if grep -nHE "^\s*(private |protected )?axiom " -- "$@"; then
+      echo "error: axiom declarations are not allowed (policy.toml)" >&2; status=1
+    elif [ "$?" -ne 1 ]; then status=1
+    fi
+    if grep -nHw native_decide -- "$@"; then
+      echo "error: native_decide is not allowed" >&2; status=1
+    elif [ "$?" -ne 1 ]; then status=1
+    fi
+    exit "$status"
+  ' _ || status=1
 # Proofs/Raw of topic Silmaril.{Proofs,Raw}.<Region>.<Topic> may be imported only
 # from the same region and topic, in the header, Proofs or Raw trees. One awk
 # pass over every module: a per-file shell loop took 15 s on CI.
-find Silmaril -name '*.lean' -print0 | xargs -0 awk '
+find Silmaril -name '*.lean' -print0 | xargs -0 -r awk '
   function topic(name,   parts, n) {
     sub(/^Silmaril\.(Proofs\.|Raw\.)?/, "", name)
     n = split(name, parts, ".")
@@ -29,23 +42,31 @@ find Silmaril -name '*.lean' -print0 | xargs -0 awk '
       bad = 1
     }
   }
-  END { exit bad }' || status=1
+  END { if (bad) exit 1 }' || status=1
 # Each Silmaril module is matched by the globs of exactly one of `Silmaril`, `SilmarilSpecTec`
 # `SilmarilSpecTecMeta`, `SilmarilWasiWit`, `SilmarilWasmProject` and `SilmarilLogicGraphData`
 # (lakefile.toml lists `Silmaril`'s globs because Lake globs cannot exclude).
 python3 -I - <<'PY' || status=1
 import pathlib, re, tomllib
 libraries = tomllib.load(open("lakefile.toml", "rb"))["lean_lib"]
-libs = {l["name"]: l["globs"] for l in libraries
+
+def compile_globs(globs):
+    # A.* covers A and its descendants. A.+ covers only descendants.
+    exact = set()
+    prefixes = []
+    for g in globs:
+        if g.endswith((".*", ".+")):
+            prefixes.append(g[:-1])
+        if not g.endswith(".+"):
+            exact.add(g.removesuffix(".*"))
+    return exact, tuple(prefixes)
+
+libs = {l["name"]: compile_globs(l["globs"]) for l in libraries
         if l["name"] in ("Silmaril", "SilmarilSpecTec", "SilmarilSpecTecMeta", "SilmarilWasiWit", "SilmarilWasmProject", "SilmarilLogicGraphData")}
-def hit(g, m):
-    if g.endswith(".*"): return m == g[:-2] or m.startswith(g[:-1])
-    if g.endswith(".+"): return m.startswith(g[:-1])
-    return m == g
 bad = 0
 for p in sorted(pathlib.Path("Silmaril").rglob("*.lean")) + [pathlib.Path("Silmaril.lean")]:
     m = ".".join(p.with_suffix("").parts)
-    owners = [n for n, gs in libs.items() if any(hit(g, m) for g in gs)]
+    owners = [n for n, (exact, prefixes) in libs.items() if m in exact or m.startswith(prefixes)]
     if len(owners) != 1:
         print(f"error: {p} is matched by {owners or 'no'} library globs in lakefile.toml", file=__import__("sys").stderr)
         bad = 1
