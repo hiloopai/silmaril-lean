@@ -18,6 +18,9 @@ export interface Avail { has(t: string): boolean; rows(t: string): number | null
 
 const any = (...ts: string[]) => (a: Avail) => ts.some((t) => a.has(t) && a.rows(t) !== 0);
 
+export const hasLeanInstances = (a: Avail) =>
+  a.has("lean_classes") && a.has("lean_instances") && a.has("lean_instance_registrations");
+
 export const GROUPS: NavGroup[] = [
   { key: "overview", title: "Overview", items: [
     { id: "summary", title: "Summary", icon: "gauge", hint: "Project dashboard: totals, verdicts and what needs attention" },
@@ -27,6 +30,7 @@ export const GROUPS: NavGroup[] = [
   { key: "problems", title: "Problems & proofs", items: [
     { id: "browse", title: "Browse", icon: "folder", hint: "Problems by namespace, with status filters", when: any("problems") },
     { id: "problems", title: "Problems", icon: "list", hint: "Every problem: search, filter by status, sort", when: any("problems") },
+    { id: "lean-instances", title: "Lean instances", icon: "system", hint: "Lean type classes and registered instance rules, including imports", when: hasLeanInstances },
   ] },
   { key: "logic", title: "Logic & models", items: [
     { id: "formal", title: "Formal", icon: "sigma", hint: "Formal rows: systems, presentations, properties, derivations", when: any("logic_rows", "derivation_systems", "logic_properties") },

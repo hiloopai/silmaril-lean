@@ -258,6 +258,13 @@
     "params": []
    }
   ],
+  "lean-instances": [
+   {
+    "kind": "query",
+    "sql": "SELECT c.decl, c.module, (SELECT count(*) FROM lean_instances i WHERE i.class_decl = c.decl) AS rules, (SELECT count(*) FROM lean_instances i JOIN lean_instance_registrations r USING (decl) WHERE i.class_decl = c.decl) AS registrations FROM lean_classes c ORDER BY c.decl LIMIT 20001",
+    "params": []
+   }
+  ],
   "logics": [
    {
     "kind": "query",
