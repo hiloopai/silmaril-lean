@@ -28,7 +28,7 @@ function integer(token) {
 
 function report(vm, status, label = statusName(status), limit = 32) {
   console.log(JSON.stringify({ status: label, code: status, pc: vm.pc,
-    depth: vm.depth, stack: vm.stack(limit) }));
+    depth: vm.depth, stack: vm.stack(limit), pending: vm.pending ?? undefined }));
 }
 
 function execute(vm, action, fuel) {
@@ -45,6 +45,7 @@ function execute(vm, action, fuel) {
 }
 
 const commands = 'enter [NAME], at PC, push CELL, step, run [FUEL], drive, init, stack [N], words, quit\n' +
+  'add FORTH appends, eval FORTH appends and runs, latest enters the last batch, retry resumes an append.\n' +
   'load FILE or text FORTH replaces the program and clears both stacks.';
 
 async function consoleSession(vm, build, fuel) {
@@ -55,7 +56,7 @@ async function consoleSession(vm, build, fuel) {
     const [cmd] = line.trim().split(/\s+/, 1);
     const arg = line.trim().slice(cmd.length).trim() || undefined;
     try {
-      if (arg && !['enter', 'at', 'push', 'run', 'stack', 'text', 'load'].includes(cmd)) {
+      if (arg && !['enter', 'at', 'push', 'run', 'stack', 'text', 'load', 'add', 'eval'].includes(cmd)) {
         throw new Error(commands);
       }
       switch (cmd) {
@@ -65,6 +66,23 @@ async function consoleSession(vm, build, fuel) {
           report(vm, vm.load(await build.compile(text)));
           break;
         }
+        case 'add': case 'eval': {
+          if (arg === undefined) throw new Error(commands);
+          if (vm.pending) throw new Error('Retry the incomplete extension or load a new program');
+          const batch = await build.extend(vm.resident, arg);
+          let status = vm.extend(batch);
+          if (cmd === 'eval' && status === Status.ok) {
+            status = vm.enter(batch.entry);
+            if (status === Status.ok) {
+              execute(vm, 'run', fuel);
+              break;
+            }
+          }
+          report(vm, status);
+          break;
+        }
+        case 'retry': report(vm, vm.extend()); break;
+        case 'latest': report(vm, vm.enter('')); break;
         case 'enter': report(vm, vm.enter(arg)); break;
         case 'at': report(vm, vm.enter(integer(arg))); break;
         case 'push': report(vm, vm.push(integer(arg))); break;

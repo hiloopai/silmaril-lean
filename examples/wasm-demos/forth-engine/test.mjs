@@ -45,9 +45,11 @@ async function resident(c) {
   ok(vm.push(35));
   halt(vm, [7]);
 
-  const restored = JSON.parse(JSON.stringify(gcd));
+  const restored = Object.freeze(JSON.parse(JSON.stringify(gcd)));
   const second = new Engine({ module: new WebAssembly.Module(build.bytes), layout: build.layout });
   ok(second.load(restored));
+  restored.code[0][1] = 0;
+  assert.equal(second.resident.code[0][1], 1071);
   halt(second, [21]);
   assert.deepEqual(vm.stack(), [7]);
   ok(vm.load(await build.compile(': w 1 ; : first w ; : W 2 ; first w')));
@@ -100,6 +102,13 @@ async function resident(c) {
   assert.equal(vm.depth, n);
   assert.equal(vm.step(), S.halt);
   for (let i = 0; i < n; i++) assert.equal(vm.peek(i), n - 1 - i);
+  const suffix = await build.extend(vm.resident, '2 +');
+  assert.equal(suffix.entry, n + 1);
+  ok(vm.extend(suffix));
+  ok(vm.enter(suffix.entry));
+  assert.equal(vm.drive(), S.halt);
+  assert.equal(vm.depth, n);
+  assert.equal(vm.peek(), n + 1);
   console.log('Resident reuse, signed arithmetic, 20,000 recursive calls and 100,001 instructions passed');
 }
 
@@ -148,6 +157,61 @@ async function limits(c) {
   assert.equal(capped.depth, 4095);
   assert.equal(capped.pc, 0);
   console.log('Logical limits and one-page allocation refusal on code, data and returns passed');
+}
+
+async function extension(c) {
+  const dict = await c.dict();
+  const build = await c.build({ words: dict.words, registered: true, bounds: { code: 30 } });
+  const vm = new Engine(build, { dict: new WebAssembly.Instance(dict.module) });
+  ok(vm.initialize());
+  ok(vm.load(await build.compile(': inc 1 + ; : twice inc inc ; 4 twice')));
+  ok(vm.run(3)); // Two return addresses point into the old code.
+  const inc = vm.pc, old = vm.resident;
+  assert.equal(inc, vm.dictionary.get('inc'));
+  await assert.rejects(build.extend(old, '1 '.repeat(29)), /codeSize/);
+  await assert.rejects(build.extend(old, 'else'), /unexpected/);
+  const next = await build.extend(old, ': inc inc 9 + ; : mix twice inc ; mix 7 /mod');
+  assert.equal(next.entry, old.code.length);
+  ok(vm.extend(next));
+  assert.equal(vm.pc, inc);
+  assert.notEqual(vm.dictionary.get('inc'), inc);
+  assert.equal(vm.resident, next.resident);
+  assert.throws(() => vm.extend(next), /current resident/);
+  halt(vm, [6]); // Both calls in twice still use the original inc.
+  ok(vm.enter(next.entry));
+  halt(vm, [2, 4]);
+  ok(vm.extend(await build.extend(vm.resident, 'inc')));
+  ok(vm.enter(''));
+  halt(vm, [12, 4]);
+
+  const single = await c.build({ maxPages: 1 });
+  await assert.rejects(single.extend(old, 'inc'), /Incompatible/);
+  const capped = new Engine(single);
+  const base = await single.compile(': f 11 ; f');
+  ok(capped.load(base));
+  ok(capped.run(1));
+  const big = await single.extend(base, ': later 7 ; ' + '0 '.repeat(4095));
+  const small = await single.extend(base, 'f');
+  assert.equal(capped.extend(big), S.allocation);
+  const prefix = { installed: 4095 - base.code.length, total: big.delta.length };
+  assert.deepEqual(capped.pending, prefix);
+  assert.equal(capped.resident, base);
+  assert(!capped.dictionary.has('later'));
+  assert.throws(() => capped.enter(big.entry), /Incomplete/);
+  assert.throws(() => capped.extend(small), /Incomplete/);
+  assert.throws(() => capped.append(0), /Incomplete/);
+  assert.equal(capped.extend(), S.allocation);
+  assert.deepEqual(capped.pending, prefix);
+  halt(capped, [11]);
+  ok(capped.load(base));
+  assert.equal(capped.pending, null);
+  assert.throws(() => capped.extend(), /No pending/);
+  ok(capped.extend(small));
+  ok(capped.enter(small.entry));
+  halt(capped, [11]);
+  ok(capped.append(0));
+  assert.equal(capped.resident, null);
+  console.log('Dictionary extension preserved suspended returns, early binding and partial append counts');
 }
 
 async function providers(c) {
@@ -299,6 +363,7 @@ try {
   await reference(compiler);
   await resident(compiler);
   await limits(compiler);
+  await extension(compiler);
   await providers(compiler);
   await nested(compiler);
 } finally {
@@ -313,4 +378,7 @@ const dialogue = cli(['--interactive', '--fuel', '0', demo + '/gcd.fth'],
   0, 'run 1000\ntext missing-word\nenter GCD\npush 35\ndrive\ntext 5 6 *\ndrive\nquit\n');
 assert.deepEqual(dialogue.at(-3).stack, [7]);
 assert.deepEqual(dialogue.at(-1).stack, [30]);
+const batches = cli(['--interactive', '--text', ': sq dup * ; 5'],
+  0, 'add sq\nlatest\nrun\neval 2 +\nquit\n');
+assert.deepEqual(batches.map(r => r.stack), [[5], [5], [5], [25], [27]]);
 console.log('File, stdin, provider configuration, pause and interactive resumption passed');
