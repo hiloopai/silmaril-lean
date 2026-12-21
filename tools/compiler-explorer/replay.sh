@@ -5,6 +5,14 @@
 # imports are not replayed (`--fresh`, the whole closure with Mathlib, is not run). It is the same
 # kernel as `lake build`, run again on the stored declarations, not an independent implementation.
 set -euo pipefail
+# check.sh starts us asynchronously. Bash cannot trap an inherited ignored
+# SIGINT, so restore its default disposition before entering the script.
+if [[ $(trap -p INT) == "trap -- '' SIGINT" ]]; then
+  [[ ${1-} != --reset-int ]] || exit 1
+  exec python3 -I -c 'import os, signal, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+os.execv(sys.argv[1], sys.argv[1:])' "$BASH" "$0" --reset-int
+fi
 cd "$(dirname "$0")/../.."
 LAKE="${LAKE:-lake}"
 driver="tools/compiler-explorer/Replay.lean"
@@ -42,75 +50,122 @@ if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
   echo "LEAN_REPLAY_JOBS must be a positive integer" >&2
   exit 1
 fi
-# Fail before launching any workers if discovery fails; never use process
-# substitution here (its exit status would be lost).
+# Run the scheduler inside Lake, without serializing its environment.
+# FD 3 preserves worker stdout; FD 4 is private to the scheduler and
+# launcher, so ordinary output cannot impersonate a completion marker.
+unset SILMARIL_REPLAY_MODULE SILMARIL_REPLAY_TARGETS
 discovery_start=$SECONDS
-selection=$(timeout 1200 env -u SILMARIL_REPLAY_MODULE SILMARIL_REPLAY_TARGETS="${modules[*]}" \
-  "$LAKE" env lean -DwarningAsError=true "$driver")
+limit=1200
+exec 3>&1
+set -m
+coproc batch {
+  set +m
+  (
+    trap 'echo returned >&4' EXIT
+    "$LAKE" env "${PYTHON:-python3}" -I - "$limit" "$jobs" "$driver" "${modules[@]}" >&2 <<'PYTHON'
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+import os
+import subprocess
+import sys
+import time
+
+_, limit, jobs, driver, *targets = sys.argv
+os.environ.pop("SILMARIL_REPLAY_MODULE", None)
+os.environ.pop("SILMARIL_REPLAY_TARGETS", None)
+os.environ["LEAN_NUM_THREADS"] = "1"
+cmd = ["lean", "-DwarningAsError=true", driver]
+# The caller bounds setup and discovery together, including Lake startup.
+discovery = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           env={**os.environ, "SILMARIL_REPLAY_TARGETS": " ".join(targets)})
+if discovery.returncode:
+    sys.exit(discovery.returncode if discovery.returncode > 0 else 128 - discovery.returncode)
+selected = os.fsdecode(discovery.stdout).rstrip("\n")
+if not selected:
+    sys.exit("kernel replay selected no modules")
+os.write(4, b"discovered\n")
+
+
+def rank(module):
+    # Each target precedes its descendants. Stable sort preserves discovery
+    # order among descendants and unlisted modules.
+    for index, target in enumerate(targets):
+        if module == target or module.startswith(target + "."):
+            return index, module != target
+    return len(targets), False
+
+
+def collect(proc, module, start):
+    try:
+        status = proc.wait(timeout=int(limit))
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        return False
+    if status == 0:
+        seconds = int(time.time()) - start
+        os.write(3, os.fsencode(f"kernel replay {module}: {seconds} s\n"))
+    return status == 0
+
+
+# Launch in order. Only the waits are concurrent; take the next module
+# as soon as any slot is free and collect every result, even after a failure.
+pending = set()
+passed = True
+with ThreadPoolExecutor(max_workers=int(jobs)) as pool:
+    for module in sorted(selected.split("\n"), key=rank):
+        if len(pending) == int(jobs):
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for result in done:
+                passed &= result.result()
+        os.write(4, b"working\n")
+        start = int(time.time())
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=3,
+                                env={**os.environ, "SILMARIL_REPLAY_MODULE": module})
+        pending.add(pool.submit(collect, proc, module, start))
+    for result in pending:
+        passed &= result.result()
+if not passed:
+    sys.exit(1)
+os.write(4, b"passed\n")
+PYTHON
+  ) 4>&1 &
+  job=$!
+  exec >&-
+  # EOF on the caller's pipe means cancellation, even after SIGKILL.
+  # Job control gave this coprocess its own process group.
+  read -r _ || kill -KILL -- "-$BASHPID"
+  wait "$job"
+}
+pid=$!
+set +m
+trap 'kill -KILL -- "-$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# Bound setup and discovery together. Between launches allow the worker
+# deadline plus time to collect its status and launch the next.
+progress() { read -r -t "$1" state <&"${batch[0]}" || exit 124; }
+verdict=incomplete
+progress "$limit"
 discovery_end=$SECONDS
-if [ -z "$selection" ]; then
-  echo "kernel replay selected no modules" >&2
+if [[ $state == discovered ]]; then
+  progress "$limit"
+elif [[ $state != returned ]]; then
   exit 1
 fi
-mapfile -t selected <<< "$selection"
-# Launch the selected modules of each entry of `modules` in turn (the target itself, then its
-# descendants), so the slowest replay, listed first, starts first; any other selected module
-# follows in selection order. Each selection entry is launched exactly once.
-order=()
-taken=()
-for target in "${modules[@]}"; do
-  for pass in self descendants; do
-    for i in "${!selected[@]}"; do
-      m=${selected[i]}
-      if [ -n "${taken[i]:-}" ]; then continue; fi
-      if [ "$pass" = self ] && [ "$m" != "$target" ]; then continue; fi
-      if [ "$pass" = descendants ] && [[ $m != "$target".* ]]; then continue; fi
-      order+=("$i")
-      taken[i]=1
-    done
-  done
+while [[ $state == working ]]; do
+  progress $((limit + 10))
+  verdict=$state
 done
-for i in "${!selected[@]}"; do
-  if [ -z "${taken[i]:-}" ]; then order+=("$i"); fi
-done
-# Keep at most `jobs` workers running, starting the next as soon as any has finished. Each
-# worker's status is collected exactly once with `wait PID`, as before; `wait -n` is not used.
-# `kill -0` only decides when to wait: bash keeps a finished worker's status until `wait PID`.
-pids=()
-failed=0
-reap_finished() {
-  local pid
-  local running=()
-  for pid in "${pids[@]}"; do
-    # In serial mode only this worker can free a slot. Wait for it directly.
-    if (( jobs > 1 )) && kill -0 "$pid" 2>/dev/null; then
-      running+=("$pid")
-    elif ! wait "$pid"; then
-      failed=1
-    fi
-  done
-  pids=("${running[@]}")
-}
-for i in "${order[@]}"; do
-  m=${selected[i]}
-  while (( ${#pids[@]} >= jobs )); do
-    reap_finished
-    if (( ${#pids[@]} >= jobs )); then sleep 0.1; fi
-  done
-  (
-    start=$(date +%s)
-    timeout 1200 env -u SILMARIL_REPLAY_TARGETS SILMARIL_REPLAY_MODULE="$m" \
-      "$LAKE" env lean -DwarningAsError=true "$driver"
-    echo "kernel replay $m: $(( $(date +%s) - start )) s"
-  ) &
-  pids+=("$!")
-done
-for pid in "${pids[@]}"; do
-  if ! wait "$pid"; then failed=1; fi
-done
-if (( failed == 0 )); then
-  replay_end=$SECONDS
-  (printf '\nexplorer-replay discovery_s=%d workers_s=%d\n' \
-    "$((discovery_end-discovery_start))" "$((replay_end-discovery_end))" >&2) || :
+if [[ $verdict == passed ]]; then progress "$limit"; fi
+[[ $state == returned ]] || exit 1
+echo join >&"${batch[1]}"
+wait "$pid"
+if [[ $verdict != passed ]]; then
+  echo "incomplete kernel replay" >&2
+  exit 1
 fi
-exit "$failed"
+trap - EXIT
+replay_end=$SECONDS
+(printf '\nexplorer-replay discovery_s=%d workers_s=%d\n' \
+  "$((discovery_end-discovery_start))" "$((replay_end-discovery_end))" >&2) || :
