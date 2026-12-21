@@ -1,0 +1,41 @@
+name: Staging Prove check
+
+on:
+  workflow_call:
+    inputs:
+      pages:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    # Enforce the opt-in here even if a PR changes its caller.
+    if: >-
+      github.repository == 'hiloopai/silmaril-lean' &&
+      vars.PROVE_TRIAL_RUN_ID == github.run_id &&
+      ((github.event_name == 'pull_request' && !inputs.pages &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.ref == 'refs/heads/main' &&
+        (github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+         (github.event_name == 'schedule' && !inputs.pages))))
+    name: check on prove
+    runs-on: ubuntu-24.04
+    # Allow 175 minutes per operation. Suites need both selection and execution.
+    timeout-minutes: ${{ inputs.pages && 200 || 360 }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: d14c818559e39a85a1f6fa38db338ed30eff821d
+          sparse-checkout: /.github/actions/prove-trial/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/prove-trial
+        with:
+          operation: ${{ inputs.pages && 'pages' || 'suite' }}
+          commit: ${{ github.sha }}
