@@ -802,8 +802,8 @@ fn publish_site_verifies_namespace_blocks_before_ref_cas() {
         sync::{Arc, Mutex},
     };
 
-    const NAMESPACE: &str = "/v1/cas/namespaces/demo";
-    const REF: &str = "/v1/cas/namespaces/demo/refs/site";
+    const NAMESPACE: &str = "/cas/namespaces/demo";
+    const REF: &str = "/cas/namespaces/demo/refs/site";
 
     #[derive(Default)]
     struct Remote {
