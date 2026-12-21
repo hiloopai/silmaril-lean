@@ -61,10 +61,14 @@ headers (Defs, Thms)  ←  Proofs  ←  Raw
   - A `Thms` header restates each theorem and points at its proof, which it
     imports with a plain (non-`public`) import. In the module system, theorem
     bodies and non-public imports are not part of a module's interface, so
-    downstream modules see only the statements. Proof changes also do not
-    rebuild them.
+    downstream modules see only the statements.
   - A statement that is only definitionally equal to the proof's type is fine:
     the header's declared type is what the kernel checks.
+  - Put specialized theorems in an opt-in `<Topic>/<Feature>/Thms.lean`
+    header. Import proofs privately and the header only where needed.
+    Re-export it from a stable header only if it belongs to the common API.
+    Adding a theorem there can make Lake rebuild transitive importers even
+    when intermediate `.olean` files are unchanged.
 - **Proofs** are good, non-trivial proofs. They are semi-stable, and only reached
   through the headers.
 - **Raw** is agent output: valid but unrefined, and never an API. Refining moves a
