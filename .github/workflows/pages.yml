@@ -213,7 +213,7 @@ jobs:
           path: ${{ runner.temp }}/bin
       - name: Pack and publish the Explorer to Hosted CAS
         env:
-          CAS_NAMESPACE: https://otel.staging.hiloop.ai/agent-traces/v1/cas/namespaces/c-staging-be884e58a92943f7b5ef4f6da726507d
+          CAS_NAMESPACE: https://otel.staging.hiloop.ai/agent-traces/cas/namespaces/c-staging-be884e58a92943f7b5ef4f6da726507d
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
@@ -272,7 +272,7 @@ jobs:
           path: ${{ runner.temp }}/bin
       - name: Pack and publish the Explorer to Hosted CAS
         env:
-          CAS_NAMESPACE: https://otel.hiloop.ai/agent-traces/v1/cas/namespaces/c-production-76de7011ca8c4e98addcf7dd120e14a0
+          CAS_NAMESPACE: https://otel.hiloop.ai/agent-traces/cas/namespaces/c-production-76de7011ca8c4e98addcf7dd120e14a0
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
