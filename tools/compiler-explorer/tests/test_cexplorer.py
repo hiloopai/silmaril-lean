@@ -1101,9 +1101,29 @@ if os.environ["REPLAY_FAIL"] == "signal": os.kill(os.getpid(), signal.SIGTERM)
 sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
 """)
             lake.chmod(0o755)
+            # Keep a separate process per launch without starting Python for
+            # hundreds of ordinary appends. Python still creates the private
+            # log and handles discovery, bad arguments and injected failures.
+            worker = tmp / "worker"
+            worker.write_text(r"""#!/bin/sh
+set -eu
+module=${SILMARIL_REPLAY_MODULE-}
+log=${REPLAY_LOG-}
+if [ "${SILMARIL_REPLAY_TARGETS+x}" ] || [ -z "$module" ] || [ -z "${REPLAY_FAIL+x}" ] ||
+   [ "${1-}" != env ] || [ "${2-}" != lean ] || [ "${3-}" != -DwarningAsError=true ] ||
+   [ "$module" = "${REPLAY_SLOW-}" ] || [ "$module" = "$REPLAY_FAIL" ] || [ "$REPLAY_FAIL" = signal ] ||
+   [ ! -f "$log" ] || [ ! -w "$log" ] || [ -L "$log" ]; then
+    exec "${0%/*}/lake" "$@"
+fi
+exec 3>>"$log"
+printf 'start %s\n' "$module" >&3
+if [ -n "${REPLAY_OVERLAP-}" ]; then sleep 0.05; fi
+printf 'stop %s\n' "$module" >&3
+""")
+            worker.chmod(0o755)
             log = tmp / "log"
             result = subprocess.run(["bash", str(HERE.parent / "replay.sh")],
-                                    env={**os.environ, "LAKE": str(lake),
+                                    env={**os.environ, "LAKE": str(worker),
                                          "LEAN_REPLAY_JOBS": jobs, "REPLAY_LOG": str(log),
                                          "REPLAY_FAIL": fail, **extra}, capture_output=True, text=True,
                                     timeout=15)
