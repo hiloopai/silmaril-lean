@@ -68,6 +68,18 @@ theorem bytes (s : String) : s.toUTF8.data.toList = s.toList.flatMap String.utf8
 theorem decodeString_eq (s : String) : decodeUtf8 s.toUTF8 = .ok (indexed 0 s.toList).toArray :=
   decode_eq (bytes s)
 
+/-- All and only standard UTF-8 encodings succeed, with exact scalar offsets. -/
+theorem decode_iff {out : Array (Char × Nat)} :
+    decodeUtf8 b = .ok out ↔ ∃ s : String, b = s.toUTF8 ∧ out = (indexed 0 s.toList).toArray := by
+  refine ⟨fun h => ?_, fun ⟨s, hb, ho⟩ => hb ▸ ho ▸ decodeString_eq s⟩
+  obtain ⟨s, rfl⟩ := Proofs.Wasm.Wax.Full.Parse.Fields.encoded h
+  exact ⟨s, rfl, Except.ok.inj (h.symm.trans (decodeString_eq s))⟩
+
+/-- Byte inputs add no successful lexical cases beyond strings. Locations are unchanged. -/
+theorem lex_iff {ts : Array LToken} :
+    lex b = .ok ts ↔ ∃ s : String, b = s.toUTF8 ∧ lexString s = .ok ts :=
+  Proofs.Wasm.Wax.Full.Parse.Fields.lex_iff
+
 theorem lex_eq (h : b.data.toList = cs.flatMap String.utf8EncodeChar)
     (g : Lexemes (source cs) 0 xs) :
     lex b = .ok (xs ++ [LToken.mk .eof ⟨b.size,b.size⟩]).toArray :=
