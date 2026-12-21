@@ -421,6 +421,21 @@ public theorem use_assignTargets_callWith (scope : Scope) (classes : List String
   cases found : globalReference? scope target <;>
     simp [use?, bindType?, stockTypeCall?, ordinary, found]
 
+/-- A method-bearing class cannot take the method-free definition alternative.
+This rejection equation exposes no private recognizer implementation. -/
+public theorem define_functionDef (scope child : Scope) (name method : String)
+    (bases : List Expr) (parameters : List Source.Parameter) (body rest : List Stmt)
+    (decorators : List Expr) (returns : Option Expr)
+    (keywords : List (Option String × Expr)) :
+    define? scope child name bases
+      (.functionDef method parameters body decorators returns :: rest) keywords = none := by
+  simp only [define?, assignments?]
+  split
+  · rfl
+  · simp [Option.bind_eq_none_iff]
+    intro reference found
+    split <;> rfl
+
 theorem use_if (scope : Scope) (classes : List String) (test : Expr) (yes no : List Stmt) :
     use? scope classes (.if_ test yes no) = none := by
   simp [use?]
