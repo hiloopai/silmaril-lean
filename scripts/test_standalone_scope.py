@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WASM = "tests/wasm/global-profile/Regression.lean"
 SQLAR = "tests/formats/sqlar/Catalog.lean"
 WRITER = "tests/formats/sqlite-shell/SqliteWriteProfile.lean"
+REPLAY = "tools/compiler-explorer/Replay.lean"
 LOOP = "tests/semantics/tla-quint/CallSpec.lean"
 SCRIPT = "scripts/check-sqlite-translation-record.py"
 PREDICATES = "tests/semantics/tla-named-functions/CachePredicates.lean"
@@ -34,7 +35,7 @@ class StandaloneScope(unittest.TestCase):
         for name in ("Makefile", "lean-toolchain", "lakefile.toml", "lake-manifest.json",
                      "scripts/check-scope-exclusions.py", "scripts/check-build-targets.sh",
                      "examples/wasm-components/README.md",
-                     WASM, WRITER, SQLAR, LOOP, SCRIPT, UNUSED, PREDICATES, KEY):
+                     WASM, WRITER, REPLAY, SQLAR, LOOP, SCRIPT, UNUSED, PREDICATES, KEY):
             dest = self.root / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, dest)
@@ -237,6 +238,23 @@ class StandaloneScope(unittest.TestCase):
                                     text=True, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("unexpected path in scope", result.stderr)
+
+    def test_replay_driver_adds_evidence_without_replacing_lake_targets(self):
+        def scope(targets=""):
+            probe = f'probe:;@targets="{targets}"; $(scope_fixtures); echo "$$targets"'
+            return self.command("make", "-s", "probe", "BASE=" + self.base, "--eval=" + probe)
+
+        with (self.root / REPLAY).open("a") as driver:
+            driver.write("\n")
+        self.assertEqual(scope(), "cexplorer-export")
+        mixed = scope("sqlite_write_profile_tests")
+        self.assertEqual(mixed, "sqlite_write_profile_tests cexplorer-export")
+        self.assertEqual(scope(mixed), mixed)
+        self.assertEqual(self.plan(mixed, "check").count("tools/compiler-explorer/check.sh"), 1)
+        self.command("git", "mv", REPLAY, "moved.lean")
+        self.assertEqual(scope(), "cexplorer-export")
+        self.command("git", "rm", "-f", "moved.lean")
+        self.assertEqual(scope(), "cexplorer-export")
 
     def test_cast_only_and_full_explorer_each_run_the_probe_once(self):
         activation = "+Silmaril.Compiler.C.Sem.C2Activation.Defs"
