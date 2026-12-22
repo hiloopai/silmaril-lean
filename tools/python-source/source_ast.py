@@ -341,11 +341,11 @@ def emit(module, source):
             f"    {body}] }}\n")
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, help="Write the generated Lean module to this path")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         with tokenize.open(args.source) as source:
             text = source.read()

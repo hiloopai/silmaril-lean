@@ -2,10 +2,13 @@
 """Check the Python AST emitter, source scope and supported compiler profiles."""
 
 import argparse
+import contextlib
 import functools
 import inspect
+import io
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -65,12 +68,21 @@ def check_lean(destination, regression, *, extra_imports=(), capture_output=Fals
     return result
 
 
+def emit_fixture(source, destination, text):
+    """Give each small fixture a fresh emitter namespace in an isolated driver."""
+    if not sys.flags.isolated or len(text) > 16_384:
+        emit(source, destination, text)
+        return
+    source.write_text(text, encoding="utf-8")
+    runpy.run_path(str(EMITTER))["main"]([str(source), "--output", str(destination)])
+
+
 def check_lean_batch(source_path, destination, fixtures, regression, *, extra_imports=()):
     """Check each emitted fixture in its own namespace in one Lean process."""
     header = None
     cases = []
     for index, (source, guard) in enumerate(fixtures):
-        emit(source_path, destination, source)
+        emit_fixture(source_path, destination, source)
         prefix, declaration, body = destination.read_text(encoding="utf-8").partition("public def pythonSource")
         assert declaration and (header is None or header == prefix)
         header = prefix
@@ -81,10 +93,32 @@ def check_lean_batch(source_path, destination, fixtures, regression, *, extra_im
     check_lean(destination, "", extra_imports=extra_imports)
 
 
+def check_fixture_emission(source, destination):
+    # Equal floats with distinct decimal tokens must still give distinct ASTs.
+    previous = None
+    for text in ("x = 1.0", "x = 1.00", "x = 1.0"):
+        emit(source, destination, text)
+        expected = destination.read_bytes()
+        destination.unlink()
+        emit_fixture(source, destination, text)
+        assert destination.read_bytes() == expected and expected != previous
+        previous = expected
+    with contextlib.redirect_stderr(io.StringIO()) as errors:
+        try:
+            check_lean_batch(source, destination, [("x = 1.0", ""), ("with resource: pass", "")], "")
+        except SystemExit as error:
+            assert error.code == 1 and "unsupported With" in errors.getvalue()
+        except subprocess.CalledProcessError as error:
+            assert error.returncode == 1 and "unsupported With" in error.stderr
+        else:
+            raise AssertionError("accepted an unsupported batch fixture")
+
+
 def check_scope_intake():
     with tempfile.TemporaryDirectory() as tmp:
         source = Path(tmp) / "Example.py"
         destination = Path(tmp) / "Example.lean"
+        check_fixture_emission(source, destination)
         emit(source, destination, r'''
 from pkg import thing as alias
 
