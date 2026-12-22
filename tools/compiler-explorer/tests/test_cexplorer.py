@@ -13,6 +13,8 @@ import http.client
 import importlib.util
 import json
 import pathlib
+import select
+import signal
 import os
 import subprocess
 import shutil
@@ -1074,10 +1076,11 @@ class ReplayTests(unittest.TestCase):
     def run_replay(self, jobs="4", fail="", **extra):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
-            lake = tmp / "lake"
+            lake = tmp / "handler"
             lake.write_text("""#!/usr/bin/env python3
 import os, signal, sys, time
-assert sys.argv[1:4] == ["env", "lean", "-DwarningAsError=true"]
+assert os.environ["LEAN_NUM_THREADS"] == "1"
+assert sys.argv[1:] == ["-DwarningAsError=true", "tools/compiler-explorer/Replay.lean"]
 if "SILMARIL_REPLAY_TARGETS" in os.environ:
     if os.environ["REPLAY_FAIL"] == "discovery": sys.exit(1)
     if os.environ["REPLAY_FAIL"] != "empty":
@@ -1104,16 +1107,16 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
             # Keep a separate process per launch without starting Python for
             # hundreds of ordinary appends. Python still creates the private
             # log and handles discovery, bad arguments and injected failures.
-            worker = tmp / "worker"
+            worker = tmp / "lean"
             worker.write_text(r"""#!/bin/sh
 set -eu
 module=${SILMARIL_REPLAY_MODULE-}
 log=${REPLAY_LOG-}
-if [ "${SILMARIL_REPLAY_TARGETS+x}" ] || [ -z "$module" ] || [ -z "${REPLAY_FAIL+x}" ] ||
-   [ "${1-}" != env ] || [ "${2-}" != lean ] || [ "${3-}" != -DwarningAsError=true ] ||
+if [ "${LEAN_NUM_THREADS-}" != 1 ] || [ "${SILMARIL_REPLAY_TARGETS+x}" ] || [ -z "$module" ] || [ -z "${REPLAY_FAIL+x}" ] ||
+   [ "$#" != 2 ] || [ "$1" != -DwarningAsError=true ] || [ "$2" != tools/compiler-explorer/Replay.lean ] ||
    [ "$module" = "${REPLAY_SLOW-}" ] || [ "$module" = "$REPLAY_FAIL" ] || [ "$REPLAY_FAIL" = signal ] ||
    [ ! -f "$log" ] || [ ! -w "$log" ] || [ -L "$log" ]; then
-    exec "${0%/*}/lake" "$@"
+    exec "${0%/*}/handler" "$@"
 fi
 exec 3>>"$log"
 printf 'start %s\n' "$module" >&3
@@ -1121,9 +1124,28 @@ if [ -n "${REPLAY_OVERLAP-}" ]; then sleep 0.05; fi
 printf 'stop %s\n' "$module" >&3
 """)
             worker.chmod(0o755)
+            launcher = tmp / "configured lake"
+            launcher.write_text(r"""#!/bin/sh
+set -eu
+test "$1" = env && test "$LEAN_NUM_THREADS" = 1 || exit 1
+test -z "${SILMARIL_REPLAY_MODULE+x}${SILMARIL_REPLAY_TARGETS+x}" || exit 1
+shift
+case "$REPLAY_FAIL" in
+  setup) echo "Lake setup failed" >&2; exit 2 ;;
+  closed) exec 4>&- ;;
+  malformed) printf 'discovered\nworking\npassed\nreturned\n'; exit 0 ;;
+esac
+# Fail on a second invocation. The replay must use this Lake's executable.
+mkdir "${0%/*}/called"
+export PATH="${0%/*}:$PATH" LEAN_NUM_THREADS=2
+export SILMARIL_REPLAY_MODULE=Wrong SILMARIL_REPLAY_TARGETS=Wrong
+if [ "$REPLAY_FAIL" = masked ]; then REPLAY_FAIL=signal "$@" || :; exit 0; fi
+exec "$@"
+""")
+            launcher.chmod(0o755)
             log = tmp / "log"
-            result = subprocess.run(["bash", str(HERE.parent / "replay.sh")],
-                                    env={**os.environ, "LAKE": str(worker),
+            result = subprocess.run([str(HERE.parent / "replay.sh")],
+                                    env={**os.environ, "LAKE": str(launcher),
                                          "LEAN_REPLAY_JOBS": jobs, "REPLAY_LOG": str(log),
                                          "REPLAY_FAIL": fail, **extra}, capture_output=True, text=True,
                                     timeout=15)
@@ -1132,8 +1154,11 @@ printf 'stop %s\n' "$module" >&3
 
     def test_replay_bound_and_serial_mode(self):
         for jobs in ("1", "4"):
-            result, lines = self.run_replay(jobs, REPLAY_OVERLAP="1")
+            result, lines = self.run_replay(jobs, REPLAY_OVERLAP="1",
+                                            SILMARIL_REPLAY_MODULE="Wrong",
+                                            SILMARIL_REPLAY_TARGETS="Wrong")
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertRegex(result.stderr, r"explorer-replay discovery_s=\d+ workers_s=\d+")
             active = peak = 0
             starts, stops = [], []
             for line in lines:
@@ -1216,6 +1241,45 @@ printf 'stop %s\n' "$module" >&3
             result, lines = self.run_replay(fail=fail)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(lines, [])
+
+    def test_setup_failure_starts_no_workers(self):
+        for mode in ("setup", "malformed", "closed"):
+            result, lines = self.run_replay(fail=mode)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(result.stderr)
+            self.assertEqual(lines, [])
+
+    def test_noop_interpreter_cannot_pass(self):
+        result, lines = self.run_replay(PYTHON="true")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("incomplete kernel replay", result.stderr)
+        self.assertEqual(lines, [])
+
+    def test_interrupt_joins_background_launcher(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            launcher = pathlib.Path(tmp) / "lake"
+            launcher.write_text("#!/bin/sh\necho ready >&2\nexec sleep 10\n")
+            launcher.chmod(0o755)
+            # As in check.sh, Bash starts replay with SIGINT ignored.
+            with subprocess.Popen(["bash", "-c", '"$1" & wait "$!"', "check",
+                                   str(HERE.parent / "replay.sh")],
+                                  env={**os.environ, "LAKE": str(launcher)},
+                                  start_new_session=True, stderr=subprocess.PIPE) as proc:
+                try:
+                    self.assertTrue(select.select([proc.stderr], [], [], 5)[0])
+                    self.assertEqual(proc.stderr.readline(), b"ready\n")
+                    os.killpg(proc.pid, signal.SIGINT)
+                    # A surviving launcher would keep the diagnostic pipe open.
+                    proc.communicate(timeout=5)
+                    self.assertNotEqual(proc.returncode, 0)
+                finally:
+                    if proc.poll() is None:
+                        os.killpg(proc.pid, signal.SIGKILL)
+
+    def test_lake_cannot_mask_worker_failure(self):
+        result, _ = self.run_replay(fail="masked")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("explorer-replay ", result.stderr)
 
     def test_signalled_worker_fails_the_replay(self):
         result, _ = self.run_replay(fail="signal")
