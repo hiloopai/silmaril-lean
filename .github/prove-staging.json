@@ -9,15 +9,15 @@
   "client_sha256": "710a94c8429e953d2af697beaf25a8be982d4d901c31cc8083cc5831087013ce",
   "checker": {
     "command": null,
-    "cpu_millicores": 30000,
+    "cpu_millicores": 90000,
     "entrypoint": null,
     "env": {},
     "image": "sha256:15539616ab0fdf138fdcea5fea752f005c77203a9758d1a14b8aab76e2b3329f",
-    "memory_bytes": 214748364800,
+    "memory_bytes": 687194767360,
     "output_bytes": 34359738368,
-    "pids": 4096,
+    "pids": 49152,
     "timeout_ms": 5400000,
     "type": "covalence.check.oci.v1"
   },
-  "checker_cid": "bafyr4ibcva4xh5pdwaf5azqmt5kyxgjyg5j6pzll5pcpqpcm2yrelh4j24"
+  "checker_cid": "bafyr4igc75l5rbywvy3r7b6l4vkhi4j5vvz5k3obyrnlqcazqtqtlaf5va"
 }
