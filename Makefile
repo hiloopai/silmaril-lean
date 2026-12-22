@@ -263,6 +263,7 @@ while IFS= read -r input; do \
 		$(SQLITE_SHELL_MEMORY)) target='sqlite_lean sqlite_write_profile_tests' ;; \
 		$(foreach f,$(SQLITE_SHELL_HELPERS),$(call fixture-owner,$(f),sqlite_lean)) \
 		$(LOGIC_GRAPH_PROBE)) target=+Silmaril.LogicGraph.Hets.Defs ;; \
+		tools/compiler-explorer/Replay.lean) target=cexplorer-export ;; \
 		scripts/elf-reader/gen.sh|scripts/elf-reader/test-pages.sh) target=elf-pages ;; \
 		scripts/check-python-finite-numeric-equality.py|scripts/check-python-mixed-finite-addition.py) target=+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms ;; \
 		scripts/check-sqlite-translation-record.py) target=+Silmaril.Elf.Corpus.SqliteTranslationRecord.Checks ;; \
