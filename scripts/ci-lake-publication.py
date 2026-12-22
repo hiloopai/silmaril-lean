@@ -171,25 +171,35 @@ def gh(path):
                                      text=True).stdout)
 
 
-def jobs_for(repo, run_id):
-    page = gh(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=all&per_page=100")
+def jobs_for(repo, run_id, *, latest=False):
+    scope = "latest" if latest else "all"
+    page = gh(f"repos/{repo}/actions/runs/{run_id}/jobs?filter={scope}&per_page=100")
     if page["total_count"] > len(page["jobs"]):
         raise RuntimeError(f"Jobs omitted for run {run_id}; cannot verify publication evidence")
     return page["jobs"]
 
 
-def verified_source(repo, commit, run_id):
+def verified_source(repo, commit, run_id, *, trial=False):
     if not RUN_ID.fullmatch(run_id):
         return False
     run = gh(f"repos/{repo}/actions/runs/{run_id}")
-    return (run["path"] == ".github/workflows/ci.yml" and run["event"] == "push"
-            and run["head_branch"] == "main" and run["head_sha"] == commit
-            and checked(jobs_for(repo, run_id)))
+    if (run["path"] != ".github/workflows/ci.yml" or run["event"] != "push"
+            or run["head_branch"] != "main" or run["head_sha"] != commit):
+        return False
+    if trial:
+        # The manual trial can wait for the whole run, including the time budget.
+        if run["status"] != "completed" or run["conclusion"] != "success":
+            return False
+        jobs = jobs_for(repo, run_id, latest=True)
+        return all([job["conclusion"] for job in jobs if job["name"] == name] == ["success"]
+                   for name in (LEAN, "CI", "CI time budget / budget"))
+    return checked(jobs_for(repo, run_id))
 
 
-def lake_runs(repo, exclude=None):
+def lake_runs(repo, exclude=None, *, trial=False):
     runs = []
-    page = gh(f"repos/{repo}/actions/workflows/lake-publish.yml/runs?branch=main&per_page=50")
+    workflow = "lake-trial.yml" if trial else "lake-publish.yml"
+    page = gh(f"repos/{repo}/actions/workflows/{workflow}/runs?branch=main&per_page=50")
     history = page["workflow_runs"]
     for run in history:
         if run["id"] == exclude:
@@ -221,7 +231,10 @@ def main():
     parser.add_argument("--checked-run", default="", help="main CI run that checked the dispatch SHA")
     parser.add_argument("--dry-run", action="store_true", help="with --dispatch: decide only")
     parser.add_argument("--output", help="GITHUB_OUTPUT")
+    parser.add_argument("--trial", action="store_true", help="guard an isolated staging publication")
     args = parser.parse_args()
+    if args.trial and (not args.guard or not RUN_ID.fullmatch(args.checked_run)):
+        parser.error("--trial requires --guard and --checked-run")
     repo = args.repo
 
     def relation(base, other):
@@ -247,7 +260,7 @@ def main():
         if args.run_id is None or args.branch_head is None:
             parser.error("--guard requires --run-id and --branch-head")
         if (args.checked_run or args.guard != args.branch_head) and not verified_source(
-                repo, args.guard, args.checked_run):
+                repo, args.guard, args.checked_run, trial=args.trial):
             print("::error::the requested commit needs a matching successful main CI check")
             return 1
         head = gh(f"repos/{repo}/commits/main")["sha"]
@@ -255,7 +268,7 @@ def main():
         if status not in ("identical", "ahead"):
             print(f"::error::{args.guard} is not on main at {head} ({status})")
             return 1
-        runs, oldest_head = lake_runs(repo, exclude=args.run_id)
+        runs, oldest_head = lake_runs(repo, exclude=args.run_id, trial=args.trial)
         action, reason = guard(args.guard, [jobs_for(repo, args.run_id)], runs, relation)
         if (action == "publish" and args.guard != head and oldest_head is not None
                 and (not oldest_head or relation(oldest_head, args.guard) not in ("identical", "ahead"))):

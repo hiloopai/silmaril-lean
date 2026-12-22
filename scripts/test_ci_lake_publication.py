@@ -165,6 +165,32 @@ class BaseFallbackTests(unittest.TestCase):
 
 
 class SourceTests(unittest.TestCase):
+    def test_trial_requires_a_successful_push_including_latest_time_budget(self):
+        source = dict(path=".github/workflows/ci.yml", event="push", head_branch="main",
+                      head_sha=B, status="completed", conclusion="success")
+        jobs = [dict(name=name, conclusion="success")
+                for name in ("CI", pub.LEAN, "CI time budget / budget")]
+        def verify():
+            return pub.verified_source("org/repo", B, "12", trial=True)
+        with patch.object(pub, "gh", return_value=source), patch.object(
+                pub, "jobs_for", return_value=jobs) as fetch:
+            self.assertTrue(verify())
+            fetch.assert_called_once_with("org/repo", "12", latest=True)
+            with patch.dict(source, conclusion="failure"):
+                self.assertFalse(verify())
+            with patch.dict(jobs[-1], conclusion="skipped"):
+                self.assertFalse(verify())
+            jobs.append(jobs[0])
+            self.assertFalse(verify())
+
+    def test_trial_history_stays_out_of_the_production_base(self):
+        with patch.object(pub, "gh", return_value={"workflow_runs": [], "total_count": 0}) as fetch:
+            pub.lake_runs("org/repo")
+            self.assertIn("/workflows/lake-publish.yml/", fetch.call_args.args[0])
+            pub.lake_runs("org/repo", trial=True)
+            self.assertIn("/workflows/lake-trial.yml/", fetch.call_args.args[0])
+
+
     def test_source_must_check_the_exact_sha_on_main_push(self):
         source = {"path": ".github/workflows/ci.yml", "event": "push", "head_branch": "main",
                   "head_sha": B}
@@ -183,6 +209,16 @@ class SourceTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_trial_keeps_both_locks_and_the_guard_before_any_publish(self):
+        trial = (HERE.parent / ".github/workflows/lake-trial.yml").read_text()
+        self.assertIn("group: lake-publish\n  cancel-in-progress: false", trial)
+        self.assertIn("group: main-lake-worker\n      cancel-in-progress: false", trial)
+        self.assertIn("run-name: Lake pool ${{ inputs.commit }}", trial)
+        self.assertLess(trial.index(f"name: {pub.JOB}"), trial.index("--trial"))
+        self.assertLess(trial.index("--trial"), trial.index(f"name: {pub.STEP}"))
+        self.assertIn(f"name: {pub.STEP}\n        if: steps.guard.outputs.publish == 'true'", trial)
+
+
     def test_main_checks_and_publication_share_one_non_cancelling_job_group(self):
         workflows = HERE.parent / ".github" / "workflows"
         ci = (workflows / "ci.yml").read_text()
