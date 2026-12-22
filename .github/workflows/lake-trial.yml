@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             /scripts/ci-lake-publication.py
-            /.github/actions/prove-trial/
+            /.github/actions/prove/
           sparse-checkout-cone-mode: false
       - name: Decide whether to publish
         id: guard
@@ -55,8 +55,9 @@ jobs:
           --output "$GITHUB_OUTPUT"
       - name: Build and publish main's Lake outputs on prove
         if: steps.guard.outputs.publish == 'true'
-        uses: ./.github/actions/prove-trial
+        uses: ./.github/actions/prove
         with:
+          environment: staging
           operation: record
           commit: ${{ steps.guard.outputs.commit }}
           checked-run: ${{ inputs.checked_run }}

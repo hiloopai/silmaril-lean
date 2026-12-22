@@ -1,6 +1,9 @@
-name: Run a staging Prove trial
-description: Verify the approved client and submit raw Git objects to the repository Space.
+name: Check the public project on Prove
+description: Submit Git objects through the approved client and verify the receipt.
 inputs:
+  environment:
+    description: staging or production
+    required: true
   operation:
     description: suite, pages or record
     required: true
@@ -8,29 +11,40 @@ inputs:
     description: Exact merge or main commit to check
     required: true
   checked-run:
-    description: Successful main push run for a record
+    description: Successful main push run ID for a record
     required: false
+  wax:
+    description: Run the stitched Wax text conformance target
+    default: 'false'
+outputs:
+  full-suite:
+    description: Whether the verified selector chose the full suite
+    value: ${{ steps.submit.outputs.full-suite }}
 runs:
   using: composite
   steps:
-    # The release must come from main, never the checkout under test.
-    - name: Read the approved staging release
+    - name: Read the approved release from main
       shell: bash
       env:
+        PROVE_ENV: ${{ inputs.environment }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
+        [[ $GITHUB_REPOSITORY == hiloopai/silmaril-lean ]]
+        [[ $PROVE_ENV == staging || $PROVE_ENV == production ]]
         rev=$GITHUB_SHA
         if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
           rev=$BASE_SHA
           if [[ $GITHUB_BASE_REF != main ]]; then
             rev=$(git ls-remote https://github.com/hiloopai/silmaril-lean refs/heads/main | cut -f1)
           fi
+        else
+          [[ $GITHUB_REF == refs/heads/main ]]
         fi
         [[ $rev =~ ^[a-f0-9]{40}$ ]]
-        mkdir "$RUNNER_TEMP/trial"
-        cd "$RUNNER_TEMP/trial"
-        curl -fsS "https://raw.githubusercontent.com/hiloopai/silmaril-lean/$rev/.github/prove-staging.json" -o release.json
-        echo "Staging release from $rev"
+        mkdir "$RUNNER_TEMP/prove"
+        cd "$RUNNER_TEMP/prove"
+        curl -fsS "https://raw.githubusercontent.com/hiloopai/silmaril-lean/$rev/.github/prove-$PROVE_ENV.json" -o release.json
+        echo "$PROVE_ENV release from $rev"
     - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       with:
         python-version: "3.14"
@@ -42,36 +56,43 @@ runs:
         role-duration-seconds: 900
     - name: Verify and install the bundle
       shell: bash
+      env:
+        PROVE_ENV: ${{ inputs.environment }}
       run: |
-        cd "$RUNNER_TEMP/trial"
+        cd "$RUNNER_TEMP/prove"
         rev=$(jq -er .revision release.json)
         sha=$(jq -er .client_sha256 release.json)
         [[ $rev =~ ^[a-f0-9]{40}$ && $sha =~ ^[a-f0-9]{64}$ ]]
-        aws s3 cp --only-show-errors "s3://hiloop-staging-lean-cas-607856468300-us-east-1/clients/v2/$rev/client.tar" client.tar
+        prefix=''
+        if [[ $PROVE_ENV == staging ]]; then prefix=staging-; fi
+        aws s3 cp --only-show-errors "s3://hiloop-${prefix}lean-cas-607856468300-us-east-1/clients/v2/$rev/client.tar" client.tar
         echo "$sha  client.tar" | sha256sum -c -
         mkdir client
         tar -xf client.tar -C client
         bash client/install-client.sh "$PWD/venv"
-    - name: Check on staging
+    - name: Require a verified verdict
+      id: submit
       shell: bash
       env:
         COMMIT: ${{ inputs.commit }}
         CHECKED_RUN: ${{ inputs.checked-run }}
         OPERATION: ${{ inputs.operation }}
+        PROVE_ENV: ${{ inputs.environment }}
+        WAX: ${{ inputs.wax }}
         PROVE_HTTP_TIMEOUT_SECONDS: "300"
       run: |
-        cd "$RUNNER_TEMP/trial"
+        cd "$RUNNER_TEMP/prove"
         venv/bin/python -I -m unittest discover -b -s "$GITHUB_ACTION_PATH"
         [[ $COMMIT =~ ^[a-f0-9]{40}$ ]]
         git init -q --bare --template= source
         depth=1
         if [[ $GITHUB_EVENT_NAME == pull_request ]]; then depth=2; fi
         git -C source fetch -q --no-tags --depth="$depth" https://github.com/hiloopai/silmaril-lean "$COMMIT"
-        venv/bin/python -I "$GITHUB_ACTION_PATH/trial.py"
+        venv/bin/python -I "$GITHUB_ACTION_PATH/check.py"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       if: always()
       with:
-        name: staging-${{ inputs.operation }}-${{ github.run_attempt }}
-        path: ${{ runner.temp }}/trial/results
+        name: ${{ inputs.environment }}-${{ inputs.operation }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/prove/results
         if-no-files-found: ignore
         retention-days: 7
