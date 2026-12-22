@@ -18,11 +18,12 @@ import signal
 import os
 import subprocess
 import shutil
+import socket
 import sqlite3
 import struct
 import tempfile
-import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from unittest.mock import patch
 
@@ -1006,16 +1007,25 @@ class Server(Base):
         cx.ingest_manifest(self.db, STRAIGHT_O0)
         self.db.commit()
         QuietHandler.db_path = str(self.tmp / "t.sqlite")
-        srv = cx.http.server.ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        try:
+
+        # Keep the HTTP exchange inside the process, including in offline checks.
+        def serve(peer):
+            with peer:
+                QuietHandler(peer, ("localhost", 0), None)
+
+        with ThreadPoolExecutor(max_workers=1) as worker:
             def req(method, path):
-                c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1])
-                c.request(method, path)
-                r = c.getresponse()
-                out = r.status, r.getheader("Content-Security-Policy"), r.read()
-                c.close()
-                return out
+                c = http.client.HTTPConnection("localhost")
+                c.sock, peer = socket.socketpair(socket.AF_UNIX)
+                handled = worker.submit(serve, peer)
+                try:
+                    c.request(method, path, headers={"Connection": "close"})
+                    with c.getresponse() as r:
+                        return r.status, r.getheader("Content-Security-Policy"), r.read()
+                finally:
+                    c.close()
+                    handled.result()
+
             st, csp, body = req("GET", "/api/problems")
             self.assertEqual(st, 200)
             self.assertIn("default-src 'self'", csp)
@@ -1026,9 +1036,6 @@ class Server(Base):
             self.assertEqual(req("GET", "/../cexplorer.py")[0], 404)
             self.assertEqual(req("GET", "/api/compile")[0], 404)
             self.assertEqual(req("GET", "/api/problems/nope")[0], 404)
-        finally:
-            srv.shutdown()
-            srv.server_close()
 
     def test_readonly_connection(self):
         cx.ingest_manifest(self.db, STRAIGHT_O0)
