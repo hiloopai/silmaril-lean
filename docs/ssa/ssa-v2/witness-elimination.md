@@ -135,11 +135,6 @@ are therefore the binary witness or one of the four base sorts.
 The context may change. `Table.of_no_test` gives the positive
 direction at a fixed context and witness sort.
 
-With the printed table, [reversible writes to owned cells](borrowed-cell.md)
-can make the argument recoverable on the minimal heaps of `Table.core`.
-This works with indirect addresses and arbitrary witness sorts. The
-one-cell test below defeats this method too.
-
 ## Sharper tests at the empty table
 
 Fix any infinite name type with decidable equality. In the original
