@@ -1,23 +1,23 @@
 {
-  "revision": "27399354f119564695c3e8ea40f1de56a95e4438",
+  "revision": "da2c496b0a2b5315c142cb239d7b00ed6b169bf2",
   "dependencies": {
     "lake": {
-      "revision": "ddbf6bcc25fb874066dcbe1cb01ec8ea3ffcbbf1",
-      "sha256": "8375c57b47c23e33b2433e610f1db8ef03317a82324d7ae386c4c56a0400dc23"
+      "revision": "4c6ee430dd2bb51f58b31f94d4de60840ef7f636",
+      "sha256": "12fa70addb7a843b267c282e3d52112c69543f85f58aabb6ab8a38aefb80a4c6"
     }
   },
-  "client_sha256": "710a94c8429e953d2af697beaf25a8be982d4d901c31cc8083cc5831087013ce",
+  "client_sha256": "8f95ac42234fd362b7ba9ede95ae946396313559376a96577eb5404be9db5bf6",
   "checker": {
     "command": null,
     "cpu_millicores": 90000,
     "entrypoint": null,
     "env": {},
-    "image": "sha256:15539616ab0fdf138fdcea5fea752f005c77203a9758d1a14b8aab76e2b3329f",
+    "image": "sha256:e01006be0bb51adba1216514a0afb4bf1d30188fcc1298e7af98b421b217df1a",
     "memory_bytes": 687194767360,
     "output_bytes": 34359738368,
     "pids": 49152,
     "timeout_ms": 8100000,
     "type": "covalence.check.oci.v1"
   },
-  "checker_cid": "bafyr4iaw5rwlorxkw2lp3vdbivck4b6y5h4sexbrjzdngv65j5qu6dtn5q"
+  "checker_cid": "bafyr4idherfvvvix43fxt6a4frs44ofu7isozmbco3owow3xsfu74nhgp4"
 }
