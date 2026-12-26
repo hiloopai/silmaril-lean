@@ -16,8 +16,8 @@
     "memory_bytes": 687194767360,
     "output_bytes": 34359738368,
     "pids": 49152,
-    "timeout_ms": 5400000,
+    "timeout_ms": 7200000,
     "type": "covalence.check.oci.v1"
   },
-  "checker_cid": "bafyr4igc75l5rbywvy3r7b6l4vkhi4j5vvz5k3obyrnlqcazqtqtlaf5va"
+  "checker_cid": "bafyr4ib2k4z6bk5kc66enuvpb62x4byuiilaj4endpcqzertv65baktvwq"
 }
