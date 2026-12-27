@@ -13,13 +13,16 @@ from covalence.checker import CheckResult, CheckRun, Verdict
 from hiloop_common.prove.records import State, status_of
 from hiloop_common.prove.release import Manifest
 
-import trial
+import check as client
 
 
 def receipt(verdict, **artifacts):
     result = CheckResult(Value("request").cid(), verdict)
     run = CheckRun(
-        Value(result.model_dump()).cid(), int(verdict != Verdict.PASS), 1, artifacts=artifacts
+        Value(result.model_dump()).cid(),
+        int(verdict != Verdict.PASS),
+        1,
+        artifacts=artifacts,
     )
     return State(
         request=result.request,
@@ -31,7 +34,7 @@ def receipt(verdict, **artifacts):
     )
 
 
-class TrialTests(unittest.TestCase):
+class CheckTests(unittest.TestCase):
     def setUp(self):
         self.env = dict(
             GITHUB_REPOSITORY="hiloopai/silmaril-lean",
@@ -43,6 +46,7 @@ class TrialTests(unittest.TestCase):
             COMMIT="a" * 40,
             OPERATION="suite",
             CHECKED_RUN="79",
+            WAX="false",
         )
         self.release = SimpleNamespace(
             checker_cid=Value("checker").cid(),
@@ -52,7 +56,32 @@ class TrialTests(unittest.TestCase):
         self.out = Path(self.enterContext(tempfile.TemporaryDirectory())) / "results"
 
     def work(self, name, event=None, **override):
-        return trial.project(dict(self.env, GITHUB_EVENT_NAME=name, **override), event, None)
+        return client.project(
+            dict(self.env, GITHUB_EVENT_NAME=name, **override), event, None
+        )
+
+    def collect(self, *args):
+        return client.collect(*args, environment=client.Env.STAGING)
+
+    def test_targets(self):
+        self.assertEqual(
+            client.target(client.Env.STAGING).space, "prove-staging-1433435622"
+        )
+        self.assertEqual(
+            client.target(client.Env.PRODUCTION).space, "prove-production-1433435622"
+        )
+        self.assertTrue(self.work("push", WAX="true").wax)
+        with self.assertRaises(ValueError):
+            self.work("push", WAX="true", OPERATION="pages")
+
+    def test_budget_uses_the_verified_plan(self):
+        output = self.out.parent / "github-output"
+        with patch.dict(client.os.environ, {"GITHUB_OUTPUT": str(output)}):
+            for full in (True, False):
+                client.selected(SimpleNamespace(full=full))
+        self.assertEqual(
+            output.read_text().splitlines(), ["full-suite=true", "full-suite=false"]
+        )
 
     def test_fresh_lanes(self):
         for name, lane in (
@@ -76,14 +105,16 @@ class TrialTests(unittest.TestCase):
         pr = dict(
             number=7,
             base=dict(sha=base, ref="main"),
-            head=dict(sha=head, repo=dict(id=int(trial.REPO_ID))),
+            head=dict(sha=head, repo=dict(id=int(client.REPO_ID))),
         )
 
         def check():
-            return self.work("pull_request", dict(pull_request=pr), GITHUB_REF="refs/pull/7/merge")
+            return self.work(
+                "pull_request", dict(pull_request=pr), GITHUB_REF="refs/pull/7/merge"
+            )
 
         raw = f"tree {'d' * 40}\nparent {base}\nparent {head}\n\n".encode()
-        with patch.object(trial, "git_commit", return_value=raw):
+        with patch.object(client, "git_commit", return_value=raw):
             self.assertTrue(check().against_main)
             for subject, key, value in (
                 (pr["base"], "sha", head),
@@ -106,7 +137,10 @@ class TrialTests(unittest.TestCase):
             base_url="https://example.org/ci/", transport=httpx.MockTransport(respond)
         ) as http:
             self.assertEqual(
-                trial.collect(http, self.release, self.work("push"), state, "", self.out), 1
+                self.collect(
+                    http, self.release, self.work("push"), state, "", self.out
+                ),
+                1,
             )
         self.assertEqual((self.out / "wasm-checks.json").read_bytes(), data)
 
@@ -115,19 +149,47 @@ class TrialTests(unittest.TestCase):
         data = b"archive payload"
         state = receipt(Verdict.PASS, **{"pages-site.tar.gz": Cid.of(data)})
         transport = httpx.MockTransport(lambda _: httpx.Response(200, content=data))
-        with httpx.Client(base_url="https://example.org/ci/", transport=transport) as http:
-            self.assertEqual(trial.collect(http, self.release, work, state, "", self.out), 0)
+        with httpx.Client(
+            base_url="https://example.org/ci/", transport=transport
+        ) as http:
+            self.assertEqual(
+                self.collect(http, self.release, work, state, "", self.out), 0
+            )
         self.assertEqual((self.out / "pages-site.tar.gz").read_bytes(), data)
         with self.assertRaises(KeyError):
-            trial.collect(None, self.release, work, receipt(Verdict.PASS), "", self.out / "next")
+            self.collect(
+                None, self.release, work, receipt(Verdict.PASS), "", self.out / "next"
+            )
+
+    def test_production_pages_returns_verified_bytes_to_the_site_gate(self):
+        work = self.work("push", OPERATION="pages")
+        data = b"archive payload"
+        state = receipt(Verdict.PASS, **{"pages-site.tar.gz": Cid.of(data)})
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, content=data))
+        with httpx.Client(
+            base_url="https://example.org/ci/", transport=transport
+        ) as http:
+            self.assertEqual(
+                client.collect(
+                    http, self.release, work, state, "", self.out, client.Env.PRODUCTION
+                ),
+                0,
+            )
+        self.assertEqual((self.out.parent / "pages-site.tar.gz").read_bytes(), data)
+        self.assertFalse((self.out / "pages-site.tar.gz").exists())
 
     def test_no_promotion_on_failure_or_missing_record(self):
         work = self.work("workflow_dispatch", OPERATION="record")
         self.assertEqual(
-            trial.collect(None, self.release, work, receipt(Verdict.FAIL), "79", self.out), 1
+            self.collect(
+                None, self.release, work, receipt(Verdict.FAIL), "79", self.out
+            ),
+            1,
         )
         with self.assertRaises(KeyError):
-            trial.collect(None, self.release, work, receipt(Verdict.PASS), "79", self.out / "next")
+            self.collect(
+                None, self.release, work, receipt(Verdict.PASS), "79", self.out / "next"
+            )
 
     def test_promotion_and_readback_bind_the_checked_push(self):
         work = self.work("workflow_dispatch", OPERATION="record", COMMIT="b" * 40)
@@ -138,7 +200,7 @@ class TrialTests(unittest.TestCase):
             checked_run="79",
             request=state.request,
             run=state.run_cid,
-            space=trial.SPACE,
+            space=client.target(client.Env.STAGING).space,
             repository=work.repository,
             ref="build",
             readers=dict(public=True),
@@ -160,6 +222,27 @@ class TrialTests(unittest.TestCase):
         with httpx.Client(
             base_url="https://example.org/ci/", transport=httpx.MockTransport(respond)
         ) as http:
-            self.assertEqual(trial.collect(http, self.release, work, state, "79", self.out), 0)
+            self.assertEqual(
+                self.collect(http, self.release, work, state, "79", self.out), 0
+            )
         self.assertEqual(calls, ["POST", "GET"])
-        self.assertEqual((self.out / "build.json").read_text(), manifest.model_dump_json())
+        self.assertEqual(
+            (self.out / "build.json").read_text(), manifest.model_dump_json()
+        )
+
+        with (
+            httpx.Client(
+                base_url="https://example.org/ci/",
+                transport=httpx.MockTransport(respond),
+            ) as http,
+            self.assertRaisesRegex(ValueError, "approved public build"),
+        ):
+            client.collect(
+                http,
+                self.release,
+                work,
+                state,
+                "79",
+                self.out / "wrong",
+                client.Env.PRODUCTION,
+            )
