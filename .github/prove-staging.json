@@ -1,5 +1,5 @@
 {
-  "revision": "a30f7900e3644a51cb75b2765649377497944143",
+  "revision": "e6ca84c56f5096b09a363a17f016dea17a279c7b",
   "dependencies": {
     "lake": {
       "revision": "4c6ee430dd2bb51f58b31f94d4de60840ef7f636",
@@ -12,12 +12,12 @@
     "cpu_millicores": 30000,
     "entrypoint": null,
     "env": {},
-    "image": "sha256:05ea672c3cc873e7034f0a110566eb0245be7ccc49d6e413b5af52d690b1a8c3",
+    "image": "sha256:a94a9c65a839740241a28e57ecceb6a790eff1fbf4fe103f248d3d2098a5c55e",
     "memory_bytes": 214748364800,
     "output_bytes": 34359738368,
     "pids": 4096,
     "timeout_ms": 9900000,
     "type": "covalence.check.oci.v1"
   },
-  "checker_cid": "bafyr4ia2bdhuou75r5ccxwowzkhkep47auerwiup5ieqxandknaph6o3c4"
+  "checker_cid": "bafyr4ialt5e4sscoyjm2mp7z7ud5faj7cw56hge4xludautnnirsnyzy24"
 }
