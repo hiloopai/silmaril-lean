@@ -3,6 +3,9 @@ name: Staging Prove check
 on:
   workflow_call:
     inputs:
+      baseline:
+        type: boolean
+        default: false
       pages:
         type: boolean
         default: false
@@ -16,6 +19,7 @@ jobs:
     if: >-
       github.repository == 'hiloopai/silmaril-lean' &&
       vars.PROVE_TRIAL_RUN_ID == github.run_id &&
+      (!inputs.baseline || (github.event_name == 'workflow_dispatch' && !inputs.pages)) &&
       ((github.event_name == 'pull_request' && !inputs.pages &&
         github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.ref == 'refs/heads/main' &&
@@ -32,10 +36,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: dd9ef856e33a5b410b702acaf9b365ceeb543573
+          ref: a048b6f1e8d50337f9580160098caf88c8ec3b5a
           sparse-checkout: /.github/actions/prove-trial/
           sparse-checkout-cone-mode: false
       - uses: ./.github/actions/prove-trial
         with:
+          baseline: ${{ inputs.baseline }}
           operation: ${{ inputs.pages && 'pages' || 'suite' }}
           commit: ${{ github.sha }}
