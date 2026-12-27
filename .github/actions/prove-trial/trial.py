@@ -1,5 +1,6 @@
 """Run a fresh staging check. Never execute a file from the submitted tree."""
 
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,8 @@ from time import monotonic
 from covalence.cas import decode_typed
 from covalence.checker import Verdict
 from hiloop_common.credentials import API_URLS, Env
+from hiloop_common.prove import client
+from hiloop_common.prove.protocol import tree_blob
 from hiloop_common.prove.auth import check_api
 from hiloop_common.prove.directory import Artifact, Control, git_commit, verified_receipt
 from hiloop_common.prove.records import DEFAULT_LIMITS, Budget
@@ -131,12 +134,58 @@ def submit(http, checker, repo, work):
     return state
 
 
+def baseline(work):
+    """Time a fresh scoped v1 submission from the same runner class as the resident trial."""
+    if work.pr != 13357 or not work.against_main or not work.base or work.pages:
+        raise ValueError("expected the HDD trial merge")
+    seed = "3253ba8407cc991e7412e486bf99e25e6d192a85"
+    with client.connect(Env.STAGING) as api:
+        start = monotonic()
+        base = client.base_tree(SOURCE, work.base)
+        head = client.base_tree(SOURCE, work.head)
+        build = recipe.submission(base, head, work.head, work.repository, [work.head, work.base, seed])
+        build = replace(build, sources={**build.sources, build.request.base: tree_blob(base.files)})
+        opening = recipe.affinity(SOURCE, work.head, work.repository)
+        session = client.Session(api, opening={**opening, "live_only": True})
+        session.reopen()
+
+        def execute(step, phase):
+            opened = session.opened
+            initial = client.submit_job(session, step)
+            job = client.followed_in(session, initial, opened, lambda _: None)
+            if (
+                job.id != initial.id or not recipe.matches(step, job)
+                or job.checker != ("lake-build" if phase == "build" else "run")
+                or job.units != step.request.model_dump().get("units", [])
+                or job.error or not job.result or job.result.verdict != "pass"
+            ):
+                raise ValueError(f"invalid or failed {phase}")
+            print(f"{phase} {job.seconds:.3f} s")
+            return job.result.outputs
+
+        def check():
+            scope = recipe.selector(SOURCE, work.head, work.base, public=True)
+            plan = recipe.select_plan(session, build, scope, execute)
+            plan.validate_for(work)
+            if recipe.broad_scope(SOURCE, work.head, work.base, plan) or plan.targets != [
+                "+Silmaril.Machine.HDD.Tests"
+            ] or not plan.hdd:
+                raise ValueError("expected only the scoped HDD regression and kernel replay")
+            print(plan.summary())
+            recipe.verify_plan(build, plan, execute, public=True)
+            print(f"Baseline client {round((monotonic() - start) * 1000)} ms")
+
+        client.conclude(session, check, detach=False)
+
+
 def main():
     release = Release.model_validate_json(Path("release.json").read_bytes())
     if "lake" not in release.dependencies:
         raise ValueError("missing Lake release")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     work = project(os.environ, event, SOURCE)
+    if os.environ.get("HDD_BASELINE") == "1":
+        return baseline(work)
     control = Control(url=API_URLS[Env.STAGING] + "/ci", space=SPACE)
     with check_api(control) as http:
         state = submit(http, release.checker_cid, SOURCE, work)
