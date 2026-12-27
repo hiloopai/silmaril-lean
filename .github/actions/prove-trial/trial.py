@@ -69,6 +69,10 @@ def project(env, event, repo):
     )
 
 
+def resident(work):
+    return work.lane in ("pr", "dispatch") and not work.pages
+
+
 def collect(http, release, work, state, checked_run, out):
     run, result = verified_receipt(state)
     print(f"{result.verdict} check {state.request} run {state.run_cid}")
@@ -85,13 +89,13 @@ def collect(http, release, work, state, checked_run, out):
         )
     if result.verdict != Verdict.PASS:
         return 1
-    if work.pr:
+    if resident(work):
         print(f"Resident worker {run.elapsed_ms} ms")
         if result.output is None:
             raise ValueError("missing resident plan")
         plan = decode_typed(result.output, Artifact(http, state, [result.output]).read(), Plan)
         plan.validate_for(work)
-        if plan.proof or recipe.broad_scope(SOURCE, work.head, work.base, plan):
+        if work.pr and (plan.proof or recipe.broad_scope(SOURCE, work.head, work.base, plan)):
             raise ValueError("expected a scoped resident plan without shortcuts")
         print(plan.summary())
         (out / "plan.json").write_text(plan.model_dump_json())
@@ -122,7 +126,7 @@ def collect(http, release, work, state, checked_run, out):
 
 
 def submit(http, checker, repo, work):
-    if not work.pr:
+    if not resident(work):
         return check_project(http, checker, repo, work)
     start = monotonic()
     state = check_cached_suite(http, checker, repo, work, staging="warm")

@@ -93,7 +93,7 @@ class TrialTests(unittest.TestCase):
                 with patch.dict(subject, {key: value}), self.assertRaises(ValueError):
                     check()
 
-    def test_only_pr_trials_use_the_resident_client(self):
+    def test_only_pr_and_dispatch_suites_use_the_resident_client(self):
         state = receipt(Verdict.PASS)
         with (
             patch.object(trial, "check_cached_suite", return_value=state) as resident,
@@ -103,9 +103,31 @@ class TrialTests(unittest.TestCase):
             pr = main.model_copy(update=dict(lane="pr", pr=7, base="b" * 40))
             args = (None, self.release.checker_cid, Path("source"))
             self.assertIs(trial.submit(*args, pr), state)
-            self.assertIs(trial.submit(*args, main), state)
             resident.assert_called_once_with(*args, pr, staging="warm")
-            other.assert_called_once_with(*args, main)
+            dispatch = self.work("workflow_dispatch")
+            self.assertIs(trial.submit(*args, dispatch), state)
+            resident.assert_called_with(*args, dispatch, staging="warm")
+            for work in (
+                main,
+                self.work("schedule"),
+                self.work("workflow_dispatch", OPERATION="pages"),
+                self.work("workflow_dispatch", OPERATION="record"),
+            ):
+                self.assertIs(trial.submit(*args, work), state)
+                other.assert_called_with(*args, work)
+            self.assertEqual(resident.call_count, 2)
+
+    def test_dispatch_requires_full_hdd_replay(self):
+        work = self.work("workflow_dispatch")
+        plan = trial.Plan(
+            targets=["Silmaril"], units=["Silmaril", trial.Silmaril.hdd],
+            hdd=True, full=True, proof=False,
+        )
+        self.assert_plans(work, (
+            (plan.model_copy(update=dict(full=False)), "invalid project plan"),
+            (plan.model_copy(update=dict(hdd=False, units=plan.targets)), "invalid project plan"),
+            (plan, None),
+        ))
 
     def test_pr_requires_a_verified_scoped_plan(self):
         work = self.work("push").model_copy(update=dict(lane="pr", pr=7, base="b" * 40))
@@ -118,6 +140,9 @@ class TrialTests(unittest.TestCase):
             (plan.model_copy(update=dict(full=True)), "scoped resident plan"),
             (plan, None),
         )
+        self.assert_plans(work, cases)
+
+    def assert_plans(self, work, cases):
         for i, (selection, error) in enumerate(cases):
             out = self.out.with_name(f"results-{i}")
             value = Value(selection.model_dump()) if selection else None
@@ -135,7 +160,7 @@ class TrialTests(unittest.TestCase):
                         trial.collect(http, self.release, work, state, "", out)
                 else:
                     self.assertEqual(trial.collect(http, self.release, work, state, "", out), 0)
-                    self.assertEqual((out / "plan.json").read_text(), plan.model_dump_json())
+                    self.assertEqual((out / "plan.json").read_text(), selection.model_dump_json())
 
     def test_failed_build_keeps_wasm_for_this_run(self):
         data = b'{"success":false}'
