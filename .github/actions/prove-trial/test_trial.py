@@ -16,8 +16,8 @@ from hiloop_common.prove.release import Manifest
 import trial
 
 
-def receipt(verdict, **artifacts):
-    result = CheckResult(Value("request").cid(), verdict)
+def receipt(verdict, output=None, **artifacts):
+    result = CheckResult(Value("request").cid(), verdict, output=output)
     run = CheckRun(
         Value(result.model_dump()).cid(), int(verdict != Verdict.PASS), 1, artifacts=artifacts
     )
@@ -92,6 +92,50 @@ class TrialTests(unittest.TestCase):
             ):
                 with patch.dict(subject, {key: value}), self.assertRaises(ValueError):
                     check()
+
+    def test_only_pr_trials_use_the_resident_client(self):
+        state = receipt(Verdict.PASS)
+        with (
+            patch.object(trial, "check_cached_suite", return_value=state) as resident,
+            patch.object(trial, "check_project", return_value=state) as other,
+        ):
+            main = self.work("push")
+            pr = main.model_copy(update=dict(lane="pr", pr=7, base="b" * 40))
+            args = (None, self.release.checker_cid, Path("source"))
+            self.assertIs(trial.submit(*args, pr), state)
+            self.assertIs(trial.submit(*args, main), state)
+            resident.assert_called_once_with(*args, pr, staging="warm")
+            other.assert_called_once_with(*args, main)
+
+    def test_pr_requires_a_verified_scoped_plan(self):
+        work = self.work("push").model_copy(update=dict(lane="pr", pr=7, base="b" * 40))
+        plan = trial.Plan(
+            targets=["+Silmaril.Example"], units=["+Silmaril.Example", trial.Silmaril.hdd],
+            hdd=True, full=False, proof=False,
+        )
+        cases = (
+            (None, "missing resident plan"),
+            (plan.model_copy(update=dict(full=True)), "scoped resident plan"),
+            (plan, None),
+        )
+        for i, (selection, error) in enumerate(cases):
+            out = self.out.with_name(f"results-{i}")
+            value = Value(selection.model_dump()) if selection else None
+            state = receipt(Verdict.PASS, output=value.cid() if value else None)
+
+            def respond(request, state=state, value=value):
+                self.assertEqual(request.url.params["run_cid"], str(state.run_cid))
+                return httpx.Response(200, content=value.encode())
+
+            with httpx.Client(
+                base_url="https://example.org/ci/", transport=httpx.MockTransport(respond)
+            ) as http:
+                if error:
+                    with self.assertRaisesRegex(ValueError, error):
+                        trial.collect(http, self.release, work, state, "", out)
+                else:
+                    self.assertEqual(trial.collect(http, self.release, work, state, "", out), 0)
+                    self.assertEqual((out / "plan.json").read_text(), plan.model_dump_json())
 
     def test_failed_build_keeps_wasm_for_this_run(self):
         data = b'{"success":false}'

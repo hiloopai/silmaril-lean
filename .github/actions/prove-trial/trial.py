@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+from time import monotonic
 
 from covalence.cas import decode_typed
 from covalence.checker import Verdict
@@ -12,11 +13,13 @@ from hiloop_common.prove.directory import Artifact, Control, git_commit, verifie
 from hiloop_common.prove.records import DEFAULT_LIMITS, Budget
 from hiloop_common.prove.release import Promotion, Release
 from hiloop_common.prove.seed import promote
-from hiloop_common.silmaril.client import check_project
-from hiloop_common.silmaril.policy import Evidence, Project, Silmaril, commit_header
+from hiloop_common.silmaril import recipe
+from hiloop_common.silmaril.client import check_cached_suite, check_project
+from hiloop_common.silmaril.policy import Evidence, Plan, Project, Silmaril, commit_header
 
 REPO_ID = "1433435622"
 SPACE = f"prove-staging-{REPO_ID}"
+SOURCE = Path("source")
 
 
 def project(env, event, repo):
@@ -82,7 +85,17 @@ def collect(http, release, work, state, checked_run, out):
         )
     if result.verdict != Verdict.PASS:
         return 1
-    if work.pages:
+    if work.pr:
+        print(f"Resident worker {run.elapsed_ms} ms")
+        if result.output is None:
+            raise ValueError("missing resident plan")
+        plan = decode_typed(result.output, Artifact(http, state, [result.output]).read(), Plan)
+        plan.validate_for(work)
+        if plan.proof or recipe.broad_scope(SOURCE, work.head, work.base, plan):
+            raise ValueError("expected a scoped resident plan without shortcuts")
+        print(plan.summary())
+        (out / "plan.json").write_text(plan.model_dump_json())
+    elif work.pages:
         name = "pages-site.tar.gz"
         Artifact(http, state, [run.artifacts[name]]).download(
             out / name, max_bytes=release.checker.output_bytes
@@ -108,16 +121,25 @@ def collect(http, release, work, state, checked_run, out):
     return 0
 
 
+def submit(http, checker, repo, work):
+    if not work.pr:
+        return check_project(http, checker, repo, work)
+    start = monotonic()
+    state = check_cached_suite(http, checker, repo, work, staging="warm")
+    elapsed = round((monotonic() - start) * 1000)
+    print(f"Resident client {elapsed} ms")
+    return state
+
+
 def main():
     release = Release.model_validate_json(Path("release.json").read_bytes())
     if "lake" not in release.dependencies:
         raise ValueError("missing Lake release")
-    repo = Path("source")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
-    work = project(os.environ, event, repo)
+    work = project(os.environ, event, SOURCE)
     control = Control(url=API_URLS[Env.STAGING] + "/ci", space=SPACE)
     with check_api(control) as http:
-        state = check_project(http, release.checker_cid, repo, work)
+        state = submit(http, release.checker_cid, SOURCE, work)
         return collect(http, release, work, state, os.environ["CHECKED_RUN"], Path("results"))
 
 
