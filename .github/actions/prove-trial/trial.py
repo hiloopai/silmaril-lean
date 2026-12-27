@@ -138,6 +138,15 @@ def baseline(work):
     """Time a fresh scoped v1 submission from the same runner class as the resident trial."""
     if work.pr != 13357 or not work.against_main or not work.base or work.pages:
         raise ValueError("expected the HDD trial merge")
+    # The harness itself changes the selector. Replay only the historical trial tree, not this PR tip.
+    fixture = "54aebe4b2caf48eda305673bbb8e84f73cdf3746"
+    client.git(SOURCE, "fetch", "-q", "--depth=2", "--no-tags",
+               "https://github.com/hiloopai/silmaril-lean", fixture)
+    _, parents = commit_header(git_commit(SOURCE, fixture, DEFAULT_LIMITS))
+    if parents != [work.base, "9e0972592faa911bf006862720378134884cdea8"]:
+        raise ValueError("unexpected historical merge")
+    work = work.model_copy(update={"head": fixture})
+    print(f"Baseline replay {work.head} against {work.base}")
     seed = "3253ba8407cc991e7412e486bf99e25e6d192a85"
     with client.connect(Env.STAGING) as api:
         start = monotonic()
@@ -171,6 +180,8 @@ def baseline(work):
                 "+Silmaril.Machine.HDD.Tests"
             ] or not plan.hdd:
                 raise ValueError("expected only the scoped HDD regression and kernel replay")
+            if plan.digest != "707997fde38f0b4cebc0beea19c84df8da8f51dcb7f457d8ac099d43b625a75a":
+                raise ValueError("unexpected baseline plan digest")
             print(plan.summary())
             recipe.verify_plan(build, plan, execute, public=True)
             print(f"Baseline client {round((monotonic() - start) * 1000)} ms")
