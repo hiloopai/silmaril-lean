@@ -253,7 +253,7 @@ theorem rights_persistent {α β : Type u} (s : SumSetM I α) (f : α → SumSet
 theorem pure_bind {α β : Type u} (a : α) (f : α → SumSetM I β) :
     (pure a : SumSetM I α) >>= f = f a := by
   change (⋃ a' ∈ ({Sum.inl a} : SumSetM I α).normals, f a') ∪ Sum.inr '' ({Sum.inl a} : SumSetM I α).rights = f a
-  simp [normals, rights, Set.biUnion_singleton]
+  simp [normals, rights]
 
 /-- `s >>= pure = s` -/
 theorem bind_pure {α : Type u} (s : SumSetM I α) :
@@ -325,7 +325,7 @@ def sumSetMExtendedValsObserver (I : Type u) :
     simp only [Set.mem_ofPred_eq] at hb ⊢
     rw [SumSetM.mem_bind_iff'] at hb
     simp only [Set.mem_union, Set.mem_iUnion, exists_prop, Set.mem_image,
-               SumSetM.normals, SumSetM.rights, Set.mem_ofPred_eq]
+               Set.mem_ofPred_eq]
     rcases hb with ⟨a, ha, hba⟩ | ⟨i, hi, rfl⟩
     · exact Or.inl ⟨a, ha, hba⟩
     · exact Or.inr ⟨i, hi, rfl⟩
