@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: e620bee53245d9fb51bfbe80a8d0ee02369b10a4
+          ref: 6a5706cfca7ac0c7310a98488922d2d99edcf058
           sparse-checkout: /.github/actions/prove-trial/
           sparse-checkout-cone-mode: false
       - uses: ./.github/actions/prove-trial
