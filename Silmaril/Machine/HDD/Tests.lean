@@ -16,6 +16,10 @@ example : tiny.toList = [0x11, 0, 0x22, 0, 0x33] ∧
     (tiny.readPadded 2 6).toList = [0x22, 0, 0x33, 0, 0, 0] ∧
     (tiny.readPadded 8 2).toList = [0, 0] := by decide +kernel
 
+-- Start exactly at EOF inside a nonzero sector: padding must not expose backing bytes.
+example : (tiny.readRange 5 3).toList = [] ∧
+    (tiny.readPadded 5 3).toList = [0, 0, 0] := by decide +kernel
+
 example : tiny.readByte 1 = 0 ∧ tiny.readByte 4 = 0x33 ∧ tiny.readByte 5 = 0 ∧
     tiny.toByteStream.get 8 = 0 ∧ tiny.toByteAligned.byteLength = 5 ∧
     tiny.toByteAligned.val.bits.get 40 = false := by decide +kernel
