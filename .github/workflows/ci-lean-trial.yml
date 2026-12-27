@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: d14c818559e39a85a1f6fa38db338ed30eff821d
+          ref: 67673d434b63dd1b90ad79c6fe5123c7c0c4dabc
           sparse-checkout: /.github/actions/prove-trial/
           sparse-checkout-cone-mode: false
       - uses: ./.github/actions/prove-trial
