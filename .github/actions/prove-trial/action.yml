@@ -7,6 +7,9 @@ inputs:
   commit:
     description: Exact merge or main commit to check
     required: true
+  baseline:
+    description: Compare a manual main suite with the live staging session
+    default: "false"
   checked-run:
     description: Successful main push run for a record
     required: false
@@ -55,6 +58,7 @@ runs:
     - name: Check on staging
       shell: bash
       env:
+        BASELINE: ${{ inputs.baseline }}
         COMMIT: ${{ inputs.commit }}
         CHECKED_RUN: ${{ inputs.checked-run }}
         OPERATION: ${{ inputs.operation }}

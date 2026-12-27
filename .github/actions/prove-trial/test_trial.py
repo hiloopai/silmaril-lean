@@ -117,6 +117,15 @@ class TrialTests(unittest.TestCase):
                 other.assert_called_with(*args, work)
             self.assertEqual(resident.call_count, 2)
 
+    def test_baseline_only_accepts_main_suite_dispatch(self):
+        for work in (
+            self.work("push"), self.work("schedule"),
+            self.work("workflow_dispatch", OPERATION="pages"),
+            self.work("workflow_dispatch", OPERATION="record"),
+        ):
+            with self.assertRaisesRegex(ValueError, "main suite dispatch"):
+                trial.baseline(work)
+
     def test_dispatch_requires_full_hdd_replay(self):
         work = self.work("workflow_dispatch")
         plan = trial.Plan(
@@ -125,6 +134,7 @@ class TrialTests(unittest.TestCase):
         )
         self.assert_plans(work, (
             (plan.model_copy(update=dict(full=False)), "invalid project plan"),
+            (plan.model_copy(update=dict(hdd=False, targets=[], units=[])), "invalid target selection"),
             (plan.model_copy(update=dict(hdd=False, units=plan.targets)), "invalid project plan"),
             (plan, None),
         ))
