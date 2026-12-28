@@ -20,19 +20,14 @@ ROOT = Path(__file__).resolve().parents[4]
 EMITTER = ROOT / "tools/python-source/source_ast.py"
 LAKE = os.environ.get("LAKE", "lake")
 
-# The snapshot goes through a file so nothing Lake prints can corrupt it.
-LAKE_ENVIRONMENT = ("import json, os, pathlib, sys; "
-                    "pathlib.Path(sys.argv[1]).write_text(json.dumps(dict(os.environ)))")
-
 
 @functools.cache
 def lake_environment():
-    """Return the environment Lake gives its children, entering Lake once per driver."""
-    with tempfile.TemporaryDirectory() as tmp:
-        snapshot = Path(tmp) / "environment.json"
-        subprocess.run([LAKE, "env", sys.executable, "-I", "-S", "-c", LAKE_ENVIRONMENT, str(snapshot)],
-                       cwd=ROOT, check=True)
-        return json.loads(snapshot.read_text())
+    """Use the shared setup after prebuild, or enter Lake once per standalone driver."""
+    setup = runpy.run_path(str(ROOT / "tools/fixture-env.py"))
+    if os.environ.get(setup["SNAPSHOT"]):
+        return setup["fixture_environment"]()
+    return setup["resolve"](ROOT, LAKE)
 
 
 def emit(source, destination, text, *, check=True):

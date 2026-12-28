@@ -194,7 +194,7 @@ SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64 \
 # The same declaration is a shell case arm in scope and a check everywhere else.
 fixture-lean = lean $(strip $(filter-out --run,$(2)) -DwarningAsError=true $(filter --run,$(2))) $(1)
 check-fixture = $(if $(filter $(2),$(CHECK_TARGETS)),\
-	$(if $(3),$(CHECK_GROUP_BUILD) $(3) && )$(LAKE) env $(call fixture-lean,$(1),$(4))$(if $(5), && $(5)))
+	$(if $(3),$(CHECK_GROUP_BUILD) $(3) && )$(fixture-env) $(call fixture-lean,$(1),$(4))$(if $(5), && $(5)))
 fixture-owner = $(1)) target=$(firstword $(2)) ;;
 FIXTURE_GROUPS := redis time ssa-registry lambda-ssa formats profiles brookes wasm-component wasm-lift \
 	entry policy operational python python-runs wasm storeld
@@ -519,7 +519,7 @@ check:
 	$(if $(CJSON_BUILD),$(LAKE) build --wfail $(CJSON_BUILD))
 	$(MAKE) check-prebuild
 	$(if $(and $(CHECK_GROUPS_SPLIT),$(MULTIPART_JSONL_CHECK)),$(MAKE) multipart-jsonl-build)
-	$(group-profiler)$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(strip $(CHECK_GROUPS))
+	$(group-setup)$(group-profiler)$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(strip $(CHECK_GROUPS))
 	$(if $(LOGIC_GRAPH_CHECK),$(MAKE) logic-graph-check)
 	$(if $(CHECK_GROUPS_SPLIT),,$(if $(MULTIPART_JSONL_CHECK),$(MAKE) multipart-jsonl-check))
 
@@ -602,17 +602,22 @@ check-source-aux:
 CHECK_JOBS ?= 2
 CHECK_GROUP_BUILD = $(LAKE) build --wfail
 
-# After check-prebuild, share one Lake environment per consecutive series of
-# Lean fixtures. Keep a fresh process for each file, in declaration order.
-# A follow-up command must run outside Lake, so keep its whole series intact.
+# Full checks resolve the root Lake environment once after prebuild. Scoped
+# checks can still share setup within each series. Always run a fresh Lean
+# for each file in order, leaving host-side follow-ups outside Lake.
+override fixture-env = $(LAKE) env
 ifeq ($(CHECK_GROUP_BUILD),:)
+ifneq ($(SILMARIL_FIXTURE_ENV),)
+override fixture-env = python3 -IS tools/fixture-env.py
+endif
 fixture-kind = $(if $(filter $(2),$(CHECK_TARGETS)),$(if $(5),hook,lean))
 fixture-command = $(if $(filter $(2),$(CHECK_TARGETS)),$(call fixture-lean,$(1),$(4));)
 batchable = $(if $(filter hook,$(1)),,$(word 2,$(1)))
 check-series = $(if $(call batchable,$(call $(1)-fixtures,fixture-kind)),\
-	$(LAKE) env /bin/sh -ec '$(strip $(call $(1)-fixtures,fixture-command))',\
+	$(fixture-env) /bin/sh -ec '$(strip $(call $(1)-fixtures,fixture-command))',\
 	$(call $(1)-fixtures,check-fixture))
 else
+unexport SILMARIL_FIXTURE_ENV
 # Direct invocations and the dry run that extracts prerequisites need each build.
 check-series = $(call $(1)-fixtures,check-fixture)
 endif
@@ -684,11 +689,13 @@ ifneq ($(sort $(CHECK_GROUPS)),$(sort $(CHECK_RUNTIME_GROUPS) $(CHECK_INTEGRATIO
 $(error CHECK_GROUPS must list all check groups)
 endif
 
-# The full-suite handoff alone opts in. Make also runs recursive recipes
-# under -n, -q and -t, so leave the prerequisite extractor's plan unchanged.
+# Only the full-suite handoff requests timings. Make also runs recursive
+# recipes under -n, -q and -t; neither wrapper belongs in those dry runs.
 override group-times :=
+override group-setup :=
 override group-profiler :=
 ifeq ($(strip $(foreach f,n q t,$(findstring $(f),$(firstword -$(MAKEFLAGS))))),)
+override group-setup = $(if $(filter Silmaril,$(CHECK_TARGETS)),python3 -IS tools/fixture-env.py --groups "$(LAKE)" )
 override group-profiler = $(if $(and $(group-times),$(CHECK_GROUPS_SPLIT)),python3 -IS tools/time-check-group.py )
 endif
 
@@ -716,7 +723,7 @@ check-prebuild:
 .PHONY: datetime-interop-check
 datetime-interop-check:
 	$(LAKE) build --wfail +Silmaril.Formats.DatetimeInterop.Thms +Silmaril.Formats.Cbor.Temporal.Thms +Silmaril.Formats.DateInterop.Thms +Silmaril.Formats.ISO8601.Date.Defs
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/formats/DatetimeInterop.lean
+	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true --run tests/formats/DatetimeInterop.lean
 
 check-runtime: check-runtime-core
 	$(MAKE) check-runtime-rvsdg
@@ -725,9 +732,9 @@ check-runtime: check-runtime-core
 .PHONY: x86-abi-check
 x86-abi-check:
 	$(CHECK_GROUP_BUILD) $(X86_ABI_TARGETS)
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-indexed/Axioms.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-linux/Contract.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/x86/abi-linux/Regression.lean
+	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-indexed/Axioms.lean
+	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/x86/abi-linux/Contract.lean
+	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true --run tests/x86/abi-linux/Regression.lean
 	@set -eu; if [ "$$(uname -sm)" = "Linux x86_64" ]; then \
 		d=$$(mktemp -d); trap 'rm -rf "$$d"' EXIT; \
 		probe() { $(CC) -std=c11 -O0 -Wall -Wextra -Werror "$$@" tests/x86/abi-sysv/crosscheck.c -o "$$d/probe"; "$$d/probe"; }; \
@@ -809,12 +816,12 @@ endif
 	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.%,$(CHECK_TARGETS)),$(MAKE) tla-acp-source-check)
 	$(if $(filter Silmaril +Silmaril.Logic.Abstraction +Silmaril.Logic.Abstraction.% +Silmaril.Proofs.Logic.Abstraction.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Logic.Abstraction && \
 		for suite in Regression Soundness Comparisons; do \
-			$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/logic/abstraction/$$suite.lean || exit $$?; \
+			$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/logic/abstraction/$$suite.lean || exit $$?; \
 		done)
 	$(if $(filter arrow_ipc_metadata_tests,$(CHECK_TARGETS)),$(MAKE) arrow-ipc-metadata-check)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-runtime-tla)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Institution.% +Silmaril.Proofs.SSA.RVSDG.Institution.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGInstitution)
-	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.% +Silmaril.Proofs.SSA.RVSDG.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.Thms +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Check.Defs && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDG.lean)
+	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.% +Silmaril.Proofs.SSA.RVSDG.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.Thms +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Check.Defs && $(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDG.lean)
 	$(call check-series,ssa-registry)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Petri.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Petri.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGNestedPetri)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Petri.% +Silmaril.Proofs.SSA.RVSDG.Petri.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGPetri)
@@ -906,9 +913,9 @@ endif
 # Filter the recipe's own ordered fixtures; most CerberusTests modules have no main.
 # Keep literal file paths in the batches so CI can audit every test input.
 cerberus-selected = $(strip $(foreach s,$(1),$(if $(filter CerberusTests +tests.cerberus.$(basename $(notdir $(s))),$(CHECK_TARGETS)),$(s))))
-cerberus-batch = $(if $(1),$(LAKE) env /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh $(1))
+cerberus-batch = $(if $(1),$(fixture-env) /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh $(1))
 cerberus-run = $(call cerberus-batch,$(call cerberus-selected,$(1)))
-cerberus-observe = $(if $(call cerberus-selected,$(1)),$(LAKE) env lean -DwarningAsError=true $(1))
+cerberus-observe = $(if $(call cerberus-selected,$(1)),$(fixture-env) lean -DwarningAsError=true $(1))
 cerberus-native = $(if $(filter CerberusTests +tests.cerberus.$(1) $(2),$(CHECK_TARGETS)),$(2))
 CJSON_SIZE := $(call cerberus-native,CjsonArraySizeContext,ci_cjson_array_size_context)
 CJSON_ITEM := $(call cerberus-native,CjsonArrayItemContext,ci_cjson_array_item_context)
@@ -971,19 +978,19 @@ check-runtime-rvsdg:
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Isomorphism.Tail.Prefix.% +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Tail.Prefix.% +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Isomorphism.Tail.Prefix.% +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.Tail.Prefix.% +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.TailCall.% +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.TailCall.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGRecursivePrimitivePrefix)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.% +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGRecursiveContinuations)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Descent.% +Silmaril.Proofs.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Descent.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGRecursiveDescent)
-	$(if $(filter Silmaril +Silmaril.Automata.CA.% +Silmaril.Proofs.Automata.CA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Automata.CA.Life.Universality.Thms && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/automata/life-universality/Audit.lean)
+	$(if $(filter Silmaril +Silmaril.Automata.CA.% +Silmaril.Proofs.Automata.CA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Automata.CA.Life.Universality.Thms && $(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/automata/life-universality/Audit.lean)
 	$(call group-mark,end)
 
 .PHONY: acl2-package-source-check
 acl2-package-source-check:
 	$(CHECK_GROUP_BUILD) +Silmaril.ProofFormats.ACL2.Packages.Defs +Silmaril.ProofFormats.ACL2.Defs +Silmaril.Logic.ACL2.Books.Examples
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckPackages.lean
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckSource.lean
+	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckPackages.lean
+	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckSource.lean
 
 .PHONY: acl2-package-recursive-source-check
 acl2-package-recursive-source-check:
 	$(CHECK_GROUP_BUILD) +Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms +Silmaril.Logic.ACL2.Standard.Objects.CdrSize
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckPackageRecursion.lean
+	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckPackageRecursion.lean
 
 tla-acp-source-check:
 	LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-acp-source-acceptance/check.py
@@ -998,7 +1005,7 @@ tla-import-check:
 		+Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Thms +Silmaril.Logic.Temporal.TLA.PassReference.SpecApply.Quote \
 		+Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Thms +Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Quote
 	cd tests/semantics/tla-quint && sha256sum -c SHA256SUMS && sha256sum -c CallFair.sha256
-	$(LAKE) env /bin/sh -ec '\
+	$(fixture-env) /bin/sh -ec '\
 		lean -DautoImplicit=false -DwarningAsError=true --run tests/semantics/tla-quint/Import.lean; \
 		for suite in Temporal ServiceCycle ServiceCycleApply ServiceCycleSpecApply \
 			CallSpec CallSpecFair CallFair SqliteFileCommit; do \
@@ -1010,7 +1017,7 @@ arrow-ipc-metadata-check:
 	$(PYTHON) -I tests/formats/arrow-ipc/fixture.py
 	.lake/build/bin/arrow_ipc_metadata_tests
 	$(CHECK_GROUP_BUILD) +Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Axioms +Silmaril.Formats.Arrow.Framing.Thms +Silmaril.Formats.Arrow.Layout.Thms +Silmaril.Formats.Arrow.Body.Thms +Silmaril.Formats.Arrow.Writer.Thms +Silmaril.Formats.Arrow.MetadataWriter.Thms +Silmaril.Formats.Arrow.StreamWriter.Thms
-	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/formats/arrow-ipc/Axioms.lean
+	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/formats/arrow-ipc/Axioms.lean
 
 check-integrations:
 	$(MAKE) -j1 $(CHECK_INTEGRATION_GROUPS)
@@ -1050,10 +1057,10 @@ check-integrations-ssa:
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSAAcyclic)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSAAcyclicTheta)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.ExplicitRuntime.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.ExplicitRuntime.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSAAcyclicToken)
-	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Categorical.Wires.Thms +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Numbered.Recognize.Atomic.Thms +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Defs +Silmaril.Raw.SSA.Isotope.Semantics.Model && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
-	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Serial.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Serial.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Serial.Recognize.Thms +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.ExplicitRuntime.Reverse.Thms +Silmaril.Raw.SSA.Isotope.Semantics.Model && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSASerialCuts.lean)
+	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Categorical.Wires.Thms +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Numbered.Recognize.Atomic.Thms +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Defs +Silmaril.Raw.SSA.Isotope.Semantics.Model && $(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSAAcyclicSequentialTheta.lean)
+	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Serial.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Serial.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Serial.Recognize.Thms +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.ExplicitRuntime.Reverse.Thms +Silmaril.Raw.SSA.Isotope.Semantics.Model && $(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSASerialCuts.lean)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Conditional.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Conditional.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSAConditionalTheta)
-	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.LoopDiamond.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.LoopDiamond.% +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Fork.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.LoopDiamond.Reverse.Thms +Silmaril.SSA.RVSDG.Isomorphism.Defs +Silmaril.Raw.SSA.Isotope.Semantics.Model && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSALoopDiamond.lean)
+	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.LoopDiamond.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Acyclic.Theta.LoopDiamond.% +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.Sequential.Flat.Fork.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.LambdaSSA.Acyclic.Theta.LoopDiamond.Reverse.Thms +Silmaril.SSA.RVSDG.Isomorphism.Defs +Silmaril.Raw.SSA.Isotope.Semantics.Model && $(fixture-env) lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSALoopDiamond.lean)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.OrderedTheta.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.OrderedTheta.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSAOrderedTheta)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.TwoBlock.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.TwoBlock.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSATwoBlock)
 	$(call group-mark,end)
@@ -1182,7 +1189,7 @@ endif
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-lemon-wasm)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-release)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Theta.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Theta.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSATheta)
-	$(if $(filter Silmaril +Silmaril.Formats.JsonDemo.KParser.Defs +Silmaril.Formats.JsonDemo.KLexer.Defs,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true benchmarks/json-kernel-bench/JsonFixture.lean)
+	$(if $(filter Silmaril +Silmaril.Formats.JsonDemo.KParser.Defs +Silmaril.Formats.JsonDemo.KLexer.Defs,$(CHECK_TARGETS)),$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true benchmarks/json-kernel-bench/JsonFixture.lean)
 	$(call group-mark,end)
 
 # The SQLite Lemon and Wasm machine checks of check-integrations-tools, a group of their own with
