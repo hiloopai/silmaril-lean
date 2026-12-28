@@ -1,23 +1,23 @@
 {
-  "revision": "9f42fe292de3cb42ea1a0f4753254de62f7ea22a",
+  "revision": "9984408bd9b97961ed0bf62f9218f197fd654950",
   "dependencies": {
     "lake": {
       "revision": "4c6ee430dd2bb51f58b31f94d4de60840ef7f636",
       "sha256": "12fa70addb7a843b267c282e3d52112c69543f85f58aabb6ab8a38aefb80a4c6"
     }
   },
-  "client_sha256": "ae1aa3ba9a6ae7cb7662a576a683971494f82bf485f088c304dd8179d81133fa",
+  "client_sha256": "5c9ff624a6dff40cb7d511c7c3e99b34a550c2524510bbdf93fefddae0c43ddc",
   "checker": {
     "command": null,
     "cpu_millicores": 30000,
     "entrypoint": null,
     "env": {},
-    "image": "sha256:b18bc614d82bb24d02e086c5e89ff74659162c67835263bd7dd7571bbd3c2253",
+    "image": "sha256:77539ccdfe1773e3e7863595f5e6f2cc685d0b0f025037462372aeb770846a66",
     "memory_bytes": 214748364800,
     "output_bytes": 34359738368,
     "pids": 4096,
     "timeout_ms": 9900000,
     "type": "covalence.check.oci.v1"
   },
-  "checker_cid": "bafyr4iaefvymahf2c3xwy6yfkpcr7jlxlfxhnbpdxdnc4waomb7rti2ehu"
+  "checker_cid": "bafyr4ieiqbwcniga2xtic7avolveqwxmhdl66jxtfzjvqj6tiqt6hpvngi"
 }
