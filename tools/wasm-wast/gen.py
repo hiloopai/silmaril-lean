@@ -50,8 +50,10 @@ SHA-256 of report.json, of the spec files and of every generated script, and a U
 wasmtime, and, when the converted JSON of `convert` is present, regenerates every script and
 compares its SHA-256.
 """
+from concurrent.futures import ThreadPoolExecutor
 import datetime
 import hashlib
+from itertools import islice
 import json
 import os
 import pathlib
@@ -1868,6 +1870,29 @@ def scrub(err):
     return err.replace(str(SPEC_CORE), "test/core").replace(str(pathlib.Path.home()), "~")
 
 
+def run_oracle_scripts(rep):
+    """Replay independent scripts concurrently, yielding verdicts in report order."""
+    def run_batch(batch):
+        # Reuse a private path, never a Wasmtime process or its script state.
+        results = []
+        with tempfile.TemporaryDirectory() as td:
+            script = pathlib.Path(td) / "t.wast"
+            for cid, text in batch:
+                script.write_text(text)
+                pr = subprocess.run([JCO["WASMTIME"], "wast", str(script)], capture_output=True, text=True)
+                results.append((cid, text, pr))
+        return results
+
+    # map preserves input order but eagerly submits its iterable. Bound the queue
+    # so we don't retain thousands of scripts (including their action prefixes).
+    scripts = oracle_scripts(rep)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        while window := list(islice(scripts, 256)):
+            batches = (window[i:i + 16] for i in range(0, len(window), 16))
+            for results in pool.map(run_batch, batches):
+                yield from results
+
+
 def oracle():
     """Run wasmtime 50.0.0 `wast` on one small script per command (`oracle_scripts`). A command
     passes when wasmtime accepts the script. With `--check` (CI), oracle.json is not rewritten:
@@ -1884,20 +1909,18 @@ def oracle():
            "oracle": {**provenance(), "version_output": ver}, "inputs": inputs(rep), "results": []}
     status = {c["id"]: c["status"] for c in rep["commands"]}
     kinds = {c["id"]: c["type"] for c in rep["commands"]}
+    for cid, text, pr in run_oracle_scripts(rep):
+        # A rejection row passes when wasmtime rejects the module. wasmtime also compares its
+        # own message with the file's (substring); when only the wording differs, the row
+        # passes and the record says so (`message`), with wasmtime's error.
+        worded = pr.returncode != 0 and kinds.get(cid) in REJECT_WANT and \
+            re.search(r"(assert_invalid|assert_malformed): expected \".*\", got \"", pr.stderr) is not None
+        res["results"].append({"id": cid, "oracle": "pass" if pr.returncode == 0 or worded else "fail",
+                               "script_sha256": text_sha256(text), "silmaril": status[cid],
+                               **({"message": "differs", "stderr": scrub(pr.stderr)[-400:]} if worded else
+                                  {"stderr": scrub(pr.stderr)[-400:]} if pr.returncode else {})})
     with tempfile.TemporaryDirectory() as td:
         script = pathlib.Path(td) / "t.wast"
-        for cid, text in oracle_scripts(rep):
-            script.write_text(text)
-            pr = subprocess.run([JCO["WASMTIME"], "wast", str(script)], capture_output=True, text=True)
-            # A rejection row passes when wasmtime rejects the module. wasmtime also compares its
-            # own message with the file's (substring); when only the wording differs, the row
-            # passes and the record says so (`message`), with wasmtime's error.
-            worded = pr.returncode != 0 and kinds.get(cid) in REJECT_WANT and \
-                re.search(r"(assert_invalid|assert_malformed): expected \".*\", got \"", pr.stderr) is not None
-            res["results"].append({"id": cid, "oracle": "pass" if pr.returncode == 0 or worded else "fail",
-                                   "script_sha256": text_sha256(text), "silmaril": status[cid],
-                                   **({"message": "differs", "stderr": scrub(pr.stderr)[-400:]} if worded else
-                                      {"stderr": scrub(pr.stderr)[-400:]} if pr.returncode else {})})
         # Linked files: one run of the whole script; a command passes when wasmtime gets past it.
         for f, ids, text in oracle_link_scripts(rep):
             script.write_text(text)
