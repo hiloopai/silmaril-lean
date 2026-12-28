@@ -6,6 +6,12 @@ on:
 permissions:
   contents: read
 
+# A fresh checkout gives the local crate newer mtimes than the cached build.
+# Let rustc reuse unchanged work in target/release/incremental on both jobs.
+# The new keys can still restore dependencies from pre-incremental caches.
+env:
+  CARGO_PROFILE_RELEASE_INCREMENTAL: 'true'
+
 jobs:
   registry:
     # `make project-check`'s steps that need no Lean (init, lock, lint): a stale registry lock
@@ -71,7 +77,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             tools/silmaril-project/target
-          key: cargo-release-v1-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('tools/silmaril-project/Cargo.lock', 'tools/silmaril-project/src/**') }}
+          key: cargo-release-v1-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-incr-${{ hashFiles('tools/silmaril-project/Cargo.lock', 'tools/silmaril-project/Cargo.toml', 'tools/silmaril-project/src/**', 'tools/silmaril-project/explore-app/dist/**') }}
           restore-keys: cargo-release-v1-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
       - name: Lock and lint the registry without Lean (make project-registry)
         run: make project-registry
@@ -132,7 +138,7 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             tools/silmaril-project/target
-          key: cargo-release-v1-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('tools/silmaril-project/Cargo.lock', 'tools/silmaril-project/src/**') }}
+          key: cargo-release-v1-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-incr-${{ hashFiles('tools/silmaril-project/Cargo.lock', 'tools/silmaril-project/Cargo.toml', 'tools/silmaril-project/src/**', 'tools/silmaril-project/explore-app/dist/**') }}
           restore-keys: cargo-release-v1-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
       - name: Build the explorer tool
         run: make project-tool
