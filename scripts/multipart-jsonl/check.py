@@ -4,6 +4,7 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -17,7 +18,7 @@ SOURCE = PAGES_DIR / "source.jsonl"
 
 
 def run(args, cwd, expect_failure=False, env=None):
-    result = subprocess.run([LAKE, *args], cwd=cwd, env=env, text=True,
+    result = subprocess.run(args, cwd=cwd, env=env, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if (result.returncode != 0) != expect_failure:
         raise SystemExit(result.stdout or f"Unexpected status {result.returncode}: {args}")
@@ -43,21 +44,23 @@ def sandbox_config():
 
 
 def main():
-    plan_command = ["env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
+    setup = runpy.run_path(str(ROOT / "tools/fixture-env.py"))
+    planner_env = setup["root_environment"](ROOT, LAKE)
+    plan_command = ["lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
                     "tools/multipart-jsonl/MultipartJsonlPlan.lean"]
-    plan = run([*plan_command, str(SOURCE), "2", "12"], ROOT)
+    plan = run([*plan_command, str(SOURCE), "2", "12"], ROOT, env=planner_env)
     if plan.splitlines() != [
         "jsonl/1 jsonwire.rfc8259.lf/1", "group firstItem itemCount wireStart wireLength",
         "0 0 2 0 12", "1 2 2 12 9",
     ]:
         raise SystemExit(f"Unexpected JSONL plan:\n{plan}")
 
-    lean_path = run(["env", "printenv", "LEAN_PATH"], ROOT).strip().split(os.pathsep)
+    lean_path = planner_env["LEAN_PATH"].strip().split(os.pathsep)
     with tempfile.TemporaryDirectory(prefix="multipart-jsonl-") as temp:
         sandbox = Path(temp)
         invalid = sandbox / "invalid.jsonl"
         invalid.write_bytes(b"true\n{")
-        rejected = run([*plan_command, str(invalid), "2", "12"], ROOT, expect_failure=True)
+        rejected = run([*plan_command, str(invalid), "2", "12"], ROOT, expect_failure=True, env=planner_env)
         if "invalidJson" not in rejected or "start := { value := 5 }" not in rejected:
             raise SystemExit(f"Unexpected JSONL rejection:\n{rejected}")
         print("Lean planner accepted the fixture and rejected invalid JSON at byte 5")
@@ -81,7 +84,7 @@ def main():
         env = dict(os.environ, LAKE_ARTIFACT_CACHE="false", LAKE_CACHE_DIR=str(sandbox / "cache"))
 
         def build(*targets, expect_failure=False):
-            return run(["build", "--wfail", "--no-cache", *targets],
+            return run([LAKE, "build", "--wfail", "--no-cache", *targets],
                        sandbox, expect_failure=expect_failure, env=env)
 
         build(f"+{MODULE}.Consumer")

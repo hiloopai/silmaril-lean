@@ -10,14 +10,14 @@ import tempfile
 SNAPSHOT = "SILMARIL_FIXTURE_ENV"
 
 
-def resolve(root, lake):
+def resolve(root, lake, *, env=None, timeout=None):
     # Use a private file so nothing Lake prints can corrupt the snapshot.
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "environment.json"
         capture = ("import json, os, pathlib, sys; "
                    "pathlib.Path(sys.argv[1]).write_text(json.dumps(dict(os.environ)))")
         subprocess.run([lake, "env", sys.executable, "-I", "-S", "-c", capture, str(path)],
-                       cwd=root, check=True)
+                       cwd=root, check=True, env=env, timeout=timeout)
         return json.loads(path.read_text())
 
 
@@ -33,8 +33,15 @@ def run_groups(lake, command):
         return subprocess.call(command, env={**os.environ, SNAPSHOT: str(path)}, close_fds=False)
 
 
-def fixture_environment():
-    env = os.environ.copy()
+def root_environment(root, lake, *, env=None, timeout=None):
+    """Reuse full-check setup, or resolve once for a standalone fixture driver."""
+    if (os.environ if env is None else env).get(SNAPSHOT):
+        return fixture_environment(env)
+    return resolve(root, lake, env=env, timeout=timeout)
+
+
+def fixture_environment(env=None):
+    env = (os.environ if env is None else env).copy()
     changes, removed = json.loads(Path(env.pop(SNAPSHOT)).read_text())
     for key in removed:
         env.pop(key, None)

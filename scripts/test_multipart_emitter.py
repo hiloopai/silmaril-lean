@@ -1,11 +1,12 @@
 """Check root Lake setup and workspace isolation without a toolchain."""
+import json
 import os
 from pathlib import Path
 import runpy
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 CHECK = Path(__file__).with_name("multipart-jsonl") / "check-emitter.py"
@@ -18,16 +19,22 @@ class MultipartEmitterTest(unittest.TestCase):
         self.env = {"LEAN_NUM_THREADS": "1"}
 
     @patch("subprocess.run")
-    @patch("subprocess.check_output", return_value=b"LEAN_PATH=/a b:/c\0EXTRA=x=y\nz\0")
-    def test_only_root_emissions_share_setup(self, setup, run):
-        run.return_value = subprocess.CompletedProcess([], 0, "")
+    def test_only_root_emissions_share_setup(self, run):
+        def capture(args, **kwargs):
+            Path(args[-1]).write_text(json.dumps({"LEAN_PATH": "/a b:/c", "EXTRA": "x=y\nz"}))
+
+        run.side_effect = capture
         emit, shared = self.check["prepare_emitter"](self.env, report=False)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0][:2], ["custom-lake", "env"])
+        self.assertEqual(run.call_args.kwargs, dict(cwd=self.check["ROOT"], check=True,
+                                                    env=self.env, timeout=300))
+        run.reset_mock(side_effect=True)
+        run.return_value = subprocess.CompletedProcess([], 0, "")
         self.assertEqual(shared, [Path("/a b"), Path("/c")])
         emit("first", "one")
         run.return_value = subprocess.CompletedProcess([], 1, "invalid input")
         emit("second", "two", reject="invalid input")
-        setup.assert_called_once_with(["custom-lake", "env", "env", "-0"], cwd=self.check["ROOT"],
-                                      env=self.env, timeout=300)
         self.assertEqual(len(run.call_args_list), 2)
         for call, source in zip(run.call_args_list, ["first", "second"]):
             self.assertEqual(call.args[0][:4], ["lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run"])
@@ -38,6 +45,33 @@ class MultipartEmitterTest(unittest.TestCase):
             self.check["reduce"](Path(scratch), self.env, ["Page0"], "#reduce 1", ["ok"])
         self.assertEqual(run.call_args.args[0][:3], ["custom-lake", "env", "lean"])
         self.assertEqual(run.call_args.kwargs["env"], {"LEAN_NUM_THREADS": "1"})
+
+    @patch("subprocess.run")
+    def test_full_check_reuses_root_without_changing_workspace_env(self, run):
+        with tempfile.TemporaryDirectory() as scratch:
+            snapshot = Path(scratch) / "snapshot"
+            snapshot.write_text(json.dumps([{"LEAN_PATH": "/root/lib"}, ["HOST_ONLY"]]))
+            env = dict(self.env, HOST_ONLY="yes", SILMARIL_FIXTURE_ENV=str(snapshot))
+            emit, shared = self.check["prepare_emitter"](env, report=False)
+            self.assertEqual(shared, [Path("/root/lib")])
+            run.return_value = subprocess.CompletedProcess([], 0, "")
+            emit("source", "out")
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][0], "lean")
+            self.assertEqual(run.call_args.kwargs["env"], dict(self.env, LEAN_PATH="/root/lib"))
+            self.assertEqual(env, dict(self.env, HOST_ONLY="yes", SILMARIL_FIXTURE_ENV=str(snapshot)))
+
+    @patch("builtins.print")
+    @patch("sys.argv", [str(CHECK)])
+    def test_high_bound_failure_fails_replay(self, output):
+        main = self.check["main"]
+        high_bound = Mock(side_effect=SystemExit("broken high bound"))
+        with patch.dict(main.__globals__, prepare_emitter=Mock(return_value=(None, [])),
+                        check_edges=Mock(), check_case=Mock(), check_high_bound=high_bound):
+            with self.assertRaisesRegex(SystemExit, "broken high bound"):
+                main()
+        high_bound.assert_called_once()
+        self.assertNotIn("High-bound case passed", str(output.call_args_list))
 
     @patch("subprocess.run")
     def test_report_still_measures_lake_startup(self, run):

@@ -2,11 +2,13 @@
 """Check emitted modules in fresh Lake workspaces, with an optional multi-size report."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
+import runpy
 import subprocess
 import tempfile
 from time import perf_counter
@@ -46,8 +48,8 @@ def prepare_emitter(env, *, report):
         _, lean_path = run([LAKE, "env", "printenv", "LEAN_PATH"], env=env)
         command = [LAKE, "env", *LEAN]
     else:
-        raw = subprocess.check_output([LAKE, "env", "env", "-0"], cwd=ROOT, env=env, timeout=300)
-        env = dict(os.fsdecode(entry).split("=", 1) for entry in raw.split(b"\0") if entry)
+        setup = runpy.run_path(str(ROOT / "tools/fixture-env.py"))
+        env = setup["root_environment"](ROOT, LAKE, env=env, timeout=300)
         lean_path = env["LEAN_PATH"]
         command = LEAN
 
@@ -288,7 +290,6 @@ example : (match {MODULE}.Page0.row63.value with
     | .scalar (some (.string units)) => units.take 3
     | _ => []) = [120, 120, 120] := rfl
 """, ["64", "380", "764"])
-    print("High-bound case passed at default Lean settings (128 rows, 2 pages, 764 bytes).", flush=True)
     return {
         "rows": 128, "wire_bytes": len(HIGH_BOUND), "pages": 2, "max_items": 64,
         "max_wire_bytes": 512, "wire_sha256": hashlib.sha256(HIGH_BOUND).hexdigest(),
@@ -342,15 +343,23 @@ def main():
         env = dict(os.environ, LAKE_ARTIFACT_CACHE="false", LAKE_CACHE_DIR=str(sandbox / "cache"),
                    LEAN_NUM_THREADS="1")
         emit, shared = prepare_emitter(env, report=bool(args.report))
-        check_edges(sandbox, env, emit, shared)
-        cases = []
-        for repeats in (1, 8, 32) if args.report else (1,):
-            directory = sandbox / f"rows-{4 * repeats}"
-            directory.mkdir()
-            cases.append(check_case(directory, env, emit, shared, repeats))
-            print(f"{4 * repeats} rows: byte-identical generation, selective consumer, "
-                  "all pages, concordance and kernel reductions passed.", flush=True)
-        high_bound = check_high_bound(sandbox, env, emit, shared)
+        # The high-bound workspace shares only read-only inputs with the mutation
+        # cases. Keep the optional timing report serial and always join the worker.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            worker = None
+            if not args.report:
+                high_env = dict(env, LAKE_CACHE_DIR=str(sandbox / "high-cache"))
+                worker = pool.submit(check_high_bound, sandbox, high_env, emit, shared)
+            check_edges(sandbox, env, emit, shared)
+            cases = []
+            for repeats in (1, 8, 32) if args.report else (1,):
+                directory = sandbox / f"rows-{4 * repeats}"
+                directory.mkdir()
+                cases.append(check_case(directory, env, emit, shared, repeats))
+                print(f"{4 * repeats} rows: byte-identical generation, selective consumer, "
+                      "all pages, concordance and kernel reductions passed.", flush=True)
+            high_bound = worker.result() if worker else check_high_bound(sandbox, env, emit, shared)
+        print("High-bound case passed at default Lean settings (128 rows, 2 pages, 764 bytes).", flush=True)
         if args.report:
             _, lean_version = run([LAKE, "env", "lean", "--version"], env=env)
             report = {"lean": lean_version.strip(), "platform": platform.platform(),
