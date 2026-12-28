@@ -6,4 +6,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
-lake env .lake/build/bin/sqlelf-pages --self-test "$out"
+run=(lake env)
+if [[ -n ${SILMARIL_FIXTURE_ENV:-} ]]; then run=(python3 -IS tools/fixture-env.py); fi
+"${run[@]}" .lake/build/bin/sqlelf-pages --self-test "$out"

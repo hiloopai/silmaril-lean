@@ -722,7 +722,7 @@ check-prebuild:
 .PHONY: check-prebuild check-runtime check-runtime-core check-runtime-tla check-runtime-cerberus check-runtime-rvsdg check-integrations-release check-integrations-lemon-wasm check-integrations $(CHECK_INTEGRATION_GROUPS) tla-import-check tla-acp-source-check
 .PHONY: datetime-interop-check
 datetime-interop-check:
-	$(LAKE) build --wfail +Silmaril.Formats.DatetimeInterop.Thms +Silmaril.Formats.Cbor.Temporal.Thms +Silmaril.Formats.DateInterop.Thms +Silmaril.Formats.ISO8601.Date.Defs
+	$(CHECK_GROUP_BUILD) +Silmaril.Formats.DatetimeInterop.Thms +Silmaril.Formats.Cbor.Temporal.Thms +Silmaril.Formats.DateInterop.Thms +Silmaril.Formats.ISO8601.Date.Defs
 	$(fixture-env) lean -DautoImplicit=false -DwarningAsError=true --run tests/formats/DatetimeInterop.lean
 
 check-runtime: check-runtime-core
@@ -1303,14 +1303,14 @@ ELF_REGION_PROOFS := Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.Examples.Thms \
 	Silmaril.Machine.Region.X86.CFG.Semantic.Thms Silmaril.Machine.Region.X86.CFG.View.Thms
 elf-check:
 	examples/elf/pin.sh --check
-	$(LAKE) build --wfail elf-staged elf-pages Silmaril.Elf.Staged.Reader.Examples \
+	$(CHECK_GROUP_BUILD) elf-staged elf-pages Silmaril.Elf.Staged.Reader.Examples \
 		$(ELF_PINNED) $(ELF_REGION_PROOFS) Silmaril.Elf.Staged.Pinned.ZlibChecksums.Contracts
-	scripts/elf-reader/gen.sh --check
+	scripts/elf-reader/gen.sh --check --prebuilt
 	scripts/elf-reader/test-pages.sh
 
 # The explorer's SQLELF elf_sections tables (tools/sqlelf-pages, docs/projects/sqlelf.md).
 sqlelf-check:
-	$(LAKE) build --wfail sqlelf-pages
+	$(CHECK_GROUP_BUILD) sqlelf-pages
 	tools/sqlelf-pages/self-test.sh
 
 release-check:

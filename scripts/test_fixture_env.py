@@ -72,3 +72,20 @@ fixtures:
                 result = self.check(**{failure: "yes"})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_nested_checks_reuse_their_strict_prebuild(self):
+        def plan(*args):
+            output = subprocess.check_output(["make", "--no-print-directory", *args], cwd=ROOT, text=True)
+            return output.replace("\\\n", " ").splitlines()
+
+        scope = "CHECK_TARGETS=elf-pages sqlelf-pages +Silmaril.Formats.DatetimeInterop.Thms"
+        goals = ("datetime-interop-check", "elf-check", "sqlelf-check")
+        standalone = plan("-n", "LAKE=lake", *goals)
+        builds = [line.split()[3:] for line in standalone if line.startswith("lake build --wfail ")]
+        self.assertEqual(len(builds), len(goals))
+        for jobs in (2, 4, 8):
+            prebuild = plan("-s", "check-prebuild", "LAKE=echo", scope, f"CHECK_JOBS={jobs}")[0]
+            self.assertEqual(prebuild.split()[:3], ["echo", "build", "--wfail"])
+            self.assertCountEqual(prebuild.split()[3:], [t for build in builds for t in build])
+        grouped = plan("-n", "LAKE=lake", "CHECK_GROUP_BUILD=:", *goals)
+        self.assertEqual(grouped, [line.replace("lake build --wfail ", ": ") for line in standalone])

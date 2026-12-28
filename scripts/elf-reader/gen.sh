@@ -6,7 +6,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 check=${1:-}
 examples/elf/pin.sh --check
-lake build elf-staged >/dev/null
+# elf-check already built this reader with --wfail. Direct calls still build it.
+if [[ $check != --check || ${2:-} != --prebuilt ]]; then
+  lake build elf-staged >/dev/null
+fi
 out=Silmaril/Elf/Staged/Pinned
 dir=$out
 if [ "$check" = --check ]; then dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; fi
