@@ -155,9 +155,13 @@ PIN = re.compile(r'^(#guard_msgs[^\n]*\n)?blake3_pages_def\s+\S+\s+from_file\s+"
 
 
 def pins():
+    return check_pins(sorted((HERE.parents[2] / "Silmaril").rglob("*.lean")))
+
+
+def check_pins(files):
     root = HERE.parents[2]
     bad = 0
-    for lean in sorted((root / "Silmaril").rglob("*.lean")):
+    for lean in files:
         text = lean.read_text()
         if "blake3_pages_def" not in text:
             continue

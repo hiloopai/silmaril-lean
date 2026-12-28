@@ -29,7 +29,7 @@ class LayoutTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         formats = runpy.run_path(str(ROOT / FORMATS))
-        for rel in (LAYOUT, FORMATS, formats["OUT"].relative_to(ROOT),
+        for rel in (LAYOUT, "scripts/check-layout.py", FORMATS, formats["OUT"].relative_to(ROOT),
                     "scripts/check-function-imports.py", "tests/crypto/blake3-paged/reference.py",
                     *(entry[0] for entry in formats["FILES"])):
             path = self.root / rel
@@ -72,6 +72,33 @@ class LayoutTests(unittest.TestCase):
         (self.root / "lakefile.toml").write_text(CONFIG.replace('"Silmaril.Other.+"',
                                                                '"Silmaril.Other.+", "Silmaril.Sample"'))
         self.check("no library globs", "['Silmaril', 'SilmarilSpecTec']")
+
+    def test_private_imports_use_region_and_topic(self):
+        path = self.root / "Silmaril/Sample/Topic/Defs.lean"
+        path.parent.mkdir(parents=True)
+        path.write_text("public meta import all Silmaril.Proofs.Sample.Topic.Detail\n"
+                        "import Silmaril.Raw.Sample.Topic.Other\n-- import Silmaril.Raw.Other.Topic")
+        self.check()
+        path.write_bytes(b"import Silmaril.Raw.Other.Topic.Detail\r\n"
+                         b"public meta import all Silmaril.Proofs.Sample.TopicExtra.Detail")
+        self.check("imports Silmaril.Raw.Other.Topic.Detail from another topic",
+                   "imports Silmaril.Proofs.Sample.TopicExtra.Detail from another topic")
+
+    def test_pins_are_recomputed_and_respect_guard_msgs(self):
+        payload = self.sample.with_name("payload")
+        payload.touch()
+        self.sample.write_text('#guard_msgs in\nblake3_pages_def bad from_file "missing"\n'
+                               'blake3_pages_def data from_file "payload"\n'
+                               '  blake3 "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"')
+        self.check()
+        payload.write_bytes(b"modified")
+        self.check("not the pinned")
+        payload.unlink()
+        self.check("payload is missing")
+
+    def test_undecodable_source_without_candidates_still_fails(self):
+        self.sample.write_bytes(b"-- \xff")
+        self.check("decode")
 
     def test_separate_checks_still_reject(self):
         self.sample.write_text('import Silmaril.Raw.Other.Secret\n'
