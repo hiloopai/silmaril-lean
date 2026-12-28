@@ -1440,14 +1440,20 @@ pages-archive:
 	trap 'rm -rf "$$stage"' EXIT; \
 	$(MAKE) -j3 pages PAGES_ARCHIVE_ROOT="$$stage"
 
-# Serialize Lake writes, but build the generators alongside the corpus export.
-# Each renderer then owns separate files. Only the final index reads them all.
+# Build the manifest roots and all generators in one strict Lake traversal.
+# The dump and the independent renderers can then read the same finished build.
 .PHONY: pages-base pages-compiler pages-generators pages-wasm pages-containers pages-elf
-pages-base: project-tool
-	build/bin/silmaril-project dump --lake lake
+pages-generators:
+	python3 -I scripts/pages-build.py wasm-pages \
+	  Silmaril.Containers.Noop.Thms Silmaril.Containers.Fixtures.Thms Silmaril.Containers.Mini.Thms \
+	  Silmaril.Containers.Http.Thms Silmaril.Containers.HttpServe.Thms \
+	  elf-pages $(ELF_PINNED) $(ELF_REGION_PROOFS) Silmaril.Elf.Staged.Pinned.ZlibChecksums.Contracts sqlelf-pages
+	mkdir -p "$(PAGES_DIR)"
+
+pages-base: project-tool pages-generators
+	build/bin/silmaril-project dump --lake lake --no-build
 	build/bin/silmaril-project check
 	build/bin/silmaril-project sqlite --httpvfs $(PAGES_TREE_FLAGS) > /dev/null
-	mkdir -p "$(PAGES_DIR)"
 
 pages-compiler: pages-base
 	# Add the public corpus to the same DB the published Corpus tab opens.
@@ -1459,12 +1465,6 @@ pages-compiler: pages-base
 	cp examples/component-tests/*.wasm examples/component-tests/*.wat examples/component-tests/*.json "$(PAGES_DIR)/component-tests/"
 	$(PYTHON) -I tools/compiler-explorer/fixtures.py viewer --out "$(PAGES_DIR)"
 	$(PYTHON) -I tools/compiler-explorer/pages.py --project "$(PAGES_DIR)/project.sqlite" --out "$(PAGES_DIR)/compiler"
-
-pages-generators: pages-base
-	lake build wasm-pages
-	lake build --wfail Silmaril.Containers.Noop.Thms Silmaril.Containers.Fixtures.Thms Silmaril.Containers.Mini.Thms Silmaril.Containers.Http.Thms Silmaril.Containers.HttpServe.Thms
-	lake build --wfail elf-pages $(ELF_PINNED) $(ELF_REGION_PROOFS) Silmaril.Elf.Staged.Pinned.ZlibChecksums.Contracts
-	lake build --wfail sqlelf-pages
 
 pages-wasm: pages-generators
 	# The Wasm component, module and function pages read static files next to the page.
