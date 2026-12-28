@@ -153,7 +153,7 @@ def prove(out):
         if not match or (match[2] and {a.strip() for a in match[2].split(",")} - BATCH_B["ALLOWED_AXIOMS"]):
             raise ValueError(f"missing or disallowed axiom report for {name}")
     env = {**os.environ, "LEAN_PATH": os.pathsep.join(filter(None, [str(out), os.getenv("LEAN_PATH")]))}
-    for name in (
+    modules = (
         "Silmaril.X86.PureLeaf.Listing.Defs", "Silmaril.Proofs.X86.PureLeaf.Listing.Steps",
         "Silmaril.X86.PureLeaf.Listing.Thms", f"{TOPIC}.Slices", f"{TOPIC}.Defs",
         f"Silmaril.Proofs.Elf.Corpus.SqliteDiagnosticPredicates.Execution", f"{TOPIC}.Thms",
@@ -161,9 +161,9 @@ def prove(out):
         "Silmaril.Compiler.C.PureSpec.Thms",
         f"{SOURCE}.Generated", "Silmaril.Proofs.Compiler.C.PureSpec.DiagnosticPredicates",
         f"{SOURCE}.Thms", "DiagnosticPredicateResults",
-    ):
-        make(*lean, HERE.parent / "compiler-explorer/Replay.lean",
-             env={**env, "SILMARIL_REPLAY_MODULE": name})
+    )
+    make(lake, "env", "bash", HERE.parent / "compiler-explorer/replay-modules.sh",
+         "-DautoImplicit=false", *modules, env=env)
 
 
 def main():

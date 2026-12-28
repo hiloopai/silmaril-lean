@@ -4,6 +4,7 @@
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -67,8 +68,9 @@ def main():
         parser.error("--out requires --matrix")
 
     pure.run(pure.LAKE, "build", "--wfail", f"+{CHECKS}")
-    for module in REPLAY:
-        pure.replay(module, pure.ROOT)
+    lean_path = os.pathsep.join(filter(None, [str(pure.ROOT), os.getenv("LEAN_PATH")]))
+    pure.run(pure.LAKE, "env", "bash", TOOLS / "compiler-explorer/replay-modules.sh",
+             *REPLAY, env=dict(os.environ, LEAN_PATH=lean_path))
     if args.matrix:
         if args.out:
             out = args.out.resolve()
