@@ -393,45 +393,32 @@ def main():
     )
     for fixture in ("Flexible", "ActionComposition", "Guarantees", "EnabledReplay", "FairnessReplay",
                     "StrongFairnessReplay", "UniversalReplay"):
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / f"{fixture}.lean")],
-            cwd=ROOT,
-            check=True,
-        )
+        staging["run_lean"](lake, str(HERE / f"{fixture}.lean"))
     with tempfile.TemporaryDirectory(prefix="silmaril-tla-temporal-") as temporary:
         for path, digest in files.items():
             staging["download"](
                 f"{staging['RAW']}/{path}", Path(temporary) / Path(path).name, digest
             )
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / "LiveHourClock.lean")],
-            cwd=ROOT,
-            env={**os.environ, "SILMARIL_TLA_LIVE_CLOCK_FIXTURES": temporary},
-            check=True,
+        staging["run_lean"](
+            lake, str(HERE / "LiveHourClock.lean"),
+            SILMARIL_TLA_LIVE_CLOCK_FIXTURES=temporary,
         )
         memory["stage_write_through_cache_sources"](staging, Path(temporary))
         predicates = HERE.parent / "tla-named-functions"
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             f"--root={predicates}", "-o", str(Path(temporary) / "CachePredicates.olean"),
-             str(predicates / "CachePredicates.lean")],
-            cwd=ROOT,
-            env={**os.environ, "SILMARIL_TLA_VMEM_FIXTURES": temporary},
-            check=True,
+        staging["run_lean"](
+            lake, f"--root={predicates}", "-o", str(Path(temporary) / "CachePredicates.olean"),
+            str(predicates / "CachePredicates.lean"),
+            SILMARIL_TLA_VMEM_FIXTURES=temporary,
         )
         lean_path = os.pathsep.join(filter(None, (temporary, os.environ.get("LEAN_PATH"))))
         for fixture in ("InstanceReplay", "WriteThroughCacheEnqueue", "WriteThroughCacheRefinement"):
             output = []
             if fixture == "InstanceReplay":
                 output = [f"--root={HERE}", "-o", str(Path(temporary) / "InstanceReplay.olean")]
-            subprocess.run(
-                [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-                 *output, str(HERE / f"{fixture}.lean")],
-                cwd=ROOT,
-                env={**os.environ, "LEAN_PATH": lean_path, "SILMARIL_TLA_MEMORY_FIXTURES": temporary},
-                check=True,
+            staging["run_lean"](
+                lake, *output, str(HERE / f"{fixture}.lean"),
+                LEAN_PATH=lean_path,
+                SILMARIL_TLA_MEMORY_FIXTURES=temporary,
             )
         if args.sany or args.tlc:
             classes = staging["build_sany"](Path(temporary))

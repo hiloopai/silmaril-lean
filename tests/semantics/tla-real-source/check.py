@@ -109,13 +109,10 @@ def main():
             staging["download"](url, Path(directory) / name, digest)
             print(f"{name} SHA-256 {digest}", flush=True)
         for gate in GATES:
-            subprocess.run(
-                [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-                 str(HERE / f"{gate}.lean")],
-                cwd=ROOT,
-                env={**os.environ, "SILMARIL_TLA_REAL_FIXTURES": directory,
-                     "SILMARIL_TLA_REAL_REVISION": staging["REVISION"]},
-                check=True,
+            staging["run_lean"](
+                lake, str(HERE / f"{gate}.lean"),
+                SILMARIL_TLA_REAL_FIXTURES=directory,
+                SILMARIL_TLA_REAL_REVISION=staging["REVISION"],
             )
         if args.sany or args.tlc:
             classes = staging["build_sany"](Path(directory))

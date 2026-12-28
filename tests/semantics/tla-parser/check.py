@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 from urllib.request import urlopen
@@ -55,6 +56,18 @@ IN_PLACE = {
     "BoundedCounter.tla": "24d769ab5e0785ff4a89c93712f38786d681bd761b93cd89d8adf2cc896b8c5b",
     "BitPair.tla": "23eec77423bedfe91db1645bddc57acc46c60d4f69d37faddc5c51160640f7ec",
 }
+
+
+def run_lean(lake, *args, **fixtures):
+    # Full checks have already resolved the root environment. Let Lake itself
+    # compose the search path for replays importing freshly staged oleans.
+    launcher = [lake, "env"]
+    if os.environ.get("SILMARIL_FIXTURE_ENV") and "LEAN_PATH" not in fixtures:
+        launcher = [sys.executable, "-IS", str(ROOT / "tools/fixture-env.py")]
+    subprocess.run(
+        [*launcher, "lean", "-DautoImplicit=false", "-DwarningAsError=true", *args],
+        cwd=ROOT, env={**os.environ, **fixtures}, check=True,
+    )
 
 
 def verify(path, expected):
@@ -134,8 +147,7 @@ def main():
                 download(f"{RAW}/{remote}", path, digest)
                 native.extend([str(path), "accept"])
                 sany.extend([str(path), "accept"])
-        subprocess.run([lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-                        "--run", str(HERE / "Parser.lean"), *native], cwd=ROOT, check=True)
+        run_lean(lake, "--run", str(HERE / "Parser.lean"), *native)
         if args.sany:
             run_sany(work, sany)
 

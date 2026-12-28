@@ -52,17 +52,12 @@ def main():
         cwd=ROOT,
         check=True,
     )
-    lean = [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true"]
-    subprocess.run([*lean, str(HERE / "SetAlgebra.lean")], cwd=ROOT, check=True)
+    staging["run_lean"](lake, str(HERE / "SetAlgebra.lean"))
     with tempfile.TemporaryDirectory(prefix="silmaril-tla-collections-") as directory:
         work = Path(directory)
         path = work / "WriteThroughCache.tla"
         staging["download"](f"{staging['RAW']}/{SOURCE}", path, staging["UPSTREAM"][SOURCE])
-        subprocess.run(
-            [*lean, "--run", str(HERE / "WriteThroughCache.lean"), str(path)],
-            cwd=ROOT,
-            check=True,
-        )
+        staging["run_lean"](lake, "--run", str(HERE / "WriteThroughCache.lean"), str(path))
         if args.sany:
             check_sany(staging, work)
 

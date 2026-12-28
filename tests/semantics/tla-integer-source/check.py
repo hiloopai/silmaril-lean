@@ -32,13 +32,10 @@ def main():
             url = f"{upstream['RAW']}/src/tla2sany/StandardModules/{name}"
             upstream["download"](url, Path(directory) / name, digest)
             print(f"{name} SHA-256 {digest}", flush=True)
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / "IntegerArithmetic.lean")],
-            cwd=ROOT,
-            env={**os.environ, "SILMARIL_TLA_INTEGER_FIXTURES": directory,
-                 "SILMARIL_TLA_INTEGER_REVISION": upstream["REVISION"]},
-            check=True,
+        upstream["run_lean"](
+            lake, str(HERE / "IntegerArithmetic.lean"),
+            SILMARIL_TLA_INTEGER_FIXTURES=directory,
+            SILMARIL_TLA_INTEGER_REVISION=upstream["REVISION"],
         )
 
 
