@@ -17,6 +17,7 @@ LAKE="${LAKE:-lake}"
 PYTHON="${PYTHON:-python3}"
 out="${1:-.lake/compiler-explorer}"
 mkdir -p "$out"
+source tools/compiler-explorer/field-cast-runtime/check.sh
 build_start=$SECONDS
 "$LAKE" build --wfail cexplorer-export Silmaril.Compiler.Explorer.Det.Thms \
   Silmaril.Project.Shapes.CompilesTo.Explorer.Thms CompilesToExamples.Explorer.Builds \
@@ -25,18 +26,21 @@ build_start=$SECONDS
   CompilesToExamples.Explorer.C2C.Elaborates \
   CompilesToExamples.Explorer.Compact.Core \
   CompilesToExamples.CompactLayout.Checks \
-  Silmaril.Compiler.Explorer.Text.Thms
-cast_start=$SECONDS
-LAKE="$LAKE" tools/compiler-explorer/field-cast-runtime/check.sh
-cast_end=$SECONDS
+  Silmaril.Compiler.Explorer.Text.Thms "${field_cast_targets[@]}"
 regen="$(mktemp -d)"
-replay_pid=
+workers=()
+join_workers() {
+  local pid status=0
+  for pid in "${workers[@]}"; do
+    wait "$pid" || status=$?
+  done
+  workers=()
+  return "$status"
+}
 cleanup() {
   local status=$?
-  # Always join the independent replay, including after a foreground failure.
-  if [ -n "$replay_pid" ]; then
-    if ! wait "$replay_pid"; then status=1; fi
-  fi
+  # Join every outstanding check, even after a foreground failure.
+  join_workers || status=1
   rm -rf "$regen"
   trap - EXIT
   exit "$status"
@@ -46,7 +50,15 @@ trap cleanup EXIT
 # fixtures do not modify its oleans. Keep all bounded workers and join their verdict.
 foreground_start=$SECONDS
 LAKE="$LAKE" tools/compiler-explorer/replay.sh &
-replay_pid=$!
+workers+=("$!")
+# Both probes have private scratch directories. Run them in one lane alongside
+# replay and export; neither reads the generated manifests or database.
+(
+  check_field_cast
+  (printf 'explorer-check field_cast_s=%d\n' "$((SECONDS-foreground_start))" >&2) || :
+  "$LAKE" env "$PYTHON" -I tools/compiler-explorer/tests/test_replay.py
+) &
+workers+=("$!")
 "$PYTHON" -I tools/compiler-explorer/fixtures.py manifests --out "$regen" > /dev/null
 "$PYTHON" -I tools/compiler-explorer/fixtures.py rows --check
 "$PYTHON" -I tools/compiler-explorer/fixtures.py stages --check
@@ -65,13 +77,11 @@ if ! diff -u examples/compiler-explorer/expected-status.txt "$out/status.txt"; t
   echo "error: the statuses differ from examples/compiler-explorer/expected-status.txt" >&2
   exit 1
 fi
-"$LAKE" env "$PYTHON" -I tools/compiler-explorer/tests/test_replay.py
 join_start=$SECONDS
-wait "$replay_pid"
-replay_pid=
+join_workers
 join_end=$SECONDS
 # Isolate a broken diagnostic pipe from the verdict and cleanup.
-(printf '\nexplorer-check build_s=%d field_cast_s=%d foreground_s=%d verify_s=%d join_s=%d\n' \
-  "$((cast_start-build_start))" "$((cast_end-cast_start))" "$((join_start-foreground_start))" \
+(printf '\nexplorer-check build_s=%d foreground_s=%d verify_s=%d join_s=%d\n' \
+  "$((foreground_start-build_start))" "$((join_start-foreground_start))" \
   "$((verify_end-verify_start))" "$((join_end-join_start))" >&2) || :
 echo "compiler explorer: ok ($(grep -c ' proved ' "$out/status.txt") proved obligations)"

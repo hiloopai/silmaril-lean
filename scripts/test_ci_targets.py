@@ -299,15 +299,31 @@ class MakeScopeTests(unittest.TestCase):
             self.assertIn(script, plan)
 
     def test_explorer_consumers_match_the_strict_evidence_build(self):
-        script = (HERE.parent / "tools/compiler-explorer/check.sh").read_text()
-        build, = (line.split() for line in script.replace("\\\n", " ").splitlines()
-                  if line.startswith('"$LAKE" build '))
-        self.assertEqual(build[:4], ['"$LAKE"', "build", "--wfail", "cexplorer-export"])
+        # Exercise both entry points, stopping at the strict build before any probes run.
+        with tempfile.TemporaryDirectory() as tmp:
+            lake = Path(tmp) / "lake"
+            lake.write_text('#!/bin/sh\necho "$@"\nexit 42\n')
+            lake.chmod(0o755)
+
+            def build_args(*args):
+                result = subprocess.run(args, cwd=HERE.parent, text=True, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, env={**os.environ, "LAKE": str(lake)})
+                self.assertEqual(result.returncode, 42, result.stdout)
+                command = result.stdout.split()
+                self.assertEqual(command[:2], ["build", "--wfail"])
+                return command[2:]
+
+            probe = build_args("tools/compiler-explorer/field-cast-runtime/check.sh")
+            combined = build_args("tools/compiler-explorer/check.sh", tmp)
+        self.assertCountEqual(probe, ["+Silmaril.Compiler.C.Sem.C2Activation.Defs",
+                                      "+Silmaril.Project.CompilesTo.Probe.Defs",
+                                      "+Silmaril.Cerberus.Core.Outcome.Defs"])
         roots = subprocess.check_output(
             ["make", "-s", "-f", "Makefile", "-f", "-", "roots"],
             cwd=HERE.parent, text=True, input="roots: ; @echo $(EXPLORER_EVIDENCE_ROOTS)\n",
         )
-        self.assertCountEqual(roots.split(), build[4:])
+        self.assertEqual(combined[0], "cexplorer-export")
+        self.assertCountEqual(combined[1:], [*roots.split(), *probe])
 
     def test_lake_module_plans_keep_explorer_and_pending_replays(self):
         evidence = "tools/compiler-explorer/check.sh"
