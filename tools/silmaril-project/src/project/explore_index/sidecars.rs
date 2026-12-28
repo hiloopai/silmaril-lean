@@ -11,7 +11,7 @@ fn read(out: &Path, path: &str) -> Result<Option<Value>> {
         Err(e) => Err(e).into_diagnostic(),
         Ok(m) if !m.is_file() => bail!("expected a regular Explorer sidecar at {}", file.display()),
         Ok(_) => Ok(Some(
-            serde_json::from_reader(fs::File::open(&file).into_diagnostic()?)
+            serde_json::from_reader(json_reader(&file)?)
                 .into_diagnostic()
                 .wrap_err_with(|| file.display().to_string())?,
         )),

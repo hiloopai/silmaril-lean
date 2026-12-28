@@ -142,6 +142,27 @@ fn sidecar_change_invalidates_the_entire_generation() {
     assert_eq!(run(root), next);
 }
 
+#[test]
+fn rejects_trailing_json_beyond_the_first_buffer() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    fs::create_dir(root.join("wast")).unwrap();
+    let report = root.join("wast/report.json");
+    let padding = " ".repeat(64 * 1024);
+    let valid = format!(r#"{{"commands":[{{"id":1}}]}}{padding}"#);
+    fs::write(&report, &valid).unwrap();
+    assert_eq!(sidecars::view(root, "wast").unwrap().total, 1);
+    fs::write(&report, format!("{valid}[]")).unwrap();
+    assert!(sidecars::view(root, "wast").is_err());
+
+    let shard = root.join("wast.json");
+    let owned = json!({"version":1,"id":"wast","buildId":"a".repeat(64),"rows":[]});
+    fs::write(&shard, format!("{owned}{padding}")).unwrap();
+    assert!(owned_file(&shard, Some("wast")).unwrap());
+    fs::write(&shard, format!("{owned}{padding}[]")).unwrap();
+    assert!(validate_destination(&shard, Some("wast")).is_err());
+}
+
 #[cfg(unix)]
 #[test]
 fn refuses_symlinks_and_unowned_output_collisions() {

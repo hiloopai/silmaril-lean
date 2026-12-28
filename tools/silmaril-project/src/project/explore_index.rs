@@ -363,6 +363,14 @@ fn generate(
     Ok(build)
 }
 
+// serde_json reads one byte at a time. Buffer both packaged sidecars (including
+// the multi-MiB WAST report) and existing shards checked on rebuild.
+fn json_reader(path: &Path) -> Result<std::io::BufReader<fs::File>> {
+    Ok(std::io::BufReader::new(
+        fs::File::open(path).into_diagnostic()?,
+    ))
+}
+
 fn owned_file(path: &Path, id: Option<&str>) -> Result<bool> {
     let meta = match fs::symlink_metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
@@ -371,8 +379,7 @@ fn owned_file(path: &Path, id: Option<&str>) -> Result<bool> {
     if !meta.is_file() || meta.len() > MAX_BOOT as u64 {
         return Ok(false);
     }
-    let Ok(old) = serde_json::from_reader::<_, Value>(fs::File::open(path).into_diagnostic()?)
-    else {
+    let Ok(old) = serde_json::from_reader::<_, Value>(json_reader(path)?) else {
         return Ok(false);
     };
     Ok(old["version"] == 1
