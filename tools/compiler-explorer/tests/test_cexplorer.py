@@ -103,10 +103,17 @@ class ExporterBatches(Base):
         self.enterContext(patch.object(cx, "git_commit", return_value="0" * 40))
         self.enterContext(patch.object(cx.subprocess, "run", side_effect=self.export))
 
-    def export(self, args, *, cwd, env, timeout):
-        self.assertEqual(args[:4], ["lake", "env", str(ROOT / ".lake/build/bin/cexplorer-export"), "--batch"])
+    def export(self, args, *, cwd, timeout, env=None, input=None):
+        self.assertEqual(cwd, ROOT)
+        if input is not None:
+            self.assertEqual(args[:-1], ["lake", "env", cx.sys.executable, "-I", cx.__file__, "--export-batches"])
+            self.assertEqual(env["EXPLORER_GIT_COMMIT"], "0" * 40)
+            self.assertEqual(timeout, 300)
+            self.assertFalse(self.batches, "expected a single Lake setup")
+            return subprocess.CompletedProcess(args, cx.export_batches(json.loads(input), float(args[-1])))
+        self.assertEqual(args[:2], [str(ROOT / ".lake/build/bin/cexplorer-export"), "--batch"])
         snapshots = []
-        jobs = iter(args[4:])
+        jobs = iter(args[2:])
         for source, out, digest in zip(jobs, jobs, jobs, strict=True):
             path = pathlib.Path(source)
             snapshots.append(path.read_bytes())
@@ -117,10 +124,10 @@ class ExporterBatches(Base):
 
     def test_group_by_ordered_imports_preserving_each_snapshot(self):
         paths = [self.first, self.reversed, self.variant, self.first]
-        with patch.object(cx.time, "monotonic", side_effect=[10, 10, 30]):
+        with patch.object(cx.time, "monotonic", side_effect=[10, 13, 30]):
             self.assertEqual(cx.verify(self.db, paths), 0)
         self.assertEqual(self.batches, [
-            ([self.first.read_bytes(), self.variant.read_bytes(), self.first.read_bytes()], 300),
+            ([self.first.read_bytes(), self.variant.read_bytes(), self.first.read_bytes()], 297),
             ([self.reversed.read_bytes()], 280),
         ])
         self.assertEqual(self.db.execute("SELECT count(*) FROM verification").fetchone()[0], 3)

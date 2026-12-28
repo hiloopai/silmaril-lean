@@ -66,6 +66,32 @@ class KernelReplayTests(unittest.TestCase):
     def test_target_and_descendant_selection_matches_stock(self):
         self.check_selection("Group Group.Child", {"Group", "Group.Child"})
 
+    def test_discovery_keeps_descendants_and_discards_partial_walks(self):
+        nested = self.root / "Only" / "Nested"
+        nested.mkdir(parents=True)
+        (nested / "Leaf.olean").touch()
+        (nested / ".olean").touch()  # no extension according to Lean
+        (nested.parent / "NestedSibling.olean").touch()
+        (self.root / "Only.Nested.olean").touch()
+
+        def discover():
+            result = self.driver(SILMARIL_REPLAY_TARGETS="Only.Nested")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return set(result.stdout.splitlines())
+
+        self.assertEqual(discover(), {"Only.Nested.Leaf"})
+        # The canonical target is not itself an olean. A lexical walk alone
+        # would silently drop this descendant while still finding Leaf.
+        (nested / "Other.data").touch()
+        (self.root / "Alias.olean").symlink_to(nested / "Other.data")
+        expected = {"Only.Nested.Leaf", "Only.Nested.Other"}
+        self.assertEqual(discover(), expected)
+        finder = self.root / "find"
+        finder.write_text("#!/bin/sh\nprintf '%s\\0' \"$PWD/Only/Nested/Leaf.olean\"\nexit 1\n")
+        finder.chmod(0o755)
+        self.env["PATH"] = str(self.root) + os.pathsep + self.env["PATH"]
+        self.assertEqual(discover(), expected)
+
     def test_first_canonical_root_wins(self):
         with tempfile.TemporaryDirectory() as tmp:
             alias = Path(tmp) / "alias"

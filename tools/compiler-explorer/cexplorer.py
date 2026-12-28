@@ -1428,6 +1428,19 @@ def git_commit() -> str:
         return os.environ.get("GITHUB_SHA", "unknown")
 
 
+def export_batches(batches: list[list[str]], deadline: float) -> int:
+    """Run inside one Lake environment, releasing imported regions between groups."""
+    command = [str(ROOT / ".lake" / "build" / "bin" / "cexplorer-export"), "--batch"]
+    status = 0
+    for args in batches:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(command, 300)
+        proc = subprocess.run([*command, *args], cwd=ROOT, timeout=remaining)
+        status = status or proc.returncode
+    return status
+
+
 def verify(db: sqlite3.Connection, manifests: list[pathlib.Path], lake: str = "lake") -> int:
     """Record evidence against exact snapshots; reuse the loaded environment within each group."""
     status = 0
@@ -1455,18 +1468,15 @@ def verify(db: sqlite3.Connection, manifests: list[pathlib.Path], lake: str = "l
 
         jobs.sort(key=modules)
         env = dict(os.environ, EXPLORER_GIT_COMMIT=git_commit())
-        command = [lake, "env", str(ROOT / ".lake" / "build" / "bin" / "cexplorer-export"), "--batch"]
-        # Release Lean's imported regions before loading a different environment.
-        # Keep one time budget and validate every result, even after a batch fails.
-        deadline = time.monotonic() + 300
-        export_status = 0
+        batches = []
         for _, group in itertools.groupby(jobs, key=modules):
-            args = [arg for _, snapshot, out, _, _, digest in group for arg in (str(snapshot), str(out), digest)]
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise subprocess.TimeoutExpired(command, 300)
-            proc = subprocess.run([*command, *args], cwd=ROOT, env=env, timeout=remaining)
-            export_status = export_status or proc.returncode
+            batches.append([arg for _, snapshot, out, _, _, digest in group
+                            for arg in (str(snapshot), str(out), digest)])
+        # Share only Lake setup. Charge it to the same deadline, pass job arguments
+        # over stdin (not a shell), and validate all outputs even after a failure.
+        command = [lake, "env", sys.executable, "-I", __file__, "--export-batches", str(time.monotonic() + 300)]
+        export_status = subprocess.run(command, cwd=ROOT, env=env, timeout=300,
+                                       input=json.dumps(batches).encode()).returncode
         for path, _, out, version, manifest, digest in jobs:
             try:
                 if not out.exists():
@@ -1510,6 +1520,8 @@ def status_report(db, pid: str | None) -> str:
 
 
 def main(argv: list[str]) -> int:
+    if len(argv) == 3 and argv[1] == "--export-batches":
+        return export_batches(json.load(sys.stdin.buffer), float(argv[2]))
     if len(argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2

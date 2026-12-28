@@ -18,6 +18,36 @@ open Lean
 
 namespace Silmaril.Tools.CompilerExplorer
 
+-- With canonical roots and no interior symlinks, a match for A.B must end
+-- in /A/B.olean or be under /A/B/. This is only a superset: Lean still
+-- chooses the first containing root and checks the actual Name prefix.
+private def candidatePaths (sp : SearchPath) (targets : List String) : IO (Array System.FilePath) := do
+  let fallback := SearchPath.findAllWithExt sp "olean"
+  if !System.Platform.isLinux then return ← fallback
+  let mut patterns := #[]
+  for target in targets do
+    let parts := target.splitOn "."
+    -- Only literal components, never glob syntax or escaped names.
+    unless parts.all (fun s => !s.isEmpty && s.toList.all (fun c => c.isAlphanum || c == '_')) do
+      return ← fallback
+    let suffix := "*/" ++ "/".intercalate parts
+    patterns := patterns ++ #["-path", suffix ++ ".olean", "-o", "-path", suffix ++ "/*", "-o"]
+  try
+    let dirs ← (← sp.filterM (·.isDir)).mapM realPathNormalized
+    if dirs.isEmpty then return #[]
+    -- A link can rename an entire subtree. End with a non-NUL marker on
+    -- the first one and discard the whole scan, just as on any find error.
+    let args := dirs.toArray.map (·.toString) ++ #["-mindepth", "1",
+      "-type", "l", "-printf", "link", "-quit", "-o", "-name", "*.olean", "("] ++
+      patterns.pop ++ #[")", "-print0"]
+    let result ← IO.Process.output { cmd := "find", args }
+    if result.exitCode == 0 && result.stderr.isEmpty && result.stdout.endsWith "\x00" then
+      let paths := (result.stdout.splitOn "\x00").dropLast
+      if paths.all (·.startsWith "/") then
+        return (paths.toArray.map System.FilePath.mk).filter (·.extension == some "olean")
+  catch _ => pure ()
+  fallback
+
 unsafe def runReplay : IO Unit := do
   initSearchPath (← findSysroot)
   if let some m ← IO.getEnv "SILMARIL_REPLAY_MODULE" then
@@ -30,7 +60,7 @@ unsafe def runReplay : IO Unit := do
     let targets := text.splitOn " " |>.filter (! ·.isEmpty)
     if targets.isEmpty then throw <| IO.userError "empty replay targets"
     let sp ← searchPathRef.get
-    let paths ← SearchPath.findAllWithExt sp "olean"
+    let paths ← candidatePaths sp targets
     -- Filter impossible roots in search order. Lean still resolves the file and
     -- checks directory boundaries. Failed hints must never exclude a root.
     let roots ← sp.mapM fun root => do

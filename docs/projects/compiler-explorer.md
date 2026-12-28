@@ -277,7 +277,8 @@ A status comes from one of three origins. Only the first two can make an obligat
     - it is the same kernel as the build, not an independent checker.
 
     The script runs one `leanchecker` process per module, with bounded parallelism. The exporter
-    reuses an environment only for manifests with the same module list, while retaining separate
+    runs under one `lake env` with a shared 300-second deadline including setup. Each distinct
+    ordered module list still gets a fresh exporter process and Lean environment, with separate
     snapshots, render checks and verdicts for each manifest.
 
 **Conditional and unconditional.**
@@ -698,9 +699,12 @@ library imports. No proof or axiom policy exception applies.
 
 The stock CLI scans every installed olean for each target. The driver scans once
 against a completed build. Keep search roots, symlinks and oleans stable through
-replay. For this scan only, the driver uses normalized real paths to rule out
-non-prefix roots. Failed hints never exclude a candidate. Lean still checks directory
-boundaries and derives the module name in search order. Workers call the same
+replay. On Linux with simple target names, `find` walks the canonical roots once
+and returns possible matches (for `A.B`, paths ending in `/A/B.olean` or below
+`/A/B/`). Any interior symlink, unsupported walk or scan error discards the
+optimization and uses Lean's full walk. Both paths use normalized real paths to
+rule out non-prefix roots. Failed hints never exclude a candidate. Lean still checks
+directory boundaries and derives the module name in search order. Workers call the same
 kernel operation without repeating discovery.
 Separate processes also avoid the pinned multi-target CLI crash observed in CI.
 `tests/test_replay.py` compares stock and driver selection and outcomes on positive,
