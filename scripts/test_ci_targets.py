@@ -258,6 +258,25 @@ class MakeScopeTests(unittest.TestCase):
         genuine = self.check_plan(f"ci_cerberus_genuine_oracle {exe}")
         self.assertEqual(re.findall(r"\.lake/build/bin/ci_cerberus_\w+", genuine), replays)
 
+    def test_full_prove_schedule_preserves_recipes_and_strict_prebuild(self):
+        full = subprocess.check_output(["make", "-s", "scope"], cwd=HERE.parent, text=True).strip()
+
+        def schedule(jobs):
+            plan = self.check_plan(full, jobs=jobs, fragment=ci.PROVE_CHECK_MAKEFILE)
+            groups, recipes = plan.split(f"make -j{jobs} CHECK_GROUP_BUILD=: ", 1)[1].split("\n", 1)
+            prebuild = subprocess.check_output(
+                ["make", "-s", "check-prebuild", "LAKE=echo", f"CHECK_JOBS={jobs}",
+                 f"CHECK_TARGETS={full}"], cwd=HERE.parent, text=True,
+            )
+            return groups.split(), recipe_lines(recipes), prebuild
+
+        narrow, expected, targets = schedule(4)
+        wide, actual, built = schedule(8)
+        self.assertGreater(len(wide), len(narrow))
+        self.assertCountEqual(actual, expected)
+        self.assertIn("build --wfail", targets)
+        self.assertEqual(built, targets)
+
     def test_verified_handoff_shares_the_check_recipe(self):
         ordinary = self.check_plan(self.ROOT)
         hosted = self.check_plan(self.ROOT, fragment=ci.PROVE_CHECK_MAKEFILE)

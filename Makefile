@@ -624,10 +624,7 @@ LOGIC_GRAPH_CHECK := $(filter SilmarilLogicGraphData +Silmaril.LogicGraph.Hets.D
 MULTIPART_JSONL_CHECK := $(filter MultipartJsonlPages MultipartJsonlConcordance +MultipartJsonlExample.% +Silmaril.Formats.Multipart.%,$(CHECK_TARGETS))
 CHECK_INTEGRATION_GROUPS := check-integrations-ssa check-integrations-operational \
 	check-integrations-python check-integrations-python-functions check-integrations-tools
-# Four slots start the long integration, runtime and TLA groups first. The
-# ordering also gives the JSONL scratch replays time to finish while other
-# groups are active (PR CI 47648657836). The source checks read the checkout
-# and use their own temporary files. They can use a slot in the full suite.
+# Put long groups first and keep the logic graph edit after all readers.
 ifneq ($(filter-out 0 1 2 3,$(CHECK_JOBS)),)
 CHECK_GROUPS_SPLIT := 1
 CHECK_INTEGRATION_GROUPS += check-integrations-lemon-wasm check-integrations-release-core check-integrations-explorer
@@ -635,11 +632,26 @@ CHECK_RUNTIME_GROUPS := check-runtime-core check-runtime-tla check-runtime-cerbe
 # The JSONL regressions build in scratch workspaces after the local no-cache
 # build. Run them alongside the other groups, keeping the logic graph edit last.
 CHECK_EXTRA_GROUPS := check-source $(if $(MULTIPART_JSONL_CHECK),multipart-jsonl-replay)
+# The full Prove suite has enough independent work for eight slots. Split
+# the three longest groups at recipe boundaries, not inside the scripts.
+# The conditional target headers below leave each block in its original
+# recipe when the extra group is not scheduled.
+ifneq ($(filter-out 4 5 6 7,$(CHECK_JOBS)),)
+CHECK_RUNTIME_GROUPS += check-runtime-sqlite check-runtime-formats check-runtime-temporal
+CHECK_INTEGRATION_GROUPS += check-integrations-leaf
+CHECK_GROUPS := check-integrations-leaf check-runtime-sqlite check-runtime-formats \
+	check-runtime-temporal check-integrations-tools check-runtime-tla check-runtime-core \
+	check-integrations-operational check-runtime-cerberus check-integrations-lemon-wasm \
+	check-source check-integrations-release-core check-runtime-rvsdg check-integrations-explorer \
+	$(filter multipart-jsonl-replay,$(CHECK_EXTRA_GROUPS)) check-integrations-python-functions \
+	check-integrations-python check-integrations-ssa
+else
 CHECK_GROUPS := check-integrations-tools check-runtime-core check-runtime-tla \
 	check-integrations-operational check-integrations-explorer $(filter multipart-jsonl-replay,$(CHECK_EXTRA_GROUPS)) \
 	check-integrations-ssa check-integrations-lemon-wasm check-runtime-rvsdg \
 	check-integrations-python-functions check-runtime-cerberus check-integrations-release-core \
 	check-source check-integrations-python
+endif
 export CHECK_GROUPS_SPLIT
 else ifeq ($(CHECK_JOBS),3)
 CHECK_RUNTIME_GROUPS := check-runtime-core check-runtime-rvsdg
@@ -792,6 +804,13 @@ endif
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSA)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Region.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Region.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGSingleExit)
 	$(call lambda-ssa-fixtures,check-fixture)
+ifneq ($(filter check-runtime-sqlite,$(MAKECMDGOALS)),)
+	$(call group-mark,end)
+
+.PHONY: check-runtime-sqlite
+check-runtime-sqlite:
+	$(call group-mark,start)
+endif
 	$(if $(filter sqlite_file_format_compatibility,$(CHECK_TARGETS)),bash tests/formats/sqlite-tranche/run.sh)
 	$(if $(filter sqlite-resolved-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-resolved/check.py)
 	$(if $(filter sqlite-whole-image-regression,$(CHECK_TARGETS)),$(PYTHON) -I tests/formats/sqlite-whole-image/check.py)
@@ -803,6 +822,13 @@ endif
 	$(if $(filter sqlite-result-text-parquet-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-text-parquet-regression)
 	$(if $(filter sqlite-projection-parquet-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-projection-parquet-regression)
 	$(if $(filter messagepack-timestamp-regression,$(CHECK_TARGETS)),.lake/build/bin/messagepack-timestamp-regression)
+ifneq ($(filter check-runtime-formats,$(MAKECMDGOALS)),)
+	$(call group-mark,end)
+
+.PHONY: check-runtime-formats
+check-runtime-formats:
+	$(call group-mark,start)
+endif
 	$(if $(filter wax-lean,$(CHECK_TARGETS)),tools/wasm-tools/tests/fetch-pins.sh wasm-tools && $(PYTHON) -I tests/wax-full/harness.py fetch && $(PYTHON) -I tests/wax-full/harness.py candidate --compiler .lake/build/bin/wax-lean --wat --unsupported 'unsupported|^usage: wax-lean' --xfail tests/wax/wax-full.xfail.txt)
 	$(if $(filter wax-full-lean,$(CHECK_TARGETS)),tools/wasm-tools/tests/fetch-pins.sh wasm-tools && $(PYTHON) -I tests/wax-full/harness.py fetch && $(PYTHON) -I tests/wax-full/text/stitch.py "$${SIL_TOOLS:-$$HOME/.cache/silmaril-tools}/wax-0.3.0/wax" "$${SIL_TOOLS:-$$HOME/.cache/silmaril-tools}/wasm-tools-1.262.0/wasm-tools" .lake/build/bin/wax-full-lean)
 	$(if $(filter Silmaril +Silmaril.Formats.DatetimeInterop.% +Silmaril.Proofs.Formats.DatetimeInterop.% +Silmaril.Formats.Cbor.Temporal.% +Silmaril.Formats.DateInterop.%,$(CHECK_TARGETS)),$(MAKE) datetime-interop-check)
@@ -845,6 +871,13 @@ check-runtime-tla:
 	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.DataElab.Sequences.% +Silmaril.Logic.Temporal.TLA.Data.Tagged.Sequences.% \
 		+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.% \
 		+Silmaril.Logic.Temporal.TLA.ProofFrontEnd.TemporalInvariant.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-sequence-source/check.py)
+ifneq ($(filter check-runtime-temporal,$(MAKECMDGOALS)),)
+	$(call group-mark,end)
+
+.PHONY: check-runtime-temporal
+check-runtime-temporal:
+	$(call group-mark,start)
+endif
 	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.DataElab.Temporal.% \
 		+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.% \
 		+Silmaril.Logic.Temporal.TLA.DataElab.WriteThroughCache.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-temporal-source/check.py)
@@ -1116,6 +1149,13 @@ check-integrations-tools:
 		$(CHECK_GROUP_BUILD) $(SQLITE_TIMEOUT_SOURCE_TARGET) +Silmaril.Elf.LeafBundle.Canonical.Checks && LAKE="$(LAKE)" bash examples/sqlite-source-spec/check-timeout.sh --lean)
 	$(if $(filter Silmaril $(SQLITE_DIAGNOSTIC_PREDICATE_TARGETS),$(CHECK_TARGETS)),\
 		LAKE="$(LAKE)" $(PYTHON) -I -B tools/sqlite-diagnostic-predicates/replay.py --lean-only)
+ifneq ($(filter check-integrations-leaf,$(MAKECMDGOALS)),)
+	$(call group-mark,end)
+
+.PHONY: check-integrations-leaf
+check-integrations-leaf:
+	$(call group-mark,start)
+endif
 	$(if $(filter Silmaril +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tools/sqlite-pure-leaf/check.py)
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-leaf-bundle/check.py)
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Dasl.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-leaf-bundle/dasl.py --linked-only --out .lake/sqlite-leaf-bundle/dasl-check)
@@ -1373,13 +1413,18 @@ pages-archive:
 	@set -eu; \
 	stage=$$(mktemp -d .pages.XXXXXXXX); \
 	trap 'rm -rf "$$stage"' EXIT; \
-	$(MAKE) pages PAGES_ARCHIVE_ROOT="$$stage"
+	$(MAKE) -j3 pages PAGES_ARCHIVE_ROOT="$$stage"
 
-pages: project-tool
+# Serialize Lake writes, but build the generators alongside the corpus export.
+# Each renderer then owns separate files. Only the final index reads them all.
+.PHONY: pages-base pages-compiler pages-generators pages-wasm pages-containers pages-elf
+pages-base: project-tool
 	build/bin/silmaril-project dump --lake lake
 	build/bin/silmaril-project check
 	build/bin/silmaril-project sqlite --httpvfs $(PAGES_TREE_FLAGS) > /dev/null
 	mkdir -p "$(PAGES_DIR)"
+
+pages-compiler: pages-base
 	# Add the public corpus to the same DB the published Corpus tab opens.
 	rm -f "$(PAGES_DIR)/project.sqlite"
 	PYTHONPATH="$(CURDIR)/scripts/corpus" $(PYTHON) scripts/corpus/database.py --base .lake/silmaril/project.sqlite --output "$(PAGES_DIR)/project.sqlite" \
@@ -1389,22 +1434,32 @@ pages: project-tool
 	cp examples/component-tests/*.wasm examples/component-tests/*.wat examples/component-tests/*.json "$(PAGES_DIR)/component-tests/"
 	$(PYTHON) -I tools/compiler-explorer/fixtures.py viewer --out "$(PAGES_DIR)"
 	$(PYTHON) -I tools/compiler-explorer/pages.py --project "$(PAGES_DIR)/project.sqlite" --out "$(PAGES_DIR)/compiler"
-	# The Wasm component, module and function pages read static files next to the page.
+
+pages-generators: pages-base
 	lake build wasm-pages
+	lake build --wfail Silmaril.Containers.Noop.Thms Silmaril.Containers.Fixtures.Thms Silmaril.Containers.Mini.Thms Silmaril.Containers.Http.Thms Silmaril.Containers.HttpServe.Thms
+	lake build --wfail elf-pages $(ELF_PINNED) $(ELF_REGION_PROOFS) Silmaril.Elf.Staged.Pinned.ZlibChecksums.Contracts
+	lake build --wfail sqlelf-pages
+
+pages-wasm: pages-generators
+	# The Wasm component, module and function pages read static files next to the page.
 	.lake/build/bin/wasm-pages silmaril/artifacts.toml "$(PAGES_DIR)"
 	# The acceptor section reads the committed Wasmtime harness report (make acceptor-report).
 	cp tools/wasm-acceptor-harness/report.json "$(PAGES_DIR)/acceptor-runs.json"
 	# The WAST tab reads the committed spec-suite report and oracle results.
 	$(PYTHON) -I tools/wasm-wast/gen.py site "$(PAGES_DIR)"
+
+pages-containers: pages-generators
 	# The Containers tab reads the descriptions of the worked examples (docs/projects/systems/containers-examples.md).
-	lake build --wfail Silmaril.Containers.Noop.Thms Silmaril.Containers.Fixtures.Thms Silmaril.Containers.Mini.Thms Silmaril.Containers.Http.Thms Silmaril.Containers.HttpServe.Thms
 	lake env lean --run examples/containers/Examples.lean --json "$(PAGES_DIR)/containers-examples.json"
+
+pages-elf: pages-generators
 	# The ELF pages read the checked theorem modules of the pinned files (tools/elf-pages).
-	lake build --wfail elf-pages $(ELF_PINNED) $(ELF_REGION_PROOFS) Silmaril.Elf.Staged.Pinned.ZlibChecksums.Contracts
 	lake env .lake/build/bin/elf-pages "$(PAGES_DIR)"
 	# The SQLELF elf_sections tables read their checked theorem modules (tools/sqlelf-pages).
-	lake build --wfail sqlelf-pages
 	lake env .lake/build/bin/sqlelf-pages "$(PAGES_DIR)"
+
+pages: pages-compiler pages-wasm pages-containers pages-elf
 	# Index the finished SQLite snapshot and all of the published sidecars.
 	build/bin/silmaril-project explore --db "$(PAGES_DIR)/project.sqlite" --out "$(PAGES_DIR)/index.html" --vfs-chunk 65536 \
 	  $(if $(PAGES_SOURCE_REV),--source-url $(PAGES_SOURCE_URL) --source-rev $(PAGES_SOURCE_REV))

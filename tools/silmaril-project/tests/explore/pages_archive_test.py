@@ -37,8 +37,20 @@ class PagesArchiveTest(unittest.TestCase):
                 self.assertNotIn("_site/explore-assets/keep", tar.getnames())
             self.assertEqual(list(root.glob(".pages.*")), [])
 
-            # Simulate tar failing partway through writing the compressed archive.
+            # A failed parallel renderer must stop indexing and publication.
             previous = archive.read_bytes()
+            renderer = root / ".lake/build/bin/wasm-pages"
+            renderer.unlink()
+            renderer.symlink_to(shutil.which("false"))
+            result = subprocess.run(cmd, cwd=root, env=env, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn(b"silmaril-project explore", result.stdout)
+            self.assertEqual(archive.read_bytes(), previous)
+            self.assertEqual(list(root.glob(".pages.*")), [])
+            renderer.unlink()
+            renderer.symlink_to(shutil.which("true"))
+
+            # Simulate tar failing partway through writing the compressed archive.
             tar_cmd = root / "tar"
             tar_cmd.write_text('#!/bin/sh\necho partial > "$2"\nexit 1\n')
             tar_cmd.chmod(0o755)
