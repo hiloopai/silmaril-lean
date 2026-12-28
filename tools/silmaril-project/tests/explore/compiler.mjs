@@ -11,7 +11,8 @@ const server=spawn('python3',['-I',new URL('./pages_server.py',import.meta.url).
 const chrome='/opt/ms-playwright/chromium-1248/chrome-linux64/chrome';
 const browser=await pw.chromium.launch({executablePath:process.env.CHROME||(fs.existsSync(chrome)?chrome:undefined),args:['--no-sandbox']});
 try {
-  const page=await browser.newPage();
+  const browserContext = await browser.newContext();
+  const page = await browserContext.newPage();
   const base='http://127.0.0.1:8791';
   await waitForPagesServer(base+'/index.html');
   const listing=JSON.parse(fs.readFileSync(path.join(site,'compiler/api/problems.json'),'utf8'));
@@ -70,7 +71,9 @@ try {
     {symbol:'sqlite3_libversion_number',declaration:'Silmaril.Elf.Corpus.SqliteBuildQueries.Context.Task.versionNumber',address:'0x13820',bytes:'b8 b1 99 2e 00 c3',source:'fa8672b63affea57a936d76b3cd7adb67b19ef336c005cf4ed5213ee1355d028',core:'a319bf961d26528a99b34a78d1074964053a36240ac652f9bbc9dce017614a0e',offset:3240508,length:54,tu:'31992f073781a1cdbd06ee2a00b2de14b62d87b5e81199dbb6a0fb7dfb7b6f1d',context:'some .int32',pureQuery:true},
     {symbol:'sqlite3_threadsafe',declaration:'Silmaril.Elf.Corpus.SqliteBuildQueries.Context.Task.threadsafe',address:'0x13830',bytes:'b8 01 00 00 00 c3',source:'fa8672b63affea57a936d76b3cd7adb67b19ef336c005cf4ed5213ee1355d028',core:'a319bf961d26528a99b34a78d1074964053a36240ac652f9bbc9dce017614a0e',offset:3240569,length:41,tu:'31992f073781a1cdbd06ee2a00b2de14b62d87b5e81199dbb6a0fb7dfb7b6f1d',context:'some .int32',pureQuery:true}
   ];
-  const pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
+  const pageErrors = [];
+  const pages = [page, ...await Promise.all(Array.from({length: 3}, () => browserContext.newPage()))];
+  for (const tab of pages) tab.on('pageerror', e => pageErrors.push(e.message));
   {
     const declaration='Silmaril.Elf.Corpus.SqliteGlobalVersion.Context.Task.compilesTo';
     await page.goto(base+'/compiler/?corpus='+encodeURIComponent(declaration));
@@ -98,7 +101,16 @@ try {
     await page.locator('a[href*="'+encodeURIComponent(declaration)+'"]').click();
     await page.waitForFunction(d=>document.body.dataset.corpusDeclaration===d,declaration);
   }
-  for(const c of cases){
+  // Each case starts with an absolute navigation. Share the browser and warm
+  // range cache, but keep each sequence of clicks and assertions on one tab.
+  async function checkCases(items, check) {
+    await Promise.all(pages.map(async (tab, lane) => {
+      for (let i = lane; i < items.length; i += pages.length) await check(tab, items[i]);
+    }));
+    // Resume the catalog round trip from the final corpus case.
+    return pages[(items.length - 1) % pages.length];
+  }
+  const lastCorpusPage = await checkCases(cases, async (page, c) => {
     await page.goto(base+'/index.html#/compiler');
     await page.getByRole('link',{name:c.symbol+' (UNPROVED)',exact:true}).click();
     await page.waitForFunction(d=>document.body.dataset.corpusDeclaration===d,c.declaration);
@@ -213,10 +225,10 @@ try {
     await page.locator('a[href*="'+encodeURIComponent(c.declaration)+'"]').click();
     await page.waitForFunction(d=>document.body.dataset.corpusDeclaration===d,c.declaration);
     await page.screenshot({path:path.join(shots,'corpus-compiler-'+c.symbol+'.png'),fullPage:false});
-  }
+  });
   assert.deepEqual(pageErrors,[]);
-  await page.getByRole('link',{name:'Corpus catalog',exact:true}).first().click();
-  await page.waitForFunction(()=>document.querySelector('#corpus-count')?.textContent.includes('842 matching artifacts'));
+  await lastCorpusPage.getByRole('link',{name:'Corpus catalog',exact:true}).first().click();
+  await lastCorpusPage.waitForFunction(()=>document.querySelector('#corpus-count')?.textContent.includes('842 matching artifacts'));
   const checked=corpusIndex.find(p=>p.function_symbol==='cJSON_IsNull');
   const payload=JSON.parse(fs.readFileSync(path.join(site,'compiler',checked.static_path),'utf8'));
   await page.route('**/'+payload.source.static_path,route=>route.fulfill({status:200,contentType:'text/plain',body:'altered source'}));
@@ -228,7 +240,7 @@ try {
 
   const binaryIndex=JSON.parse(fs.readFileSync(path.join(site,'compiler/api/equivalences/index.json'),'utf8'));
   assert.equal(binaryIndex.length,15);
-  for(const entry of binaryIndex){
+  await checkCases(binaryIndex, async (page, entry) => {
     const p=JSON.parse(fs.readFileSync(path.join(site,'compiler',entry.static_path),'utf8'));
     await page.goto(base+'/compiler/?equivalence='+encodeURIComponent(entry.declaration));
     await page.waitForFunction(d=>document.body.dataset.equivalenceDeclaration===d,entry.declaration);
@@ -300,7 +312,7 @@ try {
       await page.waitForFunction(d=>document.body.dataset.equivalenceDeclaration===d,p.declaration);
       await page.screenshot({path:path.join(shots,'sqlite-equivalence-'+p.pair.name+'.png'),fullPage:false});
     }
-  }
+  });
   assert.deepEqual(pageErrors,[]);
   for(const selected of [binaryIndex[0],binaryIndex.find(x=>x.function_symbol==='cJSON_GetArraySize'),binaryIndex.find(x=>x.function_symbol==='cJSON_DetachItemViaPointer'),binaryIndex.find(x=>x.function_symbol==='isid'),binaryIndex.find(x=>x.function_symbol==='mi_version')]){
     const binaryPayload=JSON.parse(fs.readFileSync(path.join(site,'compiler',selected.static_path),'utf8'));
