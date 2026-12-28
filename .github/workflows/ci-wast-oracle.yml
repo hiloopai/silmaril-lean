@@ -18,6 +18,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Keep the complete suite and its inputs listed under wast-oracle in paths-filter.yml.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/wasm-wast/
+            /examples/wasm-wast/
+            /tools/wasm-tools/tests/pins.sh
+            /tools/wasm-tools/tests/fetch-pins.sh
+            /tools/wasm-jco/tests/pins.sh
       # Keyed by the pins: every tool is re-checked against its pinned SHA-256 after a restore.
       - name: Restore the pinned tools
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
