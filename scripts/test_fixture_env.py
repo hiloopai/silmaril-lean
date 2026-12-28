@@ -48,8 +48,7 @@ subprocess.run(["lean", "generated"], env=intake["lake_environment"](), check=Tr
         # Keep the real check and recursive make; replace the expensive recipes.
         plan = '''
 override CHECK_GROUPS := fixtures
-check: private override CHECK_BUILD_TARGETS :=
-check-prebuild: ; @:
+override strict-prebuild :=
 fixtures:
 \t$(fixture-env) lean direct
 \tLAKE="$(LAKE)" python3 -I driver.py

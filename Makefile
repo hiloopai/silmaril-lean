@@ -508,16 +508,12 @@ override CHECK_SOURCE_SET := all
 else ifneq ($(origin CHECK_SOURCE_SET),environment)
 override CHECK_SOURCE_SET := all
 endif
-check: private override CHECK_BUILD_TARGETS = $(CHECK_TARGETS)
+check: private override CHECK_BUILD_TARGETS = $(if $(LAKE_CACHE_RECORD),,$(CHECK_TARGETS))
 check:
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-source)
-	@if [ -n "$(LAKE_CACHE_RECORD)" ]; then \
-		cov-lake-cache build --repository hiloopai/silmaril-lean --record "$(LAKE_CACHE_RECORD)" -- $(CHECK_TARGETS); \
-	elif [ -n "$(strip $(CHECK_BUILD_TARGETS))" ]; then \
-		$(LAKE) build --wfail $(CHECK_BUILD_TARGETS); \
-	fi
-	$(if $(CJSON_BUILD),$(LAKE) build --wfail $(CJSON_BUILD))
-	$(MAKE) check-prebuild
+	@$(if $(LAKE_CACHE_RECORD),cov-lake-cache build --repository hiloopai/silmaril-lean \
+		--record "$(LAKE_CACHE_RECORD)" -- $(CHECK_TARGETS))
+	$(call strict-prebuild,$(CHECK_BUILD_TARGETS) $(CJSON_BUILD))
 	$(if $(and $(CHECK_GROUPS_SPLIT),$(MULTIPART_JSONL_CHECK)),$(MAKE) multipart-jsonl-build)
 	$(group-setup)$(group-profiler)$(MAKE) -j$(CHECK_JOBS) CHECK_GROUP_BUILD=: $(strip $(CHECK_GROUPS))
 	$(if $(LOGIC_GRAPH_CHECK),$(MAKE) logic-graph-check)
@@ -710,13 +706,18 @@ else
 unexport SILMARIL_GROUP_CLOCK
 endif
 
-# Build the groups' explicit prerequisites in one strict Lake invocation. After
-# it succeeds, the grouped runs reuse those outputs. Direct group invocations
-# and checks that own a build or mutate inputs still run their builds.
-check-prebuild:
+# Share one strict Lake traversal across the requested roots, native companions
+# and group prerequisites. Prove and recorded builds already built the roots.
+# An empty scope must not turn into a build of Lake's default targets.
+override define strict-prebuild
 	@case '$(CHECK_JOBS)' in ''|*[!0-9]*|0*) echo 'CHECK_JOBS must be a positive integer' >&2; exit 1;; esac
 	@targets=$$(scripts/check-build-targets.sh $(filter-out $(CHECK_EXTRA_GROUPS),$(CHECK_GROUPS))) || exit; \
-	if [ -n "$$targets" ]; then echo $(LAKE) build --wfail $$targets; $(LAKE) build --wfail $$targets; fi
+	set -- $(strip $(1) $$targets); \
+	if [ "$$#" -gt 0 ]; then echo $(LAKE) build --wfail "$$@"; $(LAKE) build --wfail "$$@"; fi
+endef
+
+check-prebuild:
+	$(call strict-prebuild)
 
 # Runtime observations read the completed build.
 .PHONY: check-prebuild check-runtime check-runtime-core check-runtime-tla check-runtime-cerberus check-runtime-rvsdg check-integrations-release check-integrations-lemon-wasm check-integrations $(CHECK_INTEGRATION_GROUPS) tla-import-check tla-acp-source-check

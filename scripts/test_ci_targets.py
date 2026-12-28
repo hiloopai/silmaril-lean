@@ -194,8 +194,25 @@ class MakeScopeTests(unittest.TestCase):
 
     def test_ordinary_check_builds_build_only_root(self):
         plan = self.check_plan(self.ROOT)
-        self.assertIn(f'elif [ -n "{self.ROOT}" ]; then', plan)
-        self.assertIn(f": build --wfail {self.ROOT}", plan)
+        self.assertIn(f"set -- {self.ROOT} $targets;", plan)
+        self.assertIn(': build --wfail "$@"', plan)
+
+    def test_one_strict_build_before_any_group(self):
+        module = "+tests.cerberus.CjsonArrayItemMachine"
+        date = "+Silmaril.Formats.DatetimeInterop.Thms"
+        roots = [self.ROOT, module, date]
+        companions = ["ci_cjson_array_item_machine", "+Silmaril.Formats.Cbor.Temporal.Thms",
+                      "+Silmaril.Formats.DateInterop.Thms", date, "+Silmaril.Formats.ISO8601.Date.Defs"]
+        for handoff in ("", ci.PROVE_CHECK_MAKEFILE):
+            result = subprocess.run(
+                ["make", "--no-print-directory", "-f", "Makefile", "-f", "-", "check",
+                 "CHECK_JOBS=8", "LAKE=false", "LAKE_CACHE_RECORD=",
+                 "CHECK_BUILD_TARGETS=", "CHECK_TARGETS=" + " ".join(roots)],
+                cwd=HERE.parent, input=handoff, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            expected = companions if handoff else roots + companions
+            self.assertEqual(result.stdout.split(), ["false", "build", "--wfail", *expected])
 
     def test_cerberus_runtime_selection_and_failure(self):
         # Import edits put the affected consumers in scope, in Lake's order.
@@ -233,7 +250,7 @@ class MakeScopeTests(unittest.TestCase):
         for scope in (module, exe, f"{module} {exe}"):
             plan = self.check_plan(scope, fragment=ci.PROVE_CHECK_MAKEFILE)
             self.assertEqual(re.findall(r"\.lake/build/bin/(ci_cjson_\w+)", plan), [exe])
-            self.assertEqual(f": build --wfail {exe}" in plan, scope == module)
+            self.assertEqual(f"set -- {exe} $targets;" in plan, scope == module)
             self.assertEqual(plan.count("check_cjson_array_item_native.py"), 1)
             self.assertEqual(plan.count("check_cjson_array_item_inputs.py"), 1)
             self.assertNotIn("tests/cerberus/", plan)
@@ -280,14 +297,13 @@ class MakeScopeTests(unittest.TestCase):
     def test_verified_handoff_shares_the_check_recipe(self):
         ordinary = self.check_plan(self.ROOT)
         hosted = self.check_plan(self.ROOT, fragment=ci.PROVE_CHECK_MAKEFILE)
-        expected = ordinary.replace(f'elif [ -n "{self.ROOT}" ]; then', 'elif [ -n "" ]; then')
-        expected = expected.replace(f": build --wfail {self.ROOT};", ": build --wfail ;")
+        expected = ordinary.replace(f"set -- {self.ROOT} $targets;", "set -- $targets;")
         self.assertCountEqual(recipe_lines(hosted), recipe_lines(expected))
 
     def test_empty_scope_runs_source_checks_without_building(self):
         plan = self.check_plan("")
         self.assertIn("scripts/check-layout.sh", plan)
-        self.assertIn('elif [ -n "" ]; then', plan)
+        self.assertIn('set -- $targets; if [ "$#" -gt 0 ]; then', plan)
         with self.assertRaisesRegex(ValueError, "source-only make check"):
             ci.run_prove_checks([], 2)
 
