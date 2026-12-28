@@ -265,6 +265,39 @@ class StandaloneScope(unittest.TestCase):
                 self.assertEqual(plan.count("tools/compiler-explorer/field-cast-runtime/check.sh"),
                                  not other)
 
+    def test_prebuilt_series_shares_setup_but_stops_at_first_failing_lean(self):
+        for name, body in {
+            "lake": 'echo "$1"; test "$1" = env; shift; exec "$@"',
+            "lean": 'echo "$*"; case "$*" in *Car.lean) exit 17;; esac',
+        }.items():
+            tool = self.root / name
+            tool.write_text("#!/bin/sh -e\n" + body + "\n")
+            tool.chmod(0o755)
+        targets = ("+Silmaril.Formats.Cbor.Drisl.Debug.Text.Thms "
+                   "+Silmaril.Formats.Dasl.Car.Thms +Silmaril.Containers.Adapter.Examples.Thms")
+        args = ["make", "-s", "LAKE=lake", "CHECK_JOBS=8", "CHECK_TARGETS=" + targets, "check-runtime-formats"]
+        direct = self.command(*args, "-n")
+        self.assertIn("build --wfail +Silmaril.Formats.Cbor.Drisl.Model.Thms", direct)
+        self.assertEqual(direct.count("env lean"), 3)
+        result = subprocess.run([*args, "CHECK_GROUP_BUILD=:"], cwd=self.root, text=True,
+                                env={**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}"},
+                                capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.splitlines(), [
+            "env",
+            "-DwarningAsError=true --run tests/formats/DrislDebug.lean",
+            "-DautoImplicit=false -DwarningAsError=true tests/formats/Car.lean",
+        ])
+
+    def test_follow_up_stays_outside_the_lake_environment(self):
+        targets = "+Silmaril.Languages.Python.Core.Thms +Silmaril.Languages.Python.Compile.Locals.Thms"
+        plan = self.command("make", "-ns", "LAKE=lake", "PYTHON=python3", "CHECK_GROUP_BUILD=:",
+                            "CHECK_TARGETS=" + targets,
+                            "check-integrations-operational")
+        self.assertEqual(plan.count("env lean"), 2)
+        self.assertIn('Regression.lean && LAKE="lake" python3 -I '
+                      'tests/languages/python/integer-local-compiler/check_branches.py', plan)
+
     def test_groups_are_in_the_scope_table(self):
         groups = self.command("make", "-s", "groups", "--eval=groups:;@echo "
                               "$(sort $(filter %-fixtures,$(.VARIABLES))) && "

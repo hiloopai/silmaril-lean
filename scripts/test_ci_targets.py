@@ -403,8 +403,9 @@ class MakeScopeTests(unittest.TestCase):
         plan = self.check_plan(scope)
         self.assertIn(f": {name}", plan)
         self.assertNotIn(library["srcDir"], plan)
-        self.assertIn("env lean -DautoImplicit=false -DwarningAsError=true "
-                      "tests/wasm/indirect-call-resolution/Regression.lean", plan)
+        flags = "-DautoImplicit=false -DwarningAsError=true"
+        self.assertIn(f"env /bin/sh -ec 'lean {flags} tests/wasm/direct-call-sos/Regression.lean; "
+                      f"lean {flags} tests/wasm/indirect-call-resolution/Regression.lean;'", plan)
         runtime = self.check_plan("+Silmaril.Wasm.Execution.Core.MemoryProfile.Thms wasm-opt")
         self.assertNotIn(name, runtime)
         self.assertIn("env lean -DwarningAsError=true --run tests/wasm/memory-profile/Regression.lean", runtime)

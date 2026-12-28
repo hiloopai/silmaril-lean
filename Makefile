@@ -192,7 +192,9 @@ SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64 \
 # A fixture declares its path, triggers (first the concrete Lake owner),
 # strict prerequisites, optional Lean flags and an optional follow-up check.
 # The same declaration is a shell case arm in scope and a check everywhere else.
-check-fixture = $(if $(filter $(2),$(CHECK_TARGETS)),$(if $(3),$(CHECK_GROUP_BUILD) $(3) && )$(LAKE) env lean $(strip $(filter-out --run,$(4)) -DwarningAsError=true $(filter --run,$(4))) $(1)$(if $(5), && $(5)))
+fixture-lean = lean $(strip $(filter-out --run,$(2)) -DwarningAsError=true $(filter --run,$(2))) $(1)
+check-fixture = $(if $(filter $(2),$(CHECK_TARGETS)),\
+	$(if $(3),$(CHECK_GROUP_BUILD) $(3) && )$(LAKE) env $(call fixture-lean,$(1),$(4))$(if $(5), && $(5)))
 fixture-owner = $(1)) target=$(firstword $(2)) ;;
 FIXTURE_GROUPS := redis time ssa-registry lambda-ssa formats profiles brookes wasm-component wasm-lift \
 	entry policy operational python python-runs wasm storeld
@@ -599,6 +601,22 @@ check-source-aux:
 # its loader, so it runs alone afterwards. Two slots is the overlap `make check` had before.
 CHECK_JOBS ?= 2
 CHECK_GROUP_BUILD = $(LAKE) build --wfail
+
+# After check-prebuild, share one Lake environment per consecutive series of
+# Lean fixtures. Keep a fresh process for each file, in declaration order.
+# A follow-up command must run outside Lake, so keep its whole series intact.
+ifeq ($(CHECK_GROUP_BUILD),:)
+fixture-kind = $(if $(filter $(2),$(CHECK_TARGETS)),$(if $(5),hook,lean))
+fixture-command = $(if $(filter $(2),$(CHECK_TARGETS)),$(call fixture-lean,$(1),$(4));)
+batchable = $(if $(filter hook,$(1)),,$(word 2,$(1)))
+check-series = $(if $(call batchable,$(call $(1)-fixtures,fixture-kind)),\
+	$(LAKE) env /bin/sh -ec '$(strip $(call $(1)-fixtures,fixture-command))',\
+	$(call $(1)-fixtures,check-fixture))
+else
+# Direct invocations and the dry run that extracts prerequisites need each build.
+check-series = $(call $(1)-fixtures,check-fixture)
+endif
+
 # Library scopes select +modules. Keep these roots in sync with the strict build
 # in tools/compiler-explorer/check.sh, which also prepares a cold scoped replay.
 EXPLORER_EVIDENCE_ROOTS := CompilesToExamples.CompactLayout.Checks \
@@ -776,11 +794,11 @@ ifneq ($(CHECK_SOURCE_SET),proof)
 	$(MAKE) process-gates
 endif
 	$(if $(filter $(X86_ABI_SCOPE),$(CHECK_TARGETS)),$(MAKE) x86-abi-check)
-	$(call redis-fixtures,check-fixture)
+	$(call check-series,redis)
 ifneq ($(CHECK_SOURCE_SET),proof)
 	examples/layout/gen-lean.sh --check
 endif
-	$(call time-fixtures,check-fixture)
+	$(call check-series,time)
 	$(if $(filter Silmaril +Silmaril.Logic.ACL2.Dependencies.Defs,$(CHECK_TARGETS)),\
 		$(CHECK_GROUP_BUILD) +Silmaril.Logic.ACL2.X86Run.Source && \
 		LAKE="$(LAKE)" $(PYTHON) -B tools/acl2-x86isa/check_dependencies.py --lean)
@@ -797,13 +815,13 @@ endif
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-runtime-tla)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Institution.% +Silmaril.Proofs.SSA.RVSDG.Institution.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGInstitution)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.% +Silmaril.Proofs.SSA.RVSDG.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.SSA.RVSDG.Thms +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Check.Defs && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDG.lean)
-	$(call ssa-registry-fixtures,check-fixture)
+	$(call check-series,ssa-registry)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Petri.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Petri.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGNestedPetri)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Petri.% +Silmaril.Proofs.SSA.RVSDG.Petri.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGPetri)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.Isomorphism.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGIsomorphism)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSA)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Region.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Region.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGSingleExit)
-	$(call lambda-ssa-fixtures,check-fixture)
+	$(call check-series,lambda-ssa)
 ifneq ($(filter check-runtime-sqlite,$(MAKECMDGOALS)),)
 	$(call group-mark,end)
 
@@ -850,9 +868,9 @@ endif
 	$(if $(filter sqlite_vacuum_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_vacuum_lean +Silmaril.Formats.Sqlite.Vacuum.Thms && tests/formats/sqlite-vacuum/run.sh)
 	$(if $(filter Silmaril +Silmaril.Formats.Sqlite.VirtualTable.% +Silmaril.Proofs.Formats.Sqlite.VirtualTable.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" tests/formats/sqlite-virtual-table/run.sh)
 	$(if $(filter Silmaril +Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.% +Silmaril.Proofs.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" tests/formats/sqlite-split-leaf/run.sh)
-	$(call formats-fixtures,check-fixture)
+	$(call check-series,formats)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-runtime-cerberus)
-	$(call profiles-fixtures,check-fixture)
+	$(call check-series,profiles)
 	$(call group-mark,end)
 
 # The TLA+ source checks and the Cerberus runs of check-runtime-core, in their own order. With
@@ -1018,14 +1036,14 @@ endef
 
 check-integrations-ssa:
 	$(call group-mark,start)
-	$(call brookes-fixtures,check-fixture)
+	$(call check-series,brookes)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.ActionScript.% +Silmaril.Proofs.SSA.RVSDG.ActionScript.% +Silmaril.Languages.Rust.ActionScript.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGActionScript)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.OrderedRuntime.% +Silmaril.Proofs.SSA.RVSDG.OrderedRuntime.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGOrderedRuntime)
 	$(if $(CERBERUS_REPLAYS),$(MAKE) check-cerberus-oracle)
-	$(call wasm-component-fixtures,check-fixture)
+	$(call check-series,wasm-component)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.OrderedRuntime.Structured.% +Silmaril.Proofs.SSA.RVSDG.OrderedRuntime.Structured.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGStructuredRuntime)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.OrderedRuntime.Structured.Theta.% +Silmaril.Proofs.SSA.RVSDG.OrderedRuntime.Structured.Theta.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGStructuredRuntimeTheta)
-	$(call wasm-lift-fixtures,check-fixture)
+	$(call check-series,wasm-lift)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.TwoBlock.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.TwoBlock.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSATwoExit)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.ThreeBlock.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.ThreeBlock.% +Silmaril.SSA.RVSDG.LambdaSSA.LinearChain.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.LinearChain.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSAThreeBlock)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Diamond.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Diamond.% +Silmaril.SSA.RVSDG.LambdaSSA.LinearChain.Categorical.Dispatcher.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGLambdaSSADiamond)
@@ -1094,11 +1112,11 @@ endef
 
 check-integrations-operational:
 	$(call group-mark,start)
-	$(call entry-fixtures,check-fixture)
+	$(call check-series,entry)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.Theta.Institution.% +Silmaril.Proofs.SSA.RVSDG.Theta.Institution.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGThetaInstitution)
-	$(call policy-fixtures,check-fixture)
+	$(call check-series,policy)
 	$(if $(filter Silmaril +Silmaril.Wasm.Institution.Operational.CallResolution.Indirect.GraphEntry.% +Silmaril.Proofs.Wasm.Institution.Operational.CallResolution.Indirect.GraphEntry.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) WasmIndirectGraphEntryTests)
-	$(call operational-fixtures,check-fixture)
+	$(call check-series,operational)
 	$(call group-mark,end)
 
 # The Python source and closure compilers and module entry.
@@ -1118,9 +1136,9 @@ endef
 
 check-integrations-python:
 	$(call group-mark,start)
-	$(call python-fixtures,check-fixture)
+	$(call check-series,python)
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.CodeNames.Defs +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Languages.Python.Compile.Closure.CodeNames.Defs +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Defs && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_conames.py)
-	$(call python-runs-fixtures,check-fixture)
+	$(call check-series,python-runs)
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_intake.py)
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Run.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_run.py)
 	$(call group-mark,end)
@@ -1190,7 +1208,7 @@ check-integrations-lemon-wasm:
 	      $(if $(filter $(SQLITE_LEMON_LOOKAHEAD_TARGET),$(CHECK_TARGETS)),--lookahead-only) \
 	      $(if $(filter $(SQLITE_LEMON_ACTIONS_TARGET),$(CHECK_TARGETS)),--actions-only)))
 	$(if $(filter $(SQLITE_LEMON_LOGICAL_TARGET),$(CHECK_TARGETS)),LAKE="$(LAKE)" PYTHON="$(PYTHON)" bash tools/sqlite-lemon/normalized-input.sh --check-order)
-	$(call wasm-fixtures,check-fixture)
+	$(call check-series,wasm)
 	$(if $(filter Silmaril +Silmaril.Wasm.Binaryen.Intrinsic.% +Silmaril.Proofs.Wasm.Binaryen.Intrinsic.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" bash tests/wasm/binaryen-intrinsic/check.sh)
 	$(call group-mark,end)
 
@@ -1211,7 +1229,7 @@ check-integrations-release-core:
 	$(if $(filter silmaril-parse,$(CHECK_TARGETS)),$(PYTHON) -B -m unittest discover -s tests/tools/binja-silmaril -v)
 	$(if $(filter sqlelf-pages,$(CHECK_TARGETS)),$(MAKE) sqlelf-check)
 	$(if $(filter storeld-preflight,$(CHECK_TARGETS)),bash tools/storeld-preflight/tests/offline.sh .lake/build/bin/storeld-preflight)
-	$(call storeld-fixtures,check-fixture)
+	$(call check-series,storeld)
 	$(call group-mark,end)
 
 # check.sh already runs this probe when the evidence suite is selected.
