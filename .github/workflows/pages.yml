@@ -154,10 +154,21 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    # The site comes from the build artifact. SQLELF compares its bytes and theorem
+    # lines with the checkout; compiler_artifacts reads the straight-line fixtures.
+    env:
+      BROWSER_INPUTS: |
+        tools/silmaril-project/tests/explore
+        Silmaril/Elf/Sqlelf
+        examples/project-formats
+        examples/compiles-to/straight
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # acceptor_runs treats missing claim modules as absent from the branch.
+          # Keep its full tree even if the test moves to a different group.
+          sparse-checkout: ${{ !contains(matrix.tests, 'acceptor_runs') && env.BROWSER_INPUTS || '' }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: explorer-site
@@ -236,6 +247,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout: tools/silmaril-project/tests/explore
       - name: Smoke-test the Hosted CAS site
         run: tools/silmaril-project/tests/explore/cas-smoke.sh https://silmaril.staging.hiloop.ai "$RELEASE"
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
