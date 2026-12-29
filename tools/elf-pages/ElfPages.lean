@@ -549,17 +549,30 @@ def runCore {α : Type} (env : Environment) (x : CoreM α) : IO α := do
   let (a, _) ← x.toIO { fileName := "<elf-pages>", fileMap := default } { env }
   pure a
 
-def theorems (env : Environment) (P : Pinned) : IO (Array Thm) := do
-  let mods := [P.ns ++ `Thms, P.ns ++ `Functions, P.ns ++ `Contracts].filterMap env.getModuleIdx?
+private def theoremModules (env : Environment) (P : Pinned) : List ModuleIdx :=
+  [P.ns ++ `Thms, P.ns ++ `Functions, P.ns ++ `Contracts].filterMap env.getModuleIdx?
+
+/-- Scan the environment once, preserving traversal order for the axiom sample and
+for theorems with equal source lines. Membership is by module, not declaration name. -/
+private def pinnedTheorems (env : Environment) : Array (ModuleIdx × Name × TheoremVal) := Id.run do
+  let mods := Std.HashSet.ofList (pinned.flatMap (theoremModules env))
+  let mut out := #[]
+  for (n, ci) in env.constants.toList do
+    let .thmInfo ti := ci | continue
+    let some idx := env.getModuleIdxFor? n | continue
+    if mods.contains idx && !n.isInternal then out := out.push (idx, n, ti)
+  return out
+
+private def theorems (env : Environment) (P : Pinned)
+    (candidates : Array (ModuleIdx × Name × TheoremVal)) : IO (Array Thm) := do
+  let mods := theoremModules env P
   if mods.length < 2 then throw (IO.userError s!"{P.ns}.Thms/Functions not imported")
   let rs : Std.HashMap Name Role := Std.HashMap.ofList (← IO.ofExcept (roles env P.ns))
   let F := P.ns ++ `F
   let mut out : Array Thm := #[]
   let mut cache : Std.HashMap Name NameSet := {}
-  for (n, ci) in env.constants.toList do
-    unless (env.getModuleIdxFor? n).any mods.contains do continue
-    let .thmInfo ti := ci | continue
-    if n.isInternal then continue
+  for (idx, n, ti) in candidates do
+    unless mods.contains idx do continue
     let claim ← match Claim.ofType? F ti.type with
       | .ok c => pure c
       | .error e => throw (IO.userError s!"{n}: {e}")
@@ -579,9 +592,7 @@ def theorems (env : Environment) (P : Pinned) : IO (Array Thm) := do
     let line ← runCore env do
       let r ← Lean.findDeclarationRanges? n
       pure (r.map (·.range.pos.line))
-    let module := match env.getModuleIdxFor? n with
-      | some i => env.header.moduleNames[i.toNat]!
-      | none => .anonymous
+    let module := env.header.moduleNames[idx]!
     let stmt ← match claim with
       | .contract .. => some <$> runCore env (do return toString (← (Lean.Meta.ppExpr ti.type).run'))
       | _ => pure none
@@ -1053,6 +1064,7 @@ def generate (testContracts := false) : IO (List (String × Json) × List (Strin
   let mut files : List (String × Json) := []
   let mut blobs : List (String × ByteArray) := []
   let mut index : Array Json := #[]
+  let candidates := pinnedTheorems env
   for P in pinned do
     let bytes ← IO.FS.readBinFile P.path
     -- coreutils' sha256sum when present (the list-based Lean reference takes about a minute on
@@ -1064,7 +1076,7 @@ def generate (testContracts := false) : IO (List (String × Json) × List (Strin
     if sha != P.sha256 then throw (IO.userError s!"{P.path}: SHA-256 {sha}, pinned {P.sha256}")
     if bytes.size != P.size then throw (IO.userError s!"{P.path}: size {bytes.size}, pinned {P.size}")
     let t0 ← IO.monoMsNow
-    let thms ← theorems env P
+    let thms ← theorems env P candidates
     let t1 ← IO.monoMsNow
     let src := fastRead bytes
     for t in thms do
@@ -1111,13 +1123,23 @@ def write (out : String) (files : List (String × Json)) (blobs : List (String �
     if let some d := p.parent then IO.FS.createDirAll d
     IO.FS.writeBinFile p b
 
-/-- The files under `out/elf` that differ from the generated ones. -/
-def differences (out : String) (files : List (String × Json)) (blobs : List (String × ByteArray)) :
+/-- The files under `out/elf` that differ from the generated ones. During the edit tests,
+remember the exact text verified against each fixed expected page. Every pass still
+reads every file. Standalone verification and the final restoration check are uncached. -/
+private def differences (out : String) (files : List (String × Json)) (blobs : List (String × ByteArray))
+    (cache : Option (IO.Ref (Std.HashMap String String)) := none) :
     IO (List String) := do
   let mut bad := []
   for (rel, j) in files do
     let p := System.FilePath.mk out / "elf" / rel
-    let ok ← (do pure (match Json.parse (← IO.FS.readFile p) with | .ok g => g == j | .error _ => false)) <|> pure false
+    let ok ← (do
+      let text ← IO.FS.readFile p
+      if let some seen := cache then
+        if (← seen.get)[rel]? == some text then return true
+      let .ok g := Json.parse text | return false
+      unless g == j do return false
+      if let some seen := cache then seen.modify (·.insert rel text)
+      return true) <|> pure false
     unless ok do bad := bad ++ [p.toString]
   for (rel, b) in blobs do
     let p := System.FilePath.mk out / "elf" / rel
@@ -1174,7 +1196,12 @@ def main (args : List String) : IO UInt32 := do
     -- one generation: write, verify, then each edit must be rejected
     let (files, blobs) ← generate (testContracts := true)
     write out files blobs
-    unless (← differences out files blobs).isEmpty do
+    -- Bind the cache to this immutable set of unique page expectations.
+    unless (files.map Prod.fst).Nodup do
+      IO.eprintln "elf-pages --self-test: duplicate page path"; return 1
+    let seen ← IO.mkRef ({} : Std.HashMap String String)
+    let check := differences out files blobs (some seen)
+    unless (← check).isEmpty do
       IO.eprintln "elf-pages --self-test: freshly written pages differ"; return 1
     let mut failed := 0
     for (what, rel, edit) in tampers do
@@ -1183,8 +1210,10 @@ def main (args : List String) : IO UInt32 := do
       let j' := edit j
       if j' == j then IO.eprintln s!"elf-pages --self-test: edit '{what}' changed nothing"; failed := failed + 1
       IO.FS.writeFile p j'.compress
-      if (← differences out files blobs).isEmpty then
-        IO.eprintln s!"elf-pages --self-test: --verify accepted a tampered page ({what})"; failed := failed + 1
+      let bad ← check
+      unless bad == [p.toString] do
+        IO.eprintln s!"elf-pages --self-test: expected only {p} to differ ({what}), got {bad}"
+        failed := failed + 1
       IO.FS.writeFile p j.compress
     unless (← differences out files blobs).isEmpty do failed := failed + 1
     if failed == 0 then IO.println s!"elf-pages --self-test: ok ({tampers.length} edits rejected)"; pure 0 else pure 1
