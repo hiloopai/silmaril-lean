@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -319,3 +320,50 @@ class FixtureBatchTests(unittest.TestCase):
         self.assertEqual(plan.returncode, 0, plan.stderr)
         self.assertNotIn(BATCH, plan.stdout)
         self.assertEqual(plan.stdout.count(": build --wfail"), 2)
+
+    @patch.dict(os.environ, MAKELEVEL="1", CHECK_SOURCE_SET="proof")
+    def test_core_series_keep_scoped_order_and_run_flags(self):
+        self.tool("lean", '''
+            test "$LEAN_PATH" = "from Lake"
+            test "$1 $2" = "-DautoImplicit=false -DwarningAsError=true"
+            shift 2
+            echo "$*"
+        ''')
+        targets = ("+Silmaril.Servers.Redis.Trace.Typed.Thms +Silmaril.Numeric.TimeZone.Thms "
+                   "+Silmaril.Project.Registry.IR.Defs +Silmaril.SSA.SeaOfNodes.Pure.Defs "
+                   "+Silmaril.SSA.Isotope.LambdaSSA.Thms")
+        for jobs in (4, 8):
+            plan = self.check(targets, jobs=jobs, dry=True, goal="check-runtime-core")
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+            self.assertEqual(plan.stdout.count(BATCH), 4)
+            result = self.check(targets, jobs=jobs, goal="check-runtime-core")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [
+                "--run tools/redis-trace/Demo.lean",
+                "--run tools/redis-trace/TypedDemo.lean",
+                "tests/numeric/datetime-falsehoods/Policy.lean",
+                "tests/numeric/daylight-saving/Regression.lean",
+                "tests/ssa/IRRegistry.lean",
+                "tests/ssa/SeaOfNodesPure.lean",
+                "tests/ssa/LambdaSSAEffectfulReplacement.lean",
+                "tests/ssa/LambdaSSANeutralPacking.lean",
+                "tests/ssa/LambdaSSAPaperImports.lean",
+                "tests/ssa/LambdaSSAUnaryReturn.lean",
+            ])
+
+    def test_wasm_failure_stops_before_second_wave_and_binaryen(self):
+        self.tool("lean", '''
+            case "$*" in
+                *operational-determinism/Regression.lean) exit 47;;
+                *OpSem.lean) touch sibling;;
+                *Call.lean|*memory-profile/Regression.lean) touch unexpected;;
+            esac
+        ''')
+        self.tool("tests/wasm/binaryen-intrinsic/check.sh", "touch unexpected")
+        targets = "Silmaril +Silmaril.Wasm.Execution.Core.MemoryProfile.Thms"
+        for jobs in (7, 8):
+            result = self.check(targets, jobs=jobs, goal="check-integrations-lemon-wasm")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Error 47", result.stderr)
+            self.assertEqual((self.root / "sibling").exists(), jobs == 8)
+            self.assertFalse((self.root / "unexpected").exists())
