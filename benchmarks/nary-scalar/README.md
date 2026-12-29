@@ -62,9 +62,10 @@ example.  Its rows from earlier runs remain in the CSV.
 | `count` | `t.tokenCount = N` | `t.byteLen = N` | `t.len = N` | `t.size = N` |
 | `wf` | `t.wf = true` | `t.wf = true` | `t.wf = true` | `t.size = N` ★ |
 
-★ `KTokens` has no `wf` field.  The `wf` row for `ktok_bin` substitutes `t.size = N`,
-which times the same O(1) cache-read operation.  Note that in **build mode** this is
-dominated by the tree construction cost (see Caveats).
+★ `KTokens` has no `wf` field.  The `wf` row for `ktok_bin` substitutes `t.size = N` —
+the same claim as the `count` row — so for `ktok_bin` the two columns are **not distinct
+measurements**.  Both are dominated by build cost in build mode; neither represents a
+well-formedness traversal.  See the Caveats section.
 
 `count` reads directly from the root's cached scalar (O(1) work after construction).  `wf`
 re-traverses all nodes to verify their caches agree.
@@ -130,8 +131,14 @@ rep, arity, query, bytes, run, status, baseline_ms, first_ms, second_ms, wall_s,
 ## Results
 
 Measured on this machine; `first_ms` = first timed `addDecl` call; runs = 2 each.
-All 288 original cases (N = 32, 128, 512) and all 48 new cases (kbytes_bin and ktok_bin at
-N = 32, 128) passed with `status = ok`.
+All 360 cases passed with `status = ok`.
+
+**Cohorts** (all measured at library commit `351674395e`, main HEAD `2178d24c59`):
+- **Original** (N = 32, 128, 512): `ntok2`, `ntok4`, `ntok8`, `ntokFlat`, `nbytes1b2`,
+  `nbytes1b4`, `nbytes1b8` — 252 rows.
+- **Matched binary baseline** (N = 32, 128, 512): `kbytes_bin`, `ktok_bin` — 72 rows.
+- **Legacy duplicate** (N = 32, 128, 512): `ntokFin2` (structural duplicate of `ntok2`;
+  preserved in CSV but not summarised) — 36 rows.
 
 ### N=32 bytes, kernel `first_ms` (median of 2 runs)
 
@@ -172,14 +179,14 @@ N = 32, 128) passed with `status = ok`.
 | `nbytes1b2` | 2 | 1.8 | 1.8 | 3.1 | 0.6 | 0.2 | 92.5 |
 | `nbytes1b4` | 4 | 1.5 | 1.5 | 2.2 | 0.6 | 0.2 | 55.3 |
 | `nbytes1b8` | 8 | 1.0 | 1.6 | 2.8 | 0.9 | 0.2 | 61.0 |
+| `kbytes_bin` | 2 | 1.1 | 0.9 | 1.0 | 0.2 | 0.1 | 14.9 |
+| `ktok_bin` ★ | 2 | 142 | 140 | 138 | 167 | 153 | 149 |
 
-★ `ktok_bin` is build mode (kernel constructs via `KTokens.ofList`); all timings include
-the construction cost and are not comparable to prebuilt-mode routing times.
-kbytes_bin and ktok_bin were run at N=32 and N=128 only; N=512 not yet measured.
+★ `ktok_bin` is build mode (kernel constructs via `KTokens.ofList`); all timings are
+dominated by construction cost and are not comparable to prebuilt routing times.
 
-**Legacy duplicate rows**: `ntokFin2` (structural duplicate of `ntok2` in prebuilt mode;
-removed from REPS after #7531) rows are preserved in the CSV as `rep=ntokFin2` but are
-not summarized above.  See the Representations section for the rationale.
+**Legacy duplicate rows**: 36 rows with `rep=ntokFin2` are preserved in the CSV (see
+cohort table above and Representations section) but not summarised in any table.
 
 Times in milliseconds, `first_ms` column.  Baseline (empty proof `1 = 1`) ≈ 0.15 ms.
 
@@ -189,14 +196,28 @@ Times in milliseconds, `first_ms` column.  Baseline (empty proof `1 = 1`) ≈ 0.
 
 **Routing (get0/getMid/getEnd)**
 
-- Prebuilt binary trees (arity 2, N=32): `kbytes_bin` get0=0.8ms vs `ntok2` get0=1.5ms.
-  `KBytes` descends using an `if off + w ≤ l.len` comparison per node rather than
-  the `findChild` list scan of NTree.  At N=32 this is roughly 2× faster for routing.
-- At N=128 `kbytes_bin` routing (get0=1.0ms, getMid=1.0ms, getEnd=1.2ms) tracks closely
-  with arity-2 NTokens (1.6/1.9/2.0ms).
-- `getMid` and `getEnd` cross between arities at both sizes; no single arity dominates for
-  all positions with only 2 trials.  The relative order of binary vs 4-ary vs 8-ary varies
-  with query position and N.
+**Matched prebuilt layout comparison: `kbytes_bin` vs `nbytes1b2`**
+
+Both are prebuilt balanced binary trees with single-byte leaves.  They differ in two ways:
+(a) return type — `KBytes.get? → Option UInt8` vs `NBytes.get? → Option Nat`; (b) leaf
+decoder — `KBytes.leaf len val` stores the byte packed into `val`, while `NBytes` uses a
+`(Nat × Nat)` pair.  The routing mechanism also differs: `KBytes` descends by an `if` test
+on the cached `l.len` field; `NBytes` calls `NTree.findChild` which scans the `childSize`
+list.  At N=32, `kbytes_bin` get0=0.8ms vs `nbytes1b2` get0=1.2ms; at N=128 1.0ms vs
+1.4ms; at N=512 1.1ms vs 1.8ms.  The `KBytes` per-node test (single comparison) is
+consistently cheaper than `findChild` (two list entries for binary), across all three sizes.
+
+Right descent in `KBytes.read` requires **two** tests at each node: first
+`off + w ≤ l.len` (false → not fully within left child), then `l.len ≤ off` (true → fully
+within right child).  Cross-boundary reads exhaust both tests.  Left descent succeeds on
+the first test alone.
+
+For `ntok2` vs `nbytes1b2` (NTokens vs NBytes, same arity and layout): routing times are
+nearly identical at every size (e.g. N=512 get0: 2.3ms vs 1.8ms within noise), confirming
+that the leaf type (`UInt8` vs `(Nat × Nat)`) is not the source of the `kbytes_bin` speedup.
+
+- `getMid` and `getEnd` cross between arities within NTokens/NBytes at both N=128 and
+  N=512; no single arity dominates for all positions with only 2 trials.
 - `ntokFlat` (depth 1) has fast get0 but `getMid` and `getEnd` degrade with N (6.4/10.5ms
   at N=128) because `findChild` scans the entire size list sequentially.
 
@@ -234,11 +255,14 @@ Times in milliseconds, `first_ms` column.  Baseline (empty proof `1 = 1`) ≈ 0.
 
 **KTokens build mode (ktok_bin)**
 
-- All queries at N=128 cost ~23–30ms — dominated by kernel construction of the tree via
-  `KTokens.ofList`, not by the routing query.  The `#kernel_refl benchSized` warmup
-  caches `bench.size = N` but not other claims against `bench`.
-- Build mode is included for baseline comparison with the future dual-scalar benchmark
-  and to confirm that `KTokens.ofList` is kernel-reducible at the target sizes.
+- Build cost scales strongly with N: ~6ms at N=32, ~25ms at N=128, ~140–167ms at N=512.
+  All queries within a size are roughly equal because every claim requires constructing the
+  full tree.  The `#kernel_refl benchSized` warmup caches `bench.size = N` but no other
+  whnf reductions that would avoid re-building the tree per claim.
+- Build mode confirms `KTokens.ofList` is kernel-reducible at all three target sizes.
+  It is included as a construction baseline, not as a routing comparison.
+- `count` and `wf` columns for `ktok_bin` both measure `t.size = N` — the same claim.
+  They are not distinct measurements; there is no `KTokens.wf`.
 
 ---
 
@@ -247,11 +271,12 @@ Times in milliseconds, `first_ms` column.  Baseline (empty proof `1 = 1`) ≈ 0.
 **Prebuilt-only for most reps**: Builder functions for NTokens/NBytes (`ntokNAryGo`,
 `nbytesNAryGo`) rely on `chunkBy` and `List.map` whose reduction cost scales superlinearly
 with N; for N ≥ ~16 the kernel hits its depth limit before resolving a routing query.
-`count` and `wf` still work in build mode because they read directly from the cache literal.
+`count` still works in build mode because it reads directly from the root's cached scalar.
+`wf` traverses all nodes and is not a cache read.
 
-**KTokens build mode**: `ktok_bin` uses `KTokens.ofList` in build mode.  `Tree.Canonical`
-(the invariant maintained by `Seq .left`) is not `Decidable`, so a prebuilt literal with
-an embedded proof cannot be generated.
+**KTokens build mode**: `ktok_bin` uses `KTokens.ofList` in build mode.  Embedding the
+`Tree.Canonical` proof in a prebuilt literal was not attempted in this benchmark batch
+(a `Decidable` instance for `Canonical` could be generated, but was out of scope here).
 
 **Kernel cache warming**: within a single Lean module the kernel's whnf cache is shared
 across consecutive `addDecl` calls.  The `#kernel_refl benchWf` before `#kernel_time`
@@ -289,8 +314,8 @@ git show 351674395e63c8abf1931dd3f08598433f9e8662 --format="%H %s" -s
 python3 -I benchmarks/nary-scalar/bench.py kernel --bytes 32,128,512 --runs 2 \
   > my-results.csv 2>bench-err.log
 
-# 3. Run only new reps at N=32,128
-python3 -I benchmarks/nary-scalar/bench.py kernel --bytes 32,128 --runs 2 \
+# 3. Run only new reps (all sizes)
+python3 -I benchmarks/nary-scalar/bench.py kernel --bytes 32,128,512 --runs 2 \
   --reps kbytes_bin,ktok_bin > new-reps.csv
 
 # 4. Summarize as markdown table
@@ -310,8 +335,8 @@ Decoder: NTokens/NBytes/KBytes/KTokens at `351674395e` (see **Decoder pin** abov
 
 The raw CSV is at [`results-2026-12-04-kernel.csv`](results-2026-12-04-kernel.csv).
 Columns: `rep, arity, query, bytes, run, status, baseline_ms, first_ms, second_ms, wall_s, max_rss_kib`.
-Sizes: N = 32, 128, 512 bytes for original reps (288 rows); N = 32, 128 for kbytes_bin and
-ktok_bin (48 rows); 336 total data rows, all `ok`.
+360 total data rows (all `ok`): 252 original + 72 matched binary baseline + 36 legacy
+duplicate (`ntokFin2`).  See cohort table in Results.
 CI does not automatically run this benchmark; the CSV is committed as a manual artifact.
 
 ---
@@ -322,6 +347,6 @@ CI does not automatically run this benchmark; the CSV is committed as a manual a
 |------|-------------|
 | `Defs.lean` | Lean source: builder functions, 8-byte sample literals, kernel-verified agreement examples |
 | `bench.py` | Python benchmark: literal generator, `#kernel_time` harness runner, CSV output |
-| `results-2026-12-04-kernel.csv` | Raw results (336 cases at various N, all ok) |
+| `results-2026-12-04-kernel.csv` | Raw results (360 rows, 3 cohorts; see Results section) |
 | `README.md` | This file |
 | `../harness.py` | Shared harness: `HARNESS`, `corpus_bytes`, `corpus`, decoder commit pin |
