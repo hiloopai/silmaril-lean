@@ -99,3 +99,81 @@ class TlaFixtures(unittest.TestCase):
         self.assertEqual(failure.exception.returncode, ord("B"))
         self.assertEqual(out.buffer.getvalue(), b"a\nb\n")
         self.assertEqual(err.buffer.getvalue(), b"A\nB\n")
+
+    def test_prebuilt_staged_imports_follow_workspace(self):
+        del os.environ["LEAN_PATH"]
+        run_lean(self.lake, "A.lean", LEAN_PATH="private directory")
+        self.assertNotIn("LEAN_PATH", os.environ)
+        del os.environ["SILMARIL_FIXTURE_ENV"]
+        run_lean(self.lake, "B.lean", LEAN_PATH="private directory")
+        flags = "-DautoImplicit=false -DwarningAsError=true"
+        self.assertEqual(self.log.read_text().splitlines(), [
+            f"shared:host:private directory||{flags} A.lean",
+            f"lake:private directory||{flags} B.lean",
+        ])
+
+
+class TemporalSource(unittest.TestCase):
+    def drive(self, *, jobs="8", fail=None):
+        root = ROOT / "tests/semantics"
+        main = runpy.run_path(str(root / "tla-temporal-source/check.py"))["main"]
+        calls = []
+        paths = {}
+        ready = Barrier(3, timeout=10)
+        out = io.TextIOWrapper(io.BytesIO())
+
+        def check(lake, *args, stdout, **env):
+            name = Path(args[-1]).stem
+            calls.append(name)
+            if name in ("LiveHourClock", "CachePredicates"):
+                key = "LIVE_CLOCK" if name == "LiveHourClock" else "VMEM"
+                paths[name] = Path(env[f"SILMARIL_TLA_{key}_FIXTURES"])
+                self.assertTrue((paths[name] / "Naturals.tla").is_file())
+            if jobs == "8" and name in ("Flexible", "LiveHourClock", "CachePredicates"):
+                ready.wait()
+            if name == fail:
+                raise subprocess.CalledProcessError(42, name)
+            (stdout or out.buffer).write(f"{name}\n".encode())
+
+        modules = {
+            str(root / "tla-parser/check.py"): dict(
+                staging, run_lean=check, download=lambda url, path, digest: path.touch(),
+            ),
+        }
+        for suite in ("tla-source-acceptance", "tla-named-functions"):
+            path = str(root / suite / "check.py")
+            modules[path] = runpy.run_path(path)
+        with (
+            patch.dict(os.environ, SILMARIL_FIXTURE_ENV="snapshot", CHECK_JOBS=jobs),
+            patch("sys.argv", ["check.py"]), patch("sys.stdout", out),
+            patch("runpy.run_path", side_effect=modules.__getitem__), patch("subprocess.run") as build,
+        ):
+            if fail:
+                with self.assertRaises(subprocess.CalledProcessError) as failure:
+                    main()
+                self.assertEqual(failure.exception.returncode, 42)
+            else:
+                main()
+            build.assert_called_once()
+            self.assertIn("--wfail", build.call_args.args[0])
+            self.assertTrue(build.call_args.kwargs["check"])
+        self.assertEqual(len(set(paths.values())), 2 if jobs == "8" else 1)
+        self.assertFalse(any(path.exists() for path in paths.values()))
+        return calls, out.buffer.getvalue()
+
+    def test_wide_preserves_narrow_verdicts(self):
+        narrow, expected = self.drive(jobs="7")
+        wide, actual = self.drive()
+        self.assertEqual(len(wide), 12)
+        self.assertCountEqual(wide, narrow)
+        self.assertEqual(actual, expected)
+
+    def test_each_lane_fails_closed_and_drains_siblings(self):
+        for bad, successor in [("Flexible", "ActionComposition"), ("LiveHourClock", "FairnessReplay"),
+                               ("InstanceReplay", "WriteThroughCacheRefinement")]:
+            with self.subTest(bad=bad):
+                calls, _ = self.drive(fail=bad)
+                self.assertNotIn(successor, calls)
+                for last in ("ActionComposition", "FairnessReplay", "WriteThroughCacheRefinement"):
+                    if last != successor:
+                        self.assertIn(last, calls)

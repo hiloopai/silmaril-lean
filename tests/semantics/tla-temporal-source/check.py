@@ -394,7 +394,11 @@ def main():
         check=True,
     )
 
-    def check_staged(temporary, log):
+    wide = os.environ.get("SILMARIL_FIXTURE_ENV") and int(os.environ.get("CHECK_JOBS", "1")) >= 8
+    fixtures = ("Flexible", "ActionComposition", "Guarantees", "EnabledReplay",
+                "FairnessReplay", "StrongFairnessReplay", "UniversalReplay")
+
+    def check_clock(temporary, log):
         for path, digest in files.items():
             staging["download"](
                 f"{staging['RAW']}/{path}", Path(temporary) / Path(path).name, digest
@@ -403,6 +407,10 @@ def main():
             lake, str(HERE / "LiveHourClock.lean"),
             SILMARIL_TLA_LIVE_CLOCK_FIXTURES=temporary, stdout=log,
         )
+
+    def check_cache(temporary, log):
+        if not wide:
+            check_clock(temporary, log)
         memory["stage_write_through_cache_sources"](staging, Path(temporary))
         predicates = HERE.parent / "tla-named-functions"
         staging["run_lean"](
@@ -421,20 +429,39 @@ def main():
                 SILMARIL_TLA_MEMORY_FIXTURES=temporary, stdout=log,
             )
 
+    def readers(names, log=None):
+        for name in names:
+            staging["run_lean"](lake, str(HERE / f"{name}.lean"), stdout=log)
+
+    def clock_and_tail(temporary, clock_log, tail_log):
+        # Both staging functions write Naturals.tla. Never share their paths
+        # when the clock runs alongside the cache's serial olean chain.
+        with tempfile.TemporaryDirectory(dir=temporary) as clock_dir:
+            check_clock(clock_dir, clock_log)
+        readers(fixtures[4:], tail_log)
+
     with tempfile.TemporaryDirectory(prefix="silmaril-tla-temporal-") as temporary:
-        # These seven fixtures read only the checkout. Overlap them with the
-        # staged replay chain, keeping its olean dependencies and log in order.
-        with tempfile.TemporaryFile() as log:
+        # Wide prebuilds use three lanes: cache, clock + three readers, and
+        # the first four readers. Narrow runs retain the two original lanes.
+        with (
+            tempfile.TemporaryFile() as tail_log,
+            tempfile.TemporaryFile() as clock_log,
+            tempfile.TemporaryFile() as cache_log,
+        ):
             try:
-                with ThreadPoolExecutor(max_workers=1) as pool:
-                    staged = pool.submit(check_staged, temporary, log)
-                    for fixture in ("Flexible", "ActionComposition", "Guarantees", "EnabledReplay",
-                                    "FairnessReplay", "StrongFairnessReplay", "UniversalReplay"):
-                        staging["run_lean"](lake, str(HERE / f"{fixture}.lean"))
-                    staged.result()
+                with ThreadPoolExecutor(max_workers=2 if wide else 1) as pool:
+                    cache_job = pool.submit(check_cache, temporary, cache_log)
+                    if wide:
+                        clock_job = pool.submit(clock_and_tail, temporary, clock_log, tail_log)
+                        readers(fixtures[:4])
+                        clock_job.result()
+                    else:
+                        readers(fixtures)
+                    cache_job.result()
             finally:
-                log.seek(0)
-                shutil.copyfileobj(log, sys.stdout.buffer)
+                for log in (tail_log, clock_log, cache_log):
+                    log.seek(0)
+                    shutil.copyfileobj(log, sys.stdout.buffer)
                 sys.stdout.flush()
         if args.sany or args.tlc:
             classes = staging["build_sany"](Path(temporary))

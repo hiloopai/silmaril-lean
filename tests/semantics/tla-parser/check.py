@@ -7,6 +7,7 @@ from contextlib import ExitStack
 import hashlib
 import json
 import os
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,6 +19,7 @@ from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+fixture_environment = runpy.run_path(str(ROOT / "tools/fixture-env.py"))["fixture_environment"]
 REVISION = "bc1b506bdcad80bb518bf3776a9161c34ff0fc4c"
 TLATOOLS = "tlatools/org.lamport.tlatools"
 RAW = f"https://raw.githubusercontent.com/tlaplus/tlaplus/{REVISION}/{TLATOOLS}"
@@ -61,14 +63,20 @@ IN_PLACE = {
 
 
 def run_lean(lake, *args, stdout=None, stderr=None, **fixtures):
-    # Full checks have already resolved the root environment. Let Lake itself
-    # compose the search path for replays importing freshly staged oleans.
+    env = {**os.environ, **fixtures}
     launcher = [lake, "env"]
-    if os.environ.get("SILMARIL_FIXTURE_ENV") and "LEAN_PATH" not in fixtures:
-        launcher = [sys.executable, "-IS", str(ROOT / "tools/fixture-env.py")]
+    if os.environ.get("SILMARIL_FIXTURE_ENV"):
+        if "LEAN_PATH" not in fixtures:
+            launcher = [sys.executable, "-IS", str(ROOT / "tools/fixture-env.py")]
+        elif "LEAN_PATH" not in os.environ and fixtures["LEAN_PATH"]:
+            # With no inherited path Lake puts the staged oleans last, after
+            # workspace and toolchain. Leave other compositions to Lake.
+            env = fixture_environment(env)
+            env["LEAN_PATH"] += os.pathsep + fixtures["LEAN_PATH"]
+            launcher = []
     subprocess.run(
         [*launcher, "lean", "-DautoImplicit=false", "-DwarningAsError=true", *args],
-        cwd=ROOT, env={**os.environ, **fixtures}, stdout=stdout, stderr=stderr, check=True,
+        cwd=ROOT, env=env, stdout=stdout, stderr=stderr, check=True,
     )
 
 
