@@ -14,13 +14,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Keep every probe (discovered by glob) and both LEAN_PROOF_ROOTS
+          # accepted by lps_probes.py, including Problems outside Probes.
+          sparse-checkout: |
+            tools/verification-projects
+            examples/verification-projects/theorem-dev/lps-probes
+            Silmaril/Process/LPS/Probes
+            Silmaril/Process/LPS/Problems
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - name: Install the tracer and binutils
         run: sudo apt-get update -q && sudo apt-get install -y -q strace binutils
       - name: Check sources, pins, JSON, Lean data and proof links (offline)
-        run: python3 -B tools/verification-projects/lps_probes.py check --offline
+        run: |
+          # Missing both the declarations and their pins must not pass as zero probes.
+          compgen -G 'examples/verification-projects/theorem-dev/lps-probes/probes/*.json' >/dev/null
+          python3 -B tools/verification-projects/lps_probes.py check --offline
       - name: Run the probes natively and compare with the fixtures
         run: python3 -B tools/verification-projects/lps_probes.py --backend native check
       - name: Unit, link-mutation and live tests
