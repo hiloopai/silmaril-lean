@@ -32,10 +32,10 @@ agree.
 
 ```lean
 -- Three-byte leaf: (3, 0xABCDEF) → toList = [0xEF, 0xCD, 0xAB]
-let packed : NBytes := NTree.leaf (3, 0xABCDEF)
+let packed : NBytes := NTree.leaf (NBytes.rawPayload 3 0xABCDEF)
 
 -- Two single-byte leaves split at a different boundary
-let split1 : NBytes := NTree.branch [leaf (1, 0xEF), leaf (2, 0xABCD)] [1, 2] 3
+let split1 : NBytes := NTree.branch [leaf (NBytes.rawPayload 1 0xEF), leaf (NBytes.rawPayload 2 0xABCD)] [1, 2] 3
 
 -- packed ≈ split1 (same bytes), but packed ≠ split1 (different structure)
 ```
@@ -55,7 +55,7 @@ Well-formedness is only needed for `get?_spec` and `toList_length`.
 ### `NBytes.normalize`
 
 `NBytes.normalize t` is the canonical flat representative: a width-`k` branch of
-single-byte leaves, where `k = (toList t).length` and each leaf is `(1, b)` for the
+single-byte leaves, where `k = (toList t).length` and each leaf is `NBytes.rawPayload 1 b` for the
 corresponding byte.
 
 Properties (`Silmaril.Prelude.NBytes.Equiv.Thms`):
@@ -101,14 +101,14 @@ iff `a ≈ b`.  `normalize` does *not* preserve the original chunking.
 `NShape.extent` is the **leaf count** of a shape: a shape `s` of `extent k` has `k`
 leaves.  This is NOT the same as `k` byte positions or `k` token positions, because:
 
-- In `NBytes`, a leaf `(len, val)` contributes `len` bytes.  A shape of extent 3
+- In `NBytes`, a `NBytes.Payload` leaf contributes its `length` bytes.  A shape of extent 3
   could hold three leaves packing 0, 1, or many bytes each.
 - In `NTokens τ`, a leaf is a single token regardless of its value type.
 
 The normal-form interface relates to extent as follows:
 
 - `NBytes.normalize t` produces a **flat** shape of extent `(toList t).length` where
-  each leaf is `(1, b)` (exactly one byte).  For a normalized tree only, extent equals
+  each leaf is `NBytes.rawPayload 1 b` (exactly one byte).  For a normalized tree only, extent equals
   byte count.
 - `NTokens.normalize t` produces a flat shape of extent `(toList t).length` where
   each leaf is a single token.  For a normalized tree only, extent equals token count.

@@ -16,14 +16,30 @@ open Silmaril.Proofs.Prelude.NBytes
 
 /-! ## leafBytes -/
 
-/-- `leafBytes (len, val)` has exactly `len` entries. -/
-theorem leafBytes_length_eq (len val : Nat) :
-    (leafBytes (len, val)).length = len :=
-  leafBytes_length len val
+/-- Every dependent leaf payload expands to exactly its length. -/
+theorem leafBytes_length_eq (payload : NBytes.Payload) :
+    (leafBytes payload).length = payload.length :=
+  leafBytes_length payload
+
+/-- Raw payload keeps the old low-width modulo value explicitly. -/
+theorem rawPayload_val (len val : Nat) :
+    (rawPayload len val).val.val = val % 2 ^ (8 * len) := by
+  change (PackedNat.ofNatWrap val).val = _
+  rw [PackedNat.val_ofNatWrap]
+  congr 1
+
+theorem rawPayload_leafBytes (len val : Nat) :
+    leafBytes (rawPayload len val) = (KBytes.unpack len val).map UInt8.toNat := by
+  unfold leafBytes rawPayload PackedBytes.toList PackedNat.toListLE
+  have hpow : (2 : Nat) ^ (8 * len) = 256 ^ len := by
+    rw [show (256 : Nat) = 2 ^ 8 by decide, ← Nat.pow_mul]
+  rw [show (8 * len) / 8 = len by omega, PackedNat.val_ofNatWrap, hpow,
+    Base256.unpack_mod_pow]
 
 /-! ## wf -/
 
-@[simp] theorem wf_leaf (len val : Nat) : wf (NTree.leaf (len, val)) = true := rfl
+@[simp] theorem wf_leaf (payload : NBytes.Payload) :
+    wf (NTree.leaf payload) = true := rfl
 
 /-- A branch is well-formed iff cached lengths and sums agree with actual byte lengths. -/
 theorem wf_branch (cs : List NBytes) (csz : List Nat) (tot : Nat) :

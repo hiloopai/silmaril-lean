@@ -17,10 +17,10 @@ the `UInt8.ofNat` injection.
   decomposed byte by byte.  For well-formed `t`,
   `(toKBytes t).len = t.byteLen` and `(toKBytes t).toList = t.toList.map UInt8.ofNat`.
   Do not use `(toKBytes t).len` as a throughput benchmark for packed NBytes; for
-  structure-preserving projection a future revision may map each `NTree.leaf (n, v)`
+  structure-preserving projection a future revision may map each `NTree.leaf (NBytes.rawPayload n v)`
   directly to `KBytes.leaf n v`.
 * `ofKBytes kb` — mirror a binary byte rope into an n-ary tree by structural
-  recursion on `KBytes`.  `KBytes.leaf n v` → `NTree.leaf (n, v)`;
+  recursion on `KBytes`.  `KBytes.leaf n v` → `NTree.leaf (NBytes.rawPayload n v)`;
   `KBytes.node _ l r` → a binary branch.  Always well-formed;
   `(ofKBytes kb).toList.map UInt8.ofNat = kb.toList` and
   `(ofKBytes kb).byteLen = kb.toList.length` (unconditional), and
@@ -37,7 +37,7 @@ requires `kb.wf = true` to relate the two.
 
 ## Packed/individual-byte identity
 
-A single-byte `NBytes` leaf `NTree.leaf (1, b)` has `toList = [b % 256]`.
+A single-byte `NBytes` leaf `NTree.leaf (NBytes.rawPayload 1 b)` has `toList = [b % 256]`.
 `flatByteBranch bs` builds a flat NBytes from a byte list; its `toList =
 bs.map (· % 256)`.  For bytes already in `[0, 255]` the `% 256` is a no-op.
 
@@ -69,7 +69,7 @@ def toKBytes (t : NBytes) : KBytes :=
     n-ary branch with two children.  Always well-formed;
     `(ofKBytes kb).byteLen = kb.len`. -/
 def ofKBytes : KBytes → NBytes
-  | .leaf n v => NTree.leaf (n, v)
+  | .leaf n v => NTree.leaf (NBytes.rawPayload n v)
   | .node _ l r =>
     let l' := ofKBytes l
     let r' := ofKBytes r
@@ -78,20 +78,21 @@ def ofKBytes : KBytes → NBytes
 /-! ## Packed/individual-byte identity -/
 
 /-- A flat NBytes branch of individual byte values.
-    Each entry `b ∈ bs` becomes a singleton leaf `NTree.leaf (1, b)`;
+    Each entry `b ∈ bs` becomes a singleton leaf `NTree.leaf (NBytes.rawPayload 1 b)`;
     `toList` recovers `bs.map (· % 256)`.  When all `b < 256` this is
     just `bs`. -/
 def flatByteBranch (bs : List Nat) : NBytes :=
-  NTree.branch (bs.map (fun b => NTree.leaf (1, b)))
+  NTree.branch (bs.map (fun b => NTree.leaf (NBytes.rawPayload 1 b)))
     (List.replicate bs.length 1)
     bs.length
 
-/-- The single-byte identity: `NBytes.toList (NTree.leaf (1, b)) = [b % 256]`.
-    Note: dot notation `(NTree.leaf (1, b) : NBytes).toList` resolves to `NTree.toList`
+/-- The single-byte identity: `NBytes.toList (NTree.leaf (NBytes.rawPayload 1 b)) = [b % 256]`.
+    Note: dot notation `(NTree.leaf (NBytes.rawPayload 1 b) : NBytes).toList` resolves to `NTree.toList`
     rather than `NBytes.toList` (since `NBytes` is an `abbrev`), so we use explicit
     `NBytes.toList` here. -/
 theorem singleByte_toList (b : Nat) :
-    NBytes.toList (NTree.leaf (1, b)) = [b % 256] := by
-  simp [NBytes.toList, NTree.toList, NBytes.leafBytes]
+    NBytes.toList (NTree.leaf (NBytes.rawPayload 1 b)) = [b % 256] := by
+  simp [NBytes.toList, NTree.toList, NBytes.leafBytes, NBytes.rawPayload,
+    PackedBytes.toList, PackedNat.toListLE, PackedNat.val_ofNatWrap, KBytes.unpack]
 
 end Silmaril.NBytes

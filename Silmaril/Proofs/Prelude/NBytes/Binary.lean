@@ -85,21 +85,23 @@ theorem toKBytes_toList_eq (t : NBytes) :
 
 /-! ## `ofKBytes` helpers -/
 
-/-- `(NBytes.leafBytes (n, v)).map UInt8.ofNat = KBytes.unpack n v`.
+private theorem map_ofNat_toNat : ∀ xs : List UInt8,
+    xs.map (fun b => UInt8.ofNat b.toNat) = xs
+  | [] => rfl
+  | b :: bs => by simp
+
+/-- `(NBytes.leafBytes (NBytes.rawPayload n v)).map UInt8.ofNat = KBytes.unpack n v`.
     Both are the `n` little-endian bytes of `v`; `leafBytes` stores them as `Nat`,
     `unpack` stores them as `UInt8`. The `% 256` in `leafBytes` and the implicit mod in
     `UInt8.ofNat` agree. -/
 private theorem leafBytes_map_ofNat : ∀ (n v : Nat),
-    (NBytes.leafBytes (n, v)).map UInt8.ofNat = KBytes.unpack n v
-  | 0, _ => by simp [NBytes.leafBytes, KBytes.unpack]
+    (NBytes.leafBytes (NBytes.rawPayload n v)).map UInt8.ofNat = KBytes.unpack n v
+  | 0, v => by
+    rw [NBytes.rawPayload_leafBytes]
+    simp [Function.comp_def]
   | n + 1, v => by
-    simp only [NBytes.leafBytes, KBytes.unpack, List.map_cons]
-    congr 1
-    · -- UInt8.ofNat (v % 256) = UInt8.ofNat v: both have toNat = v % 256
-      apply UInt8.toNat.inj
-      simp only [UInt8.toNat_ofNat']
-      omega
-    · exact leafBytes_map_ofNat n (v / 256)
+    rw [NBytes.rawPayload_leafBytes, List.map_map]
+    simp [Function.comp_def]
 
 /-! ## `ofKBytes` theorems -/
 
@@ -111,7 +113,7 @@ theorem toList_ofKBytes_eq : ∀ kb : KBytes,
   | .leaf n v => by
     -- (ofKBytes (.leaf n v)).toList = NBytes.toList (NTree.leaf (n, v)) = NBytes.leafBytes (n, v)
     -- kb.toList = KBytes.unpack n v; both sides agree via leafBytes_map_ofNat
-    show (NBytes.leafBytes (n, v)).map UInt8.ofNat = KBytes.unpack n v
+    show (NBytes.leafBytes (NBytes.rawPayload n v)).map UInt8.ofNat = KBytes.unpack n v
     exact leafBytes_map_ofNat n v
   | .node _ l r => by
     -- Unfold NBytes.toList in IH first so both sides match the goal's form
@@ -166,7 +168,7 @@ theorem sum_replicate_one (n : Nat) : (List.replicate n 1).sum = n := by
 
 /-- A flat branch of single-byte leaves is well-formed. -/
 theorem wf_flatByteBranch (bs : List Nat) : (NBytes.flatByteBranch bs).wf = true := by
-  show NBytes.wf (NTree.branch (bs.map (fun b => NTree.leaf (1, b)))
+  show NBytes.wf (NTree.branch (bs.map (fun b => NTree.leaf (NBytes.rawPayload 1 b)))
     (List.replicate bs.length 1) bs.length) = true
   rw [NBytes.wf_branch]
   refine ⟨by simp, sum_replicate_one bs.length, ?_⟩
@@ -174,9 +176,9 @@ theorem wf_flatByteBranch (bs : List Nat) : (NBytes.flatByteBranch bs).wf = true
   | nil => rfl
   | cons b rest ih =>
     simp only [List.map_cons, List.length_cons, List.replicate_succ]
-    rw [NTree.wfChildren_cons NBytes.byteLeafSize (NTree.leaf (1, b))
-      (rest.map (fun b => NTree.leaf (1, b))) 1 (List.replicate rest.length 1)]
-    exact ⟨NTree.wf_leaf_eq _ _, by simp [NTree.measure_leaf_eq, NBytes.byteLeafSize], ih⟩
+    rw [NTree.wfChildren_cons NBytes.byteLeafSize (NTree.leaf (NBytes.rawPayload 1 b))
+      (rest.map (fun b => NTree.leaf (NBytes.rawPayload 1 b))) 1 (List.replicate rest.length 1)]
+    exact ⟨NTree.wf_leaf_eq _ _, by rfl, ih⟩
 
 /-- `(flatByteBranch bs).toList = bs.map (· % 256)`. -/
 theorem toList_flatByteBranch (bs : List Nat) :
@@ -186,8 +188,10 @@ theorem toList_flatByteBranch (bs : List Nat) :
   | nil => rfl
   | cons b rest ih =>
     simp only [List.map_cons, NTree.toListChildren_cons_eq, NTree.toList_leaf_eq,
-      NBytes.leafBytes, List.singleton_append]
-    rw [ih]
+      NBytes.leafBytes]
+    change NBytes.leafBytes (NBytes.rawPayload 1 b) ++ _ = _
+    rw [NBytes.rawPayload_leafBytes]
+    simp [KBytes.unpack, ih]
 
 /-- `(flatByteBranch bs).byteLen = bs.length`. -/
 theorem byteLen_flatByteBranch (bs : List Nat) :

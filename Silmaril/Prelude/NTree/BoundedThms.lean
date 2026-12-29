@@ -85,9 +85,9 @@ theorem index_eq_byteLen (x : NBytesOf n) : n = x.val.byteLen :=
 /-- `empty` has denotation `[]`. -/
 @[simp] theorem toList_empty : (NBytesOf.empty).toList = [] := rfl
 
-/-- `packed` has denotation `leafBytes (n, val)`. -/
+/-- `packed` has denotation `leafBytes (NBytes.rawPayload n val)`. -/
 theorem toList_packed (n val : Nat) :
-    (packed n val).toList = NBytes.leafBytes (n, val) := rfl
+    (packed n val).toList = NBytes.leafBytes (NBytes.rawPayload n val) := rfl
 
 /-- `get?` on `empty` returns `none`. -/
 @[simp] theorem get?_empty (b : Nat) : NBytesOf.empty.get? b = none :=
