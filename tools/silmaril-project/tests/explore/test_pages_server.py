@@ -1,3 +1,5 @@
+import gzip
+import os
 import pathlib, tempfile, subprocess, urllib.request, urllib.error, time, socket
 server=str(pathlib.Path(__file__).with_name('pages_server.py'))
 with tempfile.TemporaryDirectory() as tmp:
@@ -21,6 +23,31 @@ with tempfile.TemporaryDirectory() as tmp:
             assert response.status==206
             assert response.headers['Content-Range']=='bytes 1-3/6'
             assert response.read()==b'ubl'
+        # Exercise more than one compression chunk, then replace the database
+        # without changing the length or mtime. No stale gzip or encoded ranges.
+        db = root / 'project.sqlite'
+        url = f'http://127.0.0.1:{port}/project.sqlite'
+        headers = {'Accept-Encoding': 'gzip'}
+        for marker in (b'a', b'b'):
+            data = marker * (1024 * 1024) + b'end'
+            tmp_db = root / 'next.sqlite'
+            tmp_db.write_bytes(data)
+            os.utime(tmp_db, (1000, 1000))
+            tmp_db.replace(db)
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers, method='HEAD')) as head:
+                assert head.headers['Content-Encoding'] == 'gzip' and head.read() == b''
+                assert head.headers['ETag'].startswith('W/')
+                length = int(head.headers['Content-Length'])
+            with urllib.request.urlopen(urllib.request.Request(url, headers=headers)) as response:
+                body = response.read()
+                assert response.headers['Content-Encoding'] == 'gzip'
+                assert len(body) == length == int(response.headers['Content-Length'])
+                assert gzip.decompress(body) == data
+            req = urllib.request.Request(url, headers={**headers, 'Range': 'bytes=0-99'})
+            with urllib.request.urlopen(req) as response:
+                assert response.status == 206 and 'Content-Encoding' not in response.headers
+                assert response.headers['Content-Range'] == f'bytes 0-99/{len(data)}'
+                assert response.headers['ETag'].startswith('"') and response.read() == data[:100]
         print('PASS: public index; sibling-prefix, encoded traversal, symlink directory/file rejected')
     finally: proc.terminate(); proc.wait()
     # Hosted CAS: release headers at the site paths, the same bytes immutable under the release root

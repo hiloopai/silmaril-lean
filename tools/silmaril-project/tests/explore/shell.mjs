@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.resolve(process.argv[3]);
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "explore-shell-"));
 const port = 8795;
 const srv = spawn("python3", ["-I", path.join(path.dirname(new URL(import.meta.url).pathname), "pages_server.py"),
   "--root", site, "--port", String(port), "--log", path.join(os.tmpdir(), "shell_requests.jsonl")], { stdio: "ignore" });
@@ -141,9 +142,8 @@ try {
   check((await errs()).length === 0, "no error after rapid graph navigation");
 
   // switching databases while a view loads: a local copy, then the default URL, then the copy again
-  const bytes = fs.readFileSync(path.join(site, "project.sqlite"));
-  const tmp = path.join(os.tmpdir(), "shell-copy.sqlite");
-  fs.writeFileSync(tmp, bytes);
+  const tmp = path.join(work, "shell-copy.sqlite");
+  fs.copyFileSync(path.join(site, "project.sqlite"), tmp);
   for (let i = 0; i < 3; i++) {
     await p.evaluate(() => { location.hash = "#/graph"; });
     let n = await count();
@@ -165,6 +165,7 @@ try {
   check(errors.length === 0, "no page errors " + errors.join("; "));
 } finally {
   await b.close(); srv.kill();
+  fs.rmSync(work, { recursive: true, force: true });
 }
 function window_ok(s) { return s.src === "shell-copy.sqlite" && s.mode === "local file"; }
 if (fails.length) { console.log(`${fails.length} failed`); process.exit(1); }

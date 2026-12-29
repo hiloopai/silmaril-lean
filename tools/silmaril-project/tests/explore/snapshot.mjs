@@ -27,7 +27,7 @@ const site = path.resolve(process.argv[2]), shots = process.argv[3] && path.reso
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "explore-snapshot-"));
 const root = path.join(work, "site");
 fs.mkdirSync(root);
-for (const f of ["index.html", "explore-sw.js", "project.sqlite"]) fs.copyFileSync(path.join(site, f), path.join(root, f));
+for (const f of ["index.html", "explore-sw.js"]) fs.copyFileSync(path.join(site, f), path.join(root, f));
 copyPageAssets(site, root);
 const v1 = path.join(work, "v1.sqlite"), v2 = path.join(work, "v2.sqlite"), v3 = path.join(work, "v3.sqlite"), bad = path.join(work, "bad.sqlite");
 fs.copyFileSync(path.join(site, "project.sqlite"), v1);
@@ -56,20 +56,22 @@ c = sqlite3.connect(v3)
 c.execute("update problems set title = upper(title)"); c.commit(); c.execute("vacuum"); c.close()
 assert os.path.getsize(v3) == os.path.getsize(v1), (os.path.getsize(v3), os.path.getsize(v1))
 shutil.copy(v1, bad)
-c = sqlite3.connect(v1)
-pages = [r[0] for r in c.execute("select pageno from dbstat where name in ('edges', 'edges_parent', 'edges_child')")] if False else []
-c.close()
-data = bytearray(open(bad, "rb").read())
-ps = int.from_bytes(data[16:18], "big")
-n = len(data) // ps
-# the schema's pages (sqlite_schema): a grown schema can have a page anywhere, even last
+# The schema can have a page anywhere, even last. Damage the private copy
+# in place, leaving the schema and first third intact.
 c = sqlite3.connect(v1)
 schema = {r[0] for r in c.execute("select pageno from dbstat where name = 'sqlite_schema'")}
 c.close()
-for p in range(n // 3, n):            # leave the schema and the first tables, overwrite the rest
-    if p + 1 not in schema:           # dbstat numbers pages from 1
-        data[p * ps:(p + 1) * ps] = bytes([0x5a]) * ps
-open(bad, "wb").write(bytes(data))
+with open(bad, "r+b") as f:
+    f.seek(16)
+    ps = int.from_bytes(f.read(2), "big")
+    n = os.path.getsize(bad) // ps
+    page = bytes([0x5a]) * ps
+    f.seek((n // 3) * ps)
+    for p in range(n // 3 + 1, n + 1):  # dbstat numbers pages from 1
+        if p in schema:
+            f.seek(ps, os.SEEK_CUR)
+        else:
+            f.write(page)
 `, v1, v2, v3, bad]);
 
 fs.copyFileSync(v1, path.join(root, "project.sqlite"));

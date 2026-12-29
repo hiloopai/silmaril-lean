@@ -30,10 +30,25 @@ import argparse
 import email.utils
 import gzip
 import http.server
+import io
 import json
 import os
+import shutil
 import time
 import urllib.parse
+
+
+def gzip_body(path):
+    with open(path, "rb") as stream:
+        if not path.endswith(".sqlite"):
+            return gzip.compress(stream.read())
+        # Whole-file fallback tests need a real gzip representation (including
+        # its length for HEAD), not maximum compression. Cache only the encoded
+        # bytes without also materializing the nearly GiB-sized input.
+        body = io.BytesIO()
+        with gzip.GzipFile(fileobj=body, mode="wb", compresslevel=1, mtime=0) as encoded:
+            shutil.copyfileobj(stream, encoded)
+        return body.getvalue()
 
 
 def main():
@@ -130,8 +145,7 @@ def main():
                 version = (st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
                 cached = gzip_bodies.get(p)
                 if cached is None or cached[0] != version:
-                    with open(p, "rb") as stream:
-                        cached = (version, gzip.compress(stream.read()))
+                    cached = (version, gzip_body(p))
                     gzip_bodies[p] = cached
                 body = cached[1]
                 self.send_response(200)
