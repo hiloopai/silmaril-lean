@@ -613,10 +613,15 @@ CHECK_GROUP_BUILD = $(LAKE) build --wfail
 # checks can still share setup within each series. Always run a fresh Lean
 # for each file, leaving host-side follow-ups outside Lake.
 override fixture-env = $(LAKE) env
+# Independent Python drivers use private scratch directories. Keep them on
+# the host side of the Lake boundary; each resolves its own Lean children.
+override python-checks = LAKE="$(LAKE)" $(PYTHON) -I $(firstword $(1)) \
+	$(foreach driver,$(wordlist 2,$(words $(1)),$(1)),&& LAKE="$(LAKE)" $(PYTHON) -I $(driver))
 override leaf-lake = LAKE="$(LAKE)"
 ifeq ($(CHECK_GROUP_BUILD),:)
 ifneq ($(SILMARIL_FIXTURE_ENV),)
 override fixture-env = python3 -IS tools/fixture-env.py
+override python-checks = LAKE="$(LAKE)" python3 -IS tools/fixture-batch.py $(PYTHON) -I -- $(strip $(1))
 # The ledger pins SQLite drivers byte for byte. Use their LAKE hook
 # only when no caller-supplied search path needs Lake's composition.
 ifeq ($(origin LEAN_PATH),undefined)
@@ -1207,7 +1212,10 @@ $(call $(1),tests/languages/python/closure-compiler/Link.lean,+Silmaril.Language
 endef
 
 define python-runs-fixtures
-$(call $(1),tests/languages/python/closure-compiler/RunnerTheorems.lean,+Silmaril.Languages.Python.Compile.Closure.Run.Thms Silmaril,,-DautoImplicit=false,LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_runs.py && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_freevars.py && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/closure-compiler/check_cellvars.py)
+$(call $(1),tests/languages/python/closure-compiler/RunnerTheorems.lean,+Silmaril.Languages.Python.Compile.Closure.Run.Thms Silmaril,,-DautoImplicit=false,$(call python-checks,\
+		tests/languages/python/closure-compiler/check_runs.py \
+		tests/languages/python/closure-compiler/check_freevars.py \
+		tests/languages/python/closure-compiler/check_cellvars.py))
 $(call $(1),tests/languages/python/closed-source/Regression.lean,+Silmaril.Languages.Python.Compile.Closed.Thms Silmaril,,-DautoImplicit=false,LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-scope/check_intake.py --closed-compiler)
 endef
 
@@ -1226,11 +1234,15 @@ check-integrations-python-functions:
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_functions.py)
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_function_run.py)
 	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.VarNames.Defs +Silmaril.Languages.Python.Compile.Closure.VarNames.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Languages.Python.Compile.Closure.VarNames.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_varnames.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_keyword_default.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I scripts/check-python-division-call-transport.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I scripts/check-python-finite-numeric-equality.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I scripts/check-python-mixed-finite-addition.py)
-	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Languages.Python.Compile.Closure.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_return_local_call.py && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_factory_results.py && LAKE="$(LAKE)" $(PYTHON) -I tests/languages/python/source-module-entry/check_nested_lambdas.py)
+	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms && $(call python-checks,\
+		tests/languages/python/source-module-entry/check_keyword_default.py \
+		scripts/check-python-division-call-transport.py \
+		scripts/check-python-finite-numeric-equality.py \
+		scripts/check-python-mixed-finite-addition.py))
+	$(if $(filter Silmaril +Silmaril.Languages.Python.Compile.Closure.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Languages.Python.Compile.Closure.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Thms +Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms && $(call python-checks,\
+		tests/languages/python/source-module-entry/check_return_local_call.py \
+		tests/languages/python/source-module-entry/check_factory_results.py \
+		tests/languages/python/source-module-entry/check_nested_lambdas.py))
 	$(call group-mark,end)
 
 # Native SQLite, Wasm, release, ELF and compiler explorer suites.

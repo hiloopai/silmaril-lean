@@ -270,3 +270,52 @@ class FixtureBatchTests(unittest.TestCase):
             self.assertIn("Error 37", result.stderr)
             self.assertEqual((self.root / "sibling").exists(), jobs == 8)
             self.assertFalse((self.root / "unexpected").exists())
+
+    def test_python_closure_drivers_stay_on_host_after_lean(self):
+        self.tool("lean", '''
+            test "$LEAN_PATH" = "from Lake"
+            test "$1 $2" = "-DautoImplicit=false -DwarningAsError=true"
+            touch ready
+        ''')
+        directory = self.root / "tests/languages/python/closure-compiler"
+        directory.mkdir(parents=True)
+        drivers = ["check_runs.py", "check_freevars.py", "check_cellvars.py"]
+        for name in drivers:
+            (directory / name).write_text(
+                'import os, sys\nfrom pathlib import Path\n'
+                'assert sys.flags.isolated and Path("ready").exists()\n'
+                'assert os.environ["LEAN_PATH"] == "host" and os.environ["LAKE"]\n'
+                'assert Path(os.environ["SILMARIL_FIXTURE_ENV"]).is_file()\n'
+                'print(Path(__file__).name)\n'
+            )
+        target = "+Silmaril.Languages.Python.Compile.Closure.Run.Thms"
+        for jobs in (4, 8):
+            result = self.check(target, jobs=jobs, goal="check-integrations-python")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), drivers)
+            (self.root / "ready").unlink()
+        self.tool("lean", "exit 41")
+        result = self.check(target, goal="check-integrations-python")
+        self.assertIn("Error 41", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_python_seeded_failure_stops_before_return_checks(self):
+        target = "+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms"
+        goal = "check-integrations-python-functions"
+        directory = self.root / "tests/languages/python/source-module-entry"
+        directory.mkdir(parents=True)
+        (directory / "check_keyword_default.py").write_text("raise SystemExit(43)")
+        (directory / "check_return_local_call.py").write_text('open("unexpected", "w").close()')
+        (self.root / "scripts").mkdir()
+        for name in ("division-call-transport", "finite-numeric-equality", "mixed-finite-addition"):
+            (self.root / f"scripts/check-python-{name}.py").write_text('open("sibling", "w").close()')
+        for jobs in (7, 8):
+            result = self.check(target, jobs=jobs, goal=goal)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Error 43", result.stderr)
+            self.assertEqual((self.root / "sibling").exists(), jobs == 8)
+            self.assertFalse((self.root / "unexpected").exists())
+        plan = self.check(target, build=": build --wfail", dry=True, goal=goal)
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertNotIn(BATCH, plan.stdout)
+        self.assertEqual(plan.stdout.count(": build --wfail"), 2)
