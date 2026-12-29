@@ -932,6 +932,12 @@ fn publish_site_verifies_namespace_blocks_before_ref_cas() {
                         "412 Precondition Failed"
                     }
                 }
+            } else if route.starts_with("/cas/namespaces/empty/") {
+                assert_eq!(method, "GET", "must not write the empty collection");
+                if route.ends_with("/refs/site") {
+                    remote.checked.clear();
+                }
+                "404 Not Found"
             } else {
                 let cid: Blake3 = route
                     .strip_prefix(NAMESPACE)
@@ -1012,6 +1018,13 @@ fn publish_site_verifies_namespace_blocks_before_ref_cas() {
     tool(&args);
     assert_eq!(remote.lock().unwrap().revision, 1);
     assert!(remote.lock().unwrap().uploaded.is_empty());
+
+    // A matching host isn't enough to share a block endpoint. Every block
+    // exists at the upload URL, but none can be read through this other ref.
+    let empty_ref = format!("http://{addr}/cas/namespaces/empty/refs/site");
+    let mut separate = args;
+    separate[7] = &empty_ref;
+    cas_reject(&separate, "block is not readable from the ref's collection");
 
     // Reuse a tree leaf as a raw blob mount, so the new record is the only new block.
     let mut record = read_record(&blocks, first);

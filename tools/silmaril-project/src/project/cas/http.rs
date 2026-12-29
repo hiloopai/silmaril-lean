@@ -27,6 +27,10 @@ pub fn open(base: &str, hosted: bool) -> Result<Arc<dyn Cas>> {
 
 impl HttpCas {
     fn open(base: &str, hosted: bool) -> Result<Self> {
+        Self::open_with_pool(base, hosted, None)
+    }
+
+    fn open_with_pool(base: &str, hosted: bool, workers: Option<NonZeroUsize>) -> Result<Self> {
         if !base.starts_with("https://") && !base.starts_with("http://") {
             bail!("HTTP store requires an HTTP(S) URL");
         }
@@ -38,11 +42,17 @@ impl HttpCas {
         if token.is_some() && !base.starts_with("https://") {
             bail!("bearer authentication requires HTTPS");
         }
-        let agent = ureq::Agent::config_builder()
+        let mut config = ureq::Agent::config_builder()
             .max_redirects(0)
-            .timeout_global(Some(Duration::from_secs(60)))
-            .build()
-            .new_agent();
+            .timeout_global(Some(Duration::from_secs(60)));
+        // Keep room for each site worker's connection between blocks. The
+        // default per-host idle limit is only three, even with 16 workers.
+        if let Some(workers) = workers {
+            config = config
+                .max_idle_connections(workers.get())
+                .max_idle_connections_per_host(workers.get());
+        }
+        let agent = config.build().new_agent();
         Ok(Self {
             base: base.trim_end_matches('/').to_string(),
             agent,
@@ -236,6 +246,10 @@ impl AsyncPut for HttpCas {
 impl Cas for HttpCas {}
 
 pub fn collection_blocks(ref_url: &str) -> Result<Arc<dyn Cas>> {
+    open(&collection_base(ref_url)?, true)
+}
+
+fn collection_base(ref_url: &str) -> Result<String> {
     let Some((collection, name)) = ref_url.rsplit_once("/refs/") else {
         bail!("expected a collection ref URL ending in /refs/<ref>");
     };
@@ -246,9 +260,9 @@ pub fn collection_blocks(ref_url: &str) -> Result<Arc<dyn Cas>> {
         .rsplit_once("/namespaces/")
         .is_some_and(|(_, slug)| !slug.is_empty() && !slug.contains(['/', '?', '#']))
     {
-        open(collection, true)
+        Ok(collection.to_owned())
     } else {
-        open(&format!("{collection}/blocks"), true)
+        Ok(format!("{collection}/blocks"))
     }
 }
 
@@ -370,8 +384,15 @@ pub fn publish_site(
         verify,
     } = swap;
     let expected = ref_cid(&target.into())?;
-    let destination = HttpCas::open(endpoint, true)?;
-    let collection = collection_blocks(ref_url)?;
+    let destination = HttpCas::open_with_pool(endpoint, true, Some(concurrency))?;
+    // When the ref lives in the upload namespace, let HEAD, PUT and the
+    // verifying GET reuse the same connections instead of alternating pools.
+    let base = collection_base(ref_url)?;
+    let collection = if base == destination.base {
+        &destination
+    } else {
+        &HttpCas::open_with_pool(&base, true, Some(concurrency))?
+    };
     let blocks = verify::site_closure(source.clone(), target)?;
     let current = if cas_current {
         read_ref_state(ref_url)?
@@ -405,7 +426,7 @@ pub fn publish_site(
             .map(|_| {
                 scope.spawn(|| -> Result<()> {
                     for cid in std::iter::from_fn(|| pending.lock().unwrap().pop()) {
-                        publish_block(source.as_ref(), &destination, collection.as_ref(), cid)
+                        publish_block(source.as_ref(), &destination, collection, cid)
                             .wrap_err_with(|| format!("publish site block {cid}"))
                             .inspect_err(|_| pending.lock().unwrap().clear())?;
                     }
