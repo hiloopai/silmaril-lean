@@ -656,6 +656,13 @@ CHECK_EXTRA_GROUPS := check-source $(if $(MULTIPART_JSONL_CHECK),multipart-jsonl
 # The conditional target headers below leave each block in its original
 # recipe when the extra group is not scheduled.
 ifneq ($(filter-out 4 5 6 7,$(CHECK_JOBS)),)
+# The groups already run eight or more checks at once. Don't give every
+# Lean process a machine-sized worker pool on top of that. Only set the
+# default in the prebuilt submake, leaving the strict build and caller's
+# explicit thread budget alone.
+ifeq ($(CHECK_GROUP_BUILD),:)
+export LEAN_NUM_THREADS ?= 2
+endif
 CHECK_RUNTIME_GROUPS += check-runtime-sqlite check-runtime-formats check-runtime-temporal
 CHECK_INTEGRATION_GROUPS += check-integrations-leaf
 CHECK_GROUPS := check-integrations-leaf check-runtime-sqlite check-runtime-formats \
