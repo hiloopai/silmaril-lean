@@ -12,8 +12,19 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
+        # Both environments smoke-test the pinned tools, Makefile and sil CLI.
+        # Keep the full devcontainer context and flake, not the proof and corpus trees.
+        with: &environment-checkout
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.devcontainer/
+            /.dockerignore
+            /flake.nix
+            /flake.lock
+            /lean-toolchain
+            /Makefile
+            /scripts/sil
       - name: Build developer image with optional tools
         run: docker build -f .devcontainer/Dockerfile --target cross-test -t silmaril-dev .
       - name: Check Lean, native compiler, Python, Node and reference tools
@@ -24,8 +35,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        with: *environment-checkout
       - uses: cachix/install-nix-action@d9186cbdca7adedf113a159fa91f725a27866771 # v31
       - name: Check the shell with optional cross-testing tools
         run: nix develop .#cross-test --command sh .devcontainer/smoke-test.sh --cross-test
