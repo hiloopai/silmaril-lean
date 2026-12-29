@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import subprocess
 import tempfile
+from threading import Barrier
 import unittest
 from unittest.mock import Mock, patch
 
@@ -72,6 +73,65 @@ class MultipartEmitterTest(unittest.TestCase):
                 main()
         high_bound.assert_called_once()
         self.assertNotIn("High-bound case passed", str(output.call_args_list))
+
+    @patch("sys.argv", [str(CHECK)])
+    def test_edges_overlap_readback_but_gate_mutations(self):
+        main = self.check["main"]
+        meeting = Barrier(2, timeout=10)
+        caches = {}
+
+        def edges(sandbox, env, emit, shared):
+            caches["edges"] = env["LAKE_CACHE_DIR"]
+            meeting.wait()
+            raise SystemExit("broken edge check")
+
+        def build(args, directory, *, env):
+            if "Readback" in args:
+                caches["rows"] = env["LAKE_CACHE_DIR"]
+                meeting.wait()
+            return 0, ""
+
+        # Stand in for the four successful builds up to the mutation barrier.
+        def files(*names):
+            return dict.fromkeys(names, CHECK)
+
+        closures = [files("Page0", "Consumer"), files("Index"), files("Index", "Page0", "Page1"),
+                    files("Index", "Page0", "Page1", "Concordance")]
+        mutations = Mock()
+        high = Mock()
+        emit = Mock(return_value=(0, ""))
+        with patch.dict(main.__globals__, prepare_emitter=Mock(return_value=(emit, [])),
+                        check_edges=edges, check_high_bound=high, generated=Mock(return_value={}),
+                        bootstrap=Mock(), consumer=Mock(), run=build, reduce=Mock(),
+                        oleans=Mock(side_effect=closures), check_index_mutations=mutations):
+            with self.assertRaisesRegex(SystemExit, "broken edge check"):
+                main()
+        mutations.assert_not_called()
+        high.assert_called_once()
+        caches["high"] = high.call_args.args[1]["LAKE_CACHE_DIR"]
+        self.assertEqual(len(set(caches.values())), 3)
+
+    @patch("builtins.print")
+    @patch("concurrent.futures.ThreadPoolExecutor.submit")
+    def test_report_runs_all_cases_serially(self, submit, output):
+        main = self.check["main"]
+        order = []
+
+        def case(directory, env, emit, shared, repeats, *, edges):
+            self.assertIsNone(edges)
+            order.append(repeats)
+
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "report.json"
+            with patch("sys.argv", [str(CHECK), "--report", str(report)]), patch.dict(
+                main.__globals__, prepare_emitter=Mock(return_value=(None, [])),
+                check_edges=lambda *args: order.append("edges"), check_case=case,
+                check_high_bound=lambda *args: order.append("high"), run=Mock(return_value=(0, "lean")),
+            ):
+                main()
+            submit.assert_not_called()
+            self.assertEqual(order, ["edges", 1, 8, 32, "high"])
+            self.assertEqual(len(json.loads(report.read_text())["cases"]), 3)
 
     @patch("subprocess.run")
     def test_report_still_measures_lake_startup(self, run):

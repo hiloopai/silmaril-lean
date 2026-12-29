@@ -124,7 +124,7 @@ def reduce(output, env, imports, commands, expected):
     return elapsed
 
 
-def check_case(sandbox, env, emit, lean_path, repeats):
+def check_case(sandbox, env, emit, lean_path, repeats, *, edges=None):
     source = sandbox / 'source "é" \\ rows.jsonl'
     wire = (ROWS * repeats)[:-1]
     source.write_bytes(wire)
@@ -181,6 +181,10 @@ example : ({MODULE}.sourceBytes.take 8).map UInt8.toNat = {list(wire[:8])} := by
             "all": {name: path.stat().st_size for name, path in all_oleans.items()},
         },
     }
+    # Only the initial readbacks overlap the edge checks. Require their
+    # verdict before mutating inputs or printing any case successes.
+    if edges is not None:
+        edges.result()
     check_index_mutations(all_pages, env, len(pages))
     if repeats == 1:
         check_mutation(sandbox, source, wire, all_pages, env, emit, lean_path, snapshot)
@@ -343,22 +347,25 @@ def main():
         env = dict(os.environ, LAKE_ARTIFACT_CACHE="false", LAKE_CACHE_DIR=str(sandbox / "cache"),
                    LEAN_NUM_THREADS="1")
         emit, shared = prepare_emitter(env, report=bool(args.report))
-        # The high-bound workspace shares only read-only inputs with the mutation
-        # cases. Keep the optional timing report serial and always join the worker.
+        # Two lanes: edge then high-bound on one worker, row cases here.
+        # Each has its own files and cache. Keep timing reports serial.
         with ThreadPoolExecutor(max_workers=1) as pool:
-            worker = None
-            if not args.report:
+            edges = high = None
+            if args.report:
+                check_edges(sandbox, env, emit, shared)
+            else:
+                edge_env = dict(env, LAKE_CACHE_DIR=str(sandbox / "edge-cache"))
+                edges = pool.submit(check_edges, sandbox, edge_env, emit, shared)
                 high_env = dict(env, LAKE_CACHE_DIR=str(sandbox / "high-cache"))
-                worker = pool.submit(check_high_bound, sandbox, high_env, emit, shared)
-            check_edges(sandbox, env, emit, shared)
+                high = pool.submit(check_high_bound, sandbox, high_env, emit, shared)
             cases = []
             for repeats in (1, 8, 32) if args.report else (1,):
                 directory = sandbox / f"rows-{4 * repeats}"
                 directory.mkdir()
-                cases.append(check_case(directory, env, emit, shared, repeats))
+                cases.append(check_case(directory, env, emit, shared, repeats, edges=edges))
                 print(f"{4 * repeats} rows: byte-identical generation, selective consumer, "
                       "all pages, concordance and kernel reductions passed.", flush=True)
-            high_bound = worker.result() if worker else check_high_bound(sandbox, env, emit, shared)
+            high_bound = high.result() if high else check_high_bound(sandbox, env, emit, shared)
         print("High-bound case passed at default Lean settings (128 rows, 2 pages, 764 bytes).", flush=True)
         if args.report:
             _, lean_version = run([LAKE, "env", "lean", "--version"], env=env)
