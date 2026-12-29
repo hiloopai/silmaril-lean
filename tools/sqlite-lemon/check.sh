@@ -42,7 +42,7 @@ tool=tools/sqlite-lemon
 fixtures=tests/formats/sqlite-lemon
 receipt=$tool/pins.json
 tmp=$(mktemp -d)
-# Join the other profile before cleanup even if the foreground check fails.
+# Drain setup, build and profile workers before removing their scratch tree.
 trap 'wait; rm -rf "$tmp"' EXIT
 
 pins=$(python3 - "$receipt" <<'PYJSON'
@@ -65,6 +65,23 @@ curl -fsSL --retry 3 "$base/tool/lempar.c" -o "$tmp/lempar.c"
 curl -fsSL --retry 3 "$base/src/parse.y" -o "$grammar"
 printf '%s  %s\n' "$lemon_sha" "$tmp/lemon.c" "$template_sha" "$tmp/lempar.c" \
   "$grammar_sha" "$grammar" | sha256sum --check
+
+fetch_sqlite() {
+  curl -fsSL --retry 3 "$archive_base/$pin" -o "$tmp/sqlite.tar.gz"
+  printf '%s  %s\n' "$archive_sha" "$tmp/sqlite.tar.gz" | sha256sum --check
+  mkdir "$tmp/sqlite"
+  tar -xzf "$tmp/sqlite.tar.gz" --strip-components=1 -C "$tmp/sqlite"
+}
+
+# Only the read-only push suite overlaps work. The plain compiler and
+# verified source archive are independent of the instrumented export.
+parallel_push=$((push_checks && ! ${#control_output[@]}))
+if (( parallel_push )); then
+  cc -O2 "$tmp/lemon.c" -o "$tmp/lemon" &
+  lemon_pid=$!
+  fetch_sqlite > "$tmp/archive.log" &
+  archive_pid=$!
+fi
 
 awk '
   /^PRIVATE void buildshifts\(struct lemon \*, struct state \*\);/ {
@@ -188,14 +205,27 @@ if (( scoped )); then
   exit 0
 fi
 
-cc -O2 "$tmp/lemon.c" -o "$tmp/lemon"
-
-if (( push_checks )); then
-  curl -fsSL --retry 3 "$archive_base/$pin" -o "$tmp/sqlite.tar.gz"
-  printf '%s  %s\n' "$archive_sha" "$tmp/sqlite.tar.gz" | sha256sum --check
-  mkdir "$tmp/sqlite"
-  tar -xzf "$tmp/sqlite.tar.gz" --strip-components=1 -C "$tmp/sqlite"
+if (( parallel_push )); then
+  wait "$lemon_pid"
+  archive_status=0
+  wait "$archive_pid" || archive_status=$?
+  cat "$tmp/archive.log"
+  if (( archive_status )); then exit "$archive_status"; fi
+else
+  cc -O2 "$tmp/lemon.c" -o "$tmp/lemon"
+  if (( push_checks )); then fetch_sqlite; fi
 fi
+
+build_amalgamation() {
+  local build=$1
+  shift
+  mkdir "$build"
+  (
+    cd "$build" &&
+      "$tmp/sqlite/configure" --disable-shared --disable-tcl &&
+      make -j2 sqlite3.c OPTS="$*"
+  ) > "$tmp/sqlite-build.log" 2>&1 || { cat "$tmp/sqlite-build.log" >&2; return 1; }
+}
 
 push_trace() {
   local label=$1
@@ -205,12 +235,6 @@ push_trace() {
     awk -f "$tool/trace-lemon-push.awk" "$tmp/parse.c" > "$tmp/push.c"
     cc -O0 -I "$tool" "$tmp/push.c" -o "$tmp/push"
   else
-    mkdir "$build"
-    (
-      cd "$build"
-      "$tmp/sqlite/configure" --disable-shared --disable-tcl
-      make -j2 sqlite3.c OPTS="${flags[*]}"
-    ) > "$tmp/sqlite-build.log" 2>&1 || { cat "$tmp/sqlite-build.log" >&2; return 1; }
     # The amalgamation must use the checked grammar, including its build flags.
     # Only the input pathname and line directives differ from the -l probe.
     cmp <(sed '1,3d; /^#line /d' "$build/parse.c") <(sed '1,3d; /^#line /d' "$tmp/parse.c")
@@ -238,6 +262,13 @@ compare() {
   local flags=() report=(-q) macro status=0 plain_status=0
   if [[ "$label" == sqlite-* ]]; then report=(-b); fi
   for macro in "$@"; do flags+=("-D$macro"); done
+  # Each profile builds in its own directory. Only push_trace reads the
+  # amalgamation; keep the parser comparison ahead of all ABI/trace probes.
+  local build_pid
+  if (( parallel_push )) && [[ "$label" == sqlite-* ]]; then
+    build_amalgamation "$tmp/$label" "${flags[@]}" &
+    build_pid=$!
+  fi
   cp "$source" "$tmp/parse.y"
   "$tmp/export" "${report[@]}" -l -T"$tmp/lempar.c" "${flags[@]}" "$tmp/parse.y" \
     > "$tmp/native" 2> "$tmp/lemon.err" || status=$?
@@ -319,6 +350,13 @@ compare() {
   cc -O2 -Wall -Wextra -Werror -I "$root/$tool" "$tmp/packed.c" -o "$tmp/packed"
   "$tmp/packed" > "$tmp/packed-data"
   if (( push_checks )) && [[ "$label" == sqlite-* || "$label" == push-fixture ]]; then
+    if [[ "$label" == sqlite-* ]]; then
+      if (( parallel_push )); then
+        wait "$build_pid"
+      else
+        build_amalgamation "$tmp/$label" "${flags[@]}"
+      fi
+    fi
     push_trace "$label" "${flags[@]}"
     "$checker" --compare-push "$label" "$source" "$tmp/native" "$tmp/packed-data" "$tmp/push-data" "$@"
   else
@@ -341,10 +379,12 @@ check_source() {
 "$source_checker"
 "$checker"
 
-if (( push_checks && ! ${#control_output[@]} )); then
+if (( parallel_push )); then
   # Overlap the two out-of-tree SQLite builds, sharing only pinned inputs
   # and tools. Keep stdout in profile order and --emit-control writes serial.
   (
+    # The parent cannot wait for this subshell's build on early failure.
+    trap 'wait' EXIT
     mkdir "$tmp/extended"
     ln -s ../{sqlite,lemon,lempar.c,export} "$tmp/extended/"
     tmp=$tmp/extended
