@@ -35,13 +35,18 @@ if [[ ${!#} == */DiagnosticPredicateResults.lean ]]; then
   done < "${!#}"
 else
   [[ $LEAN_PATH == *:inherited ]]
+  echo "$SILMARIL_REPLAY_MODULE" >> "$LAUNCH_LOG"
   echo "worker $SILMARIL_REPLAY_MODULE $*"
-  if [[ $SILMARIL_REPLAY_MODULE == "${FAIL-}" ]]; then exit 17; fi
+  if [[ $SILMARIL_REPLAY_MODULE == "${FAIL-}" ]]; then
+    echo "rejected $SILMARIL_REPLAY_MODULE" >&2
+    exit 17
+  fi
 fi
 ''')
         lake.chmod(0o755)
         lean.chmod(0o755)
-        self.env = dict(os.environ, LAKE=str(lake), LEAN_PATH="inherited",
+        self.log = root / "launches"
+        self.env = dict(os.environ, LAUNCH_LOG=str(self.log), LAKE=str(lake), LEAN_PATH="inherited",
                         PATH=f"{root}:{os.environ['PATH']}", SILMARIL_REPLAY_MODULE="stale")
 
     def run_tool(self, tool, *args, fail=""):
@@ -69,6 +74,41 @@ fi
             f"worker {first} -DwarningAsError=true {DRIVER}",
             f"worker {second} -DwarningAsError=true {DRIVER}",
         ])
+
+    def replay(self, jobs, *modules, fail=""):
+        return subprocess.run(["bash", DRIVER.with_name("replay-modules.sh"), "--parallel", *modules],
+                              env=dict(self.env, LEAN_PATH="scratch:inherited", FAIL=fail,
+                                       LEAN_REPLAY_JOBS=jobs), text=True, capture_output=True,
+                              timeout=10)
+
+    def test_parallel_matches_serial_including_duplicates_and_partial_batch(self):
+        modules = ("One", "Two", "Three", "One", "Four")
+        serial = self.replay("1", *modules)
+        self.assertEqual(serial.returncode, 0, serial.stderr)
+        self.assertEqual(serial.stdout.splitlines(),
+                         [f"worker {m} -DwarningAsError=true {DRIVER}" for m in modules])
+        parallel = self.replay("2", *modules)
+        self.assertEqual(parallel.returncode, 0, parallel.stderr)
+        self.assertEqual(parallel.stdout, serial.stdout)
+
+    def test_parallel_failure_stops_before_next_batch(self):
+        modules = ("One", "Two", "Three", "Four", "Five")
+        for fail in modules:
+            with self.subTest(fail=fail):
+                self.log.unlink(missing_ok=True)
+                result = self.replay("99", *modules, fail=fail)
+                self.assertEqual(result.returncode, 17, result.stderr)
+                self.assertIn(f"worker {fail} ", result.stdout)
+                self.assertEqual(result.stderr, f"rejected {fail}\n")
+                launched = modules if fail == "Five" else modules[:4]
+                self.assertCountEqual(self.log.read_text().splitlines(), launched)
+
+    def test_parallel_invalid_limit_fails_before_launch(self):
+        for jobs in ("0", "-2", "1+1"):
+            result = self.replay(jobs, "One")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("positive integer", result.stderr)
+        self.assertFalse(self.log.exists())
 
     def test_empty_batch_fails(self):
         result = subprocess.run(["bash", DRIVER.with_name("replay-modules.sh"), "-DautoImplicit=false"],

@@ -163,7 +163,7 @@ def prove(out):
         f"{SOURCE}.Thms", "DiagnosticPredicateResults",
     )
     make(lake, "env", "bash", HERE.parent / "compiler-explorer/replay-modules.sh",
-         "-DautoImplicit=false", *modules, env=env)
+         "--parallel", "-DautoImplicit=false", *modules, env=env)
 
 
 def main():

@@ -37,9 +37,7 @@ mkdir -p "$scratch/SqliteSourceSpec"
       grep -Ev "depends on axioms: \[((propext|Classical\.choice|Quot\.sound)(, )?)+\]$"; then
     exit 1
   fi
-  for module do
-    SILMARIL_REPLAY_MODULE="$module" "${lean[@]}" tools/compiler-explorer/Replay.lean
-  done
+  exec bash tools/compiler-explorer/replay-modules.sh --parallel -DautoImplicit=false "$@"
 ' replay "$scratch" "$typed" "$linked.Evidence" "$linked.Defs" \
   Silmaril.Proofs.Elf.Corpus.SqliteLinkedFatalCall.Execution "$linked.Thms" \
   DiagnosticPredicateResults SqliteSourceSpec.Checks SqliteNamedBag

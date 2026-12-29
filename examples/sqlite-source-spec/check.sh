@@ -30,9 +30,7 @@ done
 "$lake" env bash -euc '
   export LEAN_PATH="$1${LEAN_PATH:+:$LEAN_PATH}"
   shift
-  for m do
-    SILMARIL_REPLAY_MODULE="$m" lean -DwarningAsError=true tools/compiler-explorer/Replay.lean
-  done
+  exec bash tools/compiler-explorer/replay-modules.sh --parallel "$@"
 ' replay "$scratch" \
   Silmaril.Compiler.C.PureSpec.Defs \
   Silmaril.Proofs.Compiler.C.PureSpec.Basic \
