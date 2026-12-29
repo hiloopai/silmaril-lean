@@ -490,6 +490,7 @@ dl.facts-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))
    Its title may break anywhere (titles quote paths), so it keeps a floor: a table never squeezes it
    to a few letters a line. */
 td.ident { overflow-wrap: break-word; }
+.lean-instances h2 .mono { font-size: inherit; }
 .summary-problems td:nth-child(3) { width: 44%; min-width: 8rem; }
 .browse-problems td:nth-child(4) { min-width: 8rem; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.75rem 0; }
@@ -926,6 +927,18 @@ dialog.dlg::backdrop { background: var(--color-scrim); }
   dd { margin-bottom: 0.375rem; }
   :is(#main > dl, .dlg-body > dl, section.ext > dl) > dt { padding-bottom: 0; border-bottom: 0; }
   th, td { padding: 0.375rem; }
+  /* Give Lean names the full row on phones. Keep module roles and counts labelled. */
+  .lean-instances thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lean-instances tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 0.5rem 0; border-bottom: 1px solid var(--color-line); }
+  .lean-instances td { padding: 0; border: 0; }
+  .lean-instances td:nth-child(-n+2) { grid-column: 1 / -1; }
+  .lean-instances td:nth-child(3) { text-align: left; }
+  .lean-instances td::before, .lean-registrations td:first-child div::before { color: var(--color-ink-muted); font-size: 0.75rem; }
+  .lean-classes td:nth-child(2)::before, .lean-registrations td:first-child div::before { content: "Defined in "; }
+  .lean-classes td:nth-child(3)::before { content: "Distinct rules "; }
+  .lean-classes td:nth-child(4)::before { content: "Registrations "; }
+  .lean-registrations td:nth-child(2)::before { content: "Registered in "; }
+  .lean-registrations td:nth-child(4)::before { content: "Priority "; }
   .summary-problems td:nth-child(3) { width: 40%; }
   :is(.summary-problems, .browse-problems) .st-wrap { flex-wrap: wrap; }
 }

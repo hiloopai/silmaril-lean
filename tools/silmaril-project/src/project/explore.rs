@@ -1505,7 +1505,14 @@ mod tests {
         assert_eq!(ids.len(), n, "a view id is registered twice");
         // the shell draws these itself (explore-app views/*.tsx); the runtime registers the rest,
         // including the problem page for databases without explore-data/
-        for native in ["summary", "statuses", "browse", "problems", "sql"] {
+        for native in [
+            "summary",
+            "statuses",
+            "browse",
+            "problems",
+            "lean-instances",
+            "sql",
+        ] {
             assert!(!ids.contains(&native), "{native} is the shell's view");
         }
         assert!(ids.contains(&"problem") && ids.contains(&"schema") && ids.contains(&"graph"));

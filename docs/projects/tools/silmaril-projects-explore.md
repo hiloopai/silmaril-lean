@@ -53,7 +53,7 @@ The page is an app shell (Preact, `@preact/signals`, TypeScript, Tailwind CSS, b
 the view runtime. The shell owns the chrome and the routing: a grouped sidebar (a drawer on narrow
 screens), breadcrumbs, the command palette (⌘K, Ctrl+K or `/`: every view, every problem, the
 registries, the tables, the docs and a few actions), the theme menu, and `#main`, where each route
-renders. Summary, Browse, Problems, the status codes and the SQL console are the shell's
+renders. Summary, Browse, Problems, Lean instances, the status codes and the SQL console are the shell's
 own views; every other view is the runtime's (`views/*.js`, registered as before) and renders into
 the same place, so a view another task registers needs nothing from the shell.
 
@@ -480,6 +480,18 @@ requests add latency.
   - a value's sources (CID, format, obligation and its verdict) and the problems over it;
   - a format's laws, families, derived formats and values;
   - an artifact's paths, tool facts, and the values and problems that read it.
+- **Lean instances** (`#/lean-instances`) lists classes from the project and its imports.
+  Search by class or defining module. Select a target such as `#/lean-instances/Add`,
+  then search its rules, defining and registering modules, or scoped namespaces. A rule
+  link shows all its registrations. The [registry](silmaril-projects.md#lean-classes-and-instance-registrations)
+  records persisted registrations. It does not run instance search or track which rules are active.
+  Project problem instances remain under Problems.
+
+  The generated class directory includes distinct rule and registration counts. When precomputed
+  data is unavailable, the browser caches the class names and modules in indexed batches and
+  shows counts for the current registration page only. Each page seeks by target and registration
+  key. A submitted substring search may read all registrations for that target. Databases without
+  the three Lean registry tables omit this sidebar entry.
 - **WAST:** the commands of the spec test suite slice of [wasm-wast.md](../wasm-wast.md), one row
   per command: the input, the expected outcome, the interpreter's observation, the claim (row
   and strength), its answer in the open database, the reason a command is unsupported or
