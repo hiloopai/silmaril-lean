@@ -3,7 +3,7 @@ description: Install the verified Covalence binary pinned for this repository.
 runs:
   using: composite
   steps:
-    - uses: hiloopai/covalence/.github/actions/lake-cache@96a5b081c904c338a80b16330f4a51478e3e4df1
+    - uses: hiloopai/covalence/.github/actions/lake-cache@53c419937d7b2bcdefb75eea441e0c2da13d27c3
       with:
-        revision: '96a5b081c904c338a80b16330f4a51478e3e4df1'
-        sha256: '3ec0866979de3dc841299e3b81e625aead1c4ff162eb0b47cc4e6d66d135ec94'
+        revision: '53c419937d7b2bcdefb75eea441e0c2da13d27c3'
+        sha256: 'fa6ad77a6cf3368cda3a3fcad7b91d68b2eed75d0a21d4d69d44f54bf2e280bc'
