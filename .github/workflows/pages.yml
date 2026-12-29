@@ -138,12 +138,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Two independent lists per runner at most. Keep fixed server ports disjoint:
+          # snapshot and provenance both use 8798, logic and containers both use 8803.
+          # Run timing gates, range_cache (PID-derived port) and corpus (creates
+          # fixtures in the served site) alone, after joining both lists.
           - group: shell
-            tests: wasm_cfg wasm_cfg_variants shell snapshot range_cache provenance interaction-performance
+            tests: snapshot
+            alongside: wasm_cfg_variants shell
+            serial: wasm_cfg range_cache interaction-performance
           - group: languages
-            tests: wasm_acceptors acceptor_runs wasm_languages languages attention
+            tests: wasm_acceptors acceptor_runs languages attention provenance
+            alongside: wasm_languages
           - group: corpus-compiler
-            tests: elf sqlelf logic formal corpus compiler compiler_artifacts containers
+            tests: elf sqlelf logic containers
+            alongside: formal compiler compiler_artifacts
+            serial: corpus
           # Every view at four screen sizes, the shell's workflows, the performance gate (each view,
           # interaction and drill-down within 300 ms at 30 ms per request) and the design in both
           # themes (first frame, workspace tokens, theme menu, WCAG AA contrast on every view).
@@ -168,7 +177,7 @@ jobs:
           persist-credentials: false
           # acceptor_runs treats missing claim modules as absent from the branch.
           # Keep its full tree even if the test moves to a different group.
-          sparse-checkout: ${{ !contains(matrix.tests, 'acceptor_runs') && env.BROWSER_INPUTS || '' }}
+          sparse-checkout: ${{ !contains(toJSON(matrix), 'acceptor_runs') && env.BROWSER_INPUTS || '' }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: explorer-site
@@ -187,17 +196,27 @@ jobs:
         env:
           PLAYWRIGHT_CORE: ${{ runner.temp }}/pw/node_modules/playwright-core/index.mjs
           BROWSER_TESTS: ${{ matrix.tests }}
+          ALONGSIDE: ${{ matrix.alongside }}
+          SERIAL: ${{ matrix.serial }}
         run: |
           mkdir -p "$RUNNER_TEMP/site" && tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
           cd tools/silmaril-project/tests/explore
           python3 -I test_pages_server.py
-          for test in $BROWSER_TESTS; do
-            if [ "$test" = corpus ]; then
-              node "$test.mjs" "$RUNNER_TEMP/site" "$RUNNER_TEMP/shots/corpus.png"
-            else
-              node "$test.mjs" "$RUNNER_TEMP/site" "$RUNNER_TEMP/shots"
-            fi
-          done
+          run_tests() {
+            local test shots
+            for test in $1; do
+              shots="$RUNNER_TEMP/shots"
+              if [ "$test" = corpus ]; then shots="$shots/corpus.png"; fi
+              node "$test.mjs" "$RUNNER_TEMP/site" "$shots" || return 1
+            done
+          }
+          run_tests "$ALONGSIDE" &
+          pid=$!
+          status=0
+          run_tests "$BROWSER_TESTS" || status=1
+          wait "$pid" || status=1
+          if [ "$status" != 0 ]; then exit 1; fi
+          run_tests "$SERIAL"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

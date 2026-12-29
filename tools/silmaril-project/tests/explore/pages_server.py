@@ -60,7 +60,7 @@ def main():
                 if resolved.startswith(root + os.sep) and os.path.isfile(resolved):
                     refreshed["/" + os.path.relpath(candidate, root).replace(os.sep, "/")] = resolved
         files = refreshed
-    refresh_files()
+
     # Static Pages serves an already encoded representation. Reuse it for HEAD
     # and GET until the file changes; ctime also detects writes that restore mtime.
     gzip_bodies = {}
@@ -165,6 +165,9 @@ def main():
             self.serve(True)
 
     with http.server.ThreadingHTTPServer(("127.0.0.1", args.port), H) as server:
+        # Queue early browser connections while indexing large fixtures. As
+        # before, process no requests until the trusted path map is complete.
+        refresh_files()
         if args.port == 0:
             print(server.server_port, flush=True)
         server.serve_forever()

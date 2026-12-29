@@ -72,10 +72,22 @@ check(fs.existsSync(served) && Buffer.compare(fs.readFileSync(served), committed
 // fixture, no claims (v2), v1, mismatched claim, withheld claim, missing, malformed.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "acceptor-runs-"));
 const slug = SAT;   // wasm-pages: the registered name (no character outside [A-Za-z0-9._-])
+// Only the reports vary. Serve the same private, read-only database in all
+// eight fixtures, without linking anything back to the supplied site.
+const db = path.join(root, "real", "project.sqlite");
 function mkSite(name, runs) {
   const d = path.join(root, name);
   fs.mkdirSync(path.join(d, "wasm/c"), { recursive: true });
-  for (const f of ["index.html", "project.sqlite", "explore-sw.js", "wasm/index.json"])
+  const dst = path.join(d, "project.sqlite");
+  if (dst === db) fs.copyFileSync(path.join(site, "project.sqlite"), dst);
+  else {
+    try { fs.linkSync(db, dst); }
+    catch (err) {
+      if (!["EPERM", "ENOTSUP", "ENOSYS", "EMLINK"].includes(err.code)) throw err;
+      fs.copyFileSync(db, dst);
+    }
+  }
+  for (const f of ["index.html", "explore-sw.js", "wasm/index.json"])
     if (fs.existsSync(path.join(site, f))) fs.copyFileSync(path.join(site, f), path.join(d, f));
   copyPageAssets(site, d);
   // every component page the site has (all acceptor components), at least the SAT one
