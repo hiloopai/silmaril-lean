@@ -1,0 +1,63 @@
+;;; Observe the system-view RB branch with supplied translation and physical read results.
+(in-package "ACL2")
+
+(load (merge-pathnames "peripheral-physical-write.lisp" *load-truename*))
+
+(defun c3-rb-system-eval (body formals args world)
+  (multiple-value-bind (errorp value)
+      (ev-w body (pairlis$ formals args) world nil nil t nil nil)
+    (when errorp (error "Logical system-view observation failed: ~s" value))
+    value))
+
+(defun c3-export-rb-system-byte (source output)
+  (let* ((state *the-live-state*)
+         (world (w state))
+         (names '(x86isa::las-to-pas x86isa::rb))
+         (rows (loop for name in names collect
+                     (list (c3-schema-signature name world) (c3-schema-body name world))))
+         (las-body (second (first rows)))
+         (rb-body (second (second rows)))
+         (system (fourth (third (car rb-body))))
+         (base-test (third (car las-body)))
+         (zero (third base-test))
+         (las-formals (formals 'x86isa::las-to-pas world))
+         (rb-formals (formals 'x86isa::rb world))
+         (translate-formals (formals 'x86isa::ia32e-la-to-pa world))
+         (zero-alias (cons 'x86isa::las-to-pas (list 'lambda las-formals zero)))
+         (physical-alias '(x86isa::read-from-physical-memory
+                            lambda (c3-addresses c3-state)
+                            (cons c3-addresses (cons c3-state 'nil))))
+         (bound (expt 2 47))
+         (cases (list (list 7 :r :before '(nil 123 :after))
+                      (list 7 :x nil '(nil 0 (changed . :tail)))
+                      (list 7 :r :before '(:fault 999 :after))
+                      (list 7 :r :before '(0 :ignored :after))
+                      (list 7 :r :before '(nil 55 . :bad-tail))
+                      (list 7 :access :before :translation)
+                      (list 7 :access :before nil)
+                      (list (- bound) :r :before '(nil -1 :after))
+                      (list (1- bound) :x :before '(nil 5/2 :after))
+                      (list bound :r :before '(nil 55 :unused))
+                      (list (1- (- bound)) :x :before '(nil 55 :unused))
+                      (list 1/2 :r :before '(:unused 55 :unused))
+                      (list :linear :access '(before . :tail) '(nil 55 :unused)))))
+    (c3-logical-certificate source state)
+    (c3-logical-certificate (namestring (merge-pathnames "linear-memory.lisp" source)) state)
+    (unless (and (eq (car base-test) 'if) (eq (car (second base-test)) 'zp)
+                 (eq (car (second (third (car rb-body)))) 'x86isa::app-view))
+      (error "Unexpected pinned LAS-TO-PAS base test or RB view test"))
+    (with-open-file (out output :direction :output :if-exists :error :external-format :utf-8)
+      (c3-json-term
+       (list rows
+             (loop for (address access object translation) in cases
+                   for args = (list 1 address access object)
+                   for translate-alias = (cons 'x86isa::ia32e-la-to-pa
+                                            (list 'lambda translate-formals (list 'quote translation)))
+                   for las = (c3-peripheral-logical-term las-body world (list translate-alias zero-alias) nil)
+                   for las-alias = (cons 'x86isa::las-to-pas (list 'lambda las-formals las))
+                   for rb = (c3-peripheral-logical-term system world (list las-alias physical-alias) nil)
+                   collect (list address access object translation
+                                 (c3-rb-system-eval las las-formals args world)
+                                 (c3-rb-system-eval rb rb-formals args world))))
+       out)
+      (terpri out))))
