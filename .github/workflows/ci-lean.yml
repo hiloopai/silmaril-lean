@@ -327,7 +327,9 @@ jobs:
         run: *lake-targets
       - name: Run the source gates
         if: env.CHECK_TARGETS == ''
-        run: make check CHECK_TARGETS=''
+        # With no Lake targets, Make can run layout, auxiliary sources,
+        # Explorer units and process gates in four independent slots.
+        run: make check CHECK_TARGETS='' CHECK_JOBS=4
       - name: Assume the Lean CAS role
         if: env.CHECK_TARGETS != ''
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
