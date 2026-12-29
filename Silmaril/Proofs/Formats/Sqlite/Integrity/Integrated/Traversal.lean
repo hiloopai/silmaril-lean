@@ -123,8 +123,9 @@ theorem extracted_of_certifyShape {interp : Integrity.Interpretation} {file : By
       pageAtOk file e.header entry.1 entry.2 = true) : Extracted interp file e := by
   unfold certifyShape at h
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨gates, frame⟩, admitted⟩, schema⟩, schemaDecoded⟩, schemaSupported⟩,
-    tablesOnly⟩, coherent⟩, length⟩, trees⟩, free⟩, decoded⟩, records⟩, affinity⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨gates, frame⟩, admitted⟩, freelist⟩, schema⟩, schemaDecoded⟩,
+    schemaSupported⟩, tablesOnly⟩, coherent⟩, length⟩, trees⟩, free⟩, decoded⟩, records⟩,
+    affinity⟩ := h
   have schemaDecoded := of_decide_eq_true schemaDecoded
   have schemaSupported := of_decide_eq_true schemaSupported
   have free := of_decide_eq_true free
@@ -135,6 +136,7 @@ theorem extracted_of_certifyShape {interp : Integrity.Interpretation} {file : By
   have a1 : Gates e.header := of_decide_eq_true gates
   have a2 : frame? file = some e.frame := of_decide_eq_true frame
   have a3 : FrameAdmitted e.header e.frame := of_decide_eq_true admitted
+  have a3' : freelist? file = some e.freelist := of_decide_eq_true freelist
   have a4 : TableTree file e.header 1 e.schema :=
     tableTree_of_shapeOk schema (pages _ List.mem_cons_self)
   have a5 : indexesOf (e.objects interp) = [] := List.isEmpty_iff.mp tablesOnly
@@ -145,7 +147,7 @@ theorem extracted_of_certifyShape {interp : Integrity.Interpretation} {file : By
     have shape := List.all_eq_true.mp trees (table, tree) hab
     simp only at shape
     exact tableTree_of_shapeOk shape (pages tree (List.mem_cons_of_mem _ (List.of_mem_zip hab).2))
-  exact ⟨a1, a2, a3, a4, schemaDecoded, schemaSupported, a5, a6, a7, free, decoded, records,
+  exact ⟨a1, a2, a3, a3', a4, schemaDecoded, schemaSupported, a5, a6, a7, free, decoded, records,
     affinity⟩
 
 theorem extracted_of_certify {interp : Integrity.Interpretation} {file : Bytes} {e : Extraction}

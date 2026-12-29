@@ -10,8 +10,9 @@ sections below say where it is narrower, stricter or looser.
 Nothing new is read from the bytes. Pages are read only through the landed
 contracts: `HeaderAt` and `LeafAt` (`Integrity.Layout`), `Interior.NodeAt`
 (`Integrity.Interior`), through the table b-tree walker `Tree.walk?`
-(`Integrity.Tree`, #6398). Page ownership is the landed `Ownership.Exact`,
-decided by `Ownership.scan` (#6385). The row and catalog predicates are the
+(`Integrity.Tree`, #6398), and the freelist only through the landed
+`File.freelist?`. Page ownership is the landed `Ownership.Exact`, decided by
+`Ownership.scan` (#6385). The row and catalog predicates are the
 landed ones of `Integrity.Catalog` and `Integrity.Rows`. The leaf-only check
 `Integrity.check` and `checkFile` are unchanged. On a multi-page file they
 still answer `unsupported interiorPage`, and `Examples.lean` checks this.
@@ -44,8 +45,8 @@ For every interpretation `interp` and every byte string `file`
   strictly increasing rowids.
 - `QuickSpec.owned`: on a quick pass, the landed `Ownership.classify` answers
   `owned` on the extraction's claims.
-- `claims_pages`: the ownership claims are exactly the pages of the extracted
-  trees.
+- `claims_pages`: the ownership claims are exactly the freelist's trunk and
+  leaf pages and the pages of the extracted trees.
 - `Extracted.of_certifyShape`, `Extracted.of_certify`,
   `check_quick_of_extracted`: a supplied extraction checked against the bytes
   gives the verdict (used for the kernel-checked fixture).
@@ -63,8 +64,9 @@ the verdict is `unsupported gap`, which claims nothing.
 
 | Condition | Gap | Why |
 |---|---|---|
-| A header (`decodeHeader?`); UTF-8, schema format 1–4, empty freelist (`Gates`) | `header` | Freelist pages are not traversed. With an empty freelist, stock's `checkList(…, 1, 0, 0)` (83993–83999) references no page |
+| A header (`decodeHeader?`); UTF-8, schema format 1–4 (`Gates`) | `header` | As in `PhysicalSupported` |
 | `File.parse?` gives a frame, with the header's page count, `Frame.Admitted`, not auto-vacuum (`FrameAdmitted`) | `frame` | Premise 1 of the ownership composition contract. `File.parse?` rejects a partial last page |
+| `File.freelist?` reads the freelist (`freelist?`) | `freelist` | Premise 3 for the freelist; see **Freelist** below. A freelist the parser rejects, corrupt or not, is outside the class |
 | Page 1 has a `TableTree` (`Tree.walk?`), so multi-page schemas are in scope | `schemaTree` | `TableTree.scope` also requires `HeaderAt`, the geometry, an authoritative page count, a rollback journal, no auto-vacuum and pages before the lock byte |
 | Every schema row decodes and is read by the interpretation | `text`, `schema` | As in `LogicalSupported` |
 | Every object is a table | `index` | Index b-trees (types 2 and 10) are not walked |
@@ -97,7 +99,7 @@ FullSpec  interp file := ∃ e, Extracted interp file e ∧ Checks interp e ∧ 
 
 | Field | Statement | SQLite 3.54.1 |
 |---|---|---|
-| `ownership` | `Ownership.Exact e.frame e.claims`: one tree claim per extracted tree (page 1's, then each table's), no chains, empty freelist | `checkRef` "invalid page number", "2nd reference" (83448–83459); sweep "never used" (84056–84059) |
+| `ownership` | `Ownership.Exact e.frame e.claims`: the freelist's trunks and leaves, one tree claim per extracted tree (page 1's, then each table's), no chains | `checkRef` "invalid page number", "2nd reference" (83448–83459); sweep "never used" (84056–84059) |
 | `coverage` | each interior page's cells are pairwise disjoint and `contentStart + Σ cell sizes + fragmented = usable` (`Coverage`) | coverage pass of `checkTreePage` (83818–83894): "Multiple uses for byte", "Fragmentation of %u bytes reported as %u" |
 | `names` | distinct object names, ASCII case folded | as in `CatalogValid.names` |
 | `agrees` | each row's `type`, `name`, `tbl_name` agree with its SQL (`Object.Agrees`) | `sqlite3CheckObjectName` (127886–127893) |
@@ -108,13 +110,26 @@ depth, `nodup`, range, rowid order) are admission here, since the walker
 cannot tell a failure of them from a file outside its class.
 
 **Claims.** Under `Extracted`, every payload is local (a `TableTree` leaf
-condition, and table interior cells have no payload), there is no freelist and
-no pointer-map page, and the trees are page 1 and every object's root
+condition, and table interior cells have no payload), the freelist is the one
+`File.freelist?` reads, there is no pointer-map page, and the trees are page 1
+and every object's root
 (`Extracted.roots`). These are the composition contract's premises 2 and 3 in
 this class. The claims are therefore the pages stock's `checkRef` visits on a
 clean file. `Checks.ownership` stands in for "stock's ownership checks report
 nothing". It is not a message-level equivalence: stock prunes at the first
 bad reference.
+
+**Freelist.** `File.freelist?` walks the trunk chain from header field 32
+through each trunk's `next`. It requires each trunk's leaf count to be at most
+`usableSize/4 − 2`, which is stock's "freelist leaf count too big" (83524). It
+requires every trunk and leaf to be distinct, in `2..pageCount` and not the
+lock page, and the total to equal header field 36, which is stock's "size is %u
+but should be %u" (83555–83558). On a freelist it reads, the rest of stock's
+`checkList(…, 1, …)` (83993–83999) is `checkRef` on each trunk and leaf, which
+`Checks.ownership` covers. Its pointer-map checks apply only to auto-vacuum
+files, which are outside the class. Free pages' contents are not read, as in
+stock. A freelist the parser rejects is `unsupported freelist`, including one
+stock would report as corrupt.
 
 **Interior coverage.** A table interior cell occupies `[offset, keyEnd)`: the
 four-byte left child and the rowid varint, which is `cellSizePtrNoPayload`'s
@@ -145,6 +160,9 @@ here. It would become stronger once index trees are walked.
   trusted, through `LeafAt` and `Interior.NodeAt`.
 - **Frame.** The ownership frame is the landed `File.parse?`'s image. Its
   `pageCount` must equal the header's (checked: `FrameAdmitted.pageCount`).
+- **Freelist.** The freelist is the landed `File.freelist?`'s. That its
+  trunks are exactly the chain stock's `checkList` walks is premise 3 of the
+  ownership composition contract, by the parser's definition, not a theorem.
 - **Contracts.** `LeafAt`, `Interior.NodeAt` and `TableTree` are the trusted
   statements of what the bytes mean, reviewed in their topics.
 - **Recorded extractions.** `certify` checks a supplied extraction against the
@@ -158,7 +176,8 @@ report. See "Where this differs from stock".
 
 Narrower (`unsupported` where stock gives a verdict):
 
-- indexes, overflow pages, freelists, auto-vacuum and pointer maps, WAL, files
+- indexes, overflow pages, freelists `File.freelist?` rejects, auto-vacuum and
+  pointer maps, WAL, files
   reaching the lock-byte page, stale header page counts, partial last pages;
 - interior or leaf freeblocks (stock-written: `data/interior-freeblock.db`);
 - any `TableTree` failure, corrupt or not (see "Unsupported conflates");
@@ -222,7 +241,7 @@ and native verdicts (`ok` for both pragmas on each) in `data/README.md`.
 | `interior-freeblock.db` | as `deep.db` with longer rows; page 74 has a freeblock | `unsupported interiorFreeblock` |
 | `indexed.db` | an index on `t(n)` | `unsupported index` |
 | `overflow.db` | a 600-byte value in `u` | `unsupported (tableTree 3)` |
-| `freelist.db` | three free pages after a `DELETE` | `unsupported header` |
+| `freelist.db` | three free pages after a `DELETE`: trunk 6, leaves 4 and 5 | `pass` both profiles (`#guard`) |
 | `../Tree/data/three-level.db` | `v TEXT NOT NULL`, outside the language | `unsupported schema` |
 
 Edited in memory only, never given to native SQLite (`Examples.lean`):
@@ -231,6 +250,9 @@ a NULL in `t.n` (`invalid notNull`), an unreferenced sixth page
 (`invalid agrees`), a wrong fragment count on page 2 (`invalid (coverage 2)`),
 a freeblock on page 2 (`unsupported interiorFreeblock`), and a zero child
 pointer (`unsupported (tableTree 2)`: no ownership verdict on partial claims).
+In `freelist.db`: a freelist count of 2 for three pages (`unsupported
+freelist`), and trunk 6 listing table page 2 instead of page 4
+(`invalid (ownership [secondReference 2, neverUsed 4])`).
 
 ## Layout
 
