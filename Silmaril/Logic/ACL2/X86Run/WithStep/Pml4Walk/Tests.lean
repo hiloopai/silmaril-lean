@@ -39,6 +39,7 @@ example : walk { observe with permission := fun args => .ofList [integer 0, args
 #print axioms readMarking_equation
 #print axioms markingView_of_not_recordP
 #print axioms walk_equation
+#print axioms continuation_of_nil
 #print axioms AppView.xr_equation
 #print axioms PhysicalRead.read64_equation
 #print axioms PeripheralWrite.write64_equation

@@ -47,6 +47,7 @@ example : advance capture nil nil (.cons nil (integer 7)) (integer 91) ctrl =
 #print axioms pageExecuteDisable_equation
 #print axioms permission_equation
 #print axioms advance_equation
+#print axioms advance_of_nil
 #print axioms partSelectWidthLow_source
 #print axioms ash_eq
 

@@ -59,4 +59,17 @@ theorem walk_equation (calls : Calls) (linear base state : Object) (ctrl : Pml4E
   simp only [walk, continuation, ← prelude_equation, ← Pml4EntryFields.permission_equation,
     ← Pml4EntryFields.advance_equation, ← Pml4Returns.faultReturn_equation, ← Pml4Returns.finish_equation]
 
+/-- With a NIL permission flag, the continuation is the finish projection of the PDPT call. -/
+theorem continuation_of_nil (calls : Calls) (linear address entry marking state : Object)
+    (ctrl : Pml4EntryFields.Control)
+    (h : (integer 0).mvNth (Pml4EntryFields.permission calls.permission linear entry state ctrl) = nil) :
+    continuation calls linear address entry marking state ctrl =
+      Pml4Returns.finish (returnCalls calls) address marking
+        (calls.pdpt ![linear, Pml4EntryFields.tableBase entry, Pml4EntryFields.field 1 2 entry,
+          Pml4EntryFields.field 1 1 entry, Pml4EntryFields.field 1 63 entry,
+          ctrl 0, ctrl 1, ctrl 2, ctrl 3, ctrl 4, ctrl 5, ctrl 6, ctrl 7,
+          (integer 2).mvNth (Pml4EntryFields.permission calls.permission linear entry state ctrl)]) := by
+  unfold continuation
+  exact Pml4EntryFields.advance_of_nil _ _ _ _ _ _ h
+
 end Silmaril.Logic.ACL2.X86Run.WithStep.Pml4Walk
