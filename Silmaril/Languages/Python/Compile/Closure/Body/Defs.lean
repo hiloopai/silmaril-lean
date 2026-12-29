@@ -1916,6 +1916,32 @@ public def lowerBodyWith (tree : ScopeTree) (allowGlobals : Bool) (childIndex : 
     lowerOrdinaryBody tree allowGlobals ordinary childIndex body
   else .error (.unsupportedGenerator tree.scope.context.path)
 
+/-- Compose a recognized attribute mutation with a certified lowered tail.
+The dependent recognizer equality is transported at its definition site. -/
+public theorem lowerBodyWith_assignAttribute_of_mutation
+    (tree : ScopeTree) (allowGlobals : Bool) (index : Nat)
+    (ordinary : tree.scope.context.containsYield = false)
+    (name field : String) (source : Source.Expr) (rest : List Source.Stmt)
+    (mutation : Class.Mutation (Expr (frameLayout tree.scope)))
+    (tail : { code // Translation tree index rest code })
+    (recognized : mutation? tree.scope allowGlobals
+      (.assignTargets [.attribute (.name name) field] source) = some mutation)
+    (loweredTail : lowerBodyWith tree allowGlobals index rest = .ok tail) :
+    lowerBodyWith tree allowGlobals index
+        (.assignTargets [.attribute (.name name) field] source :: rest) =
+      .ok ⟨.mutate mutation tail.val, .mutate recognized tail.property⟩ := by
+  simp only [lowerBodyWith, ordinary, dite_true] at loweredTail ⊢
+  rw [lowerOrdinaryBody.eq_def]
+  dsimp only []
+  split
+  next candidate found =>
+    have same : candidate = mutation := Option.some.inj (found.symm.trans recognized)
+    subst candidate
+    simp only [loweredTail]
+    rfl
+  next found =>
+    simp [recognized] at found
+
 @[expose] public section
 
 def lowerBody (tree : ScopeTree) := lowerBodyWith tree false
