@@ -615,12 +615,12 @@ endif
 fixture-kind = $(if $(filter $(2),$(CHECK_TARGETS)),$(if $(5),hook,lean))
 fixture-command = $(if $(filter $(2),$(CHECK_TARGETS)),$(call fixture-lean,$(1),$(4));)
 batchable = $(if $(filter hook,$(1)),,$(word 2,$(1)))
-# These two series only read the prebuild and checkout. Keep each fixture's
+# These series only read the prebuild and checkout. Keep each fixture's
 # own flags together as one command; the runner bounds waves and reports in
 # declaration order. Other series and scoped Lake setups stay serial.
 fixture-task = $(if $(filter $(2),$(CHECK_TARGETS)),'exec $(call fixture-lean,$(1),$(4))')
 check-series = $(if $(call batchable,$(call $(1)-fixtures,fixture-kind)),\
-	$(fixture-env)$(if $(and $(SILMARIL_FIXTURE_ENV),$(filter formats profiles,$(1))),\
+	$(fixture-env)$(if $(and $(SILMARIL_FIXTURE_ENV),$(filter formats profiles entry operational,$(1))),\
 		python3 -IS tools/fixture-batch.py /bin/sh -ec -- $(strip $(call $(1)-fixtures,fixture-task)),\
 		/bin/sh -ec '$(strip $(call $(1)-fixtures,fixture-command))'),\
 	$(call $(1)-fixtures,check-fixture))

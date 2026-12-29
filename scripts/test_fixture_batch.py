@@ -189,3 +189,43 @@ class FixtureBatchTests(unittest.TestCase):
             self.assertIn("rejected", result.stderr)
             self.assertEqual((self.root / "sibling").exists(), jobs == 8)
             self.assertFalse((self.root / "unexpected").exists())
+
+    def test_operational_series_keep_scoped_flags_and_order(self):
+        self.tool("lean", '''
+            test "$LEAN_PATH" = "from Lake"
+            echo "$*"
+        ''')
+        targets = ("+Silmaril.Wasm.Execution.Core.Entry.Program.Versions.Thms "
+                   "+Silmaril.Wasm.Execution.Core.Intrinsic.Normalize.Thms "
+                   "+Silmaril.Wasm.Institution.Operational.MemoryGrow.Native.Thms "
+                   "+Silmaril.Logic.Operational.SOS.Marked.Policy.Thms "
+                   "+Silmaril.Semantics.Operational.Determinism.Fuel.Thms")
+        for jobs in (4, 8):
+            plan = self.check(targets, jobs=jobs, dry=True, goal="check-integrations-operational")
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+            self.assertEqual(plan.stdout.count(BATCH), 2)
+            result = self.check(targets, jobs=jobs, goal="check-integrations-operational")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [
+                "-DwarningAsError=true tests/wasm/operational-program/Version.lean",
+                "-DwarningAsError=true tests/wasm/intrinsic-machine/Regression.lean",
+                "-DautoImplicit=false -DwarningAsError=true tests/wasm/memory32-grow-sos/Regression.lean",
+                "-DautoImplicit=false -DwarningAsError=true tests/semantics/sos/Regression.lean",
+                "-DautoImplicit=false -DwarningAsError=true --run tests/semantics/sos-marked/Regression.lean",
+                "-DwarningAsError=true tests/semantics/operational-determinism/Regression.lean",
+            ])
+
+    def test_entry_failure_stops_before_next_wave_and_policy(self):
+        self.tool("lean", '''
+            case "$*" in
+                *module-entry/Regression.lean) exit 31;;
+                *LiveLift.lean) touch sibling;;
+                *Observation.lean|*operational-policy/Regression.lean) touch unexpected;;
+            esac
+        ''')
+        for jobs in (7, 8):
+            result = self.check("Silmaril", jobs=jobs, goal="check-integrations-operational")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Error 31", result.stderr)
+            self.assertEqual((self.root / "sibling").exists(), jobs == 8)
+            self.assertFalse((self.root / "unexpected").exists())
