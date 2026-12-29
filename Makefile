@@ -949,10 +949,10 @@ endif
 cerberus-selected = $(strip $(foreach s,$(1),$(if $(filter CerberusTests +tests.cerberus.$(basename $(notdir $(s))),$(CHECK_TARGETS)),$(s))))
 # Only wide prebuilt checks overlap independent readers. Keep the batch
 # boundaries, observations and host-side comparisons in recipe order.
-cerberus-wide = $(and $(filter :,$(CHECK_GROUP_BUILD)),$(filter-out 0 1 2 3 4 5 6 7,$(CHECK_JOBS)))
+cerberus-prebuilt = $(filter :,$(CHECK_GROUP_BUILD))
 cerberus-serial = /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh
-cerberus-parallel = python3 -IS tools/cerberus-batch.py lean -DwarningAsError=true --run --
-cerberus-batch = $(if $(1),$(fixture-env) $(if $(and $(cerberus-wide),$(word 2,$(1))),$(cerberus-parallel),$(cerberus-serial)) $(1))
+cerberus-runner = python3 -IS tools/cerberus-batch.py lean -DwarningAsError=true --run --
+cerberus-batch = $(if $(1),$(fixture-env) $(if $(and $(cerberus-prebuilt),$(word 2,$(1))),$(cerberus-runner),$(cerberus-serial)) $(1))
 cerberus-run = $(call cerberus-batch,$(call cerberus-selected,$(1)))
 cerberus-observe = $(if $(call cerberus-selected,$(1)),$(fixture-env) lean -DwarningAsError=true $(1))
 cerberus-native = $(if $(filter CerberusTests +tests.cerberus.$(1) $(2),$(CHECK_TARGETS)),$(2))
@@ -979,7 +979,7 @@ check-runtime-cerberus:
 	$(call cerberus-run, \
 		tests/cerberus/CjsonDetachContext.lean tests/cerberus/CjsonDetachMachine.lean)
 	$(call cerberus-observe,tests/cerberus/CjsonArrayItemObservation.lean)
-ifneq ($(and $(cerberus-wide),$(CJSON_ITEM),$(CJSON_MACHINE)),)
+ifneq ($(and $(cerberus-prebuilt),$(CJSON_ITEM),$(CJSON_MACHINE)),)
 	python3 -IS tools/cerberus-batch.py -- .lake/build/bin/$(CJSON_ITEM) .lake/build/bin/$(CJSON_MACHINE)
 else
 	$(if $(CJSON_ITEM),.lake/build/bin/$(CJSON_ITEM))

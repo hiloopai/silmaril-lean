@@ -35,9 +35,8 @@ class CerberusBatchTests(unittest.TestCase):
             capture_output=True, text=True, timeout=15,
         )
 
-    def test_wide_prebuilt_batches_only(self):
-        for plan in (self.check("CerberusTests", jobs=7, dry=True),
-                     self.check("CerberusTests", build="lake build --wfail", dry=True),
+    def test_only_prebuilt_multi_fixture_recipes_use_runner(self):
+        for plan in (self.check("CerberusTests", build="lake build --wfail", dry=True),
                      self.check("+tests.cerberus.ShiftRuntime", dry=True)):
             self.assertEqual(plan.returncode, 0, plan.stderr)
             self.assertIn("--run", plan.stdout)
@@ -45,6 +44,28 @@ class CerberusBatchTests(unittest.TestCase):
         plan = self.check("CerberusTests", dry=True)
         self.assertEqual(plan.returncode, 0, plan.stderr)
         self.assertEqual(plan.stdout.count(BATCH), 4)
+
+    def test_only_wide_checks_overlap(self):
+        self.tool("lean", '''
+            case "$3" in
+                */NullPointerEquality.lean)
+                    if [ "$CHECK_JOBS" = 8 ]; then
+                        for i in $(seq 1 500); do
+                            if test -f sibling; then break; fi
+                            sleep 0.01
+                        done
+                        test -f sibling
+                    fi
+                    exit 19;;
+                */BitwiseRuntime.lean) touch sibling;;
+            esac
+        ''')
+        scope = "+tests.cerberus.NullPointerEquality +tests.cerberus.BitwiseRuntime"
+        for jobs in (7, 8):
+            result = self.check(scope, jobs=jobs)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Error 19", result.stderr)
+            self.assertEqual((self.root / "sibling").exists(), jobs == 8)
 
     def test_empty_batch_and_signal_are_failures(self):
         self.tool("killed", 'kill -TERM "$$"')
