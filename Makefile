@@ -951,7 +951,7 @@ cerberus-selected = $(strip $(foreach s,$(1),$(if $(filter CerberusTests +tests.
 # boundaries, observations and host-side comparisons in recipe order.
 cerberus-prebuilt = $(filter :,$(CHECK_GROUP_BUILD))
 cerberus-serial = /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh
-cerberus-runner = python3 -IS tools/cerberus-batch.py lean -DwarningAsError=true --run --
+cerberus-runner = python3 -IS tools/fixture-batch.py lean -DwarningAsError=true --run --
 cerberus-batch = $(if $(1),$(fixture-env) $(if $(and $(cerberus-prebuilt),$(word 2,$(1))),$(cerberus-runner),$(cerberus-serial)) $(1))
 cerberus-run = $(call cerberus-batch,$(call cerberus-selected,$(1)))
 cerberus-observe = $(if $(call cerberus-selected,$(1)),$(fixture-env) lean -DwarningAsError=true $(1))
@@ -980,7 +980,7 @@ check-runtime-cerberus:
 		tests/cerberus/CjsonDetachContext.lean tests/cerberus/CjsonDetachMachine.lean)
 	$(call cerberus-observe,tests/cerberus/CjsonArrayItemObservation.lean)
 ifneq ($(and $(cerberus-prebuilt),$(CJSON_ITEM),$(CJSON_MACHINE)),)
-	python3 -IS tools/cerberus-batch.py -- .lake/build/bin/$(CJSON_ITEM) .lake/build/bin/$(CJSON_MACHINE)
+	python3 -IS tools/fixture-batch.py -- .lake/build/bin/$(CJSON_ITEM) .lake/build/bin/$(CJSON_MACHINE)
 else
 	$(if $(CJSON_ITEM),.lake/build/bin/$(CJSON_ITEM))
 	$(if $(CJSON_MACHINE),.lake/build/bin/$(CJSON_MACHINE))
@@ -1038,6 +1038,12 @@ acl2-package-recursive-source-check:
 tla-acp-source-check:
 	LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-acp-source-acceptance/check.py
 
+# Import checks the oracle first. The remaining suites only read the pinned
+# inputs and prebuilt modules; the batch runner stays serial on narrow checks.
+override quint-suites := Temporal ServiceCycle ServiceCycleApply ServiceCycleSpecApply \
+	CallSpec CallSpecFair CallFair SqliteFileCommit
+override quint-lean := lean -DautoImplicit=false -DwarningAsError=true
+
 tla-import-check:
 	$(CHECK_GROUP_BUILD) +Silmaril.Logic.Temporal.TLA.Import.Defs +Silmaril.Logic.Temporal.TLA.Kernel.Thms +Silmaril.Logic.Temporal.TLA.Encoding.Thms +Silmaril.Logic.Temporal.TLA.Elaborator.Thms +Silmaril.Logic.Temporal.TLA.Elaborator.Examples +Silmaril.Logic.Temporal.TLA.SortConstraints.Examples +Silmaril.Logic.Temporal.TLA.SortInference.Examples +Silmaril.ProofFormats.TLA.SurfaceSExp.Defs +Silmaril.Formats.Sqlite.Commit.Thms \
 		+Silmaril.Logic.Temporal.TLA.PassReference.Spec.Thms +Silmaril.Logic.Temporal.TLA.PassReference.Spec.Quote +Silmaril.Logic.Temporal.TLA.PassReference.Quint.Defs \
@@ -1049,11 +1055,10 @@ tla-import-check:
 		+Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Thms +Silmaril.Logic.Temporal.TLA.PassReference.SpecCallFair.Quote
 	cd tests/semantics/tla-quint && sha256sum -c SHA256SUMS && sha256sum -c CallFair.sha256
 	$(fixture-env) /bin/sh -ec '\
-		lean -DautoImplicit=false -DwarningAsError=true --run tests/semantics/tla-quint/Import.lean; \
-		for suite in Temporal ServiceCycle ServiceCycleApply ServiceCycleSpecApply \
-			CallSpec CallSpecFair CallFair SqliteFileCommit; do \
-			lean -DautoImplicit=false -DwarningAsError=true "tests/semantics/tla-quint/$$suite.lean"; \
-		done'
+		$(quint-lean) --run tests/semantics/tla-quint/Import.lean; \
+		$(if $(filter :,$(CHECK_GROUP_BUILD)),\
+			exec python3 -IS tools/fixture-batch.py $(quint-lean) -- $(addprefix tests/semantics/tla-quint/,$(addsuffix .lean,$(quint-suites))),\
+			for suite in $(quint-suites); do $(quint-lean) "tests/semantics/tla-quint/$$suite.lean"; done)'
 
 .PHONY: arrow-ipc-metadata-check
 arrow-ipc-metadata-check:

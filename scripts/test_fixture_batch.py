@@ -1,4 +1,4 @@
-"""Check the prebuilt Cerberus recipe without requiring Lake or Lean."""
+"""Check the prebuilt Cerberus and Quint recipes without requiring Lake or Lean."""
 import os
 from pathlib import Path
 import shutil
@@ -9,10 +9,10 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BATCH = "tools/cerberus-batch.py"
+BATCH = "tools/fixture-batch.py"
 
 
-class CerberusBatchTests(unittest.TestCase):
+class FixtureBatchTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (self.root / "tools").mkdir()
@@ -26,9 +26,9 @@ class CerberusBatchTests(unittest.TestCase):
         path.write_text("#!/bin/sh -e\n" + body)
         path.chmod(0o755)
 
-    def check(self, targets, *, jobs=8, build=":", dry=False):
+    def check(self, targets, *, jobs=8, build=":", dry=False, goal="check-runtime-cerberus"):
         return subprocess.run(
-            ["make", "-n" if dry else "-s", "check-runtime-cerberus", f"CHECK_JOBS={jobs}",
+            ["make", "-n" if dry else "-s", goal, f"CHECK_JOBS={jobs}",
              f"CHECK_GROUP_BUILD={build}", "CHECK_TARGETS=" + targets], cwd=self.root,
             env=dict(os.environ, LC_ALL="C", PATH=f"{self.root}:{os.environ['PATH']}", LEAN_PATH="host",
                      SILMARIL_FIXTURE_ENV=str(self.root / "lake.json")),
@@ -103,3 +103,41 @@ class CerberusBatchTests(unittest.TestCase):
         self.assertEqual(result.stdout.splitlines(), ["context", "machine"])
         self.assertIn("Error 23", result.stderr)
         self.assertNotIn("check_cjson", result.stderr)
+
+    def test_quint_preserves_gates_flags_and_order(self):
+        (self.root / "tests/semantics/tla-quint").mkdir(parents=True)
+        self.tool("sha256sum", 'echo "$@"')
+        self.tool("lean", '''
+            test "$LEAN_PATH" = "from Lake"
+            test "$1 $2" = "-DautoImplicit=false -DwarningAsError=true"
+            shift 2
+            echo "$@"
+            if test "$1" = --run; then touch imported; else test -f imported; fi
+        ''')
+        suites = ("Temporal", "ServiceCycle", "ServiceCycleApply", "ServiceCycleSpecApply",
+                  "CallSpec", "CallSpecFair", "CallFair", "SqliteFileCommit")
+        for jobs in (4, 8):
+            result = self.check("Silmaril", jobs=jobs, goal="tla-import-check")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [
+                "-c SHA256SUMS", "-c CallFair.sha256", "--run tests/semantics/tla-quint/Import.lean",
+                *(f"tests/semantics/tla-quint/{suite}.lean" for suite in suites),
+            ])
+            (self.root / "imported").unlink()
+
+    def test_quint_first_wave_failure_stops_second_wave(self):
+        (self.root / "tests/semantics/tla-quint").mkdir(parents=True)
+        self.tool("sha256sum", ":")
+        self.tool("lean", '''
+            case "$3" in
+                --run) exit 0;;
+                */Temporal.lean) exit 17;;
+                */ServiceCycleSpecApply.lean) touch sibling;;
+                */CallSpec.lean) touch unexpected;;
+            esac
+        ''')
+        result = self.check("Silmaril", goal="tla-import-check")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Error 17", result.stderr)
+        self.assertTrue((self.root / "sibling").exists())
+        self.assertFalse((self.root / "unexpected").exists())

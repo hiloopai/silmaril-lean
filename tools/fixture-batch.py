@@ -1,4 +1,4 @@
-"""Run independent, read-only Cerberus fixtures in small, ordered batches."""
+"""Run independent, read-only fixtures in small, ordered batches."""
 from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
@@ -11,7 +11,7 @@ def run(command):
 
 def main(args):
     if "--" not in args or args[-1] == "--":
-        sys.exit("usage: cerberus-batch.py [command ...] -- fixture ...")
+        sys.exit("usage: fixture-batch.py [command ...] -- fixture ...")
     split = args.index("--")
     prefix, fixtures = args[:split], args[split + 1:]
     # Keep the same prebuilt recipes at every width. Make exports command-line
