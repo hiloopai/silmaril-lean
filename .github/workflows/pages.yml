@@ -171,13 +171,21 @@ jobs:
         Silmaril/Elf/Sqlelf
         examples/project-formats
         examples/compiles-to/straight
+      # acceptor_runs checks the Git index before treating a claim module as
+      # absent from this branch. A new tracked header outside these paths fails.
+      ACCEPTOR_INPUTS: |
+        silmaril
+        tools/wasm-acceptor-harness
+        Silmaril/Project/WasmComponents
+        Silmaril/Wasm/Examples
+        examples/project/ProjectSelfTest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # acceptor_runs treats missing claim modules as absent from the branch.
-          # Keep its full tree even if the test moves to a different group.
-          sparse-checkout: ${{ !contains(toJSON(matrix), 'acceptor_runs') && env.BROWSER_INPUTS || '' }}
+          sparse-checkout: |
+            ${{ env.BROWSER_INPUTS }}
+            ${{ contains(toJSON(matrix), 'acceptor') && env.ACCEPTOR_INPUTS || '' }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: explorer-site

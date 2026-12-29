@@ -51,11 +51,23 @@ check(report.kind === "silmaril.wasm-acceptor-harness.report/v2", `the committed
     check(c.sha256 === c.art.sha256 && c.art.pinned_sha256_ok === true, `claim on ${c.art.id}: made for the artifact's own (pinned) SHA-256`);
     if (c.registry_name && registry[c.registry_name]) check(registry[c.registry_name].sha256 === c.sha256, `claim: ${c.registry_name} has its registered SHA-256`);
   }
-  for (const t of claims.flatMap((c) => c.theorems)) {
-    // a library module (Silmaril/…) or a self-test module (examples/project/ProjectSelfTest/…)
+  // A sparse working tree must not turn a tracked theorem into a skip, or
+  // silently select a self-test header instead of the library header.
+  const theorems = claims.flatMap((c) => c.theorems);
+  const candidates = (t) => {
     const rel = t.module.replace(/\./g, "/") + ".lean";
-    const file = [path.join(repo, rel), path.join(repo, "examples/project", rel)].find((f) => fs.existsSync(f)) || path.join(repo, rel);
-    if (!fs.existsSync(file)) { console.log(`skip ${t.decl}: ${t.module} is not on this branch`); continue; }
+    return [rel, `examples/project/${rel}`];
+  };
+  if (theorems.length && fs.existsSync(path.join(repo, ".git"))) {
+    const paths = [...new Set(theorems.flatMap(candidates))];
+    const tracked = execFileSync("git", ["-C", repo, "--literal-pathspecs", "ls-files", "-z", "--", ...paths], { encoding: "utf8" });
+    for (const file of tracked.split("\0").filter(Boolean)) {
+      if (!fs.existsSync(path.join(repo, file))) throw new Error(`checkout missing tracked claim module: ${file}`);
+    }
+  }
+  for (const t of theorems) {
+    const file = candidates(t).map((rel) => path.join(repo, rel)).find((f) => fs.existsSync(f));
+    if (!file) { console.log(`skip ${t.decl}: ${t.module} is not on this branch`); continue; }
     const short = t.decl.split(".").pop();
     // `theorem x`, or `public theorem <namespace>.x` (a declaration with its full name)
     const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
