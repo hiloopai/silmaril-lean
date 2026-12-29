@@ -678,13 +678,16 @@ export GIT_CONFIG_VALUE_0 := false
 endif
 endif
 CHECK_RUNTIME_GROUPS += check-runtime-sqlite check-runtime-formats check-runtime-temporal
-CHECK_INTEGRATION_GROUPS += check-integrations-leaf
+# Keep the three sqlite-pure-propose users together. The canonical replay
+# and remaining fixtures do not read the generated DASL bundle; let another
+# slot take them while the long kernel replay is still running.
+CHECK_INTEGRATION_GROUPS += check-integrations-leaf check-integrations-leaf-tail
 CHECK_GROUPS := check-integrations-leaf check-runtime-sqlite check-runtime-formats \
 	check-runtime-temporal check-integrations-tools check-runtime-tla check-runtime-core \
 	check-integrations-operational check-runtime-cerberus check-integrations-lemon-wasm \
 	check-source check-integrations-release-core check-runtime-rvsdg check-integrations-explorer \
-	$(filter multipart-jsonl-replay,$(CHECK_EXTRA_GROUPS)) check-integrations-python-functions \
-	check-integrations-python check-integrations-ssa
+	$(filter multipart-jsonl-replay,$(CHECK_EXTRA_GROUPS)) check-integrations-leaf-tail \
+	check-integrations-python-functions check-integrations-python check-integrations-ssa
 else
 CHECK_GROUPS := check-integrations-tools check-runtime-core check-runtime-tla \
 	check-integrations-operational check-integrations-explorer $(filter multipart-jsonl-replay,$(CHECK_EXTRA_GROUPS)) \
@@ -1215,6 +1218,13 @@ endif
 	$(if $(filter Silmaril +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose,$(CHECK_TARGETS)),$(leaf-lake) $(PYTHON) -I tools/sqlite-pure-leaf/check.py)
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Thms,$(CHECK_TARGETS)),$(leaf-lake) $(PYTHON) -IB tools/sqlite-leaf-bundle/check.py)
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Dasl.%,$(CHECK_TARGETS)),$(leaf-lake) $(PYTHON) -IB tools/sqlite-leaf-bundle/dasl.py --linked-only --out .lake/sqlite-leaf-bundle/dasl-check)
+ifneq ($(filter check-integrations-leaf-tail,$(MAKECMDGOALS)),)
+	$(call group-mark,end)
+
+.PHONY: check-integrations-leaf-tail
+check-integrations-leaf-tail:
+	$(call group-mark,start)
+endif
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Canonical.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-canonical-pure/replay.py)
 	$(if $(filter Silmaril +Silmaril.Elf.Corpus.SqliteTranslationRecord.%,$(CHECK_TARGETS)),$(PYTHON) -I scripts/check-sqlite-translation-record.py)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-lemon-wasm)
