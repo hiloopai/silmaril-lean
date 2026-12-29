@@ -1,4 +1,4 @@
-"""Check the prebuilt Cerberus and Quint recipes without requiring Lake or Lean."""
+"""Check the prebuilt fixture recipes without requiring Lake or Lean."""
 import os
 from pathlib import Path
 import shutil
@@ -150,3 +150,42 @@ class FixtureBatchTests(unittest.TestCase):
         self.assertIn(": build --wfail", plan)
         self.assertIn("for suite in Temporal", plan)
         self.assertNotIn(BATCH, plan)
+
+    def test_format_series_keep_each_command_and_report_in_order(self):
+        self.tool("lean", '''
+            test "$LEAN_PATH" = "from Lake"
+            echo "$*"
+        ''')
+        targets = ("+Silmaril.Formats.Cbor.Drisl.Debug.Text.Thms +Silmaril.Formats.Dasl.Car.Thms "
+                   "+Silmaril.ProofFormats.DaslSyntax.Database.Examples.Thms "
+                   "+Silmaril.Formats.PER.EGraph.Thms +Silmaril.Formats.Dasl.EGraph.Thms")
+        for jobs in (4, 8):
+            result = self.check(targets, jobs=jobs, goal="check-runtime-formats")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [
+                "-DwarningAsError=true --run tests/formats/DrislDebug.lean",
+                "-DautoImplicit=false -DwarningAsError=true tests/formats/Car.lean",
+                "-DwarningAsError=true tests/formats/DaslDatabase.lean",
+                "-DwarningAsError=true --run tests/formats/GuardedEGraph.lean",
+                "-DwarningAsError=true --run tests/formats/DaslEGraphBridge.lean",
+            ])
+
+    def test_format_failure_joins_wave_and_stops_before_profiles(self):
+        self.tool("lean", '''
+            case "$*" in
+                *DrislDebug.lean) echo rejected >&2; exit 29;;
+                *DaslDatabase.lean) touch sibling;;
+                *DaslIndexSequence.lean|*EGraph*.lean) touch unexpected;;
+            esac
+        ''')
+        targets = ("+Silmaril.Formats.Cbor.Drisl.Debug.Text.Thms +Silmaril.Formats.Dasl.Car.Thms "
+                   "+Silmaril.Containers.Adapter.Examples.Thms "
+                   "+Silmaril.ProofFormats.DaslSyntax.Database.Examples.Thms "
+                   "+Silmaril.Formats.Dasl.IndexSequence.Thms +Silmaril.Formats.PER.EGraph.Thms")
+        for jobs in (7, 8):
+            result = self.check(targets, jobs=jobs, goal="check-runtime-formats")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Error 29", result.stderr)
+            self.assertIn("rejected", result.stderr)
+            self.assertEqual((self.root / "sibling").exists(), jobs == 8)
+            self.assertFalse((self.root / "unexpected").exists())
