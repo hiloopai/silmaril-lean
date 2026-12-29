@@ -81,6 +81,8 @@ jobs:
       # `sil project explore` pass so `_docs/` and `index.html` carry the pushed commit's tracked
       # `docs/` tree (which the prove worker's Lake-only checkout does not carry). This runner
       # downloads no toolchain. The page's source links are pinned to the pushed commit.
+      # A cold release build of silmaril-project gates the dump. Trade some runtime
+      # optimization for shorter compile time only on this archive worker.
       - name: Dump, check and write the database and the page, on prove
         # The prove client sends the paths `git diff --name-only` lists against its base, and
         # rename detection lists only a renamed file's new path, so the worker kept the old one
@@ -92,7 +94,8 @@ jobs:
         run: |
           hiloop-prove run --build Silmaril --build SilmarilLogicGraphData --build ProjectSelfTest --build SysVTvExample \
             --build CompilesToExamples --build wasm-pages --build elf-pages --build sqlelf-pages --out pages-site.tar.gz -- \
-            env -u CARGO_TARGET_DIR make pages-archive PAGES_SOURCE_REV="$GITHUB_SHA" PAGES_TREE_FLAGS=--no-source-tree
+            env -u CARGO_TARGET_DIR CARGO_PROFILE_RELEASE_OPT_LEVEL=1 \
+              make pages-archive PAGES_SOURCE_REV="$GITHUB_SHA" PAGES_TREE_FLAGS=--no-source-tree
           tar -xzf pages-site.tar.gz
           chmod +x _site/.silmaril-project-bin
           # Only this runner has the complete public checkout. Refuse a dirty index
