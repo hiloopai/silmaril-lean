@@ -299,30 +299,43 @@ def parents(path):
         yield path
 
 
+class ReadScan:
+    """Candidates shared by exclusion policies evaluated on one unchanged checkout."""
+
+    def __init__(self, root, lake=None):
+        self.root = root
+        if lake is None:
+            lake = Lake(tomllib.loads((root / "lakefile.toml").read_text(encoding="utf-8")))
+        self.lake = lake
+        cached, self.untracked = files(root)
+        self.virtual = dict.fromkeys(CONFIG, "a Lake configuration or toolchain file") | lake.probes()
+        self.named = {}
+        for path, why, source, literal in module_literals(root, lake, cached | self.untracked):
+            self.named.setdefault(path, []).append((why, source, literal))
+
+    def covered_reads(self, globs):
+        # Match each policy independently, including paths not in the index.
+        covered = listed(self.root, globs, self.untracked)
+        reads = {path: why for path in sorted(covered)
+                 if (why := self.lake.owner(path) or self.lake.needs(path))}
+        for path in matched(self.root, [globs], self.virtual)[0]:
+            reads.setdefault(path, self.virtual[path])
+        # Paths modules name count only when the literal is code, not a comment:
+        # lex just the modules behind a covered candidate.
+        texts = {}
+        for path in sorted((covered & self.named.keys()) | matched(self.root, [globs], self.named)[0]):
+            for why, source, literal in self.named[path]:
+                if source not in texts:
+                    texts[source] = code_strings((self.root / source).read_text("utf-8", "replace"))
+                if literal in texts[source]:
+                    reads.setdefault(path, why)
+                    break
+        return reads
+
+
 def covered_reads(root, globs, lake=None):
     """{path: reason} for each Lake input some exclusion covers."""
-    if lake is None:
-        lake = Lake(tomllib.loads((root / "lakefile.toml").read_text(encoding="utf-8")))
-    cached, untracked = files(root)
-    covered = listed(root, globs, untracked)
-    reads = {path: why for path in sorted(covered) if (why := lake.owner(path) or lake.needs(path))}
-    virtual = dict.fromkeys(CONFIG, "a Lake configuration or toolchain file") | lake.probes()
-    for path in matched(root, [globs], virtual)[0]:
-        reads.setdefault(path, virtual[path])
-    # Paths modules name count only when the literal is code, not a comment: lex just the
-    # modules behind a covered candidate.
-    named = {}
-    for path, why, source, literal in module_literals(root, lake, cached | untracked):
-        named.setdefault(path, []).append((why, source, literal))
-    texts = {}
-    for path in sorted((covered & set(named)) | matched(root, [globs], set(named))[0]):
-        for why, source, literal in named[path]:
-            if source not in texts:
-                texts[source] = code_strings((root / source).read_text("utf-8", "replace"))
-            if literal in texts[source]:
-                reads.setdefault(path, why)
-                break
-    return reads
+    return ReadScan(root, lake).covered_reads(globs)
 
 
 def violations(root, globs, allow=(), reads=None):

@@ -141,6 +141,20 @@ class Fixture(unittest.TestCase):
 
 
 class ScopeExclusionGuard(Fixture):
+    def test_shared_scan_keeps_policies_independent_and_new_scans_see_edits(self):
+        (self.root / "Probe/New.lean").write_text("module\n")
+        first = ["Probe/**", "tests/lem/**", "lakefile.*"]
+        second = ["tests/lem/*.lem", "tests/data/dir/**", "examples/empty/**"]
+        scan = guard.ReadScan(self.root)
+        expected = guard.covered_reads(self.root, first)
+        self.assertIn("Probe/New.lean", expected)
+        self.assertEqual(scan.covered_reads(first), expected)
+        self.assertEqual(scan.covered_reads(second), guard.covered_reads(self.root, second))
+        self.assertEqual(scan.covered_reads(["docs/**"]), {})
+        self.assertEqual(scan.covered_reads(first), expected)
+        (self.root / "Probe/Reader.lean").write_text('def path := "docs/guide.md"\n')
+        self.assertIn("docs/guide.md", guard.covered_reads(self.root, ["docs/**"]))
+
     def test_files_lake_never_reads_pass(self):
         self.assertEqual(self.found("docs/**", "tests/lem/*.py", "tests/hol4/*.sh",
                                     "tests/lem/Driver.lean", "specs/wit/*.md"), set())
@@ -497,18 +511,26 @@ class RepositoryExclusions(unittest.TestCase):
         globs, _ = ci_exclusions(root)
         self.assertEqual(guard.matched(root, [globs], adapters | kept), [adapters])
 
+
+class RepositoryReadPolicies(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Both policies audit the same checkout; only their exclusions and allowances differ.
+        cls.scan = guard.ReadScan(HERE.parent)
+        cls.addClassCleanup(delattr, cls, "scan")
+
     def test_makefile_exclusions_cover_no_lake_input(self):
         globs, allow = makefile_exclusions(HERE.parent)
         self.assertTrue({"tests/lem/**", "tests/hol4/**", "tests/isabelle/**"} <= set(globs))
         self.assertNotIn("policy.toml", globs)
-        self.assertEqual(set(guard.covered_reads(HERE.parent, globs)), set(allow))
+        self.assertEqual(set(self.scan.covered_reads(globs)), set(allow))
 
     def test_ci_exclusions_cover_no_lake_input(self):
         globs, allow = ci_exclusions(HERE.parent)
         self.assertGreater(len(globs), 100)
         self.assertTrue({".github/workflows/ci-lean.yml", "tools/python-source/source_ast.py"}
                         <= set(globs))
-        self.assertEqual(set(guard.covered_reads(HERE.parent, globs)), set(allow))
+        self.assertEqual(set(self.scan.covered_reads(globs)), set(allow))
 
 
 if __name__ == "__main__":
