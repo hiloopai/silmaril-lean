@@ -17,6 +17,13 @@ the input state and entry from their respective prior binders.
 Permission, the PDPT walk, and the rest of the paging walk remain
 outside this equation. The six external step bindings remain open.
 
+Pml4MarkingCalls.calls builds Pml4Walk.Calls whose PAGE-PRESENT,
+ACCESSED-BIT and SET-ACCESSED-BIT are these checked projections. The
+entry-address, permission and PDPT calls stay supplied. Its theorems
+state the #7398 markAccessed and faultReturn projections through the
+pinned PAGE-PRESENT, ACCESSED-BIT and marking write sources, and the
+write through the pinned WM-LOW-64 source.
+
 Native observations use small persistent record objects. They cover
 the generated bit fix, packed-entry fixes, malformed inputs, and
 the stored state returned by the original physical write call.
