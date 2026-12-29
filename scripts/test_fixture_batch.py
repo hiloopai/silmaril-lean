@@ -141,3 +141,12 @@ class FixtureBatchTests(unittest.TestCase):
         self.assertIn("Error 17", result.stderr)
         self.assertTrue((self.root / "sibling").exists())
         self.assertFalse((self.root / "unexpected").exists())
+
+    def test_quint_dry_run_lake_placeholder_is_not_a_prebuild(self):
+        plan = subprocess.check_output(
+            ["make", "-ns", "LAKE=:", "CHECK_JOBS=8", "tla-import-check"],
+            cwd=self.root, text=True,
+        )
+        self.assertIn(": build --wfail", plan)
+        self.assertIn("for suite in Temporal", plan)
+        self.assertNotIn(BATCH, plan)

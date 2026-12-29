@@ -1043,6 +1043,12 @@ tla-acp-source-check:
 override quint-suites := Temporal ServiceCycle ServiceCycleApply ServiceCycleSpecApply \
 	CallSpec CallSpecFair CallFair SqliteFileCommit
 override quint-lean := lean -DautoImplicit=false -DwarningAsError=true
+ifeq ($(CHECK_GROUP_BUILD),:)
+override quint-replay := exec python3 -IS tools/fixture-batch.py $(quint-lean) -- \
+	$(foreach suite,$(quint-suites),tests/semantics/tla-quint/$(suite).lean)
+else
+override quint-replay := for suite in $(quint-suites); do $(quint-lean) "tests/semantics/tla-quint/$$suite.lean"; done
+endif
 
 tla-import-check:
 	$(CHECK_GROUP_BUILD) +Silmaril.Logic.Temporal.TLA.Import.Defs +Silmaril.Logic.Temporal.TLA.Kernel.Thms +Silmaril.Logic.Temporal.TLA.Encoding.Thms +Silmaril.Logic.Temporal.TLA.Elaborator.Thms +Silmaril.Logic.Temporal.TLA.Elaborator.Examples +Silmaril.Logic.Temporal.TLA.SortConstraints.Examples +Silmaril.Logic.Temporal.TLA.SortInference.Examples +Silmaril.ProofFormats.TLA.SurfaceSExp.Defs +Silmaril.Formats.Sqlite.Commit.Thms \
@@ -1056,9 +1062,7 @@ tla-import-check:
 	cd tests/semantics/tla-quint && sha256sum -c SHA256SUMS && sha256sum -c CallFair.sha256
 	$(fixture-env) /bin/sh -ec '\
 		$(quint-lean) --run tests/semantics/tla-quint/Import.lean; \
-		$(if $(filter :,$(CHECK_GROUP_BUILD)),\
-			exec python3 -IS tools/fixture-batch.py $(quint-lean) -- $(addprefix tests/semantics/tla-quint/,$(addsuffix .lean,$(quint-suites))),\
-			for suite in $(quint-suites); do $(quint-lean) "tests/semantics/tla-quint/$$suite.lean"; done)'
+		$(quint-replay)'
 
 .PHONY: arrow-ipc-metadata-check
 arrow-ipc-metadata-check:
