@@ -1522,7 +1522,16 @@ pages: pages-compiler pages-wasm pages-containers pages-elf
 ifneq ($(PAGES_ARCHIVE_ROOT),)
 	# Compress only the worker-to-runner transport to fit the per-file transfer limit.
 	cp build/bin/silmaril-project "$(PAGES_DIR)/.silmaril-project-bin"
-	tar -czf "$(PAGES_ARCHIVE_ROOT)/pages-site.tar.gz" -C "$(PAGES_ARCHIVE_ROOT)" _site
+	# Prefer fast gzip, but retain the original compression if the result
+	# would exceed the worker's 256 MiB output limit.
+	set -eu; archive="$(PAGES_ARCHIVE_ROOT)/pages-site.tar.gz"; \
+	compress='gzip -1'; \
+	if command -v pigz >/dev/null 2>&1; then compress='pigz -1 -p 4'; fi; \
+	tar -cf "$$archive" --use-compress-program="$$compress" -C "$(PAGES_ARCHIVE_ROOT)" _site; \
+	size=$$(wc -c < "$$archive"); \
+	if [ "$$size" -gt $$((256 * 1024 * 1024)) ]; then \
+		tar -czf "$$archive" -C "$(PAGES_ARCHIVE_ROOT)" _site; \
+	fi
 	test ! -d pages-site.tar.gz
 	mv -f "$(PAGES_ARCHIVE_ROOT)/pages-site.tar.gz" pages-site.tar.gz
 endif

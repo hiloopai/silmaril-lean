@@ -78,6 +78,17 @@ class PagesArchiveTest(unittest.TestCase):
             renderer.unlink()
             renderer.symlink_to(shutil.which("true"))
 
+            # A present but failing compressor must not turn into a gzip retry.
+            pigz = root / "pigz"
+            pigz.write_text('#!/bin/sh\necho "$@" > args\necho partial\nexit 1\n')
+            pigz.chmod(0o755)
+            result = subprocess.run(cmd, cwd=root, env=env, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual((root / "args").read_text().split(), ["-1", "-p", "4"])
+            self.assertEqual(archive.read_bytes(), previous)
+            self.assertEqual(list(root.glob(".pages.*")), [])
+            pigz.unlink()
+
             # Simulate tar failing partway through writing the compressed archive.
             tar_cmd = root / "tar"
             tar_cmd.write_text('#!/bin/sh\necho partial > "$2"\nexit 1\n')
@@ -85,6 +96,30 @@ class PagesArchiveTest(unittest.TestCase):
             result = subprocess.run(cmd, cwd=root, env=env, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(archive.read_bytes(), previous)
+            self.assertEqual(list(root.glob(".pages.*")), [])
+
+            # Force the size fallback with a sparse file. Failed recompression
+            # must not install the oversized archive either.
+            tar_cmd.write_text(
+                '#!/bin/sh\n'
+                'echo "$1" >> attempts\n'
+                'if [ "$1" = -cf ]; then\n'
+                '  exec dd if=/dev/null of="$2" bs=1 seek=268435457 2>/dev/null\n'
+                'fi\n'
+                'if [ "$FAIL_FALLBACK" = yes ]; then exit 1; fi\n'
+                'exec "$REAL_TAR" "$@"\n'
+            )
+            result = subprocess.run(cmd, cwd=root, env={**env, "FAIL_FALLBACK": "yes"}, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual((root / "attempts").read_text().splitlines(), ["-cf", "-czf"])
+            self.assertEqual(archive.read_bytes(), previous)
+            self.assertEqual(list(root.glob(".pages.*")), [])
+
+            retry_env = {**env, "REAL_TAR": shutil.which("tar")}
+            result = subprocess.run(cmd, cwd=root, env=retry_env, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with tarfile.open(archive, "r:gz") as tar:
+                self.assertIn("_site/acceptor-runs.json", tar.getnames())
             self.assertEqual(list(root.glob(".pages.*")), [])
             self.assertEqual(sentinel.read_text(), "unmarked")
             self.assertEqual(set(site.rglob("*")), {sentinel.parent, sentinel})
