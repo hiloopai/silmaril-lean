@@ -100,6 +100,27 @@ class LayoutTests(unittest.TestCase):
         self.sample.write_bytes(b"-- \xff")
         self.check("decode")
 
+    def test_worker_read_error_fails_the_scan(self):
+        self.sample.symlink_to("missing")
+        self.check("FileNotFoundError", "Sample.lean")
+
+    def test_collects_errors_across_batches_without_following_directory_links(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+        (outside / "Bad.lean").write_text("axiom forbidden : False")
+        (self.root / "Silmaril/Link").symlink_to(outside, target_is_directory=True)
+        self.check()
+
+        errors = []
+        for i in range(4):
+            directory = self.root / f"Silmaril/Sample/Topic{i}"
+            directory.mkdir(parents=True)
+            for j in range(130):
+                (directory / f"File{j}.lean").touch()
+            (directory / "Bad.lean").write_text(f"import Silmaril.Raw.Other.Topic{i}.Detail")
+            errors.append(f"imports Silmaril.Raw.Other.Topic{i}.Detail from another topic")
+        self.check(*errors)
+
     def test_separate_checks_still_reject(self):
         self.sample.write_text('import Silmaril.Raw.Other.Secret\n'
                                'blake3_pages_def data from_file "payload"\n')

@@ -3,6 +3,7 @@
 Only grep candidates go to stdout (see check-layout.sh).
 """
 
+from concurrent.futures import ProcessPoolExecutor
 import os
 from pathlib import Path
 import re
@@ -34,29 +35,22 @@ def compile_globs(globs):
     return exact, tuple(prefixes)
 
 
-def fail_walk(error):
-    raise error
-
-
 def sources():
-    # Include untracked files. Never let a failed directory read hide a module.
-    for directory, dirs, files in os.walk("Silmaril", onerror=fail_walk):
-        for name in dirs + files:
-            if name.endswith(".lean"):
-                yield os.path.join(directory, name)
+    # Use scandir's type information instead of an extra lstat per directory.
+    # Include untracked files and propagate directory errors as before.
+    stack = ["Silmaril"]
+    while stack:
+        children = []
+        with os.scandir(stack.pop()) as entries:
+            for entry in entries:
+                if entry.name.endswith(".lean"):
+                    yield entry.path
+                if entry.is_dir(follow_symlinks=False):
+                    children.append(entry.path)
+        stack.extend(reversed(children))
 
 
-# Each Silmaril module must match exactly one of these libraries' globs.
-with open("lakefile.toml", "rb") as lakefile:
-    libraries = tomllib.load(lakefile)["lean_lib"]
-libs = {
-    lib["name"]: compile_globs(lib["globs"]) for lib in libraries
-    if lib["name"] in ("Silmaril", "SilmarilSpecTec", "SilmarilSpecTecMeta",
-                       "SilmarilWasiWit", "SilmarilWasmProject", "SilmarilLogicGraphData")
-}
-
-
-def check_owner(path):
+def check_owner(path, libs):
     module = os.path.splitext(path)[0].replace(os.sep, ".")
     owners = [n for n, (exact, prefixes) in libs.items() if module in exact or module.startswith(prefixes)]
     if len(owners) == 1:
@@ -65,46 +59,69 @@ def check_owner(path):
     return 1
 
 
-bad = check_owner("Silmaril.lean")
-pin_files = []
-for path in sources():
-    bad |= check_owner(path)
-    with open(path, "rb") as source:
+def check_source(path):
+    errors = []
+    with open(path, "rb", buffering=0) as source:
         data = source.read()
     # grep -r does not follow links. Keep its original byte-level prefilter.
-    if (b"axiom " in data or b"native_decide" in data) and not os.path.islink(path):
-        sys.stdout.buffer.write(os.fsencode(path) + b"\0")
+    grep = (b"axiom " in data or b"native_decide" in data) and not os.path.islink(path)
     # The standalone pin scan reads every source as text, including non-matches.
     try:
         text = data.decode()
     except UnicodeDecodeError as error:
-        print(f"error: {path}: {error}", file=sys.stderr)
-        bad = 1
+        errors.append(f"error: {path}: {error}")
         text = data.decode(errors="replace")
-    if "blake3_pages_def" in text:
-        pin_files.append(Path(path).absolute())
     # Prefix a newline so the same literal LF anchor works on the first line.
     for dep in PRIVATE_IMPORT.findall("\n" + text):
         if topic(dep) != topic(path.removesuffix(".lean").replace(os.sep, ".")):
-            print(f"{path}: imports {dep} from another topic; import its Thms header instead", file=sys.stderr)
-            bad = 1
+            errors.append(f"{path}: imports {dep} from another topic; import its Thms header instead")
+    return path, errors, grep, "blake3_pages_def" in text
 
-# Lake does not track files read by blake3_pages_def. Recompute their pins
-# with the standalone reference, even for cached modules.
-reference = runpy.run_path("tests/crypto/blake3-paged/reference.py")
-reference["selftest"]()
-bad |= reference["check_pins"](pin_files)
 
-# These Wasm tests can reuse strict builds only while they are proof-only.
-graph, = (lib for lib in libraries if lib["name"] == "WasmIndirectGraphEntryTests")
-directory = Path(graph["srcDir"])
-fixtures = [directory / (root + ".lean") for root in graph["roots"]]
-if set(directory.rglob("*.lean")) != set(fixtures):
-    raise SystemExit(f"error: {directory} fixtures differ from the Lake roots")
-effects = re.compile(r"#\w+|\b(?:IO|unsafe|(?:builtin_)?initialize|run_cmd|run_tac|run_elab|"
-                     r"(?:elab|macro)(?:_rules)?|include_str|include_bytes|dbg_trace|logInfo|"
-                     r"set_option|axiom|native_decide)\b")
-for p in fixtures:
-    if match := effects.search(p.read_text()):
-        raise SystemExit(f"error: {p} uses {match[0]} in a proof-only Lake fixture")
-raise SystemExit(bad)
+def main():
+    # Each Silmaril module must match exactly one of these libraries' globs.
+    with open("lakefile.toml", "rb") as lakefile:
+        libraries = tomllib.load(lakefile)["lean_lib"]
+    libs = {
+        lib["name"]: compile_globs(lib["globs"]) for lib in libraries
+        if lib["name"] in ("Silmaril", "SilmarilSpecTec", "SilmarilSpecTecMeta",
+                           "SilmarilWasiWit", "SilmarilWasmProject", "SilmarilLogicGraphData")
+    }
+    bad = check_owner("Silmaril.lean", libs)
+    pin_files = []
+    # Batch paths, not file contents. Consume results in walk order so only
+    # the parent writes diagnostics and the NUL-delimited stream for grep.
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        for path, errors, candidate, pin in pool.map(check_source, sources(), chunksize=128):
+            bad |= check_owner(path, libs)
+            for error in errors:
+                print(error, file=sys.stderr)
+                bad = 1
+            if candidate:
+                sys.stdout.buffer.write(os.fsencode(path) + b"\0")
+            if pin:
+                pin_files.append(Path(path).absolute())
+
+    # Lake does not track files read by blake3_pages_def. Recompute their pins
+    # with the standalone reference, even for cached modules.
+    reference = runpy.run_path("tests/crypto/blake3-paged/reference.py")
+    reference["selftest"]()
+    bad |= reference["check_pins"](pin_files)
+
+    # These Wasm tests can reuse strict builds only while they are proof-only.
+    graph, = (lib for lib in libraries if lib["name"] == "WasmIndirectGraphEntryTests")
+    directory = Path(graph["srcDir"])
+    fixtures = [directory / (root + ".lean") for root in graph["roots"]]
+    if set(directory.rglob("*.lean")) != set(fixtures):
+        raise SystemExit(f"error: {directory} fixtures differ from the Lake roots")
+    effects = re.compile(r"#\w+|\b(?:IO|unsafe|(?:builtin_)?initialize|run_cmd|run_tac|run_elab|"
+                         r"(?:elab|macro)(?:_rules)?|include_str|include_bytes|dbg_trace|logInfo|"
+                         r"set_option|axiom|native_decide)\b")
+    for p in fixtures:
+        if match := effects.search(p.read_text()):
+            raise SystemExit(f"error: {p} uses {match[0]} in a proof-only Lake fixture")
+    raise SystemExit(bad)
+
+
+if __name__ == "__main__":
+    main()
