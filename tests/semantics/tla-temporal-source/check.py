@@ -2,11 +2,13 @@
 """Check parsed flexible quantification, action composition, guarantees, ENABLED, WF, SF and \\AA under INSTANCE, LiveHourClock and pinned cache theorems."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -391,24 +393,22 @@ def main():
         cwd=ROOT,
         check=True,
     )
-    for fixture in ("Flexible", "ActionComposition", "Guarantees", "EnabledReplay", "FairnessReplay",
-                    "StrongFairnessReplay", "UniversalReplay"):
-        staging["run_lean"](lake, str(HERE / f"{fixture}.lean"))
-    with tempfile.TemporaryDirectory(prefix="silmaril-tla-temporal-") as temporary:
+
+    def check_staged(temporary, log):
         for path, digest in files.items():
             staging["download"](
                 f"{staging['RAW']}/{path}", Path(temporary) / Path(path).name, digest
             )
         staging["run_lean"](
             lake, str(HERE / "LiveHourClock.lean"),
-            SILMARIL_TLA_LIVE_CLOCK_FIXTURES=temporary,
+            SILMARIL_TLA_LIVE_CLOCK_FIXTURES=temporary, stdout=log,
         )
         memory["stage_write_through_cache_sources"](staging, Path(temporary))
         predicates = HERE.parent / "tla-named-functions"
         staging["run_lean"](
             lake, f"--root={predicates}", "-o", str(Path(temporary) / "CachePredicates.olean"),
             str(predicates / "CachePredicates.lean"),
-            SILMARIL_TLA_VMEM_FIXTURES=temporary,
+            SILMARIL_TLA_VMEM_FIXTURES=temporary, stdout=log,
         )
         lean_path = os.pathsep.join(filter(None, (temporary, os.environ.get("LEAN_PATH"))))
         for fixture in ("InstanceReplay", "WriteThroughCacheEnqueue", "WriteThroughCacheRefinement"):
@@ -418,8 +418,24 @@ def main():
             staging["run_lean"](
                 lake, *output, str(HERE / f"{fixture}.lean"),
                 LEAN_PATH=lean_path,
-                SILMARIL_TLA_MEMORY_FIXTURES=temporary,
+                SILMARIL_TLA_MEMORY_FIXTURES=temporary, stdout=log,
             )
+
+    with tempfile.TemporaryDirectory(prefix="silmaril-tla-temporal-") as temporary:
+        # These seven fixtures read only the checkout. Overlap them with the
+        # staged replay chain, keeping its olean dependencies and log in order.
+        with tempfile.TemporaryFile() as log:
+            try:
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    staged = pool.submit(check_staged, temporary, log)
+                    for fixture in ("Flexible", "ActionComposition", "Guarantees", "EnabledReplay",
+                                    "FairnessReplay", "StrongFairnessReplay", "UniversalReplay"):
+                        staging["run_lean"](lake, str(HERE / f"{fixture}.lean"))
+                    staged.result()
+            finally:
+                log.seek(0)
+                shutil.copyfileobj(log, sys.stdout.buffer)
+                sys.stdout.flush()
         if args.sany or args.tlc:
             classes = staging["build_sany"](Path(temporary))
             if args.sany:

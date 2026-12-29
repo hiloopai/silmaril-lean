@@ -58,7 +58,7 @@ IN_PLACE = {
 }
 
 
-def run_lean(lake, *args, **fixtures):
+def run_lean(lake, *args, stdout=None, **fixtures):
     # Full checks have already resolved the root environment. Let Lake itself
     # compose the search path for replays importing freshly staged oleans.
     launcher = [lake, "env"]
@@ -66,7 +66,7 @@ def run_lean(lake, *args, **fixtures):
         launcher = [sys.executable, "-IS", str(ROOT / "tools/fixture-env.py")]
     subprocess.run(
         [*launcher, "lean", "-DautoImplicit=false", "-DwarningAsError=true", *args],
-        cwd=ROOT, env={**os.environ, **fixtures}, check=True,
+        cwd=ROOT, env={**os.environ, **fixtures}, stdout=stdout, check=True,
     )
 
 
