@@ -668,6 +668,14 @@ ifneq ($(filter-out 4 5 6 7,$(CHECK_JOBS)),)
 # explicit thread budget alone.
 ifeq ($(CHECK_GROUP_BUILD),:)
 export LEAN_NUM_THREADS ?= 2
+# Lake checks pinned dependencies with git diff. At eight or more slots,
+# avoid a second pool of stat workers per diff. Keep every file check
+# and leave caller-supplied Git config vectors untouched.
+ifeq ($(filter GIT_CONFIG_COUNT GIT_CONFIG_KEY_% GIT_CONFIG_VALUE_% GIT_CONFIG_PARAMETERS,$(.VARIABLES)),)
+export GIT_CONFIG_COUNT := 1
+export GIT_CONFIG_KEY_0 := core.preloadIndex
+export GIT_CONFIG_VALUE_0 := false
+endif
 endif
 CHECK_RUNTIME_GROUPS += check-runtime-sqlite check-runtime-formats check-runtime-temporal
 CHECK_INTEGRATION_GROUPS += check-integrations-leaf
