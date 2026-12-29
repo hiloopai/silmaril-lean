@@ -602,9 +602,15 @@ CHECK_GROUP_BUILD = $(LAKE) build --wfail
 # checks can still share setup within each series. Always run a fresh Lean
 # for each file in order, leaving host-side follow-ups outside Lake.
 override fixture-env = $(LAKE) env
+override leaf-lake = LAKE="$(LAKE)"
 ifeq ($(CHECK_GROUP_BUILD),:)
 ifneq ($(SILMARIL_FIXTURE_ENV),)
 override fixture-env = python3 -IS tools/fixture-env.py
+# The ledger pins the leaf drivers byte for byte. Use their LAKE hook
+# only when no caller-supplied search path needs Lake's composition.
+ifeq ($(origin LEAN_PATH),undefined)
+override leaf-lake = SILMARIL_LEAF_LAKE="$(LAKE)" LAKE="$(CURDIR)/tools/sqlite-leaf-lake.py"
+endif
 endif
 fixture-kind = $(if $(filter $(2),$(CHECK_TARGETS)),$(if $(5),hook,lean))
 fixture-command = $(if $(filter $(2),$(CHECK_TARGETS)),$(call fixture-lean,$(1),$(4));)
@@ -1189,9 +1195,9 @@ ifneq ($(filter check-integrations-leaf,$(MAKECMDGOALS)),)
 check-integrations-leaf:
 	$(call group-mark,start)
 endif
-	$(if $(filter Silmaril +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tools/sqlite-pure-leaf/check.py)
-	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-leaf-bundle/check.py)
-	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Dasl.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-leaf-bundle/dasl.py --linked-only --out .lake/sqlite-leaf-bundle/dasl-check)
+	$(if $(filter Silmaril +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose,$(CHECK_TARGETS)),$(leaf-lake) $(PYTHON) -I tools/sqlite-pure-leaf/check.py)
+	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Thms,$(CHECK_TARGETS)),$(leaf-lake) $(PYTHON) -IB tools/sqlite-leaf-bundle/check.py)
+	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Dasl.%,$(CHECK_TARGETS)),$(leaf-lake) $(PYTHON) -IB tools/sqlite-leaf-bundle/dasl.py --linked-only --out .lake/sqlite-leaf-bundle/dasl-check)
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Canonical.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-canonical-pure/replay.py)
 	$(if $(filter Silmaril +Silmaril.Elf.Corpus.SqliteTranslationRecord.%,$(CHECK_TARGETS)),$(PYTHON) -I scripts/check-sqlite-translation-record.py)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-lemon-wasm)

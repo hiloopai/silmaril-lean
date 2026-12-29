@@ -72,6 +72,47 @@ fixtures:
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout.splitlines(), expected)
 
+    def test_pinned_leaf_launcher(self):
+        self.tool("custom-lake", '''
+            test "$LAKE" = custom-lake
+            echo "lake $*"
+            if [ "$1" = build ]; then exit 17; fi
+        ''')
+        self.tool("lean", '''
+            test -z "$SILMARIL_FIXTURE_ENV$SILMARIL_LEAF_LAKE"
+            echo "$LEAN_PATH|$SILMARIL_REPLAY_MODULE|$*"
+            exit 19
+        ''')
+        snapshot = self.root / "lake.json"
+        snapshot.write_text('[{"LEAN_PATH":"workspace:toolchain"},[]]')
+        env = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}",
+                   SILMARIL_FIXTURE_ENV=str(snapshot), SILMARIL_LEAF_LAKE="custom-lake",
+                   LAKE=str(ROOT / "tools/sqlite-leaf-lake.py"), SILMARIL_REPLAY_MODULE="Test",
+                   LEAN_PATH="scratch dir")
+        build = subprocess.run([env["LAKE"], "build", "--wfail", "proof"], env=env,
+                               text=True, capture_output=True)
+        self.assertEqual(build.returncode, 17, build.stderr)
+        self.assertEqual(build.stdout, "lake build --wfail proof\n")
+        replay = subprocess.run([env["LAKE"], "env", "lean", "-DwarningAsError=true", "Replay.lean"],
+                                env=env, text=True, capture_output=True)
+        self.assertEqual(replay.returncode, 19, replay.stderr)
+        self.assertEqual(replay.stdout, "workspace:toolchain:scratch dir|Test|-DwarningAsError=true Replay.lean\n")
+
+    def test_leaf_setup_only_in_prebuilt_groups_without_a_custom_path(self):
+        env = os.environ.copy()
+        env.pop("LEAN_PATH", None)
+        env.pop("SILMARIL_FIXTURE_ENV", None)
+
+        def plan(*args):
+            return subprocess.check_output(
+                ["make", "-n", "check-integrations-leaf", "CHECK_JOBS=8", "CHECK_TARGETS=Silmaril",
+                 *args], cwd=ROOT, env=env, text=True)
+
+        shared = ("CHECK_GROUP_BUILD=:", "SILMARIL_FIXTURE_ENV=snapshot")
+        self.assertEqual(plan(*shared).count("sqlite-leaf-lake.py"), 3)
+        for args in [(), (shared[0],), (shared[1],), (*shared, "LEAN_PATH=custom")]:
+            self.assertNotIn("sqlite-leaf-lake.py", plan(*args))
+
     def test_nested_checks_reuse_their_strict_prebuild(self):
         def plan(*args):
             output = subprocess.check_output(["make", "--no-print-directory", *args], cwd=ROOT, text=True)
