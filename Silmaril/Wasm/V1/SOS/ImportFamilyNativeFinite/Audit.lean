@@ -1,6 +1,7 @@
 module
 public import Silmaril.Wasm.V1.SOS.ImportFamilyNativeFinite.Thms
 namespace Silmaril.Wasm.V1.SOS.ImportFamilyNativeFinite
+#print axioms generic_pending_step_iff
 #print axioms pending_callout
 #print axioms parked_step_iff
 #print axioms parked_next
