@@ -1,6 +1,8 @@
 module
 
-public import Silmaril.Wasm.Wax.Full.Decompile.Sections.Declarations.Defs
+public import Silmaril.Wasm.Wax.Full.Decompile.Sections.Declarations.Exports.Defs
+import Silmaril.Proofs.Wasm.Wax.Full.Decompile.Sections.Declarations.Exports.Index
+import Silmaril.Wasm.Binaryen.Exe.EncodeExportsThms
 import Silmaril.Wasm.Wax.Full.Decompile.Param.MemPlainBytes.Thms
 import Silmaril.Wasm.Binaryen.Exe.EncodeGlobalsThms
 
@@ -8,7 +10,7 @@ namespace Silmaril.Proofs.Wasm.Wax.Full.Decompile.Sections.Declarations
 
 open Silmaril.Wasm.Wax.Full.Decompile.Sections.Declarations
 open Silmaril.Wasm.Wax.Full.Decompile.Param.MemPlain
-open Silmaril.Wasm.Binaryen.Exe
+open Silmaril.Wasm.Binaryen.Exe hiding exportBytes
 
 variable (ms : List Wasm.MemoryType) (gs : List Cell)
 
@@ -76,5 +78,48 @@ public theorem encode_iff (hv : ∀ mt ∈ ms, mt.Valid) (bs : List UInt8) :
       Except.ok (ε := String) (header ++ a ++ b) = .ok bs) ↔ _
   simp only [section_ok, and_assoc, exists_and_left, exists_eq_left', Except.ok.injEq, Fits, bytes]
   simp [eq_comm]
+
+private theorem writerExports (es : List Wasm.Export) :
+    encodeModule? { core ms gs with exports := es } = (do
+      let me ← encVec encMemory ms
+      let gl ← encVec encGlobal (gs.map Cell.global)
+      let ex ← encVec encExport es
+      let a ← encSection 5 ms.length me
+      let b ← encSection 6 gs.length gl
+      let c ← encSection 7 es.length ex
+      pure (header ++ a ++ b ++ c)) := by
+  have eq (a b c : List UInt8) : header ++ a ++ b ++ c =
+      header ++ [] ++ [] ++ [] ++ [] ++ a ++ [] ++ b ++ c ++ [] ++ [] ++ [] ++ [] ++ [] := by simp
+  simp only [encodeModule?, encodeModuleWith?, core, List.length_map]
+  conv => rhs; enter [2, me, 2, gl, 2, ex, 2, a, 2, b, 2, c]; rw [eq]
+  with_unfolding_all rfl
+
+private theorem splitWriter (es : List Wasm.Export) (bs : List UInt8) :
+    encodeModule? { core ms gs with exports := es } = .ok bs ↔
+      ∃ pre post, encodeModule? (core ms gs) = .ok pre ∧
+        (encVec encExport es >>= encSection 7 es.length) = .ok post ∧ bs = pre ++ post := by
+  rw [writerExports, writer]
+  simp only [bind_ok, pure, Except.pure, Except.ok.injEq]
+  constructor
+  · rintro ⟨me, hm, gl, hg, ex, he, a, ha, b, hb, c, hc, rfl⟩
+    exact ⟨_, _, ⟨me, hm, gl, hg, a, ha, b, hb, rfl⟩, ⟨ex, he, hc⟩, rfl⟩
+  · rintro ⟨_, _, ⟨me, hm, gl, hg, a, ha, b, hb, rfl⟩, ⟨ex, he, hc⟩, rfl⟩
+    exact ⟨me, hm, gl, hg, ex, he, a, ha, b, hb, _, hc, rfl⟩
+
+public theorem exportEncode_iff (slots : List Slot) (hv : ∀ mt ∈ ms, mt.Valid) (bs : List UInt8) :
+    encodeModule? (exportCore ms slots) = .ok bs ↔
+      ExportFits ms slots ∧ bs = exportBytes ms slots := by
+  have hnames : (∀ e ∈ exportList slots, e.name.utf8ByteSize < 2^32) ↔
+      (∀ n ∈ names slots, n.utf8ByteSize < 2^32) := by
+    rw [← exportNames slots 0]
+    simp
+  rw [exportCore, splitWriter]
+  simp only [encode_iff _ _ hv, exportSection_eq_ok, hnames, ExportFits,
+    exportBytes]
+  constructor
+  · rintro ⟨_, _, ⟨hf, rfl⟩, ⟨hn, hl, rfl⟩, rfl⟩
+    exact ⟨⟨hf, hn, hl⟩, rfl⟩
+  · rintro ⟨⟨hf, hn, hl⟩, rfl⟩
+    exact ⟨_, _, ⟨hf, rfl⟩, ⟨hn, hl, rfl⟩, rfl⟩
 
 end Silmaril.Proofs.Wasm.Wax.Full.Decompile.Sections.Declarations
