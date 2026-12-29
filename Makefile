@@ -531,15 +531,22 @@ ecmascript-differential:
 html-browser-conformance:
 	LAKE="$(LAKE)" tests/parse/html-browser-conformance/run.sh
 
-.PHONY: check-source check-source-layout check-source-aux
+# Keep each validator with its regressions, but let independent read-only
+# suites use spare Make job slots. No nested pool or extra job budget.
+override source-suites := check-source-frontier check-source-schema check-source-wasm check-source-mode
+.PHONY: check-source check-source-layout check-source-aux $(source-suites)
+check-source-aux: $(source-suites)
+
 check-source-layout:
 	$(call group-mark,start,check-source)
 	scripts/check-layout.sh
 
-check-source-aux:
+check-source-frontier:
 	$(PYTHON) -B tests/acl2/check_dependencies.py
 	$(PYTHON) -B tools/acl2-x86isa/check_frontier_dependencies.py
 	$(PYTHON) -B tests/acl2/check_frontier_dependencies.py
+
+check-source-schema:
 	$(PYTHON) -I tools/acl2-x86isa/check_closure_dependencies.py
 	$(PYTHON) -I tests/acl2/check_closure_dependencies.py
 	$(PYTHON) -I tests/acl2/check_logical_schema.py
@@ -548,6 +555,8 @@ check-source-aux:
 		$(PYTHON) -I tests/acl2/check_segment_interval.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_step.py
 	$(PYTHON) -B tests/acl2/check_x86_step.py
+
+check-source-wasm:
 	$(PYTHON) -I scripts/check-wasm-spec.py
 	$(PYTHON) -I scripts/check-wasm-checkers.py
 	node examples/wasm-checkers/test-lrat.mjs
@@ -568,6 +577,8 @@ check-source-aux:
 		$(PYTHON) -I tests/acl2/check_translation_key_inputs.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_status_accessors.py --compare
 	$(PYTHON) -B tests/acl2/check_status_accessors.py
+
+check-source-mode:
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispatch.Tests,$(CHECK_TARGETS)), \
 		$(PYTHON) -I tools/acl2-x86isa/check_address_mode_dispatch.py && \
 		$(PYTHON) -I tests/acl2/check_address_mode_dispatch.py)
@@ -638,15 +649,15 @@ EXPLORER_EVIDENCE_ROOTS := CompilesToExamples.CompactLayout.Checks \
 	Silmaril.Project.Shapes.CompilesTo.Explorer.Thms
 FIELD_CAST_TARGET := +Silmaril.Compiler.C.Sem.C2Activation.Defs
 EXPLORER_CHECK := $(filter cexplorer-export CompilesToExamples $(addprefix +,$(EXPLORER_EVIDENCE_ROOTS)),$(CHECK_TARGETS))
-# Use spare group slots in narrow scopes. The full suite runs Explorer units
-# with its evidence check and keeps the source checks in a single slot.
+# The full suite runs Explorer units with its evidence check. Gate each
+# auxiliary suite on layout there, not just their aggregate target.
 ifeq ($(CHECK_SOURCE_SET),proof)
 check-source: check-source-layout
 	@echo 'Scoped proof PR: no auxiliary source or process inputs changed.'
 else ifneq ($(EXPLORER_CHECK),)
 check-source: check-source-aux
 	$(call group-mark,end)
-check-source-aux: check-source-layout
+$(source-suites): check-source-layout
 else
 check-source: check-source-layout check-source-aux compiler-explorer-unit-check
 endif
