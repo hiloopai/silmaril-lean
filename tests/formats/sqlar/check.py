@@ -1,4 +1,5 @@
 """Black-box contract tests. No imports from the adapter or generated expectations."""
+from concurrent.futures import ProcessPoolExecutor
 import contextlib
 import hashlib
 import json
@@ -1536,23 +1537,25 @@ def standalone():
         assert os.readlink(Path(root, "folder/link")) == "binary"
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    os.chdir(tmp)
-    os.umask(0o022)
-    fixture()
+def snapshots():
     frame_handoff()
-    Path("receipt").mkdir()
-    with contextlib.chdir("receipt"):
-        completion_record()
     native_matrix()
+
+
+def edits():
     replay_matrix()
     edit_mismatch()
     put_matrix()
     put_peer()
     source_peer()
     framed_sources()
-    operation_matrix()
     one_file()
+
+
+def extraction():
+    Path("receipt").mkdir()
+    with contextlib.chdir("receipt"):
+        completion_record()
     Path("prefix").mkdir()
     with contextlib.chdir("prefix"):
         flat_prefix()
@@ -1574,10 +1577,39 @@ with tempfile.TemporaryDirectory() as tmp:
     Path("link-loop").mkdir()
     with contextlib.chdir("link-loop"):
         mixed_link(multiple=True)
+
+
+def operations():
+    operation_matrix()
     refusals()
     malformed()
     if SQLAR:
         standalone()
+
+
+def run_group(seed, group):
+    global COUNT
+    COUNT = 0
+    os.umask(0o022)
+    work = shutil.copytree(seed, seed.with_name(group.__name__), symlinks=True)
+    with contextlib.chdir(work):
+        group()
+    return COUNT
+
+
+if __name__ == "__main__":
+    os.umask(0o022)
+    with tempfile.TemporaryDirectory() as tmp:
+        seed = Path(tmp).resolve() / "seed"
+        seed.mkdir()
+        with contextlib.chdir(seed):
+            fixture()
+        # Isolate cwd, SQLite sidecars and fault-injection shims. Keep dependent
+        # cases together (e.g. refusals uses dst, malformed uses sandbox).
+        groups = (snapshots, edits, extraction, operations)
+        with ProcessPoolExecutor(max_workers=len(groups)) as pool:
+            checks = [pool.submit(run_group, seed, group) for group in groups]
+            COUNT += sum(check.result() for check in checks)
     print(f"SQLAR passed {COUNT} process checks (SQLite shell" +
           (" and standalone sqlar" if SQLAR else "") +
           f", runtime SQLite {sqlite3.sqlite_version}, zlib {zlib.ZLIB_RUNTIME_VERSION})")
