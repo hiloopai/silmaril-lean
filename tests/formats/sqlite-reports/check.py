@@ -1,4 +1,5 @@
 """Compare SQL rows on closed temporary files against the vendored SQLite ELF pair."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -20,6 +21,20 @@ MISSING = "row 1 missing from index ix"
 DUP = "non-unique entry in index ix"
 COUNT = "wrong # of entries in index ix"
 M = "CREATE TABLE m(x INTEGER,y INTEGER CHECK(y>0));"
+
+
+def check_cases(cases, check):
+    """Keep both modes and every budget for a closed database in one worker."""
+    if int(os.environ.get("CHECK_JOBS", "1")) < 8:
+        return sum(check(case) for case in cases)
+    # Join each wave before starting more databases. Consume results in case
+    # order so a failure propagates before the next wave or the final controls.
+    workers = 4
+    comparisons = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for start in range(0, len(cases), workers):
+            comparisons += sum(pool.map(check, cases[start:start + workers]))
+    return comparisons
 
 
 def compare(tmp):
@@ -142,8 +157,9 @@ def compare(tmp):
     assert tree.stat().st_size > 2 * 1024
     cases.append((tree, "m", [CHECK] * 3, [CHECK] * 3))
 
-    comparisons = 0
-    for path, table, quick, full in cases:
+    def check_case(case):
+        path, table, quick, full = case
+        comparisons = 0
         for mode, expected in zip(MODES, (quick, full)):
             total = len(expected) + int(path in (shared, shared_clean_rows))
             assert oracle(path, mode, MAX) == {"rows": expected or ["ok"]}, (path, mode)
@@ -168,6 +184,9 @@ def compare(tmp):
                 assert got == want, (path.name, mode, arg, got, want)
                 comparisons += 1
             assert native(path, mode, ["short"]) == [{"exhausted": path.stat().st_size}]
+        return comparisons
+
+    comparisons = check_cases(cases, check_case)
 
     unordered = build("unordered", M + """
         CREATE INDEX ix ON m(y DESC); INSERT INTO m VALUES (1,1),(2,2),(3,3);""",
