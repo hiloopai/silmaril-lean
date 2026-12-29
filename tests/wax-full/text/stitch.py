@@ -52,6 +52,7 @@ Checks, each failing the run:
    exactly where expected; the candidate gives exactly its resource-exit line, or, for
    the 13-input conjunction, accepts with the reference's stitched output.
 """
+from concurrent.futures import ThreadPoolExecutor
 import itertools
 import os
 import re
@@ -435,8 +436,8 @@ REFERENCE_NONCOMMUTING = {
 }
 
 
-def run(*args, stdin=None):
-    return subprocess.run(args, capture_output=True, text=True, input=stdin)
+def run(*args, stdin=None, env=None):
+    return subprocess.run(args, capture_output=True, text=True, input=stdin, env=env)
 
 
 def strip_comments(text):
@@ -557,7 +558,9 @@ def normalize(wasm_tools, text, d, what):
     r = run(wasm_tools, "parse", src, "-o", wasm)
     if r.returncode != 0 or not os.path.isfile(wasm):
         raise Failure(f"{what}: wasm-tools parse failed (exit {r.returncode}): {first_line(r)}")
-    r = run(wasm_tools, "validate", "--features", "all", wasm)
+    # Like harness.py, parallelize across fixtures, not functions in a tiny module.
+    r = run(wasm_tools, "validate", "--features", "all", wasm,
+            env={"RAYON_NUM_THREADS": "1", **os.environ})
     if r.returncode != 0:
         raise Failure(f"{what}: wasm-tools validate failed: {first_line(r)}")
     r = run(wasm_tools, "print", wasm)
@@ -682,7 +685,7 @@ def limits(wax, wasm_tools, cand, fail):
                 fail(f"{name}: {e}")
 
 
-def check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, seen_rejects):
+def check_fixture(fx, vars_, wax, wasm_tools, cand, report, fail, seen_noncommuting, seen_rejects):
     path = DIR + fx
     with tempfile.TemporaryDirectory() as d:
         r = invoke("reference", wax, path, ["-f", "wat", "--unfold"], d, "rw", False)
@@ -695,7 +698,7 @@ def check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, see
             elif c.kind != "unsupported" or c.line != EXPECT_GAP[fx]:
                 fail(f"{fx}: expected exactly {EXPECT_GAP[fx]!r}, got {c.kind}: {c.line!r}")
             else:
-                print(f"{fx}: reference rejects; candidate unsupported (known gap)")
+                report(f"{fx}: reference rejects; candidate unsupported (known gap)")
         elif r.kind != "accept":
             fail(f"{fx}: the reference rejects ({r.detail}); only EXPECT_GAP fixtures may")
             return
@@ -706,12 +709,12 @@ def check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, see
             elif c.kind != "unsupported" or c.line != EXPECT_UNSUPPORTED[fx]:
                 fail(f"{fx}: expected exactly {EXPECT_UNSUPPORTED[fx]!r}, got {c.kind}: {c.line!r}")
             else:
-                print(f"{fx}: reference accepts; candidate unsupported (expected)")
+                report(f"{fx}: reference accepts; candidate unsupported (expected)")
         elif c.kind != "accept":
             fail(f"{fx}: the reference accepts, the candidate gives {c.kind}: {c.line!r}")
             return
         else:
-            print(f"{fx}: both accept without -D")
+            report(f"{fx}: both accept without -D")
         r_w = r.text if r.kind == "accept" else None
         c_w = c.text if c.kind == "accept" else None
         if r_w is not None and c_w is not None:
@@ -724,7 +727,7 @@ def check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, see
             elif not same:
                 fail(f"{fx}: the unresolved Wax WAT differs from the reference's in its token sequence")
             else:
-                print(f"{fx}: unresolved Wax WAT has the reference's tokens, in order")
+                report(f"{fx}: unresolved Wax WAT has the reference's tokens, in order")
         for bits in itertools.product([False, True], repeat=len(vars_)):
             rho = dict(zip(vars_, bits))
             key = ",".join(f"{v}={int(b)}" for v, b in rho.items())
@@ -734,7 +737,7 @@ def check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, see
             if rd.kind == "reject" and cd.kind == "reject":
                 seen_rejects.add((fx, key))
                 if (fx, key) in EXPECT_BOTH_REJECT:
-                    print(f"{fx} [{key}]: both reject (pinned)")
+                    report(f"{fx} [{key}]: both reject (pinned)")
                 else:
                     fail(f"{fx} [{key}]: both reject; pin it in EXPECT_BOTH_REJECT if intended")
                 continue
@@ -747,7 +750,7 @@ def check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, see
             if n_rd != n_cd:
                 fail(f"{fx} [{key}]: candidate -D output differs from the reference's")
             if r_w is None:
-                print(f"{fx} [{key}]: -D outputs agree")
+                report(f"{fx} [{key}]: -D outputs agree")
                 continue
             n_rs = normalize(wasm_tools, stitched(r_w, rho), d, f"{fx} [{key}] reference stitched")
             commutes = n_rs == n_rd
@@ -760,10 +763,10 @@ def check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, see
                     fail(f"{fx} [{key}]: the reference does not commute, but not as listed: "
                          f"expected {in_stitched!r} stitched and {in_specialized!r} under -D")
                 else:
-                    print(f"{fx} [{key}]: reference does not commute (known: {reason}; "
-                          f"{in_stitched} vs {in_specialized})")
+                    report(f"{fx} [{key}]: reference does not commute (known: {reason}; "
+                           f"{in_stitched} vs {in_specialized})")
             elif commutes:
-                print(f"{fx} [{key}]: reference commutes")
+                report(f"{fx} [{key}]: reference commutes")
             else:
                 fail(f"{fx} [{key}]: the reference's stitched output resolved under {key} "
                      "differs from its -D compile; list it in REFERENCE_NONCOMMUTING with a reason")
@@ -773,9 +776,9 @@ def check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, see
                     fail(f"{fx} [{key}]: candidate's stitched output resolved under {key} "
                          "differs from the reference's (valid but different selection?)")
                 else:
-                    print(f"{fx} [{key}]: stitched outputs agree; -D outputs agree")
+                    report(f"{fx} [{key}]: stitched outputs agree; -D outputs agree")
             else:
-                print(f"{fx} [{key}]: -D outputs agree")
+                report(f"{fx} [{key}]: -D outputs agree")
 
 
 def main():
@@ -787,12 +790,31 @@ def main():
         ok = False
         print("FAIL " + msg)
 
-    seen_noncommuting, seen_rejects = set(), set()
-    for fx, vars_ in FIXTURES.items():
+    def run_fixture(fx):
+        # Each fixture owns its scratch directory. Keep diagnostics and coverage
+        # local too, including anything recorded before a tool failure.
+        messages = []
+        noncommuting, rejects = set(), set()
+
+        def report(msg):
+            messages.append((print, msg))
+
+        def reject(msg):
+            messages.append((fail, msg))
+
         try:
-            check_fixture(fx, vars_, wax, wasm_tools, cand, fail, seen_noncommuting, seen_rejects)
+            check_fixture(fx, FIXTURES[fx], wax, wasm_tools, cand, report, reject, noncommuting, rejects)
         except Failure as e:
-            fail(f"{fx}: {e}")
+            reject(f"{fx}: {e}")
+        return messages, noncommuting, rejects
+
+    seen_noncommuting, seen_rejects = set(), set()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for messages, noncommuting, rejects in pool.map(run_fixture, FIXTURES):
+            for emit, msg in messages:
+                emit(msg)
+            seen_noncommuting.update(noncommuting)
+            seen_rejects.update(rejects)
     check_rejected(wax, cand, fail)
     check_form_rejected(wax, wasm_tools, cand, fail)
     limits(wax, wasm_tools, cand, fail)

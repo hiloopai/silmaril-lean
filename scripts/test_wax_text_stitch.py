@@ -5,12 +5,16 @@ the result (accept, reject, unsupported with its exact line) or raises `Failure`
 signal, an undocumented exit code, a success without a newly written output (a stale
 file from an earlier run included), or a candidate diagnostic that is not exactly one
 `unsupported (…)` / `error: …` line on standard error."""
+from contextlib import redirect_stdout
 import importlib.util
+import io
 import os
 import pathlib
 import stat
 import tempfile
+import threading
 import unittest
+from unittest.mock import patch
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location(
@@ -94,6 +98,36 @@ class InvokeTests(Fakes):
         self.assertEqual(self.invoke("ref_reject", candidate=False).kind, "reject")
         with self.assertRaisesRegex(stitch.Failure, "undocumented exit code 1"):
             self.invoke("ref_exit1", candidate=False)
+
+
+class FixtureTests(unittest.TestCase):
+    def test_ordered_failures_and_coverage(self):
+        second = threading.Event()
+
+        def check(fx, variables, wax, wasm_tools, cand, report, fail, noncommuting, rejects):
+            if fx == "first":
+                self.assertTrue(second.wait(timeout=10))
+                report("before failure")
+                noncommuting.add((fx, "p=0"))
+                raise stitch.Failure("bad output")
+            rejects.add((fx, "q=1"))
+            fail("wrong verdict")
+            second.set()
+
+        output = io.StringIO()
+        with (
+            patch.multiple(stitch, FIXTURES={"first": ["p"], "second": ["q"]},
+                           check_fixture=check, REJECTED={}, FORM_REJECTED={}, LIMITS=[],
+                           REFERENCE_NONCOMMUTING={("first", "p=0"): None},
+                           EXPECT_BOTH_REJECT={("second", "q=1")}),
+            patch("sys.argv", ["stitch.py", "wax", "wasm-tools", "candidate"]),
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as exit_status,
+        ):
+            stitch.main()
+        self.assertEqual(exit_status.exception.code, 1)
+        self.assertEqual(output.getvalue().splitlines(), [
+            "before failure", "FAIL first: bad output", "FAIL wrong verdict"])
 
 
 class LimitsTests(Fakes):
