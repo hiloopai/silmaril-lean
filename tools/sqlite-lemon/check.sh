@@ -42,7 +42,8 @@ tool=tools/sqlite-lemon
 fixtures=tests/formats/sqlite-lemon
 receipt=$tool/pins.json
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# Join the other profile before cleanup even if the foreground check fails.
+trap 'wait; rm -rf "$tmp"' EXIT
 
 pins=$(python3 - "$receipt" <<'PYJSON'
 import json
@@ -340,8 +341,25 @@ check_source() {
 "$source_checker"
 "$checker"
 
-compare sqlite-default "$grammar" 0
-compare sqlite-extended "$grammar" 0 "${extended_macros[@]}"
+if (( push_checks && ! ${#control_output[@]} )); then
+  # Overlap the two out-of-tree SQLite builds, sharing only pinned inputs
+  # and tools. Keep stdout in profile order and --emit-control writes serial.
+  (
+    mkdir "$tmp/extended"
+    ln -s ../{sqlite,lemon,lempar.c,export} "$tmp/extended/"
+    tmp=$tmp/extended
+    compare sqlite-extended "$grammar" 0 "${extended_macros[@]}"
+  ) > "$tmp/extended.log" &
+  extended_pid=$!
+  compare sqlite-default "$grammar" 0
+  status=0
+  wait "$extended_pid" || status=$?
+  cat "$tmp/extended.log"
+  if (( status )); then exit "$status"; fi
+else
+  compare sqlite-default "$grammar" 0
+  compare sqlite-extended "$grammar" 0 "${extended_macros[@]}"
+fi
 compare precedence "$fixtures"/fixtures/lemon-precedence.y 0
 compare lalr-merge "$fixtures"/fixtures/lemon-lalr-merge.y 3
 compare lookup "$fixtures"/fixtures/lemon-lookup.y 0
