@@ -143,19 +143,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Two independent lists per runner at most. Keep fixed server ports disjoint:
-          # snapshot and provenance both use 8798, logic and containers both use 8803.
+          # At most two lists per runner, with disjoint ports. On languages, keep
+          # tests using 8797–8799 in one list, opposite wasm_languages (8801) and
+          # acceptor_runs (8811). Keep logic and containers (both 8803) together.
           # Run timing gates, range_cache (PID-derived port) and corpus (creates
           # fixtures in the served site) alone, after joining both lists.
           - group: shell
             tests: snapshot
             alongside: wasm_cfg_variants shell
-            serial: wasm_cfg range_cache interaction-performance
+            serial: interaction-performance
           - group: languages
-            tests: wasm_acceptors acceptor_runs languages attention provenance
-            alongside: wasm_languages
+            tests: wasm_acceptors languages attention provenance elf sqlelf
+            alongside: wasm_languages acceptor_runs
+            serial: wasm_cfg range_cache
           - group: corpus-compiler
-            tests: elf sqlelf logic containers
+            tests: logic containers
             alongside: formal compiler compiler_artifacts
             serial: corpus
           # Every view at four screen sizes, the shell's workflows, the performance gate (each view,
