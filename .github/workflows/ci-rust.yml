@@ -20,6 +20,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Golden schemas and the real CAS snapshot (root files, authored records and registry inputs).
+          sparse-checkout: |
+            tools/silmaril-project
+            docs/schemas
+            silmaril
+            Silmaril/Project
+            Silmaril/Wasm/Component
+            examples
+            tests/wat
       - name: Install Rust
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
@@ -88,6 +97,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Cone mode retains the root Makefile; the suites run the actual components below.
+          sparse-checkout: |
+            tools/wasm-acceptor-harness
+            examples/wasm-acceptors
       - name: Install Rust
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
