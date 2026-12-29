@@ -71,11 +71,23 @@ Pushing 7 and retrying the same instruction gives 17.
 | `drive` | Run until halt, a fault or an abrupt provider exit |
 | `enter [NAME]`, `at PC` | Restart at main, a definition or an absolute address. On success, keep data and discard return frames |
 | `words`, `stack [N]` | Inspect the latest name bindings or the top N data cells |
+| `add FORTH` | Append a batch, keeping the current PC, both stacks and earlier code |
+| `latest` | Enter the latest batch, keeping data and discarding return frames |
+| `eval FORTH` | Append, enter the batch and run with the default session fuel |
+| `retry` | Resume an incomplete append without entering the batch |
 | `text FORTH`, `load FILE` | Compile, then replace the program, definitions and both stacks. Keep the Core instance, registration and providers |
 
-The console accepts complete programs and commands. A compile error preserves
-the current program. If installation fails partway through, only the installed
-prefix remains and the name directory is empty. Load again to replace it.
+To start with an empty dictionary of user words, run
+`node "$run" --interactive --text ''`. Enter `eval : sq dup * ; 5`
+and then `eval sq` to leave 25. Each batch must be syntactically complete.
+Use `add` while paused, then `run` to finish the original computation.
+Old calls keep their original bindings even when later definitions reuse names.
+
+A compile error preserves the current program. If `load` or `text` fails
+partway through installation, only the installed prefix remains and the name
+directory is empty. An incomplete `add` or `eval` keeps the old directory
+and reports the number of instructions installed from the new batch. See
+[Extending a dictionary](#extending-a-dictionary) for recovery.
 
 Batch execution defaults to 1,000,000 steps. Exit codes are 0 on halt, 2 on
 fuel exhaustion and 1 on error. In interactive mode, `quit` or EOF ends the
@@ -134,6 +146,11 @@ try {
   assert.equal(vm.enter('DIVIDE'), Status.ok);
   assert.equal(vm.drive(), Status.halt);
   assert.deepEqual(vm.stack(), [1, 2, 2]);
+  const batch = await build.extend(vm.resident, ': twice dup + ; twice');
+  assert.equal(vm.extend(batch), Status.ok);
+  assert.equal(vm.enter(batch.entry), Status.ok);
+  assert.equal(vm.drive(), Status.halt);
+  assert.deepEqual(vm.stack(), [2, 2, 2]);
 } finally {
   await compiler.close();
 }
@@ -152,6 +169,29 @@ This saves code and definitions. It does not snapshot a running VM or provider.
 codes. A registered instance starts with empty slots. Loading and resetting
 do not register words or undo registration. `reset()` and `append(op, imm)`
 are also available for callers with raw instructions.
+
+### Extending a dictionary
+
+`build.extend(vm.resident, text)` calls Lean's
+[`Source.Resident.extend`](../../../Silmaril/Wasm/Execution/ForthEngine/Source/Defs.lean)
+with the original imports and combined code limit. It sends the old program
+to Lean and receives only the new instructions, entry and combined directory.
+Extending a large dictionary still takes work proportional to the old program.
+
+`vm.extend(batch)` requires the same resident object used for compilation.
+It appends only `batch.delta` and publishes `batch.resident` on success.
+The PC and both stacks stay intact. Resume with `vm.run(fuel)` or enter
+`batch.entry`. `vm.enter('')` selects the latest top level, while
+`vm.enter()` starts the original program at zero.
+
+On refusal, `vm.pending` reports `{installed, total}` for this batch.
+The old resident remains usable. Raw append, a different extension and
+entry into the partial suffix are blocked. Call `vm.extend()` to retry from
+the first refusal. A hard page cap will keep refusing. To discard a partial
+batch, reload `vm.resident`, which clears both stacks. A successful raw
+`append` outside this protocol invalidates `vm.resident`. Load a complete
+program before extending again. Loading plain JSON takes a snapshot. Use
+`vm.resident` as the base when extending a restored program.
 
 ## What the checks establish
 

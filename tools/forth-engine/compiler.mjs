@@ -34,6 +34,11 @@ function wasm(data) {
   return { module: new WebAssembly.Module(bytes), bytes };
 }
 
+function pairs(xs) {
+  for (const pair of xs) Object.freeze(pair);
+  return Object.freeze(xs);
+}
+
 export class Compiler {
   #process;
   #pending = [];
@@ -87,8 +92,20 @@ export class Compiler {
   async compile(text, config = {}) {
     if (typeof text !== 'string') throw new TypeError('Expected Forth text');
     const opts = options(config);
-    const resident = await this.#request({ ...opts, action: 'compile', text });
-    return { ...resident, layout: JSON.stringify(opts.words) };
+    const { entry, code, directory } = await this.#request({ ...opts, action: 'compile', text });
+    return Object.freeze({ entry, code: pairs(code), directory: pairs(directory),
+      layout: JSON.stringify(opts.words) });
+  }
+
+  /** Read a batch in the existing dictionary. Only the suffix crosses back from Lean. */
+  async #extend(opts, base, text) {
+    if (typeof text !== 'string') throw new TypeError('Expected Forth text');
+    if (!base || base.layout !== JSON.stringify(opts.words)) throw new Error('Incompatible resident');
+    const { entry, delta, directory } = await this.#request({ ...opts, action: 'extend', base, text });
+    if (entry !== base.code.length) throw new Error('Unexpected extension address');
+    const resident = Object.freeze({ entry: base.entry, layout: base.layout,
+      code: Object.freeze(base.code.concat(pairs(delta))), directory: pairs(directory) });
+    return Object.freeze({ base, delta, entry, resident });
   }
 
   /** Build once per import layout and resource policy. Instances outlive the compiler. */
@@ -99,6 +116,7 @@ export class Compiler {
       ...core,
       layout: JSON.stringify(opts.words),
       compile: text => this.compile(text, opts),
+      extend: (base, text) => this.#extend(opts, base, text),
     });
   }
 
