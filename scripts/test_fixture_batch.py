@@ -229,3 +229,44 @@ class FixtureBatchTests(unittest.TestCase):
             self.assertIn("Error 31", result.stderr)
             self.assertEqual((self.root / "sibling").exists(), jobs == 8)
             self.assertFalse((self.root / "unexpected").exists())
+
+    def test_ssa_series_preserve_scoped_order_and_flags(self):
+        self.tool("lean", '''
+            test "$LEAN_PATH" = "from Lake"
+            echo "$*"
+        ''')
+        targets = ("+Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.Axioms "
+                   "+Silmaril.SSA.Isotope.LetParIter.Refinement.Thms "
+                   "+Silmaril.Wasm.Profiles.Syntax.Components.Thms "
+                   "+Silmaril.Wasm.Component.IntrinsicWiring.Lift.Observation.Thms "
+                   "+Silmaril.Wasm.Component.Reference.DirectLift.Thms")
+        for jobs in (4, 8):
+            plan = self.check(targets, jobs=jobs, dry=True, goal="check-integrations-ssa")
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+            self.assertEqual(plan.stdout.count(BATCH), 3)
+            result = self.check(targets, jobs=jobs, goal="check-integrations-ssa")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), [
+                "-DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetParIterPureStructuralLaws.lean",
+                "-DautoImplicit=false -DwarningAsError=true tests/ssa/LetParIterRefinement.lean",
+                "-DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetParIterStructuralLaws.lean",
+                "-DwarningAsError=true tests/wasm/profiles/ComponentSyntax.lean",
+                "-DwarningAsError=true tests/wasm/inductive-component/Regression.lean",
+                "-DwarningAsError=true tests/wasm/inductive-component/Exposure.lean",
+                "-DwarningAsError=true tests/wasm/inductive-component/DirectLift.lean",
+            ])
+
+    def test_component_failure_stops_before_lift(self):
+        self.tool("lean", '''
+            case "$*" in
+                *LimeFunctionPorts.lean) exit 37;;
+                *ComponentSyntax.lean) touch sibling;;
+                *Exposure.lean|*DirectLift.lean) touch unexpected;;
+            esac
+        ''')
+        for jobs in (7, 8):
+            result = self.check("Silmaril", jobs=jobs, goal="check-integrations-ssa")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Error 37", result.stderr)
+            self.assertEqual((self.root / "sibling").exists(), jobs == 8)
+            self.assertFalse((self.root / "unexpected").exists())
