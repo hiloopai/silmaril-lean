@@ -36,7 +36,6 @@ import json
 import pathlib
 import re
 import sys
-import tempfile
 import tomllib
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -338,13 +337,15 @@ def run_family_records(rec_path, update, new, failures):
 def cmd_baseline(args):
     wax, wt = H.reference_tools()
     failures, n = [], 0
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = pathlib.Path(tmp)
+
+    def check(d, c, tmp):
+        lint_case(d.name, c)
+        return observe(wax, wt, d, c, tmp)
+
+    with H.case_pool() as pool:
         for d, meta in load(args.family):
             new = {}
-            for c in meta["case"]:
-                lint_case(d.name, c)
-                obs = observe(wax, wt, d, c, tmp)
+            for c, obs in H.case_results(pool, meta["case"], check, d):
                 new[c["file"]] = obs
                 probs = expect_problems(c, obs)
                 failures += [f"{d.name}/{c['file']}: {x}" for x in probs]
@@ -424,14 +425,11 @@ def cmd_sources(args):
     limits = source_limits()
     rec_path = HERE / "sources.json"
     failures, new = [], {}
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = pathlib.Path(tmp)
+    with H.case_pool() as pool:
         for d, meta in H.load_families():
-            for c in meta["case"]:
-                if c["expect"] != "accept":
-                    continue
+            accepted = (c for c in meta["case"] if c["expect"] == "accept")
+            for c, obs in H.case_results(pool, accepted, observe_source, wax, wt, d):
                 key = f"{d.name}/{c['file']}"
-                obs = observe_source(wax, wt, d, c, tmp)
                 new[key] = obs
                 failures += [f"{key}: {x}" for x in source_problems(key, obs, limits)]
     used = {k for k, _ in limits}
@@ -461,13 +459,15 @@ def cmd_candidate(args):
     xfail = H.load_xfail_for(args.xfail, CANDIDATE_CHECKS)
     counts = {"pass": 0, "xfail": 0, "fail": 0, "xpass": 0, "unchecked": 0}
     problems, used = [], set()
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = pathlib.Path(tmp)
+
+    def check(d, rec, c, tmp):
+        return candidate_case(exe, wax, wt, d, c, rec[c["file"]], tmp)
+
+    with H.case_pool() as pool:
         for d, meta in load(args.family):
             rec = json.loads((d / "baseline.json").read_text())
-            for c in meta["case"]:
+            for c, res in H.case_results(pool, meta["case"], check, d, rec):
                 tag = f"{d.name}/{c['file']}"
-                res = candidate_case(exe, wax, wt, d, c, rec[c["file"]], tmp)
                 H.tally(tag, res, CANDIDATE_CHECKS, xfail, used, counts, problems)
     problems += [f"STALE xfail entry {k[0]} {k[1]}" for k in sorted(set(xfail) - used)]
     for p in problems:

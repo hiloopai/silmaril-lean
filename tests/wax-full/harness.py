@@ -40,6 +40,7 @@ import sys
 import tempfile
 import tomllib
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent
 REPO = ROOT.parent.parent
@@ -442,7 +443,9 @@ def wt_validate(wt, path, features):
     argv = [wt, "validate", str(path)]
     if features:
         argv[2:2] = ["--features", features]
-    r = run(argv)
+    # Parallelize across cases, not across functions in each tiny module.
+    # Only set the validator's default; respect an explicit Rayon setting.
+    r = run(argv, env={"RAYON_NUM_THREADS": "1", **os.environ})
     if r.returncode == 0:
         return "ok"
     # The first error line: wasm-tools may log warnings (e.g. about DWARF) before it.
@@ -569,19 +572,37 @@ def compare_records(recorded, obs):
     return probs
 
 
+def case_pool():
+    # Each worker waits for one external tool at a time. Bound the number of
+    # live compilers even on large hosts running other check groups in parallel.
+    return ThreadPoolExecutor(max_workers=4)
+
+
+def case_results(pool, cases, check, *family):
+    """Overlap tool invocations, but report and tally in declaration order."""
+    def run_case(case):
+        # Compilers reuse output names (e.g. cand.wasm) even within a family.
+        with tempfile.TemporaryDirectory() as tmp:
+            return case, check(*family, case, pathlib.Path(tmp))
+
+    return pool.map(run_case, cases)
+
+
 def cmd_baseline(args):
     wax, wt = reference_tools()
     fams = load_families(args.family)
     failures, n = [], 0
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = pathlib.Path(tmp)
+
+    def observe(d, case, tmp):
+        lint_case(d.name, case)
+        return observe_reference(wax, wt, d, case, tmp)
+
+    with case_pool() as pool:
         for d, meta in fams:
             rec_path = d / "baseline.json"
             recorded = json.loads(rec_path.read_text()) if rec_path.is_file() else {}
             new = {}
-            for case in meta.get("case", []):
-                lint_case(d.name, case)
-                obs = observe_reference(wax, wt, d, case, tmp)
+            for case, obs in case_results(pool, meta.get("case", []), observe, d):
                 new[case["file"]] = obs
                 probs = expectation_problems(case, obs)
                 if not args.update:
@@ -761,15 +782,17 @@ def cmd_candidate(args):
     profile = {}  # per case: "unsupported: <line>" or {check: "pass" | "xfail" | "fail: …"}
     fam_rows = []
     observed = []  # (case, outcome) of the DataCount observation; never part of the counts
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = pathlib.Path(tmp)
+
+    def check(d, rec, case, tmp):
+        return candidate_checks(exe, wt, d, case, rec[case["file"]], tmp, args.wat, args.wat_arg or [],
+                                args.strict_metadata, unsupported, args.observe_datacount)
+
+    with case_pool() as pool:
         for d, meta in fams:
             rec = json.loads((d / "baseline.json").read_text())
             row = {"cases": 0, "unsupported": 0, "tested": 0, "agree": 0, "unchecked": 0}
-            for case in meta["case"]:
+            for case, res in case_results(pool, meta["case"], check, d, rec):
                 tag = f"{d.name}/{case['file']}"
-                res = candidate_checks(exe, wt, d, case, rec[case["file"]], tmp, args.wat, args.wat_arg or [],
-                                       args.strict_metadata, unsupported, args.observe_datacount)
                 checks = CANDIDATE_CHECKS if args.wat else tuple(c for c in CANDIDATE_CHECKS if c != "wat")
                 row["cases"] += 1
                 if UNSUPPORTED in res:
