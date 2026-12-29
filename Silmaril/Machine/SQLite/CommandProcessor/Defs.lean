@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.SQLite.Parser.Defs
+public import Silmaril.Machine.SQLite.Parser.Relational.Defs
 public import Silmaril.Machine.SQLite.CodeGenerator.Defs
 
 @[expose] public section
@@ -31,10 +31,10 @@ def parse (text : String) : Except TextError Parser.Statement := do
   | some stmt => .ok stmt
   | none => .error .outsideGrammar
 
-/-- Map the two names into D3's existing typed point-read invocation. -/
+/-- Map the parsed point read into D3's existing typed relational invocation. -/
 def invocation (stmt : Parser.Statement) (binding : Option (Int32 × Int64) := none) :
     Invocation Names :=
-  ⟨⟨⟨stmt.table, stmt.column⟩⟩, binding⟩
+  stmt.invocation binding
 
 /-- The catalog decides scope before name resolution. -/
 def request (db : State sem) (stmt : Parser.Statement) (binding : Option (Int32 × Int64) := none) :
