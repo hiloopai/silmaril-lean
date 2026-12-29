@@ -108,12 +108,9 @@ def main():
             url = f"{staging['RAW']}/src/tla2sany/StandardModules/{name}"
             staging["download"](url, Path(directory) / name, digest)
             print(f"{name} SHA-256 {digest}", flush=True)
-        for gate in GATES:
-            staging["run_lean"](
-                lake, str(HERE / f"{gate}.lean"),
-                SILMARIL_TLA_REAL_FIXTURES=directory,
-                SILMARIL_TLA_REAL_REVISION=staging["REVISION"],
-            )
+        fixtures = {"SILMARIL_TLA_REAL_FIXTURES": directory,
+                    "SILMARIL_TLA_REAL_REVISION": staging["REVISION"]}
+        staging["run_independent"](lake, [([str(HERE / f"{gate}.lean")], fixtures) for gate in GATES])
         if args.sany or args.tlc:
             classes = staging["build_sany"](Path(directory))
             if args.sany:

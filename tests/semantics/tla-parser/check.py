@@ -2,6 +2,8 @@
 """Run native syntax regressions and optionally compare against pinned SANY."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 import hashlib
 import json
 import os
@@ -58,7 +60,7 @@ IN_PLACE = {
 }
 
 
-def run_lean(lake, *args, stdout=None, **fixtures):
+def run_lean(lake, *args, stdout=None, stderr=None, **fixtures):
     # Full checks have already resolved the root environment. Let Lake itself
     # compose the search path for replays importing freshly staged oleans.
     launcher = [lake, "env"]
@@ -66,8 +68,34 @@ def run_lean(lake, *args, stdout=None, **fixtures):
         launcher = [sys.executable, "-IS", str(ROOT / "tools/fixture-env.py")]
     subprocess.run(
         [*launcher, "lean", "-DautoImplicit=false", "-DwarningAsError=true", *args],
-        cwd=ROOT, env={**os.environ, **fixtures}, stdout=stdout, check=True,
+        cwd=ROOT, env={**os.environ, **fixtures}, stdout=stdout, stderr=stderr, check=True,
     )
+
+
+def run_independent(lake, checks):
+    """Run read-only fixtures after staging, with a fresh Lean per check."""
+    if not os.environ.get("SILMARIL_FIXTURE_ENV") or int(os.environ.get("CHECK_JOBS", "1")) < 8:
+        for args, fixtures in checks:
+            run_lean(lake, *args, **fixtures)
+        return
+
+    # Each suite has three independent readers. Keep diagnostics in source
+    # order and join siblings before the caller removes their pinned inputs.
+    with ExitStack() as logs, ThreadPoolExecutor(max_workers=3) as pool:
+        pending = []
+        for args, fixtures in checks:
+            out = logs.enter_context(tempfile.TemporaryFile())
+            err = logs.enter_context(tempfile.TemporaryFile())
+            job = pool.submit(run_lean, lake, *args, stdout=out, stderr=err, **fixtures)
+            pending.append((job, out, err))
+        for job, out, err in pending:
+            try:
+                job.result()
+            finally:
+                for log, stream in ((out, sys.stdout), (err, sys.stderr)):
+                    log.seek(0)
+                    shutil.copyfileobj(log, stream.buffer)
+                    stream.flush()
 
 
 def verify(path, expected):
