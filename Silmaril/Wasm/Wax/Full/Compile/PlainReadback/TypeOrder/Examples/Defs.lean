@@ -45,4 +45,34 @@ def Regression (src : ByteArray) (fs : List Field) : Prop :=
   (textOrder fs).map Wasm.Text.Core.funcRec ≠ (binaryOrder fs).map Wasm.Text.Core.funcRec ∧
   Readback {} src fs
 
+/-- `g` names the type, `h` reuses it implicitly, and `f` needs a fresh slot. -/
+def explicitSource := "type t = fn();\ntag e(i32);\nfn g: t {}\nfn h() {}\nfn f(x: i64) {}\n".toUTF8
+
+def explicitWat := r#"(type $t (func))
+(tag $e (param i32))
+(func $g (type $t))
+(func $h)
+(func $f (param $x i64))
+"#
+
+def emptySig : Wasm.FuncType := ⟨[], []⟩
+def wideSig : Wasm.FuncType := ⟨[.i64], []⟩
+
+/-- All declarations, including both uses of slot zero. -/
+def explicitCore (ts : List Wasm.FuncType) (e f : Wasm.TypeIdx) : Wasm.Module :=
+  { types := ts.map Wasm.Text.Core.funcRec, tags := [e]
+    funcs := [⟨⟨0⟩, [], []⟩, ⟨⟨0⟩, [], []⟩, ⟨f, [], []⟩] }
+
+def ExplicitRegression : Prop :=
+  let a := [emptySig, tagSig, wideSig]
+  let b := [emptySig, wideSig, tagSig]
+  let m := explicitCore a ⟨1⟩ ⟨2⟩
+  let n := explicitCore b ⟨2⟩ ⟨1⟩
+  Pipeline.compileWat {} .plain explicitSource = .ok explicitWat ∧
+    CoreWat.textCore explicitWat = some m ∧ Wasm.Text.Core.Encodes explicitWat m ∧
+    ((Pipeline.compile {} explicitSource).toOption.bind fun bytes =>
+      (Binary.Decode.decodeModule bytes).toOption.map fun d =>
+        Bridge.toCoreModule d.output.payload) = some (.ok (n, {})) ∧
+    Tables a b ∧ reorder a b m = n ∧ reorder b a n = m
+
 end Silmaril.Wasm.Wax.Full.PlainReadback.TypeOrder.Examples

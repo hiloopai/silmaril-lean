@@ -9,7 +9,7 @@ public import Silmaril.Wasm.Execution.Core.Instantiation
 
 The WAT reader collects signatures in field order. Wax resolves function declarations
 before bodies and tags. Compare the two Core trees by pairing singleton final function
-types by signature. There are no explicit groups in this model. A signature cannot
+types by signature. The explicit prefix, when present, uses the same shape. A signature cannot
 refer to a type index, even through a reference parameter or result. Other Core sections
 may use type indices. The traversal below changes only the type index space.
 
@@ -128,6 +128,29 @@ end Rename
 
 def reorder (a b : List Wasm.FuncType) : Wasm.Module → Wasm.Module :=
   Rename.uses (move a b) (b.map funcRec)
+
+namespace Explicit
+
+/-! A common prefix of distinct, final singleton function definitions. The reader
+filters out uses covered by the explicit context. The resolver starts with their
+indices in its reuse map, but its output array contains only *new* signatures. -/
+
+/-- The reader's implicit suffix after elaborating the explicit fields. -/
+def extra (pre xs : List Wasm.FuncType) : List Wasm.FuncType :=
+  implicitTypes (pre.map fun f => some (funcRec f, 0)) xs
+
+def table (pre xs : List Wasm.FuncType) := pre ++ extra pre xs
+
+/-- Initialize the production interner with every prefix slot eligible for reuse. -/
+def seed (pre : List Wasm.FuncType) : Resolve.TypeUses :=
+  Resolve.TypeUses.ofTypes pre.length ((pre.map Bridge.toTargetFunc).zipIdx.map Prod.swap)
+
+/-- Predicted final resolver state, computed from the reader's allocation rule. -/
+def result (pre xs : List Wasm.FuncType) : Resolve.TypeUses :=
+  let a := table pre xs
+  ⟨a.length, (a.map Bridge.toTargetFunc).zipIdx, ((extra pre xs).map Bridge.toTargetFunc).toArray⟩
+
+end Explicit
 
 /-! # Implicit signatures in interleaved tag and function fields
 
