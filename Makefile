@@ -730,11 +730,20 @@ endif
 # Share one strict Lake traversal across the requested roots, native companions
 # and group prerequisites. Prove and recorded builds already built the roots.
 # An empty scope must not turn into a build of Lake's default targets.
+# On wide checks, bound the strict traversal by the requested slots: extra
+# Lake workers contend on warm builds. Never raise a smaller host default
+# or override an explicit budget. Keep the export local to this shell.
 override define strict-prebuild
 	@case '$(CHECK_JOBS)' in ''|*[!0-9]*|0*) echo 'CHECK_JOBS must be a positive integer' >&2; exit 1;; esac
 	@targets=$$(scripts/check-build-targets.sh $(filter-out $(CHECK_EXTRA_GROUPS),$(CHECK_GROUPS))) || exit; \
 	set -- $(strip $(1) $$targets); \
-	if [ "$$#" -gt 0 ]; then echo $(LAKE) build --wfail "$$@"; $(LAKE) build --wfail "$$@"; fi
+	if [ "$$#" -gt 0 ]; then \
+		if [ "$(CHECK_JOBS)" -ge 8 ] && [ -z "$${LEAN_NUM_THREADS+x}" ] && \
+		   [ "$$(nproc 2>/dev/null || echo 1)" -gt "$(CHECK_JOBS)" ]; then \
+			export LEAN_NUM_THREADS=$(CHECK_JOBS); \
+		fi; \
+		echo $(LAKE) build --wfail "$$@"; $(LAKE) build --wfail "$$@"; \
+	fi
 endef
 
 check-prebuild:
