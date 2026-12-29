@@ -3,6 +3,7 @@ module
 public import Silmaril.Semantics.SQLite.Relational.Value.Defs
 public import Silmaril.Semantics.SQLite.Relational.Observation.Defs
 public import Silmaril.Semantics.Relational.Query.Result
+public import Silmaril.Prelude.ManyValued.Defs
 public import Mathlib.Data.Multiset.Defs
 
 /-!
@@ -44,31 +45,40 @@ namespace Silmaril.SQLite.Relational.SelectWhere
 open Silmaril.SQLite.Relational (SqlValue StorageClass Text)
 open Silmaril.Relational (ResultRows)
 
-inductive SqlTruth where
-  | isTrue | isFalse | isUnknown
-  deriving DecidableEq, Repr
+/-- SQL three-valued truth values in their truth order,
+`FALSE < UNKNOWN < TRUE`.  The carrier is the shared strong Kleene `K3` carrier
+from `Silmaril.Prelude.ManyValued.Defs`; SQL truth admission from values remains
+a separate evaluator/profile concern below. -/
+abbrev SqlTruth := Silmaril.Logic.ManyValued.K3
 
 namespace SqlTruth
 
-def not : SqlTruth → SqlTruth
-  | .isTrue => .isFalse
-  | .isFalse => .isTrue
-  | .isUnknown => .isUnknown
+/-- Compatibility name for SQL `FALSE`, the bottom of the truth order. -/
+abbrev isFalse : SqlTruth := Silmaril.Logic.ManyValued.K3.ff
 
-def and : SqlTruth → SqlTruth → SqlTruth
-  | .isFalse, _ | _, .isFalse => .isFalse
-  | .isUnknown, _ | _, .isUnknown => .isUnknown
-  | .isTrue, .isTrue => .isTrue
+/-- Compatibility name for SQL `UNKNOWN`, the middle truth value. -/
+abbrev isUnknown : SqlTruth := Silmaril.Logic.ManyValued.K3.unknown
 
-def or : SqlTruth → SqlTruth → SqlTruth
-  | .isTrue, _ | _, .isTrue => .isTrue
-  | .isUnknown, _ | _, .isUnknown => .isUnknown
-  | .isFalse, .isFalse => .isFalse
+/-- Compatibility name for SQL `TRUE`, the top of the truth order. -/
+abbrev isTrue : SqlTruth := Silmaril.Logic.ManyValued.K3.tt
 
+/-- SQL negation: the shared strong Kleene involution fixing `UNKNOWN`. -/
+abbrev not : SqlTruth → SqlTruth := Silmaril.Logic.ManyValued.K3.neg
+
+/-- SQL conjunction as meet in the truth order. -/
+abbrev and : SqlTruth → SqlTruth → SqlTruth := Silmaril.Logic.ManyValued.K3.conj
+
+/-- SQL disjunction as join in the truth order. -/
+abbrev or : SqlTruth → SqlTruth → SqlTruth := Silmaril.Logic.ManyValued.K3.disj
+
+/-- SQL result value for a truth value: `1`, `0`, or `NULL`. -/
 def toSqlValue : SqlTruth → SqlValue
-  | .isTrue => .integer 1
-  | .isFalse => .integer 0
-  | .isUnknown => .null
+  | .tt => .integer 1
+  | .ff => .integer 0
+  | .unknown => .null
+
+/-- The three SQL truth values, in truth order. -/
+def values : List SqlTruth := [.isFalse, .isUnknown, .isTrue]
 
 end SqlTruth
 
