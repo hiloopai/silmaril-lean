@@ -600,7 +600,7 @@ CHECK_GROUP_BUILD = $(LAKE) build --wfail
 
 # Full checks resolve the root Lake environment once after prebuild. Scoped
 # checks can still share setup within each series. Always run a fresh Lean
-# for each file in order, leaving host-side follow-ups outside Lake.
+# for each file, leaving host-side follow-ups outside Lake.
 override fixture-env = $(LAKE) env
 override leaf-lake = LAKE="$(LAKE)"
 ifeq ($(CHECK_GROUP_BUILD),:)
@@ -947,7 +947,12 @@ endif
 # Filter the recipe's own ordered fixtures; most CerberusTests modules have no main.
 # Keep literal file paths in the batches so CI can audit every test input.
 cerberus-selected = $(strip $(foreach s,$(1),$(if $(filter CerberusTests +tests.cerberus.$(basename $(notdir $(s))),$(CHECK_TARGETS)),$(s))))
-cerberus-batch = $(if $(1),$(fixture-env) /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh $(1))
+# Only wide prebuilt checks overlap independent readers. Keep the batch
+# boundaries, observations and host-side comparisons in recipe order.
+cerberus-wide = $(and $(filter :,$(CHECK_GROUP_BUILD)),$(filter-out 0 1 2 3 4 5 6 7,$(CHECK_JOBS)))
+cerberus-serial = /bin/sh -ec 'for suite do lean -DwarningAsError=true --run "$$suite"; done' sh
+cerberus-parallel = python3 -IS tools/cerberus-batch.py lean -DwarningAsError=true --run --
+cerberus-batch = $(if $(1),$(fixture-env) $(if $(and $(cerberus-wide),$(word 2,$(1))),$(cerberus-parallel),$(cerberus-serial)) $(1))
 cerberus-run = $(call cerberus-batch,$(call cerberus-selected,$(1)))
 cerberus-observe = $(if $(call cerberus-selected,$(1)),$(fixture-env) lean -DwarningAsError=true $(1))
 cerberus-native = $(if $(filter CerberusTests +tests.cerberus.$(1) $(2),$(CHECK_TARGETS)),$(2))
@@ -974,8 +979,12 @@ check-runtime-cerberus:
 	$(call cerberus-run, \
 		tests/cerberus/CjsonDetachContext.lean tests/cerberus/CjsonDetachMachine.lean)
 	$(call cerberus-observe,tests/cerberus/CjsonArrayItemObservation.lean)
+ifneq ($(and $(cerberus-wide),$(CJSON_ITEM),$(CJSON_MACHINE)),)
+	python3 -IS tools/cerberus-batch.py -- .lake/build/bin/$(CJSON_ITEM) .lake/build/bin/$(CJSON_MACHINE)
+else
 	$(if $(CJSON_ITEM),.lake/build/bin/$(CJSON_ITEM))
 	$(if $(CJSON_MACHINE),.lake/build/bin/$(CJSON_MACHINE))
+endif
 	$(if $(CJSON_ITEM_CHECK),$(PYTHON) -I tools/corpus/check_cjson_array_item_native.py)
 	$(call cerberus-observe,tests/cerberus/CjsonInsertObservation.lean)
 	$(call cerberus-run, \
