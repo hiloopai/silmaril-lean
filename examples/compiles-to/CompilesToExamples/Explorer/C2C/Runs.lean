@@ -1,21 +1,17 @@
 module
 
--- The Core dynamics reads source locations through `String.splitOn`; these imports expose the
--- String bodies so that `cbv` can run the Core (as in the generated canonical-safety proofs).
-import all Init.Data.String.Legacy
-import all Init.Data.String.Defs
-import all Init.Data.String.Basic
-import all Init.Data.String.Bootstrap
-public import CompilesToExamples.Explorer.C2C.Defs
-public import CompilesToExamples.Straight.Defs
-public import Silmaril.Project.Shapes.CompilesTo.Translate.Thms
+public import CompilesToExamples.Explorer.C2C.RunArgs
+import CompilesToExamples.Explorer.C2C.SumRuns
+import CompilesToExamples.Explorer.C2C.DoubleRun
+import CompilesToExamples.Explorer.C2C.OperandRuns
 
 /-!
 # C ⇒ C translations of `add3`: evaluated runs and refutations
 
 Each function's Core, from its canonical entry with the arguments `1, 2, 3`, has a forced run
 (every state one successor) halting with a defined integer; `cbv` evaluates it and the kernel
-checks the evaluation:
+checks the evaluation. The evaluations live in separate modules so that the Explorer can
+replay them in parallel. Each proof module is an explicit target in `replay.sh`:
 
 | function | `add3(1, 2, 3)` |
 | --- | --- |
@@ -33,50 +29,7 @@ evaluated here, so its status stays unknown.
 
 namespace CompilesToExamples.Explorer.C2C
 
-open Silmaril.Project.CompilesTo
 open Silmaril.Project.Shapes.CompilesTo
-open Silmaril.Cerberus Silmaril.Cerberus.Core Silmaril.Cerberus.Core.Dynamics
-
-attribute [local cbv_eval] Silmaril.Cerberus.Core.Dynamics.requestAux.eq_def
-attribute [local cbv_eval] Silmaril.Cerberus.Core.Dynamics.hasCCall.eq_def
-attribute [local cbv_eval] Silmaril.Cerberus.Core.Dynamics.controlHasCCall.eq_def
-attribute [local cbv_eval] Silmaril.Cerberus.Core.Dynamics.activeCall.eq_def
-attribute [local cbv_eval] List.mergeSort_pair List.mergeSort_nil List.mergeSort_singleton
-
-/-- The arguments `1, 2, 3`. -/
-@[expose] public def args123 : Silmaril.X86.SystemV.CApi.Arguments [.int32, .int32, .int32] :=
-  .cons (kind := .int32) (1 : BitVec 32) (.cons (kind := .int32) (2 : BitVec 32)
-    (.cons (kind := .int32) (3 : BitVec 32) .nil))
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 40000000 in
-theorem source_run : endsInt 6 (forcedRun CompilesToExamples.Straight.add3Fn.file CompilesToExamples.Straight.add3Fn.labels 400
-    (CompilesToExamples.Straight.add3Fn.canonicalEntry args123)) = true := by
-  cbv
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 40000000 in
-theorem reassoc_run : endsInt 6 (forcedRun add3ReassocFn.file add3ReassocFn.labels 400
-    (add3ReassocFn.canonicalEntry args123)) = true := by
-  cbv
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 40000000 in
-theorem double_run : endsInt 12 (forcedRun add3DoubleFn.file add3DoubleFn.labels 1000
-    (add3DoubleFn.canonicalEntry args123)) = true := by
-  cbv
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 40000000 in
-theorem operand_run : endsInt 4 (forcedRun add3OperandFn.file add3OperandFn.labels 400
-    (add3OperandFn.canonicalEntry args123)) = true := by
-  cbv
-
-set_option maxRecDepth 100000 in
-set_option maxHeartbeats 40000000 in
-theorem drop_run : endsInt 3 (forcedRun add3DropFn.file add3DropFn.labels 400
-    (add3DropFn.canonicalEntry args123)) = true := by
-  cbv
 
 /-- **Refuted**: `add3DoubleFn` is not a translation of `add3` (on `add3(1, 2, 3)` it returns 12, `add3`
 returns 6). -/

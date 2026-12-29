@@ -18,8 +18,12 @@ LAKE="${LAKE:-lake}"
 driver="tools/compiler-explorer/Replay.lean"
 export LEAN_NUM_THREADS=1
 modules=(
-  CompilesToExamples.Explorer.C2C.Runs
+  CompilesToExamples.Explorer.C2C.OperandRuns
+  CompilesToExamples.Explorer.C2C.SumRuns
+  CompilesToExamples.Explorer.C2C.DoubleRun
   CompilesToExamples.Explorer.C2C.Elaborates
+  CompilesToExamples.Explorer.C2C.Runs
+  CompilesToExamples.Explorer.C2C.RunArgs
   CompilesToExamples.Straight.Proofs.Elaborates
   CompilesToExamples.Branch.Proofs.Elaborates
   Silmaril.Proofs.Compiler.CompilesTo.Sim.Compose

@@ -1059,8 +1059,12 @@ class ReplayTests(unittest.TestCase):
     # The fake discovery echoes the requested targets. Keep this fixture independent
     # of replay.sh so that a dropped, substituted or duplicated target fails the test.
     expected_targets = (
-        "CompilesToExamples.Explorer.C2C.Runs",
+        "CompilesToExamples.Explorer.C2C.OperandRuns",
+        "CompilesToExamples.Explorer.C2C.SumRuns",
+        "CompilesToExamples.Explorer.C2C.DoubleRun",
         "CompilesToExamples.Explorer.C2C.Elaborates",
+        "CompilesToExamples.Explorer.C2C.Runs",
+        "CompilesToExamples.Explorer.C2C.RunArgs",
         "CompilesToExamples.Straight.Proofs.Elaborates",
         "CompilesToExamples.Branch.Proofs.Elaborates",
         "Silmaril.Proofs.Compiler.CompilesTo.Sim.Compose",
