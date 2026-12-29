@@ -57,6 +57,16 @@ def hooksOf (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
     elabSeqAt := fun r body => seqWith ei body (r.map (·, ec))
     elabSeqFrom := fun entry r body => seqWith ei body (r.map (·, ec)) (initial := entry) }
 
+/-- The production cast-lane offer with an explicit fallback continuation.
+
+This is the cast branch's registered-lane loop factored verbatim. It keeps the registered
+order, early-return behavior, state transitions, and fallback continuation unchanged. -/
+def castOfferWith (cfg : Config) (hooks : Hooks) (i : Instr Loc)
+    (fallback : ElabM TypedInstr) : ElabM TypedInstr := do
+  for l in cfg.lanes do
+    if let some r ← l.run hooks i then return r
+  fallback
+
 /-- One step of the dispatcher on `i`, with every recursive elaboration (of operands, and in
 the lanes' hooks) done by `ei` and `ec`. -/
 def elabDescWith (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
@@ -99,11 +109,9 @@ def elabDescWith (cfg : Config) (ei : Instr Loc → ElabM TypedInstr)
     let a' ← ei a
     let c ← typeUnOp op (← one a')
     return mk (.unOp op a') #[c]
-  | .cast v typ => do
+  | .cast v typ => castOfferWith cfg hooks i do
     -- A lane may own a conversion of its own forms (the memory lane's narrow atomic
     -- loads, the gc lane's reference casts); otherwise it is numeric.
-    for l in cfg.lanes do
-      if let some r ← l.run hooks i then return r
     let v' ← ei v
     let c ← typeConversion loc (← one v') typ
     return mk (.cast v' typ) #[c]
