@@ -19,6 +19,20 @@ import Silmaril.Proofs.Formats.Cbor.Value.Decode
 
 namespace Silmaril.Formats.Cbor
 
+theorem length_beBytes (k n : Nat) : (beBytes k n).length = k :=
+  Silmaril.Proofs.Formats.Cbor.Value.length_beBytes k n
+
+/-- Read a preferred argument, leaving the following bytes untouched. -/
+theorem encodeHead_decode {mt a : Nat} (hmt : mt < 7) (ha : a < 2 ^ 64) (rest : List UInt8) :
+    ∃ b ext, encodeHead mt a = b :: ext ∧ b.toNat / 32 = mt ∧ b.toNat % 32 < 28 ∧
+      readArg (b.toNat % 32) (ext ++ rest) = some (a, rest) :=
+  Silmaril.Proofs.Formats.Cbor.Value.encodeHead_decode hmt ha rest
+
+theorem readArg_bound {ai amount : Nat} {bytes rest : List UInt8}
+    (read : readArg ai bytes = some (amount, rest)) :
+    amount < 2 ^ 64 ∧ (24 ≤ ai → amount < 256 ^ (if ai = 24 then 1 else aiWidth ai)) :=
+  Silmaril.Proofs.Formats.Cbor.Value.readArg_bound read
+
 theorem beNat_beBytes (k n : Nat) : beNat (beBytes k n) = n % 256 ^ k :=
   Silmaril.Proofs.Formats.Cbor.Value.beNat_beBytes k n
 
