@@ -20,6 +20,11 @@ def ordinary? : Op → Option Prim
   | .swap => some (.stack .swap)
   | .over => some (.stack .over)
   | .rot => some (.stack .rot)
+  | .nip => some (.stack .nip)
+  | .tuck => some (.stack .tuck)
+  | .twoDup => some (.stack .twoDup)
+  | .twoDrop => some (.stack .twoDrop)
+  | .zeroEq => some .zeroEq
   | .add => some .add
   | .sub => some .sub
   | .mul => some .mul
@@ -53,6 +58,11 @@ def checkGrowth (b : Bounds) (env : Machine.Env) (old : Nat) (ys : List Cell) :
 def dataStep (b : Bounds) (env : Machine.Env) (a : Action) (xs : List Cell) :
     Except Status (List Cell) :=
   calculate a.op a.imm xs >>= checkGrowth b env xs.length
+
+/-- Advance on success. Preserve the entire failing instruction for retry. -/
+def applyResult (t : Machine.State) : Except Status (List Cell) → Machine.State × Status
+  | .ok xs => (t.next xs, .ok)
+  | .error e => (t, e)
 
 /-- Source execution has no addresses, code layout or saved PCs. -/
 structure State where

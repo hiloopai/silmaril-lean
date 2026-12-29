@@ -69,6 +69,7 @@ instruction address. A return at depth zero ends execution. -/
 inductive Op
   | halt | lit | dup | drop | swap | over | add | sub | mul | eq | lt
   | jump | jz | call | ret | builtin | div | mod | and | or | xor | rot
+  | zeroEq | nip | tuck | twoDup | twoDrop
   deriving DecidableEq, Repr
 
 def Op.tag : Op → Cell
@@ -76,10 +77,13 @@ def Op.tag : Op → Cell
   | .add => 6 | .sub => 7 | .mul => 8 | .eq => 9 | .lt => 10
   | .jump => 11 | .jz => 12 | .call => 13 | .ret => 14 | .builtin => 15
   | .div => 16 | .mod => 17 | .and => 18 | .or => 19 | .xor => 20 | .rot => 21
+  -- Tag 22 remains invalid.
+  | .zeroEq => 23 | .nip => 24 | .tuck => 25 | .twoDup => 26 | .twoDrop => 27
 
 def Op.all : List Op :=
   [.halt, .lit, .dup, .drop, .swap, .over, .add, .sub, .mul, .eq, .lt,
-   .jump, .jz, .call, .ret, .builtin, .div, .mod, .and, .or, .xor, .rot]
+   .jump, .jz, .call, .ret, .builtin, .div, .mod, .and, .or, .xor, .rot,
+   .zeroEq, .nip, .tuck, .twoDup, .twoDrop]
 
 def Op.decode (c : Cell) : Option Op := Op.all.find? (fun o => o.tag == c)
 

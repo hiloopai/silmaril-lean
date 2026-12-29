@@ -63,8 +63,8 @@ Together with `Fits`, it determines a unique logical state. The
 [image theorems](Image/Thms.lean) cover the following boundaries.
 
 * `stepPlan_agrees` compares `Step.stepPlan` with `openStep` for any
-  environment. This includes invalid PCs, unknown tags and all 22
-  instructions. The [emitter theorem](../Step/Thms.lean)
+  environment. This includes invalid PCs, unknown tags and every
+  instruction. The [emitter theorem](../Step/Thms.lean)
   `Step.stepCmd_plan` identifies this plan with the one selected by the
   balanced dispatch tree.
 * For a local commit, `Agrees.accepted` gives the exact write sequence's

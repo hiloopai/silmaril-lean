@@ -101,6 +101,17 @@ def quotient : Cmd :=
     .test .eq (cell 2) (.const 0x80000000)
       (.test .eq (cell 1) (.const (-1)) (.done .divOverflow) body) body
 
+/-- Use saturated subtraction on the static bound. The runtime capacity
+test cannot wrap, even for a zero bound. Request the highest new slot. -/
+def duplicatePair (b : Bounds) : Cmd :=
+  .test .lt sp (.const (BitVec.ofNat 32 (b.data.toNat - 1)))
+    (.commit (some (next sp))
+      [(.slot .data sp, cell 2), (.slot .data (next sp), cell 1),
+       (.hdr .sp, next (next sp)), advance])
+    (.done .dataLimit)
+
+def replaceTop (x : Cell) : Cmd := .commit none [putCell 1 (.const x), advance]
+
 def instruction (b : Bounds) : Op → Cmd
   | .halt => .done .halt
   | .lit => pushCell b imm [advance]
@@ -109,6 +120,11 @@ def instruction (b : Bounds) : Op → Cmd
   | .swap => require 2 (.commit none [putCell 1 (cell 2), putCell 2 (cell 1), advance])
   | .over => require 2 (pushCell b (cell 2) [advance])
   | .rot => require 3 (.commit none [putCell 1 (cell 3), putCell 2 (cell 1), putCell 3 (cell 2), advance])
+  | .zeroEq => require 1 (.test .eq (cell 1) (.const 0) (replaceTop (-1)) (replaceTop 0))
+  | .nip => require 2 (reduce (cell 1))
+  | .tuck => require 2 (pushCell b (cell 1) [putCell 1 (cell 2), putCell 2 (cell 1), advance])
+  | .twoDup => require 2 (duplicatePair b)
+  | .twoDrop => require 2 (.commit none [(.hdr .sp, back sp 2), advance])
   | .add => binary .add
   | .sub => binary .sub
   | .mul => binary .mul
@@ -142,8 +158,8 @@ def stepPlan (b : Bounds) (im : Image) : Plan :=
 
 /-! ## Wasm dispatch
 
-Every unsigned opcode follows at most five comparisons. The last interval
-also includes all unsupported tags.
+Every unsigned opcode follows at most five comparisons. Tag 22 and
+the full interval starting at 28 remain invalid.
 -/
 
 inductive Choice
@@ -163,13 +179,15 @@ def Choice.command (b : Bounds) : Choice → Cmd
 
 def choices : Choice :=
   let pair := fun (a b : Op) => Choice.split b.tag (.leaf a) (.leaf b)
-  .split 12
-    (.split 6
-      (.split 3 (.split 2 (pair .halt .lit) (.leaf .dup)) (.split 5 (pair .drop .swap) (.leaf .over)))
-      (.split 9 (.split 8 (pair .add .sub) (.leaf .mul)) (.split 11 (pair .eq .lt) (.leaf .jump))))
-    (.split 18
-      (.split 15 (.split 14 (pair .jz .call) (.leaf .ret)) (.split 17 (pair .builtin .div) (.leaf .mod)))
-      (.split 21 (.split 20 (pair .and .or) (.leaf .xor)) (.split 22 (.leaf .rot) .invalid)))
+  let four := fun (a b c d : Op) => Choice.split c.tag (pair a b) (pair c d)
+  .split 16
+    (.split 8
+      (.split 4 (four .halt .lit .dup .drop) (four .swap .over .add .sub))
+      (.split 12 (four .mul .eq .lt .jump) (four .jz .call .ret .builtin)))
+    (.split 23
+      (.split 20 (four .div .mod .and .or) (.split 22 (pair .xor .rot) .invalid))
+      (.split 26 (.split 25 (pair .zeroEq .nip) (.leaf .tuck))
+        (.split 28 (pair .twoDup .twoDrop) .invalid)))
 
 def stepCmd (b : Bounds) : Cmd := target pc (choices.command b)
 def stepBody (b : Bounds) (external : Expr) : Expr := (stepCmd b).emit external

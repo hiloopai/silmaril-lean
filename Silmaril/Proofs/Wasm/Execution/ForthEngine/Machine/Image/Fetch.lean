@@ -3,6 +3,7 @@ module
 public import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Image.Arithmetic
 public import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Image.Control
 public import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Image.Permute
+public import Silmaril.Proofs.Wasm.Execution.ForthEngine.Machine.Image.Stock
 
 public section
 namespace Silmaril.Wasm.Execution.ForthEngine.Machine.Proofs
@@ -20,6 +21,11 @@ theorem instruction (h : Rep im s) (hf : Fits b s) (op : Op) :
   | swap => exact swapPlan h hf _
   | over => exact overPlan h hf _
   | rot => exact rotPlan h hf _
+  | zeroEq => exact zeroEqPlan h hf _
+  | nip => exact nipPlan h hf _
+  | tuck => exact tuckPlan h hf _
+  | twoDup => exact twoDupPlan h hf _
+  | twoDrop => exact twoDropPlan h hf _
   | add => exact arithmetic h hf .add
   | sub => exact arithmetic h hf .sub
   | mul => exact arithmetic h hf .mul

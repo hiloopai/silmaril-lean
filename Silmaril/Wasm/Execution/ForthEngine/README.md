@@ -59,6 +59,12 @@ or −1 if absent. All other operations return an i32 status.
 | 6–10 | +, −, *, =, signed < |
 | 11–15 | jump, jump if zero, call, return, builtin |
 | 16–21 | signed /, signed remainder, and, or, xor, rot |
+| 22 | invalid |
+| 23–27 | 0=, nip, tuck, 2dup, 2drop |
+
+The [stock words](Source/README.md#language) each take one step. Only
+growth needs a reservation, for the final depth. Tags 28 and above
+are invalid.
 
 Arithmetic wraps modulo 2³². Binary words take the top as the right operand.
 True is −1. Division truncates toward zero. A conditional jump consumes the

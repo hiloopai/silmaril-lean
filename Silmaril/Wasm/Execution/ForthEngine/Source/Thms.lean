@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Execution.ForthEngine.Source.Providers
+import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Actions
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Providers
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Control
 import Silmaril.Proofs.Wasm.Execution.ForthEngine.Source.Layout
@@ -72,6 +73,12 @@ theorem Layout.enter_named (l : Layout p r) {name : String} {pc : Cell}
 theorem Layout.start (l : Layout p r) (input : List Cell) :
     Related r (p.main.enter input) ⟨r.code, r.entry, input, []⟩ :=
   ⟨rfl, rfl, l.main, .nil⟩
+
+/-- The machine checks the whole source action before committing a new stack. -/
+theorem dispatch_data (b : Bounds) (env : Machine.Env) (t : Machine.State)
+    (a : Action) (h : a.op ≠ .builtin) :
+    Machine.dispatch b env t a.op a.imm = .done (applyResult t (dataStep b env a t.data)) :=
+  Proofs.dispatch_data b env t a h
 
 /-- This step does not invoke the provider. Both sides expose the same
 request and accept every corresponding reply. Observations may vary by step. -/

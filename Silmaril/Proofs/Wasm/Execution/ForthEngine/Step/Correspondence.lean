@@ -99,8 +99,8 @@ private theorem instruction_external {o : Op} {id : Cell}
     (h : (instruction b o).plan im [] = .external id) :
     o = .builtin ∧ im (.slot .imm (im (.hdr .pc))) = id := by
   cases o <;>
-    simp [instruction, pushCell, require, target, binary, flag, quotient, reduce, Cmd.plan,
-      ite_eq_iff] at h
+    simp [instruction, pushCell, require, target, binary, flag, quotient, reduce, replaceTop,
+      duplicatePair, Cmd.plan, ite_eq_iff] at h
   exact ⟨rfl, h⟩
 
 theorem stepPlan_external (b : Bounds) (im : Image) (id : Cell) :

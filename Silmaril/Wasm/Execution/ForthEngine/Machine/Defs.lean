@@ -92,6 +92,12 @@ def growData (b : Bounds) (env : Env) (s : State) (x : Cell) : State × Status :
   let (t, status) := push b env s x
   if status = .ok then (s.next t.data, .ok) else (s, status)
 
+/-- Reserve the final depth once, before changing the stack or PC. -/
+def growTo (b : Bounds) (env : Env) (s : State) (ys : List Cell) : State × Status :=
+  if b.data.toNat < ys.length then (s, .dataLimit)
+  else if env.need ys.length then (s.next ys, .ok)
+  else (s, .allocation)
+
 def binary (s : State) (f : Cell → Cell → Except Status Cell) : State × Status :=
   match s.data with
   | y :: x :: xs =>
@@ -127,6 +133,21 @@ def dispatch (b : Bounds) (env : Env) (s : State) (op : Op) (imm : Cell) : Actio
     | _ => (s, .underflow)
   | .rot => .done <| match s.data with
     | x :: y :: z :: xs => (s.next (z :: x :: y :: xs), .ok)
+    | _ => (s, .underflow)
+  | .zeroEq => .done <| match s.data with
+    | x :: xs => (s.next ((if x = 0 then -1 else 0) :: xs), .ok)
+    | _ => (s, .underflow)
+  | .nip => .done <| match s.data with
+    | x :: _ :: xs => (s.next (x :: xs), .ok)
+    | _ => (s, .underflow)
+  | .tuck => .done <| match s.data with
+    | x :: y :: xs => growTo b env s (x :: y :: x :: xs)
+    | _ => (s, .underflow)
+  | .twoDup => .done <| match s.data with
+    | x :: y :: xs => growTo b env s (x :: y :: x :: y :: xs)
+    | _ => (s, .underflow)
+  | .twoDrop => .done <| match s.data with
+    | _ :: _ :: xs => (s.next xs, .ok)
     | _ => (s, .underflow)
   | .add => .done (binary s fun x y => .ok (x + y))
   | .sub => .done (binary s fun x y => .ok (x - y))

@@ -61,7 +61,16 @@ theorem validDispatch (h : Fits b s) (op : Op) (imm : Cell) :
     · exact grow h _
     · exact same h _
   case add | sub | mul | eq | lt | div | mod | and | or | xor => exact bin h _
-  case drop | swap | rot =>
+  case tuck | twoDup =>
+    split
+    · unfold growTo
+      split
+      · exact same h _
+      split
+      · exact next h _ (by omega)
+      · exact same h _
+    · exact same h _
+  case drop | swap | rot | zeroEq | nip | twoDrop =>
     split
     · apply next h
       have := h.2.1
