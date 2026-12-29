@@ -33,27 +33,30 @@ def module_path(module):
     return path
 
 
+# Line comments are recognized only outside a block. Inside, even a `--`
+# can overlap the end of a block, as in `--/`.
+comment_start = re.compile(r"/-|--[^\n]*")
+block_boundary = re.compile(r"/-|-/")
+
+
 def code(text):
     """Erase nested Lean comments before reading import declarations."""
-    result, depth, i = [], 0, 0
-    while i < len(text):
-        if text.startswith("/-", i):
-            depth += 1
-            i += 2
-        elif depth and text.startswith("-/", i):
-            depth -= 1
-            i += 2
-        elif depth:
-            if text[i] == "\n":
-                result.append("\n")
-            i += 1
-        elif text.startswith("--", i):
-            end = text.find("\n", i)
-            i = len(text) if end == -1 else end
+    result, depth, start = [], 0, 0
+    while True:
+        boundary = block_boundary if depth else comment_start
+        match = boundary.search(text, start)
+        end = match.start() if match else len(text)
+        if depth:
+            result.append("\n" * text.count("\n", start, end))
         else:
-            result.append(text[i])
-            i += 1
-    return "".join(result)
+            result.append(text[start:end])
+        if not match:
+            return "".join(result)
+        if text[end] == "/":
+            depth += 1
+        elif depth:
+            depth -= 1
+        start = match.end()
 
 
 closures = {}

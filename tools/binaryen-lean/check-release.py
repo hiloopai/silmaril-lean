@@ -12,6 +12,11 @@ import time
 from pathlib import Path
 
 
+def sha256(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", action="store_true",
@@ -116,6 +121,10 @@ def main():
             print(("PASS " if passed else "FAIL ") + record["name"], flush=True)
             if not passed:
                 print(record["stdout"] + record["stderr"], flush=True)
+        # Hash only after every suite has finished. Reuse the same job limit
+        # and preserve binary order without loading whole executables into RAM.
+        digests = pool.map(sha256, (bin_dir / name for name in binaries))
+        binary_hashes = dict(zip(binaries, digests, strict=True))
     revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root,
                               capture_output=True, text=True, check=False)
     report = {"schema_version": 1,
@@ -127,10 +136,8 @@ def main():
               "build_and_proof_check_requested": args.build,
               "node_version": node_version.stdout.strip(),
               "proof_roots": proof_roots,
-              "binary_sha256": {name: hashlib.sha256((bin_dir / name).read_bytes()).hexdigest()
-                                for name in binaries},
-              "suite_sha256": {Path(command[1]).name:
-                               hashlib.sha256(Path(command[1]).read_bytes()).hexdigest()
+              "binary_sha256": binary_hashes,
+              "suite_sha256": {Path(command[1]).name: sha256(Path(command[1]))
                                for _, command in suites},
               "results": results}
     if args.report:
