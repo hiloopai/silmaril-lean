@@ -47,7 +47,12 @@ jobs:
             exit 0
           fi
           mkdir -p "$RUNNER_TEMP/logs"
-          for job in $(jq -r '.[].jobs[] | select(.status == "completed" and .conclusion != "skipped") | .id' "$RUNNER_TEMP/ci-jobs.json"); do
-            gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" > "$RUNNER_TEMP/logs/$job.txt"
-          done
+          # Overlap independent downloads, with one writer per file. xargs waits
+          # for the workers and fails the step if any log could not be fetched.
+          jq -c '[.[].jobs[] | select(.status == "completed" and .conclusion != "skipped") | .id] | unique[]' \
+            "$RUNNER_TEMP/ci-jobs.json" > "$RUNNER_TEMP/ci-log-jobs"
+          xargs -r -d '\n' -n 1 -P 4 bash -c '
+            [[ $1 =~ ^[0-9]+$ ]] || exit 1
+            exec gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$1/logs" > "$RUNNER_TEMP/logs/$1.txt"
+          ' _ < "$RUNNER_TEMP/ci-log-jobs"
           python3 scripts/check-ci-time.py "${args[@]}" "$RUNNER_TEMP"/logs/*.txt
