@@ -60,6 +60,8 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: "3.14"
+          # The downloaded client and its requirements are pinned below, not in the tree.
+          cache-dependency-glob: .github/workflows/pages.yml
       - name: Install hiloop-prove
         run: |
           aws s3 cp --only-show-errors --recursive "$CLIENT" "$RUNNER_TEMP/client/"
@@ -120,12 +122,15 @@ jobs:
           path: ${{ runner.temp }}/silmaril-project
           if-no-files-found: error
       # One tarball (as a static-site artifact is), so every file and its mode come back as built.
+      # Compress once with the runner's four cores. Store that stream in the
+      # artifact ZIP rather than deflating the full SQLite database there.
       - name: Archive the site
-        run: tar --dereference --hard-dereference -cf "$RUNNER_TEMP/site.tar" -C _site --exclude=.git --exclude=.github .
+        run: tar --dereference --hard-dereference -I 'zstd -T4' -cf "$RUNNER_TEMP/site.tar.zst" -C _site --exclude=.git --exclude=.github .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: explorer-site
-          path: ${{ runner.temp }}/site.tar
+          path: ${{ runner.temp }}/site.tar.zst
+          compression-level: 0
           if-no-files-found: error
           retention-days: 1
 
@@ -207,7 +212,7 @@ jobs:
           ALONGSIDE: ${{ matrix.alongside }}
           SERIAL: ${{ matrix.serial }}
         run: |
-          mkdir -p "$RUNNER_TEMP/site" && tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
+          mkdir -p "$RUNNER_TEMP/site" && tar --zstd -xf "$RUNNER_TEMP/explorer-site/site.tar.zst" -C "$RUNNER_TEMP/site"
           cd tools/silmaril-project/tests/explore
           python3 -I test_pages_server.py
           run_tests() {
@@ -254,7 +259,7 @@ jobs:
           CAS_NAMESPACE: https://otel.staging.hiloop.ai/agent-traces/cas/namespaces/c-staging-be884e58a92943f7b5ef4f6da726507d
         run: |
           mkdir -p "$RUNNER_TEMP/site"
-          tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
+          tar --zstd -xf "$RUNNER_TEMP/explorer-site/site.tar.zst" -C "$RUNNER_TEMP/site"
           project="$RUNNER_TEMP/bin/silmaril-project"
           chmod +x "$project"
           store="dir:$RUNNER_TEMP/cas-store"
@@ -314,7 +319,7 @@ jobs:
           CAS_NAMESPACE: https://otel.hiloop.ai/agent-traces/cas/namespaces/c-production-76de7011ca8c4e98addcf7dd120e14a0
         run: |
           mkdir -p "$RUNNER_TEMP/site"
-          tar -xf "$RUNNER_TEMP/explorer-site/site.tar" -C "$RUNNER_TEMP/site"
+          tar --zstd -xf "$RUNNER_TEMP/explorer-site/site.tar.zst" -C "$RUNNER_TEMP/site"
           project="$RUNNER_TEMP/bin/silmaril-project"
           chmod +x "$project"
           store="dir:$RUNNER_TEMP/cas-store"
