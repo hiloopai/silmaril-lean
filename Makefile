@@ -606,7 +606,7 @@ override leaf-lake = LAKE="$(LAKE)"
 ifeq ($(CHECK_GROUP_BUILD),:)
 ifneq ($(SILMARIL_FIXTURE_ENV),)
 override fixture-env = python3 -IS tools/fixture-env.py
-# The ledger pins the leaf drivers byte for byte. Use their LAKE hook
+# The ledger pins SQLite drivers byte for byte. Use their LAKE hook
 # only when no caller-supplied search path needs Lake's composition.
 ifeq ($(origin LEAN_PATH),undefined)
 override leaf-lake = SILMARIL_LEAF_LAKE="$(LAKE)" LAKE="$(CURDIR)/tools/sqlite-leaf-lake.py"
@@ -907,8 +907,8 @@ endif
 	$(if $(filter sqlite_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Cli.Spec.LeanSqliteShell.Thms && $(PYTHON) -I tests/formats/sqlite-shell/check.py)
 	$(if $(filter $(SQLITE_WRITER_TARGETS),$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_lean $(SQLITE_WRITER_TARGETS) && $(PYTHON) -I tests/formats/sqlite-shell/check.py --writer)
 	$(if $(filter sqlite_vacuum_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_vacuum_lean +Silmaril.Formats.Sqlite.Vacuum.Thms && tests/formats/sqlite-vacuum/run.sh)
-	$(if $(filter Silmaril +Silmaril.Formats.Sqlite.VirtualTable.% +Silmaril.Proofs.Formats.Sqlite.VirtualTable.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" tests/formats/sqlite-virtual-table/run.sh)
-	$(if $(filter Silmaril +Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.% +Silmaril.Proofs.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" tests/formats/sqlite-split-leaf/run.sh)
+	$(if $(filter Silmaril +Silmaril.Formats.Sqlite.VirtualTable.% +Silmaril.Proofs.Formats.Sqlite.VirtualTable.%,$(CHECK_TARGETS)),$(leaf-lake) tests/formats/sqlite-virtual-table/run.sh)
+	$(if $(filter Silmaril +Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.% +Silmaril.Proofs.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.%,$(CHECK_TARGETS)),$(leaf-lake) tests/formats/sqlite-split-leaf/run.sh)
 	$(call check-series,formats)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-runtime-cerberus)
 	$(call check-series,profiles)
@@ -1201,13 +1201,13 @@ check-integrations-python-functions:
 check-integrations-tools:
 	$(call group-mark,start)
 	$(if $(filter Silmaril $(SQLITE_SOURCE_SPEC_TARGETS),$(CHECK_TARGETS)),\
-		$(CHECK_GROUP_BUILD) $(SQLITE_SOURCE_SPEC_TARGETS) && LAKE="$(LAKE)" bash examples/sqlite-source-spec/check.sh --lean)
+		$(CHECK_GROUP_BUILD) $(SQLITE_SOURCE_SPEC_TARGETS) && $(leaf-lake) bash examples/sqlite-source-spec/check.sh --lean)
 	$(if $(filter Silmaril $(SQLITE_NAMED_BAG_TARGET),$(CHECK_TARGETS)),\
-		LAKE="$(LAKE)" bash examples/sqlite-named-bag/check.sh)
+		$(leaf-lake) bash examples/sqlite-named-bag/check.sh)
 	$(if $(filter Silmaril $(SQLITE_TIMEOUT_SOURCE_TARGET),$(CHECK_TARGETS)),\
-		$(CHECK_GROUP_BUILD) $(SQLITE_TIMEOUT_SOURCE_TARGET) +Silmaril.Elf.LeafBundle.Canonical.Checks && LAKE="$(LAKE)" bash examples/sqlite-source-spec/check-timeout.sh --lean)
+		$(CHECK_GROUP_BUILD) $(SQLITE_TIMEOUT_SOURCE_TARGET) +Silmaril.Elf.LeafBundle.Canonical.Checks && $(leaf-lake) bash examples/sqlite-source-spec/check-timeout.sh --lean)
 	$(if $(filter Silmaril $(SQLITE_DIAGNOSTIC_PREDICATE_TARGETS),$(CHECK_TARGETS)),\
-		LAKE="$(LAKE)" $(PYTHON) -I -B tools/sqlite-diagnostic-predicates/replay.py --lean-only)
+		$(leaf-lake) $(PYTHON) -I -B tools/sqlite-diagnostic-predicates/replay.py --lean-only)
 ifneq ($(filter check-integrations-leaf,$(MAKECMDGOALS)),)
 	$(call group-mark,end)
 
@@ -1225,7 +1225,7 @@ ifneq ($(filter check-integrations-leaf-tail,$(MAKECMDGOALS)),)
 check-integrations-leaf-tail:
 	$(call group-mark,start)
 endif
-	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Canonical.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-canonical-pure/replay.py)
+	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Canonical.%,$(CHECK_TARGETS)),$(leaf-lake) $(PYTHON) -IB tools/sqlite-canonical-pure/replay.py)
 	$(if $(filter Silmaril +Silmaril.Elf.Corpus.SqliteTranslationRecord.%,$(CHECK_TARGETS)),$(PYTHON) -I scripts/check-sqlite-translation-record.py)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-lemon-wasm)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-integrations-release)
@@ -1255,7 +1255,7 @@ check-integrations-lemon-wasm:
 	      $(if $(filter $(SQLITE_LEMON_FIRST_TARGET),$(CHECK_TARGETS)),--first-only) \
 	      $(if $(filter $(SQLITE_LEMON_LOOKAHEAD_TARGET),$(CHECK_TARGETS)),--lookahead-only) \
 	      $(if $(filter $(SQLITE_LEMON_ACTIONS_TARGET),$(CHECK_TARGETS)),--actions-only)))
-	$(if $(filter $(SQLITE_LEMON_LOGICAL_TARGET),$(CHECK_TARGETS)),LAKE="$(LAKE)" PYTHON="$(PYTHON)" bash tools/sqlite-lemon/normalized-input.sh --check-order)
+	$(if $(filter $(SQLITE_LEMON_LOGICAL_TARGET),$(CHECK_TARGETS)),$(leaf-lake) PYTHON="$(PYTHON)" bash tools/sqlite-lemon/normalized-input.sh --check-order)
 	$(call check-series,wasm)
 	$(if $(filter Silmaril +Silmaril.Wasm.Binaryen.Intrinsic.% +Silmaril.Proofs.Wasm.Binaryen.Intrinsic.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" bash tests/wasm/binaryen-intrinsic/check.sh)
 	$(call group-mark,end)
