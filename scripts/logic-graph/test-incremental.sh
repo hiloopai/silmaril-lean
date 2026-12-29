@@ -9,6 +9,17 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 LAKE=${LAKE:-lake}
 
+# The three builds traverse a mostly warm dependency graph. On wide hosts
+# limit Lake worker contention and avoid another pool of stat workers for
+# each Git diff, as in the parallel checks. Respect caller-supplied settings.
+if cpus=$(nproc 2>/dev/null) && [[ $cpus =~ ^[1-9][0-9]*$ ]] && (( cpus > 4 )); then
+  export LEAN_NUM_THREADS=${LEAN_NUM_THREADS-4}
+  if [[ -z ${GIT_CONFIG_COUNT+x} && -z ${GIT_CONFIG_PARAMETERS+x} &&
+        -z ${!GIT_CONFIG_KEY_*} && -z ${!GIT_CONFIG_VALUE_*} ]]; then
+    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.preloadIndex GIT_CONFIG_VALUE_0=false
+  fi
+fi
+
 # Hold the workspace lock through restoration, including the EXIT trap. The
 # Python child locks the open file description kept by this shell on fd 9.
 mkdir -p .lake
