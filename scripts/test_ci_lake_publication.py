@@ -2,6 +2,7 @@ import importlib.util
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
+from threading import Event
 import unittest
 from unittest.mock import patch
 
@@ -117,6 +118,39 @@ class GuardTests(unittest.TestCase):
                          "publish")
         self.assertEqual(pub.dispatch(B, B, [run(typo, jobs=FAILED)], NOW, relation)[0],
                          "dispatch")
+
+    def test_out_of_order_lookups_still_use_the_newest_matching_run(self):
+        older_ready = Event()
+
+        def compare(base, other):
+            if other == C:
+                self.assertTrue(older_ready.wait(timeout=5))
+            else:
+                older_ready.set()
+            return relation(base, other)
+
+        runs = [run(B, minutes_ago=10), run(C, minutes_ago=1)]
+        action, reason = pub.guard(A, [], runs, compare)
+        self.assertEqual(action, "skip")
+        self.assertIn(C, reason)
+
+    def test_later_match_cannot_hide_an_api_error(self):
+        def compare(base, other):
+            if other == B:
+                raise RuntimeError("compare failed")
+            return relation(base, other)
+
+        with self.assertRaisesRegex(RuntimeError, "compare failed"):
+            pub.guard(A, [], [run(B), run(A)], compare)
+
+    def test_guard_checks_the_last_partial_batch_and_stops_after_a_match(self):
+        older = run(C, minutes_ago=60)
+        runs = [run(O) for _ in range(48)] + [older]
+        self.assertEqual(self.guard(A, runs=runs), "skip")
+        # A fresh search with a match up front must not request all 50 receipts.
+        with patch.object(pub, "published", wraps=pub.published) as receipts:
+            self.assertEqual(self.guard(A, runs=[run(A)] + [run(O) for _ in range(49)]), "skip")
+            self.assertLessEqual(receipts.call_count, 4)
 
     def test_guard_is_recomputed_after_newer_publication(self):
         self.assertEqual(self.guard(B, attempts=[FAILED], runs=[run(A)]), "publish")

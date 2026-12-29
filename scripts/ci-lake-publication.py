@@ -39,6 +39,7 @@ import json
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from functools import cached_property
 
@@ -88,7 +89,7 @@ class Run:
         return (self.status == "completed" or self.attempt > 1) and self._publishes()
 
 
-def first_at_or_after(commit, runs, relation, keep):
+def first_at_or_after(commit, runs, relation, keep, *, lookup=map):
     """The newest run that `keep` accepts for `commit` or a descendant, as (run, "same"/"newer").
 
     Reruns retain their creation time, which orders the search but not proven seeds.
@@ -96,13 +97,16 @@ def first_at_or_after(commit, runs, relation, keep):
     Only runs `keep` accepts are compared: a failed run's title can name any 40 hex digits (a
     mistyped manual input), and comparing with a commit GitHub doesn't have fails.
     """
-    for run in sorted(runs, key=lambda r: r.created, reverse=True):
+    def match(run):
         if not keep(run):
-            continue
+            return None
         status = "identical" if run.commit == commit else relation(commit, run.commit)
         if status in ("identical", "ahead"):
             return run, "same" if status == "identical" else "newer"
-    return None
+        return None
+
+    ordered = sorted(runs, key=lambda r: r.created, reverse=True)
+    return next((result for result in lookup(match, ordered) if result is not None), None)
 
 
 def dispatch(commit, head, runs, now, relation, window=WINDOW_SECONDS):
@@ -135,13 +139,23 @@ def dispatch(commit, head, runs, now, relation, window=WINDOW_SECONDS):
                         f"publishing this run's {commit}.")
 
 
+def guard_lookups(match, ordered):
+    # Only the locked guard normally scans the entire history. Overlap independent
+    # reads in small batches, not all 50 runs. map yields results (and raises
+    # errors) in creation order, so a later match cannot mask an earlier failure.
+    width = 4
+    with ThreadPoolExecutor(max_workers=width) as pool:
+        for start in range(0, len(ordered), width):
+            yield from pool.map(match, ordered[start:start + width])
+
+
 def guard(commit, attempts, runs, relation):
     """("publish" or "skip", reason) for a Lake pool run of `commit`, holding the group."""
     if not SHA.match(commit):
         raise ValueError("the commit must be 40 lowercase hex digits")
     if any(published(jobs) for jobs in attempts):
         return "skip", f"An earlier attempt of this run published {commit}."
-    found = first_at_or_after(commit, runs, relation, lambda r: r.done)
+    found = first_at_or_after(commit, runs, relation, lambda r: r.done, lookup=guard_lookups)
     if found is not None and found[1] == "same":
         return "skip", f"Another run published {commit}."
     if found is not None:

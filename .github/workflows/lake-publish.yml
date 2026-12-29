@@ -95,6 +95,8 @@ jobs:
         if: steps.guard.outputs.publish == 'true'
         with:
           python-version: "3.14"
+          # The downloaded client and requirements are pinned here, not in the source tree.
+          cache-dependency-glob: .github/workflows/lake-publish.yml
       - name: Install hiloop-prove
         if: steps.guard.outputs.publish == 'true'
         run: |
