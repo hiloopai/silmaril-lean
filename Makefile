@@ -1475,11 +1475,15 @@ PAGES_ARCHIVE_ROOT :=
 override PAGES_DIR := $(if $(PAGES_ARCHIVE_ROOT),$(PAGES_ARCHIVE_ROOT)/)_site
 
 .PHONY: pages-archive
+# Cargo shares the submake's jobserver with the page generators. Give cold
+# release builds more slots on wide workers; keep the small-host schedule.
 pages-archive:
 	@set -eu; \
 	stage=$$(mktemp -d .pages.XXXXXXXX); \
 	trap 'rm -rf "$$stage"' EXIT; \
-	$(MAKE) -j3 pages PAGES_ARCHIVE_ROOT="$$stage"
+	jobs=3; \
+	if [ "$$(nproc 2>/dev/null || echo 1)" -ge 8 ]; then jobs=8; fi; \
+	$(MAKE) -j"$$jobs" pages PAGES_ARCHIVE_ROOT="$$stage"
 
 # Build the manifest roots and all generators in one strict Lake traversal.
 # The dump and the independent renderers can then read the same finished build.
