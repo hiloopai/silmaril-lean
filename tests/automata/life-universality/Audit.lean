@@ -17,17 +17,24 @@ private abbrev Names := Std.HashSet Name
 private def scan (env : Environment) (batch : Array Name) (lane : Nat) :
     Except String (Names × Names) := do
   let mut axioms : Names := {}
-  let mut deps : Names := {}
+  let mut deps : NameHashSet := {}
   for h : i in [lane:batch.size:lanes] do
     let name := batch[i]
     let some info := env.find? name
       | throw s!"Declaration body audit could not resolve {name}"
     if let .axiomInfo _ := info then
       axioms := axioms.insert name
-    deps := deps.insertMany info.getUsedConstantsAsSet
+    -- For declarations with bodies, getUsedConstantsAsSet builds and unions
+    -- two ordered sets. Insert the same type and body references straight
+    -- into the lane set. Keep Lean’s special cases for bodyless declarations.
+    if let some value := info.value? (allowOpaque := true) then
+      for dep in info.type.getUsedConstants do deps := deps.insert dep
+      for dep in value.getUsedConstants do deps := deps.insert dep
+    else
+      for dep in info.getUsedConstantsAsSet do deps := deps.insert dep
     if let .recInfo recursor := info then
       for rule in recursor.rules do
-        deps := deps.insertMany rule.rhs.getUsedConstants
+        for dep in rule.rhs.getUsedConstants do deps := deps.insert dep
   return (axioms, deps)
 
 private def audit (target : Name) (modulePrefixes : Array Name) : IO Unit := do
