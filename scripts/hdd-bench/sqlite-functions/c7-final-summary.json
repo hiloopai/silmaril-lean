@@ -1,0 +1,141 @@
+{
+  "schema": "silmaril.hdd.sqlite.c7-final.v1",
+  "input": {
+    "sha256": "1efaf671514d15be08b5670868438c3f5b22c9a140d3cac9b39c6d9cf439d660",
+    "bytes": 1208128
+  },
+  "geometry": {
+    "sector_bytes": 4096,
+    "leaf_bytes": 32768
+  },
+  "scope": {
+    "eligible_symbols": 1873,
+    "distinct_ranges": 1595,
+    "distinct_bytes": 592145,
+    "union_intervals": 1474,
+    "union_bytes": 592145,
+    "alias_groups": 278,
+    "sector_crossing_ranges": 145,
+    "leaf_crossing_ranges": 19,
+    "proved_ranges": 1595,
+    "proved_bytes": 592145,
+    "unproved_ranges": 0
+  },
+  "proof": {
+    "status": "ok",
+    "full_tree_decide": false,
+    "route_batch": "RouteBatchLocal.lean",
+    "cross_leaf_batch": "CrossLcaBatch.lean",
+    "cross_leaf_method": "local LCA tree unfold, Tree.readRange_branch_cross append, then leaf-local kernel reductions",
+    "tactic": "not used in measured batch, explicit generated route theorem names",
+    "warning_as_error": true,
+    "theorem_modules_passed": [
+      "HddSqlite.Reader",
+      "HddSqlite.S4096.Full",
+      "Generated.LeanHdd.SqliteS4096",
+      "Generated.LeanHdd.SqliteS4096.Tile_02_00000000",
+      "Generated.LeanHdd.SqliteS4096.Tile_02_00000001",
+      "Generated.LeanHdd.SqliteS4096.Tile_02_00000002",
+      "Generated.LeanHdd.SqliteS4096.Tile_01_00000000..Tile_01_00000009",
+      "Generated.LeanHdd.SqliteS4096.Leaf_00000000..Leaf_00000036",
+      "HddFunctionRoute4096.RouteBatchLocal",
+      "HddFunctionCrossLeaf4096.CrossLcaBatch"
+    ],
+    "commands": [
+      "ELAN_HOME=/tmp/elan-home /tmp/elan-home/bin/lake build --wfail HddSqlite",
+      "ELAN_HOME=/tmp/elan-home /tmp/elan-home/bin/lake env lean -j1 -M4096 -DwarningAsError=true -DautoImplicit=false --root=/tmp/hdd-sqlite-proof RouteBatchLocal.lean",
+      "ELAN_HOME=/tmp/elan-home /tmp/elan-home/bin/lake env lean -j1 -M4096 -DwarningAsError=true -DautoImplicit=false --root=/tmp/hdd-sqlite-proof CrossLcaBatch.lean"
+    ]
+  },
+  "timing": {
+    "route_batch_lake_env": {
+      "status": 0,
+      "elapsed_seconds": 82.3579,
+      "user_seconds": 46.83,
+      "sys_seconds": 1410.83,
+      "aggregate_cpu_seconds": 1457.66,
+      "peak_rss_kib": 4154544
+    },
+    "cross_leaf_lake_env": {
+      "status": 0,
+      "elapsed_seconds": 3.5637,
+      "user_seconds": 2.27,
+      "sys_seconds": 9.27,
+      "aggregate_cpu_seconds": 11.54,
+      "peak_rss_kib": 1114880
+    },
+    "cross_leaf_direct_lean_with_lake_env": {
+      "status": 0,
+      "elapsed_seconds": 0.5985,
+      "user_seconds": 0.5,
+      "sys_seconds": 0.15,
+      "aggregate_cpu_seconds": 0.65,
+      "peak_rss_kib": 1114860
+    },
+    "import_only_lake_env": {
+      "status": 0,
+      "samples": 3,
+      "elapsed_seconds": [
+        4.18799,
+        3.199,
+        3.47189
+      ],
+      "cpu_seconds": [
+        12.61,
+        11.04,
+        12.64
+      ],
+      "peak_rss_kib": [
+        1114860,
+        1114864,
+        1116856
+      ]
+    },
+    "observation": "Independent child rusage is credible for the lake wrapper and direct Lean. The route batch saw one lean child at a time under -j1. GNU time was unavailable. cgroup v1 cpu quota was 2400000us/100000us, cpuset 0-23, memory limit 726299660288 bytes. CPU throughput is reported as observed aggregate child rusage, not worker-slot scaling. Latest direct-Lean cross-leaf run: 0.5985 s wall, 0.50 user, 0.15 sys, 0.65 aggregate CPU, 1,114,860 KiB RSS. The 3.5637 s wall result was the Lake wrapper, not direct Lean.",
+    "direct_lean_followup": {
+      "source": "scripts/hdd-bench/sqlite-functions/direct-lean-timing.json",
+      "contained_samples": 3,
+      "cross_leaf_samples": 3,
+      "matched_import_only": true,
+      "captured_env": "/work/out/hdd-c7-lean-env.txt",
+      "cpu_quota_raw": "2400000/100000",
+      "cpu_quota_interpretation": "24 CPUs",
+      "cpuset": "0-23",
+      "whole_session_setup_excluded": true
+    },
+    "independent_counter_check": {
+      "artifact": "/work/out/hdd-c7-independent-cpu-fixed.json",
+      "status": "contained-only isolated check passed",
+      "clock_ticks_per_second": 100,
+      "calibration": {
+        "wall_seconds": 2.024,
+        "rusage_cpu_seconds": 1.98,
+        "cpuacct_delta_ns": 2050000000,
+        "pid_ticks": 189,
+        "task_ticks_sum": 189,
+        "task_count_max": 1
+      },
+      "matched_import": {
+        "wall_seconds": 0.306,
+        "rusage_cpu_seconds": 0.29,
+        "cpuacct_delta_ns": 310000000,
+        "pid_ticks": 21,
+        "task_ticks_sum": 21,
+        "task_count_max": 4
+      },
+      "contained": {
+        "wall_seconds": 63.408,
+        "rusage_cpu_seconds": 1146.52,
+        "cpuacct_delta_ns": 1154660000000,
+        "pid_ticks": 114650,
+        "task_ticks_sum": 114538,
+        "task_count_max": 1579
+      },
+      "interpretation": "cgroup cpuacct and /proc ticks agree in scale with child rusage, but task count and system CPU indicate substantial kernel/helper activity. CPU throughput remains observational and is not presented as validated Lean compute throughput."
+    }
+  },
+  "artifacts": {
+    "process_timing": "/work/out/hdd-sqlite-c7-process-timing.json",
+    "cross_leaf_log": "/work/out/hdd-sqlite-crossleaf-proof.log"
+  }
+}
