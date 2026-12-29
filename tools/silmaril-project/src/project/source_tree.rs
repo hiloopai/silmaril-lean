@@ -78,16 +78,41 @@ fn generated(root: &File, paths: &[&Path]) -> Result<Vec<Stat>> {
     Ok(files)
 }
 
-// Resolve one component at a time beneath the project directory. A replaced parent
-// must not redirect reads to another tree. Only the leaf itself may be a symlink.
-fn read(root: &File, path: &str, generated: &[Stat]) -> std::io::Result<Option<(Mode, Vec<u8>)>> {
-    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let mut dir = root.try_clone()?;
-    let mut parts = path.split('/');
-    let name = parts.next_back().unwrap();
-    for part in parts {
-        dir = fs::openat(&dir, part, flags | OFlags::DIRECTORY, fs::Mode::empty())?.into();
+// Only the leaf itself may be a symlink. Open the parent beneath the project
+// root, rejecting symlinks at every level, even when a directory is replaced.
+fn open_parent(root: &File, parent: &str, _previous: &str) -> std::io::Result<File> {
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::DIRECTORY;
+    // A single lookup checks search permission on ancestors, not read access.
+    // Use it only for a prefix we already opened for reading on the last path.
+    // Resolve from the root again, never from a cached directory descriptor.
+    #[cfg(target_os = "linux")]
+    if let Some((prefix, _)) = parent.rsplit_once('/')
+        && Path::new(_previous).starts_with(prefix)
+    {
+        use fs::ResolveFlags;
+        use rustix::io::Errno;
+        match fs::openat2(
+            root,
+            parent,
+            flags,
+            fs::Mode::empty(),
+            ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS,
+        ) {
+            Ok(fd) => return Ok(fd.into()),
+            // Older kernels, syscall filters, or a path too long for one syscall.
+            Err(Errno::NOSYS | Errno::PERM | Errno::NAMETOOLONG) => {}
+            Err(e) => return Err(e.into()),
+        }
     }
+    let mut dir = root.try_clone()?;
+    for part in parent.split_terminator('/') {
+        dir = fs::openat(&dir, part, flags, fs::Mode::empty())?.into();
+    }
+    Ok(dir)
+}
+
+fn read(dir: File, name: &str, generated: &[Stat]) -> std::io::Result<Option<(Mode, Vec<u8>)>> {
+    let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
     let stat = fs::statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW)?;
     let same = |s: &Stat| s.st_dev == stat.st_dev && s.st_ino == stat.st_ino;
     if generated.iter().any(same) {
@@ -214,6 +239,7 @@ pub fn append(db: &mut Database, dir: &Path, outputs: &[&Path]) -> Result<bool> 
     let mut blobs = BTreeMap::new();
     let mut pending = BTreeMap::from([("", Vec::new())]);
 
+    let mut previous = "";
     for record in listing.split_terminator('\0') {
         let (header, path) = record
             .split_once('\t')
@@ -230,7 +256,9 @@ pub fn append(db: &mut Database, dir: &Path, outputs: &[&Path]) -> Result<bool> 
             ["H", "100644" | "100755" | "120000", _, "0"] => {}
             _ => bail!("--source-tree: unmerged, sparse or unsupported index entry {path:?}"),
         }
-        let (mode, bytes) = match read(&root, path, &generated) {
+        let (parent, name) = split(path);
+        let file = open_parent(&root, parent, previous).and_then(|dir| read(dir, name, &generated));
+        let (mode, bytes) = match file {
             Ok(Some(leaf)) => leaf,
             Ok(None) => continue,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue, // deleted
@@ -245,7 +273,7 @@ pub fn append(db: &mut Database, dir: &Path, outputs: &[&Path]) -> Result<bool> 
                 git_oid: git::to_hex(&child.oid),
                 size,
             });
-        let (parent, name) = split(path);
+        previous = parent;
         pending.entry(parent).or_default().push((name, child));
     }
 
@@ -296,4 +324,25 @@ pub fn append(db: &mut Database, dir: &Path, outputs: &[&Path]) -> Result<bool> 
     db.push(&blobs.into_values().collect::<Vec<_>>());
     db.push(&entries);
     Ok(true)
+}
+
+#[test]
+fn repeated_prefix_never_follows_a_replaced_ancestor() {
+    use std::{fs, os::unix::fs::symlink};
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = File::open(dir.path()).unwrap();
+    let parent = "src/lib/nested";
+    fs::create_dir_all(dir.path().join(parent)).unwrap();
+    let original = open_parent(&root, parent, "").unwrap();
+    let again = open_parent(&root, parent, parent).unwrap();
+    assert_eq!(
+        rustix::fs::fstat(&original).unwrap().st_ino,
+        rustix::fs::fstat(&again).unwrap().st_ino
+    );
+
+    // Even a link to the same directory inside the checkout must be rejected.
+    fs::rename(dir.path().join("src"), dir.path().join("moved")).unwrap();
+    symlink("moved", dir.path().join("src")).unwrap();
+    assert!(open_parent(&root, parent, parent).is_err());
 }
