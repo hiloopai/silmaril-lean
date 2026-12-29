@@ -1,5 +1,8 @@
 """Whole-image admission and exact ordered SQL rows on disposable snapshots."""
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -422,9 +425,21 @@ def combined_images(build, tables, require_value):
                 yield file, n, order, bad
 
 
+def check_images(cases, check):
+    """Check disjoint snapshots in bounded waves; merge only completed counts."""
+    # Make exports CHECK_JOBS for wide CI runs. Stay serial otherwise.
+    workers = 4 if int(os.environ.get("CHECK_JOBS", "1")) >= 8 else 1
+    cases = iter(cases)
+    totals = Counter({"images": 0, "shell rows": 0, "library rows": 0, "stops": 0})
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        while wave := list(islice(cases, workers)):
+            for counts in pool.map(check, wave):
+                totals.update(counts)
+    return totals
+
+
 def resize_controls(tmp, build, sql, oracle_caps):
     """Compare the opt-in path with the shell and isolated library allocation histories."""
-    stats = {"images": 0, "shell rows": 0, "library rows": 0, "stops": 0}
     assert "MALLOC_SOFT_LIMIT=1024" in sql(":memory:", "PRAGMA compile_options")
     assert "MAX_SCHEMA=10000000" in sql(":memory:", "PRAGMA compile_options")
     exe = tmp / "resize"
@@ -437,7 +452,7 @@ def resize_controls(tmp, build, sql, oracle_caps):
         return json.loads(subprocess.check_output(
             [LEAN, "--allocation", str(denied), file], text=True))
 
-    def library(file, mode, denied, events, data, roots=None):
+    def library(stats, file, mode, denied, events, data, roots=None):
         # One fresh process, opening the same file read-only. Never change
         # the shell allocator. The fixtures have fewer than five indexes.
         size = {0: 0, 5: 240, 31: 1024}[denied]
@@ -459,7 +474,7 @@ def resize_controls(tmp, build, sql, oracle_caps):
             assert rows == data[mode][cap]["rows"], (file, mode, denied, cap)
             stats["library rows"] += 1
 
-    def check(file, n, errors, allocation_test=False):
+    def check(stats, file, n, errors, allocation_test=False):
         digest = hashlib.sha256(file.read_bytes()).digest()
         a = lean(file)
         stats["images"] += 1
@@ -486,7 +501,7 @@ def resize_controls(tmp, build, sql, oracle_caps):
         if allocation_test:
             events = ([(240, 240)] if n >= 4 else []) + ([(1024, 1024)] if n >= 30 else [])
             for mode in MODES:
-                library(file, mode, 0, events, a)
+                library(stats, file, mode, 0, events, a)
             if n in (4, 5, 30, 31):
                 denied = 5 if n <= 5 else 31
                 b = lean(file, denied)
@@ -499,7 +514,7 @@ def resize_controls(tmp, build, sql, oracle_caps):
                 elif n == 31:
                     events.append((1024, 1024))
                 for mode in MODES:
-                    library(file, mode, denied, events, b)
+                    library(stats, file, mode, denied, events, b)
                     assert b[mode]["2"]["rows"] != a[mode]["2"]["rows"]
                     assert b[mode]["all"]["total"] == a[mode]["all"]["total"]
         assert hashlib.sha256(file.read_bytes()).digest() == digest
@@ -513,23 +528,29 @@ def resize_controls(tmp, build, sql, oracle_caps):
                        for t in names)
 
     require_value = "UPDATE sqlite_schema SET sql=replace(sql,'INTEGER         )','INTEGER NOT NULL)');"
-    for n in (3, 4, 5, 29, 30, 31, 127, 128, 129, 257):
-        for bad in (False, True):
-            label = f"order-{n}-{'nulls' if bad else 'clean'}"
-            if n <= 30:
-                file = tmp / (label + ".db")
-            else:
-                names = [f"T_{i}" for i in range(n)]
-                ddl = tables(names, bad) + "".join(
-                    f"INSERT INTO {t} VALUES(7,{'NULL' if bad else i});" for i, t in enumerate(names))
-                file = build(label, "NONE", "BEGIN;" + ddl + "COMMIT;",
-                             require_value if bad else "", page_size=4096)
-            check(file, n, (n, n) if bad else (0, 0), allocation_test=bad)
+
+    def check_size(case):
+        n, bad = case
+        stats = Counter()
+        label = f"order-{n}-{'nulls' if bad else 'clean'}"
+        if n <= 30:
+            file = tmp / (label + ".db")
+        else:
+            names = [f"T_{i}" for i in range(n)]
+            ddl = tables(names, bad) + "".join(
+                f"INSERT INTO {t} VALUES(7,{'NULL' if bad else i});" for i, t in enumerate(names))
+            file = build(label, "NONE", "BEGIN;" + ddl + "COMMIT;",
+                         require_value if bad else "", page_size=4096)
+        check(stats, file, n, (n, n) if bad else (0, 0), allocation_test=bad)
+        return stats
+
+    sizes = (3, 4, 5, 29, 30, 31, 127, 128, 129, 257)
+    stats = check_images(((n, bad) for n in sizes for bad in (False, True)), check_size)
 
     # An insertion into sqlite_master's bucket immediately after the second rebuild.
     names = [f"T_{i}" for i in range(29)] + ["Mix_0"]
     ddl = tables(names, True) + "".join(f"INSERT INTO {t} VALUES(7,NULL);" for t in names)
-    check(build("order-collision", "NONE", ddl, require_value, page_size=4096),
+    check(stats, build("order-collision", "NONE", ddl, require_value, page_size=4096),
           30, (30, 30), allocation_test=True)
 
     # At most one index per owner. Check counts before row failures and
@@ -541,15 +562,15 @@ def resize_controls(tmp, build, sql, oracle_caps):
                   "INSERT INTO a VALUES(7,1);INSERT INTO c VALUES(7,1);INSERT INTO d VALUES(7,NULL);",
                   require_value + "UPDATE sqlite_schema SET sql=replace(sql,' WHERE v>1','');",
                   page_size=4096)
-    check(mixed, 30, (3, 5))
+    check(stats, mixed, 30, (3, 5))
     clean = build("order-30-indexed", "FULL", "CREATE TABLE scratch(x);" + tables(names) +
                   indexes + "DROP TABLE scratch;INSERT INTO a VALUES(7,1);INSERT INTO c VALUES(9,2);",
                   page_size=4096)
-    before = check(clean, 30, (0, 0))
+    before = check(stats, clean, 30, (0, 0))
     moved = tmp / "order-30-rebuilt.db"
     shutil.copyfile(clean, moved)
     sql(moved, "VACUUM")
-    after = check(moved, 30, (0, 0))
+    after = check(stats, moved, 30, (0, 0))
     assert before["mapped"] and after["mapped"] and before["bindings"] != after["bindings"]
 
     for label, reason in [("order-index-spelling", "schema hash profile"), ("order-unicode", "schema hash profile"),
@@ -559,12 +580,13 @@ def resize_controls(tmp, build, sql, oracle_caps):
         assert reason in data.get("logicalStop", data.get("physicalStop", "")), (label, data)
         stats["stops"] += 1
 
-    prior = stats.copy()
-    for file, n, order, bad in combined_images(build, tables, require_value):
+    def check_combined(case):
+        file, n, order, bad = case
+        stats = Counter()
         digest = hashlib.sha256(file.read_bytes()).digest()
         # Three count errors and n-2 nulls. Full adds four missing
         # entries and one non-unique entry in the complete au tree.
-        a = check(file, n, (n + 1, n + 6) if bad else (0, 0))
+        a = check(stats, file, n, (n + 1, n + 6) if bad else (0, 0))
         legacy = json.loads(subprocess.check_output([LEAN, file], text=True))
         if n == 29:
             assert legacy == {k: v for k, v in a.items() if k not in ("slots", "buckets")}
@@ -591,7 +613,7 @@ def resize_controls(tmp, build, sql, oracle_caps):
                     vector.extend(roots[i] for i in reversed(order) if i[0] == by_root[r])
             assert b["bindings"] == [[by_root[r], r] for r in vector if r != 1]
             for mode in MODES:
-                library(file, mode, denied, events, b, vector)
+                library(stats, file, mode, denied, events, b, vector)
                 all_rows = b[mode]["all"]["rows"]
                 assert sorted(all_rows) == sorted(a[mode]["all"]["rows"])
                 for cap, view in b[mode].items():
@@ -605,7 +627,10 @@ def resize_controls(tmp, build, sql, oracle_caps):
                     if (n, denied) in ((29, 5), (30, 31), (31, 31), (129, 5)):
                         assert b[mode]["1"]["rows"] != a[mode]["1"]["rows"], (file, denied)
         assert hashlib.sha256(file.read_bytes()).digest() == digest
-    return prior, {k: v - prior[k] for k, v in stats.items()}
+        return stats
+
+    combined = check_images(combined_images(build, tables, require_value), check_combined)
+    return dict(stats), dict(combined)
 
 
 def compare(tmp):
