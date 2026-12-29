@@ -152,6 +152,56 @@ class FixtureBatchTests(unittest.TestCase):
         self.assertIn("for suite in Temporal", plan)
         self.assertNotIn(BATCH, plan)
 
+    def test_sqlite_formats_require_complete_prebuilt_selection(self):
+        goal = "check-runtime-formats"
+        targets = ("sqlite_lean sqlite_image_lean sqlite_vacuum_lean "
+                   "+Silmaril.Formats.Sqlite.VirtualTable.Backed.Thms "
+                   "+Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.Thms")
+        direct = self.check(targets, goal=goal, dry=True, build=": build --wfail")
+        self.assertEqual(direct.returncode, 0, direct.stderr)
+        self.assertEqual(direct.stdout.count(": build --wfail"), 3)
+        self.assertNotIn(BATCH, direct.stdout)
+        for target in targets.split():
+            plan = self.check(targets.replace(target, ""), goal=goal, dry=True)
+            self.assertEqual(plan.returncode, 0, plan.stderr)
+            self.assertNotIn(BATCH, plan.stdout)
+            self.assertEqual(len(plan.stdout.splitlines()), 4)
+
+    def test_sqlite_formats_keep_order_and_propagate_failures(self):
+        targets = ("sqlite_lean sqlite_write_profile_tests sqlite_vacuum_lean "
+                   "+Silmaril.Formats.Sqlite.VirtualTable.Backed.Thms "
+                   "+Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.Thms")
+        directory = self.root / "tests/formats/sqlite-shell"
+        directory.mkdir(parents=True)
+        (directory / "check.py").write_text(
+            'import os, sys\n'
+            'assert sys.flags.isolated and os.environ["LEAN_PATH"] == "host"\n'
+            'name = "writer" if sys.argv[1:] == ["--writer"] else "shell"\n'
+            'print(name)\n'
+            'if os.environ["FAIL_AT"] == name: sys.exit(31)\n')
+        names = ["shell", "writer", "vacuum", "virtual-table", "split-leaf"]
+        for name in names[2:]:
+            self.tool(f"tests/formats/sqlite-{name}/run.sh", f'''
+                test "$LEAN_PATH" = host
+                echo {name}
+                if test "$FAIL_AT" = {name}; then exit 31; fi
+                if test {name} = split-leaf; then touch finished; fi
+            ''')
+        for jobs in (7, 8):
+            for fail in ["", *names]:
+                (self.root / "finished").unlink(missing_ok=True)
+                with self.subTest(jobs=jobs, fail=fail), patch.dict(os.environ, FAIL_AT=fail):
+                    result = self.check(targets, jobs=jobs, goal="check-runtime-formats")
+                    if fail:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn("Error 31", result.stderr)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                    expected = names[:names.index(fail) + 1] if fail else names
+                    self.assertEqual(result.stdout.splitlines(), expected)
+                    finished = not fail or (jobs == 8 and fail != "split-leaf")
+                    self.assertEqual((self.root / "finished").exists(), finished)
+
     def test_format_series_keep_each_command_and_report_in_order(self):
         self.tool("lean", '''
             test "$LEAN_PATH" = "from Lake"

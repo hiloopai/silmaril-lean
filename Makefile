@@ -617,11 +617,27 @@ override fixture-env = $(LAKE) env
 # the host side of the Lake boundary; each resolves its own Lean children.
 override python-checks = LAKE="$(LAKE)" $(PYTHON) -I $(firstword $(1)) \
 	$(foreach driver,$(wordlist 2,$(words $(1)),$(1)),&& LAKE="$(LAKE)" $(PYTHON) -I $(driver))
+# Each SQLite driver owns its scratch directory. Keep the two shell modes
+# together, and leave the leaf Lake adapter local to the last two drivers.
+override sqlite-shell = $(if $(filter sqlite_lean,$(CHECK_TARGETS)),\
+	$(CHECK_GROUP_BUILD) +Silmaril.Cli.Spec.LeanSqliteShell.Thms && $(PYTHON) -I tests/formats/sqlite-shell/check.py)
+override sqlite-writer = $(if $(filter $(SQLITE_WRITER_TARGETS),$(CHECK_TARGETS)),\
+	$(CHECK_GROUP_BUILD) sqlite_lean $(SQLITE_WRITER_TARGETS) && $(PYTHON) -I tests/formats/sqlite-shell/check.py --writer)
+override sqlite-vacuum = $(if $(filter sqlite_vacuum_lean,$(CHECK_TARGETS)),\
+	$(CHECK_GROUP_BUILD) sqlite_vacuum_lean +Silmaril.Formats.Sqlite.Vacuum.Thms && tests/formats/sqlite-vacuum/run.sh)
+override sqlite-virtual = $(if $(filter Silmaril +Silmaril.Formats.Sqlite.VirtualTable.% +Silmaril.Proofs.Formats.Sqlite.VirtualTable.%,$(CHECK_TARGETS)),\
+	$(leaf-lake) tests/formats/sqlite-virtual-table/run.sh)
+override sqlite-split = $(if $(filter Silmaril +Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.% +Silmaril.Proofs.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.%,$(CHECK_TARGETS)),\
+	$(leaf-lake) tests/formats/sqlite-split-leaf/run.sh)
+override batch-sqlite-formats :=
+override sqlite-task = '$(subst ','"'"',$(1))'
 override leaf-lake = LAKE="$(LAKE)"
 ifeq ($(CHECK_GROUP_BUILD),:)
 ifneq ($(SILMARIL_FIXTURE_ENV),)
 override fixture-env = python3 -IS tools/fixture-env.py
 override python-checks = LAKE="$(LAKE)" python3 -IS tools/fixture-batch.py $(PYTHON) -I -- $(strip $(1))
+# Only batch the complete set after prebuild; the runner stays serial below eight slots.
+override batch-sqlite-formats = $(and $(sqlite-shell),$(sqlite-writer),$(sqlite-vacuum),$(sqlite-virtual),$(sqlite-split))
 # The ledger pins SQLite drivers byte for byte. Use their LAKE hook
 # only when no caller-supplied search path needs Lake's composition.
 ifeq ($(origin LEAN_PATH),undefined)
@@ -928,11 +944,17 @@ endif
 	$(if $(filter parquet-timestamp-mixed-lz4-plain-regression,$(CHECK_TARGETS)),.lake/build/bin/parquet-timestamp-mixed-lz4-plain-regression)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Isomorphism.% +Silmaril.SSA.RVSDG.NestedTheta.Partial.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Partial.Isomorphism.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGNestedThetaIsomorphism)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.NestedTheta.Petri.Isomorphism.% +Silmaril.Proofs.SSA.RVSDG.NestedTheta.Petri.Isomorphism.%,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +tests.ssa.RVSDGNestedPetriIsomorphism)
-	$(if $(filter sqlite_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) +Silmaril.Cli.Spec.LeanSqliteShell.Thms && $(PYTHON) -I tests/formats/sqlite-shell/check.py)
-	$(if $(filter $(SQLITE_WRITER_TARGETS),$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_lean $(SQLITE_WRITER_TARGETS) && $(PYTHON) -I tests/formats/sqlite-shell/check.py --writer)
-	$(if $(filter sqlite_vacuum_lean,$(CHECK_TARGETS)),$(CHECK_GROUP_BUILD) sqlite_vacuum_lean +Silmaril.Formats.Sqlite.Vacuum.Thms && tests/formats/sqlite-vacuum/run.sh)
-	$(if $(filter Silmaril +Silmaril.Formats.Sqlite.VirtualTable.% +Silmaril.Proofs.Formats.Sqlite.VirtualTable.%,$(CHECK_TARGETS)),$(leaf-lake) tests/formats/sqlite-virtual-table/run.sh)
-	$(if $(filter Silmaril +Silmaril.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.% +Silmaril.Proofs.Machine.SqliteVfs.FileView.Admission.Frontend.OrderedChunks.%,$(CHECK_TARGETS)),$(leaf-lake) tests/formats/sqlite-split-leaf/run.sh)
+ifneq ($(batch-sqlite-formats),)
+	python3 -IS tools/fixture-batch.py /bin/sh -ec -- \
+		$(call sqlite-task,$(sqlite-shell) && $(sqlite-writer)) \
+		$(call sqlite-task,$(sqlite-vacuum)) $(call sqlite-task,$(sqlite-virtual)) $(call sqlite-task,$(sqlite-split))
+else
+	$(sqlite-shell)
+	$(sqlite-writer)
+	$(sqlite-vacuum)
+	$(sqlite-virtual)
+	$(sqlite-split)
+endif
 	$(call check-series,formats)
 	$(if $(CHECK_GROUPS_SPLIT),,$(MAKE) check-runtime-cerberus)
 	$(call check-series,profiles)
