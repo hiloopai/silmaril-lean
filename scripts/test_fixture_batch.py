@@ -401,6 +401,52 @@ class FixtureBatchTests(unittest.TestCase):
                 "tests/ssa/LambdaSSAUnaryReturn.lean",
             ])
 
+    def test_binaryen_build_and_both_readers_are_required(self):
+        here = 'tests/wasm/binaryen-intrinsic'
+        (self.root / here).mkdir(parents=True)
+        shutil.copy2(ROOT / here / 'check.sh', self.root / here)
+        self.tool('lake', '''
+            echo "lake $*"
+            if [ "$1" = build ] && [ "$FAIL" = build ]; then exit 31; fi
+        ''')
+        self.tool('lean', '''
+            test "$LEAN_PATH" = "from Lake"
+            test -z "$SILMARIL_FIXTURE_ENV"
+            echo "lean $*"
+            touch "${2##*/}"
+            if [ "$FAIL" = "${2##*/}" ]; then exit 32; fi
+        ''')
+        build = ('lake build --wfail +Silmaril.Wasm.Binaryen.Intrinsic.Observations.Thms '
+                 '+Silmaril.Wasm.Binary.Core.Decode +Silmaril.Wasm.Validation.Check.Validate')
+        readers = [f'lean -DwarningAsError=true {here}/{name}.lean' for name in ('Observers', 'Regression')]
+        env = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}", LAKE='lake', BINARYEN_BIN='', FAIL='',
+                   CHECK_JOBS='8', SILMARIL_FIXTURE_ENV=str(self.root / 'lake.json'))
+
+        def run(**changes):
+            return subprocess.run(['bash', f'{here}/check.sh'], cwd=self.root, env={**env, **changes},
+                                  capture_output=True, text=True, timeout=15)
+
+        for failure, status, expected in [('build', 31, []), ('Observers.lean', 32, readers[:1]),
+                                          ('Regression.lean', 32, readers), ('', 0, readers)]:
+            with self.subTest(failure=failure):
+                result = run(FAIL=failure)
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertEqual(result.stdout.splitlines(), [build, *expected])
+                for name in ('Observers.lean', 'Regression.lean'):
+                    marker = self.root / name
+                    self.assertEqual(marker.exists(), failure != 'build')
+                    marker.unlink(missing_ok=True)
+        narrow = run(CHECK_JOBS='7', FAIL='Observers.lean')
+        self.assertEqual(narrow.returncode, 32, narrow.stderr)
+        self.assertFalse((self.root / 'Regression.lean').exists())
+        standalone = run(SILMARIL_FIXTURE_ENV='')
+        self.assertEqual(standalone.returncode, 0, standalone.stderr)
+        self.assertEqual(standalone.stdout.splitlines(), [build, *('lake env ' + r for r in readers)])
+        self.tool('wasm-as', 'echo wrong-version')
+        oracle = run(BINARYEN_BIN=str(self.root))
+        self.assertNotEqual(oracle.returncode, 0)
+        self.assertEqual(oracle.stdout.splitlines(), [build, 'lake env ' + readers[0]])
+
     def test_wasm_failure_stops_before_second_wave_and_binaryen(self):
         self.tool("lean", '''
             case "$*" in

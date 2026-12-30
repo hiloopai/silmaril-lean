@@ -5,6 +5,14 @@ here=tests/wasm/binaryen-intrinsic
 lake=${LAKE:-lake}
 "$lake" build --wfail +Silmaril.Wasm.Binaryen.Intrinsic.Observations.Thms +Silmaril.Wasm.Binary.Core.Decode \
   +Silmaril.Wasm.Validation.Check.Validate
+
+# In full checks both fixtures only read the completed build. Reuse the
+# group's Lake setup, not a Lean process. Keep the external oracle serial.
+if [[ -n ${SILMARIL_FIXTURE_ENV:-} && -z ${BINARYEN_BIN:-} ]]; then
+  exec python3 -IS tools/fixture-env.py python3 -IS tools/fixture-batch.py \
+    lean -DwarningAsError=true -- "$here/Observers.lean" "$here/Regression.lean"
+fi
+
 "$lake" env lean -DwarningAsError=true "$here/Observers.lean"
 
 if [[ -z ${BINARYEN_BIN:-} ]]; then
