@@ -193,12 +193,19 @@ private theorem integer_nat (n : Nat) : Value.integer.{0} (Int.ofNat n) = Value.
 
 variable (policy : Policy.{0}) (valuation : Valuation Value.{0})
 
+-- Check the fixed operator lookups once rather than reducing the table
+-- again at each invocation of the simplifier.
+private theorem op_div : operatorAt (memberId realsId 1) = some (.inr .div) := rfl
+private theorem op_reals : operatorAt (memberId realsId 0) = some (.inr .reals) := rfl
+private theorem op_integers :
+    operatorAt (memberId IntegerSource.integersId 0) = some (.inl .integers) := rfl
+private theorem op_quotient :
+    operatorAt (memberId IntegerSource.naturalsId 10) = some (.inl .quotient) := rfl
+
 macro "simpReal" : tactic =>
   `(tactic| simp only [eval, DataElab.Term.eval, DataElab.Term.evalList, Policy.numeral_eq,
-    external_real_apply _ (id := memberId realsId 1) (op := .div) rfl,
-    external_real_apply _ (id := memberId realsId 0) (op := .reals) rfl,
-    external_integer_apply _ (id := memberId IntegerSource.integersId 0) (op := .integers) rfl,
-    external_integer_apply _ (id := memberId IntegerSource.naturalsId 10) (op := .quotient) rfl,
+    external_real_apply _ op_div, external_real_apply _ op_reals,
+    external_integer_apply _ op_integers, external_integer_apply _ op_quotient,
     div_apply, reals_apply, Policy.integers_apply, Policy.quotient_apply, Policy.mem_value,
     Bool.false_eq_true, ite_false])
 
