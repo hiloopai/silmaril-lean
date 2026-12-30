@@ -1,11 +1,15 @@
-"""Exercise the Explorer's import-group scheduler without loading Lean."""
+"""Exercise Compiler Explorer exports without loading Lean."""
+from contextlib import closing
+import hashlib
 import io
 import json
 import os
 from pathlib import Path
 import runpy
+import sqlite3
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import threading
 import unittest
 from unittest.mock import patch
@@ -13,6 +17,28 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 DRIVER = ROOT / 'tools/compiler-explorer/cexplorer.py'
+
+
+class ProjectEvidence(unittest.TestCase):
+    def test_streams_entire_project_digest(self):
+        cx = runpy.run_path(str(DRIVER))
+        db = self.enterContext(closing(cx['connect'](':memory:')))
+        cx['ingest_manifest'](db, ROOT / 'examples/compiler-explorer/manifests/compiles-to--straight--O0--add3.json')
+        project = Path(self.enterContext(TemporaryDirectory())) / 'project.sqlite'
+        with closing(sqlite3.connect(project)) as source:
+            source.executescript("""
+                CREATE TABLE meta(key, value);
+                INSERT INTO meta VALUES ('schema', 'silmaril.project-db.v0.1');
+                CREATE TABLE problems(name);
+                CREATE TABLE corpus(data);
+                INSERT INTO corpus VALUES (zeroblob(524288));
+            """)
+        expected = hashlib.sha256(project.read_bytes()).hexdigest()
+        with patch.object(Path, 'read_bytes', side_effect=AssertionError('whole-file read')):
+            count = cx['ingest_project'](db, project)
+        self.assertGreater(count, 0)
+        rows = db.execute('SELECT evidence_sha256, git_commit FROM evidence')
+        self.assertEqual([tuple(row) for row in rows], [(expected, 'project database ' + expected[:12])] * count)
 
 
 class ExportBatches(unittest.TestCase):

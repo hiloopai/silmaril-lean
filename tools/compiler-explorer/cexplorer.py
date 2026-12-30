@@ -1371,7 +1371,9 @@ def ingest_project(db: sqlite3.Connection, project: pathlib.Path) -> int:
         pdb.close()
         raise reject(db, f"project {project}", f"unsupported project database schema {meta.get('schema')!r}")
     what = f"project {project}"
-    psha = sha256(project.read_bytes())
+    # The Pages database includes the full corpus; hash it without loading it all into memory.
+    with project.open("rb") as source:
+        psha = hashlib.file_digest(source, "sha256").hexdigest()
     n = 0
     rows = []
     for ver in db.execute("SELECT pv.* FROM problems p JOIN problem_versions pv ON pv.id = p.current_version"):
