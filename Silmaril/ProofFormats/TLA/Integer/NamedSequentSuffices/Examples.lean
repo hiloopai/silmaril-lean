@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.ProofFormats.TLA.Integer.SequentSuffices.Examples
-public import Silmaril.ProofFormats.TLA.Integer.NamedSuffices.Examples
+public import Silmaril.ProofFormats.TLA.Integer.MixedHave.Counterexample
 public meta import Silmaril.ProofFormats.TLA.Integer.SequentSuffices.Examples
 import Silmaril.Logic.Temporal.TLA.LeafScope.Thms
 import all Silmaril.Logic.Temporal.TLA.Resolution.Names
@@ -88,7 +88,7 @@ open Integer.Steps.Examples (quoteResolved refusedEdits)
 open Integer.SequentSuffices.Examples (withSequent)
 open Integer.NamedHave.Plain.Examples (evidenceOf)
 open Integer.MixedHave.Examples (invalid_of_absent)
-open Integer.NamedSuffices.Examples (refusal)
+open Integer.SequentSuffices.Examples renaming refusalWith → refusal
 
 universe u
 
