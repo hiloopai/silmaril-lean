@@ -124,27 +124,16 @@ def reduce(output, env, imports, commands, expected):
     return elapsed
 
 
-def check_case(sandbox, env, emit, lean_path, repeats, *, edges=None):
-    source = sandbox / 'source "é" \\ rows.jsonl'
-    wire = (ROWS * repeats)[:-1]
-    source.write_bytes(wire)
-    selected = sandbox / "selected"
-    all_pages = sandbox / "all"
-    emission, _ = emit(source, selected)
-    emit(source, all_pages)
-    snapshot = generated(selected)
-    require(snapshot == generated(all_pages), "Repeated generations differ")
-    no_budget_overrides(snapshot)
-    for output in (selected, all_pages):
-        bootstrap(output, lean_path)
-
+def check_selected(selected, env, lookup):
     consumer(selected, 120)
     one_build, _ = run([*BUILD, "Readback"], selected, env=env)
     one_oleans = oleans(selected)
     require(set(one_oleans) == {"Page0", "Consumer"}, f"Selective closure: {one_oleans}")
-    lookup = f"#reduce ({MODULE}.Page0.page.tokens.get? 1).map (·.text.start.value)"
     one_reduce = reduce(selected, env, ["Page0"], lookup, ["some 6"])
+    return one_build, one_oleans, one_reduce
 
+
+def check_all(all_pages, env, lookup, wire, repeats):
     index_build, _ = run([*BUILD, f"+{MODULE}.Index"], all_pages, env=env)
     require(set(oleans(all_pages)) == {"Index"}, "Index loaded page modules")
     pages_build, _ = run([*BUILD, "Pages"], all_pages, env=env)
@@ -166,6 +155,36 @@ example : ({MODULE}.sourceBytes.take 8).map UInt8.toNat = {list(wire[:8])} := by
   rw [{MODULE}.sourceBytes_eq]
   rfl
 """, ["some 6", str(len(wire)), str(list(wire[:8]))])
+    return pages, index_build, pages_build, witness_build, all_oleans, all_reduce
+
+
+def check_case(sandbox, env, emit, lean_path, repeats, *, edges=None, extra=None):
+    source = sandbox / 'source "é" \\ rows.jsonl'
+    wire = (ROWS * repeats)[:-1]
+    source.write_bytes(wire)
+    selected = sandbox / "selected"
+    all_pages = sandbox / "all"
+    emission, _ = emit(source, selected)
+    emit(source, all_pages)
+    snapshot = generated(selected)
+    require(snapshot == generated(all_pages), "Repeated generations differ")
+    no_budget_overrides(snapshot)
+    for output in (selected, all_pages):
+        bootstrap(output, lean_path)
+
+    lookup = f"#reduce ({MODULE}.Page0.page.tokens.get? 1).map (·.text.start.value)"
+    # In wide checks the two fresh workspaces can read the same immutable
+    # input in parallel. Join before any mutation; keep report timings serial.
+    if extra is not None:
+        selected_env = dict(env, LAKE_CACHE_DIR=str(sandbox / "selected-cache"))
+        reader = extra.submit(check_selected, selected, selected_env, lookup)
+        complete = check_all(all_pages, env, lookup, wire, repeats)
+        selective = reader.result()
+    else:
+        selective = check_selected(selected, env, lookup)
+        complete = check_all(all_pages, env, lookup, wire, repeats)
+    one_build, one_oleans, one_reduce = selective
+    pages, index_build, pages_build, witness_build, all_oleans, all_reduce = complete
 
     report = {
         "rows": 4 * repeats,
@@ -303,18 +322,28 @@ example : (match {MODULE}.Page0.row63.value with
     }
 
 
-def check_edges(sandbox, env, emit, lean_path):
-    source = sandbox / "edge.jsonl"
-    rejected = sandbox / "rejected"
+def check_invalid_rows(source, rejected, emit):
     for wire, limits, diagnostic in (
         (b'true\n"\xc3\xa9"\r\n', ("9", "5"), "item 1 occupies 6 wire bytes"),
         (b"true\n{", ("9", "8"), "item 1 at text bytes [5, 6):"),
         (b"true\n\n", ("9", "8"), "item 1 at text bytes [5, 5):"),
-        (b"", ("0", "8"), "must both be positive"),
     ):
         source.write_bytes(wire)
         emit(source, rejected, limits=limits, reject=diagnostic)
         require(not rejected.exists(), "Rejected input produced output")
+
+
+def check_edges(sandbox, env, emit, lean_path, *, extra=None):
+    source = sandbox / "edge.jsonl"
+    rejected = sandbox / "rejected"
+    invalid = None
+    if extra is None:
+        check_invalid_rows(source, rejected, emit)
+    else:
+        invalid = extra.submit(check_invalid_rows, sandbox / "invalid.jsonl", sandbox / "invalid-output", emit)
+    source.write_bytes(b"")
+    emit(source, rejected, limits=("0", "8"), reject="must both be positive")
+    require(not rejected.exists(), "Rejected input produced output")
     emit(source, rejected, label="../escape", reject="ASCII letters or digits")
     require(not rejected.exists(), "Unsafe label produced output")
 
@@ -334,6 +363,8 @@ def check_edges(sandbox, env, emit, lean_path):
     emit(source, capped, limits=("9", "5"))
     require({path.name for path in (capped / MODULE).glob("Page*.lean")} == {"Page0.lean", "Page1.lean"},
             "Byte cap did not split two otherwise eligible records")
+    if invalid is not None:
+        invalid.result()
     print("Over-limit rows, malformed and blank lines, zero bounds, unsafe labels, existing output, "
           "byte-only splits and empty input checked.")
 
@@ -347,22 +378,24 @@ def main():
         env = dict(os.environ, LAKE_ARTIFACT_CACHE="false", LAKE_CACHE_DIR=str(sandbox / "cache"),
                    LEAN_NUM_THREADS="1")
         emit, shared = prepare_emitter(env, report=bool(args.report))
-        # Two lanes: edge then high-bound on one worker, row cases here.
-        # Each has its own files and cache. Keep timing reports serial.
-        with ThreadPoolExecutor(max_workers=1) as pool:
+        # In wide checks use one extra lane for invalid rows then selective
+        # readback. Neither waits for the other lanes. Join before cleanup.
+        wide = not args.report and int(env.get("CHECK_JOBS", "1")) >= 8
+        with ThreadPoolExecutor(max_workers=1) as pool, ThreadPoolExecutor(max_workers=1) as worker:
+            extra = worker if wide else None
             edges = high = None
             if args.report:
                 check_edges(sandbox, env, emit, shared)
             else:
                 edge_env = dict(env, LAKE_CACHE_DIR=str(sandbox / "edge-cache"))
-                edges = pool.submit(check_edges, sandbox, edge_env, emit, shared)
+                edges = pool.submit(check_edges, sandbox, edge_env, emit, shared, extra=extra)
                 high_env = dict(env, LAKE_CACHE_DIR=str(sandbox / "high-cache"))
                 high = pool.submit(check_high_bound, sandbox, high_env, emit, shared)
             cases = []
             for repeats in (1, 8, 32) if args.report else (1,):
                 directory = sandbox / f"rows-{4 * repeats}"
                 directory.mkdir()
-                cases.append(check_case(directory, env, emit, shared, repeats, edges=edges))
+                cases.append(check_case(directory, env, emit, shared, repeats, edges=edges, extra=extra))
                 print(f"{4 * repeats} rows: byte-identical generation, selective consumer, "
                       "all pages, concordance and kernel reductions passed.", flush=True)
             high_bound = high.result() if high else check_high_bound(sandbox, env, emit, shared)

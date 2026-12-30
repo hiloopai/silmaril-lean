@@ -75,12 +75,14 @@ class MultipartEmitterTest(unittest.TestCase):
         self.assertNotIn("High-bound case passed", str(output.call_args_list))
 
     @patch("sys.argv", [str(CHECK)])
+    @patch.dict(os.environ, CHECK_JOBS="7")
     def test_edges_overlap_readback_but_gate_mutations(self):
         main = self.check["main"]
         meeting = Barrier(2, timeout=10)
         caches = {}
 
-        def edges(sandbox, env, emit, shared):
+        def edges(sandbox, env, emit, shared, *, extra):
+            self.assertIsNone(extra)
             caches["edges"] = env["LAKE_CACHE_DIR"]
             meeting.wait()
             raise SystemExit("broken edge check")
@@ -111,13 +113,85 @@ class MultipartEmitterTest(unittest.TestCase):
         caches["high"] = high.call_args.args[1]["LAKE_CACHE_DIR"]
         self.assertEqual(len(set(caches.values())), 3)
 
+    @patch.dict(os.environ, CHECK_JOBS="8")
+    @patch("sys.argv", [str(CHECK)])
+    @patch("builtins.print")
+    def test_wide_readbacks_overlap_and_gate_mutations(self, output):
+        main = self.check["main"]
+        for failure in ("selected", "all", None):
+            with self.subTest(failure=failure):
+                meeting = Barrier(2, timeout=10)
+                caches = {}
+                mutations = Mock()
+                emit = Mock(return_value=(0, ""))
+
+                def read(directory, env, lookup, *args):
+                    caches[directory.name] = env["LAKE_CACHE_DIR"]
+                    meeting.wait()
+                    if directory.name == failure:
+                        raise SystemExit(f"broken {failure}")
+                    if directory.name == "selected":
+                        return 1, {}, 2
+                    return ["Page0", "Page1"], 3, 4, 5, {}, 6
+
+                with patch.dict(main.__globals__, prepare_emitter=Mock(return_value=(emit, [])),
+                                check_edges=Mock(), check_high_bound=Mock(), generated=Mock(return_value={}),
+                                bootstrap=Mock(), check_selected=read, check_all=read,
+                                check_index_mutations=mutations.index, check_mutation=mutations.source):
+                    if failure:
+                        with self.assertRaisesRegex(SystemExit, f"broken {failure}"):
+                            main()
+                        self.assertFalse(mutations.mock_calls)
+                        output.assert_not_called()
+                    else:
+                        main()
+                        self.assertEqual([call[0] for call in mutations.mock_calls], ["index", "source"])
+                self.assertNotEqual(caches["selected"], caches["all"])
+
+    @patch.dict(os.environ, CHECK_JOBS="8")
+    @patch("sys.argv", [str(CHECK)])
+    @patch("builtins.print")
+    def test_invalid_row_output_blocks_wide_success(self, output):
+        main = self.check["main"]
+        meeting = Barrier(2, timeout=10)
+        paths = {}
+
+        def emit(source, target, *, reject=None, **kwargs):
+            if reject and "occupies" in reject:
+                paths["invalid"] = (source, target)
+                meeting.wait()
+                target.mkdir()
+            elif reject == "must both be positive":
+                paths["bounds"] = (source, target)
+                meeting.wait()
+            elif target.name == "byte-cap":
+                pages = target / "JsonlReplay"
+                pages.mkdir(parents=True)
+                for index in (0, 1):
+                    (pages / f"Page{index}.lean").touch()
+            return 0, ""
+
+        mutations = Mock()
+        with patch.dict(main.__globals__, prepare_emitter=Mock(return_value=(emit, [])),
+                        check_high_bound=Mock(), generated=Mock(return_value={}), bootstrap=Mock(),
+                        run=Mock(), oleans=Mock(return_value={"Index", "Concordance"}),
+                        check_selected=Mock(return_value=(1, {}, 2)), check_all=Mock(return_value=([], 3, 4, 5, {}, 6)),
+                        check_index_mutations=mutations):
+            with self.assertRaisesRegex(SystemExit, "Rejected input produced output"):
+                main()
+        self.assertTrue(set(paths["invalid"]).isdisjoint(paths["bounds"]))
+        mutations.assert_not_called()
+        output.assert_not_called()
+
+    @patch.dict(os.environ, CHECK_JOBS="8")
     @patch("builtins.print")
     @patch("concurrent.futures.ThreadPoolExecutor.submit")
     def test_report_runs_all_cases_serially(self, submit, output):
         main = self.check["main"]
         order = []
 
-        def case(directory, env, emit, shared, repeats, *, edges):
+        def case(directory, env, emit, shared, repeats, *, edges, extra):
+            self.assertIsNone(extra)
             self.assertIsNone(edges)
             order.append(repeats)
 
