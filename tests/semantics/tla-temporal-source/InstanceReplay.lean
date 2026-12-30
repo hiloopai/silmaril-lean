@@ -179,7 +179,9 @@ private def checkCacheNextOrigins (registry : CheckedRegistry) : Except String U
   require (address ++ [.bound 0, .domain]) (interfaceConstant 4)
   let p := BindingId.declared ⟨root, processor ++ [.bound 0, .binder 0]⟩
   let a := BindingId.declared ⟨root, address ++ [.bound 0, .binder 0]⟩
-  for (name, unit, path) in calls do
+  -- As with the safety references below, use forM to avoid the cost of
+  -- elaborating a tuple pattern in a for loop over a literal list.
+  calls.forM fun (name, unit, path) => do
     let id := BindingId.declared ⟨root, [.unit unit]⟩
     unless (m.bindingAt (.ident name)).map (·.id) == some id do
       throw s!"unexpected original declaration for {name}"
@@ -194,14 +196,15 @@ private def checkCacheNextOrigins (registry : CheckedRegistry) : Except String U
 private def checkCacheSafetyStatement (registry : CheckedRegistry) : Except String Unit := do
   let some root := registry.moduleAt cacheInitSite.moduleId | throw "missing WriteThroughCache"
   let body := [Step.unit 18, .body]
+  let statement : Option Surface.ModuleUnit := root.source.bind (·.units[18]?)
   let some (.theoremDecl ⟨none, .expr (.infix (.symbol "=>")
       (.ref (.operator (.ident "Spec")) [] []) (.prefix .always (.infix (.symbol "/\\")
         (.ref (.operator (.ident "TypeInvariant")) [] [])
-        (.ref (.operator (.ident "Coherence")) [] [])))), none⟩) := root.source.bind (·.units[18]?)
+        (.ref (.operator (.ident "Coherence")) [] [])))), none⟩) := statement
     | throw "expected the original anonymous WriteThroughCache safety theorem at unit 18"
   let refs := [(body ++ [.operand 0], 17), (body ++ [.operand 1, .operand 0, .operand 0], 5),
     (body ++ [.operand 1, .operand 0, .operand 1], 6)]
-  for (path, unit) in refs do
+  refs.forM fun (path, unit) => do
     unless (root.referenceAt path).map (·.target) == some (.declared ⟨cacheInitSite.moduleId, [.unit unit]⟩) do
       throw s!"unexpected safety theorem reference at {reprStr path}"
 
