@@ -73,20 +73,29 @@ private def state (phase : Int) : PhaseState
 
 private def phaseOf (s : PhaseState) : Int := s .int ⟨"phase", rfl⟩
 
+-- Build the same proof as `decide +kernel`, but let the enclosing
+-- declaration's normal kernel check reduce it. This avoids both a second
+-- evaluation in the elaborator and a synchronous auxiliary lemma per test.
+private meta def decideCertificate : Lean.Elab.Tactic.TacticM Unit :=
+  Lean.Elab.Tactic.closeMainGoalUsing `certDecide fun goal _ => do
+    Lean.Meta.mkDecideProof (← Lean.instantiateMVars goal)
+
+local macro "certDecide" : tactic => `(tactic| run_tac decideCertificate)
+
 private def step : Kernel.StepPredicate profile.signature.scope :=
-  (checked >>= (·.stepPredicate "q_step")).toOption.get (by decide)
+  (checked >>= (·.stepPredicate "q_step")).toOption.get (by certDecide)
 private def service : Kernel.StepPredicate profile.signature.scope :=
-  (checked >>= (·.stepPredicate "service")).toOption.get (by decide)
+  (checked >>= (·.stepPredicate "service")).toOption.get (by certDecide)
 private def observe : Elaborator.Observation profile.signature.scope :=
   let phase := Kernel.Term.flex (Γ := profile.signature.scope) (a := .int) ⟨"phase", rfl⟩
   Kernel.Term.enumeration [Kernel.Term.map Sum.inl phase]
 
 private def safe : TemporalFormula profile.signature.scope :=
-  (checked >>= (·.temporalFormula "safe")).toOption.get (by decide)
+  (checked >>= (·.temporalFormula "safe")).toOption.get (by certDecide)
 private def weak : TemporalFormula profile.signature.scope :=
-  (checked >>= (·.temporalFormula "weak")).toOption.get (by decide)
+  (checked >>= (·.temporalFormula "weak")).toOption.get (by certDecide)
 private def strong : TemporalFormula profile.signature.scope :=
-  (checked >>= (·.temporalFormula "strong")).toOption.get (by decide)
+  (checked >>= (·.temporalFormula "strong")).toOption.get (by certDecide)
 
 -- Reference semantics from the Quint branches and the documented temporal operators.
 private def edge (a b : Int) : Prop :=
@@ -223,7 +232,7 @@ def Serve (s t : Phase) : Prop := s = .ready ∧ t = .served
 private def enc (p : Phase) : PhaseState := state p.code
 
 private def atStart : Kernel.StatePredicate profile.signature.scope :=
-  (checked >>= (·.statePredicate "atStart")).toOption.get (by decide)
+  (checked >>= (·.statePredicate "atStart")).toOption.get (by certDecide)
 
 /-- `phase` is the only declared variable. -/
 private theorem state_phaseOf (σ : PhaseState) : state (phaseOf σ) = σ := by
@@ -461,7 +470,7 @@ private def root : ModuleId := "ServiceCycle"
 private def unit (index : Nat) : BindingId := .declared ⟨root, [.unit index]⟩
 private def phaseId : BindingId := .declared ⟨root, [.unit 0, .member 0]⟩
 
-theorem safe_certified : safeInput.certifies safeForm = true := by decide
+theorem safe_certified : safeInput.certifies safeForm = true := by certDecide
 
 /-- The kernel reads the endpoints from the quoted `safe` body: `Init` is
 `atStart` (unit 3), `Next` is `step` (unit 4), the subscript is `phase`, and
@@ -471,7 +480,7 @@ theorem safe_parts : SpecInput.parts safeInput.spec =
     safeInput.init = unit 3 ∧ safeInput.next = unit 4 ∧ safeInput.subscript.length = 1 ∧
     safeInput.spec.target [.unit 4, .body, .operand 0, .operand 0, .operand 0, .operand 1] =
       some (.declared apalacheAssign) := by
-  decide
+  certDecide
 
 private def unitBody : Surface.ModuleUnit → Option Surface.Expr
   | .definition (.operator _ _ body) => some body
@@ -633,22 +642,22 @@ private def retarget (path : Path) (id : BindingId) (input : SpecInput) : SpecIn
 rejects the checked `safe` form; the two certificates do not cross; and the
 `safe` input with `Next` read as `service`, or `Init` read as `step`, rejects it too. -/
 example : serviceInput.next = unit 2 ∧ serviceInput.certifies safeForm = false ∧
-    safeInput.certifies serviceForm = false := by decide
-example : { safeInput with next := unit 2 }.certifies safeForm = false := by decide
-example : { safeInput with init := unit 4 }.certifies safeForm = false := by decide
+    safeInput.certifies serviceForm = false := by certDecide
+example : { safeInput with next := unit 2 }.certifies safeForm = false := by certDecide
+example : { safeInput with init := unit 4 }.certifies safeForm = false := by certDecide
 
 /-- A different guard: with `service == phase = 2 /\ phase' := 3`, the resolved
 input rejects the checked `safe` form, and the other way round. -/
-example : guardInput.certifies safeForm = false := by decide
-example : safeInput.certifies guardForm = false := by decide
+example : guardInput.certifies safeForm = false := by certDecide
+example : safeInput.certifies guardForm = false := by certDecide
 
 /-- `:=` resolved to the built-in `/=` instead of the pinned Apalache declaration. -/
 example : (retarget [.unit 4, .body, .operand 0, .operand 0, .operand 0, .operand 1]
-    (.builtin (.symbol .infix "/=")) safeInput).certifies safeForm = false := by decide
+    (.builtin (.symbol .infix "/=")) safeInput).certifies safeForm = false := by certDecide
 
 /-- Stuttering: the checked form with an empty observation, which makes every
 step a stutter step, is rejected. -/
-example : safeInput.certifies unobserved = false := by decide
+example : safeInput.certifies unobserved = false := by certDecide
 
 end ServiceCycleCertified
 
@@ -756,8 +765,8 @@ private noncomputable def unobservedFair : DataElab.Temporal.Form noPrimitives :
 private def root : ModuleId := "ServiceCycle"
 private def unit (index : Nat) : BindingId := .declared ⟨root, [.unit index]⟩
 
-theorem weak_certified : weakInput.certifies weakForm = true := by decide
-theorem strong_certified : strongInput.certifies strongForm = true := by decide
+theorem weak_certified : weakInput.certifies weakForm = true := by certDecide
+theorem strong_certified : strongInput.certifies strongForm = true := by certDecide
 
 /-- The kernel reads the parts from the quoted bodies: `Safe` is `safe`
 (unit 6), the action is `service` (unit 2), the subscript is the single
@@ -769,7 +778,7 @@ theorem fair_parts :
     sameFairness strongInput.kind .strong = true ∧
     ((FairInput.parts weakInput.spec).map fun (safe, _, action, subscript) => (safe, action, subscript)) =
       some (weakInput.safe, weakInput.action, weakInput.subscript) := by
-  decide
+  certDecide
 
 /-- The fairness certificates embed the safety certificate's input for `safe`
 unchanged, and their selected bodies are units 8 and 9 of `tree`. -/
@@ -964,7 +973,7 @@ private noncomputable def stutterNext (ops : DataOperations V) (B : Booleans V) 
           (isPhase ops B next 1)))
       (stutterService ops B current next)
 
-theorem stutter_certified : stutterInput.certifies stutterForm = true := by decide
+theorem stutter_certified : stutterInput.certifies stutterForm = true := by certDecide
 
 theorem stutter_formula : stutterForm.toFormula I rigid =
     fairSpec I.booleans .weak (initMeaning I.data I.booleans) (stutterNext I.data I.booleans) [read]
@@ -1009,34 +1018,34 @@ end Meaning
 /-! ### Kernel controls: the checked formula is bound to its kind, action, subscript and endpoints -/
 
 /-- Weak versus strong: the certificates do not cross, and the kind is checked. -/
-example : weakInput.certifies strongForm = false ∧ strongInput.certifies weakForm = false := by decide
-example : { weakInput with kind := .strong }.certifies weakForm = false := by decide
+example : weakInput.certifies strongForm = false ∧ strongInput.certifies weakForm = false := by certDecide
+example : { weakInput with kind := .strong }.certifies weakForm = false := by certDecide
 
 /-- A changed fairness action: `WF_phase(step)` reads the action as `step`. -/
 example : actionInput.action = unit 4 ∧ actionInput.certifies weakForm = false ∧
-    weakInput.certifies actionForm = false := by decide
-example : { weakInput with action := unit 4 }.certifies weakForm = false := by decide
+    weakInput.certifies actionForm = false := by certDecide
+example : { weakInput with action := unit 4 }.certifies weakForm = false := by certDecide
 
 /-- A changed fairness subscript: `WF_<<phase, phase>>(service)` has two
 components; an empty subscript or an emptied observation is rejected. -/
 example : subscriptInput.subscript.length = 2 ∧ subscriptInput.certifies weakForm = false ∧
-    weakInput.certifies subscriptForm = false := by decide
-example : { weakInput with subscript := [] }.certifies weakForm = false := by decide
-example : weakInput.certifies unobservedFair = false := by decide
+    weakInput.certifies subscriptForm = false := by certDecide
+example : { weakInput with subscript := [] }.certifies weakForm = false := by certDecide
+example : weakInput.certifies unobservedFair = false := by certDecide
 
 /-- A mutated endpoint: with `safe == atStart /\ []([service]_phase)`, the
 embedded safety input reads `Next` as `service`; the certificates do not cross.
 `Safe` read as `atStart`, or the safety input of the mutated `safe`, is rejected. -/
 example : endpointInput.safety.next = unit 2 ∧ endpointInput.certifies weakForm = false ∧
-    weakInput.certifies endpointForm = false := by decide
-example : { weakInput with safe := unit 3 }.certifies weakForm = false := by decide
-example : { weakInput with safety := serviceInput }.certifies weakForm = false := by decide
+    weakInput.certifies endpointForm = false := by certDecide
+example : { weakInput with safe := unit 3 }.certifies weakForm = false := by certDecide
+example : { weakInput with safety := serviceInput }.certifies weakForm = false := by certDecide
 
 /-- A changed guard of `service`, which is both a `step` branch and the fairness action. -/
-example : guardWeakInput.certifies weakForm = false ∧ weakInput.certifies guardWeakForm = false := by decide
+example : guardWeakInput.certifies weakForm = false ∧ weakInput.certifies guardWeakForm = false := by certDecide
 
 /-- The stuttering `service`: the certificates do not cross. -/
-example : stutterInput.certifies weakForm = false ∧ weakInput.certifies stutterForm = false := by decide
+example : stutterInput.certifies weakForm = false ∧ weakInput.certifies stutterForm = false := by certDecide
 
 end ServiceCycleFair
 
@@ -1162,7 +1171,7 @@ private noncomputable def weakClausesForm : DataElab.Temporal.Form noPrimitives 
 private def root : ModuleId := "ServiceCycle"
 private def unit (index : Nat) : BindingId := .declared ⟨root, [.unit index]⟩
 
-theorem both_certified : bothInput.certifies bothForm = true := by decide
+theorem both_certified : bothInput.certifies bothForm = true := by certDecide
 
 /-- The kernel reads the parts from the quoted body: `Safe` is `safe` (unit 6),
 the clauses in source order are `WF` of `step` (unit 4) and `SF` of `service`
@@ -1176,7 +1185,7 @@ theorem both_parts :
     ((FairClausesInput.parts bothInput.spec).map fun (safe, clauses) =>
       (safe, clauses.map fun clause => (clause.action, clause.subscript))) =
       some (bothInput.safe, bothInput.clauses.map fun clause => (clause.action, clause.subscript)) := by
-  decide
+  certDecide
 
 /-- The selected body is the appended unit, grouped to the left. -/
 theorem both_body : bothInput.spec.home = ⟨root, [.unit 10]⟩ ∧
@@ -1366,13 +1375,13 @@ example : (withClauses bothInput (bothInput.clauses.take 1)).certifies bothForm 
     (withClauses bothInput (bothInput.clauses.drop 1)).certifies bothForm = false ∧
     (withClauses bothInput (bothInput.clauses ++ bothInput.clauses.drop 1)).certifies bothForm = false ∧
     (withClauses bothInput bothInput.clauses.reverse).certifies bothForm = false ∧
-    (withClauses bothInput []).certifies bothForm = false := by decide
+    (withClauses bothInput []).certifies bothForm = false := by certDecide
 
 /-- Swapped kinds, and swapped actions, between the two clauses. -/
 example : (withClauses bothInput (bothInput.clauses.zipWith (fun clause kind => { clause with kind := kind })
       [.strong, .weak])).certifies bothForm = false ∧
     (withClauses bothInput (bothInput.clauses.zipWith (fun clause action => { clause with action := action })
-      [unit 2, unit 4])).certifies bothForm = false := by decide
+      [unit 2, unit 4])).certifies bothForm = false := by certDecide
 
 /-- Swapped subscripts: with `SF_<<phase, phase>>(service)` the clauses carry
 different subscripts; exchanging them is rejected, and the two certificates do
@@ -1382,7 +1391,7 @@ example : (subscriptsInput.clauses.map fun clause => clause.subscript.length) = 
     (withClauses subscriptsInput (subscriptsInput.clauses.zipWith
       (fun clause subscript => { clause with subscript := subscript })
       (subscriptsInput.clauses.reverse.map (·.subscript)))).certifies subscriptsForm = false ∧
-    subscriptsInput.certifies bothForm = false ∧ bothInput.certifies subscriptsForm = false := by decide
+    subscriptsInput.certifies bothForm = false ∧ bothInput.certifies subscriptsForm = false := by certDecide
 
 /-- A bad nested clause: the inner (first) clause retargeted to `service`, or
 its kind flipped, rejects the whole chain, as does a changed `Safe`. -/
@@ -1390,13 +1399,13 @@ example : (withClauses bothInput
       (bothInput.clauses.modifyHead fun clause => { clause with action := unit 2 })).certifies bothForm = false ∧
     (withClauses bothInput (bothInput.clauses.modifyHead fun clause => { clause with kind := .strong })).certifies
       bothForm = false ∧
-    { bothInput with safe := unit 3 }.certifies bothForm = false := by decide
+    { bothInput with safe := unit 3 }.certifies bothForm = false := by certDecide
 
 /-- Singleton: the one-clause `weak` read through the fairness-clause API is
 `ofFair` of the `Fairness` input, with the same compiled form. -/
 example : weakClausesInput.certifies weakClausesForm = true ∧ weakClausesInput.certifies weakForm = true ∧
     (FairClausesInput.ofFair weakInput).certifies weakForm = true ∧
-    weakClausesInput.certifies bothForm = false ∧ bothInput.certifies weakForm = false := by decide
+    weakClausesInput.certifies bothForm = false ∧ bothInput.certifies weakForm = false := by certDecide
 
 theorem weak_clauses_ofFair : weakClausesInput.safe = weakInput.safe ∧ weakClausesInput.safety = weakInput.safety ∧
     weakClausesInput.spec.body = weakInput.spec.body ∧ weakClausesForm = weakForm :=
@@ -1542,7 +1551,7 @@ private def root : ModuleId := "ServiceCycle"
 private def unit (index : Nat) : BindingId := .declared ⟨root, [.unit index]⟩
 private def bodySite : Site := ⟨root, [.unit 10, .body]⟩
 
-theorem bullets_certified : bulletsInput.certifiesBullets bulletsForm = true := by decide
+theorem bullets_certified : bulletsInput.certifiesBullets bulletsForm = true := by certDecide
 
 /-- The kernel reads the parts from the quoted body: `Safe` is `safe` (unit 6),
 the clauses in source order are `WF` of `step` (unit 4) and `SF` of `service`
@@ -1562,7 +1571,7 @@ theorem bullets_parts :
       (safe, clauses.map fun clause => (clause.action, clause.subscript))) =
       some (bulletsInput.safe, bulletsInput.clauses.map fun clause => (clause.action, clause.subscript)) ∧
     FairClausesInput.parts bulletsInput.spec = none ∧ FairClausesInput.bulletParts bothInput.spec = none := by
-  decide
+  certDecide
 
 /-- The selected body is the appended unit, one conjunction list. -/
 theorem bullets_body : bulletsInput.spec.home = ⟨root, [.unit 10]⟩ ∧
@@ -1652,14 +1661,14 @@ example : (withClauses bulletsInput (bulletsInput.clauses.take 1)).certifiesBull
     (withClauses bulletsInput (bulletsInput.clauses ++ bulletsInput.clauses.drop 1)).certifiesBullets
       bulletsForm = false ∧
     (withClauses bulletsInput bulletsInput.clauses.reverse).certifiesBullets bulletsForm = false ∧
-    (withClauses bulletsInput []).certifiesBullets bulletsForm = false := by decide
+    (withClauses bulletsInput []).certifiesBullets bulletsForm = false := by certDecide
 
 /-- Order is part of the certificate: the reordered list certifies with its
 own clauses only, and the two lists do not cross. -/
 example : reorderedInput.certifiesBullets reorderedForm = true ∧
     reorderedInput.clauses.map (·.action) = [unit 2, unit 4] ∧
     reorderedInput.certifiesBullets bulletsForm = false ∧ bulletsInput.certifiesBullets reorderedForm = false := by
-  decide
+  certDecide
 
 /-- Swapped kinds, a retargeted action, a changed `Safe`, and the infix
 chain's subscript sites (which are not the list's items) are rejected. -/
@@ -1669,7 +1678,7 @@ example : (withClauses bulletsInput (bulletsInput.clauses.zipWith (fun clause ki
       (bulletsInput.clauses.modifyHead fun clause => { clause with action := unit 2 })).certifiesBullets
       bulletsForm = false ∧
     { bulletsInput with safe := unit 3 }.certifiesBullets bulletsForm = false ∧
-    (withClauses bulletsInput bothInput.clauses).certifiesBullets bulletsForm = false := by decide
+    (withClauses bulletsInput bothInput.clauses).certifiesBullets bulletsForm = false := by certDecide
 
 /-- The compiled list itself: `Safe` moved last, a clause missing, a clause
 repeated, the clauses nested in an inner list, a disjunction list, the infix
@@ -1686,7 +1695,7 @@ example : bulletsInput.certifiesBullets (relist (fun items => .junction .conjunc
       (items.take 1 ++ [.junction .conjunction (items.drop 1)])) bulletsForm) = false ∧
     bulletsInput.certifiesBullets (relist (fun items => .junction .disjunction items) bulletsForm) = false ∧
     bulletsInput.certifiesBullets bothForm = false ∧ bothInput.certifiesBullets bulletsForm = true ∧
-    bulletsInput.certifies bulletsForm = false ∧ bothInput.certifies bulletsForm = false := by decide
+    bulletsInput.certifies bulletsForm = false ∧ bothInput.certifies bulletsForm = false := by certDecide
 
 end ServiceCycleFairBullets
 
@@ -1871,10 +1880,10 @@ private def unit (index : Nat) : BindingId := .declared ⟨root, [.unit index]�
 private def callSite : Site := ⟨root, [.unit 11, .body, .operand 1, .operand 1]⟩
 private def argumentSite : Site := callSite.child (.argument 0)
 
-theorem one_certified : oneInput.certifies oneForm = true := by decide
-theorem two_certified : twoInput.certifies twoForm = true := by decide
-theorem phase_certified : phaseInput.certifies phaseForm = true := by decide
-theorem mixed_certified : mixedInput.certifiesBullets mixedForm = true := by decide
+theorem one_certified : oneInput.certifies oneForm = true := by certDecide
+theorem two_certified : twoInput.certifies twoForm = true := by certDecide
+theorem phase_certified : phaseInput.certifies phaseForm = true := by certDecide
+theorem mixed_certified : mixedInput.certifiesBullets mixedForm = true := by certDecide
 
 /-- The kernel reads the call from the quoted body: `Safe` is `safe` (unit 6),
 the one clause is `WF` of a call of `serveAt` (unit 10) whose actual is the
@@ -1897,7 +1906,7 @@ theorem call_parts :
         .named (unit 2)] ∧
     (FairClausesInput.bulletParts mixedInput.spec).isNone ∧
     oneInput.safety.init = unit 3 ∧ oneInput.safety.next = unit 4 := by
-  decide
+  certDecide
 
 /-- The recorded callee is the appended unit 10 and its parameter is `p`. -/
 theorem callee_tree : oneInput.callees.map (·.2.1) = [⟨root, [.unit 10]⟩] ∧
@@ -2144,13 +2153,13 @@ private def withAction (input : FairCallsInput) (action : FairAction) : FairCall
 example : oneInput.certifies twoForm = false ∧ twoInput.certifies oneForm = false ∧
     oneInput.certifies phaseForm = false ∧ phaseInput.certifies oneForm = false ∧
     (withAction oneInput (.call (unit 10) argumentSite (.numeral 2))).certifies oneForm = false ∧
-    (withAction oneInput (.call (unit 10) argumentSite .name)).certifies oneForm = false := by decide
+    (withAction oneInput (.call (unit 10) argumentSite .name)).certifies oneForm = false := by certDecide
 
 /-- The named `service` and the call `serveAt(1)` mean the same (`one_eq_weak`),
 but neither certificate checks the other's compiled form, and the named action
 does not check the call's term (the primes sit at different sites). -/
 example : oneInput.certifies weakForm = false ∧ weakInput.certifies oneForm = false ∧
-    (withAction oneInput (.named (unit 2))).certifies oneForm = false := by decide
+    (withAction oneInput (.named (unit 2))).certifies oneForm = false := by certDecide
 
 /-- Retargeting: the callee read as `service` (unit 2, nullary, not recorded) or
 recorded at another home, the parameter's use in the body retargeted to
@@ -2163,7 +2172,7 @@ example : (withAction oneInput (.call (unit 2) argumentSite (.numeral 1))).certi
     (retargetRef [.unit 10, .body, .operand 0, .operand 1] (.declared ⟨root, [.unit 10, .parameter 1]⟩)
       oneInput).certifies oneForm = false ∧
     (withAction phaseInput (.call (unit 10) (callSite.child (.argument 1)) .name)).certifies phaseForm = false := by
-  decide
+  certDecide
 
 /-- Arity and actuals: the reader admits exactly one argument, and a name or a
 literal; the check rejects any other actual shape. -/
@@ -2172,17 +2181,17 @@ example : FairCallsInput.actionAt oneInput.spec callSite
     FairCallsInput.actionAt oneInput.spec callSite (.ref (.operator (.ident "serveAt")) [] [.arguments []]) = none ∧
     FairCallsInput.actionAt oneInput.spec callSite (call "serveAt" (.postfix .prime (ref "phase"))) = none ∧
     (withAction oneInput (.call (unit 10) argumentSite (.postfix (.numeral 1)))).certifies oneForm = false := by
-  decide
+  certDecide
 
 /-- Kind and subscript: a flipped kind, an emptied subscript, and the two
 subscripts crossed are rejected. -/
 example : (withClauses oneInput fun clause => { clause with kind := .strong }).certifies oneForm = false ∧
     (withClauses oneInput fun clause => { clause with subscript := [] }).certifies oneForm = false ∧
     pairInput.certifies pairForm = true ∧ pairInput.certifies oneForm = false ∧
-    oneInput.certifies pairForm = false := by decide
+    oneInput.certifies pairForm = false := by certDecide
 
 /-- The bulleted list and the infix chain do not cross. -/
-example : mixedInput.certifies mixedForm = false ∧ oneInput.certifiesBullets oneForm = false := by decide
+example : mixedInput.certifies mixedForm = false ∧ oneInput.certifiesBullets oneForm = false := by certDecide
 
 end ServiceCycleFairCall
 
