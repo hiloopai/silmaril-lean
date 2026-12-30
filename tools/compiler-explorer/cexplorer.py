@@ -31,6 +31,7 @@ compiles or runs anything.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import http.server
 import itertools
@@ -1305,7 +1306,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def json(self, code: int, obj) -> None:
         self.send(code, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         path = urllib.parse.urlsplit(self.path).path
         if path in self.STATIC:
             name, ctype = self.STATIC[path]
@@ -1428,16 +1429,33 @@ def git_commit() -> str:
         return os.environ.get("GITHUB_SHA", "unknown")
 
 
-def export_batches(batches: list[list[str]], deadline: float) -> int:
+def export_batches(batches: list[list[str]], deadline: float, *, wide: bool = False) -> int:
     """Run inside one Lake environment, releasing imported regions between groups."""
     command = [str(ROOT / ".lake" / "build" / "bin" / "cexplorer-export"), "--batch"]
-    status = 0
-    for args in batches:
+
+    def export(args, **options):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise subprocess.TimeoutExpired(command, 300)
-        proc = subprocess.run([*command, *args], cwd=ROOT, timeout=remaining)
-        status = status or proc.returncode
+        return subprocess.run([*command, *args], cwd=ROOT, timeout=remaining, **options)
+
+    status = 0
+    if not wide or len(batches) < 2:
+        for args in batches:
+            proc = export(args)
+            status = status or proc.returncode
+        return status
+
+    # Each import group writes only its own evidence files. Limit simultaneous
+    # environments to two; replay diagnostics and fold failures in input order.
+    # Compute the remaining budget in the worker, not when queuing the batch.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for proc in pool.map(lambda args: export(args, capture_output=True), batches):
+            sys.stdout.buffer.write(proc.stdout)
+            sys.stdout.buffer.flush()
+            sys.stderr.buffer.write(proc.stderr)
+            sys.stderr.buffer.flush()
+            status = status or proc.returncode
     return status
 
 
@@ -1521,7 +1539,8 @@ def status_report(db, pid: str | None) -> str:
 
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[1] == "--export-batches":
-        return export_batches(json.load(sys.stdin.buffer), float(argv[2]))
+        wide = int(os.environ.get("CHECK_JOBS", "1")) >= 8
+        return export_batches(json.load(sys.stdin.buffer), float(argv[2]), wide=wide)
     if len(argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
