@@ -350,6 +350,36 @@ class FixtureBatchTests(unittest.TestCase):
         self.assertIn("Error 41", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_multipart_replay_keeps_host_environment_order_and_emitter_error(self):
+        directory = self.root / "scripts/multipart-jsonl"
+        directory.mkdir(parents=True)
+        for name, status in (("check.py", 0), ("check-emitter.py", 37)):
+            (directory / name).write_text(
+                'import os, sys\n'
+                'from pathlib import Path\n'
+                'assert sys.flags.isolated and len(sys.argv) == 1\n'
+                'assert os.environ["LEAN_PATH"] == "host" and os.environ["LAKE"]\n'
+                'assert Path(os.environ["SILMARIL_FIXTURE_ENV"]).is_file()\n'
+                'print(Path(__file__).name)\n'
+                f'raise SystemExit({status})\n'
+            )
+        result = self.check("Silmaril", goal="multipart-jsonl-replay")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Error 37", result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["check.py", "check-emitter.py"])
+
+    def test_multipart_replay_batches_only_wide_prebuilt_checks(self):
+        directory = self.root / "scripts/multipart-jsonl"
+        directory.mkdir(parents=True)
+        (directory / "check.py").write_text('raise SystemExit(39)')
+        (directory / "check-emitter.py").write_text('open("sibling", "w").close()')
+        for jobs, build in ((8, "lake build --wfail"), (7, ":"), (8, ":")):
+            with self.subTest(jobs=jobs, build=build):
+                result = self.check("Silmaril", jobs=jobs, build=build, goal="multipart-jsonl-replay")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Error 39", result.stderr)
+                self.assertEqual((self.root / "sibling").exists(), jobs == 8 and build == ":")
+
     def test_python_seeded_failure_stops_before_return_checks(self):
         target = "+Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded.Thms"
         goal = "check-integrations-python-functions"

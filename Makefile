@@ -1402,10 +1402,10 @@ multipart-jsonl-check: multipart-jsonl-build
 multipart-jsonl-build:
 	$(LAKE) build --wfail --no-cache $(MULTIPART_JSONL_TARGETS)
 
+# The fixture and emitter mutate only their own temporary Lake workspaces.
 multipart-jsonl-replay:
 	$(call group-mark,start)
-	LAKE="$(LAKE)" $(PYTHON) -I scripts/multipart-jsonl/check.py
-	LAKE="$(LAKE)" $(PYTHON) -I scripts/multipart-jsonl/check-emitter.py
+	$(call python-checks,scripts/multipart-jsonl/check.py scripts/multipart-jsonl/check-emitter.py)
 	$(call group-mark,end)
 
 # The ELF reader's pinned files, generated modules and explorer data (docs/projects/systems/elf-reader.md).
