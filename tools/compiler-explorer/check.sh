@@ -55,7 +55,14 @@ trap cleanup EXIT
 # Replay reads the completed build; manifest/exporter checks and temporary negative
 # fixtures do not modify its oleans. Keep all bounded workers and join their verdict.
 foreground_start=$SECONDS
-LAKE="$LAKE" tools/compiler-explorer/replay.sh &
+# Replay outlasts export in wide checks. Allow two more simultaneous imports
+# only there; leave explicit limits and validation to replay.sh.
+(
+  if [[ -n ${SILMARIL_FIXTURE_ENV:-} && ${CHECK_JOBS:-} =~ ^[1-9][0-9]*$ && $CHECK_JOBS -ge 8 ]]; then
+    export LEAN_REPLAY_JOBS=${LEAN_REPLAY_JOBS-6}
+  fi
+  LAKE="$LAKE" exec tools/compiler-explorer/replay.sh
+) &
 workers+=("$!")
 # Both probes have private scratch directories. Run them in one lane alongside
 # replay and export; neither reads the generated manifests or database.

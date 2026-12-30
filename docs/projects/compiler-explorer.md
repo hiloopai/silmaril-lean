@@ -680,7 +680,10 @@ python3 -I tools/compiler-explorer/fixtures.py manifests|rows             # dete
 The targets include the Compact C projection and activation proof modules, their
 public theorem header, and the checked extraction and Core agreement examples.
 The script runs each selected module in an isolated process with at most four
-workers by default (`LEAN_REPLAY_JOBS=1` selects serial execution). It launches the
+workers by default. In prebuilt `make check` runs with `CHECK_JOBS` at least 8,
+`check.sh` defaults to six workers instead, trading higher concurrent import
+memory for a shorter replay. Set `LEAN_REPLAY_JOBS` to override the limit
+(`1` selects serial execution). The scheduler launches the
 selected modules in the order of its target list, each target before its descendants,
 so the slowest replay, listed first, starts first. It starts the next module as soon
 as any worker has finished, not after a whole batch. A discovery
