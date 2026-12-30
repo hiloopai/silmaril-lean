@@ -27,7 +27,16 @@ exec "$@"
         lean = root / "lean"
         lean.write_text('''#!/bin/bash
 set -eu
-if [[ ${!#} == */DiagnosticPredicateResults.lean ]]; then
+if [[ ${!#} == */SqliteSourceSpec/*.lean ]]; then
+  [[ $1 == -DwarningAsError=true && $2 == -DautoImplicit=false && $4 == -o ]]
+  name=${5##*/}
+  echo "compile ${name%.olean}"
+  if [[ ${name%.olean} == "${FAIL-}" ]]; then
+    echo "rejected ${name%.olean}" >&2
+    exit 17
+  fi
+  touch "$5"
+elif [[ ${!#} == */DiagnosticPredicateResults.lean ]]; then
   while read -r cmd kind name; do
     if [[ $cmd == '#print' && $kind == axioms ]]; then
       echo "'$name' does not depend on any axioms"
@@ -35,6 +44,10 @@ if [[ ${!#} == */DiagnosticPredicateResults.lean ]]; then
   done < "${!#}"
 else
   [[ $LEAN_PATH == *:inherited ]]
+  if [[ $SILMARIL_REPLAY_MODULE == SqliteSourceSpec.* ]]; then
+    dir=${LEAN_PATH%%:*}/SqliteSourceSpec
+    [[ -f $dir/Checks.olean && -f $dir/Negative.olean ]]
+  fi
   echo "$SILMARIL_REPLAY_MODULE" >> "$LAUNCH_LOG"
   echo "worker $SILMARIL_REPLAY_MODULE $*"
   if [[ $SILMARIL_REPLAY_MODULE == "${FAIL-}" ]]; then
@@ -76,6 +89,38 @@ fi
             f"worker {first} -DwarningAsError=true {DRIVER}",
             f"worker {second} -DwarningAsError=true {DRIVER}",
         ])
+
+    def source_spec(self, width="8", jobs="", fail=""):
+        script = TOOLS.parent / "examples/sqlite-source-spec/check.sh"
+        env = dict(self.env, CHECK_JOBS=width, LEAN_REPLAY_JOBS=jobs,
+                   SILMARIL_FIXTURE_ENV="prebuilt", FAIL=fail)
+        return subprocess.run(["bash", script, "--lean"], env=env, text=True,
+                              capture_output=True, timeout=10)
+
+    def test_source_spec_wide_and_limited_schedules_preserve_order(self):
+        serial = self.source_spec(jobs="1")
+        self.assertEqual(serial.returncode, 0, serial.stderr)
+        lines = serial.stdout.splitlines()
+        self.assertEqual(lines[:4], ["setup", "compile Checks", "setup", "compile Negative"])
+        self.assertEqual(sum(line.startswith("worker ") for line in lines), 11)
+        for width, jobs, setups in (("8", "", 4), ("7", "", 3), ("8", "2", 3)):
+            with self.subTest(width=width, jobs=jobs):
+                result = self.source_spec(width, jobs)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                output = result.stdout.splitlines()
+                self.assertEqual(output.count("setup"), setups)
+                self.assertEqual([s for s in output if s != "setup"], [s for s in lines if s != "setup"])
+
+    def test_source_spec_drains_failed_first_wave_without_starting_second(self):
+        for fail in ("Checks", "Negative", "Silmaril.Compiler.C.PureSpec.Defs"):
+            with self.subTest(fail=fail):
+                self.log.unlink(missing_ok=True)
+                result = self.source_spec(fail=fail)
+                self.assertEqual(result.returncode, 17, result.stderr)
+                self.assertIn(f"rejected {fail}", result.stderr)
+                launched = self.log.read_text().splitlines()
+                self.assertEqual(len(launched), 6)
+                self.assertTrue(all("PureSpec" in name for name in launched))
 
     def replay(self, jobs, *modules, fail="", width="4"):
         env = dict(self.env, LEAN_PATH="scratch:inherited", FAIL=fail, CHECK_JOBS=width)
