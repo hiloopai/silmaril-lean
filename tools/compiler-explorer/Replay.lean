@@ -24,23 +24,26 @@ namespace Silmaril.Tools.CompilerExplorer
 private def candidatePaths (sp : SearchPath) (targets : List String) : IO (Array System.FilePath) := do
   let fallback := SearchPath.findAllWithExt sp "olean"
   if !System.Platform.isLinux then return ← fallback
-  let mut patterns := #[]
+  let mut alternatives := #[]
   for target in targets do
     let parts := target.splitOn "."
-    -- Only literal components, never glob syntax or escaped names.
+    -- Only literal components, never regex syntax or escaped names.
     unless parts.all (fun s => !s.isEmpty && s.toList.all (fun c => c.isAlphanum || c == '_')) do
       return ← fallback
-    let suffix := "*/" ++ "/".intercalate parts
-    patterns := patterns ++ #["-path", suffix ++ ".olean", "-o", "-path", suffix ++ "/*", "-o"]
+    alternatives := alternatives.push ("/".intercalate parts)
+  -- Match the same literal suffixes and subtrees in one pass per olean,
+  -- rather than testing two path globs per target. Use byte matching so
+  -- unrelated directory names need not be valid in the caller's locale.
+  let pattern := ".*/(" ++ "|".intercalate alternatives.toList ++ ")([.]olean|/.*)"
   try
     let dirs ← (← sp.filterM (·.isDir)).mapM realPathNormalized
     if dirs.isEmpty then return #[]
     -- A link can rename an entire subtree. End with a non-NUL marker on
     -- the first one and discard the whole scan, just as on any find error.
     let args := dirs.toArray.map (·.toString) ++ #["-mindepth", "1",
-      "-type", "l", "-printf", "link", "-quit", "-o", "-name", "*.olean", "("] ++
-      patterns.pop ++ #[")", "-print0"]
-    let result ← IO.Process.output { cmd := "find", args }
+      "-type", "l", "-printf", "link", "-quit", "-o", "-name", "*.olean",
+      "-regextype", "posix-extended", "-regex", pattern, "-print0"]
+    let result ← IO.Process.output { cmd := "find", args, env := #[("LC_ALL", some "C")] }
     if result.exitCode == 0 && result.stderr.isEmpty && result.stdout.endsWith "\x00" then
       let paths := (result.stdout.splitOn "\x00").dropLast
       if paths.all (·.startsWith "/") then
