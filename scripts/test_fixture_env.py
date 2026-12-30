@@ -1,10 +1,13 @@
 """Exercise the prebuilt group launcher without a Lean installation."""
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,6 +74,75 @@ fixtures:
                 result = self.check(**{failure: "yes"})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_x86_dependency_audits(self):
+        self.tool("custom-lake", '''
+            test "$1" = env
+            shift
+            export LEAN_PATH=standalone
+            exec "$@"
+        ''')
+        self.tool("lean", '''
+            test -z "$SILMARIL_FIXTURE_ENV"
+            test "$LEAN_PATH" = "$EXPECTED_PATH"
+            test "$1 $2" = "-DautoImplicit=false -DwarningAsError=true"
+            grep -q "#print axioms $THEOREM" "$3"
+            echo "$AUDIT"
+            exit "$STATUS"
+        ''')
+        snapshot = self.root / "lake.json"
+        snapshot.write_text('[{"LEAN_PATH":"shared"},[]]')
+        manifest = "'Silmaril.Logic.ACL2.X86Run.manifestCallsAgree' depends on axioms: [propext]"
+        for script, theorem, audit in [("check_dependencies.py", "manifestCallsAgree", manifest),
+                                       ("check_frontier_dependencies.py", "auditedRootsAgree", "frontier")]:
+            command = [sys.executable, "-B", ROOT / "tools/acl2-x86isa" / script, "--lean"]
+            for shared in (False, True):
+                with self.subTest(script=script, shared=shared):
+                    env = dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}", LAKE="custom-lake",
+                               SILMARIL_FIXTURE_ENV=str(snapshot) if shared else "",
+                               EXPECTED_PATH="shared" if shared else "standalone", THEOREM=theorem,
+                               AUDIT=audit, STATUS="0")
+                    result = subprocess.run(command, env=env, text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.splitlines()[0], audit)
+                    failed = subprocess.run(command, env=dict(env, STATUS="19"), capture_output=True)
+                    self.assertNotEqual(failed.returncode, 0)
+                    if audit == manifest:
+                        bad = subprocess.run(command, env=dict(env, AUDIT="unexpected"), capture_output=True)
+                        self.assertIn(b"unexpected Lean axiom audit result", bad.stderr)
+                        self.assertNotEqual(bad.returncode, 0)
+
+    def test_acp_source_keeps_strict_build_and_passes_pinned_input(self):
+        self.tool("custom-lake", '''
+            test "$1 $2" = "build --wfail"
+            test "$#" = 9
+            touch "$BUILT"
+        ''')
+        self.tool("lean", '''
+            test -f "$BUILT"
+            test "$LEAN_PATH" = shared
+            test "$1 $2" = "-DautoImplicit=false -DwarningAsError=true"
+            test "${3##*/}" = ACP_SB.lean
+            test "$(cat "$SILMARIL_ACP_SB_SOURCE")" = staged
+            exit 19
+        ''')
+        snapshot = self.root / "lake.json"
+        snapshot.write_text('[{"LEAN_PATH":"shared"},[]]')
+        fixtures = ROOT / "tests/semantics"
+        acp = runpy.run_path(str(fixtures / "tla-acp-source-acceptance/check.py"))
+        staging = runpy.run_path(str(fixtures / "tla-parser/check.py"))
+
+        def download(url, path, digest):
+            self.assertEqual(url, f"{staging['RAW']}/{acp['ACP_SB']}")
+            self.assertEqual(digest, staging["UPSTREAM"][acp["ACP_SB"]])
+            path.write_text("staged")
+
+        with patch("runpy.run_path", return_value=dict(staging, download=download)), patch.dict(
+            os.environ, PATH=f"{self.root}:{os.environ['PATH']}", LAKE="custom-lake",
+            SILMARIL_FIXTURE_ENV=str(snapshot), BUILT=str(self.root / "built"),
+        ), self.assertRaises(subprocess.CalledProcessError) as failure:
+            acp["main"]()
+        self.assertEqual(failure.exception.returncode, 19)
 
     def test_pinned_leaf_launcher(self):
         self.tool("custom-lake", '''

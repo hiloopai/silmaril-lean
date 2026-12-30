@@ -141,6 +141,21 @@ def check(manifest, step_bytes, *, run_bytes=None):
     return declarations[RUN]["calls"]
 
 
+def run_lean_check(source, prefix):
+    launcher = [os.environ.get("LAKE", "lake"), "env"]
+    if os.environ.get("SILMARIL_FIXTURE_ENV"):
+        launcher = [sys.executable, "-IS", str(ROOT / "tools/fixture-env.py")]
+    with tempfile.TemporaryDirectory(prefix=prefix) as directory:
+        path = Path(directory) / "Check.lean"
+        path.write_text(source, encoding="utf-8")
+        result = subprocess.run(
+            [*launcher, "lean", "-DautoImplicit=false",
+             "-DwarningAsError=true", str(path)], cwd=ROOT, text=True, stdout=subprocess.PIPE,
+        )
+    print(result.stdout, end="")
+    return result
+
+
 def check_lean(calls):
     references = ",\n    ".join(
         f"(⟨{json.dumps(package)}, {json.dumps(name)}⟩, {arity})"
@@ -166,14 +181,7 @@ public theorem manifestCallsAgree :
 
 end Silmaril.Logic.ACL2.X86Run
 """
-    with tempfile.TemporaryDirectory(prefix="lean-x86-dependencies-") as directory:
-        path = Path(directory) / "Check.lean"
-        path.write_text(source, encoding="utf-8")
-        result = subprocess.run(
-            [os.environ.get("LAKE", "lake"), "env", "lean", "-DautoImplicit=false",
-             "-DwarningAsError=true", str(path)], cwd=ROOT, text=True, stdout=subprocess.PIPE,
-        )
-    print(result.stdout, end="")
+    result = run_lean_check(source, "lean-x86-dependencies-")
     result.check_returncode()
     audit = "'Silmaril.Logic.ACL2.X86Run.manifestCallsAgree' "
     require(result.stdout.strip() in {audit + "does not depend on any axioms",

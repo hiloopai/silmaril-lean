@@ -5,14 +5,12 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
-import subprocess
 import sys
-import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_dependencies import CORPUS, HEADER, ROOT, STEP, WORLD_CLASSES, direct_calls, encode_symbol, require
+from check_dependencies import (CORPUS, HEADER, STEP, WORLD_CLASSES, direct_calls, encode_symbol,
+                                require, run_lean_check)
 from check_step import BODY_SHA256, MANIFEST_SHA256, SOURCE, declarations, generate
 from check_x86_run import NIL, formals, is_symbol, symbol
 from export_dependencies import read_world
@@ -175,13 +173,7 @@ run_elab do
 
 end Silmaril.Logic.ACL2.X86Step
 """
-    with tempfile.TemporaryDirectory(prefix="lean-x86-frontier-") as directory:
-        path = Path(directory) / "Check.lean"
-        path.write_text(source, encoding="utf-8")
-        result = subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DautoImplicit=false",
-                                 "-DwarningAsError=true", str(path)], cwd=ROOT, text=True,
-                                stdout=subprocess.PIPE)
-    print(result.stdout, end="")
+    result = run_lean_check(source, "lean-x86-frontier-")
     require(result.returncode == 0, "Lean rejected the exact frontier comparison")
 
 

@@ -37,13 +37,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="silmaril-acp-sb-") as directory:
         source = Path(directory) / "ACP_SB.tla"
         staging["download"](f"{staging['RAW']}/{ACP_SB}", source, staging["UPSTREAM"][ACP_SB])
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / "ACP_SB.lean")],
-            cwd=ROOT,
-            env={**os.environ, "SILMARIL_ACP_SB_SOURCE": str(source)},
-            check=True,
-        )
+        staging["run_lean"](lake, str(HERE / "ACP_SB.lean"), SILMARIL_ACP_SB_SOURCE=str(source))
 
 
 if __name__ == "__main__":
