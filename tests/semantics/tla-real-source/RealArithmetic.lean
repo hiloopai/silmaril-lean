@@ -276,22 +276,33 @@ private theorem ofProp_of_not {p : Prop} (h : ¬ p) : Value.ofProp.{0} p = Value
 
 variable (policy : Policy.{0}) (valuation : Valuation Value.{0})
 
+-- Prove the fixed `operatorAt` lookups once. Passing `rfl` directly to the
+-- rewrite rules makes every `simpReal` reduce the same table again.
+private theorem op_div : operatorAt (memberId realsId 1) = some (.inr .div) := rfl
+private theorem op_add : operatorAt (memberId IntegerSource.naturalsId 1) = some (.inr .add) := rfl
+private theorem op_sub : operatorAt (memberId IntegerSource.naturalsId 2) = some (.inr .sub) := rfl
+private theorem op_mul : operatorAt (memberId IntegerSource.naturalsId 3) = some (.inr .mul) := rfl
+private theorem op_lt : operatorAt (memberId IntegerSource.naturalsId 5) = some (.inr .lt) := rfl
+private theorem op_gt : operatorAt (memberId IntegerSource.naturalsId 6) = some (.inr .gt) := rfl
+private theorem op_le : operatorAt (memberId IntegerSource.naturalsId 7) = some (.inr .le) := rfl
+private theorem op_ge : operatorAt (memberId IntegerSource.naturalsId 8) = some (.inr .ge) := rfl
+private theorem op_neg : operatorAt (memberId IntegerSource.integersId 1) = some (.inr .neg) := rfl
+private theorem op_integers :
+    operatorAt (memberId IntegerSource.integersId 0) = some (.inl .integers) := rfl
+private theorem op_pow : operatorAt (memberId IntegerSource.naturalsId 4) = some (.inr .pow) := rfl
+private theorem op_interval :
+    operatorAt (memberId IntegerSource.naturalsId 11) = some (.inr .interval) := rfl
+
 /-- Unfold the lowered term to the tagged real operations on real numerals. -/
 macro "simpReal" : tactic =>
   `(tactic| simp (disch := norm_num) only [eval, DataElab.Term.eval, DataElab.Term.evalList,
     Policy.numeral_eq, Bool.false_eq_true, ite_false, Policy.ofProp_eq, Policy.mem_value,
-    external_real_apply _ (id := memberId realsId 1) (op := .div) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 1) (op := .add) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 2) (op := .sub) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 3) (op := .mul) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 5) (op := .lt) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 6) (op := .gt) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 7) (op := .le) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 8) (op := .ge) rfl,
-    external_real_apply _ (id := memberId IntegerSource.integersId 1) (op := .neg) rfl,
-    external_integer_apply _ (id := memberId IntegerSource.integersId 0) (op := .integers) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 4) (op := .pow) rfl,
-    external_real_apply _ (id := memberId IntegerSource.naturalsId 11) (op := .interval) rfl,
+    external_real_apply _ op_div, external_real_apply _ op_add,
+    external_real_apply _ op_sub, external_real_apply _ op_mul,
+    external_real_apply _ op_lt, external_real_apply _ op_gt,
+    external_real_apply _ op_le, external_real_apply _ op_ge,
+    external_real_apply _ op_neg, external_integer_apply _ op_integers,
+    external_real_apply _ op_pow, external_real_apply _ op_interval,
     div_apply, add_apply, sub_apply, mul_apply, neg_apply, le_apply, ge_apply, lt_apply,
     gt_apply, pow_apply, interval_apply, Policy.integers_apply, integer_nat,
     Value.realInterval_real,
