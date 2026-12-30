@@ -41,10 +41,19 @@ private def audit (target : Name) (modulePrefixes : Array Name) : IO Unit := do
   let env ← importModules #[{ module := target }] {} (trustLevel := 0)
   let owned (name : Name) := modulePrefixes.any (·.isPrefixOf name)
   let imports := env.allImportedModuleNames
-  let decls := env.constants.toList.filterMap fun (name, _) =>
-    match env.getModuleIdxFor? name with
-    | some idx => if owned imports[idx.toNat]! then some name else none
-    | none => none
+  -- Select modules before visiting declarations. Use their full imported
+  -- names, including private and generated ones, not a namespace filter.
+  let mut decls := #[]
+  for h : i in [:imports.size] do
+    let owner := imports[i]
+    unless owned owner do continue
+    let some data := env.header.moduleData[i]?
+      | throw <| IO.userError s!"Missing module data for {owner}"
+    for name in data.constNames do
+      let some idx := env.getModuleIdxFor? name
+        | throw <| IO.userError s!"Missing declaration {name}"
+      -- A shared name may occur in several modules; count only its owner.
+      if idx.toNat == i then decls := decls.push name
   for modulePrefix in modulePrefixes do
     unless imports.any (modulePrefix.isPrefixOf ·) do
       throw <| IO.userError s!"No imported modules found for {modulePrefix}"
@@ -52,8 +61,8 @@ private def audit (target : Name) (modulePrefixes : Array Name) : IO Unit := do
   let mut axioms : Names := {}
   -- Mark names when queued. Workers only read the current frontier; the
   -- coordinator alone admits unseen dependencies to the next one.
-  let mut seen := Std.HashSet.ofList decls
-  let mut pending := decls.toArray
+  let mut seen := Std.HashSet.ofArray decls
+  let mut pending := decls
   while !pending.isEmpty do
     let tasks := (Array.range (min lanes pending.size)).map fun lane =>
       Task.spawn fun _ => scan env pending lane
@@ -70,7 +79,7 @@ private def audit (target : Name) (modulePrefixes : Array Name) : IO Unit := do
     throw <| IO.userError s!"Unexpected axioms: {bad.toList}"
   let privateCount := decls.countP fun name => isPrivateName name
   let moduleCount := imports.countP owned
-  IO.println s!"Audited {decls.length} declarations ({privateCount} private) in {moduleCount} modules via private olean bodies."
+  IO.println s!"Audited {decls.size} declarations ({privateCount} private) in {moduleCount} modules via private olean bodies."
   IO.println s!"Axioms: {axioms.toArray.toList}"
 
 #eval audit `Silmaril.Automata.CA.Life.Universality.Thms
