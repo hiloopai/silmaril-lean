@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.ProofFormats.TLA.Integer.Steps.Examples
+public meta import Silmaril.ProofFormats.TLA.Integer.ProofEdits
 public meta import Silmaril.ProofFormats.TLA.Integer.Steps.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
 import Silmaril.Logic.SAT.LRAT.Thms
@@ -68,11 +69,6 @@ meta section
 public def sufficesProof : String :=
   "<1> SUFFICES x + 1 <= y \\/ flag\n  BY ONLY Gap!Lower, Gap!Upper, Width, Small\n" ++
   "<1> QED BY ONLY Gap!Lower"
-
-/-- Replace `Gap`'s leaf proof with `proof`, then apply `edits`. -/
-public def withProof (proof : String) (edits : List (String × String)) :
-    List (String × String) :=
-  ("BY ONLY Gap!Lower, Gap!Upper, Width, Small", proof) :: edits
 
 /-- Replace `Gap`'s leaf proof with `sufficesProof`, then apply `edits`. -/
 public def withSuffices (edits : List (String × String)) : List (String × String) :=

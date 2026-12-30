@@ -1,8 +1,9 @@
 module
 
 public import Silmaril.ProofFormats.TLA.Integer.Refusal
-public import Silmaril.ProofFormats.TLA.Integer.Suffices.Examples
-public meta import Silmaril.ProofFormats.TLA.Integer.Suffices.Examples
+public import Silmaril.ProofFormats.TLA.Integer.Steps.Examples
+public meta import Silmaril.ProofFormats.TLA.Integer.ProofEdits
+public meta import Silmaril.ProofFormats.TLA.Integer.Steps.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
 import Silmaril.Logic.SAT.LRAT.Thms
 import all Silmaril.Logic.Temporal.TLA.Resolution.Names
