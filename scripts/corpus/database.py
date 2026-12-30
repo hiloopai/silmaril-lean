@@ -39,12 +39,25 @@ def measurement_runs(paths):
     return runs.values()
 
 
-def function_rows(functions, candidates, path):
-    """Encode symbol rows without their artifact key, retaining aliases and order."""
-    if candidates:
-        fields = ('kind', 'status', 'declaration', 'root', 'viewer_kind')
-        for function in functions:
-            symbol = function.get('symbol', function.get('name'))
+def function_rows(functions, candidates, path, contexts=None):
+    """Encode one symbol at a time, retaining aliases and order."""
+    fields = ('kind', 'status', 'declaration', 'root', 'viewer_kind')
+    for ordinal, function in enumerate(functions):
+        symbol = function.get('symbol', function.get('name'))
+        # Keep expanded annotations off the decoded map so they can be
+        # released as soon as SQLite consumes each row.
+        if contexts is not None or candidates:
+            function = function.copy()
+        if contexts is not None:
+            context = contexts.get(function['symbol'])
+            if context is None:
+                function['tv_context'] = {'status': 'no context row found'}
+            else:
+                decomposition, blockers = context
+                function['tv_context'] = {
+                    'blockers': blockers.split(','), 'decomposition': decomposition,
+                    'status': 'context only; no parsed/lowered C semantics or instantiated TV statement'}
+        if candidates:
             concrete = [
                 {k: s[k] for k in fields if k in s} for s in candidates
                 if s.get('function_symbol') == symbol
@@ -59,8 +72,27 @@ def function_rows(functions, candidates, path):
                 function['tv_context'] = {
                     'status': 'concrete contextual C-to-ELF statement; stated-unproved',
                     'statements': contextual}
-    return [(ordinal, f.get('symbol', f.get('name')), f['value'], f['size'], json.dumps(f))
-            for ordinal, f in enumerate(functions)]
+        yield ordinal, symbol, function['value'], function['size'], json.dumps(function)
+
+
+def canonical_rows(artifact, candidates):
+    """Load the evidence header before inserting the artifact, but stream its rows."""
+    project = ROOT / 'corpus' / artifact['project']
+    arch = artifact['build']['target'].removesuffix('-linux-gnu')
+    name = Path(artifact['path']).name
+    function_path = project / 'funcmap' / arch / (name + '.json')
+    functions = json.loads(function_path.read_text())['functions'] if function_path.exists() else []
+    context_path = project / 'tv' / arch / (name + '.tsv')
+    contexts = {}
+    if context_path.exists():
+        lines = context_path.read_text().splitlines()
+        artifact['source_mapping_evidence'] = json.loads(lines[0].removeprefix('# '))
+        for line in lines:
+            if line.startswith('#') or not line:
+                continue
+            fields = line.split('\t')
+            contexts[fields[0]] = fields[3], fields[-1]
+    return function_rows(functions, candidates, artifact['path'], contexts)
 
 
 def paired_rows(pair, candidates, path, cache):
@@ -68,7 +100,8 @@ def paired_rows(pair, candidates, path, cache):
     if not candidates and pair in cache:
         return cache[pair]
     functions = json.loads(pair)['unstripped_function_symbols']
-    rows = function_rows(functions, candidates, path)
+    # Unlike canonical rows, a paired result can be consumed twice.
+    rows = list(function_rows(functions, candidates, path))
     # Even siblings with the same statements can have different address scopes.
     if not candidates:
         cache[pair] = rows
@@ -127,21 +160,7 @@ CREATE TABLE corpus_timings(run_id TEXT PRIMARY KEY, build_id TEXT, stage TEXT N
                 sources = json.dumps([{
                     'path': 'corpus/' + artifact['project'] + '/upstream.sha256',
                     'kind': 'canonical included upstream file hash inventory'}])
-                function_path = ROOT / 'corpus' / artifact['project'] / 'funcmap' / artifact['build']['target'].removesuffix('-linux-gnu') / (path.name + '.json')
-                functions = json.loads(function_path.read_text())['functions'] if function_path.exists() else []
-                context_path = function_path.parent.parent.parent / 'tv' / function_path.parent.name / (path.name + '.tsv')
-                contexts = {}
-                if context_path.exists():
-                    artifact['source_mapping_evidence'] = json.loads(context_path.read_text().splitlines()[0].removeprefix('# '))
-                    for line in context_path.read_text().splitlines():
-                        if line.startswith('#') or not line:
-                            continue
-                        fields = line.split('\t')
-                        contexts[fields[0]] = {'blockers': fields[-1].split(','), 'decomposition': fields[3],
-                                               'status': 'context only; no parsed/lowered C semantics or instantiated TV statement'}
-                for function in functions:
-                    function['tv_context'] = contexts.get(function['symbol'], {'status': 'no context row found'})
-                rows = function_rows(functions, candidates, artifact['path'])
+                rows = canonical_rows(artifact, candidates)
             else:
                 artifact['source_mapping_evidence'] = 'paired binary addresses only; no C source binding generated'
                 profile = ROOT / path.parent.parent
