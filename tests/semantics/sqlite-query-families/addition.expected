@@ -1,0 +1,14 @@
+A01|2|integer
+A02|0|integer
+A03|19|integer
+A04|6|integer
+A05|6|integer
+A06|42|integer
+A07|9223372036854775807|integer
+A08|9223372036854775807|integer
+A09|9223372036854775807|integer
+A10|9.2233720368547758e+18|real|1
+S01|7|integer
+S02|10|integer
+S03|10|integer
+S04|9.2233720368547758e+18|real

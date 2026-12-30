@@ -1,0 +1,42 @@
+# In plans.sql order, with the 16 shared cases in families.sql order.
+# Each statement key in plans.expected takes JSON rows for a SELECT, a change
+# count for an INSERT, or no suffix for schema and transaction commands.
+# SQLite 3.54.1 lang_expr.html 2564–2567, lang_select.html 11238–11242,
+# lang_corefunc.html 268–273, lang_createtable.html 5947–5952, 6048–6055,
+# lang_conflict.html 227–235. I02's failed change count is a run observation.
+A00 one=[[1]]
+A01 sum=[[2]]
+A09 maximum=[[9223372036854775807]]
+A10 overflow=[[9.223372036854776e18]]
+W00 t seed=3 all=[[1,7],[2,7],[3,9]]
+id t seed=3 ids=[[1],[2],[3]]
+k t seed=3 keys=[[7],[7],[9]]
+W01 t seed=3 eight=[]
+W02 t seed=3 nine=[[3]]
+W03 t seed=3 seven=[[1],[2]]
+W03-index t seed=3 index indexed=[[1],[2]]
+W06 t seed=3 second=[[7]]
+I01 t all=[] insert=1 first=[[7]] all=[[1,7]]
+I02 t all=[] insert=1 all=[[1,7]] duplicate=0 all=[[1,7]] first=[[7]]
+
+# Shared cases. SQLite 3.54.1 references accompany each group in families.sql
+# 1–13, 34–39, 52–63, 80–82, 91–98, 100–104 and 105–114.
+join-duplicates t seed=3 u pair=2 join=[[1],[1],[2],[2]]
+join-empty-right t seed=3 u join=[]
+join-empty-left t u pair=2 join=[]
+join-null t leftNull=3 u rightNull=2 join=[[2]]
+count-populated t seed=3 count=[[3]] groups=[[7,2],[9,1]]
+count-empty t count=[[0]] groups=[]
+count-null t nulls=3 count=[[3]] groups=[[null,2],[7,1]]
+distinct-order-limit t seed=3 distinct=[[7],[9]] asc=[[1],[2],[3]] desc=[[3],[2],[1]] zero=[] unique1=[[7]] unique2=[[7],[9]] limit1=[[7]] limit2=[[7],[7]]
+distinct-null t nulls=3 distinct=[[null],[7]] byKey=[[1],[3],[2]] zero=[] unique1=[[null]] unique2=[[null],[7]]
+order-shuffled t shuffled=3 asc=[[1],[2],[3]] desc=[[3],[2],[1]]
+null-scalar scalar=[[null,1]]
+null-predicates t nulls=3 scalar=[[null,1]] equalsNull=[] isNull=[[1],[3]]
+affinity t seed=3 text=[[1],[2]] plus=[] both=[[7,7],[7,7],[9,9]]
+collation binary=[[0]] nocase=[[1]]
+rollback-empty t all=[] begin insert=1 all=[[1,7]] rollback all=[]
+rollback-populated t seed=3 all=[[1,7],[2,7],[3,9]] begin fourth=1 all=[[1,7],[2,7],[3,9],[4,7]] rollback all=[[1,7],[2,7],[3,9]]
+
+# plans.sql 360–372, SQLite 3.54.1 datatype3.html 479–482 and 627–648.
+affinity-index t seed=3 index indexedText=[[1],[2]] indexedPlus=[]

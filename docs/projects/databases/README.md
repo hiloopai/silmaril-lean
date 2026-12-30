@@ -29,6 +29,8 @@ Start with the [SQLite layer map](sqlite.md), then use the
 [3.54.1 coverage inventory](sqlite-coverage-3-54-1.md) and the
 [relational semantics guide](sqlite-track-d/README.md) to find the relevant contracts.
 
+- **[SQLite query families](sqlite-query-families.md)** — Eight small workloads, a proof of
+  bounded integer addition and comparisons with SQLite 3.54.1.
 - **SQLite architecture** · [Architecture](sqlite-track-e/architecture.md) ·
   [Coverage](sqlite-track-e/coverage-v1.md) — Checked graph of the upstream figure and public
   contracts for the bounded compiler, VM, backend and accessories.
