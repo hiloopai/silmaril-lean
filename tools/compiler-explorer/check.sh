@@ -27,6 +27,12 @@ build_start=$SECONDS
   CompilesToExamples.Explorer.Compact.Core \
   CompilesToExamples.CompactLayout.Checks \
   Silmaril.Compiler.Explorer.Text.Thms "${field_cast_targets[@]}"
+# Full checks already resolved this workspace. Only the four `lake env`
+# launches below can share that setup, never the strict build above.
+if [[ -n ${SILMARIL_FIXTURE_ENV:-} ]]; then
+  export SILMARIL_EXPLORER_LAKE="$LAKE"
+  LAKE="$PWD/tools/compiler-explorer/fixture-lake.sh"
+fi
 regen="$(mktemp -d)"
 workers=()
 join_workers() {
