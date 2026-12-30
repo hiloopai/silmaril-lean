@@ -1,7 +1,8 @@
 module
 
-public import Silmaril.ProofFormats.TLA.Integer.NamedSequentSuffices.Examples
-public meta import Silmaril.ProofFormats.TLA.Integer.NamedSequentSuffices.Examples
+public import Silmaril.ProofFormats.TLA.Integer.SequentSuffices.Examples
+public import Silmaril.ProofFormats.TLA.Integer.NamedSuffices.Examples
+public meta import Silmaril.ProofFormats.TLA.Integer.NamedSuffices.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
 import Silmaril.Logic.SAT.LRAT.Thms
 import Silmaril.Logic.Temporal.TLA.LeafScope.Thms
