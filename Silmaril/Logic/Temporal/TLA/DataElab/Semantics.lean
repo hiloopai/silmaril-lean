@@ -691,5 +691,9 @@ termination_by structural clauses
 
 end
 
+-- Realize the evaluator equations once in this module's .olean rather than in
+-- each source check that uses `simp only [Term.eval]`. Keep the simp rules local.
+attribute [local simp] Term.eval
+
 end
 end Silmaril.Logic.Temporal.TLA.DataElab
