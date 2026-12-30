@@ -1,7 +1,7 @@
 module
 
-public import Silmaril.ProofFormats.TLA.Integer.Case.Examples
-public meta import Silmaril.ProofFormats.TLA.Integer.Case.Examples
+public import Silmaril.ProofFormats.TLA.Integer.SequentSuffices.Examples
+public meta import Silmaril.ProofFormats.TLA.Integer.SequentSuffices.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
 import Silmaril.Logic.SAT.LRAT.Thms
 import all Silmaril.Logic.Temporal.TLA.Resolution.Names
