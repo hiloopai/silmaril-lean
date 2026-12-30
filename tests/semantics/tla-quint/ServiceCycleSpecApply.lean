@@ -204,9 +204,16 @@ private def arg (index argument : Nat) : Site := (branch index).child (.argument
 /-- The call in `start`'s body and its actual. -/
 private def startBody : Site := ⟨root, [.unit 12, .body]⟩
 
-theorem x_certified : xInput.certifies xForm = true := by decide
-theorem y_certified : yInput.certifies yForm = true := by decide
-theorem shadow_certified : shadowInput.certifies shadowForm = true := by decide
+-- As in ServiceCycle, let the enclosing declaration's kernel check reduce
+-- each closed certificate. Avoid reducing it first in the elaborator or
+-- checking it synchronously in a separate auxiliary lemma.
+local macro "certDecide" : tactic => `(tactic| run_tac
+  Lean.Elab.Tactic.closeMainGoalUsing `certDecide fun goal _ => do
+    Lean.Meta.mkDecideProof (← Lean.instantiateMVars goal))
+
+theorem x_certified : xInput.certifies xForm = true := by certDecide
+theorem y_certified : yInput.certifies yForm = true := by certDecide
+theorem shadow_certified : shadowInput.certifies shadowForm = true := by certDecide
 
 /-- The kernel reads the calls from the quoted bodies: `Init` is `start`
 (unit 12), `Next` is `moves` (unit 13), the recorded callees are `move`
@@ -228,7 +235,7 @@ theorem call_parts :
     ((shadowInput.safety.definition (unit 13)).bind fun body => CallBody.read body movesBody body.body) =
       some (.logic (.call (unit 10) [(arg 0 0, .letIn (.numeral 0) .name), (arg 0 1, .numeral 1)])
         (.call (unit 10) [(arg 1 0, .numeral 3), (arg 1 1, .numeral 0)])) := by
-  decide
+  certDecide
 
 /-- Parameters and shadowing, read from the resolver's table: in `move`'s body
 `q` is its parameter 1; in the caller's actual `LET q == 0 IN q`, `q` is the
@@ -238,7 +245,7 @@ theorem callee_tree :
     shadowInput.safety.spec.target ((arg 0 0).child .body).path =
       some (.declared ((arg 0 0).child (.letDecl 0))) ∧
     (.declared ((arg 0 0).child (.letDecl 0)) : BindingId) ≠ parameterId moveHome 1 := by
-  decide
+  certDecide
 
 /-! ## Meaning, derived from the general theorems -/
 
@@ -386,7 +393,7 @@ example : xInput.certifies yForm = false ∧ yInput.certifies xForm = false ∧
       xForm = false ∧
     (withMoves xInput (bin "\\/" (call "move" [lit 3, lit 0]) (call "move" [lit 0, lit 1]))).certifies
       xForm = false := by
-  decide
+  certDecide
 
 /-- Arity: one actual dropped or one added in the parsed body, or the
 callee's recorded arity changed, each rejected. -/
@@ -398,7 +405,7 @@ example : (withMoves xInput (bin "\\/" (call "move" [lit 0]) (call "move" [lit 3
       (id, home, if id = unit 10 then 1 else arity, body)).certifies xForm = false ∧
     (withCallees xInput fun (id, home, arity, body) =>
       (id, home, if id = unit 10 then 3 else arity, body)).certifies xForm = false := by
-  decide
+  certDecide
 
 /-- Home: the first branch's call retargeted to `service` (unit 2, nullary,
 not recorded) or to `at` (unit 11, one parameter), or `move` recorded at
@@ -410,7 +417,7 @@ example : (retargetRef (branch 0).path (unit 2) xInput).certifies xForm = false 
     (withCallees xInput fun (id, home, arity, body) =>
       (if id = unit 10 then .declared ⟨"Other", [.unit 10]⟩ else id, home, arity, body)).certifies
       xForm = false := by
-  decide
+  certDecide
 
 /-- Parameters: a parameter's use in `move`'s body retargeted to the other
 parameter, to `phase`, or to a third parameter, each rejected. -/
@@ -421,7 +428,7 @@ example : (retargetRef [.unit 10, .body, .operand 0, .operand 1] (parameterId mo
     (retargetRef [.unit 10, .body, .operand 1, .operand 1] phaseId xInput).certifies xForm = false ∧
     (retargetRef [.unit 10, .body, .operand 1, .operand 1] (parameterId moveHome 2) xInput).certifies
       xForm = false := by
-  decide
+  certDecide
 
 /-- Actuals: the reader rejects a primed actual and an operator argument, and
 the check rejects a body whose actual is primed. Retargeting the disjunction
@@ -433,7 +440,7 @@ example : CallBody.read xInput.safety.spec (branch 0) (call "move" [.postfix .pr
     (withMoves xInput (bin "\\/" (call "move" [.postfix .prime (ref "phase"), lit 1])
       (call "move" [lit 3, lit 0]))).certifies xForm = false ∧
     (retargetRef movesBody.path (.builtin (.symbol .infix "\\land")) xInput).certifies xForm = false := by
-  decide
+  certDecide
 
 end ServiceCycleSpecApply
 

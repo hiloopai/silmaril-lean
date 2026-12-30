@@ -220,11 +220,18 @@ private def moveHome : Site := ⟨root, [.unit 10]⟩
 private def callSite : Site := ⟨root, [.unit 11, .body, .operand 1, .operand 1]⟩
 private def arg (index : Nat) : Site := callSite.child (.argument index)
 
-theorem oneThree_certified : oneThreeInput.certifies oneThreeForm = true := by decide
-theorem threeOne_certified : threeOneInput.certifies threeOneForm = true := by decide
-theorem shadow_certified : shadowInput.certifies shadowForm = true := by decide
-theorem phase_certified : phaseInput.certifies phaseForm = true := by decide
-theorem mixed_certified : mixedInput.certifiesBullets mixedForm = true := by decide
+-- As in ServiceCycle, let the enclosing declaration's kernel check reduce
+-- each closed certificate. Avoid reducing it first in the elaborator or
+-- checking it synchronously in a separate auxiliary lemma.
+local macro "certDecide" : tactic => `(tactic| run_tac
+  Lean.Elab.Tactic.closeMainGoalUsing `certDecide fun goal _ => do
+    Lean.Meta.mkDecideProof (← Lean.instantiateMVars goal))
+
+theorem oneThree_certified : oneThreeInput.certifies oneThreeForm = true := by certDecide
+theorem threeOne_certified : threeOneInput.certifies threeOneForm = true := by certDecide
+theorem shadow_certified : shadowInput.certifies shadowForm = true := by certDecide
+theorem phase_certified : phaseInput.certifies phaseForm = true := by certDecide
+theorem mixed_certified : mixedInput.certifiesBullets mixedForm = true := by certDecide
 
 /-- The kernel reads the call from the quoted body: `Safe` is `safe` (unit 6),
 the one recorded callee is `move` (unit 10) with two parameters, and each
@@ -244,7 +251,7 @@ theorem call_parts :
       [.call (unit 10) [(arg 0, .numeral 1), (arg 1, .numeral 3)],
         .call (unit 10) [(⟨root, [.unit 11, .body, .operand 2, .operand 1, .argument 0]⟩, .numeral 3),
           (⟨root, [.unit 11, .body, .operand 2, .operand 1, .argument 1]⟩, .numeral 1)]] := by
-  decide
+  certDecide
 
 /-- Parameters and shadowing, read from the resolver's table: in `move`'s body
 `p` and `q` are its parameters 0 and 1; in the caller's actual
@@ -254,7 +261,7 @@ theorem callee_tree :
     oneThreeInput.spec.target [.unit 10, .body, .operand 1, .operand 1] = some (parameterId moveHome 1) ∧
     shadowInput.spec.target ((arg 0).child .body).path = some (.declared ((arg 0).child (.letDecl 0))) ∧
     (.declared ((arg 0).child (.letDecl 0)) : BindingId) ≠ parameterId moveHome 1 := by
-  decide
+  certDecide
 
 /-! ## Meaning, derived from the general theorems -/
 
@@ -520,7 +527,7 @@ example : oneThreeInput.certifies threeOneForm = false ∧ threeOneInput.certifi
     (withAction phaseInput (.call (unit 10) [(arg 1, .name), (arg 0, .numeral 3)])).certifies
       phaseForm = false ∧
     oneThreeInput.certifies phaseForm = false ∧ phaseInput.certifies oneThreeForm = false := by
-  decide
+  certDecide
 
 /-- Arity: one actual dropped, one added, or the callee's recorded arity
 changed, each rejected. -/
@@ -529,7 +536,7 @@ example : (withAction oneThreeInput (.call (unit 10) [(arg 0, .numeral 1)])).cer
       ).certifies oneThreeForm = false ∧
     (withCallees oneThreeInput fun (id, home, _, body) => (id, home, 1, body)).certifies oneThreeForm = false ∧
     (withCallees oneThreeInput fun (id, home, _, body) => (id, home, 3, body)).certifies oneThreeForm = false := by
-  decide
+  certDecide
 
 /-- Home: the callee read as `service` (unit 2, nullary, not recorded), or
 recorded at another unit or in another module, each rejected. -/
@@ -539,7 +546,7 @@ example : (withAction oneThreeInput (.call (unit 2) [(arg 0, .numeral 1), (arg 1
       oneThreeForm = false ∧
     (withCallees oneThreeInput fun (_, home, arity, body) => (.declared ⟨"Other", [.unit 10]⟩, home, arity, body)
       ).certifies oneThreeForm = false := by
-  decide
+  certDecide
 
 /-- Parameters: a parameter's use in the body retargeted to the other
 parameter, to `phase`, or to a third parameter, each rejected. -/
@@ -550,7 +557,7 @@ example : (retargetRef [.unit 10, .body, .operand 0, .operand 1] (parameterId mo
     (retargetRef [.unit 10, .body, .operand 1, .operand 1] phaseId oneThreeInput).certifies oneThreeForm = false ∧
     (retargetRef [.unit 10, .body, .operand 1, .operand 1] (parameterId moveHome 2) oneThreeInput).certifies
       oneThreeForm = false := by
-  decide
+  certDecide
 
 /-- Actuals: the reader rejects a primed actual and an operator argument, and
 the check rejects a primed actual recorded at the call. -/
@@ -560,7 +567,7 @@ example : FairApplyInput.actionAt oneThreeInput.spec callSite
       (.ref (.operator (.ident "move")) [.lambda ["x"] (ref "x"), .expr (lit 3)] []) = none ∧
     (withAction phaseInput (.call (unit 10) [(arg 0, .postfix .name), (arg 1, .numeral 3)])).certifies
       phaseForm = false := by
-  decide
+  certDecide
 
 /-- Kind, subscript and layout: a flipped kind or an emptied subscript is
 rejected, and the bulleted and infix certificates do not cross. -/
@@ -569,7 +576,7 @@ example : { oneThreeInput with clauses := oneThreeInput.clauses.map fun (clause 
     { oneThreeInput with clauses := oneThreeInput.clauses.map fun (clause : FairApplyClause) => { clause with subscript := [] }
       }.certifies oneThreeForm = false ∧
     mixedInput.certifies mixedForm = false ∧ oneThreeInput.certifiesBullets oneThreeForm = false := by
-  decide
+  certDecide
 
 end ServiceCycleApply
 
