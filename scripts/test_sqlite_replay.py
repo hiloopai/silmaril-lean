@@ -67,7 +67,9 @@ fi
     def test_canonical_stops_on_failure_in_one_environment(self):
         first = "Silmaril.Proofs.X86.PureLeaf.Canonical.Sound"
         second = "Silmaril.X86.PureLeaf.Canonical.Thms"
+        self.env["CHECK_JOBS"] = "8"
         result = self.run_tool("sqlite-canonical-pure", fail=second)
+        self.assertEqual(self.log.read_text().splitlines(), [first, second])
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout.splitlines(), [
             "setup",
@@ -75,11 +77,37 @@ fi
             f"worker {second} -DwarningAsError=true {DRIVER}",
         ])
 
-    def replay(self, jobs, *modules, fail=""):
+    def replay(self, jobs, *modules, fail="", width="4"):
+        env = dict(self.env, LEAN_PATH="scratch:inherited", FAIL=fail, CHECK_JOBS=width)
+        if jobs is None:
+            env.pop("LEAN_REPLAY_JOBS", None)
+        else:
+            env["LEAN_REPLAY_JOBS"] = jobs
         return subprocess.run(["bash", DRIVER.with_name("replay-modules.sh"), "--parallel", *modules],
-                              env=dict(self.env, LEAN_PATH="scratch:inherited", FAIL=fail,
-                                       LEAN_REPLAY_JOBS=jobs), text=True, capture_output=True,
-                              timeout=10)
+                              env=env, text=True, capture_output=True, timeout=10)
+
+    def test_wide_batch_preserves_order_flags_and_duplicates(self):
+        modules = ("-DautoImplicit=false", "One", "Two", "Three", "Four", "Five", "Six",
+                   "Seven", "Eight", "One", "Nine")
+        serial = self.replay("1", *modules, width="8")
+        wide = self.replay(None, *modules, width="8")
+        self.assertEqual(serial.returncode, 0, serial.stderr)
+        self.assertEqual(wide.returncode, 0, wide.stderr)
+        self.assertEqual(wide.stdout, serial.stdout)
+        self.assertEqual(wide.stdout.splitlines(), [
+            f"worker {name} -DautoImplicit=false -DwarningAsError=true {DRIVER}" for name in modules[1:]
+        ])
+
+    def test_first_failure_drains_only_the_bounded_wave(self):
+        modules = tuple(f"Module{i}" for i in range(9))
+        for width, jobs, limit in (("7", None, 4), ("8", None, 8), ("16", "99", 8),
+                                   ("8", "6", 6), ("7", "6", 4), ("8", "1", 1), ("bad", None, 4)):
+            with self.subTest(width=width, jobs=jobs):
+                self.log.unlink(missing_ok=True)
+                result = self.replay(jobs, *modules, fail=modules[0], width=width)
+                self.assertEqual(result.returncode, 17, result.stderr)
+                self.assertEqual(result.stderr, "rejected Module0\n")
+                self.assertCountEqual(self.log.read_text().splitlines(), modules[:limit])
 
     def test_parallel_matches_serial_including_duplicates_and_partial_batch(self):
         modules = ("One", "Two", "Three", "One", "Four")

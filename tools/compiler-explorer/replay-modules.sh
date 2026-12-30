@@ -6,11 +6,15 @@ set -euo pipefail
 jobs=1
 if [[ ${1-} == --parallel ]]; then
   shift
-  # Share the Explorer replay setting, but cap simultaneous imports at four.
-  case ${LEAN_REPLAY_JOBS:-4} in
-    1|2|3) jobs=$LEAN_REPLAY_JOBS ;;
+  # In wide checks the independent SQLite lists (6–14 modules) fit in
+  # one or two waves. Keep the four-import cap on smaller runs.
+  jobs=4
+  if [[ ${CHECK_JOBS:-} =~ ^[1-9][0-9]*$ && $CHECK_JOBS -ge 8 ]]; then
+    jobs=8
+  fi
+  case ${LEAN_REPLAY_JOBS:-} in
     0*|*[!0-9]*) echo 'LEAN_REPLAY_JOBS must be a positive integer' >&2; exit 2 ;;
-    *) jobs=4 ;;
+    1|2|3|4|5|6|7) if (( LEAN_REPLAY_JOBS < jobs )); then jobs=$LEAN_REPLAY_JOBS; fi ;;
   esac
 fi
 flags=()
