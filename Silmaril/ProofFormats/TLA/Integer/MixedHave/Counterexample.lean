@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.ProofFormats.TLA.Integer.NamedHave.Plain.Examples
+public import Silmaril.ProofFormats.TLA.Integer.NamedHave.Plain.Absent
+public import Silmaril.ProofFormats.TLA.Integer.NamedHave.Plain.Evidence
 
 /-! The mixed `HAVE` and named `SUFFICES` examples reuse the same countervaluation.
 Neither the transfer nor the countervaluation needs the exact `HAVE` fixtures. -/

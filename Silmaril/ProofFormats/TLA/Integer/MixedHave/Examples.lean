@@ -3,7 +3,6 @@ module
 public import Silmaril.ProofFormats.TLA.Integer.ExactHave.Examples
 public import Silmaril.ProofFormats.TLA.Integer.MixedHave.Counterexample
 public meta import Silmaril.ProofFormats.TLA.Integer.ExactHave.Examples
-public meta import Silmaril.ProofFormats.TLA.Integer.NamedHave.Plain.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
 import Silmaril.Logic.SAT.LRAT.Thms
 import Silmaril.Logic.Temporal.TLA.LeafScope.Thms
