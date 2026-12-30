@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.ProofFormats.TLA.Integer.Refusal
 public import Silmaril.ProofFormats.TLA.Integer.Suffices.Examples
 public meta import Silmaril.ProofFormats.TLA.Integer.Suffices.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
@@ -81,8 +82,6 @@ universe u
 
 meta section
 
-open Lean
-
 /-- The plain justification of `Gap`. -/
 public def plainLine : String := "  BY Gap!Upper, Width, Small\n"
 
@@ -90,18 +89,6 @@ public def plainLine : String := "  BY Gap!Upper, Width, Small\n"
 `edits`. -/
 public def withPlain (edits : List (String × String)) : List (String × String) :=
   withSuffices ((justificationLine, plainLine) :: edits)
-
-/-- The kind of the front end's refusal of `text` with `edits`, in short. -/
-public def refusedKind (text : String) (edits : List (String × String)) :
-    Elab.Term.TermElabM Expr := do
-  let edited ← edits.foldlM (fun text (old, new) => Integer.Examples.edit text old new) text
-  match Smt.Integer.Profile.prepareProof edited "Gap" with
-  | .error (.frontEnd (.resolution d)) => return toExpr s!"resolution {reprStr d.kind}"
-  | .error (.frontEnd (.definitionNotInScope _ name)) => return toExpr s!"definitionNotInScope {name}"
-  | .error (.frontEnd (.unsupportedSuffices unit)) => return toExpr s!"unsupportedSuffices {unit}"
-  | .error (.unsupportedStep unit) => return toExpr s!"unsupportedStep {unit}"
-  | .error e => return toExpr (reprStr e)
-  | .ok _ => throwError "expected the shared front end to refuse"
 
 end
 

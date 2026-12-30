@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.ProofFormats.TLA.Integer.PlainSuffices.Examples
+public import Silmaril.ProofFormats.TLA.Integer.Refusal
 public meta import Silmaril.ProofFormats.TLA.Integer.PlainSuffices.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
 import Silmaril.Logic.SAT.LRAT.Thms
@@ -77,7 +78,7 @@ namespace Silmaril.ProofFormats.TLA.Integer.SequentSuffices.Examples
 open Silmaril.Logic.Temporal.TLA
 open Smt.Integer Smt.Integer.Leaf DataElab DataElab.Tagged Resolution
 open ProofFrontEnd (FactRef ProfiledProof)
-open LeafScope (Origin LeafPolicy)
+open LeafScope (Origin)
 open Silmaril.Logic.Smt.DPLLT (Arith.checkClause Clause)
 open Silmaril.Logic.SAT (LRAT.check)
 open Integer.Steps.Examples (quoteResolved refusal unbound)
@@ -100,13 +101,6 @@ public def withSequent (edits : List (String × String)) : List (String × Strin
 end
 
 set_option maxRecDepth 8192
-
-/-- The client's refusal of a resolved proof under a policy. -/
-@[expose] public def refusalWith (policy : LeafPolicy) (r : Profile.ResolvedProof) :
-    Option Profile.Error :=
-  match Profile.toProofWith policy r with
-  | .ok _ => none
-  | .error e => some e
 
 /-! ## The proof as the shared front end resolves it -/
 
