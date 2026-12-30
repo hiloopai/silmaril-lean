@@ -21,8 +21,20 @@ if [[ -n ${SILMARIL_FIXTURE_ENV:-} && $# == 0 ]]; then
   build_selectors > "$tmp/build.log" &
   build_pid=$!
 fi
+# On wide prebuilds, compile the shell alongside the amalgamation. Keep
+# -pthread for both shell compilation and linking, not for sqlite3.c.
+shell_pid=
+shell=(-DSQLITE_HAVE_ZLIB=1 "$src/shell.c")
+if [[ -n $build_pid ]] && [ "${CHECK_JOBS:-1}" -ge 8 ]; then
+  cc "${shell[@]}" -pthread -c -o "$tmp/shell.o" &
+  shell_pid=$!
+fi
 cc -c "$src/sqlite3.c" -o "$tmp/sqlite.o"
-cc -DSQLITE_HAVE_ZLIB=1 "$src/shell.c" "$tmp/sqlite.o" -lz -ldl -lm -pthread -o "$tmp/sqlite"
+if [[ -n $shell_pid ]]; then
+  wait "$shell_pid"
+  shell=("$tmp/shell.o")
+fi
+cc "${shell[@]}" "$tmp/sqlite.o" -lz -ldl -lm -pthread -o "$tmp/sqlite"
 refs=("$tmp/sqlite")
 if [[ ${1:-} == --standalone ]]; then
   if [[ -n ${SQLAR_C:-} ]]; then
