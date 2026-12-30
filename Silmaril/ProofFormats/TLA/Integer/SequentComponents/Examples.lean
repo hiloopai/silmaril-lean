@@ -92,7 +92,7 @@ open LeafScope (Origin Citation LeafPolicy)
 open Silmaril.Logic.Smt.DPLLT (Arith.checkClause Clause)
 open Silmaril.Logic.SAT (LRAT.check)
 open Integer.Steps.Examples (quoteResolved refusedEdits leafRefusal)
-open Integer.NamedSuffices.Examples (refusal)
+open Integer.SequentSuffices.Examples renaming refusalWith → refusal
 open Integer.SequentAssumptions.Examples (invalid_at leafAt)
 
 universe u

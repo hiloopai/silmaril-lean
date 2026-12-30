@@ -1,8 +1,8 @@
 module
 
+public import Silmaril.ProofFormats.TLA.Integer.NamedHave.Plain.Evidence
 public import Silmaril.ProofFormats.TLA.Integer.SequentSuffices.Examples
-public import Silmaril.ProofFormats.TLA.Integer.NamedSuffices.Examples
-public meta import Silmaril.ProofFormats.TLA.Integer.NamedSuffices.Examples
+public meta import Silmaril.ProofFormats.TLA.Integer.SequentSuffices.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
 import Silmaril.Logic.SAT.LRAT.Thms
 import Silmaril.Logic.Temporal.TLA.LeafScope.Thms
@@ -101,7 +101,7 @@ open Silmaril.Logic.Smt.DPLLT (Arith.checkClause Clause)
 open Silmaril.Logic.SAT (LRAT.check)
 open Integer.Steps.Examples (quoteResolved refusedEdits)
 open Integer.NamedHave.Plain.Examples (evidenceOf)
-open Integer.NamedSuffices.Examples (refusal)
+open Integer.SequentSuffices.Examples renaming refusalWith → refusal
 
 universe u
 
