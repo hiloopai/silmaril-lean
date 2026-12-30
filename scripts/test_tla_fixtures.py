@@ -120,6 +120,7 @@ class TemporalSource(unittest.TestCase):
         calls = []
         paths = {}
         ready = Barrier(3, timeout=10)
+        cache_readers = Barrier(2, timeout=10)
         out = io.TextIOWrapper(io.BytesIO())
 
         def check(lake, *args, stdout, **env):
@@ -131,8 +132,17 @@ class TemporalSource(unittest.TestCase):
                 self.assertTrue((paths[name] / "Naturals.tla").is_file())
             if jobs == "8" and name in ("Flexible", "LiveHourClock", "CachePredicates"):
                 ready.wait()
+            if name in ("WriteThroughCacheEnqueue", "WriteThroughCacheRefinement"):
+                cache = paths["CachePredicates"]
+                self.assertEqual(env["SILMARIL_TLA_MEMORY_FIXTURES"], str(cache))
+                self.assertTrue((cache / "InstanceReplay.olean").is_file())
+                self.assertNotIn("-o", args)
+                if jobs == "8":
+                    cache_readers.wait()
             if name == fail:
                 raise subprocess.CalledProcessError(42, name)
+            if "-o" in args:
+                Path(args[args.index("-o") + 1]).touch()
             (stdout or out.buffer).write(f"{name}\n".encode())
 
         modules = {
@@ -167,6 +177,17 @@ class TemporalSource(unittest.TestCase):
         self.assertEqual(len(wide), 12)
         self.assertCountEqual(wide, narrow)
         self.assertEqual(actual, expected)
+
+    def test_cache_reader_failures_preserve_serial_cutoff_and_wide_join(self):
+        enqueue, refinement = "WriteThroughCacheEnqueue", "WriteThroughCacheRefinement"
+        for bad in (enqueue, refinement):
+            with self.subTest(bad=bad):
+                narrow, expected = self.drive(jobs="7", fail=bad)
+                wide, actual = self.drive(fail=bad)
+                self.assertEqual(refinement in narrow, bad == refinement)
+                self.assertIn(enqueue, wide)
+                self.assertIn(refinement, wide)
+                self.assertEqual(actual, expected)
 
     def test_each_lane_fails_closed_and_drains_siblings(self):
         for bad, successor in [("Flexible", "ActionComposition"), ("LiveHourClock", "FairnessReplay"),

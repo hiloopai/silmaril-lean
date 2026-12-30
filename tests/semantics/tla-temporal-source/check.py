@@ -419,15 +419,28 @@ def main():
             SILMARIL_TLA_VMEM_FIXTURES=temporary, stdout=log,
         )
         lean_path = os.pathsep.join(filter(None, (temporary, os.environ.get("LEAN_PATH"))))
-        for fixture in ("InstanceReplay", "WriteThroughCacheEnqueue", "WriteThroughCacheRefinement"):
-            output = []
-            if fixture == "InstanceReplay":
-                output = [f"--root={HERE}", "-o", str(Path(temporary) / "InstanceReplay.olean")]
+
+        def replay(name, stdout, *options):
             staging["run_lean"](
-                lake, *output, str(HERE / f"{fixture}.lean"),
-                LEAN_PATH=lean_path,
-                SILMARIL_TLA_MEMORY_FIXTURES=temporary, stdout=log,
+                lake, *options, str(HERE / f"{name}.lean"), LEAN_PATH=lean_path,
+                SILMARIL_TLA_MEMORY_FIXTURES=temporary, stdout=stdout,
             )
+
+        replay("InstanceReplay", log, f"--root={HERE}", "-o", str(Path(temporary) / "InstanceReplay.olean"))
+        # Both final readers see the completed oleans; neither writes one.
+        # Keep diagnostics in order and join before removing staged inputs.
+        if wide:
+            with tempfile.TemporaryFile() as refinement, ThreadPoolExecutor(max_workers=1) as worker:
+                job = worker.submit(replay, "WriteThroughCacheRefinement", refinement)
+                replay("WriteThroughCacheEnqueue", log)
+                try:
+                    job.result()
+                finally:
+                    refinement.seek(0)
+                    shutil.copyfileobj(refinement, log)
+        else:
+            replay("WriteThroughCacheEnqueue", log)
+            replay("WriteThroughCacheRefinement", log)
 
     def readers(names, log=None):
         for name in names:
@@ -435,13 +448,13 @@ def main():
 
     def clock_and_tail(temporary, clock_log, tail_log):
         # Both staging functions write Naturals.tla. Never share their paths
-        # when the clock runs alongside the cache's serial olean chain.
+        # when the clock runs alongside cache staging.
         with tempfile.TemporaryDirectory(dir=temporary) as clock_dir:
             check_clock(clock_dir, clock_log)
         readers(fixtures[4:], tail_log)
 
     with tempfile.TemporaryDirectory(prefix="silmaril-tla-temporal-") as temporary:
-        # Wide prebuilds use three lanes: cache, clock + three readers, and
+        # Wide prebuilds start three lanes: cache, clock + three readers, and
         # the first four readers. Narrow runs retain the two original lanes.
         with (
             tempfile.TemporaryFile() as tail_log,
