@@ -37,6 +37,10 @@ if [[ ${!#} == */SqliteSourceSpec/*.lean ]]; then
   fi
   touch "$5"
 elif [[ ${!#} == */DiagnosticPredicateResults.lean ]]; then
+  [[ $1 == -DautoImplicit=false && $2 == -DwarningAsError=true && $5 == -o ]]
+  if [[ $FAIL == compile ]]; then echo 'rejected compile'; exit 17; fi
+  touch "$6"
+  if [[ $FAIL == report ]]; then exit 0; fi
   while read -r cmd kind name; do
     if [[ $cmd == '#print' && $kind == axioms ]]; then
       echo "'$name' does not depend on any axioms"
@@ -44,6 +48,9 @@ elif [[ ${!#} == */DiagnosticPredicateResults.lean ]]; then
   done < "${!#}"
 else
   [[ $LEAN_PATH == *:inherited ]]
+  if [[ $SILMARIL_REPLAY_MODULE == DiagnosticPredicateResults ]]; then
+    [[ -f ${LEAN_PATH%%:*}/DiagnosticPredicateResults.olean ]]
+  fi
   if [[ $SILMARIL_REPLAY_MODULE == SqliteSourceSpec.* ]]; then
     dir=${LEAN_PATH%%:*}/SqliteSourceSpec
     [[ -f $dir/Checks.olean && -f $dir/Negative.olean ]]
@@ -67,6 +74,7 @@ fi
                               env=dict(self.env, FAIL=fail), text=True, capture_output=True)
 
     def test_diagnostic_compiles_then_shares_one_replay_environment(self):
+        self.env.pop("SILMARIL_FIXTURE_ENV", None)
         result = self.run_tool("sqlite-diagnostic-predicates", "--lean-only")
         self.assertEqual(result.returncode, 0, result.stderr)
         lines = result.stdout.splitlines()
@@ -76,6 +84,37 @@ fi
         for line in workers:
             self.assertTrue(line.endswith(f" -DautoImplicit=false -DwarningAsError=true {DRIVER}"), line)
         self.assertEqual(workers[-1].split()[1], "DiagnosticPredicateResults")
+
+    def test_diagnostic_wide_preserves_order_and_respects_limits(self):
+        self.env.update(SILMARIL_FIXTURE_ENV="prebuilt", CHECK_JOBS="8", LEAN_REPLAY_JOBS="1")
+        serial = self.run_tool("sqlite-diagnostic-predicates", "--lean-only")
+        self.assertEqual(serial.returncode, 0, serial.stderr)
+        expected = [s for s in serial.stdout.splitlines() if s != "setup"]
+        for width, limit, setups in (("8", "", 3), ("7", "", 2), ("8", "2", 2)):
+            with self.subTest(width=width, limit=limit):
+                self.env.update(CHECK_JOBS=width, LEAN_REPLAY_JOBS=limit)
+                result = self.run_tool("sqlite-diagnostic-predicates", "--lean-only")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                lines = result.stdout.splitlines()
+                self.assertEqual(lines.count("setup"), setups)
+                self.assertEqual([s for s in lines if s != "setup"], expected)
+
+    def test_diagnostic_wide_drains_on_build_report_or_replay_failure(self):
+        self.env.update(SILMARIL_FIXTURE_ENV="prebuilt", CHECK_JOBS="8", LEAN_REPLAY_JOBS="")
+        machine = "Silmaril.Elf.Corpus.SqliteDiagnosticPredicates.Defs"
+        for fail in ("compile", "report", machine):
+            with self.subTest(fail=fail):
+                self.log.unlink(missing_ok=True)
+                result = self.run_tool("sqlite-diagnostic-predicates", "--lean-only", fail=fail)
+                self.assertNotEqual(result.returncode, 0)
+                if fail == "report":
+                    self.assertIn("missing or disallowed axiom report", result.stderr)
+                else:
+                    self.assertIn(f"rejected {fail}", result.stdout + result.stderr)
+                launched = self.log.read_text().splitlines()
+                self.assertEqual(len(launched), 7)
+                self.assertTrue(all("PureLeaf.Listing" in m or "SqliteDiagnosticPredicates" in m
+                                    for m in launched))
 
     def test_canonical_stops_on_failure_in_one_environment(self):
         first = "Silmaril.Proofs.X86.PureLeaf.Canonical.Sound"

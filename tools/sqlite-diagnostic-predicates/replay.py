@@ -2,6 +2,7 @@
 """Bind diagnostic predicate proofs to pinned final ELF and C source evidence."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 import json
 import os
@@ -9,6 +10,7 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
@@ -126,11 +128,8 @@ def check_records(expected, actual):
         raise ValueError("diagnostic profile, extent or receipt metadata differ")
 
 
-def prove(out):
+def compile_results(lake, out):
     make = BATCH_B["run"]
-    lake = os.getenv("LAKE", "lake")
-    make(lake, "build", "--wfail", f"+{TOPIC}.Thms", f"+{SOURCE}.Thms",
-         "+Silmaril.Compiler.C.PureSpec.Thms", "+Silmaril.Elf.Corpus.SqliteDiagnosticB.Thms")
     lean = (lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true")
     module = out / "DiagnosticPredicateResults.olean"
     try:
@@ -152,18 +151,46 @@ def prove(out):
                           r"depends on axioms: \[([^\]]*)\])", compiled.stdout)
         if not match or (match[2] and {a.strip() for a in match[2].split(",")} - BATCH_B["ALLOWED_AXIOMS"]):
             raise ValueError(f"missing or disallowed axiom report for {name}")
+
+
+def prove(out, *, prebuilt=False):
+    make = BATCH_B["run"]
+    lake = os.getenv("LAKE", "lake")
+    make(lake, "build", "--wfail", f"+{TOPIC}.Thms", f"+{SOURCE}.Thms",
+         "+Silmaril.Compiler.C.PureSpec.Thms", "+Silmaril.Elf.Corpus.SqliteDiagnosticB.Thms")
     env = {**os.environ, "LEAN_PATH": os.pathsep.join(filter(None, [str(out), os.getenv("LEAN_PATH")]))}
-    modules = (
+    machine = (
         "Silmaril.X86.PureLeaf.Listing.Defs", "Silmaril.Proofs.X86.PureLeaf.Listing.Steps",
         "Silmaril.X86.PureLeaf.Listing.Thms", f"{TOPIC}.Slices", f"{TOPIC}.Defs",
         f"Silmaril.Proofs.Elf.Corpus.SqliteDiagnosticPredicates.Execution", f"{TOPIC}.Thms",
+    )
+    source = (
         "Silmaril.Compiler.C.PureSpec.Defs", "Silmaril.Proofs.Compiler.C.PureSpec.Basic",
         "Silmaril.Compiler.C.PureSpec.Thms",
         f"{SOURCE}.Generated", "Silmaril.Proofs.Compiler.C.PureSpec.DiagnosticPredicates",
         f"{SOURCE}.Thms", "DiagnosticPredicateResults",
     )
-    make(lake, "env", "bash", HERE.parent / "compiler-explorer/replay-modules.sh",
-         "--parallel", "-DautoImplicit=false", *modules, env=env)
+    replay = (lake, "env", "bash", HERE.parent / "compiler-explorer/replay-modules.sh",
+              "--parallel", "-DautoImplicit=false")
+    if (prebuilt and not os.getenv("LEAN_REPLAY_JOBS")
+            and re.fullmatch(r"[89]|[1-9][0-9]+", os.getenv("CHECK_JOBS", ""))):
+        # The seven machine modules use only built imports. Fill the eighth
+        # slot with the fixture, then require both verdicts before replaying
+        # the source modules and fresh result. Drain on either failure.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(subprocess.run, (*replay, *machine), cwd=ROOT, env=env,
+                                  capture_output=True)
+            compile_results(lake, out)
+            result = pending.result()
+        sys.stdout.buffer.write(result.stdout)
+        sys.stdout.buffer.flush()
+        sys.stderr.buffer.write(result.stderr)
+        sys.stderr.buffer.flush()
+        result.check_returncode()
+        make(*replay, *source, env=env)
+    else:
+        compile_results(lake, out)
+        make(*replay, *machine, *source, env=env)
 
 
 def main():
@@ -177,7 +204,7 @@ def main():
         if args.build or args.out:
             parser.error("--lean-only takes no positional arguments")
         with TemporaryDirectory(prefix="sqlite-predicate-proof-") as scratch:
-            prove(Path(scratch))
+            prove(Path(scratch), prebuilt=bool(os.getenv("SILMARIL_FIXTURE_ENV")))
         return
     if not args.build or not args.out:
         parser.error("provide BUILD and OUT for full replay")
