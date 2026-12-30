@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.ProofFormats.TLA.Integer.PlainSuffices.Examples
-public import Silmaril.ProofFormats.TLA.Integer.MixedHave.Examples
+public import Silmaril.ProofFormats.TLA.Integer.MixedHave.Counterexample
 public meta import Silmaril.ProofFormats.TLA.Integer.PlainSuffices.Examples
 import Silmaril.Logic.LinArith.Integer.Thms
 import Silmaril.Logic.SAT.LRAT.Thms
