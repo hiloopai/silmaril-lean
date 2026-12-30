@@ -203,14 +203,39 @@ private theorem call (policy : Policy.{0}) {id : BindingId} {op : NumericPrimiti
 
 variable (policy : Policy.{0}) (valuation : Valuation Value.{0})
 
+-- After `eval_ite`, these five equations cover the remaining terms.
+-- Using `rfl` here avoids generating the full mutual evaluator’s
+-- equation theorems in this standalone fixture.
+private theorem eval_numeral (n : Nat) :
+    eval policy valuation (.numeral n) = Value.integer (Int.ofNat n) := rfl
+
+private theorem eval_boolean (b : Bool) :
+    eval policy valuation (.boolean b) =
+      (if b then policy.booleans.trueValue else policy.booleans.falseValue) := rfl
+
+private theorem eval_flexible (id : BindingId) :
+    eval policy valuation (.flexible id) = valuation.flexible id := rfl
+
+private theorem eval_unary (id : BindingId) (h : signature id = some 1) (x : IntegerTerm) :
+    eval policy valuation (.external id 1 h [x]) =
+      (external policy id 1 h).apply [eval policy valuation x] := rfl
+
+private theorem eval_binary (id : BindingId) (h : signature id = some 2) (x y : IntegerTerm) :
+    eval policy valuation (.external id 2 h [x, y]) =
+      (external policy id 2 h).apply [eval policy valuation x, eval policy valuation y] := rfl
+
+-- Prove each operator lookup once for all ten `simpInteger` calls.
+private theorem op_quotient : operatorAt (memberId naturalsId 10) = some .quotient := rfl
+private theorem op_modulo : operatorAt (memberId naturalsId 9) = some .modulo := rfl
+private theorem op_pow : operatorAt (memberId naturalsId 4) = some .pow := rfl
+private theorem op_mul : operatorAt (memberId naturalsId 3) = some .mul := rfl
+private theorem op_gt : operatorAt (memberId naturalsId 6) = some .gt := rfl
+private theorem op_intNeg : operatorAt (memberId integersId 1) = some .intNeg := rfl
+
 macro "simpInteger" : tactic =>
-  `(tactic| simp only [eval, DataElab.Term.eval, DataElab.Term.evalList, Policy.numeral_eq,
-    call _ (id := memberId naturalsId 10) (op := .quotient) rfl,
-    call _ (id := memberId naturalsId 9) (op := .modulo) rfl,
-    call _ (id := memberId naturalsId 4) (op := .pow) rfl,
-    call _ (id := memberId naturalsId 3) (op := .mul) rfl,
-    call _ (id := memberId naturalsId 6) (op := .gt) rfl,
-    call _ (id := memberId integersId 1) (op := .intNeg) rfl,
+  `(tactic| simp only [eval_numeral, eval_boolean, eval_flexible, eval_unary, eval_binary,
+    call _ op_quotient, call _ op_modulo, call _ op_pow, call _ op_mul,
+    call _ op_gt, call _ op_intNeg,
     Policy.quotient_apply, Policy.modulo_apply, Policy.pow_apply, Policy.intNeg_apply,
     Policy.gt_apply, Policy.mul_apply, Value.intNeg_integer, Value.mul_integer,
     Bool.true_eq, Bool.false_eq_true, ite_true, ite_false])
