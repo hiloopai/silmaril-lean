@@ -27,14 +27,16 @@ exec 9>>.lake/logic-graph-check.lock
 python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'
 
 file=silmaril/logic-graph/pending.toml
-backup=$(mktemp); cp "$file" "$backup"
-probe=$(mktemp --suffix=.lean)
+work=$(mktemp -d)
+backup=$work/pending.toml
+probe=$work/List.lean
 restore_needed=false
-trap 'if [[ $restore_needed == true ]]; then cp "$backup" "$file"; fi; rm -f "$backup" "$probe"' EXIT
+trap 'if [[ $restore_needed == true ]]; then cp "$backup" "$file"; fi; rm -rf "$work"' EXIT
+cp "$file" "$backup"
 printf 'import Silmaril.LogicGraph.Hets.Defs\n#silmaril logic_pending\n' > "$probe"
 listed() {
   local listing
-  if ! listing=$($LAKE env lean "$probe" 2>&1); then
+  if ! listing=$(SILMARIL_FIXTURE_ENV="$work/lake.json" python3 -IS tools/fixture-env.py lean "$probe" 2>&1); then
     printf '%s\n' "$listing" >&2
     return 1
   fi
@@ -42,6 +44,9 @@ listed() {
 }
 
 $LAKE build --wfail SilmarilLogicGraphData > /dev/null
+# Only the records and compiled loader change. Resolve the workspace once,
+# but read the current oleans in a fresh Lean process after each strict build.
+python3 -IS tools/fixture-env.py --snapshot "$LAKE" "$work/lake.json"
 count=$(listed)
 [ "$count" = 0 ] || { echo "test-incremental: the probe is already loaded" >&2; exit 1; }
 
