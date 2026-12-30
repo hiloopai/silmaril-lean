@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Active/passive data real-file round trips and independent wire/Node checks."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -156,32 +157,40 @@ for (const path of process.argv.slice(1)) {
                       + section(11, bytes([1, 0, 0x41, 16, 0x0B])
                                 + leb(len(payload)) + payload))
 
-    def execute_bytes(path, expected=payload):
+    def execute_bytes(cases):
+        # The drivers reuse their output paths. Batch snapshots, not paths,
+        # and instantiate each module separately so memories never alias.
         if not node:
             return
+        inputs = [(wire.hex(), expected.hex()) for wire, expected in cases]
         result = subprocess.run([node, "-e", """
 const fs = require('fs');
-const e = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(process.argv[1]))).exports;
-const bytes = new Uint8Array(e.memory.buffer);
-const expected = Array.from(Buffer.from(process.argv[2], 'hex'));
-if (bytes[15] !== 0 || bytes[16 + expected.length] !== 0 ||
-    !expected.every((value, i) => bytes[16 + i] === value)) process.exit(1);
-""", str(path), expected.hex()], text=True, capture_output=True, check=False)
+for (const [wire, payload] of JSON.parse(fs.readFileSync(0, 'utf8'))) {
+  const e = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(wire, 'hex'))).exports;
+  const bytes = new Uint8Array(e.memory.buffer);
+  const expected = Buffer.from(payload, 'hex');
+  if (bytes[15] !== 0 || bytes[16 + expected.length] !== 0 ||
+      !expected.every((value, i) => bytes[16 + i] === value))
+    throw new Error(`unexpected active bytes for ${payload}`);
+}
+"""], input=json.dumps(inputs), text=True, capture_output=True, check=False)
         assert result.returncode == 0, result.stderr
 
     wat.write_text((Path(__file__).resolve().parent / "text-tools" / "byte-data.wat").read_text())
     result = call("as", wat, binary)
     assert result.returncode == 0, result.stderr
-    execute_bytes(binary)
-    for wire in [binary.read_bytes(), byte_reference]:
+    assembled = binary.read_bytes()
+    byte_cases = [(assembled, payload)]
+    for wire in [assembled, byte_reference]:
         binary.write_bytes(wire)
-        execute_bytes(binary)
+        byte_cases.append((binary.read_bytes(), payload))
         result = call("dis", binary, printed)
         assert result.returncode == 0, result.stderr
         assert '"\\00\\ff\\22\\5c\\0a\\7f"' in printed.read_text()
         result = call("as", printed, rebuilt)
         assert result.returncode == 0, result.stderr
-        execute_bytes(rebuilt)
+        byte_cases.append((rebuilt.read_bytes(), payload))
+    execute_bytes(byte_cases)
     print("Hexadecimal 00/ff/quote/backslash/control bytes passed text and independent wire round trips")
     print("Node checked every active byte after assembly and disassembly/reassembly" if node else
           "Node unavailable; byte execution checks skipped")
@@ -194,17 +203,18 @@ if (bytes[15] !== 0 || bytes[16 + expected.length] !== 0 ||
                    + uppercase + '") (export "memory" (memory 0)))')
     result = call("as", wat, binary)
     assert result.returncode == 0, result.stderr
-    execute_bytes(binary, all_bytes)
+    alphabet_cases = [(binary.read_bytes(), all_bytes)]
     binary.write_bytes(header + section(5, bytes([1, 0, 1]))
                        + section(7, bytes([1]) + name("memory") + bytes([2, 0]))
                        + section(11, bytes([1, 0, 0x41, 16, 0x0B])
                                  + leb(len(all_bytes)) + all_bytes))
-    execute_bytes(binary, all_bytes)
+    alphabet_cases.append((binary.read_bytes(), all_bytes))
     result = call("dis", binary, printed)
     assert result.returncode == 0, result.stderr
     result = call("as", printed, rebuilt)
     assert result.returncode == 0, result.stderr
-    execute_bytes(rebuilt, all_bytes)
+    alphabet_cases.append((rebuilt.read_bytes(), all_bytes))
+    execute_bytes(alphabet_cases)
     print("All 256 byte values passed uppercase-hex assembly and independent-wire dis/as checks")
 
     # Extended-constant offsets now retain their complete instruction sequence.
@@ -251,6 +261,7 @@ if (bytes[15] !== 0 || bytes[16 + expected.length] !== 0 ||
     # The expanded certified frontend supports mnemonic and Unicode escapes.
     # Check their exact bytes independently, rather than only accepting a round
     # trip through our own parser and printer.
+    escape_cases = []
     for escape, payload in [(r"\t", b"\t"), (r"\n", b"\n"), (r"\r", b"\r"),
                             (r'\"', b'"'), (r"\'", b"'"), (r"\\", b"\\"),
                             (r"\u{41}", b"A"), (r"\u{e9}", "é".encode()),
@@ -259,15 +270,18 @@ if (bytes[15] !== 0 || bytes[16 + expected.length] !== 0 ||
                        + '") (export "memory" (memory 0)))')
         result = call("as", wat, binary)
         assert result.returncode == 0, (escape, result.stderr)
-        assert binary.read_bytes().endswith(section(
+        assembled = binary.read_bytes()
+        assert assembled.endswith(section(
             11, bytes([1, 0, 0x41, 16, 0x0B]) + leb(len(payload)) + payload))
-        execute_bytes(binary, payload)
+        escape_cases.append((assembled, payload))
         result = call("dis", binary, printed)
         assert result.returncode == 0, (escape, result.stderr)
         result = call("as", printed, rebuilt)
         assert result.returncode == 0, (escape, result.stderr)
-        assert rebuilt.read_bytes() == binary.read_bytes()
-        execute_bytes(rebuilt, payload)
+        round_trip = rebuilt.read_bytes()
+        assert round_trip == binary.read_bytes()
+        escape_cases.append((round_trip, payload))
+    execute_bytes(escape_cases)
     print("Mnemonic and Unicode escapes retain exact independently checked bytes")
     # Malformed escapes still reject before overwriting output.
     for escape in [r"\0", r"\gg", r"\0g", r"\g0", r"\q", r"\u{}",
@@ -280,13 +294,16 @@ if (bytes[15] !== 0 || bytes[16 + expected.length] !== 0 ||
         assert binary.read_bytes() == sentinel
     # Independent passive wire fixtures also accept non-UTF8 data, without
     # weakening the separate requirement that import/export names be UTF-8.
-    for payload in [b'\x00', b'"', b'\\', b'\n', b'\x7f', b'\xff']:
-        wire = header + section(11, bytes([1, 1]) + leb(len(payload)) + payload)
-        if node:
-            result = subprocess.run([node, "-e", """
-if (!WebAssembly.validate(Buffer.from(process.argv[1], 'hex'))) process.exit(1);
-""", wire.hex()], text=True, capture_output=True, check=False)
-            assert result.returncode == 0, result.stderr
+    passive = [(payload, header + section(11, bytes([1, 1]) + leb(len(payload)) + payload))
+               for payload in [b'\x00', b'"', b'\\', b'\n', b'\x7f', b'\xff']]
+    if node:
+        result = subprocess.run([node, "-e", """
+for (const wire of process.argv.slice(1)) {
+  if (!WebAssembly.validate(Buffer.from(wire, 'hex'))) throw new Error(`invalid module: ${wire}`);
+}
+""", *(wire.hex() for _, wire in passive)], text=True, capture_output=True, check=False)
+        assert result.returncode == 0, result.stderr
+    for payload, wire in passive:
         binary.write_bytes(wire)
         result = call("dis", binary, printed)
         assert result.returncode == 0, (payload, result.returncode, result.stderr)
