@@ -231,11 +231,18 @@ theorem source_trees :
     xInput.callees.map (fun entry => entry.2.2.2) = [startTree, stepTree, beginTree] :=
   ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem x_certified : xInput.certifies xForm = true := by decide
-theorem y_certified : yInput.certifies yForm = true := by decide
-theorem back_certified : backInput.certifies backForm = true := by decide
-theorem narrow_certified : narrowInput.certifies narrowForm = true := by decide
-theorem named_certified : namedInput.certifies namedForm = true := by decide
+-- As in ServiceCycle, let the enclosing declaration's kernel check reduce
+-- each closed certificate. Avoid reducing it first in the elaborator or
+-- checking it synchronously in a separate auxiliary lemma.
+local macro "certDecide" : tactic => `(tactic| run_tac
+  Lean.Elab.Tactic.closeMainGoalUsing `certDecide fun goal _ => do
+    Lean.Meta.mkDecideProof (← Lean.instantiateMVars goal))
+
+theorem x_certified : xInput.certifies xForm = true := by certDecide
+theorem y_certified : yInput.certifies yForm = true := by certDecide
+theorem back_certified : backInput.certifies backForm = true := by certDecide
+theorem narrow_certified : narrowInput.certifies narrowForm = true := by certDecide
+theorem named_certified : namedInput.certifies namedForm = true := by certDecide
 
 /-- The kernel reads the operands from the quoted body: `Init` is the call
 `Start(0, 0)` and `Next` the call `Step(0, 1)`, each actual at its own
@@ -251,13 +258,13 @@ theorem operand_parts :
     narrowInput.subscript.map Prod.snd = [.name] ∧
     xInput.callees.map (fun entry => (entry.1, entry.2.2.1)) = [(unit 2, 2), (unit 3, 2), (unit 4, 1)] ∧
     namedInput.init = .named (unit 9) ∧ namedInput.next = .named (unit 10) := by
-  decide
+  certDecide
 
 /-- `Init`'s callee is state-level; `Step` and `Begin` are not. -/
 theorem state_callees :
     xInput.scope.stateCallee (unit 2) = true ∧ xInput.scope.stateCallee (unit 3) = false ∧
     xInput.scope.stateCallee (unit 4) = false := by
-  decide
+  certDecide
 
 /-! ## Meaning, derived from the general theorems -/
 
@@ -397,7 +404,7 @@ theorem apply_api (registry : CheckedRegistry) (id : BindingId)
     (SpecCallInput.ofApply namedApply).certifies namedForm = true ∧
       certified.toCall.formula = certified.formula ∧
       denoteSpecCall I.data I.booleans rigid registry id = denoteSpecApply I.data I.booleans rigid registry id :=
-  ⟨(SpecCallInput.certifies_ofApply _ _).trans (by decide), certified.toCall_formula,
+  ⟨(SpecCallInput.certifies_ofApply _ _).trans (by certDecide), certified.toCall_formula,
     certified.denoteSpecCall_eq I rigid⟩
 
 end Meaning
@@ -420,14 +427,14 @@ example : xInput.certifies yForm = false ∧ yInput.certifies xForm = false ∧
     xInput.certifies backForm = false ∧ backInput.certifies xForm = false ∧
     { xInput with init := callAt (unit 2) (initAt 5) 1 0 }.certifies xForm = false ∧
     { xInput with next := callAt (unit 3) (nextAt 5) 1 0 }.certifies xForm = false := by
-  decide
+  certDecide
 
 /-- Subscript: `_x` and `_<<x, y>>` do not cross, and a reversed or shortened
 recorded subscript is rejected. -/
 example : xInput.certifies narrowForm = false ∧ narrowInput.certifies xForm = false ∧
     { xInput with subscript := xInput.subscript.reverse }.certifies xForm = false ∧
     { xInput with subscript := xInput.subscript.take 1 }.certifies xForm = false := by
-  decide
+  certDecide
 
 /-- Arity: a dropped or added actual in either operand, or a recorded arity
 of 1 or 3, each rejected. -/
@@ -438,7 +445,7 @@ example : { xInput with init := .call (unit 2) [(actual (initAt 5) 0, .numeral 0
       (id, home, if id = unit 3 then 1 else arity, body)).certifies xForm = false ∧
     (withCallees xInput fun (id, home, arity, body) =>
       (id, home, if id = unit 2 then 3 else arity, body)).certifies xForm = false := by
-  decide
+  certDecide
 
 /-- Home: an operand retargeted to the other callee, `Step` recorded at
 another unit or in another module, or the operand calls read from a body
@@ -452,7 +459,7 @@ example : { xInput with next := callAt (unit 2) (nextAt 5) 0 1 }.certifies xForm
       xForm = false ∧
     SpecCallInput.parts (retargetRef (nextAt 5).path (unit 2) xInput).spec =
       some (xInput.init, callAt (unit 2) (nextAt 5) 0 1, xInput.subscript) := by
-  decide
+  certDecide
 
 /-- Prime in an actual: the reader rejects a primed actual in either
 operand, and the check rejects a recorded primed actual. -/
@@ -460,7 +467,7 @@ example : FairApplyInput.actionAt xInput.spec (initAt 5) (call "Start" [primed "
     FairApplyInput.actionAt xInput.spec (nextAt 5) (call "Step" [lit 0, primed "y"]) = none ∧
     { xInput with next := .call (unit 3) [(actual (nextAt 5) 0, .postfix .name),
       (actual (nextAt 5) 1, .numeral 1)] }.certifies xForm = false := by
-  decide
+  certDecide
 
 /-- No higher-order or INSTANCE call: the reader rejects an operator
 argument and a qualified call `I!Step(0, 1)`. -/
@@ -468,7 +475,7 @@ example : FairApplyInput.actionAt xInput.spec (nextAt 5)
       (.ref (.operator (.ident "Step")) [.lambda ["z"] (ref "z"), .expr (lit 1)] []) = none ∧
     FairApplyInput.actionAt xInput.spec (nextAt 5)
       (.ref (.operator (.ident "I")) [] [.named (.ident "Step") [.expr (lit 0), .expr (lit 1)]]) = none := by
-  decide
+  certDecide
 
 /-- The compiled form with `Next`'s predicate also as `Init`. -/
 private def nextAsInit : DataElab.Temporal.Form noPrimitives → DataElab.Temporal.Form noPrimitives
@@ -488,7 +495,7 @@ the check passes except the state-level gate on `Init`, so the form is
 rejected only because `Step`'s body is primed. -/
 example : certifiesUngated { xInput with init := xInput.next } (nextAsInit xForm) = true ∧
     { xInput with init := xInput.next }.certifies (nextAsInit xForm) = false := by
-  decide
+  certDecide
 
 end CallSpec
 

@@ -284,10 +284,17 @@ theorem source_trees :
     fairInput.safety.callees.map (fun entry => entry.2.2.2) = [startTree, stepTree, beginTree] :=
   ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-theorem fair_certified : fairInput.certifies fairForm = true := by decide
-theorem strong_certified : strongInput.certifies strongForm = true := by decide
-theorem both_certified : bothInput.certifies bothForm = true := by decide
-theorem bullets_certified : bulletsInput.certifiesBullets bulletsForm = true := by decide
+-- As in ServiceCycle, let the enclosing declaration's kernel check reduce
+-- each closed certificate. Avoid reducing it first in the elaborator or
+-- checking it synchronously in a separate auxiliary lemma.
+local macro "certDecide" : tactic => `(tactic| run_tac
+  Lean.Elab.Tactic.closeMainGoalUsing `certDecide fun goal _ => do
+    Lean.Meta.mkDecideProof (← Lean.instantiateMVars goal))
+
+theorem fair_certified : fairInput.certifies fairForm = true := by certDecide
+theorem strong_certified : strongInput.certifies strongForm = true := by certDecide
+theorem both_certified : bothInput.certifies bothForm = true := by certDecide
+theorem bullets_certified : bulletsInput.certifiesBullets bulletsForm = true := by certDecide
 
 /-- The kernel reads the parts from the quoted bodies: in `fair`, `Init` is the
 call `Start(0, 0)` and `Next` the call `Step(0, 1)` inside the innermost
@@ -305,7 +312,7 @@ theorem fair_parts :
     fairInput.clauses.map (·.action) = [callAt (unit 3) (actionAt (operand (body 7) 1)) 0 1] ∧
     fairInput.clauses.map (·.subscript) =
       [[(operand (operand (operand (body 7) 1) 0) 0, .name), (operand (operand (operand (body 7) 1) 0) 1, .name)]] := by
-  decide
+  certDecide
 
 theorem other_parts :
     readsAs (SpecCallFairInput.parts strongInput.safety.spec) strongInput ∧
@@ -316,7 +323,7 @@ theorem other_parts :
     (bothInput.clauses.map (·.action)) =
       [callAt (unit 3) (actionAt (operand (operand (body 9) 0) 1)) 0 1, .named (unit 5)] ∧
     (bothInput.clauses.map (·.subscript.length)) = [2, 1] := by
-  decide
+  certDecide
 
 theorem bullets_parts :
     readsAs (SpecCallFairInput.bulletParts bulletsInput.safety.spec) bulletsInput ∧
@@ -325,7 +332,7 @@ theorem bullets_parts :
     (bulletsInput.clauses.map fun c => c.action) = [callAt (unit 3) (actionAt (operand (body 10) 2)) 0 1] ∧
     (SpecCallFairInput.parts bulletsInput.safety.spec).isNone ∧
     (SpecCallFairInput.bulletParts fairInput.safety.spec).isNone := by
-  decide
+  certDecide
 
 /-- The delegated safety reader: `fair`'s innermost conjunction is read by
 `SpecCallInput.partsAt`, which at a body is `SpecCallInput.parts`. -/
@@ -333,7 +340,7 @@ theorem safety_reader :
     SpecCallInput.partsAt fairInput.safety.spec (operand (body 7) 0) (safetyTree start00 step01 pair) =
       some (fairInput.safety.init, fairInput.safety.next, fairInput.safety.subscript) ∧
     ∀ spec, SpecCallInput.parts spec = SpecCallInput.partsAt spec (spec.home.child .body) spec.body :=
-  ⟨by decide, SpecCallInput.parts_eq_partsAt⟩
+  ⟨by certDecide, SpecCallInput.parts_eq_partsAt⟩
 
 /-! ## Meaning, derived from the general theorems -/
 
@@ -576,14 +583,14 @@ example : (withClause fairInput fun c => { c with action := callAt (unit 3) (act
     (withClause fairInput fun c => { c with action := callAt (unit 2) (actionAt (operand (body 7) 1)) 0 1 }).certifies
       fairForm = false ∧
     (withClause fairInput fun c => { c with action := .named (unit 5) }).certifies fairForm = false := by
-  decide
+  certDecide
 
 /-- **The clause kind** is checked: `WF` recorded as `SF` is rejected, and the
 `fair` and `strong` certificates do not cross. -/
 example : (withClause fairInput fun c => { c with kind := .strong }).certifies fairForm = false ∧
     (withClause strongInput fun c => { c with kind := .weak }).certifies strongForm = false ∧
     fairInput.certifies strongForm = false ∧ strongInput.certifies fairForm = false := by
-  decide
+  certDecide
 
 /-- **A wrong subscript** is rejected: the fairness subscript reversed or
 shortened, and the box subscript reversed. -/
@@ -591,7 +598,7 @@ example : (withClause fairInput fun c => { c with subscript := c.subscript.rever
     (withClause fairInput fun c => { c with subscript := c.subscript.take 1 }).certifies fairForm = false ∧
     { fairInput with safety := { fairInput.safety with subscript := fairInput.safety.subscript.reverse } }.certifies
       fairForm = false := by
-  decide
+  certDecide
 
 /-- Clauses and layouts: a dropped or duplicated clause, the clauses of `both`
 reversed, crossing between `fair` and `both`, and a form of the other layout
@@ -601,7 +608,7 @@ example : { fairInput with clauses := [] }.certifies fairForm = false ∧
     { bothInput with clauses := bothInput.clauses.reverse }.certifies bothForm = false ∧
     fairInput.certifies bothForm = false ∧ bothInput.certifies fairForm = false ∧
     fairInput.certifies bulletsForm = false ∧ bulletsInput.certifiesBullets fairForm = false := by
-  decide
+  certDecide
 
 /-- The check reads a compiled form against the input it is given, and `fair`
 and the list compile to the same predicates and observations (literals and
@@ -611,7 +618,7 @@ apart: `fair_parts` shows that the infix reader rejects the list body and the
 bulleted reader the infix body, so neither input is selected for the other
 definition. -/
 example : fairInput.certifiesBullets bulletsForm = true ∧ bulletsInput.certifies fairForm = true := by
-  decide
+  certDecide
 
 /-- The compiled form with `Next`'s predicate also as `Init`. -/
 private def nextAsInit : DataElab.Temporal.Form noPrimitives → DataElab.Temporal.Form noPrimitives
@@ -638,7 +645,7 @@ example : certifiesUngated { fairInput with safety := { fairInput.safety with in
       (nextAsInit fairForm) = true ∧
     { fairInput with safety := { fairInput.safety with init := fairInput.safety.next } }.certifies
       (nextAsInit fairForm) = false := by
-  decide
+  certDecide
 
 end CallSpecFair
 
